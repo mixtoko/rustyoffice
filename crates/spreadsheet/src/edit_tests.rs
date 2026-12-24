@@ -223,7 +223,7 @@ fn csv() {
         (e.bytes(&l).unwrap(), l, e)
     };
     assert_eq!(ida("a;b\r\n\"x\";  2 ;\r\n\r\n".as_bytes(), &[(1, 1, "a;b")]).0, b"a;b\r\n\"x\";\"a;b\";\r\n\r\n");
-    assert_eq!(ida(b"a,b\n1,2", &[(3, 1, "di \"no\""), (0, 0, "")]).0, b",b\n1,2\n\n,\"di \"\"no\"\"\"\n");
+    assert_eq!(ida(b"a,b\n1,2", &[(3, 1, "di \"no\""), (0, 0, "")]).0, b",b\n1,2\n\n,\"di \"\"no\"\"\"");
     assert_eq!(ida(b"a\xf1o;1\n", &[(0, 1, "\u{20ac}")]).0, b"a\xf1o;\x80\n");
     assert_eq!(ida(b"a\xf1o;1\n", &[(0, 1, "\u{3b1}")]).0, "\u{feff}año;α\n".as_bytes());
     assert_eq!(ida(b"\xff\xfea\0;\0b\0", &[(0, 1, "c")]).0, b"\xff\xfea\0;\0c\0");

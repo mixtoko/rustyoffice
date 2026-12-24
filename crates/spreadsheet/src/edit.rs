@@ -1966,6 +1966,14 @@ impl Editor {
     pub fn was_csv(&self) -> bool {
         self.from_csv.is_some()
     }
+    /// It has been made from this one.
+    pub(crate) fn read_from(&mut self, o: Option<csv::Origin>) {
+        self.from_csv = o;
+    }
+    /// Whether it was one, and a file with tabs or without them may go on as it.
+    pub fn goes_on_as_csv(&self, tabs: bool) -> bool {
+        self.from_csv.as_ref().is_some_and(|o| o.has_tabs() == tabs)
+    }
     /// What a CSV of this workbook does not keep.
     pub fn csv_losses(&self, l: &Workbook) -> Vec<&'static str> {
         let mut v = vec![];

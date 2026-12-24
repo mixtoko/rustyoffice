@@ -36,16 +36,16 @@ fn letters_follow_their_rows_and_columns() {
     e.write(&mut l, 0, vec![(0, 1, "Tipo".into()), (2, 1, "casa".into())]).unwrap();
     assert_eq!(text(&l, &e), "\"Fecha\";Tipo;Concepto;Importe\r\n\"05/01/2026\";;\"Luz\";-1.234,50\r\n3/2/2026;casa;  Agua ;+20\r\n01/01/2026;;\"Nómina; enero\";1500,00\r\n");
     e.insert(&mut l, 0, Axis2::Columns, 0, -1).unwrap();
-    assert_eq!(text(&l, &e), "Tipo;Concepto;Importe\r\n;\"Luz\";-1.234,50\r\ncasa;  Agua ;+20\r\n;\"Nómina; enero\";1500,00\r\n");
+    assert_eq!(text(&l, &e), "\"Tipo\";Concepto;Importe\r\n;\"Luz\";-1.234,50\r\ncasa;  Agua ;+20\r\n;\"Nómina; enero\";1500,00\r\n");
 }
 #[test]
 fn letters_follow_a_sorted_list() {
     let (mut l, mut e) = open(BANK.trim_end().as_bytes());
     e.sort_by(&mut l, 0, r("A1:C4"), &[(0, false)], true).unwrap();
-    assert_eq!(text(&l, &e), "\"Fecha\";Concepto;Importe\r\n01/01/2026;\"Nómina; enero\";1500,00\r\n\"05/01/2026\";\"Luz\";-1.234,50\r\n3/2/2026;  Agua ;+20\r\n");
+    assert_eq!(text(&l, &e), "\"Fecha\";Concepto;Importe\r\n01/01/2026;\"Nómina; enero\";1500,00\r\n\"05/01/2026\";\"Luz\";-1.234,50\r\n3/2/2026;  Agua ;+20");
     // And one changed after it is a line like the others.
     e.write(&mut l, 0, vec![(2, 1, "Electricidad".into())]).unwrap();
-    assert!(text(&l, &e).contains("\r\n\"05/01/2026\";Electricidad;-1.234,50\r\n3/2/2026;  Agua ;+20"));
+    assert!(text(&l, &e).contains("\r\n\"05/01/2026\";\"Electricidad\";-1.234,50\r\n3/2/2026;  Agua ;+20"));
 }
 /// Every line has as many fields as before the change did, whatever is added.
 #[test]
@@ -243,4 +243,105 @@ fn the_longest_text_is_imported() {
         e.bytes(&l).unwrap();
         assert!(import(format!("{t}a").as_bytes(), &o, "a").is_err());
     }
+}
+
+/// Whatever a file is like, changing a cell only changes its letters.
+#[test]
+fn only_the_cell_changes() {
+    let bodies: [&[&str]; 10] = [
+        &["name", "ann", "bob"],
+        &["a,b", "ann,2", "bob,3"],
+        &["a;b;", "ann;2;", "bob;3;"],
+        &["\"name\",\"n\"", "\"ann\",\"2\"", "\"bob\",\"3\""],
+        &["\"name\",n", "\"ann\",2", "\"bob\",3.50"],
+        &["name|n", "ann|2", "", "bob|3"],
+        &["sep=;", "a;b", "ann;2", "bob;3"],
+        &["a\tb", "ann\t2", "bob\t\"x\ty\""],
+        &["n", "ann", "1,5", "2,5"],
+        &["note", "ann", "Yes, of course", "No", "Well, yes, no"],
+    ];
+    for body in bodies {
+        for brk in ["\n", "\r\n", "\r"] {
+            for end in ["", brk, &brk.repeat(3)] {
+                for code in 0..4 {
+                    let t = body.join(brk) + end;
+                    // A letter that is not ASCII, so that its encoding is seen.
+                    let t = t.replace("bob", "bób");
+                    if code == 3 && !t.contains('ó') {
+                        continue;
+                    }
+                    let bytes = |t: &str| -> Vec<u8> {
+                        match code {
+                            0 => t.as_bytes().to_vec(),
+                            1 => [b"\xef\xbb\xbf", t.as_bytes()].concat(),
+                            2 => std::iter::once(0xFEFFu16).chain(t.encode_utf16()).flat_map(u16::to_le_bytes).collect(),
+                            _ => t.chars().map(|c| c as u32 as u8).collect(),
+                        }
+                    };
+                    let b = bytes(&t);
+                    let tabs = body[0].contains('\t');
+                    let mut l = crate::csv::read_with(crate::csv::decode(b.clone()), "a".into(), tabs);
+                    let mut e = Editor::from_csv(b.clone(), tabs);
+                    e.to_excel(&mut l).unwrap();
+                    assert_eq!(e.csv_bytes(&l).unwrap(), b, "{t:?}");
+                    assert_eq!(l.visible(&l.sheets[0], 1, 0), "ann", "{t:?}");
+                    e.write(&mut l, 0, vec![(1, 0, "zoe".into())]).unwrap();
+                    assert_eq!(e.csv_bytes(&l).unwrap(), bytes(&t.replace("ann", "zoe")), "{t:?} {code}");
+                    // Taken away, only its line is shorter.
+                    e.write(&mut l, 0, vec![(1, 0, String::new())]).unwrap();
+                    let empty = t.replace("\"ann\"", "ann").replace("ann", "");
+                    assert_eq!(e.csv_bytes(&l).unwrap(), bytes(&empty), "{t:?} {code}");
+                }
+            }
+        }
+    }
+}
+/// What is added at the end ends as the last line did, and is quoted as the other texts.
+#[test]
+fn a_line_added_at_the_end() {
+    for (src, out) in [("a\nb", "a\nb\nx"), ("a\r\nb\r\n", "a\r\nb\r\nx\r\n"), ("\"a\",1\n\"b\",2", "\"a\",1\n\"b\",2\n\"x\","), ("a\rb\r", "a\rb\rx\r")] {
+        let (mut l, mut e) = open(src.as_bytes());
+        e.write(&mut l, 0, vec![(2, 0, "x".into())]).unwrap();
+        assert_eq!(text(&l, &e), out);
+    }
+}
+/// The commas of the only column there is are not separators, and those of a list under a title are.
+#[test]
+fn commas_of_a_single_column() {
+    use crate::csv::detect;
+    let asks = |t: &str| {
+        let (o, doubt) = detect(t.as_bytes());
+        (o.sep, doubt)
+    };
+    assert_eq!(asks("price\n1,5\n2\n-1.250,75 €\n"), (b';', false));
+    assert_eq!(asks("note\nYes, of course\nNo\nWell, yes, no\n"), (b';', false));
+    assert_eq!(asks("report\n\na, b\nc, d\n"), (b',', true));
+    assert_eq!(asks("report\na,b\nc,d\n"), (b',', true));
+    assert_eq!(asks("note\n\"x\",1\n"), (b',', true));
+}
+/// Read with the dialog and saved as a CSV, it goes on as it was.
+#[test]
+fn an_imported_one_goes_on_as_it_was() {
+    use crate::csv::{detect, import, ColumnKind, Encoding};
+    let changed = |b: &[u8], o: &crate::csv::Options| {
+        let (mut l, mut e) = import(b, o, "a").unwrap();
+        assert!(e.undo(&mut l, false).is_none());
+        e.write(&mut l, 0, vec![(2, 0, "zoe".into())]).unwrap();
+        e.goes_on_as_csv(o.sep == b'\t').then(|| e.csv_bytes(&l).unwrap())
+    };
+    let t = "report\nann,\"1\"\nbob,2.50";
+    let (o, doubt) = detect(t.as_bytes());
+    assert!(doubt);
+    assert_eq!(changed(t.as_bytes(), &o).unwrap(), t.replace("bob", "zoe").as_bytes());
+    let marked = [b"\xef\xbb\xbf", t.replace('\n', "\r\n").as_bytes()].concat();
+    let out = changed(&marked, &detect(&marked).0).unwrap();
+    assert_eq!(out, [b"\xef\xbb\xbf", t.replace("bob", "zoe").replace('\n', "\r\n").as_bytes()].concat());
+    // In the encoding that was chosen, if it is read back the same.
+    let old = b"a\xf1o;1\nx;2\nbob;3\n";
+    let o = crate::csv::Options { code: Encoding::Iso885915, ..detect(old).0 };
+    assert_eq!(changed(old, &o).unwrap(), b"a\xf1o;1\nx;2\nzoe;3\n");
+    // With lines or columns left out, it is another file.
+    assert!(changed(t.as_bytes(), &crate::csv::Options { from: 1, ..o.clone() }).is_none());
+    assert!(changed(t.as_bytes(), &crate::csv::Options { kinds: vec![ColumnKind::Standard, ColumnKind::Hide], ..o.clone() }).is_none());
+    assert!(changed(t.as_bytes(), &crate::csv::Options { cuts: Some(vec![2]), ..o }).is_none());
 }
