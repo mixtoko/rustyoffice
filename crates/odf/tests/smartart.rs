@@ -113,6 +113,66 @@ fn in_a_sheet_and_so_a_group() {
     }
 }
 
+/// The text of a shape in a sheet goes to OpenDocument with all its look, and comes back the same.
+#[test]
+fn the_letters_of_a_shape_in_a_sheet() {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let color = |c: &str| format!("<a:solidFill><a:srgbClr val=\"{c}\"/></a:solidFill>");
+    let plain = format!("{}<a:latin typeface=\"Lato\"/>", color("000000"));
+    let line = |props: &str, runs: &str| format!("<a:p><a:pPr{props}</a:pPr>{runs}</a:p>");
+    let bullet = " marL=\"228600\" indent=\"-114300\" algn=\"l\"><a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc><a:buClr><a:srgbClr val=\"C00000\"/></a:buClr><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>";
+    let texts = [
+        line(" marL=\"127000\" marR=\"254000\" indent=\"63500\" algn=\"just\"><a:lnSpc><a:spcPts val=\"2000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"600\"/></a:spcBef><a:spcAft><a:spcPts val=\"300\"/></a:spcAft>",
+            &format!("<a:r><a:rPr sz=\"1800\" b=\"1\" u=\"wavy\" cap=\"small\">{}<a:highlight><a:srgbClr val=\"FFFF00\"/></a:highlight><a:uFill>{}</a:uFill><a:latin typeface=\"Lato\"/></a:rPr><a:t>One </a:t></a:r><a:r><a:rPr sz=\"900\" i=\"1\" strike=\"dblStrike\" spc=\"200\" baseline=\"30000\">{plain}</a:rPr><a:t>two</a:t></a:r><a:br><a:rPr sz=\"4000\">{plain}</a:rPr></a:br><a:r><a:rPr sz=\"900\" u=\"words\" strike=\"sngStrike\" cap=\"all\">{plain}</a:rPr><a:t>three</a:t></a:r>", color("00B050"), color("0070C0"))),
+        format!("<a:p><a:pPr algn=\"r\"></a:pPr><a:endParaRPr sz=\"3000\">{plain}</a:endParaRPr></a:p>"),
+        line(bullet, &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>first</a:t></a:r>")),
+        line(bullet, &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>second</a:t></a:r>")),
+        line(" marL=\"228600\" indent=\"-228600\" algn=\"ctr\"><a:buAutoNum type=\"alphaLcParenR\" startAt=\"3\"/>", &format!("<a:r><a:rPr sz=\"1100\">{plain}</a:rPr><a:t>third</a:t></a:r>")),
+    ]
+    .concat();
+    let shape = |frame: &str, body: &str| format!("<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"2540000\" cy=\"1270000\"/><xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"3\" name=\"s\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm{frame}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></a:xfrm><a:prstGeom prst=\"rect\"/></xdr:spPr><xdr:txBody>{body}<a:lstStyle/>{texts}</xdr:txBody></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>");
+    let sides = "lIns=\"0\" tIns=\"127000\" rIns=\"254000\" bIns=\"12700\"";
+    let bodies = [
+        ("", format!("<a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" vert=\"vert270\" wrap=\"none\" {sides} anchor=\"b\"/>")),
+        (" rot=\"1800000\"", format!("<a:bodyPr wrap=\"square\" {sides} anchor=\"ctr\" upright=\"1\"/>")),
+        ("", format!("<a:bodyPr rot=\"2700000\" vert=\"vert\" wrap=\"square\" {sides} anchor=\"t\"><a:spAutoFit/></a:bodyPr>")),
+    ];
+    let drawing = format!("<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" {NS}>{}</xdr:wsDr>", bodies.iter().map(|(f, b)| shape(f, b)).collect::<String>());
+    let b = package(
+        "xl/workbook.xml",
+        &[
+            ("xl/workbook.xml", format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets></workbook>")),
+            ("xl/_rels/workbook.xml.rels", rels(&[("h", "worksheet", "worksheets/sheet1.xml")])),
+            ("xl/worksheets/sheet1.xml", format!("<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\"><sheetData/><drawing r:id=\"d\"/></worksheet>")),
+            ("xl/worksheets/_rels/sheet1.xml.rels", rels(&[("d", "drawing", "../drawings/drawing1.xml")])),
+            ("xl/drawings/drawing1.xml", drawing),
+        ],
+        false,
+    );
+    let texts_of = |b: Vec<u8>| -> Vec<ooxml::xml::Node> {
+        let l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        l.sheets[0].objects.iter().map(|o| if let spreadsheet::Content::Shape(s) = &o.content { s.written.as_ref().unwrap().body.clone() } else { panic!("{o:?}") }).collect()
+    };
+    fn same(a: &ooxml::xml::Node, b: &ooxml::xml::Node, at: &str) {
+        let at = format!("{at}/{}", a.name);
+        let attrs = |n: &ooxml::xml::Node| {
+            // Lengths are written in centimetres, rounded.
+            let near = |k: &str, v: &str| v.parse::<f64>().ok().filter(|_| k.ends_with("Ins") || k.starts_with("mar") || k == "indent").map_or(v.to_string(), |v| (v / 500.).round().to_string());
+            let mut v: Vec<(String, String)> = n.attributes().into_iter().map(|x| (x.0.to_string(), near(x.0.as_ref(), x.1.as_ref()))).filter(|x| !x.0.contains("xmlns")).collect();
+            v.sort();
+            v
+        };
+        assert_eq!((attrs(a), &a.text), (attrs(b), &b.text), "{at}");
+        assert_eq!(a.children.iter().map(|c| c.name.to_string()).collect::<Vec<_>>(), b.children.iter().map(|c| c.name.to_string()).collect::<Vec<_>>(), "{at}");
+        a.children.iter().zip(&b.children).for_each(|(a, b)| same(a, b, &at));
+    }
+    let ods = odf::sheets::from_xlsx(&b).unwrap().bytes;
+    let back = odf::sheets::to_xlsx(&ods).unwrap().bytes;
+    let (was, is) = (texts_of(b), texts_of(back));
+    assert_eq!((was.len(), is.len()), (3, 3));
+    was.iter().zip(&is).for_each(|(a, b)| same(a, b, ""));
+}
+
 fn deck(frames: usize, more: &[(&str, String)], data: (String, String)) -> Vec<u8> {
     let frame = format!("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"4\" name=\"Art\"/></p:nvGraphicFramePr><p:xfrm><a:off x=\"1270000\" y=\"1270000\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></p:xfrm>{FRAME}</p:graphicFrame>");
     let slide = format!("<p:sld xmlns:p=\"p\" {NS}><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>{}</p:spTree></p:cSld></p:sld>", frame.repeat(frames));

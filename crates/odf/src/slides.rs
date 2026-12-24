@@ -3,7 +3,7 @@
 //! Each format is read into a common model (`model`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
-mod auto_color;
+pub(crate) mod auto_color;
 mod connectors;
 mod comments;
 mod charts;

@@ -1762,7 +1762,7 @@ pub(super) fn is_bold(w: &str) -> bool {
     w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)
 }
 /// How far letters are raised (`style:text-position`), in per cent.
-pub(super) fn rise(s: &str) -> i32 {
+pub(crate) fn rise(s: &str) -> i32 {
     match s.split_whitespace().next().unwrap_or("0") {
         "super" => 33,
         "sub" => -33,

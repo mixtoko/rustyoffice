@@ -2689,6 +2689,15 @@ impl Ods {
             if family == "font" {
                 return self.fonts.get(name).cloned();
             }
+            if family == "list" {
+                // `element` is the level. With no attribute, what kind it is.
+                let level = self.data.get(name).filter(|n| n.is("list-style"))?.children.iter().find(|l| l.attr("level") == Some(element))?;
+                if k.is_empty() {
+                    return Some(level.name.to_string());
+                }
+                let inside = |n: &Node| n.attr(k).map(String::from);
+                return inside(level).or_else(|| level.children.iter().find_map(|c| inside(c).or_else(|| c.children.iter().find_map(inside))));
+            }
             let mut n = self.style(family, name);
             if element.is_empty() {
                 return n?.attr("parent-style-name").filter(|p| self.common.contains_key(&format!("{family}/{p}"))).map(String::from);
