@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   them, and saving says so: other programs open the cells as they are now.
 
 ### Fixed
+- **RustyCalc: `OFFSET`, `INDIRECT` and names made with them read a circular cell without a result as a text with its formula.** They have no
+  result either, as with any other reference; and, after renaming a sheet, such a workbook could not be saved.
 - **RustyCalc: the errors of newer versions of Excel (`#PYTHON!`, `#BUSY!`, `#CONNECT!`...) keep their name** when they are typed over, saved
   or taken to ODS, where they became a broken formula.
 - RustyWriter: an ODT whose first page is of a style that leads to another keeps both when saving, each with its margins.

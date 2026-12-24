@@ -574,6 +574,20 @@ impl Default for Sheet {
 }
 
 impl Sheet {
+    /// Whether some formula of those cells shows itself, as it has no result. `steps` counts what it takes.
+    pub(crate) fn lacks_result(&self, g: &Range, steps: &std::cell::Cell<u64>) -> bool {
+        let mut from = (g.f0, g.c0);
+        while let Some(&(f, c)) = self.no_value.range(from..).next().filter(|p| p.0 <= g.f1) {
+            steps.set(steps.get() + 1);
+            // The next one of the same rows: to the side there may be many.
+            from = match c {
+                _ if c < g.c0 => (f, g.c0),
+                _ if c > g.c1 => (f + 1, g.c0),
+                _ => return true,
+            };
+        }
+        false
+    }
     pub fn row(&self, f: u32) -> &[Cell] {
         self.row_index(f).map_or(&[], |i| self.row_range(i))
     }

@@ -64,6 +64,8 @@ pub struct Ctx<'a> {
     pub base: (u32, u32),
     pub count: Count,
     pub(crate) pending_items: Option<&'a crate::recalc::Maps>,
+    /// Those that are known not to have a result, with all that their arrays fill.
+    pub(crate) without_result: Option<&'a crate::recalc::Maps>,
     /// LET names in scope.
     vars: RefCell<Vec<(String, more::Bound<'a>)>>,
     /// Array formula: ranges inside operations are computed element by element.
@@ -338,7 +340,7 @@ const MAX: u64 = 2_000_000;
 
 impl<'a> Ctx<'a> {
     pub fn new(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None }
+        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, without_result: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None }
     }
     fn locate(&self, r: &Corner) -> Option<(u32, u32)> {
         let m = |x: u32, fixed: bool, a: u32, b: u32, max: u32| {
@@ -415,28 +417,41 @@ impl<'a> Ctx<'a> {
                     return Some(Err(REF));
                 }
                 // Of a table, or of another name: `abs` counts how deep they go.
-                (matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten()
+                let r = (matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten();
+                if da_ref(&e) {
+                    self.arrived(&r);
+                }
+                r
             }
             Expr::F(n, a) if n == "IF" || n == "CHOOSE" => self.depth(|| self.branch_range(n, a)).flatten(),
             Expr::F(n, a) if da_ref(e) => {
                 let r = self.depth(|| self.f_ref(n, a)).unwrap_or(Some(Err(VALUE)));
-                // Where DESREF leads is only known now: it may not be computed yet.
-                if let (Some(Ok((h, g))), Some(p)) = (&r, self.pending_items) {
-                    let i = self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, *h));
-                    if let Some((i, (f, c))) = i.and_then(|i| Some((i, p.any_found(i, g)?))) {
-                        self.count.is_missing.set(Some((i, f, c)));
-                        self.doubt();
-                    }
-                }
+                self.arrived(&r);
                 r
             }
             _ => None,
         }
     }
+    /// Where DESREF leads is only known now: it may not be computed yet, or have no result. As with any
+    /// other reference, then this one has none either: such a cell keeps the letters of its formula.
+    fn arrived(&self, r: &Option<Result<(&'a Sheet, Range), u8>>) {
+        let Some(Ok((h, g))) = r else { return };
+        let of = |m: Option<&crate::recalc::Maps>| {
+            let m = m?;
+            let i = self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, *h))?;
+            m.any_found(i, g).map(|(f, c)| (i, f, c))
+        };
+        if let Some(p) = of(self.pending_items) {
+            self.count.is_missing.set(Some(p));
+            self.doubt();
+        } else if of(self.without_result).is_some() || h.lacks_result(g, &self.count.cells) {
+            self.doubt();
+        }
+    }
     /// For defined names: their references do not shift.
     fn abs(&self) -> Ctx<'a> {
         let mut c = Ctx::new(self.workbook, self.sheet, self.cell, self.cell);
-        c.pending_items = self.pending_items;
+        (c.pending_items, c.without_result) = (self.pending_items, self.without_result);
         c.count.depth.set(self.count.depth.get() + 1);
         c
     }
