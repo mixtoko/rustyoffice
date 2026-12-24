@@ -15,6 +15,7 @@ pub struct CellText {
     pub margin: [f32; 4],
     pub turn: i8,
     pub fill: Option<u32>,
+    pub borders: crate::Borders,
 }
 
 impl Editor {
@@ -25,7 +26,7 @@ impl Editor {
                 let Block::Table(t) = b else { return None };
                 t.rows.iter().flat_map(|f| &f.cells).find_map(|c| {
                     let own = c.blocks.iter().any(|b| matches!(b, Block::Paragraph(x) if x.id == p));
-                    if own { Some(CellText { margin: c.margin, turn: c.turn, fill: c.background }) } else { search(&c.blocks, p) }
+                    if own { Some(CellText { margin: c.margin, turn: c.turn, fill: c.background, borders: c.borders }) } else { search(&c.blocks, p) }
                 })
             })
         }
