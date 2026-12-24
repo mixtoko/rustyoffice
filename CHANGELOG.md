@@ -21,7 +21,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
 - RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
 - RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
-- RustyCalc: a turned shape is chosen where it is seen, and not where it would be without turning.
 - **ODP and ODG: the outline of a shape became thinner when it was saved with only its colour, its transparency or its corners changed**, and the round and
   bevelled corners were lost. It keeps the width that its style gives it.
 - **ODP and ODG: a shape without text keeps the margins, place, direction, columns and wrapping chosen for its text**, which were lost when saving.
