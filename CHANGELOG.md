@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: more of the tracked changes stay in ODT and RTF.** In ODT, a row that somebody else inserted in a table that is then deleted, and the list
+  that a paragraph was in. In both, tables of contents and indexes that are inserted. In RTF, links, index entries and form fields, which stayed
+  empty in the text after rejecting them.
+- RustyWriter: with the changes tracked, the text of a shape changed in its dialog can be rejected, as an equation that somebody else had inserted and
+  is changed. What is not recorded of pages, columns, sections, headers, watermarks and the numbers of the notes is said when it is done.
+- RustyWriter: accepting or rejecting thousands of changes at once, or one that has thousands of pieces, takes a moment, as splitting very long tables with the changes
+  tracked: it could take many seconds.
 - **RustyWriter: several pictures chosen and cut came back as only one when pasted.** What is cut or copied, one thing or many, comes back as it was:
   pictures, text boxes, shapes, groups, charts and embedded objects keep their size, place, wrapping, name, description, link, crop, turn and effects,
   in the same document, in another one and in another window.

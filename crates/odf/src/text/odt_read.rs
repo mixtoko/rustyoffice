@@ -216,7 +216,7 @@ struct Reader<'a> {
     changes: HashMap<String, &'a E>,
     /// The tracked change of format that is open, and that of the paragraph being read.
     formatted: Option<(String, Box<FormatChange>)>,
-    before: Option<Box<ParagraphChange>>,
+    before: Option<(Box<ParagraphChange>, Option<Option<ListRef>>)>,
     /// Tables with text around them found in the paragraph being read.
     floating: Vec<Table>,
     /// The columns of the last section with them are filled one by one.
@@ -1328,6 +1328,13 @@ impl<'a> Reader<'a> {
                 if matches!(x.kind, IndexKind::Other(_)) {
                     self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 }
+                if let Some(m) = super::deletions::of_index(&x) {
+                    for b in x.title.iter_mut().chain(&mut x.blocks) {
+                        if let Block::P(p) = b {
+                            p.mark.get_or_insert_with(|| Box::new(m.clone()));
+                        }
+                    }
+                }
                 vec![Block::Index(x)]
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
@@ -1401,7 +1408,8 @@ impl<'a> Reader<'a> {
         let inst = match inst.filter(|x| x.0 == idx) {
             Some((_, i)) => i,
             None => {
-                let i = if let Some(i) = e.attr("text:continue-list").and_then(|id| self.list_ids.get(id)) {
+                let named = |a: &str| e.attr(a).and_then(|id| self.list_ids.get(id));
+                let i = if let Some(i) = named("text:continue-list").or_else(|| named("xml:id")) {
                     let i = *i;
                     self.last.insert(idx, i);
                     i
@@ -1476,7 +1484,21 @@ impl<'a> Reader<'a> {
         let (author, date) = who(d);
         if let Some(n) = d.attr("ro:paragraph-style") {
             let (style, pp, _, _) = self.para_style(Some(n));
-            self.before = Some(Box::new(ParagraphChange { author, date, style, pp }));
+            // Without anything said of a list, it was in the one where it is.
+            let list = d.attr("ro:list").map(|id| {
+                let list = self.list_idx(d.attr("ro:list-style").filter(|_| !id.is_empty())?)?;
+                let instance = match self.list_ids.get(id) {
+                    Some(i) => *i,
+                    None => {
+                        let i = self.instance(list, false);
+                        self.list_ids.insert(id.to_string(), i);
+                        i
+                    }
+                };
+                let level = d.attr("ro:list-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10) - 1;
+                Some(ListRef { list, instance, level, restart: None, unnumbered: false })
+            });
+            self.before = Some((Box::new(ParagraphChange { author, date, style, pp, list: None }), list));
             return;
         }
         // One inside another cannot be told apart in Word.
@@ -1519,9 +1541,12 @@ impl<'a> Reader<'a> {
         super::changes::free_floating(&mut ins, !open.is_empty());
         self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
-        let mut before = std::mem::replace(&mut self.before, was);
+        let mut before = std::mem::replace(&mut self.before, was).map(|(mut b, was)| {
+            b.list = was.unwrap_or_else(|| list.clone().map(|l| ListRef { restart: None, ..l }));
+            b
+        });
         if let (Some(b), Some(i)) = (&mut before, &self.indents) {
-            let pad = i.paragraph(&self.doc, &mut b.pp, b.style.as_deref(), list.as_ref());
+            let pad = i.paragraph(&self.doc, &mut b.pp, b.style.as_deref(), b.list.as_ref());
             if !self.absolute_tabs {
                 move_tabs(&mut b.pp, pad);
             }

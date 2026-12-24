@@ -652,13 +652,15 @@ pub struct FormatChange {
     pub date: String,
     pub before: Option<(Option<String>, PropC)>,
 }
-/// The same of a paragraph, which was in the same list.
+/// The same of a paragraph.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphChange {
     pub author: String,
     pub date: String,
     pub style: Option<String>,
     pub pp: PropP,
+    /// The list it was in.
+    pub list: Option<ListRef>,
 }
 
 /// The style of a paragraph, what was set by hand and its list.

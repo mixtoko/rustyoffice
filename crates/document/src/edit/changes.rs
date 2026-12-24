@@ -31,7 +31,7 @@ pub fn now() -> String {
 }
 
 /// What a change holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Blank {
     /// Inserted, deleted or moved text: the element that wraps it.
     Wrapper(u32),
@@ -114,6 +114,10 @@ impl Editor {
         let id = self.annotation_id();
         let author = self.author.clone();
         self.e(kind, &[("id", &id), ("author", &author), ("date", &now())])
+    }
+    /// What cannot be rejected later is said.
+    pub(super) fn not_recorded(&mut self) {
+        self.unrecorded |= self.doc.track_changes;
     }
     pub(super) fn is_own(&self, e: &Elem) -> bool {
         e.attr("author").as_deref() == Some(self.author.as_str())
@@ -1013,11 +1017,14 @@ impl Editor {
         if let Blank::Row(r) = b {
             let t = self.root(r);
             let c = t.path(r).ok_or("no se encuentra la fila")?;
-            let (Some(k), Some(mut table)) = (c.last().copied(), t.at_path(&c[..c.len() - 1]).cloned()) else { return Err("no se encuentra la fila".into()) };
-            // Only this row of the table.
-            let row = table.children.remove(k);
-            let was = row.clone();
-            let others = std::mem::replace(&mut table.children, vec![row]);
+            let (Some(k), Some(whole)) = (c.last().copied(), t.at_path(&c[..c.len() - 1])) else { return Err("no se encuentra la fila".into()) };
+            // Only this row of the table: with thousands of them, not a copy of all for each one.
+            let was = whole.children[k].clone();
+            let mut table = whole.childless();
+            table.children.push(was.clone());
+            let is_row = |h: &&Child| matches!(h, Child::E(x) if x.is("tr"));
+            let next = whole.children[k + 1..].iter().find(is_row).filter(|_| matches!(&was, Child::E(x) if resolve::begins_merge(x))).cloned();
+            let alone = next.is_none() && !whole.children[k + 1..].iter().chain(whole.children[..k].iter().rev()).any(|h| is_row(&h));
             if let Some(Child::E(r)) = table.children.first_mut() {
                 // One that somebody inserted and is deleted is still inserted without that.
                 let del = r.child("trPr").is_some_and(|q| q.elems().any(|m| is_rev(m) && deletes(m)));
@@ -1030,15 +1037,14 @@ impl Editor {
                 }
             }
             if let (true, Child::E(was)) = (table.children.is_empty(), was) {
-                let next = others.iter().skip(k).find(|h| matches!(h, Child::E(x) if x.is("tr"))).cloned();
-                if let Some(mut next) = next.filter(|_| resolve::begins_merge(&was)) {
+                if let Some(mut next) = next {
                     resolve::hand_over(&was, std::iter::once(&mut next));
                     if let Child::E(r) = next {
                         self.change_elem(r.id, Some(r));
                     }
                 }
             }
-            if table.children.is_empty() && !others.iter().any(|h| matches!(h, Child::E(x) if x.is("tr"))) {
+            if table.children.is_empty() && alone {
                 self.change_elem(table.id, None);
             } else {
                 self.subst(table.id, k, 1, table.children);
@@ -1049,10 +1055,11 @@ impl Editor {
             return self.resolve_in_table(b, accept);
         }
         let at = self.place(p)?;
-        self.resolve_at(at, b, accept)
+        self.resolve_at(at, &[b], accept)
     }
-    /// A change that is not a row, in a paragraph taken from its place.
-    pub(super) fn resolve_at(&mut self, (pp, i, mut e): (u32, usize, Elem), b: Blank, accept: bool) -> R<()> {
+    /// A change that is not a row, in a paragraph taken from its place; or several of its text and format.
+    pub(super) fn resolve_at(&mut self, (pp, i, mut e): (u32, usize, Elem), these: &[Blank], accept: bool) -> R<()> {
+        let Some(&b) = these.first() else { return Ok(()) };
         // What is on text that goes, goes with it; and what marks the text of a comment, with its sign.
         let signs = |e: &Elem| {
             let mut v = HashSet::new();
@@ -1064,18 +1071,22 @@ impl Editor {
         let swaps = controls::swaps(&e);
         let full = controls::full(&e);
         let merges = match b {
-            Blank::Wrapper(id) => {
-                resolve_wrapper(&mut e, id, accept);
-                false
-            }
-            Blank::Format(id) => {
-                if let Some(r) = e.find_mut(id) {
-                    resolve_format(r, "rPr", accept);
+            Blank::Wrapper(_) | Blank::Format(_) | Blank::Paragraph => {
+                let (mut wrappers, mut formats) = (HashSet::new(), HashSet::new());
+                for b in these {
+                    match b {
+                        Blank::Wrapper(id) => drop(wrappers.insert(*id)),
+                        Blank::Format(id) => drop(formats.insert(*id)),
+                        Blank::Paragraph => resolve_format(&mut e, "pPr", accept),
+                        _ => {}
+                    }
                 }
-                false
-            }
-            Blank::Paragraph => {
-                resolve_format(&mut e, "pPr", accept);
+                if !formats.is_empty() {
+                    e.walk_mut(&mut |r| if formats.contains(&r.id) { resolve_format(r, "rPr", accept) });
+                }
+                if !wrappers.is_empty() {
+                    resolve_wrappers(&mut e, &wrappers, accept);
+                }
                 false
             }
             Blank::Row(_) | Blank::Column(_) | Blank::Table(_) => false,
@@ -1103,18 +1114,14 @@ impl Editor {
             x.walk(&mut |x| if is_rev(x) { left.push((x.id, resolve::is_empty(x))) });
         }
         if left.iter().all(|x| x.1) {
-            left.iter().rev().for_each(|x| resolve_wrapper(&mut e, x.0, accept));
+            resolve_wrappers(&mut e, &left.iter().map(|x| x.0).collect(), accept);
         }
         // A control of which nothing is left goes, as when all of it is resolved at once.
-        for id in full {
-            if e.find(id).is_some_and(|x| !controls::is_full(x)) {
-                remove(&mut e, id);
-            }
+        if !full.is_empty() {
+            controls::drop_emptied(&mut e, &full);
         }
-        for (id, s) in &swaps {
-            if let Some(x) = e.find_mut(*id) {
-                controls::settle(x, s);
-            }
+        if !swaps.is_empty() {
+            e.walk_mut(&mut |x| if let Some(s) = swaps.get(&x.id) { controls::settle(x, s) });
         }
         let mut gone: HashSet<_> = had.difference(&signs(&e)).cloned().collect();
         if accept {
@@ -1216,26 +1223,29 @@ fn take_mark(a: &mut Elem, b: &Elem) {
     }
 }
 /// Removes the wrapper of a change, keeping or removing what it holds.
-fn resolve_wrapper(p: &mut Elem, id: u32, accept: bool) {
-    let Some(c) = p.path(id) else { return };
-    let Some((k, rest)) = c.split_last() else { return };
-    let Some(x) = p.at_path_mut(rest) else { return };
-    let Some(Child::E(w)) = x.children.get_mut(*k) else { return };
-    let remaining = accept != deletes(w);
-    if remaining {
-        let mut v = std::mem::take(&mut w.children);
-        if deletes(w) {
-            v.iter_mut().for_each(|h| if let Child::E(e) = h { undelete(e) });
-        }
-        x.children.splice(*k..*k + 1, v);
-    } else {
-        x.children.remove(*k);
+fn resolve_wrappers(e: &mut Elem, these: &HashSet<u32>, accept: bool) {
+    let mut out = Vec::with_capacity(e.children.len());
+    for h in std::mem::take(&mut e.children) {
+        let Child::E(mut w) = h else {
+            out.push(h);
+            continue;
+        };
+        let had = !w.children.is_empty();
+        resolve_wrappers(&mut w, these, accept);
         // What was all deleted inside of what somebody inserted leaves nothing of it.
-        if is_rev(x) && x.children.is_empty() {
-            let id = x.id;
-            resolve_wrapper(p, id, true);
+        if had && w.children.is_empty() && is_rev(&w) {
+            continue;
+        }
+        if !these.contains(&w.id) {
+            out.push(Child::E(w));
+        } else if accept != deletes(&w) {
+            if deletes(&w) {
+                w.children.iter_mut().for_each(|h| if let Child::E(e) = h { undelete(e) });
+            }
+            out.append(&mut w.children);
         }
     }
+    e.children = out;
 }
 /// Keeps the new format, or goes back to the one before the change.
 fn resolve_format(e: &mut Elem, pr: &str, accept: bool) {

@@ -266,6 +266,7 @@ impl Editor {
         self.step(sel, false, |e| {
             for p in v {
                 let (pp, i, mut x) = e.place(p)?;
+                let old = x.child("pPr").cloned();
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(q));
@@ -278,6 +279,12 @@ impl Editor {
                 q.remove("suppressAutoHyphens");
                 if let Some(s) = s {
                     insert(q, s, PPR_ORDER);
+                }
+                if e.doc.track_changes && !e.is_new(&x) {
+                    let old = old.unwrap_or_else(|| e.e("pPr", &[]));
+                    if let Some(q) = x.child_mut("pPr") {
+                        e.note_format(q, old);
+                    }
                 }
                 e.set_paragraph(pp, i, x);
             }
@@ -317,6 +324,7 @@ impl Editor {
         self.step(sel, false, |e| {
             for p in v {
                 let (pp, i, mut x) = e.place(p)?;
+                let old = x.child("pPr").cloned();
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
                     x.children.insert(0, Child::E(q));
@@ -326,6 +334,12 @@ impl Editor {
                 q.remove("suppressLineNumbers");
                 if let Some(s) = s {
                     insert(q, s, PPR_ORDER);
+                }
+                if e.doc.track_changes && !e.is_new(&x) {
+                    let old = old.unwrap_or_else(|| e.e("pPr", &[]));
+                    if let Some(q) = x.child_mut("pPr") {
+                        e.note_format(q, old);
+                    }
                 }
                 e.set_paragraph(pp, i, x);
             }

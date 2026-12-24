@@ -777,6 +777,10 @@ impl Editor {
                     s.push_str(&x.text());
                 }
             });
+            // One that is struck out whole is no longer a line of it.
+            if s.is_empty() && crate::compare::resolve::mark_change(p).is_some_and(crate::compare::resolve::deletes) {
+                continue;
+            }
             v.push(s);
         }
         Some(v.join("\n"))
@@ -785,7 +789,12 @@ impl Editor {
     pub fn set_shape_text(&mut self, sel: Selection, id: u32, text: &str) -> R<Selection> {
         let t: String = text.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
         let id = self.text_owner(id);
-        self.with_drawing(sel, id, |e, d| {
+        if self.doc.track_changes && self.shape_text(id).as_ref() == Some(&t) {
+            return Ok(sel);
+        }
+        let mut recorded = false;
+        let said = self.unrecorded;
+        let r = self.with_drawing(sel, id, |e, d| {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas llevan texto")?;
             if f.child("txbx").is_none() {
                 let pre = f.prefix().to_string();
@@ -796,7 +805,12 @@ impl Editor {
             let c = f.child_mut("txbx").and_then(|x| x.child_mut("txbxContent")).ok_or("forma no válida")?;
             let ppr = c.elems().find(|x| x.is("p")).and_then(|p| p.child("pPr")).cloned();
             let rpr = c.elems().find(|x| x.is("p")).and_then(|p| p.elems().find(|r| r.is("r"))).and_then(|r| r.child("rPr")).cloned();
-            c.children.retain(|h| !matches!(h, Child::E(y) if y.is("p")));
+            // With what is not on the page, there is nothing to strike out.
+            recorded = e.doc.track_changes && c.elems().all(|x| x.is("p") && e.order.contains_key(&x.id));
+            if !recorded {
+                c.children.retain(|h| !matches!(h, Child::E(y) if y.is("p")));
+            }
+            let mut new = vec![];
             for l in t.split('\n') {
                 let mut p = e.e("p", &[]);
                 if let Some(x) = &ppr {
@@ -813,9 +827,18 @@ impl Editor {
                     r.children.push(Child::E(w));
                     p.children.push(Child::E(r));
                 }
-                c.children.push(Child::E(p));
+                new.push(Child::E(p));
+            }
+            if recorded {
+                e.put_in_cell(c, new);
+            } else {
+                c.children.append(&mut new);
             }
             Ok(())
-        })
+        });
+        if recorded && r.is_ok() {
+            self.unrecorded = said;
+        }
+        r
     }
 }

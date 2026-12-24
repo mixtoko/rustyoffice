@@ -130,11 +130,15 @@ impl Reader<'_> {
             self.state.dest = Dest::Name;
             self.state.opened = Opened::Name(n);
             self.name.clear();
+            self.name_changed = None;
         }
     }
     pub(super) fn name_char(&mut self, c: char) {
         if self.name.len() < MAX_NAME {
             self.name.push(c);
+            if self.state.chars.change != 0 {
+                self.name_changed = Some(self.state.chars);
+            }
         }
     }
     /// Something between the runs of the paragraph.
@@ -454,6 +458,9 @@ impl Reader<'_> {
             Name::IndexEntry => {
                 if !t.is_empty() {
                     self.state.dest = Dest::Text;
+                    if let Some(c) = self.name_changed.take() {
+                        self.as_changed(c);
+                    }
                     let mut x = String::from("<w:instrText xml:space=\"preserve\"> XE \"");
                     xml_escape(&mut x, &t.replace('"', ""));
                     self.element("<w:fldChar w:fldCharType=\"begin\"/>");

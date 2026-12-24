@@ -2,7 +2,8 @@
 //! that the box is ticked) is not tracked, and goes back with the value.
 use super::resolve::{deletes, is_wrapper};
 use crate::edit::forms::{glyph, on, SDT_ORDER};
-use ooxml::tree::{insert, Elem};
+use ooxml::tree::{insert, Child, Elem};
+use std::collections::{HashMap, HashSet};
 
 /// The style that Word gives to the hints.
 pub(crate) const HINT_STYLE: &str = "PlaceholderText";
@@ -119,8 +120,8 @@ pub(crate) fn settle(e: &mut Elem, s: &Swap) {
     }
 }
 /// The controls of a paragraph that have something of this, and what.
-pub(crate) fn swaps(e: &Elem) -> Vec<(u32, Swap)> {
-    let mut v = vec![];
+pub(crate) fn swaps(e: &Elem) -> HashMap<u32, Swap> {
+    let mut v = HashMap::new();
     e.walk(&mut |x| v.extend(swap(x).map(|s| (x.id, s))));
     v
 }
@@ -132,8 +133,13 @@ pub(crate) fn is_full(e: &Elem) -> bool {
     })
 }
 /// The controls of a paragraph with text in them.
-pub(crate) fn full(e: &Elem) -> Vec<u32> {
-    let mut v = vec![];
-    e.walk(&mut |x| if x.is("sdt") && is_full(x) { v.push(x.id) });
+pub(crate) fn full(e: &Elem) -> HashSet<u32> {
+    let mut v = HashSet::new();
+    e.walk(&mut |x| if x.is("sdt") && is_full(x) { v.insert(x.id); });
     v
+}
+/// Takes out of a paragraph those of these with no text left.
+pub(crate) fn drop_emptied(e: &mut Elem, had: &HashSet<u32>) {
+    e.children.retain(|h| !matches!(h, Child::E(x) if had.contains(&x.id) && !is_full(x)));
+    e.elems_mut().for_each(|x| drop_emptied(x, had));
 }
