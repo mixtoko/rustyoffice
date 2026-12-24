@@ -98,6 +98,10 @@ pub(super) struct EditState {
     every: std::cell::Cell<Option<(u64, Selection, Every)>>,
     /// Page of the cursor, to start looking there for the text that has it now.
     near: usize,
+    /// For which paragraph, object chosen and version it was last looked at whether a shape is seen straight.
+    looked: (u32, u32, u64),
+    /// The shape has turned under the mouse since it was pressed.
+    slipped: bool,
 }
 
 /// Distance from the start of the text to a byte.
@@ -181,7 +185,7 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0 }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false }));
         if self.sel.is_none() && at_start {
             // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
@@ -552,6 +556,69 @@ impl WordView {
         if self.sel.is_none() && self.finish_layout() {
             self.set_sel(s);
         }
+    }
+    /// The turned shape with the cursor is seen straight while it is written in, and goes back to its
+    /// turn when the cursor leaves, or if it is the one that is `chosen`, to move or turn it.
+    pub fn straighten(&mut self, f: &mut Fonts, chosen: Option<u32>) {
+        let p = self.sel.and_then(|s| self.pages.get(s.1.page_idx)?.texts.get(s.1.txt)).map_or(0, |t| t.source.p);
+        let Some(e) = &mut self.editing else { return };
+        let look = (p, chosen.unwrap_or(0), e.ed.version());
+        if e.looked == look {
+            return;
+        }
+        e.looked = look;
+        let old = e.ed.doc.straight;
+        let has = p != 0 && e.ed.is_turned(p) && !chosen.is_some_and(|o| e.ed.is_in(p, o));
+        if old == 0 && !has || has && old != 0 && e.ed.box_of(old) == e.ed.box_of(p) {
+            return;
+        }
+        // One at a time: only what has them is laid out again.
+        if old != 0 {
+            self.see_straight(f, 0);
+        }
+        if has {
+            self.see_straight(f, p);
+        }
+    }
+    /// As it is printed and exported, without a shape seen straight. The next time it is painted
+    /// it is so again.
+    pub fn as_printed(&mut self, f: &mut Fonts) {
+        if self.editing.as_ref().is_some_and(|e| e.ed.doc.straight != 0) {
+            self.see_straight(f, 0);
+            if let Some(e) = &mut self.editing {
+                e.looked = Default::default();
+            }
+        }
+    }
+    fn see_straight(&mut self, f: &mut Fonts, p: u32) {
+        let s = self.ends();
+        let more = self.more_texts();
+        let texts = |v: &[layout::Page]| v.iter().map(|g| g.texts.len()).collect::<Vec<_>>();
+        let (before, matches) = (texts(&self.pages), std::mem::take(&mut self.matches));
+        let Some(e) = &mut self.editing else { return };
+        e.ed.straighten(p);
+        e.slipped = true;
+        match s {
+            Ok(s) => self.redo(f, s),
+            Err(_) => {
+                let at = e.ed.start();
+                self.redo(f, (at, at));
+                self.sel = None;
+            }
+        }
+        // The same texts, in the same order.
+        if texts(&self.pages) == before {
+            self.matches = matches;
+        }
+        self.keep_ranges(more);
+    }
+    /// A second click is on what the first one was, though the shape has turned under the mouse.
+    pub(super) fn slipped(&mut self, times: u32) -> Option<Pos> {
+        let e = self.editing.as_mut()?;
+        if times < 2 {
+            e.slipped = false;
+        }
+        self.sel.filter(|_| e.slipped).map(|s| s.1)
     }
     pub fn write(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();

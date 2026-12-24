@@ -1,8 +1,47 @@
-//! Text of shapes: typing, deleting, splitting and formatting on top of the original XML.
-//! The work is done on a copy of the `txBody`, which is then put back in its place.
-use crate::Spacing;
-use ooxml::odf_lines::{stamp, tall, OdfLines};
-use ooxml::tree::{insert, Tree, Elem, Child};
+//! Text of the shapes of slides and sheets: typing, deleting, splitting and formatting on top of the
+//! original XML. The work is done on a copy of the `txBody`, which is then put back in its place.
+use crate::odf_lines::{stamp, tall, OdfLines};
+use crate::tree::{insert, Tree, Elem, Child};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Underline {
+    Simple,
+    Double,
+    Points,
+    Dashed,
+    Thick,
+    Wave,
+}
+impl Underline {
+    /// From the names DrawingML uses in slides; the ones without a match look like the closest.
+    pub fn from_drawing(s: &str) -> Option<Underline> {
+        Some(match s {
+            "none" => return None,
+            "dbl" | "wavyDbl" => Underline::Double,
+            "heavy" => Underline::Thick,
+            "dotted" | "dottedHeavy" => Underline::Points,
+            s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
+            s if s.starts_with("wavy") => Underline::Wave,
+            _ => Underline::Simple,
+        })
+    }
+    pub fn drawing_name(self) -> &'static str {
+        match self {
+            Underline::Simple => "sng",
+            Underline::Double => "dbl",
+            Underline::Points => "dotted",
+            Underline::Dashed => "dash",
+            Underline::Thick => "heavy",
+            Underline::Wave => "wavy",
+        }
+    }
+}
+/// A paragraph measurement: a part of the letter size (1 is a single line) or points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spacing {
+    Lines(f32),
+    Points(f32),
+}
 
 /// Position in the text of a shape: paragraph and byte of its logical text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -17,7 +56,7 @@ pub enum TextFormat {
     Underline(bool),
     Strike(bool),
     /// A kind of underline and its colour (`None`, that of the text).
-    UnderlineKind(Option<document::Underline>, Option<u32>),
+    UnderlineKind(Option<Underline>, Option<u32>),
     DoubleStrike,
     /// Takes away the format of its own; links stay.
     Clear,
@@ -64,7 +103,7 @@ pub enum ParaFormat {
 /// Bullet signs offered.
 pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '◆'];
 /// How the text goes at a tab stop: at its right, around it, at its left or by its decimal point.
-pub(crate) const STOP_KINDS: [&str; 4] = ["l", "ctr", "r", "dec"];
+pub const STOP_KINDS: [&str; 4] = ["l", "ctr", "r", "dec"];
 /// Most tab stops of a paragraph, as in PowerPoint.
 pub const MAX_STOPS: usize = 32;
 /// The other kinds of number of a file that are known here.
@@ -73,23 +112,19 @@ const MORE_NUMBERS: [&str; 7] = ["arabicPlain", "alphaLcPeriod", "alphaLcParenBo
 pub fn number_kind(s: &str) -> Option<&'static str> {
     NUMBERS.iter().map(|n| n.1).chain(MORE_NUMBERS).find(|k| *k == s)
 }
-/// The first three of a kind of number.
-pub fn number_sample(kind: &str) -> String {
-    [1, 2, 3].map(|n| crate::text::numeral(n, kind)).join(" ")
-}
 /// Kinds of number offered: an example and how the file names it.
 pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)", "arabicParenR"), ("(1) (2) (3)", "arabicParenBoth"), ("a) b) c)", "alphaLcParenR"), ("A. B. C.", "alphaUcPeriod"), ("i. ii. iii.", "romanLcPeriod"), ("I. II. III.", "romanUcPeriod")];
 
-pub(crate) const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
+pub const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
 const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
 /// Attributes and children of the run properties that are format.
-pub(crate) const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
-pub(crate) const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
+pub const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
+pub const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
 
 /// Length of a paragraph child in the logical text.
-pub(crate) fn child_len(e: &Elem) -> usize {
+pub fn child_len(e: &Elem) -> usize {
     match e.local() {
         "r" | "fld" => e.child("t").map_or(0, |t| t.text().len()),
         "br" => 1,
@@ -143,11 +178,11 @@ pub fn len(tx: &Elem, p: usize) -> usize {
     para(tx, p).map_or(0, |p| p.elems().map(child_len).sum())
 }
 /// The length of each paragraph.
-pub(crate) fn lengths(tx: &Elem) -> impl Iterator<Item = usize> + '_ {
+pub fn lengths(tx: &Elem) -> impl Iterator<Item = usize> + '_ {
     tx.elems().filter(|e| e.is("p")).map(|p| p.elems().map(child_len).sum())
 }
 /// DrawingML prefix inside the body.
-fn pre(tx: &Elem) -> String {
+pub fn pre(tx: &Elem) -> String {
     tx.elems().find(|e| e.is("p") || e.is("bodyPr")).map_or("a".into(), |e| e.prefix().to_string())
 }
 fn name(pre: &str, l: &str) -> String {
@@ -366,7 +401,7 @@ fn delete_in(ar: &mut Tree, p: &mut Elem, a: usize, b: usize, pre: &str) {
 }
 
 /// Applies a character format to some run properties.
-pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
+pub fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
     let is_true = |b: bool| if b { "1" } else { "0" };
     match f {
         TextFormat::Bold(b) => rpr.set_attr("b", is_true(*b)),
@@ -452,7 +487,7 @@ fn link_colour(a: &mut Tree, h: &mut Elem, pre: &str, own: bool) {
         l.children.retain(|c| !its(c));
     }
     if own {
-        let l = a.from_text(&ooxml::link::keeps_colour(pre));
+        let l = a.from_text(&crate::link::keeps_colour(pre));
         match h.child_mut("extLst") {
             Some(old) => old.children.extend(l.children),
             None => h.children.push(Child::E(l)),
@@ -461,7 +496,7 @@ fn link_colour(a: &mut Tree, h: &mut Elem, pre: &str, own: bool) {
         h.remove("extLst");
     }
 }
-pub(crate) fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
+pub fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
     let mut s = a.new(&name(pre, "solidFill"));
     let mut v = a.new(&name(pre, "srgbClr"));
     v.set_attr("val", &format!("{:06X}", c & 0xFFFFFF));
@@ -470,12 +505,12 @@ pub(crate) fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
 }
 
 /// Change to a text body. Returns where the cursor ends up.
-pub(crate) fn with_body<T>(a: &mut Tree, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
+pub fn with_body<T>(a: &mut Tree, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
     let path = a.root.path(body)?;
     with_body_at(a, &path, f)
 }
 /// The same in a shape: a body just made is not where its number says, and only the shape is gone over.
-pub(crate) fn with_body_of<T>(a: &mut Tree, shape: u32, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
+pub fn with_body_of<T>(a: &mut Tree, shape: u32, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
     let within = a.root.path(shape).and_then(|mut p| {
         p.extend(a.root.at_path(&p)?.path(body)?);
         Some(p)
@@ -493,12 +528,12 @@ fn line_stamp(ppr: &Elem) -> Option<String> {
     let l = ppr.child("lnSpc")?.elems().next()?;
     Some(stamp(l.local(), &l.attr("val")?))
 }
-pub(crate) fn odf_lines(ppr: &Elem) -> Option<OdfLines> {
+pub fn odf_lines(ppr: &Elem) -> Option<OdfLines> {
     let o = odf_ext(ppr)?;
     OdfLines::of(|k| o.attr(k), line_stamp(ppr).as_deref())
 }
 /// Its `lnSpc` has been changed on purpose with what the extension says.
-pub(crate) fn stamp_lines(ppr: &mut Elem) {
+pub fn stamp_lines(ppr: &mut Elem) {
     let Some(now) = line_stamp(ppr) else { return };
     let o = ppr.child_mut("extLst").and_then(|l| l.elems_mut().find(|e| e.attr("uri").as_deref() == Some("urn:rustyoffice:odf"))).and_then(|e| e.child_mut("odf"));
     if let Some(o) = o {
@@ -552,7 +587,7 @@ fn with_body_at<T>(a: &mut Tree, path: &[usize], f: impl FnOnce(&mut Tree, &mut 
     Some(r)
 }
 
-pub(crate) fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
+pub fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
     let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n").replace('\u{b}', " ");
     let mut pos = between(tx, pos);
     for (k, line) in s.split('\n').enumerate() {
@@ -590,7 +625,7 @@ fn replace_in_run(tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str) -> Opti
     Some(BodyPos { p: from.p, i: from.i + s.len() })
 }
 /// Writes over a range: the new text looks like the first letter it replaces.
-pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
+pub fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
     let (from, until) = ordered(tx, from, until);
     if format.is_empty() && from.p == until.p {
         if let Some(end) = replace_in_run(tx, from, until, s) {
@@ -614,7 +649,7 @@ pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos
     end
 }
 /// The paragraphs of a range with only what is chosen of each one, and the prefix of their names.
-pub(crate) fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {
+pub fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {
     let (from, until) = ordered(tx, from, until);
     let v = tx.elems().filter(|e| e.is("p")).enumerate().skip(from.p).take(until.p + 1 - from.p).map(|(k, p)| {
         let (a, b) = (if k == from.p { from.i } else { 0 }, if k == until.p { until.i } else { usize::MAX });
@@ -645,7 +680,7 @@ pub(crate) fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, St
 /// Puts paragraphs over a range. The first one goes on with the one it falls in, unless that is
 /// empty or there are more, put at its start; the rest bring their own format, but for a last one
 /// without letters.
-pub(crate) fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: Vec<Elem>, pre: &str) -> BodyPos {
+pub fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: Vec<Elem>, pre: &str) -> BodyPos {
     let mut pos = delete(a, tx, from, until, pre);
     let before = pos.i == 0 && v.len() > 1;
     let lone = len(tx, pos.p) == 0 || before;
@@ -694,7 +729,7 @@ pub(crate) fn paste(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, 
     }
     pos
 }
-pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
+pub fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
     let (from, until) = ordered(tx, from, until);
     if from.p == until.p {
         if let Some(p) = para_mut(tx, from.p) {
@@ -735,7 +770,7 @@ fn child_len_total(p: &Elem) -> usize {
 }
 
 /// A line break within the paragraph. Returns the position after it.
-pub(crate) fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+pub fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
     let pos = between(tx, pos);
     let Some(p) = para_mut(tx, pos.p) else { return pos };
     let i = pos.i.min(p.elems().map(child_len).sum());
@@ -750,7 +785,7 @@ pub(crate) fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -
     p.children.insert(k, Child::E(b));
     BodyPos { p: pos.p, i: i + 1 }
 }
-pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
     let pos = between(tx, pos);
     let idx = paragraphs(tx);
     let Some(&k) = idx.get(pos.p) else { return pos };
@@ -794,12 +829,12 @@ pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> Bod
 }
 
 /// Character format on a range. Without a range, it only counts in an empty paragraph.
-pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
+pub fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
     format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
 }
 /// Changes the case of the letters between two places, each one with its format. Returns where
-/// they end now.
-pub(crate) fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> BodyPos {
+/// they end now. `case` gives how a stretch of a text is then.
+pub fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: &dyn Fn(&str, usize, usize) -> String) -> BodyPos {
     let mut end = until;
     for pi in from.p..=until.p {
         let Some(p) = para_mut(tx, pi) else { break };
@@ -809,7 +844,7 @@ pub(crate) fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: do
         for (k, a, b) in runs(p) {
             let (x, y) = (d.max(a), h.min(b));
             let Some(r) = elem_mut(p, k).filter(|r| r.is("r") && x < y) else { continue };
-            let s = format!("{}{}{}", &t[a..x], case.apply(&t, x, y), &t[y..b]);
+            let s = format!("{}{}{}", &t[a..x], case(&t, x, y), &t[y..b]);
             grown += s.len() as isize - (b - a) as isize;
             set_t(r, &s);
         }
@@ -820,14 +855,14 @@ pub(crate) fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: do
     end
 }
 /// The run properties at a place: of the letter before it, or else the first ones.
-pub(crate) fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {
+pub fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {
     let p = para(tx, pos.p)?;
     let v = runs(p);
     let k = v.iter().find(|(_, a, b)| *a < pos.i && pos.i <= *b).or_else(|| v.iter().find(|(_, a, b)| a < b));
     k.and_then(|x| elem(p, x.0)?.child("rPr")).or_else(|| p.child("endParaRPr"))
 }
 /// The same with any change of the run properties.
-pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str, f: &mut dyn FnMut(&mut Tree, &mut Elem)) {
+pub fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str, f: &mut dyn FnMut(&mut Tree, &mut Elem)) {
     let (from, until) = ordered(tx, from, until);
     for pi in from.p..=until.p {
         let Some(p) = para_mut(tx, pi) else { break };
@@ -867,7 +902,7 @@ pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bod
 }
 
 /// Format of the paragraphs of a range. `level` and `bullet` are what is shown now.
-pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)], pre: &str) {
+pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)], pre: &str) {
     for pi in from.min(until)..=until.max(from) {
         let Some(p) = para_mut(tx, pi) else { break };
         let mut p2 = p.clone();
@@ -1174,7 +1209,7 @@ mod tests {
             |a, t, x, _, p| split(a, t, x, p),
             |a, t, x, y, p| {
                 format_value(a, t, x, y, &TextFormat::Italic(true), p);
-                letter_case(t, x, y, document::edit::LetterCase::Upper)
+                letter_case(t, x, y, &|t, a, b| t[a..b].to_uppercase())
             },
         ];
         for (n, op) in ops.iter().enumerate() {

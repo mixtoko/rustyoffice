@@ -24,27 +24,51 @@ const DEEP: usize = 60;
 /// Higher than any page.
 const MOST: f32 = 5000.;
 
-/// Goes through the text boxes of some blocks, with their size.
-fn boxes<'a>(b: &'a [Block], depth: usize, f: &mut dyn FnMut(BoxLink, &'a [Block], (f32, f32))) {
-    fn drawing<'a>(d: &'a Drawing, (w, h): (f32, f32), depth: usize, f: &mut dyn FnMut(BoxLink, &'a [Block], (f32, f32))) {
-        if depth > DEEP {
-            return;
-        }
-        match d {
-            Drawing::Rect { blocks, margin, linked, .. } => {
-                if let Some(l) = linked {
-                    f(*l, blocks, ((w - margin[1] - margin[3]).max(4.), h - margin[0] - margin[2]));
-                }
-                boxes(blocks, depth + 1, f);
-            }
-            Drawing::Group(v) => v.iter().for_each(|(c, d)| drawing(d, (c[2], c[3]), depth + 1, f)),
-            Drawing::Figure { inside: Some(d), .. } | Drawing::Grows(d) => drawing(d, (w, h), depth + 1, f),
-            Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, if a.letters.across { (h, w) } else { (w, h) }, depth + 1, f)),
-            Drawing::Placed(d, ..) => drawing(d, (w, h), depth + 1, f),
-            Drawing::Turned(d, _) => drawing(d, (h, w), depth + 1, f),
-            _ => {}
-        }
+/// The chain whose text has a paragraph.
+pub(super) fn chain_of(d: &Document, p: u32) -> Option<u32> {
+    if p == 0 || !d.linked_boxes {
+        return None;
     }
+    let mut chain = None;
+    let mut look = |b: &[Block]| boxes(b, 0, &mut |l, text, _| {
+        if l.seq == 0 && chain.is_none() {
+            document::paragraphs(text, &mut |q| if q.id == p { chain = Some(l.id) });
+        }
+    });
+    for s in &d.sections {
+        look(&s.blocks);
+        s.headers.iter().chain(&s.footers).flatten().for_each(|z| look(z));
+    }
+    d.notes.iter().for_each(|n| look(&n.blocks));
+    chain
+}
+/// Whether a drawing has a box of that chain.
+pub(super) fn has_chain(d: &Drawing, id: u32) -> bool {
+    let mut has = false;
+    drawing(d, (0., 0.), 0, &mut |l, _, _| has |= l.id == id);
+    has
+}
+/// Goes through the text boxes of a drawing and those of some blocks, with their size.
+fn drawing<'a>(d: &'a Drawing, (w, h): (f32, f32), depth: usize, f: &mut dyn FnMut(BoxLink, &'a [Block], (f32, f32))) {
+    if depth > DEEP {
+        return;
+    }
+    match d {
+        Drawing::Rect { blocks, margin, linked, .. } => {
+            if let Some(l) = linked {
+                f(*l, blocks, ((w - margin[1] - margin[3]).max(4.), h - margin[0] - margin[2]));
+            }
+            boxes(blocks, depth + 1, f);
+        }
+        Drawing::Group(v) => v.iter().for_each(|(c, d)| drawing(d, (c[2], c[3]), depth + 1, f)),
+        Drawing::Figure { inside: Some(d), .. } | Drawing::Grows(d) => drawing(d, (w, h), depth + 1, f),
+        Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, if a.letters.across { (h, w) } else { (w, h) }, depth + 1, f)),
+        Drawing::Placed(d, ..) => drawing(d, (w, h), depth + 1, f),
+        Drawing::Turned(d, _) => drawing(d, (h, w), depth + 1, f),
+        _ => {}
+    }
+}
+fn boxes<'a>(b: &'a [Block], depth: usize, f: &mut dyn FnMut(BoxLink, &'a [Block], (f32, f32))) {
     if depth > DEEP {
         return;
     }

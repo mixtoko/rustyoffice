@@ -101,6 +101,7 @@ impl App {
     pub(super) fn basic_job(&mut self, target: Target) -> Option<Job> {
         let prints = !matches!(target, Target::File(_));
         self.load_to_print(prints);
+        self.as_printed();
         let p = self.tabs.get_mut(self.current)?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let mut op = pdf::Options::with_title(&base);

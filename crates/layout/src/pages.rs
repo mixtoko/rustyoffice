@@ -239,6 +239,10 @@ pub(crate) struct Engine<'a> {
     pub(crate) bidi: Option<crate::bidi_line::ParaBidi>,
     /// The text boxes whose text goes on in others, once one is met.
     chains: Option<Box<linked::Chains<'a>>>,
+    /// The paragraph being written, whose shapes are seen straight; 0, none.
+    pub(crate) straight: u32,
+    /// The chain of boxes that has it: all of them are.
+    straight_chain: Option<u32>,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -277,8 +281,8 @@ fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>,
     (clean, floating)
 }
 /// A floating object drawn at its own corner, to be chosen there.
-fn floating_object(o: &Object, source: SourcePos) -> crate::PageObject {
-    crate::PageObject { bbox: [0., 0., o.width, o.height], source, floating: true, turn: o.drawing.turn(), of_story: false }
+fn floating_object(o: &Object, turn: f32, source: SourcePos) -> crate::PageObject {
+    crate::PageObject { bbox: [0., 0., o.width, o.height], source, floating: true, turn, of_story: false }
 }
 /// Whether the text of a cell or a box goes round an object. One placed on the page takes its own
 /// space instead: where it would fall is not known there.
@@ -397,6 +401,8 @@ impl<'a> Engine<'a> {
             closing: None,
             bidi: None,
             chains: None,
+            straight: doc.straight,
+            straight_chain: linked::chain_of(doc, doc.straight),
         }
     }
 
@@ -747,7 +753,7 @@ impl<'a> Engine<'a> {
             boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link);
             self.cross_out(&mut d, o, &t.prop);
-            d.objects.push(floating_object(o, source));
+            d.objects.push(floating_object(o, self.turn_of(&o.drawing), source));
             r.push((d, x, top - start));
         }
         r
@@ -768,7 +774,7 @@ impl<'a> Engine<'a> {
             }
             let mut drawing = linked(self.object(&o.drawing, o.width, o.height), o, &prop.link);
             self.cross_out(&mut drawing, o, prop);
-            drawing.objects.push(floating_object(o, *source));
+            drawing.objects.push(floating_object(o, self.turn_of(&o.drawing), *source));
             if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
@@ -834,7 +840,21 @@ impl<'a> Engine<'a> {
         if height <= o.height + 0.1 { o.clone() } else { Arc::new(Object { height: height.min(4000.), ..Object::clone(o) }) }
     }
 
+    /// Whether it has the paragraph being written.
+    fn is_straight(&self, d: &Drawing) -> bool {
+        self.straight != 0 && (d.holds(self.straight) || self.straight_chain.is_some_and(|c| linked::has_chain(d, c)))
+    }
+    /// The degrees a drawing is seen turned.
+    pub(crate) fn turn_of(&self, d: &Drawing) -> f32 {
+        match d {
+            // Its letters are already level.
+            Drawing::Art(a) if a.letters.level => a.rotation,
+            _ if self.is_straight(d) => 0.,
+            _ => d.turn(),
+        }
+    }
     pub(crate) fn object(&mut self, d: &Drawing, w: f32, h: f32) -> DrawList {
+        let straight = self.is_straight(d);
         let mut r = DrawList::default();
         self.depth += 1;
         let outside = self.over;
@@ -861,7 +881,7 @@ impl<'a> Engine<'a> {
                 r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
             }
             Drawing::Grows(d) => r = self.object(d, w, h),
-            Drawing::Placed(d, turn, flip) => r = self.object(d, w, h).placed(*turn, *flip, w, h),
+            Drawing::Placed(d, turn, flip) => r = self.object(d, w, h).placed(if straight { 0. } else { *turn }, *flip, w, h),
             Drawing::Turned(d, turn) => r = self.object(d, h, w).turned(*turn, h, w),
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
@@ -878,12 +898,12 @@ impl<'a> Engine<'a> {
                 r.cmds = crate::art::fontwork(a, w, h, self.f).unwrap_or_default();
             }
             Drawing::Art(a) => {
-                let (under, over) = crate::art::draw(a, w, h);
+                let (under, over) = crate::art::draw(a, if straight && !a.letters.level { 0. } else { a.rotation }, w, h);
                 r.cmds = under;
                 if let Some(d) = &a.inside {
                     let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };
                     let q = self.object(d, bw, bh);
-                    let q = if a.letters.turn == 0. { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };
+                    let q = if a.letters.turn == 0. || straight { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };
                     r.put(q, (w - bw) / 2., (h - bh) / 2.);
                 }
                 r.cmds.extend(over);
@@ -1033,11 +1053,12 @@ impl<'a> Engine<'a> {
             }
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &a.prop.link);
             self.cross_out(&mut d, o, &a.prop);
+            let turn = self.turn_of(&o.drawing);
             let g = self.page_idx();
             let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
-            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn: o.drawing.turn(), of_story: false });
+            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn, of_story: false });
             if an.fitting != Wrap::Nothing {
                 g.exclusions.push(Excluded {
                     bbox: kept_free(o, an, x, y),
@@ -2045,7 +2066,7 @@ impl<'a> Engine<'a> {
             };
             let (x, y) = locate(&o, a, &m);
             let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);
-            q.objects.push(crate::PageObject { of_story: true, ..floating_object(&o, source) });
+            q.objects.push(crate::PageObject { of_story: true, ..floating_object(&o, self.turn_of(&o.drawing), source) });
             background.put(q, x, y);
         }
         starts.push(y);

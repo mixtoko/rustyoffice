@@ -375,7 +375,8 @@ impl WordView {
     pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
         self.exit_preview();
         self.touch_story(x, y, times);
-        let Some(p) = self.page_pos_at(x, y) else { return };
+        let slipped = self.slipped(times);
+        let Some(p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
         self.cursor_moved();
         self.sel = Some(match (extend, self.sel) {
             (true, Some((a, _))) => (a, p),

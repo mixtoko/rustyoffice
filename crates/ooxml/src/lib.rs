@@ -38,6 +38,8 @@ mod pack;
 /// Apart, so that it is built for speed; the rest of this is built for size.
 pub use ::xml;
 pub use xml::Error;
+pub mod text_changes;
+pub mod text_edit;
 mod text_language;
 mod words;
 pub mod dos;

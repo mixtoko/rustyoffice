@@ -74,6 +74,7 @@ pub struct SheetView {
     /// Charts already prepared, by sheet, number and size.
     /// What was drawn of each object: its size, the commands and the chart, that others may show too.
     charts: HashMap<(usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
+    letters: shapes::Letters,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
     /// Conditional formatting already computed for the current sheet.
@@ -214,7 +215,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -273,6 +274,7 @@ impl SheetView {
             }
         }
         self.charts.clear();
+        self.letters.clear();
         self.slicers.changed();
         self.timelines.changed();
     }
@@ -293,6 +295,7 @@ impl SheetView {
         self.overlay.arrows.clear();
         self.forget_effects();
         self.charts.clear();
+        self.letters.clear();
         self.slicers.changed();
         self.timelines.changed();
         let now = self.names();
@@ -461,6 +464,7 @@ impl SheetView {
             self.overlay.invalidate();
             self.forget_effects();
             self.charts.clear();
+            self.letters.clear();
             self.slicers.changed();
         self.timelines.changed();
         }
@@ -1366,7 +1370,7 @@ impl SheetView {
                     o.extend(v);
                 }
             }
-            Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
             Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, &crate::lang::message(n)),

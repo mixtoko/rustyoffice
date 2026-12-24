@@ -53,7 +53,7 @@ mod object_format;
 mod crop;
 mod paragraph;
 mod arrange;
-mod letter_format;
+pub(super) mod letter_format;
 mod cells;
 pub(super) mod action;
 mod comments;

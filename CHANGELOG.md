@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a turned shape is seen straight while the cursor is in its text, and goes back to its turn when it leaves.
+- **ODT: the space between the edge of a shape and its text was lost when a DOCX was saved as ODT**, and there the text touched the edge.
+- **ODT: the tables that LibreOffice writes inside shapes were not read**, and were lost when the file was saved.
+- **RustyCalc: the text of shapes and text boxes is seen with all its look**: each run with its font, size, colour, underline, strike and height, and
+  each paragraph with its alignment, spacing, margins and bullets. All of it was drawn as its first letters, on screen and in PDF.
+- **RustyCalc: changing the text, the colour or the size of a shape lost the look of the rest of its text**: fonts, colours of other runs, underline,
+  strike, spacing, bullets and the margins of the box. Only what is changed changes now.
+- **ODS: the text of a list inside a shape was lost**, and so were the strike, the kinds of underline, superscript, small capitals, spacing between
+  letters, highlight, paragraph spacing and margins of the text of shapes, and the direction of vertical text. They are kept both ways with XLSX too.
 - **RustyWriter: in ODT, a paragraph end deleted with the changes tracked is no longer lost when the look of the paragraph is changed too**, also
   putting it in a list: the paragraphs were apart again. When both had a change of their own, the first one is kept, and it is said.
 - **RustyWriter: the text of a turned shape turns with it, as in Word**, on the screen and in the PDF, with its pictures, tables and links, also in groups
@@ -211,6 +220,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyCalc: bold, the font, the size, the colour, the alignment and the rest of the format of the letters go to the text of the shapes that are
+  chosen**, one or several, also in groups, from the bar, the keys and the Character dialog. The bar shows how their text is.
 - **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,
   and the dialog chooses the unit, the limits and the interval, or takes them as texts.
 - **Charts: pie of pie, bar of pie and pie in 3D**, drawn, chosen in the dialog and saved in both formats. The first two were drawn as a simple pie.

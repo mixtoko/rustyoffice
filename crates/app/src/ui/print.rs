@@ -886,6 +886,7 @@ impl App {
             return;
         }
         self.load_to_print(mode == Mode::Print);
+        self.as_printed();
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);

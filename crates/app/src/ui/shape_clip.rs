@@ -198,6 +198,34 @@ mod tests {
         b.app.make(Action::Undo);
         assert!(shapes(&mut b).is_empty());
     }
+    /// The letters are the same in a slide, and back in a sheet.
+    #[test]
+    fn with_the_look_of_its_text() {
+        use ooxml::text_edit::TextFormat;
+        let mut b = sheet();
+        let looks = [TextFormat::Bold(true), TextFormat::Size(21.), TextFormat::Font("Lato".into()), TextFormat::Strike(true), TextFormat::Baseline(30), TextFormat::UnderlineKind(Some(document::Underline::Wave), Some(0x00B050)), TextFormat::Color(Some(0xC00000)), TextFormat::Caps(2)];
+        b.app.edit(|e, v| e.format_shapes(&mut v.workbook, 0, &[0], &looks, Some(3), None));
+        b.paint();
+        let look = |b: &mut Bench| {
+            let v = b.app.sheet_view().unwrap();
+            v.pick(vec![::spreadsheet::objects_many::Item::Object(0)]);
+            let across = v.sheet().unwrap().objects[0].content.with_text().and_then(|s| Some(s.written.as_ref()?.body.find("pPr")?.attr("algn")?.to_string()));
+            let l = b.app.chosen_shape_letters().unwrap();
+            (l.font, l.size, l.bold, l.underline, l.underline_color, l.strike, l.position, l.color, l.caps, across)
+        };
+        let was = look(&mut b);
+        assert_eq!((was.0.as_str(), was.3, was.9.as_deref()), ("Lato", Some(document::Underline::Wave), Some("just")));
+        let mut m = copy(&mut b, Action::Copy);
+        b.app.new_presentation();
+        b.paint();
+        b.app.paste_from(&mut m);
+        b.paint();
+        let mut m = copy(&mut b, Action::Copy);
+        b.action(Action::New);
+        b.paint();
+        b.app.paste_from(&mut m);
+        assert_eq!(look(&mut b), was);
+    }
     /// It is as big and as turned as in the sheet, and it is said to be a picture.
     #[test]
     fn a_turned_picture() {
