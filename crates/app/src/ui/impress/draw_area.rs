@@ -75,7 +75,11 @@ struct AreaDialog {
     picture: Option<Chosen>,
     first: FillLook,
     first_place: PicturePlace,
+    /// The background of the page instead of shapes, and whether it is that of a drawing.
+    page: Option<bool>,
 }
+/// What a page can have here; its pictures have an order of their own.
+const OF_PAGE: [usize; 4] = [0, 1, GRADIENT, PATTERN];
 
 impl App {
     pub(super) fn open_area_dialog(&mut self) {
@@ -86,8 +90,21 @@ impl App {
         let i = v.current;
         let first_place = v.editor.as_mut().and_then(|e| e.picture_place(i, id)).unwrap_or_default();
         let shapes = s.iter().filter(|f| !f.line).map(|f| (f.id, f.bbox)).collect();
+        self.open_area_of(shapes, look.fill, look.transparency.unwrap_or(0.), first_place, None);
+    }
+    /// The same for the background of the page in view.
+    pub(in crate::ui) fn open_background_dialog(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        let (i, drawing) = (v.current, v.is_drawing());
+        let Some(look) = v.editor.as_mut().map(|e| e.background_look(i)) else { return };
+        self.open_area_of(vec![], look, 0., PicturePlace::default(), Some(drawing));
+    }
+    fn open_area_of(&mut self, shapes: Vec<(u32, [f32; 4])>, first: FillLook, transparency: f32, first_place: PicturePlace, page: Option<bool>) {
         let color = 0x4472C4;
-        let mut d = AreaDialog { shapes, kind: 1, color, gradient: Gradient { angle: 90., ..Gradient::two(color, 0xFFFFFF) }, front: color, back: None, crossed: false, preset: 0, distance: 8.5, angle: 45., transparency: look.transparency.unwrap_or(0.), place: 0, corner: 0, picture: None, first: look.fill, first_place };
+        let mut d = AreaDialog { shapes, kind: 1, color, gradient: Gradient { angle: 90., ..Gradient::two(color, 0xFFFFFF) }, front: color, back: None, crossed: false, preset: 0, distance: 8.5, angle: 45., transparency, place: 0, corner: 0, picture: None, first, first_place, page };
         let (mut size, mut moved) = ([100.; 2], [0.; 2]);
         match first_place {
             PicturePlace::Stretched => {}
@@ -95,7 +112,7 @@ impl App {
             PicturePlace::Tiled { size: s, corner, moved: m } => (d.place, d.corner, size, moved) = (2, corner, s, m),
             PicturePlace::Once => d.place = 3,
         }
-        match look.fill {
+        match first {
             FillLook::Nothing => d.kind = 0,
             FillLook::Solid(c) => (d.color, d.front, d.gradient.stops) = (c, c, Stops::two(c, 0xFFFFFF)),
             FillLook::Gradient(g) => (d.kind, d.gradient) = (GRADIENT, g),
@@ -243,7 +260,12 @@ fn pattern_name(prst: &str) -> String {
 
 impl Content for AreaDialog {
     fn title(&self) -> String {
-        "Área".into()
+        match self.page {
+            Some(true) => "Fondo de la página",
+            Some(false) => "Fondo de la diapositiva",
+            None => "Área",
+        }
+        .into()
     }
     fn width(&self) -> f32 {
         420.
@@ -258,11 +280,19 @@ impl Content for AreaDialog {
         if self.first == FillLook::Other {
             kinds.extend(list(&["Otro"]));
         }
-        let mut v = vec![vec![tag("Relleno"), Control::Dropdown { id: KIND, width: 190., options: kinds, selected: self.kind }]];
+        let mut selected = self.kind;
+        if self.page.is_some() {
+            kinds[0] = crate::lang::tr("Sin fondo propio").into();
+            selected = OF_PAGE.iter().position(|k| *k == self.kind).unwrap_or(OF_PAGE.len());
+            kinds = OF_PAGE.iter().copied().chain(AS_IS..kinds.len()).map(|k| std::mem::take(&mut kinds[k])).collect();
+        }
+        let mut v = vec![vec![tag("Relleno"), Control::Dropdown { id: KIND, width: 190., options: kinds, selected }]];
         match self.kind {
             1 => {
                 v.push(color("Color", COLOR, Some(self.color)));
-                v.push(field("Transparencia (%)", TRANSPARENCY));
+                if self.page.is_none() {
+                    v.push(field("Transparencia (%)", TRANSPARENCY));
+                }
             }
             GRADIENT => self.gradient_rows(&mut v),
             HATCH => {
@@ -306,7 +336,7 @@ impl Content for AreaDialog {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(KIND, k) => {
-                let k = (k as usize).min(AS_IS);
+                let k = if self.page.is_some() { OF_PAGE.get(k as usize).copied().unwrap_or(AS_IS) } else { (k as usize).min(AS_IS) };
                 // The angle of a gradient is not the one of a hatch.
                 if k != self.kind && matches!(k, GRADIENT | HATCH) {
                     d.set(ANGLE, &trim(if k == GRADIENT { self.gradient.angle } else { self.angle }));
@@ -363,6 +393,12 @@ impl Content for AreaDialog {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         if self.kind == AS_IS {
+            return Ok(());
+        }
+        if let (true, Some((fill, _))) = (self.page.is_some(), self.look(d)?) {
+            if fill != self.first {
+                app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_background(v.current, presentation::edit::Background::Fill(fill)));
+            }
             return Ok(());
         }
         let ids: Vec<u32> = self.shapes.iter().map(|s| s.0).collect();

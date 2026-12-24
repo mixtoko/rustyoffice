@@ -545,7 +545,7 @@ fn zoom_sorter_master_and_other_layout() {
     b.app.release(center(1).0, center(1).1);
     b.paint();
     assert_eq!((b.vl().extra.mode, b.vl().current), (Mode::Normal, 1));
-    // Master view: the layout of the slide in view, then the next one; Esc goes back.
+    // Master view: the layout of the slide in view, then the next one; Esc stays there.
     b.app.make(Action::Impress(Op::Mode(2)));
     b.paint();
     assert_eq!(b.vl().extra.mode, Mode::Master);
@@ -554,6 +554,9 @@ fn zoom_sorter_master_and_other_layout() {
     b.press_key(Key::Down, false, false);
     assert_ne!(b.vl().current, k);
     b.press_key(Key::Esc, false, false);
+    assert_eq!(b.vl().extra.mode, Mode::Master);
+    b.app.make(Action::Impress(Op::Mode(0)));
+    b.paint();
     assert_eq!((b.vl().extra.mode, b.vl().current), (Mode::Normal, 1));
     // Another layout for the slide in view.
     b.vl().go_to(0).unwrap();

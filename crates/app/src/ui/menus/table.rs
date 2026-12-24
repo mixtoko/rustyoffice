@@ -462,7 +462,7 @@ const FORMAT_CALC: &[Row] = &[
         Always("minúsculas", "", more(More::Case(LetterCase::Lower))), Always("MAYÚSCULAS", "", more(More::Case(LetterCase::Upper))), Always("Tipo oración", "", more(More::Case(LetterCase::Sentence))), Always("Poner En Mayúsculas Cada Palabra", "", more(More::Case(LetterCase::Title))), Always("iNVERTIR mAYÚSCULAS y minúsculas", "", more(More::Case(LetterCase::Toggle))),
     ], &[]),
     Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
-    Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
+    Always("Párrafo…", "", obj(OpO::Paragraph)), Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
     BRUSH, CLEAR, Line,
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),

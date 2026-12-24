@@ -49,6 +49,35 @@ fn color_xml(pa: &str, c: u32, transparency: f32) -> String {
     let a = if alpha < 100_000 { format!("<{pa}:alpha val=\"{alpha}\"/>") } else { String::new() };
     format!("<{pa}:srgbClr val=\"{:06X}\">{a}</{pa}:srgbClr>", c & 0xFF_FFFF)
 }
+/// The element of a fill; of a hatch, the preset that looks most like it.
+pub(super) fn fill_xml(pa: &str, fill: &FillLook, transparency: f32) -> R<String> {
+    let c = |v: u32| color_xml(pa, v, transparency);
+    Ok(match *fill {
+        FillLook::Nothing => format!("<{pa}:noFill/>"),
+        FillLook::Solid(v) => format!("<{pa}:solidFill>{}</{pa}:solidFill>", c(v)),
+        FillLook::Gradient(g) => {
+            let part = |v: f32| (v.clamp(0., 1.) as f64 * 100_000.).round() as i64;
+            let [l, t, r, b] = g.focus;
+            let from = |path: &str| format!("<{pa}:path path=\"{path}\"><{pa}:fillToRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/></{pa}:path>", part(l), part(t), 100_000 - part(r), 100_000 - part(b));
+            let way = match g.spread {
+                Spread::Radial => from("circle"),
+                Spread::Rectangular => from("rect"),
+                _ => format!("<{pa}:lin ang=\"{}\" scaled=\"0\"/>", (g.angle.rem_euclid(360.) as f64 * 60_000.).round() as i64 % 21_600_000),
+            };
+            let stops: String = g.written().iter().map(|s| format!("<{pa}:gs pos=\"{}\">{}</{pa}:gs>", part(s.0), color_xml(pa, s.1, 1. - s.2 * (1. - transparency)))).collect();
+            format!("<{pa}:gradFill rotWithShape=\"1\"><{pa}:gsLst>{stops}</{pa}:gsLst>{way}</{pa}:gradFill>")
+        }
+        FillLook::Pattern { prst, front, back } => format!("<{pa}:pattFill prst=\"{prst}\"><{pa}:fgClr>{}</{pa}:fgClr><{pa}:bgClr>{}</{pa}:bgClr></{pa}:pattFill>", color_xml(pa, front, 0.), color_xml(pa, back, 0.)),
+        FillLook::Hatch { color, back, angle, lines, .. } => {
+            let back = match back {
+                Some(b) => c(b),
+                None => format!("<{pa}:srgbClr val=\"FFFFFF\"><{pa}:alpha val=\"0\"/></{pa}:srgbClr>"),
+            };
+            format!("<{pa}:pattFill prst=\"{}\"><{pa}:fgClr>{}</{pa}:fgClr><{pa}:bgClr>{back}</{pa}:bgClr></{pa}:pattFill>", nearest_pattern(angle, lines), color_xml(pa, color, 0.))
+        }
+        FillLook::Picture | FillLook::Other => return Err("elige antes una forma con relleno".into()),
+    })
+}
 /// The nearest `pattFill` preset to a hatch: other programs show that one.
 fn nearest_pattern(angle: f32, lines: u8) -> &'static str {
     let k = ((angle.rem_euclid(180.) / 45.).round() as usize) % 4;
@@ -154,32 +183,7 @@ impl Editor {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
             let pp = x.0.root.prefix().to_string();
-            let c = |v: u32| color_xml(&pa, v, transparency);
-            let xml = match *fill {
-                FillLook::Nothing => format!("<{pa}:noFill/>"),
-                FillLook::Solid(v) => format!("<{pa}:solidFill>{}</{pa}:solidFill>", c(v)),
-                FillLook::Gradient(g) => {
-                    let part = |v: f32| (v.clamp(0., 1.) as f64 * 100_000.).round() as i64;
-                    let [l, t, r, b] = g.focus;
-                    let from = |path: &str| format!("<{pa}:path path=\"{path}\"><{pa}:fillToRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/></{pa}:path>", part(l), part(t), 100_000 - part(r), 100_000 - part(b));
-                    let way = match g.spread {
-                        Spread::Radial => from("circle"),
-                        Spread::Rectangular => from("rect"),
-                        _ => format!("<{pa}:lin ang=\"{}\" scaled=\"0\"/>", (g.angle.rem_euclid(360.) as f64 * 60_000.).round() as i64 % 21_600_000),
-                    };
-                    let stops: String = g.written().iter().map(|s| format!("<{pa}:gs pos=\"{}\">{}</{pa}:gs>", part(s.0), color_xml(&pa, s.1, 1. - s.2 * (1. - transparency)))).collect();
-                    format!("<{pa}:gradFill rotWithShape=\"1\"><{pa}:gsLst>{stops}</{pa}:gsLst>{way}</{pa}:gradFill>")
-                }
-                FillLook::Pattern { prst, front, back } => format!("<{pa}:pattFill prst=\"{prst}\"><{pa}:fgClr>{}</{pa}:fgClr><{pa}:bgClr>{}</{pa}:bgClr></{pa}:pattFill>", color_xml(&pa, front, 0.), color_xml(&pa, back, 0.)),
-                FillLook::Hatch { color, back, angle, lines, .. } => {
-                    let back = match back {
-                        Some(b) => c(b),
-                        None => format!("<{pa}:srgbClr val=\"FFFFFF\"><{pa}:alpha val=\"0\"/></{pa}:srgbClr>"),
-                    };
-                    format!("<{pa}:pattFill prst=\"{}\"><{pa}:fgClr>{}</{pa}:fgClr><{pa}:bgClr>{back}</{pa}:bgClr></{pa}:pattFill>", nearest_pattern(angle, lines), color_xml(&pa, color, 0.))
-                }
-                FillLook::Picture | FillLook::Other => return Err("elige antes una forma con relleno".into()),
-            };
+            let xml = fill_xml(&pa, fill, transparency)?;
             let mut n = 0;
             for id in ids {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();

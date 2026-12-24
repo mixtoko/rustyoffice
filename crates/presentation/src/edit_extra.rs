@@ -340,15 +340,7 @@ impl Editor {
             for some in v.chunk_by(|a, b| (a.0.slide, a.0.shape, a.0.body) == (b.0.slide, b.0.shape, b.0.body)) {
                 let Some((x, _)) = some.first().filter(|x| x.0.body != Match::NOTES) else { continue };
                 e.text(x.slide, x.shape, x.body, false, |a, t, p| {
-                    for (x, by) in some {
-                        let mut until = x.until;
-                        if !keep {
-                            until = if x.from != x.until { text_edit::replace(a, t, x.from, x.until, by, &[], p) } else { text_edit::write(a, t, x.from, by, &[], p) };
-                        }
-                        if x.from != until {
-                            format.iter().for_each(|f| text_edit::format_value(a, t, x.from, until, f, p));
-                        }
-                    }
+                    text_edit::replace_found(a, t, some.iter().map(|(x, by)| (x.from, x.until, by.as_str())), keep, format, p);
                 })?;
             }
             Ok(v.len())
@@ -356,7 +348,8 @@ impl Editor {
     }
 }
 
-fn look_changes(f: &search::Format) -> Vec<TextFormat> {
+/// What a look asks for changes in the letters.
+pub fn look_changes(f: &search::Format) -> Vec<TextFormat> {
     let mut v = vec![];
     v.extend(f.font.clone().map(TextFormat::Font));
     v.extend(f.size.map(TextFormat::Size));

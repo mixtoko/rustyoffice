@@ -2198,7 +2198,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
         }
     }
     let tp = x.child("style:text-properties");
-    let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
+    let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true") && t.attr("ro:color") != Some("text")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
     let size = tp.and_then(|t| BulletSize::from_odf_own(t.attr("ro:size")).or_else(|| t.attr("fo:font-size").and_then(pct).map(|p| BulletSize::Part(p / 100.))));
     let font = tp.and_then(|t| t.attr("fo:font-family").map(unquote).or_else(|| t.attr("style:font-name").map(|n| o.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))));
     let v = match &*x.n {

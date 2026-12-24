@@ -63,9 +63,12 @@ fn master_is_edited_on_canvas() {
     b.app.make(Action::Impress(Op::New(1)));
     assert_eq!(vl(&mut b).num(), n);
     assert!(vl(&mut b).in_master());
-    // Esc twice: first the choice, then the view.
+    // Esc undoes the choice; one more does not leave the view.
     key(&mut b, Key::Esc);
     key(&mut b, Key::Esc);
+    assert!(vl(&mut b).in_master() && vl(&mut b).sel.is_empty());
+    b.app.make(Action::Impress(Op::Mode(0)));
+    b.paint();
     assert!(!vl(&mut b).in_master());
     assert_eq!(vl(&mut b).current, 1);
     let after = bbox(&mut b, "title");
@@ -158,8 +161,8 @@ fn edited_master_survives_odp() {
         key(&mut b, Key::Down);
     }
     let and_master = bbox(&mut b, "title")[1];
-    key(&mut b, Key::Esc);
-    key(&mut b, Key::Esc);
+    b.app.make(Action::Impress(Op::Mode(0)));
+    b.paint();
     let slide_y = bbox(&mut b, "title")[1];
     let bytes = b.app.tabs[0].bytes().unwrap();
     let odp = odf::slides::from_pptx(&bytes).unwrap();
@@ -356,4 +359,29 @@ fn auto_advancing_slides() {
     vl(&mut b).go_to(0).unwrap();
     b.app.make(Action::Impress(Op::Master(OpP::Progress(0))));
     assert_eq!(vl(&mut b).editor.as_mut().unwrap().advance(0), None);
+}
+
+/// A gradient behind the page, from the dialog, and the same one on every page.
+#[test]
+fn a_gradient_as_background() {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.paint();
+    b.app.make(Action::Impress(Op::Master(OpP::BackgroundDialog)));
+    b.paint();
+    // Down twice: a colour, a gradient.
+    b.key(Key::Down, false);
+    b.key(Key::Down, false);
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let look = |b: &mut Bench, i: usize| b.app.slides().unwrap().editor.as_mut().unwrap().background_look(i);
+    assert!(matches!(look(&mut b, 0), presentation::FillLook::Gradient(_)));
+    b.app.make(Action::Undo);
+    assert_eq!(look(&mut b, 0), presentation::FillLook::Nothing);
+    // Opening it and accepting changes nothing.
+    let steps = b.app.slides().unwrap().editor.as_ref().unwrap().undo_steps();
+    b.app.make(Action::Impress(Op::Master(OpP::BackgroundDialog)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert_eq!(b.app.slides().unwrap().editor.as_ref().unwrap().undo_steps(), steps);
 }

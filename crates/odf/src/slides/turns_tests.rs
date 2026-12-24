@@ -117,3 +117,49 @@ fn an_automatic_colour_is_still_so() {
         assert!(!x.contains("fo:color=\"#ffffff\"") && !x.contains("fo:color=\"#000000\"") && x.matches("style:use-window-font-color=\"true\"").count() > 2, "{x}");
     }
 }
+
+/// Its layout has no place for one: it was seen as the text of the master, and joined with the master
+/// of the title slides it went on as a subtitle, centred and without its bullet.
+#[test]
+fn a_subtitle_pasted_among_text_stays_as_it_was_seen() {
+    let styles = r##"<style:style style:name="Home-subtitle" style:family="presentation"><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="30pt"/></style:style><style:style style:name="Home-outline1" style:family="presentation"><style:paragraph-properties fo:text-align="start"/><style:text-properties fo:font-size="20pt"/></style:style>"##;
+    let frame = |class: &str, y: u8, t: &str| format!(r#"<draw:frame svg:x="2cm" svg:y="{y}cm" svg:width="24cm" svg:height="4cm" presentation:style-name="Home-{}" presentation:class="{class}"><draw:text-box><text:p>{t}</text:p></draw:text-box></draw:frame>"#, if class == "outline" { "outline1" } else { class });
+    let master = frame("title", 1, "") + &frame("outline", 6, "");
+    let page = |n: &str, class: &str| format!(r#"<draw:page draw:name="{n}" draw:master-page-name="Home">{}{}</draw:page>"#, frame("title", 1, "Uno"), frame(class, 6, "Dos"));
+    let d = deck(styles, "", &master, &(page("p1", "subtitle") + &page("p2", "outline")));
+    let p = super::to_pptx(&d).unwrap().bytes;
+    let mut e = presentation::edit::Editor::new(p).unwrap();
+    let mut f = render::Fonts::default();
+    let subtitle = |e: &mut presentation::edit::Editor, f: &mut render::Fonts, i: usize| e.draw(i, f).unwrap().1.into_iter().find(|s| s.placeholder.as_deref() == Some("subTitle")).unwrap();
+    let s = subtitle(&mut e, &mut f, 0);
+    let c = e.copy(0, &[(s.id, s.bbox)]).unwrap();
+    e.paste(1, &c).unwrap();
+    let look = |s: presentation::ShapeView| {
+        let t = s.text.unwrap();
+        (t.paragraphs[0].align, t.paragraphs[0].bullet, t.checkpoints[0].size)
+    };
+    let (one, two) = (look(subtitle(&mut e, &mut f, 0)), look(subtitle(&mut e, &mut f, 1)));
+    let o = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    assert_eq!(part(&o, "styles.xml").matches("<style:master-page ").count(), 1);
+    let mut e = presentation::edit::Editor::new(super::to_pptx(&o).unwrap().bytes).unwrap();
+    assert_eq!((look(subtitle(&mut e, &mut f, 0)), look(subtitle(&mut e, &mut f, 1))), (one, two));
+    assert_ne!(one, two);
+}
+
+/// Put on a slide that had none, they are as in its master, also before the file is opened again.
+#[test]
+fn a_new_footer_is_as_in_its_master() {
+    let auto = r##"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/></style:style><style:style style:name="T1" style:family="text"><style:text-properties fo:font-size="11pt" fo:color="#595959"/></style:style>"##;
+    let master = r#"<draw:frame svg:x="9cm" svg:y="14cm" svg:width="9cm" svg:height="1cm" presentation:class="footer"><draw:text-box><text:p text:style-name="P1"><text:span text:style-name="T1"><presentation:footer/></text:span></text:p></draw:text-box></draw:frame>"#;
+    let p = super::to_pptx(&deck("", auto, master, r#"<draw:page draw:name="p" draw:master-page-name="Home"/>"#)).unwrap().bytes;
+    let mut e = presentation::edit::Editor::new(p).unwrap();
+    e.set_footer(&[0], &presentation::edit::Footer { text: Some("Pie".into()), ..Default::default() }, false).unwrap();
+    let mut f = render::Fonts::default();
+    let mut look = |e: &mut presentation::edit::Editor| {
+        let t = e.draw(0, &mut f).unwrap().1.into_iter().find(|s| s.placeholder.as_deref() == Some("ftr")).unwrap().text.unwrap();
+        (t.paragraphs[0].align, t.checkpoints[0].size, t.checkpoints[0].letter.color)
+    };
+    assert_eq!(look(&mut e), (1, 11., 0x595959));
+    let o = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    assert_eq!(look(&mut presentation::edit::Editor::new(super::to_pptx(&o).unwrap().bytes).unwrap()), (1, 11., 0x595959));
+}

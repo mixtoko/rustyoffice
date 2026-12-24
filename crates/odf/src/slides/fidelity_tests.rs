@@ -186,6 +186,48 @@ fn a_fixed_date_and_a_footer_are_still_seen() {
     assert!(m.contains("<presentation:date-time/>") && m.contains("<presentation:footer/>") && !m.contains("<text:date"), "{m}");
 }
 
+/// The footer written in a master is not that of the slides: LibreOffice would show it in all of them.
+#[test]
+fn a_footer_of_the_master_gives_way_to_that_of_the_slides() {
+    let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
+    let layout = "ppt/slideLayouts/slideLayout1.xml";
+    let run = |t: &str| format!("<a:r><a:rPr lang=\"es-ES\"/><a:t>{t}</a:t></a:r>");
+    let put = |x: String, t: &str| {
+        let i = x.find("type=\"ftr\"").unwrap();
+        x[..i].to_string() + &x[i..].replacen(&run(" "), &run(t), 1)
+    };
+    let x = String::from_utf8(q.part(layout).unwrap()).unwrap();
+    q.set(layout, put(x, "Pie del patrón").into_bytes());
+    let slide = |t: &str| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        let ftr = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"9\" name=\"Pie\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"ftr\" idx=\"11\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p>{}</a:p></p:txBody></p:sp></p:spTree>", run(t));
+        x.replacen("</p:spTree>", &ftr, 1).into_bytes()
+    };
+    for (t, literal) in [("Helios", false), ("Pie del patrón", true)] {
+        q.set("ppt/slides/slide1.xml", slide(t));
+        let o = super::from_pptx(&q.write().unwrap()).unwrap().bytes;
+        let (c, m) = (part(&o, "content.xml"), part(&o, "styles.xml"));
+        assert!(c.contains(&format!(">{t}</presentation:footer-decl>")), "{c}");
+        assert_eq!(m.contains("Pie del patrón"), literal, "{t}: {m}");
+        assert!(literal || m.contains("<presentation:footer/>"), "{m}");
+    }
+}
+
+/// A bullet with the colour of its text is that colour in LibreOffice too, and still follows it.
+#[test]
+fn bullets_have_the_colour_of_their_text() {
+    let list = r##"<text:list text:style-name="L"><text:list-item><text:p><text:span text:style-name="red">a</text:span></text:p></text:list-item></text:list>"##;
+    let styles = r##"<office:automatic-styles><style:style style:name="red" style:family="text"><style:text-properties fo:color="#c00000"/></style:style><text:list-style style:name="L"><text:list-level-style-bullet text:level="1" text:bullet-char="&#xF06C;"><style:text-properties fo:font-family="Wingdings" style:use-window-font-color="true"/></text:list-level-style-bullet></text:list-style>"##;
+    let shape = format!(r#"<draw:frame svg:x="0cm" svg:y="0cm" svg:width="9cm" svg:height="5cm"><draw:text-box>{list}</draw:text-box></draw:frame>"#);
+    let d = String::from_utf8(deck("", "", "", &shape)).unwrap().replacen("<office:automatic-styles>", styles, 1);
+    let p = super::to_pptx(d.as_bytes()).unwrap().bytes;
+    let o = super::from_pptx(&p).unwrap().bytes;
+    let c = part(&o, "content.xml");
+    assert!(c.contains(r##"style:font-charset="x-symbol" fo:color="#c00000" ro:color="text""##), "{c}");
+    let x = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(x.contains("Wingdings") && !x.contains("buClr"), "{x}");
+}
+
 #[test]
 fn right_to_left_paragraphs_both_ways() {
     let deck = format!(

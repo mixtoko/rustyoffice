@@ -1011,6 +1011,15 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
     Some(o)
 }
 
+/// What fills a shape, in the units of its path and with the opacity it says.
+pub fn fill_of(d: &Drawing, s: &Shape) -> Option<Paint> {
+    let a = s.style.opacity * s.style.fill_opacity;
+    match s.style.fill.as_ref()? {
+        Fill::Solid(c) => Some(Paint::Solid(*c, a as f32)),
+        Fill::Gradient(k, m) => paint(d.gradients.get(*k)?, m, &s.segs, m, a),
+    }
+}
+
 /// The colour of a gradient where only one can be shown.
 pub fn middle(g: &Gradient) -> Color {
     crate::figure::color_at(&g.stops, 0.5).0

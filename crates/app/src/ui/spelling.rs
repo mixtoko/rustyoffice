@@ -2,12 +2,15 @@
 //! checking with F7. What is specific to RustyCalc and RustyImpress is in `others`.
 use super::*;
 use crate::sheet_view::spelling::SheetMisspellings;
+use ::spreadsheet::shape_words::InShape;
 use crate::word_view::spelling::{SharedStr, Misspelling, SpellService};
 use std::time::Duration;
 
 mod dictionaries;
 mod others;
 mod own_words;
+#[cfg(test)]
+mod shapes_tests;
 
 const MAX_SUGG: usize = 5;
 /// Longest wait for the suggestions before opening the menu without them.
@@ -52,6 +55,8 @@ pub(super) enum Place {
     /// Text of a slide (positions in its page), and once known, its shape and paragraph.
     Slide { i: usize, misspelling: Misspelling, pos: Option<(u32, u32, presentation::edit::BodyPos, presentation::edit::BodyPos)> },
     Notes { i: usize, a: usize, b: usize },
+    /// Text of a shape of a sheet.
+    Shape(InShape),
 }
 
 /// Word of the menu or the panel.
@@ -264,6 +269,7 @@ impl App {
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
         let found = match self.view() {
             Some(View::Word(_)) => self.word_doc_word_at(x, y),
+            Some(View::Sheet(v)) if v.is_writing() => self.shape_word_at(self.sheet_x(x, y), y),
             Some(View::Sheet(_) | View::Slides(_)) => self.other_word_at(self.sheet_x(x, y), y),
             _ => None,
         };
@@ -490,6 +496,7 @@ impl App {
                 let (a, b, c) = key(place);
                 let end = match place {
                     Place::Cell { a, b, .. } | Place::Notes { a, b, .. } => c + (b - a),
+                    Place::Shape(x) => c + (x.b.i - x.a.i),
                     Place::Slide { misspelling, .. } if misspelling.a.0 == misspelling.b.0 => c + (misspelling.b.1 - misspelling.a.1),
                     _ => c + 1,
                 };
@@ -743,10 +750,13 @@ fn key(d: &Place) -> (usize, usize, usize) {
         Place::Cell { sheet, f, c, a, .. } => (*sheet, (*f as usize) << 16 | *c as usize, *a),
         Place::Notes { i, a, .. } => (*i, NOTES, *a),
         Place::TextField { a, .. } => (0, 0, *a),
+        Place::Shape(x) => (x.sheet, SHAPES | x.object << 16 | x.member, x.a.p << 32 | x.a.i),
     }
 }
 /// The notes come after every text of their slide.
 const NOTES: usize = 1 << 40;
+/// The shapes come after every cell of their sheet.
+const SHAPES: usize = 1 << 50;
 
 const LOADING_MSG: &str = "Cargando el diccionario…";
 const FINISHED: &str = "No quedan palabras por revisar.";

@@ -4989,6 +4989,13 @@ Tamaño del segundo (%)	Größe des zweiten (%)
 Unidad base	Basiseinheit
 Van aparte las últimas de la tabla.	Ausgelagert werden die letzten der Tabelle.
 Otros	Sonstige
+Haga clic para cambiar el estilo del texto	Klicken, um das Format des Textes zu ändern
+Segundo nivel	Zweite Ebene
+Tercer nivel	Dritte Ebene
+Cuarto nivel	Vierte Ebene
+Quinto nivel	Fünfte Ebene
+Más colores y degradados…	Weitere Farben und Verläufe…
+Fondo de la página	Seitenhintergrund
 Ampliar la selección con las flechas	Auswahl mit den Pfeiltasten erweitern
 Ampliar selección	Auswahl erweitern
 Bajar la diapositiva	Folie nach unten verschieben
@@ -5069,3 +5076,4 @@ Que los nuevos empiecen con ella	Neue damit beginnen
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel-4-Makroblätter gehören nicht in dieses Format, und Excel öffnet die Datei vielleicht nicht: als .xlsm speichern
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
 Ajustar al papel	An Papier anpassen
+{} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden

@@ -222,7 +222,7 @@ impl App {
         self.shared.palette = None;
         // A menu opens where the palette was.
         self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.content[1] + 8.);
-        self.make(a)
+        self.open_without_button(a)
     }
 }
 
@@ -283,6 +283,20 @@ mod tests {
         assert_eq!(rank(&item("Numerar los títulos"), &words("numeración títulos")), Some(5));
         assert_eq!(rank(&item("Numerar los títulos"), &words("numerar")), Some(1));
         assert_eq!(rank(&item("Nueva hoja"), &words("numeración")), None);
+    }
+    /// The size of the letters of a drawing, whose button does not fit in the bar.
+    #[test]
+    fn a_menu_whose_button_is_hidden_opens() {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        b.paint();
+        b.app.make(Action::Impress(crate::ui::impress::Op::TextBox));
+        b.paint();
+        assert!(!b.app.areas.iter().any(|z| z.1 == Action::MenuSize), "it is hidden");
+        b.app.shared.chosen = Some(Action::MenuSize);
+        b.app.run_chosen();
+        b.paint();
+        assert!(b.app.areas.iter().any(|z| matches!(z.1, Action::Picker(crate::ui::picker::Op::Row(_)))));
     }
     #[test]
     fn finds_and_runs() {
