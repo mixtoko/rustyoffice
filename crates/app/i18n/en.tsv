@@ -4928,3 +4928,29 @@ Todo el documento	The whole document
 Añadir un estilo	Add a style
 El nivel va de 1 a 9	The level goes from 1 to 9
 También los estilos (nombre: nivel)	Also the styles (name: level)
+Cada rama toma un color del tema.	Each branch takes a colour of the theme.
+Contar por intervalos	Count by intervals
+Cuartiles con la mediana incluida	Quartiles with the median included
+El último punto es un total	The last point is a total
+Es un total	It is a total
+Este número de intervalos	This many intervals
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	This kind of chart can only be changed in RustyCalc. Here it is shown and saved as it is.
+Intervalos automáticos	Automatic intervals
+Intervalos de este ancho	Intervals this wide
+Juntar desde	Together from
+Juntar hasta	Together up to
+Líneas de unión	Connector lines
+Marcar la media	Mark the mean
+Mostrar los valores atípicos	Show outliers
+Mostrar todos los puntos	Show all the points
+Otros totales, en Series, eligiendo el punto.	Other totals, in Series, choosing the point.
+Unir las medias	Join the means
+Aumento	Increase
+Disminución	Decrease
+Este gráfico no está disponible en esta versión de Excel.	This chart isn't available in this version of Excel.
+En cascada	Waterfall
+Cajas y bigotes	Box and whisker
+Embudo	Funnel
+Pareto	Pareto
+Proyección solar	Sunburst
+Rectángulos	Treemap
