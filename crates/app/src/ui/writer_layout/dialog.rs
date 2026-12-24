@@ -138,6 +138,7 @@ pub(super) struct Dialog {
     shown: Option<Box<shared::Dialog>>,
     /// What the fields said at first.
     was: Vec<String>,
+    typed: shared::Spelled,
 }
 /// A line of the form: the name of a group or some fields.
 #[derive(Clone, Copy)]
@@ -204,7 +205,7 @@ impl Dialog {
             _ => false,
         });
         let short = short.collect();
-        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None, was: vec![] };
+        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None, was: vec![], typed: Default::default() };
         d.was = (0..d.fields.len()).map(|i| d.text(i)).collect();
         if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.first_mut() {
             c.all();
@@ -333,14 +334,10 @@ impl Dialog {
             None => to(self.focus, n),
         }
     }
-    /// The next option of a list to choose from that begins with what is typed.
+    /// The option of a list to choose from that begins with what is typed.
     fn option_typed(&mut self, s: &str) {
-        let s = s.to_lowercase();
         if let Some((_, Value::Choose(k, v))) = self.fields.get_mut(self.focus) {
-            let n = v.len();
-            if let Some(i) = (1..=n).map(|i| (*k + i) % n).find(|i| crate::lang::tr(&v[*i]).to_lowercase().starts_with(&s)) {
-                *k = i;
-            }
+            *k = self.typed.find(self.focus, s, v, *k).unwrap_or(*k);
         }
     }
     fn change(&mut self, i: usize, d: i8) {

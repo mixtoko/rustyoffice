@@ -165,7 +165,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     if odf.len() > MAX_FLAT {
         return Err("El archivo es demasiado grande.".into());
     }
-    let mut root = dom::read(odf)?;
+    let (mut root, cut) = dom::read_whole(odf)?;
     if !root.is("office:document") {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
@@ -181,6 +181,9 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(&package)?;
     let mut p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
     p.about = crate::text::properties::Data::of_flat(odf);
+    if cut {
+        p.warnings.insert(crate::CUT.trim_end_matches('.').into());
+    }
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: told(p) })
 }

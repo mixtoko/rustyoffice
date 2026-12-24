@@ -151,6 +151,9 @@ impl Repeats {
     }
 }
 
+/// Not all of it could be read: what closes more than it opens ends before its end.
+pub const CUT: &str = "El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.";
+
 pub struct Package {
     zip: Option<Archive<'static>>,
     /// The file, if it is in memory: another package can be made on it.
@@ -168,6 +171,8 @@ pub struct Package {
     /// The last relationships read, by their file and what it had been changed to: those of a
     /// document are asked for with every letter typed.
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
+    /// A part read with `xml` closes more than it opens: what follows has not been read.
+    pub cut: bool,
 }
 
 impl Package {
@@ -214,7 +219,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -243,7 +248,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -397,16 +402,23 @@ impl Package {
     }
 
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
-        self.with_part(n, |r| {
+        let (n, whole) = self.with_part(n, |r| {
             let mut l = Reader::new(r)?;
             loop {
                 match l.next()? {
-                    xml::Ev::Open => return l.node(),
+                    xml::Ev::Open => {
+                        let n = l.node()?;
+                        // The lists of a package are read as far as they go.
+                        let whole = n.is("Relationships") || n.is("Types") || !matches!(l.next(), Ok(xml::Ev::Open | xml::Ev::Close) | Err(Error::Corrupt(_)));
+                        return Ok((n, whole));
+                    }
                     xml::Ev::End => return Err(Error::Corrupt("XML vacío".into())),
                     _ => {}
                 }
             }
-        })
+        })?;
+        self.cut |= !whole;
+        Ok(n)
     }
 
     /// Relationships of a part; empty if it has none. `""` gives the package's own.
@@ -679,6 +691,15 @@ pub fn unescape(s: &mut String) {
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn what_closes_too_much_is_cut_and_padding_is_not() {
+        for (x, cut) in [("<a><b/></a>\n", false), ("<a/><!-- <c/> -->\r\n<?y z?>", false), ("<a/>\0\0\0", false), ("<a/>", false), ("<a/><b/>", true), ("<a><b/></a></a>", true), ("<Types/></Types>", false)] {
+            let mut q = Package::from_bytes(zip1()).unwrap();
+            q.set("x.xml", x.as_bytes().to_vec());
+            assert!(q.xml("x.xml").is_ok(), "{x:?}");
+            assert_eq!(q.cut, cut, "{x:?}");
+        }
+    }
     /// The one that is there, and always the same one, whatever the file says first.
     #[test]
     fn several_main_parts() {

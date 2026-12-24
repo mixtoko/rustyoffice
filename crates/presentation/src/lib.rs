@@ -1592,6 +1592,9 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     if damaged {
         r.warnings.insert(0, edit::mend::DAMAGED.into());
     }
+    if q.cut {
+        r.warnings.insert(0, ooxml::CUT.into());
+    }
     if r.notes.iter().any(|n| !n.text.is_empty()) {
         r.notes_page = notes_page::of_package(q);
     }

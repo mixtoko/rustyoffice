@@ -1870,6 +1870,9 @@ impl Document {
             style: d.sections.iter_mut().find(|s| !s.blocks.is_empty()).and_then(|s| crate::first_paragraph(&mut s.blocks)).map(|p| crate::edit::shown_style(est.as_deref(), &p.prop.style)).unwrap_or_default(),
         };
         d.warnings = l.warnings.into_iter().collect();
+        if l.q.cut {
+            d.warnings.insert(0, ooxml::CUT.into());
+        }
         d.lists = l.n.into();
         Ok(d)
     }

@@ -1,4 +1,5 @@
 use super::*;
+use words::UNITS;
 
 fn chunks(s: &str) -> Vec<&str> {
     words(s).into_iter().map(|(a, b)| &s[a..b]).collect()
@@ -19,6 +20,9 @@ fn splits_words_like_libreoffice() {
     assert_eq!(chunks("La ONU y la OTAN en 2024: A4, mp3, 3er, x"), ["La", "la", "en"]);
     // Neither are the ordinals.
     assert_eq!(chunks("el nº 5 y la Mª"), ["el", "la"]);
+    // Nor the units of a number, that alone are as any other word.
+    assert_eq!(chunks("caen 600 mm al año, a 90 km/h o 0,15 €/kWh; de 5-10 cm. Un mm 3 casas"), ["caen", "al", "año", "de", "Un", "mm", "casas"]);
+    assert!(UNITS.is_sorted());
     // Addresses and e-mails are left out whole.
     assert_eq!(chunks("ve a https://ejemplo.com/xyzzy o www.qwe.es, o a pepe@qwe.com ya"), ["ve", "ya"]);
     // Apostrophes and hyphens inside the word; quotes and stray hyphens outside.

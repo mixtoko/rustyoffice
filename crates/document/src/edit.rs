@@ -116,7 +116,7 @@ pub use user_fields::Named;
 pub use table_tools::TableProps;
 mod table_styles;
 mod new_table;
-pub use new_table::MAX_TABLE;
+pub use new_table::{NewLook, MAX_TABLE};
 pub use table_styles::{LookInfo, LookKind, TableLook, LOOK_COLORS, LOOK_KINDS};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
@@ -2591,6 +2591,19 @@ impl Editor {
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
+            // Over what the author had just written, in its own place: once that is gone, what is before
+            // it could be a field, and what is written in its result is lost when it is worked out again.
+            let own = x.filter(|(_, x)| !separate && !s.is_empty() && changes::rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)));
+            if let Some((i, x)) = own {
+                let end = (i + x.len).min(b);
+                let gone = self.strike_at(p, &mut f, end, b);
+                if let Some(t) = p.find_mut(x.id) {
+                    let mut v = t.text();
+                    v.replace_range((a - i) as usize..(end - i) as usize, s);
+                    set_t(t, &v);
+                }
+                return (gone + end - a, a);
+            }
             // Where its first letter is: in the same link, control or field.
             let until = match x.filter(|_| !separate) {
                 Some((_, x)) => same_holder(p, &f, x.id, a, b),
@@ -3975,10 +3988,11 @@ impl Editor {
         if self.in_table(p) { room_in_cell(&s.blocks, p, w) } else { w }
     }
     pub fn insert_table(&mut self, sel: Selection, rows: usize, cols: usize) -> R<Selection> {
-        self.insert_grid(sel, rows, cols, false)
+        self.insert_grid(sel, rows, cols, false, true)
     }
-    /// The same, with its first row repeated on every page if it is a `header`.
-    fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool) -> R<Selection> {
+    /// The same, with its first row repeated on every page if it is a `header`, and without `lines`
+    /// if it is only to put things side by side.
+    fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool, lines: bool) -> R<Selection> {
         let cur = self.at_the_start(sel.1);
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
@@ -3995,8 +4009,9 @@ impl Editor {
             let (visual, bidi) = if rtl { ("<w:bidiVisual/>", "<w:bidi/>") } else { ("", "") };
             let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr>{bidi}<w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
             let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
+            let sides = if lines { format!("<w:tblBorders>{sides}</w:tblBorders>") } else { String::new() };
             let t = format!(
-                "<w:tbl><w:tblPr>{visual}<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
+                "<w:tbl><w:tblPr>{visual}<w:tblW w:w=\"5000\" w:type=\"pct\"/>{sides}<w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>{}</w:tbl>",
                 format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols),
                 (0..rows).map(|r| format!("<w:tr>{}{}</w:tr>", if header && r == 0 { "<w:trPr><w:tblHeader/></w:trPr>" } else { "" }, cell.repeat(cols))).collect::<String>()
             );

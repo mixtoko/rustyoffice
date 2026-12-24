@@ -45,7 +45,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         s.trim_start_matches('\u{feff}').trim_start().starts_with('<')
     };
     if plain {
-        let root = dom::read(b)?;
+        let (root, cut) = dom::read_whole(b)?;
         if !root.n.ends_with(":document") && root.n != "office:document" {
             return Err("No es un documento de texto ODF.".into());
         }
@@ -57,6 +57,9 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         l.read_all(&root)?;
         // LibreOffice opens flat files over a new document of its own, which kerns its letters.
         l.doc.default_rp.kern.get_or_insert(true);
+        if cut {
+            l.doc.warn(crate::CUT);
+        }
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
@@ -74,11 +77,11 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
             let read = |b: Option<Vec<u8>>| b.and_then(|b| dom::read(&b).ok()).unwrap_or_default();
             (read(bs), read(bm))
         });
-        let c = dom::read(&bc);
+        let c = dom::read_whole(&bc);
         let (s, m) = other_ones.join().unwrap_or_default();
         (c, s, m)
     });
-    let mut content = content?;
+    let (mut content, cut) = content?;
     change(&mut content);
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
@@ -94,6 +97,9 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     }
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
+    if cut {
+        l.doc.warn(crate::CUT);
+    }
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }

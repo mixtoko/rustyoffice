@@ -88,7 +88,7 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
-        if p.warnings.iter().any(|a| a == odf::text::UNREAD) {
+        if p.warnings.iter().any(|a| a == odf::text::UNREAD || a == odf::CUT) {
             return Err("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
         }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
@@ -250,6 +250,15 @@ impl App {
                     return self.replace_picture(old, p);
                 }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
+                // It stays chosen, to give it its size or its caption; typing goes on after it.
+                let new = self.vw_layout().and_then(|v| {
+                    let mut at = v.current_selection()?.1;
+                    at.i = at.i.checked_sub(1)?;
+                    v.with_editor(|e| e.object_at(at)).flatten()
+                });
+                if let Some(id) = new {
+                    self.choose_object(id);
+                }
                 if let Some(n) = p.note {
                     self.notify(n);
                 }
