@@ -8,6 +8,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyDraw and RustyImpress: arrowheads made with LibreOffice are as big as there, and keep their size when saving; a line stops inside its arrowhead.
+- RustyDraw and RustyImpress: the line of a LibreOffice caption bends and leaves the box where it does there, and it is still a caption when saving.
 - RustyWriter: an index in columns made with LibreOffice is seen in them.
 - RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
 - **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.

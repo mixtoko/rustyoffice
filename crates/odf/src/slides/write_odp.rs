@@ -1445,7 +1445,11 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
                 _ => glow,
             };
-            let plain = if text_box || turned { None } else { plain_shape(f) };
+            let caption = || super::caption::to_odf(f).map(|c| ("draw:caption", c));
+            let plain = if text_box || turned { None } else { plain_shape(f).or_else(caption) };
+            if plain.as_ref().is_some_and(|p| p.0 == "draw:caption") {
+                super::caption::style(&mut g, f);
+            }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&g, Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));

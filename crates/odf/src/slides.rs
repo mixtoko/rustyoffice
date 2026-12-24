@@ -26,6 +26,7 @@ pub(crate) mod language;
 mod links;
 mod frame;
 mod letters;
+mod caption;
 mod tips;
 pub(crate) mod look;
 pub(crate) mod outlines;
