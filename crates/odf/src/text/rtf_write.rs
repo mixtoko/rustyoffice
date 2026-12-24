@@ -940,7 +940,8 @@ impl<'a> RtfWriter<'a> {
                 }
                 Ins::FormStart(f) => {
                     let shown: String = ins[at + 1..].iter().take_while(|i| !matches!(i, Ins::FormEnd)).take(50).filter_map(|i| if let Ins::Text { t, .. } = i { Some(&**t) } else { None }).collect();
-                    let x = self.form(f, &shown);
+                    let c = self.change.clone().or_else(|| super::deletions::of_link(&ins[at + 1..]).map(|m| self.told(&m)));
+                    let x = self.form(f, &shown, c.as_deref().unwrap_or(""));
                     self.o.push_str(&x);
                     self.drawn = matches!(f.kind, FormKind::Check(_));
                     open.push(false);
@@ -1038,8 +1039,8 @@ impl<'a> RtfWriter<'a> {
         let _ = write!(self.o, "{{\\*\\atrfend {i}}}{{\\*\\atnid {}}}{{\\*\\atnauthor {}}}{{\\chatn{{\\*\\annotation{{\\*\\atnref {i}}}{date}{text}}}}}", name(&initials), name(&c.author));
     }
 
-    /// The beginning of a form field, whose result goes on: `shown` is its text.
-    fn form(&mut self, f: &Form, shown: &str) -> String {
+    /// The beginning of a form field, whose result goes on: `shown` is its text and `change` who inserted or deleted it.
+    fn form(&mut self, f: &Form, shown: &str, change: &str) -> String {
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");
         }
@@ -1067,7 +1068,7 @@ impl<'a> RtfWriter<'a> {
                 ("FORMTEXT", format!("\\fftype0\\ffres0\\ffownhelp{}\\fftypetxt{}{v}", !f.help.is_empty() as u8, ooxml::word_fields::FORM_TEXTS.iter().position(|t| *t == f.format[0]).unwrap_or(0)))
             }
         };
-        format!("{{\\field{{\\*\\fldinst{{ {kind} }}{{\\*\\formfield{{{data}}}}}}}{{\\fldrslt ")
+        format!("{{\\field{{\\*\\fldinst{{{change} {kind} }}{{\\*\\formfield{{{data}}}}}}}{{\\fldrslt ")
     }
 
     // ---------- Sections and the file ----------

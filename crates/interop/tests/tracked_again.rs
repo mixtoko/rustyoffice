@@ -218,8 +218,9 @@ fn links_and_entries_go_whole() {
         let c = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
         format!("{}<w:r><w:instrText xml:space=\"preserve\"> {i} </w:instrText></w:r>{}{t}{}", c("begin"), if t.is_empty() { String::new() } else { c("separate") }, c("end"))
     };
+    let form = format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", ins(YO, &t("x")));
     let (link, entry) = (field("HYPERLINK \"https://example.org\"", &t("link")), field("XE \"word\"", ""));
-    for x in [ins(YO, &link), format!("<w:hyperlink w:anchor=\"a\">{}</w:hyperlink>", ins(YO, &t("link"))), ins(YO, &entry)] {
+    for x in [ins(YO, &link), format!("<w:hyperlink w:anchor=\"a\">{}</w:hyperlink>", ins(YO, &t("link"))), ins(YO, &entry), form] {
         let b = docx(&p("", &(t("a") + &x + &t("b"))));
         for (name, again) in FORMATS {
             let c = resolved(&again(&b).unwrap().0, false);
