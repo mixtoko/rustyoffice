@@ -224,8 +224,8 @@ fn all_rejected_or_all_accepted() {
             let _ = writeln!(said, "{what} -> {:?}", l.changes.as_ref().unwrap().list.iter().filter(|c| c.id >= was).map(|c| &c.what).collect::<Vec<_>>());
             styles &= !what.starts_with("12") && !what.starts_with("14");
             let mut again = Dice(state);
-            // What would cut an array is only refused while recording.
-            if !what.contains("matricial") {
+            // What would cut an array, or could not come back, is only refused while recording.
+            if !what.contains("matricial") && !what.contains(NOT_NOW) {
                 change(&mut again, &mut plain, &mut pe, false);
             }
             same(&seen(&plain), &seen(&l), &format!("{said}\nrecorded"));

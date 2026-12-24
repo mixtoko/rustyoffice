@@ -18,6 +18,7 @@ pub mod catalog;
 mod help;
 pub mod wizard;
 pub mod autoinput;
+pub mod place;
 pub mod split;
 pub mod fill;
 pub mod sort_options;
@@ -30,7 +31,6 @@ pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
-mod report_labels;
 pub mod sparklines;
 pub mod validation;
 mod chart_caches;
@@ -475,6 +475,8 @@ pub struct Sheet {
     /// Split window: height of the top panes and width of the left ones, in sheet pixels.
     pub division: (f32, f32),
     pub origin: (u32, u32),
+    /// The cell that was active when it was saved, if the file says it.
+    pub cursor: Option<(u32, u32)>,
     pub gridlines: bool,
     /// The view shows the letters and numbers of columns and rows.
     pub headers: bool,
@@ -552,6 +554,7 @@ impl Default for Sheet {
             frozen: (0, 0),
             division: (0., 0.),
             origin: (0, 0),
+            cursor: None,
             gridlines: true,
             headers: true,
             zeros: true,
@@ -810,6 +813,8 @@ pub struct Workbook {
     pub sheets: Vec<Arc<Sheet>>,
     pub names: Arc<names::Names>,
     pub active: usize,
+    /// Where one is in each sheet, for saving it; empty if nobody is.
+    pub places: Vec<place::Place>,
     pub texts: Arc<SharedStrings>,
     pub styles: Arc<Styles>,
     pub f1904: bool,

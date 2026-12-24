@@ -51,3 +51,25 @@ fn insert_change_and_undo_an_equation() {
     b.app.make(Action::Undo);
     assert_eq!(equations(&mut b), vec!["x over {}"]);
 }
+
+/// The line went on before an equation or a picture that ends it, and what was typed went there.
+#[test]
+fn the_end_of_a_line_is_after_its_equation() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    let press = |b: &mut Bench, s: &str| s.chars().for_each(|c| drop(b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()))));
+    press(&mut b, "Sea ");
+    b.app.make(Action::Equation);
+    b.app.paste("x");
+    b.app.make(Action::CloseEquation(true));
+    b.paint();
+    b.app.key(Key::Home, Mods::default(), None);
+    b.app.key(Key::End, Mods::default(), None);
+    press(&mut b, "!");
+    assert_eq!(equations(&mut b), vec!["x"]);
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let mut texts = vec![];
+    document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| texts.push(p.logical()));
+    let t = &texts[0];
+    assert!(t.starts_with("Sea ") && t.ends_with('!') && t.chars().count() == 6, "{t:?}");
+}

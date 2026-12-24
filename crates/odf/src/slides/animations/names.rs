@@ -292,6 +292,19 @@ pub fn filter(kind: &str, sub: &str, reverse: bool) -> Option<&'static str> {
     same.clone().find(|w| w.3 == reverse).or_else(|| same.clone().next()).or_else(|| if sub.is_empty() { of().next() } else { None }).map(|w| w.0)
 }
 
+/// What PowerPoint has nearest to a wipe of LibreOffice that it does not have: the wipe, and its preset and option.
+pub fn nearest(kind: &str, sub: &str, reverse: bool) -> Option<((&'static str, &'static str, bool), u32, u32)> {
+    Some(match kind {
+        // One blade goes around as the hand of a clock does.
+        "clockWipe" => (("pinWheelWipe", "oneBlade", false), 21, 1),
+        "snakeWipe" if sub.ends_with("Vertical") => (("barWipe", "leftToRight", reverse), 22, if reverse { 2 } else { 8 }),
+        "snakeWipe" => (("barWipe", "topToBottom", reverse), 22, if reverse { 4 } else { 1 }),
+        // From the edges to the middle.
+        "spiralWipe" => (("irisWipe", "rectangle", !reverse), 4, if reverse { 32 } else { 16 }),
+        _ => return None,
+    })
+}
+
 /// Longest expression or list of values kept.
 const LONGEST: usize = 20_000;
 /// An expression of PowerPoint (`1+#ppt_w/2`) as LibreOffice writes it (`1+width/2`).

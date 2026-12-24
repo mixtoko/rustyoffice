@@ -1,4 +1,5 @@
 //! Tables on a slide, with their styles.
+use ooxml::light_sort::LightSort as _;
 use crate::text::Inheritance;
 use crate::{emu, hatch, is_true, Slide, Batch};
 use render::{Command, Figure, Paint, Stroke};
@@ -193,7 +194,7 @@ impl Slide<'_, '_> {
                     }
                 }
                 // The two cells beside a line may each say one: that of the stronger part is seen.
-                edges.sort_by_key(|e| e.strong);
+                edges.light_sort_by_key(|e| e.strong);
                 edges.iter().for_each(|e| e.draw(&mut o.cmds));
                 // Without a background of its own, the shadow is that of its cells and its lines.
                 if let Some(s) = pr.and_then(|p| p.child("effectLst")).filter(|_| !backed).and_then(|l| self.shadow_in(l, None, 0.)) {

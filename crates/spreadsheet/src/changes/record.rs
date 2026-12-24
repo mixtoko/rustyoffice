@@ -1,4 +1,5 @@
 //! What is changed while changes are recorded, and what happens to those already there.
+use ooxml::light_sort::LightSort as _;
 use super::follow::{shifted, Act, Cut, Space};
 use super::refs::{ends_in, parse, sheet_of, Piece};
 use super::*;
@@ -23,7 +24,7 @@ pub(super) fn few(r: Range) -> bool {
     (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 <= MAX_CHANGES as u64
 }
 /// Every sheet with the places of its lines, from the ones that go with an operation.
-fn runs(op: &Op) -> Vec<(Axis, u32, i64)> {
+pub(super) fn runs(op: &Op) -> Vec<(Axis, u32, i64)> {
     match op {
         Op::Shift { axis, en, n } => vec![(if *axis == Axis2::Rows { Axis::Rows } else { Axis::Columns }, *en, *n)],
         Op::Rows(v) => {
@@ -53,7 +54,7 @@ fn runs(op: &Op) -> Vec<(Axis, u32, i64)> {
 }
 
 impl Editor {
-    fn tracks(&self, l: &Workbook) -> bool {
+    pub(super) fn tracks(&self, l: &Workbook) -> bool {
         l.is_recording() && !self.untracked && !self.moving && !self.in_tables
     }
     /// Who makes the changes from now on.
@@ -291,6 +292,15 @@ impl Editor {
         Ok(())
     }
     fn follow_move(&mut self, l: &Workbook, (i, de): (usize, Range), (j, dest): (usize, Range), op: &Op, shared: &mut Arc<Track>) -> R<()> {
+        // Whole rows or columns put further on would go out of the sheet: what moves is what is used.
+        let (of, to) = (l.sheets[i].used, l.sheets[j].used);
+        let most = |over: bool, n: u32, first: u32, of: u32, to: u32| if over { of.max(to.saturating_sub(first)).clamp(1, n) } else { n };
+        let rows = most(dest.f1 >= crate::MAX_ROWS, de.f1 - de.f0 + 1, dest.f0, of.0, to.0);
+        let cols = most(dest.c1 >= crate::MAX_COLS, de.c1 - de.c0 + 1, dest.c0, of.1, to.1);
+        let cut = |r: Range| Range { f1: r.f0 + rows - 1, c1: r.c0 + cols - 1, ..r };
+        let (whole, de, dest) = (de, cut(de), cut(dest));
+        // A formula that reads them whole follows them, and would not come back with less.
+        let followed = std::cell::Cell::new(false);
         let t = Arc::make_mut(shared);
         let mut id = 0;
         let mut bare = vec![];
@@ -312,7 +322,15 @@ impl Editor {
                 covered.retain(|(f, c)| !de.contains(*f, *c));
             }
             t.room(covered.len() + 1)?;
-            self.keep_formulas(l, t, i, op, &|r| r.now().is_some_and(|(k, x)| k == j && inside(x, dest) && !(i == j && inside(x, de))))?;
+            self.keep_formulas(l, t, i, op, &|r| {
+                r.now().is_some_and(|(k, x)| {
+                    followed.set(followed.get() || k == i && inside(x, whole) && !inside(x, de));
+                    k == j && inside(x, dest) && !(i == j && inside(x, de))
+                })
+            })?;
+            if followed.get() {
+                return Err(NOT_NOW.into());
+            }
             let ghosts = Arc::make_mut(&mut t.ghosts);
             ghosts.extend(covered.into_iter().map(|(f, c)| Ghost { at: Spot::new(j, f, c), was: Was::taken(l, h, f, c) }));
             let merged = h.merged.iter().filter(|m| inside(**m, dest) && !(i == j && inside(**m, de)));
@@ -342,7 +360,7 @@ impl Editor {
         }
         // They are of the same axis, and do not overlap.
         let mut in_order = runs.to_vec();
-        in_order.sort_unstable_by_key(|r| r.1);
+        in_order.light_sort_by_key(|r| r.1);
         let ends = |r: &refs::Ref, axis: Axis| {
             let side = if axis == Axis::Rows { r.rows } else { r.cols };
             side.is_some_and(|(a, b)| [a, b].iter().any(|x| in_order.partition_point(|r| r.1 <= x.n).checked_sub(1).is_some_and(|k| ends_in(r, axis, i, in_order[k].1, in_order[k].2))))

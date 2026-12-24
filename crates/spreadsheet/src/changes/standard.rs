@@ -4,6 +4,7 @@
 //! The formulas go in English in both ways: `odf::sheets` translates them. There all the places are
 //! those of now: what is in deleted lines is where those lines were, and goes inside the deletion.
 //! A deletion of several lines is one for each line, and each one names the one before it.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::areas::{inside, intersect};
 use crate::edit::R;
@@ -158,7 +159,7 @@ impl Inserted {
                 v.extend(spans.iter().map(|s| (Self::space(*axis, *sheet, s.line), s.line.n, s.n, c.id)));
             }
         }
-        v.sort_unstable_by_key(|x| (x.0 .0 as u8, x.0 .1, x.0 .2, x.1));
+        v.light_sort_by_key(|x| (x.0 .0 as u8, x.0 .1, x.0 .2, x.1));
         Inserted(v)
     }
     /// The lines of now go by sheets, and the deleted ones by their deletion.
@@ -179,7 +180,7 @@ impl Inserted {
 /// The lines of an insertion there are now, together with those inserted later among them.
 fn groups(id: u32, axis: Axis, sheet: Line, spans: &[Span], inserted: &Inserted, among: &mut HashMap<u32, Vec<(u32, u32)>>, room: &mut usize) -> Option<Vec<(u32, u32)>> {
     let mut v: Vec<(u32, u32)> = spans.iter().filter(|s| s.line.gone == 0).map(|s| (s.line.n, s.line.n + s.n - 1)).collect();
-    v.sort_unstable();
+    v.light_sort();
     let mut o: Vec<(u32, u32)> = vec![];
     for x in v {
         let Some(last) = o.last_mut() else {
@@ -259,7 +260,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
     let bare = last.keys().filter(|s| s.now().is_none() && !ghosts.contains_key(s)).map(|s| (*s, &empty));
     let mut taken: Vec<(Spot, &Was)> = ghosts.iter().map(|(s, w)| (*s, *w)).chain(bare).collect();
     // Those of two deletions first: that is how they are told from the others (see `of_two`).
-    taken.sort_unstable_by_key(|(s, _)| (s.row.gone == 0 || s.col.gone == 0, s.sheet, s.row, s.col, s.under));
+    taken.light_sort_by_key(|(s, _)| (s.row.gone == 0 || s.col.gone == 0, s.sheet, s.row, s.col, s.under));
     for (s, was) in taken {
         let id = last.get(&s);
         if id.is_none() && was.is_empty() {
@@ -282,7 +283,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
             continue;
         }
         let mut of: Vec<Line> = [s.sheet, s.row, s.col].into_iter().filter(|x| x.gone != 0).collect();
-        of.sort_unstable();
+        of.light_sort();
         // Of a deleted sheet, which rows it took says it already.
         if id.is_none() && of.len() > 1 {
             of.retain(|x| *x != s.sheet);
@@ -315,7 +316,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
                 // the last (-1) of those that were left, and nothing of those in the middle.
                 let lines: Vec<Line> = spans.iter().flat_map(|s| (0..if s.line.gone != 0 { s.n } else { 1 }).map(|k| Line { gone: s.line.gone, n: s.line.n + k })).collect();
                 let mut order: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].gone != 0).collect();
-                order.sort_unstable_by_key(|i| lines[*i]);
+                order.light_sort_by_key(|i| lines[*i]);
                 let mut taken = vec![false; lines.len()];
                 let (mut first, mut last) = (0, lines.len().saturating_sub(1));
                 for i in order {
@@ -345,7 +346,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
     }
     // Lines deleted right after others already deleted name them.
     for (_, mut v) in seats {
-        v.sort_unstable();
+        v.light_sort();
         let mut earlier: Vec<u32> = vec![];
         for (_, id) in v {
             while earlier.last().is_some_and(|x| *x > id) {
@@ -413,7 +414,7 @@ pub(crate) fn write(t: &Track, l: &Workbook) -> Option<String> {
                 let n = if lines <= MAX_LINES as usize { s.n } else { 1 };
                 v.extend((s.line.n..s.line.n + n).map(|k| w.id(s.line.gone, k)));
             }
-            v.sort_unstable();
+            v.light_sort();
             v.dedup();
         }
     }
@@ -565,7 +566,7 @@ fn was_of(n: &Node, from_1904: bool) -> Was {
 /// there is now, and before it. Here it is once, in the two lines it was in.
 fn of_two(alone: &[Alone], ghosts: &mut [(Result<Spot, usize>, Was)], place: &[Option<Spot>], steps: &mut usize) -> Option<()> {
     let mut v: Vec<((Line, u32, u32), Axis, Line, usize)> = alone.iter().filter_map(|a| Some(((ghosts[a.ghost].0.as_ref().ok()?.sheet, a.at.0, a.at.1), a.axis, a.line, a.ghost))).collect();
-    v.sort_unstable_by_key(|x| (x.0, x.1 as u8, x.2, x.3));
+    v.light_sort_by_key(|x| (x.0, x.1 as u8, x.2, x.3));
     // Those that have a change of their own are named by it, and are not here.
     let named: HashSet<(Line, Line)> = place.iter().flatten().filter(|s| s.row.gone != 0 && s.col.gone != 0).map(|s| (s.row, s.col)).collect();
     for x in v.chunk_by(|a, b| a.0 == b.0) {
@@ -586,7 +587,7 @@ fn of_two(alone: &[Alone], ghosts: &mut [(Result<Spot, usize>, Was)], place: &[O
         let mut left: Vec<(usize, Vec<usize>)> = cols.iter().map(|c| (up_to(c.len(), rows.iter().filter(|r| free(r[0].2, c[0].2)).count()), c.iter().map(|x| x.3).collect())).collect();
         // First those that have as many as there can be: of the others, some may be missing.
         let mut rows: Vec<_> = rows.into_iter().map(|r| (r, (0..cols.len()).filter(|k| free(r[0].2, cols[*k][0].2)).collect::<Vec<usize>>())).collect();
-        rows.sort_by_key(|(r, others)| (others.len() + 1).saturating_sub(r.len()));
+        rows.light_sort_by_key(|(r, others)| (others.len() + 1).saturating_sub(r.len()));
         for (r, mut others) in rows {
             let mut most = up_to(r.len(), others.len());
             for x in r {
@@ -705,7 +706,7 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
     // From the first to the last: their numbers say it, if they are like those of LibreOffice.
     let number = |x: &Raw| x.n.attr("id").and_then(|i| i.strip_prefix("ct")).and_then(|i| i.parse::<u32>().ok());
     if raw.iter().all(|x| number(x).is_some()) {
-        raw.sort_by_key(|x| number(x));
+        raw.light_sort_by_key(|x| number(x));
     }
     let mut ids: HashMap<String, usize> = HashMap::with_capacity(raw.len());
     for (k, x) in raw.iter_mut().enumerate() {
@@ -971,7 +972,7 @@ fn parse(b: &[u8], l: &Workbook) -> Option<(Track, bool)> {
                 let of = after.filter(|d| raw[*d].n.attr("type") == x.n.attr("type") && raw[*d].n.num("table").unwrap_or(0) == sheet);
                 gone.extend(of.filter_map(|d| line[d]).map(|(first, n)| Line { gone: raw[first].id, n }));
             }
-            gone.sort_unstable();
+            gone.light_sort();
             gone.dedup();
             let add = |line: Line, n: u32, spans: &mut Vec<Span>| match spans.last_mut() {
                 Some(s) if s.line.gone == line.gone && s.line.n + s.n == line.n => s.n += n,

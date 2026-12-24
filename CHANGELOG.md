@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
+  shapes as far as they say.
+- RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
+- **RustyImpress: the slide show.** Going back on the first slide showed all its effects at once; those that start by themselves did not when the same slide
+  came again, as with Home or in a show of one slide that repeats, and could not be left behind going back; from a hidden slide it began in
+  another one; a second click on the shape that starts an effect went on to the next slide, and now plays it again; and that shape could be
+  clicked without being seen.
+- RustyImpress: the clock, snake and spiral entrances of LibreOffice become the most similar ones of PowerPoint, and not shapes that just appear.
 - **RustyImpress: saving a PPTX as ODP lost the animations of tables and charts, and the look and the place that a footer, a date or a number had of
   its own in a slide; and they were not seen at all if its design had no place for them.** It happened up to 0.8.0, without a warning. What was
   only saved in ODP cannot be recovered: if you still have the PPTX, save it again from there.
@@ -33,18 +41,43 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
-- RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
-  shapes as far as they say.
-- RustyDraw and RustyImpress: in a table made with LibreOffice, the rows of a merged cell share its height, and turned text is placed, as there.
 - **RustyDraw and RustyImpress: text that LibreOffice puts along the outline of a shape is drawn there** and kept when saving; it was drawn as
   the usual text of the shape, and saving forgot where it went. Its arches and circles of Fontwork are also as big as there, and letters of the
   same height are drawn so.
 ### Added
+- **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
+  typed first replaced what was there.
+- **RustyImpress: in an ODP with only its title slide, Ctrl+M adds a slide with title and contents**, as in a new presentation, instead of another title.
+- **RustyWriter: End goes after an equation or a picture that ends the line.** It stayed before it, and so did what was typed next.
+- **RustyWriter: turning the tracking of changes on or off is saved**, even if nothing else was changed.
+- RustyWriter: an equation inserted or deleted with the changes tracked is still a change when an ODT is opened again, and a new note there has the
+  size of the others.
+- RustyWriter: accepting or rejecting all the changes leaves the cursor where it was, instead of at the start of the document.
+- RustyDraw and RustyImpress: Ctrl+Shift+G groups the shapes chosen and Ctrl+Alt+Shift+G ungroups them, as in LibreOffice.
+- **RustyDraw: the rulers of a drawing with a scale measure what is drawn**, in the unit of the scale, instead of the paper.
+- PDF forms: a field without a name takes the one of what is written beside it («Name», «Email»...) instead of «Campo», «Campo_2», which is what whoever
+  fills it in reads.
 - RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
+
+### Smaller
+- The program takes 0.5 MB less: some tables are kept compressed and code that was repeated is there once.
+
+### Tracked changes in RustyCalc
+- **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
+  Rejecting a deletion brings back the cells with their formats, sizes and formulas. What could not come back as it was, such as the last column
+  of a table or one that a formula names, is not deleted while changes are recorded, and it says so.
+
+### Tracked changes in RustyWriter
+- **With the changes tracked, what AutoCorrect changed left the cursor a letter back**, and the next word went before the space: «delta» and
+  then «new words» gave «Deltanewwords ». It also looked at what is struck out, so typing over the first word of a paragraph left a letter of it.
+
+### RustyWriter
+- **After typing a web address and Enter, the next paragraph was blue and underlined, as a link.** And what was typed right after inserting a link
+  lost the size or the bold there was before it.
 
 ## [0.8.0-alpha] - 2026-12-24
 

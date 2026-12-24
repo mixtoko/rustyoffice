@@ -131,7 +131,8 @@ impl Editor {
         if tracks && how.is_none() && !s.contains(['\t', '\n', '\u{b}', '\u{c}']) {
             let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len && x.id != 0 && x.text && !x.deleted);
             // But not into the result of a field that ends there: it is lost when it is worked out again.
-            let left = left.filter(|_| !matches!(border(p, f, i), Some((_, Cut::After))));
+            // Nor into a link: what follows it is not of it.
+            let left = left.filter(|_| !matches!(border(p, f, i), Some((_, Cut::After))) && !leaves_link(p, f, i));
             if let Some((a, x)) = left {
                 if rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)) && alternate(p, x.id).is_none() {
                     if let Some(t) = p.find_mut(x.id) {
@@ -143,7 +144,7 @@ impl Editor {
                 }
             }
         }
-        let rpr = how.unwrap_or_else(|| if leaves_link(p, f, i) { None } else { format_at(p, f, i) });
+        let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
         let mut fresh = self.run(s, rpr.as_ref());
         if tracks {
             let mut w = self.rev_mark("ins");
@@ -1073,8 +1074,13 @@ impl Editor {
         self.set_paragraph(pp, i, e);
         Ok(())
     }
-    /// Accepts or rejects all changes in the document, in a single step.
+    /// Accepts or rejects all changes in the document, in a single step. The cursor stays where it was,
+    /// or where what it was in has been.
     pub fn resolve_all_changes(&mut self, sel: Selection, accept: bool) -> R<Selection> {
+        let at = sel.1;
+        let mut before: Vec<(u32, u32)> = runs(&self.fonts(at.p)).take_while(|(a, _)| *a < at.i).map(|(a, x)| (x.id, x.len.min(at.i - a))).collect();
+        before.reverse();
+        let paragraphs = self.order.get(&at.p).map(|k| self.ids[..=*k].to_vec()).unwrap_or_default();
         self.step(sel, false, |e| {
             e.keeping_captions(|e| {
                 e.resolve_parts(accept);
@@ -1082,8 +1088,12 @@ impl Editor {
             })?;
             let s = e.start();
             Ok((s, s))
-        })
-        .map(|_| (self.start(), self.start()))
+        })?;
+        let Some(p) = paragraphs.into_iter().rev().find(|p| self.order.contains_key(p)) else { return Ok((self.start(), self.start())) };
+        let f = self.fonts(p);
+        let i = before.iter().find_map(|(id, n)| runs(&f).find(|(_, x)| x.id == *id).map(|(a, x)| a + x.len.min(*n)));
+        let s = self.whole_letters(TextPos { p, i: i.unwrap_or(if p == at.p { 0 } else { len(&f) }) });
+        Ok((s, s))
     }
 }
 

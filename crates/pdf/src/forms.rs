@@ -35,6 +35,46 @@ fn clean(s: &str) -> String {
     if t.is_empty() { "Campo".into() } else { t }
 }
 
+/// The words written for who fills it in, as they are said without the box.
+fn said(s: &str) -> Option<String> {
+    let t = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let t = t.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '(' | ')' | '?' | '¿' | '%' | '€' | '$'));
+    t.chars().any(char::is_alphanumeric).then(|| t.chars().take(60).collect())
+}
+/// What a field with no name asks for: what is written before it in its paragraph, after it if it is
+/// a box to tick, or at its left on the page, as in a table. `from` and `until` are the ends of the
+/// fields around it and `first` the start of the first one of the paragraph.
+fn label(f: &Source, [first, from, until]: [u32; 3], bbox: [f32; 4], pages: &[Page], (page, list): (usize, &[(usize, usize)])) -> Option<String> {
+    let between = |a: u32, b: u32| {
+        let mut o = String::new();
+        for &(k, i) in list {
+            let t = &pages[k].texts[i];
+            let (x, y) = (t.source.begin.max(a), t.until().min(b));
+            if x < y && !t.source.fixed {
+                o += t.shape.text.get(t.byte_of(x)..t.byte_of(y)).unwrap_or("");
+            }
+        }
+        said(&o)
+    };
+    // In a paragraph that begins with a box, each one is followed by its words.
+    if matches!(f.kind, FormKind::Check(_)) && between(0, first).is_none() {
+        if let Some(s) = between(f.end.i, until) {
+            return Some(s);
+        }
+    }
+    // The nearest text of another paragraph that is at the same height.
+    let beside = || {
+        let left = pages[page].texts.iter().filter(|t| t.source.p != f.start.p && t.x + t.w <= bbox[0] + 1. && t.y < bbox[1] + bbox[3] && t.y + t.h > bbox[1]);
+        let p = left.max_by(|a, b| (a.x + a.w).total_cmp(&(b.x + b.w)))?.source.p;
+        let all: Vec<&str> = pages[page].texts.iter().filter(|t| p != 0 && t.source.p == p).map(|t| &*t.shape.text).collect();
+        said(&all.concat())
+    };
+    between(from, f.start.i).or_else(beside)
+}
+
+/// How many fields without a name get one: looking around each takes a while, and in a form there are a few.
+const MAX_NAMED: usize = 2000;
+
 /// Where each field is on the pages: the boxes of its text on the page it starts on.
 pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField> {
     // Texts of each paragraph: page and position.
@@ -48,9 +88,10 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
     }
     let mut v = vec![];
     let mut names: HashMap<String, usize> = HashMap::new();
+    let mut named = 0;
     let mut sorted: Vec<&(Source, String)> = fields.iter().collect();
     sorted.light_sort_by_key(|f| (f.0.start.p, f.0.start.i));
-    for (f, text) in sorted {
+    for (at, (f, text)) in sorted.iter().enumerate() {
         let Some(list) = by_paragraph.get(&f.start.p) else { continue };
         let (a, b) = (f.start.i, if f.end.p == f.start.p { f.end.i } else { u32::MAX });
         let mut found: Option<(usize, [f32; 4], f32)> = None;
@@ -93,7 +134,16 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
         if bbox[2] < min {
             bbox[2] = min;
         }
-        let base = clean(&f.name);
+        let base = if f.name.trim().is_empty() {
+            let near = |k: Option<usize>| k.and_then(|k| sorted.get(k)).filter(|x| x.0.start.p == f.start.p);
+            let from = near(at.checked_sub(1)).map_or(0, |x| if x.0.end.p == f.start.p { x.0.end.i } else { 0 });
+            let until = near(Some(at + 1)).map_or(u32::MAX, |x| x.0.start.i);
+            let first = sorted[..at].iter().rev().take_while(|x| x.0.start.p == f.start.p).last().map_or(f.start.i, |x| x.0.start.i);
+            named += 1;
+            clean(&Some(()).filter(|_| named <= MAX_NAMED).and_then(|_| label(f, [first, from, until], bbox, pages, (page, list))).unwrap_or_default())
+        } else {
+            clean(&f.name)
+        };
         let k = names.entry(base.clone()).or_insert(0);
         *k += 1;
         let name = if *k == 1 { base } else { format!("{base}_{k}") };

@@ -50,8 +50,8 @@ impl App {
         let Some((slide, id, data, clip, size)) = found else { return self.notify("Elige antes una imagen") };
         let Some(im) = render::image_read::decode(&data) else { return self.notify("Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG") };
         let k = (SEEN as f32 / im.width().max(im.height()).max(1) as f32).min(1.);
-        let side = |n: u32| ((n as f32 * k) as u32).max(1);
-        let small = if k < 1. { im.thumbnail_exact(side(im.width()), side(im.height())) } else { im }.into_rgba8();
+        let [w, h] = [im.width(), im.height()].map(|n| ((n as f32 * k) as u32).max(1));
+        let small = if k < 1. { render::image_write::resized(im, w, h) } else { im }.into_rgba8();
         let board = Rc::new(RefCell::new(Board::to_pick(data.clone(), clip, size)));
         self.shared.board = Some(board.clone());
         let fields = (0..MOST as u8).map(|k| (TOLERANCE + k, USUAL.to_string())).collect();

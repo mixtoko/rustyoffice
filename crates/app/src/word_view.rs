@@ -16,6 +16,7 @@ mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
 pub use ruler::RuledPage;
+use ooxml::light_sort::LightSort as _;
 use crate::{Rect, Theme};
 use render::{Canvas, Command, Painter};
 use layout::{Page, PageText, After};
@@ -582,7 +583,7 @@ impl WordView {
             }
             // The header and the footer come before the text in the page: they are left for the end.
             let editing = self.editing.as_ref();
-            self.matches[first..].sort_by_key(|h| {
+            self.matches[first..].light_sort_by_key(|h| {
                 h.1.first().and_then(|q| p.texts.get(q.0)).is_some_and(|t| match editing {
                     Some(e) if t.source.p != 0 => e.ed.in_story(t.source.p),
                     _ => t.y + t.h <= p.margin[0] || t.y >= p.height - p.margin[2],

@@ -328,6 +328,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         // What the master shows is behind what is drawn on the slide.
         let titles = shapes.iter().take_while(|f| f.placeholder.is_some()).count();
         shapes.splice(titles..titles, std::mem::take(&mut l.shapes));
+        // There may be thousands of slides, each with its spare room.
+        shapes.shrink_to_fit();
         l.shapes = shapes;
         l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
@@ -1329,7 +1331,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         if drawn && matches!(&f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
-            let kept = super::frame::from_odf(&look, &f, || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
+            let kept = super::frame::from_odf(&look, &f, e.is("draw:frame"), || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
             f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
             // Not that of a custom shape, whatever its style says.
             if f.text.is_some() && !e.is("draw:custom-shape") {

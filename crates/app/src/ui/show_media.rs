@@ -84,6 +84,11 @@ impl Media {
             self.open.push(f);
         }
     }
+    /// Another slide, or the same one again: what was still to start of it does not.
+    pub fn leave(&mut self) {
+        self.due.clear();
+        self.seen = self.seen.map(|_| usize::MAX);
+    }
     pub fn next(&self) -> Option<Instant> {
         self.due.iter().map(|o| o.at).min()
     }

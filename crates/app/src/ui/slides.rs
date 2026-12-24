@@ -33,6 +33,9 @@ pub(super) use transitions::frame;
 #[cfg(test)]
 #[path = "show_bench.rs"]
 mod bench;
+#[cfg(test)]
+#[path = "show_chain_tests.rs"]
+mod chain_tests;
 
 /// The pointer hides after this long without moving.
 pub(super) const CURSOR_IDLE: Duration = Duration::from_secs(3);
@@ -109,8 +112,8 @@ pub(super) struct SlideShow {
     /// Since when the current step is shown, and after how long it goes on by itself.
     pub(super) arrival: Option<((usize, usize), Instant, Option<Duration>)>,
     change: bool,
-    /// Show position whose first effects already started by themselves.
-    auto_hecho: Option<usize>,
+    /// The first effects of this slide already started by themselves, or do not have to.
+    auto_hecho: bool,
     /// Preview, settings and rehearsal of the show.
     pub(super) extra: extra::ShowExtra,
     /// Trigger clicks played: (slide, trigger shape, click position where they were played).
@@ -130,6 +133,8 @@ struct Anim {
     steps: Steps,
     /// The trigger shape of each of the last clicks of `steps`.
     trig: Vec<u32>,
+    /// Every trigger shape, also those with all their clicks played.
+    triggers: HashSet<u32>,
     /// How many played trigger clicks it was built with.
     fired: usize,
     /// What each effect does over time, by its place in the slide.
@@ -151,6 +156,12 @@ enum Run {
 }
 
 impl SlideShow {
+    /// The slide in view is another one, or the same from its beginning. What starts by itself does so, unless
+    /// one goes `back` to it, that could not leave it then.
+    fn arrive(&mut self, back: bool) {
+        (self.arrival, self.auto_hecho, self.frame) = (None, back, None);
+        self.media.leave();
+    }
     /// Something has to end before the show can go on by itself. An effect that lasts until the
     /// slide ends does not count.
     pub(super) fn busy(&self) -> bool {
@@ -212,7 +223,8 @@ impl App {
         }
         v.exit_master();
         v.leave_text();
-        let order: Vec<usize> = (0..v.num()).filter(|i| !v.hidden(*i)).collect();
+        // From a hidden slide, that one is shown.
+        let order: Vec<usize> = (0..v.num()).filter(|i| !v.hidden(*i) || from_here && *i == v.current).collect();
         if order.is_empty() || is_loading {
             return None;
         }
@@ -239,7 +251,7 @@ impl App {
             size: (0., 0.),
             arrival: None,
             change: false,
-            auto_hecho: None,
+            auto_hecho: false,
             extra: Default::default(),
             fired: vec![],
             sound: Default::default(),
@@ -307,7 +319,7 @@ impl App {
             steps.extend(clicks);
         }
         let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
-        let mut a = Anim { k, page, ranges, within, steps, trig, fired: fired.len(), timelines, hidden };
+        let mut a = Anim { k, page, ranges, within, steps, trig, triggers: HashSet::new(), fired: fired.len(), timelines, hidden };
         triggers::replay(&mut a, &fired);
         let n = a.main();
         if let Some(p) = self.show.as_mut() {
@@ -338,9 +350,14 @@ impl App {
                 // A trigger's click goes back to waiting for its shape.
                 if let Some(j) = p.fired.iter().rposition(|f| f.0 == k && f.2 + 1 == click) {
                     p.fired.remove(j);
+                    // Another click may be the next one.
+                    p.frame = None;
                 }
                 return None;
             }
+        }
+        if d < 0 && i == 0 {
+            return None;
         }
         let p = self.show.as_ref()?;
         let mut n = i as i64 + d as i64;
@@ -375,6 +392,7 @@ impl App {
             p.extra.last = current;
         }
         (p.i, p.click) = (a, click_target);
+        p.arrive(d < 0);
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
                 let seed = p.moved_at.elapsed().subsec_micros() as usize + a;
@@ -393,8 +411,11 @@ impl App {
     pub(super) fn go_to_show_slide(&mut self, n: usize) {
         let Some(p) = self.show.as_mut() else { return };
         let n = n.min(p.order.len().saturating_sub(1));
-        p.extra.last = p.order.get(p.i).copied();
+        if let Some(k) = p.order.get(p.i).filter(|_| n != p.i) {
+            p.extra.last = Some(*k);
+        }
         (p.i, p.click, p.step, p.screen, p.menu) = (n, 0, None, None, None);
+        p.arrive(false);
         p.fired.clear();
         p.number.clear();
     }
@@ -419,6 +440,7 @@ impl App {
             None => {
                 let pos = p.order.iter().position(|x| *x > k).unwrap_or(p.order.len());
                 p.order.insert(pos, k);
+                p.i += (pos <= p.i) as usize;
                 pos
             }
         };
@@ -641,10 +663,10 @@ impl App {
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
         // The first effects of a slide can start by themselves when it comes in (once).
-        if let Some(k) = k.filter(|_| pos.1 == 0 && !p.busy() && p.auto_hecho != Some(pos.0)) {
+        if let Some(k) = k.filter(|_| pos.1 == 0 && !p.busy() && !p.auto_hecho) {
             self.show_steps(k);
             let p = self.show.as_mut().expect("show");
-            p.auto_hecho = Some(pos.0);
+            p.auto_hecho = true;
             if p.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.steps.first()?.first()).is_some_and(|x| x.start != animation::Start::Click) {
                 self.move_show(1);
                 return;

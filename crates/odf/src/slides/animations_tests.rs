@@ -109,6 +109,29 @@ fn what_cannot_be_said_is_left_out_with_a_warning() {
     assert_eq!(rows(c.bytes).len(), 12);
 }
 
+/// The wipes that only LibreOffice has become the nearest one, not a shape that just appears.
+#[test]
+fn wipes_that_powerpoint_does_not_have_become_another() {
+    let mut e = Editor::blank();
+    let id = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+    e.set_effect(0, &[id], Some((Effect::Fade, false))).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    for (kind, back, warned) in [
+        (r#"smil:type="clockWipe" smil:subtype="clockwiseTwelve""#, r#"smil:type="pinWheelWipe" smil:subtype="oneBlade""#, false),
+        (r#"smil:type="snakeWipe" smil:subtype="topLeftVertical" smil:direction="reverse""#, r#"smil:type="barWipe" smil:subtype="leftToRight" smil:direction="reverse""#, true),
+        (r#"smil:type="spiralWipe" smil:subtype="topLeftClockwise""#, r#"smil:type="irisWipe" smil:subtype="rectangle" smil:direction="reverse""#, true),
+    ] {
+        let theirs = with_part(&odp, "content.xml", &|s| {
+            assert!(s.contains(r#"smil:type="fade" smil:subtype="crossfade""#), "{s}");
+            s.replace(r#"smil:type="fade" smil:subtype="crossfade""#, kind).replace("ooo-entrance-fade-in", "ooo-entrance-a-wipe")
+        });
+        let c = to_pptx(&theirs).unwrap();
+        assert_eq!(c.warnings.iter().any(|a| a.contains("animaciones")), warned, "{kind} {:?}", c.warnings);
+        let again = content(&from_pptx(&c.bytes).unwrap().bytes);
+        assert!(again.contains(back) && again.contains("presentation:preset-id=\"ooo-entrance-"), "{kind} {again}");
+    }
+}
+
 /// A list built paragraph by paragraph and a shape that comes in when a button is clicked.
 fn builds() -> Vec<u8> {
     let mut e = Editor::blank();

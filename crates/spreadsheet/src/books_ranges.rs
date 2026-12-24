@@ -1,5 +1,6 @@
 //! Many ranges of a sheet as few: a column filled with a formula reads as many cells as rows it
 //! has, and all of them are one range. Looking for something in them does not go one by one.
+use ooxml::light_sort::LightSort as _;
 use crate::{areas, Range};
 use std::collections::HashMap;
 
@@ -38,7 +39,7 @@ impl Ranges {
     /// of that one below the other again.
     fn join(&mut self) {
         self.stack();
-        self.v.sort_unstable_by_key(|r| (r.f0, r.f1, r.c0));
+        self.v.light_sort_by_key(|r| (r.f0, r.f1, r.c0));
         self.v.dedup_by(|b, a| {
             let same = (a.f0, a.f1) == (b.f0, b.f1) && b.c0 <= a.c1.saturating_add(1);
             if same {
@@ -50,7 +51,7 @@ impl Ranges {
         self.tidy = self.v.len();
     }
     fn stack(&mut self) {
-        self.v.sort_unstable_by_key(|r| (r.c0, r.c1, r.f0));
+        self.v.light_sort_by_key(|r| (r.c0, r.c1, r.f0));
         self.v.dedup_by(|b, a| {
             let same = (a.c0, a.c1) == (b.c0, b.c1) && b.f0 <= a.f1.saturating_add(1);
             if same {

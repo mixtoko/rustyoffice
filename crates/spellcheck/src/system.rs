@@ -7,6 +7,7 @@
 //! thread that made them); on macOS AppKit is only safe on the main thread, so the queue is
 //! worked there, between frames and with a time budget. Either way a waker tells the
 //! application when answers are ready.
+use ooxml::light_sort::LightSort as _;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -81,7 +82,7 @@ pub fn languages() -> &'static [String] {
     LANGUAGES.get_or_init(|| {
         let mut v = std::panic::catch_unwind(native::languages).unwrap_or_default();
         v.retain(|t| crate::dictionaries::plain_code(t));
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         v.truncate(300);
         v

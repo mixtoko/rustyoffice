@@ -2,6 +2,7 @@
 //! document; in OOXML it is a whole file in one part. An ODF one travels as a file of its own, so
 //! that going to OOXML and back leaves it as it was; those of Office are translated on their way
 //! to ODF, which only takes its own documents, and what is of neither goes byte by byte.
+use ooxml::light_sort::LightSort as _;
 use ooxml::embedded::{by_ext, format, Kind, MAX_BYTES, MAX_OBJECTS};
 use ooxml::stand_in;
 use ooxml::xml::Node;
@@ -503,7 +504,7 @@ fn objects_for_office(b: &Arc<Vec<u8>>) -> Option<crate::Converted> {
         return None;
     }
     let all = Work::begin();
-    old.sort();
+    old.light_sort();
     // The names of the parts come in small letters: as they are written, they are in the relationships.
     let rels: Vec<String> = q.names().filter(|n| n.ends_with(".rels")).map(String::from).collect();
     let mut as_written: HashMap<String, String> = HashMap::new();

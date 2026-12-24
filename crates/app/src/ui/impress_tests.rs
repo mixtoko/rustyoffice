@@ -205,7 +205,7 @@ fn presents_with_transitions_and_returns() {
     b.app.new_document();
     let page_idx = |n: usize| layout::Page { width: 400., height: 300., commands: vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
     let tr = Transition { kind: Kind::Push, dir: Direction::Left, ms: 60_000 };
-    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![] });
+    b.app.set_slides(0, presentation::Presentation { scale: Default::default(), pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], notes_page: Default::default(), sections: vec![], comments: vec![], warnings: vec![], transitions: vec![tr; 4], advances: vec![] });
     b.paint();
     assert_eq!(b.press_key(Key::F5, false, false), Some(WindowCommand::Fullscreen(true)));
     // Skips the hidden one and, after the last, warns before exiting.
@@ -358,6 +358,23 @@ fn odp_is_edited_and_saved_as_odp() {
     let (_, f) = e.draw(0, &mut b.app.fonts).unwrap();
     assert!(f.iter().any(|f| f.text.as_ref().is_some_and(|t| t.checkpoints.iter().any(|h| h.log.contains("ODP")))));
     std::fs::remove_file(path).unwrap();
+}
+
+/// Closed with only its title slide, the next one was another title.
+#[test]
+fn after_the_title_of_an_odp_goes_one_with_contents() {
+    let dir = testdir::TempDir::new("impress-odp-next");
+    let path = dir.join("deck.odp");
+    std::fs::write(&path, odf::slides::from_pptx(&Editor::blank().bytes().unwrap()).unwrap().bytes).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path);
+    b.wait();
+    b.press_key(Key::Char('m'), true, false);
+    let v = b.vl();
+    assert_eq!((v.num(), v.current), (2, 1));
+    let e = v.editor.as_mut().unwrap();
+    let k = e.layout_of(1).unwrap();
+    assert_eq!(e.layouts()[k], "Título y objetos · Título y objetos");
 }
 
 /// A new presentation with three slides, the second one with notes, shown from the first.

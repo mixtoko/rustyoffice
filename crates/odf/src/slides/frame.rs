@@ -30,6 +30,7 @@ const KEPT: [(&str, &str); 16] = [
 /// From here on, only while the shape is as big.
 const SIZES: usize = 14;
 const NOT_PLAIN: [usize; 3] = [2, 3, 6];
+const WRAP: usize = 6;
 /// The place in `KEPT`.
 fn place_of(n: &str) -> Option<usize> {
     // All of them are asked, for each shape: a `match` looks first at how long they are.
@@ -75,8 +76,9 @@ fn state(f: &Shape) -> String {
     };
     format!("{anchor}{fitting}{align}{}{}{}", t.centered as u8, (t.wrap == Some(false)) as u8, t.vertical as u8)
 }
-/// What the styles say, the nearest one first, that `written`, what is written of the same shape, does not.
-pub(super) fn from_odf(styles: &[&El], f: &Shape, written: impl FnOnce() -> String) -> Option<String> {
+/// What the styles say, the nearest one first, that `written`, what is written of the same shape, does not. `boxed`: it is a
+/// text box, and not a shape.
+pub(super) fn from_odf(styles: &[&El], f: &Shape, boxed: bool, written: impl FnOnce() -> String) -> Option<String> {
     let mut found = [None; KEPT.len()];
     // In one go: there are many attributes, and a deck has thousands of shapes.
     for p in styles.iter().flat_map(|e| e.elems().filter(|p| matches!(&*p.n, "style:graphic-properties" | "loext:graphic-properties"))) {
@@ -89,6 +91,11 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, written: impl FnOnce() -> Stri
     if super::extras::get(&f.extras, super::extras::PLAIN).is_some() {
         // The oldest shapes neither wrap their text nor grow with it, whatever they say.
         NOT_PLAIN.iter().for_each(|k| found[*k] = None);
+    }
+    if boxed {
+        // LibreOffice says in every file that nothing wraps, and wraps its text boxes. One with a background is
+        // written as a shape, that does as it is told.
+        found[WRAP] = None;
     }
     if found.iter().all(|v| v.is_none()) {
         return None;
