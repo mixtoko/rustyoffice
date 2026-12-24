@@ -1306,6 +1306,10 @@ impl Editor {
         if !only_text_but(old, new, true) {
             return None;
         }
+        self.reread_whole(old, new)
+    }
+    /// The same, knowing already that it does not affect the rest.
+    fn reread_whole(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
         let open = self.doc.spans.get(&new.id).cloned().unwrap_or_default();
         if open.many {
             return None;
@@ -1333,6 +1337,43 @@ impl Editor {
         *current = n;
         self.doc.has_changes |= changes;
         Some((s, b))
+    }
+    /// Like `reread_paragraph` for what is typed in a text box of the body: only the paragraph the
+    /// box is in is read. Returns its section and block.
+    fn reread_box(&mut self, old: &[&Elem], new: &[&Elem]) -> Option<(usize, usize)> {
+        let first = new.first()?.id;
+        let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
+        if self.groups.get(&first) != Some(&0) || pp(old.first()?) != pp(new[0]) || old.iter().chain(new).any(|e| depends(e)) {
+            return None;
+        }
+        // In a list, one more or one less changes the numbers of the rest.
+        if (old.len(), new.len()) != (1, 1) && self.paragraph(first).is_none_or(|p| p.prop.num.is_some() || p.mark.is_some()) {
+            return None;
+        }
+        let body = self.tree.root.child("body")?;
+        let mut path = body.path(first)?;
+        let after = body.at_path(&path[..1])?;
+        if path.len() < 2 || !after.is("p") || after.child("pPr").is_some_and(|p| p.child("sectPr").is_some()) || !closed_but(after, true) {
+            return None;
+        }
+        // The text of a box may go on in another one, of any paragraph.
+        let mut linked = false;
+        after.walk(&mut |x| linked |= x.is("linkedTxbx") || x.is("txbx") && x.attr("id").is_some() || x.attr("style").is_some_and(|s| s.contains("mso-next-textbox")));
+        if linked {
+            return None;
+        }
+        path.remove(0);
+        let at = path.pop()?;
+        let after = after.clone();
+        let mut before = after.clone();
+        let list = before.at_path_mut(&path)?;
+        if !list.children.get(at..at + new.len())?.iter().zip(new).all(|(x, n)| matches!(x, Child::E(e) if e.id == n.id)) {
+            return None;
+        }
+        list.children.splice(at..at + new.len(), old.iter().map(|e| Child::E((*e).clone())));
+        let r = self.reread_whole(&before, &after)?;
+        self.renew_ids(old, new);
+        Some(r)
     }
     /// Like `reread_paragraph` for a paragraph in a cell of the body, or in a header or a footer:
     /// only it is read, in a table with nothing else. With tables inside others, reading all that is
@@ -1930,7 +1971,7 @@ impl Editor {
         #[cfg(test)]
         (self.cell_alone = at.is_some());
         if at.is_none() {
-            at = self.reread_table(&old, &new).or_else(|| self.reread_note(&old, &new)).map(Some);
+            at = self.reread_table(&old, &new).or_else(|| self.reread_note(&old, &new)).or_else(|| self.reread_box(&old, &new)).map(Some);
         }
         if let Some(at) = at {
             #[cfg(debug_assertions)]
