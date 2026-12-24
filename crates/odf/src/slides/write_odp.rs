@@ -1424,7 +1424,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             super::frame::to_odf(&mut place, f);
             g += &place;
             g += &margins(&t);
-            let pp = if blank { CENTERED } else { "" };
+            let pp = if blank { CENTERED } else { side_of_all(&t, &place) };
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
@@ -1452,7 +1452,15 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if turned {
                 g += if t.upwards { " loext:writing-mode=\"bt-lr\"" } else { " loext:writing-mode=\"tb-rl90\"" };
             }
-            let pp = if blank { CENTERED } else if t.vertical && !turned { vertical_text(t.upwards) } else { "" };
+            let pp = if blank {
+                CENTERED
+            } else if t.vertical && !turned {
+                vertical_text(t.upwards)
+            } else if !text_box && !turned && t.warp.is_none() {
+                side_of_all(&t, &place)
+            } else {
+                ""
+            };
             // LibreOffice draws fontwork with the shape's own letter, not that of its text.
             let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
@@ -1516,7 +1524,22 @@ pub(super) fn path_place(f: &Shape) -> String {
     match &f.text {
         None if matches!(&f.kind, Kind::Custom(v) if v[0].fill) => format!("{BLANK} draw:auto-grow-height=\"false\""),
         None => String::new(),
+        Some(t) if t.centered => format!(" draw:textarea-horizontal-align=\"center\"{}", body_attrs(t, false)),
         Some(t) => body_attrs(t, false),
+    }
+}
+/// The alignment of the shape itself, for one whose text does not wrap and has no side in its attributes `place`:
+/// when a line is wider than the shape, LibreOffice looks there, and not at the paragraphs, to know where it begins.
+fn side_of_all(t: &Body, place: &str) -> &'static str {
+    let side = place.split_once("draw:textarea-horizontal-align=\"").map(|p| p.1);
+    if t.wrap != Some(false) || side.is_some_and(|v| !v.starts_with("justify\"")) || t.paragraphs.windows(2).any(|p| p[0].align != p[1].align) {
+        return "";
+    }
+    match t.paragraphs.first() {
+        Some(p) if p.align == Some(Align::Center) => CENTERED,
+        // Not "end", that it does not take for a side here.
+        Some(p) if p.align == Some(Align::Right) && p.rtl != Some(true) => "<style:paragraph-properties fo:text-align=\"right\"/>",
+        _ => "",
     }
 }
 
