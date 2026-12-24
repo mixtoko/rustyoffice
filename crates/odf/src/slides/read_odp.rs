@@ -177,6 +177,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     // As LibreOffice: A4 for a drawing.
     let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
+    p.margins = super::page_sizes::margins(styles, master_pages.first().copied());
     let (page_places, clamped) = places.of_pages(pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:master-page-name")), usual);
     (p.width, p.height) = page_places.document;
     if clamped {
@@ -569,7 +570,8 @@ impl<'a, 'b> Odp<'a, 'b> {
             e = x.attr("style:parent-style-name").and_then(|p| self.common.get(&(family, p)).copied());
         }
         if all {
-            if let Some(d) = self.default.get(family) {
+            // LibreOffice writes one for both kinds of objects.
+            if let Some(d) = self.default.get(family).or_else(|| self.default.get("graphic").filter(|_| family == "presentation")) {
                 v.push(d);
             }
         }
@@ -1034,6 +1036,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom);
             let (whole, usual) = self.based(family, &string);
+            // The subtitle has no place in the master to take it from.
+            if class == Some(Class::Subtitle) && cu.anchor.is_none() {
+                cu.anchor = body_props(&string).anchor;
+            }
             cu.margins = padding(&custom, &whole, placeholder.is_some() && style_scope == Scope::Content, usual);
             cu.paragraphs = pars;
             f.text = Some(Box::new(cu));
@@ -1332,7 +1338,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         if drawn && matches!(&f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
-            let kept = super::frame::from_odf(&look, &f, e.is("draw:frame"), || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
+            let kept = super::frame::from_odf(&look, &f, e.is("draw:frame"), || prop(&base.string, "style:paragraph-properties", "fo:text-align").map(|v| v.trim().to_string()), || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });
             f.extras.extend(kept.map(|v| (super::extras::FRAME.into(), v)));
             // Not that of a custom shape, whatever its style says.
             if f.text.is_some() && !e.is("draw:custom-shape") {
@@ -1386,7 +1392,11 @@ impl<'a, 'b> Odp<'a, 'b> {
             let mut cells = vec![];
             for c in r.elems().filter(|c| c.is("table:table-cell") || c.is("table:covered-table-cell")).take(200) {
                 let rep = c.attr("table:number-columns-repeated").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 200);
-                let own = self.string("table-cell", c.attr("table:style-name").or(default), style_scope, true);
+                let name = c.attr("table:style-name").or(default);
+                let own = self.string("table-cell", name, style_scope, true);
+                // A table with no design takes the look of the ordinary shapes: its rows name their style.
+                let plain = name.filter(|n| template.is_none() && self.style("table-cell", n, style_scope).is_none() && self.common.contains_key(&("graphic", *n))).map(|n| self.string("graphic", Some(n), Scope::Styles, true));
+                let (own, unsaid) = plain.map_or((own, None), |v| (v, Some("solid")));
                 for _ in 0..rep {
                     // What its place in the table gives to it, after what it says itself.
                     let part = template.filter(|_| !own.iter().any(|e| self.named("table-cell", e))).and_then(|t| super::table_style::template_part(t, &tb.parts, size, (i, cells.len())));
@@ -1399,7 +1409,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     ce.covered = c.is("table:covered-table-cell");
                     ce.cols = c.attr("table:number-columns-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 200);
                     ce.rows = c.attr("table:number-rows-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 1000);
-                    ce.fill = self.fill(&style_chain, "style:graphic-properties", p);
+                    ce.fill = self.fill_or(&style_chain, "style:graphic-properties", p, unsaid);
                     let mut cu = body_props(&style_chain);
                     match prop(&style_chain, "style:table-cell-properties", "style:rotation-angle").map(|a| a.trim_end_matches("deg")) {
                         Some("90") => (cu.vertical, cu.upwards) = (true, true),
@@ -1513,6 +1523,12 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.end = letter.clone();
         let mut space = true;
         self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
+        // The place of a footer has no words, only a letter.
+        if let [Run::Text(s, l)] = p.runs.as_slice() {
+            if s.is_empty() {
+                p.end = l.clone();
+            }
+        }
         p.runs.retain(|t| !matches!(t, Run::Text(s, _) if s.is_empty()));
         p
     }
@@ -1573,6 +1589,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         o.push(Run::Field(Field::Number, x.text(), con(letter)));
                         *space = false;
                     }
+                    "presentation:footer" => o.push(Run::Text(String::new(), con(letter))),
                     "text:page-count" => {
                         o.push(Run::Field(Field::Count, x.text(), con(letter)));
                         *space = false;

@@ -104,6 +104,8 @@ Un estilo no puede basarse en sí mismo	Eine Formatvorlage kann nicht auf sich s
 Solo se borran los estilos creados a mano	Nur benutzerdefinierte Formatvorlagen können gelöscht werden
 no se puede poner la ecuación aquí	die Formel kann hier nicht eingefügt werden
 no se encuentra la ecuación	die Formel wurde nicht gefunden
+esa ecuación está eliminada	diese Formel ist gelöscht
+ese objeto está eliminado	dieses Objekt ist gelöscht
 dibujo no válido	ungültige Zeichnung
 el objeto está en línea con el texto: elige antes otro ajuste	das Objekt steht in einer Zeile mit dem Text: Wählen Sie zuerst einen anderen Umbruch
 el cursor no está en el documento	der Cursor steht nicht im Dokument
@@ -1238,3 +1240,5 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Die Datei ist beschädigt und ein Teil des Inhalts fehlt: Es wird nur angezeigt, was gelesen werden konnte.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Die Spalten der Quelle einer Pivot-Tabelle sind nicht mehr dieselben: In ODS wird sie als normale Daten gespeichert.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Diese Pivot-Tabelle stimmt nicht mit den Überschriften ihrer Quelle überein: Sie kann hier nicht neu erstellt werden
+lo copiado no se puede leer	das Kopierte kann nicht gelesen werden
+ocupa demasiado para copiarlo	es ist zu groß zum Kopieren

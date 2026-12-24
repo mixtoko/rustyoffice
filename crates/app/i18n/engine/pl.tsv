@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Styl nie może być oparty na sobie samy
 Solo se borran los estilos creados a mano	Usuwać można tylko style użytkownika
 no se puede poner la ecuación aquí	nie można tutaj wstawić formuły
 no se encuentra la ecuación	nie znaleziono formuły
+esa ecuación está eliminada	ta formuła jest usunięta
+ese objeto está eliminado	ten obiekt jest usunięty
 dibujo no válido	nieprawidłowy rysunek
 el objeto está en línea con el texto: elige antes otro ajuste	obiekt jest w linii z tekstem: najpierw wybierz inne zawijanie
 el cursor no está en el documento	kursor nie znajduje się w dokumencie
@@ -1218,3 +1220,5 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Plik jest uszkodzony i brakuje w nim części zawartości: wyświetlane jest tylko to, co udało się odczytać.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Kolumny źródła tabeli przestawnej nie są już takie same: w ODS zostanie zapisana jako zwykłe dane.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Ta tabela przestawna nie zgadza się z tytułami swojego źródła: nie można jej tutaj odtworzyć
+lo copiado no se puede leer	nie można odczytać skopiowanych danych
+ocupa demasiado para copiarlo	to jest zbyt duże, aby skopiować

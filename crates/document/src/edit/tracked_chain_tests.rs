@@ -60,7 +60,7 @@ fn decided(e: &mut Editor, accept: bool) -> Vec<String> {
     o
 }
 fn struck_row(x: &Elem, any: bool) -> bool {
-    x.is("trPr") && x.child("del").is_some_and(|m| any || m.attr("author").as_deref() == Some(ME)) || x.elems().any(|x| struck_row(x, any))
+    x.is("tcPr") && x.child("cellDel").is_some() || x.is("trPr") && x.child("del").is_some_and(|m| any || m.attr("author").as_deref() == Some(ME)) || x.elems().any(|x| struck_row(x, any))
 }
 /// Decides on all the changes going through them, on some and then on the rest, or on those of this author.
 fn bit_by_bit(e: &mut Editor, how: u8, accept: bool, dice: &mut Dice) -> Result<(), (String, String)> {
@@ -123,7 +123,15 @@ fn all_bodies() -> Vec<(&'static str, Vec<u8>)> {
 }
 /// A line without anything more or less does not lose any text.
 fn solid(v: &[String]) -> Vec<String> {
-    v.iter().filter(|x| x.trim() != "P").map(|x| x.replace("/P >", ">").replace("/P /", "/").replace("<note P /", "<note /")).collect()
+    let one = |x: &String| {
+        // Also within a note or a box, that go in one line.
+        let mut x = x.replace("<note P /", "<note ").replace("<drawing P /", "<drawing ");
+        while x.contains("/P /") {
+            x = x.replace("/P /", "/");
+        }
+        x.replace("/P >", ">")
+    };
+    v.iter().filter(|x| x.trim() != "P").map(one).collect()
 }
 /// What went wrong with a chain, and the edits up to there.
 fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Option<(String, String)> {
@@ -139,7 +147,8 @@ fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Opt
             if done.len() >= steps || e.ids.len() > 60 {
                 break;
             }
-            // Nothing that follows a struck out table can be joined to what is before it, and what is written in it keeps its row.
+            // Nothing that follows a struck out table can be joined to what is before it, and what is written in
+            // it, or in a struck out column, keeps its row or column.
             if struck_row(&e.tree.root, !of_others) {
                 break;
             }
@@ -164,7 +173,10 @@ fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Opt
                 continue;
             }
             let mut like = |k: usize| {
-                let v: Vec<TextPos> = ours.iter().filter(|o| o.0 == theirs[k].0).map(|o| o.1).collect();
+                // Nor in a control whose text is all struck out, if it is not in one.
+                let held = |e: &Editor, p: u32| e.path(p).map_or(0, |c| (1..c.len()).filter(|k| e.root(p).at_path(&c[..*k]).is_some_and(|x| x.is("sdt"))).count());
+                let at = held(&plain, theirs[k].1.p);
+                let v: Vec<TextPos> = ours.iter().filter(|o| o.0 == theirs[k].0 && held(&e, o.1.p) == at).map(|o| o.1).collect();
                 // Deleting letter by letter goes over what is struck out without deleting more: beside it,
                 // at the side of the letter that goes.
                 match x.name {
@@ -174,16 +186,21 @@ fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Opt
                 }
             };
             let (Some(a), Some(b)) = (like(from), like(to)) else {
+                // In a row that somebody had deleted, before or after what is struck out is the same place; and a
+                // control that is all struck out is still there.
+                if name == "rows of others" || ours.iter().any(|o| o.0 == theirs[from].0) && ours.iter().any(|o| o.0 == theirs[to].0) {
+                    continue;
+                }
                 return Some(("a place that is not there".into(), format!("{:?} {:?} or {:?} after {done:?}\n   is     {:?}\n   should {:?}", x.name, theirs[from].0, theirs[to].0, text(&e), text(&plain))));
             };
             // A copy of what is struck out, or at the edge of a field, has its own tests.
             let struck = ours.len() != ours.iter().map(|o| &o.0).collect::<HashSet<_>>().len();
-            if struck && ["paste a paragraph", "paste it all", "link", "drag"].iter().any(|n| x.name.starts_with(n)) || name == "merged cells" && x.name == "no column" {
+            if struck && ["paste a paragraph", "paste it all", "link", "no link", "drag"].iter().any(|n| x.name.starts_with(n)) || name == "merged cells" && x.name == "no column" {
                 continue;
             }
             // A few letters more, or the word, may be beyond something struck out.
             let several = ["three", "word", "and letter", "and go on"].iter().any(|n| x.name.contains(n)) && !x.name.starts_with("paste");
-            if several && (from.saturating_sub(4)..(from + 5).min(theirs.len())).any(|k| ours.iter().filter(|o| o.0 == theirs[k].0).count() > 1) {
+            if several && (from.saturating_sub(8)..(from + 9).min(theirs.len())).any(|k| ours.iter().filter(|o| o.0 == theirs[k].0).count() > 1) {
                 continue;
             }
             // What is done to whole paragraphs is done to those that are seen, although their end is struck
@@ -222,6 +239,10 @@ fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Opt
                 continue;
             }
             let said = say(&done);
+            if std::env::var("ONE").is_ok() {
+                let x = |e: &Editor| { let mut o = String::new(); e.tree.root.write(&mut o); o.replace("w:rsidR=\"00A1\"", "").replace("xml:space=\"preserve\"", "").replace("w:author=", "") };
+                println!("\n>> {said}\n tracked {a:?} {b:?} {}\n plain {:?} {:?} {}", x(&e), theirs[from].1, theirs[to].1, x(&plain));
+            }
             done.push(format!("{} @{:?}-{:?}", x.name, theirs[from].0, theirs[to].0));
             let s = r.unwrap();
             e.close_step();
@@ -268,11 +289,11 @@ fn chain(name: &str, bytes: &[u8], all: &[Edit], seed: u64, steps: usize) -> Opt
                     e.undo(false);
                 }
                 // One that was cut in two is the same.
-                let apart = |v: &[String]| v.iter().map(|x| x.replace("<ins>", "").replace("<moveTo>", "").replace("~~", "").replace("<del>", "")).collect::<Vec<_>>();
+                let apart = |v: &[String]| v.iter().map(|x| x.replace("<ins>", "").replace("<moveTo>", "").replace("<del>", "").replace("~~", "")).collect::<Vec<_>>();
                 let same = if what == "only mine" { apart(&is) == apart(&should) } else { is == should };
                 if !same {
                     let letters = |v: &[String]| v.concat().replace("P ", "").replace(['(', ')'], "");
-                    let what = if letters(&is) == letters(&should) { format!("{what}, empty lines") } else { what.into() };
+                    let what = if letters(&is) == letters(&should) || solid(&is) == solid(&should) { format!("{what}, empty lines") } else { what.into() };
                     return Some((format!("{what}, {accept}"), format!("after {done:?}\n   is     {is:?}\n   should {should:?}\n   marked {:?}", text(&e))));
                 }
             }

@@ -471,6 +471,8 @@ pub(crate) struct Engine<'a> {
     pub letters: usize,
     /// Size of the last text drawn, against the one it asks for.
     pub text_scale: (f32, f32),
+    /// Where the next text goes in its box, if LibreOffice says it.
+    block: Option<text::Block>,
     /// The text being set looks for the size at which it fits.
     pub finds_size: bool,
     pub font_lines: bool,
@@ -501,7 +503,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), finds_size: false, font_lines: c.font_lines, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -1269,6 +1271,7 @@ impl Slide<'_, '_> {
                 Some(area) => (Some((render::fontwork::STRETCH.to_string(), vec![])), area),
                 None => (warp, [g.x, g.y, g.w, g.h]),
             };
+            self.m.block = text::Block::of(s);
             let height = match &warp {
                 Some(w) => {
                     // Its text is laid out flat as well, for the cursor, but not drawn.
@@ -1845,6 +1848,34 @@ mod tile_tests {
         let left = |x: &str| drawn(x).0.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).fold(f32::MAX, f32::min);
         assert!(left(&body("none")) < -10., "{}", left(&body("none")));
         assert!(left(&body("square")) >= 0.);
+    }
+    /// Where LibreOffice puts a text that does not wrap (`odf::slides::frame`): measured there.
+    #[test]
+    fn a_text_that_does_not_wrap_begins_where_libreoffice_says() {
+        let left = |frame: &str, align: &str, centred: u8, text: &str| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr algn=\"{align}\"/><a:r><a:t>{text}</a:t></a:r></a:p>")).replace("<a:bodyPr", &format!("<a:bodyPr wrap=\"none\" lIns=\"0\" rIns=\"0\" anchorCtr=\"{centred}\""));
+            let x = if frame.is_empty() { x } else { x.replacen("<p:nvPr/>", &format!("<p:nvPr><p:extLst><p:ext uri=\"urn:rustyoffice:odf\"><o:odf xmlns:o=\"urn:rustyoffice:odf\" frame=\"{frame}\"/></p:ext></p:extLst></p:nvPr>"), 1) };
+            assert!(frame.is_empty() || x.contains(frame), "{x}");
+            let (c, s) = drawn(&x);
+            let (a, b) = c.iter().filter_map(|c| if let Command::Text { x, size, shape, .. } = c { Some((*x, *x + shape.width * size)) } else { None }).fold((f32::MAX, f32::MIN), |t, v| (t.0.min(v.0), t.1.max(v.1)));
+            let [x, _, w, _] = s.last().unwrap().bbox;
+            (a - x, x + w - b)
+        };
+        let (long, near) = ("many words that are far longer than their own shape is", |a: f32, b: f32| (a - b).abs() < 1.5);
+        for (state, align, centred) in [("r0", "r", 0), ("c1", "ctr", 1), ("c0", "ctr", 0)] {
+            let at = |k: &str, text: &str| left(&format!("mn{state}10;1 1;{k}"), align, centred, text);
+            for text in [long, "No"] {
+                assert!(near(at("draw:textarea-horizontal-align=left", text).0, 0.), "{align} {text}");
+                assert!(near(at("draw:textarea-horizontal-align=right", text).1, 0.), "{align} {text}");
+            }
+            assert!(near(at("fo:text-align=start", long).0, 0.) && near(at("fo:text-align=right", long).1, 0.), "{align}");
+            let (a, b) = at("fo:text-align=center", long);
+            assert!(a < -10. && near(a, b), "{align}: {a} {b}");
+            // One that fits is where its paragraphs say.
+            assert_eq!(at("fo:text-align=start", "No"), left("", align, centred, "No"));
+            // And so is one with another alignment since then.
+            assert_eq!(left("mnl010;1 1;fo:text-align=start", align, centred, long), left("", align, centred, long));
+        }
     }
     #[test]
     fn text_in_a_box_narrower_than_its_margins_keeps_them() {

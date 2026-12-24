@@ -235,6 +235,8 @@ impl Editor {
         let p = root.at_path(&c[..k]).ok_or("no se encuentra el párrafo del objeto")?.id;
         self.step(sel, false, |e| {
             let (pp, i, mut x) = e.place(p)?;
+            // How a drawing is cannot be in a tracked change, but for one that is new.
+            e.unrecorded |= e.doc.track_changes && super::changes::rev_of(&x, id).is_none_or(|r| !r.is("ins"));
             open_alternate(&mut x, id);
             let d = x.find_mut(id).ok_or("no se encuentra el objeto")?;
             e.change_drawing(d, f)?;
@@ -321,6 +323,10 @@ impl Editor {
             return self.with_drawing(sel, id, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?));
         }
         // To another paragraph: the drawing's run goes to the start of that one.
+        if self.doc.track_changes {
+            self.move_drawing_tracked(sel, id, current, TextPos { p: target, i: 0 }, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
+            return self.near(sel.1, None);
+        }
         self.step(sel, false, |e| {
             let (pa, ia, mut xa) = e.place(current)?;
             open_alternate(&mut xa, id);
@@ -693,6 +699,9 @@ impl Editor {
             return Err("ese objeto no se puede borrar aquí".into());
         }
         let p = self.paragraph_of(id).ok_or("no se encuentra el párrafo del objeto")?;
+        if self.doc.track_changes {
+            return self.delete_drawing_tracked(sel, id, p);
+        }
         self.step(sel, false, |e| {
             e.hand_over(id)?;
             let (pp, i, mut x) = e.place(p)?;
@@ -708,6 +717,9 @@ impl Editor {
             return Err("solo se llevan así los objetos en línea".into());
         }
         let p = self.paragraph_of(id).ok_or("no se encuentra el párrafo del objeto")?;
+        if self.doc.track_changes {
+            return self.move_drawing_tracked(sel, id, p, target, |_, _| Ok(()));
+        }
         let f = self.fonts(p);
         let old = runs(&f).find(|(_, y)| y.id == id).map(|x| x.0);
         self.step(sel, false, |e| {

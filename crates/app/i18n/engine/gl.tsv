@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Un estilo non pode basearse en si mesmo
 Solo se borran los estilos creados a mano	Só se eliminan os estilos creados a man
 no se puede poner la ecuación aquí	non se pode poñer a ecuación aquí
 no se encuentra la ecuación	non se atopa a ecuación
+esa ecuación está eliminada	esa ecuación está eliminada
+ese objeto está eliminado	ese obxecto está eliminado
 dibujo no válido	debuxo non válido
 el objeto está en línea con el texto: elige antes otro ajuste	o obxecto está en liña co texto: escolla antes outro axuste
 el cursor no está en el documento	o cursor non está no documento
@@ -1218,3 +1220,5 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	O ficheiro está danado e fáltalle contido: só se mostra o que se puido ler.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	As columnas da orixe dunha táboa dinámica xa non son as que eran: en ODS gárdase como datos normais.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Esta táboa dinámica non coincide cos títulos da súa orixe: non se pode refacer aquí
+lo copiado no se puede leer	o copiado non se pode ler
+ocupa demasiado para copiarlo	ocupa demasiado para copialo

@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Estilo bat ezin da bere buruan oinarritu
 Solo se borran los estilos creados a mano	Eskuz sortutako estiloak soilik ezaba daitezke
 no se puede poner la ecuación aquí	ezin da ekuazioa hemen jarri
 no se encuentra la ecuación	ez da ekuazioa aurkitzen
+esa ecuación está eliminada	ekuazio hori ezabatuta dago
+ese objeto está eliminado	objektu hori ezabatuta dago
 dibujo no válido	marrazki baliogabea
 el objeto está en línea con el texto: elige antes otro ajuste	objektua testuarekin lerroan dago: aukeratu lehenik beste doikuntza bat
 el cursor no está en el documento	kurtsorea ez dago dokumentuan
@@ -1218,3 +1220,5 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Fitxategia hondatuta dago eta edukia falta zaio: irakurri ahal izan dena bakarrik erakusten da.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Taula dinamiko baten iturburuko zutabeak ez dira lehengoak: ODSn datu arrunt gisa gordetzen da.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Taula dinamiko hau ez dator bat bere iturburuko tituluekin: ezin da hemen berregin
+lo copiado no se puede leer	kopiatutakoa ezin da irakurri
+ocupa demasiado para copiarlo	handiegia da kopiatzeko

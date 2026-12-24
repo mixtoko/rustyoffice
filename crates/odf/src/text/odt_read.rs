@@ -1516,6 +1516,7 @@ impl<'a> Reader<'a> {
         let open: Vec<(usize, Mark)> = self.insertion().zip(self.open.last()).map(|(m, o)| (o.1, *m)).into_iter().collect();
         self.inline(e, &ctx, &mut ins, &mut spacing);
         ins = super::changes::flat(ins, &open);
+        super::changes::free_floating(&mut ins, !open.is_empty());
         self.here = around;
         ins.extend(self.formatted.as_ref().map(|_| Ins::FormatEnd));
         let mut before = std::mem::replace(&mut self.before, was);

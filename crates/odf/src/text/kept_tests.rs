@@ -442,3 +442,32 @@ fn links_keep_their_tip_and_their_window() {
     }
     assert_eq!((o.matches("office:title").count(), o.matches("target-frame").count()), (2, 1));
 }
+
+#[test]
+fn a_list_style_keeps_its_name() {
+    let list = r#"<text:list-style style:name="Numbering_20_123" style:display-name="Numbering 123"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/></text:list-style>"#;
+    let mut b = odt(list, "", r#"<text:list text:style-name="Numbering_20_123"><text:list-item><text:p>one</text:p></text:list-item></text:list>"#, "");
+    for _ in 0..2 {
+        b = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+        let (styles, content) = (part(&b, "styles.xml"), part(&b, "content.xml"));
+        assert!(styles.contains(r#"<text:list-style style:name="Numbering_20_123" style:display-name="Numbering 123">"#), "{styles}");
+        assert!(content.contains("\"Numbering_20_123\""), "{content}");
+    }
+}
+
+/// One that keeps the name that we gave to it, and another without a name, whose number is that one.
+#[test]
+fn two_lists_never_share_a_name() {
+    let list = |n: &str, format: &str| format!(r#"<text:list-style style:name="{n}"><text:list-level-style-number text:level="1" style:num-format="{format}" style:num-suffix="."/></text:list-style>"#);
+    let item = |n: &str, t: &str| format!(r#"<text:list text:style-name="{n}"><text:list-item><text:p>{t}</text:p></text:list-item></text:list>"#);
+    let b = odt(&(list("Lista2", "1") + &list("Other", "a")), "", &(item("Lista2", "one") + &item("Other", "two")), "");
+    let mut z = ooxml::Package::from_bytes(to_docx(&b).unwrap().bytes).unwrap();
+    let numbering = String::from_utf8(z.part("word/numbering.xml").unwrap()).unwrap();
+    assert!(numbering.contains(r#"<w:name w:val="Other"/>"#), "{numbering}");
+    z.set("word/numbering.xml", numbering.replace(r#"<w:name w:val="Other"/>"#, "").into_bytes());
+    let b = from_docx(&z.write().unwrap()).unwrap().bytes;
+    let styles = part(&b, "styles.xml");
+    let names: Vec<&str> = styles.split("<text:list-style style:name=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+    assert!(names.contains(&"Lista2"), "{names:?}");
+    assert_eq!(names.iter().collect::<std::collections::HashSet<_>>().len(), names.len(), "{names:?}");
+}

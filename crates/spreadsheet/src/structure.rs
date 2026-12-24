@@ -1212,6 +1212,9 @@ impl Editor {
             }
             let mut a = Tree::read(&b).map_err(err)?;
             fix_tree(&mut a.root, own, name, op)?;
+            if own && a.root.is("table") {
+                crate::tables::fit_filter(&mut a.root);
+            }
             a.root.walk_mut(&mut |e| {
                 if e.is("worksheetSource") && e.attr("sheet").is_some_and(|s| s.eq_ignore_ascii_case(name)) {
                     match op {

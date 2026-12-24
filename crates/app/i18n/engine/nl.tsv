@@ -100,6 +100,8 @@ Un estilo no puede basarse en sí mismo	Een stijl kan niet op zichzelf gebaseerd
 Solo se borran los estilos creados a mano	Alleen aangepaste stijlen kunnen worden verwijderd
 no se puede poner la ecuación aquí	de formule kan hier niet worden geplaatst
 no se encuentra la ecuación	de formule is niet gevonden
+esa ecuación está eliminada	die formule is verwijderd
+ese objeto está eliminado	dat object is verwijderd
 dibujo no válido	ongeldige tekening
 el objeto está en línea con el texto: elige antes otro ajuste	het object staat in de tekstregel: kies eerst een andere omloop
 el cursor no está en el documento	de cursor staat niet in het document
@@ -1218,3 +1220,5 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Het bestand is beschadigd en een deel van de inhoud ontbreekt: alleen wat kon worden gelezen, wordt weergegeven.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	De kolommen van de bron van een draaitabel zijn niet meer dezelfde: in ODS wordt ze als gewone gegevens opgeslagen.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Deze draaitabel komt niet overeen met de titels van de bron: ze kan hier niet opnieuw worden opgebouwd
+lo copiado no se puede leer	wat is gekopieerd kan niet worden gelezen
+ocupa demasiado para copiarlo	het is te groot om te kopiëren

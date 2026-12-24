@@ -104,6 +104,8 @@ Un estilo no puede basarse en sí mismo	Uno stile non può basarsi su sé stesso
 Solo se borran los estilos creados a mano	Si possono eliminare solo gli stili personalizzati
 no se puede poner la ecuación aquí	l'equazione non può essere inserita qui
 no se encuentra la ecuación	l'equazione non è stata trovata
+esa ecuación está eliminada	quell'equazione è eliminata
+ese objeto está eliminado	quell'oggetto è eliminato
 dibujo no válido	disegno non valido
 el objeto está en línea con el texto: elige antes otro ajuste	l'oggetto è sulla stessa riga del testo: scegli prima un altro adattamento
 el cursor no está en el documento	il cursore non è nel documento
@@ -1238,3 +1240,5 @@ Otros programas pueden no leer un RTF que empieza por un salto de línea inserta
 El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.	Il file è danneggiato e manca parte del contenuto: viene mostrato solo ciò che è stato possibile leggere.
 Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.	Le colonne dell'origine di una tabella pivot non sono più quelle di prima: in ODS viene salvata come dati normali.
 Esta tabla dinámica no coincide con los títulos de su origen: no se puede rehacer aquí	Questa tabella pivot non corrisponde ai titoli della sua origine: non può essere ricreata qui
+lo copiado no se puede leer	ciò che è stato copiato non si può leggere
+ocupa demasiado para copiarlo	è troppo grande per essere copiato

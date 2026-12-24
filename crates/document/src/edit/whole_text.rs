@@ -234,6 +234,7 @@ impl Editor {
     pub(super) fn strike_blocks(&mut self, k: Across, mut lengths: HashMap<u32, u32>, (mut a, mut end): Selection) -> Selection {
         let Some(parent) = self.root(k.parent).find(k.parent) else { return (a, end) };
         let mut v: Vec<Child> = parent.children[k.first..=k.last].to_vec();
+        let tables = [v.first(), v.last()].map(|h| matches!(h, Some(Child::E(x)) if x.is("tbl")));
         let mut stays = k.stays.map(|s| s - k.first);
         if let (Some(s), Some(Child::E(x))) = (stays, stays.map(|s| &v[s])) {
             if !k.from_paragraph {
@@ -255,7 +256,15 @@ impl Editor {
         v.iter().for_each(|h| if let Child::E(e) = h {
             self.touched.insert(e.id);
         });
+        let n = v.len();
         self.subst(k.parent, k.first, k.last - k.first + 1, v);
+        // From a paragraph to another they are to be joined; not to what was beyond a table.
+        if tables[1] {
+            self.end_before(k.parent, k.first + n);
+        }
+        if tables[0] {
+            self.end_before(k.parent, k.first);
+        }
         (a, end)
     }
     fn strike_list(&mut self, v: &mut Vec<Child>, stays: Option<usize>, lengths: &mut HashMap<u32, u32>, mut at: [&mut TextPos; 2]) {
@@ -276,10 +285,11 @@ impl Editor {
                         lengths.insert(e.id, len + lengths.get(&n.id).copied().unwrap_or(0));
                         self.join_new(&mut e, &mut n);
                     }
-                } else if own && len == 0 && k > 0 {
+                } else if own && len == 0 && k > 0 && self.is_new(&e) {
                     v.remove(k);
                     continue;
-                } else if !own {
+                } else if !own || k > 0 && !self.is_new(&e) {
+                    // Its mark may be the author's own, and what is struck out in it not.
                     self.mark_paragraph(&mut e, "del");
                 }
             } else if e.is("tbl") {

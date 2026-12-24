@@ -138,6 +138,32 @@ fn what_people_do_comes_back() {
     for (name, body) in samples {
         bad.extend(wrong(&docx(&body)).into_iter().map(|(k, x)| format!("{name}: {k} {x}")));
     }
+    // A floating object goes at a character and between two that are not seen, as LibreOffice writes
+    // it: it lost it on rejecting. Nobody sees them when it is opened again.
+    let shape = r#"<w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" simplePos="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1" relativeHeight="1" distT="0" distB="0" distL="0" distR="0"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>900000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="900000" cy="600000"/><wp:wrapNone/><wp:docPr id="3" name="Shape"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="900000" cy="600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#;
+    for change in [del(YO, shape), ins(YO, shape)] {
+        let b = docx(&p("", &(t("a") + &change + &t("b"))));
+        bad.extend(wrong(&b).into_iter().map(|(k, x)| format!("a floating shape: {k} {x}")));
+        let o = odf::text::from_docx(&b).unwrap().bytes;
+        let x = ooxml::Package::from_bytes(o.clone()).unwrap().part("content.xml").unwrap().to_vec();
+        let x = String::from_utf8_lossy(&x);
+        assert!(x.contains("\u{200B}<draw:custom-shape") && x.contains("</draw:custom-shape>\u{200B}") && x.contains("anchor-type=\"char\""), "{x}");
+        assert!(!text_of(&odf::text::to_docx(&o).unwrap().bytes).concat().contains('\u{200B}'));
+    }
+    // In RTF an equation was as if nobody had deleted it.
+    let equation = r#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>abc</m:t></m:r></m:oMath>"#;
+    for change in [del(YO, equation), ins(YO, equation)] {
+        let b = docx(&p("", &(t("a") + &change + &t("b"))));
+        for (name, again) in FORMATS {
+            let c = again(&b).unwrap().0;
+            for accept in [true, false] {
+                let has = |b: &[u8]| String::from_utf8_lossy(&ooxml::Package::from_bytes(b.to_vec()).unwrap().part("word/document.xml").unwrap()).contains("oMath");
+                if has(&resolved(&c, accept)) != has(&resolved(&b, accept)) {
+                    bad.push(format!("{name}, an equation, {accept}"));
+                }
+            }
+        }
+    }
     // LibreOffice takes the rest of the text along with a field that has its change outside.
     let o = odf::text::to_rtf(&docx(&p("", &ins(YO, field))), &mut |_, _| None).unwrap().bytes;
     let o = String::from_utf8(o).unwrap();
@@ -171,8 +197,10 @@ fn what_does_not_come_back_is_said() {
     // In RTF, LibreOffice reads nothing after it.
     let first = p("", &(ins(YO, "<w:r><w:br/></w:r>") + &t("a")));
     let later = p("", &(t("a") + &ins(YO, "<w:r><w:br/></w:r>") + &t("b")));
+    // My text in a row she deleted: it was not saved.
+    let hers = table(&(row("", &[p("", &t("a")), p("", &t("b"))]) + &row(&format!("<w:del {ANA}/>"), &[p("", &(del(ANA, &t("c")) + &ins(YO, &t("d")))), p("", &del(ANA, &t("e")))]))) + &p("", &t("f"));
     // The first is what is not kept in ODT, and the second, in RTF.
-    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false])] {
+    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false]), (hers, [true, false])] {
         for ((name, again), not) in FORMATS.iter().zip(not) {
             let said = again(&docx(&body)).unwrap().1;
             assert_eq!(!said.is_empty(), not, "{name}: {said:?} {body}");

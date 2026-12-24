@@ -280,8 +280,8 @@ impl Editor {
             }
         }
         self.step(sel, false, |e| {
-            e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, .. } = t;
+            let was = table.clone();
             let mut target = None;
             if fs.len() == 1 {
                 let Child::E(f) = &mut table.children[fs[0]] else { return Err("fila no válida".into()) };
@@ -335,16 +335,18 @@ impl Editor {
                     }
                 }
             }
+            let (table, ids) = e.note_rows(was, table, sel.0.p)?;
+            let (cur, target) = (e.in_copy(sel.0, &ids), target.map(|p| ids.get(&p).copied().unwrap_or(p)));
             e.subst(parent, i, 1, vec![Child::E(table)]);
-            e.near(sel.0, target)
+            e.near(cur, target)
         })
     }
     /// Undoes a merge: the cell goes back to one column and one row.
     pub fn split_cell(&mut self, cur: TextPos) -> R<Selection> {
         let t = self.in_table_of(cur.p)?;
         self.step((cur, cur), false, |e| {
-            e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, row, cell } = t;
+            let was = table.clone();
             let Child::E(f) = &table.children[row] else { return Err("fila no válida".into()) };
             let c = cells(f).nth(cell).ok_or("celda no válida")?.clone();
             let n = span(&c);
@@ -388,6 +390,8 @@ impl Editor {
             } else {
                 return Err("esa celda no está combinada".into());
             }
+            let (table, ids) = e.note_rows(was, table, cur.p)?;
+            let cur = e.in_copy(cur, &ids);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })

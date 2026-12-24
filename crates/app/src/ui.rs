@@ -56,6 +56,7 @@ mod sheet;
 mod rich_text;
 mod csv_band;
 mod object_clip;
+mod writer_clip;
 mod shape_clip;
 mod sheet_group;
 mod sheet_tabs;
@@ -677,6 +678,8 @@ pub struct App {
     prompt: Option<file::Prompt>,
     /// The button the keyboard went to in the question with this text.
     prompt_at: Option<(String, usize)>,
+    /// The names there are, if a script asked for an order that is not one (`Screen::unknown_order`).
+    pub(crate) no_such_order: Option<Vec<String>>,
     /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
     ring: Option<ring::Ring>,
     ring_shown: bool,
@@ -702,6 +705,7 @@ pub struct App {
     /// The picture of a sheet that waits for another one.
     old_picture: Option<dialog::image::Old>,
     copy: Option<word::CopiedDoc>,
+    writer_copy: Option<writer_clip::Copied>,
     /// Formats of the last copy besides text, made when another program asks (`clip_io`).
     outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
@@ -950,6 +954,7 @@ impl App {
             calc: Default::default(),
             prompt: None,
             prompt_at: None,
+            no_such_order: None,
             ring: None,
             ring_shown: false,
             told_unrecorded: false,
@@ -966,6 +971,7 @@ impl App {
             chart_copy: None,
             old_picture: None,
             copy: None,
+            writer_copy: None,
             outgoing: None,
             menu_pos: (0., 0.),
             menu_levels: vec![],
@@ -3287,6 +3293,8 @@ mod cells_tests;
 mod calc_more_tests;
 #[cfg(test)]
 mod closing_tests;
+#[cfg(test)]
+mod cut_paste_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

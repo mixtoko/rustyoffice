@@ -16,12 +16,12 @@ pub(super) fn put_at(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32, new_
         }
     }
     isolate(a, p, f, i);
-    let left = runs(f).filter(|(x, y)| y.id != 0 && x + y.len == i && y.len > 0).last().and_then(|(_, y)| path(p, y.id));
-    let right = runs(f).find(|(x, y)| y.id != 0 && *x == i && y.len > 0).and_then(|(_, y)| path(p, y.id));
+    let left = runs(f).filter(|(x, y)| y.id != 0 && x + y.len == i && y.len > 0).last().and_then(|(_, y)| unit(p, y.id));
+    let right = runs(f).find(|(x, y)| y.id != 0 && *x == i && y.len > 0).and_then(|(_, y)| unit(p, y.id));
     let following = left.is_some();
     let (mut parent, mut k) = match (left, right) {
-        (Some(c), _) => (c[..c.len() - 2].to_vec(), c[c.len() - 2] + 1),
-        (_, Some(c)) => (c[..c.len() - 2].to_vec(), c[c.len() - 2]),
+        (Some(c), _) => (c[..c.len() - 1].to_vec(), c[c.len() - 1] + 1),
+        (_, Some(c)) => (c[..c.len() - 1].to_vec(), c[c.len() - 1]),
         _ if i == 0 => (vec![], after_ppr(p)),
         _ => (vec![], p.children.len()),
     };

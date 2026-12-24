@@ -166,9 +166,11 @@ impl App {
             if s.is_empty() {
                 return None;
             }
-            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
             self.copy_html();
-            if a == Action::Cut {
+            // Not cut if it could not be pasted.
+            let whole = r.as_ref().is_none_or(|r| self.copy_text_with_drawings(r));
+            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
+            if a == Action::Cut && whole {
                 self.edit_word(|e, s| e.delete_onwards(s));
             }
             return Some(WindowCommand::Copy(s));

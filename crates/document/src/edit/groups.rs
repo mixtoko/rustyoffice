@@ -11,7 +11,7 @@ fn is_group(f: &Elem) -> bool {
     f.is("wgp") || f.is("grpSp")
 }
 /// The namespaces declared from an element down to the one with an identifier.
-fn namespaces(from: &Elem, id: u32) -> Vec<(String, String)> {
+pub(super) fn namespaces(from: &Elem, id: u32) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = vec![];
     let mut at = Some(from);
     for k in std::iter::once(None).chain(from.path(id).unwrap_or_default().into_iter().map(Some)) {
@@ -87,11 +87,16 @@ impl Editor {
     fn put_drawings(&mut self, target: u32, v: Vec<Elem>) -> R<()> {
         let (p, i, mut x) = self.place(target)?;
         let k = after_ppr(&x);
-        for (n, d) in v.into_iter().enumerate() {
+        let mut runs = vec![];
+        for d in v {
             let mut r = self.e("r", &[]);
             r.children.push(Child::E(d));
-            x.children.insert(k + n, Child::E(r));
+            runs.push(r);
         }
+        if self.doc.track_changes {
+            runs = vec![self.as_inserted(runs)];
+        }
+        x.children.splice(k..k, runs.into_iter().map(Child::E));
         self.set_paragraph(p, i, x);
         Ok(())
     }
@@ -153,7 +158,7 @@ impl Editor {
                 e.set_transform(&mut f, [b[0] - x, b[1] - y, b[2], b[3]])?;
                 e.inside_group(&mut f, doc_pr.as_ref());
                 figures.push(Child::E(f));
-                Self::take_drawing(&mut xp, *id).ok_or("no se encuentra el objeto")?;
+                e.out_of_its_place(p, &mut xp, *id)?;
                 e.set_paragraph(pp, i, xp);
             }
             let mut anchor = anchor.ok_or("dibujo no válido")?;
@@ -268,7 +273,7 @@ impl Editor {
                 return Err("el grupo está vacío".into());
             }
             ids = drawings.iter().map(|d| d.id).collect();
-            Self::take_drawing(&mut xp, id).ok_or("no se encuentra el objeto")?;
+            e.out_of_its_place(p, &mut xp, id)?;
             e.set_paragraph(pp, i, xp);
             e.put_drawings(target, drawings)?;
             e.near(sel.1, None)

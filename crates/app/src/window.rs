@@ -99,6 +99,10 @@ pub trait Screen {
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }
+    /// If the last one is not among those there are here, the names of these.
+    fn unknown_order(&mut self) -> Option<Vec<String>> {
+        Some(vec![])
+    }
     /// Pastes from the clipboard, choosing among the formats it has.
     fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
         if let Some(s) = c.text() {
@@ -207,7 +211,10 @@ impl Screen for App {
         if self.compare_cmd(s) {
             return None;
         }
-        self.common_cmd(s).or_else(|| self.calc_cmd(s))
+        self.common_cmd(s).unwrap_or_else(|| self.calc_cmd(s))
+    }
+    fn unknown_order(&mut self) -> Option<Vec<String>> {
+        self.no_such_order.take()
     }
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         App::paint(self, px, w, h, e)

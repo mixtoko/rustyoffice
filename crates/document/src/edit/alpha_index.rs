@@ -3,7 +3,6 @@
 //!
 //! The index is built on demand (Insert > Alphabetical Index, or again to update it): looking for
 //! the entries walks the document once, never while typing.
-use super::comments::put_at;
 use super::*;
 
 /// The gallery of the control around an index and its title.
@@ -167,7 +166,7 @@ impl Editor {
             let mut v = e.field(&instr, "", rpr.as_ref());
             // Begin, instruction and end: an entry has no result.
             v.drain(2..4);
-            put_at(&mut e.tree, &mut x, &mut f, a.i, v);
+            e.put_new(&mut x, &mut f, a.i, v);
             e.set_paragraph(pp, k, x);
             Ok(sel)
         })
