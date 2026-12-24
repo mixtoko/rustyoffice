@@ -990,7 +990,16 @@ impl<P: Screen> Frame<P> {
                         NamedKey::F11 => Key::F11,
                         NamedKey::F12 => Key::F12,
                         NamedKey::Space => Key::Char(' '),
-                        _ => return,
+                        NamedKey::Insert => Key::Insert,
+                        n => match typed::named(n) {
+                            Some(c) => {
+                                let o = self.app.key(Key::Char(c), Mods { ctrl: true, ..Default::default() }, None);
+                                self.run_request(e, o);
+                                self.selection_changed();
+                                return;
+                            }
+                            None => return,
+                        },
                     },
                     WinitKey::Character(s) => match s.chars().next() {
                         Some(c) => Key::Char(typed::shortcut(c.to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),

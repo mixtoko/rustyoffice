@@ -231,7 +231,6 @@ impl App {
     pub(in crate::ui) fn chosen_box(&mut self) -> Option<Rect> {
         self.refreshed_selection().map(|o| o.bbox)
     }
-    #[cfg(test)]
     pub(in crate::ui) fn layout_dialog_open(&self) -> bool {
         self.writer_layout.dialog.is_some()
     }
@@ -534,7 +533,7 @@ impl App {
         shape
     }
     /// The one that follows with the keyboard, from the top of the document to its end, and it is seen.
-    pub(super) fn next_object(&mut self, back: bool) {
+    pub(in crate::ui) fn next_object(&mut self, back: bool) {
         let Some(now) = self.refreshed_selection() else { return };
         let Some(v) = self.vw_layout() else { return };
         let Some(to) = v.object_after(now, back) else { return };

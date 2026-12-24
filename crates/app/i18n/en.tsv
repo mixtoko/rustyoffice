@@ -794,8 +794,6 @@ Seleccionar todo	Select All
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	If you sort only the selection, its rows will no longer match the rest.
 Solo la selección	Current selection only
 Tachado	Strikethrough
-Promedio: {}    Recuento: {}	Average: {}    Count: {}
-Promedio: {}    Recuento: {}    Suma: {}	Average: {}    Count: {}    Sum: {}
 Recuento: {}	Count: {}
 # Printing
 CUPS no contesta	CUPS does not answer
@@ -4992,3 +4990,60 @@ Tamaño del segundo (%)	Size of the second (%)
 Unidad base	Base unit
 Van aparte las últimas de la tabla.	The last ones of the table go apart.
 Otros	Other
+Ampliar la selección con las flechas	Extend the Selection with the Arrows
+Ampliar selección	Extend Selection
+Bajar la diapositiva	Move Slide Down
+Subir la diapositiva	Move Slide Up
+Mover la diapositiva al principio	Move Slide to Start
+Mover la diapositiva al final	Move Slide to End
+Borrar hasta el final de la frase	Delete to End of Sentence
+Borrar hasta el principio de la frase	Delete to Start of Sentence
+Cambiar un código por su carácter	Turn a Code into its Character
+Copiar la fórmula de arriba	Copy the Formula Above
+Dejar elegida una sola celda	Select Only the Active Cell
+Editar en la barra de fórmulas	Edit in the Formula Bar
+El documento no tiene imágenes ni otros objetos	The document has no pictures or other objects
+Elegir el objeto siguiente	Select the Next Object
+Tamaño del objeto	Object Size
+Espacio estrecho que no se parte	Narrow No-break Space
+Espacio que no se parte	No-break Space
+Permitir un salto de línea aquí	Allow a Line Break Here
+Esta celda no es de una fórmula matricial	This cell is not part of an array formula
+Esta celda no usa otras	This cell does not use any others
+Ninguna fórmula usa esta celda	No formula uses this cell
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	This page has no header: double-click the top margin to create one
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	This page has no footer: double-click the bottom margin to create one
+Ir al encabezado	Go to Header
+Ir al pie de página	Go to Footer
+Ir a la hoja…	Go to Sheet…
+Ir a las celdas que usa la fórmula	Go to the Cells the Formula Uses
+Ir a las fórmulas que usan la celda	Go to the Formulas that Use the Cell
+Promedio: {}	Average: {}
+Números: {}	Numbers: {}
+Mínimo: {}	Min: {}
+Máximo: {}	Max: {}
+Suma: {}	Sum: {}
+Recuento	Count
+Recuento de números	Count of Numbers
+No hay ningún texto automático con el nombre que está antes del cursor	There is no AutoText with the name before the cursor
+Poner el texto automático	Insert the AutoText
+Página anterior	Previous Page
+Página siguiente	Next Page
+Repetir la búsqueda	Repeat Search
+Seleccionar hasta la última columna con datos	Select to the Last Column with Data
+Última columna con datos	Last Column with Data
+Seleccionar la fórmula matricial	Select the Array Formula
+Una pantalla a la derecha	One Screen Right
+Una pantalla a la izquierda	One Screen Left
+Volver a la celda elegida	Back to the Active Cell
+tecla::Insertar	Ins
+Subir un nivel	Promote
+Bajar un nivel	Demote
+Duplicar hoja	Duplicate Sheet
+Elegir de la lista	Selection List
+Estilos ▸	Styles ▸
+Ir al texto de la nota	Go to Note Text
+Volver a la llamada de la nota	Back to the Note Reference
+Organizar ▸	Arrange ▸
+Pegar solo ▸	Paste Only ▸
+Viñetas y numeración…	Bullets and Numbering…

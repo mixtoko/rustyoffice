@@ -775,8 +775,6 @@ Seleccionar todo	Hautatu dena
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Hautapena soilik ordenatzen baduzu, haren errenkadak ez dira bat etorriko gainerakoekin.
 Solo la selección	Hautapena soilik
 Tachado	Marratua
-Promedio: {}    Recuento: {}	Batez bestekoa: {}    Zenbaketa: {}
-Promedio: {}    Recuento: {}    Suma: {}	Batez bestekoa: {}    Zenbaketa: {}    Batura: {}
 Recuento: {}	Zenbaketa: {}
 CUPS no contesta	CUPS-ek ez du erantzuten
 CUPS no está instalado	CUPS ez dago instalatuta
@@ -4927,3 +4925,60 @@ Tamaño del segundo (%)	Bigarrenaren tamaina (%)
 Unidad base	Oinarrizko unitatea
 Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
 Otros	Besteak
+Ampliar la selección con las flechas	Zabaldu hautapena geziekin
+Ampliar selección	Zabaldu hautapena
+Bajar la diapositiva	Eraman diapositiba behera
+Subir la diapositiva	Eraman diapositiba gora
+Mover la diapositiva al principio	Eraman diapositiba hasierara
+Mover la diapositiva al final	Eraman diapositiba amaierara
+Borrar hasta el final de la frase	Ezabatu esaldiaren amaierara arte
+Borrar hasta el principio de la frase	Ezabatu esaldiaren hasierara arte
+Cambiar un código por su carácter	Aldatu kode bat bere karaktereagatik
+Copiar la fórmula de arriba	Kopiatu goiko formula
+Dejar elegida una sola celda	Utzi gelaxka bakarra hautatuta
+Editar en la barra de fórmulas	Editatu formula-barran
+El documento no tiene imágenes ni otros objetos	Dokumentuak ez du irudirik ez beste objekturik
+Elegir el objeto siguiente	Hautatu hurrengo objektua
+Tamaño del objeto	Objektuaren tamaina
+Espacio estrecho que no se parte	Zuriune estu zatiezina
+Espacio que no se parte	Zuriune zatiezina
+Permitir un salto de línea aquí	Baimendu lerro-jauzia hemen
+Esta celda no es de una fórmula matricial	Gelaxka hau ez da matrize-formula batekoa
+Esta celda no usa otras	Gelaxka honek ez du besterik erabiltzen
+Ninguna fórmula usa esta celda	Ez dago gelaxka hau erabiltzen duen formularik
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Orri honek ez du goibururik: goiko marjinan klik bikoitza eginda sortzen da
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Orri honek ez du oinik: beheko marjinan klik bikoitza eginda sortzen da
+Ir al encabezado	Joan goiburura
+Ir al pie de página	Joan orri-oinera
+Ir a la hoja…	Joan orrira…
+Ir a las celdas que usa la fórmula	Joan formulak erabiltzen dituen gelaxketara
+Ir a las fórmulas que usan la celda	Joan gelaxka erabiltzen duten formuletara
+Promedio: {}	Batez bestekoa: {}
+Números: {}	Zenbakiak: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Max.: {}
+Suma: {}	Batura: {}
+Recuento	Zenbaketa
+Recuento de números	Zenbakien zenbaketa
+No hay ningún texto automático con el nombre que está antes del cursor	Ez dago kurtsorearen aurreko izena duen testu automatikorik
+Poner el texto automático	Txertatu testu automatikoa
+Página anterior	Aurreko orria
+Página siguiente	Hurrengo orria
+Repetir la búsqueda	Errepikatu bilaketa
+Seleccionar hasta la última columna con datos	Hautatu datuak dituen azken zutaberaino
+Última columna con datos	Datuak dituen azken zutabea
+Seleccionar la fórmula matricial	Hautatu matrize-formula
+Una pantalla a la derecha	Pantaila bat eskuinera
+Una pantalla a la izquierda	Pantaila bat ezkerrera
+Volver a la celda elegida	Itzuli hautatutako gelaxkara
+tecla::Insertar	Txertatu
+Subir un nivel	Igo maila bat
+Bajar un nivel	Jaitsi maila bat
+Duplicar hoja	Bikoiztu orria
+Elegir de la lista	Aukeratu zerrendatik
+Estilos ▸	Estiloak ▸
+Ir al texto de la nota	Joan oharraren testura
+Volver a la llamada de la nota	Itzuli oharraren deira
+Organizar ▸	Antolatu ▸
+Pegar solo ▸	Itsatsi soilik ▸
+Viñetas y numeración…	Buletak eta zenbakiak…

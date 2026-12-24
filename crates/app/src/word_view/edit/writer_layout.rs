@@ -209,6 +209,11 @@ impl WordView {
         let at = all.iter().position(|o| o.id == now.id)?;
         Some(all[(at + if back { all.len() - 1 } else { 1 }) % all.len()])
     }
+    /// The first object from the page of the cursor on, or of the whole document.
+    pub fn first_object(&self) -> Option<ObjectView> {
+        let (n, from) = (self.pages.len(), self.cursor_page() - 1);
+        (0..n).map(|k| (from + k) % n).find_map(|i| self.pages[i].objects.iter().filter(|o| self.reachable(o)).find_map(|o| self.seen(i, o)))
+    }
     /// Moves the page as little as it takes for an object to be seen.
     pub fn reveal_object(&mut self, o: ObjectView) {
         let ([x, y, w, h], area) = (self.to_screen(o.page_idx, o.bbox), self.area);
