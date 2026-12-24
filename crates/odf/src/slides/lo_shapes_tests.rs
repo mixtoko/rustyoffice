@@ -474,3 +474,90 @@ fn what_an_old_shape_cannot_do_is_not_kept() {
     assert!(slide.contains(";draw:textarea-horizontal-align=right\"") && !slide.contains("auto-grow"), "{slide}");
     assert!(back.contains("draw:textarea-horizontal-align=\"right\""), "{back}");
 }
+
+/// An arrowhead is as big as ODF says, not one of three sizes, and a new one is as long as wide.
+#[test]
+fn arrowheads_are_as_big_as_they_were() {
+    let marker = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let auto = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#000000" draw:marker-start="Arrow" draw:marker-start-width="0.3cm" draw:marker-end="Arrow" draw:marker-end-width="0.9cm" draw:marker-end-center="true"/></style:style>"##;
+    let line = r#"<draw:line draw:style-name="g" svg:x1="1cm" svg:y1="1cm" svg:x2="6cm" svg:y2="1cm"/>"#;
+    let mid = super::to_pptx(&odg(marker, "", auto, line)).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("tips=\"36000;0 108000 162000 0;1 324000 486000 1\""), "{slide}");
+    let back = |b: &[u8]| {
+        let b = super::from_pptx(b).unwrap().bytes;
+        (part(&b, "content.xml"), part(&b, "styles.xml"))
+    };
+    let (content, styles) = back(&mid);
+    for t in ["draw:marker-start=\"Arrow\"", "draw:marker-start-width=\"0.3cm\"", "draw:marker-end=\"Arrow\"", "draw:marker-end-width=\"0.9cm\"", "draw:marker-end-center=\"true\""] {
+        assert_eq!(content.matches(t).count(), 1, "{t}: {content}");
+    }
+    assert!(styles.contains("viewBox=\"0 0 20 30\""), "{styles}");
+    // Another line, or another size of one of the heads: as here, for what changed.
+    let change = |from: &str, to: &str| {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        assert!(slide.contains(from), "{from}: {slide}");
+        q.set("ppt/slides/slide1.xml", slide.replacen(from, to, 1).into_bytes());
+        back(&q.write().unwrap())
+    };
+    let (content, styles) = change("w=\"36000\"", "w=\"72000\"");
+    assert!(content.contains("draw:marker-start-width=\"0.6cm\"") && content.contains("draw:marker-end-width=\"1cm\"") && content.contains("draw:marker-end=\"Arrow_20_equal\""), "{content}");
+    assert!(styles.contains("draw:name=\"Arrow_20_equal\" draw:display-name=\"Arrow equal\" svg:viewBox=\"0 0 20 20\""), "{styles}");
+    let (content, _) = change(" w=\"lg\" len=\"lg\"", "");
+    assert!(content.contains("draw:marker-start-width=\"0.3cm\"") && content.contains("draw:marker-end-width=\"0.3cm\""), "{content}");
+}
+
+/// The line of a caption leaves the box from where LibreOffice traces it, and it is still a caption
+/// when it is saved, until its line is another one.
+#[test]
+fn a_caption_has_the_line_that_libreoffice_traces() {
+    let marker = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let odg = |more: &str, corner: &str, x: &str, y: &str| {
+        let auto = format!(r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#000000" draw:fill="none" draw:marker-end="Arrow" draw:marker-end-width="0.9cm"{more}/></style:style>"##);
+        odg(marker, "", &auto, &format!(r#"<draw:caption draw:style-name="g" svg:x="5cm" svg:y="5cm" svg:width="4cm" svg:height="2cm"{corner} draw:caption-point-x="{x}" draw:caption-point-y="{y}"><text:p>Here</text:p></draw:caption>"#))
+    };
+    let read = |more: &str, x: &str, y: &str| {
+        let mid = super::to_pptx(&odg(more, "", x, y)).unwrap().bytes;
+        let s = part(&mid, "ppt/slides/slide1.xml");
+        let prst = s.split("prst=\"borderCallout").nth(1).unwrap()[..1].to_string();
+        // In hundredths of the box, down and across, from the box to the tip.
+        let aj: Vec<i64> = s.split("fmla=\"val ").skip(1).map(|v| v[..v.find('"').unwrap()].parse::<i64>().unwrap() / 1000).collect();
+        (prst, aj)
+    };
+    let kind = |k: &str| format!(" draw:caption-type=\"{k}\"");
+    let two = |v: [i64; 4]| ("1".to_string(), v.to_vec());
+    let three = |v: [i64; 6]| ("2".to_string(), v.to_vec());
+    // It leaves from the side, though the tip is further down than across.
+    assert_eq!(read(&kind("angled-line"), "-1cm", "5cm"), two([50, 0, 250, -25]));
+    assert_eq!(read("", "-1cm", "5cm"), three([50, 0, 50, -12, 250, -25]));
+    assert_eq!(read(&kind("angled-connector-line"), "6cm", "0cm"), three([50, 100, 50, 125, 0, 150]));
+    // Along an edge.
+    assert_eq!(read(&kind("straight-line"), "-1cm", "5cm"), two([100, 50, 100, -25]));
+    assert_eq!(read(&(kind("straight-line") + " draw:caption-escape-direction=\"vertical\""), "-1cm", "5cm"), two([50, 0, 250, 0]));
+    // From another side, from the best one, from another place, apart, and with a bend that is not halfway.
+    assert_eq!(read(" draw:caption-escape-direction=\"vertical\"", "-1cm", "5cm"), three([100, 50, 175, 50, 250, -25]));
+    assert_eq!(read(" draw:caption-escape-direction=\"auto\"", "-1cm", "5cm"), three([50, 0, 50, -12, 250, -25]));
+    assert_eq!(read(" draw:caption-escape-direction=\"auto\"", "1cm", "5cm"), three([100, 50, 175, 50, 250, 25]));
+    assert_eq!(read(" draw:caption-escape=\"25%\"", "-1cm", "5cm"), three([25, 0, 25, -12, 250, -25]));
+    assert_eq!(read(" draw:caption-escape=\"0.2cm\" draw:caption-gap=\"0.4cm\"", "-2cm", "5cm"), three([10, -10, 10, -30, 250, -50]));
+    assert_eq!(read(" draw:caption-fit-line-length=\"false\" draw:caption-line-length=\"0.4cm\"", "-1cm", "5cm"), three([50, 0, 50, -10, 250, -25]));
+    assert_eq!(read(" draw:caption-fit-line-length=\"false\" draw:caption-line-length=\"0.4cm\"", "6cm", "5cm"), three([50, 100, 50, 110, 250, 150]));
+    // Its end is at the box, and is written where it was.
+    let mid = super::to_pptx(&odg(" draw:caption-escape=\"25%\" draw:caption-gap=\"0.1cm\"", " draw:corner-radius=\"0.3cm\"", "-1cm", "5cm")).unwrap().bytes;
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:headEnd type=\"triangle\"") && !slide.contains("<a:tailEnd type"), "{slide}");
+    let back = |x: String| {
+        let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+        q.set("ppt/slides/slide1.xml", x.into_bytes());
+        part(&super::from_pptx(&q.write().unwrap()).unwrap().bytes, "content.xml")
+    };
+    let o = back(slide.clone());
+    for t in ["<draw:caption ", "draw:caption-point-x=\"-1cm\"", "draw:caption-point-y=\"5cm\"", "draw:corner-radius=\"0.3cm\"", "draw:marker-end=\"Arrow\"", "draw:marker-end-width=\"0.9cm\"", "draw:caption-type=\"angled-connector-line\"", "draw:caption-escape=\"25%\"", "draw:caption-gap=\"0.1cm\""] {
+        assert_eq!(o.matches(t).count(), 1, "{t}: {o}");
+    }
+    assert!(!o.contains("draw:marker-start"), "{o}");
+    // With its line moved by hand it is a callout.
+    let bend = slide.split("adj3\" fmla=\"val ").nth(1).unwrap().split('"').next().unwrap();
+    let o = back(slide.replace(&format!("adj3\" fmla=\"val {bend}\""), "adj3\" fmla=\"val 90000\""));
+    assert!(o.contains("<draw:custom-shape ") && !o.contains("draw:caption") && o.contains("draw:marker-start=\"Arrow\""), "{o}");
+}

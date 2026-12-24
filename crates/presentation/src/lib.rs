@@ -2,6 +2,7 @@
 pub(crate) use ooxml::{in_text_language, text_language};
 pub mod anim;
 pub mod animation;
+mod arrowheads;
 pub mod animation_pane;
 pub mod boolean;
 pub mod curve;
@@ -106,6 +107,8 @@ pub struct ShapeView {
     pub lock: edit::Lock,
     /// Its text is bent (fontwork): preset and adjust values.
     pub fontwork: Option<fontwork::Warp>,
+    /// Its text is stretched to fill it, as LibreOffice does.
+    pub stretched: bool,
     /// Its outline is a preset with adjust handles: preset and the values the file says.
     pub adjust: Option<Box<fontwork::Warp>>,
     /// How it says its length, if it is a dimension line.
@@ -321,6 +324,23 @@ impl Batch {
         self.checkpoints.append(&mut o.checkpoints);
         self.pars.append(&mut o.pars);
     }
+    /// Its texts are drawn as the figures from `begin` on: each is somewhere in the box of them all.
+    fn boxed(&mut self, begin: usize) {
+        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        let mut add = |p: (f32, f32), t: f32| b = [b[0].min(p.0 - t), b[1].min(p.1 - t), b[2].max(p.0 + t), b[3].max(p.1 + t)];
+        for c in &self.cmds[begin..] {
+            match c {
+                Command::Figure(f) => f.contours.iter().flat_map(|c| &c.0).for_each(|p| add(*p, f.stroke.map_or(0., |s| s.thickness / 2.))),
+                Command::Image { x, y, w, h, .. } => [(*x, *y), (x + w, y + h)].into_iter().for_each(|p| add(p, 0.)),
+                _ => {}
+            }
+        }
+        if b[0] <= b[2] {
+            for t in &mut self.texts {
+                (t.x, t.y, t.w, t.h, t.turn) = (b[0], b[1], b[2] - b[0], b[3] - b[1], layout::DRAWN);
+            }
+        }
+    }
     /// Rotates clockwise.
     pub fn rotate(&mut self, cx: f32, cy: f32, degrees: f32) {
         let (s, c) = degrees.to_radians().sin_cos();
@@ -361,6 +381,9 @@ impl Batch {
         // Search marks the place, though not the slant.
         for t in &mut self.texts {
             let p = f((t.x + t.w / 2., t.y + t.h / 2.));
+            if t.turn == layout::DRAWN {
+                (t.w, t.h) = ((t.w * c).abs() + (t.h * s).abs(), (t.w * s).abs() + (t.h * c).abs());
+            }
             (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
         }
         for e in &mut self.links {
@@ -859,7 +882,7 @@ impl Slide<'_, '_> {
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
         // A table is as tall as its rows, whatever its frame says.
         let h = cells.iter().map(|c| c.bbox[1] + c.bbox[3] - g.y).reduce(f32::max).unwrap_or(g.h);
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), lock: edit::locks::of_node(s), fontwork: fontwork::of_shape(s), stretched: fontwork::is_stretched(s), adjust: edit::adjust::of_shape(s), measure: measure::of(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -1059,11 +1082,12 @@ impl Slide<'_, '_> {
         if level_picture {
             fill = fill.map(|p| unturned(p, &g));
         }
+        let tips = layers::odf_ext(s).and_then(|e| e.attr("tips"));
         // LibreOffice draws the line of a picture around it.
         let rim = stroke.filter(|_| s.is("pic") && layers::odf_ext(s).is_some_and(|o| o.attr("rim").is_some())).map_or(0., |t| t.thickness / 2.);
         // Over a pattern or a picture there are no shades to paint.
         let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
-        for t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
+        for mut t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
             let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };
@@ -1085,7 +1109,7 @@ impl Slide<'_, '_> {
                 (None, _) if tr.is_none() => {}
                 (re, _) => {
                     if let Some(tr) = &tr {
-                        arrowheads(&lns, &t.contours, tr, &mut d);
+                        arrowheads::draw(&lns, tips, &mut t.contours, tr, re.is_none(), &mut d.cmds);
                     }
                     // The outline goes over the lines of a hatch.
                     let over = tr.filter(|_| lines.is_some() || rim > 0.);
@@ -1167,7 +1191,14 @@ impl Slide<'_, '_> {
             let rotation = if upright { 0. } else { g.rotation };
             let before = std::mem::replace(&mut self.rels, rels.clone());
             let begin = d.cmds.len();
-            let warp = fontwork::of_bodies(&h.bodies).filter(|_| self.m.flat != Some(s.id));
+            let shape = self.m.flat != Some(s.id);
+            let warp = fontwork::of_bodies(&h.bodies).filter(|_| shape);
+            // Inside its margins, and not over the whole shape.
+            let stretched = (warp.is_none() && shape && fontwork::is_stretched(s)).then(|| text::inside(&h.bodies, bbox));
+            let (warp, area) = match stretched {
+                Some(area) => (Some((render::fontwork::STRETCH.to_string(), vec![])), area),
+                None => (warp, [g.x, g.y, g.w, g.h]),
+            };
             let height = match &warp {
                 Some(w) => {
                     // Its text is laid out flat as well, for the cursor, but not drawn.
@@ -1175,7 +1206,10 @@ impl Slide<'_, '_> {
                     let height = self.text(tx, &h, bbox, &mut flat, true);
                     (d.checkpoints, d.pars) = (std::mem::take(&mut flat.checkpoints), std::mem::take(&mut flat.pars));
                     let own = shadow.filter(|_| fill.is_none() && stroke.is_none());
-                    self.fontwork(tx, &h, w, [g.x, g.y, g.w, g.h], own, &mut d);
+                    self.fontwork(tx, &h, w, area, own, &mut d);
+                    if self.m.layers.no_marks {
+                        d.boxed(begin);
+                    }
                     height
                 }
                 None => self.text(tx, &h, bbox, &mut d, true),
@@ -1398,31 +1432,6 @@ fn mirror(d: &mut Batch, g: TextPos) {
     for t in &mut d.texts {
         let p = f((t.x + t.w / 2., t.y + t.h / 2.));
         (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
-    }
-}
-
-/// Arrowheads on the open ends.
-fn arrowheads(lns: &[&Node], c: &[(Vec<(f32, f32)>, bool)], t: &Stroke, o: &mut Batch) {
-    for (k, v) in [("headEnd", true), ("tailEnd", false)] {
-        let Some(e) = lns.iter().find_map(|l| l.child(k)).filter(|e| !matches!(e.attr("type"), None | Some("none"))) else { continue };
-        let Some((p, false)) = (if v { c.first() } else { c.last() }) else { continue };
-        let p: Vec<_> = if v { p.clone() } else { p.iter().rev().copied().collect() };
-        let Some(a) = p.first().copied() else { continue };
-        let Some(b) = p.iter().find(|q| (q.0 - a.0).hypot(q.1 - a.1) > 0.5) else { continue };
-        let l = (b.0 - a.0).hypot(b.1 - a.1);
-        let (ux, uy) = ((b.0 - a.0) / l, (b.1 - a.1) / l);
-        let mid = |k: &str| match e.attr(k) { Some("sm") => 2., Some("lg") => 5., _ => 3. } * t.thickness.max(1.2);
-        let (len, width) = (mid("len"), mid("w") / 2.);
-        let en = |d: f32, n: f32| (a.0 + ux * d - uy * n, a.1 + uy * d + ux * n);
-        // The head sticks out to cover the square end of the line.
-        let s = -t.thickness * 0.6;
-        let points = match e.attr("type") {
-            Some("oval") => (0..16).map(|i| { let q = i as f32 / 16. * std::f32::consts::TAU; en(q.cos() * len / 2., q.sin() * width) }).collect(),
-            Some("diamond") => vec![en(-len / 2., 0.), en(0., width), en(len / 2., 0.), en(0., -width)],
-            Some("stealth") => vec![en(s, 0.), en(len, width), en(len * 0.6, 0.), en(len, -width)],
-            _ => vec![en(s, 0.), en(len, width), en(len, -width)],
-        };
-        o.cmds.push(Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: Some(Paint::Solid(t.color, t.alpha)), stroke: None })));
     }
 }
 

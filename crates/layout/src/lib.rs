@@ -37,6 +37,9 @@ pub struct PageText {
     /// Turned a quarter, clockwise (1) or anticlockwise (-1): it reads down or up its box.
     pub turn: i8,
 }
+/// `PageText::turn` of a text drawn as figures: its box is that of all of them, and not its own. Only
+/// for what looks for where a text is seen to cover it.
+pub const DRAWN: i8 = 2;
 /// Location of the editable paragraph a text comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct SourcePos {

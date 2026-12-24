@@ -45,6 +45,16 @@ pub fn of_shape(s: &Node) -> Option<Warp> {
     s.path(&["txBody", "bodyPr", "prstTxWarp"]).and_then(read)
 }
 
+/// Whether LibreOffice stretches the text of this shape to fill it, which goes along with the shape as it
+/// was in ODF (`odf::slides::frame`), and the text still fits itself.
+pub(crate) fn is_stretched(s: &Node) -> bool {
+    let body = s.path(&["txBody", "bodyPr"]).filter(|b| b.child("normAutofit").is_some() && matches!(b.attr("vert"), None | Some("horz")));
+    body.is_some()
+        && crate::layers::odf_ext(s).and_then(|e| e.attr("frame")).is_some_and(|v| v.split(';').any(|v| matches!(v, "draw:fit-to-size=true" | "draw:fit-to-size=all")))
+        // All of it, or as it is.
+        && s.child("txBody").is_some_and(|t| t.all_items("p").count() <= fontwork::MAX_LINES && t.all_items("p").flat_map(|p| p.children.iter()).filter_map(|r| r.child("t")).map(|t| t.text.len()).sum::<usize>() < fontwork::MAX_CHARS)
+}
+
 /// How the letters of one run are painted.
 #[derive(Clone)]
 struct Look {

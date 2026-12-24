@@ -12,9 +12,13 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 18] = [FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 20] = [CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A `draw:rect`, a `draw:ellipse` or a path, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
+/// What the line of a caption is made from (`caption`).
+pub(super) const CAPTION: &str = "caption";
+/// How big its arrowheads are, exactly (`tips`).
+pub(super) const TIPS: &str = "tips";
 /// Where ODF puts its text, when it is not said as it would be here (`frame`).
 pub(super) const FRAME: &str = "frame";
 /// The glow of the text, `radius rrggbb opacity`. PPTX has it in each run, so it is not an attribute of the extension.

@@ -198,3 +198,52 @@ fn what_is_redacted_has_no_glow() {
     assert_eq!(images(&e.draw(0, &mut f).unwrap().0.commands), 2);
     assert_eq!(images(&e.unmarked(0, &mut f).unwrap().commands), 0);
 }
+
+/// The line stops inside its arrowheads, whose tips are where it ended.
+#[test]
+fn a_line_does_not_go_through_its_arrowheads() {
+    let of = |tips: &str| {
+        let s = format!("<p:cxnSp><p:nvCxnSpPr><p:cNvPr id='4' name='t'/><p:cNvCxnSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' tips='{tips}'/></p:ext></p:extLst></p:nvPr></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x='0' y='1270000'/><a:ext cx='1270000' cy='0'/></a:xfrm><a:prstGeom prst='line'/><a:ln w='25400'><a:solidFill><a:srgbClr val='FF0000'><a:alpha val='50000'/></a:srgbClr></a:solidFill><a:tailEnd type='triangle' w='lg' len='lg'/></a:ln></p:spPr></p:cxnSp>");
+        let c = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        let of = |filled: bool| c.iter().find_map(|c| if let Command::Figure(f) = c { (f.fill.is_some() == filled).then(|| f.contours[0].0.clone()) } else { None }).unwrap();
+        (of(true), of(false).last().unwrap().0)
+    };
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+    // Five times the line: ten points.
+    let (head, end) = of("");
+    assert!(near(head[0], (100., 100.)) && near(head[1], (90., 95.)) && (end - 92.).abs() < 0.01, "{head:?} {end}");
+    let (head, end) = of("25400;;1 254000 381000 0");
+    assert!(near(head[0], (100., 100.)) && near(head[1], (70., 90.)) && (end - 76.).abs() < 0.01, "{head:?} {end}");
+    let (head, end) = of("25400;;1 254000 381000 1");
+    assert!(near(head[0], (115., 100.)) && near(head[1], (85., 90.)) && (end - 91.).abs() < 0.01, "{head:?} {end}");
+    // Those of a line of another width, or of another size, are not its.
+    for other in ["12700;;1 254000 381000 0", "25400;;0 254000 381000 0", "25400;;1 0 381000 0", "x"] {
+        assert_eq!(of(other).1, 92., "{other}");
+    }
+}
+
+/// Text that LibreOffice fits to its frame fills it, inside its margins, with its lines together.
+#[test]
+fn a_text_fitted_to_its_frame_is_stretched() {
+    let of = |frame: &str, body: &str| {
+        let line = |t: &str| format!("<a:p><a:r><a:rPr sz='1200'/><a:t>{t}</a:t></a:r></a:p>");
+        let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/><p:cNvSpPr/><p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><ro:odf xmlns:ro='urn:rustyoffice:odf' frame='{frame}'/></p:ext></p:extLst></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='1270000'/></a:xfrm><a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr lIns='127000' tIns='0' rIns='0' bIns='0'{body}</a:bodyPr>{}{}</p:txBody></p:sp>", line("HHHHHHHH"), line("HHHH"));
+        let p = read(&mut package(&s, ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0);
+        assert!(p.texts.iter().any(|t| &*t.shape.text == "HHHHHHHH"));
+        let letters: Vec<[f32; 4]> = p.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f.contours.iter().flat_map(|c| &c.0).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])) } else { None }).collect();
+        letters
+    };
+    let fits = "><a:normAutofit/>";
+    for frame in ["tsl000;2540000 1270000;draw:fit-to-size=true", "tsl000;2540000 1270000;draw:fit-to-size=all"] {
+        let v = of(frame, fits);
+        assert_eq!(v.len(), 12);
+        let (first, last, below) = (v[0], v[7], v[11]);
+        assert!(first[0] > 10. && first[0] < 14. && last[2] > 194. && last[2] <= 200., "{v:?}");
+        // Half as long, and in the lower half of the frame.
+        assert!((below[2] - 105.).abs() < 3. && first[1] < 20. && first[3] < 50. && below[1] > 50. && below[3] > 80. && below[3] < 100., "{v:?}");
+    }
+    // Neither one that only shrinks, nor one that no longer fits itself.
+    for (frame, body) in [("tsl000;2540000 1270000;draw:fit-to-size=shrink-to-fit", fits), ("tsl000;2540000 1270000;draw:fit-to-size=true", "><a:noAutofit/>"), ("", fits)] {
+        assert!(of(frame, body).is_empty(), "{frame} {body}");
+    }
+}

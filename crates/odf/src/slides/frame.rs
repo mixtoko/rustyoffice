@@ -93,6 +93,11 @@ pub(super) fn from_odf(styles: &[&El], f: &Shape, written: impl FnOnce() -> Stri
     if found.iter().all(|v| v.is_none()) {
         return None;
     }
+    // As LibreOffice draws nearly all of them, and as they are written here: not worth writing it to see.
+    let middle = f.text.as_ref().is_none_or(|t| t.centered && t.anchor == Some(TextAnchor::Medium) && !t.vertical && t.warp.is_none());
+    if middle && found[0] == Some("center") && found[1] == Some("middle") && found[2..].iter().all(|v| v.is_none()) {
+        return None;
+    }
     let written = written();
     let mut says = KEPT.map(|k| k.1);
     let mut parts = written.split('"');

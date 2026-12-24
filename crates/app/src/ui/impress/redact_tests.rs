@@ -409,3 +409,33 @@ fn what_dresses_the_letters_does_not_measure_the_word() {
     }
     assert!(bad.is_empty(), "{bad:?}");
 }
+/// Letters drawn as figures are not text on the page: they are found all the same, and nothing of them is left.
+#[test]
+fn a_text_drawn_as_figures_is_marked_too() {
+    for turned in [false, true] {
+        let mut b = drawing();
+        b.app.with_slides(|v, f| {
+            let i = v.current;
+            let e = v.editor.as_mut().unwrap();
+            let id = e.insert_fontwork(i, &render::fontwork::GALLERY[1], "Señora Zoraida", [100., 300., 300., 100.])?;
+            if turned {
+                e.rotate_shapes(i, &[(id, [100., 300., 300., 100.], 40.)])?;
+            }
+            e.draw(i, f).map(|_| ())
+        })
+        .unwrap();
+        b.paint();
+        search(&mut b, "zoraida");
+        assert_eq!(marks(&mut b), [2, 1]);
+        let f = &mut Fonts::default();
+        let v = b.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        let letters = |c: &[Command]| c.iter().filter(|c| matches!(c, Command::Figure(_))).count();
+        let mut p = vec![e.unmarked(0, f).unwrap()];
+        let areas = vec![e.marks(0, f).unwrap()];
+        assert!(letters(&p[0].commands) > 10);
+        pdf::redact::redact(&mut p, &areas, false, &AtomicBool::new(false)).unwrap();
+        // Only the two black boxes.
+        assert!(letters(&p[0].commands) <= 2, "{turned}: {:?}", letters(&p[0].commands));
+    }
+}

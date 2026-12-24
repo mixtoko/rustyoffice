@@ -14,10 +14,10 @@ fn flipped(f: &ShapeView, p: (f32, f32)) -> (f32, f32) {
 }
 
 impl SlidesView {
-    /// The fontwork shape being typed in is drawn as plain text; the rest stay bent. Only the
+    /// The fontwork shape being typed in, or one that stretches its text, is drawn as plain text; the rest stay bent. Only the
     /// shapes that change are drawn again.
     pub(super) fn sync_fontwork(&mut self, f: &mut Fonts) {
-        let want = self.text.as_ref().map(|t| t.shape).filter(|id| self.shape(*id).is_some_and(|s| s.fontwork.is_some()));
+        let want = self.text.as_ref().map(|t| t.shape).filter(|id| self.shape(*id).is_some_and(|s| s.fontwork.is_some() || s.stretched));
         let Some(e) = &mut self.editor else { return };
         let had = e.flat();
         if had == want {

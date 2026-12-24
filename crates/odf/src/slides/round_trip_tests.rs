@@ -313,7 +313,7 @@ fn a_caption_keeps_what_it_points_at() {
     let caption = r#"<draw:caption svg:x="5cm" svg:y="5cm" svg:width="4cm" svg:height="2cm" draw:caption-point-x="-2cm" draw:caption-point-y="1cm"><text:p>Here</text:p></draw:caption></draw:page>"#;
     let o = relayout(&o, &|n, x| if n == "content.xml" { x.replacen("</draw:page>", caption, 1) } else { x });
     let p = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
-    assert!(p.contains(r#"<a:prstGeom prst="borderCallout1"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/><a:gd name="adj3" fmla="val 50000"/><a:gd name="adj4" fmla="val -50000"/>"#), "{p}");
+    assert!(p.contains(r#"<a:prstGeom prst="borderCallout2"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/><a:gd name="adj3" fmla="val 50000"/><a:gd name="adj4" fmla="val -25000"/><a:gd name="adj5" fmla="val 50000"/><a:gd name="adj6" fmla="val -50000"/>"#), "{p}");
 }
 
 /// What a link does that no other format has is said, and playing a video is not lost.

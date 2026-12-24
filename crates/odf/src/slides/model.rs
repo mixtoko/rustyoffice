@@ -235,6 +235,8 @@ pub struct Line {
 }
 /// LibreOffice counts a thinner line as this one to size its arrowheads.
 pub const MIN_HEADED: Emu = 25_200;
+/// How many times as wide as the line each size of arrowhead is.
+pub const TIMES: [Emu; 3] = [2, 3, 5];
 /// Ends of a line, in PPTX and in ODF.
 pub const CAPS: [(&str, &str); 3] = [("flat", "butt"), ("rnd", "round"), ("sq", "square")];
 /// Corners of a line, with the same name in both.

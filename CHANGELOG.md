@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- RustyDraw and RustyImpress: text that LibreOffice stretches to its frame is drawn stretched, instead of small.
+- RustyDraw and RustyImpress: marking a text everywhere to redact it also finds it in fontwork, where it used to be left unmarked without saying so.
+- RustyDraw and RustyImpress: arrowheads made with LibreOffice are as big as there, and keep their size when saving; a line stops inside its arrowhead.
+- RustyDraw and RustyImpress: the line of a LibreOffice caption bends and leaves the box where it does there, and it is still a caption when saving.
 - RustyWriter: a DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.
 - RustyWriter: a note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number.
 - RustyWriter: lists numbered `001`, `0001` or `00001` are seen so and can be made.

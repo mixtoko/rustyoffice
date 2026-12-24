@@ -219,6 +219,12 @@ pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
 /// Sizes tried to make a text fit: part of the letter size and what the lines lose.
 pub(crate) const SCALES: [(f32, f32); 13] = [(1., 0.), (1., 0.1), (0.925, 0.1), (0.85, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.325, 0.2), (0.25, 0.2)];
 
+/// What the margins of a text leave of its box.
+pub(crate) fn inside(bodies: &[&Node], [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let margin = |k: &str, d: f32| bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 500.);
+    let (l, t) = (margin("lIns", 7.2), margin("tIns", 3.6));
+    [x + l, y + t, (w - l - margin("rIns", 7.2)).max(1.), (h - t - margin("bIns", 3.6)).max(1.)]
+}
 /// The size the file says the text is drawn at because it would not fit, and whether it is to be
 /// found here: it asks for the text to fit but whoever wrote it did not say how small.
 fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
