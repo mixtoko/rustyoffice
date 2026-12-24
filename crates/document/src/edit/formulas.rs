@@ -85,6 +85,9 @@ impl Editor {
     pub fn change_equation(&mut self, sel: Selection, id: u32, f: &Row) -> R<Selection> {
         let p = sel.0.p;
         let size = self.equation_at(TextPos { p, i: self.normalized(sel).0.i }).filter(|x| x.0 == id).and_then(|x| x.1.half_points);
+        if self.doc.track_changes && !self.root(p).find(p).and_then(|x| super::changes::rev_of(x, id)).is_some_and(|r| r.is("ins")) {
+            return self.change_equation_tracked(sel, id, f, size);
+        }
         self.step(sel, false, |e| {
             let (pp, i, mut x) = e.place(p)?;
             let old = x.find(id).filter(|v| v.local() == "oMath").cloned().ok_or("no se encuentra la ecuación")?;
@@ -95,6 +98,37 @@ impl Editor {
                 if let Some(v) = x.find_mut(id) {
                     *v = n;
                 }
+            }
+            e.set_paragraph(pp, i, x);
+            Ok(sel)
+        })
+    }
+    /// The one before is struck out, and the new one goes after it.
+    fn change_equation_tracked(&mut self, sel: Selection, id: u32, f: &Row, size: Option<u16>) -> R<Selection> {
+        let p = sel.0.p;
+        self.step(sel, false, |e| {
+            let mut fu = e.fonts(p);
+            let (at, there) = runs(&fu).find(|(_, y)| y.id == id && y.len == 1).ok_or("no se encuentra la ecuación")?;
+            if there.deleted {
+                return Err("esa ecuación está eliminada".into());
+            }
+            let (pp, i, mut x) = e.place(p)?;
+            let old = x.find(id).cloned().ok_or("no se encuentra la ecuación")?;
+            // In a paragraph of equations the new one is in another like it.
+            let around = x.path(id).and_then(|c| x.at_path(&c[..c.len() - 1])).filter(|m| m.is("oMathPara")).map(|m| {
+                let mut n = m.childless();
+                n.children.extend(m.child("oMathParaPr").cloned().map(Child::E));
+                n
+            });
+            let gone = e.strike_at(&mut x, &mut fu, at, at + 1);
+            if !f.is_empty() {
+                let mut n = e.omath(Some(&old), f, size);
+                if let Some(mut m) = around {
+                    m.children.push(Child::E(n));
+                    n = m;
+                }
+                let n = e.tree.copy(&n);
+                e.put_new(&mut x, &mut fu, at + 1 - gone, vec![n]);
             }
             e.set_paragraph(pp, i, x);
             Ok(sel)

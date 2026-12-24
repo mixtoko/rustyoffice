@@ -389,7 +389,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         let name = l.name.clone().unwrap_or_else(|| format!("page{}", i + 1));
-        let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}>", xml_escape(&name), ctx.master_name, l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() });
+        let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}{}>", xml_escape(&name), ctx.master_name, auto_layout(l).filter(|_| !drawing).map_or(String::new(), |k| format!(" presentation:presentation-page-layout-name=\"{}\"", AUTO_LAYOUTS[k].0)), l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() });
         let master_def = p.masters.get(ctx.master);
         for f in &l.shapes {
             let own = stands_alone(f, master_def, &ctx.alive);
@@ -583,18 +583,51 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let objects = definitions(ctx.com);
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
-    let layouts = used.layouts(cm);
+    let layouts = used.layouts(cm, p.margins);
     // The notes page is only needed in a presentation.
     let (nw, nh) = p.notes_master.as_ref().map_or((7_560_000, 10_692_000), |m| m.size);
+    let mut named = [false; AUTO_LAYOUTS.len()];
+    p.slides.iter().filter(|_| !drawing).filter_map(auto_layout).for_each(|k| named[k] = true);
+    let auto_layouts: String = (0..named.len()).filter(|k| named[*k]).map(|k| auto_layout_def(k, p.width, p.height)).collect();
     let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
-<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
+{auto_layouts}<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
+}
+
+/// The layouts of LibreOffice that a slide of ours may have. It knows which one is by the number after the `T`.
+const AUTO_LAYOUTS: [(&str, &[&str]); 5] = [("AL1T0", &["title", "subtitle"]), ("AL2T1", &["title", "outline"]), ("AL3T3", &["title", "outline", "outline"]), ("AL4T19", &["title"]), ("AL5T32", &["subtitle"])];
+
+/// Which of them, by its placeholders. Without it, LibreOffice says that the slide is blank.
+fn auto_layout(l: &Slide) -> Option<usize> {
+    let count = |c: &[Class]| l.shapes.iter().filter(|f| f.placeholder.is_some_and(|m| c.contains(&m.class))).count();
+    match (count(&[Class::Title, Class::CenteredTitle]), count(&[Class::Subtitle]), count(&[Class::Body, Class::Object, Class::Image, Class::Chart, Class::Table])) {
+        (1, 1, 0) => Some(0),
+        (1, 0, 1) => Some(1),
+        (1, 0, 2) => Some(2),
+        (1, 0, 0) => Some(3),
+        (0, 1, 0) => Some(4),
+        _ => None,
+    }
+}
+fn auto_layout_def(k: usize, w: Emu, h: Emu) -> String {
+    let (name, places) = AUTO_LAYOUTS[k];
+    let below = places.iter().filter(|p| **p != "title").count().max(1) as Emu;
+    let mut at = 0;
+    let v: String = places
+        .iter()
+        .map(|p| {
+            let (x, y, w, h) = if *p == "title" { (w / 20, h / 25, w * 9 / 10, h / 6) } else { (w / 20 + at * (w * 9 / 10 / below), h / 4, w * 9 / 10 / below, h * 2 / 3) };
+            at += (*p != "title") as Emu;
+            format!("<presentation:placeholder presentation:object=\"{p}\" svg:x=\"{}\" svg:y=\"{}\" svg:width=\"{}\" svg:height=\"{}\"/>", cm(x), cm(y), cm(w), cm(h))
+        })
+        .collect();
+    format!("<style:presentation-page-layout style:name=\"{name}\">{v}</style:presentation-page-layout>")
 }
 
 /// Gradients, hatches, images, arrowheads and dashes, for `office:styles`.
@@ -1238,7 +1271,8 @@ fn stands_alone(f: &Shape, master: Option<&Master>, alive: &std::collections::Ha
 }
 /// The date, the footer and the number of a master are the places for what each slide declares or
 /// has, which is not seen without these fields. `from` is where the paragraphs of the frame start.
-fn declared(o: &mut String, from: usize, class: Class) {
+/// `letter` is the text style of the footer, which has no run to say it.
+fn declared(o: &mut String, from: usize, class: Class, letter: Option<String>) {
     let field = match class {
         Class::Date => "<presentation:date-time/>",
         Class::Footer => "<presentation:footer/>",
@@ -1254,7 +1288,7 @@ fn declared(o: &mut String, from: usize, class: Class) {
     // Only if there is no text of its own.
     let blank = o[from..].split('<').all(|p| p.split_once('>').is_none_or(|x| x.1.trim().is_empty())) && !o[from..].contains("<text:page-number");
     if let Some(end) = o[from..].find("</text:p>").filter(|_| blank) {
-        o.insert_str(from + end, field);
+        o.insert_str(from + end, &letter.map_or(field.to_string(), |n| format!("<text:span text:style-name=\"{n}\">{field}</text:span>")));
     }
 }
 /// `draw:image-map` of a picture.
@@ -1336,7 +1370,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                     let from = o.len();
                     paragraphs(o, &t.paragraphs, ctx, body, &levels);
                     if ctx.in_master && !ctx.drawing {
-                        declared(o, from, m.class);
+                        let letter = t.paragraphs.first().map(|p| font_attrs(&Char { link: None, ..p.end.clone() }, ctx)).filter(|a| !a.is_empty() && m.class == Class::Footer);
+                        let letter = letter.map(|a| ctx.auto.set("text", "T", format!("><style:text-properties{a}/>")));
+                        declared(o, from, m.class, letter);
                     }
                 }
                 o.push_str("</draw:text-box>");

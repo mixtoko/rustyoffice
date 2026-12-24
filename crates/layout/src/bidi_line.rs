@@ -36,6 +36,7 @@ pub(crate) fn paragraph_levels(p: &Paragraph) -> Option<ParaBidi> {
         match &t.content {
             RunContent::Text(x) => s.push_str(x),
             RunContent::Tab => s.push('\t'),
+            RunContent::Gone(_) => {}
             RunContent::LineBreak | RunContent::PageBreak | RunContent::ColumnBreak => s.push(' '),
             _ => s.push('!'),
         }

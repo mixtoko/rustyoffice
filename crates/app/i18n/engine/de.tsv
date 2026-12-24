@@ -104,6 +104,8 @@ Un estilo no puede basarse en sí mismo	Eine Formatvorlage kann nicht auf sich s
 Solo se borran los estilos creados a mano	Nur benutzerdefinierte Formatvorlagen können gelöscht werden
 no se puede poner la ecuación aquí	die Formel kann hier nicht eingefügt werden
 no se encuentra la ecuación	die Formel wurde nicht gefunden
+esa ecuación está eliminada	diese Formel ist gelöscht
+ese objeto está eliminado	dieses Objekt ist gelöscht
 dibujo no válido	ungültige Zeichnung
 el objeto está en línea con el texto: elige antes otro ajuste	das Objekt steht in einer Zeile mit dem Text: Wählen Sie zuerst einen anderen Umbruch
 el cursor no está en el documento	der Cursor steht nicht im Dokument

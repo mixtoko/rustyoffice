@@ -113,6 +113,21 @@ pub fn with_marks(mut ext: String, font_lines: bool, from_odf: bool) -> String {
     }
     ext
 }
+/// Extension with the margins of the pages: left, top, right and bottom. OOXML has none.
+const MARGINS: &str = "urn:rustyoffice:margins";
+pub fn with_margins(ext: String, m: [i64; 4]) -> String {
+    if m == [0; 4] {
+        return ext;
+    }
+    let own = format!("<p:ext uri=\"{MARGINS}\"><ro:margins xmlns:ro=\"{URI}\" of=\"{} {} {} {}\"/></p:ext></p:extLst>", m[0], m[1], m[2], m[3]);
+    ext.strip_suffix("</p:extLst>").unwrap_or("<p:extLst>").to_string() + &own
+}
+pub fn read_margins(pres: &Node) -> [i64; 4] {
+    let said = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(MARGINS))?.child("margins")?.attr("of"));
+    let mut m = [0; 4];
+    said.into_iter().flat_map(str::split_whitespace).zip(&mut m).for_each(|(v, m)| *m = v.parse().unwrap_or(0).clamp(0, 100_000_000));
+    m
+}
 fn marked(pres: &Node, uri: &str) -> bool {
     pres.child("extLst").is_some_and(|l| l.all_items("ext").any(|e| e.attr("uri") == Some(uri)))
 }

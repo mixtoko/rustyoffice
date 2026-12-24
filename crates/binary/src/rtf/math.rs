@@ -98,7 +98,7 @@ impl Reader<'_> {
                 if x.contains("<m:oMath>") {
                     self.state.dest = Dest::Text;
                     self.flush_text();
-                    self.push_run(Chars::default(), |o| o.push_str(&x));
+                    self.push_run(self.state.chars, |o| o.push_str(&x));
                 }
             }
         }

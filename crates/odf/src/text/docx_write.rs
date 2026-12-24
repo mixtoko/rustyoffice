@@ -523,6 +523,9 @@ impl DocxWriter<'_> {
         let mut o = format!("{X}<w:numbering {NAMESPACES}>");
         for (i, l) in self.d.lists.iter().enumerate() {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
+            if let Some(n) = l.name.as_deref().filter(|n| !n.is_empty()) {
+                let _ = write!(o, "<w:name w:val=\"{}\"/>", xml_escape(n));
+            }
             for (k, n) in l.levels.iter().take(9).enumerate() {
                 let fmt = n.format.word();
                 let fmt = match ooxml::word_fields::zeros(fmt) {

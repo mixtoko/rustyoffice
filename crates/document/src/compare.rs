@@ -3,6 +3,7 @@
 //! gives one side, `run` a `Patch`, and `Editor::apply_patch` leaves it as tracked changes.
 mod atoms;
 mod combine;
+pub(crate) mod controls;
 pub mod diff;
 mod import;
 pub mod resolve;

@@ -50,7 +50,7 @@ pub(crate) struct Line {
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
     /// With their link.
-    pub floats: Vec<(Arc<Object>, Option<Arc<str>>)>,
+    pub floats: Vec<(Arc<Object>, Arc<PropC>)>,
     /// Baseline, from the top of the line.
     pub base: f32,
     /// What a line spacing of more than one adds under the text: the last line of a page does not
@@ -268,7 +268,12 @@ impl Engine<'_> {
             }
             let from = v.len();
             let face = |s: &mut Self| s.face_of(&t.prop);
-            match &t.content {
+            // What is struck out and takes no place in the text: the cursor does not go through it.
+            let (content, source) = match &t.content {
+                RunContent::Gone(x) => (&**x, SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: lang::NO_PROOFING }),
+                x => (x, source),
+            };
+            match content {
                 RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| place_of_mark(s, m.0).is_some()) => {
                     let Some((old, new)) = &own_mark else { continue };
                     let at = place_of_mark(s, old).unwrap_or(0);
@@ -368,6 +373,7 @@ impl Engine<'_> {
                     };
                     self.text(&s, &t.prop, source, &mut v)
                 }
+                RunContent::Gone(_) => {}
             }
             for a in &mut v[from..] {
                 if source.fixed {
@@ -384,7 +390,7 @@ impl Engine<'_> {
         self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
-        if complete && (brk || p.chunks.is_empty() && !v.is_empty()) {
+        if complete && (brk || pos == 0 && !v.is_empty()) {
             let c = self.face_of(&p.end);
             let mut a = loose(Kind::Anchor, &p.end, c, false);
             a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
@@ -692,7 +698,8 @@ impl Engine<'_> {
                     l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
-                    let d = self.object(&o.drawing, o.width, o.height);
+                    let mut d = self.object(&o.drawing, o.width, o.height);
+                    self.cross_out(&mut d, o, &a.prop);
                     // The line keeps the place of what is turned; its box is still the one before turning.
                     let [_, _, below, before] = o.room();
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
@@ -703,10 +710,15 @@ impl Engine<'_> {
                 }
                 Kind::Equation(e) => {
                     crate::formula::draw(&mut l.d, e, x, base);
+                    if let Some(color) = self.change_color(a) {
+                        let gone = a.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
+                        let y = if gone { base - (e.height - e.depth) / 2. } else { base + e.depth };
+                        l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + e.width, y1: y, thickness: (a.prop.size / 20.).max(0.5), color, dash: Dash::Solid });
+                    }
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Object(o) => {
-                    l.floats.push((o.clone(), a.prop.link.clone()));
+                    l.floats.push((o.clone(), a.prop.clone()));
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
@@ -867,6 +879,16 @@ impl Engine<'_> {
     fn change_color(&self, a: &Atom) -> Option<u32> {
         let c = a.prop.change.as_ref().filter(|c| c.kind != RevisionKind::Format && self.doc.show_changes)?;
         Some(author_color(&c.author))
+    }
+
+    /// An object that was deleted has a cross over it, like in LibreOffice: a line through it, as
+    /// that of the text, is not seen on a picture.
+    pub(crate) fn cross_out(&self, d: &mut DrawList, o: &Object, prop: &PropC) {
+        let Some(c) = prop.change.as_ref().filter(|c| c.kind == RevisionKind::Deleted && self.doc.show_changes) else { return };
+        let (w, h, color) = (o.width, o.height, author_color(&c.author));
+        for (y0, y1) in [(0., h), (h, 0.)] {
+            d.cmds.push(Command::Line { x0: 0., y0, x1: w, y1, thickness: 1.5, color, dash: Dash::Solid });
+        }
     }
 
     fn tab_stop(&self, p: &PropP, v: &[Atom], j: usize, x: f32, right: f32) -> (f32, Option<char>) {

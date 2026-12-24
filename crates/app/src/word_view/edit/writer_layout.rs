@@ -171,11 +171,16 @@ impl WordView {
         let id = e.ed.object_at(position)?;
         Some(ObjectView { id, position, floating: o.floating, page_idx, bbox: o.bbox, turn: o.turn })
     }
-    /// Object under a point of the window; the ones in front first.
+    /// Object under a point of the window; the ones in front first, and those struck out last: they
+    /// may be where the one that took their place is.
     pub fn object_at_point(&self, x: f32, y: f32) -> Option<ObjectView> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
-        g.objects.iter().rev().filter(|o| o.source.p != 0 && o.holds(px, py)).find_map(|o| self.seen(page_idx, o))
+        {
+            let there = || g.objects.iter().rev().filter(|o| o.source.p != 0 && o.holds(px, py)).filter_map(|o| self.seen(page_idx, o));
+            let struck = |o: &ObjectView| self.with_editor(|e| e.drawing_is_struck(o.position.p, o.id)).unwrap_or(false);
+            there().find(|o| !struck(o)).or_else(|| there().next())
+        }
     }
     /// Whether there is one there, also before the document can be changed.
     pub fn over_object(&self, x: f32, y: f32) -> bool {
