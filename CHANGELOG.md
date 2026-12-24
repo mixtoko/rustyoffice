@@ -234,6 +234,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Saving photos in DOCX, XLSX and PPTX**: they are not compressed again, which made them only 1 % smaller. A presentation of 16 MB of photos goes from
   ODP to PPTX with 85 % less work.
 - A file that shows the same chart in hundreds of frames is opened, drawn and converted at once: a small one could take a minute and gigabytes of memory.
+- RustyCalc: inserting rows, or moving and renaming sheets, no longer reads again the charts that stay as they are; an ODS with a big chart needs less memory to be converted.
 - Pasting several big charts in a workbook no longer takes longer with each one.
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.

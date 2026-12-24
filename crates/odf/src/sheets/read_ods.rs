@@ -2940,6 +2940,8 @@ impl Ods {
                 }
             };
             if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+                // The part is read again: the two of a big one do not have to be in memory.
+                drop(node);
                 if let Some(w) = was {
                     crate::chart::keep(&mut part.xml, &w, crate::chart::Data::Sheets(""));
                 }
