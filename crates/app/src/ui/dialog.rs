@@ -275,6 +275,8 @@ pub(super) trait Content {
     fn close_button(&self) -> &'static str {
         "Cerrar"
     }
+    /// Before its rows are asked for to be seen: what depends on where the keyboard is.
+    fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
@@ -938,6 +940,7 @@ impl App {
     }
     pub(super) fn paint_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(mut d) = self.dialog.take() else { return };
+        d.with_content(|q, d| q.before(d));
         let rows = d.what.rows(&d);
         self.dialog_box(o, &mut d, rows, aw, ah, t);
         self.dialog = Some(d);

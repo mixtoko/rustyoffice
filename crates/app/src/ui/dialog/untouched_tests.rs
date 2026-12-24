@@ -208,11 +208,17 @@ fn letters_of_the_header() {
         b.app.open_sheet_header(false);
         b.paint();
         // The zone of the centre: twelve points, in italics and blue.
-        assert_eq!((text(b, 70), text(b, 71), text(b, 72)), ("Arial".into(), "14".into(), String::new()));
-        set(b, 73, "12");
+        assert_eq!((text(b, 70), text(b, 71)), (String::new(), String::new()));
+        set(b, 71, "12");
         b.app.dialog_action(Act::Toggle(21));
         b.app.dialog_action(Act::Color(23, Some(0x0000FF)));
+        // Those of the left one, chosen in the list; and back.
+        b.app.dialog_action(Act::Choose(24, 0));
         b.paint();
+        assert_eq!((text(b, 70), text(b, 71)), ("Arial".into(), "14".into()));
+        b.app.dialog_action(Act::Choose(24, 1));
+        b.paint();
+        assert_eq!(text(b, 71), "12");
     });
     assert!(gone.contains("oddHeader") || new.contains("&K0000FF"), "{gone} / {new}");
     let h = b.app.sheet_view().unwrap().sheet().unwrap().print.header.clone();

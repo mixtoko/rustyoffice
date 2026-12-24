@@ -82,20 +82,18 @@ impl Print {
         let turns = vec![crate::lang::trc("papel", "Vertical").to_string(), crate::lang::trc("papel", "Horizontal").to_string()];
         let rot = |s: &str| vec![Control::Label(s.into())];
         let field = |id: u8| vec![Control::TextField { id, width: 110. }];
-        let four = |a: [&str; 2], b: [Vec<Control>; 2], c: [&str; 2], e: [Vec<Control>; 2]| vec![Control::Column(190., a.map(rot).into()), Control::Column(126., b.into()), Control::Column(150., c.map(rot).into()), Control::Column(116., e.into())];
+        // One row for each pair, so that Tab goes across.
+        let pair = |a: &str, b: Vec<Control>, c: &str, e: Vec<Control>| vec![Control::Column(190., vec![rot(a)]), Control::Column(126., vec![b]), Control::Column(150., vec![rot(c)]), Control::Column(116., vec![e])];
         let side = |k: u8| field(MARGIN + k);
         vec![
             vec![Control::Heading("Papel")],
-            four(
-                ["Papel", "Ancho (cm)"],
-                [vec![Control::Dropdown { id: PAPER, width: 110., options: papers, selected: now }], field(PAPER_WIDTH)],
-                ["Orientación", "Alto (cm)"],
-                [vec![Control::Dropdown { id: TURN, width: 110., options: turns, selected: (w > h) as usize }], field(PAPER_HEIGHT)],
-            ),
+            pair("Papel", vec![Control::Dropdown { id: PAPER, width: 110., options: papers, selected: now }], "Orientación", vec![Control::Dropdown { id: TURN, width: 110., options: turns, selected: (w > h) as usize }]),
+            pair("Ancho (cm)", field(PAPER_WIDTH), "Alto (cm)", field(PAPER_HEIGHT)),
             vec![Control::Heading("Márgenes")],
-            four(["Margen superior (cm)", "Margen izquierdo (cm)"], [side(2), side(0)], ["Margen inferior (cm)", "Margen derecho (cm)"], [side(3), side(1)]),
+            pair("Margen superior (cm)", side(2), "Margen inferior (cm)", side(3)),
+            pair("Margen izquierdo (cm)", side(0), "Margen derecho (cm)", side(1)),
             vec![Control::Heading("Encabezado y pie")],
-            vec![Control::Column(190., vec![rot("Encabezado desde el borde (cm)")]), Control::Column(126., vec![side(4)]), Control::Column(150., vec![rot("Pie desde el borde (cm)")]), Control::Column(116., vec![side(5)])],
+            pair("Encabezado desde el borde (cm)", side(4), "Pie desde el borde (cm)", side(5)),
             vec![Control::Checkbox { id: ACROSS_CENTER, text: "Centrar en la página a lo ancho".into(), on: self.look.centered.0 }],
             vec![Control::Checkbox { id: DOWN_CENTER, text: "Centrar en la página a lo alto".into(), on: self.look.centered.1 }],
         ]
