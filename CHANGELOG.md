@@ -36,6 +36,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 
 ### Added
+- **RustyCalc: a workbook opens at the cell and the place where it was left**, in each of the sheets that were saved. It opened at A1, and what was
+  typed first replaced what was there.
+- **RustyImpress: in an ODP with only its title slide, Ctrl+M adds a slide with title and contents**, as in a new presentation, instead of another title.
+- **RustyWriter: End goes after an equation or a picture that ends the line.** It stayed before it, and so did what was typed next.
+- **RustyWriter: turning the tracking of changes on or off is saved**, even if nothing else was changed.
+- RustyWriter: an equation inserted or deleted with the changes tracked is still a change when an ODT is opened again, and a new note there has the
+  size of the others.
+- RustyWriter: accepting or rejecting all the changes leaves the cursor where it was, instead of at the start of the document.
+- RustyDraw and RustyImpress: Ctrl+Shift+G groups the shapes chosen and Ctrl+Alt+Shift+G ungroups them, as in LibreOffice.
 - **RustyDraw: the rulers of a drawing with a scale measure what is drawn**, in the unit of the scale, instead of the paper.
 - PDF forms: a field without a name takes the one of what is written beside it («Name», «Email»...) instead of «Campo», «Campo_2», which is what whoever
   fills it in reads.
