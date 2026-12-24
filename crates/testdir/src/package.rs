@@ -404,8 +404,12 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
             if !owner.is_empty() && !has.contains(&owner.to_lowercase()) {
                 bad.push(format!("{n}: relationships of a part that is not there"));
             }
-            let (mut ids, mut more) = (HashSet::new(), vec![]);
+            let (mut ids, mut more, mut lists) = (HashSet::new(), vec![], 0);
             each_tag(n, d, bad, &mut |t| {
+                lists += usize::from(t.name == "Relationships");
+                if lists == 2 && t.name == "Relationships" {
+                    more.push(format!("{n}: a list of relationships inside another"));
+                }
                 if t.name != "Relationship" {
                     return;
                 }
@@ -663,6 +667,9 @@ mod tests {
         let rels = "<R><Relationship Id=\"r1\" Type=\"http://x/theme\" Target=\"a.xml\"/></R>";
         let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", rels), ("a.xml", "<a/>")]));
         assert!(v.len() == 1 && v[0].contains("used as theme"), "{v:?}");
+        let rels = "<Relationships><Relationships><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></Relationships></Relationships>";
+        let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", rels), ("a.xml", "<a/>")]));
+        assert!(v.len() == 1 && v[0].contains("inside another"), "{v:?}");
         let manifest = "<m><file-entry full-path=\"/\"/><file-entry full-path=\"content.xml\"/><file-entry full-path=\"no.xml\"/></m>";
         let v = problems(&zipped(&[("mimetype", "x"), ("content.xml", "<a><p style-name=\"P9\"/></a>"), ("extra.png", ""), ("META-INF/manifest.xml", manifest)]));
         assert_eq!(v.len(), 3, "{v:?}");

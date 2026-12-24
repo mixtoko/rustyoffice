@@ -335,7 +335,9 @@ struct XlsxStyles {
     fonts: Vec<String>,
     fills: Vec<String>,
     borders: Vec<String>,
-    formats: Vec<(u32, String)>,
+    formats: Vec<(u32, String, Option<String>)>,
+    /// The number of each one, by its code and what is kept of it.
+    format_ids: HashMap<(String, Option<String>), u32>,
     xfs: Vec<String>,
     dxfs: Vec<String>,
     data_bars: usize,
@@ -350,6 +352,7 @@ impl Default for XlsxStyles {
             fills: vec!["<fill><patternFill patternType=\"none\"/></fill>".into(), "<fill><patternFill patternType=\"gray125\"/></fill>".into()],
             borders: vec!["<border><left/><right/><top/><bottom/><diagonal/></border>".into()],
             formats: vec![],
+            format_ids: HashMap::new(),
             xfs: vec![],
             dxfs: vec![],
             data_bars: 0,
@@ -389,11 +392,15 @@ impl XlsxStyles {
         i
     }
     fn format(&mut self, c: &str) -> u32 {
-        if let Some(f) = self.formats.iter().find(|f| f.1 == c) {
-            return f.0;
-        }
-        let id = 164 + self.formats.len() as u32;
-        self.formats.push((id, c.into()));
+        self.format_with(c, None)
+    }
+    /// `kept` is what the code does not say (`numbers::whole`).
+    fn format_with(&mut self, c: &str, kept: Option<String>) -> u32 {
+        let next = 164 + self.formats.len() as u32;
+        let id = *self.format_ids.entry((c.into(), kept)).or_insert_with_key(|k| {
+            self.formats.push((next, k.0.clone(), k.1.clone()));
+            next
+        });
         id
     }
 }
@@ -1115,6 +1122,7 @@ impl Ods {
                     }
                     b"calculation-settings" => {
                         let t = l.node()?;
+                        self.calculation.push_str(&super::page_kept::settings_xlsx(&t));
                         if let Some(d) = t.child("null-date").and_then(|n| n.attr("date-value")) {
                             self.date1904 = d.starts_with("1904");
                         }
@@ -1361,7 +1369,11 @@ impl Ods {
         let r = Self::fill_xml(&p, false).map_or(0, |s| self.x.intern(b'r', s));
         let b = border.clone().map_or(0, |s| self.x.intern(b'b', s));
         let code = p.data.as_deref().and_then(|d| numbers::code(d, &self.data));
-        let nf = code.map_or(0, |c| self.x.format(&c));
+        let kept = p.data.as_deref().and_then(|d| numbers::whole::kept(d, &self.data));
+        let nf = match (code, kept) {
+            (None, None) => 0,
+            (c, k) => self.x.format_with(c.as_deref().unwrap_or("General"), k),
+        };
         let al = Self::alignment(&p);
         let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"{style_id}\"");
         if nf > 0 {
@@ -2198,8 +2210,14 @@ impl Ods {
                 }
             }
             "boolean" => {
-                x.kind = Kind::Bool;
-                x.v.push(if matches!(a.logical.as_str(), "true" | "1") { '1' } else { '0' });
+                // LibreOffice writes so any number with that format.
+                if let Some(v) = a.logical.parse::<f64>().ok().filter(|v| v.is_finite() && *v != 0. && *v != 1.) {
+                    x.kind = Kind::Num;
+                    x.v = num_text(v);
+                } else {
+                    x.kind = Kind::Bool;
+                    x.v.push(if matches!(a.logical.as_str(), "true" | "1") { '1' } else { '0' });
+                }
             }
             "string" | "" => {
                 let t = a.string.as_deref().unwrap_or(&c.text);
@@ -2595,6 +2613,10 @@ impl Ods {
                     let mut more = n.attr("comment").map(|c| format!(" comment=\"{}\"", escaped(c))).unwrap_or_default();
                     if n.attr("hidden") == Some("true") || n.attr("range-usable-as") == Some("hidden") {
                         more.push_str(" hidden=\"1\"");
+                    }
+                    let uses = usable(n.attr("range-usable-as").unwrap_or(""));
+                    if !uses.is_empty() {
+                        more.push_str(&format!(" ro:usable=\"{uses}\""));
                     }
                     self.names.push((name.into(), sheet, f, more))
                 }
@@ -3101,7 +3123,8 @@ impl Ods {
         if active {
             o.push_str(" tabSelected=\"1\"");
         }
-        if v.gridlines.or(self.gridlines) == Some(false) {
+        // LibreOffice shows it where both say so.
+        if v.gridlines == Some(false) || self.gridlines == Some(false) {
             o.push_str(" showGridLines=\"0\"");
         }
         if v.headers.or(self.headers) == Some(false) {
@@ -3318,6 +3341,7 @@ impl Ods {
             o.push_str("</hyperlinks>");
         }
         let p = self.page(h).unwrap_or_default();
+        let from = o.len();
         if p.gridlines || p.headers || p.center.0 || p.center.1 {
             o.push_str("<printOptions");
             for (on, k) in [(p.center.0, "horizontalCentered"), (p.center.1, "verticalCentered"), (p.headers, "headings"), (p.gridlines, "gridLines")] {
@@ -3359,8 +3383,13 @@ impl Ods {
         if let Some(n) = p.first_line {
             o.push_str(&format!(" firstPageNumber=\"{n}\" useFirstPageNumber=\"1\""));
         }
+        let at = o.len();
         o.push_str("/>");
         o.push_str(&p.header_footer);
+        if let (Some(master), Ok(x)) = (self.master_page(h), Node::read(format!("<worksheet>{}</worksheet>", &o[from..]).as_bytes())) {
+            let kept = super::page_kept::xlsx(self.page_layout(master), master, &super::write_ods::page_looks(&x, p.fit.is_some()));
+            o.insert_str(at, &kept);
+        }
         for (n, v, max) in [("rowBreaks", &h.breaks.0, MAX_COLS - 1), ("colBreaks", &h.breaks.1, MAX_ROWS - 1)] {
             if !v.is_empty() {
                 let v = &v[..v.len().min(1026)];
@@ -3383,13 +3412,17 @@ impl Ods {
         let font = p.get("font-family").map(|f| f.trim_matches(['\'', '"']).to_string()).or_else(|| p.get("font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())));
         Some(super::header_footer::Look::read(&|k| p.get(k), font))
     }
+    fn master_page(&self, h: &Sheet) -> Option<&Node> {
+        self.master_pages.get(h.master_page.as_deref().unwrap_or("Default"))
+    }
+    fn page_layout(&self, master: &Node) -> Option<&Node> {
+        let k = format!("page-layout/{}", master.attr("page-layout-name")?);
+        self.auto_styles.get(&k).or_else(|| self.common.get(&k)).or_else(|| self.auto.get(&k))
+    }
     fn page(&self, h: &Sheet) -> Option<Page> {
-        let master_page = self.master_pages.get(h.master_page.as_deref().unwrap_or("Default"))?;
+        let master_page = self.master_page(h)?;
         let mut p = Page::default();
-        let page_setup = master_page.attr("page-layout-name").and_then(|n| {
-            let k = format!("page-layout/{n}");
-            self.auto_styles.get(&k).or_else(|| self.common.get(&k)).or_else(|| self.auto.get(&k))
-        });
+        let page_setup = self.page_layout(master_page);
         let mut header_height = (0., 0.);
         if let Some(d) = page_setup {
             if let Some(x) = d.child("page-layout-properties") {
@@ -3495,6 +3528,11 @@ impl Ods {
                     }
                     "date-is" => {
                         let dxf = c.attr("style").map(|s| self.dxf(s)).map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
+                        if let Some(k) = YEARS.iter().position(|y| Some(y.0) == c.attr("date")) {
+                            rules.push_str(&format!("<cfRule type=\"expression\"{stop}{dxf} priority=\"{priority}\"><formula>{}</formula></cfRule>", escaped(&year_rule(&first_line, k))));
+                            priority += 1;
+                            continue;
+                        }
                         let p = match c.attr("date") {
                             Some("today") => "today",
                             Some("yesterday") => "yesterday",
@@ -3533,13 +3571,13 @@ impl Ods {
                     "icon-set" => {
                         let kind = c.attr("icon-set-type").unwrap_or("3Arrows");
                         let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
-                        let kind = if kind.ends_with("Smilies") {
-                            self.warning("Algún formato condicional no se pudo traducir.");
-                            "3Symbols"
-                        } else {
-                            kind
+                        // Excel has no faces: they are seen as signs, and are still faces when saved.
+                        let (kind, faces) = match kind {
+                            "3Smilies" => ("3Symbols", " ro:set=\"3Smilies\""),
+                            "3ColorSmilies" => ("3Symbols", " ro:set=\"3ColorSmilies\""),
+                            _ => (kind, ""),
                         };
-                        let more = format!("{}{}", if hidden(c) { " showValue=\"0\"" } else { "" }, if c.attr("reverse") == Some("true") { " reverse=\"1\"" } else { "" });
+                        let more = format!("{faces}{}{}", if hidden(c) { " showValue=\"0\"" } else { "" }, if c.attr("reverse") == Some("true") { " reverse=\"1\"" } else { "" });
                         if matches!(kind, "3Stars" | "3Triangles" | "5Boxes") {
                             // Excel only takes these in the extension of the sheet.
                             self.x.data_bars += 1;
@@ -3568,8 +3606,9 @@ impl Ods {
         let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
         if !x.formats.is_empty() {
             o.push_str(&format!("<numFmts count=\"{}\">", x.formats.len()));
-            for (id, c) in &x.formats {
-                o.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>", escaped(c)));
+            for (id, c, kept) in &x.formats {
+                let kept = kept.as_deref().map(|k| format!(" ro:odf=\"{}\"", escaped(k))).unwrap_or_default();
+                o.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"{kept}/>", escaped(c)));
             }
             o.push_str("</numFmts>");
         }
@@ -3707,6 +3746,18 @@ fn deviations(v: &str, sqref: &[String]) -> Option<(String, String)> {
     (v == away_from_average(&first, &all.join("~"), above, n)).then(|| (format!(" type=\"aboveAverage\"{} stdDev=\"{n}\"", if above { "" } else { " aboveAverage=\"0\"" }), String::new()))
 }
 
+/// What LibreOffice offers a name for.
+pub(super) fn usable(v: &str) -> String {
+    ["print-range", "filter", "repeat-row", "repeat-column"].into_iter().filter(|k| v.split_whitespace().any(|x| x == *k)).collect::<Vec<_>>().join(" ")
+}
+
+/// The rules of a year, which Excel does not have: they go as formulas, with how many years from now.
+pub(super) const YEARS: [(&str, &str); 3] = [("last-year", "-1"), ("this-year", ""), ("next-year", "+1")];
+/// The formula for one of them in the cell `c`.
+pub(super) fn year_rule(c: &str, k: usize) -> String {
+    format!("AND(ISNUMBER({c}),YEAR({c})=YEAR(TODAY()){})", YEARS[k].1)
+}
+
 /// `calcext:condition` condition to `cfRule` attributes and content.
 fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
     let v = v.trim();
@@ -3750,8 +3801,8 @@ fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
         "below-average" => return simple("aboveAverage", " aboveAverage=\"0\""),
         "above-equal-average" => return simple("aboveAverage", " equalAverage=\"1\""),
         "below-equal-average" => return simple("aboveAverage", " aboveAverage=\"0\" equalAverage=\"1\""),
-        "error" => return Some((" type=\"containsErrors\"".into(), format!("<formula>ISERROR({first_line})</formula>"))),
-        "no-error" => return Some((" type=\"notContainsErrors\"".into(), format!("<formula>NOT(ISERROR({first_line}))</formula>"))),
+        "error" | "is-error" => return Some((" type=\"containsErrors\"".into(), format!("<formula>ISERROR({first_line})</formula>"))),
+        "no-error" | "is-no-error" => return Some((" type=\"notContainsErrors\"".into(), format!("<formula>NOT(ISERROR({first_line}))</formula>"))),
         _ => {}
     }
     for (n, extra) in [("top-elements", ""), ("bottom-elements", " bottom=\"1\""), ("top-percent", " percent=\"1\""), ("bottom-percent", " bottom=\"1\" percent=\"1\"")] {
@@ -4073,7 +4124,8 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
     if v.attr("allow-empty-cell") != Some("false") {
         o.push_str(" allowBlank=\"1\"");
     }
-    if v.attr("display-list") == Some("none") {
+    // LibreOffice writes «no».
+    if matches!(v.attr("display-list"), Some("none" | "no")) {
         o.push_str(" showDropDown=\"1\"");
     }
     if let Some(a) = v.child("help-message") {

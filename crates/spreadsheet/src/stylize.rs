@@ -272,7 +272,8 @@ impl Sheets {
         let id = |f: &Elem| f.attr("numFmtId").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0);
         let (codes, last) = self.said.formats.get_or_insert_with(|| {
             let mut m = HashMap::new();
-            for f in l.elems() {
+            // One that says more than its code (`odf`, `numbers::whole`) is not what is being asked for.
+            for f in l.elems().filter(|f| f.plain_attr("ro:odf").is_none()) {
                 if let Some(c) = f.attr("formatCode") {
                     m.entry(c.to_string()).or_insert(id(f));
                 }
