@@ -378,7 +378,7 @@ fn rows_that_show(l: &Workbook, h: &Sheet) -> Option<Vec<(u32, u32)>> {
     // What is over the cells, with something to spare for its edges.
     let mut over = |y: f64, end: f64| v.push((h.height.index((y - 50.).max(0.), MAX_ROWS), h.height.index((end + 50.).max(0.), MAX_ROWS)));
     for o in &h.objects {
-        let (y0, y1) = ends(o.anchor, h, true, 1.);
+        let (_, (y0, y1)) = seen_ends(o, h, 1.);
         over(y0, y1);
     }
     for c in h.controls.iter().filter(|c| c.printed) {
@@ -405,7 +405,7 @@ fn has_solid(l: &Workbook, h: &Sheet, r: Range, wider: f64) -> bool {
         c.kind != Kind::Blank || [&b.left, &b.right, &b.up, &b.bottom].iter().any(|s| s.is_some())
     }) || h.controls.iter().any(|c| c.printed && boxed(spreadsheet::controls::place(h, c)))
         || h.objects.iter().any(|o| {
-            let ((x0, x1), (y0, y1)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
+            let ((x0, x1), (y0, y1)) = seen_ends(o, h, wider);
             boxed([x0, y0, x1 - x0, y1 - y0])
         })
 }

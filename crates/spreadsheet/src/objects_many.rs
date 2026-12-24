@@ -175,7 +175,9 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
 pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f64; 4]) -> Option<()> {
     let old = bbox(h, &o.anchor);
     // What only moves is as big as it was, also a line without height.
-    let side = |now: f64, was: f64| if (now - was).abs() < 0.01 { was.max(0.) } else { now.clamp(1., 1e6) };
+    // A line may go straight across or down.
+    let least = if matches!(&o.content, Content::Shape(s) if s.line) && to[2].max(to[3]) >= 1. { 0. } else { 1. };
+    let side = |now: f64, was: f64| if (now - was).abs() < 0.01 { was.max(0.) } else { now.clamp(least, 1e6) };
     let to = [to[0].clamp(0., 1e8), to[1].clamp(0., 1e8), side(to[2], old[2]), side(to[3], old[3])];
     let new = Anchor::like(o.anchor.hold(), h, to);
     let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
@@ -213,7 +215,63 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
     Some(())
 }
 
+/// Where an object is left by a turn, how much it is turned then and over which sides.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stood {
+    pub object: usize,
+    pub to: [f64; 4],
+    pub turn: f32,
+    pub flip: (bool, bool),
+}
+impl Sheet {
+    /// Some objects turned all together around the centre of the box around them. `None` if one of
+    /// them cannot be. They do not go out of the sheet: all move together.
+    pub fn turned_together(&self, items: &[usize], degrees: f32) -> Option<Vec<Stood>> {
+        let v: Vec<(usize, &Object)> = items.iter().map(|k| Some((*k, self.objects.get(*k).filter(|o| o.content.turns_with_others())?))).collect::<Option<_>>()?;
+        let [x, y, w, t] = around(v.iter().map(|o| bbox(self, &o.1.anchor)))?;
+        let (cx, cy) = (x + w / 2., y + t / 2.);
+        let (sin, cos) = f64::from(degrees).to_radians().sin_cos();
+        let round = |v: f64| if (v - v.round()).abs() < 1e-6 { v.round() } else { v };
+        let mut out: Vec<Stood> = v
+            .iter()
+            .map(|(k, o)| {
+                let [x, y, w, t] = bbox(self, &o.anchor);
+                let (dx, dy) = (x + w / 2. - cx, y + t / 2. - cy);
+                let (mx, my) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+                let straight = |s: &crate::shapes::Shape| s.line && s.rotation == 0. && matches!(&s.outline, crate::shapes::Outline::Preset(p, _) if p == "line" || p == "straightConnector1");
+                let (turn, flip) = match &o.content {
+                    // One that goes straight is where its ends are.
+                    Content::Shape(s) if straight(s) => {
+                        let (a, b) = (if s.flip.0 { -w } else { w }, if s.flip.1 { -t } else { t });
+                        let (a, b) = (round(a * cos - b * sin), round(a * sin + b * cos));
+                        return Stood { object: *k, to: [mx - a.abs() / 2., my - b.abs() / 2., a.abs(), b.abs()], turn: 0., flip: (a < 0., b < 0.) };
+                    }
+                    Content::Shape(s) => (s.rotation, s.flip),
+                    Content::Image(p) => (p.turn, p.flip),
+                    Content::Group(g) => (g.turn.unwrap_or(0.), g.flip),
+                    _ => (0., (false, false)),
+                };
+                Stood { object: *k, to: [mx - w / 2., my - t / 2., w, t], turn: (turn + degrees).rem_euclid(360.), flip }
+            })
+            .collect();
+        for k in 0..2 {
+            let out_by = out.iter().map(|s| s.to[k]).fold(0., f64::min);
+            out.iter_mut().for_each(|s| s.to[k] -= out_by);
+        }
+        Some(out)
+    }
+}
+
 impl Editor {
+    /// Turns several all together, in one step.
+    pub fn turn_together(&mut self, l: &mut Workbook, i: usize, items: &[usize], degrees: f32) -> R<()> {
+        if !degrees.is_finite() {
+            return Err("Escribe un número".into());
+        }
+        let to = l.sheets.get(i).and_then(|h| h.turned_together(items, degrees)).ok_or("este objeto no se puede cambiar")?;
+        let to: Vec<_> = to.iter().map(|x| (x.object, x.turn, Some(x.flip), Some(x.to))).collect();
+        self.whole(l, (i, Range::single(0, 0)), |s, l| s.unrecorded(|s| s.stand_shapes(l, i, &to)))
+    }
     /// Changes the drawing of a sheet and its objects in one go.
     pub(crate) fn touch_drawing<T>(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(&mut Tree, &mut Sheet) -> R<T>) -> R<T> {
         if l.sheets.get(i).ok_or("No existe esa hoja")?.forbids(crate::protection::Permission::Objects) {
@@ -341,14 +399,14 @@ impl Editor {
         })
     }
     /// Places some and says how others follow the cells, in one step.
-    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>, turn: Option<(usize, f32)>) -> R<()> {
+    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>, turn: Option<(&[usize], f32)>) -> R<()> {
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 if !to.is_empty() {
                     s.place_items(l, i, to)?;
                 }
-                if let Some((k, degrees)) = turn {
-                    s.turn_shape(l, i, k, degrees)?;
+                if let Some((items, degrees)) = turn {
+                    s.stand_shapes(l, i, &items.iter().map(|k| (*k, degrees, None, None)).collect::<Vec<_>>())?;
                 }
                 hold.map_or(Ok(()), |hold| s.hold_items(l, i, held, hold))
             })

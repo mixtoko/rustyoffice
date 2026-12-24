@@ -14,13 +14,18 @@ const BAD: &str = "este objeto no se puede cambiar";
 fn is_drawn(e: &Elem) -> bool {
     e.is("sp") || e.is("grpSp")
 }
-/// The shape itself or, in a group, the one with that place among all that it has.
-fn shape(x: &Elem, member: usize) -> Option<u32> {
+/// The shape itself or, in a group, the one with that place among all that it has. They are the
+/// same that were read: those of a group of that size.
+fn shape(x: &Elem, member: usize, size: (f32, f32)) -> Option<u32> {
     if x.is("grpSp") {
-        let v = ooxml::smartart::members(&x.to_node());
+        let v = ooxml::smartart::members(&x.to_node(), size, false);
         return v.get(member).filter(|m| m.1.is("sp")).map(|m| m.1.id);
     }
     (member == 0 && x.is("sp")).then_some(x.id)
+}
+fn size_of(h: &crate::Sheet, o: &crate::Object) -> (f32, f32) {
+    let [_, _, w, t] = crate::objects::bbox(h, &o.anchor);
+    (w as f32, t as f32)
 }
 /// What a shape without text has for it: at least a paragraph.
 fn body_of(t: &mut Tree, sp: &Elem, theme: &Theme) -> Option<Elem> {
@@ -55,7 +60,7 @@ impl Editor {
         self.package.refresh();
         let mut t = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
         let x = anchor(&mut t, o.n).and_then(|e| e.elems().find(|e| is_drawn(e))).ok_or(BAD)?;
-        let sp = shape(x, member).and_then(|id| x.find(id)).ok_or(BAD)?.clone();
+        let sp = shape(x, member, size_of(h, o)).and_then(|id| x.find(id)).ok_or(BAD)?.clone();
         t.root = body_of(&mut t, &sp, &l.styles.theme).ok_or(BAD)?;
         Ok(t)
     }
@@ -64,9 +69,10 @@ impl Editor {
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 s.touch_drawing(l, i, |t, h| {
-                    let n = h.objects.get(k).filter(|o| !o.art).ok_or(BAD)?.n;
-                    let x = anchor(t, n).and_then(|e| e.elems_mut().find(|e| is_drawn(e))).ok_or(BAD)?;
-                    let sp = shape(x, member).and_then(|id| x.find_mut(id)).ok_or(BAD)?;
+                    let o = h.objects.get(k).filter(|o| !o.art).ok_or(BAD)?;
+                    let size = size_of(h, o);
+                    let x = anchor(t, o.n).and_then(|e| e.elems_mut().find(|e| is_drawn(e))).ok_or(BAD)?;
+                    let sp = shape(x, member, size).and_then(|id| x.find_mut(id)).ok_or(BAD)?;
                     match sp.child_mut("txBody") {
                         Some(b) => *b = body.clone(),
                         None => insert(sp, body.clone(), ORDER),

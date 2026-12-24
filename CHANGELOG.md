@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
   with the content that its extension says. A file with macros can be saved in a format without them, with a warning. A file that already had them stays as it was
@@ -43,6 +44,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
+- RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
+- ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.
 - **RustyImpress: the charts of Office 2016 in a slide can be selected**, moved and deleted. They were seen and could not be reached.
 - **ODT and ODP: the charts of Office 2016 are kept when a DOCX or a PPTX is saved as OpenDocument**, and so are surface charts in the three kinds of file. The
   charts of those kinds that LibreOffice saves are read as such.

@@ -1377,13 +1377,12 @@ impl SheetView {
             Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
             Content::Group(v) => {
                 let here = self.writing.as_ref().filter(|w| w.object == i).map(|w| w.member);
-                for (k, (p, c)) in v.iter().enumerate() {
-                    let b = [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h];
-                    match c {
+                for (k, (b, c)) in v.placed(b).enumerate() {
+                    match &*c {
                         Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
                         // Its own shape, and not the one of the group with that place.
                         Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
-                        _ => self.object(i, c, b, z, f, o),
+                        c => self.object(i, c, b, z, f, o),
                     }
                 }
             }
@@ -1823,6 +1822,17 @@ fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends
     }
 }
 
+/// Where what an object shows begins and ends across and down, as it is turned.
+fn seen_ends(o: &spreadsheet::Object, h: &Sheet, wider: f64) -> ((f64, f64), (f64, f64)) {
+    let ((a, b), (c, d)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
+    let turn = f64::from(o.content.turn().unwrap_or(0.));
+    if turn == 0. {
+        return ((a, b), (c, d));
+    }
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let (w, t) = ((b - a) * cos.abs() + (d - c) * sin.abs(), (b - a) * sin.abs() + (d - c) * cos.abs());
+    (((a + b - w) / 2., (a + b + w) / 2.), ((c + d - t) / 2., (c + d + t) / 2.))
+}
 /// The box around one that is turned about its centre.
 fn around_turned([x, y, w, h]: Rect, degrees: f32) -> Rect {
     if degrees == 0. {
