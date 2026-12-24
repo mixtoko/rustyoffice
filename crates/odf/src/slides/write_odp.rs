@@ -1395,6 +1395,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
                 g += &(body_attrs(t, false) + &margins(t));
             }
+            super::curved::to_odf(&mut g, f);
             let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);
             let letters = if let Some(m) = &length {
                 // As it is drawn here: small letters.
@@ -1472,6 +1473,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let blank = f.text.is_none() && c.fill;
             let mut place = path_place(f);
             super::frame::to_odf(&mut place, f);
+            super::curved::to_odf(&mut place, f);
             g += &place;
             g += &margins(&t);
             let pp = if blank { CENTERED } else { "" };
@@ -1494,6 +1496,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let blank = f.text.is_none() && !text_box;
             let mut place = place(f);
             super::frame::to_odf(&mut place, f);
+            super::curved::to_odf(&mut place, f);
             g += &place;
             g += &margins(&t);
             let turned = turned(&t);
@@ -1680,7 +1683,9 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
         let _ = write!(mirror, " draw:text-rotate-angle=\"{turn}\"");
     }
     if let Some(w) = f.text.as_ref().and_then(|t| t.warp.as_ref()) {
-        return super::fontwork::write(w, &mirror);
+        // One that was not of LibreOffice is still drawn as it was when it comes back.
+        let own = if w.scale.is_none() { " ro:own=\"true\"" } else { "" };
+        return super::fontwork::write(w, &(mirror + own));
     }
     if let Some(x) = super::native::write(f, &mirror) {
         return x;

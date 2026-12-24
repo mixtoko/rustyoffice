@@ -735,3 +735,35 @@ fn a_table_keeps_template_shadow_hatch_and_borders() {
     let (_, back) = round_trip(&odg(common, "", &auto, &page("Mine")));
     assert!(!part(&back, "content.xml").contains("template-name=\"Mine\""));
 }
+
+const FONTWORK: [&str; 12] = ["style=\"slant-x\"", "adjust=\"right\"", "distance=\"0.4cm\"", "start=\"1cm\"", "mirror=\"true\"", "outline=\"true\"", "hide-form=\"true\"", "shadow=\"slant\"", "shadow-color=\"#c0c0c0\"", "shadow-transparence=\"30%\"", "shadow-offset-x=\"-0.1cm\"", "shadow-offset-y=\"0.3cm\""];
+
+/// The slide and what is written back of a shape whose text goes along it.
+fn curved(says: &str, tag: &str, at: &str) -> (String, String) {
+    let text = "<text:p>Along</text:p>";
+    plain(says, &format!("<draw:{tag} xmlns:drawooo=\"http://openoffice.org/2010/draw\" draw:name=\"F\" draw:style-name=\"g\" {at}>{text}</draw:{tag}>"))
+}
+#[test]
+fn a_text_along_a_shape_is_the_same_when_it_comes_back() {
+    let all = FONTWORK.map(|v| format!(" drawooo:fontwork-{v}")).concat();
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    for (tag, at) in [("ellipse", place.to_string()), ("rect", place.to_string()), ("path", format!(r#"{place} svg:viewBox="0 0 4000 2000" svg:d="M0 0c1000 0 2000 2000 4000 2000""#)), ("line", r#"svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="3cm""#.into())] {
+        let (_, back) = curved(&all, tag, &at);
+        for v in FONTWORK {
+            assert!(back.contains(&format!(" drawooo:fontwork-{v}")), "{tag} {v}: {back}");
+        }
+    }
+    // What none of them can say is not written, nor is any without the first.
+    for says in [r#" drawooo:fontwork-style="none" drawooo:fontwork-start="1cm""#, r#" drawooo:fontwork-start="1cm""#] {
+        assert!(!curved(says, "rect", place).1.contains("fontwork-"), "{says}");
+    }
+    let (_, back) = curved(r#" drawooo:fontwork-style="rotate" drawooo:fontwork-adjust="odd" drawooo:fontwork-shadow-color="a;b=c""#, "rect", place);
+    assert!(back.contains("fontwork-style=\"rotate\"") && !back.contains("fontwork-adjust") && !back.contains("fontwork-shadow"), "{back}");
+}
+/// It is over the page, not over the fill of its shape: so is its automatic colour.
+#[test]
+fn the_automatic_colour_of_a_text_along_a_shape_is_that_of_the_page() {
+    let place = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    assert!(curved("", "rect", place).0.contains("FFFFFF"));
+    assert!(!curved(r#" drawooo:fontwork-style="rotate""#, "rect", place).0.contains("FFFFFF"));
+}
