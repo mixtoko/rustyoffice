@@ -452,6 +452,34 @@ impl Editor {
             }
         }
     }
+    /// Where the text of a note starts, if its mark is at a place of the document: right there, or
+    /// with `near`, on either side.
+    pub fn note_text(&self, at: TextPos, near: bool) -> Option<TextPos> {
+        let mut begin = 0;
+        let k = self.paragraph(at.p)?.chunks.iter().find_map(|c| {
+            let n = c.content.len() as u32;
+            let here = if near { begin <= at.i && at.i <= begin + n } else { begin == at.i };
+            begin += n;
+            match c.content {
+                RunContent::Note(k) if here => Some(k),
+                _ => None,
+            }
+        })?;
+        let mut p = 0;
+        paragraphs(&self.doc.notes.get(k)?.blocks, &mut |x| if p == 0 { p = x.id });
+        if p == 0 {
+            return None;
+        }
+        // After its number and the space.
+        let mark: u32 = self.fonts(p).iter().take_while(|f| !f.text).map(|f| f.len).sum();
+        let t = self.logical(p);
+        let rest = t.get(mark as usize..).unwrap_or("");
+        Some(TextPos { p, i: mark + (rest.len() - rest.trim_start_matches([' ', '\t']).len()) as u32 })
+    }
+    /// Whether a place is the number that a note starts with, which is not its text.
+    pub fn own_mark(&self, at: TextPos) -> bool {
+        at.i == 0 && !self.in_body(at.p) && self.fonts(at.p).first().is_some_and(|f| !f.text)
+    }
     /// Text paragraph a note leads to: that of its reference, to come back from the note.
     pub fn note_reference(&self, p: u32) -> Option<TextPos> {
         let k = self.groups.get(&p)?.checked_sub(1)? as usize;

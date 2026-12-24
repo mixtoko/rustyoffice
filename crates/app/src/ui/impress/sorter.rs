@@ -94,7 +94,7 @@ impl SlidesView {
         }
     }
     /// The keys are for the slides: in the sorter, or in the panel after a click there.
-    pub(super) fn on_slides(&self) -> bool {
+    pub(in crate::ui) fn on_slides(&self) -> bool {
         self.extra.mode == Mode::Sorter || self.panel_focus && self.extra.mode == Mode::Normal && self.sel.is_empty() && self.text.is_none() && self.notes_field.is_none()
     }
     /// After a press on a thumbnail that did not drag.
@@ -472,6 +472,7 @@ impl App {
     pub(super) fn mode_menu(&mut self, x: f32, y: f32) -> Option<()> {
         let mode = self.slides_mode()?;
         if mode == Mode::Outline {
+            self.outline_context(x, y);
             return Some(());
         }
         if mode == Mode::Master {
@@ -488,7 +489,10 @@ impl App {
             self.open_menu(x, y, o);
             return Some(());
         }
-        let Some(i) = v.grid_thumb_at(x, y) else { return Some(()) };
+        let Some(i) = v.grid_thumb_at(x, y) else {
+            self.open_menu(x, y, App::empty_panel_menu(false));
+            return Some(());
+        };
         if !v.picked().contains(&i) {
             v.extra.picked.clear();
             let _ = v.go_to(i);
@@ -499,9 +503,12 @@ impl App {
             op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)),
             op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)),
             op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)),
+            op("Cortar", "Ctrl+X", Action::Cut),
             op("Copiar", "Ctrl+C", Action::Copy),
             op("Pegar", "Ctrl+V", Action::Paste),
             rule(),
+            op("Diseño…", "", Action::Impress(Op::LayoutMenu)),
+            op("Transición…", "", Action::Impress(Op::TransitionMenu)),
             op("Presentar desde aquí", "Mayús+F5", Action::PresentHere),
         ];
         self.menu_pos = (x, y);

@@ -41,6 +41,7 @@ mod data_tools;
 mod trace;
 mod pivot;
 mod group;
+mod habits;
 mod import;
 mod goal;
 mod filter;
@@ -262,6 +263,7 @@ pub enum Key {
     Backspace,
     Delete,
     Tab,
+    Insert,
     F1,
     F2,
     F3,
@@ -484,6 +486,7 @@ enum Action {
     Letters(letters::Op),
     Lists(lists::Op),
     Keys(keys::Do),
+    Habit(habits::Habit),
     /// Font or fill.
     Color(bool, Option<u32>),
     HAlign(u8),
@@ -655,6 +658,7 @@ pub struct App {
     mods: Mods,
     /// A notice that does not fit in the bar (`note`).
     note_over: Option<String>,
+    habits: habits::State,
     query: Option<TextField>,
     /// Replacement text, if replacing.
     replacement: Option<TextField>,
@@ -940,6 +944,7 @@ impl App {
             ctrl_pressed: false,
             mods: Mods::default(),
             note_over: None,
+            habits: Default::default(),
             query: None,
             replacement: None,
             focus: None,
@@ -1742,23 +1747,29 @@ impl App {
             debug_assert!(w > 0.);
         }
         right -= 10.;
-        let count = self.writer_count().map(|c| format!("     {c}")).unwrap_or_default();
+        right -= self.paint_extend(o, right, y, t);
+        let words = self.writer_count();
+        let count = words.as_ref().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
-            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) } + &count),
+            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) }),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
             Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {
-            let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s };
+            if !self.tabs[self.current].is_loading && self.paint_places(o, &s, words.as_deref(), right, y, t) {
+                return;
+            }
+            let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s + &count };
             self.clipped(o, &s, 12., m, right - 12., SIZE, t.text);
             return;
         }
+        let sums = self.sums();
         let Some(View::Sheet(v)) = self.view() else { return };
         if v.selection().is_some() {
             let k = (self.tabs[self.current].id, v.idx, v.selection_key());
             if self.summary.as_ref().is_none_or(|x| x.0 != k) {
-                let s = v.summary();
+                let s = v.summary(sums);
                 self.summary = Some((k, s));
             }
         }
@@ -1771,6 +1782,7 @@ impl App {
         }
         // Sheet tabs.
         right -= self.paint_group(o, right, y, t);
+        self.habits.footer = (y, right, right);
         let Some(View::Sheet(v)) = self.view() else { return };
         let idx = v.idx;
         let group: Vec<usize> = if v.grouped() > 0 { v.chosen_sheets() } else { vec![] };
@@ -1833,8 +1845,9 @@ impl App {
         }
         self.paint_sheet_gap(o, y, t);
         if x + 28. < right {
-            self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
+            x += 2. + self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
         }
+        self.habits.footer.1 = x;
     }
 
     fn find_box(&mut self, o: &mut Vec<Command>, aw: f32, y: f32, t: &Theme) {
@@ -2087,6 +2100,9 @@ impl App {
         }
     }
     fn close_search(&mut self) {
+        if let Some(q) = self.query.as_ref().filter(|q| !q.text.is_empty()) {
+            self.habits.last_query = q.text.clone();
+        }
         (self.query, self.replacement, self.focus) = (None, None, None);
         self.shared.format = Default::default();
         self.shared.new_format = Default::default();
@@ -2206,6 +2222,7 @@ impl App {
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
             Action::Keys(o) => return self.keys_op(o),
+            Action::Habit(h) => return self.habit(h),
             Action::Tab(i) => self.choose(i),
             Action::TabList => self.list_tabs(),
             Action::Close(i) => self.request_close(i),
@@ -2539,6 +2556,7 @@ impl App {
             return self.show_window_click(x, y);
         }
         self.layout_before(false);
+        let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2645,6 +2663,9 @@ impl App {
             }
             return c;
         }
+        if times == 2 && self.double_click_bar(x, y) {
+            return None;
+        }
         let x = self.sheet_x(x, y);
         self.pressed.0 = x;
         if inside(self.content, x, y) {
@@ -2707,6 +2728,9 @@ impl App {
                 self.writer.ctrl = m.ctrl;
                 if times == 2 {
                     if self.open_equation(true) {
+                        return None;
+                    }
+                    if self.double_click_note(x, y) {
                         return None;
                     }
                     self.writer_double_click(x, y);
@@ -2822,7 +2846,7 @@ impl App {
         if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
             return;
         }
-        if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
+        if self.field_context(x, y) || self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
         self.menu = None;
@@ -2834,7 +2858,7 @@ impl App {
             }
             Some(Action::Sheet(i)) => {
                 self.make(Action::Sheet(i));
-                let mut v = vec![op("Cambiar nombre…", "", Action::RenameSheet(i)), op("Insertar hoja", "Mayús+F11", Action::NewSheet)];
+                let mut v = vec![op("Cambiar nombre…", "", Action::RenameSheet(i)), op("Insertar hoja", "Mayús+F11", Action::NewSheet), op("Duplicar hoja", "", habits::habit(habits::Habit::DuplicateSheet))];
                 self.sheet_options(i, &mut v);
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
@@ -2843,6 +2867,7 @@ impl App {
             Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
                 self.make(a);
             }
+            a if self.bar_context(a, x, y) => {}
             None if inside(self.content, x, y) => {
                 if !self.object_menu(x, y) && !self.word_menu(x, y) {
                     self.content_menu(x, y)
@@ -2958,6 +2983,8 @@ impl App {
             keys::Own::Key(k, m) => (k, m, None),
             keys::Own::Done(r) => return r,
         };
+        let (k, m, text) = habits::same_key(k, m).map_or((k, m, text), |(k, m)| (k, m, None));
+        let Ok(m) = self.extended_key(k, m) else { return None };
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -3054,6 +3081,9 @@ impl App {
         // With nothing to make bold, Ctrl+N is a new document as in every other program.
         if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
             return self.make(Action::NewCustom);
+        }
+        if let Some(r) = self.habit_key(k, m) {
+            return r;
         }
         // What always applies.
         let bound = self.key_always(k, m);
@@ -3168,7 +3198,7 @@ impl App {
                 self.mark();
             }
         }
-        if let Some(a) = self.key_document(k, m) {
+        if let Some(a) = self.key_document(k, m).filter(|_| !self.control_held(k, m)) {
             return self.make(a);
         }
         if let Some(a) = self.writer_key(k, m) {
@@ -3285,6 +3315,9 @@ impl App {
 #[cfg(test)]
 #[path = "ui/sweep_tests.rs"]
 pub(crate) mod sweep;
+#[cfg(test)]
+#[path = "ui/habits_tests.rs"]
+mod habits_tests;
 #[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]

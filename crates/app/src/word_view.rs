@@ -12,6 +12,7 @@ mod ruler;
 pub mod spelling;
 mod find_format;
 mod forms;
+pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
@@ -538,6 +539,13 @@ impl WordView {
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         let (i, x, y) = self.in_page(x, y)?;
         self.pages[i].links.iter().rev().find(|e| e.holds(x, y)).map(|e| e.target.to_string())
+    }
+    /// Where the piece of text under a point starts: what counts as one character, such as the mark of
+    /// a note, is a piece.
+    pub fn piece_at(&self, x: f32, y: f32) -> Option<document::edit::TextPos> {
+        let (i, x, y) = self.in_page(x, y)?;
+        let t = self.pages[i].texts.iter().find(|t| !t.source.brk && t.source.p != 0 && t.holds(x, y))?;
+        Some(document::edit::TextPos { p: t.source.p, i: t.source.begin })
     }
     pub fn over_text(&self, x: f32, y: f32) -> bool {
         self.in_page(x, y).is_some_and(|(i, x, y)| self.pages[i].texts.iter().any(|t| t.holds(x, y)))

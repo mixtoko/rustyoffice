@@ -5,6 +5,24 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Old and common shortcuts that did nothing**: Shift+Del, Ctrl+Ins and Shift+Ins cut, copy and paste, Ctrl+F4 closes and Alt+Backspace undoes, also in
+  text fields, and so do the keys that some keyboards have for them. Ctrl+Shift+F repeats the last search with its box closed.
+- RustyWriter shortcuts, as in LibreOffice: F8 selects with the arrows, F3 puts the AutoText whose name was typed, Alt+PgUp and Alt+PgDn go to
+  another page, Ctrl+PgUp and Ctrl+PgDn to the header and the footer, Ctrl+Shift+Del and Ctrl+Shift+Backspace delete up to the end or the start
+  of the sentence, Alt+X changes a code for its character, Shift+F4 chooses the next object and F4 its size, and those of styles, fields, page
+  format, narrow space and moving a paragraph with Alt+Shift+Up and Down.
+- RustyCalc shortcuts: End and Shift+End, Ctrl+Backspace back to the cell, Shift+Backspace, F8, F11, F12 and Ctrl+F12 to group and ungroup, Alt+PgUp
+  and Alt+PgDn sideways, Ctrl+' the formula of above, Ctrl+/ the array, and Ctrl+[ and Ctrl+] the cells that a formula uses and the formulas that
+  use a cell (they changed the size of the letters).
+- RustyImpress and RustyDraw shortcuts: Alt+Shift+PgUp, PgDn, Home and End move the slide, Ctrl+Shift++ and Ctrl+Shift+- bring to front and send to back,
+  F2 with nothing chosen draws a text box, and F12 and Shift+F12 make lists.
+- **Status bar**: the page, the words and the language of the text can be clicked: to go to a page, to count, to change the language. In a sheet, the right
+  button chooses what is computed from the selection (average, count, count of numbers, minimum, maximum and sum), lists the sheets, and
+  a double click beside the tabs makes a new one.
+- **Right button**: every text field has cut, copy, paste and select all. The cells have a menu to paste only the values, the formulas or the formats, or
+  transposed, without a dialog; a sheet can be duplicated in one click; and there are more orders at hand for the text, the slides, their panel and
+  the outline, which had no menu.
+- RustyWriter: a double click on the number of a footnote goes to its text, and back from there.
 - **RustyWriter: a double click in a shape puts the cursor in its text, on the page**, also in one without text and in those of a group. Enter, F2 or just
   typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.

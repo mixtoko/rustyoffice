@@ -792,8 +792,6 @@ Seleccionar todo	Tout sélectionner
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si vous triez uniquement la sélection, ses lignes ne correspondront plus au reste.
 Solo la selección	Sélection active seulement
 Tachado	Barré
-Promedio: {}    Recuento: {}	Moyenne : {}    Nombre : {}
-Promedio: {}    Recuento: {}    Suma: {}	Moyenne : {}    Nombre : {}    Somme : {}
 Recuento: {}	Nombre : {}
 # Printing
 CUPS no contesta	CUPS ne répond pas
@@ -4991,3 +4989,60 @@ Tamaño del segundo (%)	Taille du second (%)
 Unidad base	Unité de base
 Van aparte las últimas de la tabla.	Les dernières du tableau sont séparées.
 Otros	Autres
+Ampliar la selección con las flechas	Étendre la sélection avec les flèches
+Ampliar selección	Étendre la sélection
+Bajar la diapositiva	Descendre la diapositive
+Subir la diapositiva	Monter la diapositive
+Mover la diapositiva al principio	Déplacer la diapositive au début
+Mover la diapositiva al final	Déplacer la diapositive à la fin
+Borrar hasta el final de la frase	Supprimer jusqu'à la fin de la phrase
+Borrar hasta el principio de la frase	Supprimer jusqu'au début de la phrase
+Cambiar un código por su carácter	Remplacer un code par son caractère
+Copiar la fórmula de arriba	Copier la formule du dessus
+Dejar elegida una sola celda	Sélectionner uniquement la cellule active
+Editar en la barra de fórmulas	Modifier dans la barre de formule
+El documento no tiene imágenes ni otros objetos	Le document ne contient ni image ni autre objet
+Elegir el objeto siguiente	Sélectionner l'objet suivant
+Tamaño del objeto	Taille de l'objet
+Espacio estrecho que no se parte	Espace fine insécable
+Espacio que no se parte	Espace insécable
+Permitir un salto de línea aquí	Autoriser un retour à la ligne ici
+Esta celda no es de una fórmula matricial	Cette cellule ne fait pas partie d'une formule matricielle
+Esta celda no usa otras	Cette cellule n'en utilise pas d'autres
+Ninguna fórmula usa esta celda	Aucune formule n'utilise cette cellule
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Cette page n'a pas d'en-tête : double-cliquez dans la marge du haut pour le créer
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Cette page n'a pas de pied de page : double-cliquez dans la marge du bas pour le créer
+Ir al encabezado	Aller à l'en-tête
+Ir al pie de página	Aller au pied de page
+Ir a la hoja…	Aller à la feuille…
+Ir a las celdas que usa la fórmula	Aller aux cellules utilisées par la formule
+Ir a las fórmulas que usan la celda	Aller aux formules qui utilisent la cellule
+Promedio: {}	Moyenne : {}
+Números: {}	Nombres : {}
+Mínimo: {}	Min. : {}
+Máximo: {}	Max. : {}
+Suma: {}	Somme : {}
+Recuento	Nombre
+Recuento de números	Nombre de nombres
+No hay ningún texto automático con el nombre que está antes del cursor	Aucun texte automatique ne porte le nom qui précède le curseur
+Poner el texto automático	Insérer le texte automatique
+Página anterior	Page précédente
+Página siguiente	Page suivante
+Repetir la búsqueda	Répéter la recherche
+Seleccionar hasta la última columna con datos	Sélectionner jusqu'à la dernière colonne avec des données
+Última columna con datos	Dernière colonne avec des données
+Seleccionar la fórmula matricial	Sélectionner la formule matricielle
+Una pantalla a la derecha	Un écran vers la droite
+Una pantalla a la izquierda	Un écran vers la gauche
+Volver a la celda elegida	Revenir à la cellule active
+tecla::Insertar	Inser
+Subir un nivel	Hausser d'un niveau
+Bajar un nivel	Abaisser d'un niveau
+Duplicar hoja	Dupliquer la feuille
+Elegir de la lista	Liste de sélection
+Estilos ▸	Styles ▸
+Ir al texto de la nota	Aller au texte de la note
+Volver a la llamada de la nota	Revenir à l'appel de note
+Organizar ▸	Organiser ▸
+Pegar solo ▸	Coller uniquement ▸
+Viñetas y numeración…	Puces et numérotation…

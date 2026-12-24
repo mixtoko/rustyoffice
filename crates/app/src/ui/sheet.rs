@@ -918,6 +918,7 @@ impl App {
                 v.extend(super::word::table_options());
             }
             v.extend(self.writer_context());
+            v.extend(self.text_entries());
             return self.open_menu(x, y, v);
         }
         if self.control_menu(x, y) {
@@ -956,7 +957,8 @@ impl App {
             vh.press(sx, y, false);
         }
         let frozen = vh.sheet().is_some_and(|h| h.frozen != (0, 0));
-        v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
+        v.extend(self.paste_entries());
+        v.extend([op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
         self.cell_options(&mut v);
         v.extend(self.pivot_options());
         if c.is_some() || f.is_some() && c.is_none() {
@@ -973,6 +975,7 @@ impl App {
             v.extend(Self::size_entries(rows));
         } else {
             v.extend([super::calc_cells::entry("Insertar celdas…", "Ctrl+Mayús++", CellsOp::Insert), super::calc_cells::entry("Eliminar celdas…", "Ctrl+Mayús+-", CellsOp::Delete), rule()]);
+            v.extend(Self::cell_entries());
         }
         let filtered = self.filtered_here();
         v.extend([

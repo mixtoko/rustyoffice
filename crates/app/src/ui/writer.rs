@@ -768,7 +768,23 @@ impl App {
             return;
         }
         let Some(footer) = v.story_gap(x, y) else { return };
-        let r = self.in_word(|v, f| {
+        self.enter_edge(footer, true);
+    }
+    /// Ctrl+PgUp and Ctrl+PgDn: to the header or the footer of the page, and back to the text.
+    pub(super) fn edit_page_edge(&mut self, footer: bool) {
+        let here = match self.view() {
+            Some(View::Word(v)) if v.slides.is_none() => v.editing_story(),
+            _ => return,
+        };
+        if here {
+            self.writer_op(Extra::ExitHeaderFooter);
+        } else if !self.enter_edge(footer, false) {
+            self.notify(if footer { "Esta página no tiene pie: con un doble clic en el margen de abajo se crea" } else { "Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea" });
+        }
+    }
+    /// Puts the cursor in the header or the footer, making it with `create`. Whether there is one.
+    fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
+        self.in_word(|v, f| {
             let s = v.current_selection().ok_or("Pon el cursor en el texto del documento")?;
             let e = v.editor().ok_or("sin editor")?;
             let sec = e.section_of(s.1.p);
@@ -785,15 +801,19 @@ impl App {
                 id
             };
             if area(e).is_none() {
+                if !create {
+                    return Ok(false);
+                }
                 v.edit(f, |e, s| e.set_header_text(s, footer, &Default::default()))?;
             }
             let id = v.editor().and_then(area).ok_or("no se ha podido crear")?;
             v.enter_story();
             let s = document::edit::TextPos { p: id, i: 0 };
             v.go_to_pos((s, s));
-            Ok(())
-        });
-        let _ = r;
+            Ok(true)
+        })
+        // What went wrong is already said.
+        .unwrap_or(true)
     }
     pub(super) fn paint_writer_header_footer(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let Some(View::Word(v)) = self.view() else { return };

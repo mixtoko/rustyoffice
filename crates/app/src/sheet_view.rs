@@ -1607,6 +1607,19 @@ impl SheetView {
         self.shift(0., d as f64 * vis * 0.9 * self.zoom() as f64);
         self.set_cursor(h.height.index(p, MAX_ROWS), c, extend);
     }
+    /// A screen to the right or to the left, with the cursor.
+    pub fn page_sideways(&mut self, forward: bool) {
+        let Some(h) = self.sheet() else { return };
+        let d = self.bar(false).1 * if forward { 0.9 } else { -0.9 };
+        let (f, c) = self.est[self.idx].cur;
+        let p = (h.width.pos(c) + d).max(0.);
+        self.shift(d * self.zoom() as f64, 0.);
+        self.set_cursor(f, h.width.index(p, MAX_COLS), false);
+    }
+    /// The end of the selection that moves.
+    pub fn moving_cell(&self) -> (u32, u32) {
+        self.est.get(self.idx).map_or((0, 0), |s| s.cur)
+    }
     pub fn start(&mut self, all: bool, extend: bool) {
         let f = if all { 0 } else { self.est[self.idx].cur.0 };
         self.set_cursor(f, 0, extend);
@@ -1622,8 +1635,9 @@ impl SheetView {
         s.others.clear();
     }
 
-    /// Sum, average and count of the selection.
-    pub fn summary(&self) -> Option<String> {
+    /// What is asked for of the selection: a bit for each of average, count, count of numbers,
+    /// minimum, maximum and sum.
+    pub fn summary(&self, wanted: u8) -> Option<String> {
         let (h, (r, _)) = (self.sheet()?, self.selection()?);
         let several = self.multi();
         if !several && (r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r)) {
@@ -1632,6 +1646,7 @@ impl SheetView {
         // Dates apart from the other figures, which they would make senseless.
         let mut n = 0u64;
         let mut sums = [(0u64, 0f64, None); 2];
+        let mut ends = [(f64::INFINITY, f64::NEG_INFINITY); 2];
         let mut dates: Vec<Option<bool>> = vec![];
         // Most cells look like the one before: with a million, asking for each one would be seen.
         let mut last = None;
@@ -1652,22 +1667,37 @@ impl SheetView {
                 let (k, s, style) = &mut sums[day as usize];
                 *k += 1;
                 *s += v;
+                let e = &mut ends[day as usize];
+                *e = (e.0.min(v), e.1.max(v));
                 style.get_or_insert(c.style);
             }
         }
-        let (k, s, style) = sums[(sums[0].0 == 0) as usize];
+        let which = (sums[0].0 == 0) as usize;
+        let ((k, s, style), (min, max)) = (sums[which], ends[which]);
+        if n == 0 {
+            return None;
+        }
         // As the first figure is written: amounts add up to an amount.
         let format = style.and_then(|x| self.workbook.total_format(x));
-        if let Some(f) = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0) {
-            // Dates have a middle one, but adding them up says nothing.
-            return Some(trf!("Promedio: {}    Recuento: {}", f.number((s / k as f64).floor(), self.workbook.f1904).text.trim(), n));
-        }
-        let g = |v| format.as_ref().map_or_else(|| ooxml::format::general(v, 11), |f| f.number(v, false).text.trim().to_string());
-        match (n, k) {
-            (0, _) => None,
-            (n, 0) => Some(trf!("Recuento: {}", n)),
-            _ => Some(trf!("Promedio: {}    Recuento: {}    Suma: {}", g(s / k as f64), n, g(s))),
-        }
+        let date = style.and_then(|x| self.workbook.date_format(x)).filter(|_| k > 0);
+        let g = |v: f64| match (&date, &format) {
+            (Some(f), _) => f.number(v, self.workbook.f1904).text.trim().to_string(),
+            (_, Some(f)) => f.number(v, false).text.trim().to_string(),
+            _ => ooxml::format::general(v, 11),
+        };
+        // Dates have a middle one, but adding them up says nothing.
+        let mean = s / k as f64;
+        let has = |i: u8| wanted & 1 << i != 0 && (k > 0 || i == 1) && (i != 5 || date.is_none());
+        let parts = [
+            has(0).then(|| trf!("Promedio: {}", g(if date.is_some() { mean.floor() } else { mean }))),
+            has(1).then(|| trf!("Recuento: {}", n)),
+            has(2).then(|| trf!("Números: {}", k)),
+            has(3).then(|| trf!("Mínimo: {}", g(min))),
+            has(4).then(|| trf!("Máximo: {}", g(max))),
+            has(5).then(|| trf!("Suma: {}", g(s))),
+        ];
+        let v: Vec<String> = parts.into_iter().flatten().collect();
+        (!v.is_empty()).then(|| v.join("    "))
     }
 
     /// With the find options (case, whole words, regular expressions).

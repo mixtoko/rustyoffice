@@ -54,7 +54,7 @@ pub(in crate::ui) enum DeckCmd {
     MoveOne(bool),
     Section(super::sections::SectionCmd),
 }
-pub(super) fn deck(c: DeckCmd) -> Action {
+pub(in crate::ui) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
 }
 /// The end of the New Slide menu.

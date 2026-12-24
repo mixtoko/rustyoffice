@@ -775,8 +775,6 @@ Seleccionar todo	Zaznacz wszystko
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Po posortowaniu samego zaznaczenia jego wiersze nie będą już pasować do reszty.
 Solo la selección	Tylko zaznaczenie
 Tachado	Przekreślenie
-Promedio: {}    Recuento: {}	Średnia: {}    Liczba: {}
-Promedio: {}    Recuento: {}    Suma: {}	Średnia: {}    Liczba: {}    Suma: {}
 Recuento: {}	Liczba: {}
 CUPS no contesta	CUPS nie odpowiada
 CUPS no está instalado	CUPS nie jest zainstalowany
@@ -4927,3 +4925,60 @@ Tamaño del segundo (%)	Rozmiar drugiego (%)
 Unidad base	Jednostka podstawowa
 Van aparte las últimas de la tabla.	Wydzielane są ostatnie z tabeli.
 Otros	Inne
+Ampliar la selección con las flechas	Rozszerz zaznaczenie strzałkami
+Ampliar selección	Rozszerz zaznaczenie
+Bajar la diapositiva	Przenieś slajd w dół
+Subir la diapositiva	Przenieś slajd w górę
+Mover la diapositiva al principio	Przenieś slajd na początek
+Mover la diapositiva al final	Przenieś slajd na koniec
+Borrar hasta el final de la frase	Usuń do końca zdania
+Borrar hasta el principio de la frase	Usuń do początku zdania
+Cambiar un código por su carácter	Zamień kod na jego znak
+Copiar la fórmula de arriba	Kopiuj formułę z góry
+Dejar elegida una sola celda	Zaznacz tylko aktywną komórkę
+Editar en la barra de fórmulas	Edytuj na pasku formuły
+El documento no tiene imágenes ni otros objetos	Dokument nie zawiera obrazów ani innych obiektów
+Elegir el objeto siguiente	Zaznacz następny obiekt
+Tamaño del objeto	Rozmiar obiektu
+Espacio estrecho que no se parte	Wąska spacja nierozdzielająca
+Espacio que no se parte	Spacja nierozdzielająca
+Permitir un salto de línea aquí	Zezwól tu na podział wiersza
+Esta celda no es de una fórmula matricial	Ta komórka nie należy do formuły tablicowej
+Esta celda no usa otras	Ta komórka nie używa innych
+Ninguna fórmula usa esta celda	Żadna formuła nie używa tej komórki
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Ta strona nie ma nagłówka: dwukrotne kliknięcie górnego marginesu go utworzy
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Ta strona nie ma stopki: dwukrotne kliknięcie dolnego marginesu ją utworzy
+Ir al encabezado	Przejdź do nagłówka
+Ir al pie de página	Przejdź do stopki
+Ir a la hoja…	Przejdź do arkusza…
+Ir a las celdas que usa la fórmula	Przejdź do komórek używanych przez formułę
+Ir a las fórmulas que usan la celda	Przejdź do formuł używających komórki
+Promedio: {}	Średnia: {}
+Números: {}	Liczby: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Maks.: {}
+Suma: {}	Suma: {}
+Recuento	Liczność
+Recuento de números	Ilość liczb
+No hay ningún texto automático con el nombre que está antes del cursor	Nie ma Autotekstu o nazwie sprzed kursora
+Poner el texto automático	Wstaw Autotekst
+Página anterior	Poprzednia strona
+Página siguiente	Następna strona
+Repetir la búsqueda	Powtórz wyszukiwanie
+Seleccionar hasta la última columna con datos	Zaznacz do ostatniej kolumny z danymi
+Última columna con datos	Ostatnia kolumna z danymi
+Seleccionar la fórmula matricial	Zaznacz formułę tablicową
+Una pantalla a la derecha	Jeden ekran w prawo
+Una pantalla a la izquierda	Jeden ekran w lewo
+Volver a la celda elegida	Wróć do aktywnej komórki
+tecla::Insertar	Insert
+Subir un nivel	Podnieś poziom
+Bajar un nivel	Obniż poziom
+Duplicar hoja	Duplikuj arkusz
+Elegir de la lista	Wybierz z listy
+Estilos ▸	Style ▸
+Ir al texto de la nota	Przejdź do tekstu przypisu
+Volver a la llamada de la nota	Wróć do odsyłacza przypisu
+Organizar ▸	Rozmieść ▸
+Pegar solo ▸	Wklej tylko ▸
+Viñetas y numeración…	Wypunktowanie i numeracja…
