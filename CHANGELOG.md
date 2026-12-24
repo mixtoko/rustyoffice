@@ -76,6 +76,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: the letters that head each part of an alphabetical index go to LibreOffice and come from it.
 - RustyWriter: an ODT keeps its indexes of the user, of objects and of tables without a caption, and the entries marked for them or for the table of contents,
   that go to a DOCX as `TC` fields.
+- RustyWriter: an index in columns made with LibreOffice is seen in them.
 - RustyWriter: links keep the tip that is read when pointing at them, and the window where they open, between ODT and DOCX.
 - **Charts of ODS, ODT and ODP files keep all their LibreOffice looks while nobody changes them**: depth and lights, shapes of the bars, kinds of
   curves, subtitles, error bars, gradients, stock charts and where each thing is.

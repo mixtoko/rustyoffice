@@ -826,6 +826,9 @@ pub struct Index {
     /// Groups the entries under their initial letter.
     pub letters: bool,
     pub blocks: Vec<Block>,
+    /// Its title is the paragraphs before its section, as many as these and with this text (`index_source::sum`):
+    /// it goes over all of the columns of the index.
+    pub before: Option<(usize, u64)>,
     /// What the ODT it comes from says of it.
     pub source: Option<std::sync::Arc<super::index_source::Source>>,
 }

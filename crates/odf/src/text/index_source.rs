@@ -38,7 +38,37 @@ pub fn other(sdt: &E) -> Option<(Index, usize)> {
     let titles = c.attr("ro:titles")?.parse().ok()?;
     let source = Source::from_word(c)?;
     let kind = IndexKind::Other(OTHERS.iter().find(|t| **t == source.tag && !source.xml.is_empty())?);
-    Some((Index { kind, source: Some(source), ..Default::default() }, titles))
+    Some((Index { kind, before: before(c), source: Some(source), ..Default::default() }, titles))
+}
+/// Its title goes before its section, if it is only of paragraphs.
+pub fn take_title(x: &mut Index) -> Vec<Block> {
+    if x.source.is_none() || x.title.is_empty() || !x.title.iter().all(|b| matches!(b, Block::P(_))) {
+        return vec![];
+    }
+    x.before = Some((x.title.len(), sum(&x.title)));
+    std::mem::take(&mut x.title)
+}
+/// The titles that are before the section of their index, still as they were, are its own.
+pub fn titles_back(sections: &mut [Section]) {
+    for i in 1..sections.len() {
+        let (past, now) = sections.split_at_mut(i);
+        let (Some(past), Some(Section { continuous: true, blocks, .. })) = (past.last_mut(), now.first_mut()) else { continue };
+        let [Block::Index(x)] = &mut blocks[..] else { continue };
+        let Some((n, sum_of)) = x.before.take() else { continue };
+        let Some(k) = past.blocks.len().checked_sub(n) else { continue };
+        if x.title.is_empty() && past.blocks[k..].iter().all(|b| matches!(b, Block::P(_))) && sum(&past.blocks[k..]) == sum_of {
+            x.title = past.blocks.split_off(k);
+        }
+    }
+}
+/// A number for the text of some paragraphs.
+fn sum(b: &[Block]) -> u64 {
+    let texts = b.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text() + "\n") } else { None });
+    texts.flat_map(String::into_bytes).fold(0xcbf2_9ce4_8422_2325, |h, c| (h ^ u64::from(c)).wrapping_mul(0x100_0000_01b3))
+}
+pub fn before(c: &E) -> Option<(usize, u64)> {
+    let (n, sum) = c.attr("ro:before")?.split_once(' ')?;
+    Some((n.parse().ok()?, u64::from_str_radix(sum, 16).ok()?))
 }
 /// What fills the space before the page numbers, if the entries have one.
 pub fn fill(x: &Index) -> Option<Option<char>> {
@@ -93,7 +123,8 @@ impl Source {
         let fill = fill(x).map_or(String::new(), |c| format!(" ro:fill=\"{}\"", xml_escape(&c.unwrap_or(' ').to_string())));
         // One that is another by now only has its name.
         let xml = if self.holds(x) { format!(" ro:source=\"{}\"", xml_escape(&self.xml)) } else { String::new() };
-        format!(" ro:index=\"{} {} {}\"{fill}{xml}", self.tag, if self.protected { "protected" } else { "free" }, xml_escape(&self.name))
+        let before = x.before.map_or(String::new(), |(n, sum)| format!(" ro:before=\"{n} {sum:x}\""));
+        format!(" ro:index=\"{} {} {}\"{fill}{before}{xml}", self.tag, if self.protected { "protected" } else { "free" }, xml_escape(&self.name))
     }
     pub fn from_word(c: &E) -> Option<Arc<Source>> {
         let mut w = c.attr("ro:index")?.splitn(3, ' ');

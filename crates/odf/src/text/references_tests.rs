@@ -477,3 +477,36 @@ fn indexes_that_word_does_not_have() {
     let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
     assert!(!c.contains("-index-source") && all.iter().all(|(t, _)| c.contains(&format!("de {t} 1"))) && c.matches("Título<").count() == 4, "{c}");
 }
+
+/// The columns of an index are its own, and it is seen in them.
+#[test]
+fn the_columns_of_an_index() {
+    let autos = r#"<style:style style:name="Sect1" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="1cm"/></style:section-properties></style:style>"#;
+    let index = |t: &str| format!(r#"<text:{t} text:style-name="Sect1" text:name="A"><text:{t}-source><text:index-title-template/></text:{t}-source><text:index-body><text:index-title text:name="z"><text:p>Título</text:p></text:index-title><text:p>uno</text:p><text:p>dos</text:p></text:index-body></text:{t}>"#);
+    for t in ["alphabetical-index", "user-index", "bibliography"] {
+        for (before, after) in [("<text:p>antes</text:p>", ""), ("<text:p>antes</text:p>", "<text:p>después</text:p>"), ("", "<text:p>después</text:p>")] {
+            let mut docx = to_docx(&odt("", autos, &format!("{before}{}{after}", index(t)), MASTER)).unwrap().bytes;
+            for _ in 0..2 {
+                let mut e = Editor::new(docx).unwrap();
+                let shown: Vec<_> = e.doc.sections.iter().map(|s| s.columns).collect();
+                assert_eq!(shown[..2], [1, 2], "{t} {after}: {shown:?}");
+                // The title goes over both columns.
+                let first: Vec<_> = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.text()) } else { None }).collect();
+                assert_eq!(first.last().map(|t| t.as_str()), Some("Título"), "{first:?}");
+                let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+                well_formed(&odt);
+                let c = part(&odt, "content.xml");
+                assert!(!c.contains("<text:section") && c.contains(&format!("<text:{t} text:style-name=\"Sect")) && c.contains("fo:column-count=\"2\""), "{c}");
+                assert_eq!(c.matches("<text:p").count(), 3 + usize::from(!before.is_empty()) + usize::from(!after.is_empty()), "{t} {after}: {c}");
+                assert!(c.contains(">Título</text:p></text:index-title>") && c.contains(">Título</text:index-title-template>"), "{c}");
+                docx = to_docx(&odt).unwrap().bytes;
+            }
+            // Another text there is not its title: it would go when the index is made again.
+            let mut e = Editor::new(docx).unwrap();
+            let s = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.id) } else { None }).last().unwrap();
+            e.write(at(s, 0), "Mi ", &[]).unwrap();
+            let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+            assert!(c.contains(">Mi Título</text:p>") && !c.contains("<text:index-title ") && c.contains("<text:index-title-template></"), "{c}");
+        }
+    }
+}
