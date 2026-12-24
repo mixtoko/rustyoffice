@@ -838,12 +838,15 @@ impl OdtWriter<'_> {
             None => "",
         };
         let kept = p.layout.as_ref().filter(|l| l.holds(self.d, p));
+        let mut own = p.clone();
         if let Some(l) = kept {
+            let xml = super::header_back::give_back(l.written(p.background.as_deref()), &mut own);
             let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
-            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(l.written(p.background.as_deref()), " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
+            let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {
             self.page_layout(p, i, usage, (header, footer), pages);
         }
+        let p = &own;
         pages.push_str("</style:page-layout>");
         let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;

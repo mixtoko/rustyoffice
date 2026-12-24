@@ -107,6 +107,26 @@ fn separator_and_doubt(s: &str) -> (u8, bool) {
 pub fn read(s: String, name: String) -> Workbook {
     read_with(s, name, false)
 }
+/// Where the first of two bytes is, looking at eight at a time.
+// In the loop that reads a file, whatever else changes in the program.
+#[inline(always)]
+fn either(b: &[u8], x: u8, y: u8) -> Option<usize> {
+    const LOW: u64 = u64::MAX / 255;
+    let (words, rest) = b.as_chunks::<8>();
+    for (i, w) in words.iter().enumerate() {
+        let w = u64::from_le_bytes(*w);
+        // The high bit of the bytes that are equal; there may be others, but only after the first one.
+        let same = |x: u8| {
+            let v = w ^ (LOW * x as u64);
+            v.wrapping_sub(LOW) & !v & (LOW << 7)
+        };
+        let found = same(x) | same(y);
+        if found != 0 {
+            return Some(i * 8 + found.trailing_zeros() as usize / 8);
+        }
+    }
+    rest.iter().position(|z| *z == x || *z == y).map(|k| words.len() * 8 + k)
+}
 /// Keeps the letters of the longest text of a column, for its width.
 fn longest(long: &mut Vec<usize>, c: u32, letters: usize) {
     if long.len() <= c as usize {
@@ -175,7 +195,7 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                     }
                 }
             }
-            let k = b[i..].iter().position(|x| *x == sep || *x == b'\n').map_or(b.len(), |k| i + k);
+            let k = either(&b[i..], sep, b'\n').map_or(b.len(), |k| i + k);
             h.texts.push_str(if k > i && b[k - 1] == b'\r' { s[i..k].trim_end_matches('\r') } else { &s[i..k] });
             i = k;
             let n = h.texts.len() - begin;
@@ -184,7 +204,8 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                 cut = true;
             } else if n > 0 {
                 let t = &h.texts[begin..];
-                let number = value(t, mark);
+                // Whatever starts with a letter is text: told here, most of it costs nothing more.
+                let number = if t.as_bytes()[0].is_ascii_alphabetic() { None } else { value(t, mark) };
                 if f < 1000 {
                     let l = t.lines().map(|l| l.chars().take(60).count()).max().unwrap_or(0);
                     longest(&mut long, c, l);
@@ -916,6 +937,26 @@ pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Looking at eight bytes at a time finds what looking at each one does.
+    #[test]
+    fn the_first_of_two_bytes() {
+        let mut n = 7u32;
+        let mut chance = |of: usize| {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 16) as usize % of
+        };
+        // Those next to the ones looked for, and those with the high bit, are what may confuse it.
+        let near = [b',' + 1, b'\n' - 1, b',' | 128, b'\n' | 128, 0, 255, b'a', 1, b'+', 0x0b, b',', b'\n'];
+        for len in 0..40 {
+            for _ in 0..200 {
+                // One in twenty is one of them.
+                let b: Vec<u8> = (0..len).map(|_| if chance(20) == 0 { near[10 + chance(2)] } else { near[chance(10)] }).collect();
+                assert_eq!(either(&b, b',', b'\n'), b.iter().position(|x| *x == b',' || *x == b'\n'), "{b:?}");
+            }
+        }
+        assert_eq!(either(b"aaaaaaaaaaaaaaaaaaa\n,", b',', b'\n'), Some(19));
+        assert_eq!(either("áéíóúñü€".as_bytes(), b',', b'\n'), None);
+    }
     fn v(l: &Workbook, f: u32, c: u32) -> String {
         l.visible(&l.sheets[0], f, c)
     }

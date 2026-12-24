@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
+  LibreOffice.** The same with one in a paragraph moved or sorted.
+- **RustyWriter: a text whose format had been changed and that was then deleted, with the changes tracked, stayed there when the deletion was accepted
+  in LibreOffice.** The same when replacing with a format, or changing the format of what was already struck out.
+- RustyWriter: a link inserted right after text that is marked as inserted, with tracking off, is no longer saved inside it, where LibreOffice loses
+  it when accepting.
+- RustyWriter: accepting or rejecting in LibreOffice a paragraph moved to the end of a cell, or text made into a table, no longer leaves an empty
+  paragraph.
+- RustyWriter: the colour behind the header or the footer of an ODT is still that when saving, and not a rectangle.
 - **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
   they can also be chosen for a new rule.
 - RustyCalc: the headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.
@@ -40,22 +49,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   two paragraphs where there was one. With tracking off, the joined paragraph was left as inserted, and rejecting joined it to the next one.
 - **RustyWriter: typing over text that somebody else had deleted, with tracking off, put the first letter among what is deleted**, and it was
   gone when accepting.
-- **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out, until
-  somebody accepts it, as in Word and LibreOffice.
-- **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
-  others, paragraphs moved or sorted, rows sorted, text made into a table and a table into text, links put, changed or removed, captions, character
-  styles and the space between paragraphs.
-- RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
-  break the cells merged down from it.
-- **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
-  LibreOffice.** The same with one in a paragraph moved or sorted.
-- **RustyWriter: a text whose format had been changed and that was then deleted, with the changes tracked, stayed there when the deletion was accepted
-  in LibreOffice.** The same when replacing with a format, or changing the format of what was already struck out.
-- RustyWriter: a link inserted right after text that is marked as inserted, with tracking off, is no longer saved inside it, where LibreOffice loses
-  it when accepting.
-- RustyWriter: accepting or rejecting in LibreOffice a paragraph moved to the end of a cell, or text made into a table, no longer leaves an empty
-  paragraph.
-- RustyWriter: rejecting or accepting a caption numbers the others again.
 - RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
   would without tracking.
 - ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
@@ -105,6 +98,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 
 ### Faster
+- **Opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 - **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
 - **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
   and a third or less in documents.
