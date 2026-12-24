@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: several pictures chosen and cut came back as only one when pasted.** What is cut or copied, one thing or many, comes back as it was:
+  pictures, text boxes, shapes, groups, charts and embedded objects keep their size, place, wrapping, name, description, link, crop, turn and effects,
+  in the same document, in another one and in another window.
+- **RustyWriter: text boxes, shapes and groups can be cut and copied.** Cutting them did nothing.
+- RustyCalc: a picture that is cut or copied alone keeps its size, name, description and crop.
+- What cannot be taken to the clipboard is not cut, and it is said.
 - **RustyWriter: with the changes tracked, a picture, a text box, a shape, a group, a chart or an embedded object that is clicked and deleted, cut or
   dragged elsewhere is a tracked change.** It went at once, and rejecting all the changes did not bring it back; it was only recorded when it was
   selected with the text around it. So are several chosen together, grouping and ungrouping, and equations deleted or changed. What is deleted has a

@@ -1339,7 +1339,7 @@ impl App {
             }
             return o;
         }
-        let i = v.current;
+        let (i, chosen) = (v.current, v.sel.len());
         let r = v.editor.as_mut()?.copy(i, &bboxes);
         match r {
             Ok(r) => {
@@ -1347,6 +1347,12 @@ impl App {
                 let s = if r.text.is_empty() { trf!("[{} formas]", bboxes.len()) } else { r.text.clone() };
                 let ids: Vec<u32> = bboxes.iter().map(|b| b.0).collect();
                 self.outgoing = self.shapes_out(&r, &ids);
+                // What cannot be taken is not cut.
+                if cut && (r.len() < chosen || !self.outgoing.as_ref().is_some_and(|o| o.formats().contains(&crate::clip::SHAPES))) {
+                    self.outgoing = None;
+                    self.notify("Algunos objetos no se pueden copiar");
+                    return None;
+                }
                 let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
                 v.clip = Some(r);
                 if cut {

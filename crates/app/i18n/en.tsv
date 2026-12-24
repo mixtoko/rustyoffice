@@ -4895,3 +4895,5 @@ Puede llevar {}	It can have {}
 Un rango de celdas, una para cada punto.	A range of cells, one for each point.
 categoría	category
 dato::Etiqueta	Label
+Algunos objetos no se han podido traer	Some objects could not be brought
+No se ha copiado: {}	Not copied: {}

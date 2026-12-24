@@ -4,7 +4,7 @@ use super::links::R_NS;
 use super::*;
 
 /// The prefixes that Word uses, with what it means by them.
-const KNOWN: &[(&str, &str)] = &[
+pub(super) const KNOWN: &[(&str, &str)] = &[
     ("w", W),
     ("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships"),
     ("wp", "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"),
@@ -33,7 +33,7 @@ const KNOWN: &[(&str, &str)] = &[
 ];
 
 /// The relationships that the pictures, links and charts of an element name.
-fn relationships_in(e: &Elem) -> Vec<String> {
+pub(super) fn relationships_in(e: &Elem) -> Vec<String> {
     let mut v = vec![];
     e.walk(&mut |x| {
         if x.has_attrs_of("r") {
