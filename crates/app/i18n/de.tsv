@@ -4891,4 +4891,4 @@ Mostrar los datos debajo	Daten darunter anzeigen
 Puede llevar {}	Möglich sind {}
 Un rango de celdas, una para cada punto.	Ein Zellbereich, eine Zelle pro Punkt.
 categoría	Kategorie
-gráfico::Etiqueta	Beschriftung
+dato::Etiqueta	Beschriftung

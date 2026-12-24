@@ -10,6 +10,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
 - Charts: labels written by hand or taken from cells showed the value of the point.
+- Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
   PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
   opening, and saving it again mends it.

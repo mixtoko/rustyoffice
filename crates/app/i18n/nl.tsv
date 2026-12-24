@@ -4827,4 +4827,4 @@ Mostrar los datos debajo	Gegevens eronder tonen
 Puede llevar {}	Kan {} bevatten
 Un rango de celdas, una para cada punto.	Een celbereik, één cel per punt.
 categoría	categorie
-gráfico::Etiqueta	Label
+dato::Etiqueta	Label

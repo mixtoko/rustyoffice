@@ -4892,4 +4892,4 @@ Mostrar los datos debajo	Show the data below
 Puede llevar {}	It can have {}
 Un rango de celdas, una para cada punto.	A range of cells, one for each point.
 categoría	category
-gráfico::Etiqueta	Label
+dato::Etiqueta	Label

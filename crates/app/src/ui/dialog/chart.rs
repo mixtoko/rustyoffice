@@ -1677,7 +1677,7 @@ impl ChartDialog {
         if self.more {
             let drop = |id, options, selected| Control::Dropdown { id, width: 180., options, selected };
             v.truncate(1);
-            v.push(vec![label("contenido::Textos"), drop(A_TEXTS, names(&TEXT_PLACES), index(&TEXT_PLACES, &a.ticks))]);
+            v.push(vec![label(crate::lang::trc("contenido", "Textos")), drop(A_TEXTS, names(&TEXT_PLACES), index(&TEXT_PLACES, &a.ticks))]);
             // The second axis is always at the other side.
             if self.axis < 2 && !matches!(kind, ChartKind::Radar { .. }) {
                 let k = if a.cross.is_some() { 2 } else { a.at_end as usize };
@@ -1747,7 +1747,7 @@ impl ChartDialog {
             v.push(vec![label("Color de"), drop(POINT, 220., points, self.point), Control::Color { id: COLOR, color }]);
         }
         if self.point > 0 && q.kind != ChartKind::Stock {
-            v.push(vec![label("gráfico::Etiqueta"), Control::TextField { id: P_LABEL, width: 300. }]);
+            v.push(vec![label(crate::lang::trc("dato", "Etiqueta")), Control::TextField { id: P_LABEL, width: 300. }]);
             let all: Vec<String> = FIELDS.iter().filter(|f| match f.1 {
                 Bit::Percent => q.kind.is_round(),
                 Bit::Cell => !s.label_cells.is_empty(),

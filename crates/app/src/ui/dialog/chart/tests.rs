@@ -27,6 +27,12 @@ fn types(b: &mut Bench, s: &str) {
         b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
     }
 }
+/// The context of a word is for its translation, not to be read.
+fn no_context(b: &Bench) {
+    let t = b.app.access_tree();
+    let v: Vec<&str> = t.nodes.iter().filter_map(|n| n.1.label().or(n.1.value())).filter(|s| s.contains("::")).collect();
+    assert!(v.is_empty(), "{v:?}");
+}
 fn no_note(b: &Bench) {
     assert_eq!(dialog(b).note, None);
 }
@@ -67,6 +73,14 @@ fn every_page_of_every_kind() {
         for t in 0..TABS.len() as u16 {
             act(&mut b, Act::Choose(TAB, t));
             // Everything that can be touched, twice: as it was.
+            for more in [G_MORE, A_MORE] {
+                if dialog(&b).order.iter().any(|x| x.0 == more) {
+                    act(&mut b, Act::Button(more));
+                    no_context(&b);
+                    act(&mut b, Act::Button(more));
+                }
+            }
+            no_context(&b);
             let v: Vec<(u8, Kind, usize, usize)> = dialog(&b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
             for (id, kind, now, n) in v {
                 match kind {
