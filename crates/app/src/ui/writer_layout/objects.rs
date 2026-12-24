@@ -4,6 +4,18 @@ use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
 use super::super::objects::Then;
 use document::edit::{NewShape, ShapeKind, TextPos, Wrapper};
+use presentation::edit::DASHES;
+
+/// The line of the list for a dash; those not offered, as the nearest one.
+fn dash_of(name: &str) -> usize {
+    let near = match name {
+        "dot" => "sysDot",
+        "lgDashDot" | "lgDashDotDot" | "sysDashDot" | "sysDashDotDot" => "dashDot",
+        x if DASHES.iter().any(|d| d.1 == x) => x,
+        _ => "dash",
+    };
+    DASHES.iter().position(|d| d.1 == near).unwrap_or(0)
+}
 
 pub(super) struct Selected {
     pub tab: u64,
@@ -779,12 +791,20 @@ impl App {
                 self.open_layout_dialog(d);
             }
             Am::Border => {
-                let (g, c) = i.border.map_or((0.75, None), |b| (b.0, Some(b.1)));
-                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&crate::regional::decimal(format!("{g}")))))], tab);
+                let p = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.object_paint(id))).flatten();
+                let (g, c) = p.as_ref().and_then(|p| p.line).map_or((0.75, None), |b| ((b.0 * 100.).round() / 100., Some(b.1)));
+                let dash = p.map_or(0, |p| dash_of(&p.dash));
+                let kinds = Value::Choose(dash, DASHES.iter().map(|x| crate::lang::tr(x.0).to_string()).collect());
+                let d = Dialog::new(if i.shape { "Contorno" } else { "Borde" }, Target::Border(id), vec![("Color", pick_color(c)), ("Grosor (pt)", Value::Text(TextField::new(&crate::regional::decimal(format!("{g}"))))), ("Trazo", kinds)], tab);
                 self.open_layout_dialog(d);
             }
             Am::Fill => {
-                let d = Dialog::new("Relleno", Target::Fill(id), vec![("Color", pick_color(i.fill))], tab);
+                let p = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.object_paint(id))).flatten();
+                let mut fields = vec![("Color", pick_color(p.as_ref().and_then(|p| p.fill)))];
+                if p.is_some_and(|p| p.other_fill) {
+                    fields.push(("Dejar el degradado, la imagen o la trama que tiene", Value::Check(true)));
+                }
+                let d = Dialog::new("Relleno", Target::Fill(id), fields, tab);
                 self.open_layout_dialog(d);
             }
             Am::AltText => {
@@ -845,7 +865,8 @@ impl App {
                     return Err("El grosor va de 0,25 a 20 puntos".into());
                 }
                 let b = chosen_color(&d.fields[0].1, None).map(|c| (g, c));
-                self.edit_word(|e, s| e.object_border(s, id, b));
+                let dash = (!d.is_same(2)).then(|| DASHES[d.selected(2).min(DASHES.len() - 1)].1);
+                self.edit_word(|e, s| e.object_line(s, id, b, dash));
             }
             Target::Fill(id) => {
                 let c = chosen_color(&d.fields[0].1, None);

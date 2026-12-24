@@ -1,5 +1,5 @@
 //! Drawing shapes with everything: outline, turn, flips, gradient, dashes and arrowheads.
-use document::art::{Art, Dash, Fill, Head, HeadShape, Line};
+use document::art::{Art, Fill, Head, HeadShape, Line};
 use render::{geometry, Command, Figure, Paint, Stroke};
 
 type Point = (f32, f32);
@@ -35,11 +35,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
             under.push(Command::Figure(q.into()));
         }
         if let Some(l) = a.line.as_ref().filter(|_| t.line) {
-            let dash = match l.dash {
-                Dash::Solid => render::Dash::Solid,
-                Dash::Points => render::Dash::Points,
-                Dash::Dashed => render::Dash::Dashed,
-            };
+            let dash = render::Dash::preset(&l.dash);
             let mut q = Figure { contours: t.contours, fill: None, stroke: Some(Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash, cap: Default::default(), join: l.join }) };
             q.transform(&place);
             for (i, c) in [(0, q.contours.first()), (1, q.contours.last())] {

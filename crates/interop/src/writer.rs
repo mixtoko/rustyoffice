@@ -253,7 +253,7 @@ const FEATURES: &[Feature] = &[
             let s = e.object_size(s, id, 80., 70.)?;
             if k < 3 {
                 let s = e.move_object(s, id, 150. + k as f32, s.0.p, 30.)?;
-                let s = e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 100.), v: (RelativeTo::Margin, 200.), side: WrapSide::Largest, distance: [9., 18., 0., 27.] })?;
+                let s = e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, Place::Offset(100.)), v: (RelativeTo::Margin, Place::Offset(200.)), side: WrapSide::Largest, distance: [9., 18., 0., 27.] })?;
                 e.object_depth(s, id, Depth::Front)?;
             }
             let s = e.replace_picture(s, id, PNG.to_vec(), "png", (10, 10))?;

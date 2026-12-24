@@ -139,6 +139,47 @@ impl MeasureLook {
     }
 }
 
+/// The letters of the length of a dimension line, as an ODF has them. A shape carries them in its `figures`
+/// attribute, `size how rrggbb background font`: small letters in the colour of the line if it has none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MeasureLetters {
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underlined: bool,
+    pub struck: bool,
+    pub capitals: bool,
+    pub outline: bool,
+    pub shadow: bool,
+    /// Black if it does not say it.
+    pub color: Option<u32>,
+    pub background: Option<u32>,
+    pub font: String,
+}
+impl MeasureLetters {
+    /// Those of a dimension line that says nothing of them.
+    pub const SIZE: f32 = 10.;
+    pub const FONT: &str = "Carlito";
+    pub fn usual(color: u32) -> MeasureLetters {
+        MeasureLetters { size: MeasureLetters::SIZE, color: Some(color), font: MeasureLetters::FONT.into(), ..Default::default() }
+    }
+    pub fn read(s: &str) -> Option<MeasureLetters> {
+        let mut v = s.splitn(5, ' ');
+        let size = v.next()?.parse::<f32>().ok().filter(|s| (1. ..=4000.).contains(s))?;
+        let how = v.next()?;
+        let mut color = || v.next().map(|c| u32::from_str_radix(c, 16).ok().filter(|c| *c <= 0xffffff));
+        let (color, background) = (color()?, color()?);
+        let font = v.next().filter(|f| f.len() <= 120 && !f.contains(char::is_control)).unwrap_or("").to_string();
+        let has = |c| how.contains(c);
+        Some(MeasureLetters { size, bold: has('b'), italic: has('i'), underlined: has('u'), struck: has('s'), capitals: has('c'), outline: has('o'), shadow: has('h'), color, background, font })
+    }
+    pub fn written(&self) -> String {
+        let how: String = [(self.bold, 'b'), (self.italic, 'i'), (self.underlined, 'u'), (self.struck, 's'), (self.capitals, 'c'), (self.outline, 'o'), (self.shadow, 'h')].iter().filter(|h| h.0).map(|h| h.1).collect();
+        let color = |c: Option<u32>| c.map_or("-".into(), |c| format!("{c:06x}"));
+        format!("{} {} {} {} {}", self.size, if how.is_empty() { "-" } else { &how }, color(self.color), color(self.background), self.font)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,6 +194,13 @@ mod tests {
             assert_eq!(Scale::read(bad), None, "{bad}");
         }
         assert_eq!(Unit::read("inch"), Some(Unit::Inch));
+        // Its letters.
+        for l in [MeasureLetters::usual(0xcc0000), MeasureLetters { size: 18.5, bold: true, capitals: true, background: Some(0xffff66), font: "Noto Sans CJK SC".into(), ..Default::default() }] {
+            assert_eq!(MeasureLetters::read(&l.written()), Some(l));
+        }
+        for bad in ["", "18", "NaN - - - A", "0 - - - A", "9999 b - - A", "18 b"] {
+            assert_eq!(MeasureLetters::read(bad), None, "{bad}");
+        }
         // How a dimension line says it.
         let l = MeasureLook { decimals: 0, unit: Some(Unit::Mm), show_unit: false, place: MeasurePlace::Below, distance: -28.35 };
         assert_eq!((MeasureLook::read(&l.written()), l.written().as_str()), (l, "0 mm 0 2 -28.35"));

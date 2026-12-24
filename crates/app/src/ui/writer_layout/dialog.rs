@@ -67,7 +67,8 @@ pub(super) enum Target {
     StartList,
     /// A caption, or (true) the table of figures.
     Legend(bool),
-    PageBorders,
+    /// The ones there were.
+    PageBorders(Box<document::Borders>),
     Watermark,
     DropCap,
     LineNumbering,
@@ -132,12 +133,16 @@ pub(super) struct Dialog {
     pub sketch: bool,
     /// The paper and the orientation there were, for a page.
     pub chosen: (usize, usize),
+    /// What it shows is not in the document yet.
+    pub new: bool,
     /// The fields for a number or a length: narrow.
     short: Vec<bool>,
     /// How it was painted: a dialog like the others.
     shown: Option<Box<shared::Dialog>>,
     /// What the fields said at first.
     was: Vec<String>,
+    /// How every field was at first, those that are not typed too.
+    first: Vec<String>,
     typed: shared::Spelled,
 }
 /// A line of the form: the name of a group or some fields.
@@ -205,12 +210,32 @@ impl Dialog {
             _ => false,
         });
         let short = short.collect();
-        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), short, shown: None, was: vec![], typed: Default::default() };
+        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab, lines: vec![], sketch: false, chosen: (0, 0), new: false, short, shown: None, was: vec![], first: vec![], typed: Default::default() };
         d.was = (0..d.fields.len()).map(|i| d.text(i)).collect();
+        d.first = (0..d.fields.len()).map(|i| d.state(i)).collect();
         if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.first_mut() {
             c.all();
         }
         d
+    }
+    fn state(&self, i: usize) -> String {
+        match self.fields.get(i).map(|c| &c.1) {
+            Some(Value::Choose(k, _)) => k.to_string(),
+            Some(Value::Check(on)) => on.to_string(),
+            Some(Value::Color(c)) => format!("{c:?}"),
+            _ => self.text(i),
+        }
+    }
+    /// Whether a field still says what it did at first.
+    pub fn is_same(&self, i: usize) -> bool {
+        self.first.get(i).is_some_and(|f| *f == self.state(i))
+    }
+    /// Whether it shows something of the document and nothing of it was changed: then accepting it
+    /// writes nothing, since what it shows may be less than what there is.
+    fn is_untouched(&self) -> bool {
+        use Target::*;
+        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | Size(..) | Clip(_) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
+        shows && !self.new && (0..self.fields.len()).all(|i| self.is_same(i))
     }
     /// What is typed in it, for the recovery copy of a tab.
     pub fn unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
@@ -545,6 +570,7 @@ impl App {
     fn form_changed(&mut self) {
         self.refresh_reference_dialog();
         self.refresh_page_dialog();
+        self.refresh_object_dialog();
     }
     fn pick_in_form(&mut self, i: u8) {
         let Some(d) = &mut self.writer_layout.dialog else { return };
@@ -562,9 +588,12 @@ impl App {
         if d.tab != self.layout_tab() {
             return;
         }
+        if d.is_untouched() {
+            return;
+        }
         let r = match &d.para {
             Target::NewStyle => self.accept_style(&d),
-            Target::Page(_) | Target::PageBorders | Target::Watermark => self.accept_page(&d),
+            Target::Page(_) | Target::PageBorders(_) | Target::Watermark => self.accept_page(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
             Target::HyphenOptions => self.accept_hyphen_options(&d),

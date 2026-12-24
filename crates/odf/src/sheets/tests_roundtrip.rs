@@ -194,6 +194,17 @@ fn links_protection_and_totals() {
     assert_eq!(w, ["Los rangos con permiso de una hoja protegida no se guardan en ODS."]);
 }
 
+/// What Excel writes as `_x000a_` in a message is a line break, there and back.
+#[test]
+fn messages_of_several_lines_and_a_link_with_its_place() {
+    let (o, x, _) = sheet(
+        "<sheetData/><dataValidations count=\"1\"><dataValidation type=\"whole\" showInputMessage=\"1\" showErrorMessage=\"1\" promptTitle=\"One\" prompt=\"first_x000a_second\" error=\"a_x000a_b\" sqref=\"A1\"><formula1>1</formula1><formula2>5</formula2></dataValidation></dataValidations>\
+         <hyperlinks><hyperlink ref=\"A1\" location=\"S!B2\" tooltip=\"up_x000a_down\"/></hyperlinks>",
+    );
+    has(&part(&o, "content.xml"), &["<text:p>first</text:p><text:p>second</text:p>", "<text:p>a</text:p><text:p>b</text:p>"]);
+    has(&x, &["prompt=\"first_x000a_second\"", "error=\"a_x000a_b\""]);
+}
+
 #[test]
 fn an_average_with_deviations_is_a_formula_only_in_odf() {
     let rule = |r: &str| sheet(&format!("<sheetData/><conditionalFormatting sqref=\"{r}\"><cfRule type=\"aboveAverage\" priority=\"1\" aboveAverage=\"0\" stdDev=\"2\"/></conditionalFormatting>"));

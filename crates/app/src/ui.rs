@@ -2496,7 +2496,7 @@ impl App {
         });
         let note = match self.view() {
             _ if now.is_some() || !inside(self.content, x, y) => None,
-            Some(View::Sheet(v)) => v.comment_at(x, y),
+            Some(View::Sheet(v)) => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
             Some(View::Word(v)) => v.comment_at(x, y),
             _ => None,
         };
