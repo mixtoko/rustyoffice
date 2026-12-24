@@ -482,6 +482,8 @@ pub fn picture_name(n: &str) -> String {
 pub struct Chart {
     /// The `c:chartSpace` part for Word, or the `content.xml` of the object for ODF.
     pub xml: String,
+    /// The `styles.xml` of the object for ODF, if it has one.
+    pub styles: String,
     /// Workbook with its data, which Word opens to edit them.
     pub book: Option<Vec<u8>>,
     pub width: f32,

@@ -834,7 +834,7 @@ impl Tab {
         let d = libreoffice::new_dir().map_err(|e| e.to_string())?;
         // What we have is OOXML: LibreOffice reads it just as well without translating it.
         let r = d.join(crate::formats::to_ooxml(&suggestion(self).0.replace('/', "-")));
-        std::fs::write(&r, b).map_err(|e| e.to_string())?;
+        std::fs::write(&r, crate::formats::for_others(b)).map_err(|e| e.to_string())?;
         Ok(r)
     }
     pub(super) fn is_modified(&self) -> bool {

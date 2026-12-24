@@ -251,7 +251,7 @@ struct Xlsx {
     /// The pictures of the headers, as they were and as they are written.
     logos: (ooxml::header_pictures::Known, super::logos::Copies),
     /// Chart objects: their folder and their `content.xml`.
-    charts: Vec<(String, String)>,
+    charts: Vec<(String, String, String)>,
     /// Documents inside of the sheets, and what is left to read of them.
     inside: crate::objects::Folders,
     placed_objects: usize,
@@ -2651,7 +2651,7 @@ impl Xlsx {
                     }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
                     let part = chart.and_then(|r| q.xml(&r.target).ok());
-                    let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h)));
+                    let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| Some(crate::chart::give_back(&p, crate::chart::Data::Sheets(sheet), crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h))?)));
                     let Some(c) = object else {
                         self.warning("Algún gráfico no se pudo guardar en ODS.");
                         continue;
@@ -2659,7 +2659,7 @@ impl Xlsx {
                     let name = format!("Chart {}", self.charts.len() + 1);
                     let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
                     let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
-                    self.charts.push((name, c.xml));
+                    self.charts.push((name, c.xml, c.styles));
                     (x, ooxml::word("Gráfico"))
                 } else if let Some(pic) = a.find("pic") {
                     let blip = pic.find("blip");
@@ -2939,8 +2939,8 @@ impl Xlsx {
             };
             manifest.push_str(&format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", escaped(n)));
         }
-        for (n, _) in &self.charts {
-            manifest.push_str(&crate::chart::manifest(n));
+        for (n, _, styles) in &self.charts {
+            manifest.push_str(&crate::chart::manifest(n, !styles.is_empty()));
         }
         self.inside.all().for_each(|o| manifest.push_str(&o.manifest));
         manifest.push_str("</manifest:manifest>");
@@ -2961,9 +2961,13 @@ impl Xlsx {
             z.start_file(n, compressed).map_err(|e| bad(&e))?;
             z.write_all(b).map_err(|e| bad(&e))?;
         }
-        for (n, x) in &self.charts {
+        for (n, x, styles) in &self.charts {
             z.start_file(format!("{n}/content.xml"), compressed).map_err(|e| bad(&e))?;
             z.write_all(x.as_bytes()).map_err(|e| bad(&e))?;
+            if !styles.is_empty() {
+                z.start_file(format!("{n}/styles.xml"), compressed).map_err(|e| bad(&e))?;
+                z.write_all(styles.as_bytes()).map_err(|e| bad(&e))?;
+            }
         }
         for (n, b) in self.inside.all().flat_map(|o| &o.parts) {
             z.start_file(n.as_str(), compressed).map_err(|e| bad(&e))?;
