@@ -32,7 +32,7 @@ fn grid(a: Area) -> impl Iterator<Item = P> {
 /// Whether something of these orders is painted in one of the areas, or could be read from them.
 /// The black boxes are not there yet.
 pub(super) fn leaks(p: &layout::Page, areas: &[Area]) -> bool {
-    if p.links.iter().any(|l| areas.iter().flat_map(|a| grid(*a)).any(|q| q.0 > l.bbox[0] && q.0 < l.bbox[0] + l.bbox[2] && q.1 > l.bbox[1] && q.1 < l.bbox[1] + l.bbox[3])) {
+    if p.links.iter().any(|l| areas.iter().flat_map(|a| grid(*a)).any(|q| l.holds(q.0, q.1))) {
         return true;
     }
     let mut seen = Seen::default();

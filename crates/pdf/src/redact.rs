@@ -106,6 +106,8 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         let areas = tidy(p, of(i));
         o.covered += of(i).len();
         let mut links = std::mem::take(&mut p.links);
+        // Those that are turned, by the box they are in.
+        links.iter_mut().for_each(|l| (l.bbox, l.turn) = (l.around(), 0.));
         links.retain(|l| {
             let b = bbox(l);
             b.iter().all(|v| v.is_finite()) && !areas.iter().any(|a| meets(b, *a)) && !targets.contains(&l.target) && !o.secrets.touch_link(&l.target)
@@ -203,7 +205,8 @@ fn tidy(p: &Page, v: &[Area]) -> Vec<Area> {
     o
 }
 fn bbox(l: &layout::PageLink) -> Area {
-    [l.bbox[0], l.bbox[1], l.bbox[0] + l.bbox[2], l.bbox[1] + l.bbox[3]]
+    let [x, y, w, h] = l.around();
+    [x, y, x + w, y + h]
 }
 fn meets(a: Area, b: Area) -> bool {
     a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]

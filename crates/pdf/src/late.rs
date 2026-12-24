@@ -140,7 +140,7 @@ mod tests {
                 let mut commands: Vec<Command> = (0..i * 37 % 60).map(text).collect();
                 let picture = render::image_write::png_of(&image::RgbaImage::from_pixel(3 + i, 4, image::Rgba([i as u8, 30, 30, 255])).into()).unwrap();
                 commands.push(Command::Image { x: 5., y: 5., w: 30., h: 30., data: picture.into(), clip: [0.; 4] });
-                let links = vec![PageLink { bbox: [1., 2., 3., 4.], target: "https://example.org/".into() }];
+                let links = vec![PageLink { turn: 0., bbox: [1., 2., 3., 4.], target: "https://example.org/".into() }];
                 Page { width: 300., height: 800., commands, links, ..Default::default() }
             })
             .collect();

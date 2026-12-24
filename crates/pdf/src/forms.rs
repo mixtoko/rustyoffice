@@ -103,14 +103,15 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
             if !inside || found.is_some_and(|x| x.0 != k) {
                 continue;
             }
-            let (x0, x1) = if t.source.fixed || t.turn != 0 {
-                (t.x, t.x + t.w)
+            let [x, y, w, high] = t.around();
+            let (x0, x1) = if t.source.fixed || !t.is_level() {
+                (x, x + w)
             } else {
                 let lo = a.saturating_sub(from) as usize;
                 let hi = (b.min(until) - from) as usize;
                 (t.x + t.shape.x_of(lo) * t.size, t.x + t.shape.x_of(hi) * t.size)
             };
-            let r = [x0, t.y, (x1 - x0).max(0.), t.h];
+            let r = [x0, y, (x1 - x0).max(0.), high];
             found = Some(match found {
                 None => (k, r, t.size),
                 Some((k, q, s)) => {

@@ -151,6 +151,7 @@ impl Editor {
                 if matches!(o.drawing, Drawing::Image { .. } | Drawing::Placed(..) | Drawing::Chart(_) | Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) | Drawing::Group(_) | Drawing::Figure { .. } | Drawing::Art(_)) {
                     *images += 1;
                     let what = match o.drawing {
+                        Drawing::Placed(ref d, ..) if matches!(**d, Drawing::Group(_)) => "Dibujo",
                         Drawing::Image { .. } | Drawing::Placed(..) => "Imagen",
                         Drawing::Chart(_) => "Gráfico",
                         Drawing::Rect { .. } | Drawing::Turned(..) | Drawing::Grows(_) => "Cuadro",

@@ -248,9 +248,9 @@ type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 /// several links at a place, the last one counts.
 fn linked(mut d: DrawList, o: &Object, link: &Option<Arc<str>>) -> DrawList {
     if let Some(target) = link.clone() {
-        d.links.insert(0, crate::PageLink { bbox: [0., 0., o.width, o.height], target });
+        d.links.insert(0, crate::PageLink { turn: 0., bbox: [0., 0., o.width, o.height], target });
     }
-    d.links.extend(o.areas().into_iter().rev().map(|(bbox, target)| crate::PageLink { bbox, target }));
+    d.links.extend(o.areas().into_iter().rev().map(|(bbox, target)| crate::PageLink { turn: 0., bbox, target }));
     d
 }
 /// The blocks of a header or footer without their floating objects, and these with their paragraph,
@@ -810,7 +810,7 @@ impl<'a> Engine<'a> {
             };
         let x = if p.prop.rtl { w - x } else { x };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
-        l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        l.d.texts.push(crate::PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         if let Some(d) = &p.end.comment {
             self.balloons(&mut l.d.balloons, d, x, height);
         }
@@ -881,8 +881,10 @@ impl<'a> Engine<'a> {
                 let (under, over) = crate::art::draw(a, w, h);
                 r.cmds = under;
                 if let Some(d) = &a.inside {
-                    let q = self.object(d, w, h);
-                    r.put(q, 0., 0.);
+                    let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };
+                    let q = self.object(d, bw, bh);
+                    let q = if a.letters.turn == 0. { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };
+                    r.put(q, (w - bw) / 2., (h - bh) / 2.);
                 }
                 r.cmds.extend(over);
             }
