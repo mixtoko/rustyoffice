@@ -93,6 +93,8 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod calc_changes;
+pub(crate) use calc_changes::change_said;
 mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
@@ -425,6 +427,8 @@ enum Action {
     PresentHere,
     Notes,
     Overwrite,
+    /// Save a workbook without its tracked changes, which could not be read again.
+    WithoutLog,
     /// Save a CSV as one, knowing what it does not keep, or as a workbook with this extension.
     KeepCsv,
     SaveSheetAs(&'static str),
@@ -2246,6 +2250,7 @@ impl App {
             Action::PrintEnd(t, stop) => return self.print_end(t, stop),
             Action::DontSave(t) => return self.dont_save(t),
             Action::Overwrite => return self.overwrite(),
+            Action::WithoutLog => return self.save_without_log(),
             Action::KeepCsv => return self.keep_csv(),
             Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
@@ -3140,6 +3145,9 @@ impl App {
         }
         if let Some(a) = self.writer_key(k, m) {
             return self.writer_op(a);
+        }
+        if self.changes_key(k, m) {
+            return None;
         }
         if m.ctrl {
             let a = match k {

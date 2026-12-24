@@ -31,7 +31,7 @@ fn name(n: &str, cv: &Conventions) -> String {
 }
 /// Error name as the locale writes it (`#N/D`, `#N/A`, `#WERT!`), from its index.
 pub fn error_local(i: usize) -> &'static str {
-    current().errors.get(i).copied().unwrap_or("#¿?")
+    current().errors.get(i).copied().or_else(|| crate::error_name(i)).unwrap_or("#¿?")
 }
 
 /// The `#` of `A1#` while a formula is being translated.

@@ -173,9 +173,14 @@ impl Editor {
     /// Cells that are written because they, or what they name, moved; and what hangs from them.
     pub(crate) fn moved_cells(&mut self, l: &mut Workbook, i: usize, op: &Op, all: Vec<(usize, Vec<Change>)>, focus: Range, touched: Range) -> R<()> {
         let used = self.is_used(l, i, op)?;
+        if matches!(op, Op::Cells { .. }) {
+            self.not_recording(l)?;
+        }
         self.moving = true;
-        let r = if used {
+        // Rejecting changes has its own state to go back to, and says to them what moves.
+        let r = if used || l.changes.is_some() && !self.untracked {
             self.whole(l, (i, focus), |s, l| {
+                s.track_op(l, i, op)?;
                 s.change_unrecorded(l, all)?;
                 s.carry(l, i, op, touched)
             })
@@ -847,6 +852,18 @@ mod tests {
         e.paste(&mut l, 0, r("A2"), &c, false).unwrap();
         assert_eq!((show(&l, "A1"), show(&l, "A2"), formula(&l, "A3"), show(&l, "A4")), (String::new(), "1".into(), "A2+1".into(), "3".into()));
         assert_eq!(l.sheets[0].merged, [r("A2:B2")]);
+    }
+
+    #[test]
+    fn those_merged_there_do_not_hide_what_is_moved_to_another_sheet() {
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("B1", "2")], "");
+        e.add_sheet(&mut l, 0).unwrap();
+        e.whole(&mut l, (1, r("C3:D3")), |e, l| e.unrecorded(|e| e.merge(l, 1, r("C3:D3")))).unwrap();
+        let c = Editor::copy(&l, 0, r("A1:B1"), String::new(), true);
+        e.paste(&mut l, 1, r("C3"), &c, false).unwrap();
+        assert_eq!(l.sheets[1].merged, []);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[1].merged, [r("C3:D3")]);
     }
 
     #[test]

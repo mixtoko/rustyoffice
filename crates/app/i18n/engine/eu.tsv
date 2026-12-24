@@ -1169,6 +1169,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Esteka gehiegi dira aldi berean: itsatsi formulak edo balioak bakarrik
 Elige una opción	Aukeratu bat
 Elige una fecha	Aukeratu data bat
+los cambios registrados no se guardan	erregistratutako aldaketak ez dira gordetzen
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Erregistratutako aldaketa gehiegi daude beste programek ikusteko: RustyOffice-k bakarrik izango ditu.
+Los cambios registrados del archivo no se han podido leer.	Ezin izan dira irakurri fitxategiko erregistratutako aldaketak.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Hori ezin da egin aldaketak grabatzen diren bitartean: utzi lehenago grabatzeari
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Erregistratutako aldaketa gehiegi daude: onartu edo baztertu batzuk, edo utzi grabatzeari
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	fitxategiak ez du esaten zein orritakoak diren erregistratutako aldaketa batzuk: gero ezabatu zen orriarekin doaz
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	erregistratutako aldaketak ez dira kargatu: fitxategia gero beste programa batekin aldatu da
+los cambios registrados no se han podido leer	ezin izan dira irakurri erregistratutako aldaketak
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Matrize-formula bat moztuko luke: eragiketa hau ezin da hemen egin
+El registro de cambios está protegido con una contraseña en el archivo	Aldaketen erregistroa pasahitz batez babestuta dago fitxategian
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	CSV batek ez ditu erregistratutako aldaketak gordetzen: gorde Excel gisa grabatzeko
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Lekuz aldatutako gelaxkak edo jatorrikoak gero aldatu dira: desegin lehenago aldaketa horiek
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Aldaketa gehiegi dira aldi berean: onartu edo baztertu zatika
+Ya no hay cambios registrados	Jada ez dago erregistratutako aldaketarik
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	ordena aldatzean, forma batzuek beste batzuk estaliko lituzkete: egin Antolatu erabiliz
 escribe el título	idatzi izenburua
 el espacio de firma ya no está en el documento	sinadura-lerroa ez dago jada dokumentuan
@@ -1185,4 +1199,8 @@ No se ha podido escribir la imagen	Ezin izan da irudia idatzi
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Puntuzko irudien koloreak bakarrik aldatzen dira, hala nola PNG edo JPEG
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Irudiren bateko estekadun eremu batzuk ez dira gordetzen: gehiegi dira edo ez dira ulertzen.
+Ese cambio ya no está	Aldaketa hori jada ez dago
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Babestutako atal baten pasahitza ez da ulertzen: pasahitzik gabe geratzen da babestuta.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	aldaketen erregistroa ezingo litzateke berriro irakurri, eta ez da ezer gorde: liburua hura gabe gorde dezakezu
+el registro de cambios no se podría volver a leer: el archivo va sin él	aldaketen erregistroa ezingo litzateke berriro irakurri: fitxategia hura gabe doa
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	matrize-formula baten gelaxken gainean idatzitako formulak daude: ez dira irakurri

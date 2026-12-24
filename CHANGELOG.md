@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyCalc: `OFFSET`, `INDIRECT` and names made with them read a circular cell without a result as a text with its formula.** They have no
+  result either, as with any other reference; and, after renaming a sheet, such a workbook could not be saved.
+- **RustyCalc: the errors of newer versions of Excel (`#PYTHON!`, `#BUSY!`, `#CONNECT!`...) keep their name** when they are typed over, saved
+  or taken to ODS, where they became a broken formula.
 - **RustyWriter: with the changes tracked, columns inserted or deleted are recorded, and so are the looks of tables and cells**: shading,
   borders, margins, turned text, widths, heights and styles. They left no trace. Each can be accepted or rejected, also those in files of Word.
   Of a column with a merged cell across, only its text is.
@@ -57,6 +61,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   instead of 1 and 2.
 - **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
   outline.
+
+### Added
+- **RustyCalc: tracked changes** (Edit > Track changes, Ctrl+Shift+C). What is typed, cleared or pasted, the rows, columns and sheets inserted
+  or deleted and the cells moved are recorded with their author and date. They are seen with a frame of the colour of their author and, under
+  the mouse, who, when and what there was before; and in a side panel, filtered by author, kind and date, where one, several or all are
+  accepted or rejected, and each one can have a comment. Rejecting a deletion brings back the cells with their formats, sizes and formulas.
+- **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
+  them, and saving says so: other programs open the cells as they are now.
 
 ## [0.7.0-alpha] - 2026-12-24
 

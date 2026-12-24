@@ -106,6 +106,12 @@ impl App {
             let kb = m.len().div_ceil(1024);
             data.push(trf!("Tamaño: {} KB", kb) + "    " + &p.path.display().to_string());
         }
+        // They go in the file with who made them and what there was before.
+        if let View::Sheet(v) = &p.view {
+            if let Some(n) = v.workbook.changes.as_ref().map(|t| t.list().len()).filter(|n| *n > 0) {
+                data.push(trf!("Cambios registrados, con su autor y lo que había antes: {}", n));
+            }
+        }
         let stats = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => {
                 let pages = if v.pages.len() == 1 { crate::lang::tr("1 página").to_string() } else { trf!("{} páginas", v.pages.len()) };

@@ -171,6 +171,9 @@ const MAX_STEPS: u64 = 100_000_000;
 const COLUMN: u64 = 10;
 /// Pieces of columns kept at once while looking for circles.
 const MAX_PIECES: usize = 4_000_000;
+/// Cells of an array that are looked at as such while looking for circles, and of all of them.
+const MAX_FILLED_EACH: u64 = 1_000;
+const MAX_FILLED: u64 = 200_000;
 /// The same for repeating them: cells read, and some for each formula. And new text, in bytes.
 /// The first round of each one is bound as any calculation.
 const MAX_REPEATS: u64 = 10_000_000;
@@ -182,6 +185,27 @@ impl Places {
             m.entry((p.0, p.2)).or_default().push((p.1, i as u32));
         }
         Places(m)
+    }
+    /// With the cells that small arrays fill: whoever reads them needs the formula of the first one.
+    fn with_arrays(v: &[Pos], nodes: &[Option<Node>]) -> Places {
+        let mut o = Places::new(v);
+        let mut room = MAX_FILLED;
+        for (i, (p, n)) in v.iter().zip(nodes).enumerate() {
+            let Some(g) = n.as_ref().and_then(|n| n.matrix).map(|a| a.range).filter(|g| !g.is_single()) else { continue };
+            let size = (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64;
+            if size > MAX_FILLED_EACH || size > room {
+                continue;
+            }
+            room -= size;
+            for c in g.c0..=g.c1 {
+                let col = o.0.entry((p.0, c)).or_default();
+                col.extend((g.f0..=g.f1).filter(|f| (*f, c) != (p.1, p.2)).map(|f| (f, i as u32)));
+            }
+        }
+        if room < MAX_FILLED {
+            o.0.values_mut().for_each(|v| v.sort_unstable());
+        }
+        o
     }
     /// The columns of formulas that some ranges read.
     fn spans(&self, refs: &[Read]) -> Vec<&[(u32, u32)]> {
@@ -287,7 +311,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
     order.dedup();
     let mut nodes = read_formulas(l, &order, 64 << 20);
     let refs: Vec<Vec<Read>> = nodes.iter().map(|n| n.as_ref().map(|n| n.refs.clone()).unwrap_or_default()).collect();
-    let places = Places::new(&order);
+    let places = Places::with_arrays(&order, &nodes);
     let groups = groups(&refs, &places)?;
     let reads = |i: u32| places.spans(&refs[i as usize]).into_iter().flatten().map(|x| x.1);
     let circular = |g: &[u32]| g.len() > 1 || reads(g[0]).any(|w| w == g[0]);
@@ -299,7 +323,8 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
     for (g, circle) in groups.iter().zip(&circles) {
         if *circle {
             g.iter().for_each(|i| kind[*i as usize] = Part::Circle);
-        } else if reads(g[0]).any(|w| kind[w as usize] != Part::Before) {
+        } else if nodes[g[0] as usize].as_ref().is_some_and(|n| n.anywhere) || reads(g[0]).any(|w| kind[w as usize] != Part::Before) {
+            // It may be one of the circles what OFFSET takes.
             kind[g[0] as usize] = Part::After;
         }
     }
@@ -321,7 +346,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
     let mut bad = Maps::default();
     for (i, h) in l.sheets.iter().enumerate() {
         for (f, c) in h.no_value.iter().filter(|p| order.binary_search(&(i, p.0, p.1)).map_or(true, |k| kind[k] == Part::Before)) {
-            bad.put((i, *f, *c));
+            bad.put_all(i, h, *f, *c);
         }
     }
     let settings = l.calculation.clone();
@@ -348,7 +373,8 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
             let mut largest = 0f64;
             for (p, n) in &v {
                 let h = &l.sheets[p.0];
-                let x = Ctx::new(l, h, (p.1, p.2), n.base);
+                let mut x = Ctx::new(l, h, (p.1, p.2), n.base);
+                x.without_result = Some(&bad);
                 let Some(new) = n.e.as_ref().and_then(|e| x.compute(e)) else {
                     good = false;
                     break;
@@ -502,6 +528,68 @@ mod tests {
         assert!(l.sheets[0].no_value.contains(&(0, 1)) && l.sheets[0].no_value.contains(&(0, 5)));
         e.undo(&mut l, false).unwrap();
         assert!(l.calculation.iterate && near(num(&l, "B1"), 1000. / 1.1));
+    }
+
+    /// Whoever reads a circular one has no result either, however it gets there: such a cell keeps the
+    /// letters of its formula, and they are not a value.
+    #[test]
+    fn a_cell_without_result_is_never_read_as_text() {
+        const OF: [&str; 14] = ["{}", "{}+1", "SUMA({})", "CONTARA({})", "LARGO({})", "T({})", "ESTEXTO({})", "ESBLANCO({})", "SI.ERROR({};1)", "CELDA(\"contenido\";{})", "CONCAT({})", "BUSCARV(1;{};1;0)", "SI(VERDADERO;{})", "LET(x;{};x&\"\")"];
+        const ONE: [&str; 7] = ["B2", "DESREF(A1;1;1)", "INDIRECTO(\"B2\")", "INDIRECTO(\"F2C2\";FALSO)", "INDICE(A1:B2;2;2)", "Lejos", "INDIRECTO(\"H\"&\"oja1!B\"&2)"];
+        const MANY: [&str; 4] = ["A1:C3", "DESREF(A1;0;0;3;3)", "INDIRECTO(\"A1:C3\")", "DESREF(A1;0;0):C3"];
+        // The second cell of an array that has none.
+        const FILLED: [&str; 3] = ["B8", "DESREF(A1;7;1)", "INDIRECTO(\"B8\")"];
+        for together in [true, false] {
+            for iterate in [false, true] {
+                let (mut l, mut e) = book();
+                e.define_name(&mut l, None, "Lejos", None, "=DESREF(Hoja1!$A$1;1;1)").unwrap();
+                let circle = vec![(0, 0, "1".to_string()), (1, 1, "=Hoja1!B4".into()), (3, 1, "=B2".into())];
+                let mut v: Vec<(u32, u32, String)> = vec![];
+                for (k, r) in ONE.iter().chain(&MANY).chain(&FILLED).enumerate() {
+                    v.extend(OF.iter().enumerate().map(|(i, f)| (20 + k as u32, i as u32, format!("={}", f.replace("{}", r)))));
+                }
+                // They are asked for again, and the array has none since before.
+                let array = |l: &mut Workbook, e: &mut Editor| e.write_array(l, 0, Range::read("A8:C8").unwrap(), "=B2*{1;2;3}").unwrap();
+                if together {
+                    e.write(&mut l, 0, v.iter().cloned().chain(circle).collect()).unwrap();
+                    array(&mut l, &mut e);
+                } else {
+                    e.write(&mut l, 0, circle).unwrap();
+                    array(&mut l, &mut e);
+                    e.write(&mut l, 0, v.clone()).unwrap();
+                }
+                if iterate {
+                    // The circle has a result then: it is what they read, and with none again they have none.
+                    e.set_calculation(&mut l, Calculation { iterate: true, ..Default::default() }).unwrap();
+                    assert!(l.sheets[0].no_value.is_empty(), "{:?}", l.sheets[0].no_value);
+                    e.set_calculation(&mut l, Calculation::default()).unwrap();
+                }
+                for (f, c, t) in &v {
+                    assert!(l.sheets[0].no_value.contains(&(*f, *c)), "{together} {iterate} {t}: {:?}", cell_value(&l, &l.sheets[0], *f, *c));
+                }
+                let (l2, _) = open(&e.bytes(&l).unwrap());
+                assert_eq!(l2.sheets[0].no_value, l.sheets[0].no_value);
+            }
+        }
+    }
+    /// Those letters have the name of the sheet: with another one, the file was not like the workbook and
+    /// it was not saved.
+    #[test]
+    fn a_circle_in_a_sheet_with_another_name_is_saved() {
+        // From a program that does not write the results.
+        let mut q = crate::blank::template("Hoja1");
+        let part = "xl/worksheets/sheet1.xml";
+        let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+        let (a, b) = (s.find("<sheetData").unwrap(), s.find("</sheetData>").map_or_else(|| s.find("<sheetData/>").unwrap() + 12, |k| k + 12));
+        let rows = [(2, "B2", "Hoja1!B4"), (4, "B4", "B2"), (6, "F6", "OFFSET(A1,1,1)"), (7, "F7", "INDIRECT(\"B2\")")].map(|(r, c, f)| format!("<row r=\"{r}\"><c r=\"{c}\"><f>{f}</f></c></row>")).concat();
+        q.set(part, format!("{}<sheetData>{rows}</sheetData>{}", &s[..a], &s[b..]).into_bytes());
+        let (mut l, mut e) = open(&q.write().unwrap());
+        e.rename(&mut l, 0, "Otra").unwrap();
+        let (l2, _) = open(&e.bytes(&l).unwrap());
+        assert_eq!(l2.visible(&l2.sheets[0], 5, 5), l.visible(&l.sheets[0], 5, 5));
+        // Out of the circle they have the value.
+        put(&mut l, &mut e, &[("B4", "7")]);
+        assert_eq!((num(&l, "F6"), num(&l, "F7")), (7., 7.));
     }
 
     #[test]

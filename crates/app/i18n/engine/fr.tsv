@@ -1189,6 +1189,20 @@ Alguna letra que el documento lleva dentro no permite ir incrustada: no se guard
 Son demasiados enlaces de una vez: pega solo las fórmulas o los valores	Trop de liens à la fois : collez seulement les formules ou les valeurs
 Elige una opción	Choisissez une option
 Elige una fecha	Choisissez une date
+los cambios registrados no se guardan	les modifications suivies ne sont pas enregistrées
+Hay demasiados cambios registrados para que otros programas los vean: solo los tendrá RustyOffice.	Il y a trop de modifications suivies pour que d’autres programmes les voient : seul RustyOffice les aura.
+Los cambios registrados del archivo no se han podido leer.	Les modifications suivies du fichier n’ont pas pu être lues.
+Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos	Impossible pendant l’enregistrement des modifications : arrêtez-le d’abord
+Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos	Il y a trop de modifications suivies : acceptez-en ou rejetez-en, ou arrêtez l’enregistrement
+el archivo no dice de qué hoja son algunos cambios registrados: van con la hoja que se eliminó después	le fichier ne dit pas de quelle feuille sont certaines modifications suivies : elles vont avec la feuille supprimée ensuite
+los cambios registrados no se han cargado: el archivo se ha modificado después con otro programa	les modifications suivies n’ont pas été chargées : le fichier a été modifié ensuite avec un autre programme
+los cambios registrados no se han podido leer	les modifications suivies n’ont pas pu être lues
+Cortaría una fórmula matricial: esta operación no se puede hacer aquí	Cela couperait une formule matricielle : opération impossible ici
+El registro de cambios está protegido con una contraseña en el archivo	Le suivi des modifications est protégé par un mot de passe dans le fichier
+Un CSV no guarda cambios registrados: guárdalo como Excel para registrarlos	Un CSV ne conserve pas les modifications suivies : enregistrez-le au format Excel pour les suivre
+Las celdas movidas o las de su origen han cambiado después: deshaz antes esos cambios	Les cellules déplacées ou celles d’origine ont changé depuis : annulez d’abord ces modifications
+Son demasiados cambios de una vez: acéptalos o recházalos por partes	Trop de modifications à la fois : acceptez-les ou rejetez-les par parties
+Ya no hay cambios registrados	Il n’y a plus de modifications suivies
 al cambiar el orden, unas formas taparían a otras: hazlo con Organizar	en changeant l'ordre, des formes en cacheraient d'autres : faites-le avec Organiser
 escribe el título	écrivez le titre
 el espacio de firma ya no está en el documento	la ligne de signature n’est plus dans le document
@@ -1205,4 +1219,8 @@ No se ha podido escribir la imagen	L'image n'a pas pu être écrite
 Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Seules les couleurs des images en pixels, comme PNG ou JPEG, peuvent être changées
 hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden	certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises
 Hay zonas con enlace en alguna imagen que no se conservan: son demasiadas o no se entienden.	Certaines zones avec un lien d'une image ne sont pas conservées : elles sont trop nombreuses ou incomprises.
+Ese cambio ya no está	Cette modification n’existe plus
 La contraseña de alguna sección protegida no se entiende: queda protegida sin ella.	Le mot de passe d'une section protégée n'est pas compris : elle reste protégée sans lui.
+el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	le registre des modifications ne pourrait pas être relu, et rien n’a été enregistré : vous pouvez enregistrer le classeur sans lui
+el registro de cambios no se podría volver a leer: el archivo va sin él	le registre des modifications ne pourrait pas être relu : le fichier ne le contient pas
+hay fórmulas escritas sobre las celdas de una matricial: no se han leído	il y a des formules écrites sur les cellules d'une formule matricielle : elles n'ont pas été lues

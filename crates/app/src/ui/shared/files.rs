@@ -58,6 +58,10 @@ pub(in crate::ui) struct State {
     pub version: Option<(u64, odf::versions::Change)>,
     /// Nobody is there to be asked: the command line.
     pub unasked: bool,
+    /// Nobody has asked for the file being saved.
+    pub alone: bool,
+    /// Tab and file that could not be saved with its tracked changes, while it is asked.
+    pub without_log: Option<(u64, PathBuf)>,
     /// Tabs whose RTF was written from here: there is nothing in it that is not in them.
     pub own_rtf: Vec<u64>,
     /// Tab in view when saving all of them began.

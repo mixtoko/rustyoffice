@@ -4674,6 +4674,29 @@ Cerrar de todos modos	Toch sluiten
 Elige una opción	Kies een optie
 Elige una fecha	Kies een datum
 Tabla {}	Tabel {}
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	in een XLSX ziet alleen RustyCalc de bijgehouden wijzigingen: in andere programma's zijn de cellen zoals nu, zonder hun geschiedenis
+1 columna	1 kolom
+1 fila	1 rij
+Antes: {}	Eerst: {}
+Aquí no hay ningún cambio registrado	Hier zijn geen bijgehouden wijzigingen
+Ese cambio está en algo que ya no está	Die wijziging zit in iets dat er niet meer is
+Los últimos 30 días	De laatste 30 dagen
+Los últimos 7 días	De laatste 7 dagen
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Wijzigingen worden bijgehouden. In een XLSX ziet alleen RustyCalc ze; in een ODS ook LibreOffice
+Todas las fechas	Alle datums
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	De verwijderde cellen zijn terug, met hun opmaak en formules; objecten, opmerkingen, validaties en voorwaardelijke opmaak die ze hadden, zijn niet bijgehouden
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Wijzigingen worden niet meer bijgehouden. De bijgehouden wijzigingen blijven in de werkmap tot u ze accepteert of verwerpt
+columna {}	kolom {}
+columnas {}	kolommen {}
+en algo que ya no está	in iets dat er niet meer is
+fila {}	rij {}
+filas {}	rijen {}
+hoja {}	blad {}
+{} antes de {}	{} voor {}
+{} cambios siguen sin rechazar: {}	{} wijzigingen zijn nog niet verworpen: {}
+{} filas	{} rijen
+{} (ya no se puede rechazar)	{} (kan niet meer worden verworpen)
+Cambios registrados, con su autor y lo que había antes: {}	Bijgehouden wijzigingen, met auteur en wat er eerst stond: {}
 Diapositivas sin título	Dia's zonder titel
 Orden de lectura distinto	Andere leesvolgorde
 ese texto ya no está	die tekst is er niet meer
@@ -4758,6 +4781,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Deze kan 
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	Alleen OpenDocument-bestanden bewaren versies: sla dit eerst op als .odt, .ods, .odp of .odg
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Alleen de eerste {} worden getoond; de andere blijven in het bestand
 ¿Borrar la versión del {}?	Versie van {} verwijderen?
+Comentario del cambio	Opmerking bij de wijziging
+Comentario del cambio…	Opmerking bij de wijziging…
 Plegar la sección	Sectie samenvouwen
 Desplegar la sección	Sectie uitvouwen
 Plegar todas las secciones	Alle secties samenvouwen
@@ -4772,5 +4797,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	H
 En un DOCX solo la pide este programa.	In een DOCX vraagt alleen dit programma erom.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	een DOCX heeft geen plaats voor het wachtwoord van een beveiligde sectie: alleen dit programma vraagt erom
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	het wachtwoord van een blad of van de werkmapstructuur is van een soort die Excel niet begrijpt: daar gaat de beveiliging er zonder af
+Quitarlos del libro	Uit de werkmap verwijderen
+Solo los {} con más cambios	Alleen de {} met de meeste wijzigingen
+Ya no queda en el libro nada de los cambios decididos antes	Er staat niets meer in de werkmap van de eerder afgehandelde wijzigingen
+{} más, ya decididos en otro programa	Nog {}, al afgehandeld in een ander programma
 hay algo en el documento que no se puede guardar	iets in het document kan niet worden opgeslagen
 Guardando…	Opslaan…
+Guardar sin el registro	Opslaan zonder het overzicht
+Copia de recuperación: {}	Herstelkopie: {}

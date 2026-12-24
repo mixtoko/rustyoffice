@@ -84,6 +84,7 @@ pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
 mod metadata;
+pub mod changes;
 pub mod objects;
 pub mod objects_copy;
 pub mod objects_group;
@@ -126,7 +127,7 @@ mod own_styles;
 pub mod slicer_styles;
 pub mod timelines;
 pub use tables_edit::Settings as TableSettings;
-pub use tables_ods::for_ods;
+pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod trace;
 pub mod areas;
@@ -573,6 +574,20 @@ impl Default for Sheet {
 }
 
 impl Sheet {
+    /// Whether some formula of those cells shows itself, as it has no result. `steps` counts what it takes.
+    pub(crate) fn lacks_result(&self, g: &Range, steps: &std::cell::Cell<u64>) -> bool {
+        let mut from = (g.f0, g.c0);
+        while let Some(&(f, c)) = self.no_value.range(from..).next().filter(|p| p.0 <= g.f1) {
+            steps.set(steps.get() + 1);
+            // The next one of the same rows: to the side there may be many.
+            from = match c {
+                _ if c < g.c0 => (f, g.c0),
+                _ if c > g.c1 => (f + 1, g.c0),
+                _ => return true,
+            };
+        }
+        false
+    }
     pub fn row(&self, f: u32) -> &[Cell] {
         self.row_index(f).map_or(&[], |i| self.row_range(i))
     }
@@ -802,6 +817,8 @@ pub struct Workbook {
     /// Its columns are as wide on paper as on screen, as those of OpenDocument, which measures them. Excel
     /// counts them in digits, and a digit is not as wide for a printer.
     pub measured: bool,
+    /// Changes that are waiting for somebody to accept them, if any.
+    pub changes: Option<Arc<changes::Track>>,
 }
 
 /// The warning of a workbook that an earlier version left with something that others do not read.
@@ -825,6 +842,48 @@ const ERRORS: [(&str, &str); 9] = [
     ("#SPILL!", "#¡DESBORDAMIENTO!"),
     ("#CALC!", "#¡CALC!"),
 ];
+
+/// Those that nobody computes here (`#BUSY!`, `#PYTHON!`…) are what their file says, and are written back so.
+/// Their numbers begin at `OTHER_ERRORS`; the usual ones are always there, whatever else a file brings.
+static OTHERS: std::sync::RwLock<Vec<&'static str>> = std::sync::RwLock::new(Vec::new());
+const KNOWN_ERRORS: [&str; 9] = ["#GETTING_DATA", "#BUSY!", "#CONNECT!", "#BLOCKED!", "#UNKNOWN!", "#FIELD!", "#EXTERNAL!", "#PYTHON!", "#TIMEOUT!"];
+const OTHER_ERRORS: usize = 100;
+const MAX_OTHER_ERRORS: usize = 100;
+/// The number of an error of a file. With too many different ones, or without the looks of one, it is `#VALUE!`,
+/// as it would be written.
+pub(crate) fn error_code(name: &str) -> u8 {
+    if let Some(i) = ERRORS.iter().position(|x| x.0 == name) {
+        return i as u8;
+    }
+    if let Some(i) = KNOWN_ERRORS.iter().position(|x| *x == name) {
+        return (OTHER_ERRORS + i) as u8;
+    }
+    let first = OTHER_ERRORS + KNOWN_ERRORS.len();
+    let place = |v: &[&str]| v.iter().position(|x| *x == name).map(|i| (first + i) as u8);
+    if let Some(i) = place(&OTHERS.read().unwrap_or_else(|e| e.into_inner())) {
+        return i;
+    }
+    if !name.starts_with('#') || name.len() > 40 || !name.bytes().all(|b| b.is_ascii_graphic()) {
+        return 2;
+    }
+    let mut v = OTHERS.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = place(&v) {
+        return i;
+    }
+    if v.len() >= MAX_OTHER_ERRORS {
+        return 2;
+    }
+    v.push(Box::leak(name.into()));
+    (first + v.len() - 1) as u8
+}
+/// How a file says it.
+pub(crate) fn error_name(code: usize) -> Option<&'static str> {
+    if let Some(e) = ERRORS.get(code) {
+        return Some(e.0);
+    }
+    let k = code.checked_sub(OTHER_ERRORS)?;
+    KNOWN_ERRORS.get(k).copied().or_else(|| OTHERS.read().unwrap_or_else(|e| e.into_inner()).get(k - KNOWN_ERRORS.len()).copied())
+}
 
 /// Index of an error name as the locale writes it, or in English, or in Spanish.
 pub(crate) fn error_index(s: &str) -> Option<usize> {

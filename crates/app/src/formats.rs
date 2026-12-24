@@ -403,10 +403,13 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         Some(t) => {
             let c = match t {
                 odf::Kind::Text => odf::text::from_docx(&ooxml),
-                odf::Kind::Sheet => match spreadsheet::for_ods(&ooxml)? {
-                    Some(b) => odf::sheets::from_xlsx(&b),
-                    None => odf::sheets::from_xlsx(&ooxml),
-                },
+                odf::Kind::Sheet => {
+                    let (b, unsaid) = spreadsheet::for_ods_and(&ooxml)?;
+                    odf::sheets::from_xlsx(b.as_ref().unwrap_or(&ooxml)).map(|mut c| {
+                        c.warnings.extend(unsaid);
+                        c
+                    })
+                }
                 odf::Kind::Presentation => odf::slides::from_pptx(&ooxml),
                 odf::Kind::Drawing => odf::slides::from_pptx_drawing(&ooxml),
             }?;
@@ -459,6 +462,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             // Once saved, nothing is said of the file any more, and they are still in it.
             if !warnings.iter().any(|w| w == odf::macros::NOTICE) && with_macros(own).is_some() {
                 warnings.push(odf::macros::NOTICE.into());
+            }
+            if odf(own) == Some(odf::Kind::Sheet) && ::spreadsheet::changes::in_file(&ooxml) {
+                warnings.push("en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial".into());
             }
             if with_versions(own).is_some() {
                 warnings.push(odf::versions::NOTICE.into());

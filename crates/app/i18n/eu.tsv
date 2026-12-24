@@ -4674,6 +4674,29 @@ Cerrar de todos modos	Itxi hala ere
 Elige una opción	Aukeratu bat
 Elige una fecha	Aukeratu data bat
 Tabla {}	{}. taula
+en un XLSX los cambios registrados solo los ve RustyCalc: en otros programas las celdas están como ahora, sin su historial	XLSX batean RustyCalc-ek bakarrik ikusten ditu erregistratutako aldaketak: beste programetan gelaxkak orain bezala daude, historiarik gabe
+1 columna	zutabe 1
+1 fila	errenkada 1
+Antes: {}	Lehen: {}
+Aquí no hay ningún cambio registrado	Hemen ez dago erregistratutako aldaketarik
+Ese cambio está en algo que ya no está	Aldaketa hori jada ez dagoen zerbaitetan dago
+Los últimos 30 días	Azken 30 egunak
+Los últimos 7 días	Azken 7 egunak
+Se registran los cambios. En un XLSX solo los verá RustyCalc; en un ODS, también LibreOffice	Aldaketak grabatzen dira. XLSX batean RustyCalc-ek bakarrik ikusiko ditu; ODS batean, LibreOffice-k ere bai
+Todas las fechas	Data guztiak
+Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro	Ezabatutako gelaxkak itzuli dira, beren formatu eta formulekin; zituzten objektuak, iruzkinak, balidazioak eta baldintzazko formatuak ez daude erregistroan
+Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces	Aldaketak ez dira gehiago grabatzen. Erregistratutakoek liburuan jarraitzen dute, onartu edo baztertu arte
+columna {}	{} zutabea
+columnas {}	{} zutabeak
+en algo que ya no está	jada ez dagoen zerbaitetan
+fila {}	{} errenkada
+filas {}	{} errenkadak
+hoja {}	{} orria
+{} antes de {}	{}, honen aurretik: {}
+{} cambios siguen sin rechazar: {}	{} aldaketa baztertu gabe daude oraindik: {}
+{} filas	{} errenkada
+{} (ya no se puede rechazar)	{} (jada ezin da baztertu)
+Cambios registrados, con su autor y lo que había antes: {}	Erregistratutako aldaketak, egilearekin eta lehen zegoenarekin: {}
 Diapositivas sin título	Izenbururik gabeko diapositibak
 Orden de lectura distinto	Beste irakurketa-ordena
 ese texto ya no está	testu hori ez dago jada
@@ -4758,6 +4781,8 @@ No se podrá recuperar. Se guardan también los cambios del documento.	Ezingo da
 Solo guardan versiones los documentos de OpenDocument: guarda antes este como .odt, .ods, .odp u .odg	OpenDocument dokumentuek bakarrik gordetzen dituzte bertsioak: gorde lehenik hau .odt, .ods, .odp edo .odg gisa
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Lehenengo {} bakarrik erakusten dira; besteak fitxategian daude oraindik
 ¿Borrar la versión del {}?	{} datako bertsioa ezabatu?
+Comentario del cambio	Aldaketaren iruzkina
+Comentario del cambio…	Aldaketaren iruzkina…
 Plegar la sección	Tolestu atala
 Desplegar la sección	Zabaldu atala
 Plegar todas las secciones	Tolestu atal guztiak
@@ -4772,5 +4797,11 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	A
 En un DOCX solo la pide este programa.	DOCX batean programa honek bakarrik eskatzen du.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	DOCX batek ez du babestutako atal baten pasahitzarentzako lekurik: programa honek bakarrik eskatzen du
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	orri baten edo liburuaren egituraren pasahitza Excel-ek ulertzen ez duen motakoa da: han babesa pasahitzik gabe kentzen da
+Quitarlos del libro	Kendu liburutik
+Solo los {} con más cambios	Aldaketa gehien dituzten {}ak bakarrik
+Ya no queda en el libro nada de los cambios decididos antes	Lehenago erabakitako aldaketetatik ez da ezer geratzen liburuan
+{} más, ya decididos en otro programa	Beste {}, beste programa batean erabakita
 hay algo en el documento que no se puede guardar	dokumentuan bada gorde ezin den zerbait
 Guardando…	Gordetzen…
+Guardar sin el registro	Gorde erregistrorik gabe
+Copia de recuperación: {}	Berreskuratze-kopia: {}
