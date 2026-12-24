@@ -915,11 +915,7 @@ impl L<'_, '_> {
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
-                let of = |names: [&str; 2], kind| {
-                    let x = names.iter().find_map(|n| m.child(n))?;
-                    Some(Box::new(Mark { kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
-                };
-                r.mark = of(["w:del", "w:moveFrom"], ChangeKind::Deleted).or_else(|| of(["w:ins", "w:moveTo"], ChangeKind::Insertion));
+                r.mark = mark_in(m, ["w:del", "w:moveFrom"], ["w:ins", "w:moveTo"]);
                 if m.child("w:rPrChange").is_some() {
                     self.doc.warn(FORMAT_CHANGES);
                 }
@@ -941,7 +937,7 @@ impl L<'_, '_> {
         }
         let mut ins = vec![];
         self.inline(p, &mut ins);
-        r.ins = ins;
+        r.ins = super::changes::flat(ins, &[]);
         // A field that goes on in the next paragraph stays as its text.
         self.fields.iter_mut().for_each(|f| f.kind = None);
         r
@@ -972,6 +968,7 @@ impl L<'_, '_> {
                     let instr = x.attr("w:instr").unwrap_or("");
                     let mut v = vec![];
                     self.inline(x, &mut v);
+                    v = super::changes::flat(v, &[]);
                     if self.in_instr() {
                         self.nested(instr, &v);
                         continue;
@@ -986,7 +983,7 @@ impl L<'_, '_> {
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             // Its change goes around it: inside there is only its last result.
                             let change = v.iter().position(|i| matches!(i, Ins::ChangeStart { .. })).filter(|_| matches!(v.last(), Some(Ins::ChangeEnd(_))) && v.iter().filter(|i| matches!(i, Ins::ChangeStart { .. })).count() == 1);
-                            let text = texts(&v);
+                            let text = if change.is_some() { texts(&v) } else { self.result(&v, None) };
                             let end = v.pop().filter(|_| change.is_some());
                             o.extend(change.map(|k| v.swap_remove(k)));
                             o.push(Ins::Field { field: c, text, pc });
@@ -1025,7 +1022,7 @@ impl L<'_, '_> {
                     let kind = if x.is("w:ins") || x.is("w:moveTo") { ChangeKind::Insertion } else { ChangeKind::Deleted };
                     let id = self.next_change;
                     self.next_change += 1;
-                    o.push(Ins::ChangeStart { id, kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() });
+                    o.push(Ins::ChangeStart { id, kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into(), inserted: None });
                     self.inline(x, o);
                     o.push(Ins::ChangeEnd(id));
                 }
@@ -1101,6 +1098,32 @@ impl L<'_, '_> {
         }
         o.push(Ins::FormatEnd);
         self.last_format = Some(f);
+    }
+    /// The text of a field that begins in the change `open`. What was deleted in it is not its
+    /// result, unless all of it was.
+    fn result(&mut self, v: &[Ins], mut open: Option<ChangeKind>) -> String {
+        let (mut kinds, mut o) = (vec![], String::new());
+        for i in v {
+            match i {
+                Ins::ChangeStart { kind, .. } => open = Some(*kind),
+                Ins::ChangeEnd(_) => open = None,
+                Ins::Text { t, .. } if t.is_empty() => {}
+                Ins::Text { .. } | Ins::Tab { .. } => {
+                    if !kinds.contains(&open) {
+                        kinds.push(open);
+                    }
+                    if open != Some(ChangeKind::Deleted) {
+                        o += &texts(std::slice::from_ref(i));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if kinds.len() < 2 {
+            return texts(v);
+        }
+        self.doc.warn("Los cambios registrados dentro de un campo se guardan ya aceptados.");
+        o
     }
     fn run_inside(&mut self, r: &E, o: &mut Vec<Ins>) {
         let (style, pc) = r.child("w:rPr").map(|x| self.rp_of(x)).unwrap_or_default();
@@ -1183,7 +1206,14 @@ impl L<'_, '_> {
                                 // Whatever is not result text stays.
                                 let whole = matches!(t, Field::If(_));
                                 let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. }) && !(whole && matches!(i, Ins::Field { .. }))).cloned().collect();
-                                let text = if whole { super::user_fields::shown(&v) } else { texts(&v) };
+                                let text = if whole { super::user_fields::shown(&v) } else {
+                                    let open = o.iter().rev().find_map(|i| match i {
+                                        Ins::ChangeStart { kind, .. } => Some(Some(*kind)),
+                                        Ins::ChangeEnd(_) => Some(None),
+                                        _ => None,
+                                    });
+                                    self.result(&v, open.flatten())
+                                };
                                 o.push(Ins::Field { field: t, text, pc });
                                 o.extend(rest);
                             } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
@@ -1193,7 +1223,7 @@ impl L<'_, '_> {
                     }
                     _ => {}
                 },
-                "w:instrText" => {
+                "w:instrText" | "w:delInstrText" => {
                     if let Some(c) = self.fields.last_mut().filter(|c| !c.result) {
                         if c.instr.len() < ooxml::condition::MAX_INSTRUCTION {
                             c.instr.push_str(&ooxml::condition::unmarked(&x.text()));
@@ -1615,6 +1645,9 @@ impl L<'_, '_> {
         if changed(t, "tbl") || t.children("w:tr").any(|r| changed(r, "tr") || r.children("w:tc").any(|c| changed(c, "tc"))) {
             self.doc.warn(FORMAT_CHANGES);
         }
+        if t.children("w:tr").flat_map(|r| r.children("w:tc")).filter_map(|c| c.child("w:tcPr")).any(|p| ["w:cellIns", "w:cellDel", "w:cellMerge"].iter().any(|n| p.child(n).is_some())) {
+            self.doc.warn("Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.");
+        }
         let look = table_styles::Look::read(pr.and_then(|p| p.child("w:tblLook")));
         let mut margins = [None; 4];
         for s in &chain {
@@ -1691,10 +1724,7 @@ impl L<'_, '_> {
                 }
                 row.header = p.child("w:tblHeader").is_some_and(active);
                 row.cant_split = p.child("w:cantSplit").is_some_and(active);
-                row.mark = [("w:del", ChangeKind::Deleted), ("w:ins", ChangeKind::Insertion)].into_iter().find_map(|(n, kind)| {
-                    let m = p.child(n)?;
-                    Some(Box::new(Mark { kind, author: m.attr("w:author").unwrap_or("").into(), date: m.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
-                });
+                row.mark = mark_in(p, ["w:del"; 2], ["w:ins"; 2]);
                 before = val(p, "w:gridBefore").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(63);
             }
             if before > 0 {
@@ -1914,6 +1944,18 @@ fn texts(v: &[Ins]) -> String {
 /// Author and date of a tracked change.
 fn who(x: &E) -> (String, String) {
     (x.attr("w:author").unwrap_or("").into(), x.attr("w:date").unwrap_or("").trim_end_matches('Z').into())
+}
+/// The mark of an end of paragraph or of a row, which may have been inserted and deleted.
+fn mark_in(x: &E, deleted: [&str; 2], inserted: [&str; 2]) -> Option<Box<Mark>> {
+    let of = |names: [&str; 2]| names.iter().find_map(|n| x.child(n)).map(who);
+    let ins = of(inserted);
+    Some(Box::new(match of(deleted) {
+        Some((author, date)) => Mark { kind: ChangeKind::Deleted, author, date, inserted: ins.map(Box::new) },
+        None => {
+            let (author, date) = ins?;
+            Mark { kind: ChangeKind::Insertion, author, date, inserted: None }
+        }
+    }))
 }
 /// Said once, however many there are.
 pub(super) const FORMAT_CHANGES: &str = "Los cambios de formato registrados se guardan ya aceptados.";

@@ -16,6 +16,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   borders, margins, turned text, widths, heights and styles. They left no trace. Each can be accepted or rejected, also those in files of Word.
   Of a column with a merged cell across, only its text is.
 - RustyWriter: with the changes tracked, merging or splitting cells and tables, which is not recorded, says so the first time.
+- **RustyWriter: the tracked changes go to RTF and come back.** Saved as RTF, the inserted or deleted ends of paragraphs, rows, notes and fields were
+  not marked: joining two paragraphs, for example, could not be rejected any more. The text that one inserted and another deleted keeps both.
+- **RustyWriter: an ODT keeps more of the tracked changes**: fields, empty rows and tables that were inserted, and the text that one inserted
+  and another deleted, that came back when rejecting everything, or was lost on opening one of LibreOffice. The deleted capital of a drop cap is
+  no longer there again as any other text.
+- RustyWriter: a deleted field of a document of Word keeps what it was, and rejecting it brings the field back.
+- RustyWriter: saving in ODT or RTF says which tracked changes these formats have no place for.
+- RustyWriter: cells are not merged across a column with its insertion or deletion to be decided: LibreOffice would take away the whole of it.
 - RustyWriter: a tracked change of only the format of a paragraph, with no other change in the document, was not in the list of changes nor found
   going to the next one.
 - RustyWriter: accepting or rejecting the changes of a document with thousands of paragraphs deleted, or inserted, in a row takes a moment instead

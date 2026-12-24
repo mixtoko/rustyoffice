@@ -181,7 +181,8 @@ impl Reader<'_> {
             "afs" if assoc == 1 => c.size_complex = v.clamp(2, 3276) as u16,
             "ab" if assoc == 1 => self.char_flag(BOLD_COMPLEX, on),
             "ai" if assoc == 1 => self.char_flag(ITALIC_COMPLEX, on),
-            "revdttm" | "revdttmdel" => c.date = v as u32,
+            "revdttm" => c.date = v as u32,
+            "revdttmdel" => c.date_deleted = v as u32,
             // ---- Paragraphs ----
             "rtlpar" => self.para_flag(RTL, true),
             "ltrpar" => self.para_flag(RTL, false),

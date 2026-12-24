@@ -153,6 +153,7 @@ el salto de sección va en el texto, fuera de tablas	a quebra de secção vai no
 esta tabla tiene una estructura que no se puede cambiar aquí	esta tabela tem uma estrutura que não pode ser alterada aqui
 elige celdas de una misma tabla	escolha células da mesma tabela
 elige varias celdas de una misma fila o de una misma columna	escolha várias células da mesma linha ou da mesma coluna
+acepta o rechaza antes la columna insertada o eliminada	aceite ou rejeite primeiro a coluna inserida ou eliminada
 fila no válida	linha inválida
 celda no válida	célula inválida
 las filas no tienen esa celda	as linhas não têm essa célula
@@ -1224,3 +1225,8 @@ La contraseña de alguna sección protegida no se entiende: queda protegida sin 
 el registro de cambios no se podría volver a leer, y no se ha guardado nada: puedes guardar el libro sin él	o registo de alterações não poderia voltar a ser lido, e nada foi guardado: pode guardar o livro sem ele
 el registro de cambios no se podría volver a leer: el archivo va sin él	o registo de alterações não poderia voltar a ser lido: o ficheiro vai sem ele
 hay fórmulas escritas sobre las celdas de una matricial: no se han leído	há fórmulas escritas sobre as células de uma fórmula matricial: não foram lidas
+Algún cambio registrado no se puede guardar igual en este formato: al aceptarlos o rechazarlos todos, el documento no quedaría como ahora.	Alguma alteração registada não pode ser guardada igual neste formato: ao aceitá-las ou rejeitá-las todas, o documento não ficaria como agora.
+Los saltos de página, de columna o de sección insertados o eliminados con el control de cambios se guardan sin marcar.	As quebras de página, de coluna ou de secção inseridas ou eliminadas com o controlo de alterações são guardadas sem marca.
+Los cambios registrados dentro de un campo se guardan ya aceptados.	As alterações registadas dentro de um campo são guardadas já aceites.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en ODT sin marcar.	As colunas inseridas ou eliminadas com o controlo de alterações são guardadas em ODT sem marca.
+Las columnas insertadas o eliminadas con el control de cambios se guardan en RTF sin marcar.	As colunas inseridas ou eliminadas com o controlo de alterações são guardadas em RTF sem marca.

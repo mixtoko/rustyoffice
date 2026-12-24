@@ -1572,7 +1572,7 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<office:annotation-end office:name=\"{n}\"/>");
                     }
                 }
-                Ins::ChangeStart { id: _, kind, author, date } => {
+                Ins::ChangeStart { id: _, kind, author, date, inserted } => {
                     o.push_str(&std::mem::take(&mut self.format_end));
                     let n = self.next_change;
                     self.next_change += 1;
@@ -1588,8 +1588,10 @@ impl OdtWriter<'_> {
                             let end = ins[i..].iter().position(|x| matches!(x, Ins::ChangeEnd(_))).map_or(ins.len(), |k| i + k);
                             // The deleted text stays in the change region.
                             let b = self.region(&ins[i..end], &mut now);
+                            // As LibreOffice says that it had been inserted.
+                            let was = inserted.as_ref().map(|x| format!("<text:insertion>{}</text:insertion>", change_info(&x.0, &x.1))).unwrap_or_default();
                             i = (end + 1).min(ins.len());
-                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{b}</text:deletion></text:changed-region>");
+                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{b}</text:deletion>{was}</text:changed-region>");
                         }
                     }
                 }
@@ -1853,6 +1855,8 @@ impl OdtWriter<'_> {
             o.push_str("<table:table-header-rows>");
         }
         for (i, f) in t.rows.iter().enumerate() {
+            let told = super::changes::told(f);
+            let f = told.as_ref().unwrap_or(f);
             let mut rp = String::new();
             if let Some((a, exact)) = f.height {
                 let _ = write!(rp, " {}=\"{}\"", if exact { "style:row-height" } else { "style:min-row-height" }, pt(a));
