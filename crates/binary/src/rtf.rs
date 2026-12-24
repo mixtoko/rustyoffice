@@ -2002,7 +2002,8 @@ impl<'a> Reader<'a> {
             "pict" if text => self.start_picture(),
             "shppict" => {}
             "shp" | "shpgrp" if text => {
-                if w == "shpgrp" {
+                // Those of a text box go as part of its text.
+                if w == "shpgrp" && self.story().kind == StoryKind::TextBox {
                     self.leave_out(w, false);
                 }
                 self.open_shape(w == "shpgrp");

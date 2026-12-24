@@ -196,7 +196,11 @@ impl RtfWriter<'_> {
         for (k, v) in [("relLeft", x), ("relTop", y), ("relRight", x + w), ("relBottom", y + h)] {
             o += &property(k, twips(v));
         }
-        o += &property("fRelFlipH", 0);
+        for (k, v) in [("wzName", s.name.as_str()), ("wzDescription", s.description.as_deref().unwrap_or(""))] {
+            if !v.is_empty() {
+                o += &words(k, v);
+            }
+        }
         o += &self.what(s, texts);
         if let Kind::Group(v) = &s.kind {
             v.iter().for_each(|c| o += &self.child(c, texts, level + 1));
