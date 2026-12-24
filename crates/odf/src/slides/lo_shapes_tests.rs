@@ -613,3 +613,36 @@ fn a_slanted_picture_stays_slanted() {
         assert!(o.contains("svg:width=\"4cm\"") && o.contains("svg:height=\"2cm\""), "{o}");
     }
 }
+
+fn drawn(mid: Vec<u8>) -> Vec<render::Command> {
+    let mut q = ooxml::Package::from_bytes(mid).unwrap();
+    presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands
+}
+/// Two rows or columns go in each copy of a picture whose rows or columns are out of step.
+#[test]
+fn rows_out_of_step_are_drawn() {
+    let size = |step: &str| {
+        let auto = format!(r#"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="Pic" style:repeat="repeat" draw:fill-image-width="1cm" draw:fill-image-height="1cm" {step}/></style:style>"#);
+        let page = r#"<draw:rect draw:style-name="b" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#;
+        // That picture is only as far as its size: one that can be drawn instead.
+        let mut q = ooxml::Package::from_bytes(super::to_pptx(&super::fidelity_tests::with_picture(&auto, page)).unwrap().bytes).unwrap();
+        let name = q.names().find(|n| n.contains("/media/")).unwrap().to_string();
+        q.set(&name, render::pattern::picture("pct50", 0, None).unwrap().to_vec());
+        let v = drawn(q.write().unwrap());
+        let m = v.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Tiled(t)) = &f.fill { Some(t.m) } else { None } } else { None }).unwrap();
+        [m[0], m[3]]
+    };
+    let one = size("");
+    assert_eq!(size("draw:tile-repeat-offset=\"50% horizontal\""), [one[0], one[1] * 2.]);
+    assert_eq!(size("draw:tile-repeat-offset=\"50% vertical\""), [one[0] * 2., one[1]]);
+}
+#[test]
+fn a_connector_of_lines_is_drawn_with_its_bits() {
+    let points = |kind: &str| {
+        let auto = r##"<style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000"/></style:style>"##;
+        let page = format!(r#"<draw:connector draw:style-name="g" draw:type="{kind}" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="4cm" svg:d="M1000 1000v500l4000 2000v500"/>"#);
+        drawn(super::to_pptx(&odg("", "", auto, &page)).unwrap().bytes).iter().find_map(|c| if let render::Command::Figure(f) = c { Some(f.contours[0].0.iter().map(|p| [p.0, p.1].map(|v| (v * 25.4 / 72.).round() as i32)).collect::<Vec<_>>()) } else { None }).unwrap()
+    };
+    assert_eq!(points("lines"), [[10, 10], [10, 15], [50, 35], [50, 40]]);
+    assert_eq!(points("line"), [[10, 10], [50, 40]]);
+}
