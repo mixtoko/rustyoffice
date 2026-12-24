@@ -3007,6 +3007,12 @@ impl Editor {
                         let q = TextPos { p, i: v.first().map_or(0, |x| x.0 + x.2.len()) as u32 };
                         end = (q, q);
                     }
+                    // Nothing left of a drop cap: it is not there, instead of being an empty line.
+                    if places.len() == 2 && p == places[0].0 && !e.doc.track_changes && crate::compare::resolve::is_empty(&x) {
+                        e.subst(pp, i, 1, vec![]);
+                        end = (TextPos { p: places[1].0, i: 0 }, TextPos { p: places[1].0, i: 0 });
+                        continue;
+                    }
                     e.set_paragraph(pp, i, x);
                 }
                 n -= again;

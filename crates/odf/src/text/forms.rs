@@ -45,7 +45,7 @@ pub fn from_sdt(x: &E) -> Option<Form> {
 /// The field in the `w:ffData` of an old one.
 pub fn from_ffdata(x: &E) -> Option<Form> {
     let name = val(x, "w:name").unwrap_or("").to_string();
-    let (mut first, mut max) = (String::new(), None);
+    let (mut first, mut max, mut format) = (String::new(), None, Default::default());
     let kind = if let Some(c) = x.child("w:checkBox") {
         FormKind::Check(on(c.child("w:checked").or(c.child("w:default")), "w:val"))
     } else if let Some(l) = x.child("w:ddList") {
@@ -55,9 +55,10 @@ pub fn from_ffdata(x: &E) -> Option<Form> {
         let t = x.child("w:textInput")?;
         first = val(t, "w:default").unwrap_or("").into();
         max = val(t, "w:maxLength").and_then(|v| v.parse().ok()).filter(|v| *v > 0);
+        format = [val(t, "w:type"), val(t, "w:format")].map(|v| v.unwrap_or("").to_string());
         FormKind::Text
     };
-    Some(Form { name, kind, old: true, first, max, help: val(x, "w:helpText").unwrap_or("").into(), ..Default::default() })
+    Some(Form { name, kind, old: true, first, max, format, help: val(x, "w:helpText").unwrap_or("").into(), ..Default::default() })
 }
 /// What goes before the content, and after it.
 pub fn docx(f: &Form) -> (String, &'static str) {
@@ -70,11 +71,17 @@ pub fn docx(f: &Form) -> (String, &'static str) {
             }
             _ => {
                 let mut v = String::new();
+                if !f.format[0].is_empty() {
+                    let _ = write!(v, "<w:type w:val=\"{}\"/>", xml_escape(&f.format[0]));
+                }
                 if !f.first.is_empty() {
                     let _ = write!(v, "<w:default w:val=\"{}\"/>", xml_escape(&f.first));
                 }
                 if let Some(n) = f.max {
                     let _ = write!(v, "<w:maxLength w:val=\"{n}\"/>");
+                }
+                if !f.format[1].is_empty() {
+                    let _ = write!(v, "<w:format w:val=\"{}\"/>", xml_escape(&f.format[1]));
                 }
                 (format!("<w:textInput>{v}</w:textInput>"), "FORMTEXT")
             }
@@ -161,7 +168,7 @@ pub fn from_mark(x: &E) -> Option<Form> {
         _ => return None,
     };
     let text = |k: &str| one(k).unwrap_or("").chars().take(4000).collect();
-    Some(Form { name: x.attr("text:name").unwrap_or("").into(), kind, old: true, first: text("Content"), help: text("Help"), max: one("MaxLength").and_then(|v| v.parse().ok()).filter(|v| *v > 0), ..Default::default() })
+    Some(Form { name: x.attr("text:name").unwrap_or("").into(), kind, old: true, first: text("Content"), format: [text("Type"), text("Format")], help: text("Help"), max: one("MaxLength").and_then(|v| v.parse().ok()).filter(|v| *v > 0), ..Default::default() })
 }
 /// A `text:placeholder` as a control that shows its hint until it is filled in. Its text is not
 /// printed (`ooxml::word_fields::PLACEHOLDER_TAG`).
@@ -183,7 +190,7 @@ pub fn odt(f: &Form) -> (String, &'static str) {
             (format!("<field:fieldmark text:name=\"{name}\" field:type=\"{TYPE}{kind}\">{p}</field:fieldmark>"), "")
         };
         let max = f.max.map(|n| n.to_string()).unwrap_or_default();
-        let more: Vec<(&str, &str)> = [("Content", f.first.as_str()), ("Help", f.help.as_str()), ("MaxLength", max.as_str())].into_iter().filter(|p| !p.1.is_empty()).collect();
+        let more: Vec<(&str, &str)> = [("Content", f.first.as_str()), ("Help", f.help.as_str()), ("MaxLength", max.as_str()), ("Type", f.format[0].as_str()), ("Format", f.format[1].as_str())].into_iter().filter(|p| !p.1.is_empty()).collect();
         return match &f.kind {
             FormKind::Check(b) => mark("FORMCHECKBOX", &[&[("Checkbox_Checked", if *b { "true" } else { "false" })], &more[..]].concat()),
             FormKind::List { items, chosen, .. } => {

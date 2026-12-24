@@ -5,6 +5,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: in a protected form, the number and date fields of the old kind give their format to what is written when leaving them, as Word
+  does, and keep it in DOCX, ODT and RTF.
+- RustyWriter: with the changes hidden, a deleted drop cap was still painted, and replacing or deleting all the text of its paragraph left an
+  empty box.
+- **RustyWriter: a sheet inside a DOCX is seen whole in LibreOffice.** It hid its last row and column.
+- **RustyCalc: Ctrl+Shift+L inside a table puts and takes away the filter buttons of the table.** It said that it could not be done.
+- RustyCalc: "Remove duplicates" and the other data tools know the header of a list that has a column without a title, and the columns are
+  lined up in its dialog.
+- RustyCalc: after typing in a range or along a row and going to another cell, coming back to the cell where it stopped went on with the old
+  range on Tab or Enter.
+- RustyCalc: charts and pictures of an XLSX of LibreOffice were narrower there after inserting or deleting rows above them.
+- RustyDraw, RustyImpress: dimension lines say their length without zeros at the end ("10 cm", not "10.00 cm"), as LibreOffice, and their half
+  goes up.
+- The English menus had two ways of using capitals ("Slide Sorter" and "Notes page"); now all are as the first one. RustyDraw says "Master",
+  and not "Slide Master".
 - **RustyWriter: the fields only LibreOffice has are still fields in an ODT**: dates and page numbers some days or pages away, fixed dates and authors, variables, lists to choose from, input fields, hidden text, the chapter
   with its number, the details of the sender… They became plain text, or lost what they said; as DOCX they show their text.
   The number of the next page, or of one some pages away, is the one LibreOffice shows.
