@@ -14,8 +14,8 @@ pub(crate) fn placed(turn: f32, flip: (bool, bool), w: f32, h: f32) -> impl Fn(P
     }
 }
 
-/// The shape in a box of `w` × `h`: what goes under its contents and what goes over them.
-pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
+/// The shape in a box of `w` × `h`, turned those degrees: what goes under its contents and what goes over them.
+pub(crate) fn draw(a: &Art, turn: f32, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     let paths = if &*a.geometry.name == "custGeom" {
         geometry::custom(&a.geometry, w, h)
     } else {
@@ -26,7 +26,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
         let name = a.geometry.attr("prst").unwrap_or("rect");
         geometry::preset(name, &adjust, w, h).or_else(|| geometry::preset("rect", &|_| None, w, h)).unwrap_or_default()
     };
-    let place = placed(a.rotation, a.flip, w, h);
+    let place = placed(turn, a.flip, w, h);
     let (mut under, mut over) = (vec![], vec![]);
     for t in paths {
         if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {

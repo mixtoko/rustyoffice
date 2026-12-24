@@ -55,3 +55,101 @@ fn letters_are_found_where_they_are_seen() {
         assert!(!vw(&mut b).over_text(level.0, level.1));
     }
 }
+/// A press and a release there, with what is painted after.
+fn click(b: &mut Bench, at: (f32, f32), times: u32) {
+    b.app.move_to(at.0, at.1);
+    b.app.press(at.0, at.1, Mods::default(), times);
+    b.app.release(at.0, at.1);
+    b.paint();
+}
+fn put_cursor(b: &mut Bench, p: u32, i: u32) {
+    let d = TextPos { p, i };
+    vw(b).cursor_at(d);
+    b.paint();
+}
+fn bytes(b: &mut Bench) -> Vec<u8> {
+    vw(b).with_editor_mut(|e| e.bytes().unwrap()).unwrap()
+}
+/// The degrees of the text of the box and of its frame.
+fn seen(b: &mut Bench) -> (f32, f32) {
+    (inside(b).1.angle, vw(b).pages[0].objects[0].turn)
+}
+
+/// The shape is straight while it is written in, and turned when it is left; nothing of it is a change.
+#[test]
+fn it_is_straight_while_it_is_written_in() {
+    let (mut b, o) = turned("hipopotamo", 30.);
+    let (p, _) = inside(&mut b);
+    let out = vw(&mut b).editor().unwrap().start().p;
+    let (version, saved) = (vw(&mut b).version(), bytes(&mut b));
+    let before = format!("{:?}", vw(&mut b).pages);
+    put_cursor(&mut b, p, 3);
+    assert_eq!(seen(&mut b), (0., 0.));
+    assert_eq!(vw(&mut b).cursor_pos(), Some(TextPos { p, i: 3 }));
+    // The cursor is on the level letters.
+    let t = inside(&mut b).1;
+    assert!(t.x > o.bbox[0] && t.x < o.bbox[0] + 20. && t.y < o.bbox[1] + 20.);
+    let at = (t.x + t.shape.x_of(3) * t.size, t.y);
+    let c = vw(&mut b).cursor_box().unwrap();
+    assert!((c[0] - at.0).abs() < 2. && (c[1] - at.1).abs() < 3., "{c:?} {at:?}");
+    assert!(vw(&mut b).version() == version && bytes(&mut b) == saved);
+    // What is written, with another paragraph, stays straight.
+    b.app.edit_word(|e, s| e.write(s, "x", &[]));
+    b.app.edit_word(|e, s| e.split(s));
+    b.app.edit_word(|e, s| e.write(s, "y", &[]));
+    b.paint();
+    assert_eq!(seen(&mut b), (0., 0.));
+    // Left, it is as it would be read.
+    put_cursor(&mut b, out, 0);
+    assert_eq!(seen(&mut b), (30., 30.));
+    let v = vw(&mut b);
+    assert!(v.pages[0].texts.iter().filter(|t| t.angle == 30.).count() >= 2);
+    let fresh = layout::layout_editable(&v.editor().unwrap().doc, &mut Fonts::default()).0;
+    assert_eq!(format!("{:?}", v.pages), format!("{fresh:?}"));
+    for _ in 0..3 {
+        b.app.edit_word(|e, s| Ok(e.undo(false).unwrap_or(s)));
+    }
+    put_cursor(&mut b, out, 0);
+    assert_eq!(format!("{:?}", vw(&mut b).pages), before);
+    // Chosen, it is turned, to turn it more.
+    put_cursor(&mut b, p, 3);
+    let id = o.id;
+    b.app.choose_object(id);
+    b.paint();
+    assert_eq!(seen(&mut b), (30., 30.));
+}
+/// A double click takes the word under the mouse, though the shape has moved from there.
+#[test]
+fn a_double_click_takes_the_word_that_was_seen() {
+    let (mut b, _) = turned("hipopotamo", 90.);
+    let (p, t) = inside(&mut b);
+    let at = on_screen(&mut b, t.at(t.w / 2.));
+    let v = vw(&mut b);
+    v.press(at.0, at.1, false, 1);
+    b.paint();
+    assert_eq!(seen(&mut b), (0., 0.));
+    let v = vw(&mut b);
+    v.press(at.0, at.1, false, 2);
+    assert_eq!(v.copy().trim(), "hipopotamo");
+    // With the window: outside, the shape is left.
+    let body = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "Body").unwrap().clone();
+    let out = on_screen(&mut b, (body.x + 5., body.y + body.h / 2.));
+    click(&mut b, out, 1);
+    assert_ne!(vw(&mut b).cursor_pos().unwrap().p, p);
+    assert_eq!(seen(&mut b), (90., 90.));
+}
+/// What is found in it stays marked where it is, and what is printed is turned.
+#[test]
+fn found_and_printed() {
+    let (mut b, _) = turned("hipopotamo", 30.);
+    let (p, _) = inside(&mut b);
+    put_cursor(&mut b, p, 0);
+    vw(&mut b).as_printed(&mut Fonts::default());
+    assert_eq!(seen(&mut b), (30., 30.));
+    let turned = format!("{:?}", vw(&mut b).pages);
+    b.paint();
+    assert_eq!(seen(&mut b), (0., 0.));
+    let job = b.app.basic_job(paper::Target::File("a.pdf".into())).unwrap();
+    let paper::Origin::Pages(pages, _) = &job.origin else { panic!() };
+    assert_eq!(format!("{:?}", pages.ready().unwrap()), turned);
+}

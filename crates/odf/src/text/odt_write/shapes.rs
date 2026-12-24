@@ -23,6 +23,10 @@ impl in_text::Host for Host<'_, '_> {
         let mut b = String::new();
         self.w.blocks(blocks, &mut b);
         (self.w.master_page, self.w.brk) = saved;
+        // LibreOffice leaves out a table that ends the text of a shape.
+        if b.ends_with("</table:table>") {
+            b.push_str("<text:p/>");
+        }
         Some(if b.is_empty() { "<text:p/>".into() } else { b })
     }
     fn letter(&mut self, id: u32) -> Option<String> {

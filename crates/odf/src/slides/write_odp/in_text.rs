@@ -90,7 +90,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
             let warp = body.warp.is_some();
             g += if warp { " draw:textarea-horizontal-align=\"center\"" } else { " draw:textarea-horizontal-align=\"justify\"" };
-            g += &body_attrs(&body, false);
+            g += &(body_attrs(&body, false) + &super::margins(&body));
             g += &super::super::look::odf_style(&f.look, false);
             // Without it LibreOffice shrinks the shape to the text.
             if !matches!(body.fitting, Some(Wrap::Shape)) {

@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyWriter: a turned shape is seen straight while the cursor is in its text, and goes back to its turn when it leaves.
+- **ODT: the space between the edge of a shape and its text was lost when a DOCX was saved as ODT**, and there the text touched the edge.
+- **ODT: the tables that LibreOffice writes inside shapes were not read**, and were lost when the file was saved.
 - **RustyCalc: the text of shapes and text boxes is seen with all its look**: each run with its font, size, colour, underline, strike and height, and
   each paragraph with its alignment, spacing, margins and bullets. All of it was drawn as its first letters, on screen and in PDF.
 - **RustyCalc: changing the text, the colour or the size of a shape lost the look of the rest of its text**: fonts, colours of other runs, underline,

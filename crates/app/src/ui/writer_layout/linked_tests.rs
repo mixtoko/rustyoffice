@@ -128,3 +128,28 @@ fn leave_it_and_what_cannot_be() {
     b.paint();
     assert!(vw(&mut b).document().unwrap().linked_boxes);
 }
+
+/// A click on the text of a turned box is found where it is seen, and there the chain is straight.
+#[test]
+fn a_turned_box_is_written_in() {
+    let (mut b, v) = two();
+    link(&mut b, &v);
+    b.app.edit_word(|e, s| e.turn_object(s, v[0].id, 90.));
+    b.app.writer_layout.object = None;
+    b.paint();
+    let t = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "aa").unwrap().clone();
+    assert_eq!(t.angle, 90.);
+    let at = t.at(t.w / 2.);
+    let c = vw(&mut b).to_screen(0, [at.0, at.1, 0., 0.]);
+    assert!(vw(&mut b).on_linked_text(c[0], c[1]));
+    b.app.press(c[0], c[1], Mods::default(), 1);
+    b.app.release(c[0], c[1]);
+    b.paint();
+    let v = vw(&mut b);
+    assert_eq!(v.cursor_pos().map(|c| c.p), Some(t.source.p));
+    assert!(v.pages[0].texts.iter().all(|t| t.is_level()) && v.pages[0].objects.iter().all(|o| o.turn == 0.));
+    let start = v.editor().unwrap().start();
+    v.cursor_at(start);
+    b.paint();
+    assert_eq!(vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "aa").unwrap().angle, 90.);
+}

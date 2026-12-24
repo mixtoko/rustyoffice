@@ -2136,7 +2136,7 @@ impl Editor {
         let before = std::mem::replace(&mut self.change, Change::All);
         let n = self.tree.root.to_node();
         let x = self.parsed_parts();
-        let (show, track_changes) = (self.doc.show_changes, self.doc.track_changes);
+        let (show, track_changes, straight) = (self.doc.show_changes, self.doc.track_changes, self.doc.straight);
         let first_line = self.doc.sections.is_empty();
         #[cfg(debug_assertions)]
         let sections = std::mem::take(&mut self.doc.sections);
@@ -2144,6 +2144,7 @@ impl Editor {
         let told = std::mem::take(&mut self.doc.field_data);
         self.doc = Document::read_with(&mut self.q, &self.part, &n, &mut self.images, &x).map_err(err)?;
         self.doc.field_data = crate::fields::FieldData { custom: self.doc.field_data.custom.clone(), ..told };
+        self.doc.straight = straight;
         if !first_line {
             (self.doc.show_changes, self.doc.track_changes) = (show, track_changes);
         }

@@ -1401,6 +1401,7 @@ impl App {
         let area = self.content;
         // A drawing failure only affects its own tab.
         self.tell_locked();
+        self.straighten();
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
