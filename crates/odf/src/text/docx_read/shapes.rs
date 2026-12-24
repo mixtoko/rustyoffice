@@ -14,6 +14,10 @@ pub(super) fn is_text_box(w: &E) -> bool {
         return false;
     }
     let Some(sp) = w.child("wps:spPr") else { return true };
+    // A shape that nobody has written in is still a shape: only a text box says that it is one.
+    let nothing = |t: &E| t.elems().all(|p| p.n == "w:p" && p.elems().all(|x| x.n == "w:pPr"));
+    let said = w.child("wps:cNvSpPr").and_then(|c| c.attr("txBox")).is_some_and(|v| v != "0" && v != "false");
+    let empty = !said && w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(nothing);
     let plain_fill = sp.elems().all(|x| !matches!(x.n.as_str(), "a:gradFill" | "a:blipFill" | "a:pattFill" | "a:custGeom"));
     let rect = sp.child("a:prstGeom").is_none_or(|g| g.attr("prst") == Some("rect"));
     let turned = sp.child("a:xfrm").is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| v != "0" && v != "false")));
@@ -23,7 +27,7 @@ pub(super) fn is_text_box(w: &E) -> bool {
     let shadow = sp.child("a:effectLst").is_some_and(|e| e.child("a:outerShdw").is_some());
     let tables = || w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(|t| t.child("w:tbl").is_some());
     let linked = w.child("wps:linkedTxbx").is_some() || w.child("wps:txbx").is_some_and(|t| t.attr("id").is_some());
-    rect && !turned && (linked || (plain_fill && !dashed && !theme && !vertical && !shadow) || tables())
+    rect && !turned && (linked || (plain_fill && !dashed && !theme && !vertical && !shadow && !empty) || tables())
 }
 
 /// The shape with the names of a slide; the text of each one is left apart, numbered.
