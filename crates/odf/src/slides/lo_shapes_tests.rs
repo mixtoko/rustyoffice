@@ -469,6 +469,42 @@ fn where_libreoffice_puts_a_text_is_kept() {
     }
 }
 
+/// LibreOffice puts a line wider than its shape on the side the shape itself says, not its paragraphs.
+#[test]
+fn a_text_wider_than_its_shape_stays_on_its_side() {
+    let shapes = [
+        r#"rect draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#,
+        r#"ellipse draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#,
+        r#"polygon draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" draw:points="0,0 400,0 400,200 0,200""#,
+        r#"custom-shape draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#,
+    ];
+    for shape in shapes {
+        let tag = shape.split(' ').next().unwrap();
+        // What the shape and its paragraphs say, and what is saved: the side of the shape, and that of its own style.
+        for (wrap, side, align, sides, own) in [
+            ("no-wrap", "justify", "center", ["justify", ""], "center"),
+            ("no-wrap", "justify", "end", ["justify", ""], "right"),
+            ("no-wrap", "justify", "start", ["justify", ""], ""),
+            ("no-wrap", "center", "center", ["center", "center"], ""),
+            ("no-wrap", "center", "end", ["center", "center"], ""),
+            ("no-wrap", "right", "center", ["right", "right"], ""),
+        ] {
+            let styles = format!(
+                r##"<style:style style:name="k" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#eeeeee" draw:textarea-horizontal-align="{side}" draw:textarea-vertical-align="middle" fo:wrap-option="{wrap}"/></style:style><style:style style:name="q" style:family="paragraph"><style:paragraph-properties fo:text-align="{align}"/></style:style>"##
+            );
+            let body = format!(r#"<draw:{shape}><text:p text:style-name="q">One two three four</text:p><text:p text:style-name="q">Ab</text:p>{}</draw:{tag}>"#, if tag == "custom-shape" { "<draw:enhanced-geometry draw:type=\"rectangle\"/>" } else { "" });
+            let saved = super::from_pptx(&super::to_pptx(&super::fidelity_tests::with_picture(&styles, &body)).unwrap().bytes).unwrap().bytes;
+            let content = part(&saved, "content.xml");
+            let name = content.split_once(&format!("<draw:{tag}")).and_then(|c| c.1.split_once("draw:style-name=\"")).and_then(|c| c.1.split_once('"')).unwrap_or_else(|| panic!("{tag}: {content}")).0;
+            let style = content.split_once(&format!("<style:style style:name=\"{name}\"")).unwrap().1.split_once("</style:style>").unwrap().0;
+            let value = |n: &str| style.split_once(&format!("{n}=\"")).map_or("", |v| v.1.split_once('"').unwrap().0);
+            // Nothing said is as "justify".
+            assert!(sides.contains(&value("draw:textarea-horizontal-align")), "{tag} {side} {align}: {style}");
+            assert_eq!(value("fo:text-align"), own, "{tag} {side} {align}: {style}");
+        }
+    }
+}
+
 /// The default style of LibreOffice says that nothing wraps, and its text boxes do. With a background, that they
 /// had or that is given here, they are written as shapes, whose text would be in one line.
 #[test]
