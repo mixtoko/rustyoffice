@@ -1914,7 +1914,12 @@ fn unwrapped(t: &mut Body, across: Option<&str>) {
     if t.fitting == Some(Wrap::Shape) {
         t.fitting = Some(Wrap::Nothing);
     }
-    t.centered = !matches!(across, Some("left" | "right"));
+    // With no side of its own ("justify"), each paragraph goes where it says in the box.
+    t.centered = match across {
+        Some("left" | "right") => false,
+        Some("center") => true,
+        _ => t.paragraphs.iter().all(|p| p.align == Some(Align::Center)),
+    };
     // Of a single line, its side is that of its paragraph.
     if let (Some(side @ ("left" | "right")), [p]) = (across, &mut t.paragraphs[..]) {
         p.align = Some(if side == "left" { Align::Left } else { Align::Right });

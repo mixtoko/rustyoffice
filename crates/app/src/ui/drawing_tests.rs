@@ -422,10 +422,10 @@ fn recovery_copy_comes_back_as_drawing() {
 /// The box of an elbow that leaves its shapes up or down is turned; its label is not.
 #[test]
 fn the_label_of_a_vertical_connector_is_level() {
-    let connector = |more: &str| format!(r#"<draw:connector draw:type="standard" draw:start-shape="a" draw:start-glue-point="2" draw:end-shape="b" draw:end-glue-point="0" svg:x1="6cm" svg:y1="4cm" svg:x2="6cm" svg:y2="12cm"{more}><text:p>No way</text:p></draw:connector>"#);
+    let connector = |more: &str| format!(r#"<draw:connector draw:style-name="k" draw:type="standard" draw:start-shape="a" draw:start-glue-point="2" draw:end-shape="b" draw:end-glue-point="0" svg:x1="6cm" svg:y1="4cm" svg:x2="6cm" svg:y2="12cm"{more}><text:p>No way</text:p></draw:connector>"#);
     let rect = |id: &str, y: u32| format!(r#"<draw:rect draw:id="{id}" svg:x="4cm" svg:y="{y}cm" svg:width="4cm" svg:height="2cm"/>"#);
     let page = format!("{}{}{}", rect("a", 2), rect("b", 12), connector(""));
-    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics"><office:automatic-styles><style:page-layout style:name="PM"><style:page-layout-properties fo:page-width="20cm" fo:page-height="20cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM"/></office:master-styles><office:body><office:drawing><draw:page draw:name="P" draw:master-page-name="M">{page}</draw:page></office:drawing></office:body></office:document>"#);
+    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics"><office:automatic-styles><style:style style:name="k" style:family="graphic"><style:graphic-properties draw:textarea-horizontal-align="center"/></style:style><style:page-layout style:name="PM"><style:page-layout-properties fo:page-width="20cm" fo:page-height="20cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM"/></office:master-styles><office:body><office:drawing><draw:page draw:name="P" draw:master-page-name="M">{page}</draw:page></office:drawing></office:body></office:document>"#);
     let d = testdir::TempDir::new("connector-label");
     std::fs::create_dir_all(&d).unwrap();
     let path = d.join("label.fodg");
@@ -442,7 +442,7 @@ fn the_label_of_a_vertical_connector_is_level() {
     let q = vd(&mut b).editor.as_mut().unwrap().draw_shape(0, f.id, &mut fonts).unwrap().0;
     // In one line: LibreOffice does not wrap it, however narrow the connector is.
     assert!(level(&q) == 1 && !q.iter().any(|c| matches!(c, Command::Text { rotation, .. } if *rotation != 0.)));
-    // Centred on the line, at its beginning, as LibreOffice has the label of a connector.
+    // Centred on the line, at its beginning, as LibreOffice has it with that style, which its own connectors have.
     let h = f.text.as_ref().unwrap().checkpoints.clone();
     let (line, top) = (6. * 72. / 2.54, 4. * 72. / 2.54);
     let end = h.last().unwrap();

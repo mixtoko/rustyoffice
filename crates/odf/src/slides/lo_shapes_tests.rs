@@ -66,6 +66,27 @@ fn old_shapes_never_wrap_their_text() {
     }
 }
 
+/// Its block of text has a side of its own or, when it has none, each paragraph has it in the box.
+#[test]
+fn text_of_an_old_shape_is_where_its_paragraphs_say() {
+    let auto = |across: &str| {
+        let pars: String = ["start", "center", "end"].iter().map(|a| format!(r#"<style:style style:name="{a}" style:family="paragraph"><style:paragraph-properties fo:text-align="{a}"/></style:style>"#)).collect();
+        format!(r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000" {across}/></style:style>{pars}"##)
+    };
+    // What the paragraphs are, whether the block is centred, and what is written back.
+    let cases: [(&[&str], bool, &str); 5] = [(&["start"], false, "left"), (&["center"], true, "center"), (&["end"], false, "right"), (&["center", "center"], true, "center"), (&["start", "center", "end"], false, "justify")];
+    for across in ["", r#"draw:textarea-horizontal-align="justify""#] {
+        for (pars, centred, wanted) in &cases {
+            let text: String = pars.iter().map(|a| format!(r#"<text:p text:style-name="{a}">Uno</text:p>"#)).collect();
+            let page = format!(r#"<draw:rect draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm">{text}</draw:rect>"#);
+            let (pptx, back) = round_trip(&odg("", "", &auto(across), &page));
+            let (slide, back) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
+            assert!(slide.contains("wrap=\"none\"") && slide.contains("anchorCtr=\"1\"") == *centred, "{across} {pars:?}: {slide}");
+            assert!(back.contains(&format!("draw:textarea-horizontal-align=\"{wanted}\"")), "{across} {pars:?}: {back}");
+        }
+    }
+}
+
 #[test]
 fn old_shapes_keep_their_corners_and_their_angles() {
     let (_, back) = plain("", r#"<draw:rect draw:name="F" draw:style-name="g" draw:corner-radius="0.5cm" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#);
