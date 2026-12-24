@@ -7,7 +7,8 @@ use ooxml::light_sort::LightSort as _;
 use render::Command;
 use std::collections::HashMap;
 
-/// Pairs of a word and a drawing looked at on a page. With more, every line goes.
+/// Pairs of a word and a drawing looked at on a page. With more, everything that is no higher than
+/// what is behind a word goes, but for the background of the page.
 const MAX_LOOKED: usize = 20_000_000;
 
 /// A text without any of its letters left, as its line sees it.
@@ -29,7 +30,7 @@ struct Turned {
 }
 
 /// Takes out what dresses the words that are whole in the areas.
-pub(super) fn take_off(commands: &mut Vec<Command>, areas: &[Area], ink: &mut Ink) {
+pub(super) fn take_off(commands: &mut Vec<Command>, areas: &[Area], page: Area, ink: &mut Ink) {
     let mut all: HashMap<u32, Turned> = HashMap::new();
     for c in commands.iter() {
         let Command::Text { x, y, size, shape, rotation, .. } = c else { continue };
@@ -66,12 +67,18 @@ pub(super) fn take_off(commands: &mut Vec<Command>, areas: &[Area], ink: &mut In
     let mut left = Some(MAX_LOOKED);
     commands.retain(|c| {
         let dress = matches!(c, Command::Line { .. } | Command::Rect { .. } | Command::Overlay { .. } | Command::Polygon { .. } | Command::Figure(_));
-        !dress || !sane(c) || !all.iter().any(|(r, t)| t.has(c, f32::from_bits(*r), &mut left))
+        !dress || !sane(c) || !all.iter().any(|(r, t)| t.has(c, f32::from_bits(*r), page, &mut left))
     });
 }
+/// How far from the end of a word what dresses it may end. The border of a cell is further, even if
+/// the word takes up all of it: there is some padding.
+fn close(size: f32) -> f32 {
+    (0.06 * size).min(0.5)
+}
 impl Turned {
-    fn has(&self, c: &Command, rotation: f32, left: &mut Option<usize>) -> bool {
-        let b = extent(c, super::drawn_in(c).as_ref(), rotation, turn(rotation));
+    fn has(&self, c: &Command, rotation: f32, page: Area, left: &mut Option<usize>) -> bool {
+        let own = super::drawn_in(c);
+        let b = extent(c, own.as_ref(), rotation, turn(rotation));
         let (high, middle) = (b[3] - b[1], (b[1] + b[3]) / 2.);
         if high > 1.8 * self.biggest || b[2] < b[0] {
             return false;
@@ -81,15 +88,20 @@ impl Turned {
             let to = v.partition_point(|w| w.height <= middle + 2.6 * self.biggest).max(from);
             *left = left.and_then(|n| n.checked_sub(to - from + 1));
             if left.is_none() {
-                return matches!(c, Command::Line { .. });
+                // Nobody knows whether it is of a word.
+                return !own.is_some_and(|b| super::inside(page, &[b]));
             }
             v[from..to].iter().any(is)
         };
-        let half = if let Command::Line { thickness, .. } = c { thickness.max(0.25) / 2. } else { 0. };
+        // At an angle, the box is that of its ends.
+        let half = match c {
+            Command::Line { thickness, .. } if rotation % 90. == 0. => thickness.max(0.25) / 2.,
+            _ => 0.,
+        };
         let (from, to) = (b[0] + half, b[2] - half);
         // The very ends of a word, although it is raised over its line or lowered from it.
         let same = |w: &Gone| {
-            let near = 0.06 * w.size;
+            let near = close(w.size);
             let at = (middle - w.height) / w.size;
             high < 0.35 * w.size && (from - w.from).abs() < near && (to - w.to).abs() < near && at > -1.7 && at < 2.6
         };
@@ -103,8 +115,8 @@ impl Turned {
             // A space may go with it, on the side where the text goes on.
             let space = 0.6 * w.size;
             let (before, after) = (w.from - from, to - w.to);
-            let inside = before.min(after) < 0.12 * w.size && before.max(after) < space;
-            let back = behind && !thin && high < 1.8 * w.size && top > -1.6 && bottom < 0.9 && bottom > 0. && (before > -0.12 * w.size && after > -0.12 * w.size);
+            let inside = before.min(after) < close(w.size) && before.max(after) < space;
+            let back = behind && !thin && high < 1.8 * w.size && top > -1.6 && bottom < 0.9 && bottom > 0. && before > -0.12 * w.size && after > -0.12 * w.size;
             inside && (thin || back)
         })
     }

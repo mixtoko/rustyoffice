@@ -82,6 +82,8 @@ fn text_of_an_old_shape_is_where_its_paragraphs_say() {
             let (pptx, back) = round_trip(&odg("", "", &auto(across), &page));
             let (slide, back) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
             assert!(slide.contains("wrap=\"none\"") && slide.contains("anchorCtr=\"1\"") == *centred, "{across} {pars:?}: {slide}");
+            // What it said is said again; otherwise, what is the same.
+            let wanted = if across.is_empty() { wanted } else { "justify" };
             assert!(back.contains(&format!("draw:textarea-horizontal-align=\"{wanted}\"")), "{across} {pars:?}: {back}");
         }
     }
@@ -430,4 +432,45 @@ fn the_paths_of_a_presentation_are_still_paths() {
         assert!(content.contains(t), "{t}: {content}");
     }
     assert!(!content.contains("<draw:custom-shape"), "{content}");
+}
+
+/// What is not used here of where a text goes is said again, unless the text or the shape changed.
+#[test]
+fn where_libreoffice_puts_a_text_is_kept() {
+    let kept = ["draw:fit-to-size=\"true\"", "style:shrink-to-fit=\"false\"", "draw:textarea-horizontal-align=\"right\"", "text:animation=\"scroll\"", "text:animation-steps=\"0.1cm\"", "fo:min-height=\"1.5cm\""];
+    let style = format!(r#"<style:style style:name="k" style:family="graphic"><style:graphic-properties fo:wrap-option="wrap" {}/></style:style>"#, kept.join(" "));
+    let shape = |k: &str| format!(r#"<draw:custom-shape draw:style-name="k" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm">{k}<draw:enhanced-geometry draw:type="diamond"/></draw:custom-shape>"#);
+    for text in ["<text:p>Ab</text:p>", ""] {
+        let mid = super::to_pptx(&super::fidelity_tests::with_picture(&style, &shape(text))).unwrap().bytes;
+        let back = |b: &[u8]| part(&super::from_pptx(b).unwrap().bytes, "content.xml");
+        let content = back(&mid);
+        // It is as if it was not said, where there is no text to shrink.
+        for k in kept.into_iter().filter(|k| !text.is_empty() || !k.contains("shrink")) {
+            assert_eq!(content.matches(k).count(), 1, "{text:?} {k}: {content}");
+        }
+        let change = |from: &str, to: &str| {
+            let mut q = ooxml::Package::from_bytes(mid.clone()).unwrap();
+            let n = "ppt/slides/slide1.xml";
+            let x = String::from_utf8(q.part(n).unwrap()).unwrap();
+            assert!(x.contains(from), "{x}");
+            q.set(n, x.replacen(from, to, 1).into_bytes());
+            back(&q.write().unwrap())
+        };
+        // Smaller: it may be so now.
+        let small = change("cy=\"720000\"", "cy=\"360000\"");
+        assert!(small.contains(kept[0]) && !small.contains("fo:min-height"), "{small}");
+        if !text.is_empty() {
+            let center = change("<a:bodyPr", "<a:bodyPr anchorCtr=\"1\"");
+            assert!(!kept.iter().any(|k| center.contains(k)), "{center}");
+        }
+    }
+}
+
+/// The oldest shapes do nothing of what they say of wrapping their text or growing with it.
+#[test]
+fn what_an_old_shape_cannot_do_is_not_kept() {
+    let look = r#"fo:wrap-option="wrap" draw:auto-grow-height="true" draw:textarea-horizontal-align="right""#;
+    let (slide, back) = plain(look, r#"<draw:rect draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm"><text:p>Ab</text:p><text:p>Cd</text:p></draw:rect>"#);
+    assert!(slide.contains(";draw:textarea-horizontal-align=right\"") && !slide.contains("auto-grow"), "{slide}");
+    assert!(back.contains("draw:textarea-horizontal-align=\"right\""), "{back}");
 }

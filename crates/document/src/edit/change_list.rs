@@ -126,6 +126,10 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
         now.whole = None;
     }
 }
+/// The paragraphs of some elements with changes, and what of a table each is in, in one pass.
+pub(super) fn each_changed<'a>(e: &'a Elem, f: &mut dyn FnMut(&'a Elem, Around)) {
+    collect(e, &mut Inside::default(), &mut vec![], &mut |c, _| f(c.e, c.around));
+}
 fn short(s: &str) -> String {
     let mut o = String::new();
     for c in s.chars().map(|c| if c.is_control() { ' ' } else { c }).skip_while(|c| c.is_whitespace()).take(MAX_TEXT) {

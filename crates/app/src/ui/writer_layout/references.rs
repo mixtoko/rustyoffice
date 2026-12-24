@@ -54,6 +54,10 @@ fn source_line(s: &Source) -> String {
     let who = ooxml::bibliography::authors_text(s);
     [who.as_str(), &s.year, &s.title].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(", ")
 }
+/// Whether an index may list no heading at all: it has other things to list.
+fn others(o: &TocOptions) -> bool {
+    o.levels == 0 || o.marks.is_some() || !o.styles.is_empty()
+}
 /// A short name nobody has: the surname and the year.
 fn new_tag(s: &Source, v: &[Source]) -> String {
     let who = s.authors.first().map_or(s.corporate.as_str(), |a| &a.0);
@@ -196,9 +200,11 @@ impl App {
         let Some(e) = self.vw_layout().and_then(|v| v.editor()) else { return };
         let o = e.toc_options().unwrap_or_else(|| TocOptions { title: crate::lang::tr("Índice").into(), ..Default::default() });
         let leader = LEADERS.iter().position(|l| l.1 == o.leader).unwrap_or(0);
+        let none = others(&o).then(|| crate::lang::tr("Ninguno").to_string());
+        let levels = none.into_iter().chain((1..=9).map(|n| n.to_string())).collect();
         let fields = vec![
             ("Título", Value::Text(TextField::new(&o.title))),
-            ("Niveles de título", Value::Choose(o.levels.clamp(1, 9) as usize - 1, (1..=9).map(|n| n.to_string()).collect())),
+            ("Niveles de título", Value::Choose(o.levels.min(9) as usize - usize::from(!others(&o)), levels)),
             ("Números de página", Value::Check(o.pages)),
             ("Relleno hasta el número", Value::Choose(leader, LEADERS.iter().map(|l| l.0.to_string()).collect())),
             ("Con enlace a cada título", Value::Check(o.links)),
@@ -208,7 +214,7 @@ impl App {
     }
     pub(super) fn accept_contents(&mut self, d: &Dialog) -> Result<(), String> {
         let Target::Contents(before) = &d.para else { return Ok(()) };
-        let o = TocOptions { title: d.text(0).trim().into(), levels: d.selected(1) as u8 + 1, pages: d.is_checked(2), leader: LEADERS[d.selected(3).min(3)].1, links: d.is_checked(4), styles: before.styles.clone(), marks: before.marks.clone() };
+        let o = TocOptions { title: d.text(0).trim().into(), levels: d.selected(1) as u8 + u8::from(!others(before)), pages: d.is_checked(2), leader: LEADERS[d.selected(3).min(3)].1, links: d.is_checked(4), styles: before.styles.clone(), marks: before.marks.clone() };
         self.edit_with_pages(|e, s, page| Ok((e.put_toc(s, &o, page)?, ())));
         Ok(())
     }
