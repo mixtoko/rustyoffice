@@ -442,3 +442,15 @@ fn links_keep_their_tip_and_their_window() {
     }
     assert_eq!((o.matches("office:title").count(), o.matches("target-frame").count()), (2, 1));
 }
+
+#[test]
+fn a_list_style_keeps_its_name() {
+    let list = r#"<text:list-style style:name="Numbering_20_123" style:display-name="Numbering 123"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/></text:list-style>"#;
+    let mut b = odt(list, "", r#"<text:list text:style-name="Numbering_20_123"><text:list-item><text:p>one</text:p></text:list-item></text:list>"#, "");
+    for _ in 0..2 {
+        b = from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes;
+        let (styles, content) = (part(&b, "styles.xml"), part(&b, "content.xml"));
+        assert!(styles.contains(r#"<text:list-style style:name="Numbering_20_123" style:display-name="Numbering 123">"#), "{styles}");
+        assert!(content.contains("\"Numbering_20_123\""), "{content}");
+    }
+}
