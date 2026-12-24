@@ -356,8 +356,11 @@ fn the_keyboard_gets_to_the_second_button() {
     let (_d, p, mut b) = opened("pdf-form-tecla");
     ask(&mut b);
     b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
-    b.app.key(Key::Tab, Mods { shift: true, ..Default::default() }, None);
-    b.paint();
+    // Back from the first field: Cancel is between them.
+    for _ in 0..2 {
+        b.app.key(Key::Tab, Mods { shift: true, ..Default::default() }, None);
+        b.paint();
+    }
     assert_eq!(b.app.dialog.as_ref().unwrap().focus, HERE);
     b.app.key(Key::Char(' '), Mods::default(), Some(" "));
     assert!(b.app.dialog.is_none());

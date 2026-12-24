@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Every dialog can be used with the keyboard alone.** Tab reaches the buttons too, Accept and Cancel among them, and goes through pivot tables,
+  subtotals, filters, printing, preferences, templates, equations, special characters and the lists of colours, where it is seen what has the keyboard.
+- After closing Find a Command with Esc, the arrows work in the lists of the next dialog.
+- RustyCalc: Text to Columns asks before it writes over something, and only then.
+- What a field says is not marked as misspelt, as the names of a mail merge, captions, references and tables of contents, nor the hints of the fields to
+  fill in; nor the fields of a slide.
 - **RustyDraw and RustyImpress: text that LibreOffice puts along the outline of a shape is drawn there** and kept when saving; it was drawn as
   the usual text of the shape, and saving forgot where it went. Its arches and circles of Fontwork are also as big as there, and letters of the
   same height are drawn so.

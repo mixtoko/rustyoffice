@@ -347,3 +347,41 @@ fn header_picture() {
     b.key(Key::Char('z'), true);
     assert_eq!(sheet(&mut b).print.logos.list.len(), 1);
 }
+/// It asks before it writes over something, and only then.
+#[test]
+fn text_to_columns_asks_only_if_something_is_lost() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    for (a, t) in [("A1", "Ana;Ruiz"), ("A2", "Eva;Gil"), ("C1", "far")] {
+        b.a(a);
+        b.type_chars(t);
+        b.key(Key::Enter, false);
+    }
+    let split = |b: &mut Bench| {
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1:A2").unwrap());
+        b.action(Action::Dialog(dialog::Act::Open(dialog::Open::Columns)));
+        b.key(Key::Enter, false);
+    };
+    let shown = |b: &Bench, f, c| {
+        let Some(View::Sheet(v)) = b.app.view() else { panic!("no sheet") };
+        v.workbook.visible(&v.workbook.sheets[0], f, c)
+    };
+    split(&mut b);
+    assert!(b.app.prompt.is_none() && b.app.dialog.is_none());
+    assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1), shown(&b, 0, 2)), ("Ana".into(), "Gil".into(), "far".into()));
+    b.app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, None);
+    b.a("B2");
+    b.type_chars("kept");
+    b.key(Key::Enter, false);
+    split(&mut b);
+    assert!(b.app.prompt.is_some() && b.app.dialog.is_some());
+    b.key(Key::Esc, false);
+    // The dialog is still there, to choose something else.
+    assert!(b.app.prompt.is_none() && b.app.dialog.is_some());
+    assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("Ana;Ruiz".into(), "kept".into()));
+    b.key(Key::Enter, false);
+    b.key(Key::Enter, false);
+    assert!(b.app.prompt.is_none() && b.app.dialog.is_none());
+    assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("Ana".into(), "Gil".into()));
+}

@@ -370,7 +370,8 @@ Incremento  	Schrittweite
 Juntar los separadores seguidos	Feldtrennzeichen zusammenfassen
 La primera fila es el encabezado	Bereich enthält Spaltenbeschriftungen
 Lineal	Linear
-Lo de la derecha de la columna se sobrescribe.	Was rechts von der Spalte steht, wird überschrieben.
+¿Sobrescribir lo que hay a la derecha?	Überschreiben, was rechts steht?
+Al separar el texto se pierde lo que ya está escrito en esas columnas.	Beim Aufteilen des Textes geht verloren, was in diesen Spalten schon steht.
 Luego por      	Dann nach       
 Límite          	Endwert   
 Mes	Monat

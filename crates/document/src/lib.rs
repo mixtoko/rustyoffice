@@ -146,6 +146,8 @@ pub struct PropC {
     pub lang: u16,
     /// Seen on screen and not on paper, where it leaves its gap: the text of a placeholder.
     pub screen_only: bool,
+    /// What a field says, or a hint: nobody wrote it here, and it is not spell checked.
+    pub computed: bool,
     /// `w:rtl`: the run is right to left, and it takes the complex-script formatting.
     pub rtl: bool,
     /// Formatting of complex scripts (Arabic, Hebrew...): `w:rFonts w:cs`, `w:szCs`, `w:bCs`
@@ -228,6 +230,7 @@ impl Default for PropC {
             change: None,
             lang: lang::UNSPECIFIED,
             screen_only: false,
+            computed: false,
             rtl: false,
             cs_font: None,
             cs_size: None,

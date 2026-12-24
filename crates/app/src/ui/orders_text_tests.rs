@@ -78,7 +78,7 @@ impl Walk {
         (self.px.clone(), self.app.content)
     }
     /// Every order of the menus, those of the menus inside others too.
-    fn orders(&mut self) -> Vec<(String, Action)> {
+    pub(super) fn orders(&mut self) -> Vec<(String, Action)> {
         let k = self.app.menus_kind();
         let mut v: Vec<(String, Action)> = vec![];
         let mut queue: Vec<(String, Action, usize)> = menus::named_orders(k).into_iter().map(|(n, m, a)| (format!("{m} > {n}"), a, 0)).collect();
@@ -277,7 +277,7 @@ fn orders_undone_redone_and_saved() {
     }
 }
 
-const STARTS: [Start; 10] = [
+pub(super) const STARTS: [Start; 10] = [
     ("writer", writer),
     ("writer selected", writer_selected),
     ("writer table", in_table),

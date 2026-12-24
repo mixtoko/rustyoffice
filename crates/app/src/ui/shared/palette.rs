@@ -193,9 +193,7 @@ impl App {
     }
     /// Up and Down move in the list while typing.
     pub(super) fn palette_list_key(&mut self, k: Key) -> bool {
-        if self.dialog.is_none() {
-            self.shared.palette = None;
-        }
+        self.forget_palette();
         let Some(p) = &self.shared.palette else { return false };
         match k {
             Key::Up => p.step(-1),
@@ -206,8 +204,15 @@ impl App {
         }
         true
     }
+    /// Its dialog had the other reference: once closed, the keys are for whichever is open now.
+    fn forget_palette(&mut self) {
+        if self.shared.palette.as_ref().is_some_and(|p| Rc::strong_count(p) < 2) {
+            self.shared.palette = None;
+        }
+    }
     pub(super) fn palette_wheel(&mut self, dy: f64) -> bool {
-        let Some(p) = self.shared.palette.as_ref().filter(|_| self.dialog.is_some()) else { return false };
+        self.forget_palette();
+        let Some(p) = &self.shared.palette else { return false };
         p.step(dy.signum() as i64 * 3);
         true
     }
