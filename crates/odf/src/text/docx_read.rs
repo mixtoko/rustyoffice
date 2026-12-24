@@ -663,6 +663,10 @@ impl L<'_, '_> {
         }
         p.rtl = s.child("w:bidi").is_some_and(active);
         p.layout = super::page_layout::Layout::from_word(s);
+        if s.attr("ro:first").is_some() {
+            p.first = super::page_layout::First::from_word(s).map(std::sync::Arc::new);
+            p.layout = p.layout.filter(|_| p.first.is_some());
+        }
         // Until the one of the document is known.
         p.background = s.attr("ro:fill").filter(|f| f.len() < 20).map(String::from);
         p.style_name = s.attr("ro:page").and_then(super::model::page_style_name);

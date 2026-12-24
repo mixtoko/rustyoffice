@@ -1484,6 +1484,9 @@ impl DocxWriter<'_> {
         if let Some(l) = &p.layout {
             o.push_str(&l.word(self.d, p));
             o.push_str(&super::page_layout::borrowed(p, self.even_pages));
+            if let Some(f) = &p.first {
+                o.push_str(&f.word());
+            }
         }
         // Word has one colour for all the pages.
         if let Some(all) = page_color(self.d).filter(|c| p.background.as_ref() != Some(c)) {
