@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
+  they can also be chosen for a new rule.
+- RustyCalc: the headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.
+- RustyWriter: the sections of an ODT keep their background, their margins, the numbering of their own notes, the filling of their columns and
+  the condition that hides them.
 - **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
 - **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
 - **ODG and ODP: the line of a picture goes around it** instead of covering its edges.

@@ -41,7 +41,8 @@ enum Class {
     ColorScale(Vec<(Threshold, Color)>),
     Bar(Box<Bar>),
     /// Set (in `rules::ICONS`), thresholds with whether equal values count, reversed and without the value.
-    Icons { icon_set: u8, thresholds: Vec<(Threshold, bool)>, reverse: bool, only: bool },
+    /// `own`: those chosen one by one, where there are; without one, no icon.
+    Icons { icon_set: u8, thresholds: Vec<(Threshold, bool)>, reverse: bool, only: bool, own: Vec<Option<(u8, u8)>> },
 }
 /// A data bar. Those of Excel 2010 and of ODF have an axis, with the negatives to its left.
 #[derive(Clone, Debug)]
@@ -224,12 +225,27 @@ impl Bar {
 
 /// Reads a `conditionalFormatting` block; whatever is not understood goes to `warnings`.
 pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec<String>, order: &mut u32) -> Vec<CfRule> {
-    let ranges = Range::list(n.attr("sqref").unwrap_or(""));
+    some(n, n.attr("sqref").unwrap_or(""), &|_| true, color, warnings, order)
+}
+/// The rules that are only in the extension of a sheet: the icons that Excel 2007 did not have. They
+/// are numbered after the others, as `Editor::conditional` does.
+pub fn outside(ext: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec<String>, order: &mut u32) -> Vec<CfRule> {
+    let mut v = vec![];
+    ext.walk(&mut |x| {
+        if let (true, Some(s)) = (x.is("conditionalFormatting"), x.child("sqref")) {
+            v.extend(some(x, &s.text, &|r| r.attr("type") == Some("iconSet"), color, warnings, order));
+        }
+    });
+    v
+}
+fn some(n: &Node, sqref: &str, which: &dyn Fn(&Node) -> bool, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec<String>, order: &mut u32) -> Vec<CfRule> {
+    let ranges = Range::list(sqref);
     let mut v = vec![];
     if ranges.is_empty() {
+        *order += n.all_items("cfRule").filter(|r| which(r)).count() as u32;
         return v;
     }
-    for r in n.all_items("cfRule") {
+    for r in n.all_items("cfRule").filter(|r| which(r)) {
         *order += 1;
         let own: Vec<String> = r.all_items("formula").map(|f| crate::arrays::known_names(f.text.trim().into())).collect();
         let formulas: Vec<&str> = own.iter().map(|f| f.as_str()).collect();
@@ -285,7 +301,11 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
                     return None;
                 }
                 let no = |k: &str| e.attr(k).is_some_and(|x| x == "0" || x == "false");
-                Class::Icons { icon_set, thresholds, reverse: !no("reverse") && e.attr("reverse").is_some(), only: no("showValue") }
+                let own = crate::rules::own_icons(e).into_iter().map(|(s, i)| {
+                    let k = crate::rules::ICONS.iter().position(|x| x.0 == s)?;
+                    (i < crate::rules::ICONS[k].1).then_some((k as u8, i))
+                });
+                Class::Icons { icon_set, thresholds, reverse: !no("reverse") && e.attr("reverse").is_some(), only: no("showValue"), own: own.collect() }
             }
             _ => return None,
             })
@@ -500,7 +520,7 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                 }
                 continue;
             }
-            Class::Icons { icon_set, thresholds, reverse, only } => {
+            Class::Icons { icon_set, thresholds, reverse, only, own } => {
                 if let Some(y) = num {
                     let s = r.summary(l, h);
                     // The first threshold does not count: the icon is that of the last one passed.
@@ -512,7 +532,8 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                     let n = thresholds.len() as u8;
                     let e = out.get_or_insert_with(Default::default);
                     if e.icon.is_none() {
-                        e.icon = Some((*icon_set, if *reverse { n - 1 - k } else { k }));
+                        let i = if *reverse { n - 1 - k } else { k };
+                        e.icon = own.get(i as usize).copied().unwrap_or(Some((*icon_set, i)));
                         e.no_value |= *only;
                     }
                 }
