@@ -289,8 +289,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 }
             }
         }
-        // The transition can also come in the page's animation.
-        if let Some(f) = pg.all_items("anim:par").flat_map(|a| a.elems()).find_map(|a| a.find("anim:transitionFilter")) {
+        // The transition can also come in the page's animation: next to the sequence of the effects,
+        // which have wipes of their own.
+        if let Some(f) = pg.all_items("anim:par").flat_map(|a| a.all_items("anim:par")).find_map(|a| a.child("anim:transitionFilter")) {
             let t = transition_from_smil(f.attr("smil:type"), f.attr("smil:subtype"), f.attr("smil:direction"), f.attr("smil:fadeColor"));
             if let Some(mut t) = t {
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));

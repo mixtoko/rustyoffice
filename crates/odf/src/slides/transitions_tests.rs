@@ -97,3 +97,19 @@ fn the_ones_of_later_powerpoints_are_those_of_libreoffice() {
         assert!(content.contains(smil) && content.contains("smil:dur=\"1.4s\""), "{pptx}: {content}");
     }
 }
+
+/// A shape that fades in has a wipe as those of the slides.
+#[test]
+fn the_effect_of_a_shape_is_not_the_transition_of_its_slide() {
+    let mut e = Editor::blank();
+    let x = e.insert_shape(0, 0, [100., 100., 80., 40.]).unwrap();
+    e.set_effect(0, &[x], Some((presentation::animation::Effect::Fade, false))).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    assert!(part(&odp, "content.xml").contains("<anim:transitionFilter"));
+    let mut back = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
+    assert_eq!(back.transition(0).kind, Kind::Nothing);
+    // With one of its own too.
+    e.set_transition(0, Transition { kind: Kind::Push, dir: Direction::Up, ms: 500 }).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    assert_eq!(Editor::new(to_pptx(&odp).unwrap().bytes).unwrap().transition(0).kind, Kind::Push);
+}
