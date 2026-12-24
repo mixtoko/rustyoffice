@@ -129,6 +129,20 @@ fn each_page_keeps_its_color_and_its_layout() {
         assert_eq!(s.matches(a).count(), 1, "{a} {s}");
     }
 }
+/// A broken file can have names that no attribute has: they are not written.
+#[test]
+fn pages_do_not_keep_broken_attributes() {
+    let mut q = ooxml::Package::from_bytes(two_pages()).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    let bad = s.replacen("style:rel-width=\"60%\"", "style:-idth=\"1\" style:a:b=\"2\" style:rel-width=\"60%\"", 1).replacen("style:layout-grid-mode=", "draw:fill=\"solid\" draw:fill-:olor=\"3\" style:layout-grid-mode=", 1);
+    assert!(s.len() + 60 < bad.len());
+    q.set("styles.xml", bad.into_bytes());
+    let docx = to_docx(&q.write().unwrap()).unwrap().bytes;
+    let b = from_docx(&docx).unwrap().bytes;
+    well_formed(&b);
+    let s = part(&b, "styles.xml");
+    assert!(s.contains("style:rel-width=\"60%\"") && !s.contains("style:-idth") && !s.contains("style:a:b") && !s.contains("fill-:olor"), "{s}");
+}
 #[test]
 fn a_page_that_is_changed_is_as_it_is_now() {
     let mut e = Editor::new(to_docx(&two_pages()).unwrap().bytes).unwrap();
