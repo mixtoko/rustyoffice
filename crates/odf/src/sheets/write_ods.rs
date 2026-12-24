@@ -2139,7 +2139,9 @@ impl Xlsx {
                     if let Some((fs, cs)) = c.matrix {
                         if fs > 1 || cs > 1 {
                             e.matrices.retain(|m| m.2 >= f);
-                            e.matrices.push((f, col, f + (fs - 1), col + (cs - 1)));
+                            if e.matrices.len() < 1000 {
+                                e.matrices.push((f, col, f.saturating_add(fs - 1), col.saturating_add(cs - 1)));
+                            }
                         }
                         t.push_str(&format!(" table:number-matrix-columns-spanned=\"{cs}\" table:number-matrix-rows-spanned=\"{fs}\""));
                     }

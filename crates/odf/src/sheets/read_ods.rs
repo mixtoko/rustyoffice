@@ -63,6 +63,8 @@ fn corrupt(s: &str) -> Error {
     Error::Corrupt(s.into())
 }
 
+/// Stretches of columns with one format looked at for the empty cells of all the rows.
+const MAX_STRETCHES: u32 = 20_000_000;
 /// Links of a sheet.
 const MAX_LINKS: u32 = 10_000;
 pub fn convert(b: &[u8], to_read: bool) -> ConvResult {
@@ -141,6 +143,8 @@ fn mended(b: &[u8]) -> Option<Vec<u8>> {
 fn groups_again(b: &[u8]) -> Option<Vec<u8>> {
     const START: &[u8] = b"<table:table-row table:number-rows-repeated=\"";
     const END: &[u8] = b"</table:table-row>";
+    // Those rows were nearly empty.
+    const MOST_MORE: usize = 64 << 20;
     let find = memchr::memmem::Finder::new(START);
     let (mut o, mut done, mut at) = (vec![], 0, 0);
     while let Some(i) = find.find(&b[at..]) {
@@ -155,6 +159,9 @@ fn groups_again(b: &[u8]) -> Option<Vec<u8>> {
         let rest = at + digits + 1;
         let end = rest + memchr::memmem::find(&b[rest..], END)? + END.len();
         o.extend_from_slice(&b[done..from]);
+        if o.len() + n * (end - rest) > b.len() + MOST_MORE {
+            return None;
+        }
         for _ in 0..n {
             o.extend_from_slice(b"<table:table-row");
             o.extend_from_slice(&b[rest..end]);
@@ -280,6 +287,8 @@ struct Ods {
     tables: usize,
     /// Empty cells written because their column has a format.
     inherited: u64,
+    /// How many of `MAX_STRETCHES` have been.
+    stretches: u32,
     /// Our files up to 0.5.0 had the texts with the `_x000D_` of Excel as they came: they are left so.
     escaped_already: bool,
     /// Named styles (`office:styles`), by `family/name`.
@@ -1984,6 +1993,9 @@ impl Ods {
                         let end = col + n;
                         while col < end {
                             let (base, until) = Self::column_run(h, col);
+                            self.stretches = self.stretches.saturating_add(1);
+                            // From there on, all as the first one.
+                            let until = if self.stretches < MAX_STRETCHES { until } else { end };
                             let k = until.min(end) - col;
                             let xf = own_xf.unwrap_or(base);
                             let mut said = !st.attr.style.is_empty() && k < 256;
