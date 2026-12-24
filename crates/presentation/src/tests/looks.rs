@@ -160,6 +160,24 @@ fn the_colour_of_a_link_is_that_of_the_theme() {
     assert_eq!(of(""), Some(0x123456));
     assert_eq!(of(&ooxml::link::keeps_colour("a")), Some(0x00FF00));
 }
+/// PowerPoint underlines them all, and LibreOffice those that say it.
+#[test]
+fn a_link_of_libreoffice_is_not_underlined() {
+    let lines = |u: &str, odf: bool| {
+        let run = format!("<a:p><a:r><a:rPr{u}><a:hlinkClick r:id='r9' xmlns:r='r'/></a:rPr><a:t>x</a:t></a:r></a:p>");
+        let mut q = package(&shape("", &xf(""), &run), "");
+        q.set("ppt/slides/_rels/s1.xml.rels", format!("<Relationships><Relationship Id='r0' Type='{RELS}/slideLayout' Target='../d.xml'/><Relationship Id='r9' Type='{RELS}/hyperlink' Target='https://example.org' TargetMode='External'/></Relationships>").into_bytes());
+        if odf {
+            q.set("ppt/presentation.xml", b"<p:presentation xmlns:p='p' xmlns:r='r'><p:sldIdLst><p:sldId id='1' r:id='r0'/></p:sldIdLst><p:sldSz cx='6350000' cy='3810000'/><p:extLst><p:ext uri='urn:rustyoffice:lines'/></p:extLst></p:presentation>".to_vec());
+        }
+        let p = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0);
+        assert_eq!(p.links.len(), 1);
+        p.commands.len()
+    };
+    let (none, one) = (lines(" u='none'", true), lines(" u='sng'", true));
+    assert!(one > none);
+    assert_eq!([lines("", true), lines("", false), lines(" u='none'", false)], [one; 3]);
+}
 
 #[test]
 fn the_outline_goes_over_the_lines_of_a_hatch() {

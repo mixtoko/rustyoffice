@@ -8,8 +8,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **ODG and ODP: a connector that goes round two shapes went further from them each time** that LibreOffice and this program saved the file in turns, once
   something of it had been moved. A curved one also keeps the curve that LibreOffice gives it.
 - RustyDraw and RustyImpress: in ODP and ODG, the text of an automatic colour is still so when saving, and LibreOffice changes it with the background.
-- RustyWriter: in ODT, the marks that LibreOffice sets for the references are still that, and not bookmarks. RustyImpress: in ODP, a link has
-  the colour of the text around it, as there; it became blue and underlined.
+- RustyWriter: in ODT, the marks that LibreOffice sets for the references are still that, and not bookmarks. RustyImpress: in ODP, a link keeps
+  the colour of the text around it, and is not underlined if the file does not say so, as there.
 - **RustyWriter: more of the tracked changes stay in ODT and RTF.** In ODT, a row that somebody else inserted in a table that is then deleted, and the list
   that a paragraph was in. In both, tables of contents and indexes that are inserted. In RTF, links, index entries and form fields, which stayed
   empty in the text after rejecting them.
