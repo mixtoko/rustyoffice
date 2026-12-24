@@ -33,8 +33,11 @@ pub(crate) struct Ref {
     pub turned: (bool, bool),
 }
 impl Ref {
-    /// Nobody reads the lines of one that is of nothing, but they have to be some: its ends may have crossed.
+    /// With its ends crossed, it is of nothing. Nobody reads the lines of one of those, but they have to be some.
     pub(super) fn settle(&mut self) {
+        if [self.rows, self.cols].into_iter().flatten().any(|(a, b)| a.gone == b.gone && a.n > b.n) {
+            self.sheet = DEAD;
+        }
         if self.sheet == DEAD {
             [&mut self.rows, &mut self.cols].into_iter().flatten().for_each(|x| x.1 = x.0);
         }

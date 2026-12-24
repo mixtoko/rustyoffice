@@ -217,6 +217,7 @@ impl Cut {
             } else if !y {
                 *b = Line { gone: self.at.gone, n: self.end() as u32 - 1 };
             }
+            r.settle();
             return;
         }
         if !x {
@@ -227,9 +228,6 @@ impl Cut {
                 Some(n) => *b = Line { gone: self.at.gone, n },
                 None => r.sheet = DEAD,
             }
-        }
-        if !(x && y) && a.gone == b.gone && a.n > b.n {
-            r.sheet = DEAD;
         }
         r.settle();
     }
