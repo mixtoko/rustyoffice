@@ -56,6 +56,16 @@ pub struct Shape {
     pub heads: (bool, bool),
     pub warp: Option<Warp>,
 }
+impl Content {
+    /// How many degrees it is turned, clockwise, if it is something that can be.
+    pub fn turn(&self) -> Option<f32> {
+        match self {
+            Content::Shape(s) if s.can_turn() => Some(s.rotation),
+            Content::Image(p) => Some(p.turn),
+            _ => None,
+        }
+    }
+}
 impl Shape {
     /// Whether it can be turned: a line is slanted by its ends.
     pub fn can_turn(&self) -> bool {
@@ -328,29 +338,38 @@ impl Editor {
             Some(())
         })
     }
-    /// Turns a shape about its centre, clockwise: that many degrees from the way it stands level.
+    /// Turns a shape or a picture about its centre, clockwise: that many degrees from the way it
+    /// stands level.
     pub fn turn_shape(&mut self, l: &mut Workbook, i: usize, k: usize, degrees: f32) -> R<()> {
-        let old = match l.sheets.get(i).and_then(|h| h.objects.get(k)).map(|o| &o.content) {
-            Some(Content::Shape(s)) if s.can_turn() => s.clone(),
-            _ => return Err("este objeto no se puede cambiar".into()),
-        };
+        let old = l.sheets.get(i).and_then(|h| h.objects.get(k)).map(|o| o.content.clone()).filter(|c| c.turn().is_some()).ok_or("este objeto no se puede cambiar")?;
         if !degrees.is_finite() {
             return Err("Escribe un número".into());
         }
         let turn = degrees.rem_euclid(360.);
         self.touch_object(l, i, k, |t, n, h| {
             let mut o = h.objects.get(k)?.clone();
-            let mut x = anchor(t, n)?.elems().find(|e| e.is("sp") || e.is("cxnSp"))?.clone();
+            let drawn = |e: &Elem| ["sp", "cxnSp", "pic"].iter().any(|n| e.is(n));
+            let mut x = anchor(t, n)?.elems().find(|e| drawn(e))?.clone();
             let f = crate::objects_many::frame_of(t, &mut x)?;
             match (turn * 60_000.).round() as i64 {
                 0 => f.remove_attr("rot"),
                 r => f.set_attr("rot", &r.to_string()),
             }
-            *anchor(t, n)?.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
+            *anchor(t, n)?.elems_mut().find(|e| drawn(e))? = x;
+            // Turned, only between two cells do the others put it in the same place.
+            let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
+            if !e.is("twoCellAnchor") {
+                crate::objects_many::put_anchor(t, &mut e, &o.anchor, h, None);
+            }
+            *anchor(t, n)? = e;
             // The cells it says are others when it is left on its side.
             let at = crate::objects::bbox(h, &o.anchor);
             crate::objects_many::set_box(t, n, h, &mut o, at)?;
-            o.content = Content::Shape(Shape { rotation: turn, ..*old }.into());
+            o.content = match &old {
+                Content::Shape(s) => Content::Shape(Shape { rotation: turn, ..Shape::clone(s) }.into()),
+                Content::Image(p) => Content::Image(crate::Picture { turn, ..p.clone() }),
+                _ => return None,
+            };
             h.objects[k] = o;
             Some(())
         })

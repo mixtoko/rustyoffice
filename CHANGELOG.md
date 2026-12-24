@@ -5,9 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyCalc: a turned or mirrored picture is seen as it is, and an ODS keeps it so.** It was shown level, and saving as ODS, or opening one, lost
+  the turn and the mirroring, and left the picture in another place and with another size. Cropping one leaves what is still seen where it was.
+- RustyCalc: the frame and the handles of what is turned are turned with it, and it grows along its own sides. One that leans out of its box is still
+  drawn when only that part is in view. In sheets from right to left, the handle that turns is over the shape.
+- RustyWriter: a click on an empty part of the page puts the cursor in the text. It went into a text box or a shape nearby, and what was typed too.
 - RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
 - RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
-- RustyCalc: a turned shape is chosen where it is seen, and not where it would be without turning.
+- RustyCalc: a turned shape or picture is chosen where it is seen, and not where it would be without turning.
 - **ODP and ODG: the outline of a shape became thinner when it was saved with only its colour, its transparency or its corners changed**, and the round and
   bevelled corners were lost. It keeps the width that its style gives it.
 - **ODP and ODG: a shape without text keeps the margins, place, direction, columns and wrapping chosen for its text**, which were lost when saving.

@@ -2685,6 +2685,7 @@ impl Xlsx {
                     None => ((x, y), (w, h), end),
                 };
                 let mut style = "grFrame".to_string();
+                let mut turn = 0.;
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
                     // The buttons of a slicer: whoever saves says that they are lost.
                     if g.find("slicer").or_else(|| g.find("timeslicer")).is_some() {
@@ -2737,6 +2738,18 @@ impl Xlsx {
                         let v = |i: usize, all: f64| cm(crop[i] as f64 * all);
                         seen.push_str(&format!(" fo:clip=\"rect({}, {}, {}, {})\"", v(1, h), v(2, w), v(3, h), v(0, w)));
                     }
+                    let frame = pic.path(&["spPr", "xfrm"]);
+                    let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
+                    let mut mirrored = over("flipH");
+                    turn = frame.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.));
+                    // LibreOffice does not see "vertical": upside down is half a turn more, and the
+                    // other side.
+                    if over("flipV") {
+                        (mirrored, turn) = (!mirrored, (turn + 180.).rem_euclid(360.));
+                    }
+                    if mirrored {
+                        seen.push_str(" style:mirror=\"horizontal\"");
+                    }
                     if !seen.is_empty() {
                         style = format!("grPicture{}", self.placed);
                         self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
@@ -2761,14 +2774,13 @@ impl Xlsx {
                 let who = a.find("cNvPr");
                 let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
-                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                let end = end.filter(|_| turn == 0.).map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let frame = format!(
-                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\">{content}{description}</draw:frame>",
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
                     escaped(&name),
                     cm(w),
                     cm(h),
-                    cm(x),
-                    cm(y)
+                    super::shapes::spot((x, y), (w, h), turn)
                 );
                 match (&mut together, cell) {
                     (Some(g), _) => g.push_str(&frame),
@@ -3101,14 +3113,14 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
 /// them: then they are wide when it is wide. `wider` is how much wider than tall they are.
 fn as_it_is(a: &Node, wider: f64) -> bool {
     let size = || {
-        let e = a.child("sp").or(a.child("cxnSp"))?.child("spPr")?.child("xfrm")?.child("ext")?;
+        let e = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?.child("spPr")?.child("xfrm")?.child("ext")?;
         Some(e.num::<f64>("cx")? - e.num::<f64>("cy")?)
     };
     size().is_some_and(|d| d * wider > 0.)
 }
-/// How much a shape of a drawing is turned, in degrees, if it is.
+/// How much a shape or a picture of a drawing is turned, in degrees, if it is.
 fn turn_of(a: &Node) -> Option<f64> {
-    let x = a.child("sp").or(a.child("cxnSp"))?;
+    let x = a.child("sp").or(a.child("cxnSp")).or(a.child("pic"))?;
     Some(x.child("spPr")?.child("xfrm")?.num::<f64>("rot")? / 60_000.).filter(|r| r.is_finite() && *r != 0.)
 }
 /// Rows with a height of their own, to know where what floats falls.

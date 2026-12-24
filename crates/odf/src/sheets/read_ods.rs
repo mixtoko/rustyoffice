@@ -576,6 +576,8 @@ struct Floating {
     end: Option<(u32, u32, f64, f64)>,
     /// How much it is turned, in degrees, and whether the file said where it ends.
     turn: Option<(f64, bool)>,
+    /// A picture turned over, before turning it.
+    flip: (bool, bool),
     name: String,
     description: String,
     /// Of a picture: its brightness and colours, and its `fo:clip`.
@@ -2548,7 +2550,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), clip: None, content: Placed::Group(v), z });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z });
             }
             return;
         }
@@ -2616,14 +2618,20 @@ impl Ods {
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
         let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
+        let picture = matches!(content, Placed::Image(_));
+        let over = |k: &str| prop("style:mirror").is_some_and(|v| v.split_whitespace().any(|w| w == k));
+        let size = (pt("width").max(0.), pt("height").max(0.));
+        let (at, turn) = m.attr("transform").filter(|_| picture).map_or(((pt("x"), pt("y")), 0.), |t| super::shapes::turned(t, (pt("x"), pt("y")), size));
         h.floating.push(Floating {
             cell,
-            x: pt("x"),
-            y: pt("y"),
-            w: pt("width").max(0.),
-            h: pt("height").max(0.),
-            end,
-            turn: None,
+            x: at.0,
+            y: at.1,
+            w: size.0,
+            h: size.1,
+            // Turned, it is as big as it says, and not up to a cell.
+            end: end.filter(|_| turn == 0.),
+            turn: (turn != 0.).then_some((turn, end.is_some())),
+            flip: (picture && over("horizontal"), picture && over("vertical")),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen,
@@ -2641,7 +2649,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2710,6 +2718,7 @@ impl Ods {
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
             seen: Default::default(),
+            flip: Default::default(),
             clip: None,
             content: Placed::Shape(r.xml),
             z: m.num("z-index").unwrap_or(0),
@@ -2754,8 +2763,12 @@ impl Ods {
             let natural = m.clip.as_ref().and_then(|c| Some((c, pictures.last()?.1.as_str()))).and_then(|(c, p)| Some((c, super::natural(&self.read_images.iter().find(|i| i.0 == p)?.1)?)));
             let crop = natural.and_then(|(c, n)| crate::text::clip_of(c, n)).unwrap_or_default();
             let v = crop.map(|v| (v * 100_000.).round() as i64);
+            let mut turn = m.turn.map_or(String::new(), |t| format!(" rot=\"{}\"", (t.0 * 60_000.).round() as i64));
+            for (k, on) in [("flipH", m.flip.0), ("flipV", m.flip.1)] {
+                turn += &if on { format!(" {k}=\"1\"") } else { String::new() };
+            }
             let cut = if v == [0; 4] { String::new() } else { format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]) };
-            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
+            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm{turn}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
         }
     }
 

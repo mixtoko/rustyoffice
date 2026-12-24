@@ -32,6 +32,10 @@ impl Placed {
         let p = turned((x, y), (a + w / 2., b + h / 2.), -self.3);
         inside([a - e, b - f, w + 2. * e, h + 2. * f], p.0, p.1) && inside(self.2, x, y)
     }
+    /// The box that it is seen in, turned as it is.
+    fn seen(&self) -> Rect {
+        around_turned(self.0, self.3)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -868,7 +872,10 @@ impl SheetView {
             let ((a, b), (c, d)) = (ends(ob.anchor, h, false, self.wider), ends(ob.anchor, h, true, 1.));
             let (x, y) = (xd(a), yd(c));
             let (w, hh) = (xd(b) - x, yd(d) - y);
-            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || (w < 1. || hh < 1.) && !is_flat_line(ob, h) {
+            // As the sheet has it: from right to left it leans to the other side there.
+            let turn = ob.content.turn().unwrap_or(0.) * if h.rtl { -1. } else { 1. };
+            let s = around_turned([x, y, w, hh], turn);
+            if s[0] > x1 || s[1] > y1 || s[0] + s[2] < x0 || s[1] + s[3] < y0 || (w < 1. || hh < 1.) && !is_flat_line(ob, h) {
                 continue;
             }
             let k0 = o.len();
@@ -877,7 +884,7 @@ impl SheetView {
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
-                self.bboxes.push(Placed([x, y, w, hh], i, pane, if let Content::Shape(s) = &ob.content { s.rotation } else { 0. }));
+                self.bboxes.push(Placed([x, y, w, hh], i, pane, turn));
             }
         }
         for (k, c) in h.controls.iter().enumerate().filter(|c| c.1.printed || !paper) {
@@ -1336,7 +1343,10 @@ impl SheetView {
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
-            Content::Image(d) => o.push(render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look))),
+            Content::Image(d) => {
+                let c = render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look));
+                o.push(if d.turn == 0. && d.flip == (false, false) { c } else { leaning(c, b, d.turn, d.flip) });
+            }
             Content::Chart(g) => {
                 // Kept while it measures the same.
                 let k = (self.idx, i);
@@ -1762,6 +1772,30 @@ fn text_lines(o: &mut Vec<Command>, f: &spreadsheet::styles::Font, t: &Run, ends
     }
 }
 
+/// The box around one that is turned about its centre.
+fn around_turned([x, y, w, h]: Rect, degrees: f32) -> Rect {
+    if degrees == 0. {
+        return [x, y, w, h];
+    }
+    let (s, k) = degrees.to_radians().sin_cos();
+    let (nw, nh) = ((w * k).abs() + (h * s).abs(), (w * s).abs() + (h * k).abs());
+    [x + (w - nw) / 2., y + (h - nh) / 2., nw, nh]
+}
+/// A picture that fills a box, turned over in it and then about its centre.
+fn leaning(c: Command, [x, y, w, h]: Rect, degrees: f32, flip: (bool, bool)) -> Command {
+    use render::figure::{Figure, Paint};
+    let mut f = match c {
+        Command::Figure(f) => f,
+        Command::Image { data, clip, .. } => {
+            let fill = Paint::Image { data, clip, m: [w, 0., 0., h, x, y], alpha: 1., look: Default::default() };
+            Box::new(Figure { contours: vec![(vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)], true)], fill: Some(fill), stroke: None })
+        }
+        c => return c,
+    };
+    let over = |p: f32, a: f32, len: f32, on: bool| if on { 2. * a + len - p } else { p };
+    f.transform(&|(a, b)| turned((over(a, x, w, flip.0), over(b, y, h, flip.1)), (x + w / 2., y + h / 2.), degrees));
+    Command::Figure(f)
+}
 /// A point turned about another, clockwise.
 fn turned((x, y): (f32, f32), (cx, cy): (f32, f32), degrees: f32) -> (f32, f32) {
     let (s, k) = degrees.to_radians().sin_cos();
