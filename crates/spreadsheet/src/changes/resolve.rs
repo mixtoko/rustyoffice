@@ -65,7 +65,7 @@ fn leans(c: &Change, x: &Change) -> bool {
 fn cost(l: &Workbook, c: &Change) -> usize {
     let one = |i: Line| 40_000 + if l.sheets.len() > 1 { 2_000 * l.sheets.len() } else { 0 } + l.sheets.get(i.n as usize).filter(|_| i.gone == 0).map_or(0, |h| 2 * h.cells.len());
     // The whole workbook is read again.
-    let sheet = MOST_WORK / 200 + 20 * l.sheets.iter().map(|h| h.cells.len()).sum::<usize>();
+    let sheet = MOST_WORK / 400 + MOST_WORK / 18_000 * l.sheets.len() + 20 * l.sheets.iter().map(|h| h.cells.len()).sum::<usize>();
     match &c.what {
         What::Insert { axis: Axis::Sheets, spans, .. } => sheet * spans.iter().map(|s| s.n as usize).sum::<usize>().max(1),
         What::Delete(d) if d.axis == Axis::Sheets => sheet,
