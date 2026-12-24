@@ -271,6 +271,14 @@ impl Editor {
         if fs.len() == 1 && c0 == c1 {
             return Err("elige varias celdas de una misma fila o de una misma columna".into());
         }
+        // LibreOffice would take the merged one, with its text, along with the column.
+        if let Some(Child::E(f)) = t.table.children.get(fs[0]).filter(|_| c0 != c1) {
+            let mut marks = cells(f).skip(c0).take(c1 - c0 + 1).map(|c| crate::compare::table_cells::mark(c).map(resolve::deletes));
+            let first = marks.next();
+            if marks.any(|m| Some(m) != first) {
+                return Err("acepta o rechaza antes la columna insertada o eliminada".into());
+            }
+        }
         self.step(sel, false, |e| {
             e.unrecorded |= e.doc.track_changes;
             let InTable { parent, i, mut table, .. } = t;

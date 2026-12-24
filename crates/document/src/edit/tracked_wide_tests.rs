@@ -1248,6 +1248,24 @@ fn a_column_under_a_merged_cell_loses_no_text() {
         }
     }
 }
+#[test]
+fn a_marked_column_is_not_merged_with_others() {
+    let two = |a: &str, b: &str| [cell("", &p(&r(a))), cell("", &p(&r(b)))].concat();
+    for removes in [true, false] {
+        let mut e = open(&bytes_of(&[table(2, &[two("a", "b"), two("c", "d")]), p(&r("e"))].concat()));
+        e.doc.track_changes = true;
+        let s = at(&e, 1, 0);
+        e.table(s, true, removes).unwrap();
+        let across = (at(&e, 0, 0), at(&e, 1, 1));
+        assert!(e.merge_cells(across).is_err());
+        assert!(e.merge_cells((at(&e, 0, 0), at(&e, if removes { 3 } else { 4 }, 1))).is_err());
+        // Down the column nothing is lost.
+        e.merge_cells((at(&e, 0, 0), at(&e, if removes { 2 } else { 3 }, 1))).unwrap();
+        e.undo(false);
+        e.resolve_all_changes(across, true).unwrap();
+        assert!(e.merge_cells((at(&e, 0, 0), at(&e, 1, 0))).is_ok());
+    }
+}
 /// With the cursor in one of its cells, each column is decided apart.
 #[test]
 fn a_column_of_somebody_else_is_decided_alone() {
