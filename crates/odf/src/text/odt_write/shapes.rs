@@ -83,10 +83,20 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
     if !matches!(s.fill, None | Some(Fill::Nothing)) || s.text.is_some() || s.clip.is_some() || s.object.is_some() || s.click.is_some() || k.shadow.is_some() || k.glow.is_some() || k.soft.is_some() || k.outline.is_some() {
         return None;
     }
+    let mut turn = s.bbox.rot.rem_euclid(360.);
+    let straight = |t: f64| !(0.01..=359.99).contains(&t);
+    let mut flip = (s.bbox.fh, s.bbox.fv);
+    // Turned in a line it goes as a drawing, which is not flipped upside down: this is the same.
+    if f.anchor.is_none() && !straight(turn) && flip.1 {
+        flip = (!flip.0, false);
+        turn = (turn + 180.) % 360.;
+    }
+    let drawing = f.anchor.is_none() && !straight(turn);
     let mut more = String::new();
     if let Some(l) = s.line.as_ref().filter(|l| l.color.is_some()) {
         let c = l.color.filter(|c| c.alpha >= 1. && l.dash == Default::default())?;
-        let _ = write!(more, " fo:border=\"{} solid #{:06x}\"", pt((l.width as f64 / PT).max(0.05) as f32), c.rgb & 0xFF_FFFF);
+        let (width, color) = (pt((l.width as f64 / PT).max(0.05) as f32), c.rgb & 0xFF_FFFF);
+        let _ = if drawing { write!(more, " draw:stroke=\"solid\" svg:stroke-width=\"{width}\" svg:stroke-color=\"#{color:06x}\"") } else { write!(more, " fo:border=\"{width} solid #{color:06x}\"") };
     }
     if clip.iter().any(|c| *c != 0.) {
         let (w, h) = crate::sheets::natural(&media.get(*middle)?.1)?;
@@ -94,7 +104,7 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
         let v = [t * h, r * w, b * h, l * w].map(|v| pt(v as f32));
         let _ = write!(more, " fo:clip=\"rect({}, {}, {}, {})\"", v[0], v[1], v[2], v[3]);
     }
-    match (s.bbox.fh, s.bbox.fv) {
+    match flip {
         (true, true) => more.push_str(" style:mirror=\"horizontal vertical\""),
         (true, false) => more.push_str(" style:mirror=\"horizontal\""),
         (false, true) => more.push_str(" style:mirror=\"vertical\""),
@@ -105,9 +115,8 @@ pub(super) fn plain_picture(f: &Figure, media: &[(String, Vec<u8>)]) -> Option<(
         let _ = write!(more, " fo:margin-top=\"{t}\" fo:margin-right=\"{r}\" fo:margin-bottom=\"{b}\" fo:margin-left=\"{l}\"");
     }
     let (width, height) = f.size();
-    let turn = s.bbox.rot.rem_euclid(360.);
     let im = Image { middle: *middle, width, height, anchor: f.anchor.clone(), name: s.name.clone(), rise: 0., description: s.description.clone().unwrap_or_default(), washout: false, look: k.seen.clone(), signature: None, map: s.map.clone(), kept: f.kept.clone() };
-    Some((im, more, if turn < 0.01 || turn > 359.99 { 0. } else { turn }))
+    Some((im, more, if straight(turn) { 0. } else { turn }))
 }
 
 impl Figure {

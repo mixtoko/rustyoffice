@@ -1728,7 +1728,10 @@ impl OdtWriter<'_> {
         // Without `Graphics` behind it LibreOffice takes it for a drawing: it has no caption, no crop
         // and no text around it as a picture has.
         // A line to sign on has to be one, or it is only a picture there.
-        let parent = im.signature.is_none().then_some("Graphics");
+        // One turned in a line would be cut there by the box it had before turning: LibreOffice writes
+        // it as a drawing.
+        let drawing = turn != 0. && im.anchor.is_none();
+        let parent = (im.signature.is_none() && !drawing).then_some("Graphics");
         self.picture_style |= parent.is_some();
         let st = self.pool().set("graphic", "fr", parent, "", &format!("<style:graphic-properties {look}/>"));
         let n = self.next_frame;
@@ -1742,7 +1745,14 @@ impl OdtWriter<'_> {
         im.kept.frame.put(super::kept::FRAME, &mut attrs);
         if turn != 0. {
             let (x, y) = (im.width / 2., im.height / 2.);
-            let _ = write!(attrs, " draw:transform=\"translate ({} {}) rotate ({}) translate ({} {})\"", pt(-x), pt(-y), (360. - turn).to_radians(), pt(x), pt(y));
+            if drawing {
+                // Where the corner goes, with the turned box on the line.
+                let (sn, cs) = (turn as f32).to_radians().sin_cos();
+                let (wide, tall) = (x * cs.abs() + y * sn.abs(), x * sn.abs() + y * cs.abs());
+                let _ = write!(attrs, " draw:transform=\"rotate ({}) translate ({} {})\"", -turn.to_radians(), pt(wide - x * cs + y * sn), pt(-tall - x * sn - y * cs));
+            } else {
+                let _ = write!(attrs, " draw:transform=\"translate ({} {}) rotate ({}) translate ({} {})\"", pt(-x), pt(-y), (360. - turn).to_radians(), pt(x), pt(y));
+            }
         }
         let said = ["title", "desc"].map(|k| (k, super::kept::take(&mut attrs, &format!("svg:{k}"))));
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}\"{attrs} draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", xml_escape(&path));
