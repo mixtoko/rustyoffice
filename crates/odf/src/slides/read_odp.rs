@@ -836,7 +836,8 @@ impl<'a, 'b> Odp<'a, 'b> {
     fn letter(&self, c: &[&El]) -> Char {
         let t = "style:text-properties";
         let a = |k: &str| prop(c, t, k);
-        let font = a("fo:font-family").map(unquote).or_else(|| a("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))).filter(|f| !f.is_empty());
+        // The nearest style that says one: LibreOffice names the family in those with a name, and only the font in the rest.
+        let font = c.iter().filter_map(|e| e.child(t)).find_map(|p| p.attr("fo:font-family").map(unquote).or_else(|| p.attr("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())))).filter(|f| !f.is_empty());
         let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
         // The nearest style that says something: a colour or the automatic one.
         let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());

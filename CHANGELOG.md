@@ -16,6 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: «Keep proportions» works in tables and groups; the dialog of a table shows the fill and the vertical place that its cells have; and
   the seconds after which a slide goes on are only there when it does.
 - File > Properties: the category is also there in OpenDocument files, where LibreOffice shows it among the custom properties.
+- **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
+  shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
 - RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
 - **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes. One inside another
   is in its place in LibreOffice.
