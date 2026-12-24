@@ -18,6 +18,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   in the middle of the line, as with the rest.
 - RustyWriter: a numbered list pasted from a web page that begins at another number (`<ol start="3">`) keeps it. It began at 1.
 
+### Faster
+- **RustyCalc: copying hundreds of thousands of rows takes a fifth of the memory**, opening a big ODS takes about a tenth less, and F9 in a big
+  workbook no longer goes through its formulas letter by letter.
+- **RustyWriter: in a document of 1,000 pages, bold on everything, undoing it and searching** take less than half, and Page Down after a
+  change no longer waits for the rest of the pages.
+
 ## [0.6.2-alpha] - 2026-12-24
 
 ### Fixed first
