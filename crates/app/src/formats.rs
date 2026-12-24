@@ -372,12 +372,10 @@ pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
 
 /// What has to be written to `target` from the tab's OOXML, and what is lost.
 pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
-    let macros = target_kind(target, own).is_some() && odf(own).is_none() && crate::said_kind::has_macros(&ooxml);
+    let macros = if target_kind(target, own).is_some() && odf(own).is_none() { crate::said_kind::macros_in_odf(&ooxml) } else { vec![] };
     let (b, mut lost) = in_its_format(target, own, ooxml)?;
-    if macros {
-        lost.push(crate::said_kind::NO_MACROS.into());
-    }
-    Ok((crate::said_kind::as_named(target, b, &mut lost)?, lost))
+    lost.extend(macros);
+    Ok((crate::said_kind::as_named(target, own, b, &mut lost)?, lost))
 }
 fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     if legacy(target) {

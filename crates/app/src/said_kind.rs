@@ -6,6 +6,9 @@ use std::sync::Arc;
 
 /// Said when what is saved has macros and the format asked for has no place for them.
 pub const NO_MACROS: &str = "las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)";
+/// The sheets of macros of Excel 4 are sheets of the workbook, that its formulas may use: they are not taken out.
+pub const OLD_MACROS: &str = "las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm";
+pub const OLD_MACROS_ODF: &str = "las hojas de macros de Excel 4 se guardan como hojas normales";
 
 const OOXML: &str = "application/vnd.openxmlformats-officedocument.";
 /// Extension, type of its main part and whether it can have macros.
@@ -33,26 +36,46 @@ fn is_macro(part: &str) -> bool {
     let n = part.rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
     n.starts_with("vbaproject") || n.starts_with("vbadata")
 }
-/// Whether a document of Office has macros.
-pub fn has_macros(b: &[u8]) -> bool {
-    Package::from_bytes(b.to_vec()).is_ok_and(|q| q.names().any(is_macro))
+fn is_macro_sheet(part: &str) -> bool {
+    part.to_ascii_lowercase().starts_with("xl/macrosheets/")
+}
+/// What is said of the macros of a document of Office that goes to OpenDocument.
+pub fn macros_in_odf(b: &[u8]) -> Vec<String> {
+    let Ok(q) = Package::from_bytes(b.to_vec()) else { return vec![] };
+    let said = [(q.names().any(is_macro), NO_MACROS), (q.names().any(is_macro_sheet), OLD_MACROS_ODF)];
+    said.into_iter().filter(|x| x.0).map(|x| x.1.to_string()).collect()
+}
+/// The document that is in `own`, if it is of the format of `target`: what it already was there is not for us to mend.
+fn already(own: &Path, target: &Path) -> Option<Package> {
+    let ext = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase());
+    if ext(own) != ext(target) {
+        return None;
+    }
+    let q = Package::open(own);
+    if q.is_ok() {
+        return q.ok();
+    }
+    // With a password.
+    let b = std::fs::read(own).ok()?;
+    Package::from_bytes(crate::encrypted::open_office(own, &b)?.ok()?.0).ok()
 }
 
 /// `b`, which is about to be written in `target`, saying that it is what its extension says.
-pub fn as_named(target: &Path, b: Vec<u8>, lost: &mut Vec<String>) -> Result<Vec<u8>, String> {
+/// `own`: the file it comes from.
+pub fn as_named(target: &Path, own: &Path, b: Vec<u8>, lost: &mut Vec<String>) -> Result<Vec<u8>, String> {
     let ext = target.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if let Some(kind) = [("ott", "text"), ("ots", "spreadsheet"), ("otp", "presentation"), ("otg", "graphics")].iter().find(|x| x.0 == ext) {
         return if odf::kind(&b).is_some() { odf::repack::repack(&b, vec![], Some(&format!("application/vnd.oasis.opendocument.{}-template", kind.1))) } else { Ok(b) };
     }
     let Some(to) = TYPES.iter().find(|x| x.0 == ext) else { return Ok(b) };
     let b = Arc::new(b);
-    Ok(match renamed(to, b.clone(), lost)? {
+    Ok(match renamed(to, b.clone(), &|| already(own, target), lost)? {
         Some(new) => new,
         None => Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()),
     })
 }
 /// `None` if there is nothing to change.
-fn renamed(to: &(&str, &str, bool), b: Arc<Vec<u8>>, lost: &mut Vec<String>) -> Result<Option<Vec<u8>>, String> {
+fn renamed(to: &(&str, &str, bool), b: Arc<Vec<u8>>, already: &dyn Fn() -> Option<Package>, lost: &mut Vec<String>) -> Result<Option<Vec<u8>>, String> {
     const LIST: &str = "[Content_Types].xml";
     let bad = |e: ooxml::Error| e.to_string();
     let mut q = Package::from_shared(b).map_err(bad)?;
@@ -61,6 +84,19 @@ fn renamed(to: &(&str, &str, bool), b: Arc<Vec<u8>>, lost: &mut Vec<String>) -> 
     // One that says something else, or is of another program, is left as it is.
     let Some((was, said)) = TYPES.iter().filter(|t| kin(t.0) == kin(to.0)).map(|t| (t, whole(t))).find(|(_, w)| is(w)) else { return Ok(None) };
     let macros: Vec<String> = if to.2 { vec![] } else { q.names().filter(|n| is_macro(n)).map(String::from).collect() };
+    let old = !to.2 && q.names().any(is_macro_sheet);
+    if was.0 == to.0 && macros.is_empty() && !old {
+        return Ok(None);
+    }
+    if let Some(mut before) = already() {
+        let said_so = before.part(LIST).is_ok_and(|t| memchr::memmem::find(&t, said.as_bytes()).is_some());
+        if said_so && macros.iter().all(|m| before.exists(m)) && (!old || before.names().any(is_macro_sheet)) {
+            return Ok(None);
+        }
+    }
+    if old {
+        lost.push(OLD_MACROS.into());
+    }
     if was.0 == to.0 && macros.is_empty() {
         return Ok(None);
     }
@@ -106,6 +142,13 @@ fn without(q: &mut Package, parts: &[String], types: &mut String) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn has_macros(b: &[u8]) -> bool {
+        macros_in_odf(b).iter().any(|w| w == NO_MACROS)
+    }
+    fn as_named(target: &Path, b: Vec<u8>, lost: &mut Vec<String>) -> Result<Vec<u8>, String> {
+        super::as_named(target, Path::new(""), b, lost)
+    }
 
     fn types(b: &[u8]) -> String {
         String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part("[Content_Types].xml").unwrap()).unwrap()

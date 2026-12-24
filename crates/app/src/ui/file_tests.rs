@@ -1,6 +1,7 @@
 //! Files that are not as one would like: gone, empty, that cannot be written, or open somewhere else.
 use super::tests::Bench;
 use super::*;
+use ooxml::Package;
 
 fn answers(b: &Bench) -> Vec<Action> {
     b.app.prompt.as_ref().map(|p| p.buttons.iter().map(|x| x.1).collect()).unwrap_or_default()
@@ -640,7 +641,7 @@ fn each_extension_is_what_it_says() {
             assert!(b.app.tabs[0].path == f && !b.app.tabs[0].is_modified(), "{e}: {:?}", b.app.tabs[0].note);
             let bytes = std::fs::read(&f).unwrap();
             let mut lost = vec![];
-            assert_eq!(crate::said_kind::as_named(&f, bytes.clone(), &mut lost).unwrap().len(), bytes.len(), "{e}");
+            assert_eq!(crate::said_kind::as_named(&f, Path::new(""), bytes.clone(), &mut lost).unwrap().len(), bytes.len(), "{e}");
             // A template makes a new document; the others are the file itself.
             let mut b = Bench::new();
             b.app.open(f.clone());
@@ -670,4 +671,88 @@ fn each_extension_is_what_it_says() {
         b.app.reply(yes);
         assert!(b.app.tabs[0].path == real && std::fs::read(&real).unwrap().starts_with(b"PK"));
     }
+}
+
+/// With macros in it: `kind` is what it says it is.
+fn with_vba(b: Vec<u8>, dir: &str, main: &str, kind: &str) -> Vec<u8> {
+    let mut q = Package::from_bytes(b).unwrap();
+    let t = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    let k = t.find(&format!("/{dir}/{main}.xml\"")).unwrap();
+    let k = k + t[k..].find("ContentType=\"").unwrap() + 13;
+    let end = k + t[k..].find('"').unwrap();
+    let t = format!("{}{kind}{}", &t[..k], &t[end..]).replace("</Types>", &format!("<Override PartName=\"/{dir}/vbaProject.bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/></Types>"));
+    q.set("[Content_Types].xml", t.into_bytes());
+    let rels = format!("{dir}/_rels/{main}.xml.rels");
+    let r = String::from_utf8(q.part(&rels).unwrap()).unwrap();
+    q.set(&rels, r.replace("</Relationships>", "<Relationship Id=\"rVba\" Type=\"http://schemas.microsoft.com/office/2006/relationships/vbaProject\" Target=\"vbaProject.bin\"/></Relationships>").into_bytes());
+    q.set(&format!("{dir}/vbaProject.bin"), b"macros".to_vec());
+    q.write().unwrap()
+}
+const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
+const DOCM: &str = "application/vnd.ms-word.document.macroEnabled.main+xml";
+
+/// The tab goes on with the macros in memory: they are out of the file on every saving, and it is said only on the first.
+#[test]
+fn macros_left_out_are_told_once() {
+    let d = testdir::TempDir::new("macros-once");
+    let blank = crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default());
+    let (docm, docx) = (d.path().join("a.docm"), d.path().join("b.docx"));
+    std::fs::write(&docm, with_vba(blank, "word", "document", DOCM)).unwrap();
+    let mut b = Bench::new();
+    b.app.open(docm);
+    b.wait();
+    b.key(Key::Char('x'), false);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, docx.clone());
+    let clean = || !Package::open(&docx).unwrap().exists("word/vbaProject.bin");
+    let note = |b: &Bench| b.app.tabs[0].note.clone().unwrap_or_default();
+    assert!(clean() && note(&b).contains("macros"), "{}", note(&b));
+    for alone in [false, false, true] {
+        b.key(Key::Char('y'), false);
+        assert!(b.app.tabs[0].is_modified());
+        b.app.shared.files.alone = alone;
+        b.app.tabs[0].note = None;
+        b.app.save(After::Nothing);
+        b.app.shared.files.alone = false;
+        b.app.finish_saving();
+        assert!(!b.app.tabs[0].is_modified() && clean() && !note(&b).contains("macros"), "{alone}: {}", note(&b));
+    }
+}
+
+/// A file that already had what does not go with its extension keeps it: nobody asked to change that.
+#[test]
+fn what_a_file_already_had_stays() {
+    let d = testdir::TempDir::new("macros-odd");
+    let blank = crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default());
+    for (name, kind) in [("a.docx", DOCX), ("b.docx", DOCM)] {
+        let p = d.path().join(name);
+        std::fs::write(&p, with_vba(blank.clone(), "word", "document", kind)).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        for _ in 0..2 {
+            b.key(Key::Char('x'), false);
+            b.app.save(After::Nothing);
+            b.app.finish_saving();
+            assert!(!b.app.tabs[0].is_modified());
+            let mut q = Package::open(&p).unwrap();
+            assert_eq!(q.part("word/vbaProject.bin").unwrap(), b"macros", "{name}");
+            assert!(String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap().contains(kind), "{name}");
+            assert!(!b.app.tabs[0].note.clone().unwrap_or_default().contains("macros"));
+        }
+    }
+}
+
+/// The sheets of macros of Excel 4 are sheets of the workbook: they stay, and it is said.
+#[test]
+fn sheets_of_old_macros_are_told() {
+    let mut q = crate::templates::blank_workbook(&Default::default());
+    q.set("xl/macrosheets/sheet1.xml", b"<xm:macrosheet/>".to_vec());
+    let bytes = q.write().unwrap();
+    let own = Path::new("/nowhere/a.xlsm");
+    for (ext, said) in [("xlsx", crate::said_kind::OLD_MACROS), ("ods", crate::said_kind::OLD_MACROS_ODF)] {
+        let (_, lost) = crate::formats::for_saving(&own.with_extension(ext), own, bytes.clone()).unwrap();
+        assert!(lost.iter().any(|w| w == said), "{ext}: {lost:?}");
+    }
+    assert!(crate::formats::for_saving(own, own, bytes).unwrap().1.is_empty());
 }

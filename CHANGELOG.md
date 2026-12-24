@@ -6,8 +6,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
-  with the content that its extension says. A file with macros can be saved in a format without them, with a warning. Asking for a format that is
+  with the content that its extension says. A file with macros can be saved in a format without them, with a warning. A file that already had them stays as it was
+  when it is saved again, and the sheets of macros of Excel 4 are kept and warned about. Asking for a format that is
   not written here (such as .doc) saves in the modern one and says so, and a name that gets its extension asks before replacing another file.
+- **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Your templates have a menu** (right button in New from Template): a new document from it, edit the template itself, or start the new ones with it.
 - **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
   operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
