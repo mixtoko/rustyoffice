@@ -460,6 +460,40 @@ fn saved_as_opendocument() {
         same(&bare, &seen_with(&l, false), &format!("{said}\nrejected"));
     }
 }
+/// Saved, opened and only then all rejected, in the two formats: what the file did not keep would show here.
+#[test]
+fn rejected_after_opening() {
+    use crate::rich::{Rich, Typed};
+    use crate::stylize::Restyle;
+    for seed in of("FROM", 0)..of("UNTIL", 150) {
+        let (mut d, b) = begin(seed);
+        let (mut l, mut e) = open(&b);
+        for _ in 0..d.roll(6) {
+            let (i, f, c) = (d.roll(l.sheets.len()), d.roll(12) as u32, d.roll(7) as u32);
+            let Ok(base) = e.cell_letters(&l, i, f, c) else { continue };
+            let mut text = Rich::new("letras distintas", base);
+            text.format(1 + d.roll(4), 6 + d.roll(5), &[Restyle::Bold(true), Restyle::Color(Some(0x3355AA))]);
+            let _ = e.write_rich(&mut l, i, vec![(f, c, Typed::Rich(text))]);
+        }
+        let b = e.bytes(&l).unwrap();
+        let (mut l, mut e) = open(&through_ods(&through_ods(&b, true), true));
+        let bare = seen_with(&l, false);
+        e.sign_as("Ana & <Luis>");
+        e.record_changes(&mut l, true).unwrap();
+        let mut said = format!("seed {seed}:\n");
+        for _ in 0..1 + d.roll(10) {
+            let _ = writeln!(said, "{}", change(&mut d, &mut l, &mut e, false));
+        }
+        let b = e.bytes(&l).unwrap_or_else(|x| panic!("{said}{x}"));
+        for (name, b) in [("XLSX", b.clone()), ("ODS", through_ods(&b, true))] {
+            let (mut l2, mut e2) = open(&b);
+            assert_eq!(all(&l2), all(&l), "{name} {said}{:?}", l2.warnings);
+            let r = e2.decide_all(&mut l2, false).unwrap_or_else(|x| panic!("{name} {said}\n{x}"));
+            assert_eq!(r.left, 0, "{name} {said}\n{r:?}");
+            same(&bare, &seen_with(&l2, false), &format!("{name} {said}\nrejected"));
+        }
+    }
+}
 /// Whether two cells at one place, one of a deleted row and one of a deleted column, say the same: in
 /// the standard, they look like one that was in both.
 fn ambiguous(t: &Track) -> bool {
