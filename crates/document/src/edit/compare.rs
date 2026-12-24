@@ -137,6 +137,7 @@ impl Editor {
             for x in b.nums {
                 insert(&mut a.root, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
             }
+            say_ours(&mut a.root);
             self.q.set(&part, a.write());
         }
         for (name, bytes, kind) in b.parts {

@@ -561,6 +561,14 @@ fn line_name(k: Underline) -> &'static str {
 fn is_ours(x: &Elem) -> bool {
     x.prefix() == "ro" || x.has_attrs_of("ro")
 }
+/// If there is something only of this program in a part, the part says that others can go past it.
+fn say_ours(root: &mut Elem) {
+    let mut ours = false;
+    root.walk(&mut |x| ours = ours || is_ours(x));
+    if ours {
+        ignorable(root, "ro", ooxml::chart::ODF_URI);
+    }
+}
 /// Other programs can go without what is of a namespace, if it is there.
 fn ignorable(root: &mut Elem, prefix: &str, uri: &str) {
     if root.attr(&format!("xmlns:{prefix}")).is_none() {
@@ -1830,11 +1838,7 @@ impl Editor {
         let mut m = crate::reader::Parts::new();
         for p in &mut self.others {
             if std::mem::take(&mut p.dirty) {
-                let mut ours = false;
-                p.tree.root.walk(&mut |x| ours = ours || is_ours(x));
-                if ours {
-                    ignorable(&mut p.tree.root, "ro", ooxml::chart::ODF_URI);
-                }
+                say_ours(&mut p.tree.root);
                 self.q.set(&p.name, p.tree.write());
             }
             m.insert(p.name.clone(), p.tree.root.to_node());

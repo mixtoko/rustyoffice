@@ -188,8 +188,10 @@ fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     }
     let moved = settle(&mut main, &mut parts, true);
     if moved {
+        say_ours(&mut main.root);
         q.set(&part, main.write());
-        for p in parts.iter().filter(|p| p.dirty) {
+        for p in parts.iter_mut().filter(|p| p.dirty) {
+            say_ours(&mut p.tree.root);
             q.set(&p.name, p.tree.write());
         }
     }
