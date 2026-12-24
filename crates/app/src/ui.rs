@@ -59,6 +59,10 @@ mod object_clip;
 mod writer_clip;
 mod shape_clip;
 mod shape_letters;
+mod sheet_text;
+#[cfg(test)]
+mod sheet_text_tests;
+pub(crate) mod text_moves;
 mod sheet_group;
 mod sheet_tabs;
 mod filling;
@@ -608,6 +612,8 @@ enum Drag {
     Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copies: bool },
     /// A box drawn around some of them.
     Marquee { add: bool },
+    /// Choosing in the text of a shape of a sheet.
+    ShapeText,
     /// A range is being pointed at for a formula.
     ArrowHead,
     TextField(FieldId),
@@ -1083,7 +1089,7 @@ impl App {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
-            if p.is_modified() || p.cell.is_some() {
+            if p.is_modified() || p.is_open() {
                 p.note = Some("Otro programa ha cambiado el archivo: aquí siguen tus cambios".into());
                 return;
             }
@@ -2167,6 +2173,10 @@ impl App {
             self.finish_saving();
         }
         self.note_order(a);
+        if let Some(r) = self.shape_text_order(a) {
+            self.menu = None;
+            return r;
+        }
         if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
@@ -2439,6 +2449,10 @@ impl App {
             }
             Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
+            Drag::ShapeText => {
+                self.shape_text_drag(x, y);
+                return (true, Cursor::Text);
+            }
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
                 if let Some(v) = self.sheet_view() {
@@ -2562,7 +2576,7 @@ impl App {
             return None;
         }
         if let Some(Action::TextField(c)) = a {
-            if c == FieldId::Formula && !self.is_editing() && !self.start_cell(None) {
+            if c == FieldId::Formula && (!self.leave_shape_text() || !self.is_editing() && !self.start_cell(None)) {
                 return None;
             }
             if matches!(c, FieldId::Cell | FieldId::Formula) {
@@ -2613,6 +2627,9 @@ impl App {
         }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
             self.dnd = Drag::Board;
+            return None;
+        }
+        if self.prompt.is_none() && self.shape_text_press(a, m, x, y, times) {
             return None;
         }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
@@ -2822,6 +2839,9 @@ impl App {
         if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
             return;
         }
+        if self.prompt.is_none() && self.dialog.is_none() && self.shape_text_menu(x, y) {
+            return;
+        }
         if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -2925,6 +2945,8 @@ impl App {
             p.from = 0;
         } else if let Some((_, c)) = &mut self.sheet_name {
             c.insert(&line());
+        } else if self.writes_in_shape() {
+            self.paste_in_shape(s, values);
         } else if self.is_editing() {
             self.type_in_cell(&s.replace('\r', ""));
         } else if let Some(c) = self.focus.filter(|_| self.query.is_some()) {
@@ -2945,7 +2967,7 @@ impl App {
     }
     /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn decimal_comma(&self) -> bool {
-        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(_)))
+        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(v)) if !v.is_writing())
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -3020,6 +3042,11 @@ impl App {
         }
         if self.data.opened() {
             return self.data_key(k, m, text);
+        }
+        if self.sheet_name.is_none() && self.filter.is_none() {
+            if let Some(r) = self.shape_text_key(k, m, text) {
+                return r;
+            }
         }
         if self.data_shortcut(k, m) {
             return None;

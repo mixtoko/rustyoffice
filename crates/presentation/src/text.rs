@@ -228,6 +228,18 @@ pub(crate) fn numeral(n: i64, kind: &str) -> String {
 }
 
 /// How the text sits in its shape: what the shape says, or else what it inherits.
+fn standing(vert: Option<&str>) -> f32 {
+    match vert {
+        Some("vert" | "eaVert" | "mongolianVert") => 90.,
+        Some("vert270") => -90.,
+        _ => 0.,
+    }
+}
+/// How much a text is turned in its shape, clockwise: because it stands up, and besides.
+pub(crate) fn own_turn(bodies: &[&Node]) -> f32 {
+    let body = |k: &str| bodies.iter().find_map(|c| c.attr(k));
+    standing(body("vert")) + body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.)
+}
 pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
     let attr = |k: &str| bodies.iter().find_map(|c| c.attr(k));
     let length = |k: &str, d: f32| bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 4000.);
@@ -695,11 +707,7 @@ impl Slide<'_, '_> {
             // The text does not say how high the box is.
             return if paints { bbox[3] } else { 0. };
         }
-        let rotation = match body("vert") {
-            Some("vert" | "eaVert" | "mongolianVert") => 90.,
-            Some("vert270") => -90.,
-            _ => 0.,
-        };
+        let rotation = standing(body("vert"));
         let [x, y, w, a] = bbox;
         let (cx, cy) = (x + w / 2., y + a / 2.);
         let (x, y, w, a) = if rotation == 0. { (x, y, w, a) } else { (cx - a / 2., cy - w / 2., a, w) };
@@ -827,7 +835,7 @@ impl Slide<'_, '_> {
             yy += al;
         }
         // Besides, the text may have a turn of its own inside the shape.
-        let turn = rotation + body("rot").and_then(|r| r.parse::<f32>().ok()).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
+        let turn = own_turn(&h.bodies);
         if turn != 0. {
             d.rotate(cx, cy, turn);
         }

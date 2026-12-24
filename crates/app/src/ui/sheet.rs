@@ -72,7 +72,7 @@ impl App {
     /// One copy of the code for the many changes there are.
     #[allow(clippy::type_complexity)]
     fn edit_boxed(&mut self, f: Box<dyn FnOnce(&mut Editor, &mut SheetView) -> Result<(), String> + '_>) -> Option<()> {
-        if !self.can_edit() {
+        if !self.can_edit() || !self.leave_shape_text() {
             return None;
         }
         let p = self.tabs.get_mut(self.current)?;
@@ -186,6 +186,9 @@ impl App {
     }
     /// Ends the edit and moves the cursor. Returns `false` if what was typed is not valid and must be fixed.
     pub(super) fn confirm_cell(&mut self, df: i64, dc: i64) -> bool {
+        if !self.leave_shape_text() {
+            return false;
+        }
         self.accept_autoinput();
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
@@ -753,7 +756,7 @@ impl App {
     /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let Some((sheet, r, (_, c))) = self.active() else { return false };
-        if self.objects_key(k, m) || self.control_key(k, m) {
+        if self.opens_shape_text(k, m, text) || self.objects_key(k, m) || self.control_key(k, m) {
             return true;
         }
         if !m.ctrl {
@@ -816,6 +819,9 @@ impl App {
     }
     /// The cell being typed, on top of the sheet, and the functions that could be completed.
     pub(super) fn paint_over_sheet(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        if let Some(View::Sheet(v)) = self.view() {
+            self.compose.field = v.writing_caret().or(self.compose.field);
+        }
         let Some(p) = self.tabs.get(self.current) else { return };
         let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
         let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };

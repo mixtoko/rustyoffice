@@ -255,7 +255,7 @@ impl App {
     /// something to ask or to wait for; whatever comes of it calls again.
     pub(super) fn leave(&mut self, t: After) -> Option<WindowCommand> {
         self.finish_saving();
-        while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
+        while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;

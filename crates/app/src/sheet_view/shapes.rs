@@ -6,7 +6,7 @@ use ooxml::theme::Theme as OfficeTheme;
 use presentation::loose::LooseText;
 use spreadsheet::shapes::{Outline, Shape, Warp, Written};
 
-const PT: f32 = 96. / 72.;
+pub(super) const PT: f32 = 96. / 72.;
 
 pub fn outline(s: &Shape, w: f32, h: f32) -> Vec<GeomPath> {
     match &s.outline {
@@ -103,6 +103,22 @@ pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, theme: &Offic
     letters.draw(s, whole, z, theme, f, o);
 }
 
+/// The text of a shape, to lay it out; `outline` is its `outline_node`.
+pub(super) fn loose<'a>(s: &Shape, written: &'a Written, outline: Option<&'a ooxml::xml::Node>, theme: &'a OfficeTheme) -> LooseText<'a> {
+    LooseText {
+        body: &written.body,
+        geometry: outline,
+        color: written.color,
+        major: written.major,
+        size: 11.,
+        theme,
+        background: s.fill.unwrap_or(0xFFFFFF),
+        rotation: s.rotation,
+        upright: s.upright,
+        over: s.flip.1,
+    }
+}
+
 /// Most texts of shapes that are kept drawn.
 const MAX_KEPT: usize = 2000;
 /// What the text of a shape depends on: the text as it is in the file, its size and how it lies.
@@ -130,20 +146,7 @@ impl Letters {
         let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, fill: s.fill };
         let at = Arc::as_ptr(&written) as usize;
         if self.kept.get(&at).is_none_or(|x| x.1 != key) {
-            let outline = s.outline_node();
-            let text = LooseText {
-                body: &written.body,
-                geometry: outline.as_deref(),
-                color: written.color,
-                major: written.major,
-                size: 11.,
-                theme,
-                background: s.fill.unwrap_or(0xFFFFFF),
-                rotation: s.rotation,
-                upright: s.upright,
-                over: s.flip.1,
-            };
-            let v = text.draw(key.size, f);
+            let v = loose(s, &written, s.outline_node().as_deref(), theme).draw(key.size, f);
             if self.kept.len() >= MAX_KEPT {
                 self.kept.clear();
             }
@@ -169,7 +172,7 @@ impl Letters {
     }
 }
 /// Makes a command that many times as big, from the origin.
-fn grow(c: &mut Command, k: f32) {
+pub(super) fn grow(c: &mut Command, k: f32) {
     match c {
         Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } | Command::Image { x, y, w, h, .. } | Command::Clip { x, y, w, h } => [x, y, w, h].into_iter().for_each(|v| *v *= k),
         Command::Text { x, y, size, .. } => [x, y, size].into_iter().for_each(|v| *v *= k),

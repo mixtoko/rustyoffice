@@ -1,7 +1,7 @@
 //! The text of a shape that is not in a slide, such as those over the cells of a sheet: it is laid
 //! out here as in a slide, with the letters, the paragraphs and the margins that its XML says.
-use crate::text::Inheritance;
-use crate::{level_box, text_box, Batch, Cache, Engine, Look, Slide, TextPos};
+use crate::text::{own_turn, Inheritance};
+use crate::{level_box, text_box, Batch, Cache, Engine, Look, Slide, TextPos, TextView};
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
 use ooxml::Package;
@@ -30,10 +30,17 @@ pub struct LooseText<'a> {
 
 impl LooseText<'_> {
     /// Its text drawn in a shape that goes from 0, 0 to that width and that height, in points.
-    pub fn draw(&self, (w, h): (f32, f32), fonts: &mut Fonts) -> Vec<Command> {
+    pub fn draw(&self, size: (f32, f32), fonts: &mut Fonts) -> Vec<Command> {
+        self.lay(size, fonts, false).commands
+    }
+    /// The same to write in it, with the places of its letters.
+    pub fn laid(&self, size: (f32, f32), fonts: &mut Fonts) -> Laid {
+        self.lay(size, fonts, true)
+    }
+    fn lay(&self, (w, h): (f32, f32), fonts: &mut Fonts, edit: bool) -> Laid {
         let mut package = Package::new(&[]);
         let mut cache = Cache::default();
-        let mut m = Engine::with_cache(&mut package, fonts, &mut cache, false);
+        let mut m = Engine::with_cache(&mut package, fonts, &mut cache, edit);
         let latin = if self.major { "+mj-lt" } else { "+mn-lt" };
         let usual = format!("<lstStyle><defPPr><defRPr sz='{}'><latin typeface='{latin}'/></defRPr></defPPr></lstStyle>", (self.size * 100.).round() as i64);
         let usual = Node::read(usual.as_bytes()).unwrap_or_default();
@@ -69,7 +76,35 @@ impl LooseText<'_> {
         if turn != 0. {
             o.rotate(w / 2., h / 2., turn);
         }
-        o.cmds
+        let own = own_turn(&inherits.bodies);
+        let view = TextView { bbox: place, checkpoints: o.checkpoints, paragraphs: o.pars, ..Default::default() };
+        Laid { commands: o.cmds, view, turns: [(own, (place[0] + place[2] / 2., place[1] + place[3] / 2.)), (turn, (w / 2., h / 2.))] }
+    }
+}
+/// A text laid out in its shape.
+pub struct Laid {
+    pub commands: Vec<Command>,
+    /// Before turning it.
+    pub view: TextView,
+    /// The degrees it is turned and around where: in its shape, and with it.
+    turns: [(f32, (f32, f32)); 2],
+}
+fn turned(p: (f32, f32), degrees: f32, c: (f32, f32)) -> (f32, f32) {
+    if degrees == 0. {
+        return p;
+    }
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (p.0 - c.0, p.1 - c.1);
+    (c.0 + dx * cos - dy * sin, c.1 + dx * sin + dy * cos)
+}
+impl Laid {
+    /// Where a point of `view` is seen.
+    pub fn turned(&self, p: (f32, f32)) -> (f32, f32) {
+        self.turns.iter().fold(p, |p, t| turned(p, t.0, t.1))
+    }
+    /// The point of `view` that is seen at that one.
+    pub fn unturned(&self, p: (f32, f32)) -> (f32, f32) {
+        self.turns.iter().rev().fold(p, |p, t| turned(p, -t.0, t.1))
     }
 }
 

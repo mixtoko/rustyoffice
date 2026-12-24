@@ -145,7 +145,7 @@ impl App {
     }
     /// Saves the first tab with changes; each save goes on with the next one.
     pub(in crate::ui) fn save_all(&mut self) -> Option<WindowCommand> {
-        if let Some(i) = self.tabs.iter().position(|p| p.is_modified() || p.cell.is_some()) {
+        if let Some(i) = self.tabs.iter().position(|p| p.is_modified() || p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
@@ -164,7 +164,7 @@ impl App {
     }
     /// Closes every tab, asking about those with changes.
     pub(in crate::ui) fn close_all(&mut self) -> Option<WindowCommand> {
-        while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
+        while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
@@ -185,7 +185,7 @@ impl App {
     }
     fn ask_reload(&mut self) {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
-        if !p.is_modified() && p.cell.is_none() {
+        if !p.is_modified() && !p.is_open() {
             return self.reload();
         }
         if !p.path.is_file() {

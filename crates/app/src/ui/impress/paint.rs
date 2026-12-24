@@ -333,25 +333,13 @@ impl SlidesView {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
         let (a, b) = t.range();
-        if a != b && fv.text_rotation() == 0. {
-            for h in &tv.checkpoints {
-                if h.para < a.p || h.para > b.p {
-                    continue;
-                }
-                let lo = if h.para == a.p { a.i.max(h.begin) } else { h.begin };
-                let hi = if h.para == b.p { b.i.min(h.end) } else { h.end };
-                let rest = if h.para < b.p && hi == h.end { h.size * 0.3 } else { 0. };
-                if lo > hi || lo == hi && rest == 0. {
-                    continue;
-                }
-                // From right to left, it starts on the right.
-                let (from, to) = (h.x_of(lo), h.x_of(hi));
-                let (x0, x1) = if to < from { (h.x + to - rest, h.x + from) } else { (h.x + from, h.x + to + rest) };
-                let p = self.to_screen(None, (x0, h.y));
-                o.push(Command::Overlay { x: p.0, y: p.1, w: (x1 - x0) * k, h: h.h * k, color: INK, alpha: 0.3 });
+        if fv.text_rotation() == 0. {
+            for [x, y, w, h] in text_moves::marks(tv, a, b) {
+                let p = self.to_screen(None, (x, y));
+                o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color: INK, alpha: 0.3 });
             }
         }
-        if let Some((x, y, h)) = cursor_pos(tv, t.cur) {
+        if let Some((x, y, h)) = text_moves::cursor_pos(tv, t.cur) {
             let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
             let (a, b) = (on((x, y)), on((x, y + h)));
             o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
@@ -410,13 +398,6 @@ pub(in crate::ui) fn rotate(p: (f32, f32), f: &ShapeView, degrees: f32) -> (f32,
     let (s, c) = degrees.to_radians().sin_cos();
     let (dx, dy) = (p.0 - cx, p.1 - cy);
     (cx + dx * c - dy * s, cy + dx * s + dy * c)
-}
-/// Where the cursor goes: x, top and height, in slide points.
-pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Option<(f32, f32, f32)> {
-    let hs = || tv.checkpoints.iter().filter(|h| h.para == pos.p);
-    // They are in the order they are seen: with right-to-left text the last one is not the end.
-    let h = hs().find(|h| h.begin <= pos.i && pos.i < h.end).or_else(|| hs().filter(|h| h.end <= pos.i).max_by_key(|h| h.end)).or_else(|| hs().next())?;
-    Some((h.x + h.x_of(pos.i), h.y, h.h))
 }
 /// Where the notes' text goes, the same typing in them or not.
 fn notes_box(n: Rect, face: &Arc<render::Face>, size: f32) -> Rect {

@@ -122,8 +122,12 @@ fn over_the_four_parts_of_a_frozen_sheet() {
             b.paint();
             assert_eq!(b.app.move_to(c[0] + c[2], c[1] + c[3] / 2.).1, Cursor::ColResize, "{zone} {shape}");
             twice(&mut b, p);
-            assert!(b.app.dialog.is_some(), "{zone} {shape}");
+            // A chart opens its dialog; a shape, its text.
+            assert_eq!((b.app.dialog.is_some(), b.app.writes_in_shape()), (!shape, shape), "{zone} {shape}");
             b.app.dialog = None;
+            if shape {
+                b.app.key(Key::Esc, Mods::default(), None);
+            }
             b.paint();
             // And it goes where it is taken.
             let was = b.app.sheet_view().unwrap().sheet().unwrap().item_box(::spreadsheet::objects_many::Item::Object(k)).unwrap();

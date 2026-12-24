@@ -35,11 +35,7 @@ impl SlidesView {
     pub(super) fn current_letter(&self) -> Option<GlyphInfo> {
         match &self.text {
             Some(t) => {
-                let tv = self.current_text_view()?;
-                let (d, _) = t.range();
-                let i = if t.cur == t.anchor { d.i.saturating_sub(1) } else { d.i };
-                let here = tv.checkpoints.iter().filter(|h| h.para == d.p).find(|h| h.begin <= i && i < h.end.max(h.begin + 1));
-                here.map(|h| h.letter.clone()).or_else(|| tv.paragraphs.get(d.p).map(|p| p.letter.clone()))
+                text_moves::letter_at(self.current_text_view()?, t.cur, t.anchor)
             }
             None => {
                 let f = self.shape(*self.sel.first()?)?;
@@ -119,7 +115,7 @@ impl App {
             // With nothing chosen, the word at the cursor.
             if a == b {
                 let s = e.logical(i, t.body, a.p);
-                let (x, y) = super::mouse::word_at(&s, a.i);
+                let (x, y) = text_moves::word_at(&s, a.i);
                 (a.i, b.i) = (x, y);
             }
             let body = e.put_look_on_text(i, t.shape, t.body, a, b, l)?;

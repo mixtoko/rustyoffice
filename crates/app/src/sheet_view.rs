@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 mod decorations;
 mod shapes;
+pub mod writing;
 pub mod overlay;
 pub mod spelling;
 pub mod slicers;
@@ -117,6 +118,8 @@ pub struct SheetView {
     pub division_tmp: Option<(f32, f32)>,
     /// Page breaks and traced formulas, drawn over the cells.
     pub overlay: overlay::Overlay,
+    /// The text of a shape that is being written.
+    pub writing: Option<Box<writing::Writing>>,
     /// A table being typed with Tab and Enter.
     entry: Option<entry::Entry>,
     /// The cells that were selected when one of them began to be typed, if there were several.
@@ -215,7 +218,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1370,8 +1373,20 @@ impl SheetView {
                     o.extend(v);
                 }
             }
+            Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}
             Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
-            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
+            Content::Group(v) => {
+                let here = self.writing.as_ref().filter(|w| w.object == i).map(|w| w.member);
+                for (k, (p, c)) in v.iter().enumerate() {
+                    let b = [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h];
+                    match c {
+                        Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
+                        // Its own shape, and not the one of the group with that place.
+                        Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
+                        _ => self.object(i, c, b, z, f, o),
+                    }
+                }
+            }
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, &crate::lang::message(n)),
         }
