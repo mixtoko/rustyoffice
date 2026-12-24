@@ -222,14 +222,17 @@ fn a_style_that_is_twice_is_written_once() {
 fn lists_that_skip_levels_keep_their_numbers() {
     let level = |i: usize| format!("<w:lvl w:ilvl=\"{i}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%{}.\"/><w:lvlJc w:val=\"left\"/></w:lvl>", i + 1);
     let num = |id: u32, levels: &[u32]| format!("<w:num w:numId=\"{id}\"><w:abstractNumId w:val=\"0\"/>{}</w:num>", levels.iter().map(|l| format!("<w:lvlOverride w:ilvl=\"{l}\"><w:startOverride w:val=\"1\"/></w:lvlOverride>")).collect::<String>());
-    let nums = format!("<w:numbering {W}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum>{}</w:numbering>", (0..4).map(level).collect::<String>(), [num(1, &[]), num(2, &[0]), num(3, &[0, 1, 2]), num(4, &[0])].concat());
+    let nums = format!("<w:numbering {W}><w:abstractNum w:abstractNumId=\"0\">{}</w:abstractNum>{}</w:numbering>", (0..4).map(level).collect::<String>(), [num(1, &[]), num(2, &[0]), num(3, &[0, 1, 2]), num(4, &[0]), num(5, &[1])].concat());
     // The number of the list and the level of each paragraph, what is seen and how many times it has to be said.
-    let cases: [(&[(u32, u32)], &[&str], usize); 5] = [
+    let cases: [(&[(u32, u32)], &[&str], usize); 7] = [
         (&[(2, 1), (2, 0), (2, 0)], &["1.", "1.", "2."], 1),
         (&[(3, 0), (3, 2), (3, 1), (3, 1), (3, 0), (3, 1)], &["1.", "1.", "1.", "2.", "2.", "1."], 1),
         (&[(2, 1), (2, 0), (2, 0), (4, 1), (4, 0), (4, 0)], &["1.", "1.", "2.", "1.", "1.", "2."], 2),
         (&[(1, 1), (1, 0), (1, 0)], &["1.", "2.", "3."], 0),
         (&[(2, 0), (2, 1), (2, 0), (2, 1)], &["1.", "1.", "2.", "1."], 0),
+        // Beginning again only in a deeper level is not another list, nor has it to be said where it does anyway.
+        (&[(2, 0), (2, 1), (2, 0), (5, 1), (5, 0)], &["1.", "1.", "2.", "1.", "3."], 0),
+        (&[(1, 0), (3, 0), (3, 2), (3, 1), (3, 0)], &["1.", "1.", "1.", "1.", "2."], 1),
     ];
     for (items, seen, said) in cases {
         let pp = items.iter().map(|(n, l)| format!("<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>")).collect::<Vec<_>>().join("</w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:pPr>");
