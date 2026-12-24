@@ -645,6 +645,26 @@ mod image_tests {
         assert_eq!(Editor::picture(&saved(&mut e, &l).1, 0, 0).unwrap().flip, (true, false));
     }
     #[test]
+    fn where_it_begins_goes_away() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        // The columns have 64 pixels: from almost the end of the first to almost the beginning of the third.
+        e.insert_shape(&mut l, 0, [50., 15., 90., 40.], &crate::shapes::Shape::new("ellipse")).unwrap();
+        e.insert_shape(&mut l, 0, [10., 100., 40., 40.], &crate::shapes::Shape::new("ellipse")).unwrap();
+        e.hold_items(&mut l, 0, &[0, 1], crate::objects_many::Hold::Cells).unwrap();
+        let at = |l: &Workbook| l.sheets[0].objects.iter().map(|o| bbox(&l.sheets[0], &o.anchor).map(|v| v.round() as i32)).collect::<Vec<_>>();
+        let was = at(&l);
+        assert_eq!(was, [[50, 15, 90, 40], [10, 100, 40, 40]]);
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 0, -1).unwrap();
+        assert_eq!([at(&l), at(&saved(&mut e, &l).1)], [[[0, 15, 76, 40], [10, 100, 40, 40]]; 2]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(at(&l), was);
+        // And where it ends.
+        e.insert(&mut l, 0, crate::edit::Axis2::Columns, 2, -1).unwrap();
+        assert_eq!(at(&l)[0], [50, 15, 78, 40]);
+    }
+    #[test]
     fn turned_over_the_edge() {
         let mut q = crate::blank::template("H");
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();

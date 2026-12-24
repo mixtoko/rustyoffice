@@ -1265,12 +1265,34 @@ impl Editor {
             };
             for p in dangling(q, &self.parts[i], "drawing") {
                 let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
+                let (cell, inside) = if rows { ("row", "rowOff") } else { ("col", "colOff") };
+                let gone = |x: u32| if let Op::Gone(v) = op { v.binary_search(&x).is_ok() } else { move_to(x).is_none() };
                 a.root.walk_mut(&mut |e| {
-                    if e.is("from") || e.is("to") {
-                        if let Some(x) = e.child_mut(if rows { "row" } else { "col" }) {
-                            let v: u32 = x.text().trim().parse().unwrap_or(0);
-                            x.set_text(&move_to(v).unwrap_or(*en).to_string());
+                    let at = |k: &str| Some(e.child(k)?.child(cell)?.text().trim().parse::<u32>().unwrap_or(0));
+                    let (first, last) = (at("from"), at("to"));
+                    let mut put = |k: &str, to: u32, cut: bool| {
+                        let Some(e) = e.child_mut(k) else { return };
+                        if let Some(x) = e.child_mut(cell) {
+                            x.set_text(&to.to_string());
                         }
+                        // Of a cell that goes away there is nothing left: it begins or ends at the next one.
+                        if let Some(x) = e.child_mut(inside).filter(|_| cut) {
+                            x.set_text("0");
+                        }
+                    };
+                    let to = |x: u32| move_to(x).unwrap_or(*en);
+                    match (first, last) {
+                        // When all its cells go away, it stays as big as it was.
+                        (Some(a), Some(b)) if gone(a) && gone(b) => {
+                            put("from", to(a), false);
+                            put("to", to(a).saturating_add(b.saturating_sub(a)).min(if rows { crate::MAX_ROWS } else { crate::MAX_COLS } - 1), false);
+                        }
+                        (Some(a), Some(b)) => {
+                            put("from", to(a), gone(a));
+                            put("to", to(b), gone(b));
+                        }
+                        (Some(a), None) => put("from", to(a), false),
+                        _ => {}
                     }
                 });
                 q.set(&p, a.write());
