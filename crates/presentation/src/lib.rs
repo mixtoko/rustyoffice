@@ -934,6 +934,7 @@ impl Slide<'_, '_> {
         // Fill: image, own, that of the page, inherited or from the style.
         let with_page = is_true(s.attr("useBgFill")) && s.child("blipFill").is_none() && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
         let (mut still, mut in_group) = (false, false);
+        let mut runs = None;
         let mut fill = match s.child("blipFill") {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
@@ -956,6 +957,7 @@ impl Slide<'_, '_> {
                     if r.is_some() {
                         still = way.is_some_and(level);
                         in_group = way.is_some_and(|n| n.is("grpFill"));
+                        runs = way.filter(|_| i == 0).and_then(|f| look::Runs::of(s, f));
                         break;
                     }
                 }
@@ -972,6 +974,11 @@ impl Slide<'_, '_> {
                 }
             }
         };
+        if let (Some(Paint::Rectangular { m, focus, stops }), Some(r)) = (&mut fill, &runs) {
+            // It neither turns nor is mirrored with its shape.
+            (*m, *focus) = r.over(around(&g), stops);
+            still = true;
+        }
         if let (Some(Paint::Image { m, .. }), true) = (&mut fill, (g.fh || g.fv) && !with_page) {
             if g.fh {
                 (m[4], m[0]) = (2. * g.x + g.w - m[4], -m[0]);
@@ -1020,9 +1027,9 @@ impl Slide<'_, '_> {
         }
         let gradient = matches!(fill, Some(Paint::Linear { .. } | Paint::Radial { .. } | Paint::Rectangular { .. }));
         if let Some(p) = fill.take_if(|_| gradient && !with_page && !in_group) {
-            // It is mirrored with its shape, turned or not.
+            // It is mirrored with its shape, turned or not, unless LibreOffice made it.
             let mut f = Figure { contours: vec![], fill: Some(p), stroke: None };
-            if g.fh || g.fv {
+            if runs.is_none() && (g.fh || g.fv) {
                 f.transform(&|p| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 }));
             }
             fill = f.fill.map(|p| if still { unturned(p, &g) } else { p });
@@ -1466,6 +1473,17 @@ impl Reader {
         let warnings = m.save(&mut self.cache).into_iter().collect();
         (page_idx, shapes, warnings)
     }
+    /// Whether the layout or the master of a slide with those relationships has shapes that are only for the
+    /// printer or only for the screen.
+    pub(crate) fn behind_says_where(&mut self, q: &mut Package, f: &mut Fonts, rels: Relationships) -> bool {
+        let mut m = Engine::with_cache(q, f, &mut self.cache, false);
+        let slide = Part { node: Node::default(), rels: Arc::new(rels) };
+        let layout = m.of_kind(&slide, "slideLayout");
+        let master = layout.as_ref().and_then(|d| m.of_kind(d, "slideMaster"));
+        let any = [layout, master].iter().flatten().any(|p| layers::says_where(&p.node));
+        m.save(&mut self.cache);
+        any
+    }
 }
 
 pub fn open(p: &Path, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page>)) -> Result<Presentation, Error> {
@@ -1734,6 +1752,36 @@ mod tile_tests {
         let left = |x: &str| drawn(x).0.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).fold(f32::MAX, f32::min);
         assert!(left(&body("none")) < -10., "{}", left(&body("none")));
         assert!(left(&body("square")) >= 0.);
+    }
+    #[test]
+    fn text_in_a_box_narrower_than_its_margins_keeps_them() {
+        let place = |align: &str, centred: u8| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr algn=\"{align}\"/><a:r><a:t>No</a:t></a:r></a:p>")).replace("<a:bodyPr", &format!("<a:bodyPr wrap=\"none\" lIns=\"3810000\" rIns=\"3810000\" anchorCtr=\"{centred}\""));
+            let (c, s) = drawn(&x);
+            let at = c.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).fold(f32::MAX, f32::min);
+            (at - s.last().unwrap().bbox[0], s.last().unwrap().bbox[2])
+        };
+        // Three hundred points from its side; centred, in the middle of the box.
+        assert!((place("l", 0).0 - 300.).abs() < 1., "{:?}", place("l", 0));
+        let (right, w) = place("r", 0);
+        assert!((w - 340. ..w - 300.).contains(&right), "{right} {w}");
+        for (align, centred) in [("l", 1), ("ctr", 0), ("ctr", 1)] {
+            let (at, w) = place(align, centred);
+            assert!((w / 2. - 40. ..w / 2.).contains(&at), "{align} {centred}: {at} {w}");
+        }
+    }
+    #[test]
+    fn text_in_a_box_lower_than_its_margins_is_as_in_libreoffice() {
+        let place = |anchor: &str, inset: u32| {
+            let x = figure(91, 0, "<a:prstGeom prst=\"rect\"/>", "<a:p><a:r><a:t>No</a:t></a:r></a:p>").replace("<a:bodyPr", &format!("<a:bodyPr wrap=\"none\" tIns=\"{inset}\" bIns=\"{inset}\" anchor=\"{anchor}\""));
+            let (c, s) = drawn(&x);
+            (c.iter().find_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None }).unwrap(), s.last().unwrap().bbox[3])
+        };
+        // The box between the two margins is turned over: above it starts where the one below ends.
+        for (anchor, side) in [("t", 1.), ("ctr", 0.), ("b", -1.)] {
+            let ((plain, h), (y, _)) = (place(anchor, 0), place(anchor, 3_810_000));
+            assert!(h < 300. && (y - plain - side * (h - 300.)).abs() < 0.1, "{anchor}: {plain} {y} {h}");
+        }
     }
     /// How far to the right a margin and an indent (hundredths of a millimetre) move the first line of a
     /// centred block, measured in LibreOffice 26.8.

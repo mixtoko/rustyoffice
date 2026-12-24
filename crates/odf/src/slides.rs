@@ -58,6 +58,8 @@ mod draw_tests;
 #[cfg(test)]
 mod embedded_tests;
 #[cfg(test)]
+mod lo_connectors_tests;
+#[cfg(test)]
 mod lo_shapes_tests;
 
 use crate::{Converted, ConvResult};
@@ -347,6 +349,14 @@ impl<'b> Zip<'b> {
             return None;
         }
         self.remaining = self.remaining.saturating_sub(v.len() as u64);
+        Some(v)
+    }
+    /// The first `most` bytes of a part, which may have more: none if it is not there.
+    pub fn start(&mut self, n: &str, most: usize) -> Option<Vec<u8>> {
+        let mut v = vec![];
+        let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return Some(v) };
+        self.z.by_index(i).ok()?.take((most as u64).min(self.remaining)).read_to_end(&mut v).ok()?;
+        self.remaining -= v.len() as u64;
         Some(v)
     }
     pub fn exists(&self, n: &str) -> bool {

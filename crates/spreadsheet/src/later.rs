@@ -140,7 +140,7 @@ impl Editor {
                 continue;
             }
             if !self.k[j].rows.is_empty() {
-                self.free_objects(l, j, |_| true)?;
+                self.free_objects(l, j, None, |_| true)?;
             }
             self.write_around(l, j)?;
             if let Some(m) = &mut self.k[j].moved {
@@ -200,7 +200,8 @@ impl Editor {
         for j in 0..count {
             // What does not go with the cells, before the rows get another height.
             if !self.k[j].rows.is_empty() || j == i && op.moves() {
-                self.free_objects(l, j, |_| true)?;
+                let alone = self.k[j].rows.is_empty() && self.k[j].cols.is_empty();
+                self.free_objects(l, j, Some(op).filter(|_| alone), |_| true)?;
             }
             self.write_around(l, j)?;
         }

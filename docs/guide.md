@@ -56,9 +56,9 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Work on a text with others
 
-1. From here on, whatever changes is marked. **Edit > Track changes > Record Changes**
+1. From here on, whatever changes is marked. **Edit > Track Changes > Record Changes**
 2. To say something without changing the text: **Edit > Comments > New Comment…**
-3. Accept or reject each change. **Edit > Track changes > List of changes**
+3. Accept or reject each change. **Edit > Track Changes > List of Changes**
 
 ### Compare two versions
 
@@ -90,22 +90,22 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 2. Choose the label and type the text: the number is added by itself.
 3. To list them all, choose “Table of Figures”. **Insert > Indexes, References and Citations…**
 
-### Paste without colours or fonts
+### Paste without colors or fonts
 
 1. **Edit > Paste Unformatted Text**
 2. If it is already pasted, select it. **Format > Clear Direct Formatting**
 
 ### Black out data before sending
 
-1. Select it and choose “Mark or unmark the selection”. **Tools > Redact…**
-2. In the same menu, choose “Export a redacted PDF”.
+1. Select it and choose “Mark or Unmark the Selection”. **Tools > Redact…**
+2. In the same menu, choose “Export a Redacted PDF”.
 
 ### Put a spreadsheet inside
 
 1. **Insert > Object > Spreadsheet**
 2. Fill it in and save it: the document shows what you typed.
 3. To change it later, double-click it.
-4. To put in one you already have: **Insert > Object > From a file…**
+4. To put in one you already have: **Insert > Object > From a File…**
 
 ## RustyCalc
 
@@ -139,10 +139,10 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 1. Go to the list. **Data > Sort…**
 2. Tick “Range contains column labels” and choose the column.
 
-### Colour cells by their value
+### Color cells by their value
 
 1. Select the cells. **Format > New Conditional Rule…**
-2. Choose the condition and the colour.
+2. Choose the condition and the color.
 
 ### Choose from a list in a cell
 
@@ -187,7 +187,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Move several objects together
 
-1. Drag a box around them. **Format > Arrange > Select objects**
+1. Drag a box around them. **Format > Arrange > Select Objects**
 2. To keep them together: **Format > Arrange > Group**
 
 ## RustyImpress
@@ -200,7 +200,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Read the notes while presenting
 
-1. **Slide Show > From beginning**
+1. **Slide Show > From Beginning**
 2. Press C: you see the notes, the clock and the next slide.
 
 ### Number the slides
@@ -211,7 +211,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Change how all the slides look
 
 1. **Slide > Slide Designs…**
-2. To change only the colours or the fonts: **Slide > Colours and Fonts…**
+2. To change only the colors or the fonts: **Slide > Colors and Fonts…**
 
 ### Put the logo on every slide
 
@@ -229,8 +229,8 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Let it run by itself
 
-1. Go through the slides at your pace: the time of each one is saved. **Slide Show > Rehearse timings**
-2. Tick “Loop until Esc”. **Slide Show > Slide show settings…**
+1. Go through the slides at your pace: the time of each one is saved. **Slide Show > Rehearse Timings**
+2. Tick “Loop until Esc”. **Slide Show > Slide Show Settings…**
 
 ### Add a video or music
 
@@ -239,12 +239,12 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Bring slides from another presentation
 
-1. Choose “Import slides”. **Slide > New Slide**
+1. Choose “Import Slides”. **Slide > New Slide**
 
 ### Jump to another slide
 
 1. Select the object that will be the button.
-2. Choose “A slide”. **Format > Click action…**
+2. Choose “A slide”. **Format > Click Action…**
 
 ### Change from 16:9 to 4:3
 
@@ -258,7 +258,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Skip some slides
 
 1. **Slide > Show or Hide**
-2. To keep several versions of it: **Slide Show > Custom shows…**
+2. To keep several versions of it: **Slide Show > Custom Shows…**
 
 ### Change the order
 
@@ -269,7 +269,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 1. **Insert > Object > Spreadsheet**
 2. Fill it in and save it: the document shows what you typed.
 3. To change it later, double-click it.
-4. To put in one you already have: **Insert > Object > From a file…**
+4. To put in one you already have: **Insert > Object > From a File…**
 
 ## RustyDraw
 
@@ -310,7 +310,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Move several shapes together
 
 1. Select them with Shift and a click. **Format > Group > Group**
-2. To change only one: **Format > Group > Enter group**
+2. To change only one: **Format > Group > Enter Group**
 
 ### Write in a shape
 
@@ -335,12 +335,12 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Place things exactly
 
-1. **View > Grid and guides…**
-2. **Format > Position, size and effects…**
+1. **View > Grid and Guides…**
+2. **Format > Position, Size and Effects…**
 
 ### Add or cut out shapes
 
-1. Select two and choose “Merge” or “Subtract”. **Format > Curves and points…**
+1. Select two and choose “Merge” or “Subtract”. **Format > Curves and Points…**
 
 ## Every program
 
@@ -365,5 +365,5 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 ### Find a command or change its shortcut
 
-1. **Help > Find a command…**
+1. **Help > Find a Command…**
 2. **Tools > Change Keyboard Shortcuts…**

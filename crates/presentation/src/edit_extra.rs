@@ -14,6 +14,8 @@ pub struct Match {
     pub body: u32,
     pub from: BodyPos,
     pub until: BodyPos,
+    /// In a box with an equation, which is seen as its picture: it is found, but not changed.
+    pub fixed: bool,
 }
 
 impl Match {
@@ -22,16 +24,18 @@ impl Match {
 }
 
 /// The bodies of text of some shapes and of those in their groups, in order.
-fn bodies_of<'a>(e: &'a Elem, v: &mut Vec<(u32, &'a Elem)>) {
+fn bodies_of<'a>(e: &'a Elem, v: &mut Vec<(u32, &'a Elem, bool)>) {
     for f in e.elems() {
         match f.local() {
-            "sp" | "cxnSp" => v.extend(f.child("txBody").map(|t| (f.id, t))),
+            "sp" | "cxnSp" => v.extend(f.child("txBody").map(|t| (f.id, t, false))),
             "graphicFrame" => f.walk(&mut |e| {
                 if e.is("tc") {
-                    v.extend(e.child("txBody").map(|t| (f.id, t)));
+                    v.extend(e.child("txBody").map(|t| (f.id, t, false)));
                 }
             }),
             "grpSp" => bodies_of(f, v),
+            // The text is in the first; the other is a picture of it.
+            "AlternateContent" => v.extend(f.child("Choice").into_iter().flat_map(|c| c.elems()).filter(|s| s.is("sp")).filter_map(|s| s.child("txBody")).map(|t| (f.id, t, true))),
             _ => {}
         }
     }
@@ -268,10 +272,10 @@ impl Editor {
             if let Some(t) = tree_of(&x.0.root) {
                 bodies_of(t, &mut bodies);
             }
-            for (shape, tx) in bodies {
+            for (shape, tx, fixed) in bodies {
                 for (p, para) in tx.elems().filter(|e| e.is("p")).enumerate() {
                     for (a, b) in pattern.find_matches_up_to(&text_edit::logical(para), MAX_MATCHES) {
-                        v.push(Match { slide: d, shape, body: tx.id, from: BodyPos { p, i: a }, until: BodyPos { p, i: b } });
+                        v.push(Match { slide: d, shape, body: tx.id, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed });
                         if v.len() >= MAX_MATCHES {
                             return v;
                         }
@@ -280,7 +284,7 @@ impl Editor {
             }
             for (p, line) in self.notes_text(d).split('\n').enumerate() {
                 for (a, b) in pattern.find_matches_up_to(line, MAX_MATCHES) {
-                    v.push(Match { slide: d, shape: 0, body: Match::NOTES, from: BodyPos { p, i: a }, until: BodyPos { p, i: b } });
+                    v.push(Match { slide: d, shape: 0, body: Match::NOTES, from: BodyPos { p, i: a }, until: BodyPos { p, i: b }, fixed: false });
                     if v.len() >= MAX_MATCHES {
                         return v;
                     }
@@ -302,33 +306,47 @@ impl Editor {
         let format = look_changes(look);
         let keep = by.is_empty() && !format.is_empty();
         let mut v: Vec<(&Match, String)> = vec![];
+        // The text of the last one: there may be thousands in the same.
+        let mut last: ((usize, u32), Vec<String>) = ((usize::MAX, 0), vec![]);
         for x in h {
             let t = if keep {
                 String::new()
             } else {
-                let line = if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').nth(x.from.p).unwrap_or_default().to_string() } else { self.logical(x.slide, x.body, x.from.p) };
-                pattern.substitute(&line, (x.from.i, x.until.i), by)
+                if last.0 != (x.slide, x.body) {
+                    let lines = if x.body == Match::NOTES { self.notes_text(x.slide).split('\n').map(String::from).collect() } else { self.lines_of(x.slide, x.body).unwrap_or_default() };
+                    last = ((x.slide, x.body), lines);
+                }
+                pattern.substitute(last.1.get(x.from.p).map_or("", |s| s), (x.from.i, x.until.i), by)
             };
             v.push((x, t));
         }
         self.replace_each(v, keep, &format)
     }
     fn replace_each(&mut self, mut v: Vec<(&Match, String)>, keep: bool, format: &[TextFormat]) -> R<usize> {
+        if !v.is_empty() && v.iter().all(|x| x.0.fixed) {
+            return Err("no se puede editar".into());
+        }
+        v.retain(|x| !x.0.fixed);
         // From the last to the first, so earlier places stay where they were.
         v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
         self.fonts_at_the_end(|e| {
             for some in v.chunk_by(|a, b| a.0.slide == b.0.slide).filter_map(|c| c.split(|x| x.0.body != Match::NOTES).next()) {
                 e.replace_in_notes(some, keep, format)?;
             }
-            for (x, by) in v.iter().filter(|x| x.0.body != Match::NOTES) {
-                let (mut body, mut until) = (x.body, x.until);
-                if !keep {
-                    (body, until) = e.write(x.slide, x.shape, x.body, x.from, x.until, by, &[])?;
-                }
-                if !format.is_empty() && x.from != until {
-                    e.format_values(x.slide, x.shape, body, x.from, until, format)?;
-                }
-                e.close_group();
+            // Those of a text all together: each time it is copied.
+            for some in v.chunk_by(|a, b| (a.0.slide, a.0.shape, a.0.body) == (b.0.slide, b.0.shape, b.0.body)) {
+                let Some((x, _)) = some.first().filter(|x| x.0.body != Match::NOTES) else { continue };
+                e.text(x.slide, x.shape, x.body, false, |a, t, p| {
+                    for (x, by) in some {
+                        let mut until = x.until;
+                        if !keep {
+                            until = if x.from != x.until { text_edit::replace(a, t, x.from, x.until, by, &[], p) } else { text_edit::write(a, t, x.from, by, &[], p) };
+                        }
+                        if x.from != until {
+                            format.iter().for_each(|f| text_edit::format_value(a, t, x.from, until, f, p));
+                        }
+                    }
+                })?;
             }
             Ok(v.len())
         })

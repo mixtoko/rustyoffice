@@ -862,7 +862,7 @@ def diagrama(ruta):
             estilo_forma("gDecision", "F2B705", "C99700", "3A2E00") + estilo_forma("gAlerta", "E8590C", "B8460A") +
             estilo_forma("gDato", "7B4FD6", "5E3AA8") + estilo_forma("gFin", "14213D", "0B1426") +
             '<style:style style:name="gFlecha" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#4A5563" '
-            'svg:stroke-width="0.06cm" draw:marker-end="Arrow" draw:marker-end-width="0.45cm" draw:fill="none"/>'
+            'svg:stroke-width="0.06cm" draw:marker-end="Arrow" draw:marker-end-width="0.45cm" draw:fill="none" draw:textarea-vertical-align="bottom" fo:padding-top="0cm" fo:padding-bottom="0cm"/>'
             '<style:text-properties fo:color="#4A5563" fo:font-size="12pt" fo:font-weight="bold" style:font-name="Carlito" fo:font-family="Carlito"/></style:style>'
             '<style:style style:name="gTitulo" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="none" '
             'draw:textarea-vertical-align="top"/><style:paragraph-properties fo:text-align="start"/>'

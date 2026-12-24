@@ -1205,10 +1205,10 @@ impl Workbook {
             }));
             parts.push(r.target.clone());
         }
-        let names = n.child("definedNames").map(|d| d.all_items("definedName").filter_map(|d| {
+        let names: Option<Vec<Name>> = n.child("definedNames").map(|d| d.all_items("definedName").filter_map(|d| {
             Some(Name { name: d.attr("name")?.into(), sheet: d.num("localSheetId"), formula: crate::arrays::known_names(d.text.trim().into()) })
         }).collect());
-        l.names = Arc::new(names.unwrap_or_default());
+        l.names = Arc::new(names.unwrap_or_default().into());
         if let Some(p) = n.child("workbookProtection") {
             l.structure = matches!(p.attr("lockStructure"), Some("1" | "true"));
             l.workbook_keys = crate::protection::read_keys(&|k: &str| p.attr(k).map(String::from), true);

@@ -343,7 +343,7 @@ const VIEW_IMPRESS: &[Row] = &[
     DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT,
 ];
 const VIEW_DRAW: &[Row] = &[
-    Do("Normal", im(Im::Mode(0))), Do("Patrón de diapositivas", im(Im::Mode(2))), Line,
+    Do("Normal", im(Im::Mode(0))), Do("Patrón", im(Im::Mode(2))), Line,
     Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
     DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT,
 ];

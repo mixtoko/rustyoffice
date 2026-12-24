@@ -403,6 +403,7 @@ impl SheetView {
         if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
     }
     pub fn choose(&mut self, r: Range) {
+        self.leave_entry((r.f1, r.c1));
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (r.f0, r.c0);
             s.cur = (r.f1, r.c1);
@@ -1376,6 +1377,7 @@ impl SheetView {
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {
         self.selected = None;
         let Some(d) = self.place(x, y) else { return };
+        self.leave_entry((d.0.unwrap_or(MAX_ROWS), d.1.unwrap_or(MAX_COLS)));
         let s = &mut self.est[self.idx];
         let (a, b) = match d {
             (None, None) => ((0, 0), (MAX_ROWS - 1, MAX_COLS - 1)),
@@ -1434,6 +1436,7 @@ impl SheetView {
         h.link(f, c).map(str::to_string)
     }
     pub fn go_to_cell(&mut self, f: u32, c: u32) {
+        self.leave_entry((f, c));
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (f.min(MAX_ROWS - 1), c.min(MAX_COLS - 1));
             s.cur = s.anchor;
@@ -1533,6 +1536,7 @@ impl SheetView {
         self.set_cursor(nf, nc, extend);
     }
     pub fn set_cursor(&mut self, f: u32, c: u32, extend: bool) {
+        self.leave_entry((f, c));
         let s = &mut self.est[self.idx];
         s.cur = (f, c);
         if !extend {

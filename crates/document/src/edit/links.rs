@@ -333,8 +333,9 @@ impl Editor {
     /// Bookmarks of the document with the paragraph they start in; not the internal ones (`_…`).
     pub fn bookmarks(&self) -> Vec<(String, TextPos)> {
         let mut v = vec![];
+        let all = self.paragraph_elems();
         for p in &self.ids {
-            let Some(e) = self.root(*p).find(*p) else { continue };
+            let Some(e) = all.get(p) else { continue };
             e.walk(&mut |x| {
                 if x.is("bookmarkStart") {
                     if let Some(n) = x.attr("name").filter(|n| !n.starts_with('_')) {
@@ -345,12 +346,25 @@ impl Editor {
         }
         v
     }
+    /// Every paragraph in the tree of its part, to look at all of them in one go.
+    pub(super) fn paragraph_elems(&self) -> HashMap<u32, &Elem> {
+        let mut m = HashMap::with_capacity(self.ids.len());
+        for r in [&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root)) {
+            r.walk(&mut |x| {
+                if x.is("p") {
+                    m.insert(x.id, x);
+                }
+            });
+        }
+        m
+    }
     /// Where a bookmark is, including internal ones such as those of the table of contents.
     pub fn go_to_bookmark(&self, name: &str) -> Option<TextPos> {
         let name = name.trim_start_matches('#');
+        let all = self.paragraph_elems();
         let p = self.ids.iter().find(|p| {
             let mut on = false;
-            if let Some(e) = self.root(**p).find(**p) {
+            if let Some(e) = all.get(p) {
                 e.walk(&mut |x| on |= x.is("bookmarkStart") && x.attr("name").as_deref() == Some(name));
             }
             on

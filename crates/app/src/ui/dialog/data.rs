@@ -47,10 +47,14 @@ pub(super) fn data_range(h: &Sheet, r: Range, a: (u32, u32)) -> Range {
     let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
     Range { f1: r.f1.min(fm).max(r.f0), c1: r.c1.min(cm).max(r.c0), ..r }
 }
-/// A first row of texts over a row that is not all text looks like a header.
+/// A first row of texts over a row that is not all text looks like a header. A title may be
+/// missing, but not over most of the columns: that is the title of the whole list.
 fn has_header(h: &Sheet, r: Range) -> bool {
-    let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
-    r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c)) && (r.c0..=r.c1).any(|c| !text(r.f0 + 1, c))
+    let kind = |f: u32, c: u32| h.cell(f, c).map_or(CellKind::Blank, |x| x.kind);
+    let text = |f: u32, c: u32| matches!(kind(f, c), CellKind::SharedStr | CellKind::Inline);
+    let titles = (r.c0..=r.c1).filter(|c| text(r.f0, *c)).count() as u32;
+    let only = (r.c0..=r.c1).all(|c| text(r.f0, c) || kind(r.f0, c) == CellKind::Blank);
+    r.f1 > r.f0 && only && titles * 2 > r.c1 - r.c0 + 1 && (r.c0..=r.c1).any(|c| text(r.f0, c) && !text(r.f0 + 1, c))
 }
 /// The data a command works on, and whether its first row has titles.
 pub(in super::super) fn block_of(h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
@@ -102,7 +106,7 @@ impl App {
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
         let area = self.sheet_view().is_some_and(|v| !v.workbook.print_area(v.idx).0.is_empty());
-        let filtered = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.filter.is_some());
+        let filtered = self.filtered_here();
         v.extend([
             rule(),
             op("Ordenar…", "", opener(Open::Sort)),
@@ -333,7 +337,7 @@ impl Content for Duplicates {
         trf!("Quitar duplicados de {}", self.range.a1())
     }
     fn width(&self) -> f32 {
-        460.
+        520.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut f = vec![
@@ -341,14 +345,10 @@ impl Content for Duplicates {
             vec![Control::Muted("Una fila se repite si coincide en estas columnas:".into())],
         ];
         let n = &self.names[self.header as usize];
-        for para in self.marked.chunks(2).enumerate() {
-            let row = para.1.iter().enumerate().map(|(j, on)| {
-                let k = para.0 * 2 + j;
-                let t: String = n.get(k).cloned().unwrap_or_default();
-                Control::Checkbox { id: 20 + k as u8, text: format!("{t:<28}"), on: *on }
-            });
-            f.push(row.collect());
-        }
+        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).cloned().unwrap_or_default(), on: *on }]);
+        // In two columns, down the first one and then the other.
+        let left = boxes.by_ref().take(self.marked.len().div_ceil(2)).collect();
+        f.push(vec![Control::Column(240., left), Control::Column(240., boxes.collect())]);
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
@@ -591,7 +591,33 @@ mod tests {
         assert_eq!(r, Range::read("B2:C4").unwrap());
         assert!(has_header(&h, r));
         assert_eq!(column_names(&l, &h, r, true), ["Nombre", "Edad"]);
+        // A title that is missing, and one line over the whole list, which is not its header.
+        e.write(&mut l, 0, [(10, 1, "Nombre"), (10, 3, "Edad"), (11, 1, "Ana"), (11, 2, "7"), (11, 3, "3"), (15, 1, "Socios"), (16, 1, "Ana"), (16, 2, "3")].iter().map(|x| (x.0, x.1, x.2.to_string())).collect()).unwrap();
+        let g = l.sheets[0].clone();
+        let r = Range::read("B11:D12").unwrap();
+        assert!(has_header(&g, r));
+        assert_eq!(column_names(&l, &g, r, true)[2], "Edad");
+        assert!(!has_header(&g, Range::read("B16:C17").unwrap()));
         assert_eq!(data_range(&h, Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, (0, 1)), Range::read("B1:B7").unwrap());
+    }
+
+    #[test]
+    fn the_columns_of_the_duplicates_are_all_there() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("Nombre\tCiudad y provincia\t\tEdad\tNota\nAna\tLugo\tx\t3\t1\nAna\tLugo\tx\t3\t2\n");
+        b.paint();
+        b.app.dialog_action(Act::Open(Open::Duplicates));
+        b.paint();
+        // Each half begins at the same place.
+        let at = |k: u8, b: &crate::ui::tests::Bench| b.app.areas.iter().find(|z| z.1 == Action::Dialog(Act::Toggle(20 + k))).map(|z| (z.0[0], z.0[1])).unwrap();
+        let v: Vec<_> = (0..5).map(|k| at(k, &b)).collect();
+        assert!(v[0].0 == v[1].0 && v[1].0 == v[2].0 && v[3].0 == v[4].0 && v[3].0 > v[0].0 && v[3].1 == v[0].1, "{v:?}");
+        // Without the last one, the two rows are the same.
+        b.app.dialog_action(Act::Toggle(24));
+        b.app.dialog_action(Act::Accept);
+        let v = b.app.sheet_view().unwrap();
+        assert_eq!([1, 2].map(|f| v.workbook.visible(&v.workbook.sheets[0], f, 0)), ["Ana", ""]);
     }
 
     #[test]

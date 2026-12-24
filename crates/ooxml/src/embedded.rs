@@ -100,9 +100,18 @@ pub fn relationship(b: &[u8]) -> &'static str {
     if b.starts_with(b"PK") { "package" } else { "oleObject" }
 }
 
-/// An object as Word writes it, in points. `n` is a number no other has.
-pub fn word_object(n: u32, prog: &str, picture: &str, data: &str, (w, h): (f32, f32)) -> String {
-    let (dx, dy) = ((w * 20.).round() as i64, (h * 20.).round() as i64);
+/// `w:dxaOrig` and `w:dyaOrig`, in twips, of an object that is `w` by `h` points at its own size.
+/// LibreOffice shows that much of a sheet, in columns and rows of the usual size and rounded to the
+/// nearest one, so it hid the last ones: as many as are needed.
+pub fn own_size(prog: &str, (w, h): (f32, f32)) -> (i64, i64) {
+    let sheet = FORMATS.iter().any(|f| f.prog == prog && f.kind == Kind::Sheet);
+    let up = |v: f32, cell: f32| if sheet { (v / cell - 0.02).ceil().max(1.) * cell } else { v };
+    ((up(w, 64.) * 20.).round() as i64, (up(h, 12.8) * 20.).round() as i64)
+}
+/// An object as Word writes it, in points: how big it is seen, and how big it is. `n` is a number
+/// no other has.
+pub fn word_object(n: u32, prog: &str, picture: &str, data: &str, (w, h): (f32, f32), whole: (f32, f32)) -> String {
+    let (dx, dy) = own_size(prog, whole);
     let shape = format!("_x0000_i{}", 1024 + n);
     format!(
         "<w:object w:dxaOrig=\"{dx}\" w:dyaOrig=\"{dy}\"><v:shapetype xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" id=\"_x0000_t75\" coordsize=\"21600,21600\" o:spt=\"75\" o:preferrelative=\"t\" path=\"m@4@5l@4@11@9@11@9@5xe\" filled=\"f\" stroked=\"f\"><v:stroke joinstyle=\"miter\"/><v:formulas><v:f eqn=\"if lineDrawn pixelLineWidth 0\"/><v:f eqn=\"sum @0 1 0\"/><v:f eqn=\"sum 0 0 @1\"/><v:f eqn=\"prod @2 1 2\"/><v:f eqn=\"prod @3 21600 pixelWidth\"/><v:f eqn=\"prod @3 21600 pixelHeight\"/><v:f eqn=\"sum @0 0 1\"/><v:f eqn=\"prod @6 1 2\"/><v:f eqn=\"prod @7 21600 pixelWidth\"/><v:f eqn=\"sum @8 21600 0\"/><v:f eqn=\"prod @7 21600 pixelHeight\"/><v:f eqn=\"sum @10 21600 0\"/></v:formulas><v:path o:extrusionok=\"f\" gradientshapeok=\"t\" o:connecttype=\"rect\"/><o:lock v:ext=\"edit\" aspectratio=\"t\"/></v:shapetype><v:shape xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" id=\"{shape}\" type=\"#_x0000_t75\" style=\"width:{w:.2}pt;height:{h:.2}pt\" o:ole=\"\"><v:imagedata xmlns:r=\"{REL}\" r:id=\"{}\" o:title=\"\"/></v:shape><o:OLEObject xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"{REL}\" Type=\"Embed\" ProgID=\"{}\" ShapeID=\"{shape}\" DrawAspect=\"Content\" ObjectID=\"_{}\" r:id=\"{}\"/></w:object>",
@@ -165,13 +174,15 @@ mod tests {
     }
     #[test]
     fn the_reference_of_word() {
-        let x = word_object(3, "Excel.Sheet.12", "rId1", "rId2", (100., 50.)).replace("<w:object", "<w:object xmlns:w=\"w\"");
+        let x = word_object(3, "Excel.Sheet.12", "rId1", "rId2", (100., 50.), (130., 50.)).replace("<w:object", "<w:object xmlns:w=\"w\"");
         let t = Tree::read(x.as_bytes()).unwrap();
         let mut rels = Relationships::new();
         rels.insert("rId2".into(), crate::Relationship { kind: "package".into(), target: "word/embeddings/a.xlsx".into(), external: false });
         let mut all = vec![];
         t.root.walk(&mut |e| if is_reference(e) { all.extend(said(e, &rels)) });
         assert_eq!(all, [Said { prog: "Excel.Sheet.12".into(), part: Some("word/embeddings/a.xlsx".into()), link: None }]);
+        assert_eq!((t.root.attr("dxaOrig").unwrap(), t.root.attr("dyaOrig").unwrap()), ("3840".into(), "1024".into()));
+        assert_eq!((own_size("Excel.Sheet.12", (128., 25.6)), own_size("Word.Document.12", (130., 50.))), ((2560, 512), (2600, 1000)));
         let mut used = HashSet::new();
         used_relationships(&t.root, &mut used);
         assert!(used.contains("rId1") && used.contains("rId2"));

@@ -52,10 +52,14 @@ impl Editor {
         if paper {
             self.xml(i).ok()?.0.root.walk(&mut |e| any |= e.is("odf") && e.attr("display").is_some());
         }
+        self.synchronize();
+        if paper && !any {
+            let rels = self.rels(i).ok()?;
+            any = self.reader.behind_says_where(&mut self.q, f, rels);
+        }
         if !any && l.iter().all(|l| l.visible == l.printable) {
             return None;
         }
-        self.synchronize();
         let hidden = l.into_iter().filter(|l| !l.printable).map(|l| l.name).collect();
         let seen = std::mem::replace(&mut self.reader.layers.hidden, hidden);
         self.reader.layers.paper = paper;

@@ -115,7 +115,8 @@ impl WordView {
         let mut v = self.more().to_vec();
         v.extend(self.ordered_sel());
         v.light_sort();
-        v.iter().map(|(a, b)| self.text_of(*a, *b)).collect::<Vec<_>>().join("\n")
+        let mut ends = None;
+        v.iter().map(|(a, b)| self.text_with(*a, *b, &mut ends)).collect::<Vec<_>>().join("\n")
     }
     /// What they add to the words and characters selected.
     pub(super) fn count_ranges(&mut self) -> more::Count {
@@ -124,7 +125,8 @@ impl WordView {
         }
         if self.multi.count.is_none() {
             let mut c = more::Count::default();
-            self.more().iter().for_each(|(a, b)| c += more::tally(&self.text_of(*a, *b)));
+            let mut ends = None;
+            self.more().iter().for_each(|(a, b)| c += more::tally(&self.text_with(*a, *b, &mut ends)));
             self.multi.count = Some(c);
         }
         self.multi.count.unwrap_or_default()

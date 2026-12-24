@@ -592,7 +592,7 @@ I aguda mayúscula	capital I acute
 Ir	Go to
 Justificada	Justified
 Mantener con el siguiente	Keep with next paragraph
-Marcador y referencia…	Bookmark and Cross-reference…
+Marcador y referencia…	Bookmark and Cross-Reference…
 Marcadores del documento	Bookmarks in the document
 Marcadores y referencias	Bookmarks and Cross-references
 Mayús+Intro: otra línea	Shift+Enter: new line
@@ -1073,7 +1073,7 @@ Desagrupar filas	Ungroup Rows
 Estadísticas descriptivas	Descriptive Statistics
 Importar CSV…	Import CSV…
 Mostrar detalle	Show Details
-Mostrar u ocultar el detalle	Show or hide details
+Mostrar u ocultar el detalle	Show or Hide Details
 Ocultar detalle	Hide Details
 Opciones al guardar como CSV…	CSV Save Options…
 Quitar el esquema	Remove Outline
@@ -1174,7 +1174,7 @@ En uso	Applied Styles
 Espacio antes	Space above
 Espacio después	Space below
 Estilo siguiente	Next style
-Interlineado	Line spacing
+Interlineado	Line Spacing
 Mi estilo	My style
 Nuevo desde la selección…	New Style from Selection…
 Nuevo estilo desde la selección	New Style from Selection
@@ -1218,7 +1218,7 @@ Estrecho	Tight
 Flecha	Arrow
 Forma…	Shape…
 Girar 90° a la derecha	Rotate 90° Clockwise
-Girar 90° a la izquierda	Rotate 90° Counter-clockwise
+Girar 90° a la izquierda	Rotate 90° Counter-Clockwise
 Grosor	Width
 Grosor (pt)	Width (pt)
 Mantener la proporción	Keep ratio
@@ -1237,9 +1237,9 @@ Dos columnas	Two Columns
 Tres columnas	Three Columns
 Alinear abajo	Align Bottom
 Alinear al centro	Align Middle
-Bordes: ninguno	Borders: none
-Bordes: solo el contorno	Borders: outer only
-Bordes: todos	Borders: all
+Bordes: ninguno	Borders: None
+Bordes: solo el contorno	Borders: Outer Only
+Bordes: todos	Borders: All
 Combinar celdas	Merge Cells
 Convertir tabla en texto	Convert Table to Text
 De mayor a menor	Descending
@@ -1249,13 +1249,13 @@ El cursor no está en una tabla	The cursor is not in a table
 Insertar columna a la izquierda	Insert Column Before
 Insertar fila encima	Insert Row Above
 La primera fila es la cabecera	The first row is the heading
-No partir la fila entre páginas	Don't split the row across pages
+No partir la fila entre páginas	Don't Split the Row Across Pages
 Orden	Order
 Ordenar filas	Sort Rows
 Ordenar filas…	Sort Rows…
 Por la columna	By column
 Propiedades de celda ▸	Cell Properties ▸
-Repetir como cabecera en cada página	Repeat heading row on each page
+Repetir como cabecera en cada página	Repeat Heading Row on Each Page
 # Messages of the merged features
 Datos: {}	Data: {}
 # Pivot table functions
@@ -1329,7 +1329,7 @@ Terminar la presentación	End Show
 Agrupar	Group
 Animación…	Animation…
 Desagrupar	Ungroup
-Diseño de esta diapositiva	Layout of this slide
+Diseño de esta diapositiva	Layout of This Slide
 Diseño…	Layout…
 Efecto de entrada o salida de lo elegido	Entrance or exit effect of the selection
 Exportar como imagen PNG…	Export as PNG Image…
@@ -1504,8 +1504,8 @@ Solo se admiten enlaces a páginas web y a correos	Only links to web pages and m
 Una página web o un correo. Sin dirección se quita el enlace.	A web page or a mail address. Without an address the link is removed.
 el texto ya no está	the text is no longer there
 # RustyImpress: master view, backgrounds and designs
-Colores y fuentes…	Colours and Fonts…
-Colores y fuentes de toda la presentación	Colours and fonts of the whole presentation
+Colores y fuentes…	Colors and Fonts…
+Colores y fuentes de toda la presentación	Colors and fonts of the whole presentation
 Editar el patrón	Edit Master
 Fondo…	Background…
 Fondo de la diapositiva	Slide background
@@ -1518,7 +1518,7 @@ Este fondo en todas las páginas	This Background on All Pages
 Sin fondo propio	No Background of Its Own
 Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
 No se ha puesto el fondo: {}	The background was not set: {}
-esta diapositiva no tiene un color de fondo propio	this slide has no background colour of its own
+esta diapositiva no tiene un color de fondo propio	this slide has no background color of its own
 la presentación no tiene patrón	the presentation has no master
 esto no tiene fondo	this has no background
 no existe ese diseño	that design does not exist
@@ -1527,15 +1527,15 @@ el tema está dañado	the theme is damaged
 Azul oscuro	Dark Blue
 Crema	Cream
 Granate	Maroon
-Gris claro	Light Grey
-Gris oscuro	Dark Grey
+Gris claro	Light Gray
+Gris oscuro	Dark Gray
 Verde claro	Light Green
 Verde oscuro	Dark Green
 Cálido	Warm
 Violeta	Violet
 Mar	Sea
 Clásico	Classic
-Grises	Greys
+Grises	Grays
 Más menús	More menus
 Ver	View
 Encabezado y pie de página…	Header and Footer…
@@ -1703,8 +1703,8 @@ Filas que se repiten	Rows to repeat
 Impresión de «{}»	Printing of “{}”
 Páginas de alto	Pages tall
 Páginas de ancho	Pages wide
-Quitar el salto de página de esta columna	Remove the page break of this column
-Quitar el salto de página de esta fila	Remove the page break of this row
+Quitar el salto de página de esta columna	Remove the Page Break of This Column
+Quitar el salto de página de esta fila	Remove the Page Break of This Row
 Salto de página antes de esta columna	Page break before this column
 Salto de página antes de esta fila	Page break before this row
 por ejemplo, 1:2	for example, 1:2
@@ -1851,7 +1851,7 @@ Tarjeta	Card
 Terminador	Terminator
 Unión	Summing junction
 Estilo de relleno: degradado, trama o transparencia	Fill style: gradient, hatch or transparency
-Color liso	Plain colour
+Color liso	Plain color
 Degradado diagonal	Diagonal gradient
 Degradado horizontal	Horizontal gradient
 Degradado radial	Radial gradient
@@ -1862,7 +1862,7 @@ Página	Page
 Sin transparencia	No transparency
 Transparencia del 50 %	50% transparency
 Transparencia del 75 %	75% transparency
-Estilo de relleno…	Fill style…
+Estilo de relleno…	Fill Style…
 Página…	Page…
 Líneas horizontales	Horizontal lines
 Líneas verticales	Vertical lines
@@ -1889,8 +1889,8 @@ Elige antes las formas que quieres exportar	Choose the shapes to export first
 Exportada la selección a {}	Selection exported to {}
 las formas ya no están	the shapes are no longer there
 seleccion	selection
-Exportar la selección como PNG…	Export the selection as PNG…
-Exportar la selección como SVG…	Export the selection as SVG…
+Exportar la selección como PNG…	Export the Selection as PNG…
+Exportar la selección como SVG…	Export the Selection as SVG…
 Ajustar a las formas	Snap to shapes
 Reglas	Rulers
 Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserted; {} SVG elements (texts, images…) could not be imported
@@ -1929,23 +1929,23 @@ la duración tiene que ser un número de segundos	the duration must be a number 
 Efectos de la diapositiva en orden	The slide's effects in order
 Presentar, ensayar los tiempos y configurar la presentación	Present, rehearse timings and set up the show
 Esquema	Outline
-Panel de animación…	Animation pane…
-Página de notas	Notes page
+Panel de animación…	Animation Pane…
+Página de notas	Notes Page
 esta diapositiva no tiene sitio para este texto	this slide has no placeholder for this text
 solo un título sin texto puede pasar a la diapositiva anterior	only a title without text can move into the previous slide
 Presentación	Slide Show
 Configuración de la presentación	Slide show settings
-Configuración de la presentación…	Slide show settings…
-Desde el principio	From beginning
+Configuración de la presentación…	Slide Show Settings…
+Desde el principio	From Beginning
 Desde la diapositiva	From slide
-Desde la diapositiva actual	From current slide
-Ensayar los tiempos	Rehearse timings
+Desde la diapositiva actual	From Current Slide
+Ensayar los tiempos	Rehearse Timings
 Guardar cambios	Save changes
 Números del 1 al {}, por ejemplo 1, 3, 5-7	Numbers from 1 to {}, for example 1, 3, 5-7
 Pasar las diapositivas con sus tiempos	Advance slides using timings
 Personalizada: {}	Custom: {}
 Presentaciones personalizadas	Custom shows
-Presentaciones personalizadas…	Custom shows…
+Presentaciones personalizadas…	Custom Shows…
 Presentar «{}»	Present “{}”
 Repetir hasta pulsar Esc	Loop until Esc
 Todas las diapositivas	All slides
@@ -1984,11 +1984,11 @@ Nombre del archivo	File name
 Numeración de líneas	Line Numbering
 Numeración de líneas…	Line Numbering…
 Numerar las líneas	Number the lines
-Numerar las líneas de este párrafo	Number the lines of this paragraph
+Numerar las líneas de este párrafo	Number the Lines of This Paragraph
 Palabra	Word
 Pon el cursor en una palabra	Put the cursor on a word
-Separación silábica automática	Automatic hyphenation
-Separar sílabas en este párrafo	Hyphenate this paragraph
+Separación silábica automática	Automatic Hyphenation
+Separar sílabas en este párrafo	Hyphenate This Paragraph
 Sinónimos	Thesaurus
 Sinónimos…	Thesaurus…
 Volver a empezar	Restart
@@ -2021,11 +2021,11 @@ Resultado: no se puede calcular todavía	Result: cannot be computed yet
 Resultado: {}	Result: {}
 Usadas recientemente	Recently used
 Entrada automática	AutoInput
-Dividir ventana	Split window
-Quitar la división	Remove split
+Dividir ventana	Split Window
+Quitar la división	Remove Split
 # RustyCalc: split window and cell styles
-Estilo de la celda	Cell style
-Actualizar el estilo con la selección	Update style from selection
+Estilo de la celda	Cell Style
+Actualizar el estilo con la selección	Update Style from Selection
 Borrar el estilo «{}»	Delete style “{}”
 Bueno	Good
 Crear	Create
@@ -2038,7 +2038,7 @@ Malo	Bad
 Neutral	Neutral
 Nombre del estilo	Style name
 Nota	Note
-Nuevo estilo a partir de la selección…	New style from selection…
+Nuevo estilo a partir de la selección…	New Style from Selection…
 Nuevo estilo de celda	New cell style
 Predeterminado	Default
 Salida de datos	Output
@@ -2067,7 +2067,7 @@ Barra de estado	Status Bar
 Barra de formato	Formatting Bar
 Barra de fórmulas	Formula Bar
 Barra principal	Main Bar
-Campo de texto	Text field
+Campo de texto	Text Field
 Celda	Cell
 Cerrar la búsqueda	Close Find
 Cuadro de nombre	Name Box
@@ -2410,16 +2410,16 @@ Peine	Comb
 Sin transición	No Transition
 División	Split
 # Slides: objects, tables, links and comments
-Acción al hacer clic…	Click action…
-Adelante un puesto	Bring forward
-Atrás un puesto	Send backward
-Copiar formato	Copy formatting
+Acción al hacer clic…	Click Action…
+Adelante un puesto	Bring Forward
+Atrás un puesto	Send Backward
+Copiar formato	Copy Formatting
 Ctrl+Mayús+AvPág	Ctrl+Shift+PgDn
 Ctrl+Mayús+RePág	Ctrl+Shift+PgUp
 Duplicar…	Duplicate…
 Mayús+F3	Shift+F3
-Posición, tamaño y efectos…	Position, size and effects…
-Recortar imagen	Crop image
+Posición, tamaño y efectos…	Position, Size and Effects…
+Recortar imagen	Crop Image
 Acción al hacer clic	Click action
 Elige antes un objeto	Select an object first
 Lleva a	Goes to
@@ -2435,30 +2435,30 @@ Número de copias	Number of copies
 Cambiar el relleno	Change the fill
 Color del tema	Theme color
 Columnas con bandas	Banded columns
-Dividir celda…	Split cell…
+Dividir celda…	Split Cell…
 El estilo que tiene es de otro programa: se conserva si no eliges uno	Its style comes from another program: it is kept unless you choose one
 Elige antes una tabla	Select a table first
 En el centro	Middle
-Estilo de tabla…	Table style…
+Estilo de tabla…	Table Style…
 Exterior	Outside
 Fila de encabezado	Header row
 Fila de totales	Total row
 Filas con bandas	Banded rows
 Formato de tabla	Table format
-Igualar el alto de las filas	Distribute rows evenly
-Igualar el ancho de las columnas	Distribute columns evenly
+Igualar el alto de las filas	Distribute Rows Evenly
+Igualar el ancho de las columnas	Distribute Columns Evenly
 Primera columna	First column
 Quitar los colores y bordes propios de las celdas	Remove the cells' own colors and borders
 Se aplica a la celda en la que escribes	Applies to the cell you are typing in
 Se aplica a toda la tabla	Applies to the whole table
 Se aplica a {} celdas	Applies to {} cells
-Separar las celdas combinadas	Unmerge the cells
+Separar las celdas combinadas	Unmerge the Cells
 Sin cambios	No change
 Texto en vertical	Vertical alignment
 Énfasis {}	Accent {}
 Última columna	Last column
 Comentario nuevo	New comment
-Comentario nuevo…	New comment…
+Comentario nuevo…	New Comment…
 Comentarios…	Comments…
 Ir al comentario	Go to the comment
 Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	The comments on this slide are PowerPoint threads: here they can only be read
@@ -2481,7 +2481,7 @@ Horizontal (cm)	Horizontal (cm)
 Izquierda (cm)	Left (cm)
 Lo que se oculta de la imagen por cada lado	What is hidden of the image on each side
 No ajustar	Do not autofit
-Posición y tamaño	Position and size
+Posición y tamaño	Position and Size
 Radio de esquinas (cm)	Corner radius (cm)
 Recorte	Crop
 Reducir el texto si no cabe	Shrink text on overflow
@@ -2502,7 +2502,7 @@ Exacto (pt)	Exactly (pt)
 Hacia dentro (cm)	First line (cm)
 Hacia fuera (cm)	Hanging (cm)
 Múltiple	Multiple
-Sin viñetas	No bullets
+Sin viñetas	No Bullets
 Viñeta o número	Bullet or number
 Este enlace funciona mientras se presenta	This link works during the show
 Sin estilo	No style
@@ -2548,39 +2548,39 @@ i, ii, iii…	i, ii, iii…
 Atajos de teclado	Keyboard Shortcuts
 Atajos de teclado…	Keyboard Shortcuts…
 Los atajos de teclado de LibreOffice	LibreOffice's keyboard shortcuts
-Abrir los menús	Open the menus
-Buscar siguiente	Find next
-Cambiar mayúsculas y minúsculas	Cycle case
-Control de cambios	Track changes
-Editar la celda	Edit the cell
+Abrir los menús	Open the Menus
+Buscar siguiente	Find Next
+Cambiar mayúsculas y minúsculas	Cycle Case
+Control de cambios	Track Changes
+Editar la celda	Edit the Cell
 Es una fórmula matricial: confirma el cambio con Ctrl+Mayús+Intro	It is an array formula: confirm the change with Ctrl+Shift+Enter
-Fórmula matricial en las celdas elegidas	Array formula in the selected cells
-Fecha de hoy	Today's date
-Fijar la referencia ($)	Make the reference absolute ($)
+Fórmula matricial en las celdas elegidas	Array Formula in the Selected Cells
+Fecha de hoy	Today's Date
+Fijar la referencia ($)	Make the Reference Absolute ($)
 Filtro	Filter
-Hoja siguiente	Next sheet
+Hoja siguiente	Next Sheet
 Marcas de formato	Formatting Marks
 Nombres	Names
 Nuevo	New
-Pasar de las barras al documento	Move from the bars to the document
-Pestaña siguiente	Next tab
-Presentar desde esta diapositiva	Start from this slide
-Rellenar hacia abajo	Fill down
-Rellenar hacia la derecha	Fill right
-Revisar la ortografía	Check spelling
+Pasar de las barras al documento	Move from the Bars to the Document
+Pestaña siguiente	Next Tab
+Presentar desde esta diapositiva	Start from This Slide
+Rellenar hacia abajo	Fill Down
+Rellenar hacia la derecha	Fill Right
+Revisar la ortografía	Check Spelling
 Salir	Exit
-Salto de línea	Line break
+Salto de línea	Line Break
 Sin lista	No List
-Subrayado doble	Double underline
-Texto normal	Normal text
-Versalitas	Small capitals
-Borrar el formato	Clear the formatting
+Subrayado doble	Double Underline
+Texto normal	Normal Text
+Versalitas	Small Capitals
+Borrar el formato	Clear the Formatting
 Carácter…	Character…
 Muestra	Sample
-Pasar a la siguiente	Cycle case
+Pasar a la siguiente	Cycle Case
 Poner En Mayúsculas Cada Palabra	Capitalize Every Word
 Tipo oración	Sentence case
-Todo en mayúsculas	All capitals
+Todo en mayúsculas	All Capitals
 MAYÚSCULAS	UPPERCASE
 iNVERTIR mAYÚSCULAS y minúsculas	tOGGLE cASE
 minúsculas	lowercase
@@ -2680,7 +2680,7 @@ Suave	Smooth
 Tendencia	Trend
 Toda la serie	The whole series
 Todas las series	All series
-Todos los datos	All the data
+Todos los datos	All the Data
 Un valor para cada punto	A value for each point
 Una serie al menos tiene que quedarse en el eje principal	At least one series has to stay on the main axis
 Unir los puntos	Join the points
@@ -2704,26 +2704,26 @@ Este enlace no se abre por seguridad: lleva a otro equipo de la red	This link is
 Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	This link is not opened for safety: only documents, pictures, sound and video are
 Guarda antes el documento: el enlace depende de su carpeta	Save the document first: the link depends on its folder
 No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	No mail program could be opened: check that one is installed and set as the default
-Código QR…	QR code…
-Insertar código QR…	Insert QR code…
+Código QR…	QR Code…
+Insertar código QR…	Insert QR Code…
 Copia guardada en {}	Copy saved to {}
-Buscar una orden	Find a command
-Pantalla completa	Full screen
-Repetir la última orden	Repeat the last command
-Buscar una orden…	Find a command…
+Buscar una orden	Find a Command
+Pantalla completa	Full Screen
+Repetir la última orden	Repeat the Last Command
+Buscar una orden…	Find a Command…
 El enlace del documento lleva a este archivo de tu equipo.	The link in the document leads to this file on your computer.
 ¿Abrir este archivo?	Open this file?
 Ábrelo solo si te fías de quien te ha dado el documento.	Open it only if you trust whoever gave you the document.
-Cerrar todo	Close all
-Enviar por correo…	Send by email…
-Guardar todo	Save all
-Guardar una copia…	Save a copy…
+Cerrar todo	Close All
+Enviar por correo…	Send by Email…
+Guardar todo	Save All
+Guardar una copia…	Save a Copy…
 Recargar	Reload
 Se pierden los cambios que no has guardado.	The changes you have not saved are lost.
 Todo guardado	Everything saved
 Una copia va en otro archivo: para este, usa Guardar	A copy goes in another file: for this one, use Save
 Volver a la versión guardada	Go back to the saved version
-Volver a la versión guardada…	Go back to the saved version…
+Volver a la versión guardada…	Go Back to the Saved Version…
 ¿Volver a la versión guardada de «{}»?	Go back to the saved version of “{}”?
 Buscar por formato	Find by format
 Como en el cursor	As at the cursor
@@ -2731,19 +2731,19 @@ Cualquier formato	Any format
 El tamaño no es un número	The size is not a number
 Indiferente	Any
 Letra	Font
-Campo siguiente	Next field
-Casilla	Check box
-Cuadro combinado…	Combo box…
+Campo siguiente	Next Field
+Casilla	Check Box
+Cuadro combinado…	Combo Box…
 Escribe al menos una opción	Type at least one option
 Eso no es una fecha	That is not a date
 Hoy	Today
 Lista desplegable	Drop-down list
-Lista desplegable…	Drop-down list…
+Lista desplegable…	Drop-Down List…
 No hay campos que rellenar	There are no fields to fill in
 Opciones, una en cada línea	Options, one per line
 Propiedades del campo	Field properties
-Propiedades del campo…	Field properties…
-Quitar el campo	Remove the field
+Propiedades del campo…	Field Properties…
+Quitar el campo	Remove the Field
 Salir de pantalla completa	Leave full screen
 Abriendo el programa de correo…	Opening the mail program…
 Correo preparado: revísalo y envíalo tú	Message ready: check it and send it yourself
@@ -2768,38 +2768,38 @@ Quitar de la lista (Supr)	Remove from the list (Del)
 Quitar de los fijados	Unpin
 Sin vista previa	No preview
 Todavía no hay nada que repetir	There is nothing to repeat yet
-Ajustar a la selección	Fit the selection
-Ajustar al ancho	Fit the width
-Ancho de los datos	Width of the data
-Ancho de página	Page width
+Ajustar a la selección	Fit the Selection
+Ajustar al ancho	Fit the Width
+Ancho de los datos	Width of the Data
+Ancho de página	Page Width
 Cuatro páginas	Four pages
 Dos páginas	Two pages
 El zoom va del 25 al 400 %	Zoom goes from 25 to 400%
-Otro porcentaje…	Another percentage…
-Página entera	Whole page
+Otro porcentaje…	Another Percentage…
+Página entera	Whole Page
 Tres páginas	Three pages
-Una página	One page
+Una página	One Page
 Recientes…	Recent…
 Buscar por formato y estilo (Alt+F)	Find by format and style (Alt+F)
 Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Protected form: click a field, or press Tab to go to the next one
-Campos de formulario…	Form fields…
+Campos de formulario…	Form Fields…
 Escribe aquí	Type here
 # Curves, guides, masters and slides from elsewhere
 Campo…	Field…
-Curvas y puntos…	Curves and points…
-Más formas…	More shapes…
-Abrir la curva aquí	Open the curve here
-Añadir un punto	Add a point
-Cerrar la curva	Close the curve
-Convertir en curva	Convert to curve
+Curvas y puntos…	Curves and Points…
+Más formas…	More Shapes…
+Abrir la curva aquí	Open the Curve Here
+Añadir un punto	Add a Point
+Cerrar la curva	Close the Curve
+Convertir en curva	Convert to Curve
 Curva	Curve
 Curvas, polígonos, puntos y combinar formas	Curves, polygons, points and combining shapes
 Elige dos formas o más	Choose two or more shapes
 Elige una forma para editar sus puntos	Choose a shape to edit its points
-Eliminar los puntos	Delete the points
-Igualar altos	Same height
-Igualar anchos	Same width
-Igualar anchos y altos	Same width and height
+Eliminar los puntos	Delete the Points
+Igualar altos	Same Height
+Igualar anchos	Same Width
+Igualar anchos y altos	Same Width and Height
 Intersecar	Intersect
 Polilínea	Polyline
 Polígono	Polygon
@@ -2807,16 +2807,16 @@ Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Clic
 Punto de esquina	Corner point
 Punto simétrico	Symmetric point
 Punto suave	Smooth point
-Segmento curvo	Curved segment
-Segmento recto	Straight segment
-Terminar de editar puntos	Finish editing points
+Segmento curvo	Curved Segment
+Segmento recto	Straight Segment
+Terminar de editar puntos	Finish Editing Points
 Unir	Merge
 Cambiar el nombre	Rename
 Cambiar el nombre…	Rename…
 Conservar su diseño	Keep their design
-Diapositiva resumen	Summary slide
-Expandir la diapositiva	Expand slide
-Patrón de notas…	Notes master…
+Diapositiva resumen	Summary Slide
+Expandir la diapositiva	Expand Slide
+Patrón de notas…	Notes Master…
 Patrón de notas	Notes master
 Como está	As it is
 Pequeña	Small
@@ -2825,20 +2825,20 @@ Grande	Large
 A todo el ancho	Full width
 escribe un tamaño entre 4 y 96	type a size between 4 and 96
 Duplicar este diseño	Duplicate this layout
-Duplicar este patrón	Duplicate this master
+Duplicar este patrón	Duplicate This Master
 Elige alguna diapositiva	Choose at least one slide
 Elige antes una imagen	Choose a picture first
 Eliminar este diseño	Delete this layout
-Eliminar este patrón	Delete this master
+Eliminar este patrón	Delete This Master
 Esa presentación no tiene diapositivas	That presentation has no slides
 Escribe números del 1 al {}, como «1-3, 5»	Type numbers from 1 to {}, such as “1-3, 5”
 Importar	Import
-Importar diapositivas…	Import slides…
+Importar diapositivas…	Import Slides…
 Importar diapositivas	Import slides
 Imágenes en cada diapositiva	Pictures on each slide
 No se ha cambiado la imagen: {}	The picture was not changed: {}
 No se puede importar: {}	Cannot import: {}
-Patrón nuevo	New master
+Patrón nuevo	New Master
 Poner el nombre debajo	Put the name below
 Resumen	Summary
 ninguno de esos archivos es una imagen que se pueda usar	none of those files is a picture that can be used
@@ -2846,7 +2846,7 @@ no se ha podido leer	it could not be read
 son demasiadas imágenes para un álbum	too many pictures for an album
 {} archivos no se han podido leer	{} files could not be read
 {} imágenes	{} pictures
-Álbum de fotos…	Photo album…
+Álbum de fotos…	Photo Album…
 Álbum de fotos	Photo album
 Almacenamiento fuera de línea	Offline storage
 Arco	Arc
@@ -2870,19 +2870,19 @@ Tambor magnético	Magnetic drum
 Una esquina redondeada	One rounded corner
 Una esquina redondeada y otra cortada	One rounded and one snipped corner
 Varios documentos	Multiple documents
-Guía horizontal nueva	New horizontal guide
-Guía vertical nueva	New vertical guide
+Guía horizontal nueva	New Horizontal Guide
+Guía vertical nueva	New Vertical Guide
 Guías	Guides
-Quitar las guías	Remove the guides
+Quitar las guías	Remove the Guides
 Patrones…	Masters…
-Rejilla y guías…	Grid and guides…
-Añadir un punto de adhesión aquí	Add a glue point here
-Cambiar imagen…	Change picture…
-Combinar formas…	Combine shapes…
-Quitar los puntos de adhesión	Remove the glue points
+Rejilla y guías…	Grid and Guides…
+Añadir un punto de adhesión aquí	Add a Glue Point Here
+Cambiar imagen…	Change Picture…
+Combinar formas…	Combine Shapes…
+Quitar los puntos de adhesión	Remove the Glue Points
 No hay ninguna forma con ese nombre	There is no shape with that name
 {} formas	{} shapes
-Editar puntos	Edit points
+Editar puntos	Edit Points
 Celdas ▾	Cells ▾
 Alto de fila…	Row Height…
 Alto óptimo	Optimal Row Height
@@ -2904,8 +2904,8 @@ No hay hojas	There are no sheets
 No hay nada que copiar	There is nothing to copy
 Ocultar columnas	Hide Columns
 Ocultar filas	Hide Rows
-Rellenar hacia arriba	Fill up
-Rellenar hacia la izquierda	Fill left
+Rellenar hacia arriba	Fill Up
+Rellenar hacia la izquierda	Fill Left
 Volver a calcular	Recalculate
 Alto de fila	Row Height
 Ancho de columna	Column Width
@@ -2930,17 +2930,17 @@ No desplazar	Don't shift
 Pegar como enlace	Paste as link
 Solo comentarios	Comments only
 Solo validación	Validation only
-Eliminar celdas	Delete cells
-Formato científico	Scientific format
-Formato de fecha	Date format
-Formato de moneda	Currency format
-Formato de porcentaje	Percent format
-Formato general	General format
-Hora de ahora	Current time
-Insertar celdas	Insert cells
-Seleccionar la columna	Select the column
-Seleccionar la fila	Select the row
-Seleccionar los datos de alrededor	Select the data around
+Eliminar celdas	Delete Cells
+Formato científico	Scientific Format
+Formato de fecha	Date Format
+Formato de moneda	Currency Format
+Formato de porcentaje	Percent Format
+Formato general	General Format
+Hora de ahora	Current Time
+Insertar celdas	Insert Cells
+Seleccionar la columna	Select the Column
+Seleccionar la fila	Select the Row
+Seleccionar los datos de alrededor	Select the Data Around
 Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserted; {} SVG elements (text, images…) are not shown here, but they are kept in the file
 el SVG está dañado	the SVG is damaged
 el SVG está vacío	the SVG is empty
@@ -3021,32 +3021,32 @@ Ventana	Window
 Bandeja	Tray
 La impresora no lo admite ({}): se abre en el visor de PDF	The printer does not take it ({}): opening it in the PDF viewer
 # Calc: data tools
-Análisis estadístico…	Statistical analysis…
-Calcular y analizar	Calculate and analyse
-Cambiar los minigráficos…	Change sparklines…
+Análisis estadístico…	Statistical Analysis…
+Calcular y analizar	Calculate and Analyze
+Cambiar los minigráficos…	Change Sparklines…
 Consolidar…	Consolidate…
-Editar la forma…	Edit shape…
-Errores de la hoja…	Errors in the sheet…
+Editar la forma…	Edit Shape…
+Errores de la hoja…	Errors in the Sheet…
 Escenarios…	Scenarios…
-Filtro avanzado…	Advanced filter…
-Formato de tabla…	Table format…
-Insertar forma	Insert shape
-Insertar minigráficos…	Insert sparklines…
+Filtro avanzado…	Advanced Filter…
+Formato de tabla…	Table Format…
+Insertar forma	Insert Shape
+Insertar minigráficos…	Insert Sparklines…
 Minigráficos	Sparklines
-Mostrar todas las filas	Show all rows
-Más filtros	More filters
-Ocultar los saltos de página	Hide page breaks
-Operaciones múltiples…	Multiple operations…
-Quitar las flechas	Remove arrows
-Quitar los minigráficos	Remove sparklines
-Quitar todos los saltos de página	Remove all page breaks
-Rastrear dependientes	Trace dependents
-Rastrear el error	Trace error
-Rastrear fórmulas	Trace formulas
-Rastrear precedentes	Trace precedents
-Saltos de página	Page breaks
+Mostrar todas las filas	Show All Rows
+Más filtros	More Filters
+Ocultar los saltos de página	Hide Page Breaks
+Operaciones múltiples…	Multiple Operations…
+Quitar las flechas	Remove Arrows
+Quitar los minigráficos	Remove Sparklines
+Quitar todos los saltos de página	Remove All Page Breaks
+Rastrear dependientes	Trace Dependents
+Rastrear el error	Trace Error
+Rastrear fórmulas	Trace Formulas
+Rastrear precedentes	Trace Precedents
+Saltos de página	Page Breaks
 Solver…	Solver…
-Ver los saltos de página	Show page breaks
+Ver los saltos de página	Show Page Breaks
 Celdas con los criterios	Criteria cells
 Copiar el resultado a otro sitio	Copy the result elsewhere
 Datos, con sus títulos	Data, with its titles
@@ -3156,7 +3156,7 @@ Mínimo del eje	Axis minimum
 No hay minigráficos en esas celdas	There are no sparklines in those cells
 Punta al final	Arrowhead at the end
 Punta al principio	Arrowhead at the start
-Puntos que se resaltan, con su color:	Points to highlight, with their colour:
+Puntos que se resaltan, con su color:	Points to highlight, with their color:
 vacío: automático	empty: automatic
 No hay ninguna hoja	There is no sheet
 «{}» no es una celda ni un rango	“{}” is not a cell or a range
@@ -3167,7 +3167,7 @@ Páginas pares	Even pages
 Páginas pares e impares diferentes	Different odd and even pages
 Todas las páginas	All pages
 Por fondo	By background
-Por letra	By text colour
+Por letra	By text color
 El error empieza en {}	The error starts in {}
 El error empieza en {} de la hoja «{}»	The error starts in {} of sheet “{}”
 El error está en la fórmula de esta celda	The error is in the formula of this cell
@@ -3425,17 +3425,17 @@ Una firma anterior que no es válida	An earlier signature that is not valid
 El PDF tiene restos de una firma que ya no está en el documento	The PDF has remains of a signature that is no longer in the document
 # Calc tables
 Botón de filtro	Filter button
-Convertir en rango	Convert to range
+Convertir en rango	Convert to Range
 Crear tabla	Create table
 Datos de la tabla	Table data
 Diseño de tabla	Table design
-Diseño de tabla…	Table design…
+Diseño de tabla…	Table Design…
 La tabla no puede pasar a otra hoja	The table cannot move to another sheet
 La tabla tiene encabezados	My table has headers
 Pon el cursor dentro de una tabla	Put the cursor inside a table
 Rango	Range
 Total de «{}»	Total of “{}”
-Gráfico dinámico	Pivot chart
+Gráfico dinámico	Pivot Chart
 Más órdenes de celdas	More Cell Commands
 1 celda no cumple su validación: está seleccionada	1 cell does not meet its validation: it is selected
 1 fórmula convertida en valor	1 formula converted to a value
@@ -3590,7 +3590,7 @@ Invertir el orden	Reverse Order
 Ver de cerca lo elegido	Zoom to Selection
 Imagen JPG	JPG image
 Segmentación de datos…	Slicer…
-Tipo de gráfico dinámico	Pivot chart type
+Tipo de gráfico dinámico	Pivot Chart Type
 Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
 Columnas para filtrar con botones	Columns to filter with buttons
 Insertar segmentación de datos	Insert slicer
@@ -3631,9 +3631,9 @@ Pantalla blanca (W)	White Screen (W)
 Pantalla negra (B)	Black Screen (B)
 Puntero láser (L)	Laser Pointer (L)
 Elegir un archivo	Choose a File
-De izquierda a derecha	Left-to-right
-De derecha a izquierda	Right-to-left
-Hoja de derecha a izquierda	Right-to-left sheet
+De izquierda a derecha	Left-to-Right
+De derecha a izquierda	Right-to-Left
+Hoja de derecha a izquierda	Right-to-Left Sheet
 Hoja de izquierda a derecha	Left-to-right sheet
 Dirección del texto	Text direction
 Diapositivas ocultas	Hidden slides
@@ -3641,16 +3641,16 @@ Título de la diapositiva	Slide title
 Pausa: la presentación vuelve a empezar enseguida	Pause: the show starts again shortly
 Pausa entre repeticiones (s)	Pause between repetitions (s)
 escribe una pausa entre 0 y {} segundos	type a pause between 0 and {} seconds
-Entrar en el grupo	Enter group
-Salir del grupo	Leave group
-Delante de un objeto…	In front of object…
-Detrás de un objeto…	Behind object…
+Entrar en el grupo	Enter Group
+Salir del grupo	Leave Group
+Delante de un objeto…	In Front of Object…
+Detrás de un objeto…	Behind Object…
 Pulsa el otro objeto; Esc para dejarlo	Click the other object; Esc to cancel
-Distancia de la rejilla…	Grid spacing…
+Distancia de la rejilla…	Grid Spacing…
 Rejilla	Grid
 Distancia entre puntos (cm)	Distance between dots (cm)
-Dividir en líneas	Split into lines
-Conectar líneas	Connect lines
+Dividir en líneas	Split into Lines
+Conectar líneas	Connect Lines
 Imagen	Picture
 # List of tracked changes
 Aceptar {}	Accept {}
@@ -3659,7 +3659,7 @@ Autor: {} ▾	Author: {} ▾
 Cambios registrados	Tracked changes
 Eliminado	Deleted
 Insertado	Inserted
-Lista de cambios	List of changes
+Lista de cambios	List of Changes
 Movido	Moved
 Ningún cambio es de esos	No change matches
 Rechazar {}	Reject {}
@@ -3675,7 +3675,7 @@ Todos los tipos	All kinds
 Accesibilidad	Accessibility
 Arreglar	Fix
 Comprobar de nuevo	Check again
-Comprobar la accesibilidad	Check accessibility
+Comprobar la accesibilidad	Check Accessibility
 Del nivel {} al {}: {}	From level {} to {}: {}
 El documento ha cambiado desde entonces	The document has changed since then
 Enlaces que solo muestran la dirección	Links that only show the address
@@ -3715,15 +3715,15 @@ Censurar un texto	Redact a text
 Censurar…	Redact…
 En un PDF normal se ve y se puede copiar.	In an ordinary PDF it can be seen and copied.
 Exportar censurado	Export redacted
-Exportar un PDF censurado…	Export a redacted PDF…
+Exportar un PDF censurado…	Export a Redacted PDF…
 Hay texto marcado para censurar	There is text marked for redaction
-Ir a la marca siguiente	Go to the next mark
+Ir a la marca siguiente	Go to the Next Mark
 Marcados: {}	Marked: {}
-Marcar o desmarcar la selección	Mark or unmark the selection
-Marcar un texto en todo el documento…	Mark a text in the whole document…
+Marcar o desmarcar la selección	Mark or Unmark the Selection
+Marcar un texto en todo el documento…	Mark a Text in the Whole Document…
 No hay nada marcado para censurar	There is nothing marked for redaction
 No se ha exportado: queda texto censurado que no se ha podido tapar	Not exported: some redacted text could not be covered
-Quitar todas las marcas	Remove all the marks
+Quitar todas las marcas	Remove All the Marks
 Documento censurado	Redacted document
 censurado	redacted
 escribe el texto que hay que censurar	type the text to redact
@@ -3788,7 +3788,7 @@ Oscuro 2	Dark 2
 Énfasis 5	Accent 5
 Énfasis 6	Accent 6
 Hipervínculo visitado	Followed Hyperlink
-Colores y fuentes	Colours and Fonts
+Colores y fuentes	Colors and Fonts
 Conjunto	Set
 De otra presentación…	From Another Presentation…
 Escribe el nombre de una fuente	Type the name of a font
@@ -3796,14 +3796,14 @@ Fuente de los títulos	Heading font
 Fuente del texto	Body font
 No se ha aplicado el diseño: {}	The design was not applied: {}
 Solo en las {} diapositivas elegidas	Only on the {} selected slides
-Diseño de toda la presentación, con sus colores, fuentes y patrón	Design of the whole presentation, with its colours, fonts and master
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Design of the whole presentation, with its colors, fonts and master
 Diseños de diapositiva…	Slide Designs…
 Diseños de diapositiva	Slide Designs
 Banda	Band
 Lateral	Sidebar
 Esquina	Corner
 Noche	Night
-Límites de las tablas	Table boundaries
+Límites de las tablas	Table Boundaries
 En toda la tabla	In the whole table
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	The citations stay as they were: the style “{}” cannot be updated
 Debajo	Below
@@ -3907,7 +3907,7 @@ Los datos del gráfico están en la hoja «{}»	The data of the chart is in the 
 el gráfico copiado no se entiende	the copied chart cannot be read
 Blanco y negro	Black and White
 Brillo (%)	Brightness (%)
-Colores	Colours
+Colores	Colors
 Contraste (%)	Contrast (%)
 Esa imagen ya no está	That picture is no longer there
 Escribe un número de {0} a {1}	Enter a number from {0} to {1}
@@ -3995,8 +3995,8 @@ valores guardados	stored values
 {} fórmulas	{} formulas
 «{}» ya no tiene la hoja «{}»	“{}” no longer has the sheet “{}”
 Tamaño de la imagen (mm)	Picture size (mm)
-Campos de usuario y propiedades…	User fields and properties…
-Texto según una condición…	Conditional text…
+Campos de usuario y propiedades…	User Fields and Properties…
+Texto según una condición…	Conditional Text…
 Campos de usuario y propiedades	User fields and properties
 Texto según una condición	Conditional text
 Campo de usuario	User field
@@ -4161,8 +4161,8 @@ País	Country
 Provincia	Province
 Copiar la dirección del enlace	Copy Link Address
 Insertar leyenda…	Insert Caption…
-Color de fondo de la celda…	Cell Background Colour…
-Sombreado: otro color…	Shading: other colour…
+Color de fondo de la celda…	Cell Background Color…
+Sombreado: otro color…	Shading: Other Color…
 Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Drag it into place, and click outside it to start using it
 Barra de desplazamiento	Scroll bar
 Botón de opción	Option button
@@ -4213,12 +4213,12 @@ Posición y tamaño protegidos	Position and size protected
 Posición y tamaño sin proteger	Position and size no longer protected
 Quitar la protección de posición y tamaño	Unprotect Position and Size
 Proteger posición y tamaño	Protect Position and Size
-Campo calculado…	Calculated field…
+Campo calculado…	Calculated Field…
 Campo calculado	Calculated field
 Cambiar la fórmula…	Change the formula…
 Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	It is worked out from the sums of the other fields in each cell of the table. A name with spaces can go between single quotes.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.
-Guía de uso	User guide
+Guía de uso	User Guide
 No hay ningún tema con esas palabras	No topic has those words
 Cierra antes el cuadro que hay debajo	Close the dialog underneath first
 Abre antes un documento de {}	Open a {} document first
@@ -4384,8 +4384,8 @@ Reflejo	Reflection
 Resplandor	Glow
 Pasar sola a los segundos:	Go on by itself after (seconds):
 el tiempo tiene que ser un número de segundos	the time has to be a number of seconds
-Abrir el objeto	Open object
-Desde un archivo…	From a file…
+Abrir el objeto	Open Object
+Desde un archivo…	From a File…
 El documento no trae lo que tiene dentro el objeto	The document does not include what the object contains
 el documento que lo contiene ya no está abierto	the document that contains it is no longer open
 El documento que lo contiene ya no está abierto: guárdalo como otro archivo	The document that contains it is no longer open: save it as another file
@@ -4396,7 +4396,7 @@ Este objeto es de otro programa: {}	This object belongs to another program: {}
 Este objeto es un enlace a otro archivo: {}	This object is a link to another file: {}
 Este objeto lleva dentro un archivo: {}	This object contains a file: {}
 Guardado en el documento que lo contiene	Saved in the document that contains it
-Guardar una copia del objeto…	Save a copy of the object…
+Guardar una copia del objeto…	Save a Copy of the Object…
 No se ha podido poner en el documento lo que has guardado del objeto	What you saved in the object could not be put back in the document
 No se puede abrir: {}	Cannot open: {}
 no se puede poner un archivo con contraseña o de otro formato	a file with a password or in another format cannot be put in
@@ -4499,17 +4499,17 @@ Pasar de diapositiva también con un clic	Also change slides with a click
 Puntero del ratón	Mouse pointer
 Desvío del tramo central del conector (cm)	Offset of the connector’s middle segment (cm)
 Separación entre el conector y las formas (cm)	Spacing between the connector and the shapes (cm)
-Arriba en el centro	Top centre
+Arriba en el centro	Top center
 Centro a la izquierda	Middle left
 Centro a la derecha	Middle right
-Abajo en el centro	Bottom centre
+Abajo en el centro	Bottom center
 Punto de base	Base point
 Alrededor de	Around
 Aumento del ancho (cm)	Width increase (cm)
 Aumento del alto (cm)	Height increase (cm)
-Cambiar el color de una copia a otra	Change the colour from one copy to the next
-Del color	From colour
-al color	to colour
+Cambiar el color de una copia a otra	Change the color from one copy to the next
+Del color	From color
+al color	to color
 Notas y documentos	Notes and handouts
 Se ven al imprimir las notas y los documentos para el público.	Shown when the notes and the handouts for the audience are printed.
 Pantalla de la presentación	Presentation screen
@@ -4602,9 +4602,9 @@ arroba	at sign
 almohadilla	hash number sign
 Entero	Integer
 Título y contenido	Title and Content
-Organizar los objetos	Arrange objects
-Ajustar a la celda	Fit to cell
-Al cambiar las celdas	When cells change
+Organizar los objetos	Arrange Objects
+Ajustar a la celda	Fit to Cell
+Al cambiar las celdas	When Cells Change
 Algunos objetos no se pueden copiar	Some objects cannot be copied
 Arrastra un recuadro para elegir objetos. Esc para terminar	Drag a box to select objects. Esc to finish
 Elige antes dos objetos o más	Select two or more objects first
@@ -4612,12 +4612,12 @@ Elige antes tres objetos o más	Select three or more objects first
 Mover con las celdas sin cambiar de tamaño	Move but don’t size with cells
 Mover y cambiar de tamaño con las celdas	Move and size with cells
 No mover ni cambiar con las celdas	Don’t move or size with cells
-Posición y tamaño…	Position and size…
-Seleccionar objetos	Select objects
+Posición y tamaño…	Position and Size…
+Seleccionar objetos	Select Objects
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	a DOCX has no notes in headers, footers and text boxes, nor comments in headers and footers: what they said is in the text
 Nombre, fecha y hora al pie	Name, date and time below
 # Keys of a sheet
-Desplegar la lista de la celda	Open the list of the cell
+Desplegar la lista de la celda	Open the List of the Cell
 # Keys of a sheet
 Margen interior (cm)	Inside margin (cm)
 Margen exterior (cm)	Outside margin (cm)
@@ -4707,16 +4707,16 @@ Guardar como imagen…	Save as Image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Some conditional formats or validations are in too many pieces: they did not go with the cells.
 {} con fórmula	{} with a formula
 menú::Sección	Section
-Añadir una sección…	Add section…
+Añadir una sección…	Add Section…
 Sección nueva	New section
 Sección predeterminada	Default section
 Sección sin título	Untitled section
 ahí ya empieza una sección	a section already starts there
 esta diapositiva no está en ninguna sección	this slide is not in any section
-Subir la sección	Move section up
-Bajar la sección	Move section down
-Quitar la sección sin sus diapositivas	Remove section, keep its slides
-Eliminar la sección y sus diapositivas	Delete section and its slides
+Subir la sección	Move Section Up
+Bajar la sección	Move Section Down
+Quitar la sección sin sus diapositivas	Remove Section, Keep Its Slides
+Eliminar la sección y sus diapositivas	Delete Section and Its Slides
 El filtro que hay no cabe aquí: al aceptar se cambia por este.	The current filter does not fit here: accepting replaces it with this one.
 Elige al menos una columna y su condición	Choose at least one column and its condition
 Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas	Excel will see these rows but not the conditions: it cannot join several columns this way
@@ -4809,7 +4809,7 @@ Documento maestro ODF	ODF Master Document
 Mapa de imagen…	Image Map…
 Mapa de imagen	Image Map
 Arrastra sobre la imagen de una esquina a la otra.	Drag over the picture from one corner to the other.
-Arrastra sobre la imagen desde el centro.	Drag over the picture from the centre.
+Arrastra sobre la imagen desde el centro.	Drag over the picture from the center.
 Cada zona necesita una dirección: una web (https://…), un correo o # y un nombre	Each area needs an address: a web page (https://…), an email or # and a name
 Como mucho {} zonas	At most {} areas
 El enlace funciona	The link works
@@ -4820,17 +4820,17 @@ Una web, un correo o # y el nombre de un marcador.	A web page, an email or # and
 Una web, un correo o # y el nombre de una diapositiva.	A web page, an email or # and the name of a slide.
 Versión borrada	Version deleted
 Versión guardada	Version saved
-Reemplazar colores…	Replace Colours…
-Reemplazar colores	Replace Colours
+Reemplazar colores…	Replace Colors…
+Reemplazar colores	Replace Colors
 Versiones…	Versions…
 Versiones	Versions
 Ahí la imagen es transparente	The picture is transparent there
-Color {}	Colour {}
-Elige antes algún color de la imagen	First choose a colour of the picture
-La imagen no tiene esos colores	The picture does not have those colours
+Color {}	Color {}
+Elige antes algún color de la imagen	First choose a color of the picture
+La imagen no tiene esos colores	The picture does not have those colors
 La tolerancia va de 0 a 100	The tolerance goes from 0 to 100
-Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Click on the picture the colour you want to change. With no new colour, it becomes transparent.
-Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colours of pictures made of pixels, like PNG or JPEG, can be changed
+Pulsa en la imagen el color que quieres cambiar. Sin color nuevo, queda transparente.	Click on the picture the color you want to change. With no new color, it becomes transparent.
+Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG	Only the colors of pictures made of pixels, like PNG or JPEG, can be changed
 Tolerancia (%)	Tolerance (%)
 Borrar…	Delete…
 Este documento no tiene versiones guardadas.	This document has no saved versions.
@@ -4842,12 +4842,12 @@ Solo guardan versiones los documentos de OpenDocument: guarda antes este como .o
 Solo se enseñan las {} primeras; las demás siguen en el archivo	Only the first {} are shown; the others are still in the file
 ¿Borrar la versión del {}?	Delete the version of {}?
 Comentario del cambio	Comment on the change
-Comentario del cambio…	Comment on the change…
+Comentario del cambio…	Comment on the Change…
 Plegar la sección	Collapse section
-Desplegar la sección	Expand section
-Plegar todas las secciones	Collapse all sections
-Desplegar todas las secciones	Expand all sections
-Plegar o desplegar la sección	Collapse or expand section
+Desplegar la sección	Expand Section
+Plegar todas las secciones	Collapse All Sections
+Desplegar todas las secciones	Expand All Sections
+Plegar o desplegar la sección	Collapse or Expand Section
 Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído	A font of those slides does not allow embedding in another document: it was not brought
 La sección «{}» tiene contraseña	The section “{}” has a password
 Contraseña de la sección «{}»	Password of the section “{}”

@@ -1,5 +1,5 @@
 //! Excel number and date formats, displayed according to the locale.
-use crate::regional::{current, separates, Conventions};
+use crate::regional::{current, separates, Conventions, Regional};
 use crate::theme::Color;
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -38,8 +38,8 @@ enum P {
 struct Section {
     cond: Option<(&'static str, f64)>,
     color: Option<Color>,
-    /// Month and day names fixed by a `[$-409]` tag: 0 locale's, 1 Spanish, 2 English.
-    language: u8,
+    /// Whose month and day names a `[$-409]` tag fixes; `None`, those of the locale.
+    language: Option<Regional>,
     thousands: bool,
     /// Lakhs and crores (`#,##,##0`, `[$-4009]`) or threes (`[$-409]`), whatever the locale does.
     indian: Option<bool>,
@@ -164,6 +164,27 @@ fn color(n: &str) -> Option<Color> {
     })
 }
 
+/// Whose names the locale of a tag asks for (`407`, German of Germany), if they are known.
+fn tag_language(lcid: u32) -> Option<Regional> {
+    use Regional::*;
+    // Below, the language; above, the country and the calendar.
+    Some(match lcid & 0x3FF {
+        0x03 => CaEs,
+        0x07 => DeDe,
+        0x09 => EnUs,
+        0x0A => EsEs,
+        0x0C => FrFr,
+        0x10 => ItIt,
+        0x13 => NlNl,
+        0x15 => PlPl,
+        0x16 if lcid & 0xFFFF == 0x0416 => PtBr,
+        0x16 => PtPt,
+        0x2D => EuEs,
+        0x56 => GlEs,
+        _ => return None,
+    })
+}
+
 /// Languages of India in `[$-4009]` tags: Hindi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu,
 /// Kannada, Malayalam, Assamese, Marathi, Sanskrit, Konkani and English.
 const INDIA: [u32; 14] = [0x439, 0x445, 0x446, 0x447, 0x448, 0x449, 0x44A, 0x44B, 0x44C, 0x44D, 0x44E, 0x44F, 0x457, 0x4009];
@@ -231,14 +252,7 @@ fn section(t: &str) -> Option<Section> {
                         }
                         "F400" | "X-SYSTIME" => return section("h:mm:ss"),
                         l => {
-                            let id = u32::from_str_radix(l, 16).unwrap_or(0) & 0x3FF;
-                            s.language = if id == 9 || l.starts_with("EN") {
-                                2
-                            } else if id == 0x0A || l.starts_with("ES") {
-                                1
-                            } else {
-                                0
-                            };
+                            s.language = u32::from_str_radix(l, 16).ok().and_then(tag_language).or_else(|| Regional::from_code(l));
                         }
                     }
                     // A currency says which one it is, not how to group: as LibreOffice does.
@@ -929,11 +943,7 @@ impl Section {
             Ok(x) => put_figures(&mut o.text, x, n.max(1)),
             _ => o.text.push_str(&format!("{x:0n$}")),
         };
-        let cv: &Conventions = match self.language {
-            1 => &crate::regional::ES_ES,
-            2 => &crate::regional::EN_US,
-            _ => current(),
-        };
+        let cv: &Conventions = self.language.map_or_else(current, Regional::conventions);
         let days = &cv.days;
         let with_day = self.p.iter().any(|p| matches!(p, P::Day(1 | 2)));
         for p in &self.p {
@@ -1078,6 +1088,10 @@ mod tests {
         assert_eq!(format_value(0., "dd/mm/yyyy", true).text, "01/01/1904");
         assert_eq!(t(45000., "dddd d \"de\" mmmm"), "miércoles 15 de marzo");
         assert_eq!(t(45000., "[$-409]ddd mmm"), "Wed Mar");
+        // The names of any language that is known, by its number or by its name.
+        for (tag, x) in [("407", "Mittwoch 15 März"), ("807", "Mittwoch 15 März"), ("40C", "mercredi 15 mars"), ("410", "mercoledì 15 marzo"), ("413", "woensdag 15 maart"), ("415", "środa 15 marca"), ("de-DE", "Mittwoch 15 März"), ("416", "quarta-feira 15 março"), ("456", "mércores 15 marzo"), ("80A", "miércoles 15 marzo"), ("41D", "miércoles 15 marzo"), ("1010407", "Mittwoch 15 März")] {
+            assert_eq!(t(45000., &format!("[$-{tag}]dddd d mmmm")), x, "{tag}");
+        }
         assert_eq!(t(45000.5, "dd/mm/yy h:mm"), "15/03/23 12:00");
         assert_eq!(t(0.75, "h:mm AM/PM"), "6:00 PM");
         assert_eq!(t(1.5, "[h]:mm:ss"), "36:00:00");

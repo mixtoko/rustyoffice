@@ -573,8 +573,15 @@ impl Slide<'_, '_> {
         let free = body("wrap") == Some("none");
         let (w, a) = (w - ml - mr, a - mt - mb);
         // Margins wider than the box move the middle of a text that does not need its width.
-        let x = x + ml + if free { (w - 1.).min(0.) / 2. } else { 0. };
-        let y = y + mt + if free && body("anchor") == Some("ctr") { a.min(0.) / 2. } else { 0. };
+        let narrow = if free { (w - 1.).min(0.) / 2. } else { 0. };
+        let x = x + ml + narrow;
+        // Nor do they push it: the box of a horizontal line, that has no height, is turned over.
+        let short = match body("anchor") {
+            Some("ctr") => 0.5,
+            Some("b") => 0.,
+            _ => 1.,
+        };
+        let y = y + mt + if free { a.min(0.) * short } else { 0. };
         let (w, a) = (w.max(1.), a.max(0.));
         let (mut scale, search) = fit_scale(&h.bodies);
         let cols = body("numCol").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1).clamp(1, 16);
@@ -637,6 +644,8 @@ impl Slide<'_, '_> {
         let more = ps.iter().flat_map(|p| p.lines.iter().enumerate().map(|(j, l)| l.width + extra(p, j))).fold(0f32, f32::max);
         // Centred in its box even if the text is not: all together, as wide as its longest line.
         let side = if is_true(body("anchorCtr")) && (more < w || free) { (w - more) / 2. } else { 0. };
+        // One that is not centred keeps its margin, also in the box of a vertical line, that has no width.
+        let kept = if is_true(body("anchorCtr")) { 0. } else { narrow };
         let mut d = Batch::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         // What does not fit goes out by the other side of where it is anchored.
@@ -654,8 +663,8 @@ impl Slide<'_, '_> {
             // Each line is placed below in the whole width: already centred, or at the other end.
             let dx = match p.align {
                 1 => 0.,
-                2 => -side,
-                _ => side,
+                2 => kept - side,
+                _ => side - kept,
             };
             let xc = x + dx + (wc + stub) * col as f32;
             if j == 0 {

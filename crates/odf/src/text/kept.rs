@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 /// An attribute, the group it is in (they are kept or left together) and, for those LibreOffice
 /// writes everywhere, the value that says nothing.
-type Row = (&'static str, u8, &'static str);
+pub type Row = (&'static str, u8, &'static str);
 
 pub static LETTERS: &[Row] = &[
     ("style:text-line-through-style", 1, ""),
@@ -385,7 +385,11 @@ impl FrameKept {
 impl Kept {
     /// What `e` says and is not in what would be `written` for it. `told` is of `telling`.
     pub fn new(table: &'static [Row], e: &E, told: &[&'static str], written_now: impl FnOnce() -> String) -> Kept {
-        let all = known(table, e.a.iter().map(|(n, x)| (n.as_str(), x.as_str())));
+        Kept::from_attrs(table, e.a.iter().map(|(n, x)| (n.as_str(), x.as_str())), told, written_now)
+    }
+    /// The same, of some attributes.
+    pub fn from_attrs<'a>(table: &'static [Row], attrs: impl Iterator<Item = (&'a str, &'a str)>, told: &[&'static str], written_now: impl FnOnce() -> String) -> Kept {
+        let all = known(table, attrs);
         let was: Vec<_> = all.iter().filter(|(r, x)| r.2.is_empty() || told.contains(&r.0) || !same(r.2, x)).collect();
         if was.is_empty() {
             return Kept(None);

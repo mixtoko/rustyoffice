@@ -32,7 +32,7 @@ impl Editor {
         let mut p: Vec<usize> = picked.iter().copied().filter(|i| *i < self.num()).collect();
         p.light_sort();
         p.dedup();
-        self.group(|e| {
+        self.at_once(|e| {
             // From the end, so the earlier positions stay put.
             for i in p.iter().rev() {
                 e.duplicate(*i)?;
@@ -58,7 +58,7 @@ impl Editor {
     /// Hides or shows the slides in `picked`.
     pub fn hide_slides(&mut self, picked: &[usize], hidden: bool) -> R<()> {
         let p: Vec<usize> = picked.iter().copied().filter(|i| *i < self.num()).collect();
-        self.group(|e| p.iter().try_for_each(|i| e.hide(*i, hidden)))
+        self.at_once(|e| p.iter().try_for_each(|i| e.hide(*i, hidden)))
     }
 }
 

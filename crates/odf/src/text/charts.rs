@@ -9,19 +9,27 @@ use std::fmt::Write;
 /// `content.xml` of the embedded object. Without size, anchor or description.
 pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>, budget: &mut Budget) -> Option<Chart> {
     let o = f.child("draw:object")?;
+    let mut was = None;
     let doc = match o.child("office:document") {
         Some(d) => super::formulas::node(d)?,
-        None => budget.object(q?, o.attr("xlink:href")?)?,
+        None => {
+            let (doc, how) = budget.object(q?, o.attr("xlink:href")?)?;
+            was = how;
+            doc
+        }
     };
-    let p = chart::to_ooxml(&doc, Data::Own)?;
+    let mut p = chart::to_ooxml(&doc, Data::Own)?;
+    if let Some(w) = was {
+        chart::keep(&mut p.xml, &w, Data::Own);
+    }
     Some(Chart { xml: p.xml, book: p.book, ..Default::default() })
 }
 
 /// The object for ODF of the chart part `path` of a DOCX, drawn at that size in points.
 pub(super) fn from_part(q: &mut ooxml::Package, path: &str, theme: &Theme, budget: &mut Budget, size: (f32, f32)) -> Option<Chart> {
     let n = budget.read(&q.part(path).ok()?)?;
-    let o = chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64, size.1 as f64))?;
-    Some(Chart { xml: o.xml, ..Default::default() })
+    let o = chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64, size.1 as f64))?);
+    Some(Chart { xml: o.xml, styles: o.styles, ..Default::default() })
 }
 
 impl Chart {
@@ -57,10 +65,13 @@ pub(super) fn object(n: usize, description: &str) -> String {
     format!("<draw:object xlink:href=\"./Chart {n}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{d}")
 }
 /// Manifest entries and parts of the chart objects of an ODT.
-pub(super) fn odt_parts(charts: Vec<String>, manifest: &mut String, parts: &mut Vec<(String, Vec<u8>)>) {
-    for (i, x) in charts.into_iter().enumerate() {
+pub(super) fn odt_parts(charts: Vec<(String, String)>, manifest: &mut String, parts: &mut Vec<(String, Vec<u8>)>) {
+    for (i, (x, styles)) in charts.into_iter().enumerate() {
         let folder = format!("Chart {}", i + 1);
-        manifest.push_str(&chart::manifest(&folder));
+        manifest.push_str(&chart::manifest(&folder, !styles.is_empty()));
+        if !styles.is_empty() {
+            parts.push((format!("{folder}/styles.xml"), styles.into_bytes()));
+        }
         parts.push((format!("{folder}/content.xml"), x.into_bytes()));
     }
 }

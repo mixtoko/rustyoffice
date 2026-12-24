@@ -271,11 +271,16 @@ impl App {
                     let (i, groups) = (v.current, v.sel.clone());
                     let mut loose = vec![];
                     // Every selected group, as one step to undo.
-                    v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                    v.editor.as_mut().ok_or("no se puede editar")?.at_once(|e| {
                         for id in &groups {
+                            // What is not a group stays as it is, beside those that are.
+                            if groups.len() > 1 && !e.is_group(i, *id) {
+                                loose.push(*id);
+                                continue;
+                            }
                             loose.extend(e.ungroup(i, *id)?);
                         }
-                        Ok(())
+                        if groups.len() > 1 && loose == groups { Err("no es un grupo".into()) } else { Ok(()) }
                     })?;
                     v.sel = loose;
                     Ok(())
@@ -559,6 +564,11 @@ impl App {
             return;
         }
         v.ensure(fonts);
+        if h.fixed {
+            v.leave_text();
+            v.sel = vec![h.shape];
+            return;
+        }
         v.write_cell(h.shape, h.body, h.until);
         if let Some(t) = &mut v.text {
             t.anchor = h.from;
@@ -571,6 +581,11 @@ impl App {
         let h: Vec<Match> = if all { v.extra.matches.clone() } else { v.extra.matches.get(v.extra.which).cloned().into_iter().collect() };
         if h.is_empty() {
             return;
+        }
+        // The text of a box with an equation is not changed: on to the next one.
+        if !all && h[0].fixed {
+            self.next_slides_match(1);
+            return self.notify("no se puede editar");
         }
         let Some(master) = self.master_of(&s) else { return };
         let Some(n) = self.with_slides(|v, _| {

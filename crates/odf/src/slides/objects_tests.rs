@@ -345,8 +345,8 @@ fn gradients_of_turned_shapes() {
         ("flipH=\"1\"", "", 30., 300.),
         ("rot=\"5400000\"", "", 30., 330.),
         ("rot=\"5400000\" flipV=\"1\"", "", 30., 30.),
-        ("rot=\"5400000\"", " rotWithShape=\"0\"", 300., 60.),
-        ("rot=\"10800000\" flipH=\"1\"", " rotWithShape=\"0\"", 210., 300.),
+        ("rot=\"5400000\"", " rotWithShape=\"0\"", 30., 60.),
+        ("rot=\"10800000\" flipH=\"1\"", " rotWithShape=\"0\"", 30., 300.),
     ] {
         let a = with(attr, turns, line);
         assert!((gradient(&a).0.angle - own).abs() < 0.1, "{attr}{turns} {}", gradient(&a).0.angle);
@@ -362,8 +362,10 @@ fn gradients_of_turned_shapes() {
     let g = gradient(&with("", "", "<a:path path=\"circle\"><a:fillToRect r=\"100000\" b=\"100000\"/></a:path>")).0;
     let c = g.on_page(&b);
     assert!((c.center.0 - 1.).abs() < 0.001 && (c.center.1 - 1.).abs() < 0.001, "{:?}", c.center);
-    let c = c.in_shape(&b).center;
-    assert!(c.0.abs() < 0.001 && c.1.abs() < 0.001, "{c:?}");
+    // Back to the shape, it is mirrored with it but does not turn.
+    let inside = c.in_shape(&b);
+    assert!(inside.stays && inside.center.0.abs() < 0.001 && (inside.center.1 - 1.).abs() < 0.001, "{:?}", inside.center);
+    assert_eq!(inside.on_page(&b), c);
 }
 /// The colour of a link of a slide is that of the theme unless it says otherwise, there and back.
 #[test]

@@ -5,7 +5,64 @@ use crate::functions::{quote_sheet, tokens, Token};
 use crate::recalc::{Graph, Pos};
 use crate::{letters, Workbook, Name, Range};
 use ooxml::tree::{Elem, Child};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
+
+/// The names of a workbook, in the order of the file, and where each one is. Every formula with a
+/// name asks for it, so with thousands of both the list cannot be gone through each time.
+#[derive(Clone, Default)]
+pub struct Names {
+    list: Vec<Name>,
+    /// Places of each name in small letters; made when somebody asks and forgotten with any change.
+    places: OnceLock<HashMap<String, Vec<u32>>>,
+}
+/// As the list: whether somebody has already asked is no difference between two workbooks.
+impl std::fmt::Debug for Names {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.list.fmt(f)
+    }
+}
+impl From<Vec<Name>> for Names {
+    fn from(list: Vec<Name>) -> Names {
+        Names { list, places: OnceLock::new() }
+    }
+}
+impl std::ops::Deref for Names {
+    type Target = Vec<Name>;
+    fn deref(&self) -> &Vec<Name> {
+        &self.list
+    }
+}
+impl std::ops::DerefMut for Names {
+    fn deref_mut(&mut self) -> &mut Vec<Name> {
+        self.places.take();
+        &mut self.list
+    }
+}
+impl Names {
+    /// The ones called so, whatever their sheet and capitals.
+    pub(crate) fn called(&self, n: &str) -> impl Iterator<Item = &Name> {
+        let v = (!self.list.is_empty()).then(|| {
+            let places = self.places.get_or_init(|| {
+                let mut m = HashMap::<String, Vec<u32>>::with_capacity(self.list.len());
+                for (i, x) in self.list.iter().enumerate() {
+                    m.entry(x.name.to_lowercase()).or_default().push(i as u32);
+                }
+                m
+            });
+            places.get(&n.to_lowercase())
+        });
+        v.flatten().into_iter().flatten().map(|i| {
+            #[cfg(test)]
+            LOOKED.set(LOOKED.get() + 1);
+            &self.list[*i as usize]
+        })
+    }
+}
+#[cfg(test)]
+thread_local! {
+    static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 /// Excel's own names (print area, titles…) start like this; they are not shown in the manager.
 const OWN: &str = "_xlnm.";
@@ -255,6 +312,26 @@ mod tests {
         l.visible(&l.sheets[0], f, c)
     }
 
+    #[test]
+    fn a_name_is_found_without_looking_at_the_others() {
+        let (mut l, _) = workbook();
+        let name = |n: String, sheet, f: &str| Name { name: n, sheet, formula: f.into() };
+        let mut v: Vec<Name> = (0..3000).map(|i| name(format!("Name_{i}"), None, "1")).collect();
+        v.push(name("ÑU".into(), None, "2"));
+        v.push(name("ñu".into(), Some(1), "3"));
+        l.names = Arc::new(v.into());
+        LOOKED.set(0);
+        for i in 0..3000 {
+            assert!(l.defined(&format!("NAME_{i}")) && l.name(&format!("name_{i}"), 0).is_some());
+        }
+        assert!(LOOKED.get() <= 3 * 3000, "{}", LOOKED.get());
+        let says = |l: &Workbook, n: &str, h| l.name(n, h).map(|x| x.formula.clone());
+        assert_eq!((says(&l, "Ñu", 0).as_deref(), says(&l, "Ñu", 1).as_deref(), says(&l, "other", 0)), (Some("2"), Some("3"), None));
+        // Any change is seen at once.
+        Arc::make_mut(&mut l.names).retain(|x| x.sheet.is_none());
+        Arc::make_mut(&mut l.names).push(name("Other".into(), None, "4"));
+        assert_eq!((says(&l, "Ñu", 1).as_deref(), says(&l, "other", 0).as_deref()), (Some("2"), Some("4")));
+    }
     #[test]
     fn valid_names() {
         for n in ["Tasa", "_x", "Ventas.2024", "Año", "\\raro"] {

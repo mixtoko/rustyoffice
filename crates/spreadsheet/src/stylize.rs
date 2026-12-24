@@ -3,6 +3,7 @@ use crate::styles::{HAlign, VAlign, Stroke};
 use crate::dump::insert;
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::{Error, Package};
+use std::collections::HashMap;
 
 pub mod cell_styles;
 mod look;
@@ -85,6 +86,16 @@ pub(crate) struct Sheets {
     pub part: String,
     pub tree: Tree,
     pub is_modified: bool,
+    /// What there is, by what it says, to add thousands one after another.
+    said: Said,
+}
+/// The elements of each list, as written, with their positions.
+#[derive(Clone, Default)]
+struct Said {
+    /// With how many the list has.
+    lists: HashMap<String, (HashMap<String, usize>, usize)>,
+    /// The numbers of the codes of formats, and the highest one.
+    formats: Option<(HashMap<String, u32>, i64)>,
 }
 const ORDER: &[&str] = &["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"];
 const SIDES: &[&str] = &["start", "left", "end", "right", "top", "bottom", "diagonal", "vertical", "horizontal"];
@@ -118,7 +129,7 @@ impl Sheets {
                 insert(&mut tree.root, e, ORDER);
             }
         }
-        Ok(Sheets { part, tree, is_modified: false })
+        Ok(Sheets { part, tree, is_modified: false, said: Said::default() })
     }
     fn pre(&self) -> String {
         let p = self.tree.root.prefix();
@@ -143,23 +154,38 @@ impl Sheets {
     /// Adds the element if there is no equal one. Returns its position.
     fn put(&mut self, list: &str, e: Elem) -> Result<usize, String> {
         let t = |e: &Elem| {
+            #[cfg(test)]
+            crate::edit::STYLES_READ.set(crate::edit::STYLES_READ.get() + 1);
             let mut s = String::new();
             e.write(&mut s);
             s
         };
         let new = t(&e);
         let l = self.tree.root.child_mut(list).ok_or("estilos dañados")?;
-        if let Some(i) = l.elems().position(|x| t(x) == new) {
-            return Ok(i);
+        let (said, count) = self.said.lists.entry(list.into()).or_insert_with(|| {
+            let mut m = HashMap::new();
+            for (i, x) in l.elems().enumerate() {
+                m.entry(t(x)).or_insert(i);
+            }
+            (m, l.elems().count())
+        });
+        if let Some(i) = said.get(&new) {
+            return Ok(*i);
         }
-        let n = l.elems().count();
+        let n = *count;
         if n >= 64_000 {
             return Err("El libro ya tiene demasiados formatos distintos".into());
         }
+        said.insert(new, n);
+        *count += 1;
         l.children.push(Child::E(e));
         l.set_attr("count", &(n + 1).to_string());
         self.is_modified = true;
         Ok(n)
+    }
+    /// After changing what a list has without [`Sheets::put`].
+    pub fn forget_said(&mut self) {
+        self.said = Said::default();
     }
     /// Differential format for a conditional rule. Returns its number.
     pub fn dxf(&mut self, f: &crate::rules::Format) -> Result<usize, String> {
@@ -244,14 +270,31 @@ impl Sheets {
         }
         let l = self.tree.root.child("numFmts").ok_or("estilos dañados")?;
         let id = |f: &Elem| f.attr("numFmtId").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0);
-        if let Some(f) = l.elems().find(|f| f.attr("formatCode").as_deref() == Some(c)) {
-            return Ok(id(f));
+        let (codes, last) = self.said.formats.get_or_insert_with(|| {
+            let mut m = HashMap::new();
+            // One that says more than its code (`odf`, `numbers::whole`) is not what is being asked for.
+            for f in l.elems().filter(|f| f.plain_attr("ro:odf").is_none()) {
+                if let Some(c) = f.attr("formatCode") {
+                    m.entry(c.to_string()).or_insert(id(f));
+                }
+            }
+            (m, l.elems().map(|f| id(f) as i64).max().unwrap_or(0))
+        });
+        if let Some(n) = codes.get(c) {
+            return Ok(*n);
         }
-        let n = ooxml::parts::free_number(l.elems().map(|f| id(f) as i64), 164, u16::MAX as i64) as u32;
+        let n = match *last {
+            last if last >= u16::MAX as i64 => ooxml::parts::free_number(l.elems().map(|f| id(f) as i64), 164, u16::MAX as i64),
+            last => (last + 1).max(164),
+        } as u32;
         let mut e = self.tree.new(&format!("{pre}numFmt"));
         e.set_attr("numFmtId", &n.to_string());
         e.set_attr("formatCode", c);
         self.put("numFmts", e)?;
+        if let Some((codes, last)) = &mut self.said.formats {
+            codes.insert(c.into(), n);
+            *last = (*last).max(n as i64);
+        }
         Ok(n)
     }
     /// Style `s` of another workbook, in this one. `ours` makes an element of its file be of this one.

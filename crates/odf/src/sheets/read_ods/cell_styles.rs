@@ -34,6 +34,8 @@ pub(super) struct NamedStyles {
     /// `cellStyleXfs` after the default one, and the display names.
     xfs: Vec<String>,
     names: Vec<String>,
+    /// The one that each of them is based on, but for the default one.
+    parents: Vec<Option<String>>,
 }
 
 /// The format of a percentage or an amount of money, by how it is seen: «12,50 %», «-1.234,50 €» or «$3.00».
@@ -125,7 +127,11 @@ impl Ods {
         self.named.ids.insert(n.clone(), k);
         self.named.xfs.push(String::new());
         let display = self.common.get(&format!("table-cell/{n}")).and_then(|s| s.attr("display-name")).unwrap_or(&n).to_string();
+        let named = |n: &str| self.common.get(&format!("table-cell/{n}"));
+        let on = named(&n).and_then(|s| s.attr("parent-style-name")).filter(|p| *p != "Default");
+        let on = on.and_then(|p| Some(named(p)?.attr("display-name").unwrap_or(p).to_string()));
         self.named.names.push(display);
+        self.named.parents.push(on);
         // Its own cell style already says `xfId="k"`: the style xf is the same without it.
         let j = self.xf(&n) as usize;
         self.named.xfs[k as usize - 1] = self.x.xfs.get(j).map(|s| s.replace(&format!(" xfId=\"{k}\""), "")).unwrap_or_default();
@@ -150,7 +156,9 @@ impl Ods {
         for (i, n) in self.named.names.iter().enumerate() {
             let n = if n.eq_ignore_ascii_case("Normal") { "Normal 2" } else { n };
             let b = BUILTIN.iter().find(|b| b.0 == n).map(|b| format!(" builtinId=\"{}\"", b.1)).unwrap_or_default();
-            o.push_str(&format!("<cellStyle name=\"{}\" xfId=\"{}\"{b}/>", escaped(n), i + 1));
+            // It is based on another one.
+            let on = self.named.parents[i].as_deref().map(|p| format!(" ro:parent=\"{}\"", escaped(p))).unwrap_or_default();
+            o.push_str(&format!("<cellStyle name=\"{}\" xfId=\"{}\"{b}{on}/>", escaped(n), i + 1));
         }
         o.push_str("</cellStyles>");
         o

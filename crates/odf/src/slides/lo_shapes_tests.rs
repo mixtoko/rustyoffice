@@ -66,6 +66,27 @@ fn old_shapes_never_wrap_their_text() {
     }
 }
 
+/// Its block of text has a side of its own or, when it has none, each paragraph has it in the box.
+#[test]
+fn text_of_an_old_shape_is_where_its_paragraphs_say() {
+    let auto = |across: &str| {
+        let pars: String = ["start", "center", "end"].iter().map(|a| format!(r#"<style:style style:name="{a}" style:family="paragraph"><style:paragraph-properties fo:text-align="{a}"/></style:style>"#)).collect();
+        format!(r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000" {across}/></style:style>{pars}"##)
+    };
+    // What the paragraphs are, whether the block is centred, and what is written back.
+    let cases: [(&[&str], bool, &str); 5] = [(&["start"], false, "left"), (&["center"], true, "center"), (&["end"], false, "right"), (&["center", "center"], true, "center"), (&["start", "center", "end"], false, "justify")];
+    for across in ["", r#"draw:textarea-horizontal-align="justify""#] {
+        for (pars, centred, wanted) in &cases {
+            let text: String = pars.iter().map(|a| format!(r#"<text:p text:style-name="{a}">Uno</text:p>"#)).collect();
+            let page = format!(r#"<draw:rect draw:name="F" draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm">{text}</draw:rect>"#);
+            let (pptx, back) = round_trip(&odg("", "", &auto(across), &page));
+            let (slide, back) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
+            assert!(slide.contains("wrap=\"none\"") && slide.contains("anchorCtr=\"1\"") == *centred, "{across} {pars:?}: {slide}");
+            assert!(back.contains(&format!("draw:textarea-horizontal-align=\"{wanted}\"")), "{across} {pars:?}: {back}");
+        }
+    }
+}
+
 #[test]
 fn old_shapes_keep_their_corners_and_their_angles() {
     let (_, back) = plain("", r#"<draw:rect draw:name="F" draw:style-name="g" draw:corner-radius="0.5cm" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"/>"#);
@@ -94,4 +115,69 @@ fn where_a_shape_is_seen_survives() {
         assert_eq!(slide.contains("hidden=\"1\""), hidden, "{k}: {slide}");
         assert!(back.contains(&format!("drawooo:display=\"{k}\"")), "{k}: {back}");
     }
+}
+
+/// The same with the shapes of a master page.
+#[test]
+fn what_is_only_for_the_printer_is_printed_in_a_master_too() {
+    let rect = |k: &str, x: u32| format!(r##"<draw:rect xmlns:drawooo="http://openoffice.org/2010/draw" draw:style-name="mg" drawooo:display="{k}" svg:x="{x}cm" svg:y="1cm" svg:width="1cm" svg:height="1cm"/>"##);
+    let objects = r##"<style:style style:name="mg" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#ff0000"/></style:style>"##;
+    let master = format!(r#"<style:master-page style:name="N" style:page-layout-name="PM1">{}{}{}</style:master-page>"#, rect("printer", 1), rect("screen", 4), rect("always", 8));
+    let file = super::draw_tests::saved_by(&super::draw_tests::odg(objects, &master, "", ""), "LibreOffice/26.8", "draw:master-page-name=\"M\"", "draw:master-page-name=\"N\"");
+    let mut e = presentation::edit::Editor::new(super::to_pptx(&file).unwrap().bytes).unwrap();
+    let mut f = render::Fonts::default();
+    // The ones that are not the paper.
+    let places = |p: &layout::Page| p.commands.iter().filter_map(|c| if let render::Command::Rect { x, w, .. } = c { (*w < 100.).then_some((x / 72. * 2.54).round() as i32) } else { None }).collect::<Vec<_>>();
+    assert_eq!(places(&e.page(0, &mut f).unwrap()), [4, 8]);
+    assert!(e.printed(0, false, &mut f).is_none());
+    assert_eq!(places(&e.printed(0, true, &mut f).unwrap()), [1, 8]);
+}
+
+/// The slide of a shape with that gradient, turned or not, and what is written back.
+fn blended(gradient: &str, transform: &str) -> (String, String) {
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G"/></style:style>"##;
+    let common = format!(r##"<draw:gradient draw:name="G" draw:start-color="#cc0000" draw:end-color="#ffff80" {gradient}/>"##);
+    let page = format!(r#"<draw:rect draw:name="F" draw:style-name="g" svg:width="4cm" svg:height="2cm" {transform}/>"#);
+    let (pptx, back) = round_trip(&odg(&common, "", auto, &page));
+    (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "styles.xml") + &part(&back, "content.xml"))
+}
+const STILL: &str = r#"svg:x="1cm" svg:y="1cm""#;
+const TURNED: &str = r#"draw:transform="rotate (0.5235987755982988) translate (3cm 5cm)""#;
+
+#[test]
+fn a_turned_square_gradient_is_the_same_when_it_comes_back() {
+    for (style, at) in [("rectangular", STILL), ("square", TURNED), ("ellipsoid", STILL)] {
+        let (_, back) = blended(&format!(r#"draw:style="{style}" draw:cx="20%" draw:cy="70%" draw:angle="30deg" draw:border="25%""#), at);
+        for said in [format!("draw:style=\"{style}\""), "draw:cx=\"20%\" draw:cy=\"70%\"".into(), "draw:angle=\"30deg\"".into(), "draw:border=\"25%\"".into()] {
+            assert!(back.contains(&said), "{style} {said} {back}");
+        }
+    }
+}
+
+#[test]
+fn a_gradient_does_not_turn_with_the_shapes_of_libreoffice() {
+    let (slide, back) = blended(r#"draw:style="linear" draw:angle="0deg""#, TURNED);
+    assert!(slide.contains("<a:gradFill rotWithShape=\"0\">") && slide.contains("<a:lin ang=\"5400000\""), "{slide}");
+    assert!(back.contains("draw:angle=\"0deg\""), "{back}");
+    assert!(blended(r#"draw:style="linear" draw:angle="0deg""#, STILL).0.contains("<a:gradFill rotWithShape=\"1\">"));
+}
+
+#[test]
+fn a_gradient_with_less_intensity_is_darker() {
+    let (slide, _) = blended(r#"draw:style="linear" draw:start-intensity="50%" draw:end-intensity="0%""#, STILL);
+    assert!(slide.contains("val=\"660000\"") && slide.contains("val=\"000000\"") && !slide.contains("FFFF80"), "{slide}");
+}
+
+#[test]
+fn a_gradient_chosen_here_is_not_that_of_the_file() {
+    use presentation::{edit::Editor, FillLook, Gradient, Spread};
+    let auto = r##"<style:style style:name="g" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G"/></style:style>"##;
+    let common = r##"<draw:gradient draw:name="G" draw:style="ellipsoid" draw:cx="50%" draw:cy="50%" draw:start-color="#cc0000" draw:end-color="#ffff80"/>"##;
+    let (pptx, _) = round_trip(&odg(common, "", auto, &format!(r#"<draw:rect draw:name="F" draw:style-name="g" svg:width="4cm" svg:height="2cm" {STILL}/>"#)));
+    let mut e = Editor::new(pptx).unwrap();
+    let id = e.draw(0, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.set_fill(0, &[id], &FillLook::Gradient(Gradient { spread: Spread::Radial, ..Gradient::two(0xFF0000, 0x0000FF) }), 0.).unwrap();
+    let back = super::from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes;
+    let x = part(&back, "styles.xml") + &part(&back, "content.xml");
+    assert!(x.contains("draw:style=\"radial\"") && !x.contains("ellipsoid"), "{x}");
 }

@@ -339,7 +339,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{}</office:automatic-styles><office:body><office:chart>{x}</office:chart></office:body></office:document-content>",
         w.st.xml
     );
-    Some(Object { xml, ranges })
+    Some(Object { xml, ranges, styles: String::new() })
 }
 
 /// What the reader left written about a chart that came from ODF: `counterclockwise` or `inwards`.

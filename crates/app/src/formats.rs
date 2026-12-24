@@ -497,7 +497,12 @@ fn office_passwords(b: &[u8], lost: &mut Vec<String>) {
     }
 }
 
-/// What it has inside goes in the formats of Office too.
+/// A file of Office that is not saved from a tab but goes to other programs too.
+pub fn for_others(b: Vec<u8>) -> Vec<u8> {
+    inside_for_office(b, &mut vec![])
+}
+
+/// What it has inside goes in the formats of Office too, and nothing that only this program sees.
 fn inside_for_office(b: Vec<u8>, lost: &mut Vec<String>) -> Vec<u8> {
     let b = std::sync::Arc::new(b);
     let new = odf::objects::for_office(&b).map(|c| {
@@ -815,6 +820,58 @@ mod macro_tests {
             let (b, lost) = for_saving(&d.join(format!("c.{office}")), &copy, ooxml).unwrap();
             assert_eq!(lost.iter().filter(|w| *w == odf::macros::NOTICE).count(), 1, "{ext}: {lost:?}");
             assert!(Package::from_bytes(b).unwrap().names().all(|n| !n.contains("basic")));
+        }
+    }
+
+    /// A chart as LibreOffice had it goes back to a file of its kind, and to nobody else.
+    #[test]
+    fn charts_as_they_were_are_only_for_opendocument() {
+        const NAMES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\"";
+        let value = |k: &str, v: &str| format!("<table:table-cell office:value-type=\"{k}\" office:value=\"{v}\"><text:p>{v}</text:p></table:table-cell>");
+        let row = |a: &str, b: &str| format!("<table:table-row>{}{}</table:table-row>", value("string", a), value(if a == "x" { "string" } else { "float" }, b));
+        let chart = format!(
+            "<office:document-content {NAMES} office:version=\"1.3\"><office:automatic-styles/><office:body><office:chart><chart:chart svg:width=\"8cm\" svg:height=\"6cm\" chart:class=\"chart:bar\"><chart:plot-area chart:data-source-has-labels=\"both\" chart:only-here=\"SECRET\"><chart:axis chart:dimension=\"x\" chart:name=\"primary-x\"/><chart:axis chart:dimension=\"y\" chart:name=\"primary-y\"/><chart:series chart:values-cell-range-address=\"local-table.$B$2:.$B$3\" chart:label-cell-address=\"local-table.$B$1\" chart:class=\"chart:bar\"><chart:data-point chart:repeated=\"2\"/></chart:series></chart:plot-area><table:table table:name=\"local-table\"><table:table-header-columns><table:table-column/></table:table-header-columns><table:table-columns><table:table-column/></table:table-columns><table:table-header-rows>{}</table:table-header-rows><table:table-rows>{}{}</table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>",
+            row("x", "Sales"),
+            row("a", "3"),
+            row("b", "5")
+        );
+        let has = |b: &[u8], what: &str| {
+            let mut q = Package::from_bytes(b.to_vec()).unwrap();
+            let all: Vec<String> = q.names().map(String::from).collect();
+            all.iter().any(|n| q.part(n).unwrap().windows(what.len()).any(|w| w == what.as_bytes()))
+        };
+        let d = testdir::TempDir::new("chart-looks");
+        for (k, ext, office) in &KINDS[..3] {
+            let b = blank(*k).unwrap();
+            let b = match k {
+                odf::Kind::Text => odf::text::from_docx(&b),
+                odf::Kind::Sheet => odf::sheets::from_xlsx(&b),
+                _ => odf::slides::from_pptx(&b),
+            };
+            let mut q = Package::from_bytes(b.unwrap().bytes).unwrap();
+            let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+            let frame = "<draw:frame text:anchor-type=\"paragraph\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\" xlink:type=\"simple\"/></draw:frame>";
+            let (at, frame) = match k {
+                odf::Kind::Text => (c.find("</office:text>").unwrap(), format!("<text:p>{frame}</text:p>")),
+                odf::Kind::Sheet => (c.find("<table:table ").and_then(|i| Some(i + c[i..].find('>')? + 1)).unwrap(), format!("<table:shapes>{frame}</table:shapes>")),
+                _ => (c.find("<draw:page ").and_then(|i| Some(i + c[i..].find('>')? + 1)).unwrap(), frame.into()),
+            };
+            q.set("content.xml", format!("{}{frame}{}", &c[..at], &c[at..]).into_bytes());
+            q.set("Object 1/content.xml", chart.clone().into_bytes());
+            let p = d.join(format!("a.{ext}"));
+            std::fs::write(&p, q.write().unwrap()).unwrap();
+            let (ooxml, _) = read(&p).unwrap();
+            assert!(has(&ooxml, "SECRET"), "{ext}");
+            assert!(has(&for_saving(&p, &p, ooxml.clone()).unwrap().0, "SECRET"), "{ext}");
+            // Saved as a file of Office, and saved again once it is that one.
+            let to = d.join(format!("b.{office}"));
+            for own in [&p, &to] {
+                let (b, _) = for_saving(&to, own, ooxml.clone()).unwrap();
+                testdir::package::check(office, &b);
+                assert!(has(&b, "Sales") && has(&b, "c:barChart"), "{office}");
+                assert!(!has(&b, "SECRET") && !has(&b, ":original"), "{office}");
+            }
+            assert!(!has(&for_others(ooxml.clone()), "SECRET"), "{office}");
         }
     }
 
