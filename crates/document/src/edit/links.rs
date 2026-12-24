@@ -51,15 +51,27 @@ pub(super) fn unlinked(z: &mut Elem) {
         if !r.is("r") {
             return;
         }
-        let Some(pr) = r.child_mut("rPr") else { return };
-        if pr.child("rStyle").and_then(|s| s.attr("val")).is_some_and(|v| is_link_style(&v)) {
-            pr.remove("rStyle");
-        }
-        if pr.child("color").and_then(|s| s.attr("val")).is_some_and(|v| matches!(v.to_uppercase().as_str(), "0563C1" | "0000FF" | "000080" | "467886")) {
-            pr.remove("color");
-            pr.remove("u");
+        if let Some(pr) = r.child_mut("rPr") {
+            without_look(pr);
         }
     });
+}
+fn without_look(pr: &mut Elem) {
+    if pr.child("rStyle").and_then(|s| s.attr("val")).is_some_and(|v| is_link_style(&v)) {
+        pr.remove("rStyle");
+    }
+    if pr.child("color").and_then(|s| s.attr("val")).is_some_and(|v| matches!(v.to_uppercase().as_str(), "0563C1" | "0000FF" | "000080" | "467886")) {
+        pr.remove("color");
+        pr.remove("u");
+    }
+}
+/// The format of what is typed at a position: after a link, that of its letters without the look of a link.
+pub(super) fn format_typed(p: &Elem, f: &[Font], i: u32) -> Option<Elem> {
+    let mut r = format_at(p, f, i)?;
+    if leaves_link(p, f, i) {
+        without_look(&mut r);
+    }
+    Some(r).filter(|r| !r.children.is_empty())
 }
 /// From where to where a link goes in the text of its paragraph.
 fn link_span(p: &Elem, f: &[Font], id: u32) -> Option<(u32, u32)> {
@@ -537,7 +549,7 @@ impl Editor {
         // Inside the result of another field it would be lost with it: after that field.
         let worked_out = |c: &&Field| !super::contents::first_word(&super::references::instruction(&x, c), "HYPERLINK");
         let a = fields(&x).iter().filter(worked_out).filter_map(|c| super::references::result_span(&f, c)).find(|(b, e)| *b < a.i && a.i < *e).map_or(a, |(_, e)| TextPos { p: a.p, i: e });
-        let rpr = look.unwrap_or_else(|| if leaves_link(&x, &f, a.i) { None } else { format_at(&x, &f, a.i) });
+        let rpr = look.unwrap_or_else(|| format_typed(&x, &f, a.i));
         let v = runs(self, rpr.as_ref());
         let before = len(&f);
         let at = self.put_new(&mut x, &mut f, a.i, v);

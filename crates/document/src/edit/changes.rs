@@ -144,7 +144,7 @@ impl Editor {
                 }
             }
         }
-        let rpr = how.unwrap_or_else(|| if leaves_link(p, f, i) { None } else { format_at(p, f, i) });
+        let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
         let mut fresh = self.run(s, rpr.as_ref());
         if tracks {
             let mut w = self.rev_mark("ins");

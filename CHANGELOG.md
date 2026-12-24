@@ -74,6 +74,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   deletion to be decided.
 
 ### RustyWriter
+- **After typing a web address and Enter, the next paragraph was blue and underlined, as a link.** And what was typed right after inserting a link
+  lost the size or the bold there was before it.
 - **The indexes of an ODT keep their name, their protection and what their entries are made of**, and those of the user, of objects and of tables
   without a caption stay as they are, with the entries marked for them, which go to a DOCX as `TC` fields.
 - A table of contents lists the `TC` entries it asks for, and only the headings it asks for. The letters that head each part of an alphabetical

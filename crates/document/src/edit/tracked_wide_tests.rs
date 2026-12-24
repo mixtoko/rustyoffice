@@ -1472,6 +1472,33 @@ fn nothing_is_typed_into_a_link_just_inserted() {
         assert_eq!((all.as_str(), linked.as_str()), ("ablinkxz", "link"), "{tracks}");
     }
 }
+/// What follows a link has the letters there were before it, in its paragraph and in the next one.
+#[test]
+fn after_a_link_the_format_goes_on() {
+    let big = "<w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr>";
+    for (rpr, own) in [("", vec![]), (big, vec!["b", "sz"])] {
+        for tracks in [false, true] {
+            for enter in [false, true] {
+                let mut e = open(&bytes_of(&p(&format!("<w:r>{rpr}<w:t>ab</w:t></w:r>"))));
+                e.doc.track_changes = tracks;
+                let s = at(&e, 0, 2);
+                let s = e.set_link((s, s), "http://a.es", "link").unwrap();
+                let end = TextPos { p: s.1.p, i: e.len(s.1.p) };
+                let s = if enter { e.split((end, end)).unwrap() } else { (end, end) };
+                keys(&mut e, s, "xy").unwrap();
+                let mut looks = vec![];
+                e.tree.root.walk(&mut |r| {
+                    let mut t = String::new();
+                    r.elems().filter(|t| t.is("t")).for_each(|x| t += &x.text());
+                    if r.is("r") && t.contains('x') {
+                        looks.push(r.child("rPr").map(|q| q.elems().map(|x| x.local().to_string()).collect::<Vec<_>>()).unwrap_or_default());
+                    }
+                });
+                assert_eq!(looks, [own.clone()], "{rpr} {tracks} {enter}");
+            }
+        }
+    }
+}
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {
     let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b"))].concat()));
