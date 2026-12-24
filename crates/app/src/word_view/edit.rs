@@ -624,6 +624,10 @@ impl WordView {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
         self.edit(f, |e, sel| e.write(sel, s, &v))
     }
+    /// What was asked for the letters that are typed next.
+    pub fn next_letters(&self) -> Vec<CharFormat> {
+        self.editing.as_ref().map(|e| e.pending.clone()).unwrap_or_default()
+    }
     /// Formats the selection, or whatever is typed next.
     pub fn format_value(&mut self, f: &mut Fonts, v: CharFormat) -> Result<(), String> {
         self.format_values(f, &[v])

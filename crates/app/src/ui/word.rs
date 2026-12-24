@@ -379,9 +379,22 @@ impl App {
             Key::Enter if m.ctrl => self.edit_word(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
             Key::Enter => {
+                let look = v.next_letters();
                 if !self.accept_completion() && !self.auto_line() {
                     self.autocorrect_word("", true);
-                    self.edit_word(|e, s| e.split(s));
+                    self.edit_word(|e, s| {
+                        if look.is_empty() {
+                            return e.split(s);
+                        }
+                        e.as_one(|e| {
+                            let (r, style) = (e.split(s)?, |e: &Editor, p| e.paragraph(p).map(|p| p.prop.style.clone()));
+                            // Bold put on or off at the end of a line is for the next one, but that after a title.
+                            if e.len(r.1.p) > 0 || style(e, r.1.p) != style(e, s.0.p) {
+                                return Ok(r);
+                            }
+                            e.format_value(r, &look)
+                        })
+                    });
                 }
             }
             Key::Tab if in_table => self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 })),

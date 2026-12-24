@@ -294,7 +294,7 @@ impl Editor {
             };
             let instr = format!("{kind} {name}{extra}{}", if link { " \\h" } else { "" });
             let known = e.pointed(&HashSet::from([name.to_lowercase()]));
-            let res = e.reference_value(&instr, &known, page).flatten().unwrap_or_else(|| "?".into());
+            let res = e.reference_value(sel.0.p, &instr, &known, page).flatten().unwrap_or_else(|| "?".into());
             e.put_field(sel, &instr, &res)
         })
     }
@@ -359,9 +359,9 @@ impl Editor {
         }
         m
     }
-    /// The new result of a reference: `None` if it is not one (or it is one we leave alone), and
+    /// The new result of a reference in the paragraph `at`: `None` if it is not one (or it is one we leave alone), and
     /// `Some(None)` if its target is gone.
-    fn reference_value(&self, instr: &str, known: &HashMap<String, Pointed>, page: &dyn Fn(u32) -> Option<usize>) -> Option<Option<String>> {
+    fn reference_value(&self, at: u32, instr: &str, known: &HashMap<String, Pointed>, page: &dyn Fn(u32) -> Option<usize>) -> Option<Option<String>> {
         let (kind, name, sw) = parse_reference(instr)?;
         let has = |s: &str| sw.iter().any(|x| x == s);
         // «Above» and «below» stay as they were written.
@@ -374,8 +374,9 @@ impl Editor {
         Some(match kind.as_str() {
             "PAGEREF" => page(z.p).map(|n| self.page_label(n)),
             "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().position(|n| n.final_ == *f && n.id == *id)).map(|i| self.mark_on_page(i, page)),
-            _ if has("\\w") => self.full_number(z.p),
-            _ if has("\\r") || has("\\n") => self.paragraph(z.p).and_then(item_number),
+            _ if has("\\w") => self.full_number(z.p, None),
+            _ if has("\\r") => self.full_number(z.p, Some(at)),
+            _ if has("\\n") => self.paragraph(z.p).and_then(item_number),
             _ => text(&z.text),
         })
     }
@@ -396,27 +397,37 @@ impl Editor {
         }
         self.doc.marks_by_page(pages.values().map(|v| &v[..])).swap_remove(i)
     }
-    /// The number of a list item with those of the levels above it: «2.a)».
-    fn full_number(&self, p: u32) -> Option<String> {
-        let x = self.paragraph(p)?;
-        let mut o = item_number(x)?;
-        let (num, mut level) = x.prop.num?;
+    /// The items of the levels above one of a list, from the nearest.
+    fn items_above(&self, p: u32) -> Vec<u32> {
+        let mut o = vec![];
+        let Some((num, mut level)) = self.paragraph(p).and_then(|x| x.prop.num) else { return o };
         let mut q = p;
         let shown = self.shown();
         while level > 0 {
-            q = self.neighbor(q, -1)?;
-            let Some(y) = shown.get(&q) else { continue };
-            let Some((n, l)) = y.prop.num else { continue };
-            if n != num || l >= level {
-                continue;
+            let Some(next) = self.neighbor(q, -1) else { break };
+            q = next;
+            if let Some((_, l)) = shown.get(&q).and_then(|y| y.prop.num).filter(|(n, l)| *n == num && *l < level) {
+                o.push(q);
+                level = l;
             }
-            if let Some(t) = item_number(y) {
+        }
+        o
+    }
+    /// The number of a list item with those of the levels above it: «2.a)». Read in `from`, without
+    /// those it is under too: «a)» in the item 2, or in another one of it.
+    fn full_number(&self, p: u32, from: Option<u32>) -> Option<String> {
+        let mut o = item_number(self.paragraph(p)?)?;
+        let near: Vec<u32> = from.map(|f| std::iter::once(f).chain(self.items_above(f)).collect()).unwrap_or_default();
+        for q in self.items_above(p) {
+            if near.contains(&q) {
+                break;
+            }
+            if let Some(t) = self.paragraph(q).and_then(item_number) {
                 // A legal numbering («2.1») already carries the levels above.
                 if !o.starts_with(&t) {
                     o = if t.ends_with(|c: char| c.is_alphanumeric()) && o.starts_with(|c: char| c.is_alphanumeric()) { format!("{t}.{o}") } else { format!("{t}{o}") };
                 }
             }
-            level = l;
         }
         Some(o)
     }
@@ -465,7 +476,7 @@ impl Editor {
             let known = e.pointed(&wanted);
             for p in references {
                 let mut broken = 0;
-                e.refresh_fields(p, &mut done.fields, &mut |e, i| match e.reference_value(i, &known, page) {
+                e.refresh_fields(p, &mut done.fields, &mut |e, i| match e.reference_value(p, i, &known, page) {
                     Some(None) => {
                         broken += 1;
                         None
