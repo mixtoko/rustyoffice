@@ -155,6 +155,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: when two charts of a workbook share the same data inside the file, changing one no longer changes the other**, nor leaves it out when saving.
 - The wheel moves the lists of the dialogs that have the keyboard; they went back to what was chosen. In the kinds of chart, the arrows do not stop at
   one that the data cannot have.
+- Charts: a smooth line with points at uneven distances made loops.
 - Charts: the names of an axis in the middle of the values are no longer covered by the bars that cross it.
 - Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their

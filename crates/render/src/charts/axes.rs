@@ -920,13 +920,21 @@ fn curve(p: &[(f32, f32)]) -> Vec<(f32, f32)> {
     }
     let mut o = Vec::with_capacity(p.len() * 8);
     o.push(p[0]);
+    let length = |a: (f32, f32), b: (f32, f32)| (b.0 - a.0).hypot(b.1 - a.1);
     for i in 0..p.len() - 1 {
         let (a, b, c, d) = (p[i.saturating_sub(1)], p[i], p[i + 1], p[(i + 2).min(p.len() - 1)]);
-        let steps = ((c.0 - b.0).hypot(c.1 - b.1) / 4.).clamp(2., 24.) as usize;
+        // Each end pulls a sixth of the way between its neighbours, but not more than half of the
+        // stretch: next to a much longer one, the line would come back on itself.
+        let half = length(b, c) / 2.;
+        let most = length(a, c).max(length(b, d)) / 6.;
+        let pull = if most > half { half / most } else { 1. } / 6.;
+        let (e, f) = ((b.0 + (c.0 - a.0) * pull, b.1 + (c.1 - a.1) * pull), (c.0 - (d.0 - b.0) * pull, c.1 - (d.1 - b.1) * pull));
+        let steps = ((length(b, e) + length(e, f) + length(f, c)) / 3.).clamp(2., 32.) as usize;
         for k in 1..=steps {
             let t = k as f32 / steps as f32;
-            let f = |a: f32, b: f32, c: f32, d: f32| 0.5 * (2. * b + (c - a) * t + (2. * a - 5. * b + 4. * c - d) * t * t + (3. * b - a - 3. * c + d) * t * t * t);
-            o.push((f(a.0, b.0, c.0, d.0), f(a.1, b.1, c.1, d.1)));
+            let u = 1. - t;
+            let at = |b: f32, e: f32, f: f32, c: f32| u * u * u * b + 3. * u * u * t * e + 3. * u * t * t * f + t * t * t * c;
+            o.push((at(b.0, e.0, f.0, c.0), at(b.1, e.1, f.1, c.1)));
         }
     }
     o
@@ -1030,6 +1038,17 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A short stretch between long ones hardly comes back on itself.
+    #[test]
+    fn smooth_lines_do_not_make_loops() {
+        let p = [(0., 100.), (100., 0.), (110., 30.), (400., 0.)];
+        let v = curve(&p);
+        assert!(p.iter().all(|q| v.iter().any(|w| (w.0 - q.0).abs() < 0.01 && (w.1 - q.1).abs() < 0.01)));
+        // It may swell a little where it is steep.
+        let back = v.iter().filter(|w| w.1 < 30. && w.0 > 90.).fold((0f32, 0f32), |(far, most), w| (far.max(w.0), most.max(far - w.0))).1;
+        assert!(back < 3., "{back} {v:?}");
+    }
 
     #[test]
     fn deviations_are_measured_from_the_mean() {
