@@ -64,6 +64,32 @@ fn a_rectangular_gradient_of_libreoffice_ends_in_a_line() {
     assert!(near(&[m[4] + m[0] / 2., m[5] + m[3] / 2.], &[140., 150.]) && m[0] >= 319.9, "{m:?}");
 }
 #[test]
+fn an_elliptical_gradient_of_libreoffice_is_an_ellipse() {
+    let of = |attr: &str, said: &str, turns: u8| {
+        let ext = format!("<p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><o:odf xmlns:o='urn:rustyoffice:odf' gradient='{said}|circle 50000 50000'/></p:ext></p:extLst></p:nvPr>");
+        let half = "</a:gs><a:gs pos='50000'><a:srgbClr val='FF0000'/></a:gs><a:gs pos='50000'><a:srgbClr val='0000FF'/></a:gs>";
+        let fill = format!("<a:gradFill rotWithShape='{turns}'>{}<a:path path='circle'><a:fillToRect l='50000' t='50000' r='50000' b='50000'/></a:path></a:gradFill>", TWO.replacen("</a:gs>", half, 1));
+        painted(&look(&xf(attr), &fill).replace("<p:nvPr/>", &ext)).into_iter().find_map(|c| match c {
+            Command::Figure(f) => if let Some(Paint::Oval { m, stops }) = f.fill { Some((m.map(|v| v.round() as i32), stops)) } else { None },
+            _ => None,
+        })
+    };
+    // 200 by 100: it goes through the corners.
+    let way = |said: &str| of("", said, 0).unwrap().0;
+    assert_eq!(way("ellipsoid 0 50 50 0"), [141, 0, 0, 71, 200, 150]);
+    // Turned to the left, as LibreOffice counts; the centre is not mirrored with the shape.
+    assert_eq!(of("flipH='1'", "ellipsoid 90 20 50 0", 0).unwrap().0, [0, -141, 71, 0, 140, 150]);
+    // Smaller by its border, with the last colour from its edge on.
+    assert_eq!(way("ellipsoid 0 50 50 50"), [71, 0, 0, 35, 200, 150]);
+    let places = |said: &str| of("", said, 0).unwrap().1.iter().map(|p| (p.0 * 1000.).round() as i32).collect::<Vec<_>>();
+    assert_eq!(places("ellipsoid 0 50 50 0"), [0, 500, 500, 1000]);
+    assert_eq!(places("ellipsoid 0 50 50 50"), [0, 996, 996, 1000]);
+    // The circle they came in gets to the farthest corner, further if it is not in the middle.
+    assert_eq!(places("ellipsoid 0 0 50 0"), [0, 922, 922, 1000]);
+    // One chosen afterwards is a circle.
+    assert!(of("", "ellipsoid 0 50 50 0", 1).is_none());
+}
+#[test]
 fn a_wide_shadow_has_no_steps() {
     let of = |blur: u32| {
         let v = painted(&look(&xf(""), &format!("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill><a:effectLst><a:outerShdw blurRad='{blur}' dist='0'><a:srgbClr val='000000'><a:alpha val='50000'/></a:srgbClr></a:outerShdw></a:effectLst>")));

@@ -754,8 +754,8 @@ fn percent_sign(s: &str) -> Option<f32> {
 }
 
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
+    let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
     let mut put = |t: &str, short: bool, f: &mut Fonts| {
-        let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size * l.kept.wide + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
         let a = measure(f, t);
         let u = t.trim_end_matches(' ');
         let useful = if u.len() < t.len() { measure(f, u) } else { a };
@@ -765,24 +765,20 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
     for word in s.split_inclusive([' ', '-', '\u{200b}']) {
         let short = word.ends_with([' ', '-', '\u{200b}']);
         let mut begin = 0;
-        // Longer than a line, or written without spaces: broken by letters.
-        let long = word.len() > 12 && (word.len() > 2000 || f.width(&l.face, word.trim_end()) * l.size * l.kept.wide > width);
-        // Not measured yet, or what it takes up to here.
-        let mut acc: Option<f32> = None;
+        // Longer than a line, or written without spaces: broken by letters. Few letters take more
+        // than their size, so most words need no measuring.
+        let bare = word.trim_end();
+        let long = word.len() > 2000 || bare.len() as f32 * (l.size * l.kept.wide * 1.2 + l.spacing.max(0.)) > width && measure(f, bare) > width;
+        // What it takes up to here.
+        let mut acc = 0.;
         for (i, c) in word.char_indices() {
-            if i > begin && (oriental(c) || long) {
-                if long {
-                    acc = Some(match acc {
-                        None => f.width(&l.face, &word[begin..i]) * l.size * l.kept.wide,
-                        Some(a) => a + f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size * l.kept.wide,
-                    });
-                }
-                // What takes no space (thousands of accents in a row) is broken too.
-                if !long || acc.unwrap_or(0.) + l.size > width || i - begin > 2000 {
-                    put(&word[begin..i], true, f);
-                    (begin, acc) = (i, None);
-                }
+            let takes = if long && c != ' ' { f.width(&l.face, c.encode_utf8(&mut [0; 4])) * l.size * l.kept.wide + l.spacing } else { 0. };
+            // What takes no space goes with its letter, but thousands of accents in a row are broken too.
+            if i > begin && (oriental(c) || long && (takes > 0. && acc + takes > width || i - begin > 2000)) {
+                put(&word[begin..i], true, f);
+                (begin, acc) = (i, 0.);
             }
+            acc += takes;
         }
         put(&word[begin..], short, f);
     }

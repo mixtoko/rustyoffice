@@ -44,6 +44,8 @@ pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c
     o.bold = letters.iter().find_map(|s| s.attr("b")).map(|b| b == "on");
     o
 }
+/// The templates LibreOffice always has: naming them is enough.
+pub const TEMPLATES: [&str; 11] = ["default", "black-dark", "black-gray", "blue-dark", "blue-gray", "orange-dark", "orange-gray", "teal-dark", "teal-gray", "magenta-dark", "magenta-gray"];
 /// The style that a table template of LibreOffice gives to a cell: that of its place, by rows before by columns.
 pub fn template_part<'a>(t: &'a super::dom::El, on: &[bool; 6], size: (usize, usize), (row, col): (usize, usize)) -> Option<&'a str> {
     let [first_row, last_row, rows, first_col, last_col, cols] = *on;
@@ -119,7 +121,7 @@ pub fn strip(ce: &mut Cell, l: &CellLook) {
     for (a, b) in ce.borders.iter_mut().zip(&l.borders) {
         let equal = match (&*a, b) {
             (Some(x), Some(y)) => match (&x.color, &y.color) {
-                (Some(c), Some(d)) => same(c, d) && x.dash == y.dash && (x.width - y.width).abs() < 700,
+                (Some(c), Some(d)) => same(c, d) && x.dash == y.dash && x.double == y.double && (x.width - y.width).abs() < 700,
                 (None, None) => true,
                 _ => false,
             },

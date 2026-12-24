@@ -25,6 +25,12 @@ struct Edge {
     double: bool,
 }
 impl Edge {
+    /// The rectangle it covers.
+    fn outline(&self) -> Vec<(f32, f32)> {
+        let (t, ((x0, y0), (x1, y1))) = (self.stroke.thickness, (self.from, self.to));
+        let (dx, dy) = if x0 == x1 { (t, 0.) } else { (0., t) };
+        corners([x0 - dx / 2., y0 - dy / 2., x1 - x0 + dx, y1 - y0 + dy])
+    }
     fn draw(&self, o: &mut Vec<Command>) {
         let (t, (a, b)) = (self.stroke, (self.from, self.to));
         let mut one = |a: (f32, f32), b: (f32, f32), thickness: f32| {
@@ -97,17 +103,20 @@ impl Slide<'_, '_> {
         for paints in [false, true] {
             let ys: Vec<f32> = std::iter::once(y).chain(heights.iter().scan(y, |a, h| { *a += h; Some(*a) })).collect();
             if paints {
-                self.table_back(pr, style, [xs[0], ys[0], xs[nc] - xs[0], ys[nf] - ys[0]], rels, o);
+                let backed = self.table_back(pr, style, [xs[0], ys[0], xs[nc] - xs[0], ys[nf] - ys[0]], rels, o);
+                let under = o.cmds.len();
+                let mut shaded = vec![];
                 for k in &cells {
                     let bbox = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                     let own = k.n.child("tcPr").and_then(|p| self.fill(p, None, bbox, rels));
                     // The strongest that says something, even that there is none.
                     let fill = own.or_else(|| k.parts.iter().find_map(|(_, p)| self.fill_or_theme(p.child("tcStyle")?, bbox, rels))).flatten();
                     if let Some(r) = fill {
+                        shaded.push((corners(bbox), true));
                         o.cmds.push(filled(bbox, r));
                     }
                     let pattern = k.n.child("tcPr").and_then(|p| p.child("pattFill"));
-                    if let Some(h) = pattern.and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, k.n)) {
+                    if let Some(h) = pattern.and_then(|f| hatch::exactly(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, k.n.child("tcPr").and_then(crate::layers::own_ext))) {
                         hatch::lines(&[(corners(bbox), true)], &h, &mut o.cmds);
                     }
                 }
@@ -133,6 +142,13 @@ impl Slide<'_, '_> {
                 // The two cells beside a line may each say one: that of the stronger part is seen.
                 edges.sort_by_key(|e| e.strong);
                 edges.iter().for_each(|e| e.draw(&mut o.cmds));
+                // Without a background of its own, the shadow is that of its cells and its lines.
+                if let Some(s) = pr.and_then(|p| p.child("effectLst")).filter(|_| !backed).and_then(|l| self.shadow_in(l, None, 0.)) {
+                    shaded.extend(edges.iter().map(|e| (e.outline(), true)));
+                    let mut v = vec![];
+                    s.draw(&[GeomPath { contours: shaded, fill: true, ..Default::default() }], true, None, 0., &mut self.m.effects, &mut v);
+                    o.cmds.splice(under..under, v);
+                }
             }
             for k in &cells {
                 let Some(tx) = k.n.child("txBody") else { continue };
@@ -192,10 +208,11 @@ impl Slide<'_, '_> {
         Some(f.flatten().or(c.map(|c| Paint::Solid(c, 1.))))
     }
     /// What is behind all the cells, with its shadow: that of the table, or that of its style.
-    fn table_back(&mut self, pr: Option<&Node>, style: Option<&Node>, bbox: [f32; 4], rels: &Relationships, o: &mut Batch) {
+    /// Whether there is something.
+    fn table_back(&mut self, pr: Option<&Node>, style: Option<&Node>, bbox: [f32; 4], rels: &Relationships, o: &mut Batch) -> bool {
         let back = style.and_then(|s| s.child("tblBg"));
         let own = pr.and_then(|p| self.fill(p, None, bbox, rels));
-        let Some(fill) = own.or_else(|| self.fill_or_theme(back?, bbox, rels)).flatten() else { return };
+        let Some(fill) = own.or_else(|| self.fill_or_theme(back?, bbox, rels)).flatten() else { return false };
         let shadow = match pr.and_then(|p| p.child("effectLst")).or_else(|| back?.path(&["effect", "effectLst"])) {
             Some(l) => self.shadow_in(l, None, 0.),
             None => back.and_then(|b| b.child("effectRef")).and_then(|r| self.effects_of_theme(r)).and_then(|(l, c)| self.shadow_in(l, c, 0.)),
@@ -204,6 +221,7 @@ impl Slide<'_, '_> {
             s.draw(&[GeomPath { contours: vec![(corners(bbox), true)], fill: true, ..Default::default() }], true, None, 0., &mut self.m.effects, &mut o.cmds);
         }
         o.cmds.push(filled(bbox, fill));
+        true
     }
 }
 fn corners([x, y, w, h]: [f32; 4]) -> Vec<(f32, f32)> {

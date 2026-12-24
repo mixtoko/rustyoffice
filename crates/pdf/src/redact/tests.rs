@@ -198,12 +198,13 @@ fn shapes_under_it() {
     let fade = |c| Some(Paint::Linear { a: (110., 0.), b: (190., 0.), stops: vec![(0., c, 1.), (1., 0, 0.3)] });
     let round = |c| Some(Paint::Radial { center: (150., 115.), radio: 14., stops: vec![(0., c, 1.), (1., 0, 1.)] });
     let frame = |c, m| Some(Paint::Rectangular { m, focus: [0.4, 0.4, 0.6, 0.6], stops: vec![(0., c, 1.), (1., 0, 1.)] });
+    let oval = |c| Some(Paint::Oval { m: [30., 5., -4., 12., 150., 115.], stops: vec![(0., c, 1.), (1., 0, 1.)] });
     let small = || vec![(110., 105.), (190., 110.), (150., 125.)];
     let around = Command::Rect { x: 50., y: 80., w: 300., h: 90., color: 0xDDEEFF };
     let secrets: Vec<(&str, Vec<Command>)> = vec![
         ("strokes", vec![shape(small(), None, line(0xFF0000))]),
         ("fills", vec![shape(small(), solid(0xFF0000), None), Command::Polygon { points: small(), color: 7 }]),
-        ("gradients", vec![shape(small(), fade(0x123456), line(5)), shape(small(), round(0x654321), None), shape(small(), frame(0x415263, [80., 0., 0., 20., 110., 105.]), None)]),
+        ("gradients", vec![shape(small(), fade(0x123456), line(5)), shape(small(), round(0x654321), None), shape(small(), oval(0x314253), None), shape(small(), frame(0x415263, [80., 0., 0., 20., 110., 105.]), None)]),
         ("boxes and lines", vec![Command::Rect { x: 120., y: 105., w: 30., h: 20., color: 9 }, Command::Overlay { x: 120., y: 105., w: 30., h: 20., color: 9, alpha: 0.4 }, Command::Line { x0: 110., y0: 110., x1: 180., y1: 125., thickness: 1., color: 8, dash: Dash::Points }]),
         ("a clip", vec![Command::Clip { x: 110., y: 105., w: 50., h: 20. }, Command::Rect { x: 0., y: 105., w: 130., h: 5., color: 3 }, Command::EndClip]),
         // A pattern: many small ones.
