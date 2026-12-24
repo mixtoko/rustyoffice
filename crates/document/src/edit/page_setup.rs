@@ -73,17 +73,22 @@ impl Editor {
         let d = d.clone();
         self.in_section(sel, |e, s| {
             let p = e.pre.clone();
-            if s.child("pgSz").is_none() {
-                let t = e.e("pgSz", &[]);
-                insert(s, t, SECTPR_ORDER);
-            }
-            let t = s.child_mut("pgSz").ok_or("sección no válida")?;
-            t.remove_attr("code");
-            t.set_attr(&format!("{p}:w"), &tw(d.width));
-            t.set_attr(&format!("{p}:h"), &tw(d.height));
-            t.remove_attr("orient");
-            if d.width > d.height {
-                t.set_attr(&format!("{p}:orient"), "landscape");
+            // Only what changes is written: what is not known here stays as it was.
+            let same = |m: Option<&Elem>, k: &str, v: f32| m.and_then(|m| styles::twips(&m.to_node(), k)).is_some_and(|n| tw(n.abs()) == tw(v));
+            let t = s.child("pgSz");
+            if !same(t, "w", d.width) || !same(t, "h", d.height) {
+                if t.is_none() {
+                    let t = e.e("pgSz", &[]);
+                    insert(s, t, SECTPR_ORDER);
+                }
+                let t = s.child_mut("pgSz").ok_or("sección no válida")?;
+                t.remove_attr("code");
+                t.set_attr(&format!("{p}:w"), &tw(d.width));
+                t.set_attr(&format!("{p}:h"), &tw(d.height));
+                t.remove_attr("orient");
+                if d.width > d.height {
+                    t.set_attr(&format!("{p}:orient"), "landscape");
+                }
             }
             if s.child("pgMar").is_none() {
                 let m = e.e("pgMar", &[]);
@@ -91,31 +96,47 @@ impl Editor {
             }
             let m = s.child_mut("pgMar").ok_or("sección no válida")?;
             for (k, v) in [("top", d.margin[0]), ("right", d.margin[1]), ("bottom", d.margin[2]), ("left", d.margin[3]), ("header", d.header_dist), ("footer", d.footer_dist), ("gutter", d.gutter)] {
-                m.set_attr(&format!("{p}:{k}"), &tw(v));
+                if same(Some(m), k, v) {
+                    continue;
+                }
+                // Below zero, the text does not make room for a tall header: it goes on so.
+                let exact = m.attr(k).is_some_and(|a| a.trim().starts_with('-')) && matches!(k, "top" | "bottom");
+                m.set_attr(&format!("{p}:{k}"), &tw(if exact { -v } else { v }));
             }
             // Page numbers: the attributes this dialog does not know stay.
             let mut n = s.child("pgNumType").cloned().unwrap_or_else(|| e.e("pgNumType", &[]));
-            n.remove_attr("fmt");
-            n.remove_attr("start");
-            if d.page_num_format != "decimal" && !d.page_num_format.is_empty() {
-                n.set_attr(&format!("{p}:fmt"), &d.page_num_format);
+            if n.attr("fmt").as_deref().unwrap_or("decimal") != d.page_num_format {
+                n.remove_attr("fmt");
+                if d.page_num_format != "decimal" && !d.page_num_format.is_empty() {
+                    n.set_attr(&format!("{p}:fmt"), &d.page_num_format);
+                }
             }
-            if let Some(i) = d.page_num_start {
-                n.set_attr(&format!("{p}:start"), &i.clamp(0, 99_999).to_string());
+            if n.attr("start").and_then(|v| v.trim().parse().ok()) != d.page_num_start {
+                n.remove_attr("start");
+                if let Some(i) = d.page_num_start {
+                    n.set_attr(&format!("{p}:start"), &i.clamp(0, 99_999).to_string());
+                }
             }
             s.remove("pgNumType");
             if ["fmt", "start", "chapStyle", "chapSep"].iter().any(|k| n.attr(k).is_some()) {
                 insert(s, n, SECTPR_ORDER);
             }
-            s.remove("vAlign");
-            let v = match d.vertical {
-                Vertical::Top => None,
-                Vertical::Center => Some("center"),
-                Vertical::Bottom => Some("bottom"),
+            let now = match s.child("vAlign").and_then(|v| v.attr("val")).as_deref() {
+                Some("center") => Vertical::Center,
+                Some("bottom") => Vertical::Bottom,
+                _ => Vertical::Top,
             };
-            if let Some(v) = v {
-                let x = e.e("vAlign", &[("val", v)]);
-                insert(s, x, SECTPR_ORDER);
+            if now != d.vertical {
+                s.remove("vAlign");
+                let v = match d.vertical {
+                    Vertical::Top => None,
+                    Vertical::Center => Some("center"),
+                    Vertical::Bottom => Some("bottom"),
+                };
+                if let Some(v) = v {
+                    let x = e.e("vAlign", &[("val", v)]);
+                    insert(s, x, SECTPR_ORDER);
+                }
             }
             Ok(())
         })
@@ -124,22 +145,31 @@ impl Editor {
     /// Borders round the pages of the cursor's section, at `space` points from the text;
     /// `None` takes them away.
     pub fn page_borders(&mut self, sel: Selection, l: Option<Side>) -> R<Selection> {
+        self.page_borders_of(sel, &[l; 4], true)
+    }
+    /// The border of each side: top, right, bottom and left. `from_text`: how far they are is
+    /// measured from the text, not from the edge of the paper.
+    pub fn page_borders_of(&mut self, sel: Selection, l: &[Option<Side>; 4], from_text: bool) -> R<Selection> {
+        let now = self.doc.sections.get(self.section_of(sel.1.p)).map(|s| (s.borders, s.text_borders)).unwrap_or(([None; 4], true));
         self.in_section(sel, |e, s| {
+            let mut b = s.child("pgBorders").cloned().unwrap_or_else(|| e.e("pgBorders", &[]));
             s.remove("pgBorders");
-            let Some(l) = l else { return Ok(()) };
-            let style = match l.style {
-                BorderStyle::Simple => "single",
-                BorderStyle::Double => "double",
-                BorderStyle::Points => "dotted",
-                BorderStyle::Dashed => "dashed",
-            };
-            let mut b = e.e("pgBorders", &[("offsetFrom", "text")]);
-            let sz = ((l.thickness * 8.).round() as i64).clamp(2, 96).to_string();
-            let spacing = (l.space.round() as i64).clamp(0, 31).to_string();
-            let color = format!("{:06X}", l.color & 0xFFFFFF);
-            for k in ["top", "left", "bottom", "right"] {
-                let x = e.e(k, &[("val", style), ("sz", &sz), ("space", &spacing), ("color", &color)]);
-                b.children.push(Child::E(x));
+            if l.iter().all(Option::is_none) {
+                return Ok(());
+            }
+            let p = e.pre.clone();
+            if b.attr("offsetFrom").is_none() || now.1 != from_text {
+                b.set_attr(&format!("{p}:offsetFrom"), if from_text { "text" } else { "page" });
+            }
+            for (i, k) in [(0, "top"), (3, "left"), (2, "bottom"), (1, "right")] {
+                // One that does not change keeps whatever this program does not know of it.
+                if now.0[i] == l[i] && (l[i].is_none() || b.child(k).is_some()) {
+                    continue;
+                }
+                let x = l[i].map(|side| e.border(k, b.child(k), now.0[i], side));
+                b.remove(k);
+                let Some(x) = x else { continue };
+                insert(&mut b, x, &["top", "left", "bottom", "right"]);
             }
             insert(s, b, SECTPR_ORDER);
             Ok(())

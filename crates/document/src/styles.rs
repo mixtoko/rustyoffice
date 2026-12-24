@@ -389,9 +389,12 @@ impl Styles {
                             kind: align(kind),
                             decimal: kind == "decimal",
                             leader: match t.attr("leader") {
-                                Some("dot" | "middleDot") => Some('.'),
+                                Some("dot") => Some('.'),
+                                Some("middleDot") => Some('·'),
                                 Some("hyphen") => Some('-'),
                                 Some("underscore" | "heavy") => Some('_'),
+                                // Any other sign, which only OpenDocument has.
+                                Some(c) if c.chars().count() == 1 => c.chars().next().filter(|c| !c.is_control() && *c != ' '),
                                 _ => None,
                             },
                         });

@@ -153,7 +153,7 @@ fn text_box_position_and_side() {
         ("Horizontal: desde", Value::Choose(0, vec!["Página".into(), "Margen".into(), "Columna".into()])),
         ("Distancia horizontal (cm)", Value::Text(TextField::new("3"))),
         ("Vertical: desde", Value::Choose(2, vec!["Página".into(), "Margen".into(), "Párrafo".into()])),
-        ("Distancia vertical (cm)", Value::Text(TextField::new("x"))),
+        ("Distancia vertical (cm)", Value::Text(TextField::new("0"))),
         ("El texto va", Value::Choose(2, vec![])),
         ("Separación por arriba (cm)", Value::Text(TextField::new("0"))),
         ("Separación por abajo (cm)", Value::Text(TextField::new("0,5"))),
@@ -161,16 +161,18 @@ fn text_box_position_and_side() {
         ("Separación por la derecha (cm)", Value::Text(TextField::new("2"))),
     ];
     b.app.writer_layout.dialog = Some(d(fields));
+    set(&mut b, 3, "x");
     b.app.writer_layout_cmd(Am::Accept);
     assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
     set(&mut b, 3, "1");
     accept(&mut b);
     let f = vw(&mut b).editor().unwrap().frame_position(id).unwrap();
     assert_eq!((f.h.0, f.v.0, f.side), (document::RelativeTo::Page, document::RelativeTo::Text, document::WrapSide::Right));
-    assert!((f.h.1 - 3. * CM).abs() < 0.1);
+    assert!(matches!(f.h.1, document::Place::Offset(x) if (x - 3. * CM).abs() < 0.1));
     assert!(f.distance.iter().zip([0., 2., 0.5, 1.]).all(|(a, b)| (a - b * CM).abs() < 0.1), "{f:?}");
     // The link of the whole box: its place is one that can be clicked.
-    b.app.writer_layout.dialog = Some(super::dialog::Dialog::new("Enlace", super::dialog::Target::ObjectLink(id), vec![("Dirección", Value::Text(TextField::new("nada")))], tab));
+    b.app.writer_layout.dialog = Some(super::dialog::Dialog::new("Enlace", super::dialog::Target::ObjectLink(id), vec![("Dirección", Value::Text(TextField::new("")))], tab));
+    set(&mut b, 0, "nada");
     b.app.writer_layout_cmd(Am::Accept);
     assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
     set(&mut b, 0, "example.com");

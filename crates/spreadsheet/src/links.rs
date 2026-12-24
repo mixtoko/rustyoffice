@@ -151,6 +151,9 @@ impl Editor {
                         (None, Some(position)) => e.set_attr("location", position),
                         _ => {}
                     }
+                    if !x.tip.is_empty() {
+                        e.set_attr("tooltip", &ooxml::escape_x(&x.tip));
+                    }
                     if !text.is_empty() {
                         e.set_attr("display", text);
                     }
@@ -195,7 +198,7 @@ impl Editor {
         h.links = old
             .into_iter()
             .flat_map(|x| match left(x.range) {
-                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone() }).collect(),
+                Some(v) => v.into_iter().map(|range| Link { range, target: x.target.clone(), tip: x.tip.clone() }).collect(),
                 None => vec![x],
             })
             .chain(new.into_iter().map(|x| x.0))
@@ -203,7 +206,13 @@ impl Editor {
         Ok(())
     }
     /// Sets (`Some`) or removes (`None`) the link of a cell; with text, writes it into the cell.
-    pub fn link(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), target: Option<String>, text: Option<String>) -> R<()> {
+    /// What is read with the pointer over it stays.
+    pub fn link(&mut self, l: &mut Workbook, i: usize, cell: (u32, u32), target: Option<String>, text: Option<String>) -> R<()> {
+        let tip = l.sheets.get(i).and_then(|h| h.link_at(cell.0, cell.1)).map(|x| x.tip.clone()).unwrap_or_default();
+        self.link_with_tip(l, i, cell, target, text, tip)
+    }
+    /// The same, with what is read with the pointer over it.
+    pub fn link_with_tip(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), target: Option<String>, text: Option<String>, tip: String) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda enlaces: guárdalo como Excel".into());
         }
@@ -216,7 +225,7 @@ impl Editor {
         let existing = h.link(f, c).is_some();
         let cell = Range::single(f, c);
         self.whole(l, (i, cell), |s, l| {
-            let new = target.iter().map(|t| (Link { range: cell, target: t.clone() }, text.clone().unwrap_or_default())).collect();
+            let new = target.iter().map(|t| (Link { range: cell, target: t.clone(), tip: tip.clone() }, text.clone().unwrap_or_default())).collect();
             s.put_links(l, i, &[cell], new)?;
             if let Some(t) = text.filter(|t| !t.is_empty()) {
                 s.unrecorded(|s| s.write(l, i, vec![(f, c, t)]))?;
@@ -243,7 +252,7 @@ pub(crate) fn copied_rows(h: &Sheet, r: Range, rows: &dyn Fn(u32, u32) -> Option
     let own = |x: &Link| {
         let p = intersect(x.range, r)?;
         let (f0, f1) = rows(p.f0, p.f1)?;
-        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone() })
+        Some(Link { range: Range { f0, f1, c0: p.c0 - r.c0, c1: p.c1 - r.c0 }, target: x.target.clone(), tip: x.tip.clone() })
     };
     h.links.iter().filter_map(own).collect()
 }
@@ -258,7 +267,7 @@ pub(crate) fn of_columns(v: Vec<Link>, cols: &[u32]) -> R<Vec<Link>> {
             }
             match o.last_mut().filter(|_| last.is_some_and(|n: u32| n + 1 == m)) {
                 Some(y) => y.range.c1 = m,
-                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone() }),
+                None => o.push(Link { range: Range { c0: m, c1: m, ..x.range }, target: x.target.clone(), tip: x.tip.clone() }),
             }
             last = Some(m);
         }
@@ -305,7 +314,7 @@ impl Editor {
                         return Err(TOO_MANY.into());
                     }
                     let r = Range { f0: g.f0 + f, f1: g.f1.saturating_add(f), c0: g.c0 + c, c1: g.c1.saturating_add(c) };
-                    v.extend(intersect(r, dest).map(|range| (Link { range, target: target.clone() }, String::new())));
+                    v.extend(intersect(r, dest).map(|range| (Link { range, target: target.clone(), tip: x.tip.clone() }, String::new())));
                 }
             }
         }

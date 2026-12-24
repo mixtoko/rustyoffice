@@ -1221,13 +1221,16 @@ impl Xlsx {
             let Some(p) = h.attr("ref").and_then(pos) else { continue };
             let outside = h.rel("id").and_then(|i| rels.get(i)).map(|r| r.target.clone());
             let target = match (outside, h.attr("location")) {
-                (Some(u), _) => u,
+                (Some(u), Some(l)) => format!("{u}#{l}"),
+                (Some(u), None) => u,
                 (None, Some(l)) => format!("#{}", formulas::address_to_odf(l).map(|x| x.trim_start_matches('$').replace(":.", ":")).unwrap_or_else(|| l.to_string())),
                 _ => continue,
             };
             let mut link = format!(" xlink:href=\"{}\"", escaped(&target));
             if let Some(t) = h.attr("tooltip") {
-                link.push_str(&format!(" office:title=\"{}\"", escaped(t)));
+                let mut t = t.to_string();
+                ooxml::unescape(&mut t);
+                link.push_str(&format!(" office:title=\"{}\"", escaped(&t)));
             }
             d.links.insert(p, link);
         }
@@ -2360,9 +2363,15 @@ impl Xlsx {
             o.push_str(if si("showDropDown") { " table:display-list=\"no\"" } else { " table:display-list=\"unsorted\"" });
         }
         o.push_str(&format!(" table:base-cell-address=\"{}\">", escaped(&dir(sheet, r.0, r.1))));
+        // The line breaks come as `_x000a_`.
+        let said = |k: &str| {
+            let mut t = v.attr(k).unwrap_or("").to_string();
+            ooxml::unescape(&mut t);
+            t
+        };
         if v.attr("prompt").is_some() || v.attr("promptTitle").is_some() {
-            o.push_str(&format!("<table:help-message table:title=\"{}\" table:display=\"{}\">", escaped(v.attr("promptTitle").unwrap_or("")), si("showInputMessage")));
-            paragraphs(&mut o, v.attr("prompt").unwrap_or(""), None);
+            o.push_str(&format!("<table:help-message table:title=\"{}\" table:display=\"{}\">", escaped(&said("promptTitle")), si("showInputMessage")));
+            paragraphs(&mut o, &said("prompt"), None);
             o.push_str("</table:help-message>");
         }
         let error_style = match v.attr("errorStyle") {
@@ -2370,9 +2379,9 @@ impl Xlsx {
             Some("information") => "information",
             _ => "stop",
         };
-        o.push_str(&format!("<table:error-message table:message-type=\"{error_style}\" table:title=\"{}\" table:display=\"{}\">", escaped(v.attr("errorTitle").unwrap_or("")), si("showErrorMessage")));
-        if let Some(x) = v.attr("error") {
-            paragraphs(&mut o, x, None);
+        o.push_str(&format!("<table:error-message table:message-type=\"{error_style}\" table:title=\"{}\" table:display=\"{}\">", escaped(&said("errorTitle")), si("showErrorMessage")));
+        if v.attr("error").is_some() {
+            paragraphs(&mut o, &said("error"), None);
         }
         o.push_str("</table:error-message></table:content-validation>");
         self.validations.push_str(&o);

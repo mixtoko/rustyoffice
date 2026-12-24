@@ -2,7 +2,7 @@
 //! and the warning when typing a value that is not allowed.
 use super::*;
 use ::spreadsheet::functions::{to_spanish, to_english};
-use ::spreadsheet::validation::{Warning, Class, Validation};
+use ::spreadsheet::validation::{subtract, Warning, Class, Validation};
 use ::spreadsheet::Range;
 use ooxml::format::Format as Code;
 
@@ -52,24 +52,29 @@ struct ValidationDialog {
     error: bool,
     warning: usize,
     f1904: bool,
-    /// There already was one: it can be removed.
-    existing: bool,
+    /// The one there already was, which can be removed, as it is for the first cell chosen.
+    existing: Option<Validation>,
+    /// Its fields as they were shown.
+    shown: Vec<(u8, String)>,
+    /// Also in the other cells that have it.
+    others: bool,
 }
 
-fn code_of(c: Class) -> &'static str {
+/// Dates are shown in the order in which they are read, with their time if they have one.
+fn code_of(c: Class, n: f64) -> String {
     match c {
-        Class::Date => "dd/mm/yyyy",
-        Class::Hour => "hh:mm:ss",
-        _ => "General",
+        Class::Date if n.fract() != 0. => format!("{} hh:mm:ss", ::ooxml::regional::current().short_date),
+        Class::Date => ::ooxml::regional::current().short_date.into(),
+        _ => "hh:mm:ss".into(),
     }
 }
-/// A limit as it is typed: number, date or time in Spanish, or a formula.
+/// A limit as it is typed: number, date or time, or a formula.
 fn show(f: &str, c: Class, f1904: bool) -> String {
     if f.is_empty() {
         return String::new();
     }
     match f.trim().parse::<f64>() {
-        Ok(n) if matches!(c, Class::Date | Class::Hour) => Code::parse(code_of(c)).number(n, f1904).text,
+        Ok(n) if matches!(c, Class::Date | Class::Hour) => Code::parse(&code_of(c, n)).number(n, f1904).text,
         Ok(n) => crate::regional::decimal(n.to_string()),
         Err(_) => format!("={}", to_spanish(f)),
     }
@@ -125,14 +130,13 @@ impl App {
             return self.warn("La hoja está protegida");
         }
         let f1904 = v.workbook.f1904;
-        let x = h.validation(f, c).cloned();
-        let existing = x.is_some();
-        let x = x.unwrap_or(Validation { blank: true, dropdown: true, ..Default::default() });
+        let existing = h.validation(f, c).map(|x| x.at((range.f0, range.c0)));
+        let x = existing.clone().unwrap_or(Validation { blank: true, dropdown: true, ..Default::default() });
         let class = CLASSES.iter().position(|k| k.1 == x.class).unwrap_or(0);
         let op = OPERATORS.iter().position(|k| k.1 == x.operator).unwrap_or(0);
         let (te, me) = x.input.clone().unwrap_or_default();
         let (tr, mr) = x.error.clone().unwrap_or_default();
-        let d = ValidationDialog {
+        let mut d = ValidationDialog {
             sheet,
             range,
             page: 0,
@@ -141,14 +145,24 @@ impl App {
             blank: x.blank,
             arrow: x.dropdown,
             input: x.input.is_some(),
-            error: !existing || x.error.is_some() || x.class != Class::Any,
+            error: existing.is_none() || x.error.is_some(),
             warning: ALERTS.iter().position(|k| k.1 == x.warning).unwrap_or(0),
             f1904,
             existing,
+            shown: vec![],
+            others: false,
         };
         let (v1, v2) = if x.class == Class::List { (String::new(), String::new()) } else { (show(&x.f1, x.class, f1904), show(&x.f2, x.class, f1904)) };
         let fields = vec![(V1, v1), (V2, v2), (SOURCE, if x.class == Class::List { show_source(&x.f1) } else { String::new() }), (INPUT_TITLE, te), (INPUT_MSG, me), (TITLE_ERROR, tr), (MSG_ERROR, mr)];
+        d.shown = fields.clone();
         self.open_dialog(Box::new(d), fields, 10);
+    }
+}
+
+impl ValidationDialog {
+    /// The cells with the same validation that are not chosen.
+    fn rest(&self) -> Vec<Range> {
+        self.existing.iter().flat_map(|x| &x.ranges).flat_map(|g| subtract(*g, self.range)).collect()
     }
 }
 
@@ -217,7 +231,10 @@ impl Content for ValidationDialog {
                 )]);
             }
         }
-        if self.existing {
+        if self.existing.is_some() {
+            if !self.rest().is_empty() {
+                f.push(vec![bbox(21, "También en las demás celdas que tienen esta validación", self.others)]);
+            }
             f.push(vec![Control::Button { id: 20, text: "Quitar la validación".into() }]);
         }
         f
@@ -232,9 +249,11 @@ impl Content for ValidationDialog {
             Act::Toggle(14) => self.input = !self.input,
             Act::Toggle(15) => self.error = !self.error,
             Act::Choose(16, i) => self.warning = i as usize % ALERTS.len(),
+            Act::Toggle(21) => self.others = !self.others,
             Act::Button(20) => {
                 let (sheet, r) = (self.sheet, self.range);
-                match app.edit(|e, w| e.validate(&mut w.workbook, sheet, r, None)) {
+                let others = if self.others { self.rest() } else { vec![] };
+                match app.edit(|e, w| e.validate_all(&mut w.workbook, sheet, r, &others, None)) {
                     Some(()) => d.close = true,
                     None => d.note = Some(conditional::note(app)),
                 }
@@ -245,24 +264,34 @@ impl Content for ValidationDialog {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let class = CLASSES[self.class].1;
         let t = |id: u8| d.text(id).to_string();
+        // What is not touched keeps its exact value, not the one shown.
+        let kept = |id: u8| {
+            let x = self.existing.as_ref().filter(|x| x.class == class)?;
+            let same = self.shown.iter().any(|f| f.0 == id && f.1 == d.text(id)) && !d.text(id).trim().is_empty();
+            same.then(|| if id == V2 { x.f2.clone() } else { x.f1.clone() })
+        };
         let mut v = Validation { class, blank: self.blank, dropdown: self.arrow, warning: ALERTS[self.warning].1, ..Default::default() };
         match class {
             Class::Any => {}
-            Class::List => v.f1 = read_source(&t(SOURCE))?,
+            Class::List => v.f1 = kept(SOURCE).map_or_else(|| read_source(&t(SOURCE)), Ok)?,
             Class::Own => {
-                let f = t(V1);
-                if f.trim().is_empty() {
-                    return Err("Escribe la fórmula".into());
+                if let Some(f) = kept(V1) {
+                    v.f1 = f;
+                } else {
+                    let f = t(V1);
+                    if f.trim().is_empty() {
+                        return Err("Escribe la fórmula".into());
+                    }
+                    let f = to_english(f.trim().trim_start_matches('='))?;
+                    ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
+                    v.f1 = f;
                 }
-                let f = to_english(f.trim().trim_start_matches('='))?;
-                ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
-                v.f1 = f;
             }
             _ => {
                 v.operator = OPERATORS[self.op].1.into();
-                v.f1 = read_limit(&t(V1), self.f1904)?;
+                v.f1 = kept(V1).map_or_else(|| read_limit(&t(V1), self.f1904), Ok)?;
                 if self.op < 2 {
-                    v.f2 = read_limit(&t(V2), self.f1904)?;
+                    v.f2 = kept(V2).map_or_else(|| read_limit(&t(V2), self.f1904), Ok)?;
                 }
             }
         }
@@ -275,7 +304,17 @@ impl Content for ValidationDialog {
         }
         let (sheet, r) = (self.sheet, self.range);
         let remove = class == Class::Any && v.input.is_none();
-        app.edit(|e, w| e.validate(&mut w.workbook, sheet, r, (!remove).then_some(v))).ok_or_else(|| conditional::note(app))
+        let others = if self.others { self.rest() } else { vec![] };
+        // The same one in the same cells: whatever is not shown of it stays.
+        if let Some(x) = &self.existing {
+            let there = x.ranges.iter().fold(vec![r], |v, g| v.into_iter().flat_map(|p| subtract(p, *g)).collect()).is_empty();
+            let operator = if v.operator.is_empty() { x.operator.clone() } else { v.operator.clone() };
+            let f2 = if v.f2.is_empty() { x.f2.clone() } else { v.f2.clone() };
+            if there && *x == (Validation { ranges: x.ranges.clone(), order: x.order, operator, f2, ..v.clone() }) {
+                return Ok(());
+            }
+        }
+        app.edit(|e, w| e.validate_all(&mut w.workbook, sheet, r, &others, (!remove).then_some(v))).ok_or_else(|| conditional::note(app))
     }
 }
 
