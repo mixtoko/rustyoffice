@@ -918,6 +918,20 @@ mod tests {
         assert_eq!(text(&mut b), "HOla. que ");
     }
 
+    /// The letters that were there stay, struck out: the cursor does not lose its place.
+    #[test]
+    fn autocorrect_with_the_changes_tracked() {
+        for (there, then, after) in [("uno dos", " y cuatro. cinco ", "Uno dos y cuatro. Cinco "), ("HOla", " que tal ", "Hola que tal ")] {
+            let mut b = bench();
+            typed(&mut b, there);
+            b.app.spell_cmd(Oo::Autocorrect);
+            b.action(Action::Writer(crate::ui::writer::Extra::Track));
+            typed(&mut b, then);
+            b.action(Action::Writer(crate::ui::writer::Extra::DecideAll(true)));
+            assert_eq!(text(&mut b), after, "{there:?} {then:?}");
+        }
+    }
+
     #[test]
     fn f7_panel() {
         let mut b = bench();
