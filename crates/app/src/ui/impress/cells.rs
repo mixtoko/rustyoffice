@@ -132,7 +132,9 @@ struct TableFormat {
     lines: usize,
     width: usize,
     ink: u32,
+    /// Where the text goes, and where it went if it is the same in all of them; 0 says nothing.
     anchor: usize,
+    anchor0: usize,
 }
 struct Split {
     id: u32,
@@ -231,7 +233,12 @@ impl App {
         let whole = CellRange { last_row: usize::MAX, last_col: usize::MAX, ..Default::default() };
         let range = target.map_or(whole, |t| t.1);
         let some = target.map(|t| cells.iter().filter(|c| t.1.holds(c.row, c.col)).count());
-        let first = cells.iter().find(|c| range.holds(c.row, c.col));
+        let mut chosen = cells.iter().filter(|c| range.holds(c.row, c.col));
+        let first = chosen.next();
+        // Where that of turned letters goes is another thing.
+        let place = |c: &presentation::CellView| if c.text.frame.way == presentation::Way::Level { c.text.frame.anchor as usize + 1 } else { 0 };
+        let anchor = first.map(place).filter(|a| chosen.clone().all(|c| place(c) == *a)).unwrap_or(0);
+        let fill = first.and_then(|f| f.fill).filter(|f| chosen.all(|c| c.fill == Some(*f)));
         let i = v.current;
         let Some(look) = v.editor.as_mut().and_then(|e| e.table_look(i, id)) else { return };
         let style = table_styles::of(&look.style);
@@ -239,7 +246,7 @@ impl App {
         let other = others.iter().position(|o| o.0.eq_ignore_ascii_case(&look.style)).map(|k| FAMILIES.len() + k);
         let (family, accent) = style.map_or((other.unwrap_or(0), 0), |s| (FAMILIES.iter().position(|f| f.1 == s.0).unwrap_or(0), s.1));
         let margins = first.map_or([7.2, 3.6, 7.2, 3.6], |c| c.text.frame.insets);
-        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some() || other.is_some(), others, family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: Some(0xDDEBF7), lines: 0, width: 3, ink: 0, anchor: 0 };
+        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some() || other.is_some(), others, family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: fill.or(Some(0xDDEBF7)), lines: 0, width: 3, ink: 0, anchor, anchor0: anchor };
         self.open_dialog(Box::new(what), (0..4).map(|k| (MARGIN + k as u8, cm(margins[k]))).collect(), if page % 2 == 0 { FAMILY } else { FILL_ON });
     }
     /// Entries of a table in the right-click menu, after rows and columns.
@@ -340,7 +347,7 @@ impl Content for TableFormat {
         if matches!(self.lines, 1 | 3 | 4) {
             c.inside = [Some(line); 2];
         }
-        c.anchor = self.anchor.checked_sub(1).map(|k| k as u8);
+        c.anchor = self.anchor.checked_sub(1).filter(|_| self.anchor != self.anchor0).map(|k| k as u8);
         let first = app.slides().and_then(|v| v.shape(self.id)?.cells.iter().find(|c| self.range.holds(c.row, c.col)).map(|c| c.text.frame.insets)).unwrap_or_default();
         for k in 0..4 {
             let s = d.text(MARGIN + k as u8).trim();

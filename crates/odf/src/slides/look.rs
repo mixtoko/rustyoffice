@@ -31,6 +31,21 @@ pub struct Look {
     pub ratio: Option<bool>,
     /// Its place and its size are protected.
     pub held: [bool; 2],
+    pub mirror: Option<Box<Mirror>>,
+}
+/// The attributes of an `a:reflection`, as `name=number` with spaces between them. ODF has none.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mirror(pub String);
+/// The attributes of an `a:reflection`.
+const MIRROR: [&str; 14] = ["blurRad", "stA", "stPos", "endA", "endPos", "dist", "dir", "fadeDir", "sx", "sy", "kx", "ky", "algn", "rotWithShape"];
+/// Those of a file, from what `Look::mirror` says.
+fn mirror_attrs(v: &str) -> String {
+    let one = |a: &str| {
+        let (k, v) = a.split_once('=')?;
+        let ok = MIRROR.contains(&k) && (1..=12).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        ok.then(|| format!(" {k}=\"{v}\""))
+    };
+    v.split(' ').take(MIRROR.len()).filter_map(one).collect()
 }
 /// Most text columns of a shape, as in PowerPoint.
 const MAX_COLUMNS: u32 = 16;
@@ -54,8 +69,9 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
         let radius = |n: &Node| n.num::<f64>("rad").filter(|v| *v >= 1.).map(|v| v.min(MAX_SIZE) as Emu);
         o.glow = e.child("glow").and_then(|g| Some((theme.color_alpha(g, None).map(|(rgb, alpha)| Color { rgb, alpha: alpha as f32, auto: false })?, radius(g)?)));
         o.soft = e.child("softEdge").and_then(radius);
+        o.mirror = e.child("reflection").map(|r| MIRROR.iter().filter_map(|k| Some(format!("{k}={}", r.attr(k)?))).collect::<Vec<_>>().join(" ")).map(|m| Box::new(Mirror(m)));
     }
-    let locks = nv.children.iter().filter(|c| matches!(&*c.name, "cNvSpPr" | "cNvPicPr")).flat_map(|c| &c.children).any(|l| matches!(l.attr("noChangeAspect"), Some("1" | "true")));
+    let locks = ratio_of(nv);
     if locks != picture {
         o.ratio = Some(locks);
     }
@@ -68,6 +84,14 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
         }
     }
     o
+}
+/// Whether it keeps its proportions, in the non-visual properties of any object.
+pub fn ratio_of(nv: &Node) -> bool {
+    nv.children.iter().flat_map(|c| &c.children).any(|l| l.name.ends_with("Locks") && matches!(l.attr("noChangeAspect"), Some("1" | "true")))
+}
+/// The same as an attribute of the locks of what is not a picture, after a space.
+pub fn pptx_ratio(l: &Look) -> &'static str {
+    if l.ratio == Some(true) { " noChangeAspect=\"1\"" } else { "" }
 }
 /// Whether the place and the size are protected, in the non-visual properties of any object.
 pub fn locks_of(nv: &Node) -> [bool; 2] {
@@ -110,6 +134,9 @@ pub fn pptx_effects(l: &Look) -> String {
         let dir = ((y.atan2(x).to_degrees() + 360.) % 360. * 60_000.).round() as i64 % 21_600_000;
         let _ = write!(o, "<a:outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{dir}\" algn=\"ctr\" rotWithShape=\"0\">{}</a:outerShdw>", s.blur, x.hypot(y).round() as i64, color(&s.color));
     }
+    if let Some(a) = l.mirror.as_ref().map(|m| mirror_attrs(&m.0)) {
+        let _ = write!(o, "<a:reflection{a}/>");
+    }
     if let Some(r) = &l.soft {
         let _ = write!(o, "<a:softEdge rad=\"{r}\"/>");
     }
@@ -125,11 +152,16 @@ pub fn pptx_outline(l: &Look) -> String {
 fn cm(v: Emu) -> String {
     format!("{:.3}cm", v as f64 / CM)
 }
+/// With more decimals: rounded, the angle of a shadow that is near changes.
+fn finely(v: Emu) -> String {
+    let s = format!("{:.5}", v as f64 / CM);
+    format!("{}cm", s.trim_end_matches('0').trim_end_matches('.'))
+}
 /// Attributes of `style:graphic-properties`.
 pub fn odf_style(l: &Look, picture: bool) -> String {
     let mut o = String::new();
     if let Some(s) = &l.shadow {
-        let _ = write!(o, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"#{:06x}\" draw:shadow-opacity=\"{}%\"", cm(s.dx), cm(s.dy), s.color.rgb & 0xFF_FFFF, (s.color.alpha * 100.).round());
+        let _ = write!(o, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"#{:06x}\" draw:shadow-opacity=\"{}%\"", finely(s.dx), finely(s.dy), s.color.rgb & 0xFF_FFFF, (s.color.alpha * 100.).round());
         if s.blur > 0 {
             let _ = write!(o, " loext:shadow-blur=\"{}\"", cm(s.blur));
         }
@@ -196,6 +228,9 @@ pub fn odf_own(l: &Look) -> String {
     if let Some(r) = l.ratio {
         let _ = write!(o, " ro:keep-ratio=\"{r}\"");
     }
+    if let Some(m) = &l.mirror {
+        let _ = write!(o, " ro:reflection=\"{}\"", super::dom::xml_escape(&m.0));
+    }
     o
 }
 /// `prop` looks for an attribute of `style:graphic-properties` in the styles of the shape.
@@ -212,6 +247,7 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
     o.seen = ooxml::picture::Look::from_odf(&prop);
     o.held = held_from_odf(prop("style:protect"));
     o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
+    o.mirror = e.attr("ro:reflection").map(|v| v.chars().take(400).collect()).map(|m| Box::new(Mirror(m)));
     o.outline = e.attr("ro:outline").and_then(|s| {
         let word = |s: &str| !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_alphanumeric());
         let mut w = s.split(' ');
@@ -223,7 +259,8 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
 
 /// Text columns of `a:bodyPr`: how many and the gap between them.
 pub fn columns_from_pptx(b: &Node) -> Option<(u32, Emu)> {
-    let n = b.num::<u32>("numCol")?.clamp(1, MAX_COLUMNS);
+    // The gap is there for when there are more.
+    let n = b.num::<u32>("numCol").or(b.attr("spcCol").map(|_| 1))?.clamp(1, MAX_COLUMNS);
     Some((n, b.num::<i64>("spcCol").unwrap_or(0).clamp(0, MAX_SIZE as i64)))
 }
 pub fn columns_to_pptx(t: &Body) -> String {
@@ -231,7 +268,7 @@ pub fn columns_to_pptx(t: &Body) -> String {
 }
 /// `style:graphic-properties` with these attributes and the columns of its text.
 pub fn graphic_properties(attrs: &str, t: Option<&Body>) -> String {
-    match t.and_then(|t| t.columns).filter(|c| c.0 > 1) {
+    match t.and_then(|t| t.columns).filter(|c| c.0 > 1 || c.1 > 0) {
         Some((n, gap)) => {
             let one = "<style:column style:rel-width=\"1*\"/>".repeat(n as usize);
             format!("<style:graphic-properties{attrs}><style:columns fo:column-count=\"{n}\" fo:column-gap=\"{}\">{one}</style:columns></style:graphic-properties>", cm(gap))

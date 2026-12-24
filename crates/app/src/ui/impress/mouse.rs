@@ -646,6 +646,13 @@ impl App {
         }
     }
     pub(in crate::ui) fn slides_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        // With the mouse still down, everything stays where it was, and chosen.
+        if k == Key::Esc {
+            if let Some((v, _)) = self.slides_view().filter(|(v, _)| matches!(v.gesture, Gesture::Move { .. } | Gesture::Size { .. } | Gesture::Rotate { .. } | Gesture::Endpoint { .. })) {
+                v.gesture = Gesture::Nothing;
+                return true;
+            }
+        }
         if let Some(r) = self.outline_key(k, m, text).filter(|r| *r || !m.ctrl) {
             return r;
         }

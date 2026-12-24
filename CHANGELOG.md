@@ -5,6 +5,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
+- RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
+- RustyCalc: a turned shape is chosen where it is seen, and not where it would be without turning.
+- **ODP and ODG: the outline of a shape became thinner when it was saved with only its colour, its transparency or its corners changed**, and the round and
+  bevelled corners were lost. It keeps the width that its style gives it.
+- **ODP and ODG: a shape without text keeps the margins, place, direction, columns and wrapping chosen for its text**, which were lost when saving.
+- **RustyDraw: Insert > Header and footer puts the date, the text and the number at the foot of the page**, and an ODG keeps them. They were added
+  without a place: nobody saw them, and they were gone when the file was opened again.
+- RustyImpress and RustyDraw: in ODP and ODG a pattern is still one when the file is opened again, and its two colours can be changed. It became a picture.
+- RustyDraw: an ODG keeps the unit of the dimension lines also when it has none yet. In ODP and ODG a reflection comes back, and so do the gap between
+  columns, «Keep proportions» of lines and groups, and the angle of a shadow that is very near.
+- RustyImpress: «Keep proportions» works in tables and groups; the dialog of a table shows the fill and the vertical place that its cells have; and
+  the seconds after which a slide goes on are only there when it does.
+- File > Properties: the category is also there in OpenDocument files, where LibreOffice shows it among the custom properties.
 - **RustyWriter: accepting a dialog as it is changes nothing.** Page format lost the page numbers of a kind that is not in its list (`- 1 -`, first, second…);
   Page borders replaced sides that differ, art and borders measured from the edge of the paper with four equal lines; the outline of a shape lost its
   dashes and its double line, and its fill lost a gradient, a picture or a pattern, shown as "no colour". Changing one thing now leaves the others too.
@@ -146,6 +160,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **What is done with any object without thinking, in the four applications.** RustyWriter: Tab goes to the next picture, box or shape; Ctrl+D or the menu
+  duplicates the chosen ones; dragging with Shift goes straight or keeps the proportion, with Ctrl leaves a copy and with Alt sizes from the centre;
+  several are dragged together, also to another page; Alt+click takes the one behind, and Ctrl+click one that is behind the text. RustyCalc: shapes are
+  turned by a handle or with a number (F4), Alt+click takes the one behind, and Alt sizes from the centre. In all of them the keys count when they are
+  pressed with the mouse already down, and Esc leaves the object where it was.
 - RustyWriter: page borders side by side and measured from the text or from the edge of the paper; objects placed to the left, centred, to the right, at the top or
   at the bottom of the page, the margins or the text; dashes for the outline of shapes and pictures; raised dots before a tab stop, and 1.15
   line spacing in the paragraph dialog.

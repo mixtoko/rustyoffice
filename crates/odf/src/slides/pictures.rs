@@ -118,6 +118,12 @@ pub(super) fn from_pptx(tile: &Node, own: Option<(Emu, Emu)>) -> Tile {
     Tile { size: own.map(|(w, h)| [(w as f64 * part("sx").abs()) as Emu, (h as f64 * part("sy").abs()) as Emu]), own: own.map(|o| [o.0, o.1]), corner, offset: [moved("tx"), moved("ty")], flip: ["x", "y"].map(|k| tile.attr("flip").is_some_and(|f| f.contains(k))), once: false }
 }
 
+/// Whether it is repeated as a pattern is (`render::pattern::TILE`).
+pub(super) fn of_pattern(t: &Tile) -> bool {
+    let half = |k: usize| t.size.zip(t.own).is_some_and(|(s, o)| (s[k] - o[k] / 2).abs() < 2_000);
+    !t.once && t.corner == 0 && t.offset == [0; 2] && t.flip == [false; 2] && half(0) && half(1)
+}
+
 /// A picture that does not fill all of its shape, by the room left at each side (`a:fillRect`).
 pub(super) fn once(rect: &Node, area: [Emu; 2]) -> Option<Tile> {
     let r = |k: &str| rect.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.).clamp(-1e7, 99_000.) / 100_000.;

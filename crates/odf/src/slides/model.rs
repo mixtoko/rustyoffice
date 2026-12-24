@@ -472,6 +472,20 @@ pub struct Body {
     pub warp: Option<TextWarp>,
 }
 
+impl Body {
+    /// Whether it says how to place what is typed later in a shape without text, and not only what
+    /// every new shape does: in the middle, with the margins of PowerPoint or those of LibreOffice.
+    pub fn places(&self) -> bool {
+        let near = |m: [Emu; 4], usual: [Emu; 4]| m.iter().zip(usual).all(|(a, b)| (a - b).abs() < 2_000);
+        matches!(self.anchor, Some(TextAnchor::Top | TextAnchor::Bottom))
+            || self.margins.is_some_and(|m| !near(m, [91_440, 45_720, 91_440, 45_720]) && !near(m, [90_000, 45_000, 90_000, 45_000]))
+            || self.columns.is_some_and(|c| c.0 > 1)
+            || self.vertical
+            || self.wrap == Some(false)
+            || matches!(self.fitting, Some(Wrap::Shape | Wrap::Shrink(..)))
+    }
+}
+
 /// Text bent along an OOXML text warp preset.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextWarp {
@@ -790,6 +804,18 @@ pub struct Medium {
     pub ext: String,
     /// The name of a sound, which is seen when it is chosen.
     pub name: Option<String>,
+}
+
+impl Medium {
+    /// The pattern that a picture made here is of (`Zip::pattern`), with its colours, from its name.
+    pub fn pattern(origin: &str) -> Option<(&'static str, u32, Option<u32>)> {
+        let mut v = origin.strip_prefix('\0')?.strip_suffix(".png")?.split(' ');
+        let prst = render::pattern::known(v.next()?)?;
+        let rgb = |s: &str| u32::from_str_radix(s, 16).ok();
+        let front = rgb(v.next()?)?;
+        let behind = v.next()?;
+        Some((prst, front, behind.strip_prefix("Some(").and_then(|s| s.strip_suffix(')')).and_then(rgb)))
+    }
 }
 
 #[derive(Clone, Debug, Default)]
