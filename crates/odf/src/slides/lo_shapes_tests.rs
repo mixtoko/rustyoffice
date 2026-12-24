@@ -719,6 +719,41 @@ fn what_a_dimension_line_says_is_kept() {
     assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
 }
 
+/// A dimension line has the letters LibreOffice gave it, and the unit it chooses by itself.
+#[test]
+fn the_length_of_a_dimension_line_has_its_letters() {
+    let of = |unit: &str, letters: &str| {
+        let auto = format!("<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#0000ff\" draw:show-unit=\"true\"{unit}/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:text-properties {letters}/></style:style>");
+        super::to_pptx(&odg("", "", &auto, "<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\"><text:p text:style-name=\"P\"><text:measure text:kind=\"value\">8</text:measure></text:p></draw:measure>")).unwrap().bytes
+    };
+    let seen = |b: &[u8]| {
+        drawn(b.to_vec())
+            .into_iter()
+            .find_map(|c| if let render::Command::Text { size, color, shape, .. } = c { Some((size, color, shape.text.to_string(), shape.width)) } else { None })
+            .unwrap()
+    };
+    let back = |b: &[u8]| part(&super::from_pptx_drawing(b).unwrap().bytes, "content.xml");
+    let big = of("", "fo:font-size=\"18pt\" fo:font-weight=\"bold\" fo:color=\"#cc0000\" fo:text-transform=\"uppercase\" style:text-underline-style=\"solid\" fo:background-color=\"#ffff66\" fo:font-family=\"Carlito\"");
+    let thin = of("", "fo:font-size=\"18pt\" fo:text-transform=\"uppercase\" fo:font-family=\"Carlito\"");
+    assert_eq!((seen(&big).0, seen(&big).1, &*seen(&big).2), (18., 0xcc0000, "8 CM"));
+    assert!(seen(&big).3 != seen(&thin).3, "bold");
+    let c = back(&big);
+    for t in ["fo:font-size=\"18pt\"", "fo:font-weight=\"bold\"", "fo:color=\"#cc0000\"", "fo:text-transform=\"uppercase\"", "text-underline-style=\"solid\"", "fo:background-color=\"#ffff66\"", "fo:font-family=\"Carlito\"", "draw:unit=\"automatic\""] {
+        assert!(c.contains(t), "{t}: {c}");
+    }
+    assert!(back(&of(" draw:unit=\"cm\"", "fo:font-size=\"9pt\"")).contains("draw:unit=\"cm\""));
+    // One that says no colour is black, and one of here has that of its line, there too.
+    assert_eq!(seen(&of("", "fo:font-size=\"9pt\"")).1, 0);
+    let mut e = presentation::edit::Editor::new(big.clone()).unwrap();
+    e.set_scale(ooxml::drawing_scale::Scale::new(1, 1, ooxml::drawing_scale::Unit::Mm).unwrap()).unwrap();
+    assert!(back(&e.bytes().unwrap()).contains("draw:unit=\"mm\""), "chosen here");
+    let ours = super::to_pptx(&odg("", "", "<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#0000ff\"/></style:style>", "<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\"/>")).unwrap().bytes;
+    let first = seen(&ours);
+    let b = super::from_pptx_drawing(&ours).unwrap().bytes;
+    let again = super::to_pptx(&b).unwrap().bytes;
+    assert!((first.0, first.1, &*first.2) == (10., 0x0000ff, "8") && seen(&again) == first && !part(&again, "ppt/slides/slide1.xml").contains("figures="), "{first:?}");
+}
+
 /// A slanted picture is drawn slanted, and written back as it was, turned or not.
 #[test]
 fn a_slanted_picture_stays_slanted() {

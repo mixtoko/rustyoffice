@@ -12,7 +12,7 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 26] = [ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 27] = [FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A curved connector that LibreOffice draws as PowerPoint does, and not in its own way.
 pub(super) const ROUNDED: &str = "rounded";
 /// What ODF says of a fontwork and its warp does not (`fontwork::told`).
@@ -27,6 +27,8 @@ pub(super) const TEMPLATE: &str = "template";
 pub(super) const LEANS: &str = "leans";
 /// What a dimension line says and is not drawn (`measured`).
 pub(super) const MEASURED: &str = "measured";
+/// The letters of its length (`measured`).
+pub(super) const FIGURES: &str = "figures";
 /// What the line of a caption is made from (`caption`).
 pub(super) const CAPTION: &str = "caption";
 /// How big its arrowheads are, exactly (`tips`).

@@ -1,9 +1,9 @@
 //! What ODF says of a dimension line and is not drawn here: it goes along with the shape while its look is
 //! the one that was read.
-use super::extras::MEASURED;
+use super::extras::{FIGURES, MEASURED};
 use super::letters::{put, valid_value};
-use super::model::Shape;
-use ooxml::drawing_scale::Unit;
+use super::model::{Char, Color, Shape, Under};
+use ooxml::drawing_scale::{MeasureLetters, Unit};
 
 const KEPT: [&str; 10] = [
     "draw:placing",
@@ -18,6 +18,46 @@ const KEPT: [&str; 10] = [
     "draw:line-distance",
 ];
 
+const AUTOMATIC: &str = "automatic";
+
+/// The letters of the length, unless they are those of here: small ones in the colour of the `line`.
+pub(super) fn letters_from_odf(c: &Char, line: u32) -> Option<String> {
+    let has = |v: Option<bool>| v == Some(true);
+    let l = MeasureLetters {
+        size: c.size.unwrap_or(18.),
+        bold: has(c.bold),
+        italic: has(c.italic),
+        underlined: c.underline.is_some_and(|u| u.kind.is_some()),
+        struck: c.strike.is_some_and(|s| s > 0),
+        capitals: c.caps == Some(1),
+        outline: has(c.outline),
+        shadow: has(c.shadow),
+        color: c.color.as_ref().map(|c| c.rgb),
+        background: c.fill,
+        font: c.font.clone().unwrap_or_default(),
+    };
+    (l != MeasureLetters::usual(line)).then(|| l.written())
+}
+/// The letters to write it with: as they are drawn here if nothing is said.
+pub(super) fn letters(f: &Shape) -> Char {
+    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb);
+    let l = super::extras::get(&f.extras, FIGURES).and_then(MeasureLetters::read).unwrap_or_else(|| MeasureLetters::usual(line));
+    Char {
+        size: Some(l.size),
+        bold: Some(l.bold),
+        italic: Some(l.italic),
+        underline: l.underlined.then_some(Under { kind: Some("sng"), color: None }),
+        strike: l.struck.then_some(1),
+        caps: l.capitals.then_some(1),
+        outline: l.outline.then_some(true),
+        shadow: l.shadow.then_some(true),
+        color: l.color.map(|rgb| Color { rgb, alpha: 1. }),
+        fill: l.background,
+        font: Some(l.font).filter(|f| !f.is_empty()),
+        ..Default::default()
+    }
+}
+
 /// Whether the line goes on the other side of the points it measures.
 pub(super) fn is_below<'a>(prop: impl Fn(&str) -> Option<&'a str>) -> bool {
     prop("draw:placing") == Some("below")
@@ -31,7 +71,8 @@ pub(super) fn from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>, look: &str) -
         let v = match k {
             // It chooses the place itself unless it is told.
             "draw:measure-vertical-align" => v.or(Some("automatic")).filter(|v| *v == "automatic"),
-            "draw:unit" => v.filter(|v| Unit::read(v).is_none()),
+            // One that does not say it goes as LibreOffice is set.
+            "draw:unit" => v.or(Some(AUTOMATIC)).filter(|v| Unit::read(v).is_none()),
             "draw:line-distance" => below.then(|| v.unwrap_or("0.8cm")),
             _ => v,
         };
@@ -41,12 +82,16 @@ pub(super) fn from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>, look: &str) -
     }
     (o.len() > look.len()).then_some(o)
 }
-pub(super) fn to_odf(g: &mut String, f: &Shape, look: &str) {
+/// `unit` is the one it is shown in.
+pub(super) fn to_odf(g: &mut String, f: &Shape, look: &str, unit: Unit) {
     let Some((had, kept)) = super::extras::get(&f.extras, MEASURED).and_then(|v| v.split_once(';')) else { return };
     if had != look {
         return;
     }
     for (k, v) in kept.split(';').filter_map(|p| p.split_once('=')).filter(|p| KEPT.contains(&p.0) && valid_value(p.1)).take(KEPT.len()) {
-        put(g, k, v);
+        // Read in centimetres: in another one, somebody chose it.
+        if (k, v) != ("draw:unit", AUTOMATIC) || unit == Unit::default() {
+            put(g, k, v);
+        }
     }
 }
