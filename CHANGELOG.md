@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
+  shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
 - **ODG and ODP: a connector that goes round two shapes went further from them each time** that LibreOffice and this program saved the file in turns, once
   something of it had been moved. A curved one also keeps the curve that LibreOffice gives it.
 - **RustyImpress: a presentation that goes from LibreOffice to RustyOffice and back looks the same.** The subtitles went up in their places, the
