@@ -240,6 +240,10 @@ impl Editor {
         if self.drawing(id).is_none() {
             return Err("ese objeto no se puede cambiar aquí".into());
         }
+        // It waits for the change to be accepted.
+        if self.paragraph_of(id).is_some_and(|p| self.drawing_is_struck(p, id)) {
+            return Err("ese objeto está eliminado".into());
+        }
         // The closest paragraph that contains it.
         let root = self.root(id);
         let c = root.path(id).ok_or("no se encuentra el objeto")?;
@@ -307,8 +311,12 @@ impl Editor {
             Ok(())
         })
     }
-    /// Moves a floating object to another position: `x` from the edge of the page and `y` from the
-    /// start of paragraph `target`, which becomes its anchor.
+    /// What the place across of what hangs from a paragraph is said from.
+    pub(super) fn placed_from(&self, p: u32) -> &'static str {
+        if self.in_cell(p) { "column" } else { "page" }
+    }
+    /// Moves a floating object to another position: `x` from the edge of the page, or from that
+    /// of the text of its cell, and `y` from the start of paragraph `target`, which becomes its anchor.
     pub fn move_object(&mut self, sel: Selection, id: u32, x: f32, target: u32, y: f32) -> R<Selection> {
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let current = {
@@ -317,12 +325,16 @@ impl Editor {
             let k = (0..c.len()).rev().find(|k| root.at_path(&c[..*k]).is_some_and(|x| x.is("p"))).ok_or("no se encuentra el párrafo")?;
             root.at_path(&c[..k]).map(|p| p.id).unwrap_or(0)
         };
+        if self.drawing_is_struck(current, id) {
+            return Err("ese objeto está eliminado".into());
+        }
+        let across = self.placed_from(if target == 0 { current } else { target });
         let fit = |e: &mut Editor, m: &mut Elem| -> R<()> {
             if !m.is("anchor") {
                 return Err("los objetos en línea se mueven con el texto".into());
             }
             let pre = m.prefix().to_string();
-            for (k, rel, v) in [("positionH", "page", x), ("positionV", "paragraph", y)] {
+            for (k, rel, v) in [("positionH", across, x), ("positionV", "paragraph", y)] {
                 let mut n = m.child(k).cloned().ok_or("dibujo no válido")?;
                 n.set_attr("relativeFrom", rel);
                 n.children.retain(|h| !matches!(h, Child::E(e) if e.is("align") || e.is("posOffset")));
@@ -666,7 +678,7 @@ impl Editor {
             if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
             cx = emu(w),
             cy = emu(h),
-            rel_x = if f.x.is_some() { "page" } else { "column" },
+            rel_x = if f.x.is_some() { self.placed_from(sel.1.p) } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
         );

@@ -415,7 +415,7 @@ impl App {
                     e.as_one(|e| {
                         let s = e.object_size(s, id, w, hh)?;
                         match (target, page_idx) {
-                            (Some((d, top)), Some((_, px, py))) => e.move_object(s, id, px, d.p, py - top),
+                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object(s, id, px - left, d.p, py - top),
                             _ => Ok(s),
                         }
                     })
@@ -457,13 +457,13 @@ impl App {
             if copy {
                 return self.copy_chosen(all, None, by);
             }
-            let boxes: Vec<_> = all.iter().map(|o| (o.id, o.bbox)).collect();
+            let boxes: Vec<_> = all.iter().map(|o| (o.id, v.hung_box(o))).collect();
             self.edit_word(|e, s| e.nudge_objects(s, &boxes, by));
             return self.leave_chosen(all.to_vec());
         }
-        let Some((d, top)) = v.paragraph_at(mouse.0, mouse.1) else { return };
+        let Some((d, [left, top])) = v.paragraph_at(mouse.0, mouse.1) else { return };
         let o = v.to_screen(page, [0.; 4]);
-        let to: Vec<_> = all.iter().map(|x| (x.id, v.to_screen(x.page_idx, x.bbox))).map(|(id, c)| (id, (c[0] + by.0 - o[0]) / k, (c[1] + by.1 - o[1]) / k - top)).collect();
+        let to: Vec<_> = all.iter().map(|x| (x.id, v.to_screen(x.page_idx, x.bbox))).map(|(id, c)| (id, (c[0] + by.0 - o[0]) / k - left, (c[1] + by.1 - o[1]) / k - top)).collect();
         let mut ids = vec![];
         self.edit_word(|e, s| {
             e.as_one(|e| {
@@ -486,6 +486,7 @@ impl App {
     /// text if they are in line.
     fn copy_chosen(&mut self, all: &[ObjectView], at: Option<TextPos>, by: [f32; 2]) {
         let mut ids = vec![];
+        let Some(hung) = self.vw_layout().map(|v| all.iter().map(|o| v.hung_box(o)).collect::<Vec<_>>()) else { return };
         self.edit_word(|e, s| {
             e.as_one(|e| {
                 let old: Vec<u32> = all.iter().map(|o| o.id).collect();
@@ -500,7 +501,7 @@ impl App {
                 if by == [0.; 2] {
                     return Ok(s);
                 }
-                let boxes: Vec<_> = new.into_iter().zip(all.iter().map(|o| o.bbox)).collect();
+                let boxes: Vec<_> = new.into_iter().zip(hung).collect();
                 e.nudge_objects(s, &boxes, by)
             })
         });
@@ -531,12 +532,12 @@ impl App {
     pub(super) fn drop_object(&mut self, id: u32, copy: bool, mouse: (usize, f32, f32), to: (usize, f32, f32)) -> Option<u32> {
         const TRIES: usize = 4;
         // How far it was left, and what it was hung from.
-        let mut best: Option<(f32, u32, f32)> = None;
+        let mut best: Option<(f32, u32, [f32; 2])> = None;
         for k in 0..=TRIES {
             let Some(v) = self.vw_layout() else { return None };
             let at = v.to_screen(mouse.0, [mouse.1, mouse.2, 0., 0.]);
-            let Some((d, top)) = v.paragraph_at(at[0], at[1]) else { return None };
-            let (mut p, mut y) = (d.p, to.2 - top);
+            let Some((d, [left, top])) = v.paragraph_at(at[0], at[1]) else { return None };
+            let (mut p, mut y) = (d.p, [to.1 - left, to.2 - top]);
             if let Some(b) = best {
                 // The last one is the best there was.
                 if k == TRIES || (b.1, b.2) == (p, y) {
@@ -555,7 +556,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, left) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    e.move_object(s, left, to.1, p, y)
+                    e.move_object(s, left, y[0], p, y[1])
                 })
             });
             let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return None };
@@ -604,9 +605,9 @@ impl App {
         let (x0, y0) = if click { a } else { (a.0.min(x), a.1.min(y)) };
         // A line that goes up.
         let rises = line && !click && (x - a.0) * (y - a.1) < 0.;
-        let (Some((at, top)), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
+        let (Some((at, [left, top])), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
         let f = NewShape {
-            x: Some(px),
+            x: Some(px - left),
             y: py - top,
             kind,
             text: String::new(),
@@ -735,6 +736,12 @@ impl App {
         }
         m.extend([op("Hipervínculo…", "", Action::WriterLayout(Am::ObjectLink)), op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), op("Insertar leyenda…", "", Action::WriterLayout(Am::Legend)), rule(), op("Duplicar", "Ctrl+D", Action::WriterLayout(Am::Duplicate)), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
         m.splice(0..0, inside);
+        if !self.more_chosen().is_empty() {
+            // These are for one alone.
+            let all = [Am::WrapMenu, Am::Border, Am::Fill, Am::Group, Am::Duplicate, Am::DeleteObject].map(Action::WriterLayout);
+            let any = |a: &Action| all.contains(a) || matches!(a, Action::Cut | Action::Copy | Action::Paste);
+            m.iter_mut().filter(|c| c.order.is_some_and(|a| !any(&a))).for_each(|c| c.off = true);
+        }
         self.menu_pos = (x, y);
         self.open_menu(x, y, m);
         true
@@ -796,8 +803,7 @@ impl App {
             Am::Wrap(k) => {
                 let Some(e) = WRAPS.get(k as usize) else { return };
                 let how = e.1;
-                self.edit_word(|ed, s| ed.wrap(s, id, how));
-                self.relocate_selected();
+                self.each_chosen(id, &|ed, s, id| ed.wrap(s, id, how));
             }
             Am::Rotate(right_side) => {
                 let data = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.image_data(id))).flatten();
@@ -877,7 +883,29 @@ impl App {
     fn relocate_selected(&mut self) {
         if let Some(o) = &mut self.writer_layout.object {
             o.ov.position.i = u32::MAX;
+            o.more.iter_mut().for_each(|o| o.position.i = u32::MAX);
         }
+    }
+    /// The same to all that are chosen, if this is one of them: those that can. They stay chosen,
+    /// wherever they go.
+    pub(super) fn each_chosen(&mut self, id: u32, f: &dyn Fn(&mut Editor, Selection, u32) -> Result<Selection, String>) {
+        let mut ids: Vec<u32> = self.all_chosen().iter().map(|o| o.id).collect();
+        if !ids.contains(&id) {
+            ids = vec![id];
+        }
+        self.edit_word(|e, s| {
+            e.as_one(|e| {
+                let (mut s, mut done, mut failed) = (s, false, None);
+                for id in &ids {
+                    match f(e, s, *id) {
+                        Ok(n) => (s, done) = (n, true),
+                        Err(x) => failed = Some(x),
+                    }
+                }
+                failed.filter(|_| !done).map_or(Ok(s), Err)
+            })
+        });
+        self.relocate_selected();
     }
     pub(super) fn accept_object(&mut self, d: &Dialog) -> Result<(), String> {
         let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
@@ -927,11 +955,11 @@ impl App {
                 }
                 let b = chosen_color(&d.fields[0].1, None).map(|c| (g, c));
                 let dash = (!d.is_same(2)).then(|| DASHES[d.selected(2).min(DASHES.len() - 1)].1);
-                self.edit_word(|e, s| e.object_line(s, id, b, dash));
+                self.each_chosen(id, &|e, s, id| e.object_line(s, id, b, dash));
             }
             Target::Fill(id) => {
                 let c = chosen_color(&d.fields[0].1, None);
-                self.edit_word(|e, s| e.object_fill(s, id, c));
+                self.each_chosen(id, &|e, s, id| e.object_fill(s, id, c));
             }
             Target::AltText(id) => {
                 let t = d.text(0);

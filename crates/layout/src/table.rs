@@ -73,7 +73,7 @@ impl LaidTable {
                 let last = i + c.spans.max(1) >= self.rows.len();
                 [c.borders[0].is_none() && !over(), j + 1 == f.cells.len() && !ruled(c.x + c.w), last && c.borders[2].is_none(), !ruled(c.x)]
             };
-            crate::PageCell { bbox: [self.x + c.x, 0., c.w, height], bare }
+            crate::PageCell { bbox: [self.x + c.x, 0., c.w, height], bare, inset: c.margin[3] }
         };
         f.cells.iter().enumerate().map(cell).collect()
     }

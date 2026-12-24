@@ -8,6 +8,26 @@ impl Editor {
         let r = self.root(p);
         (0..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| x.is("txbxContent"))).map_or(0, |x| x.id)
     }
+    /// All the text of a shape, or of those of a group: from the beginning of each box to its end.
+    /// None of those without a letter.
+    pub fn texts_in(&self, id: u32) -> Vec<Selection> {
+        let owner = self.text_owner(id);
+        let Some(d) = self.root(owner).find(owner) else { return vec![] };
+        let mut v = vec![];
+        fn boxes<'a>(e: &'a Elem, v: &mut Vec<&'a Elem>) {
+            for x in e.elems().filter(|x| !x.is("Fallback")) {
+                if x.is("txbxContent") { v.push(x) } else { boxes(x, v) }
+            }
+        }
+        boxes(d, &mut v);
+        let texts = v.into_iter().filter_map(|b| {
+            let mut ps = vec![];
+            b.walk(&mut |x| if x.is("p") && self.paragraph(x.id).is_some() { ps.push(x.id) });
+            let (a, z) = (*ps.first()?, *ps.last()?);
+            ps.iter().any(|p| self.len(*p) > 0).then(|| (TextPos { p: a, i: 0 }, TextPos { p: z, i: self.len(z) }))
+        });
+        texts.collect()
+    }
     /// Without those of a box that hangs from another of them.
     pub(super) fn not_boxed(&self, ps: Vec<u32>) -> Vec<u32> {
         let all: HashSet<u32> = ps.iter().copied().collect();

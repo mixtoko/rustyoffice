@@ -198,6 +198,43 @@ mod tests {
         b.app.make(Action::Undo);
         assert!(shapes(&mut b).is_empty());
     }
+    /// It is as big and as turned as in the sheet, and it is said to be a picture.
+    #[test]
+    fn a_turned_picture() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.paint();
+        let png = clip::encode_png(&image::RgbaImage::from_fn(40, 20, |x, y| image::Rgba(if x < 10 && y < 10 { [255, 0, 0, 255] } else { [250, 200, 90, 255] }))).unwrap();
+        b.app.edit(|e, v| {
+            let k = e.insert_image(&mut v.workbook, 0, (12, 2), png, "png", (160, 80))?;
+            e.turn_shape(&mut v.workbook, 0, k, 90.)
+        });
+        b.paint();
+        b.app.sheet_view().unwrap().selected = Some(0);
+        let mut m = copy(&mut b, Action::Copy);
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().shapes().len();
+        b.app.paste_from(&mut m);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let f = v.shapes().last().unwrap();
+        assert_eq!((v.shapes().len(), f.rotation, f.bbox[2].round(), f.bbox[3].round()), (n + 1, 90., 120., 60.));
+        let mut from_slide = copy(&mut b, Action::Copy);
+        for m in [&mut m, &mut from_slide] {
+            b.app.make(Action::NewDocument);
+            b.paint();
+            b.app.paste_from(m);
+            b.paint();
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            let o = &v.pages[0].objects[0];
+            assert_eq!((o.turn, o.bbox[2].round(), o.bbox[3].round()), (90., 120., 60.));
+            let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+            testdir::package::check("a picture of a sheet in a text", &bytes);
+            let x = ooxml::Package::from_bytes(bytes).unwrap().part("word/document.xml").unwrap();
+            assert!(String::from_utf8_lossy(&x).contains("<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic"));
+        }
+    }
     #[test]
     fn a_line_too() {
         let mut b = sheet();

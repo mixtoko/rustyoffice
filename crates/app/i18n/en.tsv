@@ -4982,3 +4982,5 @@ Hacia abajo (cm)	Down (cm)
 Ancho (%)	Width (%)
 Alto (%)	Height (%)
 Es solo un adorno: el lector de pantalla se lo salta	Decorative only: screen readers skip it
+Lo elegido no tiene texto	What is chosen has no text
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	An object is chosen: press Esc to format the cells

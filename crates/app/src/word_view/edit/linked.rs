@@ -60,7 +60,7 @@ impl WordView {
         }
         let Some((page_idx, px, py)) = self.in_page(x, y) else { return false };
         let Some(g) = self.pages.get(page_idx) else { return false };
-        let Some(o) = g.objects.iter().rev().find(|o| o.source.p != 0 && holds(o.bbox, px, py)) else { return false };
+        let Some(o) = g.objects.iter().rev().find(|o| self.reachable(o) && holds(o.bbox, px, py)) else { return false };
         let [bx, by, bw, bh] = o.bbox;
         let edge = EDGE / self.k().max(0.01);
         holds([bx + edge, by + edge, bw - 2. * edge, bh - 2. * edge], px, py)

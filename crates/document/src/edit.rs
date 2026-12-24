@@ -64,6 +64,8 @@ mod linked;
 mod join;
 pub use linked::BoxLinks;
 mod fontwork;
+mod for_slides;
+pub use for_slides::SlideShapes;
 pub use fontwork::NewFontwork;
 mod charts;
 mod page_layout;

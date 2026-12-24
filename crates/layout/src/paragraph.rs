@@ -49,8 +49,8 @@ pub(crate) struct Line {
     pub d: DrawList,
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
-    /// With their link.
-    pub floats: Vec<(Arc<Object>, Arc<PropC>)>,
+    /// With their link and where they are in the text.
+    pub floats: Vec<(Arc<Object>, Arc<PropC>, SourcePos)>,
     /// Baseline, from the top of the line.
     pub base: f32,
     /// What a line spacing of more than one adds under the text: the last line of a page does not
@@ -705,7 +705,7 @@ impl Engine<'_> {
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
                     areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
+                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn(), of_story: false });
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {
@@ -718,7 +718,7 @@ impl Engine<'_> {
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Object(o) => {
-                    l.floats.push((o.clone(), a.prop.clone()));
+                    l.floats.push((o.clone(), a.prop.clone(), a.source));
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),

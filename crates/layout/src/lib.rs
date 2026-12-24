@@ -98,6 +98,8 @@ pub struct PageObject {
     pub floating: bool,
     /// The degrees what is seen is turned over the centre of its box, clockwise.
     pub turn: f32,
+    /// It floats in a header or a footer: it is for who is editing them.
+    pub of_story: bool,
 }
 impl PageObject {
     /// Whether a point of the page is on it, turned as it is seen.
@@ -219,6 +221,8 @@ pub struct PageTable {
 pub struct PageCell {
     pub bbox: [f32; 4],
     pub bare: [bool; 4],
+    /// How far from its left side its text begins, without the indents.
+    pub inset: f32,
 }
 /// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]

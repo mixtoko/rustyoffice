@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyWriter: a floating picture, shape or text box in a table cell, or in the header or footer being edited, can be chosen with the mouse**, dragged,
+  sized and moved with the arrows. It was seen and could not be reached. What floats in a header, as a watermark, is not chosen from the page.
+- RustyWriter: what is drawn, sized or grouped in a cell stays where it is seen, and what is struck out waiting to be deleted is not moved nor resized.
+- **RustyWriter: a format of the text, with shapes or text boxes chosen, goes to their text.** Bold, a colour or an alignment did nothing that could be
+  seen. If there is no text, it says so. The wrapping, the outline and the fill go to all the shapes that are chosen, and not only to the first.
+- RustyCalc: with a picture, a shape or a chart chosen, bold, a colour or a border no longer changes the cell behind it. It says what to do.
+- A picture alone pasted from a sheet or a slide in a text is written as a picture. It was under the name of a shape.
 - **RustyImpress: a slide that a click does not leave forgot it.** Its box in PowerPoint, "On mouse click", was lost when the time of the slide was
   removed or changed, or just by accepting the transition dialog. The show respects it now: the keys go on and a click does not.
 - **ODP and ODG: what is marked as decorative is still so when the file is saved.** The mark was lost.
@@ -194,6 +201,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **RustyWriter: copied shapes, text boxes and groups are shapes in a slide, a drawing and a sheet**, with their text as it is in the document. They came as a
+  picture. One that has a table, a field or a WordArt still does.
 - RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.
 - RustyImpress and RustyDraw: a shape or picture can be marked as decorative in Name and description, so that screen readers skip it; and a picture that
   fills a shape in tiles has its own width and height, and is moved to the right and down.
