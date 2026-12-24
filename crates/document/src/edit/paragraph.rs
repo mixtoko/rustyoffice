@@ -327,7 +327,16 @@ impl Editor {
         if self.named_section_at(sel.1.p).is_some() {
             return Err("dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después".into());
         }
-        let s = self.split(sel)?;
+        self.as_one(|e| e.split_section(sel))
+    }
+    fn split_section(&mut self, sel: Selection) -> R<Selection> {
+        let n = self.ids.len();
+        let mut s = self.split(sel)?;
+        // In an empty item of a list that only ends the list: with no new paragraph, the section would
+        // end in one that was there.
+        if sel.0 == sel.1 && self.ids.len() == n {
+            s = self.split(s)?;
+        }
         // The paragraph before the split closes a section with the properties of the current one.
         let before = self.story_neighbor(s.1.p, -1).ok_or("no se puede partir aquí")?;
         let sect_pr = self.section_xml(before)?;
@@ -349,9 +358,7 @@ impl Editor {
             }
             e.set_paragraph(pp, i, x);
             Ok(s)
-        })?;
-        self.merge_undo_steps();
-        Ok(s)
+        })
     }
     /// The section definition of a paragraph.
     fn section_xml(&self, p: u32) -> R<Elem> {

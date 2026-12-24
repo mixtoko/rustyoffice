@@ -111,10 +111,14 @@ impl Editor {
         }
         let s = sel.1;
         let t = self.logical(s.p);
-        match word_at(&t, (s.i as usize).min(t.len())) {
-            Some((a, b)) => (TextPos { i: a as u32, ..s }, TextPos { i: b as u32, ..s }),
-            None => sel,
-        }
+        // What is struck out in the middle of a word does not divide it.
+        let gone: Vec<(u32, u32)> = runs(&self.fonts(s.p)).filter(|(_, x)| x.deleted && x.len > 0).map(|(a, x)| (a, a + x.len)).collect();
+        let before = |i: u32| gone.iter().map(|(a, b)| i.min(*b).saturating_sub(*a)).sum::<u32>();
+        let shown = if gone.is_empty() { t } else { self.shown_text(s.p) };
+        let Some((a, b)) = word_at(&shown, ((s.i - before(s.i)) as usize).min(shown.len())) else { return sel };
+        // Where it begins, past what is struck out there; and where it ends, before it.
+        let back = |i: usize, past: bool| gone.iter().fold(i as u32, |i, (a, b)| if *a < i || past && *a == i { i + b - a } else { i });
+        (TextPos { i: back(a, true), ..s }, TextPos { i: back(b, false), ..s })
     }
     /// Changes the case of the selection, or of the word at the cursor. Without one, the
     /// next one in the round. Returns the text that changed, still selected.

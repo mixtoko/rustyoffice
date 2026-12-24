@@ -215,7 +215,9 @@ impl Editor {
             return Err("el cursor está en la primera fila: no hay nada que dividir".into());
         }
         self.step(sel, false, |e| {
-            e.unrecorded |= e.doc.track_changes;
+            if e.doc.track_changes {
+                return e.split_tracked((parent, i), t, &rs, row_id, sel);
+            }
             let mut a = t.clone();
             let mut b = e.tree.copy(&t);
             // The first half keeps the rows before, the second the rest (and the table's properties).
@@ -253,7 +255,9 @@ impl Editor {
             _ => return Err("no hay otra tabla justo después".into()),
         };
         self.step(sel, false, |e| {
-            e.unrecorded |= e.doc.track_changes;
+            if e.doc.track_changes {
+                return e.join_tracked((parent, i, j), t, &next, sel);
+            }
             let mut a = t;
             let rows: Vec<Child> = next.children.iter().filter(|h| matches!(h, Child::E(x) if x.is("tr"))).cloned().collect();
             a.children.extend(rows);

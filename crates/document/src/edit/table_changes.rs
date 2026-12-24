@@ -75,12 +75,14 @@ impl Editor {
         let r = self.root(p);
         let Some(c) = r.path(p) else { return a };
         let up: Vec<&Elem> = (0..c.len()).rev().filter_map(|k| r.at_path(&c[..k])).collect();
-        for (k, x) in up.iter().enumerate() {
-            if a.whole.is_none() && is_changed_row(x) {
+        // From the outside in: what is in it is apart if it is of another author, as in the list.
+        for (k, x) in up.iter().enumerate().rev() {
+            let new = |a: &Around, x: &Elem| a.whole.is_none() || authors(x).iter().any(|w| !a.who.contains(w));
+            if is_changed_row(x) && new(&a, x) {
                 a.whole = Some((Blank::Row(x.id), first_paragraph(x) == Some(p)));
                 a.who = authors(x);
             }
-            if a.whole.is_none() && x.is("tc") && table_cells::mark(x).is_some() {
+            if x.is("tc") && table_cells::mark(x).is_some() && new(&a, x) {
                 let of = up[k..].iter().find(|t| t.is("tbl")).and_then(|t| table_cells::columns(t).into_iter().find(|v| v.contains(&x.id)));
                 if let Some(v) = of {
                     a.whole = Some((Blank::Column(v[0]), v[0] == x.id && first_paragraph(x) == Some(p)));

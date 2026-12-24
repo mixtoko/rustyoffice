@@ -996,7 +996,10 @@ impl<'a> RtfWriter<'a> {
                 Ins::Label(l) => self.label(l),
                 Ins::Formula(e) => {
                     let x = math::write(&super::formulas::to_omml(e));
-                    self.o.push_str(&x);
+                    let _ = match self.changed() {
+                        c if c.is_empty() => write!(self.o, "{x}"),
+                        c => write!(self.o, "{{{c}{x}}}"),
+                    };
                 }
                 Ins::CommentStart(i) => {
                     let _ = write!(self.o, "{{\\*\\atrfstart {i}}}");

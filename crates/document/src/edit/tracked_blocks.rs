@@ -217,14 +217,36 @@ impl Editor {
     /// The same with what is already a copy.
     pub(super) fn put_struck(&mut self, parent: u32, i: usize, n: usize, mut new: Vec<Elem>) {
         let old = self.root(parent).find(parent).and_then(|x| x.children.get(i..i + n)).map(|v| v.to_vec()).unwrap_or_default();
+        let table = old.iter().any(|h| matches!(h, Child::E(x) if x.is("tbl")));
         let mut v = self.struck_blocks(old);
         self.mark_pasted(&mut new, false);
         v.extend(new.into_iter().map(Child::E));
         let to = i + v.len();
         self.subst(parent, i, n, v);
+        if table && to == i {
+            self.end_before(parent, i);
+        }
         let ends = self.root(parent).find(parent).and_then(|x| self.loose_end(&x.children, to));
         for (k, x) in ends.map(|v| self.moved_marks(v)).unwrap_or_default() {
             self.subst(parent, k, 1, vec![Child::E(x)]);
+        }
+    }
+    /// A paragraph whose end is struck out and that a table followed was one alone; once an own table
+    /// goes it would be joined to what is after it. A new end keeps them apart.
+    pub(super) fn end_before(&mut self, parent: u32, at: usize) {
+        let Some(e) = self.root(parent).find(parent) else { return };
+        let block = |h: &&Child| matches!(h, Child::E(x) if resolve::is_block(x));
+        let is = |h: Option<&Child>| matches!(h, Some(Child::E(x)) if x.is("p"));
+        if !is(e.children.get(at..).unwrap_or_default().iter().find(block)) {
+            return;
+        }
+        let goes_on = |h: &&Child| matches!(h, Child::E(x) if x.is("p") && resolve::mark_change(x).is_some_and(resolve::deletes));
+        let seen = e.children[..at].iter().rev().filter(block).take_while(goes_on).any(|h| matches!(h, Child::E(x) if live(x) > 0));
+        if seen {
+            let mut p = self.e("p", &[]);
+            self.mark_paragraph(&mut p, "ins");
+            self.touched.insert(p.id);
+            self.subst(parent, at, 0, vec![Child::E(p)]);
         }
     }
     /// The end of the last paragraph of a cell, or of one before a table, cannot come or go: when
