@@ -166,6 +166,8 @@ pub(crate) struct Engine<'a> {
     pub doc: &'a Document,
     pub f: &'a mut Fonts,
     pub page_num: String,
+    /// The same, to count from it, and the section it is in.
+    pub page_value: (i64, usize),
     pub total: usize,
     pub uses_total: bool,
     /// The number of pages is written somewhere, headers included.
@@ -338,6 +340,7 @@ impl<'a> Engine<'a> {
             doc,
             f,
             page_num: "1".into(),
+            page_value: (1, 0),
             total: total.unwrap_or(1),
             uses_total: false,
             shows_total: false,
@@ -495,6 +498,14 @@ impl<'a> Engine<'a> {
         p.section_texts = p.body.texts.len();
     }
 
+    /// The number of the page that is `after` pages from this one; nothing if there is none, as in LibreOffice.
+    pub fn page_at(&self, after: i64, format: Option<&str>) -> String {
+        let (now, sec) = self.page_value;
+        let s = &self.doc.sections[sec];
+        let last = self.total as i64 + (s.page_num_start.unwrap_or(1) - 1).max(0);
+        let n = now.saturating_add(after);
+        if n < 0 || n > last { String::new() } else { number(n, format.unwrap_or(&s.page_num_format)) }
+    }
     fn new_page(&mut self) {
         self.close_columns();
         let (num, first_line) = match self.page_list.last() {
@@ -506,6 +517,7 @@ impl<'a> Engine<'a> {
         let earlier = self.page_list.last().map(|p| p.last_headings()).unwrap_or_default();
         self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, earlier, ..Default::default() });
         self.page_num = number(num, &self.s().page_num_format);
+        self.page_value = (num, self.sec);
         let en = std::mem::replace(&mut self.in_body, false);
         let (hc, hp) = (self.story_height(false), self.story_height(true));
         self.in_body = en;
@@ -1646,6 +1658,7 @@ impl<'a> Engine<'a> {
         self.sec = h.sec;
         (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
         self.page_num = number(self.page_idx().num, &self.s().page_num_format);
+        self.page_value = (self.page_idx().num, self.sec);
         // Header and footer heights, needed to place the notes.
         self.story_height(false);
         self.story_height(true);
@@ -1877,6 +1890,7 @@ impl<'a> Engine<'a> {
         self.forget_areas();
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
+        self.page_value = (p.num, p.sec);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
         let margin = s.margins(self.doc.mirrored, p.num);
         let w = s.width - margin[1] - margin[3];

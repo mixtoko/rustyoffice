@@ -368,3 +368,38 @@ fn a_page_layout_that_is_too_long_is_not_copied() {
     let e = super::dom::read(format!(r#"<style:page-layout xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">{many}</style:page-layout>"#).as_bytes()).unwrap();
     assert!(page_layout::Layout::read(&e).is_none());
 }
+
+#[test]
+fn what_the_sender_has_and_nobody_sees_is_only_in_an_odt() {
+    let f = |x: &str| format!("<text:p>a<text:sender-phone-work>{x}</text:sender-phone-work>b<text:sender-email text:fixed=\"true\">fijo@a</text:sender-email></text:p>");
+    let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{}</style:header></style:master-page>"#, f("600333444"));
+    let b = odt("", "", &format!("{}<text:p><text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation><text:note-body>{}</text:note-body></text:note></text:p>", f("600111222"), f("600555666")), &master);
+    let has = |b: &[u8]| {
+        let all: String = testdir::package::parts(b).unwrap().iter().map(|p| String::from_utf8_lossy(&p.1).into_owned()).collect();
+        assert!(all.contains("fijo@a"));
+        ["600111222", "600333444", "600555666"].map(|n| all.contains(n))
+    };
+    let held = to_docx(&b).unwrap().bytes;
+    assert_eq!(has(&from_docx(&held).unwrap().bytes), [true; 3]);
+    let mut e = Editor::new(held.clone()).unwrap();
+    assert_eq!(has(&from_docx(&e.held_bytes().unwrap()).unwrap().bytes), [true; 3]);
+    // To others: as it was, changed, inside another file and brought to a DOCX.
+    assert_eq!(has(&document::edit::for_word(held.clone()).unwrap().0), [false; 3]);
+    assert_eq!(has(&e.bytes().unwrap()), [false; 3]);
+    assert_eq!(has(&to_docx_for_others(&b).unwrap().bytes), [false; 3]);
+    let mut to = Editor::blank();
+    let patch = document::compare::run(to.snapshot(), ooxml::Package::from_bytes(held).unwrap(), document::compare::Task::Insert).unwrap();
+    let at = (to.start(), to.start());
+    to.insert_document(at, patch).unwrap();
+    let b = to.held_bytes().unwrap();
+    assert_eq!(has(&b), [false; 3]);
+    // They are still fields.
+    let b = from_docx(&b).unwrap().bytes;
+    assert!(part(&b, "content.xml").contains("<text:sender-phone-work></text:sender-phone-work>"));
+}
+#[test]
+fn a_list_with_many_options_keeps_them() {
+    let options: String = (0..150).map(|i| format!("<text:label text:value=\"opción {i}\"/>")).collect();
+    let x = odt_with("", &format!("<text:p><text:drop-down text:name=\"L\">{options}opción 3</text:drop-down></text:p>"));
+    assert_eq!(x.matches("<text:label ").count(), 150);
+}
