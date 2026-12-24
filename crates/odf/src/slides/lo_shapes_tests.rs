@@ -287,3 +287,52 @@ fn a_picture_keeps_the_colours_only_libreoffice_changes() {
     let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
     assert!(content.contains("draw:red=\"50%\"") && content.contains("draw:gamma=\"200%\"") && !content.contains("draw:green"), "{content}");
 }
+
+/// The pictures of a fill stay upright in ODF, may be a part of their shape and have rows out of step.
+#[test]
+fn pictures_that_fill_a_shape_do_not_turn_and_keep_their_parts() {
+    let with = |attrs: &str, turn: &str| {
+        let page = format!(r#"<draw:rect draw:style-name="b" svg:width="4cm" svg:height="2cm" draw:transform="{turn}translate (3cm 4cm)"/>"#);
+        let auto = format!(r#"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:fill="bitmap" draw:fill-image-name="Pic" {attrs}/></style:style>"#);
+        super::to_pptx(&super::fidelity_tests::with_picture(&auto, &page)).unwrap().bytes
+    };
+    let mid = with(r#"style:repeat="repeat" draw:fill-image-width="25%" draw:fill-image-height="50%" draw:tile-repeat-offset="50% vertical""#, "");
+    let slide = part(&mid, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:blipFill rotWithShape=\"0\">") && slide.contains("tile=\"25 50 50 vertical\""), "{slide}");
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    for t in ["draw:fill-image-width=\"25%\"", "draw:fill-image-height=\"50%\"", "draw:tile-repeat-offset=\"50% vertical\""] {
+        assert!(content.contains(t), "{t}: {content}");
+    }
+    // Of another size, it no longer is that part.
+    let slide = slide.replacen("cx=\"1440000\"", "cx=\"2880000\"", 1);
+    let other = super::tests::relayout(&mid, &|n, t| if n == "ppt/slides/slide1.xml" { slide.clone() } else { t });
+    let content = part(&super::from_pptx(&other).unwrap().bytes, "content.xml");
+    assert!(content.contains("draw:fill-image-width=\"1.000cm\"") && content.contains("draw:fill-image-height=\"50%\""), "{content}");
+    // Once, in the middle of the upright box around a turned shape (2 x 4 cm).
+    let once = with(r#"style:repeat="no-repeat" draw:fill-image-width="1cm" draw:fill-image-height="1cm" draw:fill-image-ref-point="center""#, "rotate (1.5707963267949) ");
+    let slide = part(&once, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:fillRect l=\"25000\" t=\"37500\" r=\"25000\" b=\"37500\"/>"), "{slide}");
+    let content = part(&super::from_pptx(&once).unwrap().bytes, "content.xml");
+    assert!(content.contains("draw:fill-image-width=\"1.000cm\" draw:fill-image-height=\"1.000cm\""), "{content}");
+    // It is painted upright: its corners go along the axes of the page.
+    let shown = super::tests::open(&once, "upright");
+    let m = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { if let Some(render::Paint::Image { m, .. }) = &f.fill { Some(*m) } else { None } } else { None }).unwrap();
+    assert!((m[0] - 28.35).abs() < 0.1 && m[1].abs() < 0.01 && m[2].abs() < 0.01 && (m[3] - 28.35).abs() < 0.1, "{m:?}");
+}
+
+/// The line of a picture goes around it, without hiding its edges.
+#[test]
+fn the_line_of_a_picture_is_outside() {
+    let auto = r##"<style:style style:name="b" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.2cm" svg:stroke-color="#ff0000"/></style:style>"##;
+    let page = r#"<draw:frame draw:style-name="b" svg:x="2cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/a.png"/></draw:frame>"#;
+    let mid = super::to_pptx(&super::fidelity_tests::with_picture(auto, page)).unwrap().bytes;
+    let shown = super::tests::open(&mid, "rim");
+    let (first, last) = shown.pages[0].commands.iter().find_map(|c| if let render::Command::Figure(f) = c { f.stroke.map(|_| (f.contours[0].0[0], f.contours[0].0[2])) } else { None }).unwrap();
+    // A millimetre further than the picture at each side.
+    let cm = 72. / 2.54;
+    for (is, should) in [(first.0, 1.9), (first.1, 0.9), (last.0, 6.1), (last.1, 3.1)] {
+        assert!((is - should * cm).abs() < 0.05, "{first:?} {last:?}");
+    }
+    let content = part(&super::from_pptx(&mid).unwrap().bytes, "content.xml");
+    assert!(content.contains("svg:stroke-width=\"0.2cm\""), "{content}");
+}

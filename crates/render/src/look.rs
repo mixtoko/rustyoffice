@@ -106,7 +106,7 @@ impl Filter {
             let c = match l.tone {
                 Tone::Color => [r, g, b],
                 _ => {
-                    let y = ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8;
+                    let y = ((r as u32 * 76 + g as u32 * 151 + b as u32 * 29) >> 8) as u8;
                     [if l.tone == Tone::Grey { y } else if y >= 128 { 255 } else { 0 }; 3]
                 }
             };
@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(pixel(&d, Look { bright: -0.4, ..l }), [98, 0, 0, 255]);
         assert_eq!(pixel(&d, Look { contrast: -1., ..l }), [128, 127, 127, 255]);
         assert_eq!(pixel(&d, Look { contrast: 0.5, ..l }), [255, 72, 0, 255]);
-        let y = (200 * 54 + 100 * 183 + 50 * 19) / 256;
+        let y = (200 * 76 + 100 * 151 + 50 * 29) / 256;
         assert_eq!(pixel(&d, Look { tone: Tone::Grey, ..l }), [y as u8, y as u8, y as u8, 255]);
         assert_eq!(pixel(&d, Look { tone: Tone::BlackWhite, ..l }), [0, 0, 0, 255]);
         assert_eq!(pixel(&d, Look { alpha: 0.5, ..l }), [200, 100, 50, 128]);

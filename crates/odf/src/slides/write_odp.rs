@@ -663,6 +663,7 @@ fn fill_of(f: &Fill, shape: &Shape, ctx: &mut Ctx) -> String {
                 None => fill_in(&Fill::Gradient(g.on_page(&shape.bbox)), w, h, ctx),
             }
         }
+        Fill::Image { middle, tile, alpha } => image_attrs(*middle, *alpha, &super::pictures::to_odf(tile.as_ref(), super::extras::get(&shape.extras, super::extras::TILE), &shape.bbox), ctx),
         f => fill_attrs(f, ctx),
     }
 }
@@ -746,16 +747,18 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             }
             s
         }
-        Fill::Image { middle, tile, alpha } => {
-            let Some(h) = ctx.media.get(*middle) else { return " draw:fill=\"none\"".into() };
-            let n = format!("Imagen{}", middle + 1);
-            if !ctx.com.images.iter().any(|x| x.0 == n) {
-                ctx.com.images.push((n.clone(), h.clone()));
-            }
-            let see = if *alpha < 0.999 { format!(" draw:opacity=\"{}%\"", (alpha.max(0.) * 100.).round()) } else { String::new() };
-            format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\"{see}{}", super::pictures::to_odf(tile.as_ref()))
-        }
+        Fill::Image { middle, tile, alpha } => image_attrs(*middle, *alpha, &super::pictures::to_odf(tile.as_ref(), None, &Rect::default()), ctx),
     }
+}
+/// A picture as a fill; `tile` says how it is repeated.
+fn image_attrs(middle: usize, alpha: f32, tile: &str, ctx: &mut Ctx) -> String {
+    let Some(h) = ctx.media.get(middle) else { return " draw:fill=\"none\"".into() };
+    let n = format!("Imagen{}", middle + 1);
+    if !ctx.com.images.iter().any(|x| x.0 == n) {
+        ctx.com.images.push((n.clone(), h.clone()));
+    }
+    let see = if alpha < 0.999 { format!(" draw:opacity=\"{}%\"", (alpha.max(0.) * 100.).round()) } else { String::new() };
+    format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\"{see}{tile}")
 }
 
 fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {

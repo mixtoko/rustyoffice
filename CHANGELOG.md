@@ -108,6 +108,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The label of a horizontal line that is anchored above it was two millimetres too low.
 - ODG and ODP: the text of a line that is not level goes along it, as in LibreOffice. That of a connector stays level.
 - **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
+- **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
+- **ODG and ODP: the line of a picture goes around it** instead of covering its edges.
+- **Pictures in greys or in black and white are as light as in LibreOffice.**
 - **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
   outline.
 - **ODG and ODP: slanted rectangles, ellipses and shapes look slanted**, also inside a group. They opened straight.

@@ -612,7 +612,7 @@ fn srgb(x: &mut Xml, c: &Color) {
 /// A picture as a fill; `area` is the size of what it fills.
 fn blip_fill(rid: &str, tile: Option<&Tile>, alpha: f32, area: Option<[Emu; 2]>) -> String {
     let see = if alpha < 0.999 { format!("<a:alphaModFix amt=\"{}\"/>", (alpha.max(0.) * 100_000.).round()) } else { String::new() };
-    format!("<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
+    format!("<a:blipFill rotWithShape=\"0\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
 }
 
 fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
@@ -828,7 +828,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             xfrm(x, &f.bbox, "a:xfrm");
             x.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
             if let Some(r) = &f.fill {
-                ctx.area = Some([f.bbox.w, f.bbox.h]);
+                ctx.area = Some(super::pictures::around(&f.bbox));
                 fill(x, r, ctx);
             }
             if let Some(l) = &f.line {
@@ -846,7 +846,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             position(x);
             x.raw(&super::look::pptx_outline(&f.look));
             if let Some(r) = &f.fill {
-                ctx.area = Some([f.bbox.w, f.bbox.h]);
+                ctx.area = Some(super::pictures::around(&f.bbox));
                 fill(x, r, ctx);
             }
             if let Some(l) = &f.line {
@@ -915,7 +915,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                 }
             } else {
                 if let Some(r) = &f.fill {
-                    ctx.area = Some([f.bbox.w, f.bbox.h]);
+                    ctx.area = Some(super::pictures::around(&f.bbox));
                     fill(x, r, ctx);
                 }
                 if let Some(l) = &f.line {

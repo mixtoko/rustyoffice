@@ -12,9 +12,13 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 15] = [TINT, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 17] = [TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A `draw:rect` or a `draw:ellipse`, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
+/// The line of a picture goes around it instead of half over it.
+pub(super) const RIM: &str = "rim";
+/// How big a repeated picture is as a part of its shape, and how far its rows or columns are moved.
+pub(super) const TILE: &str = "tile";
 /// Red, green, blue and gamma of a picture, in per cent.
 pub(super) const TINT: &str = "tint";
 pub(super) const TINTS: [(&str, i32, i32, i32); 4] = [("draw:red", 0, -100, 100), ("draw:green", 0, -100, 100), ("draw:blue", 0, -100, 100), ("draw:gamma", 100, 1, 1000)];

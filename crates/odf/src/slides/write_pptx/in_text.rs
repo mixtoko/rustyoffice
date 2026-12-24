@@ -106,7 +106,7 @@ fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     match &f.fill {
         Some(Fill::Image { middle, tile, alpha }) => {
             if let Some(r) = h.image(*middle) {
-                x.raw(&super::blip_fill(&r, tile.as_ref(), *alpha, Some([f.bbox.w, f.bbox.h])));
+                x.raw(&super::blip_fill(&r, tile.as_ref(), *alpha, Some(super::super::pictures::around(&f.bbox))));
             }
         }
         Some(r) => fill(x, r, &mut Ctx::new(Rels::default(), &[])),
