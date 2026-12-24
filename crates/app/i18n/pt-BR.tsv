@@ -1550,3 +1550,5 @@ Se pide para cambiar la sección o quitarle la protección. No cifra el texto.	�
 En un DOCX solo la pide este programa.	Em um DOCX só este programa a pede.
 un DOCX no tiene dónde poner la contraseña de una sección protegida: solo la pide este programa	um DOCX não tem onde pôr a senha de uma seção protegida: só este programa a pede
 la contraseña de una hoja o de la estructura del libro es de un tipo que Excel no entiende: en él se quita la protección sin ella	a senha de uma planilha ou da estrutura da pasta de trabalho é de um tipo que o Excel não entende: nele a proteção é removida sem ela
+hay algo en el documento que no se puede guardar	há algo no documento que não pode ser salvo
+Guardando…	Salvando…

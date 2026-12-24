@@ -108,7 +108,14 @@ pub struct Store {
     /// Set on a normal exit: copies still queued are not written any more.
     closed: Arc<AtomicBool>,
     /// The documents whose last copy could not be written, and why.
-    failed: Arc<Mutex<Vec<(u64, String)>>>,
+    failed: Arc<Mutex<Vec<Failure>>>,
+}
+/// A copy that is not there.
+pub struct Failure {
+    pub id: u64,
+    pub why: String,
+    /// It is the disk: it may be there the next time.
+    pub again: bool,
 }
 
 /// Start time of the process (in ticks since the system booted).
@@ -137,7 +144,7 @@ impl Store {
         if self.worker.is_none() {
             let (tx, rx) = channel::<Job>();
             // If the thread cannot be created, it is done right here.
-            let h = std::thread::Builder::new().name("recuperacion".into()).stack_size(256 << 10).spawn(move || rx.into_iter().for_each(|t| t()));
+            let h = std::thread::Builder::new().name("recuperacion".into()).stack_size(16 << 20).spawn(move || rx.into_iter().for_each(|t| t()));
             if h.is_err() {
                 return t();
             }
@@ -146,6 +153,11 @@ impl Store {
         if let Some(Err(e)) = self.worker.as_ref().map(|o| o.send(t)) {
             (e.0)();
         }
+    }
+    /// Nothing is written until it is told so.
+    #[cfg(test)]
+    pub fn hold(&mut self, until: std::sync::mpsc::Receiver<()>) {
+        self.send(Box::new(move || _ = until.recv()));
     }
     /// Waits for the disk to be up to date, at most `max`.
     pub fn wait(&mut self, max: Duration) {
@@ -167,11 +179,10 @@ impl Store {
     /// Copy of a document. It replaces the previous one of the same document.
     #[cfg(test)]
     pub fn save(&mut self, id: u64, info: Info, b: Vec<u8>) {
-        self.save_with(id, info, b, Some);
+        self.save_with(id, info, || Ok(Some(b)));
     }
-    /// The same, with one more step before the disk, in the thread that writes (encrypting it).
-    /// Without a result nothing is written.
-    pub fn save_with(&mut self, id: u64, info: Info, b: Vec<u8>, finish: impl FnOnce(Vec<u8>) -> Option<Vec<u8>> + Send + 'static) {
+    /// The same, made in the thread that writes. Without a result nothing is written.
+    pub fn save_with(&mut self, id: u64, info: Info, make: impl FnOnce() -> Result<Option<Vec<u8>>, String> + Send + 'static) {
         let session = (!self.session).then(|| (self.session_file(), format!("pid={}\ninicio={}\n", self.pid, self.start)));
         self.session = true;
         self.alive.insert(id);
@@ -185,19 +196,24 @@ impl Store {
             if let Some((r, s)) = session {
                 let _ = write_atomic(&r, s.as_bytes());
             }
-            let Some(b) = finish(b) else { return };
+            let fail = |why, again| failed.lock().unwrap_or_else(PoisonError::into_inner).push(Failure { id, why, again });
+            let b = match make() {
+                Ok(Some(b)) => b,
+                Ok(None) => return,
+                Err(e) => return fail(e, false),
+            };
             // Closed while that was being done: it is not written any more.
             if closed.load(Relaxed) {
                 return;
             }
             // The info file goes afterwards: a copy without an info file is not offered.
             if let Err(e) = write_atomic(&copy, &b).and_then(|()| write_atomic(&token, text.as_bytes())) {
-                failed.lock().unwrap_or_else(PoisonError::into_inner).push((id, ooxml::why_not_written(&e)));
+                fail(ooxml::why_not_written(&e), true);
             }
         }));
     }
     /// The documents whose copy could not be written since the last time, and why.
-    pub fn failures(&self) -> Vec<(u64, String)> {
+    pub fn failures(&self) -> Vec<Failure> {
         std::mem::take(&mut *self.failed.lock().unwrap_or_else(PoisonError::into_inner))
     }
     /// Removes the copy of a document that was saved or closed without saving.
