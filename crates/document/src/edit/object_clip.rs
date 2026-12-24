@@ -502,7 +502,7 @@ mod tests {
             assert_eq!((all(&o).len(), numbers(&o)), (4, 4));
             assert!(o.image_data(all(&o)[1]).unwrap().0 == PNG);
             let s = end(&o);
-            o.paste_carried(s, Package::from_bytes(parts.write_soon().unwrap()).unwrap(), true).unwrap();
+            o.paste_carried(s, Package::from_bytes(parts.write().unwrap()).unwrap(), true).unwrap();
             // The picture is not kept twice.
             assert_eq!(o.q.names().filter(|n| n.contains("media/")).count(), 2);
             assert_eq!(numbers(&o), 7);
@@ -539,7 +539,7 @@ mod tests {
         let e = &mut open(&doc(&p(&picture(1)), PNG));
         let v = chosen(e);
         let c = e.copy_objects(&v).unwrap();
-        let b = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap().write_soon().unwrap();
+        let b = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap().write().unwrap();
         let before = e.bytes().unwrap();
         for n in (0..b.len()).step_by(97) {
             if let Ok(q) = Package::from_bytes(b[..n].to_vec()) {

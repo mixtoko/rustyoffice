@@ -51,7 +51,7 @@ impl Render for Out {
         }
         let inner = if self.others.formats().contains(&mime) { self.others.render(mime).unwrap_or_default() } else { vec![] };
         // Only now, if anybody asks. Empty, it says that they are missing.
-        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write_soon().ok()).unwrap_or_default();
+        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write().ok()).unwrap_or_default();
         Some([MARK, &self.key, &[self.partial as u8], &(inner.len() as u32).to_le_bytes(), &inner, &data].concat())
     }
 }
