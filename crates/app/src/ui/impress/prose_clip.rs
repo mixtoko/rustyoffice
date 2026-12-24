@@ -128,11 +128,11 @@ impl App {
         if self.values_only || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) || !self.can_edit() {
             return false;
         }
-        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
         // What was copied here goes its own way, which keeps everything.
-        if self.copied_text.as_ref().is_some_and(|o| clean(&o.text) == clean(text)) {
+        if self.own_slide_text(text) {
             return false;
         }
+        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
         let Some(v) = self.slides() else { return false };
         if v.notes_field.is_some() || v.text.is_none() && v.copied_text().is_some_and(|o| clean(o) == clean(text)) {
             return false;

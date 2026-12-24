@@ -658,6 +658,43 @@ pub fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &s
     }
     end
 }
+/// Changes the pieces found in a text, given from the last to the first so that the places of the others
+/// stay valid, and gives them a look; with `keep`, only the look.
+pub fn replace_found<'a>(a: &mut Tree, tx: &mut Elem, found: impl IntoIterator<Item = (BodyPos, BodyPos, &'a str)>, keep: bool, format: &[TextFormat], pre: &str) {
+    for (from, until, by) in found {
+        let end = match (keep, from == until) {
+            (true, _) => until,
+            (_, true) => write(a, tx, from, by, &[], pre),
+            _ => replace(a, tx, from, until, by, &[], pre),
+        };
+        if from != end {
+            format.iter().for_each(|f| format_value(a, tx, from, end, f, pre));
+        }
+    }
+}
+/// What a paragraph says, and the parts of it that a program works out, as the number of the page.
+pub struct Said {
+    pub text: String,
+    pub worked_out: Vec<(usize, usize)>,
+}
+/// The paragraphs of a text that has been read, each with its `logical` text.
+pub fn said(tx: &xml::Node) -> impl Iterator<Item = Said> + '_ {
+    tx.all_items("p").map(|p| {
+        let mut s = Said { text: String::new(), worked_out: vec![] };
+        for e in &p.children {
+            if e.is("br") {
+                s.text.push('\n');
+            } else if e.is("r") || e.is("fld") {
+                let from = s.text.len();
+                s.text.push_str(e.child("t").map_or("", |t| &t.text));
+                if e.is("fld") {
+                    s.worked_out.push((from, s.text.len()));
+                }
+            }
+        }
+        s
+    })
+}
 /// The paragraphs of a range with only what is chosen of each one, and the prefix of their names.
 pub fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {
     let (from, until) = ordered(tx, from, until);
@@ -841,6 +878,24 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
 /// Character format on a range. Without a range, it only counts in an empty paragraph.
 pub fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
     format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
+}
+/// Writes over a range a text with letters of several looks: each piece goes from its byte to the next one.
+pub fn write_pieces(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, pieces: &[(usize, Vec<TextFormat>)], pre: &str) -> BodyPos {
+    let (from, until) = ordered(tx, from, until);
+    let end = replace(a, tx, from, until, s, &[], pre);
+    // Where a byte of the text is now, going on from the one before.
+    let (mut at, mut done) = (from, 0);
+    let mut place = |i: usize| {
+        for c in s.get(done..i).unwrap_or_default().chars() {
+            at = if c == '\n' { BodyPos { p: at.p + 1, i: 0 } } else { BodyPos { p: at.p, i: at.i + c.len_utf8() } };
+        }
+        done = done.max(i);
+        at
+    };
+    let starts: Vec<BodyPos> = pieces.iter().map(|x| place(x.0)).collect();
+    let found: Vec<_> = pieces.iter().enumerate().map(|(k, x)| (starts[k], starts.get(k + 1).copied().unwrap_or(end), x.1.clone())).collect();
+    format_pieces(a, tx, &found, pre);
+    end
 }
 /// Changes the case of the letters between two places, each one with its format. Returns where
 /// they end now. `case` gives how a stretch of a text is then.

@@ -16,6 +16,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
 - **Surface charts are drawn, made and changed**, in the three programs: as a sheet seen from the side, only its lines, or as a map seen from above, with the
   height in colours. They were left blank.
+- **RustyCalc: writing in a shape has what a slide has**: misspelled words are underlined, with their suggestions on the right button, and F7 goes on from the
+  cells to the shapes; bullets, numbers, levels with Tab and Shift+Tab, justified text and line spacing are in the bar, and Format > Paragraph opens the
+  dialog of the slides. They also work with whole shapes chosen.
+- **RustyCalc: find and replace look in the shapes too**, also in groups, in all the sheets and by format. The text found is shown chosen in its shape, and
+  replacing all is one step with the cells.
+- Text copied from a web page or another program keeps its bold, italics, colours, fonts and sizes when it is pasted in a shape of a sheet.
 - **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
   operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
 - **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with

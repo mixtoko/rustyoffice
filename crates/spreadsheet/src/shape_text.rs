@@ -9,6 +9,7 @@ use ooxml::text_changes::changes;
 use ooxml::text_edit::{self as text, BodyPos, ParaFormat, TextFormat};
 use ooxml::theme::Theme;
 use ooxml::tree::{insert, Child, Elem, Tree};
+use ooxml::xml::Node;
 
 const ORDER: &[&str] = &["nvSpPr", "spPr", "style", "txBody", "extLst"];
 
@@ -86,14 +87,45 @@ fn last_place(tx: &Elem) -> BodyPos {
     let p = text::para_count(tx).saturating_sub(1);
     BodyPos { p, i: text::len(tx, p) }
 }
-fn set_look(t: &mut Tree, tx: &mut Elem, letters: &[TextFormat], across: Option<u8>, down: Option<Place>) {
+/// The level of each paragraph of a text, and if it has a bullet (1) or a number (2).
+pub fn lists(body: &Node) -> impl Iterator<Item = (usize, u8)> + '_ {
+    let sign = |n: &Node| n.children.iter().find_map(|c| match &*c.name {
+        "buNone" => Some(0),
+        "buChar" | "buBlip" => Some(1),
+        "buAutoNum" => Some(2),
+        _ => None,
+    });
+    body.children.iter().filter(|n| &*n.name == "p").map(move |p| {
+        let look = p.child("pPr");
+        let level = look.and_then(|x| x.attr("lvl")?.parse().ok()).unwrap_or(0).min(8);
+        let own = look.and_then(sign);
+        (level, own.or_else(|| sign(body.path(&["lstStyle", &format!("lvl{}pPr", level + 1)])?)).unwrap_or(0))
+    })
+}
+/// Gives a look to some paragraphs, which are now like that.
+pub fn set_paragraphs(t: &mut Tree, tx: &mut Elem, from: usize, until: usize, looks: &[ParaFormat], now: &[(usize, u8)], pre: &str) {
+    for f in looks {
+        text::paragraphs_with(t, tx, from, until, f.clone(), now, pre);
+        // Without a list there is nothing in a sheet that says how far in each level is.
+        if let ParaFormat::Level(d) = f {
+            for (k, (level, _)) in now.iter().enumerate().filter(|x| x.1 .1 == 0) {
+                let to = (*level as i32 + d).clamp(0, 8);
+                if to != *level as i32 {
+                    text::paragraphs_with(t, tx, from + k, from + k, ParaFormat::Indent { left: Some(36. * to as f32), first: None }, &[], pre);
+                }
+            }
+        }
+    }
+}
+fn set_look(t: &mut Tree, tx: &mut Elem, letters: &[TextFormat], paragraphs: &[ParaFormat], down: Option<Place>) {
     let pre = text::pre(tx);
     let end = last_place(tx);
     for f in letters {
         text::format_value(t, tx, BodyPos::default(), end, f, &pre);
     }
-    if let Some(k) = across {
-        text::paragraphs_with(t, tx, 0, end.p, ParaFormat::Align(k), &[], &pre);
+    if !paragraphs.is_empty() {
+        let now: Vec<_> = lists(&tx.to_node()).collect();
+        set_paragraphs(t, tx, 0, end.p, paragraphs, &now, &pre);
     }
     if let (Some(d), Some(b)) = (down, tx.child_mut("bodyPr")) {
         b.set_attr("anchor", ["t", "ctr", "b"][d as usize]);
@@ -122,15 +154,16 @@ pub(crate) fn change(t: &mut Tree, x: &mut Elem, old: &Shape, new: &Shape) -> bo
     letters.extend((old.size != new.size).then_some(TextFormat::Size(new.size)));
     letters.extend((old.bold != new.bold).then_some(TextFormat::Bold(new.bold)));
     letters.extend((old.italic != new.italic).then_some(TextFormat::Italic(new.italic)));
-    set_look(t, tx, &letters, (old.across != new.across).then_some(new.across as u8), (old.down != new.down).then_some(new.down));
+    let side = (old.across != new.across).then_some(ParaFormat::Align(new.across as u8));
+    set_look(t, tx, &letters, side.as_slice(), (old.down != new.down).then_some(new.down));
     true
 }
 
 /// Gives a look to the text of a shape, or of all those of a group. Returns whether there was any.
-fn dress(t: &mut Tree, x: &mut Elem, theme: &Theme, letters: &[TextFormat], across: Option<u8>, down: Option<Place>) -> bool {
+fn dress(t: &mut Tree, x: &mut Elem, theme: &Theme, letters: &[TextFormat], paragraphs: &[ParaFormat], down: Option<Place>) -> bool {
     if x.is("grpSp") {
         let mut any = false;
-        x.elems_mut().for_each(|e| any |= dress(t, e, theme, letters, across, down));
+        x.elems_mut().for_each(|e| any |= dress(t, e, theme, letters, paragraphs, down));
         return any;
     }
     if !x.is("sp") {
@@ -146,7 +179,7 @@ fn dress(t: &mut Tree, x: &mut Elem, theme: &Theme, letters: &[TextFormat], acro
         insert(x, body, ORDER);
     }
     if let Some(tx) = x.child_mut("txBody") {
-        set_look(t, tx, letters, across, down);
+        set_look(t, tx, letters, paragraphs, down);
     }
     true
 }
@@ -172,8 +205,8 @@ impl crate::Object {
 }
 impl Editor {
     /// Gives a look to all the text of several shapes, and of those inside groups, as one step:
-    /// letters, side of the paragraphs (0 left, 1 centre, 2 right, 3 justified) and height in the shape.
-    pub fn format_shapes(&mut self, l: &mut Workbook, i: usize, items: &[usize], letters: &[TextFormat], across: Option<u8>, down: Option<Place>) -> R<()> {
+    /// letters, paragraphs and height in the shape.
+    pub fn format_shapes(&mut self, l: &mut Workbook, i: usize, items: &[usize], letters: &[TextFormat], paragraphs: &[ParaFormat], down: Option<Place>) -> R<()> {
         let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
         let mut v: Vec<usize> = items.iter().copied().filter(|k| h.objects.get(*k).is_some_and(|o| o.with_text().is_some())).collect();
         v.light_sort();
@@ -189,7 +222,7 @@ impl Editor {
                     for n in v.iter().filter_map(|k| h.objects.get(*k)).map(|o| o.n) {
                         let drawn = |e: &Elem| e.is("sp") || e.is("grpSp");
                         let mut x = anchor(t, n).and_then(|e| e.elems().find(|e| drawn(e)).cloned()).ok_or(bad)?;
-                        dress(t, &mut x, &theme, letters, across, down);
+                        dress(t, &mut x, &theme, letters, paragraphs, down);
                         *anchor(t, n).and_then(|e| e.elems_mut().find(|e| drawn(e))).ok_or(bad)? = x;
                     }
                     Ok(())
@@ -290,7 +323,7 @@ mod tests {
         let g = e.group_items(&mut l, 0, &[1, 2]).unwrap();
         let all: Vec<usize> = (0..l.sheets[0].objects.len()).collect();
         let before = xml(&mut e, &l);
-        e.format_shapes(&mut l, 0, &all, &[TextFormat::Font("Lato".into()), TextFormat::Bold(false)], Some(3), Some(Place::Start)).unwrap();
+        e.format_shapes(&mut l, 0, &all, &[TextFormat::Font("Lato".into()), TextFormat::Bold(false)], &[ParaFormat::Align(3)], Some(Place::Start)).unwrap();
         let x = xml(&mut e, &l);
         // Four runs and what is written at the end, in each of the three.
         assert_eq!((x.matches("Georgia").count(), x.matches("typeface=\"Lato\"").count(), x.matches("algn=\"just\"").count(), x.matches("anchor=\"t\"").count()), (0, 18, 6, 3), "{x}");
@@ -301,14 +334,14 @@ mod tests {
         assert!(shape(&l, 0).bold);
         // A line has no text.
         let line = l.sheets[0].objects.iter().position(|o| o.content.with_text().is_none()).unwrap();
-        assert!(e.format_shapes(&mut l, 0, &[line, 99], &[TextFormat::Bold(true)], None, None).is_err());
+        assert!(e.format_shapes(&mut l, 0, &[line, 99], &[TextFormat::Bold(true)], &[], None).is_err());
     }
     #[test]
     fn a_shape_without_text() {
         let (mut l, mut e) = sheet(&["", "<a:bodyPr/>"]);
         e.touch_object(&mut l, 0, 0, |t, n, _| Some(assert!(anchor(t, n)?.elems_mut().find(|e| e.is("sp"))?.remove("txBody")))).unwrap();
         e.read_again(&mut l, 0, 0, 1).unwrap();
-        e.format_shapes(&mut l, 0, &[0, 1], &[TextFormat::Size(20.)], Some(1), None).unwrap();
+        e.format_shapes(&mut l, 0, &[0, 1], &[TextFormat::Size(20.)], &[ParaFormat::Align(1)], None).unwrap();
         for k in 0..2 {
             let s = Shape { text: "now".into(), ..shape(&l, k) };
             e.change_shape(&mut l, 0, k, &s).unwrap();
@@ -331,7 +364,7 @@ mod tests {
         let all: Vec<usize> = (0..l.sheets[0].objects.len()).collect();
         assert_eq!(all.len(), 1400);
         let t = testdir::CpuTimer::start();
-        e.format_shapes(&mut l, 0, &all, &[TextFormat::Italic(true)], None, None).unwrap();
+        e.format_shapes(&mut l, 0, &all, &[TextFormat::Italic(true)], &[], None).unwrap();
         assert!(t.elapsed().as_secs_f32() < 2., "{:?}", t.elapsed());
         for (k, o) in l.sheets[0].objects.iter().enumerate() {
             assert_eq!(o.content.with_text().map(|s| s.italic), (k % 2 == 0).then_some(true));

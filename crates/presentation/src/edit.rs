@@ -2083,4 +2083,4 @@ mod tests;
 
 #[path = "edit_extra.rs"]
 mod more;
-pub use more::{Match, Table};
+pub use more::{look_changes, Match, Table};
