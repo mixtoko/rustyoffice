@@ -4834,6 +4834,11 @@ Algunos objetos no se han podido traer	Objektu batzuk ezin izan dira ekarri
 No se ha copiado: {}	Ez da kopiatu: {}
 Ocupa demasiado para llevarlo entero a otra ventana	Handiegia da osorik beste leiho batera eramateko
 Ocupa demasiado: solo se puede pegar entero en este documento	Handiegia: dokumentu honetan bakarrik itsats daiteke osorik
+Como el texto	Testua bezala
+Escribe un solo carácter para la viñeta	Idatzi karaktere bakarra buletarako
+Otro carácter	Beste karaktere bat
+Un párrafo no lleva más de {} tabulaciones	Paragrafo batek gehienez {} tabulazio ditu
+Viñetas y números	Buletak eta zenbakiak
 Ayuda al pasar el ratón	Laguntza sagua gainetik pasatzean
 Puntos altos ······	Puntu altuak ······
 También en las demás celdas que tienen esta validación	Baita balidazio hau duten gainerako gelaxketan ere
@@ -4847,6 +4852,23 @@ Dejar el degradado, la imagen o la trama que tiene	Utzi duen gradientea, irudia 
 El borde de la hoja	Orriaren ertza
 El texto	Testua
 Medida desde	Hemendik neurtuta
+no se ha podido hacer la copia de seguridad: {}	ezin izan da babeskopia egin: {}
+Escala a lo alto (%)	Altueraren eskala (%)
+Escala a lo ancho (%)	Zabaleraren eskala (%)
+Tamaño original	Jatorrizko tamaina
+Formato de los nuevos	Berrien formatua
+Copia de seguridad (.bak) al guardar	Babeskopia (.bak) gordetzean
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	Dokumentuaren titulua leihoan
+Notas del orador como notas del PDF	Hizlariaren oharrak PDFaren ohar gisa
+Ocultar el menú del visor	Ezkutatu ikustailearen menua
+Ocultar las herramientas del visor	Ezkutatu ikustailearen tresna-barra
+No caben más propiedades	Ez da propietate gehiago sartzen
+Personalizadas	Pertsonalizatuak
+Sí o no	Bai ala ez
+«{}» no es una fecha	«{}» ez da data bat
+ficha::General	Orokorra
 El tamaño de letra va de 1 a 400	Letra-tamaina 1etik 400era doa
 Papel y márgenes	Papera eta marjinak
 Ancho de las columnas	Zutabeen zabalera

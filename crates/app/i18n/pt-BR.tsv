@@ -1566,6 +1566,11 @@ Algunos objetos no se han podido traer	Não foi possível trazer alguns objetos
 No se ha copiado: {}	Não copiado: {}
 Ocupa demasiado para llevarlo entero a otra ventana	É grande demais para levar inteiro para outra janela
 Ocupa demasiado: solo se puede pegar entero en este documento	Grande demais: só pode ser colado inteiro neste documento
+Como el texto	Como o texto
+Escribe un solo carácter para la viñeta	Digite um só caractere para o marcador
+Otro carácter	Outro caractere
+Un párrafo no lleva más de {} tabulaciones	Um parágrafo tem no máximo {} tabulações
+Viñetas y números	Marcadores e números
 Ayuda al pasar el ratón	Dica ao passar o mouse
 Puntos altos ······	Pontos altos ······
 También en las demás celdas que tienen esta validación	Também nas outras células com esta validação
@@ -1579,6 +1584,23 @@ Dejar el degradado, la imagen o la trama que tiene	Manter o gradiente, a imagem 
 El borde de la hoja	A borda da folha
 El texto	O texto
 Medida desde	Medida a partir de
+no se ha podido hacer la copia de seguridad: {}	não foi possível fazer a cópia de segurança: {}
+Escala a lo alto (%)	Escala da altura (%)
+Escala a lo ancho (%)	Escala da largura (%)
+Tamaño original	Tamanho original
+Formato de los nuevos	Formato dos novos
+Copia de seguridad (.bak) al guardar	Cópia de segurança (.bak) ao salvar
+Microsoft Office (DOCX, XLSX, PPTX)	Microsoft Office (DOCX, XLSX, PPTX)
+OpenDocument (ODT, ODS, ODP)	OpenDocument (ODT, ODS, ODP)
+El título del documento en la ventana	O título do documento na janela
+Notas del orador como notas del PDF	Anotações do orador como notas do PDF
+Ocultar el menú del visor	Ocultar o menu do visualizador
+Ocultar las herramientas del visor	Ocultar as ferramentas do visualizador
+No caben más propiedades	Não cabem mais propriedades
+Personalizadas	Personalizadas
+Sí o no	Sim ou não
+«{}» no es una fecha	“{}” não é uma data
+ficha::General	Geral
 El tamaño de letra va de 1 a 400	O tamanho da fonte vai de 1 a 400
 Papel y márgenes	Papel e margens
 Ancho de las columnas	Largura das colunas

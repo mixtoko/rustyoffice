@@ -9,7 +9,7 @@ use spreadsheet::objects_many::{around, Item};
 pub type Grip = (i8, i8);
 const GRIPS: [Grip; 8] = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
 
-/// What is held to turn a shape, above its frame and turned with it, and how far.
+/// What is held to turn a shape or a picture, above its frame and turned with it, and how far.
 pub const TURNS: Grip = (0, -2);
 const AWAY: f32 = 20.;
 
@@ -21,10 +21,8 @@ pub struct Picked {
     of: (usize, usize),
     /// The frame around them in each part of the window, and that part.
     frames: Vec<(Rect, Rect)>,
-    /// Where they would land when released, in pixels of the sheet.
-    pub ghosts: Vec<[f64; 4]>,
-    /// How much it would be turned.
-    pub ghost_turn: Option<f32>,
+    /// Where they would land when released, in pixels of the sheet, and how much each is turned.
+    pub ghosts: Vec<([f64; 4], f32)>,
 }
 
 impl SheetView {
@@ -101,18 +99,27 @@ impl SheetView {
         let control = self.control_at(x, y).filter(|k| !boxed(*k) || self.on_group_edge(*k, x, y));
         control.map(Item::Control).or_else(|| self.object_at(x, y).map(Item::Object))
     }
-    /// The shape that is chosen alone, if it can be turned, and how much it is.
+    /// How much something is turned over the cells, as the sheet has it: from right to left it is
+    /// seen the other way round, as all of it.
+    pub fn leans(&self, i: Item) -> f32 {
+        let Some((h, k)) = self.workbook.sheets.get(self.idx).zip(i.object()) else { return 0. };
+        let turn = h.objects.get(k).and_then(|o| o.content.turn()).unwrap_or(0.);
+        if h.rtl { -turn } else { turn }
+    }
+    /// The same of all that is chosen: several stand level.
+    pub fn lean(&self) -> f32 {
+        if let [i] = self.picks()[..] { self.leans(i) } else { 0. }
+    }
+    /// What is chosen alone, if it can be turned, and how much it is.
     pub fn turnable(&self) -> Option<(usize, f32)> {
         let [Item::Object(k)] = self.picks()[..] else { return None };
-        match &self.workbook.sheets.get(self.idx)?.objects.get(k)?.content {
-            Content::Shape(s) if s.can_turn() => Some((k, s.rotation)),
-            _ => None,
-        }
+        Some((k, self.workbook.sheets.get(self.idx)?.objects.get(k)?.content.turn()?))
     }
     /// The angle that leaves the handle that turns towards a point: whole degrees, or every 15.
     pub fn angle_to(&self, x: f32, y: f32, coarse: bool) -> Option<f32> {
         let b = self.picked.frames.iter().find(|f| inside(f.1, x, y)).or(self.picked.frames.first())?.0;
-        Some(crate::ui::angle_to(b, x, y, coarse))
+        let turn = crate::ui::angle_to(b, x, y, coarse);
+        Some(if self.rtl() { (-turn).rem_euclid(360.) } else { turn })
     }
     /// The handle of what is chosen that is under a point.
     pub fn grip_at(&self, x: f32, y: f32) -> Option<Grip> {
@@ -120,21 +127,38 @@ impl SheetView {
             return None;
         }
         let near = HANDLE_SIZE / 2. + 2.;
-        if let Some((_, turn)) = self.turnable() {
+        let turn = self.lean();
+        if self.turnable().is_some() {
             let far = |b: &Rect| (turning(*b, turn).0 - x).hypot(turning(*b, turn).1 - y);
             if self.picked.frames.iter().any(|f| inside(f.1, x, y) && far(&f.0) <= near + 1.) {
                 return Some(TURNS);
             }
         }
-        self.picked.frames.iter().filter(|f| inside(f.1, x, y)).find_map(|(b, _)| handles(*b).rev().find(|(_, (px, py))| (x - px).abs() <= near && (y - py).abs() <= near).map(|h| h.0))
+        self.picked.frames.iter().filter(|f| inside(f.1, x, y)).find_map(|(b, _)| handles(*b, turn).rev().find(|(_, (px, py))| (x - px).abs() <= near && (y - py).abs() <= near).map(|h| h.0))
     }
     /// Where what is chosen goes when it is dragged by `d`, in pixels of the sheet. With `keep`,
     /// a corner keeps the proportion.
     pub fn drag_items(&self, grip: Grip, d: (f32, f32), keep: bool) -> Vec<(Item, [f64; 4])> {
-        self.drag_from(grip, d, keep, false)
+        self.drag_along(grip, d, keep, false)
     }
-    /// The same; `centered`, it grows from its centre.
-    pub fn drag_from(&self, (gx, gy): Grip, d: (f32, f32), keep: bool, centered: bool) -> Vec<(Item, [f64; 4])> {
+    /// The same with the mouse; `centered`, it grows from its centre. What is turned grows along
+    /// its own sides.
+    pub fn drag_from(&self, grip: Grip, d: (f32, f32), keep: bool, centered: bool) -> Vec<(Item, [f64; 4])> {
+        self.drag_along(grip, if grip == (0, 0) { d } else { turned(d, (0., 0.), -self.lean()) }, keep, centered)
+    }
+    fn drag_along(&self, grip: Grip, d: (f32, f32), keep: bool, centered: bool) -> Vec<(Item, [f64; 4])> {
+        let mut to = self.drag_level(grip, d, keep, centered);
+        let lean = self.lean();
+        if let (true, Some(b), [(_, n)]) = (grip != (0, 0) && lean != 0., self.box_of(&self.picks()), &mut to[..]) {
+            // The side or the corner in front stays where it is seen.
+            let (dx, dy) = (n[0] + n[2] / 2. - b[0] - b[2] / 2., n[1] + n[3] / 2. - b[1] - b[3] / 2.);
+            let (sin, cos) = f64::from(lean).to_radians().sin_cos();
+            n[0] += dx * cos - dy * sin - dx;
+            n[1] += dx * sin + dy * cos - dy;
+        }
+        to
+    }
+    fn drag_level(&self, (gx, gy): Grip, d: (f32, f32), keep: bool, centered: bool) -> Vec<(Item, [f64; 4])> {
         let v = self.picks();
         let (Some(h), Some([x, y, w, t])) = (self.sheet(), self.box_of(&v)) else { return vec![] };
         let z = f64::from(self.geo(&h).z);
@@ -184,7 +208,7 @@ impl SheetView {
     /// What is whole inside of a box of the screen, from the back to the front.
     pub fn items_inside(&self, [x, y, w, h]: Rect) -> Vec<Item> {
         let on = |b: &Rect| b[0] >= x - 0.5 && b[1] >= y - 0.5 && b[0] + b[2] <= x + w + 0.5 && b[1] + b[3] <= y + h + 0.5;
-        let mut v: Vec<Item> = self.bboxes.iter().filter(|b| on(&b.0)).map(|b| Item::Object(b.1)).chain(self.control_boxes.iter().filter(|b| on(&b.0)).map(|b| Item::Control(b.1))).collect();
+        let mut v: Vec<Item> = self.bboxes.iter().filter(|b| on(&b.seen())).map(|b| Item::Object(b.1)).chain(self.control_boxes.iter().filter(|b| on(&b.0)).map(|b| Item::Control(b.1))).collect();
         // In a frozen part and beside it there are two of each.
         v.light_sort();
         v.dedup();
@@ -230,31 +254,29 @@ impl SheetView {
             [x, y, xd(b[0] + b[2]) - x, yd(b[1] + b[3]) - y]
         };
         let seen = |b: &Rect| b[0] - HANDLE_SIZE <= x1 && b[1] - HANDLE_SIZE <= y1 && b[0] + b[2] + HANDLE_SIZE >= x0 && b[1] + b[3] + HANDLE_SIZE >= y0;
-        for b in self.picked.ghosts.iter().map(|b| on(*b)).filter(seen) {
-            let [x, y, w, h] = b;
-            if let Some(turn) = self.picked.ghost_turn {
-                let p = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| turned(p, (x + w / 2., y + h / 2.), turn));
-                o.extend((0..4).map(|k| (p[k], p[(k + 1) % 4])).map(|(a, b)| Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.5, color: t.accent, dash: render::Dash::Solid }));
-                continue;
+        for (b, turn) in self.picked.ghosts.iter().map(|b| (on(b.0), b.1)).filter(|b| seen(&around_turned(b.0, b.1))) {
+            if turn == 0. {
+                o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.12 });
             }
-            o.push(Command::Overlay { x, y, w, h, color: t.accent, alpha: 0.12 });
-            o.extend(frame(x, y, w, h, 1.5, t.accent));
+            outline(o, b, turn, 1.5, t.accent);
         }
         let v = self.picks();
-        let boxes: Vec<[f64; 4]> = v.iter().filter_map(|i| h.item_box(*i)).collect();
+        let boxes: Vec<([f64; 4], f32)> = v.iter().filter_map(|i| Some((h.item_box(*i)?, self.leans(*i)))).collect();
+        let wider = |[x, y, w, h]: Rect| [x - 1., y - 1., w + 2., h + 2.];
         if boxes.len() > 1 {
-            for [x, y, w, h] in boxes.iter().map(|b| on(*b)).filter(seen) {
-                o.extend(frame(x - 1., y - 1., w + 2., h + 2., 1., t.accent));
+            for (b, turn) in boxes.iter().map(|b| (on(b.0), b.1)).filter(|b| seen(&around_turned(b.0, b.1))) {
+                outline(o, wider(b), turn, 1., t.accent);
             }
         }
-        let Some(b) = around(boxes).map(on).filter(seen) else { return };
-        o.extend(frame(b[0] - 1., b[1] - 1., b[2] + 2., b[3] + 2., 2., t.accent));
-        for (_, (x, y)) in handles(b) {
+        let turn = self.lean();
+        let Some(b) = around(boxes.into_iter().map(|b| b.0)).map(on).filter(|b| seen(&around_turned(*b, turn))) else { return };
+        outline(o, wider(b), turn, 2., t.accent);
+        for (_, (x, y)) in handles(b, turn) {
             let (x, y) = (x - HANDLE_SIZE / 2., y - HANDLE_SIZE / 2.);
             o.push(Command::Rect { x: x - 1., y: y - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
             o.push(Command::Rect { x, y, w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
         }
-        if let Some((_, turn)) = self.turnable() {
+        if self.turnable().is_some() {
             let (x, y) = turning(b, turn);
             let edge = turned((b[0] + b[2] / 2., b[1]), (b[0] + b[2] / 2., b[1] + b[3] / 2.), turn);
             o.push(Command::Line { x0: edge.0, y0: edge.1, x1: x, y1: y, thickness: 1., color: t.accent, dash: render::Dash::Solid });
@@ -268,12 +290,21 @@ impl SheetView {
 fn turning([x, y, w, h]: Rect, turn: f32) -> (f32, f32) {
     turned((x + w / 2., y - AWAY), (x + w / 2., y + h / 2.), turn)
 }
-/// The handles of a frame and where they are. In a small one, only those that fit; the last
+/// The outline of a box, turned as it is.
+fn outline(o: &mut Vec<Command>, b: Rect, turn: f32, thickness: f32, color: u32) {
+    let [x, y, w, h] = b;
+    if turn == 0. {
+        return o.extend(frame(x, y, w, h, thickness, color));
+    }
+    let p = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| turned(p, (x + w / 2., y + h / 2.), turn));
+    o.extend((0..4).map(|k| (p[k], p[(k + 1) % 4])).map(|(a, b)| Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color, dash: render::Dash::Solid }));
+}
+/// The handles of a frame that is turned, and where they are. In a small one, only those that fit; the last
 /// corner always is.
-fn handles([x, y, w, h]: Rect) -> impl DoubleEndedIterator<Item = (Grip, (f32, f32))> {
+fn handles([x, y, w, h]: Rect, turn: f32) -> impl DoubleEndedIterator<Item = (Grip, (f32, f32))> {
     let room = 3. * HANDLE_SIZE;
     // Those of a line that goes straight are at its ends: between them it is moved.
     let fits = move |(gx, gy): Grip| (gx, gy) == (1, 1) || !(h < 1. && gx == 0 || w < 1. && gy == 0) && (gx == 1 || w >= if gx == 0 { 2. * room } else { room }) && (gy == 1 || h >= if gy == 0 { 2. * room } else { room });
     let at = |g: i8, a: f32, len: f32| a + len * f32::from(g + 1) / 2.;
-    GRIPS.into_iter().filter(move |g| fits(*g)).map(move |g| (g, (at(g.0, x, w), at(g.1, y, h))))
+    GRIPS.into_iter().filter(move |g| fits(*g)).map(move |g| (g, turned((at(g.0, x, w), at(g.1, y, h)), (x + w / 2., y + h / 2.), turn)))
 }

@@ -582,3 +582,40 @@ fn a_shape_turned_here() {
         }
     }
 }
+/// A picture that is turned, or turned over, went back to standing level in an ODS, and somewhere else.
+#[test]
+fn a_picture_turned_here() {
+    use super::tests::workbook;
+    use spreadsheet::{Content, Workbook};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let turns = [30f32, 90., 200., 310., 0.];
+    for turn in turns {
+        let k = e.insert_image(&mut l, 0, (10, 3), b"\x89PNG\r\n\x1a\nfalso".to_vec(), "png", (160, 40)).unwrap();
+        e.turn_shape(&mut l, 0, k, turn).unwrap();
+    }
+    let was = spreadsheet::objects::bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor);
+    let plain = e.bytes(&l).unwrap();
+    for over in ["", " flipH=\"1\"", " flipV=\"1\"", " flipH=\"1\" flipV=\"1\""] {
+        let mut q = ooxml::Package::from_bytes(plain.clone()).unwrap();
+        let part = "xl/drawings/drawing1.xml";
+        let x = String::from_utf8(q.part(part).unwrap().to_vec()).unwrap().replace("<a:xfrm", &format!("<a:xfrm{over}"));
+        q.set(part, x.into_bytes());
+        let mut b = q.write().unwrap();
+        for _ in 0..3 {
+            b = to_xlsx(&from_xlsx(&b).unwrap().bytes).unwrap().bytes;
+            let now = workbook(&b);
+            assert_eq!(now.sheets[0].objects.len(), turns.len());
+            for (o, turn) in now.sheets[0].objects.iter().zip(turns) {
+                let at = spreadsheet::objects::bbox(&now.sheets[0], &o.anchor);
+                let Content::Image(p) = &o.content else { panic!("{:?}", o.content) };
+                // Turned over both ways is half a turn, and upside down is one with the other side.
+                let (h, v) = (over.contains("flipH"), over.contains("flipV"));
+                let turn = if v { (turn + 180.) % 360. } else { turn };
+                assert_eq!(p.flip, (h != v, false), "{over}");
+                assert!((p.turn - turn).abs() < 0.1 && at.iter().zip(was).all(|(a, b)| (a - b).abs() < 1.), "{over} {turn}: {} {at:?} {was:?}", p.turn);
+            }
+        }
+    }
+}

@@ -77,7 +77,7 @@ fn every_page_of_the_modern_ones() {
     let mut b = Bench::new();
     b.app.make(Action::New);
     b.paint();
-    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t-2\t6\nmar\t4\t3\n");
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t-2\t6\nmar\t-1\t3\n");
     b.paint();
     b.app.make(Action::Chart(0));
     b.paint();

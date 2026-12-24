@@ -486,3 +486,81 @@ fn turned() {
     view(&mut b).pick(vec![O(0), O(1)]);
     assert!(view(&mut b).turnable().is_none());
 }
+/// The frame and the handles of what is turned are turned with it: held by one, it grows along its
+/// own side, and what is in front stays. The same for a shape and for a picture.
+#[test]
+fn sized_when_turned() {
+    let png = crate::clip::encode_png(&image::RgbaImage::from_pixel(40, 20, image::Rgba([1, 2, 3, 255]))).unwrap();
+    let mut b = sheet();
+    b.app.edit(|e, v| {
+        let k = e.insert_image(&mut v.workbook, 0, (12, 2), png, "png", (120, 60))?;
+        e.place_items(&mut v.workbook, 0, &[(O(0), [100., 60., 120., 60.])])?;
+        e.turn_shape(&mut v.workbook, 0, k, 90.)?;
+        e.turn_shape(&mut v.workbook, 0, 0, 90.)
+    });
+    b.paint();
+    for k in [0, 3] {
+        let i = O(k);
+        click(&mut b, i, NO);
+        let was = view(&mut b).sheet().unwrap().item_box(i).unwrap();
+        let (cx, cy) = (was[0] + 60., was[1] + 30.);
+        // Its right side is below, and its lower one on the left.
+        let from = at(&mut b, cx, cy + 60.);
+        assert_eq!(view(&mut b).grip_at(from.0, from.1), Some((1, 0)));
+        let gone = at(&mut b, cx + 60., cy);
+        assert_eq!(view(&mut b).grip_at(gone.0, gone.1), None);
+        drag(&mut b, from, (from.0 + 5., from.1 + 30.), NO);
+        let now = view(&mut b).sheet().unwrap().item_box(i).unwrap().map(|x| x.round());
+        // Its top, which is its left side, stays.
+        assert_eq!(now, [cx - 75., cy + 15. - 30., 150., 60.].map(|x: f64| x.round()), "{k}");
+        // From the corner, and with the keys.
+        b.app.make(Action::Undo);
+        view(&mut b).pick(vec![i]);
+        b.paint();
+        let from = at(&mut b, cx - 30., cy + 60.);
+        assert_eq!(view(&mut b).grip_at(from.0, from.1), Some((1, 1)));
+        drag(&mut b, from, (from.0 - 10., from.1 + 20.), if k == 0 { NO } else { SHIFT });
+        let now = view(&mut b).sheet().unwrap().item_box(i).unwrap().map(|x| x.round());
+        assert_eq!(now, [cx - 5. - 70., cy + 10. - 35., 140., 70.].map(|x: f64| x.round()), "{k}");
+        b.app.make(Action::Undo);
+        view(&mut b).pick(vec![i]);
+        key(&mut b, Key::Right, SHIFT);
+        let now = view(&mut b).sheet().unwrap().item_box(i).unwrap().map(|x| x.round());
+        assert_eq!(now, [cx - 64., cy + 4. - 30., 128., 60.].map(|x: f64| x.round()), "{k}");
+        b.app.make(Action::Undo);
+    }
+    // A picture is turned with the same handle and the same box.
+    view(&mut b).pick(vec![O(3)]);
+    b.paint();
+    let c = middle(&mut b, O(3));
+    drag(&mut b, (c.0 + 50., c.1), (c.0, c.1 + 90.), NO);
+    assert_eq!(view(&mut b).turnable(), Some((3, 180.)));
+    key(&mut b, Key::F4, NO);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(7), "180");
+    b.app.dialog.as_mut().unwrap().set(7, "45");
+    b.key(Key::Enter, false);
+    assert_eq!(view(&mut b).turnable(), Some((3, 45.)));
+    // It is painted turned.
+    let v = view(&mut b).commands_of_object(3);
+    let Command::Figure(f) = &v[0] else { panic!("{v:?}") };
+    let Some(render::figure::Paint::Image { m, .. }) = &f.fill else { panic!() };
+    assert!((m[0] - m[1]).abs() < 0.01 && m[0] > 0., "{m:?}");
+}
+/// From right to left what is turned is seen as it is, with its handle over it.
+#[test]
+fn turned_from_right_to_left() {
+    let mut b = sheet();
+    b.app.edit(|e, v| e.turn_shape(&mut v.workbook, 0, 0, 30.));
+    std::sync::Arc::make_mut(&mut view(&mut b).workbook.sheets[0]).rtl = true;
+    view(&mut b).pick(vec![O(0)]);
+    b.paint();
+    let c = middle(&mut b, O(0));
+    let v = view(&mut b);
+    let mid = v.mirror_x(c.0);
+    let far = |a: f32| (mid + 40. * a.to_radians().sin(), c.1 - 40. * a.to_radians().cos());
+    let p = far(30.);
+    assert_eq!(v.grip_at(v.mirror_x(p.0), p.1), Some(TURNS));
+    let to = far(60.);
+    drag(&mut b, p, to, NO);
+    assert_eq!(view(&mut b).turnable(), Some((0, 60.)));
+}

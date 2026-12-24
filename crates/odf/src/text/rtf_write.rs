@@ -883,7 +883,7 @@ impl<'a> RtfWriter<'a> {
                     }
                 }
                 Ins::Tab { pc } => self.run(base, None, pc, "\\tab "),
-                Ins::Break(b) => match b {
+                Ins::Break(b, _) => match b {
                     Break::Line => self.run(base, None, &none, "\\line "),
                     Break::Page | Break::Column if self.depth == 0 => {
                         let word = if *b == Break::Page { "\\page " } else { "\\column " };

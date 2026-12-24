@@ -249,6 +249,55 @@ mod tests {
         assert_eq!((v.workbook.sheets.len(), v.workbook.sheets[0].objects.len()), (1, 0));
     }
 
+    /// Excel leaves in its charts of 2016 a hidden name, and nothing of what the cells have: pasted
+    /// elsewhere they have the same as those that keep a copy.
+    #[test]
+    fn those_of_excel_come_with_their_data() {
+        let d = testdir::TempDir::new("chart-names");
+        for kind in preset::COUNT..preset::COUNT + ::ooxml::chart::modern::COUNT {
+            let mut c = sheet_with_chart();
+            c.app.edit(|e, v| {
+                e.remove_object(&mut v.workbook, 0, 0)?;
+                e.insert_chart(&mut v.workbook, 0, ::spreadsheet::Range { f0: 0, c0: 0, f1: 2, c1: 1 }, kind)
+            });
+            let full = c.app.tabs[c.app.current].bytes().unwrap();
+            let mut q = ooxml::Package::from_bytes(full.clone()).unwrap();
+            let names: Vec<String> = q.names().map(String::from).collect();
+            let mut v: Vec<(String, Vec<u8>)> = names.into_iter().map(|n| { let b = q.part(&n).unwrap(); (n, b) }).collect();
+            assert!(testdir::charts::like_excel(&mut v) > 0);
+            v.into_iter().filter(|p| p.0.starts_with("xl/")).for_each(|(n, b)| q.set(&n, b));
+            let pasted = |name: &str, b: Vec<u8>| {
+                let p = d.join(name);
+                std::fs::write(&p, b).unwrap();
+                let mut c = Bench::new();
+                c.app.open(p);
+                c.wait();
+                c.app.sheet_view().unwrap().selected = Some(0);
+                let mut m = copy(&mut c, Action::Copy);
+                let shown = |g: &Chart| g.series().map(|s| (s.name.clone(), s.categories.clone(), s.values.clone())).collect::<Vec<_>>();
+                let mut w = Bench::new();
+                w.app.make(Action::NewDocument);
+                w.paint();
+                w.app.paste_from(&mut m);
+                let (g, book, _) = in_document(&mut w).expect("a chart in the document");
+                assert!(book.is_some());
+                let mut s = Bench::new();
+                s.app.new_presentation();
+                s.paint();
+                s.app.paste_from(&mut m);
+                let (h, _, _) = in_slide(&mut s).expect("a chart on the slide");
+                let mut o = Bench::new();
+                o.action(Action::New);
+                o.paint();
+                o.app.paste_from(&mut m);
+                [shown(&g), shown(&h), shown(&charts(&mut o)[0].1)]
+            };
+            let (with, without) = (pasted("with.xlsx", full), pasted("without.xlsx", q.write().unwrap()));
+            assert!(with[0].iter().any(|s| s.2.iter().flatten().any(|v| *v > 0.)), "{kind} {with:?}");
+            assert_eq!(with, without, "{kind}");
+        }
+    }
+
     #[test]
     fn a_chart_of_a_document_is_copied_too() {
         let mut c = sheet_with_chart();

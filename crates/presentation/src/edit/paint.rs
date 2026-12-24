@@ -71,7 +71,7 @@ impl Editor {
         let known = |t: &[(&'static str, &'static str)], v: Option<String>| t.iter().find(|x| Some(x.1) == v.as_deref()).map(|x| x.1);
         let end = |k: &str| known(&ARROWHEADS, ln.and_then(|l| l.child(k)).and_then(|e| e.attr("type"))).unwrap_or("none");
         // The dashes not offered are shown as the nearest one.
-        let dash = ln.and_then(|l| l.child("prstDash")).and_then(|e| e.attr("val"));
+        let dash = ln.and_then(ooxml::dash::of_elem);
         let dash = known(&DASHES, dash.clone()).unwrap_or(match dash.as_deref() {
             None => "solid",
             Some("dot") => "sysDot",
@@ -358,6 +358,23 @@ mod tests {
             assert!(!xml(&mut e).contains("useBgFill"), "{way}");
             assert!(e.undo(false) && xml(&mut e).contains("useBgFill"), "{way}");
         }
+    }
+    /// As LibreOffice writes them if the ends of the line are not flat: they were seen as a continuous line.
+    #[test]
+    fn dashes_with_lengths_of_their_own() {
+        let ln = r#"<a:ln w="36000" cap="rnd"><a:solidFill><a:srgbClr val="112233"/></a:solidFill><a:custDash><a:ds d="899000" sp="201000"/></a:custDash></a:ln>"#;
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_shape(0, 0, [10., 10., 100., 50.]).unwrap();
+        e.set_color(0, &[a], true, Some(0x112233)).unwrap();
+        let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        let (i, j) = (x.find("<a:ln").unwrap(), x.find("</a:ln>").unwrap() + 7);
+        q.set("ppt/slides/slide1.xml", format!("{}{ln}{}", &x[..i], &x[j..]).into_bytes());
+        let mut e = Editor::new(q.write().unwrap()).unwrap();
+        let (p, shapes) = e.draw(0, &mut render::Fonts::default()).unwrap();
+        let a = shapes[0].id;
+        assert_eq!(e.line_marks(0, a).unwrap().0, "lgDash");
+        assert!(format!("{:?}", p.commands).contains("dash: Pattern([8, 3])"), "{:?}", p.commands);
     }
     #[test]
     fn a_line_changes_only_in_what_is_asked() {

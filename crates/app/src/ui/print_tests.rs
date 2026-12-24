@@ -340,6 +340,7 @@ fn slides_with_comments_and_a_first_view() {
     let e = b.app.slides().unwrap().editor.as_mut().unwrap();
     e.new_slide(Some(0), 1).unwrap();
     e.add_comment(1, "Ana", "Falta la fuente", (50., 60.)).unwrap();
+    e.set_notes(1, "Saludar antes").unwrap();
     b.paint();
     b.app.make(Action::ExportPdf);
     go_to(&mut b, Row::Comments);
@@ -353,6 +354,10 @@ fn slides_with_comments_and_a_first_view() {
     b.app.imp.dialog.as_mut().unwrap().open_at = TextField::new("2");
     go_to(&mut b, Row::Zoom);
     key(&mut b, Key::Right, false, None);
+    for r in [Row::NoTools, Row::Speech] {
+        go_to(&mut b, r);
+        key(&mut b, Key::Char(' '), false, Some(" "));
+    }
     go_to(&mut b, Row::ShowIt);
     key(&mut b, Key::Char(' '), false, Some(" "));
     let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!("asks for the file") };
@@ -364,7 +369,7 @@ fn slides_with_comments_and_a_first_view() {
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     assert!(crate::outside::ASKED.load(Relaxed) > asked && b.app.imp.show_it == [u64::MAX]);
     let t = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
-    assert!(t.contains(&hex("Ana: Falta la fuente")) && t.contains("/V25<<") && t.contains("/Fit]"));
+    assert!(t.contains(&hex("Ana: Falta la fuente")) && t.contains(&hex("Saludar antes")) && t.contains("/HideToolbar true") && !t.contains("/HideMenubar") && t.contains("/V25<<") && t.contains("/Fit]"));
     // What the view was is remembered; the page and the watermark are of each document.
     b.app.make(Action::ExportPdf);
     let d2 = dialog(&b);
@@ -564,7 +569,7 @@ fn passwords_and_archive() {
 }
 #[test]
 fn what_is_remembered_survives_anything() {
-    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true, view: [3, 8, 4], full_screen: true, show_it: true, transitions: false };
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true, view: [3, 8, 4], full_screen: true, window: [true, true, false], speech: true, show_it: true, transitions: false };
     assert_eq!(Kept::read(&k.text()), k);
     for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
         assert_eq!(Kept::read(s), Kept::default(), "{s}");
@@ -622,6 +627,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             target: Target::Printer(e, prog.clone()),
             protected,
             redacted: None, sign: None, show_it: false,
+            speech: false,
         };
         super::super::paper::compose(job, "x.docx", &AtomicBool::new(false))
     };

@@ -417,10 +417,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             return Some(Line::default());
         }
         let col = ln.child("solidFill").and_then(|f| color(&c.theme, f, ph)).or_else(|| ln.path(&["gradFill", "gsLst", "gs"]).and_then(|g| color(&c.theme, g, ph)));
-        let dash = match ln.child("prstDash").and_then(|d| d.attr("val")) {
-            Some(n) => DASHES.iter().find(|d| d.1 == n).map_or(DashStyle::Solid, |d| d.0),
-            None => ln.child("custDash").map_or(DashStyle::Solid, custom_dash),
-        };
+        let dash = ooxml::dash::of(ln).map_or(DashStyle::Solid, dash_called);
         let size = |k: &str| {
             let one = |a: &str| match ln.child(k).and_then(|e| e.attr(a)) {
                 Some("sm") => -1,
@@ -1413,13 +1410,6 @@ fn is_hidden(cnv: Option<&Node>) -> bool {
 fn finish(ln: &Node) -> (Option<u8>, Option<u8>) {
     let cap = ln.attr("cap").and_then(|c| CAPS.iter().position(|x| x.0 == c));
     (cap.map(|c| c as u8), JOINS.iter().position(|j| ln.child(j).is_some()).map(|j| j as u8))
-}
-/// The nearest to a dash of its own (`a:custDash`): lengths are thousandths of a percent of the width.
-fn custom_dash(d: &Node) -> DashStyle {
-    let v: Vec<(f64, f64)> = d.all_items("ds").take(8).map(|s| ["d", "sp"].map(|k| s.num::<f64>(k).unwrap_or(0.) / 100_000.)).map(|[d, s]| (d, s)).collect();
-    let long = v.iter().map(|x| x.0).fold(0., f64::max);
-    let dots = v.iter().filter(|x| x.0 < long * 0.5).count() as u32;
-    v.first().map_or(DashStyle::Solid, |f| nearest_dash(dots, long, f.1))
 }
 
 fn bbox(x: &Node) -> Rect {

@@ -88,21 +88,27 @@ impl Editor {
     /// What shows a chart part, or any other, in the drawings: the drawing and the relationship, once
     /// for each place.
     pub(crate) fn users(&mut self, part: &str) -> R<Vec<(String, String)>> {
+        let mut v = vec![];
+        self.shown(&|p| p.eq_ignore_ascii_case(part), &mut |d, id, _| v.push((d.to_string(), id.to_string())))?;
+        Ok(v)
+    }
+    /// Each place of a drawing that shows one of the parts asked for: `of` gets the drawing, the
+    /// relationship and the part. Every drawing is read once, at most.
+    fn shown(&mut self, asked: &dyn Fn(&str) -> bool, of: &mut dyn FnMut(&str, &str, &str)) -> R<()> {
         let q = &mut self.package;
         let drawings: Vec<String> = q.names().filter(|n| n.starts_with("xl/drawings/") && n.ends_with(".xml")).map(String::from).collect();
-        let mut v = vec![];
         for d in drawings {
-            let ids: HashSet<String> = q.relationships(&d).into_iter().filter(|(_, r)| !r.external && r.target.eq_ignore_ascii_case(part)).map(|r| r.0).collect();
+            let ids: HashMap<String, String> = q.relationships(&d).into_iter().filter(|(_, r)| !r.external && asked(&r.target)).map(|(id, r)| (id, r.target)).collect();
             if ids.is_empty() {
                 continue;
             }
             Tree::read(&q.part(&d).map_err(err)?).map_err(err)?.root.walk(&mut |e| {
-                if let Some(id) = e.is("chart").then(|| e.attr("r:id").or_else(|| e.attr("id"))).flatten().filter(|i| ids.contains(&**i)) {
-                    v.push((d.clone(), id.to_string()));
+                if let Some((id, part)) = e.is("chart").then(|| e.attr("r:id").or_else(|| e.attr("id"))).flatten().and_then(|i| ids.get_key_value(&*i)) {
+                    of(&d, id, part);
                 }
             });
         }
-        Ok(v)
+        Ok(())
     }
     /// The part of a chart that only this object shows: a copy, if others show it too.
     pub(crate) fn own_chart(&mut self, l: &Workbook, i: usize, k: usize) -> R<String> {
@@ -139,15 +145,18 @@ impl Editor {
             return Ok(());
         }
         let parts: Vec<String> = self.package.names().filter(|n| n.starts_with("xl/charts/chart") && n.ends_with(".xml")).map(String::from).collect();
-        let mut used = HashSet::new();
+        // The names of each part that has some.
+        let mut named: HashMap<String, Vec<String>> = HashMap::new();
         for p in parts {
             let b = self.package.part(&p).map_err(err)?;
             let Ok(s) = std::str::from_utf8(&b) else { return Ok(()) };
             let own: Vec<String> = modern::names_in(s).filter(|n| modern::is_own_name(n)).map(str::to_lowercase).collect();
-            if !own.is_empty() && !self.users(&p)?.is_empty() {
-                used.extend(own);
+            if !own.is_empty() {
+                named.insert(p.to_ascii_lowercase(), own);
             }
         }
+        let mut used = HashSet::new();
+        self.shown(&|p| named.contains_key(&p.to_ascii_lowercase()), &mut |_, _, p| used.extend(named.get(&p.to_ascii_lowercase()).into_iter().flatten().cloned()))?;
         if l.names.iter().all(|n| !modern::is_own_name(&n.name) || used.contains(&n.name.to_lowercase())) {
             return Ok(());
         }
