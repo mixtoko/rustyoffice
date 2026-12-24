@@ -12,9 +12,11 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 22] = [LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 23] = [TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A `draw:rect`, a `draw:ellipse` or a path, instead of a custom shape.
 pub(super) const PLAIN: &str = "plain";
+/// The template of LibreOffice a table was made with, while it has no style of PowerPoint.
+pub(super) const TEMPLATE: &str = "template";
 /// How much a picture leans to the right for each unit down, around its middle.
 pub(super) const LEANS: &str = "leans";
 /// What a dimension line says and is not drawn (`measured`).
@@ -62,6 +64,15 @@ pub fn shape_ext(extras: &[(String, String)]) -> String {
 /// `p:extLst` with some attributes, each after a space.
 pub fn ext(attrs: &str) -> String {
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:odf xmlns:ro=\"{URI}\"{attrs}/></p:ext></p:extLst>")
+}
+/// `a:extLst` of a cell with its exact hatch.
+pub fn cell_ext(hatch: &str) -> String {
+    ext(&format!(" hatch=\"{}\"", xml_escape(hatch))).replace("p:ext", "a:ext")
+}
+/// That hatch, from `a:tcPr`.
+pub fn cell_hatch(pr: &Node) -> Option<String> {
+    let e = pr.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some(URI))?.child("odf")?;
+    Some(e.attr("hatch")?.chars().take(1000).collect())
 }
 
 /// The carried attributes of a shape, from its non-visual properties (`p:nvSpPr`...).

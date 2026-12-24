@@ -473,18 +473,23 @@ impl DocReader<'_> {
                     match field_kind(&i) {
                         FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
                         // Struck out whole, as the ones with marks.
-                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => {}
+                        _ if x.child("del").is_some() && x.all_items("r").next().is_none() => self.has_changes = true,
                         t => {
                             let mut c = base.clone();
                             if let Some(r) = x.find("rPr") {
                                 self.e.apply_char(&mut c, r);
                             }
+                            // What is inserted may also be only its result.
+                            let new = x.children.iter().find(|m| matches!(&*m.name, "ins" | "moveTo"));
+                            c.change = self.revision.clone().or_else(|| new.map(|m| Arc::new(revision(m, RevisionKind::Inserted))));
+                            self.has_changes |= new.is_some();
+                            let said = new.filter(|_| x.all_items("r").next().is_none()).unwrap_or(x);
                             let k = match t {
                                 FieldKind::Page => RunContent::PageNum,
-                                FieldKind::Live => live_field(&i, x.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
+                                FieldKind::Live => live_field(&i, said.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
                                 _ => RunContent::PageCount,
                             };
-                            let id = x.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
+                            let id = said.all_items("r").flat_map(|r| &r.children).find(|t| t.is("t")).map_or(0, |t| t.id);
                             self.put(v, &c.into(), k, id, false);
                         }
                     }

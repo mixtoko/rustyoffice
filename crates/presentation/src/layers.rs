@@ -5,7 +5,11 @@ use ooxml::xml::Node;
 
 /// The `ro:odf` element a shape carries in `p:nvPr`, if any.
 pub(crate) fn odf_ext(shape: &Node) -> Option<&Node> {
-    shape.children.first()?.child("nvPr")?.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")
+    own_ext(shape.children.first()?.child("nvPr")?)
+}
+/// The one in the `extLst` of an element.
+pub(crate) fn own_ext(n: &Node) -> Option<&Node> {
+    n.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")
 }
 pub(crate) fn layer_of(shape: &Node) -> Option<&str> {
     odf_ext(shape)?.attr("layer")

@@ -198,12 +198,13 @@ fn shapes_under_it() {
     let fade = |c| Some(Paint::Linear { a: (110., 0.), b: (190., 0.), stops: vec![(0., c, 1.), (1., 0, 0.3)] });
     let round = |c| Some(Paint::Radial { center: (150., 115.), radio: 14., stops: vec![(0., c, 1.), (1., 0, 1.)] });
     let frame = |c, m| Some(Paint::Rectangular { m, focus: [0.4, 0.4, 0.6, 0.6], stops: vec![(0., c, 1.), (1., 0, 1.)] });
+    let oval = |c| Some(Paint::Oval { m: [30., 5., -4., 12., 150., 115.], stops: vec![(0., c, 1.), (1., 0, 1.)] });
     let small = || vec![(110., 105.), (190., 110.), (150., 125.)];
     let around = Command::Rect { x: 50., y: 80., w: 300., h: 90., color: 0xDDEEFF };
     let secrets: Vec<(&str, Vec<Command>)> = vec![
         ("strokes", vec![shape(small(), None, line(0xFF0000))]),
         ("fills", vec![shape(small(), solid(0xFF0000), None), Command::Polygon { points: small(), color: 7 }]),
-        ("gradients", vec![shape(small(), fade(0x123456), line(5)), shape(small(), round(0x654321), None), shape(small(), frame(0x415263, [80., 0., 0., 20., 110., 105.]), None)]),
+        ("gradients", vec![shape(small(), fade(0x123456), line(5)), shape(small(), round(0x654321), None), shape(small(), oval(0x314253), None), shape(small(), frame(0x415263, [80., 0., 0., 20., 110., 105.]), None)]),
         ("boxes and lines", vec![Command::Rect { x: 120., y: 105., w: 30., h: 20., color: 9 }, Command::Overlay { x: 120., y: 105., w: 30., h: 20., color: 9, alpha: 0.4 }, Command::Line { x0: 110., y0: 110., x1: 180., y1: 125., thickness: 1., color: 8, dash: Dash::Points }]),
         ("a clip", vec![Command::Clip { x: 110., y: 105., w: 50., h: 20. }, Command::Rect { x: 0., y: 105., w: 130., h: 5., color: 3 }, Command::EndClip]),
         // A pattern: many small ones.
@@ -880,4 +881,21 @@ fn what_dresses_too_many_words_goes_anyway() {
     v.extend([page, table]);
     super::dress::take_off(&mut v, &[[-FAR, -FAR, FAR, FAR]], [0., 0., 400., 300.], &mut Ink::default());
     assert!(matches!(v[n..], [.., Command::Rect { h, .. }] if h == 300.) && !v.iter().any(|c| matches!(c, Command::Polygon { .. })));
+}
+
+/// What is left of a gradient of ellipses goes from the line in its middle to its edge, as before.
+#[test]
+fn the_rest_of_an_ellipse_keeps_its_colours() {
+    let fill = Paint::Oval { m: [60., 0., 0., 30., 150., 115.], stops: vec![(0., 0xFF0000, 1.), (1., 0xFF, 1.)] };
+    let c = vec![(90., 85.), (210., 85.), (210., 145.), (90., 145.)];
+    let (page, ..) = done(vec![Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill: Some(fill), stroke: None }))], &[[90., 85., 130., 145.]], false);
+    let (data, m) = page.commands.iter().find_map(|c| match c {
+        Command::Figure(g) => if let Some(Paint::Image { data, m, .. }) = &g.fill { Some((data.clone(), *m)) } else { None },
+        _ => None,
+    }).unwrap();
+    let i = render::image_read::decode(&data).unwrap().into_rgba8();
+    let at = |x: f32, y: f32| i.get_pixel(((x - m[4]) / m[0] * i.width() as f32) as u32, ((y - m[5]) / m[3] * i.height() as f32) as u32).0;
+    // The line gets to 180.
+    let (line, half, edge) = (at(170., 115.), at(150., 100.), at(208., 87.));
+    assert!(line[0] > 240 && line[2] < 15 && (half[0] as i32 - 127).abs() < 12 && edge[0] == 0 && edge[2] == 255, "{line:?} {half:?} {edge:?}");
 }

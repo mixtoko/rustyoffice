@@ -4,9 +4,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### Faster
-- **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
-
 ### Fixed
 - **An ODT, ODP, ODG, DOCX or PPTX that is damaged and missing something says so, and is not written over**, as an ODS and an XLSX. If its contents
   closed before their end, it was opened as if that was all, and saving it lost the rest.
@@ -17,132 +14,159 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   document, and left the Table menu with nothing to do.
 - RustyWriter: a picture just inserted is left chosen, so that it can be given its size or its format at once; typing goes on after it.
 - In a dialog, the letters typed on a list choose the option that they spell in all of them, and those typed on the list before no longer count.
-- **RustyImpress: animating a slide that already had a transition wrote both in the wrong order in the PPTX**, which the format does not allow and
-  PowerPoint may refuse. Since 0.3.0, with any transition chosen from the menu and an animation added after it. A presentation saved so says it on
-  opening, and saving it again mends it.
-- RustyCalc: a table added to an XLSX sheet that has form controls of Excel is written after the controls, as the format asks.
-- **RustyCalc: a workbook with nested groups of rows could be saved as an ODS that did not open, or opened with everything under them missing.**
-  Since 0.5.0, when two groups started in rows one after the other that were equal, such as empty ones. Now they are written well, and those
-  files, which have all their data inside, are read whole: saving them again mends them.
-- **RustyCalc: an ODS that is damaged and missing something says so, and is not written over**, as with an XLSX. If its contents ended too soon, it was
-  opened as if that was all.
-- **RustyCalc: `SUBTOTAL` gave wrong results with hidden rows.** Its functions 1 to 11 counted the rows hidden by the filter of a table or by an
-  advanced filter, and did not count those hidden by hand, or in a folded group, where there were filter buttons but nothing filtered. And 101 to 111,
-  as `AGGREGATE`, kept their old result after hiding or showing rows by hand. To correct a workbook, open it, recalculate everything (Ctrl+Shift+F9)
-  and save it; if an advanced filter hid the rows, apply it again before.
-- RustyCalc: the rows that an advanced filter hides are still filtered rows after saving, in XLSX and in ODS, and in LibreOffice for ODS.
-- **RustyCalc: `SUMIF` and `AVERAGEIF` with fewer cells to add than to compare were not computed again** when what changed was one of the cells
-  that they add beyond those they are told.
-- **RustyCalc: paste special with an operation put a copied formula in place of what there was**, instead of operating with it; with an array formula, the
-  workbook could not be saved afterwards.
-- **RustyCalc: a pivot table was lost in ODS after changing a title of its source**, and one that no longer fits its source says that it is saved as
-  plain data.
-- **RustyCalc: equal rows or cells of an ODS with the same link kept only the first one**, and the comments of cells under a merged one were lost.
-- RustyCalc: a cell that is emptied no longer keeps its link.
-- RustyCalc: cells cannot be moved over the titles of a table, that would no longer say the names of its columns; and a new column between others
-  does not take the name of one of them.
-- RustyCalc: cells without a format in rows or columns that have one stay so in ODS, a sum of days that falls short of a whole one by the last bits is
-  not the day before, and an error inside an array is not one more formula.
-- RustyCalc: rows grow for what is sorted, filled, moved or pasted from another sheet, as when typing it.
-- RustyDraw and RustyImpress: a picture slanted in LibreOffice is drawn slanted, and is still so when saving.
-- RustyDraw and RustyImpress: a "Line Connector" of LibreOffice is drawn with the bit it has at each end, and the arrowhead of a curve points the way the curve goes.
-- RustyDraw: a dimension line that LibreOffice puts below what it measures is drawn there, and what else it says is kept when saving.
-- RustyDraw and RustyImpress: a picture that fills a shape with its rows or columns out of step, as LibreOffice can, is drawn so.
-- **RustyWriter: saving a DOCX as ODT keeps the numbers of a list that goes on after another one of its kind began at its own number**, and the
-  levels that a list changes of its definition.
-- RustyWriter: an ODT with lists that go on after another one of their style shows the numbers LibreOffice gives them.
-- RustyWriter: the count of pages of a DOCX in Roman numerals or letters stays so when saving as ODT or RTF.
-- RustyDraw and RustyImpress: text that LibreOffice stretches to its frame is drawn stretched, instead of small.
-- RustyDraw and RustyImpress: marking a text everywhere to redact it also finds it in fontwork, where it used to be left unmarked without saying so. What a covered fontwork says does not stay in the title of the PDF or in the name offered for it either.
-- RustyDraw and RustyImpress: arrowheads made with LibreOffice are as big as there, and keep their size when saving; a line stops inside its arrowhead.
-- RustyDraw and RustyImpress: the line of a LibreOffice caption bends and leaves the box where it does there, and it is still a caption when saving.
-- RustyWriter: a DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.
-- RustyWriter: a note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number.
-- RustyWriter: lists numbered `001`, `0001` or `00001` are seen so and can be made.
-- RustyWriter: the borders of a thick and a thin line of a DOCX take what they do in Word.
-- **Charts: stacked lines with a value below zero pile up as in Excel and LibreOffice**, where that line fell to the axis. Marks that nobody chose
-  are different in each series, and the 3D lines and stock charts of an XLSX made with LibreOffice have their colours and no lines too many.
-- **RustyWriter: the tracked changes go to RTF and come back.** Saved as RTF, the inserted or deleted ends of paragraphs, rows, notes and fields were
-  not marked: joining two paragraphs, for example, could not be rejected any more. The text that one inserted and another deleted keeps both.
-- **RustyWriter: an ODT keeps more of the tracked changes**: fields, empty rows and tables that were inserted, and the text that one inserted
-  and another deleted, that came back when rejecting everything, or was lost on opening one of LibreOffice. The deleted capital of a drop cap is
-  no longer there again as any other text.
-- RustyWriter: a deleted field of a document of Word keeps what it was, and rejecting it brings the field back.
-- RustyWriter: saving in ODT or RTF says which tracked changes these formats have no place for.
-- RustyWriter: cells are not merged across a column with its insertion or deletion to be decided: LibreOffice would take away the whole of it.
-- RustyWriter: accepting that some text goes takes its comments and bookmarks along, as deleting it does. They stayed there on nothing.
-- **A broken ODT, ODP or ODG with an endless number in a style** took minutes to open: it was read again for each paragraph or shape.
-- **RustyCalc: formulas that use a name gave a wrong result after deleting some cells with those below moving up**, when they were the last ones
-  of what is named: they counted the cells that had taken their place. The result was right again when something else in the name changed, or
-  when recalculating everything.
-- RustyWriter: an index in columns made with LibreOffice is seen in them.
-- RustyWriter: a table of contents lists the `TC` entries it asks for, and only the headings it asks for.
-- **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its box may get. While the text and the shape are as they were, it is saved as it came.
-- **RustyCalc: `OFFSET`, `INDIRECT` and names made with them read a circular cell without a result as a text with its formula.** They have no
-  result either, as with any other reference; and, after renaming a sheet, such a workbook could not be saved.
-- **RustyCalc: the errors of newer versions of Excel (`#PYTHON!`, `#BUSY!`, `#CONNECT!`...) keep their name** when they are typed over, saved
-  or taken to ODS, where they became a broken formula.
-- **RustyWriter: with the changes tracked, columns inserted or deleted are recorded, and so are the looks of tables and cells**: shading,
-  borders, margins, turned text, widths, heights and styles. They left no trace. Each can be accepted or rejected, also those in files of Word.
-  Of a column with a merged cell across, only its text is.
-- RustyWriter: with the changes tracked, merging or splitting cells and tables, which is not recorded, says so the first time.
-- RustyWriter: a tracked change of only the format of a paragraph, with no other change in the document, was not in the list of changes nor found
-  going to the next one.
-- RustyWriter: accepting or rejecting the changes of a document with thousands of paragraphs deleted, or inserted, in a row takes a moment instead
-  of many seconds.
-- RustyWriter: the indexes of an ODT keep their name, their protection and what their entries are made of when saving, and an index of tables is still one.
-- RustyWriter: the letters that head each part of an alphabetical index go to LibreOffice and come from it.
-- RustyWriter: an ODT keeps its indexes of the user, of objects and of tables without a caption, and the entries marked for them or for the table of contents,
-  that go to a DOCX as `TC` fields.
-- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow letters are drawn hollow, in PPTX too.
-- **ODG and ODP: what is typed in LibreOffice in a shape saved here without text goes in its middle**, and not in a corner.
-- **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.
-- **PDF without what is redacted: the lines under, over and through a word that goes, and its highlight, go with it.** With a tall font, a long word or raised letters, a piece of them could be left out of the mark, and say how wide the word was.
-- RustyWriter: an ODT whose first page is of a style that leads to another keeps both when saving, each with its margins.
-- **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
-  LibreOffice.** The same with one in a paragraph moved or sorted.
-- **RustyWriter: a text whose format had been changed and that was then deleted, with the changes tracked, stayed there when the deletion was accepted
-  in LibreOffice.** The same when replacing with a format, or changing the format of what was already struck out.
-- RustyWriter: a link inserted right after text that is marked as inserted, with tracking off, is no longer saved inside it, where LibreOffice loses
-  it when accepting.
-- RustyWriter: accepting or rejecting in LibreOffice a paragraph moved to the end of a cell, or text made into a table, no longer leaves an empty
-  paragraph.
-- RustyWriter: the colour behind the header or the footer of an ODT is still that when saving, and not a rectangle.
-- **RustyCalc: the icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel;
-  they can also be chosen for a new rule.
-- RustyCalc: the headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.
-- RustyWriter: the sections of an ODT keep their background, their margins, the numbering of their own notes, the filling of their columns and
-  the condition that hides them.
-- **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** It was lost on saving.
-- **ODG and ODP: the pictures that fill a turned shape stay upright, as in LibreOffice**, and those whose size is a part of the shape have it. Rows and columns out of step are kept on saving, but not drawn yet.
-- **ODG and ODP: the line of a picture goes around it** instead of covering its edges.
-- **Pictures in greys or in black and white are as light as in LibreOffice.**
-- **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** It was lost on saving. If only some of its letters have it, it is not drawn.
-- **ODG and ODP: LibreOffice kerns the letters of what is saved here**, as it does in its own files: the text took a slightly different width.
-- **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out, until
-  somebody accepts it, as in Word and LibreOffice.
-- **RustyWriter: more of what is done with the changes tracked is recorded**, and can be rejected: tables and rows inserted, cells pasted over
-  others, paragraphs moved or sorted, rows sorted, text made into a table and a table into text, links put, changed or removed, captions, character
-  styles and the space between paragraphs.
-- RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
-  break the cells merged down from it.
-- RustyWriter: rejecting or accepting a caption numbers the others again.
-- **RustyWriter: a list whose first item is of the second level, or that skips one, had other numbers after saving it as ODT**: 2 and 3
-  instead of 1 and 2.
-- **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its
-  outline.
+- RustyCalc: cells that read a dynamic array are computed again when adding subtotals leaves it without room.
+- RustyCalc: conditional formats, validations and the conditions of an advanced filter do not take the text of a circular formula, which has no
+  result, for something to compare with.
+- **RustyDraw and RustyImpress: a word wider than its cell or its box is broken** however short it is, instead of going over what is beside it.
+- **RustyDraw and RustyImpress: the lines of text of an ODP or an ODG are as high as in LibreOffice**, where with some fonts they took a little more.
+- RustyDraw and RustyImpress: a table made with LibreOffice keeps its design, its shadow, its layer, and the double and dash-dot lines and the
+  hatches of its cells, and they are drawn so.
+- RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
+- **RustyWriter: tracked changes that lost text or put it elsewhere.** A column break inside what had just been typed was not inserted, copying or
+  moving paragraphs joined with tracking took only a part of them, and sorting looked at the deleted text. What is typed in a row or column that
+  one deleted before stays when accepting.
+- **RustyWriter: accepting that somebody inserted a paragraph, a row or a column also accepted what another person had deleted in it**, without
+  having it in the list. They are now two changes, and rejecting that an inserted row was deleted leaves it inserted.
+- RustyWriter: a deleted line break, page break, note, date or page number is in the list of tracked changes and can be accepted or rejected alone;
+  rejecting one by one the changes of a pasted table joins again the paragraph it was in; and accepting some of a list does not stop at a table
+  that goes with its last row.
+- **RustyWriter: deleting from after a text box to a table that follows it emptied the text box**, and from one cell to another with a text box in
+  one of them nothing was deleted.
+- RustyWriter: a drop cap in a paragraph that has a text box where its first letter is could close the program.
+- RustyWriter: saving as RTF a document that begins with a line break inserted or deleted with tracking says that other programs may not read it.
 
 ### Added
 - **RustyDraw: the rulers of a drawing with a scale measure what is drawn**, in the unit of the scale, instead of the paper.
 - PDF forms: a field without a name takes the one of what is written beside it («Name», «Email»...) instead of «Campo», «Campo_2», which is what whoever
   fills it in reads.
 - RustyWriter: a table can be inserted without borders (Table > Insert Custom Table), to put things side by side.
-- **RustyCalc: tracked changes** (Edit > Track changes, Ctrl+Shift+C). What is typed, cleared or pasted, the rows, columns and sheets inserted
-  or deleted and the cells moved are recorded with their author and date. They are seen with a frame of the colour of their author and, under
-  the mouse, who, when and what there was before; and in a side panel, filtered by author, kind and date, where one, several or all are
-  accepted or rejected, and each one can have a comment. Rejecting a deletion brings back the cells with their formats, sizes and formulas.
+- RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
+
+### Faster
+- **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.
+
+## [0.8.0-alpha] - 2026-12-24
+
+### Fixed first
+- **RustyCalc: a workbook with groups of rows inside other groups could be saved as an ODS that did not open, or opened without what was below
+  them.** It happened since 0.5.0, when two groups began in two rows in a row that were the same, such as empty ones. Those files have all their
+  data inside: this version reads them whole, and saving them again mends them.
+- **RustyCalc: `SUBTOTAL` gave wrong results with hidden rows.** Its functions 1 to 11 counted those hidden by the filter of a table or by an
+  advanced filter, and did not count those hidden by hand, or in a folded group, where there were filter buttons but nothing filtered. And 101 to
+  111, as `AGGREGATE`, kept their old result after hiding or showing rows by hand. To correct a workbook, open it, recalculate everything
+  (Ctrl+Shift+F9) and save it; if an advanced filter hid the rows, apply it again before.
+- **RustyImpress: giving a slide a transition and then its first animation saved a PPTX with those two in the wrong order.** Its format does not
+  allow it, and PowerPoint may say that the file is damaged. Opening it here and saving it again puts it right.
+- **PDF without what is redacted: the lines under, over and through a word that goes, and its highlight, go with it.** With a tall font, a long
+  word or raised letters, a piece of them could be left out of the mark, and say how wide the word was.
+- **RustyCalc: formulas that use a name gave a wrong result after deleting some cells with those below moving up**, when they were the last ones
+  of what is named: they counted the cells that had taken their place. The result was right again when something else in the name changed, or
+  when recalculating everything.
+- **RustyWriter: with the changes tracked, deleting a table or a row left no trace**, and it could not be rejected. Now it stays, struck out,
+  until somebody accepts it, as in Word and LibreOffice.
+
+### Tracked changes in RustyCalc
+- **What is typed, cleared or pasted, the rows, columns and sheets inserted or deleted and the cells moved are recorded** with their author and
+  date (Edit > Track changes, Ctrl+Shift+C). They are seen with a frame of the colour of their author and, under the mouse, who, when and what
+  there was before.
+- **A side panel lists them**, filtered by author, kind and date, to accept or reject one, several or all, and each one can have a comment.
+  Rejecting a deletion brings back the cells with their formats, sizes and formulas.
 - **ODS: the tracked changes of LibreOffice are read and written**, so they go from one program to the other. In XLSX only RustyCalc sees
   them, and saving says so: other programs open the cells as they are now.
+
+### Tracked changes in RustyWriter
+- **Columns inserted or deleted are recorded, and so are the looks of tables and cells**: shading, borders, margins, turned text, widths,
+  heights and styles. Each can be accepted or rejected, also those in files of Word. Of a column with a merged cell across, only its text is.
+- **So are** tables and rows inserted, cells pasted over others, paragraphs moved or sorted, rows sorted, text made into a table and a table into
+  text, links put, changed or removed, captions, character styles and the space between paragraphs. Merging or splitting cells and tables is
+  not, and says so the first time.
+- **A field deleted, such as the author or the title, or a text whose format had been changed, stayed there when the deletion was accepted in
+  LibreOffice.** The same with one in a paragraph moved or sorted, and when replacing with a format.
+- Accepting or rejecting the changes of a document with thousands of paragraphs deleted, or inserted, in a row takes a moment instead of many
+  seconds.
+- A change of only the format of a paragraph, with no other change in the document, is in the list and is found going to the next one.
+- A row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not break the
+  cells merged down from it.
+- A link inserted right after text that is marked as inserted, with tracking off, is no longer saved inside it, where LibreOffice loses it when
+  accepting. Accepting or rejecting there a paragraph moved to the end of a cell, or text made into a table, no longer leaves an empty one.
+- Rejecting or accepting a caption numbers the others again.
+- **The tracked changes go to RTF and come back.** Saved as RTF, the inserted or deleted ends of paragraphs, rows, notes and fields were not marked:
+  joining two paragraphs, for example, could not be rejected any more. The text that one inserted and another deleted keeps both.
+- **An ODT keeps more of them**: fields, empty rows and tables that were inserted, and the text that one inserted and another deleted, that came
+  back when rejecting everything, or was lost on opening one of LibreOffice. The deleted capital of a drop cap is no longer there again as any
+  other text.
+- A deleted field of a document of Word keeps what it was, and rejecting it brings the field back.
+- Accepting that some text goes takes its comments and bookmarks along, as deleting it does. They stayed there on nothing.
+- Saving in ODT or RTF says which tracked changes these formats have no place for, and cells are not merged across a column with its insertion or
+  deletion to be decided.
+
+### RustyWriter
+- **The indexes of an ODT keep their name, their protection and what their entries are made of**, and those of the user, of objects and of tables
+  without a caption stay as they are, with the entries marked for them, which go to a DOCX as `TC` fields.
+- A table of contents lists the `TC` entries it asks for, and only the headings it asks for. The letters that head each part of an alphabetical
+  index go to LibreOffice and come from it, and an index in columns is seen in them.
+- The sections of an ODT keep their background, their margins, the numbering of their own notes, the filling of their columns and the condition
+  that hides them.
+- A DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.
+- A note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number, and lists numbered `001`,
+  `0001` or `00001` are seen so and can be made.
+- **Lists keep their numbers between DOCX and ODT**: one that goes on after another of its kind that began at its own number, the levels that one
+  changes of its definition, one whose first item is of the second level, and those of an ODT that go on after another one of their style.
+- The count of pages of a DOCX in Roman numerals or letters stays so when saving as ODT or RTF.
+- The borders of a thick and a thin line of a DOCX take what they do in Word.
+- An ODT whose first page is of a style that leads to another keeps both, each with its margins, and the colour behind a header or a footer is
+  still that and not a rectangle.
+
+### RustyCalc
+- **`SUMIF` and `AVERAGEIF` with fewer cells to add than to compare were not computed again** when what changed was one of the cells that they add
+  beyond those they are told.
+- **Paste special with an operation put a copied formula in place of what there was**, instead of operating with it; with an array formula, the
+  workbook could not be saved afterwards.
+- **An ODS that is damaged and missing something says so, and is not written over**, as with an XLSX.
+- **A pivot table was lost in ODS after changing a title of its source.** One that no longer fits its source says that it is saved as plain data.
+- **Equal rows or cells of an ODS with the same link kept only the first one**, and the comments of cells under a merged one were lost. A cell that
+  is emptied no longer keeps its link.
+- The rows that an advanced filter hides are still filtered after saving, in XLSX and in ODS, and in LibreOffice for ODS.
+- Cells cannot be moved over the titles of a table, that would no longer say the names of its columns, and a new column between others does not
+  take the name of one of them.
+- Rows grow for what is sorted, filled, moved or pasted from another sheet, as when typing it.
+- A table added to an XLSX sheet that has form controls of Excel is written after the controls, as the format asks.
+- In ODS, cells without a format in rows or columns that have one stay so, a sum of days that falls short of a whole one by the last bits is not
+  the day before, and an error inside an array is not one more formula.
+- **Opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
+- **The icons of stars, triangles and boxes of the conditional formats are seen**, and so are those chosen one by one in Excel; they can also be
+  chosen for a new rule.
+- **`OFFSET`, `INDIRECT` and names made with them read a circular cell without a result as a text with its formula.** They have no result either,
+  as with any other reference; and, after renaming a sheet, such a workbook could not be saved.
+- **The errors of newer versions of Excel (`#PYTHON!`, `#BUSY!`, `#CONNECT!`...) keep their name** when they are typed over, saved or taken to
+  ODS, where they became a broken formula.
+- The headers and footers of a page printed smaller or larger take its scale, unless the file says otherwise.
+
+### RustyImpress and RustyDraw
+- **Marking a text everywhere to redact it also finds it in fontwork**, where it was left unmarked and nothing said so; and what a covered
+  fontwork says does not stay in the title of the PDF or in the name offered for it.
+- **A picture slanted in LibreOffice is drawn slanted**, and is still so when saving; one that fills a shape with its rows or columns out of step
+  is drawn so too. A "Line Connector" has the bit it has there at each end, and a dimension line that goes below what it measures goes there.
+- **The arrowheads of a drawing of LibreOffice are as big as there**, and keep their size when saving; a line stops inside its arrowhead. The line
+  of a caption bends and leaves its box where it does there, and it is still a caption when saving.
+- Text that LibreOffice stretches to its frame is drawn stretched, instead of small.
+- **ODG and ODP: letters that are wider or narrower, in relief, with a line over them or raised without being smaller are seen so.** That, their
+  emphasis marks, kerning, other weights, how they are struck through and their change of case are kept on saving: they were lost. Hollow
+  letters are drawn hollow, in PPTX too.
+- **ODG and ODP: where LibreOffice puts the text of a shape is kept**: held by a side, stretched to the shape, moving across it, and how small its
+  box may get. What is typed there in a shape saved here without text goes in its middle, and not in a corner.
+- **ODG and ODP: pictures with more or less red, green or blue, or another gamma, are seen so and keep it.** The line of a picture goes around it
+  instead of covering its edges, and those that fill a turned shape stay upright.
+- **ODG, ODP and PPTX: text with a glow is seen with it and keeps it.** If only some of its letters have it, it is not drawn.
+- **ODG and ODP: hatches look as in LibreOffice**: thin lines, in the same place, that do not turn with the shape and stay below its outline.
+- **ODP: polygons, polylines and curves stay as such**, so LibreOffice still lets their points be moved. They became custom shapes.
+- ODG and ODP: LibreOffice kerns the letters of what is saved here, as it does in its own files: the text took a slightly different width.
+
+### Everywhere
+- **Charts: stacked lines with a value below zero pile up as in Excel and LibreOffice**, where that line fell to the axis. Marks that nobody chose
+  are different in each series, and the 3D lines and stock charts of an XLSX made with LibreOffice have their colours and no lines too many.
+- Pictures in greys or in black and white are as light as in LibreOffice.
+- A broken ODT, ODP or ODG with an endless number in a style took minutes to open: it was read again for each paragraph or shape.
 
 ## [0.7.0-alpha] - 2026-12-24
 
@@ -1520,6 +1544,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.8.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.8.0-alpha
 [0.7.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.7.0-alpha
 [0.6.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.3-alpha
 [0.6.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.6.2-alpha

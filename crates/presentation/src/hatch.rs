@@ -23,9 +23,13 @@ const HAIR: f32 = 0.25;
 
 /// The hatch of a `pattFill` preset, exact if the shape carries it (`urn:rustyoffice:odf`).
 pub(crate) fn of_pattern(prst: &str, color: Color, shape: &Node) -> Option<Hatch> {
+    exactly(prst, color, crate::layers::odf_ext(shape))
+}
+/// The same, with what the shape or the cell carries.
+pub(crate) fn exactly(prst: &str, color: Color, carried: Option<&Node>) -> Option<Hatch> {
     let (mut angle, mut distance, mut lines) = preset(prst)?;
     let mut still = false;
-    let exact = crate::layers::odf_ext(shape).and_then(|o| o.attr("hatch"));
+    let exact = carried.and_then(|o| o.attr("hatch"));
     if let Some(v) = exact {
         let mut it = v.split_whitespace();
         if let (Some(a), Some(d), Some(l)) = (it.next().and_then(|x| x.parse::<f32>().ok()), it.next().and_then(|x| x.parse::<f32>().ok()), it.next().and_then(|x| x.parse::<u8>().ok())) {

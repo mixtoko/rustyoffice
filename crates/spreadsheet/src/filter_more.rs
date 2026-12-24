@@ -154,7 +154,12 @@ impl Workbook {
                         let cell = h.cell(f, *c);
                         k.matches(&self.visible(h, f, *c), cell.and_then(|x| self.number(x)))
                     }
-                    Test::Formula(e) => Ctx::new(self, k, (f, 0), (data.f0 + 1, 0)).eval(e).as_bool(),
+                    Test::Formula(e) => {
+                        let lacking = std::cell::Cell::new(false);
+                        let mut x = Ctx::new(self, k, (f, 0), (data.f0 + 1, 0));
+                        x.lacking = Some(&lacking);
+                        x.known(e).as_bool()
+                    }
                 })
             })
         };
@@ -389,5 +394,19 @@ mod tests {
         assert_eq!(shown(&l), [2, 3]);
         write(&mut e, &mut l, &[("G1", "nada"), ("G2", "3")]);
         assert!(e.advanced_filter(&mut l, 0, DATA, Some((0, Range::read("G1:G2").unwrap())), Destination::InPlace, false).is_err());
+    }
+
+    /// A condition that reads a circular formula, which shows itself, lets nothing through.
+    #[test]
+    fn a_condition_without_a_result() {
+        let (mut l, mut e) = crate::pivot::tests::workbook(&["Zona;Ventas;;", "Sur;1;;", "Norte;2;;"]);
+        e.write(&mut l, 0, vec![(0, 5, "=F1+1".into()), (1, 5, "0".into()), (4, 3, "otra".into())]).unwrap();
+        assert!(l.sheets[0].no_value.contains(&(0, 5)));
+        let data = Range::read("A1:B3").unwrap();
+        for (t, n) in [("=B2>$F$2", 2), ("=$F$1<>B2", 0)] {
+            e.write(&mut l, 0, vec![(5, 3, t.into())]).unwrap();
+            let v = l.advanced_rows(0, data, (0, Range::read("D5:D6").unwrap())).unwrap();
+            assert_eq!(v.len(), n, "{t}");
+        }
     }
 }

@@ -73,6 +73,7 @@ struct Changed<'a> {
 #[derive(Default)]
 struct Inside<'a> {
     whole: Option<(Blank, bool, Vec<&'a Elem>)>,
+    who: [u64; 2],
     columns: HashMap<u32, (u32, Vec<&'a Elem>)>,
     table: Option<(u32, &'a Elem)>,
 }
@@ -94,11 +95,13 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
         }
         "tr" if now.whole.is_none() && table_changes::is_changed_row(e) => {
             now.whole = Some((Blank::Row(e.id), true, vec![e]));
+            now.who = table_changes::authors(e);
             own = true;
         }
         "tc" if now.whole.is_none() => {
             if let Some((first, its)) = now.columns.get(&e.id) {
                 now.whole = Some((Blank::Column(*first), e.id == *first, its.clone()));
+                now.who = table_changes::authors(e);
                 own = true;
             }
         }
@@ -107,7 +110,7 @@ fn collect<'a>(e: &'a Elem, now: &mut Inside<'a>, path: &mut Vec<usize>, f: &mut
     if e.is("p") {
         let table = now.table.take();
         if now.whole.is_some() || table.is_some() || resolve::has_changes(e) {
-            let around = Around { whole: now.whole.as_ref().map(|w| (w.0, w.1)), table: table.map(|t| t.0) };
+            let around = Around { whole: now.whole.as_ref().map(|w| (w.0, w.1)), who: now.who, table: table.map(|t| t.0) };
             let held = now.whole.as_ref().filter(|w| w.1).map_or(vec![], |w| w.2.clone());
             f(Changed { e, around, held, table: table.map(|t| t.1) }, path);
         }
@@ -199,7 +202,8 @@ impl Editor {
                 Blank::Format(id) => at(id).and_then(|r| format(r, "rPr")),
                 Blank::Paragraph => format(c.e, "pPr"),
                 Blank::Mark | Blank::Whole => resolve::mark_change(c.e).cloned(),
-                Blank::Row(_) => c.held.first().and_then(|r| r.child("trPr")?.elems().find(|x| resolve::is_wrapper(x)).cloned()),
+                // One that is inserted and deleted: as in the text, what is decided first is that it goes.
+                Blank::Row(_) => c.held.first().and_then(|r| r.child("trPr")?.elems().filter(|x| resolve::is_wrapper(x)).max_by_key(|x| resolve::deletes(x)).cloned()),
                 Blank::Column(_) => c.held.first().and_then(|x| table_cells::mark(x)).cloned(),
                 Blank::Table(_) => c.table.map(|x| x.childless()),
             };
@@ -274,8 +278,11 @@ impl Editor {
                 for p in order.iter().rev() {
                     let (Some((k, path, all, _)), Some(mine)) = (places.get(p), chosen.get(p)) else { continue };
                     for b in all.iter().rev().filter(|b| mine.contains(b)) {
-                        if let Blank::Row(_) | Blank::Column(_) | Blank::Table(_) = b {
-                            e.resolve(*p, *b, accept)?;
+                        if let Blank::Row(id) | Blank::Column(id) | Blank::Table(id) = b {
+                            // It went away with its last row or its last column.
+                            if e.path(*id).is_some() {
+                                e.resolve(*p, *b, accept)?;
+                            }
                             continue;
                         }
                         let root = if *k == 0 { &e.tree.root } else { &e.others[*k - 1].tree.root };

@@ -135,7 +135,8 @@ impl Editor {
         Content { formula: Some(x), array: if dynamic { Fills::Dynamic } else { Fills::One }, ..Content::empty() }
     }
     /// Takes their cells from the dynamic arrays that `cut` says, before the rows and columns
-    /// they are on change. Returns their anchors, which have to be computed again.
+    /// they are on change. Returns their anchors, which have to be computed again, and the cells
+    /// that lost their value: whoever reads them does too, also if they have no room later.
     pub(crate) fn fold_arrays(&mut self, l: &mut Workbook, i: usize, cut: &dyn Fn(&Range) -> bool) -> Vec<Pos> {
         let v: Vec<Array> = l.sheets[i].arrays.wide().filter(|a| a.is_dynamic() && cut(&a.range)).copied().collect();
         if v.is_empty() {
@@ -152,8 +153,9 @@ impl Editor {
             h.arrays.set(a.anchor(), Some(Array { range: Range::single(a.range.f0, a.range.c0), ..*a }));
             gone.iter().map(|x| (x.0, x.1)).chain([a.anchor()]).for_each(|p| *self.k[i].cells.entry(p).or_default() |= CONTENT);
         }
+        let changed = v.iter().map(|a| a.anchor()).chain(gone.iter().map(|x| (x.0, x.1))).map(|(f, c)| (i, f, c)).collect();
         h.set_many(gone);
-        v.iter().map(|a| (i, a.range.f0, a.range.c0)).collect()
+        changed
     }
     /// Computes the arrays that were waiting for those cells.
     pub(crate) fn unblock(&mut self, l: &mut Workbook, i: usize, r: Range) {

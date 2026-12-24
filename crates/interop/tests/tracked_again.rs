@@ -168,8 +168,11 @@ fn what_does_not_come_back_is_said() {
     let old = format!("<w:p><w:pPr><w:jc w:val=\"center\"/><w:pPrChange {YO}><w:pPr/></w:pPrChange></w:pPr>{}</w:p>", t("a"));
     let page = p("", &(t("a") + &ins(YO, "<w:r><w:br w:type=\"page\"/></w:r>") + &t("b")));
     let section = p(&format!("<w:ins {YO}/>"), &t("a")).replace("</w:rPr></w:pPr>", "</w:rPr><w:sectPr/></w:pPr>") + &p("", &t("b"));
+    // In RTF, LibreOffice reads nothing after it.
+    let first = p("", &(ins(YO, "<w:r><w:br/></w:r>") + &t("a")));
+    let later = p("", &(t("a") + &ins(YO, "<w:r><w:br/></w:r>") + &t("b")));
     // The first is what is not kept in ODT, and the second, in RTF.
-    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true])] {
+    for (body, not) in [(table(&format!("<w:tr>{cell}{marked}</w:tr>")) + "<w:p/>", [true, true]), (old, [false, true]), (page, [true, false]), (section, [true, true]), (first, [false, true]), (later, [false, false])] {
         for ((name, again), not) in FORMATS.iter().zip(not) {
             let said = again(&docx(&body)).unwrap().1;
             assert_eq!(!said.is_empty(), not, "{name}: {said:?} {body}");
@@ -180,9 +183,10 @@ fn what_does_not_come_back_is_said() {
 #[test]
 #[ignore]
 fn those_of_a_folder() {
+    let Ok(dir) = std::env::var("DIR") else { return };
     let mut all: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<String>>> = Default::default();
     let mut n = 0;
-    let mut files: Vec<_> = std::fs::read_dir(std::env::var("DIR").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.to_string_lossy().ends_with("@tracked.docx")).collect();
+    let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.to_string_lossy().ends_with("@tracked.docx")).collect();
     files.sort();
     for f in files {
         n += 1;
@@ -206,8 +210,8 @@ fn those_of_a_folder() {
 #[test]
 #[ignore]
 fn write_them() {
-    let out = std::env::var("OUT").unwrap();
-    for f in std::fs::read_dir(std::env::var("DIR").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "docx")) {
+    let (Ok(dir), Ok(out)) = (std::env::var("DIR"), std::env::var("OUT")) else { return };
+    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "docx")) {
         let b = std::fs::read(&f).unwrap();
         let name = f.file_stem().unwrap().to_string_lossy().into_owned();
         for (x, o) in [("odt", odf::text::from_docx(&b)), ("rtf", odf::text::to_rtf(&b, &mut |_, _| None))] {

@@ -133,7 +133,7 @@ pub(crate) fn fill(f: Option<&Paint>, own: Option<&Node>, hatch: Option<&hatch::
             let said = way.and_then(|p| p.child("lin")).and_then(|l| l.num::<f32>("ang")).map(|a| a / 60_000.);
             gradient(Spread::Linear, said.unwrap_or_else(|| (b.1 - a.1).atan2(b.0 - a.0).to_degrees()).rem_euclid(360.), [0.5; 4], stops)
         }
-        Some(Paint::Radial { stops, .. }) => {
+        Some(Paint::Radial { stops, .. } | Paint::Oval { stops, .. }) => {
             let r = way.and_then(|p| p.path(&["path", "fillToRect"]));
             let n = |k: &str| r.and_then(|r| r.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 100_000.) / 100_000.;
             let c = if r.is_some() { ((n("l") + 1. - n("r")) / 2., (n("t") + 1. - n("b")) / 2.) } else { (0.5, 0.5) };
@@ -180,9 +180,15 @@ pub fn sample(look: &FillLook, transparency: f32, [x, y, w, h]: [f32; 4]) -> Vec
     }
 }
 /// A straight gradient in a box, which it crosses from side to side.
-/// How a square or a rectangular gradient of LibreOffice runs, which can be turned in its shape.
+/// How a square, a rectangular or an elliptical gradient of LibreOffice runs, which can be turned in its shape.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Square,
+    Rectangle,
+    Ellipse,
+}
 pub(crate) struct Runs {
-    square: bool,
+    kind: Kind,
     angle: f32,
     center: (f32, f32),
     border: f32,
@@ -200,20 +206,36 @@ impl Runs {
             return None;
         }
         let mut v = own.split(' ');
-        let square = match v.next()? {
-            "square" => true,
-            "rectangular" => false,
+        let kind = match v.next()? {
+            "square" => Kind::Square,
+            "rectangular" => Kind::Rectangle,
+            "ellipsoid" => Kind::Ellipse,
             _ => return None,
         };
         let mut n = || v.next()?.parse::<f32>().ok().filter(|v| v.is_finite());
-        Some(Runs { square, angle: n()?.rem_euclid(360.), center: (n()?.clamp(0., 100.) / 100., n()?.clamp(0., 100.) / 100.), border: n()?.clamp(0., 99.) / 100. })
+        Some(Runs { kind, angle: n()?.rem_euclid(360.), center: (n()?.clamp(0., 100.) / 100., n()?.clamp(0., 100.) / 100.), border: n()?.clamp(0., 99.) / 100. })
+    }
+    /// Where a circle of radius 1 goes to be its outer edge: the ellipse around the box, turned with it.
+    /// The border makes it smaller, with the colours where they were.
+    pub(crate) fn oval(&self, [x, y, w, h]: [f32; 4], stops: &mut [GradientStop]) -> [f32; 6] {
+        let (s, c) = (-self.angle).to_radians().sin_cos();
+        let inner = 1. - self.border;
+        // They came as those of a circle that gets to the farthest corner.
+        let far = |v: f32| v.max(1. - v);
+        let reach = 2. * (w * far(self.center.0)).hypot(h * far(self.center.1)) / w.hypot(h).max(1e-3);
+        let last = stops.len().saturating_sub(1);
+        // What is around has the colour of the last one, also if it changes at the edge itself.
+        stops.iter_mut().enumerate().for_each(|(k, p)| p.0 = if k == last { 1. } else { (p.0 * reach / inner).min(0.996) });
+        let half = inner * std::f32::consts::FRAC_1_SQRT_2;
+        let (a, b) = ((w * half).max(1e-3), (h * half).max(1e-3));
+        [a * c, a * s, -b * s, b * c, x + w * self.center.0, y + h * self.center.1]
     }
     /// The matrix of its outer edge for a shape in that box, and where it ends inside: it narrows as much on
     /// all sides, so a long one ends in a line. If the box is not all in it, it is made larger, with the
     /// colours where they were.
     pub(crate) fn over(&self, [x, y, w, h]: [f32; 4], stops: &mut [GradientStop]) -> ([f32; 6], [f32; 4]) {
         let (s, c) = (-self.angle).to_radians().sin_cos();
-        let (a, b) = if self.square { (w.max(h), w.max(h)) } else { (w, h) };
+        let (a, b) = if self.kind == Kind::Square { (w.max(h), w.max(h)) } else { (w, h) };
         // Turned, it still covers the shape; the border makes it smaller, with its shape.
         let inner = 1. - self.border;
         let (a, b) = (((a * c.abs() + b * s.abs()) * inner).max(1e-3), ((b * c.abs() + a * s.abs()) * inner).max(1e-3));

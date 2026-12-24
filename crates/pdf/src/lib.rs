@@ -639,12 +639,15 @@ impl State<'_> {
                 s.0.extend_from_slice(&path.0);
                 s.push_str("f* Q\n");
             }
-            Some(p @ (Paint::Linear { stops, .. } | Paint::Radial { stops, .. })) if !stops.is_empty() => {
+            // Without width or height there is nothing to see.
+            Some(Paint::Oval { m, .. }) if m[0] * m[3] == m[1] * m[2] => {}
+            Some(p @ (Paint::Linear { stops, .. } | Paint::Radial { stops, .. } | Paint::Oval { stops, .. })) if !stops.is_empty() => {
                 s.push_str("q ");
                 s.0.extend_from_slice(&path.0);
                 s.push_str("W* n ");
                 // If the opacity changes, in bands side by side dots would be seen where they meet: a picture.
-                let picture = if stops.iter().any(|q| q.2 != stops[0].2) { self.fading_under(p, stops, &g.contours) } else { None };
+                // There is no shading for the way an ellipse goes either.
+                let picture = if matches!(p, Paint::Oval { .. }) || stops.iter().any(|q| q.2 != stops[0].2) { self.fading_under(p, stops, &g.contours) } else { None };
                 if let Some((id, [o, x, y])) = picture {
                     drawings.insert(id, ());
                     let _ = write!(s, "{} {} {} {} {} {} cm /I{id} Do ", n(x.0 - o.0), n(o.1 - x.1), n(y.0 - o.0), n(o.1 - y.1), n(o.0), n(h - o.1));
@@ -802,6 +805,22 @@ impl State<'_> {
                 let [l, t, r, b] = around(&|q| ((q.0 - center.0) / radio, (q.1 - center.1) / radio))?;
                 let at = |x: f32, y: f32| (center.0 + x * radio, center.1 + y * radio);
                 let id = self.faded([pixels((r - l) * radio), pixels((b - t) * radio)], [l, t, r, b], stops, |u, v| (l + (r - l) * u).hypot(t + (b - t) * v));
+                Some((id, [at(l, b), at(r, b), at(l, t)]))
+            }
+            Paint::Oval { m, .. } => {
+                let way = render::figure::oval_way(m)?;
+                // How long it is tells it from others of the same size.
+                let long = 16. * m[0].hypot(m[1]) / m[2].hypot(m[3]);
+                let det = m[0] * m[3] - m[1] * m[2];
+                let [l, t, r, b] = around(&|q| {
+                    let (x, y) = (q.0 - m[4], q.1 - m[5]);
+                    ((x * m[3] - y * m[2]) / det, (y * m[0] - x * m[1]) / det)
+                })?;
+                let at = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+                let id = self.faded([pixels((r - l) * m[0].hypot(m[1])), pixels((b - t) * m[2].hypot(m[3]))], [l, t, r + long, b], stops, |u, v| {
+                    let p = at(l + (r - l) * u, t + (b - t) * v);
+                    way(p.0, p.1)
+                });
                 Some((id, [at(l, b), at(r, b), at(l, t)]))
             }
             _ => None,
@@ -1202,6 +1221,16 @@ mod tests {
         assert!(t.contains("/Width 150/Height 1/") && t.contains(" -100 0 0 -50 110 180 cm "), "{t}");
         let t = write(Paint::Radial { center: (10., 20.), radio: 100., stops: stops(0.) });
         assert!(t.contains("/Width 150/Height 75/") && t.contains(" 100 0 0 50 10 130 cm "), "{t}");
+        // Twice as wide as high: a picture of the part under the shape, even with one opacity.
+        let oval = [100., 0., 0., 50., 10., 20.];
+        let t = write(Paint::Oval { m: oval, stops: stops(0.) });
+        assert!(t.contains("/Width 150/Height 75/") && t.contains(" 100 0 0 50 10 130 cm "), "{t}");
+        let t = write(Paint::Oval { m: oval, stops: stops(1.) });
+        assert!(t.contains("/Width 150/Height 75/") && !t.contains("/ShadingType"), "{t}");
+        for m in [[0.; 6], [f32::NAN; 6], [f32::MAX; 6], [1e-30, 0., 0., 1e-30, 0., 0.]] {
+            write(Paint::Oval { m, stops: stops(0.) });
+            write(Paint::Oval { m, stops: stops(1.) });
+        }
         // With the same opacity all along, a shading.
         let t = write(Paint::Linear { a: (110., 0.), b: (-90., 0.), stops: stops(1.) });
         assert!(!t.contains("/Subtype/Image") && t.contains("/Coords[110 200 -90 200]"), "{t}");

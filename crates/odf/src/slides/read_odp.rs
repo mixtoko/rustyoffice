@@ -703,7 +703,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let heads = [begin.map_or([0; 2], |_| head(said.heads[0].width)), end.map_or([0; 2], |_| head(said.heads[1].width))];
         let cap = said.cap.and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
         let join = said.join.and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
-        Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
+        Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join, double: false })
     }
 
     /// How a dimension line says its length.
@@ -1048,6 +1048,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 } else if let Some(t) = e.child("table:table") {
                     let mut t = self.table(t, style_scope, p);
                     fill_frame(&mut t, f.bbox.h);
+                    if let Some(n) = e.child("table:table").and_then(|t| t.attr("table:template-name")).filter(|n| super::table_style::TEMPLATES.contains(n)) {
+                        f.extras.push((super::extras::TEMPLATE.into(), n.into()));
+                    }
                     f.kind = Kind::Table(t);
                 } else if let Some(c) = chart {
                     f.kind = Kind::Chart(p.charts.len());
@@ -2257,6 +2260,8 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
     }
 }
 
+/// The lines around a cell that are not whole.
+pub(super) const BORDERS: [(&str, DashStyle); 5] = [("dotted", DashStyle::Point), ("dashed", DashStyle::Dash), ("fine-dashed", DashStyle::ShortDash), ("dash-dot", DashStyle::ShortDashDot), ("dash-dot-dot", DashStyle::ShortDashDotDot)];
 /// `0.5pt solid #000000` to a line.
 fn odf_border(s: &str, exact: bool) -> Option<Line> {
     let t: Vec<&str> = s.split_whitespace().collect();
@@ -2266,6 +2271,7 @@ fn odf_border(s: &str, exact: bool) -> Option<Line> {
     // LibreOffice draws the borders of these tables, and takes them to PPTX, twice as wide as it says.
     let width = t.iter().find_map(|x| length(x)).map_or(9525, |v| v.clamp(0, 10_000_000) * if exact { 1 } else { 2 });
     let col = t.iter().find_map(|x| color(x)).unwrap_or(0);
-    let dash = if t.contains(&"dotted") { DashStyle::Point } else if t.contains(&"dashed") { DashStyle::Dash } else { DashStyle::Solid };
-    Some(Line { color: Some(Color::from_rgb(col)), width, dash, ..Default::default() })
+    let dash = BORDERS.iter().find(|b| t.contains(&b.0)).map_or(DashStyle::Solid, |b| b.1);
+    let double = t.iter().any(|k| k.starts_with("double") || k.starts_with("thinthick") || k.starts_with("thickthin"));
+    Some(Line { color: Some(Color::from_rgb(col)), width, dash, double, ..Default::default() })
 }

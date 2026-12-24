@@ -346,6 +346,9 @@ impl CfRule {
             for g in &self.ranges {
                 for (f, c) in h.in_range(*g) {
                     if dup {
+                        if h.no_value.contains(&(f, c.col as u32)) {
+                            continue;
+                        }
                         if let Some(k) = key(&cell_value(l, h, f, c.col as u32)) {
                             *r.repeated.entry(k).or_default() += 1;
                         }
@@ -379,9 +382,9 @@ impl CfRule {
                 let y = |i: usize| o.get(i).or(o.last()).copied().unwrap_or(0.);
                 y(i) + (y(i + 1) - y(i)) * f
             }
-            Threshold::PctOf(e) => self.threshold(&Threshold::Pct(x.eval(e).num().unwrap_or(0.)), r, x),
-            Threshold::PercentileOf(e) => self.threshold(&Threshold::Percentile(x.eval(e).num().unwrap_or(0.)), r, x),
-            Threshold::Formula(e) => x.eval(e).num().unwrap_or(0.),
+            Threshold::PctOf(e) => self.threshold(&Threshold::Pct(x.known(e).num().unwrap_or(0.)), r, x),
+            Threshold::PercentileOf(e) => self.threshold(&Threshold::Percentile(x.known(e).num().unwrap_or(0.)), r, x),
+            Threshold::Formula(e) => x.known(e).num().unwrap_or(0.),
         }
     }
 }
@@ -394,6 +397,7 @@ pub fn effect(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<Effect> {
 /// as long as the workbook does not change.
 pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache>) -> Option<Effect> {
     let mut out: Option<Effect> = None;
+    let no_value = h.no_value.contains(&(f, c));
     for r in &h.conditional {
         let Some(class) = &r.class else { continue };
         if !r.ranges.iter().any(|g| g.contains(f, c)) {
@@ -403,14 +407,19 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
             r.ranges.iter().map(|g| g.f0).min().unwrap_or(0),
             r.ranges.iter().map(|g| g.c0).min().unwrap_or(0),
         );
+        let lacking = std::cell::Cell::new(false);
         let mut x = Ctx::new(l, h, (f, c), base);
-        x.cache = cache;
+        (x.cache, x.lacking) = (cache, Some(&lacking));
+        // Without a result it is not known what it is: only a formula of its own can say.
+        if no_value && !matches!(class, Class::Expression(_)) {
+            continue;
+        }
         let v = cell_value(l, h, f, c);
         let num = if let Value::Num(n) = v { Some(n) } else { None };
         let matches = match class {
             Class::Comparison(op, e) => {
                 use std::cmp::Ordering::*;
-                let a = x.eval(&e[0]);
+                let a = x.known(&e[0]);
                 let ca = compare(&v, &a);
                 let is_blank = v == Value::Empty;
                 match op.as_str() {
@@ -422,14 +431,14 @@ pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache
                     "greaterThan" => ca == Some(Greater),
                     "greaterThanOrEqual" => matches!(ca, Some(Greater | Equal)),
                     "between" | "notBetween" if e.len() > 1 => {
-                        let cb = compare(&v, &x.eval(&e[1]));
+                        let cb = compare(&v, &x.known(&e[1]));
                         let inside = matches!(ca, Some(Greater | Equal)) && matches!(cb, Some(Less | Equal));
                         inside == (op == "between") && ca.is_some()
                     }
                     _ => false,
                 }
             }
-            Class::Expression(e) => x.eval(e).as_bool(),
+            Class::Expression(e) => x.known(e).as_bool(),
             Class::Text(op, t) => {
                 let y = h.cell(f, c).map(|k| l.text(h, k).formatted.text.to_lowercase()).unwrap_or_default();
                 match op.as_str() {
