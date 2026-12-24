@@ -1664,13 +1664,17 @@ impl Editor {
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))
     }
+    /// Whether a shape is the title of its slide.
+    pub fn is_title(&mut self, i: usize, shape: u32) -> bool {
+        let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
+        self.xml(i).is_ok_and(|x| x.0.root.find(shape).is_some_and(title))
+    }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {
         // A title has no levels: those of its style are for nothing, and its text would lose its look.
         if matches!(f, ParaFormat::Level(_)) {
             self.load(i)?;
-            let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
-            if self.xml(i)?.0.root.find(shape).is_some_and(title) {
+            if self.is_title(i, shape) {
                 return Ok(body);
             }
         }

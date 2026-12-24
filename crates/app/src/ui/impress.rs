@@ -56,6 +56,7 @@ mod arrange;
 pub(super) mod letter_format;
 mod cells;
 mod cells_clip;
+mod prose_clip;
 pub(super) mod action;
 mod comments;
 pub(super) mod place_shape;
@@ -1329,6 +1330,7 @@ impl App {
             let clip = v.editor.as_mut()?.copy_text(v.current, t.body, a, b).ok()?;
             let s = clip.text.clone();
             self.copied_text = Some(Box::new(clip));
+            self.offer_prose(t.body, a, b);
             if cut {
                 self.in_text(|e, i, t| e.delete_text(i, t.shape, t.body, a, b));
             }
