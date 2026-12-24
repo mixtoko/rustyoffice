@@ -27,25 +27,34 @@ fn usage(u: Option<&str>) -> Option<&'static str> {
 }
 /// What is behind the page is not kept here: it is a colour or a drawing of its own, and its
 /// pictures and gradients are apart.
-fn copy(e: &E, deep: u8, o: &mut String) {
+/// Whether it fits: it stops as soon as it does not.
+fn copy(e: &E, deep: u8, o: &mut String) -> bool {
     for x in e.elems().filter(|x| deep < 4 && ELEMENTS.contains(&x.n.as_str())) {
         let _ = write!(o, "<{}", x.n);
         for (n, v) in x.a.iter().filter(|(n, _)| ["fo:", "style:", "loext:", "svg:"].iter().any(|p| n.starts_with(p)) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b':' || b == b'-')) {
+            if o.len() + n.len() + v.len() > MAX {
+                return false;
+            }
             if n.as_str() != "fo:background-color" {
                 let _ = write!(o, " {n}=\"{}\"", xml_escape(v));
             }
         }
         o.push('>');
-        copy(x, deep + 1, o);
+        if !copy(x, deep + 1, o) {
+            return false;
+        }
         let _ = write!(o, "</{}>", x.n);
+        if o.len() > MAX {
+            return false;
+        }
     }
+    true
 }
 
 impl Layout {
     pub fn read(l: &E) -> Option<Arc<Layout>> {
         let mut xml = String::new();
-        copy(l, 0, &mut xml);
-        (!xml.is_empty() && xml.len() <= MAX).then(|| Arc::new(Layout { usage: usage(l.attr("style:page-usage")), xml, seen: String::new() }))
+        (copy(l, 0, &mut xml) && !xml.is_empty()).then(|| Arc::new(Layout { usage: usage(l.attr("style:page-usage")), xml, seen: String::new() }))
     }
     /// The attributes of `w:sectPr`.
     pub fn word(&self, d: &Doc, p: &Page) -> String {

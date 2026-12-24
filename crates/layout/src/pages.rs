@@ -166,6 +166,8 @@ pub(crate) struct Engine<'a> {
     pub doc: &'a Document,
     pub f: &'a mut Fonts,
     pub page_num: String,
+    /// The same, to count from it, and the section it is in.
+    pub page_value: (i64, usize),
     pub total: usize,
     pub uses_total: bool,
     /// The number of pages is written somewhere, headers included.
@@ -338,6 +340,7 @@ impl<'a> Engine<'a> {
             doc,
             f,
             page_num: "1".into(),
+            page_value: (1, 0),
             total: total.unwrap_or(1),
             uses_total: false,
             shows_total: false,
@@ -495,6 +498,14 @@ impl<'a> Engine<'a> {
         p.section_texts = p.body.texts.len();
     }
 
+    /// The number of the page that is `after` pages from this one; nothing if there is none, as in LibreOffice.
+    pub fn page_at(&self, after: i64, format: Option<&str>) -> String {
+        let (now, sec) = self.page_value;
+        let s = &self.doc.sections[sec];
+        let last = self.total as i64 + (s.page_num_start.unwrap_or(1) - 1).max(0);
+        let n = now.saturating_add(after);
+        if n < 0 || n > last { String::new() } else { number(n, format.unwrap_or(&s.page_num_format)) }
+    }
     fn new_page(&mut self) {
         self.close_columns();
         let (num, first_line) = match self.page_list.last() {
@@ -506,6 +517,7 @@ impl<'a> Engine<'a> {
         let earlier = self.page_list.last().map(|p| p.last_headings()).unwrap_or_default();
         self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, earlier, ..Default::default() });
         self.page_num = number(num, &self.s().page_num_format);
+        self.page_value = (num, self.sec);
         let en = std::mem::replace(&mut self.in_body, false);
         let (hc, hp) = (self.story_height(false), self.story_height(true));
         self.in_body = en;
@@ -685,7 +697,9 @@ impl<'a> Engine<'a> {
         let mut done = drawn.len();
         for (k, l) in ls.into_iter().enumerate() {
             if let Some(height) = gaps.get(k).copied().filter(|g| *g > 0.) {
-                v.push(Piece { height, ..Default::default() });
+                // It goes with the line under it, so what ties the one above ties it too.
+                let tied = k > 0 && v.last().is_some_and(|z| z.tied);
+                v.push(Piece { height, tied, ..Default::default() });
             }
             self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, &mut done, v);
         }
@@ -1157,17 +1171,24 @@ impl<'a> Engine<'a> {
                 if p.prop.keep_lines && beginning && !self.is_blank && full {
                     n = 0;
                 }
-                if p.prop.widow_control && n > 0 {
-                    if full && total - n == 1 && n > 1 {
-                        n -= 1;
+                // The parts of a line that an object cuts in two are one line, and go together.
+                let starts: Vec<usize> = (0..total).filter(|k| *k == 0 || ls[*k].1 != ls[k - 1].1).collect();
+                let mut fit = starts.iter().filter(|k| **k < n).count();
+                if n < total && !starts.contains(&n) {
+                    fit -= 1;
+                }
+                if p.prop.widow_control && fit > 0 {
+                    if full && starts.len() - fit == 1 && fit > 1 {
+                        fit -= 1;
                     }
-                    if beginning && n == 1 && total > 1 && !self.is_blank {
-                        n = 0;
+                    if beginning && fit == 1 && starts.len() > 1 && !self.is_blank {
+                        fit = 0;
                     }
                 }
-                if n == 0 && self.is_blank {
-                    n = 1;
+                if fit == 0 && self.is_blank {
+                    fit = 1;
                 }
+                n = starts.get(fit).copied().unwrap_or(total);
                 notes = (0..n).flat_map(|k| ls[k].0.notes.clone()).collect::<Vec<_>>().pipe(|v| self.measure_notes(&v));
             }
             let para_end = full && n == total && ls.last().is_some_and(|l| l.2 >= at.len());
@@ -1637,6 +1658,7 @@ impl<'a> Engine<'a> {
         self.sec = h.sec;
         (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
         self.page_num = number(self.page_idx().num, &self.s().page_num_format);
+        self.page_value = (self.page_idx().num, self.sec);
         // Header and footer heights, needed to place the notes.
         self.story_height(false);
         self.story_height(true);
@@ -1868,6 +1890,7 @@ impl<'a> Engine<'a> {
         self.forget_areas();
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
+        self.page_value = (p.num, p.sec);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
         let margin = s.margins(self.doc.mirrored, p.num);
         let w = s.width - margin[1] - margin[3];

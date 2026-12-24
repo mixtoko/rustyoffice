@@ -15,6 +15,7 @@ mod header_height;
 mod table_gaps;
 mod indents;
 mod kept;
+mod odf_fields;
 mod page_layout;
 mod linked;
 mod looks;
@@ -72,6 +73,13 @@ pub(crate) use odt_read::{base64, clip_of, extension};
 pub fn to_docx(odf: &[u8]) -> ConvResult {
     let doc = odt_read::read(odf)?;
     let bytes = docx_write::write(&doc)?;
+    Ok(Converted { bytes, warnings: doc.warnings })
+}
+
+/// The same for a DOCX that goes as it is to other programs, inside another file.
+pub(crate) fn to_docx_for_others(odf: &[u8]) -> ConvResult {
+    let doc = odt_read::read(odf)?;
+    let bytes = docx_write::write_for(&doc, true)?;
     Ok(Converted { bytes, warnings: doc.warnings })
 }
 

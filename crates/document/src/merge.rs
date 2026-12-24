@@ -469,6 +469,19 @@ fn value(v: &mut Vec<Run>, prop: &Arc<PropC>, s: &str) {
         }
     }
 }
+/// Whether a paragraph has only fields and none gives anything with these changes: the merged
+/// document does not have it, so that an address has no empty lines.
+pub fn comes_out_empty(p: &Paragraph, changes: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) -> bool {
+    let Some(v) = c_of(changes, p.id).filter(|v| !v.is_empty() && v.iter().all(|x| x.2.is_empty())) else { return false };
+    let t = p.logical();
+    let mut end = 0;
+    let mut only = true;
+    for (a, b) in v.iter().map(|x| (x.0 as usize, x.1 as usize)).chain([(t.len(), t.len())]) {
+        only &= t.get(end..a.max(end)).is_some_and(|s| s.chars().all(|c| c.is_whitespace() && !c.is_control()));
+        end = end.max(b);
+    }
+    only
+}
 /// Replaces the fields in the paragraphs of some blocks, tables and text boxes included.
 /// `changes` is keyed by paragraph id, as in `substitute`.
 pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
@@ -494,7 +507,13 @@ pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, 
                     }
                 }
             }
-            Block::Table(t) => t.rows.iter_mut().flat_map(|f| &mut f.cells).for_each(|c| replace_blocks(&mut c.blocks, changes)),
+            Block::Table(t) => t.rows.iter_mut().flat_map(|f| &mut f.cells).for_each(|c| {
+                // As in the merged document, the last one stays.
+                let last = c.blocks.iter().rposition(|b| matches!(b, Block::Paragraph(_))).unwrap_or(0);
+                let mut i = 0..;
+                c.blocks.retain(|b| i.next() >= Some(last) || !matches!(b, Block::Paragraph(p) if comes_out_empty(p, changes)));
+                replace_blocks(&mut c.blocks, changes);
+            }),
         }
     }
 }
@@ -888,7 +907,9 @@ fn mark_cells(e: &mut Elem, fields: &[Field]) {
 fn block(e: &Elem, optional: bool) -> Block2 {
     let mut s = String::new();
     e.write(&mut s);
-    Block2 { pieces: pieces(&s), optional: optional && only_fields(e).is_some() }
+    // The one with the end of a section stays: without it two sections, or two copies, would be one.
+    let ends = e.child("pPr").is_some_and(|p| p.child("sectPr").is_some());
+    Block2 { pieces: pieces(&s), optional: optional && !ends && only_fields(e).is_some() }
 }
 
 impl Template {

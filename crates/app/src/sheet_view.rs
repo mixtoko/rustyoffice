@@ -1574,7 +1574,7 @@ impl SheetView {
         // Dates apart from the other figures, which they would make senseless.
         let mut n = 0u64;
         let mut sums = [(0u64, 0f64, None); 2];
-        let mut dates: std::collections::HashMap<u16, bool> = Default::default();
+        let mut dates: Vec<Option<bool>> = vec![];
         // Most cells look like the one before: with a million, asking for each one would be seen.
         let mut last = None;
         // What is in two ranges counts once.
@@ -1584,7 +1584,11 @@ impl SheetView {
             if let Some(v) = self.workbook.number(c) {
                 let day = match last {
                     Some((x, day)) if x == c.style => day,
-                    _ => *dates.entry(c.style).or_insert_with(|| self.workbook.date_format(c.style).is_some()),
+                    _ => {
+                        let i = c.style as usize;
+                        dates.resize(dates.len().max(i + 1), None);
+                        *dates[i].get_or_insert_with(|| self.workbook.date_format(c.style).is_some())
+                    }
                 };
                 last = Some((c.style, day));
                 let (k, s, style) = &mut sums[day as usize];

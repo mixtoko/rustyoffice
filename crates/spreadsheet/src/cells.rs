@@ -8,7 +8,7 @@ use crate::functions;
 use crate::outline::{runs_of, Run};
 use crate::structure::{dangling, fix, fix_tree, move_range, place, whole_after, Op};
 use crate::stylize::Restyle;
-use crate::{Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use crate::{Formula, Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::tree::Tree;
 use std::sync::Arc;
 
@@ -68,6 +68,18 @@ impl Sheet {
     pub fn in_use(&self, r: Range) -> Range {
         Range { f1: r.f1.min(self.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(self.used.1.max(1) - 1).max(r.c0), ..r }
     }
+}
+
+/// The formula names a function whose result changes on its own.
+fn alive(t: &str) -> bool {
+    const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
+    if !t.is_ascii() {
+        let t = t.to_uppercase();
+        return ALIVE.iter().any(|x| t.contains(x));
+    }
+    let b = t.as_bytes();
+    let first = |x: u8| matches!(x.to_ascii_uppercase(), b'N' | b'T' | b'R' | b'O' | b'I' | b'C' | b'S');
+    (0..b.len()).any(|i| first(b[i]) && ALIVE.iter().any(|x| b[i..].get(..x.len()).is_some_and(|p| p.eq_ignore_ascii_case(x.as_bytes()))))
 }
 
 impl Editor {
@@ -279,7 +291,6 @@ impl Editor {
     /// and whatever uses it. It is not an edit: there is nothing to undo. But if what was waiting, or
     /// everything, has another result now, the workbook can be saved with it.
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
-        const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
         if l.calculation.manual && !std::mem::replace(&mut self.computed, true) {
             self.late.everything();
@@ -288,9 +299,15 @@ impl Editor {
         start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
         let owed = all || !start.is_empty();
         for (i, h) in l.sheets.iter().enumerate() {
-            for (f, c, _) in &h.formulas {
+            // Those that share one have the same functions.
+            let mut shared = std::collections::HashMap::new();
+            for (f, c, x) in &h.formulas {
                 let (f, c) = (*f, *c as u32);
-                if all || h.no_value.contains(&(f, c)) || h.formula(f, c).is_some_and(|t| ALIVE.iter().any(|x| t.to_uppercase().contains(x))) {
+                let mut moves = || match x {
+                    Formula::Own(t) => alive(t),
+                    Formula::Shared(on) => *shared.entry(on).or_insert_with(|| h.bases.get(on).is_some_and(|b| b.2.len() <= 4 * 8192 && alive(&b.2))),
+                };
+                if all || h.no_value.contains(&(f, c)) || moves() {
                     start.push((i, f, c));
                 }
             }
@@ -437,7 +454,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, links, notes: vec![], rules: vec![], carries, apart, under: crate::edit::Under::of(h, mark.f0, mark.f1) })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, later: None, merged, links, notes: vec![], rules: vec![], carries, apart, under: crate::edit::Under::of(h, mark.f0, mark.f1) })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {

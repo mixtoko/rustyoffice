@@ -3197,20 +3197,35 @@ fn iso_date(v: f64, f1904: bool) -> String {
     let base = if f1904 { super::days(1904, 1, 1) } else { super::days(1899, 12, 30) };
     let d = v.floor();
     let (y, m, dd) = civil(base + d as i64);
-    let s = ((v - d) * 86400.).round() as i64;
-    if s == 0 {
+    let (s, part) = seconds(v - d, v);
+    if s == 0 && part.is_empty() {
         format!("{y:04}-{m:02}-{dd:02}")
     } else {
-        let s = s.min(86399);
-        format!("{y:04}-{m:02}-{dd:02}T{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+        // What is so near the next day that it is that day would need another date.
+        let (s, part) = if s >= 86400 { (86399, String::new()) } else { (s, part) };
+        format!("{y:04}-{m:02}-{dd:02}T{:02}:{:02}:{:02}{part}", s / 3600, s / 60 % 60, s % 60)
     }
+}
+/// The whole seconds of some days and, as text, the part of a second: as far as a number of the
+/// size of `of` can say it.
+fn seconds(days: f64, of: f64) -> (i64, String) {
+    let decimals = if of.abs() < 1e5 { 5 } else { 3 };
+    let unit = 10i64.pow(decimals as u32);
+    let s = days * 86400.;
+    // Beyond this there is no part of a second in the number.
+    if s.abs() > 1e12 {
+        return (s.round() as i64, String::new());
+    }
+    let n = (s * unit as f64).round() as i64;
+    let part = format!(".{:0decimals$}", n % unit);
+    (n / unit, part.trim_end_matches('0').trim_end_matches('.').to_string())
 }
 
 /// Days to an ISO 8601 duration (`PT36H00M00S`).
 fn duration(v: f64) -> String {
     let neg = v < 0.;
-    let s = (v.abs() * 86400.).round() as i64;
-    format!("{}PT{:02}H{:02}M{:02}S", if neg { "-" } else { "" }, s / 3600, s / 60 % 60, s % 60)
+    let (s, part) = seconds(v.abs(), v);
+    format!("{}PT{:02}H{:02}M{:02}{part}S", if neg { "-" } else { "" }, s / 3600, s / 60 % 60, s % 60)
 }
 
 #[cfg(test)]
@@ -3227,6 +3242,26 @@ mod tests {
         }
         assert_eq!(duration(1.5), "PT36H00M00S");
         assert_eq!(duration(-0.25), "-PT06H00M00S");
+        // A lap of 1:23.45, and what is not seen of a moment.
+        assert_eq!(duration(83.45 / 86400.), "PT00H01M23.45S");
+        assert_eq!(iso_date(45283.7561, false), "2023-12-23T18:08:47.04");
+        for v in [0.1, 45283.7561, 45283.99999, 1234.5678, 45283. + 1. / 3., 0.000001] {
+            let back = super::super::read_ods::date_serial(&iso_date(v, false), false).unwrap();
+            assert!((back - v).abs() < 2e-10, "{v} {back}");
+            let back = super::super::read_ods::time_serial(&duration(v)).unwrap();
+            assert!((back - v).abs() < 2e-10, "{v} {back}");
+        }
+        // What somebody typed is the same number again.
+        for i in 0..2000 {
+            let v = (452_830_000 + i * 37) as f64 / 10_000.;
+            assert_eq!(super::super::read_ods::date_serial(&iso_date(v, false), false), Some(v));
+            assert_eq!(super::super::read_ods::time_serial(&duration(v)), Some(v));
+        }
+        // All the seconds of a day are whole.
+        for s in (0..86400).step_by(7) {
+            assert!(!iso_date(45283. + s as f64 / 86400., false).contains('.') && !duration(s as f64 / 86400.).contains('.'), "{s}");
+        }
+        duration(1e300);
     }
     #[test]
     fn headers() {
