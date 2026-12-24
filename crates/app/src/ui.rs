@@ -1446,7 +1446,10 @@ impl App {
                 v.cell_edges = self.writer_layout.cell_edges();
                 v.paint(&mut l, &mut self.painter, area, e, t)
             }
-            Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
+            Some(View::Slides(v)) => {
+                v.extra.elsewhere = elsewhere;
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+            }
             _ => {}
         }));
         if r.is_err() {

@@ -54,7 +54,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
-- RustyCalc: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
+- RustyCalc and RustyImpress: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
+- RustyImpress: the prompt of an empty placeholder is behind what is put over it, and not on top of a pasted table.
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
 - ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.

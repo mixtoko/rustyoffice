@@ -43,6 +43,7 @@ mod more;
 mod master;
 mod footer;
 pub(super) mod paint;
+mod prompts;
 mod hit;
 mod mouse;
 mod svg;
