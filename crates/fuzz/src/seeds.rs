@@ -819,6 +819,20 @@ pub fn charts() -> Vec<Vec<u8>> {
             }
         }
         let _ = e.set_chart(&mut l, 0, 0, &g);
+        // The other pies, and dates.
+        use ooxml::chart::{Apart, How, Split};
+        for (k, apart) in [Apart::Percent(30.), Apart::Points(vec![0, 2])].into_iter().enumerate() {
+            let mut g = g.clone();
+            ooxml::chart::preset::set_kind(&mut g, ooxml::chart::preset::PIE);
+            g.groups.iter_mut().for_each(|q| q.split = Some(Split { bar: k == 1, apart: apart.clone(), ..Default::default() }));
+            let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }, 0).map(|n| e.set_chart(&mut l, 0, n, &g));
+        }
+        let mut g = g.clone();
+        (g.x.time.how, g.x.step) = (How::Dates, Some(2.));
+        for s in g.series_mut() {
+            (s.levels, s.refs[1]) = (vec![], Some("Datos!$B$2:$B$4".into()));
+        }
+        let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }, 0).map(|n| e.set_chart(&mut l, 0, n, &g));
     }
     let Ok(xlsx) = e.bytes(&l) else { return v };
     let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };

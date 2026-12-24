@@ -373,12 +373,15 @@ impl WordView {
         let Some((page_idx, px, py)) = self.in_page(x, y) else { return };
         let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
         let near = self.pages[page_idx].texts.iter().filter(|t| t.source.p != 0).min_by(|a, b| {
-            let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
+            let d = |t: &PageText| {
+                let (px, py) = t.flat(px, py);
+                far(py, t.y, t.h) * 100. + far(px, t.x, t.w)
+            };
             d(a).total_cmp(&d(b))
         });
         let Some(t) = near else { return };
         let area = e.ed.in_story(t.source.p);
-        let inside = far(py, t.y, t.h) < 4.;
+        let inside = far(t.flat(px, py).1, t.y, t.h) < 4.;
         if area && times >= 2 && inside {
             self.enter_story();
         } else if self.in_story && !area && inside || self.in_story && !self.beside_story(page_idx, py) {

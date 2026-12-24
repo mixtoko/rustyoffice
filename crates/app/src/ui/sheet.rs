@@ -544,6 +544,10 @@ impl App {
     }
     /// Changes the format of all the ranges; `what` also gets which one it is.
     pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
+        if !self.picks().is_empty() {
+            // It would go to a cell that nobody is looking at.
+            return self.notify("Hay un objeto elegido: pulsa Esc para dar formato a las celdas");
+        }
         let v = self.ranges();
         if self.edit_group(|e, l, i| e.style_many(l, i, &v, what)).is_some() {
             self.grow_columns(&v);

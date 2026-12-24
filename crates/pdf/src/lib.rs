@@ -550,16 +550,27 @@ impl State<'_> {
                 self.op.targets.get(&*l.target).and_then(|d| options::target(&self.pages, d.0, d.1)).map(|d| format!("/Dest{d}"))
             }
         };
+        let place = |l: &layout::PageLink| {
+            let [x, y, w, a] = l.around();
+            let mut s = format!("/Rect[{} {} {} {}]", n(x), n(h - y - a), n(x + w), n(h - y));
+            if l.turn != 0. {
+                // Only its text, and not all that is in the box with it: above, from side to side, and below.
+                let [p, q, r, b] = l.corners();
+                let v: Vec<String> = [p, q, b, r].iter().map(|c| format!("{} {}", n(c.0), n(h - c.1))).collect();
+                let _ = write!(s, "/QuadPoints[{}]", v.join(" "));
+            }
+            s
+        };
         if let Some(t) = &mut tagger {
             // Each annotation is an object of its own, which its element points to.
             for (i, l) in p.links.iter().enumerate().filter(|_| self.op.links) {
-                let [x, y, w, a] = l.bbox;
+                let place = place(l);
                 let Some(action) = action(l) else { continue };
                 let node = t.link(num, i, 0);
                 let id = self.w.reserve();
                 let sp = t.annotation(&mut self.w, id, num, node);
                 let what: String = l.target.trim_start_matches('#').chars().take(500).collect();
-                self.w.set(id, &format!("<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}/Contents {}/StructParent {sp}>>", n(x), n(h - y - a), n(x + w), n(h - y), string(&what)));
+                self.w.set(id, &format!("<</Type/Annot/Subtype/Link/Border[0 0 0]{print}{place}{action}/Contents {}/StructParent {sp}>>", string(&what)));
                 let _ = write!(links, "{id} 0 R ");
             }
             for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
@@ -572,9 +583,9 @@ impl State<'_> {
             }
         } else {
             for l in p.links.iter().filter(|_| self.op.links) {
-                let [x, y, w, a] = l.bbox;
+                let place = place(l);
                 let Some(action) = action(l) else { continue };
-                let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+                let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}{place}{action}>>");
             }
             for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
                 links += &options::note(c.bbox, &c.text, h, drawn);

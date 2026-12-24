@@ -379,7 +379,7 @@ pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
 
 /// Whether a text is the letters of a drop cap, with the rest of their word beside them.
 pub(super) fn is_drop_cap(t: &layout::PageText, next: &layout::PageText) -> bool {
-    let beside = next.x >= t.x + t.w * 0.9 && next.y < t.y + t.h && next.y + next.h > t.y;
+    let beside = t.is_level() && next.x >= t.x + t.w * 0.9 && next.y < t.y + t.h && next.y + next.h > t.y;
     t.following == After::Paragraph && beside && t.h > next.h * 1.3 && t.shape.text.chars().last().is_some_and(char::is_alphabetic)
 }
 
@@ -542,7 +542,7 @@ pub fn paint_in(er: &mut Misspellings, i: usize, g: &Page, skip: &dyn Fn(&Misspe
         for (q, x0, x1) in misspelling_spans(g, x) {
             let t = &g.texts[q];
             // Below the baseline, which sits a quarter of the font size above the bottom edge.
-            put(q, wavy(x0, x1, t.y + t.h - t.size * 0.1, 1. / k));
+            put(q, t.over(wavy(x0, x1, t.y + t.h - t.size * 0.1, 1. / k)));
         }
     }
 }
@@ -583,6 +583,7 @@ impl WordView {
         let g = self.pages.get(page_idx)?;
         let t = g.texts.get(p.txt)?;
         // It must fall on the text, not beside it.
+        let (px, py) = t.flat(px, py);
         if !crate::inside([t.x - 1., t.y, t.w + 2., t.h], px, py) {
             return None;
         }
@@ -822,7 +823,7 @@ pub mod tests {
         for (s, following, lang) in chunks {
             let shape = f.shape_text(&c, s);
             let w = shape.width * 10.;
-            p.texts.push(PageText { turn: 0, x, y: 10., w, h: 12., size: 10., shape, following: *following, source: layout::SourcePos { lang: *lang, ..Default::default() } });
+            p.texts.push(PageText { turn: 0, angle: 0., x, y: 10., w, h: 12., size: 10., shape, following: *following, source: layout::SourcePos { lang: *lang, ..Default::default() } });
             x += w;
         }
         p

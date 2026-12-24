@@ -49,7 +49,7 @@ impl WordView {
             let (a, b) = (t.borders[i] + CELL, t.borders[i + 1] - CELL);
             return Some(if t.rtl { (t.bbox[0] + t.bbox[2] - b, t.bbox[0] + t.bbox[2] - a) } else { (t.bbox[0] + a, t.bbox[0] + b) });
         }
-        if g.objects.iter().any(|o| within(&o.bbox)) {
+        if g.objects.iter().any(|o| !o.of_story && within(&o.bbox)) {
             return None;
         }
         let w = r.width - r.margin[1] - r.margin[3];

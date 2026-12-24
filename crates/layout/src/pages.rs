@@ -2,7 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::paragraph::{Atom, Line, Break, Kind};
 use crate::table::side;
-use crate::{Checkpoints, Relaid, DrawList, Page, After};
+use crate::{Checkpoints, Relaid, DrawList, Page, After, SourcePos};
 use render::{Fonts, Command, Dash};
 use document::*;
 use std::collections::HashMap;
@@ -205,6 +205,8 @@ pub(crate) struct Engine<'a> {
     pub in_turned: bool,
     /// The text of a box is being measured, to see how tall it is.
     pub in_grown: bool,
+    /// The colour behind the text that is being laid out: that of its cell, its shape or the page.
+    pub over: Option<Color>,
     /// Only recorded if it is going to be edited.
     pub checkpoints: Option<Vec<Checkpoint>>,
     /// When laying out again: what changes, and the earlier milestones.
@@ -246,28 +248,37 @@ type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 /// several links at a place, the last one counts.
 fn linked(mut d: DrawList, o: &Object, link: &Option<Arc<str>>) -> DrawList {
     if let Some(target) = link.clone() {
-        d.links.insert(0, crate::PageLink { bbox: [0., 0., o.width, o.height], target });
+        d.links.insert(0, crate::PageLink { turn: 0., bbox: [0., 0., o.width, o.height], target });
     }
-    d.links.extend(o.areas().into_iter().rev().map(|(bbox, target)| crate::PageLink { bbox, target }));
+    d.links.extend(o.areas().into_iter().rev().map(|(bbox, target)| crate::PageLink { turn: 0., bbox, target }));
     d
 }
-/// The blocks of a header or footer without their floating objects, and these with their paragraph
-/// and their link.
+/// The blocks of a header or footer without their floating objects, and these with their paragraph,
+/// their link and where they are in the text.
 #[allow(clippy::type_complexity)]
-fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>)>) {
+fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>, SourcePos)>) {
     let mut clean = z.to_vec();
     let mut floating = vec![];
     for (i, b) in clean.iter_mut().enumerate() {
         let Block::Paragraph(p) = b else { continue };
-        p.chunks.retain(|t| match &t.content {
-            RunContent::Object(o) if o.anchor.is_some() => {
-                floating.push((i, o.clone(), t.prop.link.clone()));
-                false
+        let mut source = SourcePos { p: p.id, ..Default::default() };
+        p.chunks.retain(|t| {
+            let at = source;
+            source.begin += t.content.len() as u32;
+            match &t.content {
+                RunContent::Object(o) if o.anchor.is_some() => {
+                    floating.push((i, o.clone(), t.prop.link.clone(), at));
+                    false
+                }
+                _ => true,
             }
-            _ => true,
         });
     }
     (clean, floating)
+}
+/// A floating object drawn at its own corner, to be chosen there.
+fn floating_object(o: &Object, source: SourcePos) -> crate::PageObject {
+    crate::PageObject { bbox: [0., 0., o.width, o.height], source, floating: true, turn: o.drawing.turn(), of_story: false }
 }
 /// Whether the text of a cell or a box goes round an object. One placed on the page takes its own
 /// space instead: where it would fall is not known there.
@@ -361,6 +372,7 @@ impl<'a> Engine<'a> {
             heights: HashMap::new(),
             rooms: vec![],
             varies: false,
+            over: doc.background,
             cells: None,
             stories: vec![],
             story_boxes: HashMap::new(),
@@ -445,7 +457,7 @@ impl<'a> Engine<'a> {
                 self.room = s.height - y;
                 starts.push(y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>());
             }
-            let boxes = floating.into_iter().map(|(i, o, _)| (starts[i], o)).collect();
+            let boxes = floating.into_iter().map(|(i, o, ..)| (starts[i], o)).collect();
             self.story_objects(boxes, footer, &mut h, k);
         }
         self.heights.insert(k, h);
@@ -715,7 +727,10 @@ impl<'a> Engine<'a> {
     /// to `boxes`.
     fn stack_floats(&mut self, p: &Paragraph, start: f32, before: f32, w: f32, boxes: &mut Vec<Excluded>) -> Vec<(DrawList, f32, f32)> {
         let mut r = vec![];
+        let mut next = SourcePos { p: p.id, ..Default::default() };
         for t in &p.chunks {
+            let source = next;
+            next.begin += t.content.len() as u32;
             let RunContent::Object(o) = &t.content else { continue };
             let Some(a) = o.anchor.as_ref().filter(|a| goes_beside(a)) else { continue };
             let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
@@ -732,6 +747,7 @@ impl<'a> Engine<'a> {
             boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link);
             self.cross_out(&mut d, o, &t.prop);
+            d.objects.push(floating_object(o, source));
             r.push((d, x, top - start));
         }
         r
@@ -744,7 +760,7 @@ impl<'a> Engine<'a> {
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
         decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last));
         z.d.put(l.d, 0., a);
-        for (o, prop) in &l.floats {
+        for (o, prop, source) in &l.floats {
             let Some(an) = &o.anchor else { continue };
             if *done > 0 && goes_beside(an) {
                 *done -= 1;
@@ -752,6 +768,7 @@ impl<'a> Engine<'a> {
             }
             let mut drawing = linked(self.object(&o.drawing, o.width, o.height), o, &prop.link);
             self.cross_out(&mut drawing, o, prop);
+            drawing.objects.push(floating_object(o, *source));
             if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
@@ -793,7 +810,7 @@ impl<'a> Engine<'a> {
             };
         let x = if p.prop.rtl { w - x } else { x };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
-        l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        l.d.texts.push(crate::PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         if let Some(d) = &p.end.comment {
             self.balloons(&mut l.d.balloons, d, x, height);
         }
@@ -820,6 +837,18 @@ impl<'a> Engine<'a> {
     pub(crate) fn object(&mut self, d: &Drawing, w: f32, h: f32) -> DrawList {
         let mut r = DrawList::default();
         self.depth += 1;
+        let outside = self.over;
+        self.over = match d {
+            Drawing::Rect { background: None, border: Some(_), ellipse: true, .. } => Some(0xFFFFFF),
+            Drawing::Rect { background: Some(c), .. } | Drawing::Figure { background: Some(c), .. } => Some(*c),
+            // With several colours it is the one of always.
+            Drawing::Art(a) => match a.fill {
+                Some(art::Fill::Solid(c, seen)) if seen >= 0.5 => Some(c),
+                None | Some(art::Fill::Solid(..)) => outside,
+                _ => None,
+            },
+            _ => outside,
+        };
         match d {
             _ if self.depth > 60 => {}
             Drawing::Image { data, clip, look } => {
@@ -852,8 +881,10 @@ impl<'a> Engine<'a> {
                 let (under, over) = crate::art::draw(a, w, h);
                 r.cmds = under;
                 if let Some(d) = &a.inside {
-                    let q = self.object(d, w, h);
-                    r.put(q, 0., 0.);
+                    let (bw, bh) = if a.letters.across { (h, w) } else { (w, h) };
+                    let q = self.object(d, bw, bh);
+                    let q = if a.letters.turn == 0. { q } else { q.placed(a.letters.turn, (false, false), bw, bh) };
+                    r.put(q, (w - bw) / 2., (h - bh) / 2.);
                 }
                 r.cmds.extend(over);
             }
@@ -923,6 +954,7 @@ impl<'a> Engine<'a> {
                 }
             }
         }
+        self.over = outside;
         self.depth -= 1;
         r
     }
@@ -1005,7 +1037,7 @@ impl<'a> Engine<'a> {
             let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
-            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn: o.drawing.turn() });
+            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn: o.drawing.turn(), of_story: false });
             if an.fitting != Wrap::Nothing {
                 g.exclusions.push(Excluded {
                     bbox: kept_free(o, an, x, y),
@@ -2003,7 +2035,7 @@ impl<'a> Engine<'a> {
             yy += p.height;
         }
         let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
-        for (i, o, link) in floating {
+        for (i, o, link, source) in floating {
             let Some(a) = &o.anchor else { continue };
             let m = Frame {
                 page: [0., 0., s.width, s.height],
@@ -2012,8 +2044,9 @@ impl<'a> Engine<'a> {
                 paragraph: base + starts[i],
             };
             let (x, y) = locate(&o, a, &m);
-            let q = self.object(&o.drawing, o.width, o.height);
-            background.put(linked(q, &o, &link), x, y);
+            let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);
+            q.objects.push(crate::PageObject { of_story: true, ..floating_object(&o, source) });
+            background.put(q, x, y);
         }
         starts.push(y);
         for (i, f, q, fw, fh) in framed {

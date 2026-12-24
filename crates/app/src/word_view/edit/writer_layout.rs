@@ -181,24 +181,29 @@ impl WordView {
     pub fn object_below(&self, x: f32, y: f32, top: Option<u32>, through: bool) -> Option<ObjectView> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
-        let text = !through && g.texts.iter().any(|t| t.source.p != 0 && in_box([t.x, t.y, t.w, t.h], px, py, 0.));
+        let text = !through && g.texts.iter().any(|t| t.source.p != 0 && t.holds(px, py));
         let behind = |o: &ObjectView| self.with_editor(|e| e.object_info(o.id)).flatten().is_some_and(|i| i.wrapper == document::edit::Wrapper::Behind);
-        let mut all: Vec<ObjectView> = g.objects.iter().rev().filter(|o| o.source.p != 0 && o.near(px, py, 3. / self.k().max(0.01))).filter_map(|o| self.seen(page_idx, o)).filter(|o| !text || !behind(o)).collect();
+        let mut all: Vec<ObjectView> = g.objects.iter().rev().filter(|o| self.reachable(o) && o.near(px, py, 3. / self.k().max(0.01))).filter_map(|o| self.seen(page_idx, o)).filter(|o| !text || !behind(o)).collect();
         if let Some(k) = top.and_then(|t| all.iter().position(|o| o.id == t)) {
             all.drain(..=k);
         }
         let struck = |o: &&ObjectView| self.with_editor(|e| e.drawing_is_struck(o.position.p, o.id)).unwrap_or(false);
         all.iter().find(|o| !struck(o)).or(all.first()).copied()
     }
+    /// Whether it can be chosen now. What floats in a header, as a watermark, only while it is edited.
+    pub(in crate::word_view) fn reachable(&self, o: &layout::PageObject) -> bool {
+        o.source.p != 0 && (!o.of_story || self.in_story)
+    }
     /// The object after another one, or before it, as they are seen from the top of the document to
-    /// its end; after the last, the first.
+    /// its end, without those struck out; after the last, the first.
     pub fn object_after(&self, now: ObjectView, back: bool) -> Option<ObjectView> {
         let mut all: Vec<ObjectView> = vec![];
         let mut known = std::collections::HashSet::new();
         for (i, g) in self.pages.iter().enumerate() {
             let from = all.len();
             // That of a header is in all of its pages, and counts once.
-            all.extend(g.objects.iter().filter(|o| o.source.p != 0).filter_map(|o| self.seen(i, o)).filter(|o| known.insert(o.id)));
+            let struck = |o: &ObjectView| self.with_editor(|e| e.drawing_is_struck(o.position.p, o.id)).unwrap_or(false);
+            all.extend(g.objects.iter().filter(|o| self.reachable(o)).filter_map(|o| self.seen(i, o)).filter(|o| (o.id == now.id || !struck(o)) && known.insert(o.id)));
             all[from..].light_sort_by(|a, b| a.bbox[1].total_cmp(&b.bbox[1]).then(a.bbox[0].total_cmp(&b.bbox[0])));
         }
         let at = all.iter().position(|o| o.id == now.id)?;
@@ -217,7 +222,7 @@ impl WordView {
         if self.editing.is_some() {
             return self.object_at_point(x, y).is_some() && !self.on_linked_text(x, y);
         }
-        self.in_page(x, y).and_then(|(i, px, py)| Some(self.pages.get(i)?.objects.iter().any(|o| o.holds(px, py)))).unwrap_or(false)
+        self.in_page(x, y).and_then(|(i, px, py)| Some(self.pages.get(i)?.objects.iter().any(|o| !o.of_story && o.holds(px, py)))).unwrap_or(false)
     }
     /// An object that was seen before, where it is now. Usually it is where it was; if not, it is
     /// looked for by its element.
@@ -256,7 +261,8 @@ impl WordView {
     /// of. With `from`, where a selection began, those that are not in the same box as that one.
     pub(in crate::word_view) fn boxed_texts(&self, page: usize, (x, y): (f32, f32), from: Option<u32>) -> Vec<bool> {
         let (Some(e), Some(g)) = (&self.editing, self.pages.get(page)) else { return vec![] };
-        let objects: Vec<_> = g.objects.iter().filter(|o| o.source.p != 0).collect();
+        // Not a watermark, which has all the text of the page over it.
+        let objects: Vec<_> = g.objects.iter().filter(|o| self.reachable(o)).collect();
         if objects.is_empty() {
             return vec![];
         }
@@ -283,12 +289,27 @@ impl WordView {
             })
             .collect()
     }
-    /// Editable paragraph next to a point, and the top of its first line on that page.
-    pub fn paragraph_at(&self, x: f32, y: f32) -> Option<(TextPos, f32)> {
+    /// The box of an object from where it is placed: the page, or the text of its cell and its paragraph.
+    pub fn hung_box(&self, o: &ObjectView) -> [f32; 4] {
+        let [x, y, w, h] = o.bbox;
+        match self.pages.get(o.page_idx).and_then(|g| cell_left(g, o.position.p).map(|left| (left, first_top(g, o.position.p)))) {
+            Some((left, top)) => [x - left, y - top, w, h],
+            None => o.bbox,
+        }
+    }
+    /// Editable paragraph next to a point, and where what hangs from it is placed from: the edge of
+    /// the page, or of the text of its cell, and the top of its first line on that page.
+    pub fn paragraph_at(&self, x: f32, y: f32) -> Option<(TextPos, [f32; 2])> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
         // Not the text inside shapes and text boxes.
-        let outside = |t: &PageText| !g.objects.iter().any(|o| in_box(o.bbox, t.x + t.w / 2., t.y + t.h / 2., 0.));
+        let last = std::cell::Cell::new((0, true));
+        let outside = |t: &PageText| {
+            if last.get().0 != t.source.p {
+                last.set((t.source.p, self.accepts(t.source.p) && self.with_editor(|e| e.box_of(t.source.p)).is_none_or(|b| b == 0)));
+            }
+            last.get().1
+        };
         let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
         let (txt, t) = g.texts.iter().enumerate().filter(|t| t.1.source.p != 0 && outside(t.1)).min_by(|(_, a), (_, b)| {
             let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
@@ -296,8 +317,7 @@ impl WordView {
         })?;
         let p = Pos { page_idx, txt, byte: self.byte_at(t, px, py) };
         let s = self.position(p)?;
-        let top = g.texts.iter().filter(|t| t.source.p == s.p).map(|t| t.y).fold(f32::MAX, f32::min);
-        Some((s, top))
+        Some((s, [cell_left(g, s.p).unwrap_or(0.), first_top(g, s.p)]))
     }
     /// Where the cursor is: from the left edge of its page and from the top of its paragraph.
     pub fn cursor_point(&self) -> Option<(f32, f32)> {
@@ -595,6 +615,17 @@ impl WordView {
     }
 }
 
+fn first_top(g: &layout::Page, p: u32) -> f32 {
+    g.texts.iter().filter(|t| t.source.p == p).map(|t| t.y).fold(f32::MAX, f32::min)
+}
+/// Where the text of the cell that has a paragraph begins, if it is in one.
+fn cell_left(g: &layout::Page, p: u32) -> Option<f32> {
+    let t = g.texts.iter().find(|t| t.source.p == p)?;
+    let cells = g.tables.iter().flat_map(|t| &t.cells).filter(|c| in_box(c.bbox, t.x, t.y + t.h / 2., 0.5));
+    // Without a margin, the text begins where the cell before ends. Then, the one inside of the others.
+    let ends = |c: &layout::PageCell| t.x > c.bbox[0] + c.bbox[2] - 0.5;
+    cells.min_by(|a, b| ends(a).cmp(&ends(b)).then((a.bbox[2] * a.bbox[3]).total_cmp(&(b.bbox[2] * b.bbox[3])))).map(|c| c.bbox[0] + c.inset)
+}
 fn in_box(c: [f32; 4], x: f32, y: f32, m: f32) -> bool {
     x >= c[0] - m && x <= c[0] + c[2] + m && y >= c[1] - m && y <= c[1] + c[3] + m
 }

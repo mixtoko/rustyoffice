@@ -139,16 +139,20 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
         s.name = cell(0, c).text();
         s.refs = [Some(format!("{sheet}!${}$1", letters(c))), None, range(c)];
         s.values = (1..=n).map(|r| cell(r, c).number()).collect();
+        let was = std::mem::take(&mut s.categories);
         if kind.is_xy() {
             let x = across.or(categories);
             s.xs = (1..=n).map(|r| x.and_then(|x| cell(r, x).number()).unwrap_or(r as f64)).collect();
             s.refs[1] = x.and_then(range);
-            s.categories.clear();
         } else {
             let x = categories.or(across);
             s.categories = x.map(|x| (1..=n).map(|r| cell(r, x).text()).collect()).unwrap_or_default();
             s.refs[1] = x.and_then(range);
             s.xs.clear();
+            // Those that were typed again are only texts.
+            if s.categories != was {
+                s.dates.clear();
+            }
         }
         let size = find(Column::Sizes(k)).filter(|_| kind == Kind::Bubbles);
         s.sizes = size.map(|x| (1..=n).map(|r| cell(r, x).number().unwrap_or(0.)).collect()).unwrap_or_default();

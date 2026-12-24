@@ -25,6 +25,11 @@ pub(super) fn table_options() -> Vec<bar::Choice> {
     .collect()
 }
 
+/// A format of the letters or of their paragraphs.
+pub(super) enum Format {
+    Letters(CharFormat),
+    Paragraph(ParaFormat),
+}
 impl App {
     pub fn new_document(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
@@ -152,6 +157,37 @@ impl App {
             self.notify("Este cambio no queda registrado: no se podrá rechazar");
         }
     }
+    /// What an order asks of the text, seen how the selected one is.
+    pub(super) fn format_of(&mut self, a: Action) -> Option<Format> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let x = v.appearance();
+        let character = match a {
+            Action::Bold => Some(CharFormat::Bold(!x.bold)),
+            Action::Italic => Some(CharFormat::Italic(!x.italic)),
+            Action::Underline => Some(CharFormat::Underline(!x.underline)),
+            Action::Strike => Some(CharFormat::Strike(!x.strike)),
+            Action::Size(d) => Some(CharFormat::Size(sheet::other_size(x.size, d))),
+            Action::SetSize(i) => Some(CharFormat::Size(i as f32 / 10.)),
+            Action::Font(f) => Some(CharFormat::Font(f.into())),
+            Action::Color(false, c) => Some(CharFormat::Color(c)),
+            Action::Color(true, c) => Some(CharFormat::Background(c)),
+            Action::ClearFormat => Some(CharFormat::Clear),
+            _ => None,
+        };
+        if let Some(c) = character {
+            return Some(Format::Letters(c));
+        }
+        let paragraph = match a {
+            // Left and right as they are seen: in a right-to-left paragraph they are the end and the start.
+            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][if x.rtl == Some(true) && i % 2 == 0 { 2 - i } else { i } as usize % 4])),
+            Action::Style(i) => v.style(i as usize).map(ParaFormat::Style),
+            Action::ListText(n) => Some(ParaFormat::List((x.list != 1 + n as u8).then_some(n))),
+            Action::Indent(d) => Some(ParaFormat::Level(d as i32)),
+            Action::LineRule(i) => Some(ParaFormat::LineSpacing(LINE_SPACINGS[i as usize % LINE_SPACINGS.len()])),
+            _ => None,
+        };
+        paragraph.map(Format::Paragraph)
+    }
     pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         if matches!(a, Action::Copy | Action::Cut) {
             if let Some(r) = self.copy_writer_object(a == Action::Cut) {
@@ -185,44 +221,24 @@ impl App {
             self.notify(e);
             return None;
         }
-        let Some(View::Word(v)) = self.view() else { return None };
-        let x = v.appearance();
-        let character = match a {
-            Action::Bold => Some(CharFormat::Bold(!x.bold)),
-            Action::Italic => Some(CharFormat::Italic(!x.italic)),
-            Action::Underline => Some(CharFormat::Underline(!x.underline)),
-            Action::Strike => Some(CharFormat::Strike(!x.strike)),
-            Action::Size(d) => Some(CharFormat::Size(sheet::other_size(x.size, d))),
-            Action::SetSize(i) => Some(CharFormat::Size(i as f32 / 10.)),
-            Action::Font(f) => Some(CharFormat::Font(f.into())),
-            Action::Color(false, c) => Some(CharFormat::Color(c)),
-            Action::Color(true, c) => Some(CharFormat::Background(c)),
-            Action::ClearFormat => Some(CharFormat::Clear),
-            _ => None,
-        };
-        if let Some(c) = character {
-            self.in_word(|v, f| v.format_value(f, c));
-            return None;
-        }
-        let paragraph = match a {
-            // Left and right as they are seen: in a right-to-left paragraph they are the end and the start.
-            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][if x.rtl == Some(true) && i % 2 == 0 { 2 - i } else { i } as usize % 4])),
-            Action::Style(i) => v.style(i as usize).map(ParaFormat::Style),
-            Action::ListText(n) => Some(ParaFormat::List((x.list != 1 + n as u8).then_some(n))),
-            Action::Indent(d) => Some(ParaFormat::Level(d as i32)),
-            Action::LineRule(i) => Some(ParaFormat::LineSpacing(LINE_SPACINGS[i as usize % LINE_SPACINGS.len()])),
-            _ => None,
-        };
-        if let Some(p) = paragraph {
-            let style = matches!(p, ParaFormat::Style(_));
-            self.in_word(|v, f| {
-                v.edit(f, |e, s| e.paragraphs_with(s, &p))?;
-                if style {
-                    v.refresh_styles();
-                }
-                Ok(())
-            });
-            return None;
+        match self.format_of(a) {
+            Some(_) if self.format_chosen(a).is_some() => return None,
+            Some(Format::Letters(c)) => {
+                self.in_word(|v, f| v.format_value(f, c));
+                return None;
+            }
+            Some(Format::Paragraph(p)) => {
+                let style = matches!(p, ParaFormat::Style(_));
+                self.in_word(|v, f| {
+                    v.edit(f, |e, s| e.paragraphs_with(s, &p))?;
+                    if style {
+                        v.refresh_styles();
+                    }
+                    Ok(())
+                });
+                return None;
+            }
+            None => {}
         }
         match a {
             Action::Undo | Action::Redo => {

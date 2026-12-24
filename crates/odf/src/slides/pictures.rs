@@ -101,9 +101,10 @@ pub(super) fn to_odf(t: Option<&Tile>, kept: Option<&str>, b: &Rect) -> String {
             _ => format!("{:.3}cm", s[k] as f64 / 360_000.),
         };
         let _ = write!(o, " draw:fill-image-width=\"{}\" draw:fill-image-height=\"{}\"", side(0), side(1));
+        // One that is repeated is the same a whole picture further.
         for (k, axis) in ["x", "y"].iter().enumerate() {
             if t.offset[k] != 0 && s[k] > 0 {
-                let _ = write!(o, " draw:fill-image-ref-point-{axis}=\"{}%\"", (t.offset[k] as f64 / s[k] as f64 * 100.).round().clamp(-100., 100.));
+                let _ = write!(o, " draw:fill-image-ref-point-{axis}=\"{}%\"", (if t.once { t.offset[k] } else { t.offset[k] % s[k] } as f64 / s[k] as f64 * 100.).round().clamp(-100., 100.));
             }
         }
     }

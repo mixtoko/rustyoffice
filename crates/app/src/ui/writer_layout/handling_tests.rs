@@ -394,3 +394,206 @@ fn a_click_out_of_a_shape_is_for_the_text() {
     let s = vw(&mut b).current_selection().unwrap();
     assert_eq!((s.0.p, s.1.p), (body, body));
 }
+/// The same in a cell, in a header, in the second column, and with the changes tracked.
+#[test]
+fn wherever_it_is() {
+    for place in ["cell", "bare cell", "header", "column", "tracked"] {
+        let mut b = bench("");
+        b.app.edit_word(|e, s| e.paste_text(s, "first\nsecond\nthird"));
+        let start = vw(&mut b).editor().unwrap().start();
+        vw(&mut b).go_to_pos((start, start));
+        match place {
+            "cell" | "bare cell" => {
+                b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+                if place == "bare cell" {
+                    // Its text begins where the cell before ends.
+                    b.app.edit_word(|e, s| e.set_cell_margins(s, [0.; 4], true));
+                    b.app.edit_word(|e, s| e.column_widths(s.1, &[200., 250.]));
+                }
+                b.app.key(Key::Tab, NO, None);
+                if place == "bare cell" {
+                    let first = vw(&mut b).cursor_pos().unwrap();
+                    // Tall enough to be dragged inside of it.
+                    b.app.edit_word(|e, s| e.paste_text(s, "a\nb\nc\nd\ne\nf"));
+                    vw(&mut b).go_to_pos((first, first));
+                }
+            }
+            "header" => {
+                let c = vw(&mut b).to_screen(0, [300., 20., 0., 0.]);
+                for times in [1, 2] {
+                    b.app.press(c[0], c[1], NO, times);
+                    b.app.release(c[0], c[1]);
+                    b.paint();
+                }
+                b.app.key(Key::Char('t'), NO, Some("t"));
+                let p = vw(&mut b).cursor_pos().unwrap().p;
+                assert!(vw(&mut b).editor().unwrap().in_story(p));
+            }
+            "column" => b.app.edit_word(|e, s| {
+                let s = e.section_columns(s, 2)?;
+                e.column_break(s)
+            }),
+            _ => {}
+        }
+        b.paint();
+        put(&mut b, ShapeKind::Rectangle, [20., 10., 60., 30.], "");
+        put(&mut b, ShapeKind::Ellipse, [90., 20., 40., 30.], "");
+        if place == "tracked" {
+            b.app.leave_chosen(vec![]);
+            b.app.key(Key::Char('c'), Mods { shift: true, ..CTRL }, None);
+            assert!(vw(&mut b).editor().unwrap().doc.track_changes);
+        }
+        let was = boxes(&mut b);
+        assert_eq!(was.len(), 2, "{place}");
+        let o = all(&mut b)[0];
+        b.app.leave_chosen(vec![o]);
+        for (k, d) in [(Key::Right, [28, 0]), (Key::Down, [28, 28]), (Key::Left, [0, 28]), (Key::Up, [0, 0])] {
+            key(&mut b, k, SHIFT);
+            let now = chosen(&mut b);
+            assert!(near(&now[0], &[was[0][0] + d[0], was[0][1] + d[1], was[0][2], was[0][3]]), "{place} {k:?} {now:?} {was:?}");
+        }
+        let p = at(&mut b, o, 0.3, 0.3);
+        drag(&mut b, p, (25., 15.), NO, false);
+        let now = chosen(&mut b);
+        assert!(near(&now[0], &[was[0][0] + 25, was[0][1] + 15, was[0][2], was[0][3]]), "{place} {now:?} {was:?}");
+        key(&mut b, Key::Char('d'), CTRL);
+        let now = chosen(&mut b);
+        assert!(near(&now[0], &[was[0][0] + 43, was[0][1] + 33, was[0][2], was[0][3]]), "{place} {now:?} {was:?}");
+        let id = b.app.selected_object_id();
+        // What was struck out where it was dragged from is not one of them.
+        for _ in 0..3 {
+            assert!(b.app.object_selected(), "{place}");
+            key(&mut b, Key::Tab, NO);
+        }
+        assert_eq!(b.app.selected_object_id(), id, "{place}");
+        // The one that waits to be deleted is the same one, with its number, until it is.
+        if place != "tracked" {
+            saved(&mut b);
+        }
+        if place == "header" {
+            // From the text of the page it is not chosen, as a watermark is not.
+            let far = vw(&mut b).to_screen(0, [300., 120., 0., 0.]);
+            click(&mut b, (far[0], far[1]), NO);
+            let c = vw(&mut b).cursor_pos().unwrap().p;
+            assert!(!vw(&mut b).editor().unwrap().in_story(c));
+            let p = at(&mut b, o, 0.3, 0.3);
+            assert!(vw(&mut b).object_at_point(p.0, p.1).is_none());
+        }
+    }
+}
+/// In a cell, what is drawn, made wider from its left or put in a group stays where it is seen: what
+/// hangs from there is placed from the cell.
+#[test]
+fn drawn_sized_and_grouped_in_a_cell() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    b.app.key(Key::Tab, NO, None);
+    b.app.key(Key::Char('t'), NO, Some("t"));
+    b.paint();
+    let t = vw(&mut b).pages[0].texts.iter().find(|t| &*t.shape.text == "t").map(|t| (t.x, t.y)).unwrap();
+    let mut was = vec![];
+    for (k, d) in [(1, [20., 5., 70., 60.]), (3, [110., 15., 60., 60.])] {
+        let c = [t.0 + d[0], t.1 + d[1], d[2], d[3]];
+        b.app.object_cmd(Am::Draw(k));
+        let (p, q) = (vw(&mut b).to_screen(0, c), vw(&mut b).scale());
+        b.app.leave_chosen(vec![]);
+        drag(&mut b, (p[0], p[1]), (p[2] / q, p[3] / q), NO, false);
+        was.push(c.map(|v| v.round() as i32));
+        assert!(near(boxes(&mut b).last().unwrap(), was.last().unwrap()), "{:?} {was:?}", boxes(&mut b));
+    }
+    let o = all(&mut b)[0];
+    b.app.leave_chosen(vec![o]);
+    b.paint();
+    // By the handle on its left.
+    let p = at(&mut b, o, 0., 0.5);
+    drag(&mut b, p, (-10., 0.), NO, false);
+    was[0][0] -= 10;
+    was[0][2] += 10;
+    assert!(near(&chosen(&mut b)[0], &was[0]), "{:?} {was:?}", chosen(&mut b));
+    let v = all(&mut b);
+    b.app.leave_chosen(v);
+    b.app.writer_layout_cmd(Am::Group);
+    b.paint();
+    let g = boxes(&mut b);
+    assert!(g.len() == 1 && near(&g[0], &[was[0][0], was[0][1], was[1][0] + was[1][2] - was[0][0], was[1][1] + was[1][3] - was[0][1]]), "{g:?} {was:?}");
+    b.app.writer_layout_cmd(Am::Ungroup);
+    b.paint();
+    let g = boxes(&mut b);
+    assert!(g.len() == 2 && near(&g[0], &was[0]) && near(&g[1], &was[1]), "{g:?} {was:?}");
+    saved(&mut b);
+}
+/// What is struck out waits for the change to be accepted: it goes nowhere.
+#[test]
+fn struck_out_it_does_not_move() {
+    let mut b = three();
+    b.app.leave_chosen(vec![]);
+    b.app.key(Key::Char('c'), Mods { shift: true, ..CTRL }, None);
+    assert!(vw(&mut b).editor().unwrap().doc.track_changes);
+    let o = all(&mut b)[0];
+    b.app.leave_chosen(vec![o]);
+    b.app.object_cmd(Am::DeleteObject);
+    b.paint();
+    let was = boxes(&mut b);
+    assert_eq!(was.len(), 3);
+    let o = all(&mut b)[0];
+    b.app.leave_chosen(vec![o]);
+    key(&mut b, Key::Right, SHIFT);
+    assert_eq!(boxes(&mut b), was);
+    let p = at(&mut b, o, 0.3, 0.3);
+    drag(&mut b, p, (25., 15.), NO, false);
+    assert_eq!(boxes(&mut b), was);
+}
+/// With shapes chosen, a format of the text is for theirs, and what they have is for all of them.
+#[test]
+fn what_is_ordered_goes_to_all_that_is_chosen() {
+    let mut b = three();
+    let v = all(&mut b);
+    let (a, c) = (v[0].id, v[1].id);
+    b.app.edit_word(|e, s| e.set_shape_text(s, c, "round\ntwo"));
+    b.paint();
+    let bold = |b: &mut Bench, id: u32| -> Vec<bool> {
+        let e = vw(b).editor().unwrap();
+        e.texts_in(id).iter().flat_map(|s| e.paragraph(s.0.p).unwrap().chunks.iter().map(|c| c.prop.bold).collect::<Vec<_>>()).collect()
+    };
+    b.app.choose_objects(&[a, c]);
+    b.app.make(Action::Bold);
+    b.app.make(Action::HAlign(2));
+    b.paint();
+    assert_eq!((bold(&mut b, a), bold(&mut b, c)), (vec![true], vec![true]));
+    assert_eq!(b.app.all_chosen().len(), 2);
+    let e = vw(&mut b).editor().unwrap();
+    let [s] = e.texts_in(c)[..] else { panic!() };
+    assert!([s.0.p, s.1.p].iter().all(|p| e.paragraph(*p).unwrap().prop.align == document::Align::Right) && s.0.p != s.1.p);
+    // Not the text they hang from.
+    let p = e.paragraph(e.start().p).unwrap();
+    assert!(p.prop.align == document::Align::Left && p.chunks.iter().all(|c| !c.prop.bold));
+    // Each is one step.
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!((bold(&mut b, a), bold(&mut b, c)), (vec![false], vec![false]));
+    // Without a letter, it is said.
+    let empty = v[2].id;
+    b.app.choose_objects(&[empty]);
+    let n = vw(&mut b).editor().unwrap().texts_in(empty).len();
+    b.app.make(Action::Bold);
+    assert_eq!(n, 0);
+    assert!(b.app.tabs[b.app.current].note.as_deref().is_some_and(|n| n.contains("texto")), "{:?}", b.app.tabs[b.app.current].note);
+    // The dialog has their text selected.
+    b.app.choose_objects(&[c]);
+    b.app.into_chosen_text();
+    assert_eq!(vw(&mut b).current_selection().unwrap(), vw(&mut b).editor().unwrap().texts_in(c)[0]);
+    // The wrapping of all of them, and only what is for several is offered.
+    b.app.choose_objects(&[a, c]);
+    b.app.object_cmd(Am::Wrap(1));
+    b.paint();
+    let e = vw(&mut b).editor().unwrap();
+    assert_eq!(e.object_info(a).unwrap().wrapper, e.object_info(c).unwrap().wrapper);
+    assert_ne!(e.object_info(a).unwrap().wrapper, e.object_info(empty).unwrap().wrapper);
+    b.app.choose_objects(&[a, c]);
+    let o = b.app.all_chosen()[0];
+    let p = at(&mut b, o, 0.1, 0.05);
+    assert!(b.app.object_menu(p.0, p.1));
+    let bar::List::Options(m) = &b.app.menu.as_ref().unwrap().what else { panic!() };
+    let off = |a: Am| m.iter().find(|c| c.order == Some(Action::WriterLayout(a))).unwrap().off;
+    assert!(off(Am::Size) && off(Am::ShapeText) && off(Am::AltText) && !off(Am::WrapMenu) && !off(Am::Border) && !off(Am::Group));
+}

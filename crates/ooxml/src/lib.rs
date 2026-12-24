@@ -32,6 +32,7 @@ pub mod bibliography;
 pub mod condition;
 pub mod custom;
 pub mod dash;
+pub mod decorative;
 pub mod table_styles;
 mod pack;
 /// Apart, so that it is built for speed; the rest of this is built for size.
@@ -647,6 +648,22 @@ pub fn is_file_link(u: &str) -> bool {
 /// it had been turned a quarter.
 pub fn on_its_side(degrees: f64) -> bool {
     (45. ..135.).contains(&degrees.rem_euclid(180.))
+}
+/// The whole box of something turned whose cells begin at the edge of the sheet because it goes over
+/// it: they say only what is inside. `seen` is the box of those cells and `own` the one that it keeps
+/// from before turning, both as left, top, width and height. If they have nothing to do with each
+/// other, as after changing the size of the cells, it is what the cells say.
+pub fn past_the_edge(mut seen: [f64; 4], own: [f64; 4], degrees: f64) -> [f64; 4] {
+    let [x, y, w, t] = own;
+    let own = if on_its_side(degrees) { [x + (w - t) / 2., y + (t - w) / 2., t, w] } else { own };
+    for k in 0..2 {
+        let end = seen[k] + seen[k + 2];
+        // The columns of other programs are a little wider or narrower.
+        if seen[k].abs() < 0.5 && own[k] < -0.5 && (own[k] + own[k + 2] - end).abs() <= 2. + end * 0.03 {
+            (seen[k], seen[k + 2]) = (own[k], end - own[k]);
+        }
+    }
+    seen
 }
 
 /// The other way round: what XML does not allow goes as `_x0001_`, and a text that already looks like

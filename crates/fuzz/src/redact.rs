@@ -194,7 +194,7 @@ pub fn run(b: &[u8], fonts: &mut Fonts) -> bool {
             }
         }
         let a = areas[0];
-        p.links.push(PageLink { bbox: [a[0], a[1], 5., 5.], target: format!("https://{secret}.example/").into() });
+        p.links.push(PageLink { turn: 0., bbox: [a[0], a[1], 5., 5.], target: format!("https://{secret}.example/").into() });
         let (line, end) = justified(&mut Dice(&rest, Rng::new(seed)), &mut hidden, fonts);
         let q = Page { width: W, height: H, commands: [vec![Command::Rect { x: 0., y: 0., w: W, h: H, color: 0xFF_FFFF }], line].concat(), ..Default::default() };
         let op = pdf::Options { only_seen: true, created: Some(1), ..pdf::Options::with_title("x") };

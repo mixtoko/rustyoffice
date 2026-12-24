@@ -743,7 +743,8 @@ pub enum Drawing {
     Turned(Box<Drawing>, i8),
     /// A box that is made taller if its text does not fit.
     Grows(Box<Drawing>),
-    /// A picture turned these degrees, clockwise, and mirrored from side to side or upside down.
+    /// A picture turned these degrees, clockwise, and mirrored from side to side or upside down; or a
+    /// group, only turned.
     Placed(Box<Drawing>, f32, (bool, bool)),
 }
 /// The bytes of a picture, told from others without writing them all: what is read is compared at

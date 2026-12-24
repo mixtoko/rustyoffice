@@ -176,6 +176,8 @@ pub struct Editor {
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,
+    /// The charts as they were read the last time.
+    pub(crate) charts: crate::reader::Charts,
     /// Part of a sheet, and that of another just made with the same cells.
     pub(crate) copied: Option<(String, String)>,
     /// Some conditional format or validation did not go with its cells, for being in too many
@@ -311,7 +313,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -1094,7 +1096,11 @@ impl Editor {
         let (vf, vc) = (times(en.f0, en.f1, al, whole.0), times(en.c0, en.c1, an, whole.1));
         // It takes the place of all that the row had there.
         let used = l.sheets[i].used;
-        let more = (if whole.0 { al.max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(used.1.saturating_sub(en.c0)) } else { an });
+        let cells = what.all_cells();
+        // The empty cells with a look of their own, below what is written, go too if they fit.
+        let own = cells.iter().fold((0, 0), |a, c| (a.0.max(c.0 + 1), a.1.max(c.1 + 1)));
+        let own = (own.0.min(MAX_ROWS.saturating_sub(en.f0)), own.1.min(MAX_COLS.saturating_sub(en.c0)));
+        let more = (if whole.0 { al.max(own.0).max(used.0.saturating_sub(en.f0)) } else { al }, if whole.1 { an.max(own.1).max(used.1.saturating_sub(en.c0)) } else { an });
         if more.0 as u64 * more.1 as u64 * vf as u64 * vc as u64 <= MAX_CELLS {
             (al, an) = more;
         }
@@ -1107,7 +1113,6 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         let dest = Range { f0: en.f0, c0: en.c0, f1: end.0 as u32, c1: end.1 as u32 };
-        let cells = what.all_cells();
         let de: HashMap<(u32, u32), (u16, &Content, &Value)> = cells.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
         let mut v = Vec::with_capacity(cells.len());
         for f in dest.f0..=dest.f1 {
@@ -1810,6 +1815,7 @@ impl Editor {
             stale: self.stale.clone(),
             unknown: self.unknown.clone(),
             copied: self.copied.clone(),
+            charts: Default::default(),
             rules_left: self.rules_left,
             id: self.id,
             next: self.next,

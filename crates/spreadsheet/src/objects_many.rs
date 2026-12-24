@@ -164,6 +164,12 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
     }
     let ends = [corner(t, &pre, "from", &p), corner(t, &pre, "to", &q)];
     e.children.splice(0..0, ends.map(Child::E));
+    // Over the edge of the sheet, its own box is what says how big it is.
+    if side {
+        if let Some(f) = e.elems_mut().find(|e| is_drawn(e)).and_then(|d| frame_of(t, d)) {
+            set_frame(f, bbox(h, a));
+        }
+    }
 }
 /// Puts what an anchor has in another box of the sheet.
 pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f64; 4]) -> Option<()> {

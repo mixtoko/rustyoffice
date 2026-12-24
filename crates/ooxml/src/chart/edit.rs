@@ -11,7 +11,7 @@ const CHART: &[&str] = &["title", "autoTitleDeleted", "pivotFmts", "view3D", "fl
 const TITLE: &[&str] = &["tx", "layout", "overlay", "spPr", "txPr", "extLst"];
 const LEGEND: &[&str] = &["legendPos", "legendEntry", "layout", "overlay", "spPr", "txPr", "extLst"];
 const LABELS: &[&str] = &["idx", "dLbl", "delete", "layout", "tx", "numFmt", "spPr", "txPr", "dLblPos", "showLegendKey", "showVal", "showCatName", "showSerName", "showPercent", "showBubbleSize", "separator", "showLeaderLines", "leaderLines", "extLst"];
-const AXIS: &[&str] = &["axId", "scaling", "delete", "axPos", "majorGridlines", "minorGridlines", "title", "numFmt", "majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx", "crosses", "crossesAt", "crossBetween", "auto", "lblOffset", "baseTimeUnit", "majorUnit", "majorTimeUnit", "minorUnit", "minorTimeUnit", "dispUnits", "extLst"];
+const AXIS: &[&str] = &["axId", "scaling", "delete", "axPos", "majorGridlines", "minorGridlines", "title", "numFmt", "majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx", "crosses", "crossesAt", "crossBetween", "auto", "lblAlgn", "lblOffset", "tickLblSkip", "tickMarkSkip", "noMultiLvlLbl", "baseTimeUnit", "majorUnit", "majorTimeUnit", "minorUnit", "minorTimeUnit", "dispUnits", "extLst"];
 const SERIES: &[&str] = &["idx", "order", "tx", "spPr", "invertIfNegative", "pictureOptions", "marker", "explosion", "dPt", "dLbls", "trendline", "errBars", "cat", "xVal", "val", "yVal", "shape", "smooth", "bubbleSize", "bubble3D", "extLst"];
 const POINT: &[&str] = &["idx", "invertIfNegative", "marker", "bubble3D", "explosion", "spPr", "pictureOptions", "extLst"];
 const MARKER: &[&str] = &["symbol", "size", "spPr", "extLst"];
@@ -111,6 +111,21 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
     if c.child("plotArea").is_none() {
         let e = m.make("<c:plotArea/>");
         insert(c, e, CHART);
+    }
+    let (was, now) = (w::view(&old), w::view(new));
+    if was != now {
+        // What is said of the other angles, and of the depth, stays.
+        match (c.child_mut("view3D"), &now) {
+            (Some(v), Some(s)) if was.is_some() => {
+                let new = m.make(s);
+                for k in ["rotX", "rotY"] {
+                    if let Some(x) = new.child(k).and_then(|x| x.attr("val")) {
+                        m.val(v, k, Some(&x), &["rotX", "hPercent", "rotY", "depthPercent", "rAngAx", "perspective", "extLst"]);
+                    }
+                }
+            }
+            _ => m.put(c, "view3D", now.as_deref(), CHART),
+        }
     }
     if let Some(area) = c.child_mut("plotArea") {
         plot(&mut m, area, &old, new, theme);
@@ -302,7 +317,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
     let mut count = 0;
     for q in &new.groups {
         // The element of the file that was this group.
-        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
+        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && (o.split.is_some(), o.is_cake()) == (q.split.is_some(), q.is_cake()) && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
         let mine = q.series.first().and_then(|s| s.origin).and_then(|k| old.groups.iter().position(|o| o.series.iter().any(|s| s.origin == Some(k))));
         let mine = mine.filter(|i| same(*i) && !taken[*i] && (q.kind != Kind::Stock || groups[*i].local() == w::tag(q)));
         let mut e = match mine {
@@ -418,6 +433,9 @@ fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new,
     }
     for (id, o, n, values, second) in todo {
         let Some(e) = axis_mut(area, &id) else { continue };
+        if !values && before.dated != after.dated {
+            date_axis(m, e, after.dated);
+        }
         reaxis(m, e, o, &n, theme);
         if before.horizontal != after.horizontal {
             m.val(e, "axPos", Some(w::side(after, values, second)), AXIS);
@@ -443,6 +461,44 @@ fn orient(m: &mut Maker, e: &mut Elem, reversed: bool) {
     }
 }
 
+/// How the dates of an axis are counted.
+fn retime(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis) {
+    if old.time.how != new.time.how {
+        m.val(e, "auto", Some(if new.time.how == How::Automatic { "1" } else { "0" }), AXIS);
+    }
+    if !e.is("dateAx") {
+        return;
+    }
+    if old.time.base != new.time.base {
+        m.val(e, "baseTimeUnit", new.time.base.map(Span::name), AXIS);
+    }
+    for (k, n, a, b) in [("majorTimeUnit", new.step, old.time.step, new.time.step), ("minorTimeUnit", new.minor_step, old.time.minor, new.time.minor)] {
+        if a != b || n.is_none() || e.child(k).is_none() {
+            m.val(e, k, n.map(|_| b.unwrap_or(Span::Days).name()), AXIS);
+        }
+    }
+    if old.minor_step != new.minor_step {
+        m.val(e, "minorUnit", new.minor_step.map(|v| v.to_string()).as_deref(), AXIS);
+    }
+}
+/// The axis of some categories becomes one of dates, or the other way round.
+fn date_axis(m: &mut Maker, e: &mut Elem, dated: bool) {
+    let (was, now, gone): (_, _, &[&str]) = if dated {
+        ("catAx", "dateAx", &["lblAlgn", "tickLblSkip", "tickMarkSkip", "noMultiLvlLbl"])
+    } else {
+        ("dateAx", "catAx", &["baseTimeUnit", "majorUnit", "majorTimeUnit", "minorUnit", "minorTimeUnit"])
+    };
+    if !e.is(was) {
+        return;
+    }
+    gone.iter().for_each(|k| {
+        e.remove(k);
+    });
+    e.name = e.name.replace(was, now).into();
+    if e.child("auto").is_none() {
+        m.val(e, "auto", Some("1"), AXIS);
+    }
+}
 fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     if old == new {
         return;
@@ -457,7 +513,10 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
             }
         }
     }
-    if old.step != new.step {
+    if e.is("dateAx") || e.is("catAx") {
+        retime(m, e, old, new);
+    }
+    if old.step != new.step && !e.is("catAx") {
         m.val(e, "majorUnit", new.step.map(|v| v.to_string()).as_deref(), AXIS);
     }
     // One that is not finer than the big one says nothing.
@@ -535,6 +594,24 @@ fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
         }
     } else if old.overlap != new.overlap && e.is("barChart") {
         m.val(e, "overlap", Some(&new.overlap.to_string()), GROUP);
+    }
+    if (&old.split, old.gap) != (&new.split, new.gap) && e.is("ofPieChart") {
+        if let Some(s) = &new.split {
+            m.val(e, "ofPieType", Some(if s.bar { "bar" } else { "pie" }), GROUP);
+            let lines = old.split.as_ref().is_some_and(|o| o.lines == s.lines);
+            for x in m.make(&format!("<c:x>{}</c:x>", s.part(new.gap))).children {
+                let Child::E(x) = x else { continue };
+                if !(lines && x.is("serLines")) {
+                    e.remove(&x.local().to_string());
+                    insert(e, x, GROUP);
+                }
+            }
+            for (k, gone) in [("splitPos", !matches!(s.apart, Apart::Last(_) | Apart::Percent(_) | Apart::Value(_))), ("custSplit", !matches!(s.apart, Apart::Points(_))), ("serLines", !s.lines)] {
+                if gone {
+                    e.remove(k);
+                }
+            }
+        }
     }
     if old.gap != new.gap && matches!(new.kind, Kind::Bars { .. }) {
         m.val(e, "gapWidth", Some(&new.gap.to_string()), GROUP);
@@ -648,7 +725,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     }
     let format = e.child("val").or_else(|| e.child("yVal")).and_then(|v| v.elems().next()).and_then(|r| r.child("numCache").or_else(|| r.is("numLit").then_some(r))).and_then(|c| c.child("formatCode")).map(Elem::text);
     let tags = if kb.is_xy() { ("xVal", "yVal") } else { ("cat", "val") };
-    if (&old.categories, &old.levels, &old.xs, &old.refs[1]) != (&new.categories, &new.levels, &new.xs, &new.refs[1]) || e.child(tags.0).is_none() {
+    if (&old.categories, &old.levels, &old.xs, &old.refs[1], &old.dates) != (&new.categories, &new.levels, &new.xs, &new.refs[1], &new.dates) || e.child(tags.0).is_none() {
         m.put(e, tags.0, w::across(new, kb).as_deref(), SERIES);
     }
     if (&old.values, &old.refs[2]) != (&new.values, &new.refs[2]) || e.child(tags.1).is_none() {

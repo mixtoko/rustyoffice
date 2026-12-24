@@ -295,7 +295,7 @@ impl WordView {
             return Some(TextPos { p: t.source.p, i: t.position(p.byte) });
         }
         // A list's marker counts as the start of its text.
-        v[p.txt..].iter().take_while(|x| (x.y - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
+        v[p.txt..].iter().take_while(|x| (t.corner_of(x).1 - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
     }
     /// The nearest editable text forwards or backwards.
     pub(super) fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
@@ -733,7 +733,7 @@ impl WordView {
         let v = &self.pages[p.page_idx].texts;
         let t = &v[p.txt];
         let m = t.y + t.h / 2.;
-        (0..v.len()).filter(|i| v[*i].source.p == t.source.p && t.source.p != 0 && (v[*i].y + v[*i].h / 2. - m).abs() < t.h.min(v[*i].h) / 2.).collect()
+        (0..v.len()).filter(|i| v[*i].source.p == t.source.p && t.source.p != 0 && (t.corner_of(&v[*i]).1 + v[*i].h / 2. - m).abs() < t.h.min(v[*i].h) / 2.).collect()
     }
     /// Position closest to a column, on the line above or below.
     fn vertical(&self, p: Pos, x: f32, d: i32) -> Option<Pos> {

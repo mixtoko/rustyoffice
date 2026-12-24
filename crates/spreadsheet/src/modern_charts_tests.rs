@@ -419,3 +419,63 @@ fn a_chart_in_each_of_many_sheets() {
     // It took more than 900 here, and the machines that test it are slower.
     assert!(time.as_millis() < 800, "{time:?}");
 }
+/// Moving the rows of a sheet does not read again the charts that do not see them.
+#[test]
+fn charts_that_stay_are_not_read_again() {
+    let (mut l, mut e) = book();
+    e.insert_chart(&mut l, 0, range("A1:B5"), 0).unwrap();
+    e.add_sheet(&mut l, 0).unwrap();
+    e.write(&mut l, 1, vec![(0, 0, "a".into()), (0, 1, "3".into()), (1, 0, "b".into()), (1, 1, "4".into())]).unwrap();
+    e.insert_chart(&mut l, 1, range("A1:B2"), 0).unwrap();
+    let (mut l, mut e) = opened(e.bytes(&l).unwrap());
+    let shown = |l: &Workbook, i: usize| match &l.sheets[i].objects[0].content {
+        Content::Chart(g) => g.clone(),
+        _ => panic!(),
+    };
+    let rows = crate::edit::Axis2::Rows;
+    e.insert(&mut l, 0, rows, 0, 1).unwrap();
+    let (first, second) = (shown(&l, 0), shown(&l, 1));
+    e.insert(&mut l, 0, rows, 0, 1).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&second, &shown(&l, 1)) && !std::sync::Arc::ptr_eq(&first, &shown(&l, 0)));
+    assert_eq!(shown(&l, 0).series().next().unwrap().refs[2].as_deref(), Some("'Datos'!$B$4:$B$7"));
+    // One that is changed, and then not, is what it is each time.
+    let mut g = (*second).clone();
+    g.title = Some("Otro".into());
+    e.set_chart(&mut l, 1, 0, &g).unwrap();
+    e.insert(&mut l, 0, rows, 0, 1).unwrap();
+    assert_eq!(shown(&l, 1).title.as_deref(), Some("Otro"));
+    e.undo(&mut l, false).unwrap();
+    e.undo(&mut l, false).unwrap();
+    e.insert(&mut l, 0, rows, 0, 1).unwrap();
+    assert_eq!(shown(&l, 1).title, second.title);
+}
+
+/// Cells with dates put the points on their day, also when some are hidden or change.
+#[test]
+fn categories_that_are_dates() {
+    let (mut l, mut e) = book();
+    e.write(&mut l, 0, vec![(1, 0, "01/02/2025".into()), (2, 0, "03/02/2025".into()), (3, 0, "10/02/2025".into()), (4, 0, "11/02/2025".into())]).unwrap();
+    let k = e.insert_chart(&mut l, 0, range("A1:B5"), 0).unwrap();
+    let days = |g: &Chart| g.dates().map(|s| s.dates.iter().flatten().map(|d| *d as i64).collect::<Vec<_>>());
+    let first = days(&of(&l, k)).unwrap();
+    assert_eq!(first.iter().map(|d| d - first[0]).collect::<Vec<_>>(), [0, 2, 9, 10]);
+    let m = saved(&l, &mut e);
+    assert_eq!(days(&of(&m, k)), Some(first.clone()));
+    // A cell that changes.
+    e.write(&mut l, 0, vec![(4, 0, "13/02/2025".into())]).unwrap();
+    assert_eq!(days(&l.drawn_chart(&of(&l, k), 0)).unwrap()[3], first[0] + 12);
+    // A hidden one is not drawn, and the rest stay on their day.
+    e.show_rows(&mut l, 0, true, &[(2, 2)], false).unwrap();
+    assert_eq!(days(&l.drawn_chart(&of(&l, k), 0)).unwrap(), [first[0], first[2], first[0] + 12]);
+    e.show_rows(&mut l, 0, false, &[(2, 2)], false).unwrap();
+    // As texts, and back.
+    let mut g = of(&l, k);
+    g.x.time.how = ooxml::chart::How::Texts;
+    e.set_chart(&mut l, 0, k, &g).unwrap();
+    assert_eq!(days(&of(&saved(&l, &mut e), k)), None);
+    e.undo(&mut l, false).unwrap();
+    assert!(days(&of(&l, k)).is_some());
+    // What is not a date in any of them makes them names.
+    e.write(&mut l, 0, vec![(2, 0, "Total".into())]).unwrap();
+    assert_eq!(days(&l.drawn_chart(&of(&l, k), 0)), None);
+}

@@ -89,6 +89,39 @@ impl Editor {
         let c = f.elems().find(|e| e.local().starts_with("nv"))?.child("cNvPr")?;
         Some(["name", "title", "descr"].map(|k| c.attr(k).unwrap_or_default()))
     }
+    /// Whether a shape says of itself that there is nothing to tell of it.
+    pub fn decorative(&mut self, i: usize, id: u32) -> bool {
+        self.xml(i).ok().and_then(|x| Some(super::accessibility::is_decorative(scoped(&x.0)?.elems().find(|e| e.id == id)?))).unwrap_or(false)
+    }
+    pub fn set_decorative(&mut self, i: usize, id: u32, on: bool) -> R<()> {
+        if self.decorative(i, id) == on {
+            return Ok(());
+        }
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let new = x.0.from_text(&ooxml::decorative::ext_list(""));
+            let f = Self::shape_mut(&mut x.0, id)?;
+            let c = f.elems_mut().find(|e| e.local().starts_with("nv")).and_then(|n| n.child_mut("cNvPr")).ok_or("la forma está dañada")?;
+            if let Some(l) = c.child_mut("extLst") {
+                l.children.retain(|c| !matches!(c, ooxml::tree::Child::E(e) if e.child("decorative").is_some()));
+                if on {
+                    // Its prefix may be another one in this file.
+                    let own = l.prefix() != "a";
+                    l.children.extend(new.children.into_iter().map(|mut c| {
+                        if let (true, ooxml::tree::Child::E(e)) = (own, &mut c) {
+                            e.set_attr("xmlns:a", "http://schemas.openxmlformats.org/drawingml/2006/main");
+                        }
+                        c
+                    }));
+                } else if l.elems().next().is_none() {
+                    c.remove("extLst");
+                }
+            } else if on {
+                ooxml::tree::insert(c, new, &["hlinkClick", "hlinkHover", "extLst"]);
+            }
+            Ok(())
+        })
+    }
     pub fn set_labels(&mut self, i: usize, id: u32, v: &[String; 3]) -> R<()> {
         if self.labels(i, id).as_ref() == Some(v) {
             return Ok(());
@@ -119,6 +152,27 @@ mod tests {
         Layer { name: name.into(), visible, printable, locked: false }
     }
 
+    #[test]
+    fn nothing_to_tell_of_a_shape() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+        let before = e.xml(0).unwrap().0.write();
+        assert!(!e.decorative(0, a));
+        e.set_decorative(0, a, true).unwrap();
+        assert!(e.decorative(0, a));
+        e.set_decorative(0, a, false).unwrap();
+        assert!(e.xml(0).unwrap().0.write() == before);
+        // Next to another extension, in a file that names the drawings in another way.
+        let x = e.touch(0).unwrap();
+        let other = x.0.from_text("<d:extLst xmlns:d=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><d:ext uri=\"x\"/></d:extLst>");
+        let c = Editor::shape_mut(&mut x.0, a).unwrap().elems_mut().find(|e| e.local().starts_with("nv")).unwrap().child_mut("cNvPr").unwrap();
+        c.children.push(ooxml::tree::Child::E(other));
+        e.set_decorative(0, a, true).unwrap();
+        let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
+        assert!(e.decorative(0, a) && s.contains("<d:ext uri=\"x\"/><a:ext uri=") && s.split("<a:ext uri=").nth(1).unwrap().split('>').next().unwrap().contains("xmlns:a="), "{s}");
+        e.set_decorative(0, a, false).unwrap();
+        assert!(!e.decorative(0, a) && String::from_utf8(e.xml(0).unwrap().0.write()).unwrap().contains("<d:ext uri=\"x\"/></d:extLst>"));
+    }
     #[test]
     fn layers_renamed_removed_and_printed() {
         let mut e = Editor::blank_drawing();

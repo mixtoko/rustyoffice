@@ -1233,7 +1233,11 @@ impl Editor {
                     }
                 }
             });
-            q.set(&p, a.write());
+            // Those that stay as they are do not have to be read again.
+            let n = a.write();
+            if n != b {
+                q.set(&p, n);
+            }
         }
         if op.areas() {
             self.carry_dangling(i, name, op)?;
@@ -1302,9 +1306,11 @@ impl Editor {
     pub(crate) fn reread(&mut self, l: &mut Workbook) -> R<()> {
         self.package.refresh();
         let warnings = std::mem::take(&mut l.warnings);
-        let kept = self.kept(l);
+        let mut charts = std::mem::take(&mut self.charts);
+        let kept = crate::in_place::Kept { charts: Some(&mut charts), ..self.kept(l) };
         let unknown: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
         let mut n = Workbook::read_again(&mut self.package, &mut |_| {}, kept).map_err(err)?;
+        self.charts = charts;
         let mut waiting: HashMap<String, Changes> = self.parts.drain(..).zip(self.k.drain(..)).filter(|x| x.1.moved.is_some()).collect();
         n.warnings = warnings;
         n.active = l.active;

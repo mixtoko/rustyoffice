@@ -117,7 +117,7 @@ impl App {
         let Some((w, h, ext)) = render::image_size(&b) else {
             return self.notify(trf!("No se ha insertado: {}", crate::lang::tr("ese archivo no es una imagen PNG, JPEG, GIF o BMP")));
         };
-        let (w, h) = crate::clip::pasted_size(&b, (w, h));
+        let (w, h) = crate::clip::own_size(&b, (w, h));
         match self.view() {
             Some(View::Word(v)) if v.slides.is_none() => {
                 if let Err(e) = self.prepare_word() {

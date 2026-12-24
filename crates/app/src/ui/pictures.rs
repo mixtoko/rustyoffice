@@ -10,7 +10,7 @@ pub(super) struct Picture {
     pub bytes: Vec<u8>,
     pub svg: Option<Vec<u8>>,
     pub ext: &'static str,
-    /// In pixels.
+    /// In pixels of 1/96 inch, as its resolution says.
     pub size: (u32, u32),
     /// What does not look the same.
     pub note: Option<String>,
@@ -26,9 +26,14 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 fn image(b: Vec<u8>) -> Result<(Vec<u8>, u32, u32, &'static str), String> {
     // A damaged file must not bring the application down.
     let b = crate::clip::guarded(|| crate::clip::insertable_image(b));
-    b.and_then(|b| render::image_size(&b).map(|(w, h, e)| (b, w, h, e))).ok_or_else(|| "ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF".into())
+    let sized = |b: Vec<u8>| {
+        let (w, h, e) = render::image_size(&b)?;
+        let (w, h) = crate::clip::own_size(&b, (w, h));
+        Some((b, w, h, e))
+    };
+    b.and_then(sized).ok_or_else(|| "ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF".into())
 }
-/// A picture that is not an SVG: its bytes, width, height and extension.
+/// A picture that is not an SVG: its bytes, width, height and extension. The size, as in `Picture`.
 pub(super) fn plain_image(path: &Path) -> Result<(Vec<u8>, u32, u32, &'static str), String> {
     image(read(path)?)
 }
@@ -47,6 +52,9 @@ fn from_svg(b: Vec<u8>, f: &mut Fonts) -> Result<Picture, String> {
     let side = |x: f32| x.round().clamp(1., 20_000.) as u32;
     let (w, h) = render::metafile::size(&b).ok_or("el SVG está vacío")?;
     let bytes = render::metafile::fallback(&b, f).ok_or("el SVG está vacío")?;
+    // It has more pixels than the SVG measures, and says so.
+    let ppi = render::image_size(&bytes).map_or(96., |s| s.0 as f32 * 96. / w.max(1.));
+    let bytes = crate::clip::with_resolution(bytes, ppi);
     let note = (d.skipped > 0).then(|| trf!("Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo", d.skipped));
     Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(w), side(h)), note })
 }
@@ -73,7 +81,7 @@ impl App {
             return false;
         }
         let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
-        let p = from_file(path, &mut self.fonts).and_then(|p| if !svg && p.size.0 as u64 * p.size.1 as u64 > render::canvas::MAX_PIXELS { Err("la imagen es demasiado grande".into()) } else { Ok(p) });
+        let p = from_file(path, &mut self.fonts).and_then(|p| if !svg && render::image_size(&p.bytes).is_some_and(|(w, h, _)| w as u64 * h as u64 > render::canvas::MAX_PIXELS) { Err("la imagen es demasiado grande".into()) } else { Ok(p) });
         let p = match p {
             Ok(p) => p,
             Err(e) => {
@@ -179,6 +187,7 @@ mod tests {
         std::fs::write(&p, SVG).unwrap();
         let x = from_file(&p, &mut Fonts::default()).unwrap();
         assert_eq!((x.size, x.ext, x.svg.as_deref(), x.note.is_some()), ((80, 40), "png", Some(SVG), true));
+        assert_eq!(crate::clip::own_points(&x.bytes), Some((60., 30.)));
         let im = image::load_from_memory(&x.bytes).unwrap().into_rgba8();
         let at = |fx: f32, fy: f32| im.get_pixel((im.width() as f32 * fx) as u32, (im.height() as f32 * fy) as u32).0;
         assert_eq!(at(0.5, 0.5), [255, 0, 0, 255]);

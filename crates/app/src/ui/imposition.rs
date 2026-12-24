@@ -117,7 +117,7 @@ pub fn put(target: &mut Page, p: &Page, k: f32, dx: f32, dy: f32) {
     render::for_paper(&mut moved);
     target.commands.append(&mut moved);
     target.commands.push(Command::EndClip);
-    let move_to = |e: &PageLink| PageLink { bbox: [e.bbox[0] * k + dx, e.bbox[1] * k + dy, e.bbox[2] * k, e.bbox[3] * k], target: e.target.clone() };
+    let move_to = |e: &PageLink| PageLink { turn: e.turn, bbox: [e.bbox[0] * k + dx, e.bbox[1] * k + dy, e.bbox[2] * k, e.bbox[3] * k], target: e.target.clone() };
     target.links.extend(p.links.iter().map(move_to));
     target.comments.extend(p.comments.iter().map(move_to));
 }
@@ -547,7 +547,7 @@ mod tests {
     fn slide(n: u32) -> Page {
         let mut p = Page { width: 720., height: 405., ..Default::default() };
         p.commands.push(Command::Rect { x: 10., y: 10., w: 100., h: 50., color: n });
-        p.links.push(PageLink { bbox: [0., 0., 720., 405.], target: "https://a.b".into() });
+        p.links.push(PageLink { turn: 0., bbox: [0., 0., 720., 405.], target: "https://a.b".into() });
         p
     }
 

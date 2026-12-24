@@ -49,8 +49,8 @@ pub(crate) struct Line {
     pub d: DrawList,
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
-    /// With their link.
-    pub floats: Vec<(Arc<Object>, Arc<PropC>)>,
+    /// With their link and where they are in the text.
+    pub floats: Vec<(Arc<Object>, Arc<PropC>, SourcePos)>,
     /// Baseline, from the top of the line.
     pub base: f32,
     /// What a line spacing of more than one adds under the text: the last line of a page does not
@@ -682,7 +682,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
                     if matches!(a.kind, Kind::Text(_)) {
@@ -690,12 +690,12 @@ impl Engine<'_> {
                             x,
                             y: base - a.rise,
                             size: a.size,
-                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background))),
+                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over))),
                             shape: f.clone(),
                             rotation: 0.,
                         });
                     }
-                    l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
+                    l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
                     let mut d = self.object(&o.drawing, o.width, o.height);
@@ -704,8 +704,8 @@ impl Engine<'_> {
                     let [_, _, below, before] = o.room();
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
-                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn() });
+                    areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [left + x, top + y, w, h], target }));
+                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: o.drawing.turn(), of_story: false });
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {
@@ -718,19 +718,19 @@ impl Engine<'_> {
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Object(o) => {
-                    l.floats.push((o.clone(), a.prop.clone()));
+                    l.floats.push((o.clone(), a.prop.clone(), a.source));
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
                 Kind::Hyphen(f, soft) => {
                     if k + 1 == at.len() {
-                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
                         l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
                     }
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
                         let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false, look: Default::default() });
-                        l.d.texts.push(PageText { turn: 0, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
+                        l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
@@ -740,7 +740,7 @@ impl Engine<'_> {
             }
             let rev = self.change_color(a);
             changed |= a.prop.change.is_some() && self.doc.show_changes;
-            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background).or(self.over)));
             let g = (a.prop.size / 16.).max(0.5);
             let line = |o: &mut Vec<Command>, y: f32, thickness, color, dash| {
                 if w > 0. {
@@ -797,14 +797,14 @@ impl Engine<'_> {
             if let Some(d) = a.prop.link.as_ref().filter(|_| w > 0.) {
                 match l.d.links.last_mut() {
                     Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
-                    _ => l.d.links.push(PageLink { bbox: [x, 0., w, height], target: d.clone() }),
+                    _ => l.d.links.push(PageLink { turn: 0., bbox: [x, 0., w, height], target: d.clone() }),
                 }
             }
             if let Some(d) = a.prop.comment.as_ref().filter(|_| w > 0.) {
                 match l.d.comments.last_mut() {
                     Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
                     _ => {
-                        l.d.comments.push(PageLink { bbox: [x, 0., w, height], target: d.clone() });
+                        l.d.comments.push(PageLink { turn: 0., bbox: [x, 0., w, height], target: d.clone() });
                         self.balloons(&mut l.d.balloons, d, x, height);
                     }
                 }
@@ -956,7 +956,8 @@ pub(crate) fn kerned(c: &PropC) -> bool {
     c.kern > 0. && c.size >= c.kern
 }
 
-/// Automatic colour: white on dark backgrounds.
+/// Automatic colour: white on dark backgrounds, whether of the letters, their paragraph, or the
+/// cell, the shape or the page they are in.
 fn auto(background: Option<Color>) -> Color {
     match background {
         Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,

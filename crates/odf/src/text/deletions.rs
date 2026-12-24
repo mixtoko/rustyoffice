@@ -24,6 +24,10 @@ impl Look {
     pub fn of(p: &Paragraph) -> Look {
         Look { style: p.style.clone(), pp: p.pp.clone(), list: p.list.clone() }
     }
+    /// How it was before its change of format, if it has one.
+    fn before(p: &Paragraph) -> Look {
+        p.before.as_ref().map_or_else(|| Look::of(p), |b| Look { style: b.style.clone(), pp: b.pp.clone(), list: b.list.clone() })
+    }
     pub fn paragraph(self, ins: Vec<Ins>) -> Paragraph {
         Paragraph { style: self.style, pp: self.pp, list: self.list, ins, ..Default::default() }
     }
@@ -35,7 +39,7 @@ impl Paragraph {
         let first = self.ins.iter().find_map(|i| if let Ins::DeletedBreak(b) = i { Some(b) } else { None })?;
         let mut left = self.ins.iter().filter(|i| matches!(i, Ins::DeletedBreak(_))).count();
         let mut now = Paragraph { ins: vec![], mark: None, ..self.clone() };
-        let mut after = now.clone();
+        let mut after = Paragraph { before: None, ..now.clone() };
         after.list.iter_mut().for_each(|l| l.restart = None);
         (after.pp.page_break_before, after.pp.drop_cap) = (None, None);
         // What starts a page is the text that stays.
@@ -52,7 +56,7 @@ impl Paragraph {
             left -= 1;
             let next = match &b.next {
                 Some(l) => l.clone().paragraph(vec![]),
-                None if left == 0 && moved => Paragraph { ins: vec![], mark: None, ..self.clone() },
+                None if left == 0 && moved => Paragraph { ins: vec![], mark: None, before: None, ..self.clone() },
                 None => after.clone(),
             };
             let mut p = std::mem::replace(&mut now, next);
@@ -68,6 +72,27 @@ impl Paragraph {
         now.mark = self.mark.clone();
         now.pc = self.pc.clone();
         v.push(Block::P(now));
+        if self.before.is_some() {
+            // The change of format is of the one that gives its look to what is left.
+            let mut open: Vec<Ins> = vec![];
+            let k = v.iter().position(|b| {
+                let Block::P(p) = b else { return false };
+                let ins: Vec<Ins> = open.iter().chain(&p.ins).cloned().collect();
+                open.clear();
+                for i in &ins {
+                    match i {
+                        Ins::ChangeStart { .. } => open.push(i.clone()),
+                        Ins::ChangeEnd(_) => drop(open.pop()),
+                        _ => {}
+                    }
+                }
+                stays(&ins)
+            });
+            let last = v.len() - 1;
+            if let Block::P(p) = &mut v[k.unwrap_or(last)] {
+                p.before = self.before.clone();
+            }
+        }
         Some(v)
     }
 }
@@ -124,7 +149,21 @@ fn look(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
 }
 /// If something deleted has in it a change of format: ODF has no place for it there.
 pub fn formats_in_deleted(b: &[Block]) -> bool {
-    b.iter().any(|b| match b {
+    // Nor for more than one in the paragraphs that are one without their deleted ends.
+    let (mut joined, mut kept, mut told) = (false, false, None);
+    let more = b.iter().any(|b| {
+        let Block::P(p) = b else { return false };
+        if !joined {
+            (kept, told) = (false, None);
+        }
+        let lost = joined && if kept { p.before.is_some() && told != Some(&p.before) } else { told.is_some_and(|t| t.is_some() && *t != p.before) };
+        if !kept {
+            (kept, told) = (stays(&p.ins), Some(&p.before));
+        }
+        joined = is_deleted(p);
+        lost
+    });
+    more || b.iter().any(|b| match b {
         Block::P(p) => formats_deleted(&p.ins),
         Block::T(t) => t.rows.iter().any(|r| {
             let mut any = false;
@@ -224,17 +263,12 @@ fn cut(p: &Paragraph) -> bool {
 /// still be looked at: nothing joins the tables of a long run, and each one would look at the rest.
 fn last_one(bs: &[Block], from: usize, left: &mut usize) -> Option<usize> {
     let (mut depth, mut last) = (0usize, None);
-    let (mut kept, mut before) = (false, None);
     for (k, b) in bs.iter().enumerate().skip(from) {
         *left = left.checked_sub(1 + if let Block::T(t) = b { t.rows.len() } else { 0 })?;
         match b {
             Block::P(p) => {
-                if cut(p) || kept && before != Some(&p.before) {
+                if cut(p) {
                     break;
-                }
-                if !kept {
-                    before = Some(&p.before);
-                    kept = stays(&p.ins);
                 }
                 if depth == 0 && k > from {
                     last = Some(k);
@@ -319,14 +353,15 @@ pub fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
                 a.ins.push(m.start(0));
             }
             // With nothing left of the first one, what stays is as the second.
-            let mut was = None;
+            // Only one of them can tell its change of format: the others are as if it was rejected.
+            let (mut was, next) = (None, if kept { Look::before(b) } else { Look::of(b) });
             if !kept {
-                was = alone.then(|| Look::of(&a));
+                was = alone.then(|| Look::before(&a));
                 a = Paragraph { ins: a.ins, mark: None, ..b.clone() };
             }
             let goes_on = b.ins.first().and_then(change).as_ref() == Some(&*m);
             last = b.ins.iter().rev().find_map(change).or_else(|| Some((*m).clone()));
-            a.ins.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: *m, next: Some(Look::of(b)), was, between: unmarked(&bs[k..n]), bare: false })));
+            a.ins.push(Ins::DeletedBreak(Box::new(DeletedBreak { mark: *m, next: Some(next), was, between: unmarked(&bs[k..n]), bare: false })));
             alone = false;
             if !goes_on {
                 a.ins.push(Ins::ChangeEnd(0));

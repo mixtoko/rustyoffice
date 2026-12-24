@@ -133,13 +133,13 @@ impl Slide<'_, '_> {
                     o.cmds.push(Command::Text { x: px, y: base - e.rise, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
                 }
                 if let Some(u) = &e.link {
-                    o.links.push(PageLink { bbox: [px, top, wide, l.high], target: u.clone() });
+                    o.links.push(PageLink { turn: 0., bbox: [px, top, wide, l.high], target: u.clone() });
                 }
                 if edit {
                     o.checkpoints.push(place(line, l.begin, l.end, px, top, l.high, e, shape.clone()));
                     line += 1;
                 }
-                o.texts.push(PageText { turn: 0, x: px, y: top, w: wide, h: l.high, size: e.size, shape, following: After::Nothing, source: e.source() });
+                o.texts.push(PageText { turn: 0, angle: 0., x: px, y: top, w: wide, h: l.high, size: e.size, shape, following: After::Nothing, source: e.source() });
                 top += l.high;
             }
             if let Some(t) = o.texts.last_mut() {

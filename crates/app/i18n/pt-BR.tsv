@@ -242,7 +242,7 @@ Espera a que termine el PDF anterior	Aguarde o PDF anterior terminar
 hay algo en el archivo que no se puede pasar a PDF	há algo no arquivo que não pode ser convertido para PDF
 Aplicar a todas	Aplicar a todos os slides
 Diapositiva nueva	Novo slide
-Duplicar	Duplicar slide
+Duplicar	Duplicar
 Gris	Cinza
 Presentar desde aquí	Iniciar do slide atual
 Presentar desde el principio	Iniciar no primeiro slide
@@ -1620,3 +1620,18 @@ También los estilos (nombre: nivel)	Também os estilos (nome: nível)
 Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Este tipo de gráfico só pode ser alterado no RustyCalc. Aqui ele é mostrado e salvo como está.
 Líneas de unión	Linhas de conexão
 Para un gráfico de columnas y líneas hacen falta dos series o más	Um gráfico de colunas e linhas precisa de duas séries ou mais
+A la derecha (cm)	Para a direita (cm)
+Hacia abajo (cm)	Para baixo (cm)
+Ancho (%)	Largura (%)
+Alto (%)	Altura (%)
+Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de tela o ignora
+Lo elegido no tiene texto	O que está selecionado não tem texto
+Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: pressione Esc para formatar as células
+Circular en 3D	Pizza 3D
+Con un segundo círculo	Com uma segunda pizza
+Con una barra al lado	Com uma barra ao lado
+Porciones aparte	Fatias separadas
+Tamaño del segundo (%)	Tamanho do segundo (%)
+Unidad base	Unidade base
+Van aparte las últimas de la tabla.	As últimas da tabela ficam separadas.
+Otros	Outros

@@ -69,6 +69,11 @@ fn stamp(part: &Node, data: Data) -> Option<(String, bool)> {
 /// Where the table was. The values that are in cells are not kept: they may have changed since.
 const NO_TABLE: &str = "<table:table/>";
 
+/// What goes before and after what it was, at the end of the part.
+fn around() -> (String, &'static str) {
+    (format!("<c:extLst><c:ext uri=\"{URI}\" xmlns:ro=\"{URI}\"><ro:original "), "</ro:original></c:ext></c:extLst></c:chartSpace>")
+}
+
 /// Puts it in the chart part made from it.
 pub(crate) fn keep(part: &mut String, o: &Original, data: Data) {
     let end = "</c:chartSpace>";
@@ -83,7 +88,8 @@ pub(crate) fn keep(part: &mut String, o: &Original, data: Data) {
     }
     part.truncate(part.len() - end.len());
     let text = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\r', "&#13;");
-    part.push_str(&format!("<c:extLst><c:ext uri=\"{URI}\" xmlns:ro=\"{URI}\"><ro:original stamp=\"{k}\"><ro:content xml:space=\"preserve\">{}</ro:content><ro:styles xml:space=\"preserve\">{}</ro:styles></ro:original></c:ext></c:extLst>{end}", text(&content), text(&o.styles)));
+    let (before, after) = around();
+    part.push_str(&format!("{before}stamp=\"{k}\"><ro:content xml:space=\"preserve\">{}</ro:content><ro:styles xml:space=\"preserve\">{}</ro:styles>{after}", text(&content), text(&o.styles)));
 }
 
 /// The object as it was, if the part still says what it said; with the values it has now.
@@ -149,9 +155,18 @@ fn without(b: &[u8], depth: usize, left: &mut usize) -> Option<Vec<u8>> {
     any.then(|| q.write().ok())?
 }
 fn chart_without(x: &[u8]) -> Option<Vec<u8>> {
-    if !x.windows(URI.len()).any(|w| w == URI.as_bytes()) {
-        return None;
+    memchr::memmem::find(x, URI.as_bytes())?;
+    // As it is put there, it is the end of the part: the rest, which may be long, is not read.
+    let (before, after) = around();
+    if let Some(i) = x.strip_suffix(after.as_bytes()).and_then(|x| memchr::memmem::rfind(x, before.as_bytes())) {
+        // One alone: what it has is text, without tags of its own.
+        if memchr::memmem::find(&x[i + before.len()..x.len() - after.len()], b"</ro:original>").is_none() {
+            return Some([&x[..i], b"</c:chartSpace>"].concat());
+        }
     }
+    without_by_tree(x)
+}
+fn without_by_tree(x: &[u8]) -> Option<Vec<u8>> {
     let mut t = Tree::read(x).ok()?;
     let l = t.root.child_mut("extLst")?;
     let before = l.children.len();
@@ -163,4 +178,26 @@ fn chart_without(x: &[u8]) -> Option<Vec<u8>> {
         t.root.remove("extLst");
     }
     Some(t.write())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Cut from the end or taken from its tree, what is left is the same.
+    #[test]
+    fn the_original_goes_in_both_ways() {
+        let g = ooxml::chart::preset::sample(0, &["A", "B", "C"], &["a", "original", "</ro:original>", "d"], &Default::default());
+        let part = ooxml::chart::write::write(&g, None);
+        let o = from_ooxml(&Node::read(part.as_bytes()).unwrap(), &Theme::default(), Data::Own, (400., 300.)).unwrap();
+        let mut with = part.clone();
+        keep(&mut with, &Original { content: o.xml, styles: String::new() }, Data::Own);
+        assert!(with.len() > part.len());
+        assert_eq!(chart_without(with.as_bytes()).as_deref(), Some(part.as_bytes()));
+        assert_eq!(without_by_tree(with.as_bytes()).as_deref(), Some(part.as_bytes()));
+        // With something after it, or without it.
+        let more = with.replace("</c:extLst>", "<c:ext uri=\"x\"/></c:extLst>");
+        assert_eq!(chart_without(more.as_bytes()), Some(part.replace("</c:chartSpace>", "<c:extLst><c:ext uri=\"x\"/></c:extLst></c:chartSpace>").into_bytes()));
+        assert_eq!(chart_without(part.as_bytes()), None);
+    }
 }

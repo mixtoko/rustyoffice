@@ -39,7 +39,8 @@ fn boxes<'a>(b: &'a [Block], depth: usize, f: &mut dyn FnMut(BoxLink, &'a [Block
             }
             Drawing::Group(v) => v.iter().for_each(|(c, d)| drawing(d, (c[2], c[3]), depth + 1, f)),
             Drawing::Figure { inside: Some(d), .. } | Drawing::Grows(d) => drawing(d, (w, h), depth + 1, f),
-            Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, (w, h), depth + 1, f)),
+            Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, if a.letters.across { (h, w) } else { (w, h) }, depth + 1, f)),
+            Drawing::Placed(d, ..) => drawing(d, (w, h), depth + 1, f),
             Drawing::Turned(d, _) => drawing(d, (h, w), depth + 1, f),
             _ => {}
         }
