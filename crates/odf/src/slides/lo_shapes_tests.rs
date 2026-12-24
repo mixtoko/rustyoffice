@@ -95,3 +95,19 @@ fn where_a_shape_is_seen_survives() {
         assert!(back.contains(&format!("drawooo:display=\"{k}\"")), "{k}: {back}");
     }
 }
+
+/// The same with the shapes of a master page.
+#[test]
+fn what_is_only_for_the_printer_is_printed_in_a_master_too() {
+    let rect = |k: &str, x: u32| format!(r##"<draw:rect xmlns:drawooo="http://openoffice.org/2010/draw" draw:style-name="mg" drawooo:display="{k}" svg:x="{x}cm" svg:y="1cm" svg:width="1cm" svg:height="1cm"/>"##);
+    let objects = r##"<style:style style:name="mg" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#ff0000"/></style:style>"##;
+    let master = format!(r#"<style:master-page style:name="N" style:page-layout-name="PM1">{}{}{}</style:master-page>"#, rect("printer", 1), rect("screen", 4), rect("always", 8));
+    let file = super::draw_tests::saved_by(&super::draw_tests::odg(objects, &master, "", ""), "LibreOffice/26.8", "draw:master-page-name=\"M\"", "draw:master-page-name=\"N\"");
+    let mut e = presentation::edit::Editor::new(super::to_pptx(&file).unwrap().bytes).unwrap();
+    let mut f = render::Fonts::default();
+    // The ones that are not the paper.
+    let places = |p: &layout::Page| p.commands.iter().filter_map(|c| if let render::Command::Rect { x, w, .. } = c { (*w < 100.).then_some((x / 72. * 2.54).round() as i32) } else { None }).collect::<Vec<_>>();
+    assert_eq!(places(&e.page(0, &mut f).unwrap()), [4, 8]);
+    assert!(e.printed(0, false, &mut f).is_none());
+    assert_eq!(places(&e.printed(0, true, &mut f).unwrap()), [1, 8]);
+}
