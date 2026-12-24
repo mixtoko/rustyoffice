@@ -1073,8 +1073,13 @@ impl Editor {
         self.set_paragraph(pp, i, e);
         Ok(())
     }
-    /// Accepts or rejects all changes in the document, in a single step.
+    /// Accepts or rejects all changes in the document, in a single step. The cursor stays where it was,
+    /// or where what it was in has been.
     pub fn resolve_all_changes(&mut self, sel: Selection, accept: bool) -> R<Selection> {
+        let at = sel.1;
+        let mut before: Vec<(u32, u32)> = runs(&self.fonts(at.p)).take_while(|(a, _)| *a < at.i).map(|(a, x)| (x.id, x.len.min(at.i - a))).collect();
+        before.reverse();
+        let paragraphs = self.order.get(&at.p).map(|k| self.ids[..=*k].to_vec()).unwrap_or_default();
         self.step(sel, false, |e| {
             e.keeping_captions(|e| {
                 e.resolve_parts(accept);
@@ -1082,8 +1087,12 @@ impl Editor {
             })?;
             let s = e.start();
             Ok((s, s))
-        })
-        .map(|_| (self.start(), self.start()))
+        })?;
+        let Some(p) = paragraphs.into_iter().rev().find(|p| self.order.contains_key(p)) else { return Ok((self.start(), self.start())) };
+        let f = self.fonts(p);
+        let i = before.iter().find_map(|(id, n)| runs(&f).find(|(_, x)| x.id == *id).map(|(a, x)| a + x.len.min(*n)));
+        let s = self.whole_letters(TextPos { p, i: i.unwrap_or(if p == at.p { 0 } else { len(&f) }) });
+        Ok((s, s))
     }
 }
 

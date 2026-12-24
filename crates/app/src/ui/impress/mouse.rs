@@ -635,7 +635,12 @@ impl App {
         let i = v.current;
         let Some(e) = &mut v.editor else { return 1 };
         match e.layout_of(i) {
-            Some(0) | None if e.layouts().len() > 1 => 1,
+            Some(0) | None if e.layouts().len() > 1 => {
+                // In an ODP each layout is a master of its own, with its places: that of the title has the
+                // text in the middle in all of its layouts.
+                let is = |n: &str| ["Título y objetos", "Title and Content", ooxml::word("Título y objetos")].iter().any(|w| n.ends_with(w));
+                e.layouts().iter().position(|n| n.split_once(" · ").is_some_and(|(m, d)| is(m) && is(d))).unwrap_or(1) as u8
+            }
             Some(k) => k as u8,
             None => 0,
         }

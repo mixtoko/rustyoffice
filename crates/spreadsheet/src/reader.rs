@@ -722,6 +722,7 @@ impl ReadState<'_> {
                                     }
                                 }
                                 h.division = v.child("pane").and_then(crate::split::read_pane).unwrap_or_default();
+                                h.cursor = crate::place::read(v);
                                 h.rtl = matches!(v.attr("rightToLeft"), Some("1" | "true"));
                             }
                             b"sheetFormatPr" => {

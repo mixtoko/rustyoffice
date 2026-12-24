@@ -59,6 +59,31 @@ fn what_is_not_recorded_is_said_once() {
     b.app.make(split);
     assert_eq!(say(&mut b), None);
 }
+/// Sent to be reviewed with nothing else changed, it was not saved.
+#[test]
+fn turning_the_tracking_on_is_saved() {
+    let mut b = doc("Hola");
+    let tmp = testdir::TempDir::new("tracking");
+    let path = tmp.join("a.docx");
+    std::fs::write(&path, b.app.tabs[0].bytes().unwrap()).unwrap();
+    for on in [true, false] {
+        let mut b = Bench::new();
+        b.app.open(path.clone());
+        b.wait();
+        b.app.make(Action::Writer(Extra::Track));
+        assert!(b.app.unsaved());
+        b.app.make(Action::Writer(Extra::Track));
+        assert!(!b.app.unsaved());
+        b.app.make(Action::Writer(Extra::Track));
+        b.app.make(Action::Save);
+        assert!(!b.app.unsaved());
+        let mut c = Bench::new();
+        c.app.open(path.clone());
+        c.wait();
+        c.app.prepare_word().unwrap();
+        assert!(ed(&c).doc.track_changes == on && !c.app.unsaved());
+    }
+}
 #[test]
 fn track_changes_with_shortcut_and_accept_all() {
     let mut b = doc("Hola mundo");

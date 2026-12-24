@@ -258,3 +258,27 @@ fn deleting_from_a_cell_to_another_with_a_text_box() {
         assert!(v[0].contains("xy"), "{v:?}");
     }
 }
+
+/// It went to the beginning, which in a long document is far from where one was.
+#[test]
+fn the_cursor_stays_where_it_was_when_deciding_on_everything() {
+    let body = [p(&r("one")), p(&r("two three four")), p(&r("five")), p(&r("six"))].concat();
+    for (at, accepted, rejected) in [("four", ("two NEW fo", "ur"), ("two three fo", "ur")), ("six", ("fiveADDsi", "x"), ("si", "x")), ("three", ("two NEW", " four"), ("two t", "hree four"))] {
+        for accept in [true, false] {
+            let mut e = open(&bytes_of(&body));
+            e.doc.track_changes = true;
+            delete(&mut e, "three");
+            let s = caret(place(&e, "three", true));
+            e.write(s, "NEW", &[]).unwrap();
+            join(&mut e, "five", "six");
+            let s = caret(place(&e, "five", true));
+            e.write(s, "ADD", &[]).unwrap();
+            let c = place(&e, at, false);
+            let s = e.resolve_all_changes(caret(TextPos { i: c.i + if at == "three" { 1 } else { 2 }, ..c }), accept).unwrap().0;
+            let t = e.logical(s.p);
+            let (a, b) = t.split_at(s.i as usize);
+            let want = if accept { accepted } else { rejected };
+            assert!(a == want.0 || at == "three" && accept && a == "two ", "{at} {accept}: {a:?} {b:?}");
+        }
+    }
+}

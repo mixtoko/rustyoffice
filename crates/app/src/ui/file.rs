@@ -539,7 +539,7 @@ impl App {
                         e.place_books(&mut v.workbook, d);
                     }
                     was_in = Some(books);
-                    v.workbook.active = v.idx;
+                    v.tell_place();
                     let make = |b: &[u8]| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec()));
                     let (b, r);
                     (b, r, left_out) = if without { e.bytes_or_without(&v.workbook, make)? } else { e.bytes_and(&v.workbook, make).map(|x| (x.0, x.1, false))? };
@@ -888,7 +888,7 @@ impl Tab {
     /// A workbook; `true` if its tracked changes could not be read again and it goes `without` them.
     pub(super) fn bytes_or_without(&mut self, without: bool) -> Result<(Vec<u8>, bool), String> {
         let (View::Sheet(v), Some(e)) = (&mut self.view, &mut self.editor) else { return Err("no hay cambios".into()) };
-        v.workbook.active = v.idx;
+        v.tell_place();
         if without { e.bytes_or_without(&v.workbook, |_| ()).map(|x| (x.0, x.2)) } else { e.bytes(&v.workbook).map(|b| (b, false)) }
     }
     /// What is on screen, with the unsaved changes, for another program.

@@ -296,6 +296,8 @@ pub struct Editor {
     /// State the document is left in when everything is undone.
     base: u64,
     saved: u64,
+    /// Whether the file says that changes are tracked: turning it on is something to save.
+    tracking_saved: bool,
     touched: HashSet<u32>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
@@ -1198,6 +1200,7 @@ impl Editor {
         e.load_parts();
         e.marks_to_their_place();
         e.reread()?;
+        e.tracking_saved = e.doc.track_changes;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
         }
@@ -1258,6 +1261,7 @@ impl Editor {
             next: 1,
             base: 0,
             saved: 0,
+            tracking_saved: false,
             touched: HashSet::new(),
             charts: vec![],
             embedded: vec![],
@@ -2236,15 +2240,15 @@ impl Editor {
         if k(s.0) <= k(s.1) { s } else { (s.1, s.0) }
     }
     pub fn is_modified(&self) -> bool {
-        self.done.last().map_or(self.base, |p| p.id) != self.saved
+        self.done.last().map_or(self.base, |p| p.id) != self.saved || self.doc.track_changes != self.tracking_saved && !self.forms_only
     }
     /// What is in the file is that version, and something may have changed since.
     pub fn mark_saved_at(&mut self, version: u64) {
-        self.saved = version;
+        (self.saved, self.tracking_saved) = (version, self.doc.track_changes);
     }
     pub fn mark_saved(&mut self) {
         self.close_group();
-        self.saved = self.done.last().map_or(self.base, |p| p.id);
+        self.mark_saved_at(self.version());
     }
     /// Number of the current state: changes with each edit, also when typing continuously.
     pub fn version(&self) -> u64 {
@@ -4284,6 +4288,7 @@ impl Editor {
             next: _,
             base: _,
             saved: _,
+            tracking_saved: _,
             pending: _,
             change: _,
             ranges: _,

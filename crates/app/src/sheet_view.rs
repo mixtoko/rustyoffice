@@ -226,10 +226,22 @@ impl SheetView {
         s.x = x.max(0.);
         s.y = y.max(0.);
         s.zoom = h.zoom.clamp(0.25, 4.);
-        let cur = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
+        let first = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
+        // What is typed goes where one was, unless that is not shown.
+        let away = (f > h.used.0 || c > h.used.1) && h.origin != h.frozen;
+        let cur = h.cursor.filter(|_| !away).unwrap_or(first);
         s.anchor = cur;
         s.cur = cur;
         s.others.clear();
+    }
+    /// Tells the workbook where one is, for saving it.
+    pub fn tell_place(&mut self) {
+        self.workbook.active = self.idx;
+        let places = self.workbook.sheets.iter().zip(&self.est).map(|(h, s)| spreadsheet::place::Place {
+            cursor: s.cur,
+            origin: (h.height.index(s.y + h.height.pos(h.frozen.0), spreadsheet::MAX_ROWS), h.width.index(s.x + h.width.pos(h.frozen.1), spreadsheet::MAX_COLS)),
+        });
+        self.workbook.places = places.collect();
     }
     /// Switches to a more complete version of the same workbook.
     pub fn update(&mut self, l: Workbook) {
