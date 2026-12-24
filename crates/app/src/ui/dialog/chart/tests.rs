@@ -453,3 +453,74 @@ fn a_minor_step_that_was_not_touched_does_not_stop_anybody() {
     act(&mut b, Act::Accept);
     assert!(dialog(&b).note.is_some());
 }
+
+#[test]
+fn a_label_as_it_is_typed() {
+    let v = vec![Bit::Text("Pico\n".into()), Bit::Value, Bit::Text(" y ".into()), Bit::Cell];
+    assert_eq!(typed_label(&v), "Pico¶[valor] y [celda]");
+    assert_eq!(read_label(&typed_label(&v)), v);
+    assert_eq!(read_label(" [nada] ["), [Bit::Text("[nada] [".into())]);
+    assert!(read_label("  ").is_empty());
+}
+/// The table, the units, labels from cells and by hand, what joins the points and the mean.
+#[test]
+fn the_less_common_options() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\tnota\nene\t1\t5\tuno\nfeb\t2\t6\tdos\nmar\t4\t3\ttres\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:C4");
+    act(&mut b, Act::Choose(TAB, 0));
+    act(&mut b, Act::Choose(KIND, preset::LINES as u16));
+    for id in [DROPS, SPANS, BODIES, STEPPED] {
+        act(&mut b, Act::Toggle(id));
+    }
+    act(&mut b, Act::Choose(TAB, 2));
+    act(&mut b, Act::Button(G_MORE));
+    act(&mut b, Act::Toggle(TABLE));
+    act(&mut b, Act::Toggle(TABLE_KEYS));
+    act(&mut b, Act::Choose(OF_LABELS, 1));
+    write(&mut b, L_CELLS, "D2:D4");
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 1));
+    act(&mut b, Act::Button(A_MORE));
+    act(&mut b, Act::Choose(A_UNITS, 2));
+    act(&mut b, Act::Toggle(A_UNITS_SHOWN));
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(SERIES, 1));
+    act(&mut b, Act::Choose(TREND, 7));
+    act(&mut b, Act::Choose(POINT, 2));
+    write(&mut b, P_LABEL, "Máximo: [valor]");
+    no_note(&b);
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let g = drawings(&mut b).remove(0);
+    let q = &g.groups[0];
+    assert_eq!((q.drops, q.spans, q.candles, q.step), (true, true, true, Step::Start));
+    assert_eq!(g.table.as_ref().map(|t| (t.outline, t.keys)), Some((true, false)));
+    assert_eq!(g.y.units, Some(Units { by: 1000., shown: false, text: None }));
+    assert!(q.series[0].labels.cells && q.series[0].label_cells == ["uno", "dos", "tres"] && !q.series[1].labels.any());
+    assert_eq!(q.series[1].trends.iter().map(|t| t.kind).collect::<Vec<_>>(), [TrendKind::Mean]);
+    assert_eq!(q.series[1].point_labels.iter().map(|p| (p.0, p.1.as_ref().map(|l| typed_label(&l.text)))).collect::<Vec<_>>(), [(1, Some("Máximo: [valor]".to_string()))]);
+    // Opened again it says the same, and all of it can be taken away.
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 2));
+    act(&mut b, Act::Button(G_MORE));
+    act(&mut b, Act::Choose(OF_LABELS, 1));
+    assert_eq!(dialog(&b).text(L_CELLS), "D2:D4");
+    write(&mut b, L_CELLS, "");
+    act(&mut b, Act::Toggle(TABLE));
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(SERIES, 1));
+    act(&mut b, Act::Choose(POINT, 2));
+    assert_eq!(dialog(&b).text(P_LABEL), "Máximo: [valor]");
+    write(&mut b, P_LABEL, "");
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    assert!(g.table.is_none() && g.series().all(|s| !s.labels.any() && s.point_labels.is_empty()));
+}
