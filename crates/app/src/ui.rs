@@ -1395,6 +1395,11 @@ impl App {
             }
             self.show = None;
         }
+        // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
+        let mouse = self.mouse;
+        if self.covered() {
+            self.mouse = (-9., -9.);
+        }
         let mut y = TAB_HEIGHT + BAR_HEIGHT;
         let is_sheet = matches!(self.view(), Some(View::Sheet(_)));
         let slides = matches!(self.view(), Some(View::Slides(_)));
@@ -1497,6 +1502,7 @@ impl App {
         self.paint_note_over(&mut o, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
+        self.mouse = mouse;
         self.ring_shown = self.ring_is_on();
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
