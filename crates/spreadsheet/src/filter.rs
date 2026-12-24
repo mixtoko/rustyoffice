@@ -585,7 +585,12 @@ impl Editor {
         }
         self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
             s.forget_advanced(l, i)?;
+            let now = new.as_ref().map(|g| g.range);
             s.apply_filter(l, i, new, r);
+            match old.map(|g| g.range).zip(now) {
+                Some((a, b)) if Range { f1: b.f1, ..a } == b => s.filter_grown(l, i, a, b),
+                _ => s.forget_area(l, i, 0),
+            }
             Ok(())
         })
     }
