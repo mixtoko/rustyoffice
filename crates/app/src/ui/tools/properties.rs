@@ -258,7 +258,7 @@ impl Content for PropertiesDialog {
         560.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let tabs = self.file.is_some().then(|| vec![Control::Tabs { id: PAGE, options: vec!["General", "Personalizadas"], selected: self.custom as usize }]);
+        let tabs = self.file.is_some().then(|| vec![Control::Tabs { id: PAGE, options: vec![crate::lang::trc("ficha", "General"), "Personalizadas"], selected: self.custom as usize }]);
         if self.custom {
             return tabs.into_iter().chain(self.page()).collect();
         }

@@ -975,12 +975,13 @@ impl App {
                 extras::look_for_forms(path.clone(), self.sender.clone(), stamp);
             }
             rows.push(Row::Watermark);
+            let general = crate::lang::trc("ficha", "General");
             let mut view = vec![Row::Panel, Row::OpenAt, Row::Zoom, Row::Arrangement, Row::ShowTitle, Row::NoMenu, Row::NoTools, Row::FullScreen, Row::ShowIt];
             if !shows.is_empty() {
                 view.insert(view.len() - 1, Row::Transitions);
             }
             vec![
-                ("General", rows),
+                (general, rows),
                 ("Vista", view),
                 ("Metadatos", vec![Row::Title, Row::Author, Row::Subject, Row::Keywords]),
                 ("Seguridad", vec![Row::OpenKey, Row::OpenAgain, Row::OwnerKey, Row::OwnerAgain, Row::MayPrint, Row::MayModify, Row::MayAnnotate, Row::MayCopy]),
