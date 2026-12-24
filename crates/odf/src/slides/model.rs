@@ -523,13 +523,17 @@ pub enum Space {
 impl Space {
     /// What it comes to for those that do not have the last two, which depend on the letters.
     pub fn plain(self, p: &Paragraph) -> Space {
-        let tall = |c: &Char| c.size.unwrap_or(18.) * if matches!(c.font.as_deref(), Some("Carlito" | "Calibri")) { 1.22 } else { 1.15 };
+        use ooxml::odf_lines::{tall, OdfLines};
+        let tall = |c: &Char| tall(c.size.unwrap_or(18.), c.font.as_deref());
         let line = || p.runs.iter().filter_map(|r| if let Run::Text(_, c) | Run::Field(_, _, c) = r { Some(tall(c)) } else { None }).reduce(f32::max).unwrap_or_else(|| tall(&p.end));
-        match self {
-            Space::Least(v) if v > line() => Space::Pt(v),
-            Space::Least(_) => Space::Pct(1.),
-            Space::Added(v) => Space::Pct(1. + (v / line()).clamp(0., 12.)),
-            s => s,
+        let own = match self {
+            Space::Least(v) => OdfLines::Least(v),
+            Space::Added(v) => OdfLines::Added(v),
+            s => return s,
+        };
+        match own.closest(line()) {
+            ("spcPts", v) => Space::Pt(v as f32 / 100.),
+            (_, v) => Space::Pct(v as f32 / 100_000.),
         }
     }
 }
@@ -854,6 +858,9 @@ pub struct Pres {
     /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
     /// is not installed.
     pub font_lines: bool,
+    /// Between two paragraphs there is the greatest of what one asks for below and the other above, and not
+    /// both: so is ODF, unless its settings say otherwise.
+    pub greatest_gap: bool,
     /// It was an ODP or an ODG: its master pages are the ones it had.
     pub from_odf: bool,
     /// That of nearly all the text.

@@ -14,7 +14,8 @@ const NOTES: &str = "rustyoffice/structured.xml";
 /// whole sheet; the rest of it has its style anyway, that only this program reads.
 const MAX_LOOK: u64 = 2 * MAX_CELLS;
 
-/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style, nor tracked changes.
+/// The workbook ready for OpenDocument. `None` if it has no tables nor pivot tables with a style, nor tracked changes,
+/// nor charts that only say where their data is.
 ///
 /// The formats that come from the style of a table say in `roBase` the one the cell had, and the
 /// part `NOTES` has the formulas as they were: `s` for each sheet with an `f` for each cell, and an
@@ -26,10 +27,14 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
 pub fn for_ods_and(b: &[u8]) -> R<(Option<Vec<u8>>, Vec<String>)> {
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
     let tracked = crate::changes::any(&mut q);
-    if !tracked && !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
+    let bare = crate::chart_caches::any_bare(&mut q);
+    if !tracked && !bare && !q.names().any(|n| n.starts_with("xl/tables/") || n.starts_with("xl/pivottables/")) {
         return Ok((None, vec![]));
     }
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+    if bare {
+        crate::chart_caches::fill_bare(&mut q, &l);
+    }
     let mut lost: Vec<String> = l.warnings.iter().filter(|w| crate::changes::is_notice(w)).cloned().collect();
     crate::changes::before_ods(&mut l);
     if l.changes.is_some() && l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
@@ -37,7 +42,7 @@ pub fn for_ods_and(b: &[u8]) -> R<(Option<Vec<u8>>, Vec<String>)> {
         return q.write().map(|b| (Some(b), lost)).map_err(err);
     }
     if l.sheets.iter().all(|h| h.tables.is_empty() && h.pivot_looks.iter().all(Option::is_none)) {
-        return Ok((None, lost));
+        return if bare { q.write().map(|b| (Some(b), lost)).map_err(err) } else { Ok((None, lost)) };
     }
     let mut e = Editor::from_package(q).map_err(err)?;
     // Nobody is editing a protected sheet here.

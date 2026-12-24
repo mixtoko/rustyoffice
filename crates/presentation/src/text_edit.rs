@@ -1,6 +1,7 @@
 //! Text of shapes: typing, deleting, splitting and formatting on top of the original XML.
 //! The work is done on a copy of the `txBody`, which is then put back in its place.
 use crate::Spacing;
+use ooxml::odf_lines::{stamp, tall, OdfLines};
 use ooxml::tree::{insert, Tree, Elem, Child};
 
 /// Position in the text of a shape: paragraph and byte of its logical text.
@@ -484,11 +485,68 @@ pub(crate) fn with_body_of<T>(a: &mut Tree, shape: u32, body: u32, f: impl FnOnc
         None => with_body(a, body, f),
     }
 }
+/// The extension of a paragraph where ODF says what its lines are.
+fn odf_ext(ppr: &Elem) -> Option<&Elem> {
+    ppr.child("extLst")?.elems().find(|e| e.attr("uri").as_deref() == Some("urn:rustyoffice:odf"))?.child("odf")
+}
+fn line_stamp(ppr: &Elem) -> Option<String> {
+    let l = ppr.child("lnSpc")?.elems().next()?;
+    Some(stamp(l.local(), &l.attr("val")?))
+}
+pub(crate) fn odf_lines(ppr: &Elem) -> Option<OdfLines> {
+    let o = odf_ext(ppr)?;
+    OdfLines::of(|k| o.attr(k), line_stamp(ppr).as_deref())
+}
+/// Its `lnSpc` has been changed on purpose with what the extension says.
+pub(crate) fn stamp_lines(ppr: &mut Elem) {
+    let Some(now) = line_stamp(ppr) else { return };
+    let o = ppr.child_mut("extLst").and_then(|l| l.elems_mut().find(|e| e.attr("uri").as_deref() == Some("urn:rustyoffice:odf"))).and_then(|e| e.child_mut("odf"));
+    if let Some(o) = o {
+        o.set_attr("with", &now);
+    }
+}
+/// What PowerPoint has in the place of a least height or of what is added depends on the letters, which may
+/// have changed: an exact height under them would put the lines one over another.
+fn lines_follow(p: &mut Elem) {
+    let Some(own) = p.child("pPr").and_then(odf_lines) else { return };
+    let (mut line, mut unknown) = (0f32, false);
+    let mut see = |r: Option<&Elem>| match r.and_then(|r| Some((r.attr("sz")?.parse::<f32>().ok()?, r))) {
+        Some((v, r)) => line = line.max(tall(v / 100., r.child("latin").and_then(|l| l.attr("typeface")).as_deref())),
+        None => unknown = true,
+    };
+    let mut any = false;
+    for r in p.elems().filter(|e| is_run(e) && !e.is("br")) {
+        any = true;
+        see(r.child("rPr"));
+    }
+    if !any {
+        see(p.child("endParaRPr"));
+    }
+    // Some letters have the size of their level: what is known of the others is enough only if they do not fit.
+    if unknown && !matches!(own, OdfLines::Least(v) if line >= v) {
+        return;
+    }
+    let (kind, val) = own.closest(line);
+    let Some(ppr) = p.child_mut("pPr") else { return };
+    if line_stamp(ppr) == Some(stamp(kind, &val.to_string())) {
+        return;
+    }
+    if let Some(e) = ppr.child_mut("lnSpc").and_then(|l| l.elems_mut().next()) {
+        e.name = match e.name.split_once(':') {
+            Some((pre, _)) => format!("{pre}:{kind}"),
+            None => kind.to_string(),
+        }
+        .into();
+        e.set_attr("val", &val.to_string());
+    }
+    stamp_lines(ppr);
+}
 /// Nothing but the body changes: it stays where it was.
 fn with_body_at<T>(a: &mut Tree, path: &[usize], f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
     let mut tx = a.root.at_path(path)?.clone();
     let (id, pre) = (tx.id, pre(&tx));
     let r = f(a, &mut tx, &pre);
+    tx.elems_mut().filter(|p| p.is("p")).for_each(lines_follow);
     let there = a.root.at_path(path).is_some_and(|e| e.id == id);
     *(if there { a.root.at_path_mut(path) } else { a.root.find_mut(id) })? = tx;
     Some(r)

@@ -14,6 +14,29 @@ const SIZE: (f64, f64) = (480., 290.);
 
 /// As `ooxml::chart::preset` numbers them.
 pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas"];
+/// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
+pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
+fn new_part(g: &ooxml::chart::Chart) -> String {
+    if g.modern.is_some() { ooxml::chart::modern::write(g) } else { ooxml::chart::write::write(g, None) }
+}
+/// The part of a chart, what it is, and how the drawing says that it is there.
+fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
+    let n = if modern { "chartEx" } else { "chart" };
+    let part = (1..).map(|k| format!("xl/charts/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
+    match modern {
+        true => add_part(q, drawing, &part, xml, ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE),
+        false => add_part(q, drawing, &part, xml, "chart", ooxml::chart::write::CONTENT_TYPE),
+    }
+}
+/// The frame with a chart; `named` is its `cNvPr`.
+fn frame(g: &ooxml::chart::Chart, named: &str, rel: &str, size: (f64, f64)) -> String {
+    let (uri, tag, space) = if g.modern.is_some() { (ooxml::chart::modern::NAMESPACE.to_string(), "cx", ooxml::chart::modern::NAMESPACE.to_string()) } else { (format!("{DML}/chart"), "c", format!("{DML}/chart")) };
+    let f = format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{named}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{uri}\"><{tag}:chart xmlns:{tag}=\"{space}\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame>");
+    match &g.modern {
+        Some(m) => ooxml::chart::modern::alternate(m, "xdr", &f, ((size.0 * EMU) as i64, (size.1 * EMU) as i64)),
+        None => f,
+    }
+}
 
 fn err(e: ooxml::Error) -> String {
     e.to_string()
@@ -108,7 +131,7 @@ impl Editor {
     /// Puts a chart beside the data it is of.
     pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {
         let h = l.sheets[i].clone();
-        let xml = ooxml::chart::write::write(g, None);
+        let xml = new_part(g);
         // To the right of the data, and of the columns that go on from them, without covering another one.
         let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
         let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
@@ -127,21 +150,20 @@ impl Editor {
             s.package.refresh();
             let drawing = s.drawing_part(i)?;
             let q = &mut s.package;
-            let free = |q: &ooxml::Package, n: &str| (1..).map(|k| format!("xl/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
-            let part = free(q, "charts/chart");
-            let rel = add_part(q, &drawing, &part, xml, "chart", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml").map_err(err)?;
+            let rel = add_chart_part(q, &drawing, xml, g.modern.is_some()).map_err(err)?;
             let n = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let called = ooxml::word("Gráfico");
                 let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{DML}/chart\"><c:chart xmlns:c=\"{DML}/chart\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>",
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/>{}<xdr:clientData/></xdr:oneCellAnchor>",
                     p.col,
                     (p.dx * EMU) as i64,
                     p.row,
                     (p.dy * EMU) as i64,
                     (size.0 * EMU) as i64,
-                    (size.1 * EMU) as i64
+                    (size.1 * EMU) as i64,
+                    frame(&g, &format!("<xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/>"), &rel, size)
                 ));
                 a.root.children.push(ooxml::tree::Child::E(e));
                 Ok(a.root.elems().count() - 1)
@@ -152,11 +174,64 @@ impl Editor {
             Ok(h.objects.len() - 1)
         })
     }
+    /// The chart as one of the other family: those of Office 2016 are another kind of part, and
+    /// their place in the drawing says so.
+    pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: usize, old: &str, g: &ooxml::chart::Chart) -> R<()> {
+        let theme = l.styles.theme.clone();
+        let xml = new_part(g).into_bytes();
+        let new = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &theme);
+        let old = old.to_string();
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            s.package.refresh();
+            let drawing = s.drawing(i).ok_or("no se encuentra el dibujo")?;
+            let q = &mut s.package;
+            let rel = add_chart_part(q, &drawing, xml, new.modern.is_some()).map_err(err)?;
+            let o = &l.sheets[i].objects[k];
+            let c = bbox(&l.sheets[i], &o.anchor);
+            let was = edit(q, &drawing, |a| {
+                let mut id = 0;
+                a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0)) });
+                let Some(e) = anchor(a, o.n) else { return Ok(None) };
+                // Its name and what it says stay.
+                let (mut called, mut descr, mut was) = (format!("{} {}", ooxml::word("Gráfico"), id.saturating_add(1)), String::new(), None);
+                e.walk(&mut |x| {
+                    if x.is("cNvPr") && x.attr("id").is_some_and(|v| v != "0") {
+                        id = x.attr("id").and_then(|v| v.parse().ok()).unwrap_or(id);
+                        called = x.attr("name").map(|n| n.to_string()).unwrap_or_default();
+                        descr = x.attr("descr").map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(&d))).unwrap_or_default();
+                    } else if x.is("chart") && was.is_none() {
+                        was = x.attr("r:id").or_else(|| x.attr("id")).map(|r| r.to_string());
+                    }
+                });
+                let Some(at) = e.children.iter().position(|x| matches!(x, ooxml::tree::Child::E(x) if x.is("graphicFrame") || x.is("AlternateContent"))) else { return Ok(None) };
+                let named = format!("<xdr:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", ooxml::tree::escape(&called));
+                let x = a.from_text(&format!("<xdr:x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}</xdr:x>", frame(&new, &named, &rel, (c[2], c[3]))));
+                let Some(e) = anchor(a, o.n) else { return Ok(None) };
+                e.set_attr("xmlns:xdr", &format!("{DML}/spreadsheetDrawing"));
+                e.set_attr("xmlns:a", &format!("{DML}/main"));
+                e.children.splice(at..=at, x.children);
+                Ok(was)
+            })
+            .map_err(err)?
+            .ok_or("este gráfico no se puede cambiar")?;
+            // Unless something else shows it, in this drawing or in another one.
+            let left = s.users(&old)?;
+            let q = &mut s.package;
+            if left.is_empty() {
+                crate::structure::remove_whole(q, &drawing, &old).map_err(err)?;
+            } else if !left.contains(&(drawing.to_lowercase(), was.clone())) {
+                crate::chart_names::unlink(q, &drawing, &was)?;
+            }
+            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
+            Ok(())
+        })
+    }
     /// The part of the chart that is object `k`, to copy it.
     pub fn chart_source(&mut self, l: &Workbook, i: usize, k: usize) -> Option<(String, Vec<u8>)> {
         let part = self.chart_part(l, i, k).ok()?;
         self.package.refresh();
         let b = self.package.part(&part).ok()?;
+        let b = l.chart_cells(&b).0.into_owned();
         Some((part, b))
     }
     /// Where a chart that was copied is now, by its part.
@@ -177,7 +252,7 @@ impl Editor {
     /// `None` if they are not here. `size` is in pixels.
     pub fn copy_of_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], description: Option<&str>) -> R<Option<usize>> {
         self.takes_charts(l, i)?;
-        let Some(xml) = ooxml::chart::carry::clean(part) else { return Ok(None) };
+        let Some(xml) = ooxml::chart::carry::clean_any(part) else { return Ok(None) };
         let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
         let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| l.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
         let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
@@ -196,7 +271,7 @@ impl Editor {
         if part.len() > carry::MAX_XML {
             return Err(bad());
         }
-        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme);
+        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme).plain().into_owned();
         let t = data::table(&g);
         let cells: Vec<(u32, u32, Option<Content2>, Option<u16>)> = t
             .rows
@@ -220,11 +295,8 @@ impl Editor {
         self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
             s.unrecorded(|s| {
                 let last = l.sheets.len() - 1;
-                let n = s.add_sheet(l, last)?;
-                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, Some(n), x).is_ok());
-                if let Some(x) = free {
-                    s.rename(l, n, &x)?;
-                }
+                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, None, x).is_ok());
+                let n = s.add_named_sheet(l, last, free)?;
                 let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
                 s.change(l, n, cells, whole)?;
                 let name = l.sheets[n].name.clone();

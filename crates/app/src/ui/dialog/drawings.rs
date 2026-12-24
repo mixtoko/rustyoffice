@@ -114,7 +114,10 @@ impl App {
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut n = s.clone();
             n.border = v.color(4);
-            n.width = (v.number(5)? as f32 / 0.75).clamp(0.25, 100.);
+            // Shown with two decimals: what is not touched stays as it was.
+            if v.text(5) != short(s.width * 0.75) {
+                n.width = (v.number(5)? as f32 / 0.75).clamp(0.25, 100.);
+            }
             if s.line {
                 n.heads = (v.on(12), v.on(13));
             } else {
@@ -127,7 +130,9 @@ impl App {
                 if let Some(w) = n.warp.as_mut().filter(|_| n.color != s.color) {
                     w.fill = Some((n.color, n.color));
                 }
-                n.size = (v.number(7)? as f32).clamp(1., 400.);
+                if v.text(7) != short(s.size) {
+                    n.size = (v.number(7)? as f32).clamp(1., 400.);
+                }
                 (n.bold, n.italic) = (v.on(8), v.on(9));
                 (n.across, n.down) = (PLACES[v.choice(10).min(2)], PLACES[v.choice(11).min(2)]);
             }
@@ -182,7 +187,7 @@ impl App {
             let n = Group {
                 class: [Class::Line, Class::Column, Class::WinLoss][v.choice(3).min(2)],
                 series: v.color(4).unwrap_or(0),
-                thickness: (v.number(5)? as f32).clamp(0.25, 6.),
+                thickness: if v.text(5) == show(g.thickness as f64) { g.thickness } else { (v.number(5)? as f32).clamp(0.25, 6.) },
                 height: v.color(6),
                 low: v.color(7),
                 first: v.color(8),

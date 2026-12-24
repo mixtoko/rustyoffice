@@ -22,7 +22,7 @@ impl App {
 
     pub(super) fn accept_hyphen_options(&mut self, d: &Dialog) -> Result<(), String> {
         let zone = d.length(0, 0. ..=5. * CM)?;
-        let limit = d.text(1).trim().parse::<u8>().ok().filter(|n| *n <= 99).ok_or(crate::lang::tr("Los guiones seguidos van de 0 a 99"))?;
+        let limit = d.text(1).trim().parse::<u8>().ok().filter(|n| *n <= 99 || d.is_same(1)).ok_or(crate::lang::tr("Los guiones seguidos van de 0 a 99"))?;
         let o = HyphenOptions { zone, limit, no_caps: d.is_checked(2) };
         self.edit_in_background(|e, s| e.set_hyphen_options(s, o));
         Ok(())

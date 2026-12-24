@@ -4933,3 +4933,46 @@ Personalizadas	Personnalisées
 Sí o no	Oui ou non
 «{}» no es una fecha	« {} » n’est pas une date
 ficha::General	Général
+El tamaño de letra va de 1 a 400	La taille de police va de 1 à 400
+Papel y márgenes	Papier et marges
+Ancho de las columnas	Largeur des colonnes
+Todo menos los bordes	Tout sauf les bordures
+Cada grupo en una página nueva	Chaque groupe sur une nouvelle page
+En todos los párrafos que dicen lo seleccionado	Dans tous les paragraphes contenant le texte sélectionné
+Marcado en {} párrafos	Marqué dans {} paragraphes
+Ya estaba marcado en todos	C'était déjà marqué partout
+Escala (% del original)	Échelle (% de l'original)
+Giro (grados)	Rotation (degrés)
+Desde el cursor	À partir du curseur
+Esta sección	Cette section
+Todo el documento	Tout le document
+Añadir un estilo	Ajouter un style
+El nivel va de 1 a 9	Le niveau va de 1 à 9
+También los estilos (nombre: nivel)	Aussi les styles (nom : niveau)
+Cada rama toma un color del tema.	Chaque branche prend une couleur du thème.
+Contar por intervalos	Compter par intervalles
+Cuartiles con la mediana incluida	Quartiles avec la médiane incluse
+El último punto es un total	Le dernier point est un total
+Es un total	C'est un total
+Este número de intervalos	Ce nombre d'intervalles
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Ce type de graphique ne peut être modifié que dans RustyCalc. Ici, il est affiché et enregistré tel quel.
+Intervalos automáticos	Intervalles automatiques
+Intervalos de este ancho	Intervalles de cette largeur
+Juntar desde	Regrouper à partir de
+Juntar hasta	Regrouper jusqu'à
+Líneas de unión	Lignes de connexion
+Marcar la media	Marquer la moyenne
+Mostrar los valores atípicos	Afficher les valeurs aberrantes
+Mostrar todos los puntos	Afficher tous les points
+Otros totales, en Series, eligiendo el punto.	Autres totaux, dans Séries, en choisissant le point.
+Unir las medias	Relier les moyennes
+Aumento	Augmentation
+Disminución	Diminution
+Este gráfico no está disponible en esta versión de Excel.	Ce graphique n'est pas disponible dans cette version d'Excel.
+En cascada	Cascade
+Cajas y bigotes	Boîte à moustaches
+Embudo	Entonnoir
+Pareto	Pareto
+Proyección solar	Rayons de soleil
+Rectángulos	Compartimentage
+Para un gráfico de columnas y líneas hacen falta dos series o más	Un diagramme en colonnes et lignes a besoin de deux séries ou plus

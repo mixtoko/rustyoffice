@@ -74,7 +74,7 @@ impl Editor {
                     let what = match &o.content {
                         Content::Chart(g) => self.chart_source(l, i, k).and_then(|(name, part)| {
                             let (alone, _) = ooxml::chart::carry::detached(Some(&part), &l.drawn_chart(g, i), &l.styles.theme).ok()?;
-                            let named = tree.as_ref().and_then(|t| t.root.elems().nth(o.n)).and_then(|e| e.child("graphicFrame")?.child("nvGraphicFramePr")?.child("cNvPr")?.attr("descr"));
+                            let named = tree.as_ref().and_then(|t| t.root.elems().nth(o.n)).and_then(|e| crate::accessibility::labels(e)?.attr("descr"));
                             Some(What::Chart { part, name: Some(name), alone, description: named })
                         }),
                         Content::Slicer(_) | Content::Other(_) => None,

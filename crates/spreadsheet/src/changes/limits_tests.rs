@@ -173,7 +173,8 @@ fn more_lines_than_a_sheet_has() {
         assert!(l.changes.as_ref().unwrap().is_sound(&l));
         e.bytes(&l).unwrap();
     }
-    assert!(time.elapsed().as_secs() < 20, "{:?}", time.elapsed());
+    // Without the cap on the work it takes minutes; with it, some 5 to 25 seconds without optimizing.
+    assert!(time.elapsed().as_secs() < 60, "{:?}", time.elapsed());
 }
 /// What was noted of the last rows falls off the sheet when others are put before them.
 #[test]

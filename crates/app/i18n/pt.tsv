@@ -4933,3 +4933,46 @@ Personalizadas	Personalizadas
 Sí o no	Sim ou não
 «{}» no es una fecha	«{}» não é uma data
 ficha::General	Geral
+El tamaño de letra va de 1 a 400	O tamanho da letra vai de 1 a 400
+Papel y márgenes	Papel e margens
+Ancho de las columnas	Largura das colunas
+Todo menos los bordes	Tudo menos os contornos
+Cada grupo en una página nueva	Cada grupo numa página nova
+En todos los párrafos que dicen lo seleccionado	Em todos os parágrafos com o texto selecionado
+Marcado en {} párrafos	Marcado em {} parágrafos
+Ya estaba marcado en todos	Já estava marcado em todos
+Escala (% del original)	Escala (% do original)
+Giro (grados)	Rotação (graus)
+Desde el cursor	A partir do cursor
+Esta sección	Esta secção
+Todo el documento	Todo o documento
+Añadir un estilo	Adicionar um estilo
+El nivel va de 1 a 9	O nível vai de 1 a 9
+También los estilos (nombre: nivel)	Também os estilos (nome: nível)
+Cada rama toma un color del tema.	Cada ramo toma uma cor do tema.
+Contar por intervalos	Contar por intervalos
+Cuartiles con la mediana incluida	Quartis com a mediana incluída
+El último punto es un total	O último ponto é um total
+Es un total	É um total
+Este número de intervalos	Este número de intervalos
+Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.	Este tipo de gráfico só pode ser alterado no RustyCalc. Aqui é mostrado e guardado como está.
+Intervalos automáticos	Intervalos automáticos
+Intervalos de este ancho	Intervalos desta largura
+Juntar desde	Juntar desde
+Juntar hasta	Juntar até
+Líneas de unión	Linhas de ligação
+Marcar la media	Marcar a média
+Mostrar los valores atípicos	Mostrar os valores atípicos
+Mostrar todos los puntos	Mostrar todos os pontos
+Otros totales, en Series, eligiendo el punto.	Outros totais, em Séries, escolhendo o ponto.
+Unir las medias	Unir as médias
+Aumento	Aumento
+Disminución	Diminuição
+Este gráfico no está disponible en esta versión de Excel.	Este gráfico não está disponível nesta versão do Excel.
+En cascada	Cascata
+Cajas y bigotes	Caixa e bigodes
+Embudo	Funil
+Pareto	Pareto
+Proyección solar	Explosão solar
+Rectángulos	Mapa de árvore
+Para un gráfico de columnas y líneas hacen falta dos series o más	Um gráfico de colunas e linhas precisa de duas séries ou mais

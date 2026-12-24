@@ -47,7 +47,7 @@ pub(super) fn first_word(instr: &str, w: &str) -> bool {
     instr.split_whitespace().next().is_some_and(|x| x.eq_ignore_ascii_case(w))
 }
 /// The first instruction in an element that passes a test.
-fn instruction_in(x: &Elem, is: &dyn Fn(&str) -> bool) -> Option<String> {
+pub(super) fn instruction_in(x: &Elem, is: &dyn Fn(&str) -> bool) -> Option<String> {
     let mut s = String::new();
     let mut found = None;
     x.walk(&mut |y| match y.local() {
@@ -402,6 +402,17 @@ impl Editor {
     }
 
     // ---------- Table of contents ----------
+
+    /// The paragraph styles of the document that a table of contents may list: the name that the file
+    /// gives them and the one shown.
+    pub fn styles_to_list(&mut self) -> Vec<(String, String)> {
+        let shown: Vec<_> = self.style_names().into_iter().filter(|s| s.listed && !s.id.starts_with('+')).collect();
+        let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
+        self.q.refresh();
+        let named: HashMap<&str, &str> = n.all_items("style").filter_map(|s| Some((s.attr("styleId")?, s.child("name")?.attr("val")?))).collect();
+        // Those are the names that the field cannot say.
+        shown.into_iter().filter_map(|s| Some((named.get(&*s.id)?.to_string(), s.name))).filter(|s| !s.0.contains(['"', ',', ';'])).collect()
+    }
 
     /// Headings of the body for the table of contents: paragraph, level (from 0) and text.
     pub fn titles(&self) -> Vec<(u32, u8, String)> {

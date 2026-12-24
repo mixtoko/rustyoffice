@@ -9,11 +9,17 @@ const MAX_PIXELS: u64 = 24_000_000;
 /// And of all the pictures of a presentation, this many pixels.
 const ALL_PIXELS: u64 = 48_000_000;
 
-/// The same measure as LibreOffice.
+/// The same measure as LibreOffice: how much light it gives, except for the blue its shapes are born with.
 fn is_dark(rgb: u32) -> bool {
-    let c = |n: u32| rgb >> n & 0xFF;
-    let light = (c(0) * 29 + c(8) * 151 + c(16) * 76) >> 8;
-    light <= if rgb == 0x729FCF { 62 } else { 156 }
+    is_dark_through(rgb, 1.)
+}
+/// What is seen through is as if it were over white, whatever there is behind.
+fn is_dark_through(rgb: u32, alpha: f32) -> bool {
+    let light = |n: u32| {
+        let c = 1. - (1. - (rgb >> n & 0xFF) as f32 / 255.) * alpha;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    rgb != 0x729FCF && 0.2126 * light(16) + 0.7152 * light(8) + 0.0722 * light(0) < 0.3455
 }
 
 fn middle(v: impl Iterator<Item = u32>) -> Option<u32> {
@@ -37,7 +43,7 @@ impl Ground<'_> {
     fn of(&mut self, f: Option<&Fill>) -> Option<bool> {
         Some(is_dark(match f? {
             Fill::Nothing => return None,
-            Fill::Solid(c) => c.rgb,
+            Fill::Solid(c) => return Some(is_dark_through(c.rgb, c.alpha)),
             // As LibreOffice, only the two ends.
             Fill::Gradient(g) => middle([g.stops.first(), g.stops.last()].into_iter().flatten().map(|s| s.1.rgb))?,
             Fill::Trama(h) => h.background.map_or(0xFFFFFF, |c| c.rgb),

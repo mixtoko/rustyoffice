@@ -34,11 +34,14 @@ pub mod labels;
 pub mod sparklines;
 pub mod validation;
 mod chart_caches;
+mod chart_names;
 pub mod edit_chart;
 pub mod rich;
 pub mod records;
 pub mod calculation;
 pub mod books;
+#[cfg(test)]
+mod modern_charts_tests;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
@@ -932,6 +935,7 @@ impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
     pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
+        let most = if g.modern.is_some() { chart_caches::MOST_MODERN } else { 20_000 };
         let place = |r: &Option<String>| {
             let r = r.as_deref()?;
             let h = match r.rsplit_once('!') {
@@ -940,7 +944,7 @@ impl Workbook {
             };
             let r = Range::read(r)?;
             let n = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-            (n <= 20_000).then_some((h, r))
+            (n <= most).then_some((h, r))
         };
         let cells = |(h, r): (usize, Range)| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>();
         let read = |r: &Option<String>| place(r).map(cells);

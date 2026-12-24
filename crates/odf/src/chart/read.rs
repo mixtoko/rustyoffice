@@ -11,11 +11,15 @@ use std::fmt::Write;
 /// Colours of the series that do not say theirs, those of LibreOffice.
 const PALETTE: [&str; 12] = ["004586", "FF420E", "FFD320", "579D1C", "7E0021", "83CAFF", "314004", "AECF00", "4B1F6F", "FF950E", "C5000B", "0084D1"];
 
+/// Bytes of text of the workbook inside a chart.
+const MAX_BOOK_TEXT: usize = 64 << 20;
+
 #[derive(Default, Clone)]
 struct Cell {
     /// Of a category with several, from the outermost one. Hardly any has them.
     levels: Option<Rc<Vec<String>>>,
-    text: String,
+    /// Shared by the cells of a repeated row.
+    text: Rc<str>,
     value: Option<f64>,
 }
 /// The `local-table`: the data of the chart, or the copy of it that a spreadsheet keeps.
@@ -66,6 +70,7 @@ impl Table {
             }
             let value = c.attr("value").and_then(|x| finite(Some(x)));
             let t = c.children.iter().filter(|p| p.is("p")).map(text).collect::<Vec<_>>().join("\n");
+            let t: Rc<str> = t.into();
             let levels = Some(extras::cell_levels(c)).filter(|l| l.len() > 1).map(Rc::new);
             let times = c.num::<usize>("number-columns-repeated").unwrap_or(1).max(1);
             // Cells repeated to the end of the row, empty: they are not data.
@@ -189,6 +194,13 @@ struct R<'a> {
 /// The chart part of an ODF chart; `None` if it is not one, or of a kind that is not known.
 pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
+    if let Some(x) = ch.attr("ro:modern").filter(|_| matches!(data, Data::Sheets(_))) {
+        // It comes from outside, like anything else: only if it is one of those, and whole.
+        let good = ooxml::chart::carry::clean_any(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
+        if let Some(xml) = good.filter(|x| super::modern(x).is_some()) {
+            return Some(Part { xml, book: None });
+        }
+    }
     let area = ch.child("plot-area")?;
     let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![] };
     for group in ["styles", "automatic-styles"] {
@@ -299,11 +311,13 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         g => shape(g, None),
     };
     x += &r.usual_font(ch);
-    let book = (r.data == Data::Own && !r.table.rows.is_empty()).then(|| {
+    // The texts of repeated cells are there many times.
+    let long: usize = r.table.rows.iter().flatten().map(|c| c.text.len()).sum();
+    let book = (r.data == Data::Own && !r.table.rows.is_empty() && long <= MAX_BOOK_TEXT).then(|| {
         let value = |c: &Cell| match c.value {
             Some(v) => data::Value::Number(v),
             None if c.text.is_empty() => data::Value::Blank,
-            None => data::Value::Text(c.text.clone()),
+            None => data::Value::Text(c.text.to_string()),
         };
         data::book(&r.table.rows.iter().map(|f| f.iter().map(value).collect()).collect::<Vec<_>>()).ok()
     });
@@ -502,7 +516,7 @@ impl<'a> R<'a> {
             let Some(c) = self.table.at(*p) else { continue };
             let t = match c.value {
                 Some(v) if c.text.is_empty() => number(v),
-                _ => c.text.clone(),
+                _ => c.text.to_string(),
             };
             if t.is_empty() || self.points_left == 0 || t.len() > self.bytes_left {
                 continue;
@@ -514,7 +528,7 @@ impl<'a> R<'a> {
         match f {
             Some(f) => format!("<c:{tag}><c:strRef><c:f>{}</c:f><c:strCache>{o}</c:strCache></c:strRef></c:{tag}>", escaped(&f)),
             None if tag == "tx" => {
-                let t: Vec<&str> = cells.iter().filter_map(|p| self.table.at(*p)).map(|c| c.text.as_str()).filter(|t| !t.is_empty()).collect();
+                let t: Vec<&str> = cells.iter().filter_map(|p| self.table.at(*p)).map(|c| &*c.text).filter(|t| !t.is_empty()).collect();
                 if t.is_empty() { String::new() } else { format!("<c:tx><c:v>{}</c:v></c:tx>", escaped(&t.join(" "))) }
             }
             None if cells.is_empty() => String::new(),

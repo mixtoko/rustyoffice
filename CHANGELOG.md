@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: between two paragraphs there is the space that LibreOffice puts**, the greatest of what one asks for below and the other above. Both were
+  added up, which is what PowerPoint does. A PPTX saved as ODP says that they are, and in LibreOffice its paragraphs are no longer closer together.
+- **ODG and ODP: text of an automatic colour is black or white where it is in LibreOffice.** Over a colour that is seen through it was white over almost
+  white, and some light greens had it white too.
+- RustyImpress and RustyDraw: the colour of a page that is seen through is as light as it should be. It was painted whole.
+- RustyWriter: a value of a dialog that is more than what can be typed in it, as a page border with art of 20 points or a line spacing of 20 lines, no
+  longer keeps the rest from being changed, nor is it cut. And cropping one side of a picture leaves the other ones exactly as they were.
+- RustyWriter: updating an alphabetical index keeps its columns and what else its field says, instead of leaving it in only one.
 - RustyImpress and RustyDraw: Esc in the middle of a resize or a turn did not cancel it, and what was chosen was let go.
 - RustyWriter: a click on text over an object that is behind it goes to the text, and not to the object.
 - RustyCalc: a turned shape is chosen where it is seen, and not where it would be without turning.
@@ -36,7 +44,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab stops with raised dots, or with any other sign in ODT, keep them. A dashed line of a shape is seen with its own dashes.
 - RustyWriter: the borders dialog of a table starts from the line that the cell has.
 - **ODG and ODP: lines with a least height, or with space added between them, are as in LibreOffice**, also with letters of several sizes in a
-  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were.
+  paragraph. With a least height smaller than the letters the lines went one over another, and what was added was lost. Both are saved as they were,
+  and in a PPTX the lines are not one over another either when the letters are made bigger.
 - ODG and ODP: the length of a dimension line has the size, the font and the colour that LibreOffice gave it, and keeps its unit automatic. They were
   always small letters in the colour of the line, also in what was saved.
 - **RustyCalc: the lines that go straight across or down are seen**, on the screen, on paper and in PDF, as arrows and connectors too. Only slanted ones
@@ -125,6 +134,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hidden with the buttons on it, and `SUBTOTAL` counted it.
 - **Charts with categories in several columns squeezed their data in a part of the chart**, with the names of all the columns in a row.
 - Charts: labels written by hand or taken from cells showed the value of the point.
+- **RustyCalc: when two charts of a workbook share the same data inside the file, changing one no longer changes the other**, nor leaves it out when saving.
+- The wheel moves the lists of the dialogs that have the keyboard; they went back to what was chosen. In the kinds of chart, the arrows do not stop at
+  one that the data cannot have.
+- Charts: the names of an axis in the middle of the values are no longer covered by the bars that cross it.
 - Chart dialog: in Spanish, "Textos" of an axis had its context before it.
 - RustyDraw and RustyImpress: the curved connectors of LibreOffice are drawn with its curves, and those with distances of their own go round their
   shapes as far as they say.
@@ -170,6 +183,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Export as PDF: speaker notes as notes of the PDF, and the window of the reader without its menu or its toolbar, or with the name of the file instead of
   the title.
 - Preferences: keep a backup copy (.bak) of the previous file when saving, and save new files as OpenDocument.
+- **RustyWriter: page format for the whole document or from the cursor on**, and not only for the section where it is. In the whole document only what is
+  changed goes to every section, so those that lie on their side go on so.
+- RustyWriter: the size of a picture in percent of its original, and the exact turn of any shape or picture, in the size dialog.
+- RustyWriter: a table of contents may list other styles, each at the level that is said, and an index entry can be marked at once in every paragraph that has the
+  selected text.
+- **RustyCalc: the paper and the margins of a sheet, in figures**, with those of the header and the footer (Format > Page Format).
+- RustyCalc: font, size, bold, italic, underline and colour for each zone of the headers and footers.
+- RustyCalc: paste special of everything except borders, or only of the column widths; and subtotals with each group on a new page.
 - **What is done with any object without thinking, in the four applications.** RustyWriter: Tab goes to the next picture, box or shape; Ctrl+D or the menu
   duplicates the chosen ones; dragging with Shift goes straight or keeps the proportion, with Ctrl leaves a copy and with Alt sizes from the centre;
   several are dragged together, also to another page; Alt+click takes the one behind, and Ctrl+click one that is behind the text. RustyCalc: shapes are
@@ -179,6 +200,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   at the bottom of the page, the margins or the text; dashes for the outline of shapes and pictures; raised dots before a tab stop, and 1.15
   line spacing in the paragraph dialog.
 - RustyCalc: a change of a data validation can go to all the cells that have it.
+- **RustyCalc: the charts of Excel 2016**: waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst. They were an empty frame; now they are drawn,
+  inserted from the same menu, changed in the same dialog (totals, intervals, means and outliers) and kept in XLSX. In an ODS, which has none of them,
+  LibreOffice sees the chart with the usual kinds, and RustyCalc opens it as it was. In RustyWriter and RustyImpress they are seen, not changed yet.
 - **Charts: more of what those of Excel and LibreOffice have is drawn, chosen in the chart dialog and saved in both formats**: the table of
   data under the chart, labels with the text of some cells or written by hand for a point, numbers of an axis in thousands or millions, drop
   lines, high-low lines, up/down bars, lines in steps, the mean of a series, and labels in several lines. Drop and high-low lines and up/down
@@ -202,6 +226,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Faster
 - **Saving photos in DOCX, XLSX and PPTX**: they are not compressed again, which made them only 1 % smaller. A presentation of 16 MB of photos goes from
   ODP to PPTX with 85 % less work.
+- A file that shows the same chart in hundreds of frames is opened, drawn and converted at once: a small one could take a minute and gigabytes of memory.
+- Pasting several big charts in a workbook no longer takes longer with each one.
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.

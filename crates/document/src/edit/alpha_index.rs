@@ -131,6 +131,42 @@ fn shown_text(x: &Elem) -> String {
     s
 }
 
+/// Where a text ends the first time that another says it, as whole words.
+fn first_place(s: &str, text: &str) -> Option<usize> {
+    let (first, last) = (text.chars().next()?, text.chars().next_back()?);
+    s.match_indices(text).map(|(i, t)| (i, i + t.len())).find_map(|(a, b)| {
+        let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+        let apart = !(first.is_alphanumeric() && letter(s[..a].chars().next_back())) && !(last.is_alphanumeric() && letter(s[b..].chars().next()));
+        apart.then_some(b)
+    })
+}
+/// The instruction of an index with letters or without them: the rest that it says goes on.
+fn with_letters(instr: Option<String>, letters: bool) -> String {
+    let Some(old) = instr else { return if letters { "INDEX \\h \"A\" \\e \", \"" } else { "INDEX \\e \", \"" }.into() };
+    let mut o = String::from("INDEX");
+    let words = ooxml::word_fields::words(&old);
+    let mut had = false;
+    let mut w = words.iter().skip(1).peekable();
+    while let Some(x) = w.next() {
+        // What a switch takes, if it takes something.
+        let value = if x.starts_with('\\') { w.next_if(|v| !v.starts_with('\\')) } else { None };
+        if x.eq_ignore_ascii_case("\\h") {
+            had = true;
+            if !letters {
+                continue;
+            }
+        }
+        o.push(' ');
+        o += x;
+        if let Some(v) = value {
+            o += &format!(" \"{}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
+        }
+    }
+    if letters && !had {
+        o += " \\h \"A\"";
+    }
+    o
+}
 /// Whether a field instruction is `INDEX`.
 fn is_index(instr: &str) -> bool {
     instr.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("INDEX"))
@@ -160,16 +196,55 @@ impl Editor {
         let (_, b) = self.normalized(sel);
         self.step(sel, false, |e| {
             let a = e.outside_deletion(b);
-            let (pp, k, mut x) = e.place(a.p)?;
-            let mut f = e.fonts(a.p);
-            let rpr = format_at(&x, &f, a.i);
-            let mut v = e.field(&instr, "", rpr.as_ref());
-            // Begin, instruction and end: an entry has no result.
-            v.drain(2..4);
-            e.put_new(&mut x, &mut f, a.i, v);
-            e.set_paragraph(pp, k, x);
+            e.put_entry(a, &instr)?;
             Ok(sel)
         })
+    }
+
+    /// Marks the entry in every paragraph of the body that says `text`, after the first time it does, as
+    /// whole words and with the same capitals. Returns how many are new.
+    pub fn insert_index_entries(&mut self, sel: Selection, text: &str, main: &str, sub: &str) -> R<(Selection, usize)> {
+        let (main, text) = (clean(main), text.trim());
+        if main.is_empty() || text.is_empty() {
+            return Err("escribe el texto de la entrada".into());
+        }
+        let instr = xe_instruction(&main, sub);
+        let entry = parse_xe(&instr);
+        let mut at: Vec<TextPos> = vec![];
+        for p in &self.ids {
+            if at.len() >= MAX_ENTRIES || !self.in_body(*p) {
+                continue;
+            }
+            let Some(t) = self.paragraph(*p).map(|x| x.logical()) else { continue };
+            let Some(i) = first_place(&t, text) else { continue };
+            let known = self.place(*p).is_ok_and(|(_, _, x)| entries_of(&x).into_iter().any(|e| Some(e) == entry));
+            if !known {
+                at.push(TextPos { p: *p, i: i as u32 });
+            }
+        }
+        let n = at.len();
+        if n == 0 {
+            return Ok((sel, 0));
+        }
+        let s = self.step(sel, false, |e| {
+            let at: Vec<TextPos> = at.into_iter().map(|a| e.outside_deletion(a)).collect();
+            for a in at {
+                e.put_entry(a, &instr)?;
+            }
+            Ok(sel)
+        })?;
+        Ok((s, n))
+    }
+    fn put_entry(&mut self, a: TextPos, instr: &str) -> R<()> {
+        let (pp, k, mut x) = self.place(a.p)?;
+        let mut f = self.fonts(a.p);
+        let rpr = format_at(&x, &f, a.i);
+        let mut v = self.field(instr, "", rpr.as_ref());
+        // Begin, instruction and end: an entry has no result.
+        v.drain(2..4);
+        self.put_new(&mut x, &mut f, a.i, v);
+        self.set_paragraph(pp, k, x);
+        Ok(())
     }
 
     /// The alphabetical index already in the body.
@@ -180,10 +255,12 @@ impl Editor {
     /// Whether the index there is groups its entries under their letter; `None` without one.
     pub fn alphabetical_index_letters(&self) -> Option<bool> {
         let z = self.current_index()?;
+        Some(self.instruction_of_index(&z)?.contains("\\h"))
+    }
+    fn instruction_of_index(&self, z: &super::contents::Found) -> Option<String> {
         let Some(Child::E(x)) = self.tree.root.find(z.parent)?.children.get(z.i) else { return None };
-        let mut s = String::new();
-        x.walk(&mut |y| if y.is("instrText") && s.len() < 2000 { s.push_str(&y.text()) });
-        Some(s.contains("\\h"))
+        // The entries have fields inside too: only up to the end of its own instruction.
+        super::contents::instruction_in(x, &is_index)
     }
     pub fn has_alphabetical_index(&self) -> bool {
         self.current_index().is_some()
@@ -248,6 +325,7 @@ impl Editor {
             Some(t) => e.title_paragraphs(t, old.clone(), 28),
             None => old.clone(),
         };
+        let instr = with_letters(current.as_ref().and_then(|z| self.instruction_of_index(z)), letters);
         let make = |e: &mut Editor, mut out: Vec<Elem>| -> R<Vec<Elem>> {
             for l in &lines {
                 let p = match l {
@@ -276,8 +354,7 @@ impl Editor {
                 p.children.push(Child::E(r));
                 out.push(p);
             }
-            let instr = if letters { "INDEX \\h \"A\" \\e \", \"" } else { "INDEX \\e \", \"" };
-            let begin = e.field_begin(instr);
+            let begin = e.field_begin(&instr);
             let k = after_ppr(&out[0]);
             out[0].children.splice(k..k, begin);
             let end = e.xml("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");

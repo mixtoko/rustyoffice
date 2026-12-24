@@ -13,6 +13,9 @@ const VERTICAL: [&str; 3] = ["Arriba", "Centro", "Abajo"];
 const BORDER_STYLES: [(&str, BorderStyle); 4] = [("Continuo", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
 const WATERMARK_FONTS: [&str; 4] = ["Carlito", "Caladea", "Liberation Sans", "Liberation Serif"];
 
+/// Where the format of the page goes.
+const SCOPES: [&str; 3] = ["Esta sección", "Todo el documento", "Desde el cursor"];
+
 const PAGE_LINES: [Line; 13] = [
     Line::Group("Papel"),
     Line::Of(&[0, 3]),
@@ -20,7 +23,7 @@ const PAGE_LINES: [Line; 13] = [
     Line::Group("Márgenes"),
     Line::Of(&[4, 5]),
     Line::Of(&[6, 7]),
-    Line::Of(&[12]),
+    Line::Of(&[12, 15]),
     Line::Group("Encabezado y pie"),
     Line::Of(&[8, 9]),
     Line::Of(&[10, 11]),
@@ -195,6 +198,7 @@ impl App {
             ("Alineación vertical", choose(vertical, &VERTICAL)),
             ("Margen de encuadernación (cm)", length(d.gutter)),
             ("Márgenes simétricos, para imprimir a dos caras", Value::Check(mirrored)),
+            ("Aplicar a", choose(0, &SCOPES)),
         ];
         let tab = self.layout_tab();
         let mut d = Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab);
@@ -311,6 +315,7 @@ impl App {
                 }
                 p.page_num_start = match d.text(11).trim() {
                     "" => None,
+                    _ if d.is_same(11) => before.page_num_start,
                     t => Some(t.parse::<i64>().ok().filter(|n| (0..=99_999).contains(n)).ok_or("El número de la primera página va de 0 a 99999")?),
                 };
                 p.vertical = [Vertical::Top, Vertical::Center, Vertical::Bottom][d.selected(12).min(2)];
@@ -318,16 +323,22 @@ impl App {
                 let mirrored = d.is_checked(14);
                 let turned = mirrored != self.has_mirrored_margins();
                 let same = p == **before;
-                if same && !turned {
+                let scope = d.selected(15);
+                if same && !turned && scope == 0 {
                     return Ok(());
                 }
                 let change = |e: &mut document::edit::Editor, s| {
-                    let s = if same { s } else { e.page_format(s, &p)? };
+                    let s = match scope {
+                        1 => e.page_format_everywhere(s, &p, before)?,
+                        2 => e.page_format_from(s, &p)?,
+                        _ if same => s,
+                        _ => e.page_format(s, &p)?,
+                    };
                     if !turned {
                         return Ok(s);
                     }
                     let s = e.mirror_margins(s, mirrored)?;
-                    if !same {
+                    if !same || scope > 0 {
                         e.merge_undo_steps();
                     }
                     Ok(s)
@@ -340,11 +351,12 @@ impl App {
             }
             Target::PageBorders(was) => {
                 let g = num(3, "Grosor")?;
-                if !(0.25..=12.).contains(&g) {
+                // What was there does, also out of what can be typed.
+                if !d.is_same(3) && !(0.25..=12.).contains(&g) {
                     return Err("El grosor va de 0,25 a 12 puntos".into());
                 }
                 let e = num(4, "Distancia")?;
-                if !(0. ..=31.).contains(&e) {
+                if !d.is_same(4) && !(0. ..=31.).contains(&e) {
                     return Err("La distancia va de 0 a 31 puntos".into());
                 }
                 let style = BORDER_STYLES[d.selected(1).min(BORDER_STYLES.len() - 1)].1;

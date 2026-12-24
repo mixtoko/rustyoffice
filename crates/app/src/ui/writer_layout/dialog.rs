@@ -56,8 +56,10 @@ pub(super) enum Target {
     Answer(super::check_ui::Answer),
     AltText(u32),
     ObjectLink(u32),
-    Size(u32, f32),
-    Clip(u32),
+    /// The proportion it has, and how big the picture is by itself.
+    Size(u32, f32, Option<(f32, f32)>),
+    /// With what it had.
+    Clip(u32, [f32; 4]),
     Border(u32),
     Fill(u32),
     ShapeText(u32),
@@ -75,7 +77,8 @@ pub(super) enum Target {
     /// Where the word is, and the synonyms offered.
     Thesaurus(document::edit::Selection, Vec<String>),
     PictureWatermark,
-    IndexEntry,
+    /// What was selected, to mark it everywhere.
+    IndexEntry(String),
     AlphabeticalIndex,
     HyphenOptions,
     TableFormula,
@@ -110,7 +113,7 @@ pub(super) enum Target {
     GoToPage,
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
-    Contents(Box<document::edit::TocOptions>),
+    Contents(Box<document::edit::TocOptions>, Vec<(String, String)>),
     /// The languages offered.
     DocumentLanguage(Vec<String>),
     /// Where the link is.
@@ -234,7 +237,7 @@ impl Dialog {
     /// writes nothing, since what it shows may be less than what there is.
     fn is_untouched(&self) -> bool {
         use Target::*;
-        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | Size(..) | Clip(_) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
+        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
         shows && !self.new && (0..self.fields.len()).all(|i| self.is_same(i))
     }
     /// What is typed in it, for the recovery copy of a tab.
@@ -571,6 +574,7 @@ impl App {
         self.refresh_reference_dialog();
         self.refresh_page_dialog();
         self.refresh_object_dialog();
+        self.refresh_contents_dialog();
     }
     fn pick_in_form(&mut self, i: u8) {
         let Some(d) = &mut self.writer_layout.dialog else { return };
@@ -610,11 +614,11 @@ impl App {
             Target::Condition(..) => self.accept_condition(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
-            Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
+            Target::IndexEntry(_) | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::DocumentLanguage(_) | Target::LinkText(_) | Target::Answer(_) => self.accept_check(&d),
             Target::Redact => self.accept_redact(&d),
-            Target::Contents(_) => self.accept_contents(&d),
+            Target::Contents(..) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),
             Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),

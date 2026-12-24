@@ -10,13 +10,17 @@ pub mod data;
 pub mod edit;
 pub mod extras;
 pub mod font;
+pub mod modern;
 pub mod parts;
 pub mod preset;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod modern_tests;
 pub mod write;
 pub use extras::{Bit, DataTable, Step, Units};
 pub use font::Font;
+pub use modern::Modern;
 
 const MAX_POINTS: usize = 100_000;
 /// Values of all the series of a chart together, and how many series.
@@ -178,6 +182,11 @@ pub struct ErrorBars {
 pub struct Series {
     pub name: String,
     pub color: Option<Color>,
+    /// Its bars, area or slices have no fill: what is under it is seen. And only those points.
+    pub hollow: bool,
+    pub hollow_points: Vec<usize>,
+    /// The line around its bars, if it has one.
+    pub edge: Option<Color>,
     /// In the order of the points: see `point_color`.
     pub point_colors: Vec<(usize, Color)>,
     pub categories: Vec<String>,
@@ -220,6 +229,10 @@ impl Series {
         let k = self.point_colors.partition_point(|p| p.0 < i);
         self.point_colors.get(k).filter(|p| p.0 == i).map(|p| p.1)
     }
+    /// Whether what is under a point is seen.
+    pub fn is_hollow(&self, i: usize) -> bool {
+        self.hollow_points.binary_search(&i).is_ok() || self.hollow && self.point_color(i).is_none()
+    }
     /// Gives a colour to those points that have none.
     pub fn color_points(&mut self, mut points: Vec<usize>, color: impl Fn(usize) -> Color) {
         points.retain(|k| self.point_color(*k).is_none());
@@ -255,10 +268,12 @@ pub struct Group {
     pub drops: bool,
     pub spans: bool,
     pub step: Step,
+    /// Where each column ends, to join it with the next one.
+    pub links: Vec<f64>,
 }
 impl Default for Group {
     fn default() -> Self {
-        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No }
+        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -376,6 +391,8 @@ pub struct Chart {
     pub font: Font,
     /// Pivot table it shows, as `pivotSource` names it (`[Book]Sheet!Name`).
     pub pivot: Option<String>,
+    /// One of the kinds of Office 2016: its data are in the first group, and `plain` is how it looks.
+    pub modern: Option<Modern>,
 }
 impl Chart {
     /// Whether the first category is on the axis.
@@ -690,6 +707,9 @@ fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Opt
 }
 
 pub fn read(n: &Node, theme: &Theme) -> Chart {
+    if modern::is_modern(n) {
+        return modern::read(n, theme);
+    }
     let mut g = Chart { colors: theme.colors[4..10].to_vec(), ..Default::default() };
     g.area = look(n.child("spPr"), theme);
     g.pivot = n.path(&["pivotSource", "name"]).map(|x| x.text.trim().to_string()).filter(|x| !x.is_empty());
@@ -814,12 +834,20 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             let mut values = s.child("val").or(s.child("yVal")).map(numbers).unwrap_or_default();
             values = within(values, &mut left);
             let ln = sp.and_then(|p| p.child("ln"));
+            let empty = |sp: &Node| !is_line && sp.child("noFill").is_some();
             let (label_ref, mut label_cells) = extras::label_cells(s, &mut texts);
             extras::pad(&mut label_cells, values.len(), &mut texts);
             let categories: Vec<String> = within(s.child("cat").map(points).unwrap_or_default(), &mut others[0]).into_iter().map(Option::unwrap_or_default).collect();
             let mut levels = s.child("cat").map(|c| extras::levels(c, &mut texts)).unwrap_or_default();
             levels.iter_mut().for_each(|l| extras::pad(l, categories.len(), &mut texts));
             let mut one = Series {
+                hollow: sp.is_some_and(empty),
+                hollow_points: {
+                    let mut v: Vec<usize> = points_of("spPr").filter(|p| empty(p.1)).map(|p| p.0).collect();
+                    v.light_sort();
+                    v
+                },
+                edge: ln.filter(|_| matches!(kind, Kind::Bars { .. })).and_then(|l| l.child("solidFill")).and_then(|f| theme.color_dml(f)),
                 name: s.child("tx").map(name).unwrap_or_default(),
                 color,
                 point_colors: {
