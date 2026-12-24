@@ -774,7 +774,7 @@ fn a_table_keeps_template_shadow_hatch_and_borders() {
     let page = |template: &str| format!(r#"<draw:frame draw:name="F" draw:style-name="g" draw:layer="Mine" svg:x="1cm" svg:y="1cm" svg:width="12cm" svg:height="1cm"><table:table table:template-name="{template}">{}<table:table-row>{cells}</table:table-row></table:table></draw:frame>"#, "<table:table-column/>".repeat(6));
     let (pptx, back) = round_trip(&odg(common, "", &auto, &page("blue-dark")));
     let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
-    for t in ["table:template-name=\"blue-dark\"", "draw:shadow=\"visible\"", "draw:shadow-offset-x=\"0.200cm\"", "draw:layer=\"Mine\"", "3pt double #cc0000", "3pt dash-dot #cc0000", "3pt dash-dot-dot #cc0000", "3pt fine-dashed #cc0000", "style:border-line-width-left=\"0.0353cm 0.0353cm 0.0353cm\""] {
+    for t in ["table:template-name=\"blue-dark\"", "draw:shadow=\"visible\"", "draw:shadow-offset-x=\"0.2cm\"", "draw:layer=\"Mine\"", "3pt double #cc0000", "3pt dash-dot #cc0000", "3pt dash-dot-dot #cc0000", "3pt fine-dashed #cc0000", "style:border-line-width-left=\"0.0353cm 0.0353cm 0.0353cm\""] {
         assert!(content.contains(t), "{t}: {content}");
     }
     assert!(styles.contains("draw:distance=\"0.300cm\""), "{styles}");

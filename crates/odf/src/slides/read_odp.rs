@@ -74,6 +74,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     p.about = about.map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
+        if let Some(u) = super::guides::unit_of(&s).filter(|_| !super::write_odp::every(&p).any(|f| super::extras::get(&f.extras, "measure").is_some())) {
+            p.scale.unit = u;
+        }
         p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
     if cut {
@@ -665,7 +668,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 match img.and_then(|h| internal_part(h, &self.zip.borrow().names)) {
                     Some(h) => {
                         let own = self.zip.borrow_mut().natural_size(&h);
-                        Fill::Image { middle: p.middle(&h), tile: super::pictures::from_odf(&|k| prop(c, kind, k).map(String::from), own), alpha }
+                        let tile = super::pictures::from_odf(&|k| prop(c, kind, k).map(String::from), own);
+                        let pattern = tile.as_ref().filter(|t| alpha > 0.999 && super::pictures::of_pattern(t)).and_then(|_| self.zip.borrow_mut().as_pattern(&h, own));
+                        Fill::Image { middle: p.middle(pattern.as_ref().unwrap_or(&h)), tile, alpha }
                     }
                     None => Fill::Nothing,
                 }
@@ -904,6 +909,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     labels(e, &mut f);
                     let style = self.string("graphic", e.attr("draw:style-name"), style_scope, true);
                     f.look.held = super::look::held_from_odf(prop(&style, "style:graphic-properties", "style:protect"));
+                    f.look.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
                     // LibreOffice only looks at that of each shape.
                     f.hidden = is_hidden(e) || children.iter().all(|c| c.hidden);
                     if f.hidden {
@@ -1329,7 +1335,15 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         if let Some(t) = &mut f.text {
             if t.paragraphs.iter().all(|p| p.runs.is_empty()) && placeholder.is_none() {
-                f.text = None;
+                // Only a shape of today says it for what is typed later; the oldest ones say it all the time.
+                // Margins that nobody says are none, but not chosen.
+                let said = ["fo:padding", "fo:padding-left"].iter().any(|k| prop(&custom, "style:graphic-properties", k).is_some());
+                if !said {
+                    t.margins = None;
+                }
+                if !(e.is("draw:custom-shape") && t.places()) {
+                    f.text = None;
+                }
             } else if placeholder.is_some() && t.paragraphs.iter().all(|p| p.text().is_empty()) && e.attr("presentation:placeholder") == Some("true") {
                 f.empty = true;
             }
