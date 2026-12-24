@@ -190,6 +190,9 @@ fn spectrum(column: usize, row: usize) -> u32 {
 }
 
 impl Picker {
+    pub(super) fn is_of_colors(&self) -> bool {
+        matches!(self.kind, Kind::Color(_))
+    }
     fn fill_rows(&mut self, recent: &[&'static str]) {
         self.rows.clear();
         self.recent = 0;

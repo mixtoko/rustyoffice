@@ -200,6 +200,15 @@ impl App {
             c.all();
         }
     }
+    /// The field that has the keyboard, if any.
+    pub(super) fn data_focused(&self) -> Option<u8> {
+        match self.data.panel.as_ref()? {
+            Panel::Pivot(p) => p.focus.then_some(0),
+            Panel::Csv(p) => p.focus,
+            Panel::GoalSeek(p) => Some(p.focus).filter(|i| (*i as usize) < p.fields.len()),
+            Panel::Subtotals(_) => None,
+        }
+    }
     /// Text field being typed in a panel.
     pub(super) fn data_field(&mut self, i: u8) -> Option<&mut TextField> {
         match self.data.panel.as_mut()? {

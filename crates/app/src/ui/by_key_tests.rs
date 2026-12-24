@@ -1,0 +1,244 @@
+//! Every dialog with the keyboard alone: all that is painted in one can be reached with Tab, back with
+//! Shift+Tab, shows that it has the keyboard and does what it is for.
+use super::*;
+use dialog::{Act, Ctl};
+use std::collections::BTreeSet;
+
+/// What a control is called here: by its number, or by what it does without its numbers.
+fn control(a: Action) -> Option<String> {
+    let id = match a {
+        Action::Dialog(Act::Nothing | Act::Board) => return None,
+        Action::Dialog(Act::Accept) => dialog::ACCEPT,
+        Action::Dialog(Act::Cancel) => dialog::CANCEL,
+        Action::TextField(FieldId::Dialog(i)) => i,
+        Action::Dialog(Act::Toggle(i) | Act::Choose(i, _) | Act::DropDown(i) | Act::Palette(i) | Act::Combo(i, _) | Act::Button(i) | Act::Grid(i, _) | Act::Color(i, _)) => i,
+        a => return Some(ring::kind(a)),
+    };
+    Some(id.to_string())
+}
+impl Walk {
+    fn dialog_shown(&self) -> Option<&dialog::Dialog> {
+        self.app.dialog.as_ref().or_else(|| self.app.shown_form()).filter(|_| self.app.ring_name().is_none())
+    }
+    /// The controls painted in front.
+    fn painted_controls(&self) -> BTreeSet<String> {
+        if let Some(d) = self.dialog_shown() {
+            let from = front(&self.app.areas, self.size.0 as f32, self.size.1 as f32);
+            // The list that a box to look in it fills has the keyboard with it.
+            let form = self.app.dialog.is_none();
+            let _ = d;
+            return self.app.areas[from..].iter().filter_map(|z| control(z.1)).map(|s| match s.parse::<u8>() {
+                Ok(i) if form && (128..dialog::CANCEL).contains(&i) => (i - 128).to_string(),
+                _ => s,
+            }).collect();
+        }
+        self.app.ring_controls()
+    }
+    /// The one with the keyboard.
+    fn at_key(&self) -> Option<String> {
+        match self.dialog_shown() {
+            Some(d) => {
+                let (v, at) = d.access_controls();
+                v.iter().any(|c| c.id == at).then(|| at.to_string())
+            }
+            None => self.app.ring_at(),
+        }
+    }
+    fn tab(&mut self, back: bool) {
+        // The cells of a grid take Tab for them.
+        let ctrl = self.app.dialog.as_ref().is_some_and(|d| d.in_grid());
+        self.app.key(Key::Tab, Mods { shift: back, ctrl, ..Default::default() }, None);
+        self.settle();
+    }
+    fn title(&self) -> String {
+        match self.dialog_shown() {
+            Some(d) => d.access_title(),
+            None => format!("{:?}", self.app.ring_name()),
+        }
+    }
+    /// Closes whatever is open.
+    fn close_all(&mut self) {
+        for _ in 0..8 {
+            if !self.app.modal() {
+                break;
+            }
+            self.app.key(Key::Esc, Mods::default(), None);
+            self.settle();
+        }
+    }
+    /// What is wrong with the dialog in front.
+    fn by_key(&mut self, wrong: &mut Vec<String>) {
+        let painted = self.painted_controls();
+        let mut seen = vec![];
+        // In printing there are its rows between them.
+        for _ in 0..painted.len() + 40 {
+            let before = self.px.clone();
+            self.tab(false);
+            let Some(at) = self.at_key() else { continue };
+            if painted.len() > 1 && before == self.px {
+                wrong.push(format!("{at}: it is not seen that it has the keyboard"));
+            }
+            if seen.contains(&at) {
+                break;
+            }
+            seen.push(at);
+        }
+        let reached: BTreeSet<String> = seen.iter().cloned().collect();
+        let missing: Vec<_> = painted.difference(&reached).collect();
+        if !missing.is_empty() {
+            wrong.push(format!("not reached: {missing:?} (reached {seen:?})"));
+        }
+        // The other way.
+        let first = self.at_key();
+        let mut back = vec![];
+        for _ in 0..seen.len() + 40 {
+            self.tab(true);
+            back.extend(self.at_key());
+            if first.is_none() || self.at_key() == first {
+                break;
+            }
+        }
+        back.reverse();
+        let k = seen.iter().position(|s| Some(s) == first.as_ref()).unwrap_or(0);
+        let turned: Vec<String> = seen[k..].iter().chain(&seen[..k]).cloned().collect();
+        if back != turned {
+            wrong.push(format!("back it is {back:?}, and forward {turned:?}"));
+        }
+    }
+    /// Takes the keyboard to a control.
+    fn go(&mut self, to: &str) -> bool {
+        for _ in 0..60 {
+            if self.at_key().as_deref() == Some(to) {
+                return true;
+            }
+            self.tab(false);
+        }
+        false
+    }
+    fn value(&self, id: u8) -> Option<(Ctl, usize, usize)> {
+        self.dialog_shown()?.access_controls().0.iter().find(|c| c.id == id).map(|c| (c.kind, c.value, c.options))
+    }
+    /// The controls of a dialog that do nothing with the keys that are for them.
+    fn keys_do(&mut self, wrong: &mut Vec<String>) {
+        let Some(d) = self.dialog_shown() else { return };
+        let v: Vec<u8> = d.access_controls().0.iter().map(|c| c.id).collect();
+        for id in v {
+            let Some((kind, value, options)) = self.value(id) else { continue };
+            let name = id.to_string();
+            let keys: &[Key] = match kind {
+                Ctl::Check => &[Key::Char(' ')],
+                Ctl::Combo | Ctl::List if options > 1 => &[Key::Down, Key::Up],
+                Ctl::Tabs if options > 1 => &[Key::Right, Key::Left],
+                Ctl::Color => &[Key::Char(' ')],
+                _ => continue,
+            };
+            if !self.go(&name) {
+                continue;
+            }
+            let title = self.title();
+            let mut done = false;
+            for k in keys {
+                self.app.key(*k, Mods::default(), Some(" ").filter(|_| *k == Key::Char(' ')));
+                self.settle();
+                done |= kind == Ctl::Color && self.app.picker.open.is_some() || self.value(id).is_none_or(|v| v.1 != value) || self.title() != title;
+                if done {
+                    break;
+                }
+            }
+            if self.app.picker.open.is_some() {
+                if !std::mem::replace(&mut self.colors_seen, true) {
+                    self.by_key(wrong);
+                }
+                self.app.key(Key::Esc, Mods::default(), None);
+                self.settle();
+            }
+            if !done {
+                wrong.push(format!("{id} ({kind:?}, {value} of {options}): the keys do nothing, {:?} {:?}", self.at_key(), self.value(id).map(|v| v.1)));
+            }
+            if self.title() != title {
+                break;
+            }
+        }
+    }
+}
+/// How to get to a dialog: an order, and the buttons and the pages to press there.
+type Path = (Action, Vec<Do>);
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Do {
+    Button(u8),
+    Page(u8, usize),
+}
+impl Walk {
+    fn open_path(&mut self, p: &Path) -> bool {
+        self.close_all();
+        self.app.open_without_button(p.0);
+        self.settle();
+        for d in &p.1 {
+            let a = match *d {
+                Do::Button(i) => Act::Button(i),
+                Do::Page(i, k) => Act::Choose(i, k as u16),
+            };
+            self.app.make(Action::Dialog(a));
+            self.settle();
+        }
+        self.app.modal() && self.app.menu.is_none() && self.app.show.is_none() && self.app.prompt.is_none() && (self.dialog_shown().is_some() || self.app.ring_name().is_some())
+    }
+}
+
+#[test]
+fn every_dialog_by_key() {
+    let only = std::env::var("BY_KEY").unwrap_or_default();
+    let starts: Vec<Start> = orders_text::STARTS.iter().chain(&orders::STARTS).copied().collect();
+    let (mut titles, mut opened, mut wrong) = (HashSet::<String>::new(), HashSet::<String>::new(), vec![]);
+    for (name, make) in starts {
+        let mut w = Walk::new(make, SIZE, false);
+        for (order, a) in w.orders() {
+            let s = format!("{a:?}");
+            // It leaves the program or starts the show, or its dialog was seen.
+            if ["Libreoffice", "Quit", "Close", "Theme"].iter().any(|x| s.starts_with(x)) || opened.contains(&s) || !order.contains(&only) {
+                continue;
+            }
+            let mut queue: Vec<Path> = vec![(a, vec![])];
+            let mut any = false;
+            while let Some(p) = queue.pop() {
+                if !w.open_path(&p) {
+                    continue;
+                }
+                any = true;
+                let page = p.1.iter().filter(|d| matches!(d, Do::Page(..))).count();
+                let what = format!("{} {:?} {:?}", w.title(), w.painted_controls(), page);
+                if !titles.insert(what) {
+                    continue;
+                }
+                let mut v = vec![];
+                w.by_key(&mut v);
+                w.open_path(&p);
+                w.keys_do(&mut v);
+                wrong.extend(v.into_iter().map(|e| format!("[{name}] {order} {:?} «{}»: {e}", p.1, w.title())));
+                if p.1.len() < 3 && w.open_path(&p) {
+                    let Some(d) = w.dialog_shown() else { continue };
+                    let more = |d: Do| (p.0, p.1.iter().copied().chain([d]).collect::<Vec<_>>());
+                    for c in d.access_controls().0 {
+                        match c.kind {
+                            Ctl::Button if c.id < dialog::CANCEL => queue.push(more(Do::Button(c.id))),
+                            Ctl::Tabs if page == 0 => queue.extend((0..c.options).map(|k| more(Do::Page(c.id, k)))),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            w.close_all();
+            // Those that open one say so in their name: the others are not tried with each start.
+            if any || !order.contains('…') {
+                opened.insert(s);
+            }
+            if !any || w.app.modal() || w.app.tabs.len() != 1 {
+                w = Walk::new(make, SIZE, false);
+            }
+        }
+    }
+    eprintln!("{} dialogs and pages", titles.len());
+    assert!(!only.is_empty() || titles.len() > 100, "{}", titles.len());
+    assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+const SIZE: (usize, usize) = (1180, 900);

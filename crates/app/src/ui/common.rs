@@ -122,11 +122,6 @@ impl App {
         let r = match k {
             Key::Esc => self.common_op(Op::Close),
             Key::Enter => accept.and_then(|o| self.common_op(o)),
-            Key::Tab if matches!(d, Dialog::Templates(_)) => {
-                self.menu_start();
-                self.first_entry();
-                None
-            }
             Key::Char('v') if m.ctrl => self.common_field().map(|_| WindowCommand::Paste),
             Key::Char('c' | 'x') if m.ctrl => {
                 let c = self.common_field()?;

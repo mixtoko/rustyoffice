@@ -804,7 +804,13 @@ mod tests {
         let mut b = Bench::new();
         b.app.open_templates(Some(Kind::Calc));
         b.paint();
-        b.key(Key::Tab, false);
+        for _ in 0..20 {
+            b.key(Key::Tab, false);
+            if b.app.ring_has(Action::Common(Op::MenuStart)) {
+                break;
+            }
+        }
+        b.key(Key::Char(' '), false);
         let m = b.app.menu.clone().expect("the list");
         let bar::List::Options(v) = &m.what else { panic!() };
         assert_eq!(v[0].text, format!("✓ {}", crate::lang::tr("En blanco")));

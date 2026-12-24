@@ -222,7 +222,9 @@ impl App {
             }
             return false;
         };
-        let Some(d) = self.dialog.as_mut() else {
+        // This one and that of the state: its dialog is gone, whatever closed it.
+        let gone = Rc::strong_count(&g) < 3;
+        let Some(d) = self.dialog.as_mut().filter(|_| !gone) else {
             self.shared.guide.open = None;
             return false;
         };
