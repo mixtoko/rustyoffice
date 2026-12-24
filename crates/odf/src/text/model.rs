@@ -490,6 +490,8 @@ pub struct Chart {
     pub styles: String,
     /// Workbook with its data, which Word opens to edit them.
     pub book: Option<Vec<u8>>,
+    /// What it is, if it is one of Office 2016.
+    pub modern: Option<Box<crate::chart::ModernPart>>,
     pub width: f32,
     pub height: f32,
     pub anchor: Option<Anchor>,

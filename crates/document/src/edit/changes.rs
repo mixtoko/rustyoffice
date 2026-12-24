@@ -990,10 +990,30 @@ impl Editor {
     /// Whether there is a change where the cursor or the selection is: the one `decide` would take.
     pub fn in_change(&self, sel: Selection) -> bool {
         let (a, b) = self.normalized(sel);
-        self.blank_at(b).or_else(|| self.blank_at(a)).is_some()
+        self.blank_at(b).or_else(|| self.blank_at(a)).is_some() || a != b && !self.changes_across(sel).is_empty()
     }
-    /// Accepts or rejects the change at the position or, if there is none, the next one. Returns where it ends up.
+    /// The changes that a selection of more than one of them takes; none if it is just what one spans.
+    fn changes_across(&self, sel: Selection) -> Vec<change_list::ListedChange> {
+        let (a, b) = self.normalized(sel);
+        if a == b || !self.doc.has_changes {
+            return vec![];
+        }
+        let k = |x: TextPos| (self.order.get(&x.p).copied().unwrap_or(0), x.i);
+        let (from, to) = (k(a), k(b));
+        let mut v = self.list_changes();
+        v.retain(|c| {
+            let (x, y) = (k(c.sel.0), k(c.sel.1));
+            self.same_story(c.sel.0.p, a.p) && if x == y { from <= x && x < to } else { x < to && y > from }
+        });
+        if v.iter().any(|c| c.sel == (a, b)) { vec![] } else { v }
+    }
+    /// Accepts or rejects the changes in the selection, the one at the position or, if there is none, the next one.
+    /// Returns where it ends up.
     pub fn decide(&mut self, sel: Selection, accept: bool) -> R<Selection> {
+        let across = self.changes_across(sel);
+        if across.len() > 1 {
+            return self.resolve_changes(sel, &across, accept);
+        }
         let s = self.normalized(sel).1;
         let (s, b) = match self.blank_at(s).or_else(|| self.blank_at(self.normalized(sel).0)) {
             Some(b) => (s, b),

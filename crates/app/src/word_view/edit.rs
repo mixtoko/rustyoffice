@@ -81,6 +81,7 @@ pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Select
 pub(super) mod merge;
 
 mod equation;
+mod inside;
 mod linked;
 
 /// What is needed to edit. It exists once the cursor is placed.
@@ -102,6 +103,8 @@ pub(super) struct EditState {
     looked: (u32, u32, u64),
     /// The shape has turned under the mouse since it was pressed.
     slipped: bool,
+    /// The shape without text that is written in.
+    hollow: Option<inside::Hollow>,
 }
 
 /// Distance from the start of the text to a byte.
@@ -185,7 +188,7 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
         if self.sel.is_none() && at_start {
             // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
@@ -391,6 +394,9 @@ impl WordView {
     }
     /// Box of the cursor on the page.
     pub(crate) fn cursor(&self) -> Option<(usize, Rect)> {
+        if let Some(c) = self.hollow_cursor() {
+            return Some(c);
+        }
         let (a, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
         (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| self.place_of(b, t))
@@ -468,6 +474,7 @@ impl WordView {
     pub fn edit_boxed(&mut self, f: &mut Fonts, op: Operation) -> Result<(), String> {
         let s = self.selection()?;
         let more = self.more_texts();
+        let op = self.in_hollow(op);
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
         e.ed.lend_ranges(s, &more);
@@ -624,6 +631,10 @@ impl WordView {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
         self.edit(f, |e, sel| e.write(sel, s, &v))
     }
+    /// What was asked for the letters that are typed next.
+    pub fn next_letters(&self) -> Vec<CharFormat> {
+        self.editing.as_ref().map(|e| e.pending.clone()).unwrap_or_default()
+    }
     /// Formats the selection, or whatever is typed next.
     pub fn format_value(&mut self, f: &mut Fonts, v: CharFormat) -> Result<(), String> {
         self.format_values(f, &[v])
@@ -633,8 +644,9 @@ impl WordView {
         if s.0 != s.1 {
             return self.edit(f, |e, s| e.format_value(s, v));
         }
+        let hollow = self.hollow().is_some();
         let Some(e) = &mut self.editing else { return Ok(()) };
-        if e.ed.len(s.0.p) == 0 {
+        if e.ed.len(s.0.p) == 0 && !hollow {
             return self.edit(f, |e, s| e.format_value(s, v));
         }
         for v in v {
@@ -721,6 +733,10 @@ impl WordView {
         let e = self.editing.as_ref()?;
         let (a, b) = e.ed.normalized(self.selection().ok()?);
         let p = e.ed.paragraph(a.p)?;
+        if self.hollow().is_some() {
+            let p = self.hollow_look(p);
+            return Some(f(&p, &p.end));
+        }
         // With something selected, its start decides; otherwise, the character to the left.
         let i = if a != b { a.i + 1 } else { a.i.max(1) };
         let mut q = 0;
@@ -869,6 +885,10 @@ impl WordView {
         edge(sel.1.p).and_then(|s| if s == sel.1 && sel.0 == s && !extend { edge(e.ed.start().p) } else { Some(s) })
     }
     pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {
+        if self.hollow().is_some() {
+            // There is nowhere to go in a text without letters.
+            return true;
+        }
         let Ok(sel) = self.ends() else { return false };
         let Some((a, b)) = self.sel else { return false };
         let Some(e) = &self.editing else { return false };
@@ -984,7 +1004,7 @@ impl WordView {
     /// Forgets what depended on where the cursor was.
     pub(super) fn cursor_moved(&mut self) {
         if let Some(e) = &mut self.editing {
-            (e.column, e.pending) = (None, vec![]);
+            (e.column, e.pending, e.hollow) = (None, vec![], None);
             e.ed.close_group();
         }
     }

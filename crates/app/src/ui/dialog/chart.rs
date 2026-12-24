@@ -183,6 +183,8 @@ const A_STEP_UNIT: u8 = 147;
 const PIE_AS: u8 = 148;
 const SPLIT_N: u8 = 149;
 const SPLIT_SIZE: u8 = 150;
+const WIRE: u8 = 151;
+const ABOVE: u8 = 152;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -452,7 +454,7 @@ impl Typed {
         let rows = self.cells.iter().enumerate().map(|(i, r)| {
             let cell = |(j, s): (usize, &String)| match s.trim() {
                 "" => Value::Blank,
-                t if i == 0 || self.columns.get(j) == Some(&Column::Categories) => Value::Text(t.into()),
+                t if i == 0 || matches!(self.columns.get(j), Some(Column::Categories | Column::Level(_))) => Value::Text(t.into()),
                 t => number(t).map_or_else(|| Value::Text(t.into()), Value::Number),
             };
             r.iter().enumerate().map(cell).collect()
@@ -587,9 +589,6 @@ impl App {
                 _ => None,
             };
             let (Some(place), Some((g, book))) = (place, found) else { return self.warn("Elige antes un gráfico pulsando en él") };
-            if g.modern.is_some() {
-                return self.warn("Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.");
-            }
             let typed = Typed::new(&g, book);
             return self.chart_dialog(place, g, typed, 0);
         }
@@ -1315,7 +1314,7 @@ impl ChartDialog {
                 if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
                     return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
                 }
-                let kind = i as usize % (CHARTS.len() + if self.sheet() { MODERN.len() } else { 0 });
+                let kind = i as usize % (CHARTS.len() + MODERN.len());
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
                     self.g = Chart { font: self.g.font.clone(), ..sample(kind, &self.g.colors) };
@@ -1379,6 +1378,18 @@ impl ChartDialog {
                     q.tilt = (i == 1).then(|| q.tilt.unwrap_or(30.));
                     q.split = (i > 1).then(|| Split { bar: i == 3, ..q.split.take().unwrap_or_default() });
                     q.counterclockwise &= i == 0;
+                }
+            }
+            Act::Toggle(id @ (WIRE | ABOVE)) => {
+                for q in &mut self.g.groups {
+                    let ChartKind::Surface { wire } = &mut q.kind else { continue };
+                    if id == WIRE {
+                        *wire = !*wire;
+                    } else if q.tilt.is_some_and(|t| t >= 90.) {
+                        (q.tilt, q.angle) = (Some(15.), 20.);
+                    } else {
+                        (q.tilt, q.angle) = (Some(90.), 0.);
+                    }
                 }
             }
             Act::Toggle(LEFTWARD) => self.g.groups.iter_mut().for_each(|q| q.counterclockwise = !q.counterclockwise),
@@ -1752,6 +1763,10 @@ impl ChartDialog {
                     v.push(vec![Control::Muted("Súmalos antes con una tabla dinámica.".into())]);
                 }
             }
+            ChartKind::Surface { wire } => {
+                v.push(vec![check(WIRE, "Solo líneas", wire)]);
+                v.push(vec![check(ABOVE, "Vista desde arriba", q.tilt.is_some_and(|t| t >= 90.))]);
+            }
             ChartKind::Radar { filled } => v.push(vec![check(FILLED, "Relleno", filled)]),
             ChartKind::Stock => {
                 v.push(vec![check(CANDLES, "Velas de apertura a cierre", q.candles)]);
@@ -1759,7 +1774,7 @@ impl ChartDialog {
             }
             _ => {}
         }
-        vec![vec![Control::List { id: KIND, width: 200., rows: if self.sheet() { 14 } else { CHARTS.len() }, options: CHARTS.iter().chain(MODERN.iter().filter(|_| self.sheet())).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
+        vec![vec![Control::List { id: KIND, width: 200., rows: 14, options: CHARTS.iter().chain(&MODERN).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
     }
     fn page_data(&self) -> Vec<Vec<Control>> {
         let button = |id, s: &str| Control::Button { id, text: s.into() };
@@ -1805,14 +1820,14 @@ impl ChartDialog {
             if !round && !matches!(self.group().kind, ChartKind::Radar { .. }) {
                 v.push(vec![label("Fondo de los datos"), color(WALL_FILL, w.fill, None), Control::Label("Borde".into()), color(WALL_LINE, w.line, None)]);
             }
-            if !round && !self.group().kind.is_xy() && !matches!(self.group().kind, ChartKind::Radar { .. } | ChartKind::Bars { horizontal: true }) {
+            if !round && !self.group().kind.is_xy() && !matches!(self.group().kind, ChartKind::Radar { .. } | ChartKind::Surface { .. } | ChartKind::Bars { horizontal: true }) {
                 let mut r = vec![label("Tabla"), check(TABLE, "Mostrar los datos debajo", self.g.table.is_some())];
                 if let Some(t) = &self.g.table {
                     r.push(check(TABLE_KEYS, "Con sus colores", t.keys));
                 }
                 v.push(r);
             }
-            if self.sheet() {
+            if self.sheet() && !matches!(self.group().kind, ChartKind::Surface { .. }) {
                 v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
                 if self.cells_of().is_some() {
                     v.push(vec![label("Con el texto de"), field(L_CELLS)]);
@@ -1829,6 +1844,11 @@ impl ChartDialog {
         }
         if self.sheet() && !modern {
             v.push(vec![label(""), check(HIDDEN, "Incluir las filas y columnas ocultas", self.g.hidden_cells)]);
+        }
+        if matches!(self.group().kind, ChartKind::Surface { .. }) {
+            // It has no place for them.
+            v.push(vec![label(""), Control::Button { id: G_MORE, text: "Más opciones…".into() }]);
+            return v;
         }
         v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
         let mut what = vec![label(""), check(L_VALUE, "Valor", l.value)];
@@ -1995,6 +2015,10 @@ impl ChartDialog {
             }
             return v;
         }
+        if matches!(q.kind, ChartKind::Surface { .. }) {
+            v.push(vec![Control::Muted("Los colores van por la altura, con los del tema.".into())]);
+            return v;
+        }
         if self.more && has_trends(q) {
             self.more_series(s, q, &mut v);
             return v;
@@ -2125,6 +2149,13 @@ impl Content for ChartDialog {
     }
     fn width(&self) -> f32 {
         850.
+    }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Range,
+            _ if self.sheet() && REFS.contains(&id) => Points::Range,
+            _ => Points::No,
+        }
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let page = match self.tab {

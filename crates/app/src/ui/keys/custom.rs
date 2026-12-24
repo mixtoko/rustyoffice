@@ -333,7 +333,7 @@ impl App {
                 let usual = self.factory().find(|x| x.2 == a).and_then(|x| parse(x.1));
                 match usual {
                     // While a cell is typed, some orders are for its letters.
-                    Some((k, m)) if self.is_editing() && !always(a) => Own::Key(k, m),
+                    Some((k, m)) if (self.is_editing() || self.writes_in_shape()) && !always(a) => Own::Key(k, m),
                     Some(_) => Own::Done(self.make(a)),
                     None => Own::Done(self.order_now(a)),
                 }

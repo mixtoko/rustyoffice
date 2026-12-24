@@ -3,6 +3,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::more::{empty_cell, num, table_mut};
 use super::*;
+use crate::HashMap;
 use ooxml::table_styles;
 
 const TCPR_ORDER: &[&str] = &["lnL", "lnR", "lnT", "lnB", "lnTlToBr", "lnBlToTr", "cell3D", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "headers", "extLst"];
@@ -364,6 +365,38 @@ impl Editor {
                     }
                 }
             }
+            Ok(())
+        })
+    }
+    /// What each of its cells says, by its body.
+    pub fn cell_texts(&mut self, i: usize, id: u32) -> HashMap<u32, String> {
+        let mut v = HashMap::new();
+        if let Some(x) = self.xml(i).ok().and_then(|x| x.0.root.find(id)) {
+            x.walk(&mut |t| {
+                if t.is("txBody") {
+                    v.insert(t.id, text_edit::text_between(t, BodyPos::default(), BodyPos { p: text_edit::para_count(t), i: 0 }));
+                }
+            });
+        }
+        v
+    }
+    /// Writes in some of its cells, by their bodies, over what they say.
+    pub fn write_cells(&mut self, i: usize, id: u32, texts: &HashMap<u32, &str>) -> R<()> {
+        self.make(None, |e| {
+            let x = &mut e.touch(i)?.0;
+            let mut f = Self::shape_mut(x, id)?.clone();
+            text_edit::with_bodies(x, &mut f, &mut |a, t, p| {
+                let Some(s) = texts.get(&t.id) else { return };
+                let last = text_edit::para_count(t).saturating_sub(1);
+                let end = BodyPos { p: last, i: text_edit::len(t, last) };
+                match (end == BodyPos::default(), s.is_empty()) {
+                    (true, true) => {}
+                    (true, _) => drop(text_edit::write(a, t, end, s, &[], p)),
+                    (_, true) => drop(text_edit::delete(a, t, BodyPos::default(), end, p)),
+                    _ => drop(text_edit::replace(a, t, BodyPos::default(), end, s, &[], p)),
+                }
+            });
+            *Self::shape_mut(x, id)? = f;
             Ok(())
         })
     }

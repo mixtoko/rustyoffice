@@ -51,6 +51,23 @@ pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {
         _ => c,
     }
 }
+/// The letter that does with Control what a key with a name of its own does: some keyboards have
+/// one for each, and others send them from the mouse.
+pub(super) fn named(n: &winit::keyboard::NamedKey) -> Option<char> {
+    use winit::keyboard::NamedKey::*;
+    Some(match n {
+        Copy => 'c',
+        Cut => 'x',
+        Paste => 'v',
+        Undo => 'z',
+        Redo => 'y',
+        Open => 'o',
+        Print => 'p',
+        Close => 'w',
+        Find => 'f',
+        _ => return None,
+    })
+}
 /// The key of an event that has none of its own but types something: two accents, a character
 /// from another program.
 pub(super) fn from_text(text: Option<&str>, ctrl: bool) -> Option<Key> {

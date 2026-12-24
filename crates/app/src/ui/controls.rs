@@ -411,7 +411,10 @@ impl App {
             }
             Ok(())
         };
-        self.open_form(Form::new(title, items, Box::new(apply)), texts);
+        let mut f = Form::new(title, items, Box::new(apply));
+        // The first one is a text in the others.
+        f.cells = &[(2, pointing::Points::Cell), (3, pointing::Points::Range)];
+        self.open_form(f, texts);
     }
     pub(super) fn control_tool(&mut self, t: Tool) {
         match t {

@@ -344,11 +344,7 @@ impl Editor {
                 for x in v.iter_mut().filter(|x| on(x)) {
                     x.2 = format!("'{}", names[(x.1 - t.range.c0) as usize]);
                 }
-                for (j, n) in names.iter().enumerate() {
-                    if *n != l.sheets[i].tables[k].columns[j] {
-                        s.rename_column(l, i, k, j, n)?;
-                    }
-                }
+                s.rename_columns(l, i, k, names)?;
             }
             s.renaming = true;
             let r = s.unrecorded(|s| s.write(l, i, v));
@@ -449,6 +445,10 @@ impl Editor {
         for n in names {
             self.write_names(l, Some(&(n.name.clone(), n.sheet)), Some(&n))?;
         }
+        // What was before each change says it too.
+        if let Some(t) = l.changes.as_mut().filter(|t| t.has_formulas()) {
+            Arc::make_mut(t).reword(&|j, at, x| if every || x.contains('[') { f(j, at, x) } else { None });
+        }
         self.put_rewritten(l, all)
     }
     /// Rewrites with `f` what names the table `name` and is not in a cell: validations, conditional
@@ -522,14 +522,18 @@ impl Editor {
         r.map(|_| ())
     }
 
-    /// Gives a column of table `k` another name; whatever names it follows.
-    fn rename_column(&mut self, l: &mut Workbook, i: usize, k: usize, j: usize, new: &str) -> R<()> {
+    /// Gives the columns of table `k` other names, all at once: two may take each other's. Whatever
+    /// names them follows.
+    fn rename_columns(&mut self, l: &mut Workbook, i: usize, k: usize, names: Vec<String>) -> R<()> {
         let t = l.sheets[i].tables[k].clone();
-        let old = t.columns[j].clone();
+        let new: Vec<(String, String)> = t.columns.iter().zip(&names).filter(|(a, b)| a != b).map(|(a, b)| (a.clone(), b.clone())).collect();
+        if new.is_empty() {
+            return Ok(());
+        }
         let mut v = l.sheets[i].tables.clone();
-        v[k].columns[j] = new.to_string();
+        v[k].columns = names;
         self.swap_tables(l, i, v);
-        self.rewrite_everywhere(l, &|h, at, f| tables::renamed(f, &t, h == i && t.range.contains(at.0, at.1), &t.name, Some((&old, new))))
+        self.rewrite_everywhere(l, &|h, at, f| tables::renamed(f, &t, h == i && t.range.contains(at.0, at.1), &t.name, &new))
     }
 
     /// Table Design: name, style and what is shown.
@@ -552,7 +556,7 @@ impl Editor {
                 let mut v = l.sheets[i].tables.clone();
                 v[k].name = name.clone();
                 s.swap_tables(l, i, v);
-                s.rewrite_formulas(l, true, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
+                s.rewrite_formulas(l, true, &|_, _, f| tables::renamed(f, &t, false, &name, &[]))?;
             }
             if x.header != t.header {
                 s.switch_header(l, i, k, x.header)?;
@@ -577,7 +581,7 @@ impl Editor {
                 s.show_table_rows(l, i, k);
             }
             if name != t.name {
-                s.rewrite_parts(l, &t.name, &|f| tables::renamed(f, &t, false, &name, None), &|e| e.set_attr("name", &name))?;
+                s.rewrite_parts(l, &t.name, &|f| tables::renamed(f, &t, false, &name, &[]), &|e| e.set_attr("name", &name))?;
             }
             Ok(())
         })

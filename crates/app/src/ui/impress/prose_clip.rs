@@ -5,11 +5,11 @@ use super::*;
 use crate::clip::{self, Ready, Source};
 use document::html::{read, HtmlBlock, HtmlRun};
 use ooxml::tree::escape;
-use presentation::ClickAction;
+use presentation::edit::NewParagraph;
 use presentation::TextView;
 use std::fmt::Write as _;
 
-/// Past these, what is pasted is only text: each one is a change of its own.
+/// Past these, what is pasted is only text.
 const MAX_PARAGRAPHS: usize = 2_000;
 const MAX_RUNS: usize = 10_000;
 
@@ -153,7 +153,7 @@ impl App {
         let Some(t) = self.slides().and_then(|v| v.text.clone()) else { return false };
         self.slides_now();
         let here = self.slides().and_then(|v| v.current_text_view()).and_then(|x| x.paragraphs.get(t.range().0.p)).map_or((0, 0), |p| (p.level, p.bullet));
-        self.in_text(|e, i, t| e.at_once(|e| write_prose(e, i, t, &v, here)));
+        self.in_text(|e, i, t| write_prose(e, i, t, &v, here));
         true
     }
     /// What there is on the slide, as it is after the last change.
@@ -168,41 +168,19 @@ impl App {
 type Paragraph = (Option<document::html::HtmlList>, Vec<HtmlRun>);
 /// Writes those paragraphs over what is chosen. `here`: level and bullet of the one with the cursor.
 fn write_prose(e: &mut Editor, i: usize, t: &InText, v: &[Paragraph], here: (usize, u8)) -> Result<(u32, BodyPos), String> {
-    let line = |r: &HtmlRun| r.text.replace('\n', "\u{b}");
-    let text = v.iter().map(|p| p.1.iter().map(line).collect::<String>()).collect::<Vec<_>>().join("\n");
     let (from, until) = t.range();
     let title = e.is_title(i, t.shape);
-    let (mut body, end) = e.write(i, t.shape, t.body, from, until, &text, &t.pending)?;
-    for (k, (list, chunks)) in v.iter().enumerate() {
-        let p = from.p + k;
-        let mut at = if k == 0 { from.i } else { 0 };
-        for r in chunks {
-            let a = BodyPos { p, i: at };
-            at += line(r).len();
-            let b = BodyPos { p, i: at };
-            let f = formats(r);
-            if !f.is_empty() && a < b {
-                body = e.format_values(i, t.shape, body, a, b, &f)?;
-            }
-            if let Some(l) = r.link.as_ref().filter(|l| a < b && ooxml::is_safe_link(l)) {
-                body = e.link(i, t.shape, body, a, b, Some(&ClickAction::Web(l.clone())))?;
-            }
+    let v: Vec<NewParagraph> = v.iter().enumerate().map(|(k, (list, chunks))| {
+        let mut changes = vec![];
+        // A title has no lists. In the middle of what a paragraph said, it stays what it was.
+        if let Some(l) = list.filter(|_| !title && (k > 0 || from.i == 0)) {
+            let kind = if l.numbered { 2 } else { 1 };
+            changes.extend((here.1 != kind).then_some((ParaFormat::Bullet(kind), here)));
+            changes.extend((l.level > 0).then_some((ParaFormat::Level(l.level as i32), (here.0, kind))));
         }
-        // A title has no lists.
-        if title {
-            continue;
-        }
-        // In the middle of what a paragraph said, it stays what it was.
-        let Some(l) = list.filter(|_| k > 0 || from.i == 0) else { continue };
-        let kind = if l.numbered { 2 } else { 1 };
-        if here.1 != kind {
-            body = e.paragraphs(i, t.shape, body, p, p, ParaFormat::Bullet(kind), &[here])?;
-        }
-        if l.level > 0 {
-            body = e.paragraphs(i, t.shape, body, p, p, ParaFormat::Level(l.level as i32), &[(here.0, kind)])?;
-        }
-    }
-    Ok((body, end))
+        NewParagraph { pieces: chunks.iter().map(|r| (r.text.clone(), formats(r), r.link.clone())).collect(), changes }
+    }).collect();
+    e.write_paragraphs(i, t.shape, t.body, from, until, &v, &t.pending)
 }
 
 #[cfg(test)]

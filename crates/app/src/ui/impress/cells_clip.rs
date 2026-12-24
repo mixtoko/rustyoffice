@@ -45,14 +45,15 @@ impl SlidesView {
         let rows = cells.iter().map(|c| c.row + c.rows.max(1)).max()? - row;
         let cols = cells.iter().map(|c| c.col + c.cols.max(1)).max()? - col;
         let i = self.current;
-        let e = self.editor.as_mut()?;
+        let said = self.editor.as_mut()?.cell_texts(i, id);
+        let mut by_row: Vec<Vec<&CellView>> = vec![vec![]; rows];
+        cells.iter().for_each(|c| by_row[c.row - row].push(c));
         let mut grid = vec![vec![String::new(); cols]; rows];
         let mut html = String::from("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment--><table cellspacing=\"0\" style=\"border-collapse:collapse\">\n");
-        for (r, line) in grid.iter_mut().enumerate() {
+        for (line, here) in grid.iter_mut().zip(by_row) {
             html += "<tr>";
-            for c in cells.iter().filter(|c| c.row == row + r) {
-                let end = e.text_end(i, c.text.body);
-                let plain = e.copy_text(i, c.text.body, BodyPos::default(), end).map(|t| t.text).unwrap_or_default();
+            for c in here {
+                let plain = said.get(&c.text.body).map_or("", |s| s);
                 html += "<td";
                 for (n, k) in [("rowspan", c.rows), ("colspan", c.cols)] {
                     if k > 1 {
@@ -64,7 +65,7 @@ impl SlidesView {
                 if let Some(f) = c.fill {
                     let _ = write!(html, ";background-color:#{:06X}", f & 0xFF_FFFF);
                 }
-                let _ = write!(html, "\">{}</td>", letters(c, &plain));
+                let _ = write!(html, "\">{}</td>", letters(c, plain));
                 line[c.col - col] = plain.replace(['\n', '\t', '\u{b}'], " ");
             }
             html += "</tr>\n";
@@ -114,12 +115,8 @@ impl App {
                     }
                 }
                 let now = e.draw(i, f)?.1.into_iter().find(|x| x.id == id).map(|x| x.cells).unwrap_or_default();
-                for c in now {
-                    let Some(t) = c.row.checked_sub(g.row).and_then(|r| what.get(r)).and_then(|l| l.get(c.col.checked_sub(g.col)?)) else { continue };
-                    let end = e.text_end(i, c.text.body);
-                    e.write(i, id, c.text.body, BodyPos::default(), end, t, &[])?;
-                }
-                Ok(())
+                let there = |c: &CellView| Some((c.text.body, *what.get(c.row.checked_sub(g.row)?)?.get(c.col.checked_sub(g.col)?)?));
+                e.write_cells(i, id, &now.iter().filter_map(there).collect())
             })?;
             v.extra.cells = None;
             if let Some(t) = &mut v.text {

@@ -75,6 +75,14 @@ fn fires(written: &str) -> bool {
     written.chars().next_back().is_some_and(|c| ac::separator(c) || c == '"' || c == '\'')
 }
 
+pub(super) fn format_of(x: &ac::Change) -> Vec<ooxml::text_edit::TextFormat> {
+    use ooxml::text_edit::TextFormat;
+    match x.style {
+        Some(ac::Style::Bold) => vec![TextFormat::Bold(true)],
+        Some(ac::Style::Underline) => vec![TextFormat::Underline(true)],
+        None => vec![],
+    }
+}
 impl App {
     fn auto_table(&mut self, lang: &str) -> Arc<Table> {
         let l = ac::language(lang);
@@ -237,32 +245,31 @@ impl App {
             _ => false,
         }
     }
+    /// What is to be corrected in the text of a shape, before the cursor, after typing `written`.
+    pub(super) fn correction(&mut self, written: &str, before: &str) -> Option<ac::Change> {
+        if !fires(written) {
+            return None;
+        }
+        let mut r = self.auto_rules(true)?;
+        // Shapes have no hyperlinks to write yet.
+        r.links = false;
+        let lang = self.autocorrect_lang();
+        let table = self.auto_table(&lang);
+        ac::on_type(before, &r, &table, &lang, Place::Text, true)
+    }
 
     // ---------- RustyImpress ----------
 
     /// After typing in a shape's text.
     pub(super) fn autocorrect_slides(&mut self, written: &str) {
-        if !fires(written) {
-            return;
-        }
-        let Some(mut r) = self.auto_rules(true) else { return };
-        // Slides have no hyperlinks to write yet.
-        r.links = false;
-        let lang = self.autocorrect_lang();
-        let table = self.auto_table(&lang);
         let Some(v) = self.slides() else { return };
         let Some(t) = v.text.clone().filter(|t| t.cur == t.anchor) else { return };
         let i = v.current;
         let Some(e) = v.editor.as_mut() else { return };
         let para = e.logical(i, t.body, t.cur.p);
-        let Some(before) = para.get(..t.cur.i) else { return };
-        let Some(x) = ac::on_type(before, &r, &table, &lang, Place::Text, true) else { return };
-        use presentation::edit::{TextFormat, BodyPos};
-        let format = match x.style {
-            Some(ac::Style::Bold) => vec![TextFormat::Bold(true)],
-            Some(ac::Style::Underline) => vec![TextFormat::Underline(true)],
-            None => vec![],
-        };
+        let Some(x) = para.get(..t.cur.i).and_then(|before| self.correction(written, before)) else { return };
+        use presentation::edit::BodyPos;
+        let format = format_of(&x);
         let d = x.text.len() as i64 - (x.until - x.from) as i64;
         let (a, b) = (BodyPos { p: t.cur.p, i: x.from }, BodyPos { p: t.cur.p, i: x.until });
         self.in_text(|e, i, t| {

@@ -204,6 +204,8 @@ pub(super) struct Dialog {
     paper: Paper,
     per_sheet: u8,
     poster: Option<Poster>,
+    /// Of a page alone on the paper, in per cent; 0 fits it. The one of the cells is in their sheets.
+    scale: u16,
     quality: usize,
     dpi: u32,
     bookmarks: bool,
@@ -361,6 +363,8 @@ impl Kept {
 }
 const RESOLUTIONS: [u32; 5] = [600, 300, 200, 150, 75];
 const PER_SHEET: [u8; 6] = [1, 2, 4, 6, 9, 16];
+/// The scales offered, besides the size it has.
+const SCALES: [u16; 10] = [50, 70, 75, 80, 90, 110, 125, 141, 150, 200];
 /// Sheets across of the widest poster.
 const WIDEST: u8 = 8;
 /// What its sheets repeat, in millimetres.
@@ -519,24 +523,36 @@ impl Dialog {
             ),
             Row::Orientation => (v(&[crate::lang::trc("papel", "Vertical"), crate::lang::trc("papel", "Horizontal")]), self.landscape as usize),
             Row::Paper => (Paper::ALL.iter().map(|p| p.name().to_string()).collect(), Paper::ALL.iter().position(|p| *p == self.paper).unwrap_or(0)),
+            Row::Fit if self.class != Class::Sheet => {
+                let mut all = v(&["Ajustar al papel", "Tamaño real"]);
+                all.extend(SCALES.map(|n| format!("{n} %")));
+                let now = match self.scale {
+                    0 => 0,
+                    n => SCALES.iter().position(|x| *x == n).map_or(1, |i| i + 2),
+                };
+                (all, now)
+            }
             Row::Fit => {
                 let p = self.workbook.as_ref().and_then(|w| w.0.sheets.get(if self.what == 2 { 0 } else { w.2 }).map(|h| (h.print.fit, h.print.scale)));
                 let mut v = v(&["Tamaño real", "Ajustar las columnas a una página", "Ajustar la hoja a una página"]);
+                let own = v.len() + SCALES.len();
+                v.extend(SCALES.map(|n| format!("{n} %")));
                 let looks: Vec<_> = self.workbook.iter().flat_map(|w| w.0.sheets.iter().enumerate()).filter(|(i, _)| self.what == 2 || self.what == 0 && self.group.contains(i)).map(|(_, h)| (h.print.fit, h.print.scale)).collect();
                 let several = looks.windows(2).any(|p| p[0] != p[1]);
                 let now = match p {
                     // Until one is chosen for all of them.
                     _ if several => {
                         v.push(crate::lang::tr("La de cada hoja").into());
-                        3
+                        own
                     }
                     Some((Some((1, 0)), _)) => 1,
                     Some((Some((1, 1)), _)) => 2,
                     Some((None, 1.)) | None => 0,
                     // Something else that the sheet has: it is seen, and stays until another is chosen.
+                    Some((None, k)) if SCALES.iter().any(|n| (k * 100. - *n as f32).abs() < 0.01) => 3 + SCALES.iter().position(|n| (k * 100. - *n as f32).abs() < 0.01).unwrap_or(0),
                     Some((fit, scale)) => {
                         v.push(if fit.is_some() { crate::lang::tr("Ajustar a páginas").into() } else { format!("{} %", (scale * 100.).round()) });
-                        3
+                        own
                     }
                 };
                 (v, now)
@@ -579,6 +595,21 @@ impl Dialog {
             Row::MayPrint => self.may_print = i as u8,
             Row::Orientation => self.landscape = i == 1,
             Row::Paper => self.paper = Paper::ALL[i],
+            Row::Fit if self.class != Class::Sheet => {
+                self.scale = match i {
+                    0 => 0,
+                    1 => 100,
+                    _ => SCALES[i - 2],
+                };
+                if i > 0 {
+                    // Several on a sheet, or one on several, have their own size.
+                    self.set_poster(None);
+                    if self.brochure {
+                        self.faces = Sides::OneCell;
+                    }
+                    (self.per_sheet, self.brochure) = (1, false);
+                }
+            }
             Row::Fit => {}
             Row::Tray => self.tray = i,
             Row::PerSheet => {
@@ -587,6 +618,7 @@ impl Dialog {
                 self.per_sheet = PER_SHEET.get(i).copied().unwrap_or(1);
                 if i > 0 {
                     self.set_poster(None);
+                    self.scale = 0;
                 }
                 // A brochure is folded: both sides, turned by the short edge.
                 if self.brochure && !was {
@@ -601,6 +633,7 @@ impl Dialog {
                 if i > 0 {
                     // One piece per sheet, on one side.
                     (self.per_sheet, self.brochure, self.faces, self.by_hand) = (1, false, Sides::OneCell, None);
+                    self.scale = 0;
                 }
             }
             Row::Overlap => {
@@ -629,7 +662,11 @@ impl Dialog {
             let p = &mut Arc::make_mut(h).print;
             match f {
                 Row::Fit if i < 3 => (p.fit, p.scale) = ([None, Some((1, 0)), Some((1, 1))][i], 1.),
-                Row::Fit => {}
+                Row::Fit => {
+                    if let Some(n) = SCALES.get(i - 3) {
+                        (p.fit, p.scale) = (None, *n as f32 / 100.);
+                    }
+                }
                 Row::Paper => p.paper = if p.paper.0 > p.paper.1 { (paper.1, paper.0) } else { paper },
                 _ => p.paper = if landscape == (p.paper.0 > p.paper.1) { p.paper } else { (p.paper.1, p.paper.0) },
             }
@@ -762,6 +799,7 @@ impl Dialog {
             duplex: self.faces != Sides::OneCell,
             only: self.by_hand,
             poster: self.poster,
+            scale: self.scale,
         }
     }
     /// Rebuilds what the preview shows after an option changes.
@@ -943,10 +981,7 @@ impl App {
                 rows.push(Row::Comments);
             }
             rows.extend([Row::Sides, Row::Orientation, Row::Paper]);
-            if class == Class::Sheet {
-                rows.push(Row::Fit);
-            }
-            rows.push(Row::PerSheet);
+            rows.extend([Row::Fit, Row::PerSheet]);
             // The cells of a sheet are shared out by themselves.
             if class != Class::Sheet {
                 rows.push(Row::Poster);
@@ -1033,6 +1068,7 @@ impl App {
             paper: first_line.map_or(Paper::A4, |(w, h)| Paper::from_size(w, h)),
             per_sheet: 1,
             poster: None,
+            scale: 0,
             quality: kept.quality,
             dpi: kept.dpi,
             bookmarks: kept.bookmarks,

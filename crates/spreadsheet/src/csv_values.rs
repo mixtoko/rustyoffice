@@ -110,29 +110,35 @@ fn small(t: &str) -> Option<u32> {
 pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     let t = t.trim();
     // Most text is told by its first byte: figures start with a digit, a sign or a symbol.
-    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'$' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
+    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'$' | b'(' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
+    // What accountants and banks write for less than nothing: «(1,200.00)» and «1.200,00-».
+    if let Some(r) = t.strip_prefix('(').map_or_else(|| t.strip_suffix('-'), |r| r.strip_suffix(')')) {
+        let r = r.trim();
+        return if r.starts_with(['-', '+', '(']) || r.ends_with(['-', ')']) { None } else { value(r, mark) }.filter(|x| matches!(x.1, Look::Number { .. })).map(|(v, l)| (0. - v, l));
+    }
     let plus = t.starts_with('+');
-    let (neg, r) = match t.strip_prefix(['-', '+']) {
+    let (neg, r) = match t.strip_prefix(['-', '+', '\u{2212}']) {
         Some(r) => (!plus, r),
         None => (false, t),
     };
     let mut with = With::Nothing;
     let mut n = r;
     if let Some(x) = r.strip_suffix('%') {
-        with = With::Percent(x.ends_with(' '));
+        with = With::Percent(x.ends_with(SPACES));
         n = x.trim_end();
     } else if let Some(c) = r.chars().next().filter(|c| matches!(c, '€' | '$' | '£')) {
         let x = &r[c.len_utf8()..];
-        with = With::Symbol(c, true, x.starts_with(' '));
+        with = With::Symbol(c, true, x.starts_with(SPACES));
         n = x.trim_start();
     } else if let Some(c) = r.chars().next_back().filter(|c| matches!(c, '€' | '$' | '£')) {
         let x = &r[..r.len() - c.len_utf8()];
-        with = With::Symbol(c, false, x.ends_with([' ', '\u{a0}']));
+        with = With::Symbol(c, false, x.ends_with(SPACES));
         n = x.trim_end();
     }
-    if let Some((v, decimals, grouped)) = figure(n, mark) {
+    // «1 234» alone may be anything; with decimals or a currency it is an amount.
+    if let Some((v, decimals, grouped)) = figure(n, mark).filter(|x| x.1 > 0 || with != With::Nothing || !n.contains(' ')) {
         if plus && decimals == 0 {
             return None;
         }
@@ -208,17 +214,21 @@ pub(crate) fn value_of(t: &str, mark: u8) -> Option<(f64, Look)> {
         _ => value(t, mark),
     }
 }
-/// Digits with their decimals, and thousands if they are grouped as they should.
+/// Those that go between a figure and its symbol or, in many countries, between its thousands.
+const SPACES: [char; 4] = [' ', '\u{a0}', '\u{202f}', '\u{2009}'];
+/// Digits with their decimals, and thousands if they are grouped as they should: with the other mark,
+/// with a space or, as the Swiss do, with an apostrophe.
 fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     let (int, dec) = match t.split_once(mark as char) {
         Some((a, b)) if digits(b) => (a, b),
         Some(_) => return None,
         None => (t, ""),
     };
-    let group = if mark == b',' { '.' } else { ',' };
-    let grouped = int.contains(group);
+    let other = if mark == b',' { '.' } else { ',' };
+    let group = int.chars().find(|c| !c.is_ascii_digit()).filter(|c| *c == other || SPACES.contains(c) || matches!(c, '\'' | '\u{2019}'));
+    let grouped = group.is_some();
     let joined;
-    let int = if grouped {
+    let int = if let Some(group) = group {
         let mut p = int.split(group);
         if !p.next().is_some_and(|x| digits(x) && x.len() <= 3 && !x.starts_with('0')) || !p.all(|x| x.len() == 3 && digits(x)) {
             return None;
@@ -277,25 +287,28 @@ fn date(t: &str) -> Option<(f64, Date)> {
 /// The decimal separator of a file, from its first fields; without a clue, the one that goes
 /// with its field separator.
 pub(crate) fn decimal_mark(s: &str, sep: u8) -> u8 {
+    decimal_clue(s, sep).unwrap_or(if sep == b',' { b'.' } else { current().decimal as u8 })
+}
+/// The same, if some figure tells it.
+pub(crate) fn decimal_clue(s: &str, sep: u8) -> Option<u8> {
     let (mut comma, mut point) = (0, 0);
     let mut end = s.len().min(64 * 1024);
     while !s.is_char_boundary(end) {
         end -= 1;
     }
     for t in s[..end].split([sep as char, '\n', '"']) {
-        let t = t.trim().trim_start_matches('-').trim_end_matches(['%', '€', '$', '£']).trim_end();
+        let t = t.trim().trim_start_matches(['-', '(', '€', '$', '£']).trim_end_matches(['%', '€', '$', '£', ')', '-']).trim();
         let Some(i) = t.rfind([',', '.']).filter(|i| *i > 0 && t.len() < 30) else { continue };
         let (a, b) = (&t[..i], &t[i + 1..]);
         // Three digits may be thousands.
-        if digits(b) && b.len() != 3 && a.bytes().all(|x| x.is_ascii_digit() || matches!(x, b'.' | b',')) && !a.contains(t.as_bytes()[i] as char) {
+        if digits(b) && b.len() != 3 && a.chars().all(|x| x.is_ascii_digit() || matches!(x, '.' | ',' | '\'' | '\u{2019}') || SPACES.contains(&x)) && !a.contains(t.as_bytes()[i] as char) {
             if t.as_bytes()[i] == b',' { comma += 1 } else { point += 1 }
         }
     }
     match (comma, point) {
-        (0, 0) if sep == b',' => b'.',
-        (0, 0) => current().decimal as u8,
-        (c, p) if c == p => current().decimal as u8,
-        (c, p) => if c > p { b',' } else { b'.' },
+        (0, 0) => None,
+        (c, p) if c == p => Some(current().decimal as u8),
+        (c, p) => Some(if c > p { b',' } else { b'.' }),
     }
 }
 
@@ -357,6 +370,31 @@ pub(crate) fn shown(l: &Workbook, h: &Sheet, f: u32, c: u32, mark: u8) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// French, Swiss and many other files group the thousands with a space or an apostrophe.
+    #[test]
+    fn thousands_with_a_space_or_an_apostrophe() {
+        let v = |t: &str, m: u8| value(t, m);
+        for t in ["1\u{202f}234,50\u{a0}€", "1\u{a0}234,50 €", "1 234,50", "\u{2212}1 234,50 €", "€ 1 234,50", "1\u{2009}234,5"] {
+            assert_eq!(v(t, b',').map(|x| x.0.abs()), Some(1234.5), "{t}");
+        }
+        assert_eq!((v("1'234'567.50", b'.').unwrap().0, v("12\u{2019}000", b'.').unwrap().0, v("5\u{202f}%", b',').unwrap().0), (1234567.5, 12000., 0.05));
+        assert_eq!(v("1\u{a0}234,50\u{a0}€", b',').unwrap().1.code().unwrap(), "#,##0.00\\ \"€\"");
+        for t in ["1 234", "912 345 678", "12 34,5", "1 234'567,5", "0 123,5", "1  234,5", "28 001"] {
+            assert_eq!(v(t, b','), None, "{t}");
+        }
+        assert_eq!(decimal_clue("a\t1\u{202f}234,50\u{a0}€\n", b'\t'), Some(b','));
+    }
+    #[test]
+    fn below_nothing_as_accountants_write_it() {
+        let v = |t: &str| value(t, b'.').map(|x| x.0);
+        for (t, w) in [("(1,200.00)", -1200.), ("(12)", -12.), ("( 12.5 )", -12.5), ("($3.00)", -3.), ("(3 €)", -3.), ("$(3)", 0.), ("(5%)", -0.05), ("1,200.50-", -1200.5), ("7 -", -7.), ("(0.00)", 0.)] {
+            assert_eq!(v(t), (w != 0. || t == "(0.00)").then_some(w), "{t}");
+        }
+        assert!(v("(0.00)").is_some_and(|x| x.is_sign_positive()));
+        for t in ["(1", "1)", "(-1)", "-1-", "((1))", "(1-)", "(007)", "()", "-", "(01/02/2026)", "10:30-", "(212) 555", "1-2", "(a1)"] {
+            assert_eq!(v(t), None, "{t}");
+        }
+    }
     /// The short way to read a figure gives the same number as the standard library.
     #[test]
     fn figures_are_the_nearest_number() {

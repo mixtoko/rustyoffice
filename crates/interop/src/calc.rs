@@ -13,6 +13,7 @@ fn r(s: &str) -> Range {
 fn put(e: &mut Editor, l: &mut Workbook, i: usize, v: &[(&str, &str)]) -> R {
     e.write(l, i, v.iter().map(|(a, t)| (r(a).f0, r(a).c0, t.to_string())).collect())
 }
+const ZONES: &[(&str, &str)] = &[("A1", "Zona"), ("B1", "Uno & <1>"), ("C1", "Dos"), ("D1", "Tres"), ("A2", "x"), ("B2", "1"), ("C2", "4"), ("D2", "2"), ("A3", "y"), ("B3", "3"), ("C3", "5"), ("D3", "4"), ("A4", "z"), ("B4", "2"), ("C4", "6"), ("D4", "5")];
 const SALES: &[(&str, &str)] = &[
     ("A1", "Zona"), ("B1", "Fruta"), ("C1", "Uds"), ("A2", "Norte"), ("B2", "Uva"), ("C2", "10"), ("A3", "Sur"), ("B3", "Pera"), ("C3", "20"), ("A4", "Norte"), ("B4", "Pera"), ("C4", "30"), ("A5", "Este"), ("B5", "Uva"), ("C5", "5"),
 ];
@@ -137,11 +138,15 @@ const FEATURES: &[Feature] = &[
         e.choose_slicer(l, i, v[0], 1, false)
     }),
     ("charts", &[("<chart:chart ", 11)], &["Zona"], |e, l, i| {
-        put(e, l, i, &[("A1", "Zona"), ("B1", "Uno & <1>"), ("C1", "Dos"), ("D1", "Tres"), ("A2", "x"), ("B2", "1"), ("C2", "4"), ("D2", "2"), ("A3", "y"), ("B3", "3"), ("C3", "5"), ("D3", "4"), ("A4", "z"), ("B4", "2"), ("C4", "6"), ("D4", "5")])?;
-        for k in 0..ooxml::chart::preset::COUNT {
+        put(e, l, i, ZONES)?;
+        for k in (0..ooxml::chart::preset::COUNT).filter(|k| *k != ooxml::chart::preset::SURFACE) {
             e.insert_chart(l, i, r("A1:D4"), k)?;
         }
         Ok(())
+    }),
+    ("surface", &[("<chart:chart ", 1)], &["Zona"], |e, l, i| {
+        put(e, l, i, ZONES)?;
+        e.insert_chart(l, i, r("A1:D4"), ooxml::chart::preset::SURFACE).map(drop)
     }),
     ("chart-looks", &[("<chart:chart ", 1), ("Título &amp; &lt;más&gt;", 1)], &["Zona"], |e, l, i| {
         put(e, l, i, SALES)?;

@@ -82,7 +82,7 @@ mod arrange;
 pub use arrange::{Look, Series};
 mod links;
 mod text_clip;
-pub use text_clip::TextClip;
+pub use text_clip::{NewParagraph, TextClip};
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
@@ -401,7 +401,7 @@ fn push_rel(a: &mut Tree, dir: &str, id: &str, kind: &str, target: &str, externa
     let pre = a.root.prefix().to_string();
     let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
     e.set_attr("Id", id);
-    let t = if kind.contains('/') { kind.to_string() } else { format!("{REL}/{kind}") };
+    let t = if kind.contains('/') { kind.to_string() } else if kind == "chartEx" { ooxml::chart::modern::RELATIONSHIP.to_string() } else { format!("{REL}/{kind}") };
     e.set_attr("Type", &t);
     e.set_attr("Target", &if external { target.to_string() } else { relative(dir, target) });
     if external {
@@ -1131,7 +1131,7 @@ impl Editor {
         }
         self.q.set(&n, b);
         // It shares its workbook: when it is on no slide any more it has to go too.
-        if kind.ends_with("drawingml.chart+xml") {
+        if kind.ends_with("drawingml.chart+xml") || kind == ooxml::chart::modern::CONTENT_TYPE {
             self.charts.push(n.clone());
         }
         self.added.push((n.clone(), kind));

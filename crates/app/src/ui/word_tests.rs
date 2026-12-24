@@ -77,6 +77,24 @@ fn type_move_and_delete() {
     assert_eq!(b.text(), "líneaX\nSegunda ");
 }
 
+/// Bold put off before Enter is off in the next line, and one more Ctrl+Z only takes the line.
+#[test]
+fn letters_asked_for_before_enter() {
+    let mut b = Bench::doc();
+    b.action(Action::Bold);
+    b.typed("Aviso");
+    b.action(Action::Bold);
+    b.typed("\nnormal");
+    b.action(Action::Italic);
+    b.typed("\n");
+    assert!(b.vw().appearance().italic);
+    b.app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, None);
+    b.typed("\ncorriente");
+    let d = b.saved();
+    let mut v = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.push((p.logical(), p.chunks[0].prop.bold, p.chunks[0].prop.italic)));
+    assert_eq!(v, [("Aviso".to_string(), true, false), ("normal".into(), false, false), ("corriente".into(), false, false)]);
+}
 #[test]
 fn format_and_lists() {
     let mut b = Bench::doc();

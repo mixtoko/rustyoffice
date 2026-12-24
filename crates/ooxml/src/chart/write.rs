@@ -9,6 +9,8 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 pub const CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
 /// Slices with their colour written out.
 const MAX_SLICES: usize = 200;
+/// Axis number of the series of a surface.
+pub(super) const DEEP: u32 = 555555;
 /// Axis numbers: those of the first pair and those of the second.
 pub(super) const IDS: [(u32, u32); 2] = [(111111, 222222), (333333, 444444)];
 
@@ -23,6 +25,7 @@ fn flag(o: &mut String, k: &str, v: bool) {
 pub fn write(g: &Chart, data: Option<&str>) -> String {
     let mut g = g.clone();
     fill_colors(&mut g);
+    surfaces(&mut g);
     let mut o = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"{NAMESPACE}\" xmlns:a=\"{DML}\" xmlns:r=\"{REL}\"><c:roundedCorners val=\"0\"/><c:chart>");
     if let Some(t) = &g.title {
         o += &title(t, g.title_ref.as_deref(), &g.title_font);
@@ -52,9 +55,18 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     o + "</c:chartSpace>"
 }
 
-/// From where a cake is seen.
+/// The series of a surface have only their name and their data.
+pub(super) fn surfaces(g: &mut Chart) {
+    for q in g.groups.iter_mut().filter(|q| matches!(q.kind, Kind::Surface { .. })) {
+        for s in &mut q.series {
+            (s.labels, s.point_labels, s.point_colors, s.point_explosion) = Default::default();
+            (s.trends, s.errors, s.marker, s.explosion, s.smooth, s.dashed) = Default::default();
+        }
+    }
+}
+/// From where a cake or a surface is seen.
 pub(super) fn view(g: &Chart) -> Option<String> {
-    let q = g.groups.iter().find(|q| q.is_cake())?;
+    let q = g.groups.iter().find(|q| q.is_cake() || matches!(q.kind, Kind::Surface { .. }))?;
     Some(format!("<c:view3D><c:rotX val=\"{}\"/><c:rotY val=\"{}\"/><c:rAngAx val=\"0\"/></c:view3D>", q.tilt.unwrap_or(30.) as i32, q.angle.rem_euclid(360.) as u32))
 }
 /// Writes out the colours that come from the theme: not every program takes them from there.
@@ -238,7 +250,7 @@ fn place(p: LabelPos, kind: Kind, grouping: Grouping) -> Option<&'static str> {
         Kind::Bars { .. } => matches!(p, Center | InsideEnd | InsideBase) || p == Outside && grouping == Grouping::No,
         Kind::Lines | Kind::Dispersion | Kind::Bubbles | Kind::Stock => matches!(p, Center | Top | Bottom | Left | Right),
         Kind::Circular { stub: false } => matches!(p, Center | InsideEnd | Outside | Best),
-        Kind::Circular { stub: true } | Kind::Area | Kind::Radar { .. } => false,
+        Kind::Circular { stub: true } | Kind::Area | Kind::Radar { .. } | Kind::Surface { .. } => false,
     };
     ok.then_some(match p {
         Center => "ctr",
@@ -465,6 +477,9 @@ pub(super) fn tag(q: &Group) -> &'static str {
         // With any other number of series Office refuses the file.
         Kind::Stock if matches!(q.series.len(), 3 | 4) => "stockChart",
         Kind::Stock => "lineChart",
+        // Seen from above it is a map.
+        Kind::Surface { .. } if q.tilt.is_some_and(|t| t >= 90.) => "surfaceChart",
+        Kind::Surface { .. } => "surface3DChart",
     }
 }
 /// What goes before the series.
@@ -489,6 +504,7 @@ pub(super) fn head(q: &Group) -> String {
         Kind::Radar { filled } => format!("<c:radarStyle val=\"{}\"/>{vary}", if filled { "filled" } else if q.markers { "marker" } else { "standard" }),
         Kind::Stock if tag(q) == "stockChart" => String::new(),
         Kind::Stock => grouping("standard") + &vary,
+        Kind::Surface { wire } => format!("<c:wireframe val=\"{}\"/>", wire as u8),
     }
 }
 /// What goes after the series, axes included.
@@ -510,6 +526,10 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
             write!(o, "<c:firstSliceAng val=\"{}\"/>{hole}", q.angle.rem_euclid(360.) as u32)
         }
         Kind::Bubbles => write!(o, "<c:bubbleScale val=\"100\"/><c:showNegBubbles val=\"0\"/>"),
+        Kind::Surface { .. } => {
+            let bands: String = q.bands.iter().map(|(i, c)| format!("<c:bandFmt><c:idx val=\"{i}\"/><c:spPr>{}</c:spPr></c:bandFmt>", fill(*c))).collect();
+            write!(o, "<c:bandFmts>{bands}</c:bandFmts>")
+        }
         Kind::Stock if tag(q) == "stockChart" => {
             o += "<c:hiLowLines><c:spPr><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"404040\"/></a:solidFill></a:ln></c:spPr></c:hiLowLines>";
             o += &bodies(q);
@@ -521,6 +541,9 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
         let usual = IDS[q.secondary as usize];
         let (a, b) = ids.unwrap_or((usual.0.to_string(), usual.1.to_string()));
         let _ = write!(o, "<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", escape(&a), escape(&b));
+        if matches!(q.kind, Kind::Surface { .. }) {
+            let _ = write!(o, "<c:axId val=\"{DEEP}\"/>");
+        }
     }
     o + &marks(q)
 }
@@ -560,6 +583,8 @@ pub(super) struct Frame {
     /// Points on the edges instead of between marks.
     pub edge: bool,
     pub dated: bool,
+    /// With an axis for the series.
+    pub deep: bool,
 }
 pub(super) fn frame(g: &Chart) -> Frame {
     let on_axes = || g.groups.iter().filter(|q| !q.kind.is_round());
@@ -569,7 +594,8 @@ pub(super) fn frame(g: &Chart) -> Frame {
         horizontal: on_axes().any(|q| q.kind == Kind::Bars { horizontal: true }),
         secondary: on_axes().any(|q| q.secondary),
         dated: is_dated(g),
-        edge: g.from_the_axis() || on_axes().all(|q| q.kind == Kind::Area && g.on_marks != Some(false) || q.kind.is_xy()),
+        deep: on_axes().any(|q| matches!(q.kind, Kind::Surface { .. })),
+        edge: g.from_the_axis() || on_axes().all(|q| q.kind == Kind::Area && g.on_marks != Some(false) || q.kind.is_xy() || matches!(q.kind, Kind::Surface { .. })),
     }
 }
 pub(super) fn axes(g: &Chart) -> String {
@@ -581,6 +607,9 @@ pub(super) fn axes(g: &Chart) -> String {
     let mut o = axis(&of_dates(g), f, false, ids(0), false) + &axis(&g.y, f, true, ids(0), false);
     if f.secondary {
         o += &second_axes(g, f, ids(1));
+    }
+    if f.deep {
+        let _ = write!(o, "<c:serAx><c:axId val=\"{DEEP}\"/>{}<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"{}\"/><c:crosses val=\"autoZero\"/></c:serAx>", scaling(&Axis::default()), IDS[0].0);
     }
     o
 }

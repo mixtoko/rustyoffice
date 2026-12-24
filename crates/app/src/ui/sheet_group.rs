@@ -161,7 +161,7 @@ mod tests {
         let v = b.app.sheet_view().unwrap();
         // The status bar adds up amounts as amounts.
         v.choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 0, c1: 1 });
-        assert!(v.summary().unwrap().contains("5,00 €"), "{:?}", v.summary());
+        assert!(v.summary(crate::ui::habits::USUAL_SUMS).unwrap().contains("5,00 €"), "{:?}", v.summary(crate::ui::habits::USUAL_SUMS));
         for h in &v.workbook.sheets {
             assert!(v.workbook.visible(h, 1, 0).ends_with('€'), "{}", v.workbook.visible(h, 1, 0));
             assert!(h.width.size(0) as f32 > h.width.default as f32);

@@ -61,6 +61,8 @@ pub mod signature_line;
 mod split_document;
 pub use split_document::Chapters;
 mod linked;
+mod inside_shapes;
+pub use inside_shapes::Writable;
 mod join;
 pub use linked::BoxLinks;
 mod fontwork;
@@ -271,6 +273,8 @@ pub struct Editor {
     next_rev: u64,
     /// Something has been done that the tracked changes do not say, though they are on.
     pub unrecorded: bool,
+    /// The step that gave a shape its first letters: the next ones go with them.
+    first_words: u64,
     /// The last change did not need the whole document read again.
     #[cfg(test)]
     pub(crate) reread_alone: bool,
@@ -1284,6 +1288,7 @@ impl Editor {
             within: None,
             next_rev: 0,
             unrecorded: false,
+            first_words: 0,
             pre,
             images: Default::default(),
             apart: Default::default(),
@@ -2236,6 +2241,11 @@ impl Editor {
     pub fn in_body(&self, p: u32) -> bool {
         self.groups.get(&p) == Some(&0)
     }
+    /// Whether the paragraph is in a note that goes at the foot of its page.
+    pub fn at_the_foot(&self, p: u32) -> bool {
+        let n = self.groups.get(&p).and_then(|g| self.doc.notes.get((*g as usize).checked_sub(1)?));
+        n.is_some_and(|n| !n.final_) && self.doc.note_place != crate::NotePlace::End
+    }
     /// Whether the paragraph is in a header or a footer.
     pub fn in_story(&self, p: u32) -> bool {
         self.groups.get(&p).is_some_and(|g| *g > self.doc.notes.len() as u32)
@@ -2462,8 +2472,12 @@ impl Editor {
                 let changes = std::mem::take(&mut self.in_progress);
                 self.undone.clear();
                 // Consecutive letters are undone together.
-                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && u.changes.len() == 1) {
-                    if (u.changes[0].parent, u.changes[0].i, u.changes[0].n) == (changes[0].parent, changes[0].i, changes[0].n) {
+                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && (u.changes.len() == 1 || u.id == self.first_words)) {
+                    let last = &u.changes[u.changes.len() - 1];
+                    if (last.parent, last.i, last.n) == (changes[0].parent, changes[0].i, changes[0].n) {
+                        if self.first_words == u.id {
+                            self.first_words = self.next;
+                        }
                         u.after = d;
                         u.id = self.next;
                         self.next += 1;
@@ -4340,6 +4354,7 @@ impl Editor {
             within: _,
             next_rev: _,
             unrecorded: _,
+            first_words: _,
             #[cfg(test)]
                 reread_alone: _,
             #[cfg(test)]
@@ -4404,6 +4419,7 @@ impl Editor {
             own_copies::leave_out_unseen(&mut self.tree.root);
             self.others.iter_mut().for_each(|p| p.dirty |= own_copies::leave_out_unseen(&mut p.tree.root));
         }
+        self.dress_modern_charts();
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();

@@ -5,6 +5,8 @@ use crate::tree::escape;
 use crate::Package;
 
 pub const MAX_ROWS: usize = 20_000;
+/// Bytes of the names of the categories, that every series has. Beyond them only the first one does.
+const MAX_NAMES: usize = 32 << 20;
 /// Name of the sheet of a new workbook.
 pub const SHEET: &str = "Sheet1";
 pub const BOOK_TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -34,6 +36,8 @@ impl Value {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Column {
     Categories,
+    /// What goes over the categories, from 0, the closest one: the farthest is the first column.
+    Level(usize),
     /// Horizontal numbers from that series on, until another column of them.
     Across(usize),
     Values(usize),
@@ -65,6 +69,9 @@ pub fn table(g: &Chart) -> Table {
     let number = |v: Option<f64>| v.map_or(Value::Blank, Value::Number);
     if !xy {
         let s = all.iter().map(|x| x.0).find(|s| s.categories.iter().any(|c| !c.is_empty()));
+        for k in (0..s.map_or(0, |s| s.levels.len())).rev() {
+            add(Column::Level(k), Value::Blank, &|i| s.and_then(|s| s.levels[k].get(i)).map_or(Value::Blank, |c| text_or_number(c)));
+        }
         add(Column::Categories, Value::Blank, &|i| s.and_then(|s| s.categories.get(i)).map_or(Value::Blank, |c| text_or_number(c)));
     }
     let mut last: Option<Vec<f64>> = None;
@@ -109,6 +116,7 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
     };
     let find = |c: Column| t.columns.iter().position(|x| *x == c);
     let categories = find(Column::Categories);
+    let levels: Vec<usize> = (0..).map_while(|k| find(Column::Level(k))).collect();
     // Series of the table, in order, some of them new.
     let wanted: Vec<usize> = t.columns.iter().filter_map(|c| if let Column::Values(k) = c { Some(*k) } else { None }).take(MAX_SERIES).collect();
     let had = g.series().count();
@@ -128,6 +136,7 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
         g.groups[last].series.push(model.clone().unwrap_or(Series { line: true, ..Default::default() }));
     }
     let mut across: Option<usize> = None;
+    let mut names_left = MAX_NAMES;
     let mut kinds = g.groups.iter_mut().flat_map(|q| {
         let k = q.kind;
         q.series.iter_mut().map(move |s| (k, s))
@@ -146,8 +155,14 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
             s.refs[1] = x.and_then(range);
         } else {
             let x = categories.or(across);
-            s.categories = x.map(|x| (1..=n).map(|r| cell(r, x).text()).collect()).unwrap_or_default();
+            let names = |c: usize| (1..=n).map(|r| cell(r, c).text()).collect::<Vec<_>>();
+            (s.categories, s.levels) = if names_left > 0 { (x.map(names).unwrap_or_default(), levels.iter().map(|c| names(*c)).collect()) } else { Default::default() };
+            let long: usize = s.levels.iter().chain([&s.categories]).flatten().map(|t| t.len() + 24).sum();
+            names_left = names_left.saturating_sub(long);
             s.refs[1] = x.and_then(range);
+            if let (Some(first), Some(c)) = (levels.last(), categories) {
+                s.refs[1] = Some(format!("{sheet}!${}$2:${}${}", letters(*first), letters(c), n + 1));
+            }
             s.xs.clear();
             // Those that were typed again are only texts.
             if s.categories != was {
@@ -160,7 +175,7 @@ pub fn apply(g: &mut Chart, t: &Table, sheet: &str) {
         s.point_colors.retain(|p| p.0 < n);
         s.point_explosion.retain(|p| p.0 < n);
         s.point_labels.retain(|p| p.0 < n);
-        s.levels.iter_mut().chain([&mut s.label_cells]).filter(|v| !v.is_empty()).for_each(|v| v.resize(n, String::new()));
+        Some(&mut s.label_cells).filter(|v| !v.is_empty()).into_iter().for_each(|v| v.resize(n, String::new()));
     }
 }
 

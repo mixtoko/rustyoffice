@@ -1162,7 +1162,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         },
         "absoluteAnchor" => {
             // The box is that of before turning it, and that of what stands up may begin out of the sheet.
-            let turned = a.children.iter().find_map(|x| x.child("spPr")?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
+            let turned = a.children.iter().find_map(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
             let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
             Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
         }
@@ -1198,7 +1198,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 match art {
                     Some((v, part)) => {
                         let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                        Content::Group(Arc::new(v.iter().map(|(at, x)| as_placed(*at, member(x, p, &own, cache, theme), (w as f32, al as f32))).collect()))
+                        Content::Group(Arc::new(crate::Group { members: v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect(), ..Default::default() }))
                     }
                     None => Content::Other("Objeto no compatible".into()),
                 }
@@ -1207,10 +1207,10 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
         Content::Shape(crate::shapes::Shape::read(x, theme).into())
     } else if let Some(g) = a.child("grpSp") {
-        let inside = g.child("grpSpPr").and_then(|p| p.child("xfrm")?.child("chExt"));
-        let side = |k: &str| inside.and_then(|e| e.num::<f32>(k)).filter(|v| *v >= 1. && v.is_finite()).unwrap_or(1.);
-        let whole = (side("cx"), side("cy"));
-        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| as_placed(*at, member(x, p, rels, cache, theme), whole)).collect()))
+        let [_, _, w, al] = crate::objects::bbox(h, &anchor);
+        let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));
+        let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect();
+        Content::Group(Arc::new(crate::Group { members, flip, turn: Some(turn) }))
     } else {
         Content::Other("Objeto no compatible".into())
     };
@@ -1219,12 +1219,6 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     }
     let art = matches!(content, Content::Group(_)) && a.child("grpSp").is_none();
     h.objects.push(Object { anchor, content, n: i, art });
-}
-/// Something of a group of that size with the box it takes there, in parts of it: with the group a
-/// little wider, one on its side gets longer, not thicker.
-fn as_placed([x, y, w, h]: [f32; 4], c: Content, whole: (f32, f32)) -> ([f32; 4], Content) {
-    let [x, y, w, h] = c.upright([x * whole.0, y * whole.1, w * whole.0, h * whole.1]);
-    ([x / whole.0, y / whole.1, w / whole.0, h / whole.1], c)
 }
 /// Some of the objects of a drawing, with their place in it.
 pub(crate) fn some_objects(v: &[(usize, &ooxml::xml::Node)], p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) {

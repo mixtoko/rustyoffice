@@ -915,3 +915,30 @@ fn a_drawing_on_several_sheets() {
     key(&mut b, Key::Esc, false, None);
     let _ = std::fs::remove_dir_all(cups);
 }
+
+/// Texts and slides have a scale too, that goes away with several pages on a sheet.
+#[test]
+fn a_page_at_a_scale() {
+    for make in [App::new_document as fn(&mut App), App::new_presentation, App::new_drawing, App::new_workbook] {
+        let mut b = Bench::new();
+        make(&mut b.app);
+        b.key(Key::Char('a'), false);
+        b.paint();
+        let (cups, prog) = fake_programs("scale-lp", "Laser\\n", "Laser");
+        b.app.imp.programs = prog;
+        b.app.make(Action::Print);
+        let d = b.app.imp.dialog.as_mut().unwrap();
+        let sheet = d.class == Class::Sheet;
+        let (all, now) = d.options(Row::Fit).unwrap();
+        assert!(now == 0 && all.iter().any(|s| s == "141 %"), "{all:?}");
+        let at = all.iter().position(|s| s == "50 %").unwrap();
+        assert!(d.set(Row::Fit, at));
+        assert_eq!(d.options(Row::Fit).unwrap().1, at);
+        assert_eq!(d.paper_layout().scale, if sheet { 0 } else { 50 });
+        d.set(Row::PerSheet, 1);
+        assert_eq!(d.options(Row::Fit).unwrap().1, if sheet { at } else { 0 });
+        d.set(Row::Fit, 1);
+        assert_eq!(d.per_sheet, if sheet { 2 } else { 1 });
+        let _ = std::fs::remove_dir_all(cups);
+    }
+}

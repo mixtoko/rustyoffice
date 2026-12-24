@@ -13,7 +13,8 @@ pub const BUBBLES: usize = 8;
 pub const STOCK: usize = 9;
 /// Columns with the last series as a line.
 pub const COMBINED: usize = 10;
-pub const COUNT: usize = 11;
+pub const SURFACE: usize = 11;
+pub const COUNT: usize = 12;
 
 /// The offered kind closest to that of the chart.
 pub fn kind_of(g: &Chart) -> usize {
@@ -35,6 +36,7 @@ pub fn kind_of(g: &Chart) -> usize {
         Some(Kind::Bubbles) => BUBBLES,
         Some(Kind::Radar { .. }) => RADAR,
         Some(Kind::Stock) => STOCK,
+        Some(Kind::Surface { .. }) => SURFACE,
         _ => COLUMNS,
     }
 }
@@ -51,9 +53,10 @@ fn group(kind: usize) -> Group {
         BUBBLES => (Kind::Bubbles, Grouping::No),
         RADAR => (Kind::Radar { filled: false }, Grouping::No),
         STOCK => (Kind::Stock, Grouping::No),
+        SURFACE => (Kind::Surface { wire: false }, Grouping::No),
         _ => (Kind::Bars { horizontal: false }, Grouping::No),
     };
-    Group { kind, grouping, gap: if matches!(kind, Kind::Bars { .. }) { 80 } else { 150 }, markers: matches!(kind, Kind::Dispersion | Kind::Radar { .. }), vary: kind.is_round(), ..Default::default() }
+    Group { kind, grouping, gap: if matches!(kind, Kind::Bars { .. }) { 80 } else { 150 }, markers: matches!(kind, Kind::Dispersion | Kind::Radar { .. }), vary: kind.is_round(), tilt: (kind == Kind::Surface { wire: false }).then_some(15.), angle: if kind == (Kind::Surface { wire: false }) { 20. } else { 0. }, ..Default::default() }
 }
 
 /// Changes the kind of the whole chart. The data stays, and what the new kind also has.
@@ -68,7 +71,7 @@ pub fn set_kind(g: &mut Chart, kind: usize) {
     let old: Vec<(Kind, Series)> = std::mem::take(&mut g.groups).into_iter().flat_map(|q| q.series.into_iter().map(move |s| (q.kind, s))).collect();
     let first = group(kind);
     let new = first.kind;
-    if new.is_round() || new.is_xy() || matches!(new, Kind::Radar { .. }) {
+    if new.is_round() || new.is_xy() || matches!(new, Kind::Radar { .. } | Kind::Surface { .. }) {
         g.table = None;
     }
     let was_round = old.iter().any(|(k, _)| k.is_round());
@@ -197,7 +200,7 @@ pub fn set_secondary(g: &mut Chart, k: usize, on: bool) -> usize {
     let Some((i, j)) = place(g, k) else { return k };
     // One series at least has to stay on the main axis.
     let q = &g.groups[i];
-    if q.secondary == on || q.kind.is_round() || matches!(q.kind, Kind::Radar { .. } | Kind::Stock) || on && g.groups.iter().filter(|q| !q.secondary).map(|q| q.series.len()).sum::<usize>() < 2 {
+    if q.secondary == on || q.kind.is_round() || matches!(q.kind, Kind::Radar { .. } | Kind::Stock | Kind::Surface { .. }) || on && g.groups.iter().filter(|q| !q.secondary).map(|q| q.series.len()).sum::<usize>() < 2 {
         return k;
     }
     let model = Group { series: vec![], secondary: on, ..q.clone() };
@@ -237,7 +240,8 @@ pub fn sample(kind: usize, names: &[&str; 3], categories: &[&str; 4], theme: &Th
     let v = [[4.3, 2.5, 3.5, 4.5], [2.4, 4.4, 1.8, 2.8], [2., 2., 3., 5.]];
     let ohlc = [[34., 38., 36., 41.], [28., 31., 30., 35.], [32., 35., 34., 40.]];
     let xs = vec![0.7, 1.8, 2.6, 3.4];
-    let n = if matches!(kind, PIE) { 1 } else if kind == BUBBLES { 2 } else { 3 };
+    let alone = kind == PIE || kind >= COUNT && kind != COUNT + modern::BOXES;
+    let n = if alone { 1 } else if kind == BUBBLES { 2 } else { 3 };
     let v = if kind == STOCK { ohlc } else { v };
     let series = (0..n).map(|i| Series { name: names[i].into(), categories: categories.map(String::from).to_vec(), values: v[i].iter().copied().map(Some).collect(), line: true, ..Default::default() }).collect();
     let mut g = Chart { groups: vec![Group { series, ..Default::default() }], y: Axis { grid: true, ..Default::default() }, legend: Some(Pos::Bottom), colors: theme.colors[4..10].to_vec(), font: letters(theme), ..Default::default() };

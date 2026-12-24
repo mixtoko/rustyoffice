@@ -375,9 +375,8 @@ mod tests {
         let xml = format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"2\" name=\"\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"4000000\" cy=\"4000000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"4000000\" cy=\"4000000\"/></a:xfrm></xdr:grpSpPr>{line}</xdr:grpSp>");
         e.paste_shape(&mut l, 0, (0, 0), &LooseShape { xml, references: vec![], size: (800., 400.) }).unwrap();
         let Content::Group(v) = &l.sheets[0].objects[0].content else { panic!() };
-        let (p, c) = &v[0];
-        let seen = [p[0] * 800., p[1] * 400., p[2] * 800., p[3] * 400.];
-        assert_eq!(seen.map(|v| v.round()), [0., 150., 800., 100.]);
-        assert_eq!(c.upright(seen).map(|v| v.round()), [350., -200., 100., 800.]);
+        let (p, _) = v[0];
+        // Before turning it; seen, from 0 to 800 and from 150 to 250.
+        assert_eq!([p[0] * 800., p[1] * 400., p[2] * 800., p[3] * 400.].map(|v| v.round()), [350., -200., 100., 800.]);
     }
 }

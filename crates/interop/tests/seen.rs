@@ -177,6 +177,7 @@ fn differences(ours: &Path, theirs: &Path, dir: &Path) -> Vec<(&'static str, Str
 const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("chart", "docx odt pptx odp odg", "text look", "LibreOffice chooses another step for the axis"),
     ("charts chart-looks", "xlsx ods", "text look", "the steps of the axes, and the rows of height fitted again move what goes below"),
+    ("surface", "xlsx ods", "text look", "there are no surfaces: they are shown as bars or as lines"),
     ("everything", "pptx odp odg", "text look", "the axis of the chart, the fields, the pages of other sizes and the footer without its master, as in their own samples"),
     ("fields", "pptx odp odg", "text", "the number of the page is shown with its name before"),
     ("hidden", "pptx odp", "open", "with no slide to show there is no PDF"),
@@ -210,6 +211,7 @@ const KNOWN_AGAIN: &[(&str, &str, &str, &str)] = &[
     ("dimension", "odg", "text", "a length may change in its last digit"),
     ("more-looks", "pptx", "look", "it has not all the patterns, and puts another"),
     ("charts", "xlsx", "look", "the columns are saved a little narrower"),
+    ("surface", "xlsx ods", "text look", "there are no surfaces: they are saved as what they were shown as"),
     ("charts pictures", "ods", "text look", "the rows of height fitted again move what goes below"),
     ("pivot pivot-chart-slicers slicers", "xlsx", "text look", "the pivot table is made again and there are no slicers"),
     ("envelope", "docx odt", "pages text look", "the last line of the envelope is no longer the smallest, and does not fit"),

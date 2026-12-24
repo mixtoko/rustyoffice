@@ -1,5 +1,6 @@
 //! Keyboard dialogs (Tab, Enter, Esc): fields, check boxes, lists, colours and buttons.
 //! Each dialog, in its submodule, says which controls it shows and what it does when they are touched and on accepting.
+use super::pointing::Points;
 use super::*;
 use ::spreadsheet::styles::Stroke;
 use std::collections::HashMap;
@@ -280,6 +281,10 @@ pub(super) trait Content {
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
+    /// What a field takes from the cells behind the dialog.
+    fn points(&self, _id: u8) -> Points {
+        Points::No
+    }
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
     /// When it is cancelled, before closing.
@@ -450,6 +455,10 @@ impl Dialog {
         self.what = q;
         r
     }
+    /// What the field with the keyboard takes from the cells behind, if it does.
+    pub fn points(&self) -> Option<Points> {
+        Some(self.what.points(self.dialog_text_focus()?)).filter(|p| *p != Points::No)
+    }
     /// What was chosen in a list when it was painted last.
     pub fn choice(&self, id: u8) -> usize {
         self.order.iter().find(|x| x.0 == id).map_or(0, |x| x.2)
@@ -583,6 +592,7 @@ impl App {
     }
     /// Closes the one on top; if it came from another, goes back to it with whatever it returns.
     pub(super) fn close_dialog(&mut self) {
+        self.stop_pointing();
         let Some(mut d) = self.dialog.take() else { return };
         if let Some(mut a) = d.previous.take() {
             let x = d.returns.take();
@@ -607,6 +617,7 @@ impl App {
     }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
+        self.stop_pointing();
         let Some(mut d) = self.dialog.take() else { return };
         let here = self.tabs.get(self.current).map_or(NO_TAB, |p| p.id);
         if here != d.tab {
@@ -690,6 +701,9 @@ impl App {
                 x => self.open_data(x),
             }
             return;
+        }
+        if !matches!(a, Act::Nothing | Act::Board) {
+            self.stop_pointing();
         }
         let Some(mut d) = self.dialog.take() else { return };
         match a {
@@ -971,7 +985,8 @@ impl App {
         let around = 46. + if note.is_empty() { 0. } else { 6. + 18. * note.len() as f32 } + 50.;
         let h = (around + body).min((ah - 8.).max(around + 60.));
         // Fixed top: it does not jump when the page changes.
-        let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
+        let at = [((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.), w, h];
+        let (x, y) = self.placed(&d.what.title(), at, [aw, ah]);
         self.areas.push(([0., 0., aw, ah], Action::Dialog(Act::Nothing)));
         self.dialog_panel(o, [x, y, w, h], [aw, ah], 16., &d.what.title(), t);
         let at = d.bboxes.get(&d.focus).copied();

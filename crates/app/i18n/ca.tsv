@@ -792,8 +792,6 @@ Seleccionar todo	Selecciona-ho tot
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si ordeneu només la selecció, les seves files deixaran de coincidir amb la resta.
 Solo la selección	Només la selecció actual
 Tachado	Ratllat
-Promedio: {}    Recuento: {}	Mitjana: {}    Recompte: {}
-Promedio: {}    Recuento: {}    Suma: {}	Mitjana: {}    Recompte: {}    Suma: {}
 Recuento: {}	Recompte: {}
 # Printing
 CUPS no contesta	CUPS no respon
@@ -4998,3 +4996,83 @@ Cuarto nivel	Quart nivell
 Quinto nivel	Cinquè nivell
 Más colores y degradados…	Més colors i degradats…
 Fondo de la página	Fons de la pàgina
+Ampliar la selección con las flechas	Amplia la selecció amb les fletxes
+Ampliar selección	Amplia la selecció
+Bajar la diapositiva	Baixa la diapositiva
+Subir la diapositiva	Puja la diapositiva
+Mover la diapositiva al principio	Mou la diapositiva al principi
+Mover la diapositiva al final	Mou la diapositiva al final
+Borrar hasta el final de la frase	Suprimeix fins al final de la frase
+Borrar hasta el principio de la frase	Suprimeix fins al principi de la frase
+Cambiar un código por su carácter	Canvia un codi pel seu caràcter
+Copiar la fórmula de arriba	Copia la fórmula de dalt
+Dejar elegida una sola celda	Deixa seleccionada una sola cel·la
+Editar en la barra de fórmulas	Edita a la barra de fórmules
+El documento no tiene imágenes ni otros objetos	El document no té imatges ni altres objectes
+Elegir el objeto siguiente	Selecciona l'objecte següent
+Tamaño del objeto	Mida de l'objecte
+Espacio estrecho que no se parte	Espai estret indivisible
+Espacio que no se parte	Espai indivisible
+Permitir un salto de línea aquí	Permet un salt de línia aquí
+Esta celda no es de una fórmula matricial	Aquesta cel·la no és d'una fórmula matricial
+Esta celda no usa otras	Aquesta cel·la no en fa servir d'altres
+Ninguna fórmula usa esta celda	Cap fórmula fa servir aquesta cel·la
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Aquesta pàgina no té capçalera: amb un doble clic al marge de dalt es crea
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Aquesta pàgina no té peu: amb un doble clic al marge de baix es crea
+Ir al encabezado	Ves a la capçalera
+Ir al pie de página	Ves al peu de pàgina
+Ir a la hoja…	Ves al full…
+Ir a las celdas que usa la fórmula	Ves a les cel·les que fa servir la fórmula
+Ir a las fórmulas que usan la celda	Ves a les fórmules que fan servir la cel·la
+Promedio: {}	Mitjana: {}
+Números: {}	Nombres: {}
+Mínimo: {}	Mínim: {}
+Máximo: {}	Màxim: {}
+Suma: {}	Suma: {}
+Recuento	Recompte
+Recuento de números	Recompte de nombres
+No hay ningún texto automático con el nombre que está antes del cursor	No hi ha cap text automàtic amb el nom que hi ha abans del cursor
+Poner el texto automático	Posa el text automàtic
+Página anterior	Pàgina anterior
+Página siguiente	Pàgina següent
+Repetir la búsqueda	Repeteix la cerca
+Seleccionar hasta la última columna con datos	Selecciona fins a l'última columna amb dades
+Última columna con datos	Última columna amb dades
+Seleccionar la fórmula matricial	Selecciona la fórmula matricial
+Una pantalla a la derecha	Una pantalla a la dreta
+Una pantalla a la izquierda	Una pantalla a l'esquerra
+Volver a la celda elegida	Torna a la cel·la seleccionada
+tecla::Insertar	Inser
+Subir un nivel	Puja un nivell
+Bajar un nivel	Baixa un nivell
+Duplicar hoja	Duplica el full
+Elegir de la lista	Tria de la llista
+Estilos ▸	Estils ▸
+Ir al texto de la nota	Ves al text de la nota
+Volver a la llamada de la nota	Torna a la crida de la nota
+Organizar ▸	Organitza ▸
+Pegar solo ▸	Enganxa només ▸
+Viñetas y numeración…	Pics i numeració…
+Índice de tablas	Índex de taules
+Superficie	Superfície
+Vista desde arriba	Vista des de dalt
+Los colores van por la altura, con los del tema.	Els colors van per l'altura, amb els del tema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	les macros no van en aquest format: per conservar-les, desa'l amb el seu (.docm, .xlsm o .pptm)
+Plantilla de Excel	Plantilla d'Excel
+Plantilla de PowerPoint	Plantilla de PowerPoint
+Plantilla de Word	Plantilla de Word
+Plantilla de dibujo ODF	Plantilla de dibuix ODF
+Plantilla de hoja de cálculo ODF	Plantilla de full de càlcul ODF
+Plantilla de presentación ODF	Plantilla de presentació ODF
+Plantilla de texto ODF	Plantilla de text ODF
+Presentación que se abre en pantalla completa	Presentació que s'obre a pantalla completa
+Guardado como {}: aquí no se escriben archivos .{}	Desat com a {}: aquí no s'escriuen fitxers .{}
+Si lo reemplazas, se pierde lo que tiene.	Si el reemplaces, es perd el que té.
+Ya hay un archivo «{}»	Ja hi ha un fitxer «{}»
+Modificar la plantilla	Modifica la plantilla
+Nuevo documento con ella	Document nou amb ella
+Que los nuevos empiecen con ella	Que els nous comencin amb ella
+✓ Los nuevos empiezan con ella	✓ Els nous comencen amb ella
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	els fulls de macros d'Excel 4 no són d'aquest format, i pot ser que Excel no obri el fitxer: desa'l com a .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	els fulls de macros d'Excel 4 es desen com a fulls normals
+Ajustar al papel	Ajusta al paper

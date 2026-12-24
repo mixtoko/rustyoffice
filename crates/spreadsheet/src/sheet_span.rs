@@ -3,8 +3,9 @@
 use crate::functions::{quote_sheet, Token};
 use crate::parse::sheet_name;
 use crate::recalc::{Graph, Pos};
-use crate::edit::Editor;
-use crate::Workbook;
+use crate::edit::{Content, Editor};
+use crate::structure::{fix, Op};
+use crate::{Range, Workbook};
 
 /// More than this many sheets are left uncomputed: a small file can ask for a huge sum.
 const MAX_SHEETS: usize = 255;
@@ -102,7 +103,62 @@ impl Workbook {
         (r.clone().count() <= MAX_SHEETS).then_some(r)
     }
 }
+/// The formula with the cells it reads from several of `sheets`, and from no other, where `ops`
+/// have taken them. `None` if there are none.
+fn moved(l: &Workbook, f: &str, sheets: &[usize], ops: &[Op]) -> Option<String> {
+    let v = crate::functions::tokens(f);
+    let (mut o, mut i, mut changes) = (String::with_capacity(f.len() + 8), 0, false);
+    while i < v.len() {
+        let of = span(&v, i).and_then(|(a, b, n)| Some((l.sheets_between(&a, &b)?, n, crate::parse::read_ref(&v, i + n)?.2)));
+        let Some((_, n, r)) = of.filter(|x| x.0.clone().all(|k| sheets.contains(&k))) else {
+            o.push_str(v[i].text());
+            i += 1;
+            continue;
+        };
+        v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
+        let mut cells: String = v[i + n..i + n + r].iter().map(|x| x.text()).collect();
+        for op in ops {
+            if let Some(t) = fix(&cells, true, "", op) {
+                cells = t;
+                changes = true;
+            }
+        }
+        o.push_str(&cells);
+        i += n + r;
+    }
+    changes.then_some(o)
+}
 impl Editor {
+    /// Cells of a sheet have moved while the same is being done on several.
+    pub(crate) fn note_moved(&mut self, i: usize, op: &Op) {
+        if let Some(v) = &mut self.in_group {
+            v.push((i, op.clone()));
+        }
+    }
+    /// The same rows, columns or cells have come or gone in all of `sheets`: what names cells of
+    /// several of them at once follows. With only some of its sheets, it has nowhere to go.
+    pub(crate) fn move_spans(&mut self, l: &mut Workbook, sheets: &[usize]) -> Result<(), String> {
+        let ops = self.in_group.take().unwrap_or_default();
+        let of = |i: usize| ops.iter().filter(move |x| x.0 == i).map(|x| &x.1);
+        if ops.is_empty() || sheets.iter().any(|i| !of(*i).eq(of(sheets[0]))) {
+            return Ok(());
+        }
+        let ops: Vec<Op> = of(sheets[0]).cloned().collect();
+        let mut all = vec![];
+        for (i, h) in l.sheets.iter().enumerate() {
+            let new = |f: u32, c: u32| h.formula(f, c).filter(|t| maybe(t)).and_then(|t| moved(l, &t, sheets, &ops));
+            let v: Vec<_> = h.formulas.iter().filter_map(|(f, c, _)| Some((*f, *c as u32, Some(Content::rewritten(new(*f, *c as u32)?)), None))).collect();
+            if !v.is_empty() {
+                all.push((i, v));
+            }
+        }
+        let Some((i, p)) = all.first().map(|x| (x.0, (x.1[0].0, x.1[0].1))) else { return Ok(()) };
+        self.moving = true;
+        let r = self.change_unrecorded(l, all);
+        self.moving = false;
+        self.record_cells(r?, (i, Range::single(p.0, p.1)));
+        Ok(())
+    }
     /// Sheets have come, gone or changed places: what sums from one to another changes.
     pub(crate) fn recompute_spans(&mut self, l: &mut Workbook) {
         let mut what: Vec<Pos> = vec![];
@@ -125,7 +181,7 @@ impl Editor {
 mod tests {
     use super::*;
     use crate::pivot::tests::workbook;
-    use crate::{functions, Range};
+    use crate::functions;
 
     fn see(l: &Workbook, i: usize, a: &str) -> String {
         let p = crate::cell_ref(a).unwrap();
@@ -202,6 +258,36 @@ mod tests {
         // With a sheet that is not there it is not known, and what the file says stays.
         write(&mut l, &mut e, 3, "C1", "=SUMAPRODUCTO(Jan:Dec!A1:A2)");
         assert!(l.sheets[3].no_value.contains(&(0, 2)));
+    }
+    /// What comes or goes in all of them takes along what adds them up.
+    #[test]
+    fn rows_of_all_of_them() {
+        use crate::edit::Axis2;
+        let (mut l, mut e) = year();
+        write(&mut l, &mut e, 3, "A1", "=SUMA(Jan:Mar!A1)+Jan!A1");
+        write(&mut l, &mut e, 3, "A2", "=SUMA(Jan:Mar!$A$1:B1)");
+        write(&mut l, &mut e, 3, "A3", "=SUMA(Jan:'Feb 1'!B1)");
+        let all = |l: &Workbook| ["A1", "A2", "A3"].map(|a| { let p = crate::cell_ref(a).unwrap(); (l.sheets[3].formula(p.0, p.1).unwrap().to_string(), see(l, 3, a)) });
+        let before = all(&l);
+        e.on_sheets(&mut l, &[1, 0, 2], &|e, l, i| e.insert_formatted(l, i, Axis2::Rows, 0, 2)).unwrap();
+        let shifted = [("SUM('Jan:Mar'!A3)+Jan!A3", "70"), ("SUM('Jan:Mar'!$A$3:B3)", "123"), ("SUM('Jan:Feb 1'!B3)", "3")];
+        let same = |l: &Workbook, w: &[(&str, &str); 3]| all(l).iter().zip(w).for_each(|(a, b)| assert_eq!((a.0.replace('\'', ""), a.1.as_str()), (b.0.replace('\'', ""), b.1)));
+        same(&l, &shifted);
+        e.undo(&mut l, false);
+        assert_eq!(all(&l), before);
+        e.undo(&mut l, true);
+        same(&l, &shifted);
+        let b = e.bytes(&l).unwrap();
+        same(&Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap(), &shifted);
+        // With two of the three, only what reads those two.
+        e.on_sheets(&mut l, &[0, 1], &|e, l, i| e.remove_rows(l, i, 0, 1)).unwrap();
+        assert_eq!(all(&l).map(|x| x.1), ["40".to_string(), "90".into(), "3".into()]);
+        e.undo(&mut l, false);
+        // Cells, and the row itself.
+        e.on_sheets(&mut l, &[0, 1, 2], &|e, l, i| e.insert_cells(l, i, Range { f0: 2, f1: 2, c0: 0, c1: 1 }, Axis2::Columns)).unwrap();
+        assert_eq!(all(&l)[1].0.replace('\'', ""), "SUM(Jan:Mar!$C$3:D3)");
+        e.on_sheets(&mut l, &[0, 1, 2], &|e, l, i| e.remove_rows(l, i, 2, 1)).unwrap();
+        assert!(all(&l).iter().all(|x| x.0.contains("#REF!")), "{:?}", all(&l));
     }
     #[test]
     fn sheets_renamed_moved_copied_and_removed() {

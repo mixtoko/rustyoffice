@@ -187,7 +187,8 @@ fn csv_and_currency_in_each_locale() {
         assert_eq!(input("31.12.2026", ColumnKind::Date(0), false), "12/31/2026");
         assert_eq!(crate::csv::locale_separator(), b',');
     });
-    assert!(!detect(b"a,b\n1.5,2\n").0.point);
+    // The figures say it, and without them, the locale.
+    assert!(detect(b"a,b\n1.5,2\n").0.point && !detect(b"a,b\nx,2\n").0.point);
     assert_eq!((input("1,234.5", ColumnKind::Standard, true), input("31.12.2026", ColumnKind::Date(0), false)), ("1234,5".into(), "31/12/2026".into()));
     // DOLLAR writes the locale's currency.
     let dollar = |t: &str| {

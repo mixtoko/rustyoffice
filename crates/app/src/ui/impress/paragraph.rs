@@ -484,7 +484,7 @@ mod tests {
         let place = |b: &mut Bench, i: usize| {
             b.paint();
             let tv = b.app.slides().unwrap().current_text_view().unwrap();
-            super::super::paint::cursor_pos(tv, BodyPos { p: 0, i }).unwrap().0
+            crate::ui::text_moves::cursor_pos(tv, BodyPos { p: 0, i }).unwrap().0
         };
         for rtl in [false, true] {
             b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(rtl)));

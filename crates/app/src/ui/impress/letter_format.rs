@@ -46,31 +46,36 @@ pub(in crate::ui) fn for_slides(c: &Change) -> Option<TextFormat> {
     })
 }
 
+/// Letters as those of a text, with the format that waits for the next ones.
+pub(in crate::ui) fn letters_of(g: presentation::GlyphInfo, pending: &[TextFormat]) -> Letters {
+    let mut l = Letters {
+        font: g.font,
+        size: g.size,
+        bold: g.bold,
+        italic: g.italic,
+        underline: g.line,
+        underline_color: g.line_color,
+        overline: None,
+        strike: if g.double_strike { 2 } else { g.strike as u8 },
+        color: Some(g.color),
+        fill: g.fill,
+        position: g.rise.signum(),
+        caps: g.caps,
+        spacing: g.spacing,
+        raise: None,
+        hidden: None,
+        fx: None,
+    lang: None,
+    };
+    pending.iter().for_each(|f| apply(&mut l, f));
+    l
+}
+
 impl SlidesView {
     /// The letters at the cursor or of what is chosen, with what the next ones will have.
     pub(in crate::ui) fn letters(&self) -> Option<Letters> {
         let g = self.current_letter()?;
-        let mut l = Letters {
-            font: g.font,
-            size: g.size,
-            bold: g.bold,
-            italic: g.italic,
-            underline: g.line,
-            underline_color: g.line_color,
-            overline: None,
-            strike: if g.double_strike { 2 } else { g.strike as u8 },
-            color: Some(g.color),
-            fill: g.fill,
-            position: g.rise.signum(),
-            caps: g.caps,
-            spacing: g.spacing,
-            raise: None,
-            hidden: None,
-            fx: None,
-        lang: None,
-        };
-        self.text.iter().flat_map(|t| &t.pending).for_each(|f| apply(&mut l, f));
-        Some(l)
+        Some(letters_of(g, self.text.as_ref().map_or(&[], |t| &t.pending)))
     }
 }
 
@@ -106,7 +111,7 @@ impl App {
                     (None, Some(t)) => {
                         let (mut a, mut b) = t.range();
                         if a == b {
-                            (a.i, b.i) = mouse::word_at(&e.logical(i, t.body, a.p), a.i);
+                            (a.i, b.i) = text_moves::word_at(&e.logical(i, t.body, a.p), a.i);
                         }
                         places.push((*id, t.body, a, b));
                     }

@@ -104,7 +104,7 @@ impl App {
     }
     pub(super) fn change_csv(&mut self) {
         let Some(t) = self.tabs.get(self.current).filter(|t| t.csv.is_some()) else { return };
-        if t.is_modified() || t.cell.is_some() {
+        if t.is_modified() || t.is_open() {
             self.prompt = Some(Prompt {
                 de: Some(t.id),
                 text: trf!("¿Volver a leer «{}»?", t.title),

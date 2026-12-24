@@ -41,7 +41,11 @@ mod changes_tests;
 #[cfg(test)]
 mod handling_tests;
 #[cfg(test)]
+mod charts_handling_tests;
+#[cfg(test)]
 mod turned_tests;
+#[cfg(test)]
+mod inside_tests;
 #[cfg(test)]
 mod multi_tests;
 #[cfg(test)]
@@ -445,14 +449,21 @@ impl App {
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
             Key::Tab if !m.ctrl && !m.alt && self.object_selected() => self.next_object(m.shift),
-            Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen() => {}
+            Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen(None) => {}
             _ if self.object_selected() && self.key_document(k, m) == Some(keys::DOUBLE) => self.object_cmd(Am::Duplicate),
             Key::Esc if self.writer_layout.drag_obj.take().is_some() => self.dnd = Drag::No,
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
             Key::Esc if self.links_box() => self.writer_layout.linking = None,
             Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
+            // What else is open is closed first.
+            Key::Esc if m == Mods::default() && self.query.is_none() && self.brush.is_none() && self.leave_shape() => {}
+            Key::Backspace | Key::Delete if self.vw_layout().is_some_and(|v| v.in_hollow_shape()) => {}
             _ => {
+                let types = matches!(k, Key::Char(_)) && !m.ctrl && text.is_some_and(|t| t.chars().any(|c| !c.is_control()));
+                if types && self.object_selected() && self.query.is_none() {
+                    self.enter_chosen(None);
+                }
                 // Typing goes back to the text.
                 if !m.ctrl {
                     self.writer_layout.object = None;

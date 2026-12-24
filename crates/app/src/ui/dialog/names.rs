@@ -265,6 +265,12 @@ impl Content for Manager {
     fn button(&self) -> Option<&'static str> {
         None
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            REF => Points::Name,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let options: Vec<String> = if self.list.is_empty() {
             vec![crate::lang::tr("(no hay nombres)").to_string()]

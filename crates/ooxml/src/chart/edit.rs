@@ -70,6 +70,11 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
         return super::modern::update(part, new, theme);
     }
     let old = read(&a.root.to_node(), theme);
+    let mut settled = None;
+    if new.groups.iter().any(|q| matches!(q.kind, Kind::Surface { .. })) {
+        w::surfaces(settled.insert(new.clone()));
+    }
+    let new = settled.as_ref().unwrap_or(new);
     if old == *new {
         return Ok(part.to_vec());
     }
@@ -243,7 +248,24 @@ pub(super) fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
     let chart = a.root.prefix().to_string();
     let rel = a.root.namespace(REL);
     let mut root = std::mem::replace(&mut a.root, Elem::new(0, ""));
-    if let Some(e) = root.child_mut("externalData") {
+    if let Some(d) = root.child_mut("chartData") {
+        // Those of Office 2016 have it with their data.
+        let p = rel.clone().unwrap_or("r".into());
+        let e = match d.child_mut("externalData") {
+            Some(e) => e,
+            None => {
+                let own = if chart.is_empty() { String::new() } else { format!("{chart}:") };
+                let mut e = a.new(&format!("{own}externalData"));
+                if rel.is_none() {
+                    e.set_attr("xmlns:r", REL);
+                }
+                e.set_attr(&format!("{own}autoUpdate"), "0");
+                d.children.insert(0, crate::tree::Child::E(e));
+                d.child_mut("externalData").expect("just put")
+            }
+        };
+        e.set_attr(&format!("{p}:id"), id);
+    } else if let Some(e) = root.child_mut("externalData") {
         e.set_attr("r:id", id);
     } else {
         let p = rel.clone().unwrap_or("r".into());
@@ -295,7 +317,7 @@ fn is_axis(e: &Elem) -> bool {
 fn known(e: &Elem) -> bool {
     matches!(
         e.local(),
-        "barChart" | "bar3DChart" | "lineChart" | "line3DChart" | "areaChart" | "area3DChart" | "pieChart" | "pie3DChart" | "ofPieChart" | "doughnutChart" | "scatterChart" | "bubbleChart" | "radarChart" | "stockChart"
+        "barChart" | "bar3DChart" | "lineChart" | "line3DChart" | "areaChart" | "area3DChart" | "pieChart" | "pie3DChart" | "ofPieChart" | "doughnutChart" | "scatterChart" | "bubbleChart" | "radarChart" | "stockChart" | "surfaceChart" | "surface3DChart"
     )
 }
 fn ids(e: &Elem) -> Vec<String> {
@@ -308,7 +330,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
     // How each series was, with the group it was in.
     let olds: Vec<(&Group, &Series, &Elem)> = old.groups.iter().zip(&groups).flat_map(|(q, e)| q.series.iter().map(move |s| (q, s, e))).filter(|x| x.1.origin.is_some_and(|k| k < sers.len())).collect();
     let (before, after) = (w::frame(old), w::frame(new));
-    let keep = before.any == after.any && before.xy == after.xy;
+    let keep = before.any == after.any && before.xy == after.xy && before.deep == after.deep;
     // The numbers of the axes that stay.
     let pair = |second: bool| old.groups.iter().zip(&groups).find(|(q, _)| !q.kind.is_round() && q.secondary == second).map(|(_, e)| ids(e)).filter(|v| v.len() >= 2 && keep);
     let pairs = [pair(false), pair(true)];
@@ -317,7 +339,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
     let mut count = 0;
     for q in &new.groups {
         // The element of the file that was this group.
-        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && (o.split.is_some(), o.is_cake()) == (q.split.is_some(), q.is_cake()) && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
+        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && (o.split.is_some(), o.is_cake()) == (q.split.is_some(), q.is_cake()) && (!before.deep || w::tag(o) == w::tag(q)) && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
         let mine = q.series.first().and_then(|s| s.origin).and_then(|k| old.groups.iter().position(|o| o.series.iter().any(|s| s.origin == Some(k))));
         let mine = mine.filter(|i| same(*i) && !taken[*i] && (q.kind != Kind::Stock || groups[*i].local() == w::tag(q)));
         let mut e = match mine {
@@ -335,7 +357,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
             }
         };
         // The series go after what introduces them.
-        let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType"))).map_or(0, |i| i + 1);
+        let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType" | "wireframe"))).map_or(0, |i| i + 1);
         for s in &q.series {
             let from = s.origin.and_then(|k| olds.iter().find(|o| o.1.origin == Some(k)).map(|o| (k, o)));
             let x = match from {
@@ -389,7 +411,7 @@ fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new,
                 if !q.kind.is_round() {
                     e.remove("axId");
                     let (x, y) = w::IDS[q.secondary as usize];
-                    for i in [x, y] {
+                    for i in [x, y].into_iter().chain(matches!(q.kind, Kind::Surface { .. }).then_some(w::DEEP)) {
                         let i = m.make(&format!("<c:axId val=\"{i}\"/>"));
                         insert(e, i, GROUP);
                     }
@@ -577,9 +599,16 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     }
 }
 
-const GROUP: &[&str] = &["barDir", "grouping", "scatterStyle", "radarStyle", "ofPieType", "varyColors", "ser", "dLbls", "bubble3D", "bubbleScale", "showNegBubbles", "sizeRepresents", "dropLines", "hiLowLines", "gapWidth", "gapDepth", "upDownBars", "overlap", "shape", "splitType", "splitPos", "custSplit", "secondPieSize", "serLines", "marker", "smooth", "firstSliceAng", "holeSize", "axId", "extLst"];
+const GROUP: &[&str] = &["barDir", "grouping", "scatterStyle", "radarStyle", "ofPieType", "wireframe", "varyColors", "ser", "dLbls", "bubble3D", "bubbleScale", "showNegBubbles", "sizeRepresents", "dropLines", "hiLowLines", "gapWidth", "gapDepth", "upDownBars", "overlap", "shape", "splitType", "splitPos", "custSplit", "secondPieSize", "serLines", "marker", "smooth", "firstSliceAng", "holeSize", "bandFmts", "axId", "extLst"];
 
 fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
+    if old.bands != new.bands {
+        let all = m.make(&format!("<c:x>{}</c:x>", w::tail(new, None)));
+        e.remove("bandFmts");
+        if let Some(b) = all.child("bandFmts") {
+            insert(e, b.clone(), GROUP);
+        }
+    }
     // Its series already say theirs, and those of a new one could be others.
     if old.grouping != new.grouping {
         let plain = if e.is("barChart") || e.is("bar3DChart") { "clustered" } else { "standard" };

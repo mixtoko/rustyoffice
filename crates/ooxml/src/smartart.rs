@@ -286,17 +286,55 @@ pub fn settle(tree: &mut Node) {
 }
 
 /// The shapes and pictures of a group (`xdr:grpSp`), also those of the groups inside it, each with
-/// its box as parts of the whole.
-pub fn members(group: &Node) -> Vec<([f32; 4], Node)> {
-    let mut v = placed(group);
+/// its box as parts of the whole, that measures `size` in any unit. How the groups inside are turned
+/// goes to what they have; that of the group itself is [`stands`], unless it is `all` of it.
+pub fn members(group: &Node, (w, h): (f32, f32), all: bool) -> Vec<([f32; 4], Node)> {
+    let side = |v: f32| if v.is_finite() { v.clamp(0.01, FAR) } else { 1. };
+    let (w, h) = (side(w), side(h));
+    let mut v = placed(group, (w, h));
+    if all {
+        let how = stands(group.child("grpSpPr").and_then(|p| p.child("xfrm")));
+        v.iter_mut().for_each(|m| stand(m, [0., 0., w, h], how));
+    }
+    v.iter_mut().for_each(|m| m.0 = [m.0[0] / w, m.0[1] / h, m.0[2] / w, m.0[3] / h]);
     v.retain(near);
     v
+}
+/// How many degrees something is turned, by its `xfrm`, and over which sides it was before.
+pub fn stands(f: Option<&Node>) -> (f32, (bool, bool)) {
+    let on = |k: &str| f.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
+    (f.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)), (on("flipH"), on("flipV")))
+}
+/// The box, the turn and the sides of something in a group that is turned over and then turned
+/// around its centre: `b` and `whole` are the boxes of both before it.
+pub fn stood(b: [f32; 4], own: (f32, (bool, bool)), whole: [f32; 4], (turn, flip): (f32, (bool, bool))) -> ([f32; 4], f32, (bool, bool)) {
+    let (mut dx, mut dy) = (b[0] + b[2] / 2. - whole[0] - whole[2] / 2., b[1] + b[3] / 2. - whole[1] - whole[3] / 2.);
+    if flip.0 {
+        dx = -dx;
+    }
+    if flip.1 {
+        dy = -dy;
+    }
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let to = [whole[0] + whole[2] / 2. + dx * cos - dy * sin - b[2] / 2., whole[1] + whole[3] / 2. + dx * sin + dy * cos - b[3] / 2., b[2], b[3]];
+    (to, (if flip.0 != flip.1 { -own.0 } else { own.0 } + turn).rem_euclid(360.), (own.1 .0 != flip.0, own.1 .1 != flip.1))
+}
+fn stand(m: &mut ([f32; 4], Node), whole: [f32; 4], how: (f32, (bool, bool))) {
+    if how == (0., (false, false)) {
+        return;
+    }
+    let Some(f) = m.1.children.iter_mut().find(|p| p.is("spPr")).and_then(|p| p.children.iter_mut().find(|f| f.is("xfrm"))) else { return };
+    let (to, turn, flip) = stood(m.0, stands(Some(f)), whole, how);
+    m.0 = to;
+    f.set_attr("rot", &((turn * 60_000.).round() as i64).to_string());
+    f.set_attr("flipH", if flip.0 { "1" } else { "0" });
+    f.set_attr("flipV", if flip.1 { "1" } else { "0" });
 }
 /// Not so far from the group, or so big, that it cannot be meant.
 fn near(m: &([f32; 4], Node)) -> bool {
     m.0.iter().all(|v| v.abs() <= 1000.)
 }
-fn placed(group: &Node) -> Vec<([f32; 4], Node)> {
+fn placed(group: &Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {
     let pair = |n: Option<&Node>, k: &str, a: &str, b: &str| {
         let q = n.and_then(|n| n.child(k));
         let v = |k: &str| q.and_then(|q| q.num::<f32>(k)).filter(|v| v.abs() <= FAR);
@@ -311,26 +349,33 @@ fn placed(group: &Node) -> Vec<([f32; 4], Node)> {
             }
             let f = s.child(if group { "grpSpPr" } else { "spPr" }).and_then(|p| p.child("xfrm"));
             let ((x, y), (w, h)) = (pair(f, "off", "x", "y"), pair(f, "ext", "cx", "cy"));
-            let at = [to[0] + (x - inside[0]) * scale.0, to[1] + (y - inside[1]) * scale.1, w * scale.0, h * scale.1].map(|v| v.clamp(-FAR, FAR));
+            let how = stands(f);
+            // What is on its side is as wide as it was high: with the group a little wider it gets
+            // longer, not thicker. As the programs do, nearer to a quarter of a turn than to none.
+            let own = if (45. ..135.).contains(&how.0.rem_euclid(180.)) { (scale.1, scale.0) } else { scale };
+            let (w1, h1) = (w * own.0, h * own.1);
+            let at = [to[0] + (x + w / 2. - inside[0]) * scale.0 - w1 / 2., to[1] + (y + h / 2. - inside[1]) * scale.1 - h1 / 2., w1, h1].map(|v| v.clamp(-FAR, FAR));
             if !group {
                 o.push((at, s.clone()));
             } else if depth < 20 {
                 let ((x, y), (w, h)) = (pair(f, "chOff", "x", "y"), pair(f, "chExt", "cx", "cy"));
+                let first = o.len();
                 walk(s, [x, y, w, h], at, pair, o, depth + 1);
+                o[first..].iter_mut().for_each(|m| stand(m, at, how));
             }
         }
     }
     let f = group.child("grpSpPr").and_then(|p| p.child("xfrm"));
-    let ((x, y), (w, h)) = (pair(f, "chOff", "x", "y"), pair(f, "chExt", "cx", "cy"));
+    let ((x, y), inside) = (pair(f, "chOff", "x", "y"), pair(f, "chExt", "cx", "cy"));
     let mut o = vec![];
-    walk(group, [x, y, w, h], [0., 0., 1., 1.], &pair, &mut o, 0);
+    walk(group, [x, y, inside.0, inside.1], [0., 0., w, h], &pair, &mut o, 0);
     o
 }
 /// The shapes of a SmartArt of that size, in points, as [`members`], and the part they are in.
 pub fn shapes(ids: &Node, left: &mut Budget, q: &mut crate::Package, rels: &crate::Relationships, (w, h): (f32, f32)) -> Option<(Vec<([f32; 4], Node)>, Option<String>)> {
     let mut a = read(ids, left, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
     settle(&mut a.tree);
-    let mut v = placed(&a.tree);
+    let mut v = placed(&a.tree, (1., 1.));
     // A tree without a box of its own is measured in EMU. It was drawn for a box as big as this
     // one, unless the cells below have changed: then it shrinks with them.
     let end = |k: usize| v.iter().map(|m| m.0[k] + m.0[k + 2]).fold(0f32, f32::max);
@@ -496,7 +541,7 @@ mod tests {
                 g = format!("<grpSp><grpSpPr>{}</grpSpPr>{g}</grpSp>", at(x, w));
             }
             let g = Node::read(g.replace("<grpSp>", "<grpSp xmlns:a='a'>").as_bytes()).unwrap();
-            assert!(members(&g).iter().all(|m| m.0.iter().all(|v| v.abs() <= 1000.)), "{x} {w}");
+            assert!(members(&g, (100., 100.), true).iter().all(|m| m.0.iter().all(|v| v.abs() <= 1000.)), "{x} {w}");
         }
     }
 }
