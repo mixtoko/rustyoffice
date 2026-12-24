@@ -10,7 +10,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Tables and charts are copied between RustyWriter, RustyCalc, RustyImpress and RustyDraw as tables and charts, with their look**, and not as pictures.
 - **RustyImpress and RustyDraw: the background of a slide or a page can be any colour, a gradient, a hatch or a pattern** (Background > More colours
   and gradients…). There were only a few colours.
-- RustyImpress: what is changed in a title or a text of a master is seen in the slides that use it.
+- RustyImpress: what is changed in a title or a text of a master is seen in the slides that use it, and Esc no longer leaves the masters: what was
+  typed next went on a slide. "Close" does it.
 - ODP: LibreOffice shows the footer of each slide, and the colour and the sign of its bullets.
 - ODP: a date or a footer that has just been added has its letter and its size at once. They were large and black until the file was opened again. A
   subtitle pasted in a slide with text stays as it was seen.
