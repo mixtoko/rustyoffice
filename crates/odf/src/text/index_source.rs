@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 /// The longest one that is kept.
 const MAX: usize = 32 << 10;
-const TAGS: [&str; 5] = ["table-of-content", "alphabetical-index", "illustration-index", "table-index", "bibliography"];
+const TAGS: [&str; 7] = ["table-of-content", "alphabetical-index", "bibliography", "illustration-index", "table-index", "object-index", "user-index"];
+/// Those that Word may not have.
+pub const OTHERS: &[&str] = TAGS.split_at(3).1;
 const TITLE: &str = "</text:index-title-template>";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +27,19 @@ pub struct Source {
     fill: Option<Option<char>>,
 }
 
+/// That of an index with no other.
+pub fn kind(c: &E) -> Option<IndexKind> {
+    c.child(&format!("{}-source", c.n))?;
+    OTHERS.iter().find(|t| c.n.strip_prefix("text:") == Some(t)).map(|t| IndexKind::Other(t))
+}
+/// The index that a control holds, of those that Word does not have, and how many blocks its title takes.
+pub fn other(sdt: &E) -> Option<(Index, usize)> {
+    let c = sdt.child("w:sdtPr")?.child("w:docPartObj")?;
+    let titles = c.attr("ro:titles")?.parse().ok()?;
+    let source = Source::from_word(c)?;
+    let kind = IndexKind::Other(OTHERS.iter().find(|t| **t == source.tag && !source.xml.is_empty())?);
+    Some((Index { kind, source: Some(source), ..Default::default() }, titles))
+}
 /// What fills the space before the page numbers, if the entries have one.
 pub fn fill(x: &Index) -> Option<Option<char>> {
     x.blocks.iter().find_map(|b| if let Block::P(p) = b { p.pp.tabs.as_ref()?.last().map(|t| t.fill) } else { None })
@@ -95,7 +110,7 @@ impl Source {
         Some(Arc::new(Source { name, protected, ..s.unwrap_or_else(none) }))
     }
     fn holds(&self, x: &Index) -> bool {
-        !self.xml.is_empty() && self.made == index_instruction(x).0 && fill(x).is_none_or(|f| self.fill.is_none_or(|g| f == g))
+        !self.xml.is_empty() && self.made == index_instruction(x).0 && (matches!(x.kind, IndexKind::Other(_)) || fill(x).is_none_or(|f| self.fill.is_none_or(|g| f == g)))
     }
     pub fn name(&self) -> &str {
         &self.name

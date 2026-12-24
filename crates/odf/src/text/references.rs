@@ -90,6 +90,7 @@ pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
         IndexKind::Alphabetical if x.letters => (" INDEX \\h \"A\" \\e \", \" ".into(), titled),
         IndexKind::Alphabetical => (" INDEX \\e \", \" ".into(), titled),
         IndexKind::Bibliography => (" BIBLIOGRAPHY ".into(), Some("Bibliographies")),
+        IndexKind::Other(_) => (String::new(), None),
         IndexKind::Figures(n) => (format!(" TOC \\h \\z \\c \"{n}\" "), Some("Table of Figures")),
         IndexKind::Contents { levels, links, pages, styles } => {
             let mut s = format!(" TOC \\o \"1-{levels}\"");
@@ -328,8 +329,15 @@ pub fn odf_index(c: &E) -> Option<Index> {
             x.letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetical-separators").or(x.attr("text:alphabetic-separators"))) == Some("true");
             IndexKind::Alphabetical
         }
-        "text:illustration-index" => IndexKind::Figures(sequence_name(c.child("text:illustration-index-source")?.attr("text:caption-sequence-name")?)?),
-        "text:table-index" => IndexKind::Figures(sequence_name(c.child("text:table-index-source")?.attr("text:caption-sequence-name")?)?),
+        "text:illustration-index" | "text:table-index" => {
+            let s = c.child(&format!("{}-source", c.n))?;
+            // Those that list the objects by their names, and not by their captions, are not in Word.
+            match s.attr("text:caption-sequence-name").filter(|_| s.attr("text:use-caption") != Some("false")).and_then(sequence_name) {
+                Some(n) => IndexKind::Figures(n),
+                None => super::index_source::kind(c)?,
+            }
+        }
+        "text:object-index" | "text:user-index" => super::index_source::kind(c)?,
         "text:bibliography" => IndexKind::Bibliography,
         "text:table-of-content" => {
             let s = c.child("text:table-of-content-source")?;
@@ -518,6 +526,8 @@ pub fn odf_index_around(x: &Index, name: &str, style: &dyn Fn(&str) -> Option<St
             ("illustration-index", format!(" text:caption-sequence-name=\"{}\" text:caption-sequence-format=\"text\"", xml_escape(s)), o)
         }
         IndexKind::Bibliography => ("bibliography", String::new(), title("Bibliography_20_Heading")),
+        // It always has its source (`index`).
+        IndexKind::Other(tag) => (*tag, String::new(), title("Contents_20_Heading")),
     };
     (format!("<text:{tag} text:name=\"{}\"{protected}><text:{tag}-source{attrs}>{source}</text:{tag}-source><text:index-body>", xml_escape(name)), format!("</text:index-body></text:{tag}>"))
 }

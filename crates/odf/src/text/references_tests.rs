@@ -438,3 +438,42 @@ fn indexes_keep_their_source() {
     let [_, alpha, table] = sources(&q.write().unwrap());
     assert!(alpha.iter().all(|a| !a.contains("fo:country") && a.contains("text:name=\"")) && !table[0].contains("onload"), "{alpha:?} {table:?}");
 }
+/// Indexes that Word does not have, and what is marked for them, come back to be made again.
+#[test]
+fn indexes_that_word_does_not_have() {
+    let index = |tag: &str, source: &str| format!(r#"<text:{tag} text:name="de {tag}"><text:{tag}-source {source}><text:index-title-template>Título</text:index-title-template><text:{tag}-entry-template text:style-name="X"><text:index-entry-text/></text:{tag}-entry-template></text:{tag}-source><text:index-body><text:index-title text:name="z"><text:p>Título</text:p></text:index-title><text:p>de {tag} 1</text:p></text:index-body></text:{tag}>"#);
+    let all = [("user-index", r#"text:use-index-marks="true" text:index-name="Mis &quot;cosas&quot;""#), ("object-index", r#"text:use-math-objects="true""#), ("table-index", r#"text:use-caption="false" text:caption-sequence-name="Tabla""#), ("illustration-index", r#"text:use-caption="false""#)];
+    let marks = r#"<text:p>a<text:toc-mark text:string-value="suelto &amp; &quot;más\&quot;" text:outline-level="2"/><text:user-index-mark text:string-value="propio" text:index-name="Mis &quot;cosas&quot;" text:outline-level="3"/><text:toc-mark-start text:id="i1" text:outline-level="1"/>b c<text:toc-mark-end text:id="i1"/><text:alphabetical-index-mark text:string-value="voz" text:key1="clave" text:main-entry="true"/><text:alphabetical-index-mark text:string-value="otra"/></text:p>"#;
+    let body = all.iter().map(|(t, s)| index(t, s) + "<text:p>x</text:p>").collect::<String>() + marks;
+    let docx = to_docx(&odt("", "", &body, MASTER)).unwrap();
+    let mut e = Editor::new(docx.bytes).unwrap();
+    let seen = texts(&e);
+    assert_eq!(seen.iter().filter(|t| *t == "Título").count(), 4, "{seen:?}");
+    assert!(seen.iter().any(|t| t == "ab c"), "{seen:?}");
+    assert!(!e.has_toc());
+    let s = (e.start(), e.start());
+    e.write(s, "más ", &[]).unwrap();
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&odt);
+    let c = part(&odt, "content.xml");
+    for (t, s) in all {
+        assert!(c.contains(&format!("<text:{t} text:name=\"de {t}\"><text:{t}-source {s}><text:index-title-template>")), "{t}: {c}");
+        let body = c.split(&format!("</text:{t}-source>")).nth(1).unwrap().split(&format!("</text:{t}>")).next().unwrap();
+        assert!(body.contains("</text:index-title>") && body.split("</text:index-title>").nth(1).unwrap().contains(&format!("de {t} 1")), "{body}");
+    }
+    for m in [
+        r#"<text:toc-mark text:string-value="suelto &amp; &quot;más\&quot;" text:outline-level="2"/>"#,
+        r#"<text:user-index-mark text:string-value="propio" text:index-name="Mis &quot;cosas&quot;" text:outline-level="3"/>"#,
+        r#"<text:toc-mark text:string-value="b c" text:outline-level="1"/>"#,
+        r#"<text:alphabetical-index-mark text:string-value="voz" text:key1="clave" text:main-entry="true"/>"#,
+        r#"<text:alphabetical-index-mark text:string-value="otra"/>"#,
+    ] {
+        assert!(c.contains(m), "{m}: {c}");
+    }
+    // Without what was kept of it, an index is what it shows.
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = part(&e.bytes().unwrap(), "word/document.xml").replace("ro:source=", "ro:other=");
+    q.set("word/document.xml", x.into_bytes());
+    let c = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(!c.contains("-index-source") && all.iter().all(|(t, _)| c.contains(&format!("de {t} 1"))) && c.matches("Título<").count() == 4, "{c}");
+}

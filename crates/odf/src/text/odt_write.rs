@@ -1274,12 +1274,17 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(_) => {}
-                Ins::Field { field: Field::IndexEntry { main, sub }, .. } => {
+                Ins::Field { field: Field::IndexEntry { main, sub, strong }, .. } => {
+                    let strong = if *strong { " text:main-entry=\"true\"" } else { "" };
                     if sub.is_empty() {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"/>", xml_escape(main));
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"{strong}/>", xml_escape(main));
                     } else {
-                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"/>", xml_escape(sub), xml_escape(main));
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"{strong}/>", xml_escape(sub), xml_escape(main));
                     }
+                }
+                Ins::Field { field: Field::TocEntry { text: t, level, index }, .. } => {
+                    let (kind, name) = index.as_ref().map_or(("toc", String::new()), |n| ("user-index", format!(" text:index-name=\"{}\"", xml_escape(n))));
+                    let _ = write!(o, "<text:{kind}-mark text:string-value=\"{}\"{name} text:outline-level=\"{level}\"/>", xml_escape(t));
                 }
                 // The formula goes on the cell (`table:formula`); here, its result.
                 Ins::Field { field: Field::Formula(_), text: t, pc } => match self.text_style_name(None, pc) {
@@ -1390,7 +1395,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::TocEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) | Field::Odf(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1773,6 +1778,11 @@ impl OdtWriter<'_> {
 
     /// An index with its last result; LibreOffice rebuilds it from the source.
     fn index(&mut self, x: &Index, o: &mut String) {
+        // Without its source there is nothing to make it again with.
+        if matches!(x.kind, IndexKind::Other(_)) && x.source.is_none() {
+            self.blocks(&x.title, o);
+            return self.blocks(&x.blocks, o);
+        }
         self.next_section += 1;
         let own = x.source.as_ref().map(|s| s.name()).filter(|n| !n.is_empty());
         let base = own.map_or_else(|| format!("{}{}", super::references::index_name(&x.kind), self.next_section), String::from);

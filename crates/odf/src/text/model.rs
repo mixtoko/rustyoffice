@@ -372,8 +372,11 @@ pub enum Field {
     NoteRef(String),
     /// `CITATION`, `text:bibliography-mark`.
     Citation(ooxml::bibliography::Citation),
-    /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
-    IndexEntry { main: String, sub: String },
+    /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`. `strong`: its main place.
+    IndexEntry { main: String, sub: String, strong: bool },
+    /// An entry for the table of contents, or for the index with this name, that is not in the text:
+    /// `TC "text" \l 1`, `text:toc-mark`, `text:user-index-mark`.
+    TocEntry { text: String, level: u8, index: Option<String> },
     /// A mail merge field: `MERGEFIELD name`, `text:database-display`.
     Merge(String),
     /// The next record of the mail merge: `NEXT`, `text:database-next`.
@@ -813,6 +816,8 @@ pub enum IndexKind {
     /// The captions of a sequence.
     Figures(String),
     Bibliography,
+    /// One that a DOCX does not have, with its element (`index_source::OTHERS`).
+    Other(&'static str),
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Index {

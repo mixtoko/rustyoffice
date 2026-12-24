@@ -238,7 +238,9 @@ struct Reader<'a> {
     /// How many deletions with tables or lists the one being read is in.
     deep: u8,
     /// Open index marks that span text: identifier, where the text starts and the keys.
-    index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
+    index_marks: Vec<(&'a E, Place, Option<String>, Option<String>)>,
+    /// The same for the other indexes.
+    toc_marks: Vec<(&'a E, Place)>,
     /// Data styles already read, as Excel's codes. Headers have their own under the same names.
     codes: HashMap<(bool, String), Option<String>>,
     pointed: super::references::Pointed,
@@ -357,6 +359,7 @@ impl<'a> Reader<'a> {
             times: HashMap::new(),
             deep: 0,
             index_marks: vec![],
+            toc_marks: vec![],
             codes: HashMap::new(),
             pointed: super::references::Pointed::read(content),
             source: None,
@@ -1301,6 +1304,9 @@ impl<'a> Reader<'a> {
                     }
                 }
                 x.source = super::index_source::Source::read(c, &x);
+                if matches!(x.kind, IndexKind::Other(_)) {
+                    self.doc.warn("Los índices se ven como texto: no se actualizan.");
+                }
                 vec![Block::Index(x)]
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
@@ -1942,27 +1948,36 @@ impl<'a> Reader<'a> {
                 }
             }
             "text:alphabetical-index-mark" => {
-                if let Some(f) = index_entry(x.attr("text:key1"), x.attr("text:key2"), x.attr("text:string-value").unwrap_or("")) {
+                if let Some(f) = index_entry(x.attr("text:key1"), x.attr("text:key2"), x.attr("text:string-value").unwrap_or(""), x) {
                     o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
                 }
             }
             "text:alphabetical-index-mark-start" if self.index_marks.len() < 100 => {
                 let key = |k: &str| x.attr(k).map(String::from);
-                self.index_marks.push((x.attr("text:id").unwrap_or("").to_string(), plain(o).len(), key("text:key1"), key("text:key2")));
+                self.index_marks.push((x, place(o), key("text:key1"), key("text:key2")));
             }
             "text:alphabetical-index-mark-end" => {
                 let id = x.attr("text:id").unwrap_or("");
-                if let Some(k) = self.index_marks.iter().rposition(|m| m.0 == id) {
-                    let (_, from, k1, k2) = self.index_marks.remove(k);
+                if let Some(k) = self.index_marks.iter().rposition(|m| m.0.attr("text:id").unwrap_or("") == id) {
+                    let (start, from, k1, k2) = self.index_marks.remove(k);
                     // Text joins the run before it, so the mark keeps how much text there was.
-                    let t = plain(o).get(from..).unwrap_or_default().to_string();
-                    if let Some(f) = index_entry(k1.as_deref(), k2.as_deref(), &t) {
+                    let t = text_since(o, from);
+                    if let Some(f) = index_entry(k1.as_deref(), k2.as_deref(), &t, start) {
                         o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
                     }
                 }
             }
-            "text:hidden-text" | "text:hidden-paragraph" | "text:toc-mark-end" | "text:user-index-mark-end" => {}
-            "text:toc-mark" | "text:user-index-mark" => {}
+            "text:hidden-text" | "text:hidden-paragraph" => {}
+            "text:toc-mark" | "text:user-index-mark" => o.extend(toc_entry(x, x.attr("text:string-value").unwrap_or("")).map(|field| Ins::Field { field, text: String::new(), pc: ctx.pc.clone() })),
+            "text:toc-mark-start" | "text:user-index-mark-start" if self.toc_marks.len() < 100 => self.toc_marks.push((x, place(o))),
+            "text:toc-mark-end" | "text:user-index-mark-end" => {
+                let is = |m: &(&E, Place)| m.0.n.strip_suffix("-start") == x.n.strip_suffix("-end") && m.0.attr("text:id") == x.attr("text:id");
+                if let Some(k) = self.toc_marks.iter().rposition(is) {
+                    let (start, from) = self.toc_marks.remove(k);
+                    let t = text_since(o, from);
+                    o.extend(toc_entry(start, &t).map(|field| Ins::Field { field, text: String::new(), pc: ctx.pc.clone() }));
+                }
+            }
             "draw:object" | "draw:object-ole" => {}
             "text:sequence-decls" | "text:variable-decls" | "text:user-field-decls" | "office:forms" | "text:tracked-changes" => {}
             _ => self.inline(x, ctx, o, spacing),
@@ -2665,20 +2680,36 @@ fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
     o.push(Ins::Text { t: s, style: ctx.style.clone(), pc: ctx.pc.clone() });
 }
 /// The text of some pieces, to cut the one that a range index mark spans.
-fn plain(o: &[Ins]) -> String {
-    o.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect()
+/// Where a paragraph goes by now: a piece, and how much of its text there is.
+type Place = (usize, usize);
+fn place(o: &[Ins]) -> Place {
+    match o.last() {
+        Some(Ins::Text { t, .. }) => (o.len() - 1, t.len()),
+        _ => (o.len(), 0),
+    }
+}
+/// The text there is after a place.
+fn text_since(o: &[Ins], (piece, from): Place) -> String {
+    let each = o.iter().enumerate().skip(piece).filter_map(|(k, i)| if let Ins::Text { t, .. } = i { t.as_str().get(if k == piece { from } else { 0 }..) } else { None });
+    each.collect()
 }
 fn page_zero(root: &E) -> bool {
     root.attr("office:version").and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v >= 1.3)
 }
+fn toc_entry(mark: &E, text: &str) -> Option<Field> {
+    let text = ooxml::word_fields::clean(text);
+    let level = mark.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+    let index = mark.n.starts_with("text:user").then(|| Some(ooxml::word_fields::clean(mark.attr("text:index-name").unwrap_or(""))).filter(|n| !n.is_empty()).unwrap_or_else(|| "User-Defined".into()));
+    (!text.is_empty()).then_some(Field::TocEntry { text, level, index })
+}
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
-fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str) -> Option<Field> {
+fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str, mark: &E) -> Option<Field> {
     let clean = ooxml::word_fields::clean;
     let (main, sub) = match key1.map(clean).filter(|k| !k.is_empty()) {
         Some(k) => (k, [key2.map(clean).unwrap_or_default(), clean(value)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
         None => (clean(value), String::new()),
     };
-    (!main.is_empty()).then_some(Field::IndexEntry { main, sub })
+    (!main.is_empty()).then_some(Field::IndexEntry { main, sub, strong: mark.attr("text:main-entry") == Some("true") })
 }
 
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {
