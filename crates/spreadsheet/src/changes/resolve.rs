@@ -508,7 +508,7 @@ impl Editor {
             R::Ok((live, !t.kept.is_empty()))
         })??;
         if !live.is_empty() {
-            self.change_unrecorded(l, live)?;
+            self.cells_back(l, live)?;
         }
         if kept { self.give_back_formulas(l) } else { Ok(()) }
     }
@@ -635,6 +635,32 @@ impl Editor {
             t.rewrite(j, &l.sheets[j].name, &op);
         })
     }
+    /// Cells of each sheet have what they had. The titles of a table name its columns again.
+    fn cells_back(&mut self, l: &mut Workbook, mut all: Vec<(usize, Vec<Item>)>) -> R<()> {
+        for (i, v) in &mut all {
+            let title = |h: &crate::Sheet, f: u32, c: u32| h.tables.iter().find(|t| t.header && f == t.range.f0 && t.range.contains(f, c)).map(|t| t.columns[(c - t.range.c0) as usize].clone());
+            let named = |x: &Content| match (&x.formula, &x.value) {
+                (None, Value::Txt(t)) => t.clone(),
+                (None, Value::Num(n)) => n.to_string(),
+                _ => String::new(),
+            };
+            let titles: Vec<_> = v.iter().filter(|x| title(&l.sheets[*i], x.0, x.1).is_some()).filter_map(|x| Some((x.0, x.1, format!("'{}", named(x.2.as_ref()?))))).collect();
+            if titles.is_empty() {
+                continue;
+            }
+            self.write_headers(l, *i, &titles)?;
+            // One that cannot be the name of a column, or is taken, stays as the table has it.
+            for x in v.iter_mut() {
+                if title(&l.sheets[*i], x.0, x.1).is_some_and(|t| x.2.as_ref().is_some_and(|x| named(x) != t || !matches!(x.value, Value::Txt(_)))) {
+                    x.2 = None;
+                }
+            }
+        }
+        let was = std::mem::replace(&mut self.renaming, true);
+        let r = self.change_unrecorded(l, all);
+        self.renaming = was;
+        r.map(|_| ())
+    }
     /// The cells, the sizes and the merged cells that are there again.
     fn pour(&mut self, l: &mut Workbook) -> R<()> {
         type Items = std::collections::BTreeMap<usize, Vec<Item>>;
@@ -677,7 +703,7 @@ impl Editor {
             array_at(x)?;
         }
         if !cells.is_empty() {
-            self.change_unrecorded(l, cells)?;
+            self.cells_back(l, cells)?;
         }
         // The last ones may be what was left of others.
         for ((i, r), alone) in merged.into_iter().rev() {

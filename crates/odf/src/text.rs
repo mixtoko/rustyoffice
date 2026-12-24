@@ -154,6 +154,9 @@ pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -
     if doc.changed_breaks(false) {
         doc.warn(changes::BREAKS);
     }
+    if doc.begins_with_changed_break() {
+        doc.warn(changes::FIRST_BREAK);
+    }
     let mut warnings: Vec<String> = doc.warnings.iter().filter(|w| !w.contains("bibliográficas")).map(|w| w.replace("ODT", "RTF")).collect();
     drop(doc);
     warnings.extend(more.into_iter().map(String::from));

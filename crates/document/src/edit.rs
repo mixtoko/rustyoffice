@@ -92,6 +92,10 @@ mod tracked_tests;
 #[cfg(test)]
 mod tracked_wide_tests;
 #[cfg(test)]
+mod tracked_chain_tests;
+#[cfg(test)]
+mod tracked_more_tests;
+#[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
 pub use paragraph_tools::{SortBy, SORT_KEYS};
@@ -1412,8 +1416,10 @@ impl Editor {
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
         a.mark = current.mark.clone();
-        // Without text, it does not say that it is inside a form field: alone it would be forgotten.
-        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
+        // Without text, or with all of it in fields of its own, it does not say that it is inside a form
+        // field: alone it would be forgotten.
+        let loose = |p: &Paragraph| p.fonts.iter().any(|f| f.form == 0);
+        if (current.fonts.is_empty() || loose(&n) && !loose(current)) && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
             return None;
         }
         if format!("{a:?}") != format!("{current:?}") {
@@ -1753,7 +1759,8 @@ impl Editor {
         let (Some(Block::Paragraph(mut v0)), Some(Block::Paragraph(pa)), Some(Block::Paragraph(pb)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
         let Block::Paragraph(current) = &self.doc.sections[s].blocks[k] else { return None };
         // As in `reread_paragraph`: empty, it does not say that it is inside a form field.
-        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == old.id)) {
+        let loose = |p: &Paragraph| p.fonts.iter().any(|f| f.form == 0);
+        if (current.fonts.is_empty() || (loose(&pa) || loose(&pb)) && !loose(current)) && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == old.id)) {
             return None;
         }
         // Lists count from what comes before: their marks need the whole document.
@@ -2361,7 +2368,9 @@ impl Editor {
         }
         self.refused = None;
         self.links_touched = !self.doc.linked_boxes;
+        let revived = self.struck_rows_at(sel);
         let r = f(self);
+        let r = if revived.is_empty() { r } else { r.and_then(|d| self.revive_rows(revived).map(|_| d)) };
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
         let r = r.and_then(|d| {
             if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
@@ -2522,7 +2531,7 @@ impl Editor {
             }
             return i;
         }
-        let rpr = if leaves_link { None } else { how.unwrap_or_else(|| format_at(p, f, i)) };
+        let rpr = how.unwrap_or_else(|| links::format_typed(p, f, i));
         let fresh = self.run(s, rpr.as_ref());
         if let Some((c, m)) = border {
             if let Some((d, k)) = split_apart(&mut self.tree, p, &c, m) {
@@ -2582,6 +2591,19 @@ impl Editor {
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
+            // Over what the author had just written, in its own place: once that is gone, what is before
+            // it could be a field, and what is written in its result is lost when it is worked out again.
+            let own = x.filter(|(_, x)| !separate && !s.is_empty() && changes::rev_of(p, x.id).is_some_and(|r| r.is("ins") && self.is_own(r)));
+            if let Some((i, x)) = own {
+                let end = (i + x.len).min(b);
+                let gone = self.strike_at(p, &mut f, end, b);
+                if let Some(t) = p.find_mut(x.id) {
+                    let mut v = t.text();
+                    v.replace_range((a - i) as usize..(end - i) as usize, s);
+                    set_t(t, &v);
+                }
+                return (gone + end - a, a);
+            }
             // Where its first letter is: in the same link, control or field.
             let until = match x.filter(|_| !separate) {
                 Some((_, x)) => same_holder(p, &f, x.id, a, b),
@@ -2615,7 +2637,7 @@ impl Editor {
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
         open_at(p, f, i);
-        let rpr = format_at(p, f, i);
+        let rpr = links::format_typed(p, f, i);
         let end = i >= len(f);
         let mut d = match border(p, f, i).or_else(|| point(p, f, i)).filter(|_| i > 0 && !end) {
             Some((c, m)) => cut(&mut self.tree, p, &c, m),
@@ -2772,8 +2794,9 @@ impl Editor {
         if let Some(a) = self.delete_across(a, b)? {
             return Ok(a);
         }
-        // Between different cells or boxes only the text is emptied.
-        for p in self.spans((a, b)) {
+        // Between different cells or boxes only the text is emptied. That of a box in the middle goes
+        // with its box, or stays with it.
+        for p in self.not_boxed(self.spans((a, b))) {
             let f = self.fonts(p);
             let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { len(&f) });
             if d < h {
@@ -3060,6 +3083,10 @@ impl Editor {
     fn all_struck_before(&self, f: &[Font], i: u32) -> bool {
         runs(f).all(|(a, x)| x.deleted || x.len == 0 || a >= i)
     }
+    /// The start of the paragraph, if all there is between it and a place is struck out.
+    fn at_the_start(&self, s: TextPos) -> TextPos {
+        if self.doc.track_changes && s.i > 0 && self.all_struck_before(&self.fonts(s.p), s.i) { TextPos { i: 0, ..s } } else { s }
+    }
     /// Nothing in it from a place on that is not struck out.
     fn struck(&self, p: u32, from: u32) -> bool {
         runs(&self.fonts(p)).all(|(a, x)| x.deleted || a + x.len <= from.max(a))
@@ -3154,6 +3181,7 @@ impl Editor {
     /// Copies the selection with its format, if it is all in one place.
     pub fn copy(&self, sel: Selection) -> Option<Clip> {
         let mut r = self.copy_verbatim(sel)?;
+        r.0 = tracked_blocks::joined(r.0);
         for p in [sel.0.p, sel.1.p] {
             if let (Some(e), Ok((_, _, was))) = (r.0.iter_mut().find(|e| e.id == p), self.place(p)) {
                 comments::whole_comments(&was, e);
@@ -3210,6 +3238,7 @@ impl Editor {
         self.step(sel, false, |e| {
             let a = if sel.0.p != sel.1.p && r.0.len() > 1 || r.0.iter().take(2).any(|x| x.is("tbl")) { e.delete_for_blocks(sel)? } else { e.delete_before(sel)? };
             e.reread()?;
+            let a = if r.0.len() > 1 && r.0.iter().take(2).find(|x| !resolve::is_empty(x)).is_some_and(|x| x.is("tbl")) { e.at_the_start(a) } else { a };
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
@@ -3963,7 +3992,7 @@ impl Editor {
     }
     /// The same, with its first row repeated on every page if it is a `header`.
     fn insert_grid(&mut self, sel: Selection, rows: usize, cols: usize, header: bool) -> R<Selection> {
-        let cur = sel.1;
+        let cur = self.at_the_start(sel.1);
         self.step(sel, false, |e| {
             let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
