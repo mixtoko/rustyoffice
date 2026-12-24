@@ -96,6 +96,8 @@ mod edit_tests;
 #[cfg(test)]
 mod moved_at_random_tests;
 #[cfg(test)]
+mod names_moved_tests;
+#[cfg(test)]
 mod arrays_tests;
 #[cfg(test)]
 mod locale_tests;
