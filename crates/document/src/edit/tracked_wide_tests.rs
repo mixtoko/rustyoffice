@@ -1015,11 +1015,73 @@ fn moved_paragraphs_leave_theirs_struck_out() {
     assert_eq!(marked_paragraphs(&e), ["a del", "b", "a ins", "c"]);
     // It goes on from there, and it is not struck out twice.
     let s = e.move_paragraphs(s, false).unwrap();
-    assert_eq!(marked_paragraphs(&e), ["a del", "b", "c", "a ins"]);
+    assert_eq!(marked_paragraphs(&e), ["a del", "b", "c ins", "a"]);
     assert_eq!((e.logical(s.0.p), s.0.i), ("a".to_string(), 1));
     e.undo(false);
     e.undo(false);
     assert_eq!(marked_paragraphs(&e), ["a", "b", "c"]);
+}
+/// Other programs would leave the field there, with nothing around it to say that it goes.
+#[test]
+fn a_simple_field_struck_out_goes_with_its_instruction() {
+    for typed in ["", "x"] {
+        let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == "simple field").unwrap().1));
+        e.doc.track_changes = true;
+        let s = (at(&e, 0, 0), at(&e, 0, e.len(e.ids[0])));
+        if typed.is_empty() { e.delete(s).unwrap() } else { keys(&mut e, s, typed).unwrap() };
+        let (mut left, mut struck, mut new) = (0, 0, 0);
+        e.tree.root.walk(&mut |x| match x.local() {
+            "fldSimple" | "instrText" => left += 1,
+            "del" => x.walk(&mut |y| struck += matches!(y.local(), "fldChar" | "delInstrText") as usize),
+            // Not inside the field.
+            "ins" => x.walk(&mut |y| new += y.is("t") as usize),
+            _ => {}
+        });
+        assert_eq!((left, struck, new), (0, 4, typed.len()), "{typed}");
+    }
+}
+/// What ends a cell, or goes before a table, has to stay: with its mark deleted or inserted, other
+/// programs leave there an empty paragraph.
+#[test]
+fn the_last_paragraph_of_a_cell_keeps_its_mark() {
+    let cell = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}{}</w:tc></w:tr></w:tbl>{}", p(&r("a")), p(&r("b")), p(&r("c")));
+    let mut e = open(&bytes_of(&cell));
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    e.move_paragraphs((s, s), false).unwrap();
+    assert_eq!(marked_paragraphs(&e), ["a del", "b ins", "a", "c"]);
+    for (accept, now) in [(true, ["b", "a", "c"]), (false, ["a", "b", "c"])] {
+        e.resolve_all_changes((s, s), accept).unwrap();
+        assert_eq!(marked_paragraphs(&e), now);
+        e.undo(false);
+    }
+}
+#[test]
+fn a_table_made_of_text_goes_before_what_was_there() {
+    let mut e = open(&bytes_of(&[p(&r("a")), p(&r("b")), p(&r("c"))].concat()));
+    e.doc.track_changes = true;
+    let s = (at(&e, 0, 0), at(&e, 1, 1));
+    e.text_to_table(s, "\t", false).unwrap();
+    let body: Vec<String> = e.tree.root.child("body").unwrap().elems().map(|x| x.local().to_string()).collect();
+    assert_eq!(body, ["tbl", "p", "p", "p", "sectPr"]);
+    assert_eq!(marked_paragraphs(&e)[2..], ["a del", "b del", "c"]);
+}
+#[test]
+fn a_rejected_comment_leaves_no_marks() {
+    let name = "comment and bookmark in a word";
+    let mut e = open(&bytes_of(&bodies().into_iter().find(|b| b.0 == name).unwrap().1));
+    let marks = |e: &Editor| {
+        let mut n = 0;
+        e.tree.root.walk(&mut |x| n += matches!(x.local(), "commentRangeStart" | "commentRangeEnd" | "commentReference") as usize);
+        n
+    };
+    let was = marks(&e);
+    e.doc.track_changes = true;
+    let s = at(&e, 0, 0);
+    e.move_paragraphs((s, s), false).unwrap();
+    assert_eq!(marks(&e), 2 * was);
+    e.resolve_all_changes((s, s), false).unwrap();
+    assert_eq!(marks(&e), was);
 }
 #[test]
 fn captions_after_a_rejected_one_have_their_number_again() {

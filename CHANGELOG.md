@@ -28,6 +28,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   styles and the space between paragraphs.
 - RustyWriter: a row inserted beside one that somebody else had inserted or deleted is no longer theirs too, and accepting that a row goes does not
   break the cells merged down from it.
+- **RustyWriter: a field deleted with the changes tracked, such as the author or the title, stayed in the text when the deletion was accepted in
+  LibreOffice.** The same with one in a paragraph moved or sorted.
+- RustyWriter: accepting or rejecting in LibreOffice a paragraph moved to the end of a cell, or text made into a table, no longer leaves an empty
+  paragraph.
 - RustyWriter: rejecting or accepting a caption numbers the others again.
 - RustyWriter: with the changes tracked, a paragraph that follows a deleted one keeps its own style when accepting, and the cursor stays where it
   would without tracking.
