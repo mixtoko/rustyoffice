@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **Every dialog can be used with the keyboard alone.** Tab reaches the buttons too, Accept and Cancel among them, and goes through pivot tables,
   subtotals, filters, printing, preferences, templates, equations, special characters and the lists of colours, where it is seen what has the keyboard.
+- After closing Find a Command with Esc, the arrows work in the lists of the next dialog.
 - RustyCalc: Text to Columns asks before it writes over something, and only then.
 - What a field says is not marked as misspelt, as the names of a mail merge, captions, references and tables of contents, nor the hints of the fields to
   fill in; nor the fields of a slide.

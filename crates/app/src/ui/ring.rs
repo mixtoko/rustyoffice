@@ -250,6 +250,10 @@ impl App {
         let is = |s: &&Stop| s.action() == a;
         v.iter().find(is).or_else(|| v.iter().find(|s| kind(s.action()) == kind(a))).map(|s| format!("{:?}", s.action()))
     }
+    /// The edge of the field of a panel: marked while it is where one types.
+    pub(super) fn field_edge(&self, t: &Theme) -> u32 {
+        if self.ring_shown { t.line } else { t.accent }
+    }
     pub(super) fn paint_ring(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let Some(f) = self.ring_front() else {
             // It is not there the next time; under a menu or a dialog it is still in its place.
