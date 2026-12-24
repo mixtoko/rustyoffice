@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **RustyImpress: the charts of Office 2016 in a slide can be selected**, moved and deleted. They were seen and could not be reached.
+- **ODT and ODP: the charts of Office 2016 are kept when a DOCX or a PPTX is saved as OpenDocument**, and so are surface charts in the three kinds of file. The
+  charts of those kinds that LibreOffice saves are read as such.
 - **RustyCalc: rejecting changes over the titles of a table left `#REF!` in the formulas that name its columns**, as after a paste over the table. They
   have their column again, also when two titles changed places, and a row that a filter hid is hidden again when its value comes back later.
 - RustyCalc: a data validation whose help or error message is switched off keeps their texts when its dialog is accepted. They were lost.
@@ -230,6 +233,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 - Pasting something made with hundreds of elements one inside another no longer leaves a presentation that cannot be saved: it is refused, and said.
 ### Added
+- **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
+  changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
+- **Surface charts are drawn, made and changed**, in the three programs: as a sheet seen from the side, only its lines, or as a map seen from above, with the
+  height in colours. They were left blank.
 - **RustyCalc: bold, the font, the size, the colour, the alignment and the rest of the format of the letters go to the text of the shapes that are
   chosen**, one or several, also in groups, from the bar, the keys and the Character dialog. The bar shows how their text is.
 - **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,

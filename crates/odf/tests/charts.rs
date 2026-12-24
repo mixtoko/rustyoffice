@@ -384,7 +384,8 @@ fn libreoffice_and_back() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-charts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let v = samples();
+    // It has no surfaces: it opens them empty and saves columns.
+    let v: Vec<_> = samples().into_iter().filter(|c| !matches!(c.1.groups[0].kind, Kind::Surface { .. })).collect();
     let mut bad = vec![];
     for f in &FORMATS {
         let b = (f.make)(&v);
