@@ -728,7 +728,7 @@ struct ReadState {
     n: usize,
     /// Empty formatted cells waiting to know whether something comes after them.
     gaps: Vec<(u32, u32, u32)>,
-    /// Those that say they have the one of their column: it only tells something in a row that has another.
+    /// Those with the one of their column, whether they say so or not: it only tells something in a row that has another.
     bare: Vec<(u32, u32, u32)>,
     /// Merged ranges that reach the current row, with the style of their first cell.
     spans: Vec<((u32, u32, u32, u32), u32)>,
@@ -1998,7 +1998,7 @@ impl Ods {
                             let until = if self.stretches < MAX_STRETCHES { until } else { end };
                             let k = until.min(end) - col;
                             let xf = own_xf.unwrap_or(base);
-                            let mut said = !st.attr.style.is_empty() && k < 256;
+                            let mut said = k < 256;
                             if xf != base {
                                 st.gap(col, k, xf);
                                 said = false;
