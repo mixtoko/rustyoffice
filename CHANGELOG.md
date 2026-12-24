@@ -5,7 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Smaller
-- The program takes 0.6 MB less: some tables are kept compressed and code that was repeated is there once.
+- The program takes 0.5 MB less: some tables are kept compressed and code that was repeated is there once.
 
 ### Faster
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
