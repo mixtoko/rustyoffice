@@ -89,7 +89,7 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::super::tracked_objects_tests::same;
-    use super::super::tracked_wide_tests::{open, p, r};
+    use super::super::tracked_wide_tests::{by, bytes_of, open, p, r, ME};
     use super::*;
 
     const BOX: &str = r#"<w:r><w:drawing><wp:KIND xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1800000" cy="900000"/><wp:wrapNone/><wp:docPr id="8" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:spPr/><wps:txbx><w:txbxContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:KIND></w:drawing></w:r>"#;
@@ -161,6 +161,20 @@ mod tests {
                     e.change_equation((s, s), id, &equations::syntax::read(to)).unwrap();
                 });
             }
+        }
+    }
+    /// Only what this author has just inserted is changed as it is: that of others is struck out.
+    #[test]
+    fn an_equation_somebody_else_inserted() {
+        const X: &str = "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>x</m:t></m:r></m:oMath>";
+        for (who, mine) in [("Ana", 2), (ME, 1)] {
+            let mut e = open(&bytes_of(&p(&(r("a") + &by("ins", who, X)))));
+            e.doc.track_changes = true;
+            let s = at(&e, 0, 1);
+            let id = e.equation_at(s).unwrap().0;
+            e.change_equation((s, s), id, &equations::syntax::read("y")).unwrap();
+            let v = e.list_changes();
+            assert_eq!(v.iter().filter(|c| c.author == ME).count(), mine, "{who} {v:?}");
         }
     }
     /// Each shape was lost on rejecting: the group was not there before, and they were in it.
