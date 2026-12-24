@@ -304,7 +304,13 @@ impl WordView {
     }
     /// Those pages laid out from the closest milestone, whatever changed: an approximation.
     pub(super) fn look(&mut self, f: &mut Fonts, from: usize, n: usize) {
-        let Some(e) = &mut self.editing else { return };
+        self.approximate(f, from, n);
+        if let Some(e) = &mut self.editing {
+            e.checkpoints.distrust();
+        }
+    }
+    fn approximate(&mut self, f: &mut Fonts, from: usize, n: usize) {
+        let Some(e) = &self.editing else { return };
         if let Some((d, v)) = layout::preview(&e.ed.doc, f, from, n, &e.checkpoints) {
             for (i, p) in v.into_iter().enumerate() {
                 if let Some(x) = self.pages.get_mut(d + i) {
@@ -312,7 +318,36 @@ impl WordView {
                 }
             }
         }
-        e.checkpoints.distrust();
+    }
+    /// Before going to an end of the text (`edge`) with pages still being made: what will be seen
+    /// there is laid out from the closest milestone, and the rest goes on in the other thread.
+    /// Waits for it if that place cannot be shown yet.
+    pub fn prepare_edge(&mut self, f: &mut Fonts, first: bool, extend: bool) {
+        if !self.in_background() {
+            return;
+        }
+        if !self.reaches_edge(f, first, extend) {
+            self.finish_with(Some(f));
+        }
+    }
+    fn reaches_edge(&mut self, f: &mut Fonts, first: bool, extend: bool) -> bool {
+        // With nothing that can be trusted (everything changed), it is better to wait.
+        let Some(valid) = self.editing.as_ref().and_then(|e| e.checkpoints.stale()).filter(|n| *n > 0) else { return false };
+        let (Some(to), Ok(s)) = (self.edge(first, extend), self.selection()) else { return false };
+        let found = |v: &Self| v.pos_of(to).filter(|p| v.position(*p) == Some(to)).map(|p| p.page_idx);
+        if found(self).is_some_and(|i| i < valid) {
+            return true;
+        }
+        if first {
+            return false;
+        }
+        let (more, n) = (self.more_texts(), self.pages_seen() + 1);
+        let from = self.pages.len().saturating_sub(n).max(valid);
+        self.approximate(f, from, n);
+        self.look_beyond(f, from, 3 * n);
+        self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        self.keep_ranges(more);
+        self.sel.is_some() && found(self).is_some_and(|i| i >= from)
     }
     /// The same at the end of the document, with the pages that are too many for those there were.
     pub(super) fn look_beyond(&mut self, f: &mut Fonts, from: usize, n: usize) {

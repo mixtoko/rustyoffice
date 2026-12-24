@@ -152,7 +152,11 @@ impl Typist {
             // the cell shows it rounded.
             let round = |s: &str| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or(s.trim_end().to_string(), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
-            same("read", &plain(before), &plain(after));
+            let (before, after) = (plain(before), plain(after));
+            // It holds one sheet, as the program says before saving it: the one that came from a file,
+            // though others are put before or after it.
+            let sheets = before.chunks(CELLS.0 as usize);
+            same("read", sheets.clone().find(|h| *h == after).or(sheets.clone().next()).unwrap_or(&before), &after);
         } else if self.breaks {
             // In ODF a page break ends its paragraph.
             let words = |v: Vec<String>| v.iter().flat_map(|s| s.split_whitespace()).map(str::to_string).collect::<Vec<_>>();
@@ -610,6 +614,9 @@ mod tests {
             "pptx es odp\nt: a ",
             "xlsx pl ods\nt:=1/0:n",
             "csv de ods\nt:=E:A!A1",
+            // Another sheet, which a TSV does not keep.
+            "tsv it tsv\nc:65,457",
+            "tsv it tsv\nc:65,457\nt:x\nk:Enter",
         ] {
             run(s);
         }
