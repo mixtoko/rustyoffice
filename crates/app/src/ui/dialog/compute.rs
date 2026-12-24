@@ -218,7 +218,9 @@ impl App {
             Ok(())
         });
         let text = if (r.f0, r.c0) == (r.f1, r.c1) { String::new() } else { r.a1() };
-        self.open_form(f, vec![(1, text), (2, String::new()), (3, String::new())]);
+        // With the table already chosen, the next thing is where its values go.
+        let texts = if text.is_empty() { [1, 2, 3] } else { [2, 3, 1] };
+        self.open_form(f, texts.map(|i| (i, if i == 1 { text.clone() } else { String::new() })).into());
     }
 
     pub(in super::super) fn open_solver(&mut self) {
