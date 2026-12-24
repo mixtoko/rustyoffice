@@ -69,6 +69,7 @@ pub(crate) use slides::sound::allow as allow_show_sounds;
 pub(crate) use impress::wrap::wrap as wrap_text;
 mod autocorrect;
 mod writer_layout;
+pub(crate) use writer_layout::angle_to;
 pub(crate) mod shared;
 mod spelling;
 #[cfg(any(test, feature = "typing"))]
@@ -603,7 +604,7 @@ enum Drag {
     /// The selected cells, held by one of them.
     Cells { from: ::spreadsheet::Range, cell: (u32, u32) },
     /// What is chosen of the objects over the cells, held by one of them or by a handle.
-    Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copy: bool, keep: bool },
+    Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copies: bool },
     /// A box drawn around some of them.
     Marquee { add: bool },
     /// A range is being pointed at for a formula.
@@ -649,6 +650,8 @@ pub struct App {
     pressed: (f32, f32),
     /// With Ctrl: in spreadsheets, this is the only way to open a link.
     ctrl_pressed: bool,
+    /// Those pressed now, also in the middle of a drag.
+    mods: Mods,
     /// A notice that does not fit in the bar (`note`).
     note_over: Option<String>,
     query: Option<TextField>,
@@ -934,6 +937,7 @@ impl App {
             dnd: Drag::No,
             pressed: (0., 0.),
             ctrl_pressed: false,
+            mods: Mods::default(),
             note_over: None,
             query: None,
             replacement: None,
@@ -2431,7 +2435,7 @@ impl App {
                 self.drag_cells(from, cell, x, y);
                 return (true, Cursor::Hand);
             }
-            Drag::Object { grip, keep, .. } => return self.objects_drag(grip, keep, x, y),
+            Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
@@ -2492,7 +2496,7 @@ impl App {
         });
         let note = match self.view() {
             _ if now.is_some() || !inside(self.content, x, y) => None,
-            Some(View::Sheet(v)) => v.comment_at(x, y),
+            Some(View::Sheet(v)) => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
             Some(View::Word(v)) => v.comment_at(x, y),
             _ => None,
         };
@@ -2536,6 +2540,7 @@ impl App {
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
+        self.mods = m;
         let a = self.area(x, y);
         let a = self.under_list(a, x, y);
         self.picker_press(a);
@@ -2677,7 +2682,7 @@ impl App {
                     return None;
                 }
             }
-            if self.press_layout(x, y, times, m.shift) {
+            if self.press_layout(x, y, times, m) {
                 return None;
             }
             if times == 1 && !m.shift && !m.alt && self.hold_text(x, y) {
@@ -2748,7 +2753,7 @@ impl App {
                 }
                 a = Drag::Selection;
             }
-            Drag::Object { grip, item, then, copy, keep } => self.objects_release(grip, (item, then), (copy, keep), x, y),
+            Drag::Object { grip, item, then, copies } => self.objects_release(grip, (item, then), copies, x, y),
             Drag::Marquee { add } => self.marquee_release(add, x, y),
             Drag::Fill(de) => {
                 let r = self.fill_target(de, x, y);

@@ -174,13 +174,43 @@ impl WordView {
     /// Object under a point of the window; the ones in front first, and those struck out last: they
     /// may be where the one that took their place is.
     pub fn object_at_point(&self, x: f32, y: f32) -> Option<ObjectView> {
+        self.object_below(x, y, None, false)
+    }
+    /// The same under the object `top`. One behind the text is not taken where there is text, unless
+    /// `through` it.
+    pub fn object_below(&self, x: f32, y: f32, top: Option<u32>, through: bool) -> Option<ObjectView> {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let g = self.pages.get(page_idx)?;
-        {
-            let there = || g.objects.iter().rev().filter(|o| o.source.p != 0 && o.holds(px, py)).filter_map(|o| self.seen(page_idx, o));
-            let struck = |o: &ObjectView| self.with_editor(|e| e.drawing_is_struck(o.position.p, o.id)).unwrap_or(false);
-            there().find(|o| !struck(o)).or_else(|| there().next())
+        let text = !through && g.texts.iter().any(|t| t.source.p != 0 && in_box([t.x, t.y, t.w, t.h], px, py, 0.));
+        let behind = |o: &ObjectView| self.with_editor(|e| e.object_info(o.id)).flatten().is_some_and(|i| i.wrapper == document::edit::Wrapper::Behind);
+        let mut all: Vec<ObjectView> = g.objects.iter().rev().filter(|o| o.source.p != 0 && o.near(px, py, 3. / self.k().max(0.01))).filter_map(|o| self.seen(page_idx, o)).filter(|o| !text || !behind(o)).collect();
+        if let Some(k) = top.and_then(|t| all.iter().position(|o| o.id == t)) {
+            all.drain(..=k);
         }
+        let struck = |o: &&ObjectView| self.with_editor(|e| e.drawing_is_struck(o.position.p, o.id)).unwrap_or(false);
+        all.iter().find(|o| !struck(o)).or(all.first()).copied()
+    }
+    /// The object after another one, or before it, as they are seen from the top of the document to
+    /// its end; after the last, the first.
+    pub fn object_after(&self, now: ObjectView, back: bool) -> Option<ObjectView> {
+        let mut all: Vec<ObjectView> = vec![];
+        let mut known = std::collections::HashSet::new();
+        for (i, g) in self.pages.iter().enumerate() {
+            let from = all.len();
+            // That of a header is in all of its pages, and counts once.
+            all.extend(g.objects.iter().filter(|o| o.source.p != 0).filter_map(|o| self.seen(i, o)).filter(|o| known.insert(o.id)));
+            all[from..].light_sort_by(|a, b| a.bbox[1].total_cmp(&b.bbox[1]).then(a.bbox[0].total_cmp(&b.bbox[0])));
+        }
+        let at = all.iter().position(|o| o.id == now.id)?;
+        Some(all[(at + if back { all.len() - 1 } else { 1 }) % all.len()])
+    }
+    /// Moves the page as little as it takes for an object to be seen.
+    pub fn reveal_object(&mut self, o: ObjectView) {
+        let ([x, y, w, h], area) = (self.to_screen(o.page_idx, o.bbox), self.area);
+        let by = |a: f32, len: f32, from: f32, room: f32| if a < from || len > room { a - from } else { (a + len - from - room).max(0.) };
+        // With a little around it.
+        let e = 24.;
+        self.shift(by(x - e, w + 2. * e, area[0], area[2]).into(), by(y - e, h + 2. * e, area[1], area[3]).into());
     }
     /// Whether there is one there, also before the document can be changed.
     pub fn over_object(&self, x: f32, y: f32) -> bool {

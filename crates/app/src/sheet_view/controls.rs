@@ -200,7 +200,7 @@ impl SheetView {
         let body = self.body();
         let Some(h) = self.sheet() else { return vec![] };
         let used = |k: usize| h.controls.get(k).is_some_and(|c| !matches!(c.kind, What::Label | What::Group | What::Edit | What::Object | What::Signature));
-        self.control_boxes.iter().filter(|x| used(x.1)).filter_map(|Placed(b, k, pane)| Some((self.seen(cut(cut(*b, *pane)?, body)?), *k))).collect()
+        self.control_boxes.iter().filter(|x| used(x.1)).filter_map(|Placed(b, k, pane, _)| Some((self.seen(cut(cut(*b, *pane)?, body)?), *k))).collect()
     }
     /// The control under a point of the sheet: a box only where there is nothing in it.
     pub fn control_at(&self, x: f32, y: f32) -> Option<usize> {

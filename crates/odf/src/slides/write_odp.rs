@@ -910,13 +910,6 @@ fn level_props(n: &Level, ctx: &mut Ctx, full: bool) -> String {
     o
 }
 
-fn spacing_attr(e: &Space) -> String {
-    match e {
-        Space::Pct(p) => format!("{}%", (p * 100.).round()),
-        Space::Pt(p) => pt(*p),
-    }
-}
-
 fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     let mut s = String::new();
     if let Some(a) = p.align {
@@ -945,12 +938,18 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
         let _ = write!(s, " fo:margin-right=\"{}\"", cm(m));
     }
     if let Some(e) = &p.line_spacing {
-        let _ = write!(s, " fo:line-height=\"{}\"", spacing_attr(e));
+        let (k, v) = match e {
+            Space::Pct(p) => ("fo:line-height", format!("{}%", (p * 100.).round())),
+            Space::Pt(p) => ("fo:line-height", pt(*p)),
+            Space::Least(p) => ("style:line-height-at-least", pt(*p)),
+            Space::Added(p) => ("style:line-spacing", pt(*p)),
+        };
+        let _ = write!(s, " {k}=\"{v}\"");
     }
     // Percentage spacing before and after does not exist in ODF: it is taken relative to 18 points.
     let dist = |e: &Space| match e {
-        Space::Pt(p) => pt(*p),
         Space::Pct(p) => pt(p * 18.),
+        Space::Pt(p) | Space::Least(p) | Space::Added(p) => pt(*p),
     };
     if let Some(e) = &p.before {
         let _ = write!(s, " fo:margin-top=\"{}\"", dist(e));
@@ -1445,10 +1444,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 // As it is drawn here: small letters.
                 let place = ["above", "center", "below"][m.place as usize];
                 let _ = write!(g, " draw:unit=\"{}\" draw:show-unit=\"{}\" draw:decimal-places=\"{}\" draw:measure-vertical-align=\"{place}\" draw:line-distance=\"{}\"", ctx.p.scale.of(m).unit.name(), m.show_unit, m.decimals, cm((m.distance as f64 * 12_700.).round() as Emu));
-                super::measured::to_odf(&mut g, f, super::extras::get(&f.extras, "measure").unwrap_or(""));
-                "<style:text-properties fo:font-size=\"10pt\" style:font-size-asian=\"10pt\" style:font-size-complex=\"10pt\"/>"
+                super::measured::to_odf(&mut g, f, super::extras::get(&f.extras, "measure").unwrap_or(""), ctx.p.scale.of(m).unit);
+                format!("<style:text-properties{}/>", font_attrs(&super::measured::letters(f), ctx))
             } else {
-                ""
+                String::new()
             };
             let far = super::extras::get(&f.extras, super::extras::SPACING).unwrap_or("");
             for (k, v) in super::extras::SPACINGS.iter().zip(far.split(' ')).filter_map(|(k, v)| Some((k, v.parse::<Emu>().ok()?))) {

@@ -719,6 +719,90 @@ fn what_a_dimension_line_says_is_kept() {
     assert!(o.contains("draw:line-distance=\"-1cm\"") && o.contains("draw:decimal-places=\"3\"") && !o.contains("draw:placing") && !o.contains("guide"), "{o}");
 }
 
+/// Each line is as tall as its letters if they need more than the least height, and what is added is not over the first one.
+#[test]
+fn lines_have_their_least_height_and_what_is_added() {
+    use presentation::{edit::ParaFormat, Spacing};
+    let run = |style: &str, t: &str| format!("<text:span text:style-name=\"{style}\">{t}</text:span>");
+    let of = |says: &str| {
+        let size = |n: &str, pt: u8| format!("<style:style style:name=\"{n}\" style:family=\"text\"><style:text-properties fo:font-size=\"{pt}pt\"/></style:style>");
+        // Its parent says another height, which is not that of this one.
+        let auto = format!("{}{}<style:style style:name=\"Q\" style:family=\"paragraph\"><style:paragraph-properties fo:line-height=\"300%\"/></style:style><style:style style:name=\"P\" style:family=\"paragraph\" style:parent-style-name=\"Q\"><style:paragraph-properties {says}/></style:style>", size("s", 10), size("b", 30));
+        let br = "<text:line-break/>";
+        let page = format!("<draw:rect draw:name=\"R\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"9cm\"><text:p text:style-name=\"P\">{}{br}{}{br}{}</text:p><text:p text:style-name=\"P\">{}</text:p></draw:rect>", run("s", "one"), run("b", "two"), run("s", "three"), run("s", "four"));
+        super::to_pptx(&odg("", "", &auto, &page)).unwrap().bytes
+    };
+    let rows = |b: &[u8]| -> Vec<f32> { drawn(b.to_vec()).iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect() };
+    let steps = |b: &[u8]| rows(b).windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>();
+    let near = |a: &[f32], b: &[f32]| assert!(a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.05), "{a:?} {b:?}");
+    let (plain, exact) = (of("fo:line-height=\"100%\""), of("fo:line-height=\"20pt\""));
+    let (least, added) = (of("style:line-height-at-least=\"20pt\""), of("style:line-spacing=\"6pt\""));
+    let (p, x) = (steps(&plain), steps(&exact));
+    // The big line needs more, and the small ones less.
+    near(&steps(&least), &[p[0], x[1], x[2]]);
+    near(&steps(&added), &[p[0] + 6., p[1] + 6., p[2] + 6.]);
+    near(&rows(&added)[..1], &rows(&plain)[..1]);
+    near(&rows(&least)[..1], &rows(&exact)[..1]);
+    near(&steps(&of("style:line-height-at-least=\"2pt\"")), &p);
+    // PowerPoint has the closest thing to it.
+    let slide = |b: &[u8]| part(b, "ppt/slides/slide1.xml");
+    assert!(slide(&least).contains("<a:lnSpc><a:spcPct val=\"100000\"/>") && slide(&of("style:line-height-at-least=\"50pt\"")).contains("<a:lnSpc><a:spcPts val=\"5000\"/>"));
+    assert!(slide(&added).contains("<a:lnSpc><a:spcPct val=\"1173"), "{}", slide(&added));
+    let mut said = [(&least, "style:line-height-at-least=\"20pt\""), (&added, "style:line-spacing=\"6pt\"")];
+    for (b, says) in &mut said {
+        for back in [super::from_pptx_drawing(b), super::from_pptx(b)] {
+            let c = part(&back.unwrap().bytes, "content.xml");
+            assert!(c.contains(&*says) && !c.contains("fo:line-height"), "{c}");
+        }
+        // Changed here, it is what was chosen.
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        let (id, body) = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().find_map(|s| Some((s.id, s.text.as_ref()?.body))).unwrap();
+        e.paragraphs(0, id, body, 0, 1, ParaFormat::Spacing { line: Some(Spacing::Lines(1.)), before: None, after: None }, &[(0, 0); 2]).unwrap();
+        near(&steps(&e.bytes().unwrap()), &p);
+        // Made to fit another size, all is scaled.
+        let mut e = presentation::edit::Editor::new(b.to_vec()).unwrap();
+        let (w, h) = e.sizes();
+        e.set_slide_size(w * 2., h * 2., true).unwrap();
+        let b = e.bytes().unwrap();
+        assert!(slide(&b).contains("least=\"4000\"") || slide(&b).contains("added=\"1200\""), "{}", slide(&b));
+    }
+}
+
+/// A dimension line has the letters LibreOffice gave it, and the unit it chooses by itself.
+#[test]
+fn the_length_of_a_dimension_line_has_its_letters() {
+    let of = |unit: &str, letters: &str| {
+        let auto = format!("<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#0000ff\" draw:show-unit=\"true\"{unit}/></style:style><style:style style:name=\"P\" style:family=\"paragraph\"><style:text-properties {letters}/></style:style>");
+        super::to_pptx(&odg("", "", &auto, "<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\"><text:p text:style-name=\"P\"><text:measure text:kind=\"value\">8</text:measure></text:p></draw:measure>")).unwrap().bytes
+    };
+    let seen = |b: &[u8]| {
+        drawn(b.to_vec())
+            .into_iter()
+            .find_map(|c| if let render::Command::Text { size, color, shape, .. } = c { Some((size, color, shape.text.to_string(), shape.width)) } else { None })
+            .unwrap()
+    };
+    let back = |b: &[u8]| part(&super::from_pptx_drawing(b).unwrap().bytes, "content.xml");
+    let big = of("", "fo:font-size=\"18pt\" fo:font-weight=\"bold\" fo:color=\"#cc0000\" fo:text-transform=\"uppercase\" style:text-underline-style=\"solid\" fo:background-color=\"#ffff66\" fo:font-family=\"Carlito\"");
+    let thin = of("", "fo:font-size=\"18pt\" fo:text-transform=\"uppercase\" fo:font-family=\"Carlito\"");
+    assert_eq!((seen(&big).0, seen(&big).1, &*seen(&big).2), (18., 0xcc0000, "8 CM"));
+    assert!(seen(&big).3 != seen(&thin).3, "bold");
+    let c = back(&big);
+    for t in ["fo:font-size=\"18pt\"", "fo:font-weight=\"bold\"", "fo:color=\"#cc0000\"", "fo:text-transform=\"uppercase\"", "text-underline-style=\"solid\"", "fo:background-color=\"#ffff66\"", "fo:font-family=\"Carlito\"", "draw:unit=\"automatic\""] {
+        assert!(c.contains(t), "{t}: {c}");
+    }
+    assert!(back(&of(" draw:unit=\"cm\"", "fo:font-size=\"9pt\"")).contains("draw:unit=\"cm\""));
+    // One that says no colour is black, and one of here has that of its line, there too.
+    assert_eq!(seen(&of("", "fo:font-size=\"9pt\"")).1, 0);
+    let mut e = presentation::edit::Editor::new(big.clone()).unwrap();
+    e.set_scale(ooxml::drawing_scale::Scale::new(1, 1, ooxml::drawing_scale::Unit::Mm).unwrap()).unwrap();
+    assert!(back(&e.bytes().unwrap()).contains("draw:unit=\"mm\""), "chosen here");
+    let ours = super::to_pptx(&odg("", "", "<style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" svg:stroke-color=\"#0000ff\"/></style:style>", "<draw:measure draw:style-name=\"g\" svg:x1=\"1cm\" svg:y1=\"3cm\" svg:x2=\"9cm\" svg:y2=\"3cm\"/>")).unwrap().bytes;
+    let first = seen(&ours);
+    let b = super::from_pptx_drawing(&ours).unwrap().bytes;
+    let again = super::to_pptx(&b).unwrap().bytes;
+    assert!((first.0, first.1, &*first.2) == (10., 0x0000ff, "8") && seen(&again) == first && !part(&again, "ppt/slides/slide1.xml").contains("figures="), "{first:?}");
+}
+
 /// A slanted picture is drawn slanted, and written back as it was, turned or not.
 #[test]
 fn a_slanted_picture_stays_slanted() {

@@ -1076,12 +1076,12 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
 fn space(x: &mut Xml, k: &str, e: &Space) {
     let _ = match e {
         Space::Pct(p) => write!(x.0, "<{k}><a:spcPct val=\"{}\"/></{k}>", (p * 100_000.).round().clamp(0., 13_200_000.) as i64),
-        Space::Pt(p) => write!(x.0, "<{k}><a:spcPts val=\"{}\"/></{k}>", (p * 100.).round().clamp(0., 158_400.) as i64),
+        Space::Pt(p) | Space::Least(p) | Space::Added(p) => write!(x.0, "<{k}><a:spcPts val=\"{}\"/></{k}>", (p * 100.).round().clamp(0., 158_400.) as i64),
     };
 }
 
-/// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font.
-fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Option<f32>, mut ctx: Option<&mut Ctx>) {
+/// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font. `of` has the letters of its lines.
+fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>, letters: Option<f32>, mut ctx: Option<&mut Ctx>) {
     let mut a = String::new();
     if p.level > 0 && tag == "a:pPr" {
         let _ = write!(a, " lvl=\"{}\"", p.level.min(8));
@@ -1108,7 +1108,7 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
     }
     let _ = write!(x.0, "<{tag}{a}>");
     if let Some(e) = &p.line_spacing {
-        space(x, "a:lnSpc", e);
+        space(x, "a:lnSpc", &e.plain(of));
     }
     if let Some(e) = &p.before {
         space(x, "a:spcBef", e);
@@ -1170,6 +1170,14 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
     if let Some(d) = def {
         rpr(x, "a:defRPr", d, ctx);
     }
+    // Hundredths of a point, as the rest of them.
+    if let Some((k, v)) = match p.line_spacing {
+        Some(Space::Least(v)) => Some(("least", v)),
+        Some(Space::Added(v)) => Some(("added", v)),
+        _ => None,
+    } {
+        let _ = write!(x.0, "<a:extLst><a:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" {k}=\"{1}\"/></a:ext></a:extLst>", super::extras::URI, (v * 100.).round().clamp(0., 158_400.) as i64);
+    }
     let _ = write!(x.0, "</{tag}>");
 }
 
@@ -1188,7 +1196,7 @@ fn office_char(c: &str) -> String {
 }
 
 fn level_style(x: &mut Xml, tag: &str, n: &Level, ctx: &mut Ctx) {
-    ppr(x, tag, n, Some(&n.end), n.end.size, Some(ctx));
+    ppr(x, tag, n, n, Some(&n.end), n.end.size, Some(ctx));
 }
 
 fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
@@ -1273,7 +1281,7 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
     let pp = Paragraph { runs: vec![], end: Char::default(), ..p.clone() };
     if pp != empty || p.level > 0 {
         let letters = p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).or(p.end.size);
-        ppr(x, "a:pPr", &pp, None, letters, Some(ctx));
+        ppr(x, "a:pPr", &pp, p, None, letters, Some(ctx));
     }
     for t in &p.runs {
         match t {

@@ -847,6 +847,10 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                 for (k, v) in [("lnSpc", line), ("spcBef", before), ("spcAft", after)] {
                     let Some(v) = v else { continue };
                     ppr.remove(k);
+                    // What ODF said of its lines, which is there.
+                    if k == "lnSpc" {
+                        ppr.remove("extLst");
+                    }
                     let mut e = a.new(&name(pre, k));
                     let (kind, val) = match v {
                         Spacing::Lines(x) => ("spcPct", (x.clamp(0., 13.2) * 100_000.).round() as i64),

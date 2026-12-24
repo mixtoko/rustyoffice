@@ -1,6 +1,7 @@
 //! Exact column widths and row heights, sharing them out, and borders side by side.
 use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
+use document::BorderStyle;
 use document::edit::{CellLine, LineKind, Sides, TablePart};
 
 const NONE: Sides = Sides { top: false, bottom: false, left: false, right: false, rows: false, columns: false };
@@ -46,11 +47,22 @@ impl App {
                 self.edit_word(|e, s| e.set_rows_height(s, all, Some((height, false))));
             }
             Am::TableBorders => {
+                // As the cell of the cursor is, so that the rest of the table can be made the same.
+                let now = self.vw_layout().and_then(|v| v.editor()).and_then(|e| e.cell_text(s.1.p)).and_then(|c| c.borders.into_iter().flatten().next());
+                let kind = now.map_or(LineKind::Single, |l| match l.style {
+                    BorderStyle::Simple => LineKind::Single,
+                    BorderStyle::Double => LineKind::Double,
+                    BorderStyle::Dashed => LineKind::Dashed,
+                    BorderStyle::Points => LineKind::Dotted,
+                });
+                let line = LINES.iter().position(|x| x.1 == Some(kind)).unwrap_or(0);
+                let far = |t: &str| (number(t).unwrap_or(0.) - now.map_or(0.5, |l| l.thickness)).abs();
+                let width = (0..THICKNESS.len()).min_by(|a, b| far(THICKNESS[*a]).total_cmp(&far(THICKNESS[*b]))).unwrap_or(1);
                 let fields = vec![
                     ("Lados", Value::Choose(0, SIDES.iter().map(|x| x.0.to_string()).collect())),
-                    ("Línea", Value::Choose(0, LINES.iter().map(|x| x.0.to_string()).collect())),
-                    ("Grosor (puntos)", Value::Choose(1, THICKNESS.iter().map(|x| x.to_string()).collect())),
-                    ("Color", pick_color(Some(0))),
+                    ("Línea", Value::Choose(line, LINES.iter().map(|x| x.0.to_string()).collect())),
+                    ("Grosor (puntos)", Value::Choose(width, THICKNESS.iter().map(|x| x.to_string()).collect())),
+                    ("Color", pick_color(Some(now.map_or(0, |l| l.color)))),
                     ("En toda la tabla", Value::Check(s.0 == s.1)),
                 ];
                 self.open_layout_dialog(Dialog::new("Bordes", Target::TableBorders, fields, tab));

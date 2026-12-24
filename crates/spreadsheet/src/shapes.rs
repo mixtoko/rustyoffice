@@ -57,6 +57,10 @@ pub struct Shape {
     pub warp: Option<Warp>,
 }
 impl Shape {
+    /// Whether it can be turned: a line is slanted by its ends.
+    pub fn can_turn(&self) -> bool {
+        !self.line
+    }
     pub fn new(preset: &str) -> Shape {
         let line = matches!(preset, "line" | "straightConnector1");
         Shape {
@@ -231,7 +235,9 @@ impl Editor {
         if sheet.objects.len() >= 5000 {
             return Err("Ya hay demasiados objetos en la hoja".into());
         }
-        let (w, h) = (w.max(1.), h.max(1.));
+        // A line may go straight across or down.
+        let least = if shape.line { 0. } else { 1. };
+        let (w, h) = (w.max(least), h.max(least));
         let ends = |[x, y, w, h]: [f64; 4]| (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
         let (from, to) = ends([x, y, w, h]);
         // What the file says of a shape on its side.
@@ -319,6 +325,33 @@ impl Editor {
             let e = anchor(a, n)?;
             *e.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
             h.objects.get_mut(k)?.content = Content::Shape(read.into());
+            Some(())
+        })
+    }
+    /// Turns a shape about its centre, clockwise: that many degrees from the way it stands level.
+    pub fn turn_shape(&mut self, l: &mut Workbook, i: usize, k: usize, degrees: f32) -> R<()> {
+        let old = match l.sheets.get(i).and_then(|h| h.objects.get(k)).map(|o| &o.content) {
+            Some(Content::Shape(s)) if s.can_turn() => s.clone(),
+            _ => return Err("este objeto no se puede cambiar".into()),
+        };
+        if !degrees.is_finite() {
+            return Err("Escribe un número".into());
+        }
+        let turn = degrees.rem_euclid(360.);
+        self.touch_object(l, i, k, |t, n, h| {
+            let mut o = h.objects.get(k)?.clone();
+            let mut x = anchor(t, n)?.elems().find(|e| e.is("sp") || e.is("cxnSp"))?.clone();
+            let f = crate::objects_many::frame_of(t, &mut x)?;
+            match (turn * 60_000.).round() as i64 {
+                0 => f.remove_attr("rot"),
+                r => f.set_attr("rot", &r.to_string()),
+            }
+            *anchor(t, n)?.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
+            // The cells it says are others when it is left on its side.
+            let at = crate::objects::bbox(h, &o.anchor);
+            crate::objects_many::set_box(t, n, h, &mut o, at)?;
+            o.content = Content::Shape(Shape { rotation: turn, ..*old }.into());
+            h.objects[k] = o;
             Some(())
         })
     }

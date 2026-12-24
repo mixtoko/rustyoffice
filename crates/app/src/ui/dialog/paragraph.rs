@@ -40,7 +40,7 @@ pub(in super::super) const CLEAR: u8 = 35;
 pub(in super::super) const SIDE: u8 = 36;
 const STROKE: u8 = 40;
 const WIDTH: u8 = 41;
-const COLOR: u8 = 42;
+pub(in super::super) const COLOR: u8 = 42;
 pub(in super::super) const ALL: u8 = 43;
 const NONE: u8 = 44;
 const FILL: u8 = 45;
@@ -57,9 +57,9 @@ fn shown_align(i: usize, rtl: bool) -> usize {
 pub(super) const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
 const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
 const SPECIALS: [&str; 3] = ["Ninguna", "Primera línea", "Francesa"];
-const RULES: [&str; 6] = ["Sencillo", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos"];
+const RULES: [&str; 7] = ["Sencillo", "1,15 líneas", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos"];
 const KINDS: [(&str, Align, bool); 4] = [("Izquierda", Align::Left, false), ("Centro", Align::Center, false), ("Derecha", Align::Right, false), ("Decimal", Align::Left, true)];
-const LEADERS: [(&str, Option<char>); 4] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
+const LEADERS: [(&str, Option<char>); 5] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Puntos altos ······", Some('·')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
 const STROKES: [(&str, BorderStyle); 4] = [("Simple", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
 const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 6.];
 const LABEL: f32 = 140.;
@@ -120,9 +120,9 @@ impl Form {
         let units = measures::unit();
         let c = cap.unwrap_or(DropCapSettings { lines: 3, letters: 1, distance: 0. });
         let (rule, line) = match p.line_spacing {
-            LineRule::Multiple(m) => ([1., 1.5, 2.].iter().position(|x| (x - m).abs() < 0.005).unwrap_or(3), points(m)),
-            LineRule::Exact(v) => (4, points(v)),
-            LineRule::AtLeast(v) => (5, points(v)),
+            LineRule::Multiple(m) => ([1., 1.15, 1.5, 2.].iter().position(|x| (x - m).abs() < 0.005).unwrap_or(4), points(m)),
+            LineRule::Exact(v) => (5, points(v)),
+            LineRule::AtLeast(v) => (6, points(v)),
         };
         let side = p.borders.iter().flatten().next().copied().unwrap_or(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. });
         let gaps = p.borders.each_ref().map(|b| b.map_or(side.space, |b| b.space));
@@ -144,10 +144,20 @@ impl Form {
         f.show_stop();
         (f, fields)
     }
+    /// The leaders offered, and those that the paragraph had and are none of them.
+    fn leaders(&self) -> Vec<(String, Option<char>)> {
+        let mut v: Vec<_> = LEADERS.iter().map(|l| (crate::lang::tr(l.0).to_string(), l.1)).collect();
+        for c in self.before.tabs.iter().filter_map(|t| t.leader) {
+            if v.iter().all(|l| l.1 != Some(c)) {
+                v.push((c.to_string().repeat(6), Some(c)));
+            }
+        }
+        v
+    }
     fn show_stop(&mut self) {
         if let Some(t) = self.now.tabs.get(self.stop) {
             self.kind = KINDS.iter().position(|k| (k.1, k.2) == (t.kind, t.decimal)).unwrap_or(if t.decimal { 3 } else { 0 });
-            self.leader = LEADERS.iter().position(|l| l.1 == t.leader).unwrap_or(0);
+            self.leader = self.leaders().iter().position(|l| l.1 == t.leader).unwrap_or(0);
         }
     }
     /// Puts the tab stop that is typed, in place of the one that was there.
@@ -160,15 +170,15 @@ impl Form {
         let same = self.now.tabs.iter().position(|t| (t.pos - pos).abs() < 0.5);
         let pos = same.map_or(pos, |i| self.now.tabs.remove(i).pos);
         let (_, kind, decimal) = KINDS[self.kind];
-        self.now.tabs.push(TabStop { pos, kind, decimal, leader: LEADERS[self.leader].1 });
+        let leader = self.leaders().get(self.leader).and_then(|l| l.1);
+        self.now.tabs.push(TabStop { pos, kind, decimal, leader });
         self.now.tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
         self.stop = self.now.tabs.iter().position(|t| t.pos == pos).unwrap_or(0);
         Ok(())
     }
-    /// The lines that are on take the look chosen, each one as far as it was.
-    fn dress(&mut self) {
-        let s = self.side;
-        self.now.borders.iter_mut().flatten().chain(&mut self.now.border_between).for_each(|b| *b = Side { space: b.space, ..s });
+    /// The lines that are on take what was chosen, and keep the rest: they may not be all the same.
+    fn dress(&mut self, f: impl Fn(&mut Side)) {
+        self.now.borders.iter_mut().flatten().chain(&mut self.now.border_between).for_each(f);
     }
     /// The paragraph with what is typed in the fields.
     fn result(&self, d: &Dialog) -> Result<PropP, (usize, String)> {
@@ -200,10 +210,11 @@ impl Form {
         let typed = || read_points(d.text(LINE)).filter(|v| *v > 0.).ok_or((0, "Revisa el interlineado".to_string()));
         p.line_spacing = match self.rule {
             0 => LineRule::Multiple(1.),
-            1 => LineRule::Multiple(1.5),
-            2 => LineRule::Multiple(2.),
-            3 => LineRule::Multiple(typed()?.clamp(0.5, 10.)),
-            4 => LineRule::Exact(typed()?.clamp(1., 1500.)),
+            1 => LineRule::Multiple(1.15),
+            2 => LineRule::Multiple(1.5),
+            3 => LineRule::Multiple(2.),
+            4 => LineRule::Multiple(typed()?.clamp(0.5, 10.)),
+            5 => LineRule::Exact(typed()?.clamp(1., 1500.)),
             _ => LineRule::AtLeast(typed()?.clamp(1., 1500.)),
         };
         // Written with two decimals: closer than that is the same.
@@ -250,8 +261,8 @@ impl Form {
     }
     fn stop_text(&self, t: &TabStop) -> String {
         let kind = KINDS.iter().find(|k| k.2 == t.decimal && (t.decimal || k.1 == t.kind)).map_or("", |k| k.0);
-        let fill = LEADERS.iter().find(|l| l.1 == t.leader && t.leader.is_some()).map_or("", |l| l.0);
-        format!("{} {}   {}\t{}", measure(t.pos, self.units), self.units.symbol(), crate::lang::tr(kind), crate::lang::tr(fill))
+        let fill = self.leaders().into_iter().find(|l| l.1 == t.leader && t.leader.is_some()).map_or(String::new(), |l| l.0);
+        format!("{} {}   {}\t{}", measure(t.pos, self.units), self.units.symbol(), crate::lang::tr(kind), fill)
     }
 }
 
@@ -281,9 +292,9 @@ impl Content for Form {
                     first.extend([field(FIRST), unit()]);
                 }
                 let mut line = vec![tag("Interlineado"), list(RULE, 150., names(&RULES), self.rule)];
-                if self.rule > 2 {
+                if self.rule > 3 {
                     line.push(field(LINE));
-                    line.push(text(if self.rule == 3 { "líneas" } else { "pt" }));
+                    line.push(text(if self.rule == 4 { "líneas" } else { "pt" }));
                 }
                 // Right to left, the start indent is the right one.
                 let (start, end) = if p.rtl { ("Sangría derecha", "Izquierda") } else { ("Sangría izquierda", "Derecha") };
@@ -310,7 +321,7 @@ impl Content for Form {
                 let form = vec![
                     vec![Control::Column(84., vec![vec![text("Posición")]]), field(STOP), unit()],
                     vec![Control::Column(84., vec![vec![text("Alineación")]]), list(KIND, 140., names(&KINDS.map(|k| k.0)), self.kind)],
-                    vec![Control::Column(84., vec![vec![text("Relleno")]]), list(LEADER, 140., names(&LEADERS.map(|k| k.0)), self.leader)],
+                    vec![Control::Column(84., vec![vec![text("Relleno")]]), list(LEADER, 140., self.leaders().into_iter().map(|k| k.0).collect(), self.leader)],
                     vec![Control::Button { id: ADD, text: "Poner".into() }, Control::Button { id: REMOVE, text: "Quitar".into() }, Control::Button { id: CLEAR, text: "Quitar todas".into() }],
                 ];
                 v.push(vec![Control::List { id: STOPS, width: 280., rows: 6, options: stops, selected: self.stop }, Control::Column(270., form)]);
@@ -370,12 +381,12 @@ impl Content for Form {
                 self.special = (i as usize).min(2);
             }
             Act::Choose(RULE, i) => {
-                let i = (i as usize).min(5);
+                let i = (i as usize).min(6);
                 // Lines and points are not the same number.
-                if (i == 3) != (self.rule <= 3) || i > 3 {
-                    if i > 3 && self.rule <= 3 {
+                if (i == 4) != (self.rule <= 4) || i > 4 {
+                    if i > 4 && self.rule <= 4 {
                         d.set(LINE, "14");
-                    } else if i == 3 && self.rule > 3 {
+                    } else if i == 4 && self.rule > 4 {
                         d.set(LINE, "1,15");
                     }
                 }
@@ -396,7 +407,7 @@ impl Content for Form {
                 self.show_stop();
             }
             Act::Choose(KIND, i) => self.kind = i as usize % KINDS.len(),
-            Act::Choose(LEADER, i) => self.leader = i as usize % LEADERS.len(),
+            Act::Choose(LEADER, i) => self.leader = i as usize,
             Act::Button(ADD) => d.note = self.add_stop(&d.text(STOP).to_string()).err(),
             Act::Button(REMOVE) => {
                 if self.stop < p.tabs.len() {
@@ -421,18 +432,20 @@ impl Content for Form {
             Act::Button(ALL) => p.borders = [Some(self.side); 4],
             Act::Button(NONE) => (p.borders, p.border_between, p.border_shadow) = ([None; 4], None, false),
             Act::Choose(STROKE, i) => {
-                self.side.style = STROKES[i as usize % STROKES.len()].1;
-                self.dress();
+                let style = STROKES[i as usize % STROKES.len()].1;
+                self.side.style = style;
+                self.dress(|b| b.style = style);
             }
             Act::Choose(WIDTH, i) => {
                 if let Some(w) = WIDTHS.get(i as usize) {
                     self.side.thickness = *w;
-                    self.dress();
+                    self.dress(|b| b.thickness = *w);
                 }
             }
             Act::Color(COLOR, c) => {
-                self.side.color = c.unwrap_or(0);
-                self.dress();
+                let c = c.unwrap_or(0);
+                self.side.color = c;
+                self.dress(|b| b.color = c);
             }
             Act::Color(FILL, c) => p.background = c,
             Act::Toggle(CAP) => self.cap = !self.cap,

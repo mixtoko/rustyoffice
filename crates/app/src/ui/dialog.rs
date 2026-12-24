@@ -51,6 +51,8 @@ pub(super) use names::Cmd as NameOp;
 mod paste;
 mod protect;
 mod validation;
+#[cfg(test)]
+mod untouched_tests;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Act {
