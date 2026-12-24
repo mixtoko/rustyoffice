@@ -273,20 +273,11 @@ impl Package {
     }
     /// Writes the package: whatever did not change is copied as is, without recompressing.
     pub fn write(&mut self) -> Result<Vec<u8>, Error> {
-        self.write_with(false)
-    }
-    /// The same, soon: for what is not going to be kept. The pictures and the rest that is
-    /// compressed already are not compressed again.
-    pub fn write_soon(&mut self) -> Result<Vec<u8>, Error> {
-        self.write_with(true)
-    }
-    fn write_with(&mut self, soon: bool) -> Result<Vec<u8>, Error> {
         let bad = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
         let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op: zip::write::SimpleFileOptions| -> Result<(), zip::result::ZipError> {
-            const COMPRESSED: [&str; 12] = ["png", "jpg", "jpeg", "jpe", "gif", "webp", "docx", "xlsx", "pptx", "odt", "ods", "odp"];
-            if soon && n.rsplit_once('.').is_some_and(|(_, e)| COMPRESSED.iter().any(|c| c.eq_ignore_ascii_case(e))) {
+            if pack::is_compressed(b) {
                 z.start_file(n, op.compression_method(zip::CompressionMethod::Stored))?;
                 return Ok(z.write_all(b)?);
             }

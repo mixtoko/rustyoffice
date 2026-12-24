@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **ODG and ODP: a paragraph or a shape with a font of its own had that of its style** when LibreOffice had written the file: a paragraph or a whole
+  shape changed to another font was seen, and saved, in the usual one. Words chosen inside a text did keep theirs.
+- RustyWriter: the arrows move the pictures, text boxes, shapes and groups that are chosen, 1 mm each time, 10 mm with Shift and one pixel with Alt.
+- **RTF: a group is opened as a group**, with the names of what it has inside, and not as loose shapes. One inside another
+  is in its place in LibreOffice.
+- RTF: a text box in the same paragraph as a floating picture is in its place in LibreOffice. It went down one line.
 - **ODG and ODP: a connector that goes round two shapes went further from them each time** that LibreOffice and this program saved the file in turns, once
   something of it had been moved. A curved one also keeps the curve that LibreOffice gives it.
 - RustyDraw and RustyImpress: in ODP and ODG, the text of an automatic colour is still so when saving, and LibreOffice changes it with the background.
@@ -141,6 +147,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: sorting can leave each cell with the format that it has, moving only the contents, as in LibreOffice.
 
 ### Faster
+- **Saving photos in DOCX, XLSX and PPTX**: they are not compressed again, which made them only 1 % smaller. A presentation of 16 MB of photos goes from
+  ODP to PPTX with 85 % less work.
 - **RustyCalc: filling or pasting a whole row next to a table**, which gives it as many columns as a sheet has, took half a minute or more. Now it is
   immediate.
 - **RustyCalc: saving a big XLSX** does not have the old and the new text of a sheet in memory at once: with 100,000 rows, about 15 to 50 MB less.

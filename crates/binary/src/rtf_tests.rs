@@ -145,11 +145,41 @@ fn floating_shapes_keep_their_place() {
     for s in ["FF0000", "<a:ln><a:noFill/></a:ln>", "<wp:align>center</wp:align>", "caja"] {
         assert!(x.contains(s), "{s}: {x}");
     }
-    // What a group has inside goes to its place in the page.
+    // A group is one, with what it has inside in its units.
     let x = xml(&format!(r"{{\rtf1{{\shpgrp{{{place}{{\sp{{\sn groupLeft}}{{\sv 0}}}}{{\sp{{\sn groupTop}}{{\sv 0}}}}{{\sp{{\sn groupRight}}{{\sv 100}}}}{{\sp{{\sn groupBottom}}{{\sv 100}}}}{{\shp{{\*\shpinst{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn relLeft}}{{\sv 50}}}}{{\sp{{\sn relTop}}{{\sv 0}}}}{{\sp{{\sn relRight}}{{\sv 100}}}}{{\sp{{\sn relBottom}}{{\sv 50}}}}}}}}}}}}\par}}"));
-    for s in ["prst=\"ellipse\"", "<wp:posOffset>1371600<", "<wp:extent cx=\"457200\" cy=\"228600\"/>", "behindDoc=\"1\""] {
+    for s in ["prst=\"ellipse\"", "<wp:posOffset>914400<", "<wp:extent cx=\"914400\" cy=\"457200\"/>", "behindDoc=\"1\"", "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"63500\" cy=\"63500\"/>", "<a:off x=\"31750\" y=\"0\"/><a:ext cx=\"31750\" cy=\"31750\"/>"] {
         assert!(x.contains(s), "{s}: {x}");
     }
+}
+
+/// Groups inside groups, turned and hidden shapes, and what they are called.
+#[test]
+fn groups_are_groups() {
+    let sp = |v: &[(&str, &str)]| v.iter().map(|(n, v)| format!(r"{{\sp{{\sn {n}}}{{\sv {v}}}}}")).collect::<String>();
+    let rel = |r: [i32; 4]| sp(&[("relLeft", &r[0].to_string()), ("relTop", &r[1].to_string()), ("relRight", &r[2].to_string()), ("relBottom", &r[3].to_string())]);
+    let units = |r: [i32; 4]| sp(&[("groupLeft", &r[0].to_string()), ("groupTop", &r[1].to_string()), ("groupRight", &r[2].to_string()), ("groupBottom", &r[3].to_string())]);
+    let shp = |x: String| format!(r"{{\shp{{\*\shpinst{x}}}}}");
+    let text = r"{\shptxt dentro\par}";
+    let a = shp(rel([0, 0, 1000, 2000]) + &sp(&[("shapeType", "202"), ("wzName", "Uno"), ("wzDescription", "a & b")]) + text);
+    // On its side, and turned over in the group.
+    let b = shp(rel([1000, 0, 3000, 1000]) + &sp(&[("shapeType", "1"), ("rotation", "5898240"), ("fRelFlipH", "1"), ("fRelFlipV", "0")]));
+    let c = shp(rel([0, 0, 9, 9]) + &sp(&[("shapeType", "3"), ("fHidden", "1")]));
+    let inner = format!(r"{{\shpgrp{{\*\shpinst{}{}{a}{b}{c}}}}}", rel([2000, 0, 4000, 2000]), units([0, 0, 4000, 4000]));
+    let empty = r"{\shpgrp{\*\shpinst}}";
+    let s = format!(r"{{\rtf1 antes{{\shpgrp{{\*\shpinst\shpleft0\shptop0\shpright4000\shpbottom2000{}{}{inner}{empty}}}}}{empty} despues\par}}", units([0, 0, 4000, 2000]), sp(&[("wzName", "Todo")]));
+    let x = xml(&s);
+    assert_eq!(["<wp:anchor", "<wpg:wgp", "<wpg:grpSp>", "<wps:wsp"].map(|k| x.matches(k).count()), [1, 1, 1, 2], "{x}");
+    for k in [r#"name="Todo""#, r#"name="Uno" descr="a &amp; b""#, r#"<a:off x="1270000" y="0"/><a:ext cx="1270000" cy="1270000"/><a:chOff x="0" y="0"/><a:chExt cx="2540000" cy="2540000"/>"#, r#"<a:xfrm rot="5400000" flipH="1"><a:off x="952500" y="-317500"/><a:ext cx="635000" cy="1270000"/>"#] {
+        assert!(x.contains(k), "{k}: {x}");
+    }
+    assert!(x.find("antes").unwrap() < x.find("<wpg:wgp").unwrap() && x.find("</wpg:wgp>").unwrap() < x.find("despues").unwrap());
+    assert!(losses(s.as_bytes()).is_empty());
+    // The units it does not say are those of its place.
+    let x = xml(&format!(r"{{\rtf1{{\shpgrp{{\*\shpinst\shpleft100\shptop100\shpright1100\shpbottom1100{}}}}}\par}}", shp(r"\shpleft100\shptop100\shpright600\shpbottom600".to_string() + &sp(&[("shapeType", "1")]))));
+    assert!(x.contains(r#"<a:chOff x="63500" y="63500"/><a:chExt cx="635000" cy="635000"/>"#) && x.contains(r#"<a:off x="63500" y="63500"/><a:ext cx="317500" cy="317500"/>"#), "{x}");
+    // The largest numbers still fit.
+    let x = xml(&format!(r"{{\rtf1{{\shpgrp{{\*\shpinst\shpright900\shpbottom900{}{}}}}}\par}}", units([i32::MIN, 0, i32::MAX, 9]), shp(rel([i32::MIN, 0, i32::MAX, 9]) + &sp(&[("shapeType", "1")]))));
+    assert!(x.contains("cx=\"1905000000\"") && x.contains("<wps:wsp"), "{x}");
 }
 
 #[test]
@@ -307,7 +337,7 @@ fn what_would_be_missed_is_said_before_writing_it_again() {
     assert!(lost("{\\upr{a}{\\*\\ud{b}}}\\par").is_empty());
     for (x, said) in [
         ("\\pard\\absw3000\\posx200 marco\\par", "marco"),
-        ("{\\shpgrp{\\*\\shpinst{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 1}}}}}}a\\par", "agrupadas"),
+        ("{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 202}}{\\shptxt {\\shpgrp{\\*\\shpinst{\\shp{\\*\\shpinst{\\sp{\\sn shapeType}{\\sv 1}}}}}}b\\par}}}a\\par", "agrupadas"),
         ("{\\*\\invented 1234}a\\par", "no se conocen"),
         ("{\\*\\userprops{\\propname a}}a\\par", "propiedades"),
         ("{\\b\\*\\oldcprops\\b0 a}\\par", "formato"),

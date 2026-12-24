@@ -239,7 +239,7 @@ impl Walk {
     }
     fn settle(&mut self) {
         self.paint(1.);
-        while self.app.is_loading() {
+        while self.app.is_loading() || self.app.waits_for_printers() {
             let Ok(e) = self.rx.recv_timeout(std::time::Duration::from_secs(60)) else { panic!("still loading") };
             self.app.handle_event(e);
         }

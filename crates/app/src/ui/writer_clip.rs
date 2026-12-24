@@ -16,6 +16,8 @@ const MAX_COPY: usize = 48 << 20;
 type Parts = Arc<Mutex<document::edit::Parts>>;
 const MARK: &[u8] = b"RO-WRITER\0";
 type Name = [u8; 16];
+/// A millimetre, in points.
+const MM: f32 = 72. / 25.4;
 /// How far the line around a drawing is seen out of its box.
 const EDGE: f32 = 3.;
 
@@ -51,7 +53,7 @@ impl Render for Out {
         }
         let inner = if self.others.formats().contains(&mime) { self.others.render(mime).unwrap_or_default() } else { vec![] };
         // Only now, if anybody asks. Empty, it says that they are missing.
-        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write_soon().ok()).unwrap_or_default();
+        let data = self.parts.as_ref().and_then(|p| p.lock().ok()?.whole().ok()?.write().ok()).unwrap_or_default();
         Some([MARK, &self.key, &[self.partial as u8], &(inner.len() as u32).to_le_bytes(), &inner, &data].concat())
     }
 }
@@ -238,6 +240,27 @@ impl Render for Nothing {
 }
 
 impl App {
+    /// An arrow moves the floating objects that are chosen, as on a slide: 1 mm, 10 with Shift, one
+    /// pixel with Alt. False if it is for the text.
+    pub(super) fn nudge_chosen(&mut self, k: Key, m: Mods) -> bool {
+        let all = self.all_chosen();
+        if all.is_empty() || all.iter().any(|o| !o.floating) {
+            return false;
+        }
+        let Some(View::Word(v)) = self.view() else { return false };
+        let step = if m.alt { 1. / v.scale().max(0.01) } else { MM * if m.shift { 10. } else { 1. } };
+        let by = match k {
+            Key::Left => [-step, 0.],
+            Key::Right => [step, 0.],
+            Key::Up => [0., -step],
+            _ => [0., step],
+        };
+        let boxes: Vec<(u32, [f32; 4])> = all.iter().map(|o| (o.id, o.bbox)).collect();
+        self.edit_word(|e, s| e.nudge_objects(s, &boxes, by));
+        // The page may have been laid out again with them elsewhere.
+        self.leave_chosen(all);
+        true
+    }
     /// Leaves them chosen, where they are now.
     fn choose_objects(&mut self, ids: &[u32]) {
         let Some(View::Word(v)) = self.view() else { return };
@@ -391,6 +414,31 @@ mod tests {
                 assert_eq!(objects(&mut o), before + 1, "{k}");
             }
         }
+    }
+    #[test]
+    fn arrows_move_what_is_chosen() {
+        let mut b = four();
+        all(&mut b);
+        let was = told(&mut b);
+        let press = |b: &mut Bench, k: super::super::Key, m: Mods| {
+            b.app.key(k, m, None);
+            b.paint();
+        };
+        use super::super::Key::{Down, Right};
+        press(&mut b, Right, Mods { shift: true, ..Default::default() });
+        press(&mut b, Down, Mods { shift: true, ..Default::default() });
+        press(&mut b, Down, Mods { alt: true, ..Default::default() });
+        let now = told(&mut b);
+        for (a, z) in was.iter().zip(&now) {
+            assert!((z.2[0] - a.2[0] - 28.3).abs() < 1.1 && (z.2[1] - a.2[1] - 29.).abs() < 1.6, "{:?} {:?}", a.2, z.2);
+            assert_eq!((&a.0, &a.1, a.3), (&z.0, &z.1, z.3));
+        }
+        assert_eq!(chosen(&mut b), 4);
+        for _ in 0..3 {
+            b.app.make(Action::Undo);
+        }
+        b.paint();
+        assert_eq!(told(&mut b), was);
     }
     fn objects(b: &mut Bench) -> usize {
         match b.app.view() {

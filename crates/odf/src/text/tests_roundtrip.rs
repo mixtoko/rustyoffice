@@ -202,6 +202,21 @@ fn the_room_around_what_goes_in_the_line() {
     }
 }
 
+/// LibreOffice puts what a group has inside from the place that the RTF says of it in the text: without one, that of
+/// the group outside.
+#[test]
+fn a_group_inside_another_says_its_place_in_rtf() {
+    let at = |x: u32, y: u32, w: u32, h: u32, own: &str| format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/>{own}</a:xfrm>");
+    let shape = |x: u32| format!("<wps:wsp><wps:cNvSpPr/><wps:spPr>{}<a:prstGeom prst=\"rect\"/></wps:spPr><wps:bodyPr/></wps:wsp>", at(x, 0, 635_000, 635_000, ""));
+    // The one inside is half as large as its units, and only goes round what it has.
+    let inner = format!("<wpg:grpSp><wpg:cNvGrpSpPr/><wpg:grpSpPr>{}</wpg:grpSpPr>{}</wpg:grpSp>", at(1_270_000, 635_000, 635_000, 317_500, "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1270000\" cy=\"635000\"/>"), shape(635_000));
+    let all = format!("<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr>{}</wpg:grpSpPr>{}{inner}</wpg:wgp>", at(0, 0, 1_905_000, 952_500, "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1905000\" cy=\"952500\"/>"), shape(0));
+    let x = format!("<w:p><w:r><w:drawing><wp:anchor simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:posOffset>63500</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>127000</wp:posOffset></wp:positionV><wp:extent cx=\"1905000\" cy=\"952500\"/><wp:wrapNone/><wp:docPr id=\"1\" name=\"G\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">{all}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>");
+    let rtf = String::from_utf8(to_rtf(&docx(&x, "", "", "", ""), &mut |_, _| None).unwrap().bytes).unwrap();
+    let groups: Vec<&str> = rtf.split("{\\shpgrp{\\*\\shpinst").skip(1).map(|g| g.split('{').next().unwrap().split("\\shpfhdr").next().unwrap()).collect();
+    assert_eq!(groups, ["\\shpleft100\\shptop200\\shpright3100\\shpbottom1700", "\\shpleft2600\\shptop1200\\shpright3100\\shpbottom1700"], "{rtf}");
+}
+
 #[test]
 fn a_turned_picture_with_its_line_and_an_old_box() {
     let autos = r##"<style:style style:name="f" style:family="graphic"><style:graphic-properties fo:border="2pt solid #c00000" style:mirror="horizontal"/></style:style>"##;
