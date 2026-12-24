@@ -357,7 +357,7 @@ impl DocReader<'_> {
         self.e.apply_para(&mut p, pp);
         p.num = num;
         let mut end = base.clone();
-        let mark_revision = pp.child("rPr").and_then(|r| r.child("ins").or(r.child("del"))).map(|x| {
+        let mark_revision = pp.child("rPr").and_then(|r| r.child("del").or(r.child("ins"))).map(|x| {
             self.has_changes = true;
             Arc::new(revision(x, if x.is("ins") { RevisionKind::Inserted } else { RevisionKind::Deleted }))
         });

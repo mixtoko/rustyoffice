@@ -514,7 +514,7 @@ pub(super) fn frame(g: &Chart) -> Frame {
         xy: on_axes().any(|q| q.kind.is_xy()),
         horizontal: on_axes().any(|q| q.kind == Kind::Bars { horizontal: true }),
         secondary: on_axes().any(|q| q.secondary),
-        edge: on_axes().all(|q| q.kind == Kind::Area || q.kind.is_xy()),
+        edge: g.from_the_axis() || on_axes().all(|q| q.kind == Kind::Area && g.on_marks != Some(false) || q.kind.is_xy()),
     }
 }
 pub(super) fn axes(g: &Chart) -> String {

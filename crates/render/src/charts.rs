@@ -706,6 +706,21 @@ mod tests {
             }
         }
     }
+    /// The first name of a line chart is under the start of the axis if it says so, and if not half a name away.
+    #[test]
+    fn lines_can_begin_on_the_axis() {
+        let mut f = Fonts::default();
+        let mut first = |on_marks| {
+            let s = Series { values: vec![Some(1.), Some(2.)], categories: vec!["aa".into(), "bb".into()], line: true, color: Some(1), ..Default::default() };
+            let g = Chart { groups: vec![Group { kind: Kind::Lines, series: vec![s], ..Default::default() }], no_title: true, on_marks, ..Default::default() };
+            let x = |t: &str, v: &[Command]| v.iter().find_map(|c| if let Command::Text { x, shape, .. } = c { (*shape.text == *t).then_some(*x) } else { None }).unwrap();
+            let v = draw_new(&g, 0., 0., 300., 200., &mut f);
+            x("bb", &v) - x("aa", &v)
+        };
+        let (on, between) = (first(Some(true)), first(Some(false)));
+        assert!(on > between * 1.6, "{on} {between}");
+        assert_eq!(between, first(None));
+    }
     #[test]
     fn an_axis_crosses_where_it_is_told_and_its_texts_follow() {
         use ooxml::chart::Marks;

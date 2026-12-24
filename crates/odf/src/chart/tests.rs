@@ -409,3 +409,32 @@ fn huge_styles_do_not_use_up_what_is_read() {
         assert!(is_chart(&n) && was.is_none());
     }
 }
+
+/// What nobody says in a chart of LibreOffice is as it is there, and one of Office goes on without saying it.
+#[test]
+fn what_is_not_said_is_as_in_libreoffice() {
+    let body = format!("<c:title><c:tx><c:rich><a:p><a:r><a:t>T</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:lineChart>{}{AX}</c:lineChart>{}</c:plotArea>", ser(0, ""), axes(""));
+    let p = part(&body);
+    let (_, g) = round(&p, SHEET);
+    assert_eq!((g.font.color, g.font.name.as_deref()), (None, None));
+    let there = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    assert!(there.contains(" ro:unsaid=\"color font\""), "{there}");
+    // The first point is half a category away, unless nothing says so.
+    assert!(!g.from_the_axis());
+    let theirs = there.replace(" ro:unsaid=\"color font\"", "").replace(" loext:major-origin=\"0.5\"", "").replace(" fo:font-size=\"18pt\"", "");
+    let read = |x: &str| engine(&Node::read(to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap(), &Theme::default());
+    let g = read(&theirs);
+    assert_eq!((g.font.color, g.font.name.as_deref(), g.title_font.size), (Some(0), Some("Liberation Sans"), Some(13.)));
+    assert!(g.from_the_axis());
+    // What it does say, stays.
+    let g = read(&theirs.replacen("<style:text-properties", "<style:text-properties fo:color=\"#ff0000\" fo:font-family=\"Carlito\"", 1));
+    assert_eq!((g.font.color, g.font.name.as_deref()), (Some(0xFF0000), Some("Carlito")));
+}
+/// LibreOffice does not join the values of a stock chart.
+#[test]
+fn stock_charts_have_no_lines() {
+    let series = |s: &str| format!("<chart:series chart:values-cell-range-address=\"A.$B$1:A.$B$2\"{s}/>").repeat(3);
+    let doc = |s: &str| format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:style=\"s\" xmlns:draw=\"d\"><office:automatic-styles><style:style style:name=\"l\" style:family=\"chart\"><style:graphic-properties draw:stroke=\"solid\"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class=\"chart:stock\"><chart:plot-area><chart:axis chart:dimension=\"x\"/><chart:axis chart:dimension=\"y\"/>{}</chart:plot-area></chart:chart></office:chart></office:body></office:document-content>", series(s));
+    let lines = |s: &str| to_ooxml(&Node::read(doc(s).as_bytes()).unwrap(), SHEET).unwrap().xml.matches("<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>").count();
+    assert_eq!((lines(""), lines(" chart:style-name=\"l\"")), (3, 0));
+}
