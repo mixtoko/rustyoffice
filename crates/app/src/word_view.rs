@@ -24,6 +24,12 @@ const FIGURE_SPACE: f32 = 14.;
 /// Pixels per point at 100 %.
 const PX_PER_PT: f32 = 96. / 72.;
 
+#[cfg(test)]
+thread_local! {
+    /// Times the last paragraphs of all the cells were looked for.
+    pub(crate) static CELL_ENDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 struct Pos {
     page_idx: usize,
@@ -457,11 +463,21 @@ impl WordView {
         }
     }
     fn text_of(&self, a: Pos, b: Pos) -> String {
+        self.text_with(a, b, &mut None)
+    }
+    /// With the last paragraphs of the cells, which are found the first time: a selection may have
+    /// thousands of stretches.
+    fn text_with(&self, a: Pos, b: Pos, ends: &mut Option<std::collections::HashSet<u32>>) -> String {
         let mut s = String::new();
         let ours = self.between((a, b));
+        let none = Default::default();
         let ends = match self.editor() {
-            Some(e) if self.pages[a.page_idx..=b.page_idx].iter().any(|p| !p.tables.is_empty()) => e.cell_ends(),
-            _ => Default::default(),
+            Some(e) if self.pages[a.page_idx..=b.page_idx].iter().any(|p| !p.tables.is_empty()) => {
+                #[cfg(test)]
+                CELL_ENDS.set(CELL_ENDS.get() + ends.is_none() as usize);
+                &*ends.get_or_insert_with(|| e.cell_ends())
+            }
+            _ => &none,
         };
         // Paragraphs of a table already read: its titles come again on every page.
         let mut read = std::collections::HashSet::<u32>::new();

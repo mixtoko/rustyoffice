@@ -250,6 +250,8 @@ impl Editor {
     }
     /// Drawings, content controls and lines to sign on: what was cut keeps its number, and a copy gets another.
     fn numbers_of_its_own(&mut self, v: &mut [Elem]) {
+        #[cfg(test)]
+        many::WALKS.set(many::WALKS.get() + 1);
         let (mut drawings, mut controls, mut lines): (HashSet<String>, HashSet<String>, HashSet<String>) = Default::default();
         for r in [&self.tree.root].into_iter().chain(self.others.iter().map(|p| &p.tree.root)) {
             r.walk(&mut |x| match x.local() {
@@ -301,13 +303,32 @@ impl Editor {
                 });
             }
         }
+        // Where each one is, and the copies: both parts are gone over only once.
+        let mut places: [Option<(usize, HashMap<String, usize>)>; 2] = [None, None];
+        let (mut parts, mut made) = (vec![], vec![]);
         for (last, from, to) in copies {
-            let k = self.notes_part(last)?;
-            let Some(n) = self.others[k].tree.root.elems().find(|x| x.attr("id").as_ref() == Some(&from)).cloned() else { continue };
-            let mut n = self.tree.copy(&n);
+            let (k, at) = match &mut places[last as usize] {
+                Some(x) => x,
+                x => {
+                    let k = self.notes_part(last)?;
+                    let mut at = HashMap::new();
+                    for (i, h) in self.others[k].tree.root.children.iter().enumerate() {
+                        if let Child::E(n) = h {
+                            n.attr("id").into_iter().for_each(|id| { at.entry(id).or_insert(i); });
+                        }
+                    }
+                    x.insert((k, at))
+                }
+            };
+            let Some(Child::E(n)) = at.get(&from).and_then(|i| self.others[*k].tree.root.children.get(*i)) else { continue };
+            let mut n = self.tree.copy(n);
             number(&mut n, to);
             n.walk_mut(&mut without_marks);
-            self.numbers_of_its_own(std::slice::from_mut(&mut n));
+            parts.push(*k);
+            made.push(n);
+        }
+        self.numbers_of_its_own(&mut made);
+        for (k, n) in parts.into_iter().zip(made) {
             self.add_to_part(k, n);
         }
         Ok(())

@@ -497,6 +497,26 @@ mod tests {
         write(b, s);
     }
 
+    /// Selecting what was found in a long table looks at the table once, not once for each.
+    #[test]
+    fn all_the_matches_of_a_table() {
+        let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+        let row = format!("<w:tr>{}</w:tr>", "<w:tc><w:p><w:r><w:t>una casa</w:t></w:r></w:p></w:tc>".repeat(2));
+        let table = format!("<w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>{}</w:tbl>", row.repeat(200));
+        q.set("word/document.xml", x.replacen("<w:body>", &table, 1).into_bytes());
+        let mut b = Bench::new();
+        b.open("t.docx", &q.write().unwrap());
+        b.app.prepare_word().unwrap();
+        find(&mut b, "casa");
+        b.action(Action::Herr(Hr::FindAll));
+        let n = crate::word_view::CELL_ENDS.get();
+        b.action(Action::Herr(Hr::SelectAll));
+        b.paint();
+        b.action(Action::Copy);
+        let n = crate::word_view::CELL_ENDS.get() - n;
+        assert!((1..10).contains(&n), "{n}");
+    }
     /// Results in all the sheets, one after another, and replaced in one step.
     #[test]
     fn all_the_sheets() {

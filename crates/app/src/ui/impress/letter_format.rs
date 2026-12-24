@@ -124,16 +124,13 @@ impl App {
                     _ => case,
                 }
             });
-            let ends = e.group(|e| places.iter().map(|p| e.letter_case(i, p.0, p.1, p.2, p.3, case)).collect::<Result<Vec<_>, _>>())?;
+            let ends = e.at_once(|e| places.iter().map(|p| e.letter_case(i, p.0, p.1, p.2, p.3, case)).collect::<Result<Vec<_>, _>>())?;
             if let (Some(x), Some((_, end)), Some(p)) = (&mut v.text, ends.first(), places.first()) {
                 if x.cur != x.anchor {
                     (x.anchor, x.cur) = (p.2, *end);
                 }
             }
-            for id in ids {
-                v.relayout(id, f);
-                v.refit(id, f);
-            }
+            v.relayout_all(&ids, f);
             Ok(())
         });
     }

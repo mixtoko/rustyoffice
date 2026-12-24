@@ -2296,12 +2296,13 @@ impl<'a> Reader<'a> {
             })
             .collect();
         let mut pending: Vec<(u32, u32)> = vec![];
-        let mut n_rows = 0;
+        // Only the rows that the file does not write one by one: those are as many as it has.
+        let mut repeated = 0;
         for (f, header) in rows {
             let rep = f.attr("table:number-rows-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, MAX_REPEATED);
-            for _ in 0..rep {
-                n_rows += 1;
-                if n_rows > MAX_REPEATED * 8 || self.cells > MAX_CELLS {
+            for k in 0..rep {
+                repeated += usize::from(k > 0);
+                if repeated > MAX_REPEATED * 8 || self.cells > MAX_CELLS {
                     self.doc.warn("Una tabla tiene demasiadas filas: se ha cortado.");
                     break;
                 }

@@ -107,6 +107,7 @@ impl Sheets {
                 }
             }
         }
+        self.forget_said();
         self.is_modified = true;
         Ok(())
     }

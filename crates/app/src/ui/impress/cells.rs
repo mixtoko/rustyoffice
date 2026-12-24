@@ -174,7 +174,7 @@ impl App {
         self.with_slides(|v, f| {
             let Some((id, _)) = v.chosen_cells() else { return Ok(()) };
             let (i, bodies) = (v.current, v.table_bodies(id).unwrap_or_default());
-            v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+            v.editor.as_mut().ok_or("no se puede editar")?.at_once(|e| {
                 for b in bodies {
                     let end = e.text_end(i, b);
                     if end != BodyPos::default() {
