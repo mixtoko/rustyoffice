@@ -78,6 +78,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.
 
 ### Faster
+- **RustyWriter: Ctrl+End and Ctrl+Home right after a change** in a document of 1,000 pages go there at once.
+- **Saving a big DOCX, ODT, ODP or ODG** needs less memory on top of what the open document takes: about half in presentations and drawings,
+  and a third or less in documents.
 - **Big files are saved, and copied for recovery, while you go on working.** The window no longer stops until the file is in the disk, which
   took from a tenth of a second to a whole one in documents of 1,000 pages, workbooks of 100,000 rows and presentations of 500 slides.
   What is typed meanwhile is still there, and unsaved, and closing waits for the file.
