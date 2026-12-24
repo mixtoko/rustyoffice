@@ -1138,7 +1138,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
                     f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
-                    f.extras.extend(super::fontwork::told(&w).map(|v| (super::extras::WARPED.into(), v)));
+                    let side = prop(&custom, "style:graphic-properties", "draw:textarea-horizontal-align");
+                    f.extras.extend(super::fontwork::told(&w, side).map(|v| (super::extras::WARPED.into(), v)));
                     f.text.get_or_insert_with(Default::default).warp = Some(w);
                 }
                 if let (Some(a), Some(t)) = (g.and_then(|g| g.attr("draw:text-rotate-angle")).and_then(|a| a.trim().trim_end_matches("deg").trim().parse::<f64>().ok()).filter(|a| a.is_finite() && *a != 0.), &mut f.text) {

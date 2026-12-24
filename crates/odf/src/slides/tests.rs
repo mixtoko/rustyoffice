@@ -440,6 +440,11 @@ fn a_fontwork_of_libreoffice_is_the_same_when_it_comes_back() {
         let (slide, back) = of(g);
         assert!(slide.contains(" warped=\"") && back.contains(g) && !back.contains("ro:own"), "{g}: {slide} {back}");
     }
+    // Where the shape puts its text goes with it, for who draws it.
+    let side = r#"<style:style style:name="s" style:family="graphic"><style:graphic-properties draw:textarea-horizontal-align="right"/></style:style>"#;
+    let shape = r#"<draw:custom-shape draw:style-name="s" svg:width="6cm" svg:height="3cm"><text:p>Arco</text:p><draw:enhanced-geometry draw:text-path="true" draw:text-path-scale="shape" draw:type="fontwork-wave"/></draw:custom-shape>"#;
+    let pptx = to_pptx(&draw_tests::odg("", "", side, shape)).unwrap().bytes;
+    assert!(draw_tests::part(&pptx, "ppt/slides/slide1.xml").contains("warped=\"scale=shape;side=right\""));
     let (slide, back) = of(r#"draw:type="fontwork-arch-up-curve""#);
     assert!(!slide.contains(" warped=") && back.contains(" ro:own=\"true\"") && back.contains("text-path-scale=\"shape\""), "{back}");
     let (slide, back) = of(r#"draw:type="fontwork-arch-up-curve" draw:text-path-mode="path" draw:text-path-scale="shape" ro:own="true""#);

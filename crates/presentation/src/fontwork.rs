@@ -71,6 +71,13 @@ impl Slide<'_, '_> {
     pub(crate) fn fontwork(&mut self, tx: &Node, h: &crate::text::Inheritance, warp: &Warp, [x, y, w, hh]: [f32; 4], shadow: Option<Shadow>, curved: Option<(&Curved, Option<Stroke>)>, says: &str, o: &mut Batch) {
         let told = |v: &str| says.split(';').any(|p| p == v);
         let (lines, align) = self.fontwork_lines(tx, h);
+        let whole = (told("scale=shape") || told("scale=path")).then(|| told("scale=path"));
+        let align = match whole {
+            Some(_) if told("side=center") => 0.5,
+            Some(_) if told("side=right") => 1.,
+            Some(_) => 0.,
+            None => align,
+        };
         let paragraphs: Vec<&Node> = tx.all_items("p").collect();
         let rels = self.rels.clone();
         let mut keys: Vec<(usize, u32, Color)> = vec![];
@@ -102,7 +109,7 @@ impl Slide<'_, '_> {
         let begin = o.cmds.len();
         let along = curved.map(|c| Arc::new(fontwork::along(self.m.fonts, &c.0.paths, &runs, c.0.how)));
         let (x, y) = if along.is_some() { (0., 0.) } else { (x, y) };
-        let Some(bent) = along.or_else(|| fontwork::warp(self.m.fonts, &warp.0, &warp.1, w, hh, &runs, Options { align, same_heights: told("same=true"), whole: (told("scale=shape") || told("scale=path")).then(|| told("scale=path")) })) else { return };
+        let Some(bent) = along.or_else(|| fontwork::warp(self.m.fonts, &warp.0, &warp.1, w, hh, &runs, Options { align, same_heights: told("same=true"), whole })) else { return };
         let moved = |c: &fontwork::Contours| -> Vec<(Vec<(f32, f32)>, bool)> { c.iter().map(|(v, closed)| (v.iter().map(|p| (p.0 + x, p.1 + y)).collect(), *closed)).collect() };
         // Shadows first, all of them under every letter.
         for (k, look) in looks.iter().enumerate() {

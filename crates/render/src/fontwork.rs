@@ -201,8 +201,8 @@ pub struct Options {
     pub align: f32,
     /// Every letter as tall as the line (LibreOffice's "same letter heights").
     pub same_heights: bool,
-    /// Over a single path, as LibreOffice does: each letter turned whole, from its start and half over it.
-    /// With `true`, as big as the path is long; with `false`, only made smaller to fit.
+    /// As LibreOffice does: all the lines of the same scale, and over a single path each letter turned whole and half over it.
+    /// With `true`, as long as the path; with `false`, only made smaller to fit.
     pub whole: Option<bool>,
 }
 impl Default for Options {
@@ -493,52 +493,108 @@ fn stretched(flats: &[Flat], w: f32, h: f32, align: f32) -> Warped {
     }
     o
 }
-/// The lines of a text over a path, one below the other: see `Options::whole`.
-fn ride(t: &Track, lines: &[&Flat], fits: bool, budget: &mut usize, o: &mut Warped) {
-    let size = |l: &Flat| l.letters.iter().map(|l| l.3).fold(0f32, f32::max);
-    // The middle of what is drawn goes on the path: of them all if they are made to fit, and of the first one if not.
-    let (mut y, mut ink) = (0f32, (f32::MIN, f32::MAX));
-    let mut down = vec![];
-    for (i, l) in lines.iter().enumerate() {
-        y -= if i > 0 { size(l) } else { 0. };
-        down.push(y);
-        if !l.letters.is_empty() && (fits || ink.0 < ink.1) {
-            ink = (ink.0.max(l.ink.0 + y), ink.1.min(l.ink.1 + y));
+type Letter = (u16, Arc<Contours>, f32, f32, (f32, f32));
+/// The lines of a text as LibreOffice takes them, one below the other and all of the same scale: see `Options::whole`.
+struct Block<'a> {
+    /// With how far down it is.
+    lines: Vec<(&'a Flat, f32)>,
+    longest: f32,
+    /// From the first letter to the last one.
+    ends: (f32, f32),
+    /// The top and the bottom of all of them, and those of the first one.
+    ink: (f32, f32),
+    first: (f32, f32),
+}
+impl<'a> Block<'a> {
+    fn new(lines: &[&'a Flat]) -> Option<Self> {
+        let mut o = Block { lines: vec![], longest: 0., ends: (f32::MAX, f32::MIN), ink: (f32::MIN, f32::MAX), first: (0., 0.) };
+        let (mut y, mut size) = (0f32, 0f32);
+        for (i, l) in lines.iter().enumerate() {
+            // An empty one is as high as the one before.
+            size = if l.letters.is_empty() { size } else { l.letters.iter().map(|l| l.3).fold(0f32, f32::max) };
+            y -= if i > 0 { size } else { 0. };
+            o.lines.push((l, y));
+            o.longest = o.longest.max(l.width);
+            if l.letters.is_empty() {
+                continue;
+            }
+            if o.ink.0 < o.ink.1 {
+                o.first = (l.ink.0 + y, l.ink.1 + y);
+            }
+            o.ink = (o.ink.0.max(l.ink.0 + y), o.ink.1.min(l.ink.1 + y));
+            o.ends = l.letters.iter().map(sides).fold(o.ends, |a, b| (a.0.min(b.0), a.1.max(b.1)));
         }
+        (o.longest > 0. && o.ink.0 > o.ink.1 && o.ends.1 > o.ends.0).then_some(o)
     }
-    let longest = lines.iter().map(|l| l.width).fold(0f32, f32::max);
-    if !(longest > 0. && t.len() > 0. && ink.0 > ink.1) {
-        return;
+    /// What goes on the middle of the path: that of them all if they are made to fit, and that of the first one if not.
+    fn middle(&self, fits: bool) -> f32 {
+        let (top, bottom) = if fits { self.ink } else { self.first };
+        (top + bottom) / 2.
     }
-    let mut k = t.len() / longest;
-    if !fits {
-        k = k.min(1.);
+    /// The scale on a path of this length, and where a point of a line goes on it.
+    fn scale(&self, len: f32, fits: bool) -> f32 {
+        let k = len / self.longest;
+        if fits { k } else { k.min(1.) }
     }
-    let middle = (ink.0 + ink.1) / 2.;
-    let side = |g: &(u16, Arc<Contours>, f32, f32, (f32, f32))| {
-        let (a, b) = g.1.iter().flat_map(|c| &c.0).fold((f32::MAX, f32::MIN), |b, p| (b.0.min(p.0), b.1.max(p.0)));
-        (g.2 + a * g.3, g.2 + b * g.3)
-    };
-    let ends = lines.iter().flat_map(|l| &l.letters).map(side).fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
-    // What is drawn takes the place of the longest one, with the space around its letters.
-    let apart = if ends.1 > ends.0 { longest / (ends.1 - ends.0) } else { 1. };
-    for (l, y) in lines.iter().zip(down) {
+    fn at(&self, l: &Flat, x: f32, len: f32, k: f32, align: f32) -> f32 {
+        // What is drawn takes the place of the longest one, with the space around its letters.
+        (len - l.width * k) * align + (x - self.ends.0) * self.longest / (self.ends.1 - self.ends.0) * k
+    }
+}
+fn sides(g: &Letter) -> (f32, f32) {
+    let (a, b) = g.1.iter().flat_map(|c| &c.0).fold((f32::MAX, f32::MIN), |b, p| (b.0.min(p.0), b.1.max(p.0)));
+    (g.2 + a * g.3, g.2 + b * g.3)
+}
+/// Its letters turned whole, on a path.
+fn ride(t: &Track, b: &Block, fits: bool, align: f32, budget: &mut usize, o: &mut Warped) {
+    let k = b.scale(t.len(), fits);
+    let middle = b.middle(fits);
+    for (l, y) in &b.lines {
         for g in &l.letters {
             let points = g.1.iter().map(|c| c.0.len()).sum::<usize>();
             if points > *budget {
                 return;
             }
             *budget -= points;
-            let (from, to) = side(g);
-            let at = |x: f32| t.point((x - ends.0) * apart * k);
-            let (a, b) = (at(from), at(to));
-            let long = (b.0 - a.0).hypot(b.1 - a.1);
-            let (cos, sin) = if long > 1e-6 { ((b.0 - a.0) / long, (b.1 - a.1) / long) } else { (1., 0.) };
+            let (from, to) = sides(g);
+            let at = |x: f32| t.point(b.at(l, x, t.len(), k, align));
+            let (a, c) = (at(from), at(to));
+            let long = (c.0 - a.0).hypot(c.1 - a.1);
+            let (cos, sin) = if long > 1e-6 { ((c.0 - a.0) / long, (c.1 - a.1) / long) } else { (1., 0.) };
             let place = |p: &Point| {
                 let (u, v) = ((g.2 + p.0 * g.3 - (from + to) / 2.) * k, (p.1 * g.3 + y - middle) * k);
-                ((a.0 + b.0) / 2. + u * cos + v * sin, (a.1 + b.1) / 2. + u * sin - v * cos)
+                ((a.0 + c.0) / 2. + u * cos + v * sin, (a.1 + c.1) / 2. + u * sin - v * cos)
             };
             o.letters.push((g.0, g.1.iter().map(|(v, closed)| (v.iter().map(place).collect(), *closed)).collect()));
+        }
+    }
+}
+/// Bent between two paths, as high as they are apart, in a box of width `len`.
+fn spread((top, bottom): (&Track, &Track), len: f32, b: &Block, fits: bool, op: Options, budget: &mut usize, o: &mut Warped) {
+    let high = b.ink.0 - b.ink.1;
+    let over = b.middle(fits) + high / 2.;
+    if len <= 0. {
+        return;
+    }
+    let k = b.scale(len, fits);
+    for (l, y) in &b.lines {
+        let lh = l.ink.0 - l.ink.1;
+        for g in &l.letters {
+            let (lo, hi) = g.4;
+            let letter = g.1.iter().map(|(q, _)| {
+                let mut d = vec![];
+                dense(q, g.3, (b.longest.max(high) / 250.).max(0.2), &mut d, budget);
+                let place = |(u, v): Point| {
+                    let v = v * g.3;
+                    let v = if op.same_heights && hi > lo { l.ink.0 - (hi - v) / (hi - lo) * lh } else { v };
+                    let (a, down) = (b.at(l, g.2 + u * g.3, len, k, op.align.clamp(0., 1.)) / len, (over - v - y) / high);
+                    let (p, q) = (top.point(a * top.len()), bottom.point(a * bottom.len()));
+                    (p.0 + (q.0 - p.0) * down, p.1 + (q.1 - p.1) * down)
+                };
+                (simplify(d.into_iter().map(place).collect(), (g.3 * 0.003).clamp(0.04, 0.2)), true)
+            });
+            let letter = letter.collect();
+            o.letters.push((g.0, letter));
         }
     }
 }
@@ -575,8 +631,13 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
         if mine.is_empty() {
             continue;
         }
-        if let (true, Some(fits)) = (follow, op.whole) {
-            ride(&tracks[g], &mine, fits, &mut budget, &mut o);
+        if let Some(fits) = op.whole {
+            let Some(b) = Block::new(&mine) else { continue };
+            if follow {
+                ride(&tracks[g], &b, fits, op.align.clamp(0., 1.), &mut budget, &mut o);
+            } else {
+                spread((&tracks[2 * g], &tracks[2 * g + 1]), w, &b, fits, op, &mut budget, &mut o);
+            }
         } else if follow {
             let t = &tracks[g];
             let len = t.len();

@@ -150,9 +150,10 @@ pub(crate) fn write(w: &TextWarp, mirror: &str) -> String {
     o
 }
 
-/// What the warp of OOXML does not say, `key=value;…`: `presentation::fontwork` looks at `scale` and `same`.
-pub(crate) fn told(w: &TextWarp) -> Option<String> {
-    let v = [("mode", w.mode.as_deref()), ("scale", w.scale.as_deref()), ("same", w.same_heights.then_some("true")), ("type", w.odf_type.as_deref())];
+/// What the warp of OOXML does not say, `key=value;…`: `presentation::fontwork` looks at `scale`, `same` and `side`,
+/// where the shape puts its text. LibreOffice does not look at its paragraphs.
+pub(crate) fn told(w: &TextWarp, side: Option<&str>) -> Option<String> {
+    let v = [("mode", w.mode.as_deref()), ("scale", w.scale.as_deref()), ("same", w.same_heights.then_some("true")), ("type", w.odf_type.as_deref()), ("side", side.filter(|_| w.scale.is_some()))];
     let v: Vec<String> = v.into_iter().filter_map(|(k, v)| Some(format!("{k}={}", v.filter(|v| is_word(v))?))).collect();
     (!v.is_empty()).then(|| v.join(";"))
 }

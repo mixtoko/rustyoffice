@@ -380,6 +380,8 @@ fn a_fontwork_of_libreoffice_fills_its_arch() {
     let wide = |v: &[[f32; 4]]| v[1][2] - v[0][0];
     let (whole, own, other) = (of("scale=path", "textArchUp"), of("mode=path;scale=shape", "textArchUp"), of("", "textArchUp"));
     assert!(wide(&whole) > 150. && wide(&own) < 25. && own[0][0] < 10. && other[0][0] > 80., "{whole:?} {own:?} {other:?}");
+    let (middle, right) = (of("scale=shape;side=center", "textArchUp"), of("scale=shape;side=right", "textArchUp"));
+    assert!((middle[0][0] + middle[1][2] - 200.).abs() < 8. && right[1][2] > 190., "{middle:?} {right:?}");
     // Every letter as high as the others.
     let high = |v: &[[f32; 4]]| (v[1][3] - v[1][1]) / (v[0][3] - v[0][1]);
     assert!(high(&of("same=true", "textPlain")) > 0.98 && high(&of("same=false", "textPlain")) < 0.9);

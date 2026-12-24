@@ -147,7 +147,7 @@ fn outlines_are_simplified_but_keep_their_shape() {
 fn over(name: &str, text: &[&str], size: f32, whole: Option<bool>) -> (Point, Point, f32) {
     let f = &mut Fonts::default();
     let l = runs(f, text, size);
-    let w = warp(f, name, &defaults(name), 200., 200., &l, Options { whole, ..Default::default() }).unwrap();
+    let w = warp(f, name, &defaults(name), 200., 200., &l, Options { whole, align: 0., ..Default::default() }).unwrap();
     let middle = |k: usize| {
         let (x0, y0, x1, y1) = bounds(&Warped { letters: vec![w.letters[k].clone()] });
         ((x0 + x1) / 2., (y0 + y1) / 2.)
@@ -177,6 +177,29 @@ fn letters_ride_whole_over_an_arch() {
     assert!((from_centre(a) - 100.).abs() < 2. && (from_centre(b) - 80.).abs() < 2., "{a:?} {b:?}");
     let (a, b, _) = over("textArchUp", &["HHHHHHHHHHHH", "HHHHHHHHHHHH"], 20., Some(true));
     assert!(((from_centre(a) + from_centre(b)) / 2. - 100.).abs() < 2. && from_centre(a) - from_centre(b) > 30., "{a:?} {b:?}");
-    // Along two paths nothing changes.
-    assert_eq!(over("textWave1", &["HH"], 12., Some(true)), over("textWave1", &["HH"], 12., None));
+}
+/// Between two paths, all the lines have the same scale, and what is seen of them all goes from one to the other.
+#[test]
+fn lines_of_libreoffice_have_the_same_scale() {
+    let f = &mut Fonts::default();
+    let mut of = |text: &[&str], whole, align| {
+        let l = runs(f, text, 20.);
+        let w = warp(f, "textPlain", &defaults("textPlain"), 200., 100., &l, Options { whole, align, ..Default::default() }).unwrap();
+        w.letters.iter().map(|l| bounds(&Warped { letters: vec![l.clone()] })).collect::<Vec<_>>()
+    };
+    let near = |a: f32, b: f32| (a - b).abs() < 1.;
+    let wide = |b: (f32, f32, f32, f32)| b.2 - b.0;
+    // The second line is as long as the first one here, and in OOXML.
+    let v = of(&["HHHH", "H"], None, 0.);
+    assert!(wide(v[4]) > 3. * wide(v[0]));
+    let v = of(&["HHHH", "H"], Some(true), 0.);
+    assert!(near(wide(v[4]), wide(v[0])) && near(v[0].0, 0.) && near(v[3].2, 200.) && near(v[4].0, 0.) && near(v[0].1, 0.) && near(v[4].3, 100.), "{v:?}");
+    let (middle, right) = (of(&["HHHH", "H"], Some(true), 0.5), of(&["HHHH", "H"], Some(true), 1.));
+    assert!(((middle[4].0 + middle[4].2) / 2. - 100.).abs() < 5. && right[4].2 > 190., "{middle:?} {right:?}");
+    // As wide as they are, half a line lower for each one more.
+    let own = of(&["HHHH", "H"], Some(false), 0.);
+    assert!(near(own[0].0, 0.) && own[3].2 > 50. && own[3].2 < 60. && near(own[0].1, own[4].3 - 100.) && own[0].1 > 25., "{own:?}");
+    // An empty one takes its place.
+    let empty = of(&["H", "", "H"], Some(true), 0.);
+    assert!(empty[1].1 - empty[0].3 > 40., "{empty:?}");
 }
