@@ -10,6 +10,8 @@ use presentation::edit::{MasterKind, Background, MASTER};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum OpP {
     BackgroundMenu,
+    /// Any colour, a gradient or a pattern.
+    BackgroundDialog,
     /// Own background colour; `None` takes the layout's or master's.
     Background(Option<u32>),
     BackgroundImage,
@@ -338,7 +340,7 @@ impl App {
                     v.editor.as_mut()?.background_color(i)
                 });
                 let mut v: Vec<bar::Choice> = BACKGROUNDS.iter().map(|(n, c)| op(format!("{}{}", if current == Some(*c) { "✓ " } else { "     " }, crate::lang::tr(n)), "", Action::Impress(Op::Master(OpP::Background(Some(*c)))))).collect();
-                v.extend([rule(), op("Imagen…", "", Action::Impress(Op::Master(OpP::BackgroundImage))), op("Sin fondo propio", "", Action::Impress(Op::Master(OpP::Background(None))))]);
+                v.extend([rule(), op("Más colores y degradados…", "", Action::Impress(Op::Master(OpP::BackgroundDialog))), op("Imagen…", "", Action::Impress(Op::Master(OpP::BackgroundImage))), op("Sin fondo propio", "", Action::Impress(Op::Master(OpP::Background(None))))]);
                 if !self.slides().is_some_and(|v| v.in_master()) {
                     v.extend([rule(), op(if self.is_current_drawing() { "Este fondo en todas las páginas" } else { "Este fondo en todas las diapositivas" }, "", Action::Impress(Op::Master(OpP::BackgroundAll)))]);
                 }
@@ -351,6 +353,7 @@ impl App {
                     v.editor.as_mut().ok_or("no se puede editar")?.set_background(i, f)
                 });
             }
+            OpP::BackgroundDialog => self.open_background_dialog(),
             OpP::BackgroundImage => {
                 if let Err(e) = self.prepare_slides() {
                     self.notify(e);
@@ -364,8 +367,11 @@ impl App {
                 self.with_slides(|v, _| {
                     let i = v.current;
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let c = e.background_color(i).ok_or("esta diapositiva no tiene un color de fondo propio")?;
-                    background_on_all(e, i, Background::Color(c))
+                    let f = match e.background_look(i) {
+                        presentation::FillLook::Nothing | presentation::FillLook::Other => return Err("esta diapositiva no tiene un color de fondo propio".into()),
+                        f => f,
+                    };
+                    background_on_all(e, i, Background::Fill(f))
                 });
             }
             OpP::Colors => {

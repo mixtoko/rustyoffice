@@ -187,7 +187,7 @@ impl App {
     /// From `--script`: `o:Formato > Párrafo…`.
     pub fn menus_order(&mut self, s: &str) -> Option<WindowCommand> {
         match find(self.menus_kind(), s) {
-            Some((_, a, _)) => self.make(a),
+            Some((_, a, _)) => self.open_without_button(a),
             None => {
                 self.no_such_order = Some(table::bar(self.menus_kind()).iter().flat_map(|t| paths(t.0.0, t.1)).collect());
                 None
