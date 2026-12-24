@@ -310,6 +310,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             shape: &|s| o.id(s),
             para: &|s| o.paras.borrow().get(s).copied(),
             sound: &mut |h| internal_part(&super::media::unhref(h), &o.zip.borrow().names).map(|x| p.sound(&x, &super::media::file_name(h))),
+            ours: o.ours,
         });
         l.animations = animaciones;
         if approx {
