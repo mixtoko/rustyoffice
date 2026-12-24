@@ -963,9 +963,9 @@ impl DocxWriter<'_> {
                         Field::Words => " NUMWORDS ",
                         Field::Property(..) | Field::Variable(..) | Field::OdfCondition(_) | Field::Odf(_) => {
                             let mut i = super::user_fields::instruction(field).unwrap_or_default();
-                            if matches!(field, Field::Odf(f) if f.is_private()) {
+                            if let Some(x) = ooxml::word_fields::without_unseen(&i) {
                                 if self.others {
-                                    i = ooxml::word_fields::without_unseen(&i).unwrap_or(i);
+                                    i = x;
                                 } else {
                                     self.anywhere = true;
                                 }

@@ -174,7 +174,7 @@ pub fn for_word(b: Vec<u8>) -> R<(Vec<u8>, bool)> {
     }
     Ok((std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), false))
 }
-/// Takes out what the fields of the sender say and nobody sees. Whether there was something.
+/// Takes out what the fields of OpenDocument have and nobody sees. Whether there was something.
 pub(super) fn leave_out_unseen(root: &mut Elem) -> bool {
     use ooxml::word_fields::{without_unseen, ODF_FIELD};
     let mut any = false;
@@ -217,7 +217,7 @@ fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     }
     let texts: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect();
     for n in texts {
-        let Some(b) = q.part(&n).ok().filter(|b| b.windows(12).any(|w| w == b"text:sender-")) else { continue };
+        let Some(b) = q.part(&n).ok().filter(|b| b.windows(ooxml::word_fields::ODF_FIELD.len()).any(|w| w == ooxml::word_fields::ODF_FIELD.as_bytes())) else { continue };
         let mut t = Tree::read(&b).map_err(err)?;
         if leave_out_unseen(&mut t.root) {
             q.set(&n, t.write());
