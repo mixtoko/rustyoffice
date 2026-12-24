@@ -1090,7 +1090,7 @@ impl DocxWriter<'_> {
                     let id = self.next_bookmark;
                     self.next_bookmark += 1;
                     self.marks.insert(n.clone(), id);
-                    let _ = write!(o, "<w:bookmarkStart w:id=\"{id}\" w:name=\"{}\"/>", xml_escape(n));
+                    let _ = write!(o, "<w:bookmarkStart w:id=\"{id}\" w:name=\"{}\"{}/>", xml_escape(n), if self.d.is_reference_mark(n) { " ro:mark=\"1\"" } else { "" });
                 }
                 Ins::BookmarkEnd(n) => {
                     if let Some(id) = self.marks.remove(n) {

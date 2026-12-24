@@ -1762,10 +1762,15 @@ impl<'a> Reader<'a> {
             }
             "text:bookmark" | "text:reference-mark" => {
                 let n = x.attr("text:name").unwrap_or("").to_string();
+                self.doc.mark_kind(&n, x.n == "text:reference-mark");
                 o.push(Ins::BookmarkStart(n.clone()));
                 o.push(Ins::BookmarkEnd(n));
             }
-            "text:bookmark-start" | "text:reference-mark-start" => o.push(Ins::BookmarkStart(x.attr("text:name").unwrap_or("").to_string())),
+            "text:bookmark-start" | "text:reference-mark-start" => {
+                let n = x.attr("text:name").unwrap_or("").to_string();
+                self.doc.mark_kind(&n, x.n == "text:reference-mark-start");
+                o.push(Ins::BookmarkStart(n));
+            }
             "text:bookmark-end" | "text:reference-mark-end" => o.push(Ins::BookmarkEnd(x.attr("text:name").unwrap_or("").to_string())),
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
@@ -2359,7 +2364,7 @@ impl<'a> Reader<'a> {
             let clip = clip.unwrap_or_default();
             let emu = |v: f32| (v as f64 * 12_700.) as i64;
             let bbox = Rect { w: emu(width), h: emu(height), rot: turned.map_or(0., |t| t.0), fh: flipped[0], fv: flipped[1], ..Default::default() };
-            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1. }), width: emu(w), ..Default::default() }));
+            let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1., auto: false }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));

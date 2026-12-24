@@ -229,7 +229,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
 }
 
 fn color(t: &Theme, n: &Node, ph: Option<u32>) -> Option<Color> {
-    t.color_alpha(n, ph).map(|(c, a)| Color { rgb: c, alpha: a as f32 })
+    t.color_alpha(n, ph).map(|(c, a)| Color { rgb: c, alpha: a as f32, auto: false })
 }
 
 fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
@@ -591,7 +591,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             n.end.font.get_or_insert_with(|| c.theme.minor.clone());
             n.end.size.get_or_insert(18.);
             if n.end.color.is_none() {
-                n.end.color = c.theme.by_name("tx1").map(Color::from_rgb);
+                n.end.color = c.theme.by_name("tx1").map(|rgb| Color { auto: self.p.from_odf && rgb == 0, ..Color::from_rgb(rgb) });
             }
         }
         master_def
@@ -1305,7 +1305,10 @@ impl<'z, 'b> Reader<'z, 'b> {
             }),
             spacing: r.num::<f32>("spc").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(-200., 200.)),
             fill: r.child("highlight").and_then(|h| color(&c.theme, h, None)).map(|c| c.rgb),
-            color: paint.and_then(|f| color(&c.theme, f, None)),
+            color: paint.and_then(|f| {
+                let auto = self.p.from_odf && f.children.iter().any(|x| x.is("sysClr"));
+                Some(Color { auto, ..color(&c.theme, f, None)? })
+            }),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
             lang: r.attr("lang").and_then(Lang::new),
