@@ -1256,9 +1256,11 @@ fn a_marked_column_is_not_merged_with_others() {
         e.doc.track_changes = true;
         let s = at(&e, 1, 0);
         e.table(s, true, removes).unwrap();
-        let across = (at(&e, 0, 0), at(&e, 1, 1));
+        // The deleted one is the second; the inserted one goes after it.
+        let (from, last) = if removes { (0, 3) } else { (1, 5) };
+        let across = (at(&e, from, 0), at(&e, from + 1, 0));
         assert!(e.merge_cells(across).is_err());
-        assert!(e.merge_cells((at(&e, 0, 0), at(&e, if removes { 3 } else { 4 }, 1))).is_err());
+        assert!(e.merge_cells((across.0, at(&e, last, 0))).is_err());
         // Down the column nothing is lost.
         e.merge_cells((at(&e, 0, 0), at(&e, if removes { 2 } else { 3 }, 1))).unwrap();
         e.undo(false);
