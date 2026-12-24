@@ -5,6 +5,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Text pasted in a slide or a drawing keeps its bold, italics, links and lists**, from RustyWriter and from other programs, and text copied from a
+  slide takes them there. Only the plain text went, with the bullets as letters.
+- **Tables and charts are copied between RustyWriter, RustyCalc, RustyImpress and RustyDraw as tables and charts, with their look**, and not as pictures.
+- **RustyImpress and RustyDraw: the background of a slide or a page can be any colour, a gradient, a hatch or a pattern** (Background > More colours
+  and gradients…). There were only a few colours.
+- RustyImpress: what is changed in a title or a text of a master is seen in the slides that use it.
+- ODP: LibreOffice shows the footer of each slide, and the colour and the sign of its bullets.
+- ODP: a date or a footer that has just been added has its letter and its size at once. They were large and black until the file was opened again. A
+  subtitle pasted in a slide with text stays as it was seen.
+- Connectors go on joined to their shapes when they are pasted in a sheet, and a turned shape grows with its group.
+- Pictures in SVG that are inserted keep their gradients: each one was a flat colour.
+- RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
+- RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
+  measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
 - ODS: a shape over hidden rows or columns has its size again when they are shown, after saving and opening the file. It was left as a sliver beside them.
 - **RustyCalc: deleting the column or the row where a picture, a chart or a shape that sizes with the cells begins no longer makes it disappear.** It
   begins now at the next one, as in Excel.
