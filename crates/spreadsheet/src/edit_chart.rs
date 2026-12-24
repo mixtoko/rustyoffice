@@ -68,6 +68,12 @@ impl Cells<'_> {
         let (f, c) = self.at(s, p);
         self.l.number(self.h.cell(f, c)?).filter(|v| v.is_finite())
     }
+    /// Those of the first series.
+    fn dates(&self, a: u32, b: u32) -> (Vec<Option<f64>>, String) {
+        let Some(i) = self.l.sheets.iter().position(|h| std::ptr::eq(&**h, self.h)) else { return Default::default() };
+        let v: Vec<_> = (a..b).map(|p| self.at(0, p)).map(|(f, c)| (i, f, c)).collect();
+        self.l.dates(&v, Default::default(), &[])
+    }
     fn text(&self, s: u32, p: u32) -> String {
         let (f, c) = self.at(s, p);
         self.l.visible(self.h, f, c).chars().filter(|c| !c.is_control()).collect()
@@ -168,7 +174,10 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         .step_by(step)
         .map(|s| {
             let size = Some(s + 1).filter(|s| step == 2 && *s < until);
+            let (dates, date_format) = if cat && !xy && deep == 0 && modern.is_none() && kind != preset::RADAR && !shape_is_round(kind) { v.dates(p0, np) } else { Default::default() };
             Series {
+                dates,
+                date_format,
                 name: if header { v.text(s, 0) } else { String::new() },
                 categories: if cat && !xy { (p0..np).map(|p| v.text(deep, p)).collect() } else { vec![] },
                 levels: (0..deep).rev().map(|s| (p0..np).map(|p| v.text(s, p)).collect()).collect(),
@@ -242,7 +251,7 @@ pub(crate) fn with_series(g: &Chart, new: Chart) -> Chart {
             .map(|s| {
                 let looks = had.next().or_else(|| model.as_ref().map(|m| Series { origin: None, color: None, point_colors: vec![], point_labels: vec![], point_explosion: vec![], marker: m.marker.map(|k| ooxml::chart::Marker { color: None, ..k }), trends: vec![], errors: vec![], ..m.clone() }));
                 match looks {
-                    Some(k) => Series { name: s.name, categories: s.categories, levels: s.levels, xs: s.xs, values: s.values, sizes: s.sizes, refs: s.refs, size_ref: s.size_ref, ..k },
+                    Some(k) => Series { name: s.name, categories: s.categories, dates: s.dates, date_format: s.date_format, levels: s.levels, xs: s.xs, values: s.values, sizes: s.sizes, refs: s.refs, size_ref: s.size_ref, ..k },
                     None => s,
                 }
             })
@@ -317,6 +326,9 @@ impl Editor {
         if matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.modern.is_some() != g.modern.is_some()) {
             return self.swap_chart(l, i, k, &part, g);
         }
+        // Its categories are other ones if they are taken for dates, or no longer are.
+        let again = matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.x.time.how != g.x.time.how).then(|| l.refreshed_chart(g, i));
+        let g = again.as_ref().unwrap_or(g);
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
             // Other frames may show the same part: they stay as they are.

@@ -28,6 +28,7 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
         o += &title(t, g.title_ref.as_deref(), &g.title_font);
     }
     flag(&mut o, "autoTitleDeleted", g.title.is_none() && g.no_title);
+    o += &view(&g).unwrap_or_default();
     o += "<c:plotArea><c:layout/>";
     let mut count = 0;
     for q in &g.groups {
@@ -51,6 +52,11 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     o + "</c:chartSpace>"
 }
 
+/// From where a cake is seen.
+pub(super) fn view(g: &Chart) -> Option<String> {
+    let q = g.groups.iter().find(|q| q.is_cake())?;
+    Some(format!("<c:view3D><c:rotX val=\"{}\"/><c:rotY val=\"{}\"/><c:rAngAx val=\"0\"/></c:view3D>", q.tilt.unwrap_or(30.) as i32, q.angle.rem_euclid(360.) as u32))
+}
 /// Writes out the colours that come from the theme: not every program takes them from there.
 pub fn fill_colors(g: &mut Chart) {
     let base = Chart { colors: g.colors.clone(), ..Default::default() };
@@ -159,6 +165,9 @@ pub(super) fn across(s: &Series, kind: Kind) -> Option<String> {
     }
     if let Some(f) = f.filter(|_| !s.levels.is_empty()) {
         return Some(format!("<c:cat>{}</c:cat>", extras::levels_part(s, f)));
+    }
+    if !s.dates.is_empty() {
+        return Some(format!("<c:cat>{}</c:cat>", numbers(f, s.dates.iter().copied(), s.dates.len(), Some(&s.date_format))));
     }
     let texts = s.categories.iter().any(|c| !c.is_empty());
     (texts || f.is_some()).then(|| format!("<c:cat>{}</c:cat>", strings(f, s.categories.iter().map(|c| &**c), s.categories.len())))
@@ -446,6 +455,8 @@ pub(super) fn tag(q: &Group) -> &'static str {
         Kind::Bars { .. } => "barChart",
         Kind::Lines => "lineChart",
         Kind::Area => "areaChart",
+        Kind::Circular { stub: false } if q.split.is_some() => "ofPieChart",
+        Kind::Circular { stub: false } if q.is_cake() => "pie3DChart",
         Kind::Circular { stub: false } => "pieChart",
         Kind::Circular { stub: true } => "doughnutChart",
         Kind::Dispersion => "scatterChart",
@@ -472,6 +483,7 @@ pub(super) fn head(q: &Group) -> String {
     match q.kind {
         Kind::Bars { horizontal } => format!("<c:barDir val=\"{}\"/>{}{vary}", if horizontal { "bar" } else { "col" }, grouping("clustered")),
         Kind::Lines | Kind::Area => grouping("standard") + &vary,
+        Kind::Circular { stub: false } if q.split.is_some() => format!("<c:ofPieType val=\"{}\"/>{vary}", if q.split.as_ref().is_some_and(|s| s.bar) { "bar" } else { "pie" }),
         Kind::Circular { .. } | Kind::Bubbles => vary,
         Kind::Dispersion => format!("<c:scatterStyle val=\"lineMarker\"/>{vary}"),
         Kind::Radar { filled } => format!("<c:radarStyle val=\"{}\"/>{vary}", if filled { "filled" } else if q.markers { "marker" } else { "standard" }),
@@ -489,7 +501,11 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
         }
         Kind::Lines => write!(o, "{}<c:marker val=\"{}\"/>", between(q), q.markers as u8),
         Kind::Area => write!(o, "{}", between(q)),
+        Kind::Circular { stub: false } if q.is_cake() => Ok(()),
         Kind::Circular { stub } => {
+            if let Some(s) = q.split.as_ref().filter(|_| !stub) {
+                return s.part(q.gap) + &marks(q);
+            }
             let hole = if stub { format!("<c:holeSize val=\"{}\"/>", q.hole.clamp(10, 90)) } else { String::new() };
             write!(o, "<c:firstSliceAng val=\"{}\"/>{hole}", q.angle.rem_euclid(360.) as u32)
         }
@@ -543,6 +559,7 @@ pub(super) struct Frame {
     pub secondary: bool,
     /// Points on the edges instead of between marks.
     pub edge: bool,
+    pub dated: bool,
 }
 pub(super) fn frame(g: &Chart) -> Frame {
     let on_axes = || g.groups.iter().filter(|q| !q.kind.is_round());
@@ -551,6 +568,7 @@ pub(super) fn frame(g: &Chart) -> Frame {
         xy: on_axes().any(|q| q.kind.is_xy()),
         horizontal: on_axes().any(|q| q.kind == Kind::Bars { horizontal: true }),
         secondary: on_axes().any(|q| q.secondary),
+        dated: is_dated(g),
         edge: g.from_the_axis() || on_axes().all(|q| q.kind == Kind::Area && g.on_marks != Some(false) || q.kind.is_xy()),
     }
 }
@@ -560,11 +578,18 @@ pub(super) fn axes(g: &Chart) -> String {
         return String::new();
     }
     let ids = |k: usize| (IDS[k].0.to_string(), IDS[k].1.to_string());
-    let mut o = axis(&g.x, f, false, ids(0), false) + &axis(&g.y, f, true, ids(0), false);
+    let mut o = axis(&of_dates(g), f, false, ids(0), false) + &axis(&g.y, f, true, ids(0), false);
     if f.secondary {
         o += &second_axes(g, f, ids(1));
     }
     o
+}
+/// The axis of the categories, that says it is of dates if they are.
+pub(super) fn of_dates(g: &Chart) -> Axis {
+    Axis { linked: g.x.linked || g.x.format.is_none(), format: g.x.format.clone().or_else(|| g.dates().map(|s| s.date_format.clone())), ..g.x.clone() }
+}
+pub(super) fn is_dated(g: &Chart) -> bool {
+    g.x.time.how == How::Dates || g.dates().is_some()
 }
 /// The second pair: the categories, that nobody sees, and the values, at the other side.
 pub(super) fn second_axes(g: &Chart, f: Frame, ids: (String, String)) -> String {
@@ -617,6 +642,20 @@ pub(super) fn axis_line(l: AxisLine) -> Option<String> {
         AxisLine::Color(c) => Some(format!("<a:ln w=\"9525\">{}</a:ln>", fill(c))),
     }
 }
+/// What an axis of dates counts.
+fn time(a: &Axis) -> String {
+    let mut o = String::new();
+    let mut unit = |k: &str, u: Option<Span>| {
+        let _ = u.map(|u| write!(o, "<c:{k} val=\"{}\"/>", u.name()));
+    };
+    unit("baseTimeUnit", a.time.base);
+    for (k, n, of, u) in [("majorUnit", a.step, "majorTimeUnit", a.time.step), ("minorUnit", a.minor_step, "minorTimeUnit", a.time.minor)] {
+        if let Some(n) = n {
+            let _ = write!(o, "<c:{k} val=\"{n}\"/><c:{of} val=\"{}\"/>", u.unwrap_or(Span::Days).name());
+        }
+    }
+    o
+}
 /// Where it crosses the other one.
 pub(super) fn crossing(a: &Axis) -> String {
     match a.cross {
@@ -634,7 +673,7 @@ pub(super) fn side(f: Frame, values: bool, second: bool) -> &'static str {
     }
 }
 pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), second: bool) -> String {
-    let tag = if values || f.xy { "valAx" } else { "catAx" };
+    let tag = if values || f.xy { "valAx" } else if f.dated && !second { "dateAx" } else { "catAx" };
     let (id, other) = if values { (&ids.1, &ids.0) } else { (&ids.0, &ids.1) };
     let mut o = format!("<c:{tag}><c:axId val=\"{id}\"/>{}<c:delete val=\"{}\"/><c:axPos val=\"{}\"/>", scaling(a), a.hidden as u8, side(f, values, second));
     if a.grid {
@@ -666,6 +705,11 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
             let _ = write!(o, "<c:minorUnit val=\"{s}\"/>");
         }
         o += &a.units.as_ref().map(extras::units_part).unwrap_or_default();
+    } else {
+        flag(&mut o, "auto", a.time.how == How::Automatic);
+        if tag == "dateAx" {
+            o += &time(a);
+        }
     }
     o + &format!("</c:{tag}>")
 }

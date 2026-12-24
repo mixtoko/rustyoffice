@@ -189,6 +189,10 @@ struct R<'a> {
     /// How many series are written, and those of them that the legend leaves out.
     written: usize,
     unlisted: Vec<usize>,
+    /// How the categories are written, if they are dates.
+    dated: Option<String>,
+    /// The slices that go to a second pie or a bar, and the room between them.
+    split: Option<(ooxml::chart::Split, u32)>,
 }
 
 /// The chart part of an ODF chart; `None` if it is not one, or of a kind that is not known.
@@ -202,7 +206,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         }
     }
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![] };
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };
@@ -242,7 +246,17 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let t = r.title(&titles);
     let _ = write!(x, "{t}<c:autoTitleDeleted val=\"{}\"/>", t.is_empty() as u8);
     let three_d = r.on("three-dimensional");
-    if three_d {
+    let sub = ["pie", "bar"].into_iter().find(|k| base == Kind::Pie && !three_d && ch.attr(&format!("sub-{k}")) == Some("true"));
+    r.split = sub.map(|k| {
+        let told = ch.attr("ro:split").and_then(|s| ooxml::chart::Split::heard(s, k == "bar"));
+        let n = ch.num::<usize>("split-position").unwrap_or(2).min(10_000);
+        told.unwrap_or((ooxml::chart::Split { bar: k == "bar", apart: ooxml::chart::Apart::Last(n), ..Default::default() }, 100))
+    });
+    if three_d && base == Kind::Pie {
+        // How high it is seen from is in the matrix that turns it: its fifth number is the sine.
+        let sine = area.attr("transform").and_then(|t| t.split_once('(')?.1.split_whitespace().nth(4)?.parse::<f64>().ok()).filter(|s| (0.05..=1.).contains(s));
+        let _ = write!(x, "<c:view3D><c:rotX val=\"{}\"/><c:rotY val=\"{}\"/><c:rAngAx val=\"0\"/></c:view3D>", sine.map_or(30., |s| s.asin().to_degrees().round()).max(10.), r.first_angle());
+    } else if three_d {
         x += "<c:view3D><c:rotX val=\"15\"/><c:rotY val=\"20\"/><c:rAngAx val=\"1\"/></c:view3D>";
     }
     x += "<c:plotArea><c:layout/>";
@@ -261,6 +275,11 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     done.light_sort_by_key(|k| k.1);
     let axes: Vec<&Node> = area.all_items("axis").take(8).collect();
     let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address"));
+    r.dated = axes.iter().find(|a| a.attr("dimension") == Some("x")).filter(|_| !base.is_xy()).and_then(|a| {
+        let code = r.format(a);
+        let kind = a.attr("axis-type");
+        (kind == Some("date") || kind != Some("text") && ooxml::chart::dates::of_days(&code)).then_some(code)
+    });
     let common = area.all_items("series").find_map(|s| s.child("domain")).and_then(|d| d.attr("cell-range-address"));
     for (kind, secondary) in &done {
         let of: Vec<&Series> = series.iter().filter(|s| (s.kind, s.secondary) == (*kind, *secondary)).collect();
@@ -535,6 +554,23 @@ impl<'a> R<'a> {
             None => format!("<c:{tag}><c:strLit>{o}</c:strLit></c:{tag}>"),
         }
     }
+    /// From the horizontal and counterclockwise on one side, from noon and clockwise on the other.
+    fn first_angle(&self) -> i64 {
+        let a = self.plot.and_then(|p| p.num::<f64>("angle-offset")).filter(|a| a.is_finite()).unwrap_or(90.);
+        (90. - a).rem_euclid(360.).round() as i64 % 360
+    }
+    /// As numbers, if they are dates.
+    fn categories(&mut self, range: &str) -> String {
+        if let Some(code) = &self.dated {
+            let cells = self.table.cells(range);
+            let mut all = cells.iter().filter_map(|p| self.table.at(*p)).filter(|c| c.value.is_some() || !c.text.is_empty() && &*c.text != "NaN").peekable();
+            if all.peek().is_some() && all.all(|c| c.value.is_some() && c.levels.is_none()) {
+                let code = escaped(code);
+                return self.numbers("cat", range).replacen(">General<", &format!(">{code}<"), 1);
+            }
+        }
+        self.strings("cat", range)
+    }
     fn numbers(&mut self, tag: &str, range: &str) -> String {
         let cells = self.table.cells(range);
         let f = self.address(range, &cells);
@@ -572,6 +608,7 @@ impl<'a> R<'a> {
             Kind::Area if three_d => "area3DChart",
             Kind::Area => "areaChart",
             Kind::Pie if three_d => "pie3DChart",
+            Kind::Pie if self.split.is_some() => "ofPieChart",
             Kind::Pie => "pieChart",
             Kind::Ring => "doughnutChart",
             Kind::Scatter => "scatterChart",
@@ -591,6 +628,9 @@ impl<'a> R<'a> {
             "scatterChart" => *x += if self.smooth() { "<c:scatterStyle val=\"smoothMarker\"/>" } else { "<c:scatterStyle val=\"lineMarker\"/>" },
             "radarChart" => *x += if kind == Kind::FilledRadar { "<c:radarStyle val=\"filled\"/>" } else { "<c:radarStyle val=\"marker\"/>" },
             _ => {}
+        }
+        if let Some((s, _)) = self.split.as_ref().filter(|_| tag == "ofPieChart") {
+            let _ = write!(x, "<c:ofPieType val=\"{}\"/>", if s.bar { "bar" } else { "pie" });
         }
         if tag != "stockChart" {
             let _ = write!(x, "<c:varyColors val=\"{}\"/>", kind.is_round() as u8);
@@ -630,10 +670,13 @@ impl<'a> R<'a> {
                     *x += "<c:upDownBars><c:gapWidth val=\"100\"/></c:upDownBars>";
                 }
             }
+            "ofPieChart" => {
+                if let Some((s, gap)) = &self.split {
+                    *x += &s.part(*gap);
+                }
+            }
             "pieChart" | "doughnutChart" => {
-                // From the horizontal and counterclockwise on one side, from noon and clockwise on the other.
-                let a = self.plot.and_then(|p| p.num::<f64>("angle-offset")).filter(|a| a.is_finite()).unwrap_or(90.);
-                let _ = write!(x, "<c:firstSliceAng val=\"{}\"/>", (90. - a).rem_euclid(360.).round() as i64 % 360);
+                let _ = write!(x, "<c:firstSliceAng val=\"{}\"/>", self.first_angle());
                 if kind == Kind::Ring {
                     let hole = self.plot.and_then(|p| p.num::<u32>("hole-size")).filter(|h| (1..=90).contains(h)).unwrap_or(50);
                     let _ = write!(x, "<c:holeSize val=\"{hole}\"/>");
@@ -807,7 +850,7 @@ impl<'a> R<'a> {
             }
         } else {
             if let Some(c) = categories {
-                *x += &self.strings("cat", c);
+                *x += &self.categories(c);
             }
             *x += &self.numbers("val", values);
         }
@@ -982,7 +1025,7 @@ impl<'a> R<'a> {
         };
         let tag = if base.is_xy() {
             "valAx"
-        } else if find("x").is_some_and(|a| a.attr("axis-type") == Some("date")) {
+        } else if find("x").is_some_and(|a| a.attr("axis-type") == Some("date")) && !matches!(base, Kind::Radar | Kind::FilledRadar) {
             "dateAx"
         } else {
             "catAx"
@@ -1018,7 +1061,7 @@ impl<'a> R<'a> {
         let (min, max) = (num("minimum"), num("maximum"));
         let ordered = !matches!((min, max), (Some(a), Some(b)) if a >= b);
         for (k, v) in [("max", max), ("min", min)] {
-            if let Some(v) = v.filter(|v| values && ordered && (!log || *v > 0.)) {
+            if let Some(v) = v.filter(|v| (values || tag == "dateAx") && ordered && (!log || *v > 0.)) {
                 let _ = write!(x, "<c:{k} val=\"{}\"/>", number(v));
             }
         }
@@ -1085,6 +1128,17 @@ impl<'a> R<'a> {
             *x += "<c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/><c:noMultiLvlLbl val=\"0\"/>";
         } else {
             *x += "<c:auto val=\"1\"/><c:lblOffset val=\"100\"/>";
+            if let Some(d) = n.and_then(|n| n.child("date-scale")) {
+                let unit = |k: &str| d.attr(k).and_then(ooxml::chart::Span::named).map(|u| u.name());
+                if let Some(u) = unit("base-time-unit") {
+                    let _ = write!(x, "<c:baseTimeUnit val=\"{u}\"/>");
+                }
+                for (k, unit, n) in [("major", unit("major-interval-unit"), "major-interval-value"), ("minor", unit("minor-interval-unit"), "minor-interval-value")] {
+                    if let Some(v) = finite(d.attr(n)).filter(|v| *v > 0.) {
+                        let _ = write!(x, "<c:{k}Unit val=\"{}\"/><c:{k}TimeUnit val=\"{}\"/>", number(v), unit.unwrap_or("days"));
+                    }
+                }
+            }
         }
         let _ = write!(x, "</c:{tag}>");
     }

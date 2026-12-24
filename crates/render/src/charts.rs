@@ -8,6 +8,7 @@ use std::f32::consts::TAU;
 use std::sync::Arc;
 
 mod axes;
+mod dates;
 pub mod fit;
 mod net;
 mod round;
@@ -454,6 +455,8 @@ pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec
 }
 fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
     let g = &*of.plain();
+    let sorted = g.by_date();
+    let g = sorted.as_ref().unwrap_or(g);
     // Ten points, as in the other programs, or less if the chart is small.
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
     let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
@@ -807,6 +810,66 @@ mod tests {
         let s = Series { values: vec![Some(1.), None, Some(2.), Some(-1.)], ..Default::default() };
         assert!((pie_slices(&s).iter().sum::<f64>() - 1.).abs() < 1e-12);
         assert!(pie_slices(&Series::default()).is_empty());
+    }
+    #[test]
+    fn columns_stand_on_their_day() {
+        let dates = [45_658., 45_659., 45_668.];
+        let s = Series { values: vec![Some(5.); 3], dates: dates.iter().map(|d| Some(*d)).collect(), date_format: "dd/mm".into(), categories: vec!["a".into(), "b".into(), "c".into()], color: Some(0x123456), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { kind: Kind::Bars { horizontal: false }, series: vec![s], ..Default::default() }], ..Default::default() };
+        let at = |g: &Chart| -> Vec<f32> {
+            draw_new(g, 0., 0., 400., 200., &mut Fonts::default()).iter().filter_map(|c| match c {
+                Command::Rect { x, color: 0x123456, .. } => Some(*x),
+                _ => None,
+            }).collect()
+        };
+        let x = at(&g);
+        assert_eq!(x.len(), 3, "{x:?}");
+        assert!(((x[2] - x[1]) / (x[1] - x[0]) - 9.).abs() < 0.2, "{x:?}");
+        g.x.time.how = ooxml::chart::How::Texts;
+        let x = at(&g);
+        assert!(((x[2] - x[1]) / (x[1] - x[0]) - 1.).abs() < 0.05, "{x:?}");
+    }
+    #[test]
+    fn hostile_dates() {
+        use ooxml::chart::Span;
+        for dates in [vec![Some(0.), Some(2_958_465.)], vec![None, None], vec![Some(f64::MAX), Some(-1.)], vec![Some(5.); 3], vec![]] {
+            for kind in [Kind::Bars { horizontal: true }, Kind::Bars { horizontal: false }, Kind::Lines, Kind::Area, Kind::Stock] {
+                for span in [None, Some(Span::Days), Some(Span::Years)] {
+                    let s = Series { values: vec![Some(1.); 3], dates: dates.clone(), ..Default::default() };
+                    let mut g = Chart { groups: vec![Group { kind, series: vec![s], ..Default::default() }], ..Default::default() };
+                    (g.x.time.how, g.x.time.base, g.x.time.step) = (ooxml::chart::How::Dates, span, span);
+                    for step in [None, Some(1e-9), Some(1e300)] {
+                        g.x.step = step;
+                        assert!(draw_new(&g, 0., 0., 300., 200., &mut Fonts::default()).len() < 5_000);
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn slices_beside_the_pie() {
+        use ooxml::chart::{Apart, Split};
+        let s = Series { values: [40., 30., 15., 10., 5.].map(Some).to_vec(), ..Default::default() };
+        let of = |split: Option<Split>, tilt| {
+            let g = Chart { groups: vec![Group { kind: Kind::Circular { stub: false }, series: vec![s.clone()], split, tilt, ..Default::default() }], ..Default::default() };
+            draw_new(&g, 0., 0., 400., 200., &mut Fonts::default())
+        };
+        let slices = |o: &[Command]| o.iter().filter(|c| matches!(c, Command::Polygon { .. })).count();
+        let colored = |o: &[Command], k: u32| o.iter().filter(|c| matches!(c, Command::Rect { color, .. } if *color == k)).count();
+        assert_eq!(slices(&of(None, None)), 5);
+        // Three and the one of the others, and the two of these.
+        let pie = Split { apart: Apart::Last(2), ..Default::default() };
+        assert_eq!(slices(&of(Some(pie.clone()), None)), 6);
+        let bar = of(Some(Split { bar: true, ..pie }), None);
+        let g = Chart::default();
+        assert_eq!((slices(&bar), colored(&bar, g.palette(3)), colored(&bar, g.palette(4))), (4, 1, 1));
+        // All or none of them.
+        for apart in [Apart::Last(0), Apart::Last(9), Apart::Value(f64::MAX), Apart::Points(vec![7])] {
+            of(Some(Split { apart, size: 200, ..Default::default() }), None);
+        }
+        // A cake has a side: that of the slices in front.
+        let n = slices(&of(None, Some(30.)));
+        assert!((6..=10).contains(&n), "{n}");
     }
     #[test]
     fn scales_with_options() {

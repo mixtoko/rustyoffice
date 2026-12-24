@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- Charts: a smooth line with points at uneven distances made loops.
 - **RustyCalc: a picture or a shape turned at the top or the left edge of a sheet keeps its size when the file is saved and opened**, as XLSX and as ODS.
   It came back narrower. Lines in an ODS go on moving and sizing with the cells after saving it twice.
 - RustyCalc: cutting or copying whole columns or rows takes the look of the empty cells after the last one with something, as their borders. It was lost.
@@ -206,6 +207,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hatches of its cells, and they are drawn so.
 - RustyDraw and RustyImpress: an elliptical gradient of LibreOffice is drawn as there, not round.
 ### Added
+- **Charts: axes of dates**: categories that are dates go on their day, month or year, in order, with the days that have no data left empty,
+  and the dialog chooses the unit, the limits and the interval, or takes them as texts.
+- **Charts: pie of pie, bar of pie and pie in 3D**, drawn, chosen in the dialog and saved in both formats. The first two were drawn as a simple pie.
 - **RustyWriter: copied shapes, text boxes and groups are shapes in a slide, a drawing and a sheet**, with their text as it is in the document. They came as a
   picture. One that has a table, a field or a WordArt still does.
 - RustyImpress: "Go on with a click" in the options of the transition, for one slide or for all.

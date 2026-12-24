@@ -9,8 +9,9 @@ use ::spreadsheet::objects::{CHARTS, MODERN};
 use ooxml::chart::modern::{Bins, Modern};
 use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
+use crate::ui::shared::forms;
 use ooxml::chart::{book, preset};
-use ooxml::chart::{Axis, AxisLine, Bit, Blanks, Chart, DataTable, ErrorBars, ErrorSize, Font, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Step, Symbol, Ticks, Trend, TrendKind, Units};
+use ooxml::chart::{Apart, Axis, AxisLine, Bit, Blanks, Chart, DataTable, ErrorBars, ErrorSize, Font, Group, Grouping, How, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Span, Split, Step, Symbol, Ticks, Trend, TrendKind, Units};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
 const TABS: [&str; 6] = ["Tipo", "Datos", "Elementos", "Ejes", "Series", "Letra"];
@@ -28,6 +29,10 @@ const POSITIONS: [(&str, Option<LabelPos>); 10] = [
     ("Derecha", Some(LabelPos::Right)),
     ("Donde mejor quepa", Some(LabelPos::Best)),
 ];
+const CATEGORIES: [(&str, How); 3] = [("Automático", How::Automatic), ("Texto", How::Texts), ("Fechas", How::Dates)];
+const SPANS_OF_TIME: [(&str, Option<Span>); 4] = [("Automático", None), ("Días", Some(Span::Days)), ("Meses", Some(Span::Months)), ("Años", Some(Span::Years))];
+/// From the days of the sheets to those since 1970.
+const EPOCH: i64 = 25_569;
 const SYMBOLS: [(&str, Option<Symbol>); 11] = [
     ("Automático", None),
     ("Sin marcador", Some(Symbol::None)),
@@ -172,6 +177,12 @@ const BODIES: u8 = 128;
 const STEPPED: u8 = 129;
 const A_UNITS: u8 = 130;
 const A_UNITS_SHOWN: u8 = 131;
+const A_KIND: u8 = 145;
+const A_BASE: u8 = 146;
+const A_STEP_UNIT: u8 = 147;
+const PIE_AS: u8 = 148;
+const SPLIT_N: u8 = 149;
+const SPLIT_SIZE: u8 = 150;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -767,6 +778,10 @@ impl ChartDialog {
         let q = self.group();
         match self.tab {
             0 => {
+                if let Some(s) = &q.split {
+                    let n = s.of(q.series.first().unwrap_or(&Series::default())).iter().filter(|x| **x).count();
+                    v.extend([(SPLIT_N, n.to_string()), (SPLIT_SIZE, s.size.to_string())]);
+                }
                 v.extend([(GAP, q.gap.to_string()), (OVERLAP, q.overlap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]);
                 if let Some(b) = self.bins() {
                     v.extend([(BIN_SIZE, shown(b.width.or(b.count.map(|n| n as f64)))), (UNDER, shown(b.under)), (OVER, shown(b.over))]);
@@ -791,7 +806,9 @@ impl ChartDialog {
             }
             3 => {
                 let a = Self::axis(&mut self.g, self.axis).clone();
-                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default()), (A_TURN, shown(a.turn.map(|t| t as f64))), (A_AT, shown(a.cross)), (A_MINOR_STEP, shown(a.minor_step))]);
+                let dated = self.dated();
+                let end = |v: Option<f64>| if dated { v.map(|v| forms::date_text(v as i64 - EPOCH)).unwrap_or_default() } else { shown(v) };
+                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, end(a.min)), (A_MAX, end(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default()), (A_TURN, shown(a.turn.map(|t| t as f64))), (A_AT, shown(a.cross)), (A_MINOR_STEP, shown(a.minor_step))]);
             }
             5 => {
                 let f = self.letters(self.chosen_text());
@@ -883,6 +900,7 @@ impl ChartDialog {
                     }
                     (b.under, b.over) = (under.unwrap_or(b.under), over.unwrap_or(b.over));
                 }
+                let (apart, second) = (within(SPLIT_N, 0., 1000.)?, within(SPLIT_SIZE, 5., 200.)?);
                 let (gap, overlap, hole, angle) = (within(GAP, 0., 500.)?, within(OVERLAP, -100., 100.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
                 for q in &mut g.groups {
                     if let Some(v) = gap.filter(|_| matches!(q.kind, ChartKind::Bars { .. })) {
@@ -893,6 +911,14 @@ impl ChartDialog {
                     }
                     if let Some(v) = hole {
                         q.hole = v.unwrap_or(50.) as u32;
+                    }
+                    if let Some(s) = &mut q.split {
+                        if let Some(v) = apart {
+                            s.apart = v.map_or(Apart::Automatic, |n| Apart::Last(n as usize));
+                        }
+                        if let Some(v) = second {
+                            s.size = v.unwrap_or(75.) as u32;
+                        }
                     }
                     if let Some(v) = angle {
                         q.angle = v.unwrap_or(0.) as f32 % 360.;
@@ -914,7 +940,16 @@ impl ChartDialog {
                 let log = Self::axis(g, self.axis).log.is_some();
                 let measured = self.axis > 0 || self.group().kind.is_xy();
                 let turn = within(A_TURN, -90., 90.)?;
-                let (min, max, step) = (within(A_MIN, f64::MIN, f64::MAX)?, within(A_MAX, f64::MIN, f64::MAX)?, within(A_STEP, 0., f64::MAX)?);
+                let dated = self.dated();
+                let end = |id: u8| -> Result<Option<Option<f64>>, String> {
+                    let Some(t) = self.changed(d, id).filter(|_| dated) else { return within(id, f64::MIN, f64::MAX) };
+                    if t.trim().is_empty() {
+                        return Ok(Some(None));
+                    }
+                    let day = forms::read_date(t).map(|d| (d + EPOCH) as f64).filter(|d| *d >= 1.);
+                    day.map(|d| Some(Some(d))).ok_or_else(|| "Escribe una fecha".to_string())
+                };
+                let (min, max, step) = (end(A_MIN)?, end(A_MAX)?, within(A_STEP, 0., f64::MAX)?);
                 let (cross, minor) = (within(A_AT, f64::MIN, f64::MAX)?, within(A_MINOR_STEP, 0., f64::MAX)?);
                 let a = Self::axis(g, self.axis);
                 if let Some(t) = self.changed(d, A_TITLE) {
@@ -1200,6 +1235,14 @@ impl ChartDialog {
                 Self::set_labels(&mut self.g, of, |l| l.separator = Some(s.into()));
             }
             Act::Choose(A_TEXTS, i) => Self::axis(&mut self.g, axis).ticks = TEXT_PLACES[i as usize % 4].1,
+            Act::Choose(A_KIND, i) => {
+                self.g.x.time.how = CATEGORIES[i as usize % 3].1;
+            }
+            Act::Choose(A_BASE, i) => self.g.x.time.base = SPANS_OF_TIME[i as usize % 4].1,
+            Act::Choose(A_STEP_UNIT, i) => {
+                self.g.x.time.step = SPANS_OF_TIME[i as usize % 3 + 1].1;
+                self.g.x.step = self.g.x.step.or(Some(1.));
+            }
             Act::Choose(A_MARKS, i) => Self::axis(&mut self.g, axis).marks = MARK_NAMES[i as usize % 4].1,
             Act::Choose(A_MINOR_MARKS, i) => Self::axis(&mut self.g, axis).minor_marks = MARK_NAMES[i as usize % 4].1,
             Act::Choose(A_CROSS, i) => {
@@ -1329,6 +1372,13 @@ impl ChartDialog {
                 });
                 if on {
                     self.g.groups.iter_mut().for_each(|q| q.step = Step::No);
+                }
+            }
+            Act::Choose(PIE_AS, i) => {
+                for q in self.g.groups.iter_mut().filter(|q| q.kind == ChartKind::Circular { stub: false }) {
+                    q.tilt = (i == 1).then(|| q.tilt.unwrap_or(30.));
+                    q.split = (i > 1).then(|| Split { bar: i == 3, ..q.split.take().unwrap_or_default() });
+                    q.counterclockwise &= i == 0;
                 }
             }
             Act::Toggle(LEFTWARD) => self.g.groups.iter_mut().for_each(|q| q.counterclockwise = !q.counterclockwise),
@@ -1677,11 +1727,26 @@ impl ChartDialog {
                 }
             }
             ChartKind::Circular { stub } => {
-                v.push(vec![label("Ángulo inicial"), field(ANGLE)]);
+                if !stub {
+                    let options = ["Circular", "Circular en 3D", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
+                    v.push(vec![drop(PIE_AS, options, match &q.split {
+                        Some(s) => 2 + s.bar as usize,
+                        None => q.is_cake() as usize,
+                    })]);
+                }
+                if q.split.is_some() {
+                    v.push(vec![label("Porciones aparte"), field(SPLIT_N)]);
+                    v.push(vec![label("Tamaño del segundo (%)"), field(SPLIT_SIZE)]);
+                    v.push(vec![Control::Muted("Van aparte las últimas de la tabla.".into())]);
+                } else {
+                    v.push(vec![label("Ángulo inicial"), field(ANGLE)]);
+                }
                 if stub {
                     v.push(vec![label("Agujero (%)"), field(HOLE)]);
                 }
-                v.push(vec![check(LEFTWARD, "Hacia la izquierda", q.counterclockwise)]);
+                if q.split.is_none() && !q.is_cake() {
+                    v.push(vec![check(LEFTWARD, "Hacia la izquierda", q.counterclockwise)]);
+                }
                 if repeated_slices(&self.g) {
                     v.push(vec![Control::Muted("Hay conceptos repetidos, cada uno en su porción.".into())]);
                     v.push(vec![Control::Muted("Súmalos antes con una tabla dinámica.".into())]);
@@ -1796,6 +1861,10 @@ impl ChartDialog {
         }
         v
     }
+    /// The axis in view is that of some categories that are dates.
+    fn dated(&self) -> bool {
+        self.axis == 0 && self.g.dates().is_some()
+    }
     fn page_axes(&self) -> Vec<Vec<Control>> {
         let kind = self.group().kind;
         if kind.is_round() || matches!(self.g.modern, Some(Modern::Treemap | Modern::Sunburst)) {
@@ -1863,6 +1932,16 @@ impl ChartDialog {
         if self.axis > 0 || kind.is_xy() {
             v.push(vec![label("Mínimo"), field(A_MIN, 100.), Control::Column(80., vec![vec![Control::Label("Máximo".into())]]), field(A_MAX, 100.)]);
             v.push(vec![label("Intervalo"), field(A_STEP, 100.), check(A_LOG, "Escala logarítmica", a.log.is_some())]);
+        }
+        let drop = |id, width, options, selected| Control::Dropdown { id, width, options, selected };
+        let t = self.g.x.time;
+        if self.axis == 0 && !kind.is_xy() && !matches!(kind, ChartKind::Radar { .. }) && (self.sheet() || self.g.series().any(|s| !s.dates.is_empty())) {
+            v.push(vec![label("Categorías"), drop(A_KIND, 180., names(&CATEGORIES), index(&CATEGORIES, &t.how))]);
+        }
+        if self.dated() {
+            v.push(vec![label("Unidad base"), drop(A_BASE, 180., names(&SPANS_OF_TIME), index(&SPANS_OF_TIME, &t.base))]);
+            v.push(vec![label("Desde"), field(A_MIN, 100.), Control::Column(80., vec![vec![Control::Label("Hasta".into())]]), field(A_MAX, 100.)]);
+            v.push(vec![label("Intervalo"), field(A_STEP, 100.), drop(A_STEP_UNIT, 120., names(&SPANS_OF_TIME[1..]), index(&SPANS_OF_TIME[1..], &Some(t.step.unwrap_or(Span::Days))))]);
         }
         // Those along the side are always straight.
         if (self.axis == 0) != sideways && !matches!(kind, ChartKind::Radar { .. }) {
@@ -2065,9 +2144,14 @@ impl Content for ChartDialog {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         // The range is read again if it was asked for, whatever it said before.
         let again = matches!(a, Act::Button(REFRESH) | Act::Toggle(BY_ROWS));
+        let how = self.g.x.time.how;
         let done = self.commit(app, d).and_then(|_| self.change(a)).and_then(|_| if again { self.read_range(app, d) } else { Ok(()) });
         match done {
             Ok(()) => {
+                if let (Place::Sheet { sheet, .. }, Some(v)) = (self.place, app.sheet_view().filter(|_| how != self.g.x.time.how)) {
+                    // Its cells are read in another way.
+                    self.g = v.workbook.refreshed_chart(&self.g, sheet);
+                }
                 let n = self.g.series().count();
                 self.series = self.series.min(n.saturating_sub(1));
                 self.of_labels = self.of_labels.min(n);
