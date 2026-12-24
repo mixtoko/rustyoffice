@@ -1873,7 +1873,7 @@ impl<'a> Reader<'a> {
             // One that is a field of Word when it shows something else.
             _ if !(self.template && matches!(x.n.as_str(), "text:date" | "text:time") && x.attr("text:date-adjust").or(x.attr("text:time-adjust")).is_none()) && self.odf_field(x, ctx, o) => {}
             "text:page-number" => field(o, x.attr("style:num-format").filter(|f| !f.is_empty()).map_or(Field::Page, |f| Field::PageAs(super::looks::word_number(f))), x, ctx),
-            "text:page-count" => field(o, Field::Pages, x, ctx),
+            "text:page-count" => field(o, x.attr("style:num-format").filter(|f| !matches!(*f, "" | "1")).map_or(Field::Pages, |f| Field::PagesAs(super::looks::word_number(f))), x, ctx),
             "text:date" | "text:time" => {
                 let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
                 field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)

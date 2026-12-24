@@ -172,6 +172,19 @@ fn notes_with_a_mark_of_their_own() {
     assert_eq!((r.matches("\\chftn ").count(), r.matches("*<4").count()), (4, 2), "{r}");
 }
 
+/// The count of pages keeps its own numbers.
+#[test]
+fn the_count_of_pages_in_other_numbers() {
+    let body = r#"<text:p>de <text:page-count style:num-format="I">III</text:page-count> y <text:page-count style:num-format="1">3</text:page-count></text:p>"#;
+    let docx = to_docx(&odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#)).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains(" NUMPAGES \\* ROMAN ") && x.contains("\" NUMPAGES \""), "{x}");
+    let c = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(c.contains("<text:page-count style:num-format=\"I\">III</text:page-count>") && c.contains("<text:page-count>3</text:page-count>"), "{c}");
+    let r = String::from_utf8(to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
+    assert!(r.contains("NUMPAGES \\\\* ROMAN"), "{r}");
+}
+
 /// Numbers with more zeros: Word has no name for them.
 #[test]
 fn lists_with_two_or_more_zeros() {

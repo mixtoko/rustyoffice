@@ -1397,6 +1397,10 @@ impl OdtWriter<'_> {
                         }
                         Field::Info(n) => (super::properties::odf_element(n), ""),
                         Field::Pages => ("text:page-count", ""),
+                        Field::PagesAs(f) => {
+                            seq = super::looks::odf_number_attr(f);
+                            ("text:page-count", seq.as_str())
+                        }
                         Field::Date(Some(p)) | Field::Hour(Some(p)) => {
                             let time = matches!(field, Field::Hour(_));
                             seq = format!(" style:data-style-name=\"{}\"", self.pool().data(p, time));

@@ -8,6 +8,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: opening a big CSV** takes a sixth less work: 100,000 rows of ten columns, a tenth less than ever before.
 
 ### Fixed
+- **RustyWriter: saving a DOCX as ODT keeps the numbers of a list that goes on after another one of its kind began at its own number**, and the
+  levels that a list changes of its definition.
+- RustyWriter: the count of pages in Roman numerals or letters stays so between DOCX, ODT and RTF.
 - RustyWriter: a DOCX with a formula in a table that LibreOffice does not have, as `IF`, can be saved as ODT: its result stays.
 - RustyWriter: a note with a mark of its own (`*`) keeps it between DOCX, ODT and RTF, where it was seen twice or as one more number.
 - RustyWriter: lists numbered `001`, `0001` or `00001` are seen so and can be made.

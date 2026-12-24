@@ -958,8 +958,8 @@ impl DocxWriter<'_> {
                         }
                         Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
-                        Field::PageAs(f) => {
-                            seq = super::properties::page_instruction(f);
+                        Field::PageAs(f) | Field::PagesAs(f) => {
+                            seq = super::properties::page_instruction(if matches!(field, Field::PageAs(_)) { "PAGE" } else { "NUMPAGES" }, f);
                             seq.as_str()
                         }
                         Field::Made(saved, p) => {
