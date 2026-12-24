@@ -378,7 +378,7 @@ type ParaResult = Arc<[(usize, usize, Arc<str>)]>;
 pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
 
 /// Whether a text is the letters of a drop cap, with the rest of their word beside them.
-fn is_drop_cap(t: &layout::PageText, next: &layout::PageText) -> bool {
+pub(super) fn is_drop_cap(t: &layout::PageText, next: &layout::PageText) -> bool {
     let beside = next.x >= t.x + t.w * 0.9 && next.y < t.y + t.h && next.y + next.h > t.y;
     t.following == After::Paragraph && beside && t.h > next.h * 1.3 && t.shape.text.chars().last().is_some_and(char::is_alphabetic)
 }

@@ -191,6 +191,22 @@ fn find_whole_words_and_paste_html() {
     assert!(o.html().is_some_and(|h| h.contains("<b>dos</b>")));
 }
 
+/// A word is found, copied and replaced though its first letter is a drop cap.
+#[test]
+fn a_search_finds_a_word_with_a_drop_cap() {
+    let mut b = doc("Había una vez");
+    b.app.edit_word(|e, s| e.set_drop_cap(s, Some(document::edit::DropCapSettings { lines: 3, letters: 1, distance: 6. })));
+    let Some(View::Word(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+    v.find("había");
+    assert_eq!(v.matches.iter().map(|m| m.1.len()).collect::<Vec<_>>(), [2]);
+    v.next(0);
+    assert_eq!(v.copy(), "Había");
+    let mut f = Fonts::default();
+    assert_eq!(v.replace(&mut f, "había", "Hubo", &Default::default(), false), Ok(1));
+    v.find("Hubo una");
+    assert_eq!(v.matches.len(), 1);
+}
+
 /// The text goes before the header and the footer, whether or not it is being edited yet.
 #[test]
 fn a_search_finds_the_text_before_the_header() {

@@ -152,3 +152,37 @@ fn csv_records_keep_their_text() {
     assert!(seen(&b).contains("Ana1.045,50 €03/02/202608001"), "{}", seen(&b));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The preview has the lines that the merged document will have.
+#[test]
+fn the_preview_has_no_line_for_an_empty_field() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.app.edit_word(|e, s| {
+        let s = e.write(s, "Hola", &[])?;
+        let s = e.split(s)?;
+        let s = e.insert_merge_field(s, "Piso")?;
+        let s = e.split(s)?;
+        let s = e.insert_merge_field(s, "Ciudad")?;
+        let s = e.split(s)?;
+        e.write(s, "Fin", &[])
+    });
+    let data = document::merge::Data::new_ones([["Piso", "Ciudad", "Otro"], ["", "Vigo", ""], ["3º", "Soria", ""], ["", "", "x"], ["", "Jaca", ""]].map(|r| r.map(String::from).to_vec()));
+    let mut f = Fonts::default();
+    let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
+    let mut lines = |rows: &[usize]| {
+        v.set_preview(&mut f, &data, rows).unwrap();
+        let mut o: Vec<(i32, String)> = vec![];
+        for t in &v.pages[0].texts {
+            match o.last_mut().filter(|x| x.0 == t.y as i32) {
+                Some(x) => x.1 += &t.shape.text,
+                None => o.push((t.y as i32, t.shape.text.to_string())),
+            }
+        }
+        o.into_iter().map(|x| x.1).collect::<Vec<_>>().join("|")
+    };
+    let seen = [&[0][..], &[1], &[2], &[1], &[0], &[3]].map(&mut lines);
+    assert_eq!(seen, ["Hola|Vigo|Fin", "Hola|3º|Soria|Fin", "Hola|Fin", "Hola|3º|Soria|Fin", "Hola|Vigo|Fin", "Hola|Jaca|Fin"]);
+    v.exit_preview();
+    assert!(v.pages[0].texts.iter().any(|t| &*t.shape.text == "«Piso»"));
+}

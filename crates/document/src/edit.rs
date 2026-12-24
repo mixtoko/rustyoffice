@@ -2937,56 +2937,71 @@ impl Editor {
         let s = self.step(sel, false, |e| {
             let mut end = sel;
             let locked = if only.is_none() { e.protected_paragraphs() } else { HashSet::new() };
+            let mut places: Vec<(u32, Vec<(usize, usize, String)>)> = vec![];
             for p in only.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
+                if places.last().is_some_and(|x| x.0 == p) {
+                    continue;
+                }
+                places.clear();
+                let mut again = 0;
                 if locked.contains(&p) {
                     continue;
                 }
-                let t = e.logical(p);
-                // Each place with its own replacement: `$1` and `&` differ from one to the next.
-                let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
-                e.keep_within(p, &t, &mut v, pattern.no_text());
-                if let Some(s) = only {
-                    v.retain(|x| x.0 == s.i as usize);
-                }
-                e.keep_format(p, &mut v);
-                if v.is_empty() {
-                    continue;
-                }
-                let mut f = e.fonts(p);
-                let (pp, i, mut x) = e.place(p)?;
-                let only_look = a.is_empty() && !look.is_empty();
-                e.put_look(&mut x, &mut f, &v, &look);
-                if only_look {
-                    n += v.len();
+                let cap = if pattern.no_text() { None } else { e.cap_and_rest(p, only.is_some()).filter(|(c, r)| !locked.contains(c) && !locked.contains(r)) };
+                if let Some(parts) = cap {
+                    (places, again) = e.replacements_past_cap(parts, &pattern, a, only, a.is_empty() && !look.is_empty());
+                } else {
+                    let t = e.logical(p);
+                    // Each place with its own replacement: `$1` and `&` differ from one to the next.
+                    let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
+                    e.keep_within(p, &t, &mut v, pattern.no_text());
                     if let Some(s) = only {
-                        let q = TextPos { i: v[0].1 as u32, ..s };
+                        v.retain(|x| x.0 == s.i as usize);
+                    }
+                    e.keep_format(p, &mut v);
+                    places.push((p, v));
+                }
+                for (p, v) in &places {
+                    let (p, v) = (*p, v);
+                    if v.is_empty() {
+                        continue;
+                    }
+                    let mut f = e.fonts(p);
+                    let (pp, i, mut x) = e.place(p)?;
+                    let only_look = a.is_empty() && !look.is_empty();
+                    e.put_look(&mut x, &mut f, v, &look);
+                    if only_look {
+                        n += v.len();
+                        if only.is_some() {
+                            let q = TextPos { p, i: v[0].1 as u32 };
+                            end = (q, q);
+                        }
+                        e.set_paragraph(pp, i, x);
+                        continue;
+                    }
+                    // Back to front: the earlier positions remain valid.
+                    let mut grown = vec![];
+                    for (d, h, a) in v.iter().rev() {
+                        let removed = if a.is_empty() && e.doc.track_changes {
+                            e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
+                        } else if a.is_empty() {
+                            delete_in(&mut x, &f, *d as u32, *h as u32);
+                            (h - d) as u32
+                        } else {
+                            e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
+                        };
+                        // What is struck out is still there.
+                        grown.push((*h as u32, a.len() as i64 - removed as i64));
+                        n += 1;
+                    }
+                    e.move_within(p, &grown);
+                    if only.is_some() {
+                        let q = TextPos { p, i: v.first().map_or(0, |x| x.0 + x.2.len()) as u32 };
                         end = (q, q);
                     }
                     e.set_paragraph(pp, i, x);
-                    continue;
                 }
-                // Back to front: the earlier positions remain valid.
-                let mut grown = vec![];
-                for (d, h, a) in v.iter().rev() {
-                    let removed = if a.is_empty() && e.doc.track_changes {
-                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
-                    } else if a.is_empty() {
-                        delete_in(&mut x, &f, *d as u32, *h as u32);
-                        (h - d) as u32
-                    } else {
-                        e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                    };
-                    // What is struck out is still there.
-                    grown.push((*h as u32, a.len() as i64 - removed as i64));
-                    n += 1;
-                }
-                e.move_within(p, &grown);
-                if let Some(s) = only {
-                    let len = v.first().map_or(0, |x| x.2.len());
-                    let q = TextPos { i: s.i + len as u32, ..s };
-                    end = (q, q);
-                }
-                e.set_paragraph(pp, i, x);
+                n -= again;
             }
             if only.is_none() {
                 // The cursor stays where it was; in a paragraph that is shorter now, at its end.
