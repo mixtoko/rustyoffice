@@ -339,6 +339,28 @@ mod tests {
         assert!(e.block_changes(0, 99).is_none());
     }
 
+    /// A word replaced is what was deleted and what was written: with both selected, both are decided.
+    #[test]
+    fn decides_on_what_is_selected() {
+        for (accept, left) in [(true, "uno dos "), (false, "uno tres")] {
+            let mut e = open(P);
+            let p = e.start().p;
+            let at = |i| TextPos { p, i };
+            let s = e.decide((at(4), at(12)), accept).unwrap();
+            assert_eq!((texts(&e), e.list_changes().len(), s.0.i), (vec![left.to_string()], 0, 4));
+            e.undo(false).unwrap();
+            assert_eq!(e.list_changes().len(), 2);
+            // Just one of them, or the cursor in it.
+            e.decide((at(4), at(8)), accept).unwrap();
+            assert_eq!(e.list_changes().len(), 1);
+        }
+        // From one paragraph to another, with plain text at both ends.
+        let mut e = open(&format!("{P}{FORMAT}<w:p><w:r><w:t>fin</w:t></w:r></w:p>"));
+        let all = (e.start(), e.final_());
+        assert!(e.in_change(all));
+        e.decide(all, true).unwrap();
+        assert!(e.list_changes().is_empty());
+    }
     #[test]
     fn decides_on_some_in_one_step() {
         let mut e = open(&format!("{P}{FORMAT}{TABLE}{WHOLE}"));
