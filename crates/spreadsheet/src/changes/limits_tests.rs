@@ -199,6 +199,33 @@ fn at_the_end_of_the_sheet() {
     e.decide_all(&mut l, false).unwrap();
     e.bytes(&l).unwrap();
 }
+/// A whole column pasted some rows below, or a row some columns further, goes out of the sheet by its
+/// empty end. That end was recorded, and the workbook could not be saved.
+#[test]
+fn whole_lines_put_further_on() {
+    let all = Range { f0: 0, c0: 0, f1: crate::MAX_ROWS - 1, c1: crate::MAX_COLS - 1 };
+    for (de, to) in [(Range { c1: 0, ..all }, (1, 2)), (Range { f1: 0, ..all }, (2, 1))] {
+        let (mut l, mut e) = book();
+        e.write(&mut l, 0, vec![(0, 0, "1".into()), (4, 5, "=SUM(A1:A9)+A1".into())]).unwrap();
+        let before = seen_with(&l, true);
+        e.record_changes(&mut l, true).unwrap();
+        let clip = Editor::copy(&l, 0, de, String::new(), true);
+        e.paste(&mut l, 0, Range::single(to.0, to.1), &clip, false).unwrap();
+        let t = l.changes.clone().unwrap();
+        assert_eq!(t.flaw(&l), None);
+        let b = e.bytes(&l).unwrap();
+        let (mut l, mut e) = open(&b);
+        assert_eq!(l.changes.as_ref().map(|t| t.list.len()), Some(t.list.len()));
+        e.decide_all(&mut l, false).unwrap();
+        assert_eq!(seen_with(&l, true), before);
+        // With a formula that reads them whole it would not be the same again: nothing is done.
+        e.write(&mut l, 0, vec![(4, 6, "=SUM(A:A)+SUM(1:1)".into())]).unwrap();
+        let before = seen_with(&l, true);
+        let clip = Editor::copy(&l, 0, de, String::new(), true);
+        assert_eq!(e.paste(&mut l, 0, Range::single(to.0, to.1), &clip, false).unwrap_err(), NOT_NOW);
+        assert_eq!(seen_with(&l, true), before);
+    }
+}
 /// The part is found however many others there are, and taken away.
 #[test]
 fn among_many_parts_of_others() {
