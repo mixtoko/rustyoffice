@@ -1,7 +1,8 @@
 //! Elbow and curved connectors read from ODF: LibreOffice routes them by itself, so the box only
 //! says where the ends are. They are turned into the OOXML preset that leaves each shape
 //! perpendicular to its glued side (as the editor does, `presentation::edit::ConnectorKind`).
-use super::model::{Rect, Shape, Kind};
+use super::geometry;
+use super::model::{Cmd, Kind, Rect, Shape};
 
 /// Gives a glued elbow or curved connector its preset and box.
 pub(super) fn orient(f: &mut Shape) {
@@ -73,6 +74,144 @@ pub(super) fn follow(f: &mut Shape, route: &str) {
         f.extras.push((if prst.ends_with('3') { "bend" } else { "bends" }.into(), bends.join(",")));
     }
     f.extras.push(("routed".into(), String::new()));
+}
+/// The way LibreOffice drew a connector (`svg:d`, in hundredths of a millimetre), as a route: its own rules
+/// go round the shapes, and what it says to have moved (`draw:line-skew`) is from where they put it.
+pub(super) fn drawn(f: &mut Shape, d: &str, said: &str) {
+    let Kind::Connector(prst) = &f.kind else { return };
+    let family = prst.trim_end_matches('3').to_string();
+    if family.len() == prst.len() || d.len() > 2000 {
+        return;
+    }
+    let v = geometry::svg_path(d, 1., 1.).cmds;
+    let (a, b) = f.bbox.ends();
+    let point = |x: f64, y: f64| (x * 360., y * 360.);
+    let near = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 18_000. && (p.1 - q.1).abs() < 18_000.;
+    let Some(Cmd::M(x, y)) = v.first() else { return };
+    if !near(point(*x, *y), a) {
+        return;
+    }
+    // Its corners, from one end to the other.
+    let mut t = vec![point(*x, *y)];
+    if family.starts_with("curved") {
+        // Each curve goes from the middle of a leg to that of another, and its handles are half as long again.
+        let c: Vec<[(f64, f64); 3]> = v[1..].iter().map_while(|c| if let Cmd::C([a, b, c, d, e, f]) = c { Some([point(*a, *b), point(*c, *d), point(*e, *f)]) } else { None }).collect();
+        if c.len() + 1 != v.len() || c.is_empty() || c.len() > 2 {
+            return;
+        }
+        let (p, q) = (t[0], c[c.len() - 1][2]);
+        let part = |p: (f64, f64), c: (f64, f64)| (p.0 + (c.0 - p.0) / 1.5, p.1 + (c.1 - p.1) / 1.5);
+        let (one, last) = (part(p, c[0][0]), part(q, c[c.len() - 1][1]));
+        let flat = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() >= (p.1 - q.1).abs();
+        let (h0, h1, mid) = (flat(p, one), flat(q, last), c[0][2]);
+        match (c.len(), h0 == h1) {
+            (1, true) => t.extend([one, if h0 { (one.0, q.1) } else { (q.0, one.1) }]),
+            (1, false) => t.push(if h0 { (q.0, p.1) } else { (p.0, q.1) }),
+            (_, true) if h0 => t.extend([one, (one.0, mid.1), (last.0, mid.1), last]),
+            (_, true) => t.extend([one, (mid.0, one.1), (mid.0, last.1), last]),
+            _ if h0 => t.extend([one, (one.0, last.1), last]),
+            _ => t.extend([one, (last.0, one.1), last]),
+        }
+        t.push(q);
+    } else {
+        for c in &v[1..] {
+            let Cmd::L(x, y) = c else { return };
+            t.push(point(*x, *y));
+        }
+    }
+    if t.len() < 3 || !near(t[t.len() - 1], b) {
+        return;
+    }
+    // Along each axis by turns.
+    let flat = (t[1].0 - t[0].0).abs() >= (t[1].1 - t[0].1).abs();
+    let off = |(i, w): (usize, &[(f64, f64)])| if flat == (i % 2 == 0) { (w[1].1 - w[0].1).abs() } else { (w[1].0 - w[0].0).abs() };
+    let legs = t.len() - 1;
+    if legs > 5 || t.windows(2).enumerate().any(|w| off(w) > 1000.) {
+        return;
+    }
+    skewed(&mut t, flat, said);
+    let rot = if flat { 0. } else { 90. };
+    let mut r = placed(a, b, rot);
+    // Along the first leg, and across it, as the box sees them.
+    let u = |p: (f64, f64)| if flat { (p.0 - a.0, p.1 - a.1) } else { (p.1 - a.1, a.0 - p.0) };
+    let (w, h) = u(b);
+    let least = |v: f64| if v.abs() < 1270. { 1270. } else { v };
+    let share = |v: f64, all: f64| ((v / least(all) * 100_000.).clamp(-2e9, 2e9).round() as i64).to_string();
+    let bends = match legs {
+        3 => vec![share(u(t[1]).0, w)],
+        4 => vec![share(u(t[1]).0, w), share(u(t[2]).1, h)],
+        5 => vec![share(u(t[1]).0, w), share(u(t[2]).1, h), share(u(t[3]).0, w)],
+        _ => vec![],
+    };
+    if legs > 2 {
+        r.w = r.w.max(1270);
+    }
+    if legs > 3 {
+        r.h = r.h.max(1270);
+    }
+    f.bbox = r;
+    f.kind = Kind::Connector(format!("{family}{legs}"));
+    if legs > 3 || bends.first().is_some_and(|b| !matches!(b.parse(), Ok(49_990..=50_010))) {
+        f.extras.push((if legs == 3 { "bend" } else { "bends" }.into(), bends.join(",")));
+    }
+    f.extras.push(("routed".into(), String::new()));
+}
+/// The legs moved by hand, where LibreOffice shows them: what it writes in `svg:d` has only some of them moved.
+/// It has none if the first one is still where it goes by itself: half a centimetre out of its shape, or
+/// halfway between both ends.
+fn skewed(t: &mut [(f64, f64)], flat: bool, said: &str) {
+    let by: Vec<f64> = said.split_whitespace().take(3).map(|v| super::read_odp::length(v).unwrap_or(0) as f64).collect();
+    let last = t.len() - 1;
+    if last < 3 || by.iter().all(|v| *v == 0.) {
+        return;
+    }
+    let along = |p: (f64, f64)| if flat { p.0 } else { p.1 };
+    let (a, b, first) = (along(t[0]), along(t[last]), along(t[1]));
+    let out = |edge: f64| (160_000. ..260_000.).contains(&(first - edge).abs());
+    let round = last > 3 || (first - a) * (first - b) > 0.;
+    let by_itself = if round { out(a) || (last == 3 && out(b)) } else { (first - (a + b) / 2.).abs() < 1000. };
+    if !by_itself {
+        return;
+    }
+    // The legs that can be moved are those between the first and the last one, each across itself.
+    for (k, v) in by.into_iter().take(last - 2).enumerate() {
+        for p in &mut t[k + 1..=k + 2] {
+            if flat == (k % 2 == 0) {
+                p.0 += v;
+            } else {
+                p.1 += v;
+            }
+        }
+    }
+}
+/// How a connector goes, to know if it is still as it was read.
+fn way_it_goes(f: &Shape) -> String {
+    let Kind::Connector(prst) = &f.kind else { return String::new() };
+    let v = super::extras::get(&f.extras, "bend").or(super::extras::get(&f.extras, "bends")).unwrap_or("50000");
+    format!("{prst} {} {} {} {} {} {v}", f.bbox.rot, f.bbox.fh as u8, f.bbox.fv as u8, f.bbox.w, f.bbox.h)
+}
+/// Keeps what LibreOffice said to have moved from a connector that has its route already, and its path:
+/// without one, it draws the curves as PowerPoint does.
+pub(super) fn keep_skew(f: &mut Shape, said: &str, d: &str) {
+    let has = |k| super::extras::get(&f.extras, k).is_some();
+    if has("routed") || has(super::extras::STUBS) {
+        let clean = |v: &str, most: usize| if v.len() > most { String::new() } else { v.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ' ' | ',')).collect() };
+        f.extras.push((super::extras::SKEWS.into(), format!("{}|{}|{}", clean(said, 80), clean(d, 500), way_it_goes(f))));
+    }
+}
+/// The `draw:line-skew` of a connector, and its `svg:d` if it is still where it was.
+pub(super) fn written_skew(f: &Shape) -> String {
+    let kept = super::extras::get(&f.extras, super::extras::SKEWS).and_then(|v| v.split_once('|')).and_then(|(said, v)| Some((said, v.split_once('|')?)));
+    let (said, d) = match kept.filter(|k| k.1.1 == way_it_goes(f)) {
+        // From where it begins, which is where it is now.
+        Some((said, (d, _))) => {
+            let (x, y) = f.bbox.ends().0;
+            let rest = d.strip_prefix('M').and_then(|v| v.find(|c: char| c.is_ascii_alphabetic()).map(|i| &v[i..])).unwrap_or("");
+            (said.to_string(), if rest.is_empty() { String::new() } else { format!("M{:.0} {:.0}{rest}", x / 360., y / 360.) })
+        }
+        None => (skew(f).map_or(String::new(), |k| super::write_odp::cm(k)), String::new()),
+    };
+    [("draw:line-skew", said), ("svg:d", d)].iter().filter(|v| !v.1.is_empty()).map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect()
 }
 /// Whether a connector already goes as it should; asked only once.
 pub(super) fn routed(f: &mut Shape) -> bool {

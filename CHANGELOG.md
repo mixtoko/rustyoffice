@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
+- **Some 25 preset shapes of PowerPoint and Word had another outline**: the explosions were a star, the cloud a flower, the tape a wave, the
+  bar of the "no" symbol did not go from corner to corner, the "or" and the summing junction of flow charts had no cross, the striped arrow no
+  stripes, and arrows with callouts, suns and divisions came apart with other values.
+- **ODG and ODP: connectors go round the shapes where LibreOffice has them**, with the legs that were moved by hand in their place. Saved, they
+  keep the curve, the distances to their shapes and the kind (one of lines became a straight one).
 - **RustyWriter: a floating picture or shape stays where it is dropped.** With columns, or with text around it, it could jump up or to another
   column, because the paragraph it hung from had moved.
 - RustyImpress: the text beside an equation of PowerPoint is found. It is not replaced, because the box is seen as a picture.

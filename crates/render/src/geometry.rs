@@ -205,7 +205,8 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
     let a = |n: &str, d: f32| aj(n).unwrap_or(d) / 100_000.;
     // The first adjust value has two names.
     let a1 = |d: f32| aj("adj").or(aj("adj1")).unwrap_or(d) / 100_000.;
-    let angle = |n: &str, d: f32| aj(n).unwrap_or(d) / 60_000. * PI / 180.;
+    // Less than a turn, also once it is in radians.
+    let angle = |n: &str, d: f32| aj(n).unwrap_or(d).clamp(0., 21_599_990.) / 60_000. * PI / 180.;
     let mut p = Pen::new(exact);
     let (cx, cy) = (w / 2., h / 2.);
     match name {
@@ -250,7 +251,7 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         }
         "snipRoundRect" => p.rounded(0., 0., w, h, [s * a1(16667.).clamp(0., 0.5), -s * a("adj2", 16667.).clamp(0., 0.5), 0., 0.]),
         "flowChartPunchedCard" => p.poly(&[(0., h / 5.), (w / 5., 0.), (w, 0.), (w, h), (0., h)]),
-        "ellipse" | "flowChartConnector" | "flowChartOr" | "flowChartSummingJunction" => p.ellipse(cx, cy, cx, cy),
+        "ellipse" | "flowChartConnector" => p.ellipse(cx, cy, cx, cy),
         "triangle" | "flowChartExtract" => p.poly(&[(w * a1(50000.).clamp(0., 1.), 0.), (w, h), (0., h)]),
         "flowChartMerge" => p.poly(&[(0., 0.), (w, 0.), (cx, h)]),
         "rtTriangle" => p.poly(&[(0., 0.), (w, h), (0., h)]),
@@ -345,13 +346,6 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.line(w, h);
             p.close();
         }
-        "mathDivide" => {
-            let (bar, gap, r) = (h * a1(23520.).clamp(0., 0.73) / 2., h * a("adj2", 5880.).clamp(0., 0.4), h * a("adj3", 11760.).clamp(0.01, 0.4));
-            let (dx, y) = (w * 0.73490 / 2., bar + gap + r);
-            p.poly(&[(cx - dx, cy - bar), (cx + dx, cy - bar), (cx + dx, cy + bar), (cx - dx, cy + bar)]);
-            p.ellipse(cx, cy - y, r, r);
-            p.ellipse(cx, cy + y, r, r);
-        }
         "doubleWave" => {
             let d = h * a1(6250.).clamp(0., 0.125);
             let k = d * 10. / 3.;
@@ -363,16 +357,6 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.cubic((w * 5. / 6., y + k), (w * 2. / 3., y - k), (cx, y));
             p.cubic((w / 3., y + k), (w / 6., y - k), (0., y));
             p.close();
-        }
-        "leftUpArrow" => {
-            let (c, d, t) = (s * a1(25000.).clamp(0., 1.) / 2., s * a("adj2", 25000.).clamp(0., 0.5), s * a("adj3", 25000.).clamp(0., 1.));
-            let (x, y) = (w - d, h - d);
-            p.poly(&[(0., y), (t, h - 2. * d), (t, y - c), (x - c, y - c), (x - c, t), (w - 2. * d, t), (x, 0.), (w, t), (x + c, t), (x + c, y + c), (t, y + c), (t, h)]);
-        }
-        "leftRightUpArrow" => {
-            let (c, d, t) = (s * a1(25000.).clamp(0., 1.) / 2., s * a("adj2", 25000.).clamp(0., 0.5), s * a("adj3", 25000.).clamp(0., 0.5));
-            let y = h - d;
-            p.poly(&[(0., y), (t, h - 2. * d), (t, y - c), (cx - c, y - c), (cx - c, t), (cx - d, t), (cx, 0.), (cx + d, t), (cx + c, t), (cx + c, y - c), (w - t, y - c), (w - t, h - 2. * d), (w, y), (w - t, h), (w - t, y + c), (t, y + c), (t, h)]);
         }
         "flowChartDelay" => {
             p.move_to(0., 0.);
@@ -390,8 +374,6 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         }
         "pentagon" => regular(&mut p, w, h, 5, None),
         "heptagon" => regular(&mut p, w, h, 7, None),
-        "decagon" => regular(&mut p, w, h, 10, None),
-        "dodecagon" => regular(&mut p, w, h, 12, None),
         "hexagon" => {
             let d = (s * a1(25000.)).clamp(0., cx);
             p.poly(&[(d, 0.), (w - d, 0.), (w, cy), (w - d, h), (d, h), (0., cy)])
@@ -408,13 +390,11 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         "star4" => regular(&mut p, w, h, 4, Some(a1(12500.).clamp(0., 0.5) * 2.)),
         "star5" => regular(&mut p, w, h, 5, Some(a1(19098.).clamp(0., 0.5) * 2.)),
         "star6" => regular(&mut p, w, h, 6, Some(a1(28868.).clamp(0., 0.5) * 2.)),
-        "star7" => regular(&mut p, w, h, 7, Some(a1(34601.).clamp(0., 0.5) * 2.)),
-        "star8" | "star10" | "star12" | "star16" | "star24" | "star32" => {
+        "star8" | "star12" | "star16" | "star24" | "star32" => {
             let n = name[4..].parse().unwrap_or(8);
-            regular(&mut p, w, h, n, Some(a1(if n == 10 { 42533. } else { 37500. }).clamp(0., 0.5) * 2.))
+            regular(&mut p, w, h, n, Some(a1(37500.).clamp(0., 0.5) * 2.))
         }
-        "irregularSeal1" | "irregularSeal2" => regular(&mut p, w, h, 12, Some(0.6)),
-        "rightArrow" | "leftArrow" | "notchedRightArrow" | "stripedRightArrow" | "upArrow" | "downArrow" => {
+        "rightArrow" | "leftArrow" | "notchedRightArrow" | "upArrow" | "downArrow" => {
             let vert = matches!(name, "upArrow" | "downArrow");
             let (l, g) = if vert { (h, w) } else { (w, h) };
             let (c, d) = (g * a1(50000.).clamp(0., 1.) / 2., (s * a("adj2", 50000.)).clamp(0., l));
@@ -441,26 +421,6 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             let m = g / 2.;
             let v = [(0., m), (d, 0.), (d, m - c), (l - d, m - c), (l - d, 0.), (l, m), (l - d, g), (l - d, m + c), (d, m + c), (d, g)];
             p.poly(&v.map(|(x, y)| if vert { (y, x) } else { (x, y) }));
-        }
-        "rightArrowCallout" | "leftArrowCallout" | "upArrowCallout" | "downArrowCallout" => {
-            let vert = name.starts_with("up") || name.starts_with("down");
-            let (l, g) = if vert { (h, w) } else { (w, h) };
-            let (c, d, t, k) = (s * a1(25000.) / 2., s * a("adj2", 25000.), s * a("adj3", 25000.), l * a("adj4", 64977.));
-            let m = g / 2.;
-            let v = [(0., 0.), (k, 0.), (k, m - c), (l - t, m - c), (l - t, m - d), (l, m), (l - t, m + d), (l - t, m + c), (k, m + c), (k, g), (0., g)];
-            p.poly(&v.map(|(x, y)| match &name[..2] {
-                "le" => (w - x, y),
-                "do" => (y, x),
-                "up" => (y, h - x),
-                _ => (x, y),
-            }))
-        }
-        "quadArrow" => {
-            let (c, d, t) = (s * a1(22500.) / 2., s * a("adj2", 22500.), s * a("adj3", 22500.));
-            p.poly(&[
-                (0., cy), (t, cy - d), (t, cy - c), (cx - c, cy - c), (cx - c, t), (cx - d, t), (cx, 0.), (cx + d, t), (cx + c, t), (cx + c, cy - c), (w - t, cy - c), (w - t, cy - d),
-                (w, cy), (w - t, cy + d), (w - t, cy + c), (cx + c, cy + c), (cx + c, h - t), (cx + d, h - t), (cx, h), (cx - d, h - t), (cx - c, h - t), (cx - c, cy + c), (t, cy + c), (t, cy + d),
-            ])
         }
         "bentArrow" => {
             let (g, c, l, r) = (s * a1(25000.), s * a("adj2", 25000.), s * a("adj3", 25000.), s * a("adj4", 43750.));
@@ -493,73 +453,20 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             let (g, m) = (h * a1(23520.) / 2., w * 0.13255);
             p.poly(&[(m, cy - g), (w - m, cy - g), (w - m, cy + g), (m, cy + g)])
         }
-        "mathMultiply" => {
-            let g = s * a1(23520.) / 2.;
-            let l = w.hypot(h);
-            let (ux, uy) = (w / l, h / l);
-            let (nx, ny) = (uy * g, ux * g);
-            let m = 0.2;
-            let k = g / (2. * ux * uy).max(0.05);
-            p.poly(&[
-                (w * m - nx, h * m + ny), (w * m + nx, h * m - ny), (cx, cy - k * 2. * uy * 1.), (w * (1. - m) - nx, h * m - ny), (w * (1. - m) + nx, h * m + ny), (cx + k * 2. * ux, cy),
-                (w * (1. - m) + nx, h * (1. - m) - ny), (w * (1. - m) - nx, h * (1. - m) + ny), (cx, cy + k * 2. * uy), (w * m + nx, h * (1. - m) + ny), (w * m - nx, h * (1. - m) - ny), (cx - k * 2. * ux, cy),
-            ])
-        }
         "mathEqual" => {
             let (g, d, m) = (h * a1(23520.), h * a("adj2", 11760.) / 2., w * 0.13255);
             p.poly(&[(m, cy - d - g), (w - m, cy - d - g), (w - m, cy - d), (m, cy - d)]);
             p.poly(&[(m, cy + d), (w - m, cy + d), (w - m, cy + d + g), (m, cy + d + g)]);
         }
-        "wedgeRectCallout" | "wedgeRoundRectCallout" | "wedgeEllipseCallout" => {
+        "wedgeEllipseCallout" => {
             let (px, py) = (cx + w * a("adj1", -20833.), cy + h * a("adj2", 62500.));
-            if name == "wedgeEllipseCallout" {
-                let t = ((py - cy) * cx).atan2((px - cx) * cy);
-                let d = 11f32.to_radians();
-                let e = |t: f32| (cx + cx * t.cos(), cy + cy * t.sin());
-                p.move_to(px, py);
-                let n = 60;
-                for i in 0..=n {
-                    let q = e(t + d + (TAU - 2. * d) * i as f32 / n as f32);
-                    p.line(q.0, q.1);
-                }
-                p.close();
-            } else {
-                let r = if name == "wedgeRoundRectCallout" { s * a("adj3", 16667.).clamp(0., 0.5) } else { 0. };
-                p.rounded(0., 0., w, h, [r; 4]);
-                // The pointer comes out of the side it points to.
-                let (dx, dy) = ((px - cx) / w.max(1e-3), (py - cy) / h.max(1e-3));
-                let c = &mut p.v[0].0;
-                let (side, en) = if dy.abs() >= dx.abs() { (if dy > 0. { 2 } else { 0 }, if dx < 0. { (w * 7. / 24., w / 2.4 * 0.4) } else { (w * 17. / 24., w / 6.) }) } else { (if dx > 0. { 1 } else { 3 }, if dy < 0. { (h * 7. / 24., h / 6.) } else { (h * 17. / 24., h / 6.) }) };
-                let (m, g) = (en.0, en.1 / 1.5);
-                let t = match side {
-                    0 => [(m - g, 0.), (px, py), (m + g, 0.)],
-                    1 => [(w, m - g), (px, py), (w, m + g)],
-                    2 => [(m + g, h), (px, py), (m - g, h)],
-                    _ => [(0., m + g), (px, py), (0., m - g)],
-                };
-                if (px < 0. || px > w || py < 0. || py > h) && w > 0. && h > 0. {
-                    // It is inserted into the straight stretch of that side.
-                    let touches = |q: Point| match side { 0 => q.1 == 0., 1 => q.0 == w, 2 => q.1 == h, _ => q.0 == 0. };
-                    let n = c.len();
-                    if let Some(i) = (0..n).find(|i| {
-                        let (q, z) = (c[*i], c[(*i + 1) % n]);
-                        touches(q) && touches(z) && (q.0 - z.0).hypot(q.1 - z.1) > 2. * g && !p.curves.iter().any(|k| (k.1 - 1..k.1 + 2).contains(i))
-                    }) {
-                        c.splice(i + 1..i + 1, t);
-                        p.curves.iter_mut().filter(|k| k.1 > i).for_each(|k| k.1 += 3);
-                    }
-                }
-            }
-        }
-        "cloud" => {
-            let n = 11;
-            let c: Vec<Point> = (0..=n).map(|i| { let t = PI * 0.85 + TAU * i as f32 / n as f32; (cx + w * 0.4 * t.cos(), cy + h * 0.38 * t.sin()) }).collect();
-            p.move_to(c[0].0, c[0].1);
-            for k in c.windows(2) {
-                let (dx, dy) = (k[1].0 - k[0].0, k[1].1 - k[0].1);
-                // Each bump bulges outwards.
-                let (nx, ny) = (dy * 0.75, -dx * 0.75);
-                p.cubic((k[0].0 + nx, k[0].1 + ny), (k[1].0 + nx, k[1].1 + ny), k[1]);
+            let t = ((py - cy) * cx).atan2((px - cx) * cy);
+            let d = 11f32.to_radians();
+            p.move_to(px, py);
+            let n = 60;
+            for i in 0..=n {
+                let t = t + d + (TAU - 2. * d) * i as f32 / n as f32;
+                p.line(cx + cx * t.cos(), cy + cy * t.sin());
             }
             p.close();
         }
@@ -602,20 +509,6 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.ellipse(cx, cy, cx, cy);
             p.ellipse(cx, cy, cx - g, cy - g);
         }
-        "noSmoking" => {
-            let g = s * a1(18750.).clamp(0., 0.5);
-            p.ellipse(cx, cy, cx, cy);
-            let (rx, ry) = (cx - g, cy - g);
-            let d = (g / 2. / rx.max(1e-3)).clamp(0., 1.).asin();
-            for k in [0., PI] {
-                let i = PI / 4. + k + d;
-                let rotation = PI - 2. * d;
-                let t = (i.sin() * rx).atan2(i.cos() * ry);
-                p.move_to(cx + rx * t.cos(), cy + ry * t.sin());
-                p.arc(rx, ry, i, rotation);
-                p.close();
-            }
-        }
         "frame" => {
             let g = s * a1(12500.).clamp(0., 0.5);
             p.poly(&[(0., 0.), (w, 0.), (w, h), (0., h)]);
@@ -649,26 +542,11 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.cubic((-w * 0.5, h / 4.), (w * 0.292, -h / 3.), (cx, h / 4.));
             p.close();
         }
-        "sun" => {
-            p.ellipse(cx, cy, w * 0.25, h * 0.25);
-            for i in 0..8 {
-                let a = TAU * i as f32 / 8.;
-                let e = |a: f32, r: f32| (cx + a.cos() * r * w, cy + a.sin() * r * h);
-                p.poly(&[e(a, 0.5), e(a + 0.22, 0.34), e(a - 0.22, 0.34)]);
-            }
-        }
-        "moon" => {
-            let k = a1(50000.);
-            p.move_to(w, 0.);
-            p.arc(w, cy, -PI / 2., -PI);
-            p.arc(w * (1. - k), cy, PI / 2., PI);
-            p.close();
-        }
         "lightningBolt" => {
             let v = [(8472., 0.), (12860., 6080.), (11050., 6797.), (16577., 12007.), (14767., 12877.), (21600., 21600.), (10012., 14915.), (12222., 13987.), (5022., 9705.), (7602., 8382.), (0., 3890.)];
             p.poly(&v.map(|(x, y)| (x / 21600. * w, y / 21600. * h)))
         }
-        "wave" | "flowChartPunchedTape" => {
+        "wave" => {
             let d = h * a1(12500.).clamp(0., 0.2);
             p.move_to(0., d);
             p.cubic((w / 3., -d * 2.3), (w * 2. / 3., d * 4.3), (w, d));
@@ -756,15 +634,17 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         }
         "smileyFace" => {
             p.ellipse(cx, cy, cx, cy);
-            let mut q = Pen::new(exact);
-            q.ellipse(w * 0.35, h * 0.35, w * 0.05, h * 0.05);
-            q.ellipse(w * 0.65, h * 0.35, w * 0.05, h * 0.05);
-            let mut eyes = Pen::new(exact);
-            eyes.ellipse(w * 0.35, h * 0.35, w * 0.05, h * 0.05);
-            eyes.ellipse(w * 0.65, h * 0.35, w * 0.05, h * 0.05);
-            let k = h * a1(4653.);
-            q.move_to(w * 0.24, h * 0.72 - k);
-            q.cubic((w * 0.35, h * 0.72 + k * 1.7), (w * 0.65, h * 0.72 + k * 1.7), (w * 0.76, h * 0.72 - k));
+            let at = |x: f32, y: f32| (x / 21600. * w, y / 21600. * h);
+            let (e, r) = ([at(6215., 7570.), at(13135., 7570.)], at(1125., 1125.));
+            let (mut q, mut eyes) = (Pen::new(exact), Pen::new(exact));
+            for (x, y) in e {
+                q.ellipse(x, y, r.0, r.1);
+                eyes.ellipse(x, y, r.0, r.1);
+            }
+            let k = h * a1(4653.).clamp(-0.04653, 0.04653);
+            let ((x, y), end) = (at(4969., 16515.), at(16640., 0.).0);
+            q.move_to(x, y - k);
+            q.quad((cx, y + 3. * k), (end, y - k));
             return Some([p.end(true, true)].into_iter().chain(eyes.face(LESS_DARK)).chain([q.end(false, true)]).collect());
         }
         "leftBracket" | "rightBracket" | "leftBrace" | "rightBrace" | "bracketPair" | "bracePair" => {
