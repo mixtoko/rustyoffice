@@ -5662,6 +5662,30 @@ La galería tiene como mucho {} carpetas	La galleria ha al massimo {} cartelle
 Quitar de la galería	Rimuovi dalla galleria
 Elegir una carpeta para la galería	Scegli una cartella per la galleria
 Ordenador	Computer
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	il microfono non si apre: forse il sistema non lo permette, e questo si cambia nelle sue impostazioni di privacy
+la versión snap de RustyOffice no puede usar el micrófono	la versione snap di RustyOffice non può usare il microfono
+otro programa está usando el micrófono	un altro programma sta usando il microfono
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Registrazione salvata in {} diapositive, ma non in queste: {} ({})
+Queda sitio para {} de voz	Resta spazio per {} di voce
+no cabe más en la presentación	nella presentazione non ci sta altro
+no se ha podido guardar la grabación	non è stato possibile salvare la registrazione
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows non ha Media Foundation: si installa con il pacchetto di funzionalità multimediali
+no se puede cargar AVFoundation	impossibile caricare AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	a GStreamer manca il codificatore audio AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	a GStreamer manca il codificatore video H.264: x264enc (plugin «ugly») o openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	a GStreamer manca ciò che scrive i file MP4: mp4mux (plugin «good»)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	a GStreamer manca ciò che scrive i file WebM: webmmux (plugin «good»)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	a GStreamer mancano i codificatori WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	il codificatore del sistema non è riuscito: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	il video durerebbe più di quattro ore: scegli meno diapositive
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	il video occupa più di 8 GB: scegli meno diapositive o una dimensione minore
+falta GStreamer, que es lo que escribe los vídeos	manca GStreamer, che è ciò che scrive i video
+Exportar como vídeo…	Esporta come video…
+Exportar como vídeo	Esporta come video
+Exportado el vídeo {}	Video {} esportato
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} esportato, senza la voce di {} diapositive: non è stato possibile leggerla
+Vídeo MP4	Video MP4
+Vídeo WebM	Video WebM
 Guía fonética…	Guida fonetica…
 Guía fonética	Guida fonetica
 Guía de «{}»	Guida di «{}»
@@ -5696,3 +5720,22 @@ Navegación	Navigazione
 Opciones de estilo	Opzioni stile
 Borde derecho	Bordo destro
 Borde izquierdo	Bordo sinistro
+no hay diapositivas	non ci sono diapositive
+«{}» no es un número de diapositiva	«{}» non è un numero di diapositiva
+las diapositivas empiezan en 1	le diapositive iniziano da 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	scrivi diapositive tra 1 e {}, come 1-3, 5
+no hay diapositivas impares entre las elegidas	non ci sono diapositive dispari tra quelle scelte
+no hay diapositivas pares entre las elegidas	non ci sono diapositive pari tra quelle scelte
+Cambiando…	Modifica in corso…
+Cancelado: la hoja se queda como estaba	Annullato: il foglio resta com'era
+Cancelando…	Annullamento…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Le celle sono molte e si stanno ancora modificando. Se annulli, il foglio resta com'è.
+Un momento…	Un momento…
+Espera a que termine lo que se está haciendo con esta hoja	Attendi che finisca ciò che si sta facendo con questo foglio
+Con separadores	Con separatori
+De ancho fijo	A larghezza fissa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Fai clic tra due lettere per tagliare, trascina un taglio per spostarlo e fai doppio clic su di esso per toglierlo.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Con la tastiera: frecce, spazio per mettere o togliere e Maiusc con le frecce per spostare.
+Cortar tras las letras:	Taglia dopo le lettere:
+Pon algún corte entre las letras	Metti un taglio tra le lettere
+Cortes sobre las primeras líneas	Tagli sulle prime righe

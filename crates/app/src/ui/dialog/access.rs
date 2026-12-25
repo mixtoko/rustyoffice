@@ -50,7 +50,7 @@ impl Dialog {
                     Kind::Options => Ctl::Combo,
                     Kind::List => Ctl::List,
                     Kind::Color => Ctl::Color,
-                    Kind::Button => Ctl::Button,
+                    Kind::Button | Kind::Cuts => Ctl::Button,
                     Kind::Tabs => Ctl::Tabs,
                 };
                 Info { id, kind, value, options }

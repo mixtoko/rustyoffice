@@ -5662,6 +5662,30 @@ La galería tiene como mucho {} carpetas	Die Galerie hat höchstens {} Ordner
 Quitar de la galería	Aus der Galerie entfernen
 Elegir una carpeta para la galería	Ordner für die Galerie wählen
 Ordenador	Computer
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
+la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
+otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
+Queda sitio para {} de voz	Noch Platz für {} Ton
+no cabe más en la presentación	mehr passt nicht in die Präsentation
+no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows hat kein Media Foundation: Es wird mit dem Media Feature Pack installiert
+no se puede cargar AVFoundation	AVFoundation kann nicht geladen werden
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer fehlt der AAC-Tonkodierer: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer fehlt der H.264-Videokodierer: x264enc („ugly“-Plugins) oder openh264enc („bad“)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer fehlt, was MP4-Dateien schreibt: mp4mux („good“-Plugins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer fehlt, was WebM-Dateien schreibt: webmmux („good“-Plugins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer fehlen die WebM-Kodierer: vp8enc und opusenc
+el codificador del sistema ha fallado: {}	der Kodierer des Systems ist fehlgeschlagen: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	das Video würde länger als vier Stunden dauern: Wählen Sie weniger Folien
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	das Video belegt mehr als 8 GB: Wählen Sie weniger Folien oder eine kleinere Größe
+falta GStreamer, que es lo que escribe los vídeos	GStreamer fehlt, das die Videos schreibt
+Exportar como vídeo…	Als Video exportieren…
+Exportar como vídeo	Als Video exportieren
+Exportado el vídeo {}	Video {} exportiert
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exportiert, ohne den Ton von {} Folien: Er konnte nicht gelesen werden
+Vídeo MP4	MP4-Video
+Vídeo WebM	WebM-Video
 Guía fonética…	Phonetische Leitzeichen…
 Guía fonética	Phonetische Leitzeichen
 Guía de «{}»	Leitzeichen für „{}“
@@ -5696,3 +5720,22 @@ Navegación	Navigation
 Opciones de estilo	Formatoptionen
 Borde derecho	Rahmenlinie rechts
 Borde izquierdo	Rahmenlinie links
+no hay diapositivas	es gibt keine Folien
+«{}» no es un número de diapositiva	„{}“ ist keine Foliennummer
+las diapositivas empiezan en 1	Folien beginnen bei 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	geben Sie Folien zwischen 1 und {} ein, z. B. 1-3, 5
+no hay diapositivas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Folien
+no hay diapositivas pares entre las elegidas	unter den gewählten gibt es keine geraden Folien
+Cambiando…	Wird geändert…
+Cancelado: la hoja se queda como estaba	Abgebrochen: Das Blatt bleibt, wie es war
+Cancelando…	Wird abgebrochen…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Es sind viele Zellen, und sie werden noch geändert. Wenn Sie abbrechen, bleibt das Blatt, wie es ist.
+Un momento…	Einen Moment…
+Espera a que termine lo que se está haciendo con esta hoja	Warten Sie, bis die laufende Änderung an diesem Blatt fertig ist
+Con separadores	Mit Trennzeichen
+De ancho fijo	Feste Breite
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Klicken Sie zwischen zwei Buchstaben, um zu trennen, ziehen Sie einen Schnitt, um ihn zu verschieben, und doppelklicken Sie darauf, um ihn zu entfernen.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Mit der Tastatur: Pfeile, Leertaste zum Setzen oder Entfernen und Umschalt mit den Pfeilen zum Verschieben.
+Cortar tras las letras:	Trennen nach Buchstaben:
+Pon algún corte entre las letras	Setzen Sie einen Schnitt zwischen die Buchstaben
+Cortes sobre las primeras líneas	Schnitte über den ersten Zeilen

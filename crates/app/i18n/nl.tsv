@@ -5598,6 +5598,30 @@ La galería tiene como mucho {} carpetas	De galerij heeft hoogstens {} mappen
 Quitar de la galería	Uit de galerij verwijderen
 Elegir una carpeta para la galería	Een map voor de galerij kiezen
 Ordenador	Computer
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	de microfoon gaat niet open: misschien staat het systeem het niet toe, en dat wijzig je in de privacyinstellingen
+la versión snap de RustyOffice no puede usar el micrófono	de snapversie van RustyOffice kan de microfoon niet gebruiken
+otro programa está usando el micrófono	een ander programma gebruikt de microfoon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Opname bewaard op {} dia's, maar niet op deze: {} ({})
+Queda sitio para {} de voz	Nog ruimte voor {} spraak
+no cabe más en la presentación	er past niet meer in de presentatie
+no se ha podido guardar la grabación	de opname kon niet worden bewaard
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows heeft geen Media Foundation: het wordt geïnstalleerd met het Media Feature Pack
+no se puede cargar AVFoundation	AVFoundation kan niet worden geladen
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer mist de AAC-geluidscodeerder: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer mist de H.264-videocodeerder: x264enc (‘ugly’-plug-ins) of openh264enc (‘bad’)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer mist wat MP4-bestanden schrijft: mp4mux (‘good’-plug-ins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer mist wat WebM-bestanden schrijft: webmmux (‘good’-plug-ins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer mist de WebM-codeerders: vp8enc en opusenc
+el codificador del sistema ha fallado: {}	de codeerder van het systeem is mislukt: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	de video zou langer dan vier uur duren: kies minder dia's
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	de video neemt meer dan 8 GB in: kies minder dia's of een kleiner formaat
+falta GStreamer, que es lo que escribe los vídeos	GStreamer ontbreekt, dat de video's schrijft
+Exportar como vídeo…	Exporteren als video…
+Exportar como vídeo	Exporteren als video
+Exportado el vídeo {}	Video {} geëxporteerd
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} geëxporteerd, zonder de stem van {} dia's: die kon niet worden gelezen
+Vídeo MP4	MP4-video
+Vídeo WebM	WebM-video
 Guía fonética…	Fonetische aanduiding…
 Guía fonética	Fonetische aanduiding
 Guía de «{}»	Aanduiding voor ‘{}’
@@ -5632,3 +5656,22 @@ Navegación	Navigatie
 Opciones de estilo	Stijlopties
 Borde derecho	Rechterrand
 Borde izquierdo	Linkerrand
+no hay diapositivas	er zijn geen dia’s
+«{}» no es un número de diapositiva	‘{}’ is geen dianummer
+las diapositivas empiezan en 1	dia’s beginnen bij 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	typ dia’s tussen 1 en {}, zoals 1-3, 5
+no hay diapositivas impares entre las elegidas	er zijn geen oneven dia’s bij de gekozen dia’s
+no hay diapositivas pares entre las elegidas	er zijn geen even dia’s bij de gekozen dia’s
+Cambiando…	Wijzigen…
+Cancelado: la hoja se queda como estaba	Geannuleerd: het blad blijft zoals het was
+Cancelando…	Annuleren…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Het zijn veel cellen en ze worden nog gewijzigd. Als u annuleert, blijft het blad zoals het is.
+Un momento…	Een ogenblik…
+Espera a que termine lo que se está haciendo con esta hoja	Wacht tot klaar is wat er met dit blad gebeurt
+Con separadores	Met scheidingstekens
+De ancho fijo	Vaste breedte
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Klik tussen twee letters om te knippen, sleep een snede om die te verplaatsen en dubbelklik erop om die weg te halen.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Met het toetsenbord: pijlen, spatie om te plaatsen of weg te halen en Shift met de pijlen om te verplaatsen.
+Cortar tras las letras:	Knippen na letters:
+Pon algún corte entre las letras	Plaats een snede tussen de letters
+Cortes sobre las primeras líneas	Sneden over de eerste regels

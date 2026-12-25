@@ -14,6 +14,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Ctrl+Shift+E to track changes, Ctrl+Shift+G to count words, Ctrl+Alt+V to paste without format, Shift+F2, Shift+F3 and Ctrl+9 in sheets, Ctrl+G to group in slides. F4
   does the last command again where it has nothing else to do.
 - RustyCalc: a table made with the whole sheet or whole columns selected takes only what has something. It said that it did not fit.
+- **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
+  filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
+- **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
+  takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
+- RustyCalc: a conditional format compared with a date shows the date when it is opened again, not its number.
+- RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
+- RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.
+- RustyCalc: screen readers call the box of the cell styles by its name; it was that of the paragraphs.
+- RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
+- RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
+- RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
+- RustyWriter: after inserting the caption of a picture, the cursor is at its end and what is typed goes there. The picture stayed chosen, and the first letter replaced it.
 - The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
 - RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
@@ -81,6 +93,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
+  the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
+  if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
 - **RustyImpress: a slide show is recorded with your voice** (Slide Show > Record): how long each slide lasts, when each click comes and what the microphone hears, with
   pause, one slide again, and a way to take away what was recorded. The microphone is open only while it records, and it is seen that it does. Without one, the times
   are recorded alone. It is saved in PPTX as PowerPoint does, and in ODP, and plays with the show; Slide Show Settings says whether the voice is heard.

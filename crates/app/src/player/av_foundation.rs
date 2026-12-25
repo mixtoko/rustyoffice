@@ -10,13 +10,13 @@ use std::ptr::null_mut;
 /// `CMTime`.
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Time {
-    value: i64,
-    scale: i32,
-    flags: u32,
-    epoch: i64,
+pub(crate) struct Time {
+    pub value: i64,
+    pub scale: i32,
+    pub flags: u32,
+    pub epoch: i64,
 }
-const ZERO: Time = Time { value: 0, scale: 1, flags: 1, epoch: 0 };
+pub(crate) const ZERO: Time = Time { value: 0, scale: 1, flags: 1, epoch: 0 };
 impl Time {
     fn new(ms: u64) -> Time {
         Time { value: ms.min(i64::MAX as u64) as i64, scale: 1000, flags: 1, epoch: 0 }
@@ -34,27 +34,29 @@ struct Size {
 }
 
 macro_rules! library {
-    ($($name:ident: fn($($t:ty),*) -> $r:ty;)*) => {
+    (struct $all:ident; $($name:ident: fn($($t:ty),*) -> $r:ty;)*) => {
         /// The functions used of Core Video and Core Foundation, with the signatures of their headers.
         #[allow(non_snake_case)]
-        struct Calls { $($name: unsafe extern "C" fn($($t),*) -> $r,)* }
-        impl Calls {
+        struct $all { $($name: unsafe extern "C" fn($($t),*) -> $r,)* }
+        impl $all {
             /// # Safety
             /// The libraries that have them are loaded.
             #[allow(non_snake_case)]
-            unsafe fn load() -> Option<Calls> {
+            unsafe fn load() -> Option<$all> {
                 $(
                     let $name = libc::dlsym(libc::RTLD_DEFAULT, concat!(stringify!($name), "\0").as_ptr().cast());
                     if $name.is_null() {
                         return None;
                     }
                 )*
-                Some(Calls { $($name: std::mem::transmute::<*mut c_void, unsafe extern "C" fn($($t),*) -> $r>($name),)* })
+                Some($all { $($name: std::mem::transmute::<*mut c_void, unsafe extern "C" fn($($t),*) -> $r>($name),)* })
             }
         }
     };
 }
+pub(crate) use library;
 library! {
+    struct Calls;
     CVPixelBufferLockBaseAddress: fn(Id, u64) -> c_int;
     CVPixelBufferUnlockBaseAddress: fn(Id, u64) -> c_int;
     CVPixelBufferGetBaseAddress: fn(Id) -> *const u8;
@@ -67,17 +69,17 @@ library! {
 /// `AVAssetReferenceRestrictionForbidAll`.
 const FORBID_ALL: usize = 0xFFFF;
 const READ_ONLY: u64 = 1;
-const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
+pub(crate) const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 
 /// A constant of a loaded library that is an object, as the keys of dictionaries are.
-unsafe fn constant(name: &CStr) -> Option<Id> {
+pub(crate) unsafe fn constant(name: &CStr) -> Option<Id> {
     let p = libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) as *const Id;
     (!p.is_null()).then(|| *p).filter(|o| !o.is_null())
 }
 /// What is made in between goes away at the end.
-struct Pool(Id);
+pub(crate) struct Pool(Id);
 impl Pool {
-    fn new() -> Pool {
+    pub fn new() -> Pool {
         // SAFETY: the class is always there; it is drained by the thread that made it.
         unsafe { Pool(message!(message!(class(c"NSAutoreleasePool"), c"alloc"; Id), c"init"; Id)) }
     }
@@ -89,8 +91,9 @@ impl Drop for Pool {
     }
 }
 
-/// Standard output for the frames alone: what a library prints goes nowhere. And the limits of the process.
-pub fn prepare() -> Option<impl Write> {
+/// Standard output for the frames alone: what a library prints goes nowhere. And the limits of the process,
+/// whose files are small unless it `writes` one.
+pub fn prepare(writes: bool) -> Option<impl Write> {
     use std::os::fd::AsFd;
     let out = std::io::stdout().as_fd().try_clone_to_owned().ok()?;
     // SAFETY: plain calls with valid descriptors and structures; no other thread uses them yet.
@@ -100,7 +103,9 @@ pub fn prepare() -> Option<impl Write> {
             return None;
         }
         libc::setrlimit(libc::RLIMIT_CORE, &libc::rlimit { rlim_cur: 0, rlim_max: 0 });
-        libc::setrlimit(libc::RLIMIT_FSIZE, &libc::rlimit { rlim_cur: 256 << 20, rlim_max: 256 << 20 });
+        if !writes {
+            libc::setrlimit(libc::RLIMIT_FSIZE, &libc::rlimit { rlim_cur: 256 << 20, rlim_max: 256 << 20 });
+        }
     }
     Some(std::fs::File::from(out))
 }
