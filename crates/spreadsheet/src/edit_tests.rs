@@ -1130,6 +1130,34 @@ fn emptying_from_the_end_is_quick() {
     }
     assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
 }
+/// Many cells deleted by pieces are those deleted at once, and one step to undo.
+#[test]
+fn many_cells_deleted_by_pieces() {
+    let cells = |l: &Workbook| l.sheets[0].in_range(Range { f0: 0, c0: 0, f1: 99, c1: 9 }).map(|(f, c)| (f, c.col, c.style, c.formula, cell_value(l, &l.sheets[0], f, c.col as u32))).collect::<Vec<_>>();
+    let make = || {
+        let (mut l, mut e) = empty();
+        let mut v: Vec<_> = (0..500).map(|i| (i / 5, i % 5, i.to_string())).collect();
+        v.push((3, 7, "=SUMA(A1:A100)".into()));
+        e.write(&mut l, 0, v).unwrap();
+        (l, e)
+    };
+    let r = Range { f0: 10, c0: 1, f1: 95, c1: 20 };
+    let ((mut a, mut x), (mut b, mut y)) = (make(), make());
+    let before = cells(&a);
+    x.delete_by(&mut a, 0, r, usize::MAX).unwrap();
+    y.delete_by(&mut b, 0, r, 40).unwrap();
+    assert!(cells(&a) == cells(&b) && cells(&a) != before);
+    assert_eq!(x.bytes(&a).unwrap(), y.bytes(&b).unwrap());
+    for (e, l) in [(&mut x, &mut a), (&mut y, &mut b)] {
+        let after = cells(l);
+        assert_eq!(e.undo(l, false).unwrap().1, r);
+        assert_eq!(cells(l), before);
+        e.undo(l, true).unwrap();
+        assert_eq!(cells(l), after);
+        e.delete(l, 0, Range { f0: 0, c0: 0, f1: 9, c1: 0 }).unwrap();
+        assert_eq!(cell_value(l, &l.sheets[0], 3, 7), Value::Num((10..100).map(|f| f as f64 * 5.).sum()));
+    }
+}
 /// Cells put one by one, or a few at a time, are those of making the list again.
 #[test]
 fn few_cells_put_apart() {
