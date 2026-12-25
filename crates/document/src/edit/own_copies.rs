@@ -194,6 +194,19 @@ pub(super) fn leave_out_unseen(root: &mut Elem) -> bool {
     });
     any
 }
+/// The note that an ODT can have in a tracked change, that is not seen here nor in Word.
+const CHANGE_NOTE: &str = "ro:note";
+/// Takes them out. Whether there was one.
+fn leave_out_notes(root: &mut Elem) -> bool {
+    let mut any = false;
+    root.walk_mut(&mut |x| {
+        if x.plain_attr(CHANGE_NOTE).is_some() {
+            x.remove_attr(CHANGE_NOTE);
+            any = true;
+        }
+    });
+    any
+}
 fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     let part = q.primary().map_err(err)?;
     let mut main = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
@@ -217,9 +230,11 @@ fn settled(mut q: Package) -> R<(Vec<u8>, bool)> {
     }
     let texts: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect();
     for n in texts {
-        let Some(b) = q.part(&n).ok().filter(|b| b.windows(ooxml::word_fields::ODF_FIELD.len()).any(|w| w == ooxml::word_fields::ODF_FIELD.as_bytes())) else { continue };
+        let has = |b: &[u8], what: &str| b.windows(what.len()).any(|w| w == what.as_bytes());
+        let Some((b, notes)) = q.part(&n).ok().map(|b| (has(&b, CHANGE_NOTE), b)).filter(|(notes, b)| *notes || has(b, ooxml::word_fields::ODF_FIELD)).map(|(notes, b)| (b, notes)) else { continue };
         let mut t = Tree::read(&b).map_err(err)?;
-        if leave_out_unseen(&mut t.root) {
+        let fields = leave_out_unseen(&mut t.root);
+        if notes && leave_out_notes(&mut t.root) || fields {
             q.set(&n, t.write());
         }
     }
@@ -242,13 +257,20 @@ fn number(x: &mut Elem, n: i64) {
 impl Editor {
     /// Makes copied text a part of the document, to be put next to paragraph `at`.
     pub(super) fn make_own(&mut self, v: &mut [Elem], at: u32) -> R<()> {
-        let (mut notes, mut numbered) = (false, false);
+        let (mut notes, mut numbered, mut noted) = (false, false, false);
         for y in v.iter_mut() {
             y.walk_mut(&mut |z| {
                 z.remove("sectPr");
                 notes |= is_note(z);
+                noted |= z.plain_attr(CHANGE_NOTE).is_some();
                 numbered |= matches!(z.local(), "docPr" | "sdtPr" | "signatureline");
             });
+        }
+        // Nothing would take it out of this one later.
+        if noted && !self.is_held() {
+            for y in v.iter_mut() {
+                leave_out_notes(y);
+            }
         }
         if self.in_body(at) {
             self.copy_comments(v)?;

@@ -514,7 +514,7 @@ impl DocxWriter<'_> {
         if self.d.endnotes_apart {
             o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
         }
-        if self.anywhere {
+        if self.anywhere || self.said.get() > 0 {
             let _ = write!(o, "<w:compatSetting w:name=\"{}\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>", ooxml::NOTES_ANYWHERE);
         }
         // To be there if it is saved as an ODT again.
@@ -1210,11 +1210,12 @@ impl DocxWriter<'_> {
         self.formats += 1;
         format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"{}", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)), self.note(f))
     }
-    /// The note of a tracked change, for ODF: Word has none. Each run says it again, so there is a limit for all.
+    /// The note of a tracked change, for ODF: Word has none, and nobody would see it there, so the settings say
+    /// that it has to go before it gets to others (`document::edit::for_word`). Each run says it again, so there is a limit for all.
     fn note(&self, f: &str) -> String {
         let note = super::model::date_and_note(f).1;
         let spent = self.said.get() + note.len();
-        if note.is_empty() || spent > 8 << 20 {
+        if self.others || note.is_empty() || spent > 8 << 20 {
             return String::new();
         }
         self.said.set(spent);

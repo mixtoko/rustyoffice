@@ -104,8 +104,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
   shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
-  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept, and an index no longer adds a style and a tab with each save. In a
-  sheet, merged cells keep the format of their column and shapes their font, and a picture that does not follow the cells does not shrink and move with each row put in.
+  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept (not in a DOCX, where nobody would see it, nor when personal
+  data is removed), and an index no longer adds a style and a tab with each save. In a sheet, merged cells keep the format of their column and shapes their font,
+  and a picture that does not follow the cells does not shrink and move with each row put in.
 - ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
   to the nearest side, and LibreOffice finds it where it was too.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
