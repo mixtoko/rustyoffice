@@ -6,6 +6,7 @@ use render::Fonts;
 use document::edit::{Change, Editor, CharFormat, Clip, Selection, StyleName, TextPos};
 use document::{Align, RunContent, PropC};
 mod writer_layout;
+pub use float_table::TableBox;
 pub use writer_layout::{ColumnBorder, NavChanges, ObjectView};
 
 /// A style in the language of the interface.
@@ -81,6 +82,7 @@ pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Select
 pub(super) mod merge;
 
 mod equation;
+mod float_table;
 mod inside;
 mod linked;
 

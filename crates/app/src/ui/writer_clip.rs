@@ -17,7 +17,7 @@ type Parts = Arc<Mutex<document::edit::Parts>>;
 const MARK: &[u8] = b"RO-WRITER\0";
 type Name = [u8; 16];
 /// A millimetre, in points.
-const MM: f32 = 72. / 25.4;
+pub(super) const MM: f32 = 72. / 25.4;
 /// How far the line around a drawing is seen out of its box.
 const EDGE: f32 = 3.;
 
@@ -178,7 +178,8 @@ impl App {
         Some(Picture { commands: page.commands, area: [x0 - EDGE, y0 - EDGE, x1 - x0 + 2. * EDGE, y1 - y0 + 2. * EDGE], ppi: 72. })
     }
     /// After copying text: it is also offered whole, with its drawings and all that the web pages do not
-    /// say of its paragraphs. `false` if it has drawings and that cannot be.
+    /// say of its paragraphs. `false` if it has drawings, or tables with
+    /// a place of their own, and that cannot be.
     pub(super) fn copy_whole_text(&mut self, clip: &Arc<Clip>) -> bool {
         let Some(others) = self.outgoing.clone() else { return true };
         match self.writer_editor(|e| Ok::<_, String>((e.carry(clip, &[])?, e.named_in(clip)))) {
@@ -186,7 +187,7 @@ impl App {
                 self.keep_copy(clip.clone(), named, w, clip.is_partial(), others);
                 true
             }
-            Some(Err(e)) if Editor::has_drawings(clip) => {
+            Some(Err(e)) if Editor::only_whole(clip) => {
                 self.notify(trf!("No se ha copiado: {}", crate::lang::message(&e)));
                 false
             }

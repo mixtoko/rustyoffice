@@ -216,7 +216,7 @@ pub static TABLE: &[Row] = &[
     ("style:rel-width", 1, ""),
     ("fo:margin-left", 1, "0cm"),
     ("fo:margin-right", 1, "0cm"),
-    ("table:border-model", 2, "separating"),
+    ("table:border-model", 2, ""),
     ("style:shadow", 3, "none"),
     ("style:writing-mode", 4, ""),
 ];

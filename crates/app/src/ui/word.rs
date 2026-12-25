@@ -209,7 +209,7 @@ impl App {
                     self.choose_objects(&[id]);
                     return self.copy_writer_object(a == Action::Cut).flatten();
                 }
-                if !r.as_ref().is_some_and(document::edit::Editor::has_drawings) {
+                if !r.as_ref().is_some_and(document::edit::Editor::only_whole) {
                     return None;
                 }
             }
