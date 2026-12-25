@@ -100,6 +100,10 @@ fn omath(a: &mut Tree, old: Option<&Elem>, f: &Row, near: Option<&Elem>, pa: &st
         Some(v) => v.childless(),
         None => a.from_text(&empty),
     };
+    // What is new is written with the usual prefix.
+    if pre != "m" {
+        root.set_attr("xmlns:m", omml::SPACE_M);
+    }
     let had: Vec<&Elem> = old.map(|v| v.elems().collect()).unwrap_or_default();
     let plan = old.map_or_else(|| vec![None; f.len()], |v| omml::preserve(&omml::pieces(&v.to_node()), f));
     let look = letters(near, pa);
@@ -108,10 +112,7 @@ fn omath(a: &mut Tree, old: Option<&Elem>, f: &Row, near: Option<&Elem>, pa: &st
             root.children.push(Child::E((*x).clone()));
             continue;
         }
-        let mut s = format!("<m:oMath xmlns:m=\"{}\">{}</m:oMath>", omml::SPACE_M, omml::write_with(&vec![e.clone()], &look));
-        if pre != "m" {
-            s = s.replace("<m:", &format!("<{pre}:")).replace("</m:", &format!("</{pre}:")).replace(" m:", &format!(" {pre}:"));
-        }
+        let s = format!("<m:oMath xmlns:m=\"{}\">{}</m:oMath>", omml::SPACE_M, omml::write_with(&vec![e.clone()], &look));
         root.children.extend(a.from_text(&s).children);
     }
     root
@@ -122,6 +123,10 @@ impl Editor {
     pub fn equation_at(&mut self, i: usize, body: u32, at: BodyPos) -> Option<Equation> {
         let m = find(self.xml(i).ok()?.0.root.find(body)?, at)?;
         Some(crate::equation::read(&m.to_node()))
+    }
+    /// Whether there can be some there: in the slides, and not in their masters.
+    pub fn takes_equations(&self, i: usize) -> bool {
+        i < MASTER
     }
     /// Puts an equation in the place of a range. In a paragraph with nothing else it is on its own.
     pub fn insert_equation(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, f: &Row, format: &[TextFormat]) -> R<(u32, BodyPos)> {
@@ -147,6 +152,20 @@ impl Editor {
                 e.children.push(Child::E(m));
                 e
             })
+        })
+    }
+    /// The same for several places of a text, in order, where there is what each of them says. `end`, that
+    /// comes after them, is given back where it is then.
+    pub fn insert_equations(&mut self, i: usize, shape: u32, body: u32, v: &[(BodyPos, usize, Row, Vec<TextFormat>)], mut end: BodyPos) -> R<(u32, BodyPos)> {
+        self.group(|e| {
+            let mut body = body;
+            for (at, long, f, format) in v.iter().rev() {
+                body = e.insert_equation(i, shape, body, *at, BodyPos { i: at.i + long, ..*at }, f, format)?.0;
+                if end.p == at.p {
+                    end.i = (end.i + MARK.len_utf8()).saturating_sub(*long);
+                }
+            }
+            Ok((body, end))
         })
     }
     /// Changes the equation at a position. With nothing in it, it goes.

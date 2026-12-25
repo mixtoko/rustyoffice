@@ -103,17 +103,20 @@ impl Writing {
     }
     /// All of it, without its look.
     pub fn plain(&self) -> String {
-        self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect::<Vec<_>>().join("\n")
+        self.tree.root.elems().filter(|e| e.is("p")).count().checked_sub(1).map_or(String::new(), |p| {
+            presentation::equation::told(&self.tree.root, BodyPos::default(), BodyPos { p, i: usize::MAX })
+        })
     }
     pub fn chosen_text(&self) -> String {
         let (a, b) = self.range();
-        text::text_between(&self.tree.root, a, b)
+        presentation::equation::told(&self.tree.root, a, b)
     }
     /// The same for the other programs, with its look.
     pub fn chosen_page(&self) -> Option<String> {
         let (a, b) = self.range();
         let lines: Vec<String> = self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect();
-        Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), a, b))
+        let maths: Vec<(BodyPos, String)> = presentation::equation::all_of(&self.tree.root).into_iter().map(|(at, e)| (at, document::equations::mathml::write_inside(&e))).collect();
+        Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), &maths, a, b))
     }
     pub fn chosen(&self) -> (Vec<Elem>, String) {
         let (a, b) = self.range();

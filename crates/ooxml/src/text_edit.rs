@@ -760,23 +760,25 @@ pub struct Said {
 }
 /// The paragraphs of a text that has been read, each with its `logical` text.
 pub fn said(tx: &xml::Node) -> impl Iterator<Item = Said> + '_ {
-    tx.all_items("p").map(|p| {
-        let mut s = Said { text: String::new(), worked_out: vec![] };
-        for e in &p.children {
-            if e.is("br") {
-                s.text.push('\n');
-            } else if math_run::of_node(e).is_some() {
-                s.text.push(math_run::MARK);
-            } else if e.is("r") || e.is("fld") {
-                let from = s.text.len();
-                s.text.push_str(e.child("t").map_or("", |t| &t.text));
-                if e.is("fld") {
-                    s.worked_out.push((from, s.text.len()));
-                }
+    tx.all_items("p").map(said_of)
+}
+/// The same of one of them.
+pub fn said_of(p: &xml::Node) -> Said {
+    let mut s = Said { text: String::new(), worked_out: vec![] };
+    for e in &p.children {
+        if e.is("br") {
+            s.text.push('\n');
+        } else if math_run::of_node(e).is_some() {
+            s.text.push(math_run::MARK);
+        } else if e.is("r") || e.is("fld") {
+            let from = s.text.len();
+            s.text.push_str(e.child("t").map_or("", |t| &t.text));
+            if e.is("fld") {
+                s.worked_out.push((from, s.text.len()));
             }
         }
-        s
-    })
+    }
+    s
 }
 /// The paragraphs of a range with only what is chosen of each one, and the prefix of their names.
 pub fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {

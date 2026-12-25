@@ -1,5 +1,5 @@
 //! The equations in the text of a shape (`a14:m`): what they say and how they are laid out in a line.
-use document::equations::{self, omml, Drawn, Elem, Equation, Row};
+use document::equations::{self, omml, Drawn, Equation, Row};
 use ooxml::math_run;
 use ooxml::text_edit::{self, BodyPos};
 use ooxml::tree::Elem as XmlElem;
@@ -28,20 +28,13 @@ impl Placed {
     }
 }
 
-/// The equation of an `a14:m`. Several, one under another, are the lines of a single one.
+/// The equation of an `a14:m`.
 pub fn read(m: &Node) -> Equation {
-    let display = m.child("oMathPara");
-    let mut all: Vec<Equation> = display.unwrap_or(m).all_items("oMath").map(omml::read).collect();
-    let mut e = match all.len() {
-        0 | 1 => all.pop().unwrap_or_else(|| Equation::fresh(vec![], false)),
-        _ => Equation::fresh(vec![Elem::Equations(all.into_iter().map(|e| e.root).collect())], false),
-    };
-    (e.block, e.half_points) = (display.is_some(), None);
-    e
+    omml::read_all(m)
 }
 /// What it says, in one line.
 pub fn said(e: &Equation) -> String {
-    e.text().replace(['\n', '\r', '\t'], " ")
+    e.said()
 }
 /// A paragraph with what its equations say, and where each of them is.
 #[derive(Default)]
@@ -94,14 +87,54 @@ impl Told {
     }
 }
 impl Told {
+    /// Those that are whole between two places of what is told: their place in the logical text and what they say.
+    pub fn inside(&self, a: usize, b: usize) -> impl Iterator<Item = (usize, &str)> {
+        self.equations.iter().filter(move |e| a <= e.0 && e.1 <= b).take(200).map(|e| (e.2, &self.text[e.0..e.1]))
+    }
     /// Where a place of the logical text is told.
     pub fn shown_at(&self, i: usize) -> usize {
         let n = math_run::MARK.len_utf8();
         self.equations.iter().take_while(|e| e.2 < i).last().map_or(i, |e| e.1 + i - (e.2 + n))
     }
 }
+/// A paragraph that has been read with what its equations say, and where two places of its logical text are.
+pub fn told_paragraph(p: &Node, places: [usize; 2]) -> (String, [usize; 2]) {
+    let logical = text_edit::said_of(p).text;
+    if !logical.contains(math_run::MARK) {
+        return (logical, places);
+    }
+    let mut all = p.children.iter().filter_map(math_run::of_node);
+    let mut o = String::new();
+    let mut now = places;
+    for (i, c) in logical.char_indices() {
+        let before = o.len();
+        match c {
+            math_run::MARK => o += &all.next().map(|m| said(&read(m))).unwrap_or_default(),
+            c => o.push(c),
+        }
+        let more = o.len() - before - c.len_utf8().min(o.len() - before);
+        for (n, at) in now.iter_mut().zip(places) {
+            *n += if at > i { more } else { 0 };
+        }
+    }
+    (o, now)
+}
+/// The equations of a text with their places, in order.
+pub fn all_of(tx: &XmlElem) -> Vec<(BodyPos, Equation)> {
+    let mut o = vec![];
+    for (p, e) in tx.elems().filter(|e| e.is("p")).enumerate() {
+        let mut i = 0;
+        for r in e.elems() {
+            if let Some(m) = math_run::of_elem(r) {
+                o.push((BodyPos { p, i }, read(&m.to_node())));
+            }
+            i += text_edit::child_len(r);
+        }
+    }
+    o
+}
 /// The text between two places, for who reads it.
-pub(crate) fn told(tx: &XmlElem, from: BodyPos, until: BodyPos) -> String {
+pub fn told(tx: &XmlElem, from: BodyPos, until: BodyPos) -> String {
     let s = text_edit::text_between(tx, from, until);
     if !s.contains(math_run::MARK) {
         return s;
