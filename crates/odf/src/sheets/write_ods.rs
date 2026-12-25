@@ -1731,7 +1731,7 @@ impl Xlsx {
             .merged
             .iter()
             .map(|r| r.2 + 1)
-            .chain(d.validations.iter().map(|v| (v.0 .2 + 1).min(next.max(v.0 .0) + 65_536)))
+            .chain(d.validations.iter().map(|v| v.0 .2 + 1))
             .chain(d.comments.keys().map(|k| k.0 + 1))
             .chain(d.frames.keys().map(|k| k.0 + 1))
             .chain(d.titles.map(|t| t.1 + 1))

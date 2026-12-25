@@ -773,8 +773,7 @@ struct ReadState {
     dropped: Vec<RowFormat>,
     /// There are empty rows, seen and without a format.
     plain: bool,
-    /// Validation per cell already written: (name, row, c0, c1).
-    val: Vec<(String, u32, u32, u32)>,
+    val: Validated,
     /// The format of the columns goes down to the last row: empty cells do not need it.
     whole: bool,
     /// The columns have a format, and it has been seen whether it reaches the last row.
@@ -1803,25 +1802,7 @@ impl Ods {
         if !st.whole || !st.measured && !self.own {
             h.cols.iter_mut().for_each(|c| c.xf = 0);
         }
-        if !st.val.is_empty() {
-            let mut by: Vec<(String, Vec<(u32, u32, u32, u32)>)> = vec![];
-            for (n, f, c0, c1) in st.val.drain(..) {
-                let i = match by.iter().position(|x| x.0 == n) {
-                    Some(i) => i,
-                    None => {
-                        by.push((n, vec![]));
-                        by.len() - 1
-                    }
-                };
-                let v = &mut by[i].1;
-                // Merges consecutive rows with the same columns into rectangles.
-                match v.iter_mut().rev().find(|r| r.1 == c0 && r.3 == c1 && r.2 + 1 == f) {
-                    Some(r) => r.2 = f,
-                    None => v.push((f, c0, f, c1)),
-                }
-            }
-            h.validations = by;
-        }
+        h.validations = std::mem::take(&mut st.val).by;
         if h.used.is_some_and(|u| u.0 >= MAX_ROWS - 1) {
             self.warning("Alguna hoja llega a la última fila.");
         }
@@ -2043,7 +2024,8 @@ impl Ods {
                         (0..n.min(1000)).for_each(|j| x.value(row, col + j, v));
                     }
                     let merged_at = a.cspan > 1 || a.rspan > 1;
-                    let highlighted = any || merged_at || !a.validation.is_empty();
+                    // A validation is said by its range: a whole sheet of empty cells with one has no cells.
+                    let highlighted = any || merged_at;
                     let mut xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
                     if cell.kind == Kind::Num && !cell.f.is_empty() {
                         xf = self.inherited(xf, &st.content.text, &cell.v);
@@ -2153,9 +2135,7 @@ impl Ods {
             return Ok(());
         }
         for (n, c0, c1) in row_validations {
-            for k in 0..rep.min(100_000) {
-                st.val.push((n.clone(), st.row + k, c0, c1));
-            }
+            st.val.add(n, (st.row, c0, st.row + rep - 1, c1));
         }
         let height = fmt.height.unwrap_or(default_row_height);
         if st.n == 0 {
@@ -3784,23 +3764,29 @@ impl Ods {
             let mut n = 0;
             for (name, ranges) in &h.validations {
                 let Some(x) = self.validations.get(name) else { continue };
-                let mut sqref = String::new();
-                for (f0, c0, f1, c1) in ranges.iter().take(5000) {
-                    if !sqref.is_empty() {
-                        sqref.push(' ');
+                let mut lost = false;
+                for ranges in ranges.chunks(5000) {
+                    let mut sqref = String::new();
+                    for (f0, c0, f1, c1) in ranges {
+                        if !sqref.is_empty() {
+                            sqref.push(' ');
+                        }
+                        cell(&mut sqref, *f0, *c0);
+                        if (f0, c0) != (f1, c1) {
+                            sqref.push(':');
+                            cell(&mut sqref, *f1, *c1);
+                        }
                     }
-                    cell(&mut sqref, *f0, *c0);
-                    if (f0, c0) != (f1, c1) {
-                        sqref.push(':');
-                        cell(&mut sqref, *f1, *c1);
+                    match validation_xml(x, &sqref) {
+                        Some(s) => {
+                            v.push_str(&s);
+                            n += 1;
+                        }
+                        None => lost = true,
                     }
                 }
-                match validation_xml(x, &sqref) {
-                    Some(s) => {
-                        v.push_str(&s);
-                        n += 1;
-                    }
-                    None => self.warning("Alguna validación de datos no se pudo traducir."),
+                if lost {
+                    self.warning("Alguna validación de datos no se pudo traducir.");
                 }
             }
             if n > 0 {
@@ -4222,6 +4208,32 @@ fn arguments(s: &str) -> Vec<String> {
     v
 }
 
+/// The ranges of each validation, in rectangles.
+#[derive(Default)]
+struct Validated {
+    by: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
+    names: HashMap<String, usize>,
+    /// The last rectangle of each one with the same columns.
+    last: HashMap<(usize, u32, u32), usize>,
+}
+impl Validated {
+    /// Some rows below those of before.
+    fn add(&mut self, name: String, r: (u32, u32, u32, u32)) {
+        let k = *self.names.entry(name).or_insert_with_key(|n| {
+            self.by.push((n.clone(), vec![]));
+            self.by.len() - 1
+        });
+        let v = &mut self.by[k].1;
+        let last = self.last.entry((k, r.1, r.3)).or_insert(usize::MAX);
+        match v.get_mut(*last) {
+            Some(x) if x.2 + 1 == r.0 => x.2 = r.2,
+            _ => {
+                *last = v.len();
+                v.push(r);
+            }
+        }
+    }
+}
 /// Some cells of a row are of a validation: they go on from those before if they can.
 fn validated(v: &mut Vec<(String, u32, u32)>, name: &str, col: u32, n: u32) {
     match v.last_mut() {
