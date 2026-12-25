@@ -385,7 +385,9 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
     let (mut defaults, mut overrides) = (HashMap::new(), HashMap::new());
     let mut rels: HashMap<String, HashSet<String>> = HashMap::new();
     let mut uses: Vec<(&str, HashSet<String>)> = vec![];
-    let mut kinds: Vec<(String, String)> = vec![];
+    // What each relationship points to, the last piece of its type and whose it is.
+    let mut kinds: Vec<(String, String, String)> = vec![];
+    let mut drawn: Vec<(&str, String)> = vec![];
     for (n, d) in v {
         if n == "[Content_Types].xml" {
             let mut twice = vec![];
@@ -430,7 +432,7 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
                     if !has.contains(&to.to_lowercase()) && !(target.starts_with('#')) {
                         more.push(format!("{n}: {id} points to {target}, that is not there"));
                     }
-                    kinds.push((to, t.get("Type").unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string()));
+                    kinds.push((to, t.get("Type").unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string(), owner.clone()));
                 }
             });
             bad.append(&mut more);
@@ -439,6 +441,9 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
             let mut ids = HashSet::new();
             each_tag(n, d, bad, &mut |t| {
                 ids.extend(t.attrs.iter().filter(|a| a.0 == REL_NS && !a.2.is_empty()).map(|a| a.2.clone()));
+                if t.name == "dataModelExt" {
+                    drawn.extend(t.get("relId").map(|i| (n.as_str(), i.to_string())));
+                }
             });
             uses.push((n, ids));
         }
@@ -450,12 +455,19 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
             bad.push(format!("{n}: uses the relationship {id}, that it does not have"));
         }
     }
+    // The finished drawing of a SmartArt: its data says the relationship that who shows them has.
+    for (n, id) in drawn {
+        let mut of = kinds.iter().filter(|k| k.0.eq_ignore_ascii_case(n)).filter_map(|k| rels.get(&k.2)).peekable();
+        if of.peek().is_some() && !of.any(|ids| ids.contains(&id)) {
+            bad.push(format!("{n}: its drawing is the relationship {id}, that nobody who shows it has"));
+        }
+    }
     let type_of = |n: &str| {
         let ext = n.rsplit_once('.').map(|x| x.1.to_lowercase()).unwrap_or_default();
         overrides.get(&format!("/{}", n.to_lowercase())).or_else(|| defaults.get(&ext))
     };
     let mut said = HashSet::new();
-    for (n, kind) in &kinds {
+    for (n, kind, _) in &kinds {
         let (Some(t), Some((_, wanted))) = (type_of(n), TYPES.iter().find(|x| x.0 == kind)) else { continue };
         let (t, w) = (t.to_lowercase(), wanted.to_lowercase());
         if !(if w.ends_with('/') { t.starts_with(&w) } else { t.ends_with(&w) }) && said.insert((n, kind)) {
@@ -685,6 +697,11 @@ mod tests {
         let rels = "<Relationships><Relationships><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></Relationships></Relationships>";
         let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", rels), ("a.xml", "<a/>")]));
         assert!(v.len() == 1 && v[0].contains("inside another"), "{v:?}");
+        // The data of a SmartArt: its own relationships, and that of its drawing in who shows it.
+        let art = |data: &str| problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", "<R><Relationship Id=\"r1\" Type=\"t\" Target=\"a.xml\"/></R>"), ("a.xml", "<a/>"), ("d/_rels/data2.xml.rels", "<R/>"), ("d/data2.xml", data), ("_rels/a.xml.rels", "<R><Relationship Id=\"r5\" Type=\"t/diagramData\" Target=\"d/data2.xml\"/></R>")])).into_iter().filter(|p| p.contains("relationship")).collect::<Vec<_>>();
+        assert_eq!(art("<d><dataModelExt relId=\"r5\"/></d>"), Vec::<String>::new());
+        let v = art(&format!("<d xmlns:r=\"{r}\"><blip r:embed=\"r2\"/><dataModelExt relId=\"r6\"/></d>"));
+        assert!(v.len() == 2 && v[0].contains("r2") && v[1].contains("r6"), "{v:?}");
         let manifest = "<m><file-entry full-path=\"/\"/><file-entry full-path=\"content.xml\"/><file-entry full-path=\"no.xml\"/></m>";
         let v = problems(&zipped(&[("mimetype", "x"), ("content.xml", "<a><p style-name=\"P9\"/></a>"), ("extra.png", ""), ("META-INF/manifest.xml", manifest)]));
         assert_eq!(v.len(), 3, "{v:?}");
