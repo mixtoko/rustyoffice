@@ -490,3 +490,28 @@ fn a_process_is_waited_for_without_the_lock() {
     // SAFETY: a signal that only asks whether the process is there.
     assert_eq!(unsafe { libc::kill(pid, 0) }, -1, "neither alive nor waiting to be buried");
 }
+
+#[test]
+fn inside_a_group_that_comes_in_with_a_click() {
+    let (mut b, f) = show(|e, film| {
+        let s = e.insert_shape(0, 0, [360., 130., 40., 30.]).unwrap();
+        e.set_fill(0, &[s], &presentation::FillLook::Solid(BLUE), 0.).unwrap();
+        let g = e.group_shapes(0, &[(film, AT), (s, [360., 130., 40., 30.])]).unwrap();
+        // Twice as big.
+        e.set_boxes(0, &[(g, [300., 100., 320., 180.])]).unwrap();
+        e.set_effect(0, &[g], Some((Effect::Appear, false))).unwrap();
+    });
+    assert!(b.app.clips_shown().is_empty(), "its group has not come in");
+    b.app.move_show(1);
+    let px = paint(&mut b);
+    assert_eq!((at(&px, 310, 110), at(&px, 430, 170)), (POSTER, BLUE));
+    assert_eq!(click(&mut b, 320., 120.), None);
+    away(&mut b);
+    fake(&f, 0).says(&[ready(), one(320, 180, 0, RED)].concat());
+    let px = paint(&mut b);
+    assert_eq!(fake(&f, 0).1.size, (320, 180));
+    for (x, y) in [(300, 100), (619, 100), (300, 279), (619, 279)] {
+        assert_eq!(at(&px, x, y), RED, "{x},{y}");
+    }
+    assert_eq!(at(&px, 430, 170), BLUE, "what is over it in the group is still over it");
+}

@@ -181,8 +181,8 @@ impl Anim {
             return None;
         }
         let (page, shapes) = e.draw_every(k, f).ok()?;
-        // Of the shapes inside groups, only those that do something.
-        let acts: HashSet<u32> = steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t]))).collect();
+        // Of the shapes inside groups, only those that do something, and the clips, that may play.
+        let acts: HashSet<u32> = clips.iter().copied().chain(steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t])))).collect();
         let parents: HashMap<u32, u32> = shapes.iter().filter_map(|f| Some((f.id, f.within?))).collect();
         let shapes: Vec<_> = shapes.into_iter().filter(|f| f.within.is_none() || acts.contains(&f.id)).collect();
         let kept: HashSet<u32> = shapes.iter().map(|f| f.id).collect();
