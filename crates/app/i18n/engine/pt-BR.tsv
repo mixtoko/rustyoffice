@@ -102,8 +102,8 @@ El archivo no es una hoja de cálculo.	O arquivo não é uma planilha.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de planilha foram encurtados ou perderam caracteres que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma planilha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	A formatação de algumas células vazias foi omitida.
-La hoja es demasiado grande: faltan celdas.	A planilha é grande demais: faltam células.
-La hoja es demasiado grande: faltan filas.	A planilha é grande demais: faltam linhas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A planilha é grande demais e faltam células: para ter todas, divida-a em vários arquivos com o programa que a criou.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A planilha é grande demais e faltam linhas: para ter todas, divida-a em vários arquivos com o programa que a criou.
 Se omitió el formato de algunas filas vacías.	A formatação de algumas linhas vazias foi omitida.
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são exibidos.
 Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser exibido.
@@ -222,7 +222,7 @@ el diccionario de sinónimos está vacío	o dicionário de sinônimos está vazi
 el diccionario de sinónimos no dice su codificación	o dicionário de sinônimos não informa a sua codificação
 la hoja no tiene celdas	a planilha não tem células
 hoja no válida	planilha inválida
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV excede o tamanho de uma planilha e é exibido cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV excede o tamanho de uma planilha e é exibido cortado: para tê-lo inteiro, divida-o em vários arquivos
 El archivo es demasiado grande	O arquivo é grande demais
 Son demasiadas celdas: elige hasta dónde o pon un límite	São células demais: escolha até onde ou defina um limite
 Son demasiadas celdas de una vez	São células demais de uma vez
@@ -304,7 +304,7 @@ La estructura del libro ya está protegida	A estrutura da pasta de trabalho já 
 La estructura del libro está protegida	A estrutura da pasta de trabalho está protegida
 controles u objetos incrustados no visibles	controles ou objetos incorporados não exibidos
 flechas y líneas no visibles	setas e linhas não exibidas
-hoja demasiado grande: se muestra incompleta	planilha grande demais: exibida incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	planilha grande demais: exibida incompleta. Para tê-la inteira, divida-a em vários arquivos com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	planilha danificada, é exibido o que foi possível ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado salvo, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado salvo: a fórmula é exibida
@@ -639,3 +639,4 @@ no se puede leer el encabezado	não é possível ler o cabeçalho
 las ecuaciones van en las diapositivas, no en su patrón	as equações vão nos slides, não no slide mestre
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Para a inversa, escolha uma coluna com a parte real e, se houver, outra com a imaginária
 El resultado tiene más filas o columnas que una hoja	O resultado tem mais linhas ou colunas do que uma planilha
+El libro tendría demasiadas celdas: repártelas en varios archivos	A pasta de trabalho teria células demais: distribua-as em vários arquivos

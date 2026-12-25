@@ -74,8 +74,6 @@ pub struct Reader<'a> {
     pending_end: bool,
     depth: usize,
     nodes: usize,
-    /// Bytes that are no longer in `buf`.
-    gone: u64,
     /// Where the attributes of a node are gathered, to keep each list with the room it needs.
     gathered: Vec<(Box<str>, Box<str>)>,
 }
@@ -229,7 +227,6 @@ impl<'a> Reader<'a> {
             pending_end: false,
             depth: 0,
             nodes: 0,
-            gone: 0,
             gathered: vec![],
         };
         if !eof {
@@ -332,11 +329,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// How many bytes have been gone over.
-    #[inline]
-    pub fn at(&self) -> u64 {
-        self.gone + self.pos as u64
-    }
     pub fn next(&mut self) -> Result<Ev, Error> {
         if self.pending_end {
             self.pending_end = false;
@@ -348,7 +340,6 @@ impl<'a> Reader<'a> {
                 let p = self.pos;
                 self.buf.copy_within(p.., 0);
                 self.buf.truncate(self.buf.len() - p);
-                self.gone += self.pos as u64;
                 self.pos = 0;
             }
             while self.buf.len() - self.pos < 9 && !self.eof {
@@ -561,6 +552,14 @@ impl<'a> Reader<'a> {
         Ok(o)
     }
 
+    /// The tree of an element that is not going to be kept: it does not count for those that are, but whoever
+    /// keeps something of it has to count that.
+    pub fn passing_node(&mut self) -> Result<Node, Error> {
+        let kept = self.nodes;
+        let n = self.node();
+        self.nodes = kept;
+        n
+    }
     /// After an `Open`, builds the tree of that element.
     pub fn node(&mut self) -> Result<Node, Error> {
         let mut gathered = std::mem::take(&mut self.gathered);

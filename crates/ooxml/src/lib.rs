@@ -81,8 +81,8 @@ const MAX_PART: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
 /// Cells of all the sheets of a workbook, those of equal rows too: 45 whole columns. They take 16
 /// bytes each, whatever the file takes. Whoever makes cells stops here, so that what is open can
-/// always be saved and opened again.
-pub const MAX_CELLS: u64 = 48 << 20;
+/// always be saved and opened again. Fewer in debug builds and in the fuzzer, where they take minutes.
+pub const MAX_CELLS: u64 = if cfg!(debug_assertions) { 6_000_000 } else { 48 << 20 };
 
 // All that has been decompressed, of use or not.
 #[cfg(test)]
@@ -110,27 +110,34 @@ impl<R: Read> Read for Limited<'_, R> {
 
 /// What may still be read of the parts that hold the rows of a workbook. Their size says nothing: a
 /// million rows take a gigabyte, that compressed is a few megabytes, and so does a file made to fill the
-/// memory. So what is counted is what comes out of it: there is a gigabyte for all of them, and each cell
-/// that is kept brings the bytes that writing it takes. How many cells are kept has a limit
-/// of its own ([`MAX_CELLS`]).
-pub struct Fuel(std::cell::Cell<u64>);
-impl Fuel {
-    /// Something that is kept, and takes at most `bytes` in the file.
-    #[inline]
-    pub fn earn(&self, bytes: u64) {
-        self.0.set(self.0.get().saturating_add(bytes));
+/// memory. So what is counted is what is not cells: each tag brings with it the bytes that one takes in the
+/// longest cell, up to those that all the cells have, and there is a gigabyte more for all of them.
+/// Whoever keeps cells or texts has to count them ([`MAX_CELLS`]).
+struct Fuel {
+    bytes: u64,
+    tags: u64,
+}
+/// Bytes of a cell for each of its tags, and tags of each cell.
+const TAG: u64 = 64;
+const TAGS: u64 = 6;
+impl Default for Fuel {
+    fn default() -> Self {
+        Fuel { bytes: MAX_TOTAL, tags: MAX_CELLS * TAGS }
     }
 }
 struct Fueled<'a, R> {
     r: R,
-    fuel: &'a Fuel,
+    fuel: &'a mut Fuel,
 }
 impl<R: Read> Read for Fueled<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
         let n = self.r.read(b)?;
         #[cfg(test)]
         READ.set(READ.get() + n as u64);
-        self.fuel.0.set(self.fuel.0.get().checked_sub(n as u64).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?);
+        let tags = (memchr::memchr_iter(b'<', &b[..n]).count() as u64).min(self.fuel.tags);
+        self.fuel.tags -= tags;
+        let more = (n as u64).saturating_sub(tags * TAG);
+        self.fuel.bytes = self.fuel.bytes.checked_sub(more).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
         Ok(n)
     }
 }
@@ -280,7 +287,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel(MAX_TOTAL.into()), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -317,7 +324,7 @@ impl Package {
         }
         total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel(MAX_TOTAL.into()), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -445,21 +452,18 @@ impl Package {
         }
         f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
     }
-    /// The same for a part with rows, which `f` goes over without keeping its text: it says what it
-    /// keeps, and that is what has a limit.
-    pub fn with_rows<T>(&mut self, n: &str, f: impl FnOnce(&mut dyn Read, &Fuel) -> Result<T, Error>) -> Result<T, Error> {
+    /// The same for a part with rows, which `f` goes over without keeping its text: how long it is has no
+    /// limit of its own, but the one that all of them have for what is not cells.
+    pub fn with_rows<T>(&mut self, n: &str, f: impl FnOnce(&mut dyn Read) -> Result<T, Error>) -> Result<T, Error> {
         let k = normal(n);
-        let Some(i) = self.index.get(&k).copied().filter(|_| !self.changes.contains_key(&k)) else {
-            let fuel = Fuel(u64::MAX.into());
-            return self.with_part(n, |r| f(r, &fuel));
-        };
+        let Some(i) = self.index.get(&k).copied().filter(|_| has_rows(&k) && !self.changes.contains_key(&k)) else { return self.with_part(n, f) };
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
-        f(&mut Fueled { r: e, fuel: &self.fuel }, &self.fuel)
+        f(&mut Fueled { r: e, fuel: &mut self.fuel })
     }
     /// Its rows are going to be read from the beginning again.
     pub fn rows_again(&mut self) {
-        self.fuel = Fuel(MAX_TOTAL.into());
+        self.fuel = Fuel::default();
     }
     /// All its rows have been read, here or in another package with the same file: from now on a part
     /// with rows may be read whole, up to these bytes.
@@ -974,6 +978,32 @@ mod tests {
         assert_eq!(q.part("/XL/a.xml").unwrap().len(), 100_000);
         q.max_part = 1000;
         assert!(matches!(q.part("xl/a.xml"), Err(Error::Large)));
+    }
+    /// A million rows are read, however long their text is; what is not cells has a limit, the same for
+    /// all the parts with rows.
+    #[test]
+    fn rows_bring_their_own_room() {
+        let mut fuel = Fuel { bytes: 1000, tags: 4000 };
+        let mut read = |b: &[u8]| std::io::copy(&mut Fueled { r: b, fuel: &mut fuel }, &mut std::io::sink()).is_ok();
+        let cells = "<c r=\"ABC1048576\" s=\"12\"><v>12345.678901234567</v></c>".repeat(900);
+        assert!(read(cells.as_bytes()));
+        assert!(read(&[b' '; 700]) && !read(&[b' '; 700]));
+        // And so have the cells.
+        assert!(!read(cells.as_bytes()));
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for n in ["xl/worksheets/sheet1.xml", "xl/drawings/drawing1.xml"] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(cells.as_bytes()).unwrap();
+        }
+        let mut q = Package::from_bytes(z.finish().unwrap().into_inner()).unwrap();
+        q.max_part = 1000;
+        let all = |q: &mut Package, n: &str| q.with_rows(n, |r| std::io::copy(r, &mut std::io::sink()).map_err(Error::from_io));
+        assert_eq!(all(&mut q, "xl/worksheets/sheet1.xml").unwrap(), cells.len() as u64);
+        assert!(matches!(all(&mut q, "xl/drawings/drawing1.xml"), Err(Error::Large)));
+        // Whole, only when the workbook has been read.
+        assert!(matches!(q.part("xl/worksheets/sheet1.xml"), Err(Error::Large)));
+        q.rows_known(1 << 20);
+        assert_eq!(q.part("xl/worksheets/sheet1.xml").unwrap().len(), cells.len());
     }
     #[test]
     fn links() {

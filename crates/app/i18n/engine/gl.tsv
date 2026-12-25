@@ -222,8 +222,8 @@ El archivo no es una hoja de cálculo.	O ficheiro non é unha folla de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Algúns nomes de folla acurtáronse ou perderon signos que Excel non admite.
 Alguna hoja llega a la última fila.	Algunha folla chega á última fila.
 Se omitió el formato de algunas celdas vacías.	Omitiuse o formato dalgunhas celas baleiras.
-La hoja es demasiado grande: faltan celdas.	A folla é grande de máis: faltan celas.
-La hoja es demasiado grande: faltan filas.	A folla é grande de máis: faltan filas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folla é grande de máis e faltan celas: para telas todas, divídea en varios ficheiros co programa que a fixo.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folla é grande de máis e faltan filas: para telas todas, divídea en varios ficheiros co programa que a fixo.
 No se conservan algunas filas ocultas vacías.	Non se conservan algunhas filas agochadas baleiras.
 Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas filas baleiras.
 Las formas y dibujos de LibreOffice no se ven.	As formas e debuxos de LibreOffice non se ven.
@@ -426,7 +426,7 @@ la hoja no tiene celdas	a folla non ten celas
 codificación no compatible para editar	codificación non compatible para editar
 hoja no válida	folla non válida
 regla de formato condicional no compatible	regra de formato condicional non compatible
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV supera o tamaño dunha folla e móstrase cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV supera o tamaño dunha folla e móstrase cortado: para telo enteiro, divídeo en varios ficheiros
 El archivo es demasiado grande	O ficheiro é grande de máis
 El incremento no vale	O incremento non vale
 Son demasiadas celdas: elige hasta dónde o pon un límite	Son demasiadas celas: escolla ata onde ou poña un límite
@@ -562,7 +562,7 @@ no se pudieron leer las imágenes y gráficos	non se puideron ler as imaxes e gr
 flechas y líneas no visibles	frechas e liñas non visibles
 formato de número no reconocido	formato numérico non recoñecido
 no se pudieron leer todos los textos	non se puideron ler todos os textos
-hoja demasiado grande: se muestra incompleta	folla grande de máis: móstrase incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folla grande de máis: móstrase incompleta. Para tela enteira, divídea en varios ficheiros co programa que a fixo
 hoja dañada, se muestra lo que se pudo leer ({})	folla danada, móstrase o que se puido ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sen resultado gardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sen resultado gardado: móstrase a fórmula
@@ -1234,3 +1234,4 @@ no se puede leer el encabezado	non se pode ler a cabeceira
 las ecuaciones van en las diapositivas, no en su patrón	as ecuacións van nas diapositivas, non no seu patrón
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Para a inversa escolle unha columna coa parte real e, se a hai, outra coa imaxinaria
 El resultado tiene más filas o columnas que una hoja	O resultado ten máis filas ou columnas ca unha folla
+El libro tendría demasiadas celdas: repártelas en varios archivos	O libro tería demasiadas celas: repárteas en varios ficheiros

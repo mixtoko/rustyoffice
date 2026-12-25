@@ -227,8 +227,8 @@ El archivo no es una hoja de cálculo.	Die Datei ist kein Tabellendokument.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Einige Tabellennamen wurden gekürzt oder haben Zeichen verloren, die Excel nicht zulässt.
 Alguna hoja llega a la última fila.	Ein Tabellenblatt reicht bis zur letzten Zeile.
 Se omitió el formato de algunas celdas vacías.	Die Formatierung einiger leerer Zellen wurde ausgelassen.
-La hoja es demasiado grande: faltan celdas.	Das Tabellenblatt ist zu groß: Es fehlen Zellen.
-La hoja es demasiado grande: faltan filas.	Das Tabellenblatt ist zu groß: Es fehlen Zeilen.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Das Blatt ist zu groß und es fehlen Zellen: Um alle zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Das Blatt ist zu groß und es fehlen Zeilen: Um alle zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf.
 No se conservan algunas filas ocultas vacías.	Einige leere ausgeblendete Zeilen werden nicht beibehalten.
 Se omitió el formato de algunas filas vacías.	Die Formatierung einiger leerer Zeilen wurde ausgelassen.
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-Formen und -Zeichnungen werden nicht angezeigt.
@@ -437,7 +437,7 @@ la hoja no tiene celdas	das Tabellenblatt hat keine Zellen
 codificación no compatible para editar	nicht unterstützte Kodierung zum Bearbeiten
 hoja no válida	ungültiges Tabellenblatt
 regla de formato condicional no compatible	nicht unterstützte Regel für bedingte Formatierung
-el CSV supera el tamaño de una hoja y se muestra cortado	die CSV-Datei ist größer als ein Tabellenblatt und wird abgeschnitten angezeigt
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	die CSV-Datei ist größer als ein Blatt und wird abgeschnitten angezeigt: Um sie ganz zu haben, teilen Sie sie in mehrere Dateien auf
 El archivo es demasiado grande	Die Datei ist zu groß
 El incremento no vale	Die Schrittweite ist ungültig
 Son demasiadas celdas: elige hasta dónde o pon un límite	Zu viele Zellen: Wählen Sie, wie weit es gehen soll, oder legen Sie eine Grenze fest
@@ -573,7 +573,7 @@ no se pudieron leer las imágenes y gráficos	die Bilder und Diagramme konnten n
 flechas y líneas no visibles	Pfeile und Linien nicht angezeigt
 formato de número no reconocido	unbekanntes Zahlenformat
 no se pudieron leer todos los textos	nicht alle Texte konnten gelesen werden
-hoja demasiado grande: se muestra incompleta	Tabellenblatt zu groß: unvollständig angezeigt
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	Blatt zu groß: Es wird unvollständig angezeigt. Um es ganz zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf
 hoja dañada, se muestra lo que se pudo leer ({})	beschädigtes Tabellenblatt, angezeigt wird, was gelesen werden konnte ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} Formeln ohne gespeichertes Ergebnis, beim Öffnen berechnet
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} Formeln ohne gespeichertes Ergebnis: Die Formel wird angezeigt
@@ -1254,3 +1254,4 @@ no se puede leer el encabezado	die Kopfzeile kann nicht gelesen werden
 las ecuaciones van en las diapositivas, no en su patrón	Formeln gehören auf die Folien, nicht auf ihren Master
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Wählen Sie für die Inverse eine Spalte mit dem Realteil und gegebenenfalls eine weitere mit dem Imaginärteil
 El resultado tiene más filas o columnas que una hoja	Das Ergebnis hat mehr Zeilen oder Spalten als ein Blatt
+El libro tendría demasiadas celdas: repártelas en varios archivos	Die Arbeitsmappe hätte zu viele Zellen: Verteilen Sie sie auf mehrere Dateien

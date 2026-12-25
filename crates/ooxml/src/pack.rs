@@ -166,6 +166,10 @@ impl Packer {
         c.update(&self.waiting);
         c.sum()
     }
+    /// What [`crate::fingerprint_of`] says of it.
+    pub fn fingerprint(&self) -> u64 {
+        (self.checksum() as u64) << 32 | self.len() & 0xFFFF_FFFF
+    }
     pub fn push(&mut self, mut b: &[u8]) -> Result<(), Error> {
         let most = threads() * PIECE;
         // The last piece waits for the end, that is marked in it.
@@ -191,7 +195,7 @@ impl Packer {
     }
     fn pack(&mut self, last: bool) -> Result<(), Error> {
         let pieces: Vec<&[u8]> = if self.waiting.is_empty() && last { vec![&[]] } else { self.waiting.chunks(PIECE).collect() };
-        let parts = deflate_all(&pieces, last, self.level).ok_or_else(|| Error::Write("no se pudo comprimir".into()))?;
+        let parts = deflate_all(&pieces, last, self.level).ok_or_else(|| Error::Write("deflate".into()))?;
         self.done.extend(parts);
         self.crc.update(&self.waiting);
         self.size += self.waiting.len() as u64;

@@ -20,18 +20,28 @@ mod repeats;
 const MAX_COLS: u32 = 16_384;
 pub(super) const MAX_ROWS: u32 = 1_048_576;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
-const MAX_CELLS: u64 = 40_000_000;
+const MAX_CELLS: u64 = ooxml::MAX_CELLS;
 /// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
 /// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
 /// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
-const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
+pub(super) const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
 /// Copies along its row that each cell of the file may ask for, on average, and those that do not
 /// count: with whole rows of them a file of 4 kB took half a gigabyte, and what came out was
 /// too large for the engine to read it.
 const COPIES_PER_CELL: u64 = 1000;
 const FREE_COPIES: u64 = 1_000_000;
+/// Both begin alike, and are said when it is opened: what is not there cannot be saved over the file.
+const TOO_WIDE: &str = "La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.";
+const TOO_LONG: &str = "La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.";
+/// Whether a warning says that part of the cells is missing.
+pub(super) fn is_short(w: &str) -> bool {
+    [TOO_WIDE, TOO_LONG].contains(&w)
+}
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
+/// Text of the rows of a sheet, and of the texts of all, before the rest is left out.
+const MAX_DATA: usize = 2 << 30;
+const MAX_TEXTS: usize = 1 << 30;
 /// How each row starts.
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
@@ -182,7 +192,7 @@ fn read_measured(b: &[u8], structured: bool) -> Result<Ods, String> {
             let mut whole = vec![];
             if b.starts_with(b"PK") {
                 let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
-                q.with_part("content.xml", |r| Ok(whole = super::reach::tables(r)?)).map_err(|e| e.to_string())?;
+                q.with_rows("content.xml", |r| Ok(whole = super::reach::tables(r)?)).map_err(|e| e.to_string())?;
             } else {
                 whole = super::reach::tables(b).map_err(|e| e.to_string())?;
             }
@@ -207,7 +217,7 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
         (x.own, x.escaped_already) = q.part("meta.xml").map_or((false, false), |b| is_own(&b));
-        let r = q.with_part("content.xml", |r| x.document(r, Part::Content));
+        let r = q.with_rows("content.xml", |r| x.document(r, Part::Content));
         if x.measure {
             return Err(MEASURE.into());
         }
@@ -2041,7 +2051,7 @@ impl Ods {
                         self.read += 1;
                         let fit = 1 + (FREE_COPIES + COPIES_PER_CELL * self.read).min(MAX_REPEATED_CELLS).saturating_sub(self.copies);
                         if (n as u64) > fit {
-                            self.warning("La hoja es demasiado grande: faltan celdas.");
+                            self.warning(TOO_WIDE);
                         }
                         let n = n.min(fit as u32);
                         self.copies += n as u64 - 1;
@@ -2153,11 +2163,12 @@ impl Ods {
             self.flush_pending(h, st, false);
             // How many fit. The first one is not a repetition.
             let n = st.n as u64;
-            let left = (MAX_CELLS.saturating_sub(self.cells) / n).min(MAX_REPEATED_CELLS.saturating_sub(self.repeated) / n + 1).min(rep as u64) as u32;
+            let room = h.data.len() < MAX_DATA && self.sst.xml.len() < MAX_TEXTS;
+            let left = (if room { MAX_CELLS.saturating_sub(self.cells) / n } else { 0 }).min(MAX_REPEATED_CELLS.saturating_sub(self.repeated) / n + 1).min(rep as u64) as u32;
             self.cells += n * left as u64;
             self.repeated += n * left.saturating_sub(1) as u64;
             if left < rep {
-                self.warning("La hoja es demasiado grande: faltan filas.");
+                self.warning(TOO_LONG);
             }
             // The links of a row that is several are in all of them.
             for k in links..h.links.len() {

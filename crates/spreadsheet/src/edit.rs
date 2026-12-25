@@ -762,6 +762,11 @@ impl Editor {
             self.allowed(l, *i, v.iter().map(|x| (x.0, x.1, x.2.is_some())))?;
         }
         self.arrays_allowed(l, &all)?;
+        // A few at a time nobody gets there: the limit has room to spare for them.
+        let many: usize = all.iter().map(|x| x.1.len()).sum();
+        if many > 1000 {
+            l.room_for(all.iter().map(|(i, v)| (*i, v.iter().map(|x| (x.0, x.1)))))?;
+        }
         let tracked = if l.changes.is_some() { self.track_before(l, &all)? } else { None };
         if self.graph.is_none() && l.sheets.iter().any(|h| !h.formulas.is_empty()) && all.iter().any(|t| t.1.iter().any(|x| x.2.is_some())) {
             self.graph = Some(Graph::new(l));
@@ -1825,7 +1830,7 @@ impl Editor {
         Ok(())
     }
     /// All the sheets were read: their parts may be read again, however long they are.
-    fn trust_rows(&mut self, l: &Workbook) {
+    pub(crate) fn trust_rows(&mut self, l: &Workbook) {
         if l.sheets.iter().any(|h| h.truncated) {
             return;
         }
@@ -2157,7 +2162,7 @@ impl Editor {
         // Any workbook has these; more than them is a chart, a picture, a comment...
         let common = |n: &str| ["[content_types].xml", "_rels/", "docprops/", "xl/workbook.xml", "xl/_rels/", "xl/worksheets/sheet", "xl/styles.xml", "xl/theme/", "xl/sharedstrings.xml", "xl/calcchain.xml"].iter().any(|p| n.starts_with(p));
         let more = if self.plain_parts > 0 { self.package.names().count() > self.plain_parts } else { self.package.names().any(|n| !common(n)) };
-        if more || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
+        if more || l.sheets.iter().any(|h| (0..h.rows.len()).any(|i| h.row_range(i).iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style))))) {
             v.push("los formatos y los gráficos no se guardan");
         }
         if l.sheets.iter().any(|h| !h.merged.is_empty() || !h.validations.is_empty() || !h.conditional.is_empty()) {
@@ -2363,8 +2368,12 @@ impl Sheet {
             }
             return;
         }
+        if self.put_few(&v) {
+            return;
+        }
         let (rows, cells) = (std::mem::take(&mut self.rows), std::mem::take(&mut self.cells));
-        self.cells.reserve(cells.len() + v.len());
+        // With room for the next ones, that are put after the last row (see `put_few`).
+        self.cells.reserve(cells.len() + v.len() + cells.len() / 32);
         let mut v = v.into_iter().peekable();
         let mut i = 0;
         // The last shared cells: where they were and where they are.
@@ -2409,6 +2418,43 @@ impl Sheet {
                 self.end_row();
             }
         }
+    }
+    /// The same when they are few for the size of the sheet: the rows that change get their cells after
+    /// those of all the others, and what they had is left there, of nobody, until the room is over
+    /// and all of them are put together again. `false`: they are not few, or there is no room.
+    fn put_few(&mut self, v: &[(u32, u32, Option<Cell>, Option<Formula>)]) -> bool {
+        const FEW: usize = 64;
+        let rows = || v.chunk_by(|a, b| a.0 == b.0);
+        if v.len() > FEW || self.cells.len() < 100 * v.len() && !cfg!(test) {
+            return false;
+        }
+        let place = |h: &Sheet, f: u32| h.rows.binary_search_by_key(&f, |r| r.num);
+        let more: usize = rows().map(|v| v.len() + place(self, v[0].0).map_or(0, |i| self.rows[i].len())).sum();
+        if self.cells.capacity() - self.cells.len() < more {
+            return false;
+        }
+        for v in rows() {
+            let f = v[0].0;
+            let begin = self.cells.len();
+            let at = place(self, f);
+            let (old, style) = at.map_or((0..0, None), |i| (self.rows[i].range(), self.rows[i].style()));
+            let mut k = old.start;
+            for (_, c, n, _) in v {
+                let j = k + self.cells[k..old.end].partition_point(|x| (x.col as u32) < *c);
+                self.cells.extend_from_within(k..j);
+                k = j + (j < old.end && self.cells[j].col as u32 == *c) as usize;
+                self.cells.extend(*n);
+            }
+            self.cells.extend_from_within(k..old.end);
+            let row = Row::new(f, begin as u32, style).sized(self.cells.len() - begin);
+            match at {
+                Ok(i) if row.len() == 0 && style.is_none() => drop(self.rows.remove(i)),
+                Ok(i) => self.rows[i] = row,
+                Err(_) if row.len() == 0 => {}
+                Err(i) => self.rows.insert(i, row),
+            }
+        }
+        true
     }
 }
 
