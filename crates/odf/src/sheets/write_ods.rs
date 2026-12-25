@@ -1547,7 +1547,7 @@ impl Xlsx {
         cols.light_sort_by_key(|c| c.0);
         if !boxes.is_empty() {
             let columns = super::notes::Columns::new(cols.iter().map(|c| (c.0, c.1, if c.3 { 0. } else { c.2 })), default_width_pt);
-            let heights = row_heights(&b[begin..end], default_height, default_hidden);
+            let heights = row_heights(q, path, data, default_height, default_hidden);
             // By their place, so that the styles come out always in the same order.
             boxes.light_sort_by_key(|x| x.0);
             for (p, a) in &boxes {
