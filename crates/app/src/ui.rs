@@ -14,6 +14,7 @@ mod lists;
 mod brush;
 mod clipboard;
 mod chart_clip;
+mod cell_undo;
 pub(crate) mod clip_io;
 pub(crate) mod pictures;
 mod drop_files;
@@ -2451,7 +2452,10 @@ impl App {
             }
             Action::Undo | Action::Redo if matches!(self.view(), Some(View::Sheet(_))) => {
                 if self.is_editing() {
-                    self.cancel_cell();
+                    let redo = a == Action::Redo;
+                    if !self.undo_typed(redo) && !redo && !self.typed_can().1 {
+                        self.cancel_cell();
+                    }
                 } else {
                     self.sheet_undo(a == Action::Redo);
                 }
@@ -3316,6 +3320,7 @@ impl App {
             return self.merge_key(k, m, text);
         }
         if self.is_editing() {
+            self.follow_letters();
             let r = self.cell_key(k, m, text);
             self.follow_letters();
             return r;

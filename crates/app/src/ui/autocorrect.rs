@@ -196,7 +196,7 @@ impl App {
         r.single_quotes = false;
         let lang = self.autocorrect_lang();
         let table = self.auto_table(&lang);
-        let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) else { return };
+        let Some(c) = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()) else { return };
         let all = c.field.text.trim_start();
         if all.starts_with(|x: char| x.is_ascii_digit() || "=+-@".contains(x)) {
             return;
@@ -206,7 +206,11 @@ impl App {
         let line = format!("{}{}", &c.field.text[base..c.field.cur], if end { "\n" } else { "" });
         // A cell is not a sentence: «kg» stays as it is, and only what follows a full stop starts one.
         if let Some(x) = ac::on_type(&line, &r, &table, &lang, Place::Cell, false).filter(|x| x.until <= n) {
-            self.spell.auto.undo = in_field(&mut c.field, &x, base);
+            // What was typed is a step, and its correction another.
+            self.follow_letters();
+            if let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
+                in_field(&mut c.field, &x, base);
+            }
         }
     }
     /// After typing in the speaker notes.
@@ -227,9 +231,7 @@ impl App {
     /// Ctrl+Z right after a correction in a text field takes it back. Returns if it did.
     pub(super) fn undo_field_autocorrect(&mut self) -> bool {
         let Some((before, cur, after)) = self.spell.auto.undo.take() else { return false };
-        let is_editing = self.is_editing();
         let c = match self.tabs.get_mut(self.current) {
-            Some(p) if is_editing => p.cell.as_mut().map(|c| &mut c.field),
             Some(p) => match &mut p.view {
                 View::Slides(v) => v.notes_field.as_mut(),
                 _ => None,
@@ -245,7 +247,8 @@ impl App {
             _ => false,
         }
     }
-    /// What is to be corrected in the text of a shape, before the cursor, after typing `written`.
+    /// What is to be corrected in the text of a shape, before the cursor, after typing `written`: `\n`
+    /// when its paragraph is about to end.
     pub(super) fn correction(&mut self, written: &str, before: &str) -> Option<ac::Change> {
         if !fires(written) {
             return None;
@@ -255,7 +258,9 @@ impl App {
         r.links = false;
         let lang = self.autocorrect_lang();
         let table = self.auto_table(&lang);
-        ac::on_type(before, &r, &table, &lang, Place::Text, true)
+        let ended = if written == "\n" { format!("{before}\n") } else { String::new() };
+        let text = if ended.is_empty() { before } else { &ended };
+        ac::on_type(text, &r, &table, &lang, Place::Text, true).filter(|c| c.until <= before.len())
     }
 
     // ---------- RustyImpress ----------
@@ -546,6 +551,42 @@ mod tests {
         assert_eq!(word_text(&mut b), "hola qeu \"x\" ");
     }
 
+    /// Nothing is left chosen: what is typed next would take its place.
+    #[test]
+    fn writing_goes_on_after_a_correction_is_undone() {
+        for (first, undone, then, all) in [
+            ("a 1/2 ", 1, "b", "A 1/2 b"),
+            ("a qeu ", 1, "b", "A qeu b"),
+            ("a *b* ", 1, "c", "A *b* c"),
+            ("a www.b.es ", 1, "c", "A www.b.es c"),
+            ("a \"", 1, "b", "A \"b"),
+            ("a -- b ", 1, "c", "A -- b c"),
+            ("a qeu\n", 2, "s", "A qeus"),
+            ("- ", 1, "b", "- b"),
+            ("1. ", 1, "b", "1. b"),
+            ("---\n", 1, "b", "---b"),
+        ] {
+            let mut b = Bench::new();
+            b.app.make(Action::NewDocument);
+            with_auto(&mut b);
+            typed(&mut b, first);
+            for _ in 0..undone {
+                b.key(Key::Char('z'), true);
+            }
+            typed(&mut b, then);
+            assert_eq!(word_text(&mut b), all, "{first}");
+        }
+        // Done again, too.
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        with_auto(&mut b);
+        typed(&mut b, "a qeu ");
+        b.key(Key::Char('z'), true);
+        b.key(Key::Char('y'), true);
+        typed(&mut b, "b");
+        assert_eq!(word_text(&mut b), "A que b");
+    }
+
     #[test]
     fn quotes_and_exceptions_of_ones_own() {
         let mut b = Bench::new();
@@ -630,6 +671,14 @@ mod tests {
         assert_eq!(text(&mut b), "Hola que tal ");
         b.key(Key::Char('z'), true);
         assert_eq!(text(&mut b), "Hola que *tal* ");
+        // What ends the paragraph too, in a step of its own.
+        typed(&mut b, "y -- fin qeu\n");
+        assert_eq!(text(&mut b), "Hola que *tal* y – fin que");
+        b.key(Key::Char('z'), true);
+        b.key(Key::Char('z'), true);
+        assert_eq!(text(&mut b), "Hola que *tal* y – fin qeu");
+        typed(&mut b, "z");
+        assert_eq!(text(&mut b), "Hola que *tal* y – fin qeuz");
         b.key(Key::Esc, false);
         // Speaker notes: a text field with its own undo of the last correction.
         let n = b.app.slides().unwrap().position.notes;

@@ -169,11 +169,13 @@ impl App {
             self.calc.index = Some((key, x));
         }
         let Some(full) = self.calc.index.as_ref().and_then(|x| x.1.complete(t)).and_then(|m| autoinput::extend(t, m)) else { return };
+        self.follow_letters();
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) else { return };
         let typed = c.field.text.len();
         c.field.text = full;
         c.field.anchor = typed;
         c.field.cur = c.field.text.len();
+        self.offered_in_cell();
     }
     /// An accepted proposal is the text of the column, with its capitals.
     pub(super) fn accept_autoinput(&mut self) {
