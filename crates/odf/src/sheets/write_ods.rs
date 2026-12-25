@@ -269,6 +269,7 @@ struct Xlsx {
     /// How many shapes have been written.
     shapes: usize,
     gradients: BTreeMap<String, String>,
+    drawings: usize,
     /// Sheets with controls.
     controls: usize,
     diagrams: ooxml::smartart::Budget,
@@ -2613,6 +2614,8 @@ impl Xlsx {
     fn drawing(&mut self, q: &mut Package, path: &str, sheet: &str, frames: &mut BTreeMap<(u32, u32), String>, cols: &[(u32, u32, f64, bool, usize)], default_width_pt: f64, heights: &RowHeights) -> String {
         let Ok(n) = q.xml(path) else { return String::new() };
         let rels = q.relationships(path);
+        self.drawings += 1;
+        let glued = super::connectors::Glued::read(&n, &self.theme, self.drawings);
         let x_col = |c: u32| column_left(cols, default_width_pt, c);
         let mut o = String::new();
         for a in &n.children {
@@ -2690,6 +2693,9 @@ impl Xlsx {
             if several.is_some() && a.child("grpSp").is_none() {
                 self.warning("Los diagramas SmartArt se guardan en ODS como grupos de formas.");
             }
+            // The shapes of a SmartArt have numbers of their own.
+            let none = Default::default();
+            let glued = if several.is_some() && a.child("grpSp").is_none() { &none } else { &glued };
             let mut together = several.is_some().then(String::new);
             let pieces: Vec<(Option<[f32; 4]>, Node)> = match several {
                 Some(v) => v.into_iter().map(|(p, n)| (Some(p), anchored(n))).collect(),
@@ -2789,7 +2795,7 @@ impl Xlsx {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
-                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes }, &mut self.gradients);
+                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued }, &mut self.gradients);
                     self.auto.push_str(&styles);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
@@ -2802,11 +2808,12 @@ impl Xlsx {
                 };
                 let count = self.placed + self.charts.len() + self.shapes;
                 let who = a.find("cNvPr");
+                let named = glued.named(a.child("pic").or(a.find("graphicFrame"))).0;
                 let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.filter(|_| turn == 0.).map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let frame = format!(
-                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{named}{end} svg:width=\"{}\" svg:height=\"{}\" {}>{content}{description}</draw:frame>",
                     escaped(&name),
                     cm(w),
                     cm(h),

@@ -113,12 +113,15 @@ pub fn site(f: &Shape, idx: u32) -> u32 {
 
 /// The points of a shape of an ODF.
 pub fn read(e: &El) -> Vec<(u32, f64, f64)> {
-    e.all_items("draw:glue-point")
-        .take(MAX)
-        .filter_map(|g| {
-            let id = g.attr("draw:id")?.trim().parse::<u32>().ok().filter(|i| *i > 3)?;
-            let v = |k: &str| {
-                let s = g.attr(k).unwrap_or("0");
+    points(e.all_items("draw:glue-point").map(|g| ["draw:id", "svg:x", "svg:y"].map(|k| g.attr(k))))
+}
+/// The same from the number and the place of each one.
+pub(crate) fn points<'a>(v: impl Iterator<Item = [Option<&'a str>; 3]>) -> Vec<(u32, f64, f64)> {
+    v.take(MAX)
+        .filter_map(|[id, x, y]| {
+            let id = id?.trim().parse::<u32>().ok().filter(|i| *i > 3)?;
+            let v = |s: Option<&str>| {
+                let s = s.unwrap_or("0");
                 // Aligned to a side they are real lengths, which are not known without the size.
                 let f = match s.trim().strip_suffix('%') {
                     Some(p) => p.trim().parse::<f64>().ok().filter(|v| v.is_finite())? / 100.,
@@ -126,7 +129,7 @@ pub fn read(e: &El) -> Vec<(u32, f64, f64)> {
                 };
                 Some((f + 0.5).clamp(0., 1.))
             };
-            Some((id, v("svg:x")?, v("svg:y")?))
+            Some((id, v(x)?, v(y)?))
         })
         .collect()
 }

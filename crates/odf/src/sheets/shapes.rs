@@ -25,17 +25,26 @@ pub fn yes(n: Option<&Node>, k: &str) -> bool {
 }
 
 /// Where a shape goes, in points from its cell or from the corner of the sheet.
-pub struct Spot {
+pub struct Spot<'a> {
     pub at: (f64, f64),
     pub size: (f64, f64),
     /// Attributes with the cell where it ends.
     pub end: String,
     pub index: usize,
+    /// With the lines that are glued to it.
+    pub glued: &'a super::connectors::Glued,
 }
 
 /// Whether a shape is a line with no bends, that may have no height or no width.
 pub fn is_line(x: &Node) -> bool {
     matches!(x.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")), Some("line" | "straightConnector1"))
+}
+/// How wide the outline of a shape is, in points, if it has one.
+pub fn outline(x: &Node, theme: &Theme) -> Option<f64> {
+    let ln = x.path(&["spPr", "ln"]);
+    let r = x.path(&["style", "lnRef"]);
+    let some = if ln.is_some_and(|l| l.child("noFill").is_some()) { false } else { ln.is_some() || r.is_some_and(|r| r.attr("idx") != Some("0")) };
+    some.then(|| ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(r).map(f64::from)).filter(|w| w.is_finite()).unwrap_or(1.).clamp(0., 200.))
 }
 /// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
 /// `gradients`: those of the letters, by name, for the common styles.
@@ -46,9 +55,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
     let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
     let gradient = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| theme.color_dml(f));
-    // One with bends whose ends are level has none.
-    let straight = is_line(x) || x.is("cxnSp") && (p.size.0 == 0. || p.size.1 == 0.);
-    let line = x.is("cxnSp") || straight;
+    let line = x.is("cxnSp") || is_line(x);
     let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
     let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };
     let width = ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(x.path(&["style", "lnRef"])).map(f64::from)).unwrap_or(1.).clamp(0., 200.);
@@ -197,9 +204,13 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let xfrm = sp.and_then(|s| s.child("xfrm"));
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
-    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{}", escaped(name), p.end);
+    let (named, points) = p.glued.named(Some(x));
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}", escaped(name), p.end);
     let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
-    if line && straight {
+    if let Some(c) = p.glued.connector(x, &who, p.at, p.size, rot) {
+        return (c, styles);
+    }
+    if line {
         let (xa, xb) = if fh { (x0 + w, x0) } else { (x0, x0 + w) };
         let (ya, yb) = if fv { (y0 + h, y0) } else { (y0, y0 + h) };
         // Turned around its centre.
@@ -224,7 +235,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
             geometry
         }
     };
-    (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
+    (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{points}{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
 }
 
 /// Where a box goes, turned that many degrees about its centre.
@@ -256,6 +267,8 @@ pub struct Read {
     /// In degrees.
     pub turn: f64,
     pub xml: String,
+    /// How wide its outline is, in points.
+    pub line: Option<f64>,
 }
 /// Finds a property of a style and its parents: family, name, element and attribute. With no element, whether it
 /// comes from a named style. Of a `font`, its family.
@@ -368,7 +381,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
     );
     if is_line {
-        return Some(Read { at, size, turn, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
+        return Some(Read { at, size, turn, line: None, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
     let no_wrap = m.is("custom-shape") && g("wrap-option").as_deref() == Some("no-wrap");
@@ -448,7 +461,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         }
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
-    Some(Read { at, size, turn, xml })
+    Some(Read { at, size, turn, xml, line: stroke.as_ref().map(|_| width) })
 }
 /// The pieces of a paragraph with the style of their `span`.
 fn runs<'a>(p: &'a Node, span: Option<&'a str>, f: &mut dyn FnMut(Option<&str>, &str)) {

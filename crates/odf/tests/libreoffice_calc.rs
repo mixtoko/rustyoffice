@@ -528,3 +528,51 @@ fn straight_lines() {
         b = odf::sheets::to_xlsx(&ods).unwrap().bytes;
     }
 }
+
+/// Two boxes, a turned ellipse and a picture of lines between them: glued to the same sites after each trip.
+#[test]
+#[ignore = "necesita LibreOffice"]
+fn glued_lines_go_through() {
+    use spreadsheet::joints::Join;
+    use spreadsheet::shapes::Shape;
+    let j = |object: usize, site: usize| Some(Join { object, member: 0, site });
+    let b = edited(|e, l| {
+        e.insert_shape(l, 0, [100., 100., 100., 60.], &Shape::new("rect")).unwrap();
+        e.insert_shape(l, 0, [400., 300., 120., 60.], &Shape::new("ellipse")).unwrap();
+        for (preset, a, b) in [("straightConnector1", 3, 1), ("bentConnector3", 3, 2), ("bentConnector3", 2, 0), ("curvedConnector3", 3, 2), ("bentConnector3", 0, 0)] {
+            // The middle of its sides, among the eight of an ellipse.
+            let near = |k: usize, p| l.sheets[0].join_near(p, 1., None).filter(|n| n.join.object == k).unwrap();
+            let one = near(0, [(150., 100.), (100., 130.), (150., 160.), (200., 130.)][a]);
+            let two = near(1, [(460., 300.), (400., 330.), (460., 360.), (520., 330.)][b]);
+            e.insert_line(l, 0, [one.at, two.at], [Some(one.join), Some(two.join)], &Shape::new(preset)).unwrap();
+        }
+        e.insert_line(l, 0, [(300., 500.), (100., 600.)], [None; 2], &Shape::new("bentConnector3")).unwrap();
+        e.turn_shape(l, 0, 1, 90.).unwrap();
+    });
+    let first = book(&b);
+    let lo = Lo::new("glued");
+    let mut all = lo.trips(&b);
+    all.push(("ours", book(&odf::sheets::to_xlsx(&odf::sheets::from_xlsx(&b).unwrap().bytes).unwrap().bytes)));
+    for (trip, l) in all {
+        let (h, was) = (&l.sheets[0], &first.sheets[0]);
+        assert_eq!(h.objects.len(), 8, "{trip}");
+        let glued = |h: &spreadsheet::Sheet, k: usize| if let spreadsheet::Content::Shape(s) = &h.objects[k].content { s.joins.map(|j| j.map(|j| j.1)) } else { [None; 2] };
+        // LibreOffice does not read what the lines of an XLSX are glued to, nor writes it there.
+        if !trip.starts_with("our ods, its ods") && trip != "ours" {
+            continue;
+        }
+        // It has other columns: where the ends are is said by the shapes.
+        for k in 2..7 {
+            let (a, b) = (h.line_ends(k).unwrap_or_else(|| panic!("{trip}: {k} is not a line")), was.line_ends(k).unwrap());
+            for n in 0..2 {
+                let of = |h: &spreadsheet::Sheet, p| h.join_near(p, 3., None).map(|x| (x.join, (x.at.0 - p.0).hypot(x.at.1 - p.1) < 3.));
+                assert_eq!(of(h, a[n]), of(was, b[n]), "{trip}, {k}: {a:?} {b:?}");
+            }
+            assert_eq!(glued(h, k), glued(was, k), "{trip}, {k}");
+        }
+        assert_eq!(glued(h, 7), [None; 2]);
+        // They are of the shapes that they were.
+        let mut e = Editor::new(b.clone(), false).unwrap();
+        assert_eq!(e.line_joins(&first, 0, 2), [j(0, 3), j(1, 2)]);
+    }
+}

@@ -373,9 +373,18 @@ const NO_POINT: u32 = u32::MAX;
 /// Plus the identifier of one of the shape's own points.
 const OWN_POINT: u32 = 1 << 31;
 
+/// The connection that a glue point says, until its shape is known (`resolve_links`).
+pub(crate) fn connection(point: Option<&str>) -> u32 {
+    match point.and_then(|v| v.trim().parse::<u32>().ok()) {
+        Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+        // One of its own: which one, once the shape is known.
+        Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
+        _ => NO_POINT,
+    }
+}
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
 /// those that point to a shape that is not on the page.
-fn resolve_links(shapes: &mut [Shape]) {
+pub(crate) fn resolve_links(shapes: &mut [Shape]) {
     type Site = (Rect, Vec<(u32, f64, f64)>, f64);
     fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
@@ -1270,13 +1279,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     // side is chosen later (`NO_POINT`).
                     let side = |shape: &str, point: &str| {
                         let id = self.id(e.attr(shape)?);
-                        let idx = match e.attr(point).and_then(|v| v.trim().parse::<u32>().ok()) {
-                            Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
-                            // One of its own: which one, once the shape is known.
-                            Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
-                            _ => NO_POINT,
-                        };
-                        Some((id, idx))
+                        Some((id, connection(e.attr(point))))
                     };
                     let en = Link { begin: side("draw:start-shape", "draw:start-glue-point"), end: side("draw:end-shape", "draw:end-glue-point") };
                     if en.begin.is_some() || en.end.is_some() {

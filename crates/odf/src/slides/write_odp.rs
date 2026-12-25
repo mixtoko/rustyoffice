@@ -480,7 +480,7 @@ fn alive(v: &[Shape]) -> (std::collections::HashSet<u32>, HashMap<u32, f64>) {
 
 /// OOXML connection point (0 top, 1 left, 2 bottom, 3 right) to the ODF one (0 top,
 /// 1 right, 2 bottom, 3 left): the same swap both ways. The others are not translated.
-fn odf_point(idx: u32) -> Option<u32> {
+pub(crate) fn odf_point(idx: u32) -> Option<u32> {
     if let Some(k) = super::glue::own(idx) {
         return Some(k as u32 + 4);
     }
