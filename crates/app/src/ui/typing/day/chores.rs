@@ -202,7 +202,9 @@ impl Day {
         let b = Arc::new(clip::insertable_image(bitmap(1600, 900, i as u32)).expect("a picture"));
         self.d.app.paste_from(&mut clip::Memory(Some(clip::Offer::new(String::new(), Some(Arc::new(clip::Ready(clip::PNG, b)))))));
         self.paint();
-        self.key("Delete");
+        // In a text the cursor is after it.
+        let text = matches!(self.d.app.view(), Some(View::Word(_)));
+        self.key(if text { "Backspace" } else { "Delete" });
         self.key("Esc");
     }
     fn preview(&mut self, _: usize) {
