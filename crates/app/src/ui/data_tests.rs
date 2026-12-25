@@ -568,3 +568,66 @@ fn design_of_a_pivot_table() {
     assert!(b.app.dialog.is_none());
     assert_eq!((fill(&b), column(&b, "B")), (None, was.1));
 }
+
+/// The names of the values go to the rows, by dragging them, with their button and with a key; and what
+/// is written over the names of a table is its name.
+#[test]
+fn values_in_the_rows_and_names() {
+    let mut b = Bench::table();
+    b.a("C1");
+    for s in ["Uds", "1", "2", "3", "4"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    for k in [Key::Char('3'), Key::Down, Key::Char('4'), Key::Down, Key::Char('4')] {
+        b.key(k, false);
+    }
+    b.paint();
+    let place = |b: &Bench| if let Some(Panel::Pivot(p)) = &b.app.data.panel { (p.def.axis(false), p.def.axis(true)) } else { panic!("no panel") };
+    assert_eq!(place(&b), (vec![None], vec![Some(0)]));
+    let area = |b: &Bench, a: DataAction, last: bool| { let mut v = b.app.areas.iter().filter(|x| matches!(&x.1, Action::Data(y) if *y == a)); (if last { v.next_back() } else { v.next() }).unwrap().0 };
+    // Over the region, before it.
+    let from = area(&b, DataAction::DValues, false);
+    let to = area(&b, DataAction::DItem(Some(0)), false);
+    let drag = |b: &mut Bench, from: [f32; 4], to: [f32; 4]| {
+        b.app.move_to(from[0] + 5., from[1] + 5.);
+        b.app.press(from[0] + 5., from[1] + 5., Mods::default(), 1);
+        b.app.move_to(to[0] + 9., to[1] + 9.);
+        b.paint();
+        b.app.release(to[0] + 9., to[1] + 9.);
+        b.paint();
+    };
+    drag(&mut b, from, to);
+    assert_eq!(place(&b), (vec![], vec![None, Some(0)]));
+    // The region over them goes before.
+    let (from, to) = (area(&b, DataAction::DField(0), false), area(&b, DataAction::DValues, false));
+    drag(&mut b, from, to);
+    assert_eq!(place(&b), (vec![], vec![Some(0), None]));
+    // Its button takes them to the other box, and the key back.
+    b.action(Action::Data(DataAction::DRemove(2, 1)));
+    assert_eq!(place(&b), (vec![None], vec![Some(0)]));
+    b.key(Key::Char('v'), false);
+    b.paint();
+    b.action(Action::Data(DataAction::Accept));
+    let column = |b: &Bench, c: &str| (1..5).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    let first = b.cell("A2");
+    assert_eq!(column(&b, "B"), "Valores|Suma de Ventas|Suma de Uds|Suma de Ventas");
+    // Typed over the item and over the value; the total of a row is not a name.
+    b.a("A2");
+    b.type_chars("Mi zona");
+    b.a("B2");
+    b.type_chars("Importe");
+    b.paint();
+    assert_eq!((b.cell("A2"), column(&b, "B")), ("Mi zona".into(), "Valores|Importe|Suma de Uds|Importe".into()));
+    // Seen in the panel too.
+    b.a("A2");
+    b.app.open_pivot();
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!(p.def.item_names.get(&0).map(|x| x.len()), Some(1));
+    b.action(Action::Data(DataAction::Cancel));
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.cell("A2"), first);
+}
