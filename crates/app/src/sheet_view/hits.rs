@@ -3,7 +3,7 @@
 use super::*;
 use presentation::TextView;
 use ooxml::text_edit::{said, BodyPos};
-use spreadsheet::shape_words::with_words;
+use spreadsheet::shape_words::readable;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Hit {
@@ -89,25 +89,25 @@ impl SheetView {
     /// Those of the texts of the shapes in the sheets that are searched, looking like the format asked for.
     pub fn found_in_shapes(&self, p: &search::Pattern, f: &mut Fonts) -> Vec<InShape> {
         let mut v = vec![];
-        // The ranges selected to search in them are of cells.
-        if self.only.is_some() || p.empty() {
+        let only = self.only.as_ref().map(|o| &o.objects[..]);
+        if only.is_some_and(<[_]>::is_empty) || p.empty() {
             return v;
         }
         for i in self.searched() {
             let left = search::MAX_MATCHES - v.len();
-            let found = self.workbook.find_in_shapes(i, p, left);
+            let found = self.workbook.find_in_shapes(i, p, only, left);
             if p.format().empty() {
                 v.extend(found);
             } else {
-                v.extend(self.looking_like(i, found, p, f).into_iter().take(left));
+                v.extend(self.looking_like(i, found, only, p, f).into_iter().take(left));
             }
         }
         v
     }
-    fn looking_like(&self, i: usize, found: Vec<InShape>, p: &search::Pattern, f: &mut Fonts) -> Vec<InShape> {
+    fn looking_like(&self, i: usize, found: Vec<InShape>, only: Option<&[usize]>, p: &search::Pattern, f: &mut Fonts) -> Vec<InShape> {
         let Some(h) = self.workbook.sheets.get(i) else { return vec![] };
         let mut v = vec![];
-        for (object, member, s) in with_words(h, 0) {
+        for (object, member, s) in readable(h, 0).filter(|x| only.is_none_or(|v| v.binary_search(&x.0).is_ok())) {
             let a = found.partition_point(|x| (x.object, x.member) < (object, member));
             let b = found.partition_point(|x| (x.object, x.member) <= (object, member));
             if a == b && !p.no_text() {
@@ -125,10 +125,18 @@ impl SheetView {
         }
         v
     }
+    /// The chosen objects where there is something to read, in order.
+    pub fn chosen_with_words(&self) -> Vec<usize> {
+        let Some(h) = self.workbook.sheets.get(self.idx) else { return vec![] };
+        let mut v: Vec<usize> = self.picks().iter().filter_map(|x| if let spreadsheet::objects_many::Item::Object(k) = x { Some(*k) } else { None }).collect();
+        v.sort_unstable();
+        v.retain(|k| readable(h, *k).next().is_some_and(|x| x.0 == *k));
+        v
+    }
     /// What the paragraph of a piece says.
     pub fn paragraph_of(&self, x: &InShape) -> Option<String> {
         let h = self.workbook.sheets.get(x.sheet)?;
-        let w = with_words(h, x.object).find(|s| (s.0, s.1) == (x.object, x.member))?.2.text_written()?;
+        let w = readable(h, x.object).find(|s| (s.0, s.1) == (x.object, x.member))?.2.text_written()?;
         let s = said(&w.body).nth(x.a.p).map(|s| s.text);
         s
     }

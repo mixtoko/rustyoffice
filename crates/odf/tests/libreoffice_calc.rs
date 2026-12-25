@@ -528,3 +528,90 @@ fn straight_lines() {
         b = odf::sheets::to_xlsx(&ods).unwrap().bytes;
     }
 }
+
+/// Two boxes, a turned ellipse and a picture of lines between them: glued to the same sites after each trip.
+#[test]
+#[ignore = "necesita LibreOffice"]
+fn glued_lines_go_through() {
+    use spreadsheet::joints::Join;
+    use spreadsheet::shapes::Shape;
+    let j = |object: usize, site: usize| Some(Join { object, member: 0, site });
+    let b = edited(|e, l| {
+        e.insert_shape(l, 0, [100., 100., 100., 60.], &Shape::new("rect")).unwrap();
+        e.insert_shape(l, 0, [400., 300., 120., 60.], &Shape::new("ellipse")).unwrap();
+        for (preset, a, b) in [("straightConnector1", 3, 1), ("bentConnector3", 3, 2), ("bentConnector3", 2, 0), ("curvedConnector3", 3, 2), ("bentConnector3", 0, 0)] {
+            // The middle of its sides, among the eight of an ellipse.
+            let near = |k: usize, p| l.sheets[0].join_near(p, 1., None).filter(|n| n.join.object == k).unwrap();
+            let one = near(0, [(150., 100.), (100., 130.), (150., 160.), (200., 130.)][a]);
+            let two = near(1, [(460., 300.), (400., 330.), (460., 360.), (520., 330.)][b]);
+            e.insert_line(l, 0, [one.at, two.at], [Some(one.join), Some(two.join)], &Shape::new(preset)).unwrap();
+        }
+        e.insert_line(l, 0, [(300., 500.), (100., 600.)], [None; 2], &Shape::new("bentConnector3")).unwrap();
+        e.turn_shape(l, 0, 1, 90.).unwrap();
+    });
+    let first = book(&b);
+    let lo = Lo::new("glued");
+    let mut all = lo.trips(&b);
+    all.push(("ours", book(&odf::sheets::to_xlsx(&odf::sheets::from_xlsx(&b).unwrap().bytes).unwrap().bytes)));
+    for (trip, l) in all {
+        let (h, was) = (&l.sheets[0], &first.sheets[0]);
+        assert_eq!(h.objects.len(), 8, "{trip}");
+        let glued = |h: &spreadsheet::Sheet, k: usize| if let spreadsheet::Content::Shape(s) = &h.objects[k].content { s.joins.map(|j| j.map(|j| j.1)) } else { [None; 2] };
+        // LibreOffice does not read what the lines of an XLSX are glued to, nor writes it there.
+        if !trip.starts_with("our ods, its ods") && trip != "ours" {
+            continue;
+        }
+        // It has other columns: where the ends are is said by the shapes.
+        for k in 2..7 {
+            let (a, b) = (h.line_ends(k).unwrap_or_else(|| panic!("{trip}: {k} is not a line")), was.line_ends(k).unwrap());
+            for n in 0..2 {
+                let of = |h: &spreadsheet::Sheet, p| h.join_near(p, 3., None).map(|x| (x.join, (x.at.0 - p.0).hypot(x.at.1 - p.1) < 3.));
+                assert_eq!(of(h, a[n]), of(was, b[n]), "{trip}, {k}: {a:?} {b:?}");
+            }
+            assert_eq!(glued(h, k), glued(was, k), "{trip}, {k}");
+        }
+        assert_eq!(glued(h, 7), [None; 2]);
+        // They are of the shapes that they were.
+        let mut e = Editor::new(b.clone(), false).unwrap();
+        assert_eq!(e.line_joins(&first, 0, 2), [j(0, 3), j(1, 2)]);
+    }
+}
+
+/// A line glued to a slanted point of an ellipse, that LibreOffice numbers without describing it.
+#[test]
+#[ignore = "necesita LibreOffice"]
+fn a_line_at_a_point_of_an_ellipse_stays_there() {
+    use spreadsheet::shapes::Shape;
+    let b = edited(|e, l| {
+        e.insert_shape(l, 0, [100., 100., 200., 100.], &Shape::new("ellipse")).unwrap();
+        let near = l.sheets[0].join_near((129.3, 114.6), 2., None).unwrap();
+        assert_eq!(near.join.site, 1);
+        e.insert_line(l, 0, [near.at, (500., 400.)], [Some(near.join), None], &Shape::new("line")).unwrap();
+    });
+    let mut ods = ooxml::Package::from_bytes(odf::sheets::from_xlsx(&b).unwrap().bytes).unwrap();
+    let x = String::from_utf8(ods.part("content.xml").unwrap()).unwrap();
+    let a = x.find("<draw:glue-point ").unwrap();
+    let x = format!("{}{}", &x[..a], &x[a + x[a..].find("/>").unwrap() + 2..]);
+    // Its ellipse with its eight points, of which the second one is up and to the left.
+    let old = x.split_once("draw:glue-points=\"").unwrap().1.split('"').next().unwrap();
+    let x = x.replacen(old, "2646 0 775 387 0 1323 775 2259 2646 2646 4517 2259 5292 1323 4517 387", 1);
+    ods.set("content.xml", x.replace("draw:start-glue-point=\"4\"", "draw:start-glue-point=\"5\"").into_bytes());
+    let lo = Lo::new("ellipse");
+    let theirs = lo.convert(&ods.write().unwrap(), "ods", "ods");
+    let start = |b: &[u8]| {
+        let l = book(&odf::sheets::to_xlsx(b).unwrap().bytes);
+        let spreadsheet::Content::Shape(s) = &l.sheets[0].objects[1].content else { panic!() };
+        // Its rows are of another height: where it begins is said by the ellipse.
+        let p = l.sheets[0].line_ends(1).unwrap()[0];
+        (l.sheets[0].join_near(p, 4., None).map(|n| n.join.site), s.joins[0].map(|j| j.1), p)
+    };
+    let was = start(&theirs);
+    assert_eq!((was.0, was.1), (Some(1), Some(1)), "{was:?}");
+    // Read here, saved and opened there again.
+    let ours = odf::sheets::from_xlsx(&odf::sheets::to_xlsx(&theirs).unwrap().bytes).unwrap().bytes;
+    if let Ok(d) = std::env::var("CALC_LO_KEEP") {
+        std::fs::write(PathBuf::from(d).join("ours.ods"), &ours).unwrap();
+    }
+    let now = start(&lo.convert(&ours, "ods", "ods"));
+    assert_eq!((now.0, now.1), (Some(1), Some(1)), "{was:?} {now:?}");
+}

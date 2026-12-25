@@ -1091,6 +1091,7 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
                 description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
                 flip: (over("flipH"), over("flipV")),
+                link: crate::ObjectLink::read(x, rels),
                 turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
             })
         }
@@ -1115,7 +1116,7 @@ fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pi
             Content::Other("Objeto no compatible".into())
         });
     }
-    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
+    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
@@ -1214,12 +1215,12 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             }
         }
     } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
-        Content::Shape(crate::shapes::Shape::read(x, theme).into())
+        Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into())
     } else if let Some(g) = a.child("grpSp") {
         let [_, _, w, al] = crate::objects::bbox(h, &anchor);
         let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));
         let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme, &mut h.warnings))).collect();
-        Content::Group(Arc::new(crate::Group { members, flip, turn: Some(turn) }))
+        Content::Group(Arc::new(crate::Group { members, flip, turn: Some(turn), link: crate::ObjectLink::read(g, rels) }))
     } else {
         Content::Other("Objeto no compatible".into())
     };

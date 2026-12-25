@@ -109,6 +109,10 @@ fn in_a_sheet_and_so_a_group() {
             let near = |a: [f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.01);
             assert!(v.len() == 2 && near(v[0].0, [0., 0., 0.5, 1.]) && near(v[1].0, [0.5, 0., 0.5, 1.]), "{v:?}");
         }
+        // Its words are found, although they are not changed.
+        let p = search::Pattern::new("build", Default::default()).unwrap();
+        assert_eq!(l.find_in_shapes(0, &p, None, 9).len(), 1);
+        assert_eq!(spreadsheet::shape_words::with_words(&l.sheets[0], 0).count(), if std::ptr::eq(inside, &art) { 0 } else { 2 });
         check(&content(odf::sheets::from_xlsx(&b).unwrap().bytes), drawn);
     }
 }

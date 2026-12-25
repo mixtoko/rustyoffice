@@ -55,15 +55,37 @@ pub struct Shape {
     /// Arrow heads at the start and at the end.
     pub heads: (bool, bool),
     pub warp: Option<Warp>,
+    /// What the ends of a line are glued to: the number of the shape in the drawing, and which of its sites.
+    pub joins: [Option<(u32, u32)>; 2],
     /// Its text as the file has it, that says more than the above. What is made here and is not in a
     /// file yet has none.
     pub written: Option<Arc<Written>>,
+    /// Where all of it leads.
+    pub link: Option<Arc<crate::ObjectLink>>,
+}
+/// Most links of the text of a shape.
+const MOST_LINKS: usize = 2000;
+/// Where the links of a text lead: to an address, or to a place of the workbook as `#Sheet!A1`.
+fn links(body: &Node, rels: &ooxml::Relationships) -> Vec<(String, Arc<str>)> {
+    let mut v: Vec<(String, Arc<str>)> = vec![];
+    let runs = body.all_items("p").flat_map(|p| &p.children);
+    for id in runs.filter_map(|r| r.path(&["rPr", "hlinkClick"])?.rel("id")) {
+        if v.len() < MOST_LINKS && v.last().is_none_or(|l| l.0 != id) {
+            let to = rels.get(id).filter(|r| r.kind == "hyperlink" && (r.external || r.target.starts_with('#')));
+            v.extend(to.map(|r| (id.to_string(), r.target.as_str().into())));
+        }
+    }
+    v.sort_unstable();
+    v.dedup();
+    v
 }
 /// The text of a shape with all its letters and its paragraphs.
 #[derive(Debug)]
 pub struct Written {
     /// Its `txBody`.
     pub body: Node,
+    /// Where the links of its letters lead, by the number they have in it.
+    pub links: Vec<(String, Arc<str>)>,
     /// What the style of the shape says of its letters: their colour, and if they are those of the headings.
     pub color: Option<Color>,
     pub major: bool,
@@ -89,7 +111,7 @@ impl Shape {
         !self.line
     }
     pub fn new(preset: &str) -> Shape {
-        let line = matches!(preset, "line" | "straightConnector1");
+        let line = ooxml::shapes::is_line(preset);
         Shape {
             outline: Outline::Preset(preset.into(), vec![]),
             text: String::new(),
@@ -110,7 +132,9 @@ impl Shape {
             line,
             heads: (false, false),
             warp: None,
+            joins: [None; 2],
             written: None,
+            link: None,
         }
     }
     /// Reads `xdr:sp` or `xdr:cxnSp`.
@@ -171,11 +195,29 @@ impl Shape {
             line,
             heads: (head("headEnd"), head("tailEnd")),
             warp,
+            joins: ["stCxn", "endCxn"].map(|k| x.path(&["nvCxnSpPr", "cNvCxnSpPr", k]).and_then(|c| Some((c.num("id")?, c.num("idx").unwrap_or(0))))),
             written: body.filter(|_| !line).map(|b| {
                 let of_font = x.path(&["style", "fontRef"]);
-                Written { body: b.clone(), color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
+                Written { body: b.clone(), links: vec![], color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
             }),
+            link: None,
         }
+    }
+    /// With where it and the links of its text lead, as the drawing it is in says. `x`: what it was read from.
+    pub fn linked(mut self, x: &Node, rels: &ooxml::Relationships) -> Shape {
+        self.link = crate::ObjectLink::read(x, rels);
+        if let Some(w) = self.written.as_mut().and_then(Arc::get_mut) {
+            w.links = links(&w.body, rels);
+        }
+        self
+    }
+    /// The same when it is another version of `old`, in the same drawing.
+    fn linked_as(mut self, old: &Shape) -> Shape {
+        self.link = old.link.clone();
+        if let (Some(w), Some(old)) = (self.written.as_mut().and_then(Arc::get_mut), &old.written) {
+            w.links = old.links.clone();
+        }
+        self
     }
     /// Degrees its letters are turned, clockwise, and whether their lines go along its height.
     pub fn letters(&self) -> (f32, bool) {
@@ -190,7 +232,7 @@ impl Shape {
     }
     /// Its text to draw it, also if it is not in a file yet.
     pub fn text_written(&self) -> Option<Arc<Written>> {
-        self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, color: None, major: false }.into()))
+        self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, links: vec![], color: None, major: false }.into()))
     }
     /// What its outline is, as the file says it.
     pub fn outline_node(&self) -> Option<Arc<Node>> {
@@ -375,7 +417,7 @@ impl Editor {
                 x.children.retain(|c| !matches!(c, Child::E(e) if e.is("txBody")));
                 insert(&mut x, body, &["nvSpPr", "spPr", "style", "txBody", "extLst"]);
             }
-            let read = Shape::read(&x.to_node(), &theme);
+            let read = Shape::read(&x.to_node(), &theme).linked_as(&old);
             let e = anchor(a, n)?;
             *e.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
             h.objects.get_mut(k)?.content = Content::Shape(read.into());

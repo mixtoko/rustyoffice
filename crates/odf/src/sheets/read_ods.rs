@@ -308,6 +308,8 @@ struct Ods {
     row_default: Option<f64>,
     /// What the shapes have when no style says it.
     shape_default: Option<Node>,
+    /// Where the links of the texts of the shapes lead, by their number.
+    shape_links: HashMap<String, String>,
     fonts: HashMap<String, String>,
     views: HashMap<String, View>,
     active: Option<String>,
@@ -590,6 +592,8 @@ struct Floating {
     content: Placed,
     /// What is on top of what.
     z: u32,
+    /// What a connector needs to know of it.
+    joint: Option<Box<super::connectors::Joint>>,
 }
 enum Placed {
     /// Path in the XLSX.
@@ -2555,7 +2559,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None });
             }
             return;
         }
@@ -2643,6 +2647,7 @@ impl Ods {
             clip,
             content,
             z: m.num("z-index").unwrap_or(0),
+            joint: super::connectors::read(m, None, None),
         });
     }
     /// A control of a form, where it is seen.
@@ -2654,7 +2659,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2718,6 +2723,7 @@ impl Ods {
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");
         };
+        self.shape_links.extend(r.links.iter().cloned());
         let sized = m.attr("end-cell-address").is_some();
         // A turned shape or a line ends where its box says, not in the cell of the file.
         let end = m.attr("end-cell-address").filter(|_| cell.is_some() && m.attr("x").is_some() && m.attr("transform").is_none()).and_then(|d| formulas::read_ref_odf(d).ok());
@@ -2737,6 +2743,7 @@ impl Ods {
             seen: Default::default(),
             flip: Default::default(),
             clip: None,
+            joint: super::connectors::read(m, Some(&r.xml), r.line),
             content: Placed::Shape(r.xml),
             z: m.num("z-index").unwrap_or(0),
         });
@@ -2796,6 +2803,42 @@ impl Ods {
             out.push(m);
         }
         out
+    }
+    /// Gives the connectors their way, and what they are glued to its number, which is the one that `inside` gives.
+    fn connect(h: &Sheet, v: &mut [Floating]) {
+        fn walk<'a>(h: &Sheet, v: &'a [Floating], next: &mut u32, out: &mut Vec<super::connectors::Placed<'a>>) {
+            for m in v {
+                *next += 1;
+                let (left, top) = m.cell.map_or((0., 0.), |(f, c)| (Ods::column_x(h, c), Ods::row_y(h, f)));
+                let line = m.joint.as_ref().is_some_and(|j| j.is_connector());
+                let at = if line { [left, top, 0., 0.] } else { [left + m.x, top + m.y, m.w, m.h] };
+                out.push(super::connectors::Placed { at, turn: m.turn.map_or(0., |t| t.0), flip: m.flip, joint: m.joint.as_deref(), number: *next + 1 });
+                if let Placed::Group(v) = &m.content {
+                    walk(h, v, next, out);
+                }
+            }
+        }
+        fn put(h: &Sheet, v: &mut [Floating], ways: &mut impl Iterator<Item = Option<super::connectors::Way>>) {
+            for m in v {
+                let way = ways.next().flatten();
+                if let (Some(w), Placed::Shape(x)) = (way, &mut m.content) {
+                    *x = w.put(x);
+                    let (left, top) = m.cell.map_or((0., 0.), |(f, c)| (Ods::column_x(h, c), Ods::row_y(h, f)));
+                    [m.x, m.y, m.w, m.h] = [w.at[0] - left, w.at[1] - top, w.at[2], w.at[3]];
+                    m.turn = Some((w.turn, m.turn.is_some_and(|t| t.1)));
+                    m.end = None;
+                }
+                if let Placed::Group(v) = &mut m.content {
+                    put(h, v, ways);
+                }
+            }
+        }
+        let mut all = vec![];
+        walk(h, v, &mut 0, &mut all);
+        let ways = super::connectors::settle(&all);
+        if !ways.is_empty() {
+            put(h, v, &mut ways.into_iter());
+        }
     }
     /// What an anchor has inside: a picture, a chart, a shape or a group. `rel` is how its part is
     /// called in the drawing; the pictures and the charts are noted with theirs. `next`: the numbers given.
@@ -3240,6 +3283,7 @@ impl Ods {
             let mut extra = String::new();
             let mut floating = self.settled(std::mem::take(&mut h.floating), &mut h.controls);
             floating.light_sort_by_key(|m| m.z);
+            Self::connect(&h, &mut floating);
             if !floating.is_empty() {
                 drawings += 1;
                 nrel += 1;
@@ -3272,6 +3316,13 @@ impl Ods {
                 }
                 for (rel, p) in pictures {
                     dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/image\" Target=\"../media/{}\"/>", p.rsplit('/').next().unwrap_or("")));
+                }
+                // Each link of the texts, once.
+                let mut linked = HashSet::new();
+                for id in d.split("<a:hlinkClick r:id=\"").skip(1).filter_map(|s| s.split('"').next()) {
+                    if let Some(to) = self.shape_links.get(id).filter(|_| linked.insert(id)) {
+                        dr.push_str(&format!("<Relationship Id=\"{id}\" Type=\"{R}/hyperlink\" Target=\"{}\"{}/>", escaped(to), if to.starts_with('#') { "" } else { " TargetMode=\"External\"" }));
+                    }
                 }
                 d.push_str("</xdr:wsDr>");
                 dr.push_str("</Relationships>");

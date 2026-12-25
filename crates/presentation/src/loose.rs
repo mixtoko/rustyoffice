@@ -4,13 +4,16 @@ use crate::text::{own_turn, Inheritance};
 use crate::{level_box, text_box, Batch, Cache, Engine, Look, Slide, TextPos, TextView};
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
-use ooxml::Package;
+use ooxml::{Package, Relationship};
+use layout::PageLink;
 use render::{geometry, Command, Fonts};
 use std::sync::Arc;
 
 pub struct LooseText<'a> {
     /// Its `txBody`.
     pub body: &'a Node,
+    /// Where its links lead, by the number they have in it.
+    pub links: &'a [(String, Arc<str>)],
     /// Its `prstGeom` or `custGeom`, for the part of it where the text goes.
     pub geometry: Option<&'a Node>,
     /// What the style of the shape says of its letters: their colour, and if they are those of the headings.
@@ -31,9 +34,10 @@ pub struct LooseText<'a> {
 }
 
 impl LooseText<'_> {
-    /// Its text drawn in a shape that goes from 0, 0 to that width and that height, in points.
-    pub fn draw(&self, size: (f32, f32), fonts: &mut Fonts) -> Vec<Command> {
-        self.lay(size, fonts, false).commands
+    /// Its text drawn in a shape that goes from 0, 0 to that width and that height, in points, and its links.
+    pub fn draw(&self, size: (f32, f32), fonts: &mut Fonts) -> (Vec<Command>, Vec<PageLink>) {
+        let l = self.lay(size, fonts, false);
+        (l.commands, l.links)
     }
     /// The same to write in it, with the places of its letters.
     pub fn laid(&self, size: (f32, f32), fonts: &mut Fonts) -> Laid {
@@ -49,13 +53,14 @@ impl LooseText<'_> {
         let own = self.body.child("lstStyle");
         let lists: Vec<&Node> = own.into_iter().chain([&usual]).collect();
         let inherits = Inheritance { lists, bodies: self.body.child("bodyPr").into_iter().collect(), color: self.color.map(|c| (own.is_some() as usize, c)), bold: None };
+        let rels = Arc::new(self.links.iter().map(|(id, to)| (id.clone(), Relationship { kind: "hyperlink".into(), target: to.to_string(), external: true })).collect());
         let mut s = Slide {
             m: &mut m,
             theme: self.theme.clone(),
             styles: None,
             master: None,
             layout: None,
-            rels: Arc::default(),
+            rels,
             number: 1,
             background: self.background,
             shapes: vec![],
@@ -82,12 +87,14 @@ impl LooseText<'_> {
         }
         let own = own_turn(&inherits.bodies);
         let view = TextView { bbox: place, checkpoints: o.checkpoints, paragraphs: o.pars, ..Default::default() };
-        Laid { commands: o.cmds, view, turns: [(own, (place[0] + place[2] / 2., place[1] + place[3] / 2.)), (turn, (w / 2., h / 2.))] }
+        Laid { commands: o.cmds, links: o.links, view, turns: [(own, (place[0] + place[2] / 2., place[1] + place[3] / 2.)), (turn, (w / 2., h / 2.))] }
     }
 }
 /// A text laid out in its shape.
 pub struct Laid {
     pub commands: Vec<Command>,
+    /// As they are seen.
+    pub links: Vec<PageLink>,
     /// Before turning it.
     pub view: TextView,
     /// The degrees it is turned and around where: in its shape, and with it.
@@ -118,8 +125,8 @@ mod tests {
 
     fn draw(body: &str, rotation: f32) -> Vec<Command> {
         let n = Node::read(format!("<xdr:txBody>{body}</xdr:txBody>").as_bytes()).unwrap();
-        let t = LooseText { body: &n, geometry: None, color: Some(0x123456), major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation, upright: false, over: false, across: false };
-        t.draw((200., 60.), &mut Fonts::default())
+        let t = LooseText { body: &n, links: &[], geometry: None, color: Some(0x123456), major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation, upright: false, over: false, across: false };
+        t.draw((200., 60.), &mut Fonts::default()).0
     }
     fn letters(v: &[Command]) -> Vec<(String, f32, u32, f32)> {
         v.iter().filter_map(|c| if let Command::Text { shape, size, color, x, .. } = c { Some((shape.text.trim().to_string(), *size, *color, *x)) } else { None }).collect()
@@ -144,8 +151,8 @@ mod tests {
         let n = Node::read(b"<a:txBody><a:bodyPr lIns='0' tIns='0' rIns='0' bIns='0'/><a:p><a:r><a:t>Ab</a:t></a:r></a:p></a:txBody>").unwrap();
         let g = Node::read(b"<a:prstGeom prst='rtTriangle'><a:avLst/></a:prstGeom>").unwrap();
         let at = |across, over| {
-            let t = LooseText { body: &n, geometry: Some(&g), color: None, major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation: 0., upright: false, over, across };
-            letters(&t.draw((120., 120.), &mut Fonts::default()))[0].3
+            let t = LooseText { body: &n, links: &[], geometry: Some(&g), color: None, major: false, size: 11., theme: &Theme::default(), background: 0xFFFFFF, rotation: 0., upright: false, over, across };
+            letters(&t.draw((120., 120.), &mut Fonts::default()).0)[0].3
         };
         assert!((at(false, false) - 10.).abs() < 1. && (at(true, false) - 50.).abs() < 1., "{} {}", at(false, false), at(true, false));
         // Upside down it begins at the right of the same place.
@@ -163,7 +170,7 @@ mod tests {
         for b in ["", "<a:p/>", "<a:bodyPr numCol='99999' lIns='1e99' vert='x' rot='nan'/><a:p><a:pPr marL='-1e30' lvl='77'/><a:r/></a:p>", "<a:bodyPr><a:normAutofit fontScale='0'/></a:bodyPr><a:p><a:r><a:rPr sz='-5'/><a:t>x</a:t></a:r></a:p>"] {
             draw(b, 33.);
         }
-        let t = LooseText { body: &Node::default(), geometry: None, color: None, major: true, size: 11., theme: &Theme::default(), background: 0, rotation: 0., upright: true, over: true, across: true };
+        let t = LooseText { body: &Node::default(), links: &[], geometry: None, color: None, major: true, size: 11., theme: &Theme::default(), background: 0, rotation: 0., upright: true, over: true, across: true };
         t.draw((0., 0.), &mut Fonts::default());
     }
 }

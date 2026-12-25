@@ -74,14 +74,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     let mut m = Area { x: a.x + if to_right { numbers } else { numbers.max(sides) }, y: a.y + t * 0.6, w: 0., h: 0. };
     if let Some((ink, s)) = &title_y {
         let s = d.crop(s, ink, a.h);
-        d.vertical(&s, a.x + ink.t, a.y + a.h / 2., ink);
+        d.title_up(Which::Y, &s, a.x + ink.t, a.y + a.h / 2., ink);
         m.x += ink.t * 1.6;
     }
     m.w = a.x + a.w - m.x - sides;
     m.h = a.y + a.h - m.y - if shown_x { t * 1.8 } else { t * 0.4 };
     if let Some((ink, s)) = &title_x {
         let s = d.crop(s, ink, a.w);
-        d.text(&s, m.x + m.w / 2., a.y + a.h - ink.t * 0.3, ink, 0.5);
+        d.title(Which::X, &s, m.x + m.w / 2., a.y + a.h - ink.t * 0.3, ink);
         m.h -= ink.t * 1.5;
     }
     if m.w < t || m.h < t {
