@@ -12,6 +12,7 @@ mod words;
 mod personal;
 
 pub use words::{words, revisable};
+pub use autocorrect::abbreviated;
 pub use personal::Personal;
 use ooxml::light_sort::LightSort as _;
 use std::collections::HashMap;

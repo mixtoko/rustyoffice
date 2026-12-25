@@ -314,20 +314,67 @@ pub fn quotes(lang: &str) -> [char; 4] {
 }
 
 /// What each language writes with a full stop in the middle of a sentence; the first ones, all.
+/// Those that are also a word that may end one, such as «mar.», are not here.
 #[rustfmt::skip]
 const ABBREVIATIONS: [(&str, &[&str]); 12] = [
-    ("", &["etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "min", "seg", "máx", "mín"]),
-    ("en", &["no", "nos", "approx", "dept", "inc", "ltd", "jr", "art", "ed", "eds", "prof", "gen", "rev", "ave", "blvd", "misc", "min", "max"]),
-    ("es", &["art", "arts", "ed", "dpto", "prov", "pza", "tfno", "tlf", "izq", "dcha", "máx", "mín", "prof", "profa", "admón", "ctra", "depto", "vto", "ntra", "excmo", "excma", "ilmo", "ilma"]),
-    ("ca", &["art", "ed", "pàg", "núm", "tel", "prof", "màx", "mín", "pl", "ctra", "dta", "esq"]),
-    ("gl", &["art", "ed", "páx", "prof", "máx", "mín", "pza", "dta", "esq"]),
-    ("pt", &["art", "ed", "prof", "profa", "exmo", "exma", "máx", "mín", "ref", "séc"]),
-    ("de", &["usw", "bzw", "ca", "nr", "nrn", "str", "evtl", "ggf", "inkl", "exkl", "zzgl", "mio", "mrd", "vgl", "bzgl", "abs", "geb", "std", "hr", "fr", "prof", "bd", "hrsg", "sog", "tgl", "mtl", "jan", "feb", "aug", "sept", "okt", "nov", "dez"]),
-    ("fr", &["art", "ed", "éd", "env", "réf", "tél", "chap", "max", "min", "janv", "févr", "juil"]),
-    ("it", &["ecc", "dott", "ing", "sig", "pag", "pagg", "art", "ed", "avv", "prof", "rag", "geom", "arch", "spett", "egr", "gent", "rif", "nr"]),
-    ("nl", &["enz", "bijv", "bv", "blz", "nr", "mevr", "dhr", "ca", "incl", "excl", "resp", "jl", "afd", "prof", "max", "min"]),
-    ("pl", &["np", "itd", "itp", "ul", "tzw", "tzn", "tj", "ok", "nr", "str", "prof", "inż", "mgr", "hab", "godz", "al", "pl", "im"]),
-    ("eu", &["zk", "zb", "or", "orr", "tel", "jn", "and", "adib"]),
+    ("", &[
+        "etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "núms", "cap", "caps", "ej", "aprox", "tel", "av",
+        "avda", "fig", "figs", "vol", "vols", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "min", "seg", "máx", "mín", "cit", "ibid", "ibíd", "íbid",
+    ]),
+    ("en", &[
+        "no", "nos", "approx", "dept", "inc", "ltd", "jr", "art", "ed", "eds", "prof", "gen", "rev", "ave", "blvd", "misc", "min", "max", "jan", "feb", "apr", "jul", "aug",
+        "sept", "oct", "nov", "dec", "tue", "tues", "thu", "thurs", "fri", "corp", "assn", "assoc", "capt", "col", "cont", "est", "ext", "govt", "gov", "hwy", "intl", "lt",
+        "messrs", "mgr", "mt", "natl", "pvt", "rd", "ref", "refs", "sec", "secs", "sgt", "sr", "ste", "supt", "univ", "ch", "chap", "chaps", "para", "paras", "al", "tbsp",
+        "tsp", "oz", "lb", "lbs", "ft", "hr", "hrs", "mins", "yr", "yrs", "wk", "wks", "sq", "esq", "dist", "div", "viz", "pt", "pts",
+    ]),
+    ("es", &[
+        "art", "arts", "ed", "eds", "dpto", "prov", "pza", "tfno", "tlf", "tlfno", "telf", "teléf", "izq", "izqda", "dcha", "dcho", "prof", "profa", "admón", "ctra",
+        "depto", "vto", "vta", "ntra", "ntro", "excmo", "excma", "ilmo", "ilma", "ene", "feb", "febr", "abr", "jun", "jul", "ago", "agto", "sep", "sept", "oct", "nov",
+        "dic", "lun", "mié", "miérc", "jue", "vie", "sáb", "dom", "atte", "cta", "ctas", "cía", "cías", "gral", "hno", "hnos", "hna", "hnas", "lcdo", "lcda", "lic",
+        "licda", "ing", "arq", "rte", "sto", "sta", "tít", "trad", "nro", "nros", "ref", "refs", "bibl", "cód", "entlo", "obs", "párr", "párrs", "pdte", "pdta",
+        "pral", "ppal", "urb", "apdo", "bco", "pte", "ptas", "mons", "fdo", "rev", "coord", "comp", "cts", "sig", "sigs", "ss", "esc", "edif", "int", "ext", "dtor",
+        "dtora", "admr", "dto", "imp", "impr", "incl",
+    ]),
+    ("ca", &[
+        "art", "arts", "ed", "pàg", "pàgs", "núm", "núms", "tel", "prof", "màx", "mín", "pl", "ctra", "dta", "esq", "gen", "febr", "abr", "jul", "ag", "oct", "nov", "des",
+        "aprox", "avgda", "cia", "dept", "gral", "hble", "mn", "ntra", "pça", "ref", "trad", "urb", "vegeu", "exp", "sts",
+    ]),
+    ("gl", &[
+        "art", "arts", "ed", "páx", "páxs", "prof", "profa", "máx", "mín", "pza", "dta", "esq", "xan", "feb", "abr", "xuñ", "xul", "ago", "out", "nov", "dec", "tfno",
+        "depto", "núm", "núms", "ctra", "dna", "ref",
+    ]),
+    ("pt", &[
+        "art", "arts", "ed", "prof", "profa", "exmo", "exma", "máx", "mín", "ref", "refs", "séc", "sécs", "jan", "fev", "abr", "mai", "jun", "jul", "ago", "set", "out",
+        "nov", "dez", "ex", "eng", "arq", "dept", "depto", "ltda", "cia", "cód", "fls", "fl", "obs", "sto", "sta", "trad", "tel", "dto", "esq",
+    ]),
+    ("de", &[
+        "usw", "usf", "uswusf", "bzw", "bspw", "ca", "nr", "nrn", "str", "evtl", "ggf", "ggfs", "inkl", "exkl", "einschl", "zzgl", "mio", "mrd", "vgl", "bzgl", "abs",
+        "geb", "gest", "std", "hr", "fr", "prof", "bd", "bde", "hrsg", "sog", "tgl", "mtl", "jan", "feb", "apr", "aug", "sept", "okt", "nov", "dez", "dipl", "ing",
+        "inh", "mwst", "max", "allg", "bes", "betr", "bez", "entspr", "ehem", "gem", "gez", "gegr", "jh", "jhd", "kath", "evang", "lt", "mind", "od", "pos", "spez", "stk",
+        "urspr", "verh", "versch", "vorm", "wg", "zz", "zzt", "ztg", "abb", "abt", "anm", "aufl", "kap", "kl", "lfd", "tel", "frl", "fa", "forts", "hbf", "kfm",
+        "nachm", "nördl", "österr", "südl", "westl", "östl", "zit", "ztr", "dgl", "beil", "ev", "ff",
+    ]),
+    ("fr", &[
+        "art", "arts", "ed", "éd", "éds", "env", "réf", "tél", "chap", "max", "janv", "févr", "avr", "juil", "sept", "oct", "nov", "déc", "ex", "bd", "boul", "dépt",
+        "fasc", "hab", "ibid", "ill", "inéd", "obs", "op", "cit", "quest", "suiv", "sup", "trad", "vol", "bibliogr", "prof", "apr", "ing", "gal", "st", "ste", "ets", "cie",
+    ]),
+    ("it", &[
+        "ecc", "dott", "ing", "sig", "sigg", "pag", "pagg", "art", "artt", "ed", "avv", "prof", "proff", "rag", "geom", "arch", "spett", "egr", "gent", "rif", "nr", "genn",
+        "gen", "febbr", "feb", "apr", "giu", "lug", "ag", "sett", "ott", "nov", "dic", "ca", "cfr", "es", "figg", "ord", "prov", "qc", "rev", "segg", "tab",
+        "trad", "voll", "uff", "capp", "cod", "all", "gg", "mitt", "oss",
+    ]),
+    ("nl", &[
+        "enz", "bijv", "bv", "blz", "nr", "nrs", "mevr", "mw", "dhr", "ca", "incl", "excl", "resp", "jl", "afd", "prof", "max", "jan", "feb", "mrt", "apr", "aug", "sept",
+        "okt", "nov", "dec", "evt", "drs", "ir", "ing", "ong", "pag", "vgl", "zgn", "art", "hfst", "afb", "aant", "jhr", "mln", "mld", "gem", "bijl", "str", "tel", "cq",
+    ]),
+    ("pl", &[
+        "np", "itd", "itp", "ul", "tzw", "tzn", "tj", "ok", "nr", "str", "prof", "inż", "mgr", "hab", "godz", "al", "pl", "im", "sty", "lut", "kwi", "cze", "sie", "wrz",
+        "paź", "gru", "tys", "mln", "mld", "lek", "med", "płk", "gen", "kpt", "św", "ks", "pw", "os", "poz", "rys", "ryc", "tab", "woj", "zob", "por", "red", "ww", "wg",
+        "zw", "ob", "obr", "odc", "ang", "łac", "niem", "dot", "dosł", "ds", "pkt", "sek", "kl", "in", "br", "wyd", "rozdz",
+    ]),
+    ("eu", &[
+        "zk", "zb", "or", "orr", "tel", "jn", "and", "adib", "urt", "ots", "api", "mai", "eka", "uzt", "abu", "ira", "urr", "aza", "abe", "etab", "al", "ib",
+    ]),
 ];
 
 /// The word before the full stop is an abbreviation or an initial: no new sentence.
@@ -346,7 +393,23 @@ pub fn is_abbreviation(before: &str, lang: &str) -> bool {
     // An initial, or the plural of one: «EE. UU.», «SS. MM.», «pp.».
     let doubled = !more && a == b && a.is_some_and(char::is_uppercase);
     let l = w.to_lowercase();
-    b.is_none() || doubled || ABBREVIATIONS.iter().any(|(k, v)| (k.is_empty() || *k == lang) && v.contains(&l.as_str()))
+    b.is_none() || doubled || listed(&l, &lang)
+}
+/// Whether an abbreviation, in lower case, is one of the usual ones of a language.
+fn listed(w: &str, lang: &str) -> bool {
+    ABBREVIATIONS.iter().any(|(k, v)| (k.is_empty() || *k == lang) && v.contains(&w))
+}
+/// Whether the word of a text between those bytes is a usual abbreviation with its full stop, as in
+/// «Uds.», or the end of one, as in «Sig.ra» and «dott.ssa»: dictionaries do not have them.
+pub fn abbreviated(s: &str, (a, b): (usize, usize), lang: &str) -> bool {
+    let (Some(before), Some(w), Some(after)) = (s.get(..a), s.get(a..b), s.get(b..)) else { return false };
+    let lang = language(lang);
+    if after.starts_with('.') && listed(&w.to_lowercase(), &lang) {
+        return true;
+    }
+    let Some(t) = before.strip_suffix('.').filter(|_| w.len() <= 3 && w.chars().all(char::is_lowercase)) else { return false };
+    let begin = t.char_indices().rev().take(20).take_while(|(_, c)| c.is_alphabetic()).last().map_or(t.len(), |c| c.0);
+    begin < t.len() && listed(&t[begin..].to_lowercase(), &lang)
 }
 
 /// Ends a word: the corrections of that word happen when one of these is typed.
@@ -646,6 +709,9 @@ mod tests {
         assert_eq!(g("er kostet 3,50. dann ", "de"), "Er kostet 3,50. Dann ");
         assert_eq!(g("pane ecc. e il sig. rossi. poi ", "it"), "Pane ecc. e il sig. rossi. Poi ");
         assert_eq!(g("see no. five, usw. and ", "en"), "See no. five, usw. And ");
+        // Months, forms of address and others; but «mar.» may be the end of a sentence.
+        assert_eq!(f("el 3 de feb. vino con uds. y pagó la cía. entera. hoy no hay mar. mañana "), "El 3 de feb. vino con uds. y pagó la cía. entera. Hoy no hay mar. Mañana ");
+        assert_eq!(g("le 2 févr. dans l’éd. de poche. puis ", "fr"), "Le 2 févr. dans l’éd. de poche. Puis ");
         // Not at the start of a paragraph if the text does not start one.
         let t = Table::default();
         assert_eq!(on_type("hola ", &o, &t, "es", Place::Text, false), None);
