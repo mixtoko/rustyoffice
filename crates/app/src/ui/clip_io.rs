@@ -188,11 +188,12 @@ impl App {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
                 self.paste_with(&s, h);
             }
-            None => {
-                if let Some(b) = c.image() {
-                    self.paste_image(b);
-                }
-            }
+            None => match c.image() {
+                Some(b) => self.paste_image(b),
+                // Something of ours that has no place here.
+                None if c.has(clip::SHAPES) && !self.paste_lacks && self.nothing_over() && self.focus.is_none() => self.notify("Lo copiado no se puede pegar aquí"),
+                None => {}
+            },
         }
     }
     /// An image where the text is only its address, or no text at all.
@@ -250,6 +251,10 @@ impl App {
                 return false;
             }
         }
+        // Pictures of a text with nothing written: the page only says that there are some.
+        if text.is_none() && c.has(clip::SHAPES) {
+            return self.paste_picture_from(None, c);
+        }
         if !c.has(clip::HTML) {
             // Copied from a slide, a chart has some text to tell it apart.
             if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
@@ -257,9 +262,9 @@ impl App {
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
-        if let Some(f) = if self.values_only { None } else { super::prose::lone_equation(c) } {
+        if let Some(v) = if self.values_only { None } else { super::prose::only_equations(c) } {
             if self.can_edit() {
-                self.put_sheet_equation(super::equation::Of::New, &f);
+                self.put_equation_boxes(&v);
             }
             return true;
         }
@@ -305,9 +310,9 @@ impl App {
             }
         }
         // In a box of its size, as one made here.
-        if let Some(f) = if self.values_only || !c.has(clip::HTML) { None } else { super::prose::lone_equation(c) } {
+        if let Some([f]) = if self.values_only || text.is_none() || !c.has(clip::HTML) { None } else { super::prose::only_equations(c) }.as_deref() {
             if self.can_edit() && self.prepare_slides().is_ok() && self.slides().and_then(|v| v.editor.as_ref().map(|e| e.takes_equations(v.current))) == Some(true) {
-                self.put_slide_equation(super::equation::Of::New, &f);
+                self.put_slide_equation(super::equation::Of::New, f);
                 return true;
             }
         }
