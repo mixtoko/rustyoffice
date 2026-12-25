@@ -62,7 +62,34 @@ impl App {
     }
 }
 
+impl SlidesView {
+    /// The layer being drawn on, for the status bar, when it is not the default one.
+    pub(in crate::ui) fn layer_status(&self) -> String {
+        self.editor.as_ref().and_then(|e| e.active_layer.as_deref()).map_or(String::new(), |l| format!("     {}", trf!("Capa: {}", l.chars().take(40).collect::<String>())))
+    }
+}
 impl LayersDialog {
+    fn add(&mut self, d: &mut Dialog) -> Result<(), String> {
+        if self.layers.len() >= MAX {
+            return Err("No caben más capas".into());
+        }
+        let name = valid(d.text(NEW), self.layers.iter())?;
+        self.layers.push(Layer { name, visible: true, printable: true, locked: false });
+        self.before.push(None);
+        d.set(NEW, "");
+        if self.layers.len() == 1 {
+            d.set(NAME, &self.layers[0].name);
+        }
+        Ok(())
+    }
+    fn rename(&mut self, d: &mut Dialog) -> Result<(), String> {
+        let w = self.which;
+        let name = valid(d.text(NAME), self.layers.iter().enumerate().filter(|l| l.0 != w).map(|l| l.1))?;
+        if let Some(l) = self.layers.get_mut(w) {
+            l.name = name;
+        }
+        Ok(())
+    }
     /// Puts the layer list in the drawing (one undo step) if it changed.
     fn apply(&self, app: &mut App) -> Result<(), String> {
         let layers = self.layers.clone();
@@ -155,18 +182,9 @@ impl Content for LayersDialog {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         let r = match a {
             Act::Button(ADD) => {
-                if self.layers.len() >= MAX {
-                    Err("No caben más capas".into())
-                } else {
-                    valid(d.text(NEW), self.layers.iter()).map(|name| {
-                        self.layers.push(Layer { name, visible: true, printable: true, locked: false });
-                        self.before.push(None);
-                        d.set(NEW, "");
-                        if self.layers.len() == 1 {
-                            d.set(NAME, &self.layers[0].name);
-                        }
-                    })
-                }
+                // Ready for the next one, or to put this one right.
+                d.focus = NEW;
+                self.add(d)
             }
             Act::Choose(ACTIVE, k) => {
                 self.active = (k as usize).checked_sub(1).filter(|k| *k < self.layers.len());
@@ -177,14 +195,7 @@ impl Content for LayersDialog {
                 d.set(NAME, self.layers.get(self.which).map_or("", |l| &l.name));
                 Ok(())
             }
-            Act::Button(RENAME) => {
-                let w = self.which;
-                valid(d.text(NAME), self.layers.iter().enumerate().filter(|l| l.0 != w).map(|l| l.1)).map(|n| {
-                    if let Some(l) = self.layers.get_mut(w) {
-                        l.name = n;
-                    }
-                })
-            }
+            Act::Button(RENAME) => self.rename(d),
             Act::Button(REMOVE) if self.which < self.layers.len() => {
                 let w = self.which;
                 self.layers.remove(w);
@@ -219,7 +230,14 @@ impl Content for LayersDialog {
             d.note = Some(e);
         }
     }
-    fn accept(&mut self, app: &mut App, _d: &mut Dialog) -> Result<(), String> {
+    /// What is written and was not added, or given to its layer, is not lost.
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if self.layers.get(self.which).is_some_and(|l| l.name != d.text(NAME) && !d.text(NAME).trim().is_empty()) {
+            self.rename(d)?;
+        }
+        if !d.text(NEW).trim().is_empty() {
+            self.add(d)?;
+        }
         self.apply(app)
     }
 }

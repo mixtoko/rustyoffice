@@ -218,9 +218,10 @@ impl Editor {
         ext.child("odf")?.attr("layer").filter(|l| !l.is_empty())
     }
     /// A dimension line from `a` to `b`, in points: arrows at both ends, its length drawn along
-    /// it, on the `measurelines` layer and 8 mm away from what it measures, as in LibreOffice. One
-    /// undo step.
+    /// it, 8 mm away from what it measures and on the `measurelines` layer, as in LibreOffice, but
+    /// while another one is being drawn on. One undo step.
     pub fn insertar_cota(&mut self, i: usize, a: (f32, f32), b: (f32, f32)) -> R<u32> {
+        let layer = self.drawn_on().unwrap_or_else(|| "measurelines".into());
         self.group(|e| {
             let id = e.insert_line(i, a, b, ["triangle", "triangle"], [None, None])?;
             e.make(None, |e| {
@@ -234,7 +235,7 @@ impl Editor {
                 });
                 let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
                 o.set_attr("measure", &MeasureLook { distance: 0.8 * 72. / 2.54, ..Default::default() }.written());
-                o.set_attr("layer", "measurelines");
+                o.set_attr("layer", &layer);
                 *Self::shape_mut(&mut x.0, id)? = f;
                 Ok(())
             })?;

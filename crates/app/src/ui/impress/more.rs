@@ -38,6 +38,8 @@ pub(in crate::ui) struct Extra {
     pub menu_cell: Option<(usize, usize)>,
     /// Effects of the slide in view, by its version.
     pub effects: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
+    /// Its motion paths, the same way.
+    pub motions: Option<(usize, u64, Vec<(u32, presentation::anim::path::Path)>)>,
     pub grid: super::sorter::Grid,
     /// Proportions of the cells of the thumbnails.
     pub ratio: super::page_sizes::Ratio,
@@ -396,6 +398,10 @@ impl App {
         v.extend(super::master::emphasis_options(!current.iter().any(|a| ids.contains(&a.0))));
         let at = v.iter().position(|x| x.order == Some(Action::Impress(Op::Master(super::OpP::Start(0))))).unwrap_or(v.len()) - 1;
         v.splice(at..at, [path, more]);
+        let built = self.slides().and_then(|v| v.editor.as_mut()?.by_paragraphs(v.current, *ids.first()?));
+        if let Some(on) = built {
+            v.splice(0..0, [op(if on { "Hacer aparecer el texto de una vez" } else { "Hacer aparecer el texto párrafo a párrafo" }, "", Action::Impress(Op::Extra(super::OpX::ByParagraphs(!on)))), rule()]);
+        }
         if has(false) || has(true) || current.iter().any(|a| ids.contains(&a.0)) {
             v.push(op("Quitar animación", "", Action::Impress(Op::Effect(REMOVE, false))));
         } else {

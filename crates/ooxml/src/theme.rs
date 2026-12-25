@@ -17,6 +17,10 @@ pub struct Theme {
     pub lines: [Option<f32>; 3],
 }
 
+/// What the letters of a new chart and its grid come from: the colour of the theme and its name,
+/// `lumMod` and `lumOff`. On white they are 595959 and D9D9D9.
+pub const GREYS: [(usize, &str, u32, u32); 2] = [(0, "tx1", 65_000, 35_000), (1, "bg1", 70_000, 15_000)];
+
 impl Default for Theme {
     fn default() -> Self {
         Theme {
@@ -114,6 +118,15 @@ impl Theme {
             Some(c) if i < 4 && n == NAMES[i] => Some(c[i]),
             _ => Some(self.colors[i]),
         }
+    }
+
+    /// The letters of a new chart and its grid. The letters are the text of the theme, lighter, as
+    /// Office does; the grid comes from the background, so that it is as faint on a dark one.
+    pub fn chart_greys(&self) -> [Color; 2] {
+        GREYS.map(|(k, _, by, more)| {
+            let (h, s, l) = to_hsl(self.colors[k]);
+            from_hsl(h, s, l * by as f64 / 100_000. + more as f64 / 100_000.)
+        })
     }
 
     /// Excel index, where light and dark are swapped.

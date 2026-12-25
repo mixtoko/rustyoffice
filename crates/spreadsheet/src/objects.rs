@@ -16,9 +16,6 @@ const SIZE: (f64, f64) = (480., 290.);
 pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas", "Superficie"];
 /// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
 pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
-fn new_part(g: &ooxml::chart::Chart) -> String {
-    if g.modern.is_some() { ooxml::chart::modern::write(g) } else { ooxml::chart::write::write(g, None) }
-}
 /// The part of a chart, what it is, and how the drawing says that it is there.
 fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
     let n = if modern { "chartEx" } else { "chart" };
@@ -131,7 +128,7 @@ impl Editor {
     /// Puts a chart beside the data it is of.
     pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {
         let h = l.sheets[i].clone();
-        let xml = new_part(g);
+        let xml = ooxml::chart::parts::made(&self.package, g, &l.styles.theme);
         // To the right of the data, and of the columns that go on from them, without covering another one.
         let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
         let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
@@ -178,7 +175,7 @@ impl Editor {
     /// their place in the drawing says so.
     pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: crate::ChartAt, old: &str, g: &ooxml::chart::Chart) -> R<()> {
         let theme = l.styles.theme.clone();
-        let xml = new_part(g).into_bytes();
+        let xml = ooxml::chart::parts::made(&self.package, g, &theme).into_bytes();
         let new = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &theme);
         let old = old.to_string();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {

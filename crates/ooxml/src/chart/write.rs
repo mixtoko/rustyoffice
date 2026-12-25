@@ -350,6 +350,8 @@ pub(super) fn trend(t: &Trend, of: Option<Color>) -> String {
 }
 
 /// The colour of the error bars that say none.
+/// The grid of a chart that does not say its colour.
+pub(super) const GRID: Color = 0xD9D9D9;
 pub(super) const ERROR_COLOR: Color = 0x595959;
 pub(super) fn error_sides(e: &ErrorBars) -> &'static str {
     match (e.plus, e.minus) {
@@ -756,7 +758,7 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
     let (id, other) = if values { (&ids.1, &ids.0) } else { (&ids.0, &ids.1) };
     let mut o = format!("<c:{tag}><c:axId val=\"{id}\"/>{}<c:delete val=\"{}\"/><c:axPos val=\"{}\"/>", scaling(a), a.hidden as u8, side(f, values, second));
     if a.grid {
-        o += &grid("majorGridlines", a.grid_color.unwrap_or(0xD9D9D9));
+        o += &grid("majorGridlines", a.grid_color.unwrap_or(GRID));
     }
     if a.minor_grid {
         o += &grid("minorGridlines", 0xF2F2F2);

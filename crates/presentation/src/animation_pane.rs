@@ -218,16 +218,48 @@ pub fn list(root: &Elem) -> Vec<PaneEffect> {
     out
 }
 
-/// The slide's top-level shapes with their names, which can start effects.
+/// The slide's top-level shapes with their names and the start of what they say, which can start
+/// effects.
 pub fn shape_names(root: &Elem) -> Vec<(u32, String)> {
     every_shape(root)
         .into_iter()
         .filter_map(|f| {
             let c = f.elems().next()?.child("cNvPr")?;
             c.attr("id")?;
-            Some((f.id, c.attr("name").unwrap_or_default()))
+            let mut text = String::new();
+            f.child("txBody").into_iter().for_each(|b| b.walk(&mut |e| match text.len() {
+                0..200 if e.is("p") => text.push(' '),
+                0..200 if e.is("t") => text += &e.text(),
+                _ => {}
+            }));
+            let (text, name) = (text.split_whitespace().collect::<Vec<_>>().join(" "), c.attr("name").unwrap_or_default());
+            let short: String = text.chars().take(30).collect();
+            Some((f.id, match short.len() {
+                0 => name,
+                n => format!("{name}: {short}{}", if n < text.len() { "…" } else { "" }),
+            }))
         })
         .collect()
+}
+
+/// The motion paths of the slide's own shapes, by tree id, in fractions of the slide.
+pub fn motions(root: &Elem) -> Vec<(u32, crate::anim::path::Path)> {
+    let mapping = targets(root);
+    let mut v = vec![];
+    if let Some(t) = root.child("timing") {
+        t.walk(&mut |e| {
+            if e.is("animMotion") && v.len() < MAX_EFFECTS {
+                let id = targets_of(e).into_iter().next().and_then(|t| mapping.get(&t.0).map(|t| t.0));
+                v.extend(id.zip(e.attr("path").and_then(|d| crate::anim::path::Path::parse(&d))));
+            }
+        });
+    }
+    v
+}
+/// How many paragraphs with something written shape `id` has.
+pub fn written_paragraphs(root: &Elem, id: u32) -> usize {
+    let own = targets(root).into_iter().find(|t| t.1 .0 == id).map(|t| t.0);
+    own.map_or(0, |spid| paragraphs_of(root, &spid).iter().filter(|p| p.1).count())
 }
 
 /// Whether the pane can change this slide's effects (or it has none).

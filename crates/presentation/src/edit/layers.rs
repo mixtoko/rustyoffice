@@ -186,6 +186,13 @@ mod tests {
         let c = e.insert_geometry(0, "c", "rect", [200., 10., 50., 50.]).unwrap();
         let of = |e: &mut Editor| [a, b, c].map(|s| e.capa_de(0, s));
         assert_eq!(of(&mut e), [Some("A".into()), Some("B".into()), None]);
+        // A dimension line too, which goes to its own layer when none is chosen.
+        for (on, is) in [(Some("B"), "B"), (None, "measurelines")] {
+            e.active_layer = on.map(String::from);
+            let d = e.insertar_cota(0, (10., 100.), (90., 100.)).unwrap();
+            assert_eq!(e.capa_de(0, d).as_deref(), Some(is));
+            e.undo(false);
+        }
         // Swapped names, then one taken away: one step each.
         e.change_layers(vec![layer("B", true, true), layer("A", true, true)], &[("A".into(), Some("B".into())), ("B".into(), Some("A".into()))]).unwrap();
         assert_eq!(of(&mut e), [Some("B".into()), Some("A".into()), None]);
