@@ -50,7 +50,7 @@ impl App {
             Cmd::Menu => {
                 let Some(v) = self.sheet_view() else { return };
                 let list = box_names(&v.workbook, v.idx);
-                let mut o: Vec<bar::Choice> = list.into_iter().enumerate().map(|(i, n)| op(n, "", Action::Dialog(Act::Name(Cmd::GoTo(i as u16))))).collect();
+                let mut o: Vec<bar::Choice> = list.into_iter().enumerate().map(|(i, n)| op(crate::lang::own(&n), "", Action::Dialog(Act::Name(Cmd::GoTo(i as u16))))).collect();
                 if o.is_empty() {
                     o.push(op("(no hay nombres)", "", Action::Cancelled));
                 }
@@ -287,7 +287,7 @@ impl Content for Manager {
             self.list.iter().map(|(n, h, r)| format!("{n}   ·   {}   ·   {r}", self.scope(*h))).collect()
         };
         let mut scopes = vec![crate::lang::tr("Libro").to_string()];
-        scopes.extend(self.sheets.iter().cloned());
+        scopes.extend(self.sheets.iter().map(|h| crate::lang::own(h)));
         let rot = |s: &str| vec![Control::Label(s.into())];
         vec![
             vec![Control::List { id: LIST, width: 580., rows: 7, options, selected: self.selected.min(self.list.len()) }],

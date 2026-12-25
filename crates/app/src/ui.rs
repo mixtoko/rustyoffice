@@ -2698,6 +2698,7 @@ impl App {
             }
         };
         let target = (c == Cursor::Hand).then(|| self.link_at(x, y)).flatten().map(|d| {
+            let d = self.place_name(&d).unwrap_or(d);
             // Without control characters or direction marks, which can disguise it.
             d.chars().filter(|c| !c.is_control() && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}')).take(500).collect::<String>()
         });

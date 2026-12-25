@@ -5357,6 +5357,9 @@ Diseño de página	Seitenlayout
 Está aquí	Ist hier
 {} por {}	{} nach {}
 {} por {} y {}	{} nach {} und {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Zu sehen ist der Hintergrund des Masters, falls es einen gibt. Wähle in der Liste eine Füllung für einen eigenen.
+Ej.: {}	Z. B. {}
+Ir a «{}»	Gehe zu „{}“
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: zurück zur normalen Ansicht
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: in der normalen Ansicht sind sie wieder da
 Diapositivas traídas de {}: {}	Aus {} übernommene Folien: {}

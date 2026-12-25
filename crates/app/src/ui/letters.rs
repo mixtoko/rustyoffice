@@ -429,6 +429,23 @@ mod tests {
         b.app.make(Action::Undo);
         assert_eq!(chunks(&b)[0].1.fx, Default::default());
     }
+    /// An empty field says what can be typed in it, and stops when something is.
+    #[test]
+    fn the_stylistic_sets_have_an_example() {
+        let mut b = writer("agua 12");
+        b.key(Key::Char('a'), true);
+        b.app.make(Action::Letters(Op::Dialog));
+        b.app.make(Action::Dialog(dialog::Act::Choose(89, 1)));
+        let mut inked = |s: &str| {
+            b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SETS, s);
+            b.paint();
+            let [x, y, w, h] = b.app.dialog.as_ref().unwrap().place_of(dialog::LETTERS_SETS).unwrap();
+            let at = |x: f32, y: f32| b.pixel(x as usize, y as usize);
+            let paper = at(x + w - 5., y + 5.);
+            (4..w as usize - 4).any(|i| (4..h as usize - 4).any(|k| at(x + i as f32, y + k as f32) != paper))
+        };
+        assert!(inked("") && !inked(" "));
+    }
     #[test]
     fn what_the_font_is_asked_for_transparency_and_turn_from_the_dialog() {
         use dialog::Act;

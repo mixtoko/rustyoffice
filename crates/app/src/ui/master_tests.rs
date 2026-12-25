@@ -376,6 +376,9 @@ fn a_gradient_as_background() {
     b.paint();
     b.app.make(Action::Impress(Op::Master(OpP::BackgroundDialog)));
     b.paint();
+    // With none of its own, it says what is seen and what to do.
+    let d = b.app.dialog.as_ref().unwrap();
+    assert!(d.content().rows(d).iter().flatten().any(|c| matches!(c, crate::ui::dialog::Control::Text(_))));
     // Down twice: a colour, a gradient.
     b.key(Key::Down, false);
     b.key(Key::Down, false);

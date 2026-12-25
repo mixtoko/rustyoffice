@@ -334,14 +334,20 @@ impl SlidesView {
         if fv.text_rotation() == 0. {
             for [x, y, w, h] in text_moves::marks(tv, a, b) {
                 let p = self.to_screen(None, (x, y));
-                o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color: INK, alpha: 0.3 });
+                // Over white that is the blue alone, and over a shape of that blue it is still seen.
+                for (color, alpha) in [(0xFFFFFF, 0.25), (INK, 0.3)] {
+                    o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color, alpha });
+                }
             }
         }
         // The box of the search, for example, has the only cursor while the keys are for it.
         if let Some((x, y, h)) = text_moves::cursor_pos(tv, t.cur).filter(|_| !self.extra.elsewhere) {
             let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
             let (a, b) = (on((x, y)), on((x, y + h)));
-            o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
+            // Edged in white: shapes are filled with that same blue when they are drawn.
+            for (thickness, color) in [(3.6, 0xFFFFFF), (1.6, INK)] {
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color, dash: Dash::Solid });
+            }
         }
     }
     /// Handle to turn a shape, above its top side. Tables do not turn.

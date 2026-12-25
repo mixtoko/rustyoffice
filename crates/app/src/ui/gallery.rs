@@ -383,7 +383,7 @@ impl App {
             .enumerate()
             .filter(|(_, p)| p.kind == group)
             .map(|(i, p)| (p.name.to_string(), Some(p.sketch), Op::Builtin(i as u8)))
-            .chain(g.own_templates.iter().enumerate().filter(|(_, p)| p.kind == group).take(u16::MAX as usize).map(|(i, p)| (p.name.clone(), None, Op::Own(i as u16))))
+            .chain(g.own_templates.iter().enumerate().filter(|(_, p)| p.kind == group).take(u16::MAX as usize).map(|(i, p)| (crate::lang::own(&p.name), None, Op::Own(i as u16))))
             .collect();
         let exts: Vec<String> = g.own_templates.iter().filter(|p| p.kind == group).map(|p| p.path.extension().map(|e| e.to_string_lossy().to_ascii_uppercase()).unwrap_or_default()).collect();
         let (w, h) = ((aw - 40.).min(860.), (ah - 40.).min(600.));

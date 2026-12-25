@@ -575,7 +575,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	C
 Son demasiadas de una vez	Gehiegi dira aldi berean
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Orria babestuta dago: blokeatutako gelaxkak daude ezabatuko litzatekeenean
 No cabe en la hoja	Ez da orrian sartzen
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Kendu lehenik iragazkia: iragazitako zutabeekin ezin da barruan zutaberik txertatu edo ezabatu
 El nombre de la hoja debe tener entre 1 y 31 caracteres	Orriaren izenak 1 eta 31 karaktere artean izan behar ditu
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	Orriaren izenak ezin du [ ] : * ? / \\ izan, ezta apostroforik muturretan ere
 Ya hay una hoja con ese nombre	Badago lehendik izen hori duen orri bat
