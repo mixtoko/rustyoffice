@@ -748,7 +748,8 @@ impl DocxWriter<'_> {
                     let _ = write!(o, " w:line=\"{line}\" w:lineRule=\"auto\" ro:added=\"{}/{line}\"", tw(v));
                 }
                 Some(LineRule::Exact(v)) => {
-                    let _ = write!(o, " w:line=\"{}\" w:lineRule=\"exact\"", tw(v));
+                    // For Word, 0 is not to say it.
+                    let _ = write!(o, " w:line=\"{}\" w:lineRule=\"exact\"", tw(v.max(0.05)));
                 }
                 Some(LineRule::AtLeast(v)) => {
                     let _ = write!(o, " w:line=\"{}\" w:lineRule=\"atLeast\"", tw(v));
