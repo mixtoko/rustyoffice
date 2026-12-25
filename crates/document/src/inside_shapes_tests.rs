@@ -94,3 +94,67 @@ fn odd_groups() {
     }
     open(&group(&deep));
 }
+/// The copy of a shape for old programs, in its place.
+fn with_copy(shape: &str, old: &str) -> String {
+    let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+    shape
+        .replace("<w:drawing ", &format!("<mc:AlternateContent xmlns:mc=\"{mc}\"><mc:Choice Requires=\"wpg\"><w:drawing "))
+        .replace("</w:drawing>", &format!("</w:drawing></mc:Choice><mc:Fallback>{old}</mc:Fallback></mc:AlternateContent>"))
+}
+/// It goes when the text changes, and comes back when that is undone, also if it was saved in between.
+#[test]
+fn the_copy_for_old_programs_comes_back_when_undone() {
+    let shapes = wsp(0, 0, 0, TEXT) + &wsp(100, 50, 0, TEXT);
+    let (mut e, _, _, v) = open(&with_copy(&group(&shapes), "<w:pict><v:oval xmlns:v=\"urn:schemas-microsoft-com:vml\"/></w:pict>"));
+    let saved = e.bytes().unwrap();
+    let copy = |e: &mut Editor| part(e, "word/document.xml").contains("<v:oval");
+    let t = v[0].text.unwrap().1;
+    for between in [false, true] {
+        let mut at = (t, t);
+        for c in ["a", "b"] {
+            at = e.write(at, c, &[]).unwrap();
+        }
+        let q = v[1].text.unwrap().0;
+        e.as_one(|e| e.write((q, q), "c", &[]).and_then(|s| e.write(s, "d", &[]))).unwrap();
+        if between {
+            assert!(!copy(&mut e));
+        }
+        e.undo(false);
+        assert!(!copy(&mut e), "the other shape is still changed");
+        e.undo(false);
+        assert!(e.bytes().unwrap() == saved, "{between}");
+        e.undo(true);
+        assert!(!copy(&mut e), "done again");
+        e.undo(false);
+        assert!(copy(&mut e));
+    }
+    // What fails touches nothing.
+    assert!(e.as_one(|e| e.write((t, t), "z", &[]).and_then(|_| Err::<Selection, _>("no".into()))).is_err());
+    assert!(e.bytes().unwrap() == saved);
+}
+#[test]
+fn also_in_a_header() {
+    let mut q = editor_with("<w:p/>").q;
+    let shape = with_copy(&drawing(&wsp(0, 0, 0, TEXT)), "<w:t>old</w:t>");
+    let header = format!("<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{shape}</w:hdr>");
+    let kind = "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml";
+    let id = ooxml::parts::add_part(&mut q, "word/document.xml", "word/header1.xml", header.into_bytes(), "header", kind).unwrap();
+    let r = format!("<w:sectPr><w:headerReference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{id}\"/></w:sectPr>");
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap().replace("<w:sectPr/>", &r);
+    q.set("word/document.xml", x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let mut p = None;
+    e.others.iter().for_each(|o| {
+        o.tree.root.walk(&mut |x| {
+            if x.is("txbxContent") {
+                p = x.child("p").map(|x| x.id)
+            }
+        })
+    });
+    let at = TextPos { p: p.unwrap(), i: 0 };
+    let has = |e: &mut Editor| part(e, "word/header1.xml").contains("<w:t>old</w:t>");
+    e.write((at, at), "x", &[]).unwrap();
+    assert!(!has(&mut e));
+    e.undo(false);
+    assert!(has(&mut e));
+}

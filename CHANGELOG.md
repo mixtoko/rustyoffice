@@ -255,6 +255,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
 - RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
+- RustyWriter: changing the text of a shape and undoing it leaves the file as it was, with the copy of the shape that old programs read. It was lost for
+  good. In a header that copy goes too when the text changes: it stayed with the old one.
+- RustyWriter: an object with the text above and below it stays where it is dropped. Dragged a little, it went back to its place or away from it.
 
 ### Faster
 - RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
