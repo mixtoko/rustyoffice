@@ -525,7 +525,7 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
+        let out = self.fit_bar(crate::ui::shared::buttons::Bar::Slides, &widths, &what, aw, |_| false);
         let mut x = 6.;
         for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {

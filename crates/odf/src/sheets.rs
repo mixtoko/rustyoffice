@@ -41,6 +41,7 @@ mod data_bars;
 mod sparklines;
 mod data_tables;
 mod scenarios;
+mod custom_views;
 mod tables;
 mod tables_kept;
 pub(crate) mod numbers;

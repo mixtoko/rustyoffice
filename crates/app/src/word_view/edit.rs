@@ -200,7 +200,7 @@ impl WordView {
     }
     /// With the cursor nowhere yet, it goes to the first line that is seen whole: menus and keys
     /// need a place in the document, as if it had been clicked.
-    fn start_here(&mut self) {
+    pub(super) fn start_here(&mut self) {
         let here = self.page_at(self.y);
         let Some(e) = self.editing.as_ref().map(|e| &e.ed) else { return };
         let own = |i: usize| {
@@ -541,6 +541,10 @@ impl WordView {
             let (from, n) = (near.saturating_sub(self.pages_seen()), 2 * self.pages_seen() + 1);
             self.look(f, from, n);
             let mut right = vec![from..from + n];
+            if let Some(from) = self.other_page() {
+                self.look(f, from, n);
+                right.push(from..from + n);
+            }
             // What is on the screen, and the ends of what is chosen: they may be far (everything is chosen,
             // or something far away is undone).
             for end in [None, Some(s.0), Some(s.1)] {

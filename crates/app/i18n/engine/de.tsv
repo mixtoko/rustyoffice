@@ -1288,3 +1288,9 @@ Son demasiados datos para una previsión	Zu viele Daten für eine Prognose
 aquí no hay ningún campo	hier ist kein Feld
 escribe el código del campo	geben Sie die Feldfunktion ein
 el cursor no está en una lista	der Cursor steht nicht in einer Liste
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	In benutzerdefinierten Ansichten werden Farbfilter nicht in ODS gespeichert.
+Escribe un nombre para la vista	Geben Sie einen Namen für die Ansicht ein
+Ese nombre no vale para una vista	Dieser Name ist für eine Ansicht nicht gültig
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Es gibt zu viele einzelne ausgeblendete Zeilen oder Spalten, um sie in einer Ansicht zu speichern
+No existe esa vista	Diese Ansicht gibt es nicht
+Ya hay demasiadas vistas	Es gibt bereits zu viele Ansichten

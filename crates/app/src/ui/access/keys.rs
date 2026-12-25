@@ -43,7 +43,8 @@ impl App {
         let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
         let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };
         let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
-        let footer = self.content[1] + self.content[3] + SCROLLBAR_WIDTH;
+        let whole = self.whole();
+        let footer = whole[1] + whole[3] + SCROLLBAR_WIDTH;
         let (y0, y1) = match p {
             Pane::Tabs => (0., TAB_HEIGHT),
             Pane::Top => (TAB_HEIGHT, top),
@@ -53,7 +54,7 @@ impl App {
             Pane::Footer => (footer, f32::MAX),
         };
         // Only what is under no backdrop: the window's own bars.
-        let end = self.areas.iter().position(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= self.content[2] && z.0[3] >= self.content[1] + self.content[3]).unwrap_or(self.areas.len());
+        let end = self.areas.iter().position(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= whole[2] && z.0[3] >= whole[1] + whole[3]).unwrap_or(self.areas.len());
         let mut v: Vec<(Rect, Action)> = vec![];
         for &(r, a) in &self.areas[..end] {
             let y = r[1] + r[3] / 2.;
@@ -97,8 +98,12 @@ impl App {
         if k == Key::F6 && !m.alt {
             if m.ctrl {
                 self.access.pane = None;
-            } else {
+            } else if !self.key_to_pane(m.shift) {
+                let bars = self.access.pane.is_some();
                 self.next_pane(m.shift);
+                if bars && self.access.pane.is_none() {
+                    self.first_pane(m.shift);
+                }
             }
             return Some(None);
         }

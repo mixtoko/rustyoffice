@@ -156,6 +156,7 @@ mod group;
 mod outline;
 mod entry;
 mod zoom;
+mod looks;
 pub use outline::OutlineButton;
 type CondFormats = HashMap<(u32, u32), Option<spreadsheet::conditional::Effect>>;
 type Spans = Vec<(u32, f64, f64)>;

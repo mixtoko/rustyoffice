@@ -352,6 +352,7 @@ struct Ods {
 
     sheets: Vec<Sheet>,
     sheet_names: crate::names::Names,
+    custom_views: super::custom_views::Kept,
     books: super::books::Books,
     logos: super::logos::Layouts,
     sst: Sst,
@@ -1193,6 +1194,7 @@ impl Ods {
     }
 
     fn settings(&mut self, t: &Node) {
+        self.custom_views = super::custom_views::Kept::read(t);
         let auto = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:configuration-settings")).and_then(|s| s.all_items("config-item").find(|i| i.attr("name") == Some("AutoCalculate")));
         if auto.is_some_and(|i| i.text.trim() == "false") {
             self.calculation.push_str(" calcMode=\"manual\"");
@@ -3396,7 +3398,9 @@ impl Ods {
             let mut rels = String::new();
             let mut nrel = 0;
             let mut xml = self.sheet_head(&h, i == active);
-            let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
+            let (views, own) = self.custom_views.sheet(i, &h.name);
+            names_xml.push_str(&own);
+            let queue = self.sheet_tail(&h, &views, &mut rels, &mut nrel);
             let mut extra = String::new();
             self.with_equations(&mut h.floating);
             let mut floating = self.settled(std::mem::take(&mut h.floating), &mut h.controls);
@@ -3598,12 +3602,13 @@ impl Ods {
         }
         kinds.push_str("</Types>");
         let workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}</workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
             if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") },
             self.calculation,
+            self.custom_views.workbook(),
             if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
         set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;
@@ -3805,7 +3810,7 @@ impl Ods {
         o
     }
 
-    fn sheet_tail(&mut self, h: &Sheet, rels: &mut String, nrel: &mut usize) -> String {
+    fn sheet_tail(&mut self, h: &Sheet, views: &str, rels: &mut String, nrel: &mut usize) -> String {
         let mut o = String::new();
         if h.protected {
             o.push_str(&super::protection::sheet_xlsx(&h.keys, h.permissions.as_ref()));
@@ -3827,6 +3832,7 @@ impl Ods {
                 o.push_str("</autoFilter>");
             }
         }
+        o.push_str(views);
         if !h.merged.is_empty() {
             o.push_str(&format!("<mergeCells count=\"{}\">", h.merged.len()));
             for (f0, c0, f1, c1) in &h.merged {

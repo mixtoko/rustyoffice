@@ -290,7 +290,7 @@ impl Editor {
         Ok(())
     }
     /// Says in the workbook which list the advanced filter of a sheet is on, where Excel looks for it.
-    fn name_advanced(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+    pub(crate) fn name_advanced(&mut self, l: &mut Workbook, i: usize) -> R<()> {
         if self.is_csv() {
             return Ok(());
         }

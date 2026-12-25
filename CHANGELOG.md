@@ -15,6 +15,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the bevel of a shape is seen, as a light and a dark edge. It was only kept.
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
+### Added
+- RustyWriter: the window split in two views of the same document (View menu), one over the other, that scroll on their own; what is written in one is seen in the
+  other. And a reading view: whole pages without bars, turned with the arrows, one or two at a time.
+- RustyCalc: custom views (View menu) keep with a name the hidden rows and columns, the filters, what is frozen, the zoom and the place. They are those of Excel in
+  XLSX and are saved in ODS too, where LibreOffice does not see them.
+- The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
+
 ## [0.10.0-alpha] - 2026-12-25
 
 ### Fixed first

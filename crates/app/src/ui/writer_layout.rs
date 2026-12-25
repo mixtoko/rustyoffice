@@ -259,6 +259,9 @@ pub(super) struct WriterLayout {
 const MARKS_KEY: &str = "marcas_de_formato";
 const EDGES_KEY: &str = "limites_de_las_tablas";
 impl WriterLayout {
+    pub(super) fn deselect(&mut self) {
+        self.object = None;
+    }
     pub(super) fn marks(&mut self) -> bool {
         *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
     }
@@ -316,6 +319,9 @@ impl App {
 
     /// Before laying out the window: the side panels take their room from the document.
     pub(super) fn reserve_layout(&mut self) {
+        if self.is_reading() {
+            return;
+        }
         if !self.is_word_layout() {
             // Of these panels, the others only have the one that checks, and sheets that of their changes.
             if self.writer_layout.check.is_some() && self.can_be_checked() && self.content[2] > PANEL_WIDTH + 200. {
@@ -335,7 +341,7 @@ impl App {
     }
     /// Box of a side panel (`right_side` is the styles one).
     fn panel_box(&self, right_side: bool, ah: f32) -> Rect {
-        let c = self.content;
+        let c = self.whole();
         let height = (ah - FOOTER_HEIGHT - c[1]).max(1.);
         if right_side { [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, height] } else { [0., c[1], PANEL_WIDTH, height] }
     }
@@ -391,6 +397,7 @@ impl App {
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
                 v.extend(self.view_tools());
+                v.extend(self.pane_entries());
                 v.push(rule());
                 v.extend(self.view_options());
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
@@ -484,7 +491,7 @@ impl App {
         }
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
-        let height = self.content[1] + self.content[3] + 200.;
+        let height = self.whole()[1] + self.whole()[3] + 200.;
         if !self.is_word_layout() {
             let over = self.can_be_checked() && inside(self.panel_box(true, height), x, y);
             let Some(p) = self.writer_layout.check.as_mut().filter(|_| over) else { return self.changes_wheel(dy) };

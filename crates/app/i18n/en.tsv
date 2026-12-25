@@ -5233,3 +5233,15 @@ Escribe el código del campo	Type the code of the field
 Este campo solo se puede ver: {}	This field can only be viewed: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Put the cursor in a field: a date, a page number, a reference…
 Entrada sin número	Item Without Number
+Vista de lectura	Reading View
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	This is the reading view: leave it to change the document
+Páginas {} y {} de {}	Pages {} and {} of {}
+Salir de la lectura	Leave Reading View
+Vistas personalizadas…	Custom Views…
+Vistas personalizadas	Custom Views
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	A view keeps in the file how the workbook looks now: the zoom, the position, what is frozen and the open sheet.
+Filas y columnas ocultas, y filtros	Hidden rows and columns, and filters
+Guardar la vista	Save the View
+Las hojas protegidas se quedan como estaban	Protected sheets stay as they were
+Botones de la barra…	Toolbar Buttons…
+Todos los botones	All Buttons
