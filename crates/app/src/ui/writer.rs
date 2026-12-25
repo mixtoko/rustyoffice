@@ -403,6 +403,7 @@ impl App {
             op("Numerar los títulos…", "", Action::Lists(lists::Op::Chapters)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
+            op("Guía fonética…", "", Action::WriterLayout(super::writer_layout::Am::Ruby)),
         ]
     }
     /// What can be done with the link at the cursor, besides changing it.
@@ -857,7 +858,10 @@ impl App {
             o.push(Command::Rect { x: x + 12. + lw, y: ly, w: bw, h: 22., color: t.bar });
             o.extend(render::frame(x + 12. + lw, ly, bw, 22., 1., t.accent));
             self.label(o, "Cerrar", x + 20. + lw, ly + 11., 12., t.text, false);
-            self.areas.push(([x + 12. + lw, ly, bw, 22.], Action::Writer(Extra::ExitHeaderFooter)));
+            // Only while it is seen.
+            if ly >= area[1] && ly + 22. <= area[1] + area[3] && x + 12. + lw + bw <= area[0] + area[2] {
+                self.areas.push(([x + 12. + lw, ly, bw, 22.], Action::Writer(Extra::ExitHeaderFooter)));
+            }
         }
         o.push(Command::EndClip);
     }

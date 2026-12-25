@@ -37,7 +37,7 @@ pub(super) mod page_sizes;
 pub(super) mod media_view;
 pub(super) mod media_file;
 pub(super) mod clip_files;
-mod media_insert;
+pub(super) mod media_insert;
 mod media_options;
 pub(super) mod placing;
 mod undo;
@@ -146,6 +146,10 @@ pub(super) enum Op {
     Extra(OpX),
 }
 /// Name in the "»" menu of a bar of the buttons whose help says more than that.
+/// All the buttons of the format bar of the slides, or of the drawings; `None` is a separator.
+pub(super) fn bar_buttons(drawing: bool) -> Vec<Option<Action>> {
+    if drawing { stroke::bar_buttons() } else { paint::bar_buttons() }
+}
 pub(super) fn hidden_name(a: Action) -> Option<&'static str> {
     if a == Action::Image {
         return Some("Imagen");
@@ -292,7 +296,7 @@ pub(super) enum Gesture {
     Slant { handle: u8, box0: [f32; 4], from: (f32, f32), s: presentation::edit::Slant },
 }
 /// Where each thing ended up in the last drawing.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct TextPos {
     pub panel: Rect,
     pub canvas: Rect,
@@ -1628,6 +1632,8 @@ impl App {
         let k = paint::notes_byte_at(v, n, x, y, f);
         let mut c = TextField::new(&s);
         c.set(k, false);
+        // What is typed from here is told from what was typed in other notes.
+        v.extra.notes_seen = (c.clone(), None);
         v.notes_field = Some(c);
     }
 }

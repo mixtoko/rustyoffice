@@ -24,7 +24,9 @@ const PLAYERS: [(&str, &[&str], bool); 1] = [("afplay", &[], false)];
 #[cfg(not(windows))]
 fn start(f: &str) -> Option<Run> {
     let wav = f.ends_with(".wav");
-    PLAYERS.iter().filter(|p| wav || !p.2).find_map(|(p, a, _)| Program::new(p).args(*a).arg(f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).map(Run::Child)
+    // A Flatpak has all of them, but it only gets to PulseAudio: the one of PipeWire starts and fails.
+    let boxed = std::env::var_os("FLATPAK_ID").is_some();
+    PLAYERS.iter().filter(|p| (wav || !p.2) && !(boxed && p.0 == "pw-play")).find_map(|(p, a, _)| Program::new(p).args(*a).arg(f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).map(Run::Child)
 }
 #[cfg(windows)]
 fn start(f: &str) -> Option<Run> {
@@ -87,7 +89,7 @@ impl Drop for Closing {
     }
 }
 /// Whether there is somebody to hear it.
-pub(super) fn audible() -> bool {
+pub(crate) fn audible() -> bool {
     AUDIBLE.load(Ordering::Relaxed)
 }
 

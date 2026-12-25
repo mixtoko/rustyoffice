@@ -689,6 +689,11 @@ fn a_caption_from_the_menu_of_a_picture_or_a_table() {
         let e = vw(&mut b).editor().unwrap();
         let caption = e.neighbor(e.start().p, 1).unwrap();
         assert_eq!(e.in_table(caption), in_table);
+        // And what is typed goes on in it, with the picture no longer chosen.
+        assert!(b.app.refreshed_selection().is_none());
+        b.app.key(Key::Char('s'), Mods::default(), Some("s"));
+        assert!(texts(&mut b)[1].ends_with(" 1: blues"));
+        b.app.make(Action::Undo);
         b.app.make(Action::Undo);
         assert_eq!(texts(&mut b), before);
     }

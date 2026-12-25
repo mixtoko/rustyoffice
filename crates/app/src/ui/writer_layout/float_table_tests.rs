@@ -201,3 +201,56 @@ fn the_cursor_goes_in_and_out_of_it() {
     vw(&mut b).go_to_pos((start, TextPos { p: q, i: 1 }));
     assert!(vw(&mut b).copy().contains("in"));
 }
+
+/// In a header it has its handle too, on the page it is taken on.
+#[test]
+fn a_table_of_a_header_is_taken_by_its_handle() {
+    let (mut b, body) = some();
+    b.app.edit_word(|e, s| {
+        let h = document::edit::HeaderText { zones: ["head".into(), String::new(), String::new()], more: false };
+        e.set_header_text(s, false, &h)
+    });
+    b.paint();
+    assert!(vw(&mut b).pages.len() > 1);
+    let v = vw(&mut b);
+    let head = v.pages[1].texts.iter().map(|t| t.source.p).find(|p| *p != 0 && !v.editor().unwrap().in_body(*p)).unwrap();
+    v.enter_story();
+    v.go_to_pos((TextPos { p: head, i: 0 }, TextPos { p: head, i: 0 }));
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    b.app.edit_word(|e, s| e.write(s, "in", &[]));
+    b.app.edit_word(|e, s| {
+        let p = e.table_props(s.1.p).ok_or("no table")?;
+        e.set_table_props(s, &document::edit::TableProps { width: Some(150.), share: None, ..p })
+    });
+    b.paint();
+    let v = vw(&mut b);
+    let p = v.cursor_pos().unwrap().p;
+    let n = v.pages.len();
+    assert!(v.pages.iter().all(|g| g.tables.iter().filter(|t| v.editor().unwrap().same_table(t.p, p)).count() == 1));
+    let (_, high) = v.table_measures(p).unwrap();
+    assert!(high < 30., "{high}");
+    // From the second page.
+    let t = v.table_box(p, 1).unwrap();
+    assert_eq!(t.page_idx, 1);
+    let c = v.to_screen(1, [t.bbox[0] + 10., t.bbox[1] + 8., 0., 0.]);
+    drag(&mut b, (c[0], c[1]), (0., 0.), NO, false);
+    let (h, c) = vw(&mut b).table_handle().unwrap();
+    assert_eq!(h.page_idx, vw(&mut b).cursor_pos().map(|_| h.page_idx).unwrap());
+    let from = (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+    drag(&mut b, from, (120., 30.), NO, false);
+    let v = vw(&mut b);
+    let now = v.table_box(p, h.page_idx).unwrap();
+    assert!(near([now.bbox[0], now.bbox[1]], [h.bbox[0] + 120., h.bbox[1] + 30.]), "{h:?} {now:?}");
+    // The same on all of them, and it still hangs from the header.
+    assert_eq!(v.table_box(p, 0).unwrap().bbox, now.bbox);
+    assert!(v.pages.len() >= n && !v.editor().unwrap().in_body(p) && v.editor().unwrap().table_float(p).is_some());
+    key(&mut b, Key::Right, SHIFT);
+    let more = vw(&mut b).table_box(p, h.page_idx).unwrap();
+    assert!((more.bbox[0] - now.bbox[0] - 10. * 72. / 25.4).abs() < 0.2);
+    for _ in 0..2 {
+        undo(&mut b);
+    }
+    assert!(vw(&mut b).editor().unwrap().table_float(p).is_none());
+    // The one of the body has no handle while in the header.
+    assert_ne!(vw(&mut b).table_handle().map(|t| t.0.p), Some(body));
+}

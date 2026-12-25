@@ -668,6 +668,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                 t.dur_ms = Some(d);
             }
         }
+        let clicks = super::media::clicks(&s.node);
+        if !clicks.is_empty() {
+            l.transition.get_or_insert_with(Default::default).clicks = clicks;
+        }
         let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
         super::media::set_plays(&mut l.shapes, &super::media::plays(&s.node));
@@ -1630,7 +1634,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() && !no_click {
         return None;
     }
-    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, sound: None })
+    Some(Transition { name, attrs, smil: None, dur_ms, auto_ms, no_click, clicks: vec![], sound: None })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

@@ -163,7 +163,7 @@ pub fn plain() -> Vec<Vec<u8>> {
         "Fecha;Importe;IVA;Hora\n01/02/2026;1.234,50 \u{20ac};21%;8:30\n2026-02-03;-5;\"a;\"\"b\"\"\n\";10:15:20\n".into(),
         "0001  Ana    20261231   1.234,50-\n0002  Eva    20260105      (7,25)\n0003         2026-02-14T08:30Z   007\n".into(),
         b"---\ntitle: x\n---\n# One\n\nTwo\n===\n\ntext *a **b*** ~~c~~ `d` [e](f \"g\") [h][i] ![j](k.png) <u>l</u> $m$ &amp; https://x.es [^1]\n\n- a\n  1. b\n\n     c\n- [x] d\n\n> q\n> > r\n\n```rust\nfn\n```\n\n    code\n\n| a | b |\n|:-:|--:|\n| 1 | 2 \\| 3 |\n\n***\n<div>\nx\n</div>\n\n[i]: https://y.es\n[^1]: note\n".to_vec(),
-        b"<!DOCTYPE html><html><head><meta charset='iso-8859-1'><style>p{}</style></head><body><h1 class=a>T</h1><p style='text-align:center;font-weight:bold'>a <b>b<i>c</b></i> <a href='d.html'>d</a><br>e<img src=x></p><ul><li>f<ol start=3><li>g</ol></ul><blockquote><pre><code class=language-c>h &lt; i\n</code></pre></blockquote><table><caption>j</caption><tr><th colspan=2>k<tr><td rowspan=2>l<td><p>m<p>n<tr><td><table><tr><td>o</table></table><script>if(a<b){}</script><dl><dt>p<dd>q</dl><p>s <math display='block'><semantics><mfrac><mi>a</mi><msqrt><mn>2</mn></msqrt></mfrac><annotation encoding='StarMath 5.0'>a over sqrt 2</annotation></semantics></math> t<math><mi>u</math><hr><!-- r --><p>v <!--[if gte msEquation 12]><m:oMath><m:f><m:num><i><m:r>w</m:r></i></m:num><m:den><m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr>&#945;</m:r></m:den></m:f></m:oMath><![endif]--><![if !msEquation]><span><![if !vml]><img src=y>w<![endif]></span><![endif]> x <nobr aria-hidden=true>y</nobr><span class=MJX_Assistive_MathML><math><mi>y</mi></math></span></p></body></html>".to_vec(),
+        b"<!DOCTYPE html><html><head><meta charset='iso-8859-1'><style>p{}</style></head><body><h1 class=a>T</h1><p style='text-align:center;font-weight:bold'>a <b>b<i>c</b></i> <a href='d.html'>d</a><br>e<img src=x><ruby>f<rp>(</rp><rt style=font-size:5pt>g</rt>h<rt>i</ruby></p><ul><li>f<ol start=3><li>g</ol></ul><blockquote><pre><code class=language-c>h &lt; i\n</code></pre></blockquote><table><caption>j</caption><tr><th colspan=2>k<tr><td rowspan=2>l<td><p>m<p>n<tr><td><table><tr><td>o</table></table><script>if(a<b){}</script><dl><dt>p<dd>q</dl><p>s <math display='block'><semantics><mfrac><mi>a</mi><msqrt><mn>2</mn></msqrt></mfrac><annotation encoding='StarMath 5.0'>a over sqrt 2</annotation></semantics></math> t<math><mi>u</math><hr><!-- r --><p>v <!--[if gte msEquation 12]><m:oMath><m:f><m:num><i><m:r>w</m:r></i></m:num><m:den><m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr>&#945;</m:r></m:den></m:f></m:oMath><![endif]--><![if !msEquation]><span><![if !vml]><img src=y>w<![endif]></span><![endif]> x <nobr aria-hidden=true>y</nobr><span class=MJX_Assistive_MathML><math><mi>y</mi></math></span></p></body></html>".to_vec(),
     ]
 }
 
@@ -1207,7 +1207,7 @@ fn with_versions() -> Option<Vec<u8>> {
 fn master() -> Vec<u8> {
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
     let s = |n: &str, more: &str| format!("<text:section text:name=\"{n}\" text:protected=\"true\"><text:section-source xlink:href=\"../{n}.odt\"{more}/><text:p>old {n}</text:p></text:section>");
-    let body = format!("<text:p>Title</text:p>{}<text:section text:name=\"in\"><text:p>x</text:p>{}</text:section><text:list><text:list-item><text:p>1</text:p>{}</text:list-item></text:list>{}", s("a", ""), s("b", ""), s("c", " text:section-name=\"X\""), s("d%20e", ""));
+    let body = format!("<text:p>Title<text:ruby><text:ruby-base>a<text:a xlink:href=\"x\">b</text:a></text:ruby-base><text:ruby-text>c</text:ruby-text></text:ruby><text:ruby><text:ruby-base>d</text:ruby-base><text:ruby-text>e</text:ruby-text></text:ruby></text:p>{}<text:section text:name=\"in\"><text:p>x</text:p>{}</text:section><text:list><text:list-item><text:p>1</text:p>{}</text:list-item></text:list>{}", s("a", ""), s("b", ""), s("c", " text:section-name=\"X\""), s("d%20e", ""));
     z(&[
         ("mimetype", "application/vnd.oasis.opendocument.text-master".into()),
         ("content.xml", format!("{X}<office:document-content {ns} office:version=\"1.3\"><office:body><office:text text:global=\"true\">{body}</office:text></office:body></office:document-content>")),
@@ -1316,6 +1316,9 @@ pub fn docx() -> Vec<Vec<u8>> {
     body += &table("<w:tblpPr w:vertAnchor=\"page\" w:horzAnchor=\"page\" w:tblpXSpec=\"right\" w:tblpYSpec=\"bottom\"/>", "b");
     body += "<w:p><w:r><w:t>Alrededor de las dos.</w:t></w:r></w:p>";
     let mut p = String::from("<w:p>");
+    for (a, over, base) in [("distributeSpace", "ab", "<w:r><w:t>c</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>d</w:t></w:r>"), ("right", "a long guide", "<w:ins w:id=\"9\" w:author=\"a\"><w:r><w:t>e</w:t></w:r></w:ins>")] {
+        p += &format!("<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"{a}\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/></w:rubyPr><w:rt><w:r><w:t>{over}</w:t></w:r></w:rt><w:rubyBase>{base}</w:rubyBase></w:ruby></w:r>");
+    }
     for (i, s) in [
         ("PAGE", "1"),
         ("NUMPAGES", "3"),
@@ -1463,6 +1466,7 @@ pub fn binary() -> Vec<Vec<u8>> {
         include_bytes!("../../binary/tests/fixtures/mixed.xlsb").to_vec(),
         include_bytes!("../../binary/tests/fixtures/metafile.xls").to_vec(),
         include_bytes!("../../binary/tests/fixtures/placed.doc").to_vec(),
+        b"{\\rtf1 {\\field{\\*\\fldinst{EQ \\\\* jc2 \\\\* \"Font:A\" \\\\* hps10 \\\\o\\\\ad(\\\\s\\\\up 9(a),b)}}{\\fldrslt }}\\par}".to_vec(),
         b"{\\rtf1 a\\par\\trowd\\tdfrmtxtLeft141\\tdfrmtxtTop60\\tpvpara\\tphmrg\\tposx-300\\tposnegx-300\\tposy200\\tabsnoovrlp1\\cellx1500\\intbl b\\cell\\row\\trowd\\tpvpg\\tphpg\\tposxr\\tposyb\\cellx1500\\intbl c\\cell\\row\\pard d\\par}".to_vec(),
     ];
     v.extend(legacy_encrypted());

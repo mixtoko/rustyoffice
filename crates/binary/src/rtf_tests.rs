@@ -374,3 +374,13 @@ fn tables_with_text_around() {
     // Nothing breaks with what makes no sense.
     read(&format!("{{\\rtf1{}{}\\par}}", row("\\tposx-2147483648\\tposy2147483647\\tdfrmtxtTop-99999999\\tposnegx-2147483648", "a"), row("\\tposx\\tposnegy\\tphpg", "b")));
 }
+
+#[test]
+fn a_phonetic_guide() {
+    let s = r#"{\rtf1\ansi a {\field{\*\fldinst{\b\fs24 EQ \\* jc2 \\* "Font:MS Mincho" \\* hps10 \\o\\ad(\\s\\up 9(\u12392?\u12358?),\u26481?)}}{\fldrslt }} b {\field{\*\fldinst{EQ \\f(1,2)}}{\fldrslt half}}\par}"#;
+    let (d, _) = read(s);
+    let p = &paragraphs(&d)[0];
+    assert_eq!(p.text(), "a 東 b half");
+    let r = p.chunks.iter().find_map(|c| c.prop.ruby.as_ref().map(|r| (r, c))).unwrap();
+    assert_eq!((r.0.text.as_str(), r.0.prop.size, r.0.raise, r.1.prop.size, r.1.prop.bold), ("とう", 5., Some(9.), 12., true));
+}

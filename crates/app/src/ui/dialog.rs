@@ -635,12 +635,15 @@ impl Dialog {
 }
 
 /// The sample of a table, on paper.
-fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t: &Theme) {
+pub(super) fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t: &Theme) {
     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: 0xFFFFFF });
     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
-    let (x0, y0, h) = (c[0] + 14., c[1] + 14., (c[3] - 28.) / v.len().max(1) as f32);
+    // In the ribbon they are much smaller.
+    let small = c[3] < 100.;
+    let pad = if small { 4. } else { 14. };
+    let (x0, y0, h) = (c[0] + pad, c[1] + pad, (c[3] - 2. * pad) / v.len().max(1) as f32);
     let place = |f: usize, k: usize, n: usize| {
-        let w = (c[2] - 28.) / n as f32;
+        let w = (c[2] - 2. * pad) / n as f32;
         [x0 + k as f32 * w, y0 + f as f32 * h, w, h]
     };
     let each = || v.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(k, x)| (place(f, k, r.len()), x)));
@@ -650,13 +653,13 @@ fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t: &Theme) {
             o.push(Command::Rect { x, y, w, h, color });
         }
         // The text, as a short bar.
-        let thick = if q.bold { 3. } else { 2. };
+        let thick = if small { 1.2 } else if q.bold { 3. } else { 2. };
         o.push(Command::Rect { x: x + w * 0.2, y: y + (h - thick) / 2., w: w * 0.6, h: thick, color: q.color.unwrap_or(0x404040) });
     }
     for ([x, y, w, h], q) in each() {
         for (s, a, z) in q.borders.iter().zip([((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x, y + h), (x + w, y + h)), ((x, y), (x, y + h))]).map(|(s, l)| (s, l.0, l.1)) {
             if let Some((wide, color)) = *s {
-                o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness: (wide * 1.33).clamp(1., 3.), color, dash: render::Dash::Solid });
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness: if small { 1. } else { (wide * 1.33).clamp(1., 3.) }, color, dash: render::Dash::Solid });
             }
         }
     }
@@ -1494,6 +1497,7 @@ impl App {
     }
     /// Lists and boxes to type in give way, from the last one, when their row is wider than the window.
     fn narrow(&mut self, row: &mut [Control], most: f32) {
+        let last = row.len().saturating_sub(1);
         for i in (0..row.len()).rev() {
             let over = self.row_width(row) - most;
             if over <= 0.5 {
@@ -1511,7 +1515,8 @@ impl App {
                     let to = *a - over;
                     v.iter_mut().for_each(|r| self.narrow(r, to));
                     let need = v.iter().map(|r| self.row_width(r)).fold(0., f32::max);
-                    *a = need.max(to).min(*a);
+                    // And what is between it and the next one.
+                    *a = (need + if i < last { 8. } else { 0. }).max(to).min(*a);
                 }
                 _ => {}
             }

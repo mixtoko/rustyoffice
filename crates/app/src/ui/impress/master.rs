@@ -32,6 +32,8 @@ pub(in crate::ui) enum OpP {
     PngAll,
     /// The show as a GIF, or a picture of each step.
     Film,
+    /// The same, to make a video.
+    Video,
     /// Emphasis or motion path from `EMPHASIS`.
     Emphasis(u8),
     /// When the chosen shape's last effect starts: on click, with or after the previous one.
@@ -326,6 +328,7 @@ impl App {
             "menu-diseno" => Op::LayoutMenu,
             "pie" => Op::Master(OpP::Footer),
             "exportar-gif" => Op::Master(OpP::Film),
+            "exportar-video" => Op::Master(OpP::Video),
             "png-todas" => Op::Master(OpP::PngAll),
             _ => return self.views_cmd(k, arg),
         };
@@ -401,7 +404,8 @@ impl App {
                     e.set_advance(&(0..n).collect::<Vec<_>>(), ms)
                 });
             }
-            OpP::Film => self.open_film_dialog(),
+            OpP::Film => self.open_film_dialog(false),
+            OpP::Video => self.open_film_dialog(true),
             OpP::PngAll => {
                 let o = self.request_image(false);
                 if let Some(v) = self.slides() {

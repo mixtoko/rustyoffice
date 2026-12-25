@@ -230,6 +230,7 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Menu" => "Nombres",
         Action::Dialog(dialog::Act::Cuts(..)) => "Cortes sobre las primeras líneas",
         Action::Shared(shared::Cmd::Zoom(_)) => "Zoom",
+        Action::Shared(shared::Cmd::Aloud(o)) => shared::aloud::help(o),
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",
         Action::Next(1) => "Siguiente",
@@ -669,6 +670,12 @@ impl App {
         };
         let name = match self.ribbon_name(a, r) {
             Some(s) if name.is_empty() || symbolic(&name) => plain(s),
+            _ => name,
+        };
+        let name = match a {
+            Action::Ribbon(ribbon::Op::Part(ribbon::parts::Part::TableStyle(i))) => self.table_style_name(i),
+            Action::Style(i) if name.is_empty() => self.ribbon_style(i as usize),
+            Action::Ribbon(ribbon::Op::Style(i)) if name.is_empty() => self.ribbon_style(i as usize),
             _ => name,
         };
         if name.is_empty() {

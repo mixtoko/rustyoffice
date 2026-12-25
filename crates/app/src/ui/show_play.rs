@@ -249,11 +249,11 @@ fn placement(now: &State, rest: &State, s: f32, at: (f32, f32), z: f32, (pw, ph)
 
 /// Where the slide is on the screen: scale and corner.
 #[derive(Clone, Copy)]
-struct Fit {
-    s: f32,
-    at: (f32, f32),
-    page: (f32, f32),
-    screen: (usize, usize),
+pub(super) struct Fit {
+    pub s: f32,
+    pub at: (f32, f32),
+    pub page: (f32, f32),
+    pub screen: (usize, usize),
 }
 impl Fit {
     fn of(p: &Page, w: usize, h: usize) -> Fit {
@@ -390,15 +390,19 @@ impl Actor {
 impl Scene {
     /// The scene of a click: `click` clicks are already shown.
     /// Without effects it is the slide standing still, with the videos in `films` playing in it.
-    pub fn build(a: &Anim, click: usize, mut plays: Vec<Playing>, films: Vec<u32>, w: usize, h: usize, painter: &mut Painter) -> Scene {
+    pub fn build(a: &Anim, click: usize, plays: Vec<Playing>, films: Vec<u32>, w: usize, h: usize, painter: &mut Painter) -> Scene {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
+        Scene::build_in(a, click, plays, films, Fit::of(&a.page, w, h), 0, painter)
+    }
+    /// The same with the slide anywhere, over a colour.
+    pub fn build_in(a: &Anim, click: usize, mut plays: Vec<Playing>, films: Vec<u32>, fit: Fit, ground: u32, painter: &mut Painter) -> Scene {
+        let (w, h) = fit.screen;
         let began = Instant::now();
         for p in &mut plays {
             if let Some(b) = p.begun {
                 p.since = -(began.saturating_duration_since(b).as_secs_f32() * 1000.);
             }
         }
-        let fit = Fit::of(&a.page, w, h);
         let mut moving: Vec<Part> = plays.iter().map(|p| (p.a.id, p.a.para)).collect();
         moving.light_sort();
         moving.dedup();
@@ -407,7 +411,7 @@ impl Scene {
         let mut looks = 0;
         let (mut layers, mut wishes) = (vec![], vec![]);
         let (mut length, mut endless) = (0f32, false);
-        let mut px = vec![0; w * h];
+        let mut px = vec![ground; w * h];
         let mut l = Canvas::new(&mut px, w, h);
         fit.clip(&mut l);
         for g in &a.groups(click, &moving, &films, !plays.is_empty()) {

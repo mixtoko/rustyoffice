@@ -275,7 +275,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     let selected: Vec<usize> = match t.choice {
         Choice::All => (0..n).collect(),
         Choice::List(v) => v.into_iter().filter(|i| *i < n).collect(),
-        Choice::PageRange(s) => imposition::page_range(&s, n)?,
+        Choice::PageRange(s) => imposition::page_range(&s, n, matches!(t.marks, Marks::Slides(false)))?,
     };
     let selected = imposition::parity(selected, t.odd);
     if selected.is_empty() && !c.load(Relaxed) {

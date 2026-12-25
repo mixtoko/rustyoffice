@@ -4047,7 +4047,6 @@ Al acabar la presentación	No fim da apresentação
 Al pasar de diapositiva	Ao mudar de diapositivo
 Al pulsar sobre él	Ao clicar nele
 Elige antes un audio o un vídeo	Escolha primeiro um áudio ou um vídeo
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no leitor do sistema, que decide quando parar e se repete.
 Ocultarlo durante la presentación	Ocultá-lo durante a apresentação
 Repetir hasta que se pare	Repetir até ser parado
 Reproducción del audio	Reprodução do áudio
@@ -5599,6 +5598,39 @@ Descargando…	A transferir…
 Dirección:	Endereço:
 Son demasiados datos de una vez	São demasiados dados de uma só vez
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os dados ainda estão a ser lidos. Se cancelar, a folha fica como está.
+Lo copiado no se puede pegar aquí	O que foi copiado não pode ser colado aqui
+Personalizar las barras…	Personalizar as barras…
+Personalizar las barras	Personalizar as barras
+Barra de acceso rápido	Barra de acesso rápido
+No caben más órdenes en la barra	Não cabem mais comandos na barra
+Programa	Programa
+Órdenes	Comandos
+Añadir a la barra de acceso rápido	Adicionar à barra de acesso rápido
+Más órdenes…	Mais comandos…
+Personalizar la barra de acceso rápido	Personalizar a barra de acesso rápido
+Quitar de la barra de acceso rápido	Remover da barra de acesso rápido
+el micrófono ha dejado de responder	o microfone deixou de responder
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	o sistema não deixa usar o microfone: altera-se nas definições de privacidade
+falta un programa para grabar: parec, pw-record o arecord	falta um programa para gravar: parec, pw-record ou arecord
+no hay ningún micrófono	não há nenhum microfone
+Con la narración grabada	Com a narração gravada
+Borrar la grabación de esta diapositiva	Apagar a gravação deste diapositivo
+Borrar la grabación de todas las diapositivas	Apagar a gravação de todos os diapositivos
+Grabar desde el principio	Gravar desde o início
+Grabar desde la diapositiva actual	Gravar desde o diapositivo atual
+Grabar	Gravar
+Abriendo el micrófono…	A abrir o microfone…
+Con micrófono (M)	Com microfone (M)
+Sin micrófono (M)	Sem microfone (M)
+Grabación borrada de {} diapositivas	Gravação apagada de {} diapositivos
+Grabación guardada en {} diapositivas	Gravação guardada em {} diapositivos
+Grabar (R)	Gravar (R)
+No hay nada grabado	Não há nada gravado
+Pausa (R)	Pausa (R)
+Repetir la diapositiva (T)	Repetir o diapositivo (T)
+Seguir grabando (R)	Continuar a gravar (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sem voz: {}. Podem gravar-se só os tempos.
+Narración	Narração
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Aviso
@@ -5629,6 +5661,89 @@ La galería tiene como mucho {} carpetas	A galeria tem no máximo {} pastas
 Quitar de la galería	Remover da galeria
 Elegir una carpeta para la galería	Escolher uma pasta para a galeria
 Ordenador	Computador
+Leer en voz alta	Ler em voz alta
+Voz	Voz
+Pausar o seguir leyendo	Pausar ou retomar a leitura
+Párrafo anterior	Parágrafo anterior
+Párrafo siguiente	Parágrafo seguinte
+Velocidad de la voz	Velocidade da voz
+Voz que lee	Voz que lê
+Dejar de leer	Parar de ler
+Voz del sistema	Voz do sistema
+Buscando las voces…	A procurar as vozes…
+Aquí no hay texto que leer	Aqui não há texto para ler
+La voz del sistema ha dejado de funcionar	A voz do sistema deixou de funcionar
+La voz del sistema no contesta	A voz do sistema não responde
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Não há nenhuma voz para este idioma ({}): lê a habitual
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Não há nenhuma voz para ler: adicione uma em Definições, Hora e idioma, Voz
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Não há nenhuma voz para ler: adicione uma em Definições do Sistema, Acessibilidade, Conteúdo enunciado
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Não há nenhuma voz para ler: instale o speech-dispatcher e uma voz, como o espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não o permita, e isso muda-se nas suas definições de privacidade
+la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
+otro programa está usando el micrófono	outro programa está a usar o microfone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação guardada em {} diapositivos, mas não nestes: {} ({})
+Queda sitio para {} de voz	Resta espaço para {} de voz
+no cabe más en la presentación	não cabe mais na apresentação
+no se ha podido guardar la grabación	não foi possível guardar a gravação
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	O Windows não tem o Media Foundation: instala-se com o pacote de funcionalidades multimédia
+no se puede cargar AVFoundation	não é possível carregar o AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	falta ao GStreamer o codificador de som AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	falta ao GStreamer o codificador de vídeo H.264: x264enc (suplementos «ugly») ou openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	falta ao GStreamer o que escreve ficheiros MP4: mp4mux (suplementos «good»)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	falta ao GStreamer o que escreve ficheiros WebM: webmmux (suplementos «good»)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	faltam ao GStreamer os codificadores de WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	o codificador do sistema falhou: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	o vídeo duraria mais de quatro horas: escolha menos diapositivos
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	o vídeo ocupa mais de 8 GB: escolha menos diapositivos ou um tamanho menor
+falta GStreamer, que es lo que escribe los vídeos	falta o GStreamer, que é o que escreve os vídeos
+Exportar como vídeo…	Exportar como vídeo…
+Exportar como vídeo	Exportar como vídeo
+Exportado el vídeo {}	Vídeo {} exportado
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vídeo {} exportado, sem a voz de {} diapositivos: não foi possível lê-la
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
+no hay diapositivas	não há diapositivos
+«{}» no es un número de diapositiva	«{}» não é um número de diapositivo
+las diapositivas empiezan en 1	os diapositivos começam em 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	escreva diapositivos entre 1 e {}, como 1-3, 5
+no hay diapositivas impares entre las elegidas	não há diapositivos ímpares entre os escolhidos
+no hay diapositivas pares entre las elegidas	não há diapositivos pares entre os escolhidos
+Ver este efecto	Ver este efeito
+Ver los efectos aquí	Ver os efeitos aqui
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ver os efeitos da forma escolhida, ou todos os do diapositivo, sem o apresentar
+Colores del gráfico	Cores do gráfico
+Estilos de gráfico	Estilos de gráfico
+Esos efectos no se pueden ver aquí: preséntala para verlos	Esses efeitos não se podem ver aqui: apresente o diapositivo para os ver
+La forma elegida no tiene efectos	A forma escolhida não tem efeitos
+Guía fonética…	Guia fonético…
+Guía fonética	Guia fonético
+Guía de «{}»	Guia de «{}»
+Quitar la guía	Remover o guia
+Repartida de lado a lado	Distribuído de lado a lado
+Repartida, con aire en los extremos	Distribuído, com espaço nas pontas
+Una para cada letra, separadas por espacios	Um para cada letra, separados por espaços
+Cinta	Friso
+Con ✓, lo que se ve.	Com ✓, o que se vê.
+Grupo nuevo	Novo grupo
+No caben más grupos	Não cabem mais grupos
+No caben más órdenes	Não cabem mais comandos
+Pestaña nueva	Novo separador
+Tiene que quedar alguna pestaña	Tem de ficar algum separador
+Atajo de teclado…	Atalho de teclado…
+No es un archivo de barras de RustyOffice	Não é um ficheiro de barras do RustyOffice
+Importar…	Importar…
+Al aceptar cambia: {}	Ao aceitar muda: {}
+De otra versión, se guarda sin usarse: {}	De outra versão, guarda-se sem se usar: {}
+El archivo no cambia nada	O ficheiro não muda nada
+Líneas que no caben y se quedan fuera: {}	Linhas que não cabem e ficam de fora: {}
+Cerrar encabezado y pie	Fechar cabeçalho e rodapé
+Diseño de impresión	Esquema de impressão
+Navegación	Navegação
+Opciones de estilo	Opções de estilo
+Borde derecho	Contorno direito
+Borde izquierdo	Contorno esquerdo
+Leyendo el vídeo…	A ler o vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se não for possível mostrar o vídeo aqui, é aberto no reprodutor do sistema, que decide quando parar e se repete.
 Cambiando…	A alterar…
 Cancelado: la hoja se queda como estaba	Cancelado: a folha fica como estava
 Cancelando…	A cancelar…
@@ -5659,3 +5774,4 @@ Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na folha e j
 Está en otro equipo de la red: no se puede leer desde el libro	Está noutro computador da rede: não se pode ler a partir do livro
 las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos ficheiros que liga ou de que traz dados ficam: podem dizer nomes de pastas deste computador
 No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazê-lo: a folha continua como estava, mas o anterior já não se pode anular
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos diapositivos fica a primeira imagem, parada e sem som.

@@ -33,6 +33,8 @@ mod master;
 mod templates;
 mod platform;
 mod player;
+mod recorder;
+mod movie;
 mod recent;
 mod recovery;
 mod regional;
@@ -47,6 +49,7 @@ mod window;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod x11_clipboard;
 mod sheet_view;
+mod speaker;
 mod word_view;
 #[cfg(feature = "typing")]
 pub use ui::typing;
@@ -144,7 +147,7 @@ fn save_theme(dark: bool) {
 fn saved_theme() -> Option<bool> {
     let t = theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     support::read_settings(&t);
-    ui::offer::read_settings(&t);
+    ui::offer::read_settings(&settings::current());
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
@@ -864,8 +867,11 @@ pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
     let mut own = std::env::args_os().skip(1);
-    if own.next().is_some_and(|s| s == player::OPTION) {
-        player::main(&own.collect::<Vec<_>>());
+    match own.next() {
+        Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),
+        Some(s) if s == speaker::OPTION => speaker::main(),
+        Some(s) if s == movie::OPTION => movie::main(&own.collect::<Vec<_>>()),
+        _ => {}
     }
     let _ = presentation::TRANSLATE.set(lang::tr);
     sheet_view::equations::paint_for_others();

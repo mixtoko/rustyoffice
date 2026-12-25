@@ -1318,6 +1318,33 @@ tienen que ser dos formas cerradas o dos líneas	devono essere due forme chiuse 
 ese ángulo no vale	quell'angolo non è valido
 solo se pueden inclinar formas, no imágenes ni tablas	si possono inclinare solo le forme, non le immagini né le tabelle
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	I dati importati da altri file si salvano in ODS senza dire da dove vengono: non si potranno aggiornare.
+Sin cuadrícula	Senza griglia
+Cuadrícula completa	Griglia completa
+Área de datos gris	Area del tracciato grigia
+Fondo gris	Sfondo grigio
+Fondo del color principal	Sfondo del colore principale
+Fondo de color intenso	Sfondo di colore intenso
+Fondo oscuro	Sfondo scuro
+Colores del documento	Colori del documento
+Colores alternos	Colori alternati
+Colores alternos al revés	Colori alternati invertiti
+Colores al revés	Colori invertiti
+Tonos del color 1	Tonalità del colore 1
+Tonos del color 2	Tonalità del colore 2
+Tonos del color 3	Tonalità del colore 3
+Tonos del color 4	Tonalità del colore 4
+Tonos del color 5	Tonalità del colore 5
+Tonos del color 6	Tonalità del colore 6
+ahí no hay ninguna guía fonética	lì non c'è alcuna guida fonetica
+ahí no se puede poner una guía fonética	lì non si può mettere una guida fonetica
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	con una guida per ogni lettera ne servono tante quante le lettere, separate da spazi: {} per {}
+el tamaño de la guía va de 1 a 200 puntos	la dimensione della guida va da 1 a 200 punti
+es demasiado texto para una guía fonética	è troppo testo per una guida fonetica
+escribe la guía fonética	scrivi la guida fonetica
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	la guida fonetica deve stare sopra un testo continuo, senza una parte di un collegamento, di un campo o di una modifica
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	seleziona una parola o alcune lettere di un paragrafo per metterci una guida fonetica
+una guía fonética solo va sobre texto	una guida fonetica va solo sopra il testo
+Las guías fonéticas que van debajo del texto se ponen encima.	Le guide fonetiche che stanno sotto il testo vengono messe sopra.
 se ha cancelado	è stato annullato
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	mancano dati del CSV che non stanno in un foglio: il file resta com'era
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Ci sono dati portati da altri file in un modo che qui non si sa aggiornare: restano i loro valori.

@@ -194,3 +194,21 @@ fn a_clip_that_says_too_much() {
     assert!(!x.contains("p14:trim") && x.contains("<p14:fade in=\"604800000\" out=\"0\"/>") && !x.contains("tracksInfo"), "{}", &x[..x.len().min(3000)]);
     assert_eq!(x.matches("<p14:bmk ").count(), 500);
 }
+
+#[test]
+fn a_narration_goes_both_ways_with_its_times() {
+    use presentation::edit::{Recorded, Voice};
+    let mut e = Editor::blank();
+    let mut wav = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0".to_vec();
+    wav.extend([128; 800]);
+    e.set_recorded(0, &Recorded { ms: 12_345, clicks: vec![1500, 4000], voice: Some(Voice { wav: wav.clone(), icon: b"\x89PNG\r\n\x1a\n".to_vec() }) }).unwrap();
+    let kind = presentation::transition::Transition { kind: presentation::transition::Kind::Push, ms: 700, ..e.transition(0) };
+    e.set_transition(0, kind).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    let c = f.media(0);
+    assert_eq!((c.len(), f.narration(0)), (1, vec![c[0].shape]));
+    assert_eq!((f.advance(0), f.recorded_clicks(0)), (Some(12_345), vec![1500, 4000]));
+    let was = e.media(0)[0].shape;
+    assert_eq!((f.media_play(0, c[0].shape), f.media_bytes(&c[0].part).unwrap()), (e.media_play(0, was), wav));
+}

@@ -4,7 +4,10 @@
 //! under «Más», in the tab that its menu `goes_to`.
 use super::*;
 use crate::ui::ribbon::icons as ic;
+use crate::ui::shared::aloud::AloudOp;
+use crate::ui::ribbon::table_looks;
 use crate::ui::dialog::OfChart;
+use crate::ui::shared::zoom::Choice as To;
 use crate::ui::ribbon::parts::{part, Part, Side as Of};
 use crate::ui::ribbon::{Entry, Entry::{Bar, Inside, Named, Order, Under}, Group as Set, Item, Item::*, Mini, Tab, When};
 
@@ -66,6 +69,7 @@ const WRITER: &[Tab] = &[
     tab("Revisar", REVIEW_WRITER),
     tab("Vista", LOOK_WRITER),
     tab("Ayuda", HELPING),
+    only(When::Edge, "Encabezado y pie", EDGE_WRITER),
     only(When::Table, "Diseño de tabla", TABLE_DESIGN),
     only(When::Table, "Disposición de tabla", TABLE_LAYOUT),
     only(When::Picture, "Imagen", PICTURE_WRITER),
@@ -100,7 +104,8 @@ const IMPRESS: &[Tab] = &[
     tab("Revisar", REVIEW_IMPRESS),
     tab("Vista", LOOK_IMPRESS),
     tab("Ayuda", HELPING),
-    only(When::Table, "Tabla", TABLE_SLIDES),
+    only(When::Table, "Diseño de tabla", TABLE_SLIDES),
+    only(When::Table, "Disposición de tabla", TABLE_SLIDES_LAYOUT),
     only(When::Picture, "Imagen", PICTURE_SLIDES),
     only(When::Shape, "Forma", SHAPE_SLIDES),
     only(When::Chart, "Gráfico", CHART_SLIDES),
@@ -113,7 +118,8 @@ const DRAW: &[Tab] = &[
     tab("Revisar", REVIEW_DRAW),
     tab("Vista", LOOK_DRAW),
     tab("Ayuda", HELPING),
-    only(When::Table, "Tabla", TABLE_SLIDES),
+    only(When::Table, "Diseño de tabla", TABLE_SLIDES),
+    only(When::Table, "Disposición de tabla", TABLE_SLIDES_LAYOUT),
     only(When::Picture, "Imagen", PICTURE_SLIDES),
     only(When::Shape, "Forma", SHAPE_SLIDES),
     only(When::Chart, "Gráfico", CHART_SLIDES),
@@ -193,7 +199,7 @@ const HOME_WRITER: &[Set] = &[
                 button(ic::JUSTIFY, Action::HAlign(3)),
                 Mini::Gap,
                 button(ic::SPACING, Action::LineSpacingMenu),
-                button(ic::TABS, wl(Am::TabStops)),
+                Mini::Named(ic::BORDERS, "Bordes", part(Part::Borders)),
                 Mini::Gap,
                 button(ic::TO_RIGHT, wl(Am::Direction(false))),
                 button(ic::TO_LEFT, wl(Am::Direction(true))),
@@ -448,7 +454,7 @@ const HOME_DRAW: &[Set] = &[
 
 const HELPING: &[Set] = &[
     set("Ayuda", ic::HELP, 5, &[Big(ic::HELP, "", Action::Help(help::Ay::Guide)), Big(ic::FIND, "Buscar una orden…", Action::Shared(Cmd::Palette)), Big(ic::KEYBOARD, "", Action::Keys(Do::Help))]),
-    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
+    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), Big(ic::MY_BARS, "Personalizar las barras", crate::ui::my_bars::bars(crate::ui::my_bars::Op::Open(crate::ui::my_bars::Which::Quick))), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
     set("RustyOffice", ic::INFO, 3, &[Big(ic::INFO, "Acerca de…", Action::Help(help::Ay::About)), BigList(ic::DOTS, "cinta::Más", &[on(Action::Help(help::Ay::Donate)), Entry::Rest("Ayuda"), Entry::Rest("Herramientas")])]),
 ];
 const WINDOWS_SET: Set = set(
@@ -458,6 +464,9 @@ const WINDOWS_SET: Set = set(
     &[Big(ic::WINDOW, "Nueva ventana", Action::Windows(Win::New)), BigList(ic::WINDOWS, "Cambiar de ventana", &[Entry::All("Ventana")])],
 );
 const SCREEN: Set = set("Pantalla", ic::MOON, 2, &[Small(ic::MOON, "", Action::Theme), Small(ic::FULL, "", Action::Shared(Cmd::FullScreen)), SmallList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz"), Entry::Rest("Ver")])]);
+const fn zoom_to(c: To) -> Action {
+    Action::Shared(Cmd::Zoom(Zo::Set(c)))
+}
 const ZOOM_MENU: Action = Action::Shared(Cmd::Zoom(Zo::Menu));
 const FIELD_SIGNS: Item = Big(ic::OMEGA, "Caracteres especiales", Action::Herr(Hr::SpecialChars));
 const SMALL_QR: Item = Small(ic::QR, "", Action::Shared(Cmd::Qr));
@@ -486,16 +495,26 @@ const INSERT_IN_WRITER: &[Set] = &[
     set("Páginas", ic::PAGE, 2, &[SmallBoth(ic::COVER, "", wt(Wt::Cover), &[on(wt(Wt::Cover)), on(wt(Wt::RemoveCover))]), Small(ic::BLANK, "", wt(Wt::BlankPage)), Small(ic::BREAK, "", Action::PageBreak)]),
     set("Tablas", ic::TABLE, 9, &[NEW_TABLE]),
     set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", wl(Am::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
-    set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::DOCUMENT_IN, "", wl(Am::InsertDocument))]),
+    set("Vínculos", ic::LINK, 5, &[Small(ic::LINK, "", wr(Wr::Link)), Small(ic::BOOKMARK, "Marcador", wr(Wr::Bookmarks)), Small(ic::REFER, "Referencia cruzada", wl(Am::Reference))]),
     set("Comentarios", ic::COMMENT, 4, &[Big(ic::COMMENT, "", wr(Wr::Comment))]),
-    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "Pie y número", Action::OpenHeaderFooter(true)), Small(ic::FIELD, "Campos", wr(Wr::FieldsMenu))]),
+    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "Encabezado", part(Part::Edge(false))), Small(ic::FOOTER, "Pie de página", part(Part::Edge(true))), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
     set(
         "Texto",
         ic::TEXT_BOX,
         3,
-        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
+        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), Small(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::RUBY, "", wl(Am::Ruby)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::DOCUMENT_IN, "", wl(Am::InsertDocument)), Small(ic::RULE, "", wt(Wt::Line))],
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
+];
+const PAGE_NUMBERS: &[Entry] = &[Named("Encabezado", part(Part::PageNumber(false))), Named("Pie de página", part(Part::PageNumber(true))), Bar, Named("Número de página", wr(Wr::TextField(0))), Named("Página X de Y", wl(Am::PageXOfY))];
+/// While the header or the footer is written.
+const EDGE_WRITER: &[Set] = &[
+    set("Encabezado y pie", ic::HEADER, 6, &[Small(ic::HEADER, "", Action::OpenHeaderFooter(false)), Small(ic::FOOTER, "", Action::OpenHeaderFooter(true)), SmallList(ic::PAGE_NUMBER, "Número de página", PAGE_NUMBERS)]),
+    set("Insertar", ic::FIELD, 5, &[Big(ic::DAYS, "Fecha", wr(Wr::TextField(2))), Big(ic::FIELD, "Campos", wr(Wr::FieldsMenu)), Big(ic::PICTURE, "", Action::Image)]),
+    set("Navegación", ic::NAVIGATOR, 4, &[Big(ic::HEADER, "Ir al encabezado", part(Part::Edge(false))), Big(ic::FOOTER, "Ir al pie de página", part(Part::Edge(true)))]),
+    set("Opciones", ic::GEAR, 3, &[Small(ic::COVER, "Primera página diferente", wr(Wr::DifferentFirst)), Small(ic::READING, "Pares e impares distintos", wl(Am::EvenOdd))]),
+    set("Posición", ic::MARGINS, 2, &[Big(ic::MARGINS, "Formato de página", wl(Am::PageFormat))]),
+    set("Cerrar", ic::REJECT, 7, &[Big(ic::REJECT, "Cerrar encabezado y pie", wr(Wr::ExitHeaderFooter))]),
 ];
 const DESIGN_WRITER: &[Set] = &[
     set("Formato del documento", ic::COLORS, 5, &[Big(ic::COLORS, "", wt(Wt::Colors)), Big(ic::STYLES, "Panel de estilos", wl(Am::Styles)), Styles]),
@@ -547,6 +566,7 @@ const MAILINGS: &[Set] = &[
 ];
 const REVIEW_WRITER: &[Set] = &[
     set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, Small(ic::BOOK, "", wl(Am::Thesaurus)), Small(ic::COUNT, "", wt(Wt::WordCount)), CORRECT, CORRECT_SETUP]),
+    set("Voz", ic::ALOUD, 4, &[Big(ic::ALOUD, "Leer en voz alta", Action::Shared(Cmd::Aloud(AloudOp::Read)))]),
     ACCESSIBLE,
     LANGUAGE,
     set("Comentarios", ic::COMMENTS, 4, &[Big(ic::COMMENT, "Nuevo comentario", wr(Wr::Comment)), BigList(ic::COMMENTS, "Comentarios", &[Inside("Editar/Comentarios")])]),
@@ -566,15 +586,29 @@ const REVIEW_WRITER: &[Set] = &[
     set("Proteger", ic::LOCK, 1, &[Big(ic::LOCK, "Guardar con contraseña", Action::Password(password::Op::SaveAs)), Big(ic::REDACT, "", wl(Am::Redact(RedactOp::Menu)))]),
 ];
 const LOOK_WRITER: &[Set] = &[
-    set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Small(ic::GLOBE, "", wl(Am::WebView)), Small(ic::CODES, "", wl(Am::AllCodes)), Small(ic::NAVIGATOR, "", wl(Am::Navigator))]),
-    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", wl(Am::Rulers)), Small(ic::MARKS, "", wl(Am::Marks)), Small(ic::TABLE, "", wl(Am::CellEdges)), Small(ic::STYLES, "", wl(Am::Styles))]),
-    set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU)]),
+    set("Vistas", ic::READING, 6, &[Big(ic::READING, "", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Big(ic::PAGE, "Diseño de impresión", part(Part::PrintView)), Big(ic::GLOBE, "", wl(Am::WebView))]),
+    set("cinta::Mostrar", ic::RULER, 5, &[Small(ic::RULER, "", wl(Am::Rulers)), Small(ic::NAVIGATOR, "", wl(Am::Navigator)), Small(ic::MARKS, "", wl(Am::Marks)), Small(ic::TABLE, "", wl(Am::CellEdges)), Small(ic::STYLES, "", wl(Am::Styles)), Small(ic::CODES, "", wl(Am::AllCodes))]),
+    set("Zoom", ic::ZOOM, 4, &[Big(ic::ZOOM, "", ZOOM_MENU), Big(ic::HUNDRED, "100%", zoom_to(To::Percent(100))), Small(ic::PAGE, "Una página", zoom_to(To::Whole)), Small(ic::READING, "Dos páginas", zoom_to(To::Pages(2))), Small(ic::FIT_WIDTH, "Ancho de página", zoom_to(To::Width))]),
     WINDOWS_SET,
     set("Dividir", ic::SPLIT, 2, &[Big(ic::SPLIT, "", Action::Shared(Cmd::Split))]),
     SCREEN,
 ];
+const PARTS_OF_TABLE: Set = set(
+    "Opciones de estilo",
+    ic::CHECK,
+    8,
+    &[
+        Small(ic::CHECK, table_looks::PARTS[0], part(Part::TablePart(0))),
+        Small(ic::CHECK, table_looks::PARTS[1], part(Part::TablePart(1))),
+        Small(ic::CHECK, table_looks::PARTS[4], part(Part::TablePart(4))),
+        Small(ic::CHECK, table_looks::PARTS[2], part(Part::TablePart(2))),
+        Small(ic::CHECK, table_looks::PARTS[3], part(Part::TablePart(3))),
+        Small(ic::CHECK, table_looks::PARTS[5], part(Part::TablePart(5))),
+    ],
+);
 const TABLE_DESIGN: &[Set] = &[
-    set("Estilos de tabla", ic::TABLE, 5, &[Big(ic::TABLE, "", wl(Am::TableAutoFormat))]),
+    PARTS_OF_TABLE,
+    set("Estilos de tabla", ic::TABLE, 6, &[Tables(wl(Am::TableAutoFormat))]),
     set("Bordes y fondo", ic::BORDERS, 4, &[Big(ic::BORDERS, "", wl(Am::TableBorders)), Big(ic::BUCKET, "Color de las celdas", wl(Am::ShadeMenu)), Big(ic::CELL_STYLE, "", wl(Am::CellsMenu))]),
     set("Tabla", ic::GEAR, 3, &[Big(ic::GEAR, "", wl(Am::TableProps))]),
 ];
@@ -625,12 +659,15 @@ const SHAPE_WRITER: &[Set] = &[
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),
     EVERYTHING,
 ];
-const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
+const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
 const fn chart(o: OfChart) -> Action {
     Action::Ribbon(crate::ui::ribbon::Op::Chart(o))
 }
 const CHART_LAYOUT: Set = set("Diseño de gráfico", ic::CHART_PARTS, 6, &[Big(ic::CHART_PARTS, "Agregar elemento", chart(OfChart::Elements)), Big(ic::CHART_AXES, "Ejes", chart(OfChart::Page(3)))]);
 const CHART_STYLE: Set = set("Series y letra", ic::CHART_COLORS, 5, &[Big(ic::CHART_COLORS, "Colores de las series", chart(OfChart::Page(4))), Big(ic::LETTER, "Letra", chart(OfChart::Page(5)))]);
+/// The styles and the palettes, drawn.
+const CHART_LOOKS: Set = set("Estilos de gráfico", ic::DESIGN, 7, &[Gallery(chart(OfChart::Styles), 8)]);
+const CHART_PALETTES: Set = set("Colores del gráfico", ic::CHART_COLORS, 5, &[Gallery(chart(OfChart::Palettes), 6)]);
 const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 7, &[Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap)), Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1))), Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds)), Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart))]);
 const EDIT_DIAGRAM: Set = set("Diagrama", ic::DIAGRAM, 6, &[Big(ic::DIAGRAM, "Editar diagrama…", Action::Shared(Cmd::Diagram))]);
 const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
@@ -759,7 +796,8 @@ const LOOK_CALC: &[Set] = &[
 const SHEET_TABLE: &[Set] = &[
     set("Tabla", ic::TABLE, 6, &[Big(ic::TABLE, "", dt(Dt::Table(1))), Big(ic::TO_TEXT, "", dt(Dt::Table(2)))]),
     set("Herramientas", ic::PIVOT, 5, &[Big(ic::PIVOT, "", data(Da::Pivot)), Small(ic::DUPLICATES, "", opens(Open::Duplicates)), Small(ic::SLICER, "Segmentación de datos…", dt(Dt::Slicers)), Small(ic::FILTER, "", Action::Filter)]),
-    set("Estilos", ic::CELL_STYLE, 4, &[Big(ic::CELL_STYLE, "", dt(Dt::Autoformat))]),
+    PARTS_OF_TABLE,
+    set("Estilos de tabla", ic::CELL_STYLE, 4, &[Tables(dt(Dt::Table(1))), Big(ic::CELL_STYLE, "", dt(Dt::Autoformat))]),
 ];
 const PIVOT_TAB: &[Set] = &[
     set("Tabla dinámica", ic::PIVOT, 7, &[Big(ic::PIVOT, "Campos y filtros", data(Da::Pivot)), Big(ic::UPDATE, "", data(Da::Refresh)), Small(ic::DESIGN, "Diseño", data(Da::DDesign)), Small(ic::ERASER, "Quitar", data(Da::RemovePivot))]),
@@ -781,7 +819,7 @@ const PICTURE_CALC: &[Set] = &[
     EVERYTHING,
 ];
 const SHAPE_CALC: &[Set] = &[set("Forma", ic::SHAPES, 6, &[Big(ic::AREA, "Editar la forma…", dt(Dt::EditShape)), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes)))]), SAID_CALC, PLACED_CALC, EVERYTHING];
-const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
+const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
 const SLICER_TAB: &[Set] = &[set("Segmentación", ic::SLICER, 6, &[Big(ic::SLICER, "Configurar la segmentación", dt(Dt::SlicerSettings))]), PLACED_CALC, EVERYTHING];
 const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING];
 
@@ -819,12 +857,13 @@ const TRANSITIONS: &[Set] = &[
     set("Intervalos", ic::CLOCK, 5, &[Big(ic::GEAR, "Opciones de la transición", show(OpX::TransitionOptions)), Big(ic::SORTER, "Aplicar a todas", im(Im::TransitionAll))]),
 ];
 const ANIMATIONS: &[Set] = &[
-    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
+    set("Vista previa", ic::PLAY_HERE, 4, &[Big(ic::STAR_PLAY, "Ver los efectos aquí", show(OpX::SeeEffects)), Big(ic::PLAY_HERE, "", Action::PresentHere)]),
     set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 11)]),
     set("Animación avanzada", ic::LIST, 5, &[Big(ic::STAR, "Más efectos…", show(OpX::AddEffect)), Small(ic::LIST, "Panel de animación…", show(OpX::AnimationPane)), Small(ic::FREEHAND, "Dibujar trayectoria", show(OpX::DrawPath))]),
 ];
 const SHOWING: &[Set] = &[
     set("Iniciar presentación", ic::PLAY, 6, &[Big(ic::PLAY, "", Action::Present), Big(ic::PLAY_HERE, "", Action::PresentHere), Big(ic::PLAY_WINDOW, "", show(OpX::InWindow)), BigList(ic::CUSTOM_SHOW, "Presentaciones a medida", &[on(show(OpX::CustomShows)), Entry::Rest("Presentación")])]),
+    set("Grabar", ic::MICROPHONE, 4, &[BigList(ic::MICROPHONE, "Grabar", &[on(show(OpX::Record(false))), on(show(OpX::Record(true))), Bar, on(show(OpX::ClearRecorded(false))), on(show(OpX::ClearRecorded(true)))])]),
     set("Configurar", ic::SHOW_SETUP, 5, &[Big(ic::SHOW_SETUP, "Configurar presentación", show(OpX::ShowSettings)), Big(ic::HIDE_SLIDE, "Ocultar diapositiva", im(Im::Hide)), Big(ic::CLOCK, "", show(OpX::Rehearse))]),
 ];
 const SPELL_SLIDES: Set = set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, CORRECT, CORRECT_SETUP]);
@@ -841,7 +880,11 @@ const LOOK_IMPRESS: &[Set] = &[
     SCREEN,
 ];
 const TABLE_SLIDES: &[Set] = &[
-    set("Estilos de tabla", ic::TABLE, 6, &[Big(ic::TABLE, "Estilo de tabla…", obj(OpO::TableDialog(0))), Big(ic::CELL_STYLE, "Formato de celdas…", obj(OpO::TableDialog(1))), Big(ic::BUCKET, "Relleno", Action::MenuColor(true))]),
+    PARTS_OF_TABLE,
+    set("Estilos de tabla", ic::TABLE, 6, &[Tables(obj(OpO::TableDialog(0))), Big(ic::CELL_STYLE, "Formato de celdas…", obj(OpO::TableDialog(1))), Big(ic::BUCKET, "Relleno", Action::MenuColor(true))]),
+    EVERYTHING,
+];
+const TABLE_SLIDES_LAYOUT: &[Set] = &[
     set(
         "Filas y columnas",
         ic::ROW_BELOW,
@@ -890,7 +933,7 @@ const SHAPE_SLIDES: &[Set] = &[
     PLACED_SLIDES,
     EVERYTHING,
 ];
-const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
+const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
 const DIAGRAM_SLIDES: &[Set] = &[EDIT_DIAGRAM, PLACED_SLIDES, EVERYTHING];
 
 // ---------- Draw ----------

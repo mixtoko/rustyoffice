@@ -1,6 +1,7 @@
 //! View of a Word document: separate pages with continuous scrolling.
 mod edit;
 pub mod access;
+pub(crate) mod aloud;
 pub mod more;
 mod cells;
 mod drop;
@@ -101,9 +102,12 @@ pub struct WordView {
     split: Option<Box<panes::Split>>,
     /// The pane that is being painted or moved is not the one with the keyboard.
     resting: bool,
+    /// An object is chosen: what is typed does not go where the cursor was.
+    pub no_cursor: bool,
     /// Being read page by page, and how it was before.
     reading: Option<Box<reading::Reading>>,
     seen: screen::Seen,
+    aloud: aloud::Aloud,
 }
 
 impl WordView {
@@ -243,7 +247,7 @@ impl WordView {
         self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
-        let cursor = if self.resting || self.is_reading() { None } else { self.cursor().or_else(|| self.waiting_cursor()) };
+        let cursor = if self.resting || self.no_cursor || self.is_reading() { None } else { self.cursor().or_else(|| self.waiting_cursor()) };
         let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
@@ -289,6 +293,7 @@ impl WordView {
             if self.marks {
                 marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
             }
+            self.paint_aloud(g, &mut overlays);
             let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
                 overlays.push(layout::turned_box(t.part(xa, xb), t.angle, color, alpha));

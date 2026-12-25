@@ -36,10 +36,18 @@ impl Editor {
         }
         self.style_id(&format!("+{name}")).ok()
     }
-    fn html_runs(&mut self, v: &[HtmlRun], base: Option<&Elem>, cell: bool) -> R<Vec<Child>> {
+    /// `usual` is the size of the text when nothing says it.
+    fn html_runs(&mut self, v: &[HtmlRun], base: Option<&Elem>, cell: bool, usual: f32) -> R<Vec<Child>> {
         let mut o: Vec<Child> = vec![];
         let mut link: Option<(String, Elem)> = None;
+        // The last guide, with what closes it: the runs under it go inside.
+        let mut over: Option<(u32, Elem)> = None;
         for t in v {
+            let ruby = crate::ruby::known(&t.ruby).filter(|_| t.equation.is_none());
+            if over.as_ref().is_some_and(|x| ruby.is_none_or(|r| r.id != x.0)) {
+                let x = over.take().map(|x| Child::E(x.1));
+                link.as_mut().map_or(&mut o, |l| &mut l.1.children).extend(x);
+            }
             if let Some(e) = &t.equation {
                 o.extend(link.take().map(|l| Child::E(l.1)));
                 let mut m = self.omath(None, &e.root, None);
@@ -84,7 +92,7 @@ impl Editor {
             if !f.is_empty() {
                 self.format_run(&mut r, &f);
             }
-            if link.as_ref().map(|e| &e.0) != t.link.as_ref() {
+            if over.is_none() && link.as_ref().map(|e| &e.0) != t.link.as_ref() {
                 if let Some((_, h)) = link.take() {
                     o.push(Child::E(h));
                 }
@@ -92,11 +100,24 @@ impl Editor {
                     link = Some((d.clone(), self.link_elem_pub(d)?));
                 }
             }
+            if let Some(x) = ruby {
+                if over.is_none() {
+                    let size = t.size.filter(|_| !cell).or_else(|| Some(base?.child("sz")?.attr("val")?.parse::<f32>().ok()? / 2.));
+                    let (a, z) = x.word(size.unwrap_or(usual));
+                    over = Some((x.id, self.xml(&format!("<w:r>{a}{z}</w:r>"))));
+                }
+                let under = over.as_mut().and_then(|x| x.1.child_mut("ruby")?.child_mut("rubyBase"));
+                if let Some(b) = under {
+                    b.children.push(Child::E(r));
+                }
+                continue;
+            }
             match &mut link {
                 Some((_, h)) => h.children.push(Child::E(r)),
                 None => o.push(Child::E(r)),
             }
         }
+        link.as_mut().map_or(&mut o, |l| &mut l.1.children).extend(over.map(|x| Child::E(x.1)));
         if let Some((_, h)) = link {
             o.push(Child::E(h));
         }
@@ -157,7 +178,7 @@ impl Editor {
                         }
                     }
                     p.children.push(Child::E(q));
-                    let r = self.html_runs(chunks, if title.is_some() { None } else { base.as_ref() }, false)?;
+                    let r = self.html_runs(chunks, if title.is_some() { None } else { base.as_ref() }, false, title.map_or(11., |n| [16., 13., 12.][n.min(2) as usize]))?;
                     p.children.extend(r);
                     elems.push(p);
                 }
@@ -202,7 +223,7 @@ impl Editor {
                             let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}{fill}</w:tcPr></w:tc>", w * n as i32));
                             for c in paragraphs_of(f.get(k).map_or(&[], |c| &c.chunks)) {
                                 let mut p = self.xml(&format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{side}</w:pPr></w:p>"));
-                                p.children.extend(self.html_runs(&c, base.as_ref(), true)?);
+                                p.children.extend(self.html_runs(&c, base.as_ref(), true, 11.)?);
                                 tc.children.push(Child::E(p));
                             }
                             tr.children.push(Child::E(tc));

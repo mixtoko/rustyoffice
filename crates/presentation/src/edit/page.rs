@@ -44,6 +44,9 @@ pub(crate) fn layers_in(pres: &Elem) -> Vec<Layer> {
     e.elems().filter(|l| l.is("layer")).take(256).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?, visible: l.attr("visible").as_deref() != Some("0"), printable: l.attr("printable").as_deref() != Some("0"), locked: l.attr("locked").as_deref() == Some("1") })).collect()
 }
 
+/// How far a new dimension line is from what it measures: 8 mm.
+pub const MEASURE_AWAY: f32 = 0.8 * 72. / 2.54;
+
 impl Editor {
     /// Page size as in the file, in points.
     fn file_size(&self) -> (f32, f32) {
@@ -221,6 +224,10 @@ impl Editor {
     /// it, 8 mm away from what it measures and on the `measurelines` layer, as in LibreOffice, but
     /// while another one is being drawn on. One undo step.
     pub fn insertar_cota(&mut self, i: usize, a: (f32, f32), b: (f32, f32)) -> R<u32> {
+        self.insert_dimension(i, a, b, MEASURE_AWAY)
+    }
+    /// The same so far away from what it measures, on the other side if it is negative.
+    pub fn insert_dimension(&mut self, i: usize, a: (f32, f32), b: (f32, f32), distance: f32) -> R<u32> {
         let layer = self.drawn_on().unwrap_or_else(|| "measurelines".into());
         self.group(|e| {
             let id = e.insert_line(i, a, b, ["triangle", "triangle"], [None, None])?;
@@ -234,7 +241,7 @@ impl Editor {
                     }
                 });
                 let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
-                o.set_attr("measure", &MeasureLook { distance: 0.8 * 72. / 2.54, ..Default::default() }.written());
+                o.set_attr("measure", &MeasureLook { distance, ..Default::default() }.written());
                 o.set_attr("layer", &layer);
                 *Self::shape_mut(&mut x.0, id)? = f;
                 Ok(())

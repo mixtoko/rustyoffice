@@ -148,8 +148,11 @@ mod tests {
             press(&mut b, out);
             assert_eq!(selected(&b).as_deref(), Some("Idioma"));
         }
-        // «Preferencias…» is the only one with P, so it opens.
+        // Two have the P: it goes from one to the other.
         press(&mut b, Key::Char('p'));
+        assert_eq!(selected(&b).as_deref(), Some("Personalizar las barras…"));
+        press(&mut b, Key::Char('p'));
+        press(&mut b, Key::Enter);
         assert!(b.app.menu.is_none() && b.app.common.dialog.is_some(), "Preferencias… opened");
         // With a dialog open, Alt+A is not for the menus.
         assert_eq!(b.app.bar_key(Key::Char('a'), alt), None);
