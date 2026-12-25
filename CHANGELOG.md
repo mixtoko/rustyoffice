@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyCalc: a series can fill a column down to the last row of the sheet; it was refused beyond a million cells. It takes a quarter of what it did, and undoing it is
+  immediate.
+- RustyCalc: typing a value that a million formulas use takes a third of the time, and undoing it needs a fraction of the memory. A format given to whole columns, or to the
+  whole sheet, no longer goes cell by cell.
 - **RustyWriter: the colour behind a paragraph can be a gradient**, across, down, along the diagonal or from the middle (Format > Paragraph), with its preview. Copy
   Formatting takes it, and it goes to HTML and EPUB; RTF, which has none, takes the colour of its middle.
 - **RustyImpress: the slides of another file are seen before importing them**, in small and as they come into view, with a click or the space to mark each one, and the
