@@ -774,6 +774,11 @@ impl App {
                 }
             }
         }
+        if places.is_empty() && self.may_ask() && my_bars::only_in_ribbon(k).any(|x| x.2 == a) {
+            let mut now = None;
+            self.menu_pos = (8., TAB_HEIGHT + BAR_HEIGHT);
+            return self.order_state(a, None, None, &mut now).1.then(|| self.open_without_button(a)).flatten();
+        }
         // As it is now: the one for this sheet, say.
         let now = places.into_iter().find_map(|(rows, from, i)| self.menus_rows(k, rows, from, i).iter().find_map(|c| c.order.filter(|b| same(a, *b) && !c.off)))?;
         // If it is a menu, under the bar.

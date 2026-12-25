@@ -22,6 +22,9 @@ const SHOW: u8 = 12;
 const NEW_TAB: u8 = 13;
 const NEW_GROUP: u8 = 14;
 const NAME: u8 = 15;
+const IMPORT: u8 = 16;
+const EXPORT: u8 = 17;
+const KEYS: u8 = 18;
 const APPS: [&str; 4] = ["RustyWriter", "RustyCalc", "RustyImpress", "RustyDraw"];
 const BARS: [&str; 3] = ["Barra de acceso rápido", "Barra de formato", "Cinta"];
 const LEFT: f32 = 310.;
@@ -42,6 +45,12 @@ struct Bars {
     at: Cell<usize>,
     /// The chosen line of the right.
     have: usize,
+    /// Files are asked for from a document.
+    files: bool,
+    /// What the file that was read changes, in words, and its shortcuts one by one.
+    read: Vec<String>,
+    keys: Vec<String>,
+    key: usize,
 }
 /// What a line of the right is.
 #[derive(Clone, PartialEq, Debug)]
@@ -65,7 +74,7 @@ impl App {
         }
         let kind = self.menus_kind();
         let kind = if has_bars(kind) { kind } else { Kind::of(self.suite.component).unwrap_or(Kind::Writer) };
-        let mut b = Bars { all: self.bars_now(), app: 0, which, said: vec![], found: Default::default(), at: Cell::new(0), have: 0 };
+        let mut b = Bars { all: self.bars_now(), app: 0, which, said: vec![], found: Default::default(), at: Cell::new(0), have: 0, files: !self.tabs.is_empty(), read: vec![], keys: vec![], key: 0 };
         b.of(KINDS.iter().position(|k| *k == kind).unwrap_or(0), which);
         self.open_free_dialog(Box::new(b), vec![(SEARCH, String::new()), (NAME, String::new())], SEARCH);
     }
@@ -426,7 +435,7 @@ impl Content for Bars {
             right.push(vec![Control::List { id: HAVE, width: RIGHT, rows: 13, options: have, selected }]);
         }
         middle.push(button(FACTORY, "Como de fábrica", !self.is_factory()));
-        vec![
+        let mut v = vec![
             vec![
                 Control::Dropdown { id: WHICH, width: 200., options: BARS.map(String::from).into(), selected: self.which as usize },
                 Control::Label("Programa".into()),
@@ -437,9 +446,15 @@ impl Content for Bars {
                 Control::Column(MIDDLE, middle),
                 Control::Column(RIGHT + 8., right),
             ],
-        ]
+            [button(IMPORT, "Importar…", self.files), button(EXPORT, "Exportar…", self.files)].into_iter().flatten().collect(),
+        ];
+        v.extend(self.read.iter().map(|s| vec![Control::Muted(s.clone())]));
+        if !self.keys.is_empty() {
+            v.push(vec![Control::List { id: KEYS, width: LEFT + MIDDLE + RIGHT, rows: self.keys.len().min(4), options: self.keys.clone(), selected: self.key }]);
+        }
+        v
     }
-    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         self.find(d.text(SEARCH));
         let lines = self.lines();
         let at = self.chosen(&lines).map(|c| c.1);
@@ -448,6 +463,7 @@ impl Content for Bars {
             Act::Choose(WHICH, i) => self.of(self.app, [Which::Quick, Which::Format, Which::Ribbon][i as usize % 3]),
             Act::Choose(ORDERS, i) => return self.at.set((i as usize).min(self.found.borrow().1.len().saturating_sub(1))),
             Act::Choose(HAVE, i) => self.have = i as usize,
+            Act::Choose(KEYS, i) => return self.key = i as usize,
             Act::Button(ADD) => {
                 let i = self.found.borrow().1.get(self.at.get()).copied();
                 if let Some(i) = i {
@@ -493,6 +509,15 @@ impl Content for Bars {
                 }
                 return;
             }
+            Act::Button(IMPORT) => return app.ask_dialog_file(),
+            Act::Button(EXPORT) => {
+                let mut all = self.all.clone();
+                all.keys.get_or_insert_with(|| app.keys_as_lines());
+                let Some(p) = app.tabs.get(app.current) else { return };
+                app.shared.files.object = Some((p.id, all.text().into_bytes()));
+                app.my_bars.save_as = true;
+                return;
+            }
             Act::Button(FACTORY) => {
                 let which = self.which;
                 let b = self.change();
@@ -530,6 +555,48 @@ impl Content for Bars {
             }
             _ => {}
         }
+    }
+    /// The file to import: it is seen here, and nothing changes until it is accepted.
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        let Ok(p) = x.downcast::<PathBuf>() else { return };
+        let (mut all, out) = match All::import(&p) {
+            Ok(x) => x,
+            Err(e) => return d.note = Some(e),
+        };
+        // A file that says nothing of the buttons has none out, whatever there is here.
+        for b in &mut all.of {
+            b.bar_without.get_or_insert_default();
+        }
+        let same = |a: &file::Bars, b: &file::Bars| {
+            let whole = |x: &file::Bars| {
+                let mut x = x.clone();
+                x.bar_without.get_or_insert_default();
+                x
+            };
+            whole(a) == whole(b)
+        };
+        let programs: Vec<&str> = (0..APPS.len()).filter(|i| !same(&all.of[*i], &self.all.of[*i])).map(|i| APPS[i]).collect();
+        let (keys, strange) = all.keys.as_ref().map_or_else(Default::default, |v| app.keys_that_change(v));
+        self.read = vec![if programs.is_empty() && keys.is_empty() {
+            crate::lang::tr("El archivo no cambia nada").to_string()
+        } else {
+            let mut v = programs.join(", ");
+            if !keys.is_empty() {
+                v.push_str(if v.is_empty() { "" } else { ", " });
+                v.push_str(&crate::lang::tr("Atajos de teclado").to_lowercase());
+            }
+            trf!("Al aceptar cambia: {}", v)
+        }];
+        match all.unknown() + strange {
+            0 => {}
+            n => self.read.push(trf!("De otra versión, se guarda sin usarse: {}", n)),
+        }
+        if out > 0 {
+            self.read.push(trf!("Líneas que no caben y se quedan fuera: {}", out));
+        }
+        (self.keys, self.all) = (keys, all);
+        self.of(self.app, self.which);
+        self.name(d);
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
         app.set_bars(std::mem::take(&mut self.all));

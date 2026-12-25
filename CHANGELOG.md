@@ -71,6 +71,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **A shortcut for any command, with the right button on it** (Keyboard Shortcut…), also for those that only the ribbon has. And the bars and the shortcuts go to a file, to
+  have them in another computer (Export and Import in Tools > Customize Toolbars): what a file brings is seen in the dialog, and changes nothing until it is accepted.
 - **The quick access bar has the commands you want** (Tools > Customize Toolbars, or the right button on a command of a menu, of the ribbon or of that bar): any
   command of the menus or the ribbon, in any order and with separators, for each program. With the menus it appears, beside the tabs of the documents, once something is put
   in it. The arrow at its end has the usual commands, those that do not fit, and the way back to how it was. Shift+F10 opens the menu of the button that has the keyboard.
