@@ -1,5 +1,6 @@
 //! Data and sheet tools: fill series, multi-column sort, remove duplicates, text to
 //! columns, and the sheet tab menu (hide, move or copy, tab colour, protection).
+use super::super::apart::size;
 use super::*;
 use ::spreadsheet::cells::Side;
 use ::spreadsheet::data::{Series, Unit};
@@ -282,11 +283,11 @@ impl Content for FillSeries {
         let (sheet, side) = (self.sheet, WAYS[self.way].1);
         if self.kind == 3 {
             let r = self.range;
-            let done = app.edit(|e, v| e.auto_fill(&mut v.workbook, sheet, r, side)).ok_or_else(|| conditional::note(app))?;
-            if let Some(v) = app.sheet_view() {
-                v.choose(done);
-            }
-            return Ok(());
+            return app.dialog_apart(size(&r), move |e, l| e.auto_fill(l, sheet, r, side), |app, done| {
+                if let Some(v) = app.sheet_view() {
+                    v.choose(done);
+                }
+            }).map(drop);
         }
         let value = |t: &str| ::spreadsheet::input::number(t, ::spreadsheet::eval::today(self.f1904), self.f1904).map(|x| x.0);
         let start = match d.text(3).trim() {
@@ -317,12 +318,12 @@ impl Content for FillSeries {
                 Side::Left => r.c0 = 0,
             }
         }
-        let done = app.edit(|e, v| e.series(&mut v.workbook, sheet, r, side, kind, step, limit, start)).ok_or_else(|| conditional::note(app))?;
-        app.grow_columns(&[done]);
-        if let Some(v) = app.sheet_view() {
-            v.choose(done);
-        }
-        Ok(())
+        app.dialog_apart(size(&r), move |e, l| e.series(l, sheet, r, side, kind, step, limit, start), |app, done| {
+            app.grow_columns(&[done]);
+            if let Some(v) = app.sheet_view() {
+                v.choose(done);
+            }
+        }).map(drop)
     }
 }
 
@@ -369,13 +370,14 @@ impl Content for Duplicates {
         let r = self.range;
         let cols: Vec<u32> = self.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
         let (sheet, enc) = (self.sheet, self.header);
-        let n = app.edit(|e, v| e.remove_duplicates(&mut v.workbook, sheet, r, &cols, enc)).ok_or_else(|| conditional::note(app))?;
-        app.notify(match n {
-            0 => "No había filas repetidas".to_string(),
-            1 => "Quitada 1 fila repetida".to_string(),
-            n => trf!("Quitadas {} filas repetidas", n),
-        });
-        Ok(())
+        let cells = app.cells_in(&[r]);
+        app.dialog_apart(cells, move |e, l| e.remove_duplicates(l, sheet, r, &cols, enc), |app, n| {
+            app.notify(match n {
+                0 => "No había filas repetidas".to_string(),
+                1 => "Quitada 1 fila repetida".to_string(),
+                n => trf!("Quitadas {} filas repetidas", n),
+            });
+        }).map(drop)
     }
 }
 
@@ -425,7 +427,7 @@ impl Content for TextToColumns {
         match a {
             // The answer to what `accept` asks.
             Act::Button(OVERWRITE) => match self.split(app, d, true) {
-                Ok(()) => d.close = true,
+                Ok(done) => d.close = done,
                 Err(e) => d.note = Some(e),
             },
             Act::Toggle(k @ 10..=13) => self.seps[(k - 10) as usize] = !self.seps[(k - 10) as usize],
@@ -434,7 +436,7 @@ impl Content for TextToColumns {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        self.split(app, d, false)
+        self.split(app, d, false).map(drop)
     }
 }
 const OVERWRITE: u8 = 20;
@@ -453,8 +455,9 @@ impl TextToColumns {
         };
         self.first.iter().map(line).collect::<Vec<_>>().join("\n")
     }
-    /// Splits it; if something would be written over, it asks before (`sure`: it already did).
-    fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<(), String> {
+    /// Splits it; if something would be written over, it asks before (`sure`: it already did). `true` if it
+    /// is done, and not being done.
+    fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<bool, String> {
         let seps = self.separators(d);
         if seps.is_empty() {
             return Err("Elige un separador".into());
@@ -469,11 +472,13 @@ impl TextToColumns {
             });
             return Err(String::new());
         }
-        let done = app.edit(|e, v| e.text_to_columns(&mut v.workbook, sheet, r, &seps, join)).ok_or_else(|| conditional::note(app))?;
-        if let Some(v) = app.sheet_view() {
-            v.choose(done);
-        }
-        Ok(())
+        // Each text is read as if it were typed: it takes as long as several cells.
+        let cells = app.cells_in(&[r]).saturating_mul(10);
+        app.dialog_apart(cells, move |e, l| e.text_to_columns(l, sheet, r, &seps, join), |app, done| {
+            if let Some(v) = app.sheet_view() {
+                v.choose(done);
+            }
+        })
     }
 }
 

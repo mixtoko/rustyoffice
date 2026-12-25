@@ -913,9 +913,10 @@ impl App {
     }
     /// The same for what only reads it (saving a copy): also if it was opened read-only.
     pub(super) fn load_editing(&mut self) -> bool {
+        let apart = self.tabs.get(self.current).is_some_and(|p| self.is_apart(p.id));
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
         if p.is_loading {
-            p.note = Some("Espera a que termine de leerse para editar".into());
+            p.note = Some(if apart { "Espera a que termine lo que se está haciendo con esta hoja" } else { "Espera a que termine de leerse para editar" }.into());
             return false;
         }
         match &p.view {

@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
+  filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
   letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
 - **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under

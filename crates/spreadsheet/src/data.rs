@@ -220,6 +220,7 @@ impl Editor {
         let h = &l.sheets[i];
         let mut v = vec![];
         for (k, &f) in positions.iter().enumerate() {
+            crate::apart::go_on_at(f)?;
             let d = de.get(k).copied();
             if d == Some(f) {
                 continue;
@@ -267,7 +268,13 @@ impl Editor {
         }
         let mut views = HashSet::new();
         let positions: Vec<u32> = (f0..=r.f1).collect();
-        let remaining: Vec<u32> = positions.iter().copied().filter(|&f| views.insert(cols.iter().map(|&c| key(&cell_value(l, h, f, c))).collect::<Vec<_>>())).collect();
+        let mut remaining: Vec<u32> = vec![];
+        for &f in &positions {
+            crate::apart::go_on_at(f)?;
+            if views.insert(cols.iter().map(|&c| key(&cell_value(l, h, f, c))).collect::<Vec<_>>()) {
+                remaining.push(f);
+            }
+        }
         let n = positions.len() - remaining.len();
         if n > 0 {
             self.put_back(l, i, r, &positions, &remaining)?;
@@ -281,7 +288,11 @@ impl Editor {
             let used = Range { f1: r.f1.min(l.sheets[i].used.0.max(1) - 1).max(r.f0), ..r };
             let pieces = |l: &Workbook, h: &Sheet, f: u32| Self::pieces(l, h, f, r.c0, separators, join);
             let h = &l.sheets[i];
-            let width = (used.f0..=used.f1).map(|f| pieces(l, h, f).len() as u32).max().unwrap_or(0);
+            let mut width = 0;
+            for f in used.f0..=used.f1 {
+                crate::apart::go_on_at(f)?;
+                width = width.max(pieces(l, h, f).len() as u32);
+            }
             if width == 0 {
                 return Err("No hay nada que separar con eso".into());
             }
@@ -302,7 +313,9 @@ impl Editor {
     pub fn columns_taken(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> bool {
         let h = &l.sheets[i];
         let taken = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.formula || !l.raw(h, x).is_empty());
-        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| (1..Self::pieces(l, h, f, r.c0, separators, join).len() as u32).any(|k| taken(f, r.c0 + k)))
+        // Nearly always there is nothing on its right, and what each text is cut in is of no use.
+        let any = |f: u32| h.row(f).iter().any(|x| x.col as u32 > r.c0 && (x.formula || x.kind != crate::Kind::Blank));
+        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| any(f) && (1..Self::pieces(l, h, f, r.c0, separators, join).len() as u32).any(|k| taken(f, r.c0 + k)))
     }
     /// What a cell is cut in. Nothing: it stays as it is.
     fn pieces(l: &Workbook, h: &Sheet, f: u32, c: u32, separators: &[char], join: bool) -> Vec<String> {
@@ -333,6 +346,7 @@ impl Editor {
         let mut v = vec![];
         let mut width = 0;
         for f in r.f0..=r.f1 {
+            crate::apart::go_on_at(f)?;
             let chunks = Self::pieces(l, h, f, r.c0, separators, join);
             width = width.max(chunks.len() as u32);
             v.extend((r.c0..).zip(chunks).map(|(c, s)| (f, c, s)));

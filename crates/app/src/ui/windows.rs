@@ -259,6 +259,7 @@ impl App {
     /// has been answered, in every window, so that cancelling loses nothing. `None` if it has
     /// something to ask or to wait for; whatever comes of it calls again.
     pub(super) fn leave(&mut self, t: After) -> Option<WindowCommand> {
+        self.leave_apart();
         self.finish_saving();
         while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
             self.choose(i);
@@ -288,6 +289,7 @@ impl App {
     }
     /// The window closes and the program goes on: its copies in case of a crash go.
     pub fn close_down(&mut self) {
+        self.leave_apart();
         self.finish_saving();
         let ids: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
         ids.into_iter().for_each(|id| self.forget_copy(id));

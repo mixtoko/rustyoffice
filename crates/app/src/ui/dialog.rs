@@ -12,6 +12,7 @@ pub(super) use access::Value;
 mod cell;
 mod cells;
 mod conditional;
+pub(super) use conditional::note;
 pub(super) mod data;
 mod data_form;
 pub(super) use data::block_of;
@@ -333,6 +334,10 @@ pub(super) trait Content {
     }
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
+    /// It only says that something is being done.
+    fn working(&self) -> bool {
+        false
+    }
     /// When it is cancelled, before closing.
     fn cancel(&mut self, _app: &mut App, _d: &mut Dialog) {}
     /// What a dialog opened on top of this one returns when it is accepted.
@@ -465,6 +470,13 @@ impl Dialog {
     /// Another dialog on top of this one, from the same tab.
     pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
         self.next = Some(Box::new(Dialog::new(self.tab, what, fields, focus)));
+    }
+    pub fn is_working(&self) -> bool {
+        self.what.working()
+    }
+    /// The one it was opened on top of.
+    pub fn under_it(self) -> Option<Box<Dialog>> {
+        self.previous
     }
     /// The same, when it is not a control that asks for it.
     pub fn under(self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
@@ -712,6 +724,12 @@ impl App {
             self.close_dialog();
         }
     }
+    /// What it asked for is being done, and the dialog that says so is already there.
+    fn wait_below(&mut self, d: Dialog) {
+        if let Some(n) = &mut self.dialog {
+            n.previous = Some(Box::new(d));
+        }
+    }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
         self.stop_pointing();
@@ -738,6 +756,7 @@ impl App {
                     *n
                 });
             }
+            Ok(()) if self.dialog.as_ref().is_some_and(|n| n.is_working()) => self.wait_below(d),
             // One dialog that leads to another takes its place.
             Ok(()) if d.next.is_some() => self.dialog = d.next.take().map(|n| *n),
             Ok(()) => {
@@ -860,6 +879,9 @@ impl App {
                 d.focus = i;
                 d.note = None;
                 d.with_content(|q, d| q.touch(self, d, a));
+                if self.dialog.as_ref().is_some_and(|n| n.is_working()) {
+                    return self.wait_below(d);
+                }
             }
         }
         if d.close {

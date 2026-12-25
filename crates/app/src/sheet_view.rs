@@ -176,7 +176,7 @@ mod as_object;
 pub mod pages;
 pub mod picked;
 mod group;
-mod places;
+pub mod places;
 mod outline;
 mod entry;
 mod zoom;
@@ -1904,6 +1904,10 @@ impl SheetView {
             return vec![self.idx];
         }
         (0..self.workbook.sheets.len()).filter(|i| *i == self.idx || !self.workbook.sheets[*i].hidden).collect()
+    }
+    /// Only what some texts say has changed: what was selected to search in it is still the same.
+    pub fn same_places(&mut self, before: u64, now: u64) {
+        self.only.iter_mut().filter(|o| o.moves == Some(before)).for_each(|o| o.moves = Some(now));
     }
     /// Where it is searched and in what.
     pub fn scope(&self) -> Scope {

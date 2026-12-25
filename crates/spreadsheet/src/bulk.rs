@@ -112,6 +112,7 @@ impl Editor {
         let mut touched: Option<Range> = None;
         let mut k = from;
         for f in r.f0..=r.f1 {
+            crate::apart::go_on_at(f)?;
             let row = old.rows[k..to].first().filter(|x| x.num == f);
             k += row.is_some() as usize;
             let own = row.map_or(&[][..], |x| &old.cells[x.range()]);

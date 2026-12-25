@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod apart;
 mod numbered;
 mod help;
 mod guide;
@@ -189,6 +190,8 @@ pub enum Event {
     Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
+    /// Change number so-and-so of a workbook has been made in another thread.
+    Apart(u64),
     /// Other workbooks that the formulas of a sheet read.
     Books(dialog::books::Message),
     Brought(dialog::brought::Message),
@@ -728,6 +731,7 @@ pub struct App {
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
+    apart: apart::Apart,
     books: dialog::books::Books,
     brought: dialog::brought::Bringing,
     /// The dialog that is open wants a picture from a file.
@@ -1019,6 +1023,7 @@ impl App {
             merge: None,
             comparing: Default::default(),
             solving: Default::default(),
+            apart: Default::default(),
             books: Default::default(),
             brought: Default::default(),
             dialog_picture: false,
@@ -1247,6 +1252,7 @@ impl App {
         }
     }
     fn close(&mut self, i: usize) {
+        self.leave_apart();
         self.finish_saving();
         if i >= self.tabs.len() {
             return;
@@ -1422,6 +1428,7 @@ impl App {
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
+            Event::Apart(n) => self.apart_event(n),
             Event::Books(m) => self.books_event(m),
             Event::Brought(m) => self.brought_event(m),
             Event::Shared(m) => self.shared_event(m),
@@ -1876,9 +1883,10 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return };
         if p.is_loading && !matches!(p.view, View::Loading) {
-            let w = self.width("Leyendo…", SIZE, false) + 14.;
+            let s = if self.is_apart(p.id) { "Cambiando…" } else { "Leyendo…" };
+            let w = self.width(s, SIZE, false) + 14.;
             right -= w;
-            self.label(o, "Leyendo…", right, m, SIZE, t.muted, false);
+            self.label(o, s, right, m, SIZE, t.muted, false);
         }
         let n = self.tabs[self.current].warnings.len();
         if n > 0 {

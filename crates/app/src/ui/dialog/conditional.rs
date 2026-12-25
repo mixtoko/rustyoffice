@@ -363,7 +363,7 @@ impl Content for Manager {
 }
 
 /// The reason for the last failure, or a general one.
-pub(super) fn note(app: &App) -> String {
+pub(in super::super) fn note(app: &App) -> String {
     app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido hacer".into())
 }
 
