@@ -287,6 +287,7 @@ impl Editor {
             h.pivots.push(location);
             h.pivot_parts.push(part);
             h.pivot_looks.push(None);
+            h.pivot_points.push(None);
             let k = h.pivots.len() - 1;
             s.paint_pivot(l, i, k);
             Ok((i, location))
@@ -380,6 +381,7 @@ impl Editor {
         let layout = crate::pivot_layout::read(&mut self.package, &part, &t, at, None);
         let h = Arc::make_mut(&mut l.sheets[i]);
         h.pivot_layouts.extend(layout.map(Arc::new));
+        h.pivot_points[k] = crate::pivot_points::Points::read(&t, at).map(Arc::new);
         self.look_again(l, i, k);
     }
     /// The same with only its style.
@@ -672,6 +674,7 @@ impl Editor {
             h.pivots.remove(k);
             h.pivot_parts.remove(k);
             h.pivot_looks.remove(k);
+            h.pivot_points.remove(k);
             let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = l.sheets[sheet].in_range(all).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
             s.untracked(|s| s.change_unrecorded(l, vec![(sheet, v)]))?;
             let sheet_part = s.parts[sheet].clone();

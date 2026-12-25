@@ -285,7 +285,7 @@ impl Editor {
         self.chart_parts(l, i, &[k.into()])?.pop().flatten().ok_or_else(|| "este gráfico no se puede cambiar".into())
     }
     /// The parts of several, reading the drawing once; `None` for the ones that cannot be changed.
-    fn chart_parts(&mut self, l: &Workbook, i: usize, all: &[ChartAt]) -> R<Vec<Option<String>>> {
+    pub(crate) fn chart_parts(&mut self, l: &Workbook, i: usize, all: &[ChartAt]) -> R<Vec<Option<String>>> {
         let h = &l.sheets[i];
         if all.iter().any(|k| h.chart(*k).is_none()) {
             return Err("Eso no es un gráfico".into());

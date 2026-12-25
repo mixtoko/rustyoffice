@@ -310,3 +310,76 @@ fn charts_with_the_values_in_the_rows() {
     assert_eq!(plotted(&[1], &[0], false, 0).iter().sum::<f64>(), 51.);
     assert_eq!(plotted(&[], &[1, 0], false, 1).iter().sum::<f64>(), 51.);
 }
+
+/// Each point says all it is of, and each series, in every form of the table.
+#[test]
+fn levels_of_the_points_of_a_chart() {
+    use crate::pivot::Shape;
+    let (mut l, mut e) = workbook(&["Zone;Month;Fruit;Sales", "North;Jan;Pears;1", "North;Feb;Kiwis;2", "South;Jan;Pears;4", "South;Feb;Kiwis;8", "South;Feb;Pears;16"]);
+    let mut d = crate::pivot::Definition::fresh(0, Range::read("A1:D6").unwrap());
+    let (sum, count) = (Data::new(3, Function::Sum), Data::new(3, Function::Count));
+    (d.rows, d.columns, d.values) = (vec![0, 1], vec![], vec![sum.clone(), count.clone()]);
+    d.place_values(true, 9);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let o = e.insert_pivot_chart(&mut l, 0, 0, 0).unwrap();
+    // Each series: its name, and its points with all their labels and their value.
+    let said = |g: &ooxml::chart::Chart| -> Vec<(String, Vec<String>)> {
+        let of = |s: &ooxml::chart::Series| {
+            let mut last = vec![String::new(); s.levels.len()];
+            (0..s.values.len())
+                .map(|i| {
+                    let mut t = vec![];
+                    for (k, v) in s.levels.iter().enumerate().rev() {
+                        if !v[i].is_empty() {
+                            last[k] = v[i].clone();
+                        }
+                        t.push(last[k].clone());
+                    }
+                    format!("{}/{}={}", t.join("/"), s.categories[i], s.values[i].unwrap_or(-1.))
+                })
+                .collect()
+        };
+        g.series().map(|s| (s.name.clone(), of(s))).collect()
+    };
+    let read = |e: &mut Editor, l: &Workbook| {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        let part = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+        // What other programs see without looking at the table.
+        let kept = ooxml::chart::read(&ooxml::xml::Node::read_chart(&q.part(&part).unwrap()).unwrap(), &l.styles.theme);
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (said(&kept), said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0)))
+    };
+    for shape in Shape::ALL {
+        for k in 0..8 {
+            d.each_form(|f| (f.shape, f.subtotal, f.top, f.repeat, f.blank) = (shape, k & 1 > 0, k & 2 > 0, k & 2 > 0, k & 4 > 0));
+            // Both values in the rows, inside and outside.
+            (d.rows, d.columns, d.values) = (vec![0, 1], vec![], vec![sum.clone(), count.clone()]);
+            for (at, first) in [(9, "North/Jan/Suma de Sales=1"), (0, "Suma de Sales/North/Jan=1"), (1, "North/Suma de Sales/Jan=1")] {
+                d.place_values(true, at);
+                e.change_pivot(&mut l, 0, 0, &d).unwrap();
+                let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
+                assert_eq!((v.len(), v[0].1.len(), v[0].1.contains(&first.to_string())), (1, 8, true), "{shape:?} {k} {v:?}");
+                assert_eq!(v[0].1.iter().filter(|t| t.contains("South") && t.contains("Feb")).count(), 2, "{shape:?} {k} {v:?}");
+                assert_eq!(read(&mut e, &l), (v.clone(), v), "{shape:?} {k}");
+            }
+            // Fields and values in the columns.
+            (d.rows, d.columns) = (vec![1], vec![0, 2]);
+            d.place_values(false, 9);
+            e.change_pivot(&mut l, 0, 0, &d).unwrap();
+            let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
+            let names: Vec<&str> = v.iter().map(|x| x.0.as_str()).collect();
+            assert_eq!((names.len(), names[0], names[7]), (8, "North - Kiwis - Suma de Sales", "South - Pears - Cuenta de Sales"), "{shape:?} {k} {names:?}");
+            assert_eq!(v[6].1, ["/Feb=16", "/Jan=4"]);
+            assert_eq!(read(&mut e, &l), (v.clone(), v), "{shape:?} {k}");
+        }
+    }
+    // Folded, it is one point with only its own name.
+    d.each_form(|f| (f.shape, f.subtotal, f.top, f.repeat, f.blank) = (Shape::Compact, true, true, false, false));
+    (d.rows, d.columns, d.values) = (vec![0, 1], vec![], vec![sum]);
+    d.collapsed.insert(0, ["north".to_string()].into());
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
+    assert_eq!(v, [("Suma de Sales".to_string(), vec!["North/=3".to_string(), "South/Feb=24".into(), "South/Jan=4".into()])]);
+    e.undo(&mut l, false);
+    assert_eq!(l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0).series().count(), 8);
+}

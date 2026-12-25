@@ -2,7 +2,7 @@
 use crate::edit::{Content as Content2, Editor, R};
 use crate::{Anchor, Content, Sheet, Workbook, Object, Point, Range, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{Tree, Elem};
-use ooxml::parts::{add_part, edit};
+use ooxml::parts::{add_part, add_parts, edit};
 use ooxml::xml::Node;
 use std::sync::Arc;
 
@@ -24,6 +24,13 @@ pub(crate) fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>
         true => add_part(q, drawing, &part, xml, ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE),
         false => add_part(q, drawing, &part, xml, "chart", ooxml::chart::write::CONTENT_TYPE),
     }
+}
+/// A chart to be put in a sheet, with its place and its size there.
+pub(crate) struct NewChart<'a> {
+    pub at: Point,
+    pub size: (f64, f64),
+    pub xml: Vec<u8>,
+    pub description: Option<&'a str>,
 }
 /// The frame with a chart; `named` is its `cNvPr`.
 fn frame(g: &ooxml::chart::Chart, named: &str, rel: &str, size: (f64, f64)) -> String {
@@ -87,7 +94,7 @@ pub(crate) fn within(h: &Sheet, v: &[Range]) -> Vec<Range> {
     v.iter().map(|r| Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..*r }).collect()
 }
 /// The top left corner of a cell.
-fn corner((f, c): (u32, u32)) -> Point {
+pub(crate) fn corner((f, c): (u32, u32)) -> Point {
     Point { col: c.min(MAX_COLS - 1), dx: 0., row: f.min(MAX_ROWS - 1), dy: 0. }
 }
 /// Anchors of the drawing, in the order they are read.
@@ -160,35 +167,56 @@ impl Editor {
     }
     /// Puts the part of a chart in the drawing of the sheet.
     #[allow(clippy::too_many_arguments)]
-    fn place_chart(&mut self, l: &mut Workbook, i: usize, r: Range, p: Point, size: (f64, f64), xml: Vec<u8>, description: Option<&str>) -> R<usize> {
-        let g = ooxml::chart::read(&Node::read_chart(&xml).map_err(err)?, &l.styles.theme);
-        let descr = description.filter(|d| !d.is_empty()).map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(d))).unwrap_or_default();
+    fn place_chart(&mut self, l: &mut Workbook, i: usize, r: Range, at: Point, size: (f64, f64), xml: Vec<u8>, description: Option<&str>) -> R<usize> {
+        self.place_charts(l, i, r, vec![NewChart { at, size, xml, description }])?.pop().ok_or_else(Default::default)
+    }
+    /// Puts several, reading and writing the drawing once. Returns their numbers.
+    pub(crate) fn place_charts(&mut self, l: &mut Workbook, i: usize, r: Range, v: Vec<NewChart>) -> R<Vec<usize>> {
+        let read = |x: &NewChart| Ok(ooxml::chart::read(&Node::read_chart(&x.xml).map_err(err)?, &l.styles.theme));
+        let all = v.iter().map(read).collect::<R<Vec<ooxml::chart::Chart>>>()?;
         self.whole(l, (i, r), |s, l| {
             s.package.refresh();
             let drawing = s.drawing_part(i)?;
             let q = &mut s.package;
-            let rel = add_chart_part(q, &drawing, xml, g.modern.is_some()).map_err(err)?;
-            let n = edit(q, &drawing, |a| {
+            let mut taken = Default::default();
+            let (mut parts, mut places) = (vec![], vec![]);
+            for (x, g) in v.into_iter().zip(&all) {
+                let modern = g.modern.is_some();
+                let part = crate::sheet_copy::free_name_after(q, if modern { "xl/charts/chartEx1.xml" } else { "xl/charts/chart1.xml" }, &mut taken);
+                let (kind, content) = if modern { (ooxml::chart::modern::RELATIONSHIP, ooxml::chart::modern::CONTENT_TYPE) } else { ("chart", ooxml::chart::write::CONTENT_TYPE) };
+                parts.push((part, x.xml, kind, content));
+                places.push((x.at, x.size, x.description));
+            }
+            let rels = add_parts(q, &drawing, parts).map_err(err)?;
+            let first = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let called = ooxml::word("Gráfico");
-                let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/>{}<xdr:clientData/></xdr:oneCellAnchor>",
-                    p.col,
-                    (p.dx * EMU) as i64,
-                    p.row,
-                    (p.dy * EMU) as i64,
-                    (size.0 * EMU) as i64,
-                    (size.1 * EMU) as i64,
-                    frame(&g, &format!("<xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/>"), &rel, size)
-                ));
-                a.root.children.push(ooxml::tree::Child::E(e));
-                Ok(a.root.elems().count() - 1)
+                let first = a.root.elems().count();
+                for ((g, rel), (p, size, description)) in all.iter().zip(&rels).zip(&places) {
+                    let descr = description.filter(|d| !d.is_empty()).map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(d))).unwrap_or_default();
+                    let e = a.from_text(&format!(
+                        "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/>{}<xdr:clientData/></xdr:oneCellAnchor>",
+                        p.col,
+                        (p.dx * EMU) as i64,
+                        p.row,
+                        (p.dy * EMU) as i64,
+                        (size.0 * EMU) as i64,
+                        (size.1 * EMU) as i64,
+                        frame(g, &format!("<xdr:cNvPr id=\"{id}\" name=\"{called} {id}\"{descr}/>"), rel, *size)
+                    ));
+                    a.root.children.push(ooxml::tree::Child::E(e));
+                    id = id.saturating_add(1);
+                }
+                Ok(first)
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n, art: false });
-            Ok(h.objects.len() - 1)
+            let from = h.objects.len();
+            for (k, (g, (p, size, _))) in all.into_iter().zip(places).enumerate() {
+                h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n: first + k, art: false });
+            }
+            Ok((from..h.objects.len()).collect())
         })
     }
     /// The chart as one of the other family: those of Office 2016 are another kind of part, and
@@ -264,9 +292,18 @@ impl Editor {
     pub fn chart_source(&mut self, l: &Workbook, i: usize, k: usize) -> Option<(String, Vec<u8>)> {
         let part = self.chart_part(l, i, k).ok()?;
         self.package.refresh();
+        self.chart_bytes(l, part)
+    }
+    pub(crate) fn chart_bytes(&mut self, l: &Workbook, part: String) -> Option<(String, Vec<u8>)> {
         let b = self.package.part(&part).ok()?;
         let b = l.chart_cells(&b).0.into_owned();
         Some((part, b))
+    }
+    /// The parts of several charts of a sheet, by their number.
+    pub(crate) fn chart_sources(&mut self, l: &Workbook, i: usize, v: &[usize]) -> std::collections::HashMap<usize, String> {
+        let all: Vec<crate::ChartAt> = v.iter().map(|k| (*k).into()).collect();
+        let parts = if v.is_empty() { vec![] } else { self.chart_parts(l, i, &all).unwrap_or_default() };
+        v.iter().copied().zip(parts).filter_map(|(k, p)| Some((k, p?))).collect()
     }
     pub(crate) fn takes_charts(&self, l: &Workbook, i: usize) -> R<()> {
         if self.is_csv() {

@@ -187,6 +187,7 @@ struct PivotPart {
     range: Option<Range>,
     layout: Option<Arc<crate::pivot_layout::Layout>>,
     look: Option<Arc<crate::pivot_styles::PivotLook>>,
+    points: Option<Arc<crate::pivot_points::Points>>,
     buttons: Option<(String, String, Vec<String>)>,
 }
 impl PivotPart {
@@ -198,7 +199,8 @@ impl PivotPart {
         let layout = range.and_then(|g| crate::pivot_layout::read(p, part, &t, g, charts.then_some(&mut fields))).map(Arc::new);
         let buttons = charts.then(|| crate::pivot_charts::buttons(part, &t, &fields));
         let look = range.and_then(|g| crate::pivot_styles::PivotLook::read(&t, g, styles)).map(Arc::new);
-        PivotPart { range, layout, look, buttons }
+        let points = range.and_then(|g| crate::pivot_points::Points::read(&t, g)).map(Arc::new);
+        PivotPart { range, layout, look, points, buttons }
     }
 }
 
@@ -919,6 +921,7 @@ impl ReadState<'_> {
                 h.pivot_layouts.extend(t.layout);
                 h.pivot_buttons.extend(t.buttons);
                 h.pivot_looks.push(t.look);
+                h.pivot_points.push(t.points);
                 // If it is not known where it is, the whole sheet is protected.
                 h.pivots.push(t.range.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());

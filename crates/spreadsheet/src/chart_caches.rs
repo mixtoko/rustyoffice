@@ -74,7 +74,9 @@ impl Editor {
             // One that is damaged stays as it came.
             let Ok(mut t) = Tree::read(&b) else { continue };
             let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
-            let changed = each(&mut root, "", l, mine, &mut t, &mut left);
+            // Those of a pivot table are made again when it changes, and only have its data.
+            let pivot = root.child("pivotSource").is_some();
+            let changed = each(&mut root, "", l, (mine, pivot), &mut t, &mut left);
             t.root = root;
             if changed {
                 self.package.set(&p, t.write());
@@ -137,10 +139,10 @@ pub(crate) fn fill_bare(q: &mut ooxml::Package, l: &Workbook) {
     }
 }
 
-/// With `mine`, also how their numbers are written is that of the cells.
-fn each(e: &mut Elem, parent: &str, l: &Workbook, mine: bool, t: &mut Tree, left: &mut u64) -> bool {
+/// If it is ours, also how their numbers are written is that of the cells.
+fn each(e: &mut Elem, parent: &str, l: &Workbook, how: (bool, bool), t: &mut Tree, left: &mut u64) -> bool {
     if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {
-        return written(e, parent, l, mine) | refresh(e, parent, l, t, left).unwrap_or(false);
+        return written(e, parent, l, how.0) | (!how.1 && refresh(e, parent, l, t, left).unwrap_or(false));
     }
     if ["strDim", "numDim", "txData"].iter().any(|k| e.is(k)) {
         return modern(e, l, t, left).unwrap_or(false);
@@ -148,7 +150,7 @@ fn each(e: &mut Elem, parent: &str, l: &Workbook, mine: bool, t: &mut Tree, left
     let name = e.local().to_string();
     let mut changed = false;
     for c in e.elems_mut() {
-        changed |= each(c, &name, l, mine, t, left);
+        changed |= each(c, &name, l, how, t, left);
     }
     changed
 }

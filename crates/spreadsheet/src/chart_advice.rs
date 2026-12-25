@@ -284,7 +284,7 @@ impl Editor {
     pub fn advised_pivot_charts(&mut self, l: &Workbook, i: usize, k: usize) -> R<Vec<Advice>> {
         let (r, columns) = self.pivot_plotted(l, i, k)?;
         advise(false, &Facts::of, &|kind| {
-            let mut g = crate::edit_chart::chart_of_pivot(l, &l.sheets[i], r, &columns, kind)?;
+            let mut g = crate::pivot_charts::named_chart(l, i, r, &columns, kind)?;
             g.pivot = Some(String::new());
             // To be seen here as the sheet draws it.
             let gone = l.hidden_points(&g, i);
