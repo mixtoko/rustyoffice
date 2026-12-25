@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: commands over whole columns of a million rows take tenths of a second**: formats, filling, pasting and clearing. Text to columns takes about one, and
+  sorting ten columns a few. They go now over any number of cells, and undoing them is immediate. A million copied formulas are computed at once, in several threads: filling a column with them takes a fifth of what it did.
 - **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
   Table Properties says whether the text goes round it, where it is from the page, the margins or the text, the space on each side and whether it may be over other
   tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
@@ -102,6 +104,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the list of comments offers to write one when there are none.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
+- XLSX: a workbook with a large sheet, saved again after changing which sheet is in front, had two sheets selected or none. Excel takes two as a group, and what is typed
+  in one goes to both.
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
   language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
 - RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.

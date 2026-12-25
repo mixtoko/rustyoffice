@@ -323,17 +323,19 @@ impl Editor {
         if start.is_empty() {
             return Ok(());
         }
-        let g = self.graph.take().unwrap_or_else(|| crate::recalc::Graph::new(l));
-        let mut what = g.affected(l, &start);
-        self.graph = Some(g);
-        what.extend(start);
-        what.light_sort();
-        what.dedup();
+        let mut what = start;
+        // With all of them there is nobody else to look for.
+        if !all {
+            let g = self.graph.take().unwrap_or_else(|| crate::recalc::Graph::new(l));
+            what.extend(g.affected(l, &what));
+            self.graph = Some(g);
+            what.light_sort();
+            what.dedup();
+        }
         let asked = std::mem::replace(&mut self.computing, true);
-        let mut changed = vec![];
-        self.recompute(l, &what, &mut changed);
+        let changed = self.recompute_all(l, &what);
         self.computing = asked;
-        if owed && !changed.is_empty() {
+        if owed && changed {
             self.unsaved();
         }
         Ok(())
@@ -415,6 +417,9 @@ impl Editor {
     pub fn delete_many(&mut self, l: &mut Workbook, i: usize, v: &[Range]) -> R<()> {
         let v = crate::areas::disjoint(v);
         let Some(focus) = bounds(&v) else { return Ok(()) };
+        if let [r] = v[..] {
+            return self.delete(l, i, r);
+        }
         let h = &l.sheets[i];
         let x = v.iter().flat_map(|r| h.in_range(*r)).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
         self.empty(l, i, x, focus, &v)
@@ -678,6 +683,13 @@ impl Editor {
         let vertical = matches!(side, Side::Down | Side::Up);
         let mut o = vec![];
         let mut spread = vec![];
+        if let ([r], true) = (v, vertical) {
+            let r = Range { f1: if is_column(*r) { h.in_use(*r).f1 } else { r.f1 }, ..*r };
+            if self.in_bulk(l, i, r, true) {
+                let from = if side == Side::Down { r.f0 } else { r.f1 };
+                return self.fill_repeating(l, i, Range { f0: from, f1: from, ..r }, r);
+            }
+        }
         for r in v {
             // A whole column (or row) is filled as far as the data goes.
             let r = Range { f1: if is_column(*r) { h.in_use(*r).f1 } else { r.f1 }, c1: if is_row(*r) { h.in_use(*r).c1 } else { r.c1 }, ..*r };
