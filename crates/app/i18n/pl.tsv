@@ -5535,6 +5535,39 @@ Descargando…	Pobieranie…
 Dirección:	Adres:
 Son demasiados datos de una vez	Za dużo danych naraz
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Dane są nadal odczytywane. Po anulowaniu arkusz pozostanie bez zmian.
+Lo copiado no se puede pegar aquí	Skopiowanej zawartości nie można tu wkleić
+Personalizar las barras…	Dostosuj paski…
+Personalizar las barras	Dostosuj paski
+Barra de acceso rápido	Pasek szybkiego dostępu
+No caben más órdenes en la barra	Na pasku nie zmieści się więcej poleceń
+Programa	Program
+Órdenes	Polecenia
+Añadir a la barra de acceso rápido	Dodaj do paska szybkiego dostępu
+Más órdenes…	Więcej poleceń…
+Personalizar la barra de acceso rápido	Dostosuj pasek szybkiego dostępu
+Quitar de la barra de acceso rápido	Usuń z paska szybkiego dostępu
+el micrófono ha dejado de responder	mikrofon przestał odpowiadać
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	system nie pozwala używać mikrofonu: można to zmienić w ustawieniach prywatności
+falta un programa para grabar: parec, pw-record o arecord	brakuje programu do nagrywania: parec, pw-record lub arecord
+no hay ningún micrófono	nie ma mikrofonu
+Con la narración grabada	Z nagraną narracją
+Borrar la grabación de esta diapositiva	Wyczyść nagranie tego slajdu
+Borrar la grabación de todas las diapositivas	Wyczyść nagrania wszystkich slajdów
+Grabar desde el principio	Nagraj od początku
+Grabar desde la diapositiva actual	Nagraj od bieżącego slajdu
+Grabar	Nagraj
+Abriendo el micrófono…	Otwieranie mikrofonu…
+Con micrófono (M)	Z mikrofonem (M)
+Sin micrófono (M)	Bez mikrofonu (M)
+Grabación borrada de {} diapositivas	Nagranie usunięte ze slajdów: {}
+Grabación guardada en {} diapositivas	Nagranie zapisane na slajdach: {}
+Grabar (R)	Nagraj (R)
+No hay nada grabado	Nic nie nagrano
+Pausa (R)	Wstrzymaj (R)
+Repetir la diapositiva (T)	Powtórz slajd (T)
+Seguir grabando (R)	Nagrywaj dalej (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Bez głosu: {}. Można nagrać same czasy.
+Narración	Narracja
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Ostrzeżenie
@@ -5578,3 +5611,31 @@ Colores del gráfico	Kolory wykresu
 Estilos de gráfico	Style wykresu
 Esos efectos no se pueden ver aquí: preséntala para verlos	Tych efektów nie można tu zobaczyć: uruchom pokaz slajdu, aby je zobaczyć
 La forma elegida no tiene efectos	Wybrany kształt nie ma efektów
+Guía fonética…	Przewodnik fonetyczny…
+Guía fonética	Przewodnik fonetyczny
+Guía de «{}»	Przewodnik dla „{}”
+Quitar la guía	Usuń przewodnik
+Repartida de lado a lado	Rozłożony od krawędzi do krawędzi
+Repartida, con aire en los extremos	Rozłożony, z odstępem na końcach
+Una para cada letra, separadas por espacios	Jeden dla każdej litery, oddzielone spacjami
+Cinta	Wstążka
+Con ✓, lo que se ve.	Z ✓: to, co widać.
+Grupo nuevo	Nowa grupa
+No caben más grupos	Nie zmieści się więcej grup
+No caben más órdenes	Nie zmieści się więcej poleceń
+Pestaña nueva	Nowa karta
+Tiene que quedar alguna pestaña	Musi zostać co najmniej jedna karta
+Atajo de teclado…	Skrót klawiaturowy…
+No es un archivo de barras de RustyOffice	To nie jest plik pasków RustyOffice
+Importar…	Importuj…
+Al aceptar cambia: {}	OK zmieni: {}
+De otra versión, se guarda sin usarse: {}	Z innej wersji, zachowane bez użycia: {}
+El archivo no cambia nada	Plik niczego nie zmienia
+Líneas que no caben y se quedan fuera: {}	Wiersze, które się nie mieszczą i są pominięte: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	mikrofon się nie otwiera: być może system na to nie pozwala, co zmienia się w jego ustawieniach prywatności
+la versión snap de RustyOffice no puede usar el micrófono	wersja snap programu RustyOffice nie może używać mikrofonu
+otro programa está usando el micrófono	inny program używa mikrofonu
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Nagranie zapisane na slajdach: {}, ale nie na tych: {} ({})
+Queda sitio para {} de voz	Zostało miejsca na {} głosu
+no cabe más en la presentación	w prezentacji nie zmieści się więcej
+no se ha podido guardar la grabación	nie udało się zapisać nagrania

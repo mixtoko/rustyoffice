@@ -5599,6 +5599,39 @@ Descargando…	A transferir…
 Dirección:	Endereço:
 Son demasiados datos de una vez	São demasiados dados de uma só vez
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os dados ainda estão a ser lidos. Se cancelar, a folha fica como está.
+Lo copiado no se puede pegar aquí	O que foi copiado não pode ser colado aqui
+Personalizar las barras…	Personalizar as barras…
+Personalizar las barras	Personalizar as barras
+Barra de acceso rápido	Barra de acesso rápido
+No caben más órdenes en la barra	Não cabem mais comandos na barra
+Programa	Programa
+Órdenes	Comandos
+Añadir a la barra de acceso rápido	Adicionar à barra de acesso rápido
+Más órdenes…	Mais comandos…
+Personalizar la barra de acceso rápido	Personalizar a barra de acesso rápido
+Quitar de la barra de acceso rápido	Remover da barra de acesso rápido
+el micrófono ha dejado de responder	o microfone deixou de responder
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	o sistema não deixa usar o microfone: altera-se nas definições de privacidade
+falta un programa para grabar: parec, pw-record o arecord	falta um programa para gravar: parec, pw-record ou arecord
+no hay ningún micrófono	não há nenhum microfone
+Con la narración grabada	Com a narração gravada
+Borrar la grabación de esta diapositiva	Apagar a gravação deste diapositivo
+Borrar la grabación de todas las diapositivas	Apagar a gravação de todos os diapositivos
+Grabar desde el principio	Gravar desde o início
+Grabar desde la diapositiva actual	Gravar desde o diapositivo atual
+Grabar	Gravar
+Abriendo el micrófono…	A abrir o microfone…
+Con micrófono (M)	Com microfone (M)
+Sin micrófono (M)	Sem microfone (M)
+Grabación borrada de {} diapositivas	Gravação apagada de {} diapositivos
+Grabación guardada en {} diapositivas	Gravação guardada em {} diapositivos
+Grabar (R)	Gravar (R)
+No hay nada grabado	Não há nada gravado
+Pausa (R)	Pausa (R)
+Repetir la diapositiva (T)	Repetir o diapositivo (T)
+Seguir grabando (R)	Continuar a gravar (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sem voz: {}. Podem gravar-se só os tempos.
+Narración	Narração
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Aviso
@@ -5642,3 +5675,31 @@ Colores del gráfico	Cores do gráfico
 Estilos de gráfico	Estilos de gráfico
 Esos efectos no se pueden ver aquí: preséntala para verlos	Esses efeitos não se podem ver aqui: apresente o diapositivo para os ver
 La forma elegida no tiene efectos	A forma escolhida não tem efeitos
+Guía fonética…	Guia fonético…
+Guía fonética	Guia fonético
+Guía de «{}»	Guia de «{}»
+Quitar la guía	Remover o guia
+Repartida de lado a lado	Distribuído de lado a lado
+Repartida, con aire en los extremos	Distribuído, com espaço nas pontas
+Una para cada letra, separadas por espacios	Um para cada letra, separados por espaços
+Cinta	Friso
+Con ✓, lo que se ve.	Com ✓, o que se vê.
+Grupo nuevo	Novo grupo
+No caben más grupos	Não cabem mais grupos
+No caben más órdenes	Não cabem mais comandos
+Pestaña nueva	Novo separador
+Tiene que quedar alguna pestaña	Tem de ficar algum separador
+Atajo de teclado…	Atalho de teclado…
+No es un archivo de barras de RustyOffice	Não é um ficheiro de barras do RustyOffice
+Importar…	Importar…
+Al aceptar cambia: {}	Ao aceitar muda: {}
+De otra versión, se guarda sin usarse: {}	De outra versão, guarda-se sem se usar: {}
+El archivo no cambia nada	O ficheiro não muda nada
+Líneas que no caben y se quedan fuera: {}	Linhas que não cabem e ficam de fora: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não o permita, e isso muda-se nas suas definições de privacidade
+la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
+otro programa está usando el micrófono	outro programa está a usar o microfone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação guardada em {} diapositivos, mas não nestes: {} ({})
+Queda sitio para {} de voz	Resta espaço para {} de voz
+no cabe más en la presentación	não cabe mais na apresentação
+no se ha podido guardar la grabación	não foi possível guardar a gravação

@@ -1335,3 +1335,13 @@ Tonos del color 3	Nuances de la couleur 3
 Tonos del color 4	Nuances de la couleur 4
 Tonos del color 5	Nuances de la couleur 5
 Tonos del color 6	Nuances de la couleur 6
+ahí no hay ninguna guía fonética	il n'y a pas de guide phonétique à cet endroit
+ahí no se puede poner una guía fonética	impossible de placer un guide phonétique à cet endroit
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	avec un guide pour chaque lettre, il en faut autant que de lettres, séparés par des espaces : {} pour {}
+el tamaño de la guía va de 1 a 200 puntos	la taille du guide va de 1 à 200 points
+es demasiado texto para una guía fonética	il y a trop de texte pour un guide phonétique
+escribe la guía fonética	saisissez le guide phonétique
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	le guide phonétique doit porter sur un texte continu, sans une partie d'un lien, d'un champ ou d'une modification
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	sélectionnez un mot ou quelques lettres d'un paragraphe pour leur ajouter un guide phonétique
+una guía fonética solo va sobre texto	un guide phonétique ne va que sur du texte
+Las guías fonéticas que van debajo del texto se ponen encima.	Les guides phonétiques placés sous le texte sont mis au-dessus.

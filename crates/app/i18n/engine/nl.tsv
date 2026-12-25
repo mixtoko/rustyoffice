@@ -1315,3 +1315,13 @@ Tonos del color 3	Tinten van kleur 3
 Tonos del color 4	Tinten van kleur 4
 Tonos del color 5	Tinten van kleur 5
 Tonos del color 6	Tinten van kleur 6
+ahí no hay ninguna guía fonética	daar staat geen fonetische aanduiding
+ahí no se puede poner una guía fonética	daar kan geen fonetische aanduiding komen
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	met een aanduiding per letter zijn er evenveel nodig als letters, gescheiden door spaties: {} voor {}
+el tamaño de la guía va de 1 a 200 puntos	de grootte van de aanduiding ligt tussen 1 en 200 punten
+es demasiado texto para una guía fonética	het is te veel tekst voor een fonetische aanduiding
+escribe la guía fonética	typ de fonetische aanduiding
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	de fonetische aanduiding moet boven doorlopende tekst staan, zonder een deel van een koppeling, een veld of een wijziging
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecteer een woord of enkele letters van een alinea om er een fonetische aanduiding bij te zetten
+una guía fonética solo va sobre texto	een fonetische aanduiding komt alleen boven tekst
+Las guías fonéticas que van debajo del texto se ponen encima.	De fonetische aanduidingen onder de tekst worden erboven gezet.

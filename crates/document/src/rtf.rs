@@ -2,6 +2,7 @@
 //! sizes, colours, bold, italic, underline, strikeout, raised and lowered text, alignment,
 //! indents and spacing, lists, links, footnotes and tables (nested ones as text).
 //! Changes are shown as accepted, like the other exports.
+use crate::ruby::Ruby;
 use crate::*;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -289,9 +290,22 @@ impl Rtf<'_> {
                 self.o.push('}');
             }
         }
-        for t in &p.chunks {
-            if deleted(t) {
+        let mut under = 0;
+        for (k, t) in p.chunks.iter().enumerate() {
+            if deleted(t) || k < under {
                 continue;
+            }
+            if let Some(r) = &t.prop.ruby {
+                let n = p.chunks[k..].iter().take_while(|x| Ruby::same(Some(r), x.prop.ruby.as_ref())).count();
+                let base: Option<String> = p.chunks[k..k + n].iter().map(|x| if let (RunContent::Text(s), false) = (&x.content, deleted(x)) { Some(s.as_str()) } else { None }).collect();
+                if let Some(base) = base {
+                    let q = ooxml::ruby::Eq { align: r.align, font: Some(r.prop.font.to_string()), size: Some(r.prop.size), raise: Some(r.raise.unwrap_or(t.prop.size)), guide: r.text.clone(), base };
+                    self.o.push_str("{\\field{\\*\\fldinst ");
+                    self.chunk(&t.prop, &format!(" {} ", q.write()));
+                    self.o.push_str("}{\\fldrslt }}");
+                    under = k + n;
+                    continue;
+                }
             }
             match &t.content {
                 RunContent::Text(x) => match t.prop.link.as_deref().filter(|d| is_safe_link(d)) {

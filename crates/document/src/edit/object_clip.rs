@@ -222,6 +222,19 @@ impl Editor {
         c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object" | "tblpPr")));
         any
     }
+    /// The drawings of what was copied, if it has no equations: those would be left out.
+    pub fn only_drawings(c: &Clip) -> Vec<u32> {
+        fn find(e: &Elem, v: &mut Vec<u32>, maths: &mut bool) {
+            match e.local() {
+                "drawing" | "pict" | "object" => v.push(e.id),
+                "oMath" => *maths = true,
+                _ => e.children.iter().for_each(|h| if let Child::E(x) = h { find(x, v, maths) }),
+            }
+        }
+        let (mut v, mut maths) = (vec![], false);
+        c.0.iter().for_each(|e| find(e, &mut v, &mut maths));
+        if maths { vec![] } else { v }
+    }
     /// What was copied, as a document with what it uses. With the boxes of some drawings, also how
     /// they look.
     pub fn carry(&mut self, c: &Arc<Clip>, boxes: &[(u32, [f32; 4])]) -> R<Carried> {

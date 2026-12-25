@@ -1315,3 +1315,13 @@ Tonos del color 3	Odcienie koloru 3
 Tonos del color 4	Odcienie koloru 4
 Tonos del color 5	Odcienie koloru 5
 Tonos del color 6	Odcienie koloru 6
+ahí no hay ninguna guía fonética	tam nie ma przewodnika fonetycznego
+ahí no se puede poner una guía fonética	tam nie można umieścić przewodnika fonetycznego
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	przy przewodniku dla każdej litery musi ich być tyle, ile liter, oddzielonych spacjami: {} na {}
+el tamaño de la guía va de 1 a 200 puntos	rozmiar przewodnika wynosi od 1 do 200 punktów
+es demasiado texto para una guía fonética	to za dużo tekstu na przewodnik fonetyczny
+escribe la guía fonética	wpisz przewodnik fonetyczny
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	przewodnik fonetyczny musi być nad ciągłym tekstem, bez części łącza, pola lub zmiany
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	zaznacz słowo lub kilka liter akapitu, aby dodać do nich przewodnik fonetyczny
+una guía fonética solo va sobre texto	przewodnik fonetyczny może być tylko nad tekstem
+Las guías fonéticas que van debajo del texto se ponen encima.	Przewodniki fonetyczne pod tekstem są umieszczane nad nim.

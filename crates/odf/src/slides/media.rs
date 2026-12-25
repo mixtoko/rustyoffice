@@ -155,10 +155,12 @@ pub struct Play {
     pub hide: bool,
     /// In decibels, from the usual volume.
     pub volume: i32,
+    /// It is the narration of its slide.
+    pub narration: bool,
 }
 impl Default for Play {
     fn default() -> Self {
-        Play { looping: false, mute: false, slides: 1, hide: false, volume: 0 }
+        Play { looping: false, mute: false, slides: 1, hide: false, volume: 0, narration: false }
     }
 }
 /// PowerPoint's usual volume, in thousandths of a per cent.
@@ -166,6 +168,7 @@ const VOLUME: f64 = 80_000.;
 /// Parameters of `draw:plugin` for what ODF has no name for; other programs leave them alone.
 const SLIDES: &str = "org.rustyoffice.Slides";
 const HIDE: &str = "org.rustyoffice.HideInShow";
+const NARRATION: &str = "org.rustyoffice.Narration";
 const TRIM: &str = "org.rustyoffice.Trim";
 const FADE: &str = "org.rustyoffice.Fade";
 const BOOKMARK: &str = "org.rustyoffice.Bookmark";
@@ -182,6 +185,7 @@ impl Play {
             slides: m.num::<u32>("numSld").unwrap_or(1).clamp(1, 999),
             hide: matches!(m.attr("showWhenStopped"), Some("0" | "false")),
             volume: m.num::<f64>("vol").map_or(0, |v| if v > 0. { (20. * (v / VOLUME).log10()).round().clamp(-40., 2.) as i32 } else { -40 }),
+            narration: false,
         }
     }
     /// By the parameters of a `draw:plugin`.
@@ -195,6 +199,7 @@ impl Play {
                 Some("VolumeDB") => p.volume = v.parse::<i32>().unwrap_or(0).clamp(-40, 2),
                 Some(SLIDES) => p.slides = v.parse::<u32>().unwrap_or(1).clamp(1, 999),
                 Some(HIDE) => p.hide = v == "true",
+                Some(NARRATION) => p.narration = v == "true",
                 _ => {}
             }
         }
@@ -205,11 +210,10 @@ impl Play {
 pub fn plays(sld: &Node) -> std::collections::HashMap<u32, Play> {
     let mut m = std::collections::HashMap::new();
     if let Some(t) = sld.child("timing") {
-        t.walk(&mut |e| {
-            if e.is("cMediaNode") && m.len() < 2000 {
-                if let Some(s) = e.path(&["tgtEl", "spTgt"]).and_then(|s| s.num::<u32>("spid")) {
-                    m.entry(s).or_insert_with(|| Play::of_node(e));
-                }
+        t.walk(&mut |x| {
+            let Some(e) = x.child("cMediaNode").filter(|_| m.len() < 2000) else { return };
+            if let Some(s) = e.path(&["tgtEl", "spTgt"]).and_then(|s| s.num::<u32>("spid")) {
+                m.entry(s).or_insert_with(|| Play { narration: matches!(x.attr("isNarration"), Some("1" | "true")), ..Play::of_node(e) });
             }
         });
     }
@@ -243,7 +247,8 @@ pub fn pptx_node(c: &Clip, spid: u32, id: u32) -> String {
     }
     let again = if p.looping { " repeatCount=\"indefinite\"" } else { "" };
     let end = if c.video { "" } else { "<p:endCondLst><p:cond evt=\"onStopAudio\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst>" };
-    format!("<p:{k}><p:cMediaNode{a}><p:cTn id=\"{id}\"{again} fill=\"hold\" display=\"0\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst>{end}</p:cTn><p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl></p:cMediaNode></p:{k}>")
+    let narration = if p.narration && !c.video { " isNarration=\"1\"" } else { "" };
+    format!("<p:{k}{narration}><p:cMediaNode{a}><p:cTn id=\"{id}\"{again} fill=\"hold\" display=\"0\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst>{end}</p:cTn><p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl></p:cMediaNode></p:{k}>")
 }
 
 const P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
@@ -272,7 +277,8 @@ pub fn pptx_nvpr(c: &Clip, link: &str, media: &str, rel: &mut dyn FnMut(usize, &
     let more = c.more.as_ref().map_or(String::new(), |m| m.pptx(&mut |i| rel(i, REL_TRACK)));
     let more = if more.is_empty() { "/>".into() } else { format!(">{more}</p14:media>") };
     let k = if c.video { "videoFile" } else { "audioFile" };
-    format!("<a:{k} r:link=\"{link}\"/><p:extLst><p:ext uri=\"{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}\"><p14:media xmlns:p14=\"{P14}\" r:embed=\"{media}\"{more}</p:ext></p:extLst>")
+    let narration = if c.play.narration { "<p:ext uri=\"{42D2F446-02D8-4167-A562-619A0277C38B}\"><p15:isNarration xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" val=\"1\"/></p:ext>" } else { "" };
+    format!("<a:{k} r:link=\"{link}\"/><p:extLst><p:ext uri=\"{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}\"><p14:media xmlns:p14=\"{P14}\" r:embed=\"{media}\"{more}</p:ext>{narration}</p:extLst>")
 }
 /// Click on the picture plays it in PowerPoint.
 pub const PPTX_CLICK: &str = "<a:hlinkClick r:id=\"\" action=\"ppaction://media\"/>";
@@ -286,6 +292,9 @@ pub fn odp_plugin(href: &str, c: &Clip, address: &dyn Fn(usize) -> Option<String
     }
     if p.hide {
         more += &format!("<draw:param draw:name=\"{HIDE}\" draw:value=\"true\"/>");
+    }
+    if p.narration {
+        more += &format!("<draw:param draw:name=\"{NARRATION}\" draw:value=\"true\"/>");
     }
     format!(
         "<draw:plugin xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\" draw:mime-type=\"application/vnd.sun.star.media\"><draw:param draw:name=\"Loop\" draw:value=\"{}\"/><draw:param draw:name=\"Mute\" draw:value=\"{}\"/><draw:param draw:name=\"VolumeDB\" draw:value=\"{}\"/><draw:param draw:name=\"Zoom\" draw:value=\"fit\"/>{more}</draw:plugin>",
@@ -377,6 +386,38 @@ pub fn unhref(h: &str) -> String {
 /// The file name an address ends with.
 pub fn file_name(h: &str) -> String {
     unhref(h).rsplit(['/', '\\']).next().unwrap_or_default().chars().take(200).collect()
+}
+
+/// When each click came while a slide was recorded (`p14:showEvtLst`), in milliseconds.
+const EVENTS: &str = "{E180D4A7-C9FB-4DFB-919C-405C955672EB}";
+const MAX_CLICKS: usize = 2000;
+pub fn clicks(sld: &Node) -> Vec<u32> {
+    let mut v = vec![];
+    if let Some(l) = sld.child("extLst") {
+        l.walk(&mut |e| {
+            if e.is("triggerEvt") && e.attr("type") == Some("onNext") && v.len() < MAX_CLICKS {
+                v.extend(e.num::<u32>("time"));
+            }
+        });
+    }
+    v
+}
+pub fn clicks_ext(v: &[u32]) -> String {
+    if v.is_empty() {
+        return String::new();
+    }
+    let list: String = v.iter().map(|t| format!("<p14:triggerEvt type=\"onNext\" time=\"{t}\" objId=\"1\"/>")).collect();
+    format!("<p:extLst><p:ext uri=\"{EVENTS}\"><p14:showEvtLst xmlns:p14=\"{P14}\">{list}</p14:showEvtLst></p:ext></p:extLst>")
+}
+/// The same in an ODP, which has no name for it.
+pub fn clicks_odp(v: &[u32]) -> String {
+    if v.is_empty() {
+        return String::new();
+    }
+    format!(" ro:clicks=\"{}\"", v.iter().map(u32::to_string).collect::<Vec<_>>().join(" "))
+}
+pub fn clicks_from_odp(s: &str) -> Vec<u32> {
+    s.split_ascii_whitespace().take(MAX_CLICKS).filter_map(|t| t.parse().ok()).collect()
 }
 
 #[cfg(test)]

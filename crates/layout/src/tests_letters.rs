@@ -178,6 +178,63 @@ fn no_grid_in_headers_notes_and_what_ends_the_document() {
     assert!((0..3).all(|i| (free[i] - on[i]).abs() < 0.06) && (on[3] - 30.).abs() < 0.06, "{free:?} {on:?}");
 }
 
+fn ruby(id: u32, text: &str, align: RubyAlign, raise: Option<f32>) -> Option<Arc<Ruby>> {
+    Some(Arc::new(Ruby { id, text: text.into(), prop: Arc::new(PropC { size: 6., ..prop() }), raise, align }))
+}
+use document::ruby::{Ruby, RubyAlign};
+
+#[test]
+fn a_guide_goes_over_its_text() {
+    let set = |over: &str, base: &str, align, raise| {
+        let under = PropC { ruby: ruby(1, over, align, raise), ..prop() };
+        let (a, b) = base.split_at(1);
+        let p = lay(&doc(vec![run("x ", prop()), run(a, under.clone()), run(b, PropC { bold: true, ..under }), run(" z", prop())], Align::Left)).remove(0);
+        let mut v = vec![];
+        for c in &p.commands {
+            if let Command::Text { x, y, size, shape, .. } = c {
+                v.push((shape.text.trim().to_string(), *x, *y, shape.width * size));
+            }
+        }
+        let z = v.iter().find(|c| c.0 == "z").unwrap().1;
+        let texts: String = p.texts.iter().map(|t| &*t.shape.text).collect();
+        assert_eq!(texts, format!("x {base} z"));
+        (v.iter().find(|c| c.0 == over).unwrap().clone(), v.iter().find(|c| c.0 == a).unwrap().clone(), v.iter().find(|c| c.0 == b).unwrap().clone(), z)
+    };
+    // Shorter than the text, which stays as it would be.
+    let (l, a, b, z) = set("ru", "basetext", RubyAlign::Left, None);
+    let (r, .., far) = set("ru", "basetext", RubyAlign::Right, None);
+    let (c, ..) = set("ru", "basetext", RubyAlign::Center, None);
+    let end = b.1 + b.3;
+    assert!((l.1 - a.1).abs() < 0.1 && (r.1 + r.3 - end).abs() < 0.1 && (c.1 + c.3 / 2. - (a.1 + end) / 2.).abs() < 0.1);
+    assert!((z - far).abs() < 0.01 && l.2 < a.2 - 6.);
+    // From side to side.
+    let (s, a, b, _) = set("ru", "basetext", RubyAlign::Letters, None);
+    assert!((s.1 - a.1).abs() < 0.1 && s.3 > b.1 + b.3 - a.1 - 0.1, "{s:?} {a:?} {b:?}");
+    // Longer: the text is the one that moves.
+    let (r, a, b, z) = set("a long guide", "ab", RubyAlign::Center, None);
+    assert!(((r.1 + r.3 / 2.) - (a.1 + b.1 + b.3) / 2.).abs() < 0.1 && z > r.1 + r.3 && r.1 < a.1 - 5.);
+    let (_, a, b, _) = set("a long guide", "ab", RubyAlign::Letters, None);
+    assert!(b.1 - a.1 - a.3 < 1. && a.3 > 15., "{a:?} {b:?}");
+    // As high as it is said.
+    let (r, a, ..) = set("ru", "basetext", RubyAlign::Center, Some(20.));
+    assert!((a.2 - r.2 - 20.).abs() < 0.01);
+}
+
+#[test]
+fn a_guide_makes_room_and_two_are_not_one() {
+    let under = |id| PropC { ruby: ruby(id, "ru", RubyAlign::Center, None), ..prop() };
+    let d = |v: Vec<Run>| lay(&doc(v, Align::Left)).remove(0);
+    let y = |p: &Page| p.texts.last().unwrap().y;
+    let long = "una palabra detras de otra ".repeat(4);
+    let (a, b) = (d(vec![run("a", prop()), run(&long, prop())]), d(vec![run("a", under(1)), run(&long, prop())]));
+    assert!(y(&b) > y(&a) + 3.);
+    let guides = |p: &Page| p.commands.iter().filter(|c| matches!(c, Command::Text { shape, .. } if &*shape.text == "ru")).count();
+    assert_eq!((guides(&d(vec![run("a", under(1)), run("b", under(1))])), guides(&d(vec![run("a", under(1)), run("b", under(2))]))), (1, 2));
+    // Too long for a line, or with nothing to be over.
+    assert_eq!(d(vec![run(&long.repeat(9), under(1))]).texts.iter().map(|t| t.shape.text.len()).sum::<usize>() > 100, true);
+    d(vec![run("", under(1))]);
+}
+
 /// What a multiple line spacing adds is of the letters of the line, whatever the size of the mark at
 /// the end of the paragraph, and never of the picture.
 #[test]

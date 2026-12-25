@@ -22,6 +22,10 @@ pub(in crate::ui) enum OpX {
     /// Presents the custom show at that position.
     PresentCustom(u8),
     Rehearse,
+    /// Records the voice and the times, from the slide in view or from the first one.
+    Record(bool),
+    /// Takes away what was recorded, of all the slides or of the ones chosen.
+    ClearRecorded(bool),
     /// Presents in the window, and not on the whole screen.
     InWindow,
     /// Insert > Audio or Video…
@@ -64,6 +68,8 @@ impl App {
             "presentar-personalizada" => OpX::PresentCustom(a.parse().unwrap_or(0)),
             "presentar-ventana" => OpX::InWindow,
             "ensayar" => OpX::Rehearse,
+            "grabar" => OpX::Record(a == "aqui"),
+            "borrar-grabacion" => OpX::ClearRecorded(a == "todas"),
             "otro-efecto" => OpX::AddEffect,
             "dibujar-trayectoria" => OpX::DrawPath,
             "opciones-transicion" => OpX::TransitionOptions,
@@ -120,6 +126,8 @@ impl App {
             OpX::CustomShows => self.open_custom_shows(),
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
+            OpX::Record(here) => return self.start_recording(here),
+            OpX::ClearRecorded(all) => self.clear_recording(all),
             OpX::InWindow => return self.present_in_window(),
             OpX::Obj(o) => return self.object_op(o),
             OpX::Place(k) => return self.start_placing(place_shape::Shape::Basic(k)),

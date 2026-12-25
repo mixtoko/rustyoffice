@@ -120,6 +120,7 @@ mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
 mod calc_tables;
+mod my_bars;
 mod ribbon;
 pub use ribbon::offer;
 pub(crate) mod access;
@@ -604,6 +605,7 @@ enum Action {
     /// The menu bar.
     Menus(menus::Go),
     Ribbon(ribbon::Op),
+    MyBars(my_bars::Op),
     Windows(windows::Win),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
@@ -817,6 +819,7 @@ pub struct App {
     password: password::State,
     calc: calc_tools::CalcState,
     ribbon: ribbon::State,
+    my_bars: my_bars::State,
     /// Screen readers and keyboard focus on the bars (`access`).
     access: access::State,
 }
@@ -1084,6 +1087,7 @@ impl App {
             herr: Default::default(),
             password: Default::default(),
             ribbon: Default::default(),
+            my_bars: Default::default(),
             access: Default::default(),
         }
     }
@@ -1158,6 +1162,10 @@ impl App {
     }
     /// Reads the current tab again if the file has changed.
     pub fn check(&mut self) {
+        // Read again, it would be another document, without what is being recorded.
+        if self.records() {
+            return;
+        }
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
@@ -1169,6 +1177,7 @@ impl App {
         }
     }
     fn reload(&mut self) {
+        self.keep_recorded();
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         if p.is_modified() {
             p.note = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
@@ -1468,7 +1477,7 @@ impl App {
             if self.paint_show(&mut l, w, h, e) {
                 return;
             }
-            self.show = None;
+            let _ = self.end_show();
         }
         self.glance_goes_on();
         // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
@@ -1738,8 +1747,8 @@ impl App {
         self.paint_tabs(o, aw, t);
         let y = TAB_HEIGHT + 4.;
         let h = BAR_HEIGHT - 8.;
+        self.paint_quick(o, aw, t);
         if self.has_ribbon() {
-            self.paint_quick(o, t);
             self.paint_ribbon_tabs(o, aw, t);
         } else {
             self.paint_menu_bar(o, aw, y, h, t);
@@ -2363,6 +2372,7 @@ impl App {
         }
         match a {
             Action::Ribbon(o) => return self.ribbon_op(o),
+            Action::MyBars(o) => return self.my_bars_op(o),
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
                 if let Some(o) = self.sheets_file(d).or_else(|| self.replace_sheet_image(d)) {
@@ -3135,10 +3145,13 @@ impl App {
         if self.field_context(x, y) || self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
+        if self.bars_context(x, y) {
+            return;
+        }
         self.menu = None;
         self.sheet_name = None;
         if self.over_bar(y) {
-            self.buttons_menu(x);
+            self.buttons_menu_at(x, y);
             return;
         }
         match self.area(x, y) {

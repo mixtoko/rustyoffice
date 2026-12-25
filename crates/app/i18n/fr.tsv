@@ -5599,6 +5599,39 @@ Descargando…	Téléchargement…
 Dirección:	Adresse :
 Son demasiados datos de una vez	Cela fait trop de données à la fois
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les données sont encore en cours de lecture. Si vous annulez, la feuille reste telle quelle.
+Lo copiado no se puede pegar aquí	Ce qui a été copié ne peut pas être collé ici
+Personalizar las barras…	Personnaliser les barres…
+Personalizar las barras	Personnaliser les barres
+Barra de acceso rápido	Barre d'accès rapide
+No caben más órdenes en la barra	La barre ne peut pas contenir plus de commandes
+Programa	Programme
+Órdenes	Commandes
+Añadir a la barra de acceso rápido	Ajouter à la barre d'accès rapide
+Más órdenes…	Autres commandes…
+Personalizar la barra de acceso rápido	Personnaliser la barre d'accès rapide
+Quitar de la barra de acceso rápido	Retirer de la barre d'accès rapide
+el micrófono ha dejado de responder	le microphone ne répond plus
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	le système ne permet pas d’utiliser le microphone : cela se change dans ses réglages de confidentialité
+falta un programa para grabar: parec, pw-record o arecord	il manque un programme pour enregistrer : parec, pw-record ou arecord
+no hay ningún micrófono	il n’y a pas de microphone
+Con la narración grabada	Avec la narration enregistrée
+Borrar la grabación de esta diapositiva	Effacer l’enregistrement de cette diapositive
+Borrar la grabación de todas las diapositivas	Effacer l’enregistrement de toutes les diapositives
+Grabar desde el principio	Enregistrer depuis le début
+Grabar desde la diapositiva actual	Enregistrer depuis la diapositive actuelle
+Grabar	Enregistrer la voix
+Abriendo el micrófono…	Ouverture du microphone…
+Con micrófono (M)	Avec microphone (M)
+Sin micrófono (M)	Sans microphone (M)
+Grabación borrada de {} diapositivas	Enregistrement effacé de {} diapositives
+Grabación guardada en {} diapositivas	Enregistrement gardé dans {} diapositives
+Grabar (R)	Enregistrer (R)
+No hay nada grabado	Rien n’est enregistré
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Refaire la diapositive (T)
+Seguir grabando (R)	Reprendre l’enregistrement (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Pas de voix : {}. On peut enregistrer seulement les durées.
+Narración	Narration
 Galería…	Galerie…
 Galería	Galerie
 Aviso	Avertissement
@@ -5642,3 +5675,31 @@ Colores del gráfico	Couleurs du graphique
 Estilos de gráfico	Styles de graphique
 Esos efectos no se pueden ver aquí: preséntala para verlos	Ces effets ne peuvent pas être vus ici : présentez la diapositive pour les voir
 La forma elegida no tiene efectos	La forme choisie n’a pas d’effets
+Guía fonética…	Guide phonétique…
+Guía fonética	Guide phonétique
+Guía de «{}»	Guide de « {} »
+Quitar la guía	Supprimer le guide
+Repartida de lado a lado	Répartie d'un bord à l'autre
+Repartida, con aire en los extremos	Répartie, avec de l'espace aux extrémités
+Una para cada letra, separadas por espacios	Un pour chaque lettre, séparés par des espaces
+Cinta	Ruban
+Con ✓, lo que se ve.	Avec ✓, ce qui est visible.
+Grupo nuevo	Nouveau groupe
+No caben más grupos	Impossible d'ajouter d'autres groupes
+No caben más órdenes	Impossible d'ajouter d'autres commandes
+Pestaña nueva	Nouvel onglet
+Tiene que quedar alguna pestaña	Il doit rester au moins un onglet
+Atajo de teclado…	Raccourci clavier…
+No es un archivo de barras de RustyOffice	Ce n'est pas un fichier de barres de RustyOffice
+Importar…	Importer…
+Al aceptar cambia: {}	OK modifiera : {}
+De otra versión, se guarda sin usarse: {}	D'une autre version, conservé sans être utilisé : {}
+El archivo no cambia nada	Le fichier ne change rien
+Líneas que no caben y se quedan fuera: {}	Lignes en trop, laissées de côté : {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	le microphone ne s’ouvre pas : le système ne le permet peut-être pas, ce qui se change dans ses réglages de confidentialité
+la versión snap de RustyOffice no puede usar el micrófono	la version snap de RustyOffice ne peut pas utiliser le microphone
+otro programa está usando el micrófono	un autre programme utilise le microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Enregistrement gardé dans {} diapositives, mais pas dans celles-ci : {} ({})
+Queda sitio para {} de voz	Il reste de la place pour {} de voix
+no cabe más en la presentación	la présentation ne peut pas en contenir davantage
+no se ha podido guardar la grabación	l’enregistrement n’a pas pu être gardé

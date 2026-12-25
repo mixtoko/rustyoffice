@@ -501,6 +501,12 @@ impl App {
     /// The program ends. With nothing unsaved in any window (`all`) no copy is left; otherwise
     /// only those of this one go, if it has nothing unsaved itself: the rest will be offered.
     pub(crate) fn finish_recovery(&mut self, all: bool) {
+        // What was being recorded has not been asked about: there is a copy of it.
+        let recorded = self.show.as_ref().map(|s| s.tab_id()).filter(|_| self.has_recorded());
+        self.keep_recorded();
+        if let Some(i) = recorded.and_then(|id| self.tabs.iter().position(|p| p.id == id)).filter(|_| self.common.recovery.storage.is_some()) {
+            self.copy_only(i);
+        }
         // What is being written gets to the disk, or leaves a copy.
         self.finish_saving();
         let Some(a) = self.common.recovery.storage.clone() else { return };

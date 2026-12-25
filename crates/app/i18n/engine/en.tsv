@@ -1336,3 +1336,13 @@ Tonos del color 3	Shades of Color 3
 Tonos del color 4	Shades of Color 4
 Tonos del color 5	Shades of Color 5
 Tonos del color 6	Shades of Color 6
+ahí no hay ninguna guía fonética	there is no phonetic guide there
+ahí no se puede poner una guía fonética	a phonetic guide cannot be put there
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	with a guide for each letter there must be as many as letters, separated by spaces: {} for {}
+el tamaño de la guía va de 1 a 200 puntos	the size of the guide goes from 1 to 200 points
+es demasiado texto para una guía fonética	it is too much text for a phonetic guide
+escribe la guía fonética	type the phonetic guide
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	the phonetic guide must go over continuous text, without a part of a link, a field or a change
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	select a word or some letters of a paragraph to give them a phonetic guide
+una guía fonética solo va sobre texto	a phonetic guide only goes over text
+Las guías fonéticas que van debajo del texto se ponen encima.	The phonetic guides that go below the text are put above it.

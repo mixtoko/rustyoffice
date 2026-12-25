@@ -263,3 +263,95 @@ fn a_picture_chosen_as_text_is_copied() {
     b.paint();
     assert_eq!(b.app.slides().unwrap().shapes().len(), shapes + 1);
 }
+/// All that is in a document, as it is copied: `make` writes it.
+fn whole(make: impl Fn(&mut Bench)) -> crate::clip::Memory {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    make(&mut b);
+    copied(&mut b)
+}
+fn picture(b: &mut Bench, r: u8) {
+    b.app.paste_image(crate::clip::encode_png(&image::RgbaImage::from_pixel(40, 20, image::Rgba([r, 2, 3, 255]))).unwrap());
+    b.paint();
+    b.app.leave_chosen(vec![]);
+    b.press_key(Key::End, true, false);
+}
+fn objects(b: &mut Bench) -> usize {
+    b.paint();
+    b.app.sheet_view().unwrap().sheet().unwrap().objects.len()
+}
+#[test]
+fn several_equations_together() {
+    let mut c = whole(|b| {
+        for (i, e) in ["a+b", "sqrt{x}", "c over d"].into_iter().enumerate() {
+            if i == 2 {
+                b.press_key(Key::Enter, false, false);
+            }
+            b.app.make(Action::Equation);
+            accept(b, e);
+        }
+    });
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    let shapes = b.app.slides().unwrap().shapes().len();
+    b.app.paste_from(&mut c);
+    assert_eq!((says(&mut b), b.app.slides().unwrap().shapes().len()), (vec!["a + b".into(), "sqrt{x}".into(), "c over d".into()], shapes + 1));
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.paste_from(&mut c);
+    assert_eq!(objects(&mut b), 3);
+    let v = b.app.sheet_view().unwrap().sheet().unwrap();
+    let at: Vec<_> = (0..3).map(|k| v.item_box(::spreadsheet::objects_many::Item::Object(k)).unwrap()).collect();
+    assert!(at.windows(2).all(|w| w[1][1] + 0.5 >= w[0][1] + w[0][3]), "{at:?}");
+    // In one step.
+    b.app.make(Action::Undo);
+    assert_eq!(objects(&mut b), 0);
+}
+#[test]
+fn several_pictures_together() {
+    let mut c = whole(|b| [200, 100, 50].into_iter().for_each(|r| picture(b, r)));
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    let shapes = b.app.slides().unwrap().shapes().len();
+    b.app.paste_from(&mut c);
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().shapes().len(), shapes + 3);
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.paste_from(&mut c);
+    // Several shapes go to a sheet as a group.
+    assert_eq!(objects(&mut b), 1);
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.app.paste_from(&mut c);
+    b.paint();
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    assert_eq!(v.pages[0].objects.len(), 3);
+}
+/// Equations and pictures with no letters: whole in a document, and where they cannot be it is said.
+#[test]
+fn what_cannot_be_there_is_said() {
+    let mut c = whole(|b| {
+        picture(b, 9);
+        b.app.make(Action::Equation);
+        accept(b, "a+b");
+    });
+    for sheet in [false, true] {
+        let mut b = Bench::new();
+        if sheet {
+            b.app.new_workbook();
+            b.wait();
+        } else {
+            b.app.new_presentation();
+        }
+        b.paint();
+        b.app.paste_from(&mut c);
+        assert!(b.app.tabs[b.app.current].note.is_some(), "{sheet}");
+    }
+}

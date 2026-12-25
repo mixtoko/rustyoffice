@@ -400,3 +400,17 @@ fn kept_as_drawn() {
         }
     }
 }
+/// What is chosen is what there is the next time, and it is not asked again.
+#[test]
+fn the_choice_is_there_after_starting_again() {
+    let mut a = crate::settings::Settings::default();
+    assert_eq!(super::offer::at_start(&a), (known(false, false), true));
+    write(&mut a, true);
+    assert_eq!(super::offer::at_start(&a), (known(true, false), false));
+    a.set(FOLDED, "si");
+    assert_eq!(super::offer::at_start(&a), (known(true, true), false));
+    // Who went on with the menus was asked too.
+    write(&mut a, false);
+    a.set("cinta_ofrecida", "si");
+    assert!(!super::offer::at_start(&a).1);
+}

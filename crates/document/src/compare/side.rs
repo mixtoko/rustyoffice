@@ -260,7 +260,12 @@ impl Side {
                     n => h.tag(n),
                 });
             }
-            "ruby" => e.child("rubyBase").into_iter().for_each(|b| b.elems().for_each(|x| self.feed_in(x, part, look, h, in_note))),
+            "ruby" => {
+                for p in ["rubyBase", "rt"].into_iter().filter_map(|n| e.child(n)) {
+                    h.tag("ruby");
+                    p.elems().for_each(|x| self.feed_in(x, part, look, h, in_note));
+                }
+            }
             "lastRenderedPageBreak" | "proofErr" | "txbxContent" | "commentReference" | "annotationRef" => {}
             n if n.ends_with("Pr") || n == "tblGrid" => {}
             _ => children(h),

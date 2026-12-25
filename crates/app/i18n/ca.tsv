@@ -5599,6 +5599,39 @@ Descargando…	S’està baixant…
 Dirección:	Adreça:
 Son demasiados datos de una vez	Són massa dades de cop
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les dades encara s’estan llegint. Si cancel·les, el full es queda com està.
+Lo copiado no se puede pegar aquí	El que s’ha copiat no es pot enganxar aquí
+Personalizar las barras…	Personalitza les barres…
+Personalizar las barras	Personalitza les barres
+Barra de acceso rápido	Barra d'accés ràpid
+No caben más órdenes en la barra	No caben més ordres a la barra
+Programa	Programa
+Órdenes	Ordres
+Añadir a la barra de acceso rápido	Afegeix a la barra d'accés ràpid
+Más órdenes…	Més ordres…
+Personalizar la barra de acceso rápido	Personalitza la barra d'accés ràpid
+Quitar de la barra de acceso rápido	Treu de la barra d'accés ràpid
+el micrófono ha dejado de responder	el micròfon ha deixat de respondre
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	el sistema no deixa fer servir el micròfon: es canvia a la configuració de privadesa
+falta un programa para grabar: parec, pw-record o arecord	falta un programa per gravar: parec, pw-record o arecord
+no hay ningún micrófono	no hi ha cap micròfon
+Con la narración grabada	Amb la narració gravada
+Borrar la grabación de esta diapositiva	Esborra la gravació d'aquesta diapositiva
+Borrar la grabación de todas las diapositivas	Esborra la gravació de totes les diapositives
+Grabar desde el principio	Grava des del principi
+Grabar desde la diapositiva actual	Grava des de la diapositiva actual
+Grabar	Grava
+Abriendo el micrófono…	S'està obrint el micròfon…
+Con micrófono (M)	Amb micròfon (M)
+Sin micrófono (M)	Sense micròfon (M)
+Grabación borrada de {} diapositivas	Gravació esborrada de {} diapositives
+Grabación guardada en {} diapositivas	Gravació desada a {} diapositives
+Grabar (R)	Grava (R)
+No hay nada grabado	No hi ha res gravat
+Pausa (R)	Pausa (R)
+Repetir la diapositiva (T)	Repeteix la diapositiva (T)
+Seguir grabando (R)	Continua gravant (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sense veu: {}. Es poden gravar només els temps.
+Narración	Narració
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Avís
@@ -5642,3 +5675,31 @@ Colores del gráfico	Colors del gràfic
 Estilos de gráfico	Estils de gràfic
 Esos efectos no se pueden ver aquí: preséntala para verlos	Aquests efectes no es poden veure aquí: presenta la diapositiva per veure'ls
 La forma elegida no tiene efectos	La forma triada no té efectes
+Guía fonética…	Guia fonètica…
+Guía fonética	Guia fonètica
+Guía de «{}»	Guia de «{}»
+Quitar la guía	Treu la guia
+Repartida de lado a lado	Repartida de banda a banda
+Repartida, con aire en los extremos	Repartida, amb espai als extrems
+Una para cada letra, separadas por espacios	Una per a cada lletra, separades per espais
+Cinta	Cinta
+Con ✓, lo que se ve.	Amb ✓, el que es veu.
+Grupo nuevo	Grup nou
+No caben más grupos	No hi caben més grups
+No caben más órdenes	No hi caben més ordres
+Pestaña nueva	Pestanya nova
+Tiene que quedar alguna pestaña	Ha de quedar alguna pestanya
+Atajo de teclado…	Drecera de teclat…
+No es un archivo de barras de RustyOffice	No és un fitxer de barres del RustyOffice
+Importar…	Importa…
+Al aceptar cambia: {}	En acceptar canvia: {}
+De otra versión, se guarda sin usarse: {}	D'una altra versió, es desa sense fer-se servir: {}
+El archivo no cambia nada	El fitxer no canvia res
+Líneas que no caben y se quedan fuera: {}	Línies que no hi caben i en queden fora: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	el micròfon no s’obre: potser el sistema no deixa fer-lo servir, i això es canvia als seus ajustos de privadesa
+la versión snap de RustyOffice no puede usar el micrófono	la versió snap de RustyOffice no pot fer servir el micròfon
+otro programa está usando el micrófono	un altre programa està fent servir el micròfon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desada a {} diapositives, però no en aquestes: {} ({})
+Queda sitio para {} de voz	Queda lloc per a {} de veu
+no cabe más en la presentación	no n’hi cap més a la presentació
+no se ha podido guardar la grabación	no s’ha pogut desar la gravació

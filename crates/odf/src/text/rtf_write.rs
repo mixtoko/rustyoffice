@@ -885,13 +885,30 @@ impl<'a> RtfWriter<'a> {
         format!("{{\\field{{\\*\\fldinst{{{c}{i}}}}}{{\\fldrslt {result}}}}}")
     }
 
+    /// A text with its phonetic guide, as the field of Word.
+    fn guided(&mut self, r: &super::ruby::Ruby, ins: &[Ins], base: &PropC) {
+        let text: String = ins.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect();
+        let Some(Ins::Text { style, pc, .. }) = ins.first() else { return };
+        let style_size = |s: &mut Self, id: &Option<String>| id.as_deref().and_then(|id| s.full(id).pc.size);
+        let own = pc.size.or_else(|| style_size(self, style)).or(base.size).unwrap_or(12.);
+        let size = r.pc.size.or_else(|| style_size(self, &r.style)).unwrap_or(own / 2.);
+        let q = ooxml::ruby::Eq { align: r.align, font: r.pc.font.clone(), size: Some(size), raise: Some(r.raise.unwrap_or(own)), guide: r.text.clone(), base: text };
+        let mut t = String::new();
+        escape(&format!(" {} ", q.write()), &mut t);
+        let before = std::mem::take(&mut self.o);
+        self.run(base, style.as_deref(), pc, &t);
+        let i = std::mem::replace(&mut self.o, before);
+        let _ = write!(self.o, "{{\\field{{\\*\\fldinst{{{i}}}}}{{\\fldrslt }}}}");
+    }
+
     fn inside(&mut self, ins: &[Ins], base: &PropC) {
         // What is open, and what closes it.
         let mut open: Vec<bool> = vec![];
         let none = PropC::default();
+        let mut under = 0;
         for at in shapes::order(ins) {
             let i = &ins[at];
-            if self.drawn && !matches!(i, Ins::FormEnd) {
+            if self.drawn && !matches!(i, Ins::FormEnd) || at < under {
                 continue;
             }
             match i {
@@ -970,6 +987,16 @@ impl<'a> RtfWriter<'a> {
                     self.drawn = matches!(f.kind, FormKind::Check(_));
                     open.push(false);
                 }
+                Ins::RubyStart(r) => {
+                    let n = ins[at..].iter().position(|i| matches!(i, Ins::RubyEnd)).unwrap_or(0);
+                    let base_text = &ins[at + 1..at + n.max(1)];
+                    // The field only has room for text.
+                    if !base_text.is_empty() && base_text.iter().all(|i| matches!(i, Ins::Text { .. })) {
+                        self.guided(r, base_text, base);
+                        under = at + n;
+                    }
+                }
+                Ins::RubyEnd => {}
                 Ins::FormEnd => {
                     self.drawn = false;
                     if let Some(k) = open.iter().rposition(|l| !*l) {

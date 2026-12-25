@@ -81,6 +81,8 @@ pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
+mod ruby;
+pub use ruby::{RubyPlace, RubySettings};
 mod watermark_edit;
 mod cover;
 pub use cover::{CoverText, COVERS};
@@ -770,6 +772,9 @@ fn stub(e: &Elem) -> bool {
     if e.is("oMathPara") {
         return e.elems().all(|h| h.is("oMathParaPr"));
     }
+    if e.is("ruby") {
+        return e.child("rubyBase").is_none_or(|b| b.elems().next().is_none());
+    }
     matches!(e.local(), "r" | "hyperlink" | "smartTag" | "ins" | "moveTo" | "del" | "moveFrom" | "Choice" | "AlternateContent" | "fldSimple")
         && e.elems().all(|h| matches!(h.local(), "rPr" | "smartTagPr" | "Fallback" | "bookmarkStart" | "bookmarkEnd" | "proofErr"))
         && e.elems().all(|h| !h.local().starts_with("bookmark"))
@@ -863,18 +868,19 @@ fn fields(p: &Elem) -> Vec<Field> {
 }
 /// If the position is right at the edge of a field, where to cut to stay outside it.
 fn border(p: &Elem, f: &[Font], i: u32) -> Option<(Vec<usize>, Cut)> {
-    let v = fields(p);
-    if v.is_empty() {
-        return None;
-    }
-    let en = |x: Option<(u32, Font)>| x.and_then(|x| v.iter().position(|c| c.inside.contains(&x.1.id)));
     let left = runs(f).find(|(a, x)| i > *a && i <= a + x.len);
     if left.is_some_and(|(a, x)| i < a + x.len) {
         return None;
     }
-    let (ci, cd) = (en(left), en(runs(f).find(|(a, x)| *a == i && x.len > 0)));
+    let right = runs(f).find(|(a, x)| *a == i && x.len > 0);
+    let v = fields(p);
+    if v.is_empty() {
+        return ruby::edge(p, left.map(|x| x.1.id), right.map(|x| x.1.id));
+    }
+    let en = |x: Option<(u32, Font)>| x.and_then(|x| v.iter().position(|c| c.inside.contains(&x.1.id)));
+    let (ci, cd) = (en(left), en(right));
     if ci == cd {
-        return None;
+        return ruby::edge(p, left.map(|x| x.1.id), right.map(|x| x.1.id));
     }
     if let Some(c) = ci.map(|c| &v[c]).filter(|c| c.end.is_some()) {
         return Some((p.path(c.end?)?, Cut::After));
@@ -1099,7 +1105,7 @@ fn leaves_link(p: &Elem, f: &[Font], i: u32) -> bool {
 /// The links, the controls and the fields a piece of the text is in, from the outside in.
 fn holders(p: &Elem, fields: &[Field], id: u32) -> Vec<u32> {
     let c = p.path(id).unwrap_or_default();
-    let mut v: Vec<u32> = (1..c.len()).filter_map(|k| p.at_path(&c[..k])).filter(|e| matches!(e.local(), "hyperlink" | "sdt" | "fldSimple")).map(|e| e.id).collect();
+    let mut v: Vec<u32> = (1..c.len()).filter_map(|k| p.at_path(&c[..k])).filter(|e| matches!(e.local(), "hyperlink" | "sdt" | "fldSimple" | "ruby")).map(|e| e.id).collect();
     v.extend(fields.iter().filter(|c| !c.simple && c.inside.contains(&id)).filter_map(|c| c.end.or(c.begin)));
     v
 }
@@ -1210,7 +1216,7 @@ fn cut(a: &mut Tree, e: &mut Elem, c: &[usize], m: Cut) -> Elem {
     let mut n = e.clone();
     n.children.clear();
     n.id = a.new_id();
-    for h in e.elems().filter(|h| matches!(h.local(), "rPr" | "smartTagPr" | "pPr" | "sdtPr")) {
+    for h in e.elems().filter(|h| matches!(h.local(), "rPr" | "smartTagPr" | "pPr" | "sdtPr" | "rubyPr" | "rt")) {
         let mut h = a.copy(h);
         if h.is("sdtPr") {
             h.remove("id");
@@ -2658,7 +2664,10 @@ impl Editor {
         };
         r().ok_or_else(|| "no se encuentra el párrafo".into())
     }
-    fn set_paragraph(&mut self, parent: u32, i: usize, e: Elem) {
+    fn set_paragraph(&mut self, parent: u32, i: usize, mut e: Elem) {
+        if ruby::has(&e) {
+            ruby::tidy(&mut self.tree, &mut e);
+        }
         self.touched.insert(e.id);
         self.subst(parent, i, 1, vec![Child::E(e)]);
     }
