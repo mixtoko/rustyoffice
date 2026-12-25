@@ -275,6 +275,18 @@ impl App {
         }
         None
     }
+    /// What was just put in the text stays chosen, to give it its size or its caption; typing
+    /// goes on after it.
+    pub(super) fn choose_written(&mut self) {
+        let new = self.vw_layout().and_then(|v| {
+            let mut at = v.current_selection()?.1;
+            at.i = at.i.checked_sub(1)?;
+            v.with_editor(|e| e.object_at(at)).flatten()
+        });
+        if let Some(id) = new {
+            self.choose_object(id);
+        }
+    }
     pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
@@ -285,15 +297,7 @@ impl App {
                     return self.replace_picture(old, p);
                 }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
-                // It stays chosen, to give it its size or its caption; typing goes on after it.
-                let new = self.vw_layout().and_then(|v| {
-                    let mut at = v.current_selection()?.1;
-                    at.i = at.i.checked_sub(1)?;
-                    v.with_editor(|e| e.object_at(at)).flatten()
-                });
-                if let Some(id) = new {
-                    self.choose_object(id);
-                }
+                self.choose_written();
                 if let Some(n) = p.note {
                     self.notify(n);
                 }

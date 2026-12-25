@@ -672,6 +672,12 @@ impl App {
             Some(s) if name.is_empty() || symbolic(&name) => plain(s),
             _ => name,
         };
+        let name = match a {
+            Action::Ribbon(ribbon::Op::Part(ribbon::parts::Part::TableStyle(i))) => self.table_style_name(i),
+            Action::Style(i) if name.is_empty() => self.ribbon_style(i as usize),
+            Action::Ribbon(ribbon::Op::Style(i)) if name.is_empty() => self.ribbon_style(i as usize),
+            _ => name,
+        };
         if name.is_empty() {
             return None;
         }

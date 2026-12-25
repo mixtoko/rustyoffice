@@ -5737,6 +5737,18 @@ Al aceptar cambia: {}	Con OK cambia: {}
 De otra versión, se guarda sin usarse: {}	Di un'altra versione, conservato senza usarlo: {}
 El archivo no cambia nada	Il file non cambia nulla
 Líneas que no caben y se quedan fuera: {}	Righe in eccesso, lasciate fuori: {}
+Cerrar encabezado y pie	Chiudi intestazione e piè di pagina
+Diseño de impresión	Layout di stampa
+Navegación	Navigazione
+Opciones de estilo	Opzioni stile
+Borde derecho	Bordo destro
+Borde izquierdo	Bordo sinistro
+no hay diapositivas	non ci sono diapositive
+«{}» no es un número de diapositiva	«{}» non è un numero di diapositiva
+las diapositivas empiezan en 1	le diapositive iniziano da 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	scrivi diapositive tra 1 e {}, come 1-3, 5
+no hay diapositivas impares entre las elegidas	non ci sono diapositive dispari tra quelle scelte
+no hay diapositivas pares entre las elegidas	non ci sono diapositive pari tra quelle scelte
 Cambiando…	Modifica in corso…
 Cancelado: la hoja se queda como estaba	Annullato: il foglio resta com'era
 Cancelando…	Annullamento…

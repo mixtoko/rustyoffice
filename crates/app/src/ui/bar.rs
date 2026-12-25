@@ -465,6 +465,10 @@ impl App {
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         let keys = std::mem::take(&mut self.help_keys);
+        if self.still == Some(self.mouse) {
+            self.help = None;
+            return;
+        }
         let name = self.tab_name_under().filter(|_| self.menu.is_none() && !self.modal());
         let (s, x, y) = if let Some((s, x)) = name {
             self.help = None;

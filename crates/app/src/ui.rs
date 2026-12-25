@@ -757,6 +757,8 @@ pub struct App {
     told_unrecorded: bool,
     following: After,
     help: Option<(&'static str, f32, f32)>,
+    /// Where the mouse was when something was pressed: until it moves, that help is not wanted.
+    still: Option<(f32, f32)>,
     tab_bar: tabs::Tabs,
     /// Where the last one was painted.
     #[cfg(test)]
@@ -1052,6 +1054,7 @@ impl App {
             #[cfg(test)]
             help_box: None,
             help_keys: "",
+            still: None,
             libre_keys: Default::default(),
             enter_goes: Default::default(),
             own_keys: Default::default(),
@@ -1523,6 +1526,7 @@ impl App {
         self.tell_locked();
         self.straighten();
         let elsewhere = self.focus.is_some() || self.covered();
+        let chosen = self.object_selected();
         let field = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).map(|c| (c.sheet, c.pos.0, c.pos.1));
         let title = self.tabs.get(self.current).filter(|p| matches!(&p.view, View::Sheet(v) if v.is_paged())).map(|p| p.title.clone()).unwrap_or_default();
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -1539,6 +1543,7 @@ impl App {
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks() && !v.is_reading();
                 v.cell_edges = self.writer_layout.cell_edges() && !v.is_reading();
+                v.no_cursor = chosen;
                 v.paint(&mut l, &mut self.painter, area, e, t);
                 if let Some(area) = other {
                     v.in_other(|v| v.paint(&mut l, &mut self.painter, area, e, t));
@@ -2816,6 +2821,7 @@ impl App {
         self.enter_pane(x, y);
         let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
+        self.still = Some((x, y));
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
         self.mods = m;
@@ -3330,6 +3336,7 @@ impl App {
             return None;
         }
         self.ribbon_alt_used();
+        self.still = Some(self.mouse);
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {
             keys::Own::Not => (k, m, text),

@@ -32,12 +32,13 @@ fn each(k: Kind, f: &mut dyn FnMut(&'static str, Result<Action, &'static str>, &
                         for m in a.iter().chain(b) {
                             match *m {
                                 Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => said(Ok(a), ""),
+                                Mini::Named(_, s, a) => said(Ok(a), s),
                                 Mini::List(_, s, v) => entries(v, &mut |r| said(r, s)),
                                 Mini::Gap | Mini::Measure(..) => {}
                             }
                         }
                     }
-                    Item::Styles | Item::Gallery(..) => {}
+                    Item::Styles | Item::Gallery(..) | Item::Tables(..) => {}
                 }
             }
         }
@@ -74,7 +75,7 @@ fn every_order_has_a_place() {
 fn names_known() {
     let mut out = std::collections::BTreeSet::new();
     let mut say = |s: &'static str| {
-        if !s.is_empty() && s != "RustyOffice" && !crate::lang::is_known(s) {
+        if !s.is_empty() && !["RustyOffice", "100%"].contains(&s) && !crate::lang::is_known(s) {
             out.insert(s);
         }
     };
@@ -413,4 +414,94 @@ fn the_choice_is_there_after_starting_again() {
     write(&mut a, false);
     a.set("cinta_ofrecida", "si");
     assert!(!super::offer::at_start(&a).1);
+}
+/// Writing in a header or a footer has its own tab, which leaves with it.
+#[test]
+fn the_header_brings_its_tab() {
+    use parts::{part, Part};
+    let mut a = writer();
+    let shown = |a: &mut App| {
+        look(a, 1366, 768);
+        places::tabs(Kind::Writer)[a.ribbon_tab() as usize].name
+    };
+    a.make(ribbon(Op::Tab(1)));
+    let before = shown(&mut a);
+    a.make(part(Part::PageNumber(true)));
+    assert_eq!(shown(&mut a), "Encabezado y pie");
+    a.make(part(Part::Edge(false)));
+    assert_eq!(shown(&mut a), "Encabezado y pie");
+    a.make(Action::Writer(writer::Extra::ExitHeaderFooter));
+    assert_eq!(shown(&mut a), before);
+    // The number is at the foot of the page.
+    let Some(View::Word(v)) = a.view() else { panic!() };
+    assert!(!v.editing_story());
+    let p = &v.pages[0];
+    assert!(p.commands.iter().any(|c| matches!(c, Command::Text { y, .. } if *y > p.height * 0.8)));
+}
+/// One side of the paragraph is put and taken away; the others stay.
+#[test]
+fn borders_one_by_one() {
+    use parts::{part, Part};
+    let mut a = writer();
+    let now = |a: &App| {
+        let Some(View::Word(v)) = a.view() else { panic!() };
+        let at = v.current_selection().unwrap().1.p;
+        v.editor().unwrap().paragraph(at).unwrap().prop.borders.map(|b| b.is_some())
+    };
+    a.make(part(Part::Border(0)));
+    a.make(part(Part::Border(1)));
+    assert_eq!(now(&a), [true, false, true, false]);
+    a.make(part(Part::Border(0)));
+    assert_eq!(now(&a), [true, false, false, false]);
+    a.make(part(Part::Border(5)));
+    assert_eq!(now(&a), [true; 4]);
+    a.make(Action::Undo);
+    assert_eq!(now(&a), [true, false, false, false]);
+    a.make(part(Part::Border(4)));
+    assert_eq!(now(&a), [false; 4]);
+}
+/// The styles of a table are drawn in its tab, are put with a click and follow what is undone,
+/// in the three kinds of document.
+#[test]
+fn table_styles_in_view() {
+    use crate::component::Component;
+    use parts::{part, Part};
+    for k in [Component::Writer, Component::Calc, Component::Impress] {
+        let mut a = of(k);
+        match k {
+            Component::Calc => {
+                let cells = [(0, 0, "Zone"), (0, 1, "Sales"), (1, 0, "North"), (1, 1, "3")];
+                a.edit(|e, v| e.write(&mut v.workbook, 0, cells.map(|(f, c, s)| (f, c, s.to_string())).into()));
+                a.edit(|e, v| e.create_table(&mut v.workbook, 0, ::spreadsheet::Range { f0: 0, c0: 0, f1: 1, c1: 1 }, true, Some("TableStyleMedium2")));
+            }
+            Component::Impress => {
+                a.prepare_slides().unwrap();
+                let v = a.slides().unwrap();
+                v.sel = vec![v.editor.as_mut().unwrap().insert_table(0, 3, 3).unwrap()];
+            }
+            _ => drop(a.make(Action::Table(3, 3))),
+        }
+        a.ribbon_changed();
+        look(&mut a, 1366, 768);
+        let kind = a.menus_kind();
+        let tab = places::tabs(kind).iter().position(|t| t.name == "Diseño de tabla").unwrap();
+        a.make(ribbon(Op::Tab(tab as u8)));
+        look(&mut a, 1366, 768);
+        let boxes = |a: &App| a.areas.iter().filter(|z| matches!(z.1, Action::Ribbon(Op::Part(Part::TableStyle(_))))).count();
+        assert!(boxes(&a) > 4, "{kind:?}: {}", boxes(&a));
+        assert!(!a.table_style_name(2).is_empty());
+        assert!(a.table_part_on(0) && !a.table_part_on(1), "{kind:?}");
+        a.make(part(Part::TableStyle(2)));
+        look(&mut a, 1366, 768);
+        assert_eq!(a.table_look_now().as_deref(), Some(&*a.table_style_name(2)), "{kind:?}");
+        a.make(part(Part::TablePart(1)));
+        look(&mut a, 1366, 768);
+        assert!(a.table_part_on(1), "{kind:?}");
+        a.make(Action::Undo);
+        look(&mut a, 1366, 768);
+        assert!(!a.table_part_on(1) && a.table_look_now().is_some_and(|s| s == a.table_style_name(2)), "{kind:?}");
+        a.make(Action::Undo);
+        look(&mut a, 1366, 768);
+        assert!(a.table_look_now().is_none_or(|s| s != a.table_style_name(2)), "{kind:?}");
+    }
 }

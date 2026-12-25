@@ -75,6 +75,10 @@ impl SlidesView {
         let c = self.shape(id)?.cells.iter().find(|c| (c.row, c.col) == at)?;
         Some((id, CellRange { row: c.row, col: c.col, last_row: c.row + c.rows.max(1) - 1, last_col: c.col + c.cols.max(1) - 1 }))
     }
+    /// The table that is chosen or written in.
+    fn a_table(&self) -> Option<u32> {
+        self.text.as_ref().map(|t| t.shape).or(self.sel.first().copied()).filter(|id| self.shape(*id).is_some_and(|f| !f.cells.is_empty()))
+    }
     /// Texts a format order changes in a table: the chosen cells, or all if it is chosen whole.
     pub(super) fn table_bodies(&self, id: u32) -> Option<Vec<u32>> {
         let cells = &self.shape(id)?.cells;
@@ -211,6 +215,29 @@ impl App {
         self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_cells(v.current, id, g, CellChange { fill: Some(c), ..Default::default() }));
         true
     }
+    /// The style of the chosen table and the colours a style can be in.
+    pub(in crate::ui) fn slide_table_look(&mut self) -> Option<(TableLook, [u32; 7])> {
+        let v = self.slides()?;
+        let id = v.a_table()?;
+        let i = v.current;
+        let e = v.editor.as_mut()?;
+        let look = e.table_look(i, id)?;
+        let c = e.colors_and_fonts(i)?.0;
+        Some((look, [c[4], c[5], c[6], c[7], c[8], c[9], c[0]]))
+    }
+    pub(in crate::ui) fn set_slide_table_look(&mut self, style: Option<String>, flags: [bool; 6]) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(id) = self.slides().and_then(|v| v.a_table()) else { return };
+        self.with_slides(|v, _| {
+            let i = v.current;
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let before = e.table_look(i, id).unwrap_or_default();
+            let clean = style.is_some();
+            e.set_table_look(i, id, &TableLook { style: style.unwrap_or(before.style), flags }, clean)
+        });
+    }
     pub(super) fn open_table_format(&mut self, page: u8) {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
@@ -218,8 +245,7 @@ impl App {
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.ensure(fonts);
-        let id = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied()).filter(|id| v.shape(*id).is_some_and(|f| !f.cells.is_empty()));
-        let Some(id) = id else { return self.notify("Elige antes una tabla") };
+        let Some(id) = v.a_table() else { return self.notify("Elige antes una tabla") };
         let target = v.text.as_ref().and_then(|_| v.table_target());
         let cells = v.shape(id).map(|f| f.cells.clone()).unwrap_or_default();
         let whole = CellRange { last_row: usize::MAX, last_col: usize::MAX, ..Default::default() };
