@@ -164,7 +164,9 @@ fn one_for_each_letter() {
     e.set_ruby(s, put("とう きょう", true)).unwrap();
     assert_eq!(guides(&e.doc), pairs(&[("とう", "東"), ("きょう", "京")]));
     let r = e.ruby_at(s).unwrap();
-    assert_eq!((r.base.as_str(), r.now), ("東京", put("とう きょう", true)));
+    assert_eq!((r.base.as_str(), r.now.clone()), ("東京", put("とう きょう", true)));
+    // Those of a word come together with the cursor in one of them.
+    assert_eq!(e.ruby_at(at(&e, 8, 8)), Some(r));
     // All in one.
     e.set_ruby(s, put("とうきょう", false)).unwrap();
     assert_eq!(guides(&e.doc), pairs(&[("とうきょう", "東京")]));

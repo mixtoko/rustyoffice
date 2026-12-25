@@ -87,11 +87,34 @@ impl Editor {
             v.push((i, end, t));
             i = end;
         }
-        let touches = |x: &(u32, u32, &Run)| if a.i == b.i { x.0 <= a.i && a.i <= x.1 } else { x.0 < b.i && a.i < x.1 };
+        // Where each guide is, and how many letters it has under it.
+        let mut all: Vec<(&Ruby, u32, u32, usize)> = vec![];
+        for x in &v {
+            let Some(r) = &x.2.prop.ruby else { continue };
+            let n = if let RunContent::Text(t) = &x.2.content { t.chars().count() } else { 0 };
+            match all.last_mut() {
+                Some(l) if l.0.id == r.id => (l.2, l.3) = (x.1, l.3 + n),
+                _ => all.push((r, x.0, x.1, n)),
+            }
+        }
         // Whole guides, also if only a part of one is chosen.
-        let ids: Vec<u32> = v.iter().filter(|x| touches(x)).filter_map(|x| x.2.prop.ruby.as_ref().map(|r| r.id)).take(if a.i == b.i { 1 } else { usize::MAX }).collect();
-        let its = v.iter().filter(|x| x.2.prop.ruby.as_ref().is_some_and(|r| ids.contains(&r.id)));
-        let its = its.fold(None, |s: Option<(u32, u32)>, x| Some(s.map_or((x.0, x.1), |s| (s.0.min(x.0), s.1.max(x.1)))));
+        let its = if a.i == b.i {
+            all.iter().position(|g| g.1 <= a.i && a.i <= g.2).map(|k| {
+                // The letters of a word with one each come together.
+                let joined = |x: &(&Ruby, u32, u32, usize), y: &(&Ruby, u32, u32, usize)| x.3 == 1 && y.3 == 1 && x.2 == y.1;
+                let (mut l, mut r) = (k, k);
+                while l > 0 && joined(&all[l - 1], &all[l]) {
+                    l -= 1;
+                }
+                while r + 1 < all.len() && joined(&all[r], &all[r + 1]) {
+                    r += 1;
+                }
+                (all[l].1, all[r].2)
+            })
+        } else {
+            let mut touched = all.iter().filter(|g| g.1 < b.i && a.i < g.2);
+            touched.next().map(|f| (f.1, touched.next_back().unwrap_or(f).2))
+        };
         let (from, to) = match its {
             Some(s) if a.i == b.i => s,
             Some(s) => (s.0.min(a.i), s.1.max(b.i)),
@@ -99,20 +122,11 @@ impl Editor {
             None => (a.i, b.i),
         };
         let base = self.logical(a.p).get(from as usize..to as usize)?.to_string();
-        let inside: Vec<_> = v.iter().filter(|x| x.0 < to && from < x.1).collect();
-        let size = inside.first()?.2.prop.size;
-        let mut guides: Vec<(&Ruby, usize)> = vec![];
-        for x in &inside {
-            let n = if let RunContent::Text(t) = &x.2.content { t.chars().count() } else { 0 };
-            match (&x.2.prop.ruby, guides.last_mut()) {
-                (Some(r), Some(l)) if l.0.id == r.id => l.1 += n,
-                (Some(r), _) => guides.push((r, n)),
-                _ => {}
-            }
-        }
-        let now = guides.first().map(|(r, _)| RubySettings {
+        let size = v.iter().find(|x| x.0 < to && from < x.1)?.2.prop.size;
+        let guides: Vec<_> = all.iter().filter(|g| g.1 < to && from < g.2).collect();
+        let now = guides.first().map(|(r, ..)| RubySettings {
             text: guides.iter().map(|g| g.0.text.trim()).collect::<Vec<_>>().join(" "),
-            each: guides.len() > 1 && guides.iter().all(|g| g.1 == 1),
+            each: guides.len() > 1 && guides.iter().all(|g| g.3 == 1),
             align: r.align,
             size: r.prop.size,
         });
