@@ -5,7 +5,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 ## RustyWriter
 
 - Pages with headers, footers, footnotes, tables, images, columns and comments.
-- Editing of text, styles (styles panel with F11: apply, create, modify with everything the paragraph and character dialogs have, update from the selection, delete), character and paragraph formatting (paragraph dialog with indents, spacing, outline level, text flow, tab stops with leaders, borders with their gap on each side, a line between paragraphs and a shadow, shading and drop cap) and lists.
+- Editing of text, styles (styles panel with F11: apply, create, modify with everything the paragraph and character dialogs have, update from the selection, delete), character and paragraph formatting (paragraph dialog with indents, spacing, outline level, text flow, tab stops with leaders, borders with their gap on each side, a line between paragraphs and a shadow, a colour or a gradient behind and drop cap) and lists.
 - Character dialog and x² menu: superscript and subscript (or raised by points), small capitals and capitals, spacing between letters, single, double, thick, dotted, dashed or wavy underline and overline with their own colour, single or double strikethrough, hidden text, outline, shadow, relief, width of the letters and the language of the text. Change case (Shift+F3 cycles) and a format brush (double-click to use it several times).
 - Its Advanced page: ligatures, old-style and tabular figures, the small capitals of the font itself, stylistic sets and other features of the font; transparency; and letters turned 90 or 270 degrees.
 - A grid of lines for the page, and paragraphs that do not follow it.

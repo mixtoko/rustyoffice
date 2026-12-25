@@ -5,7 +5,7 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 ## RustyWriter
 
 - Páginas con encabezados, pies, notas al pie, tablas, imágenes, columnas y comentarios.
-- Edición del texto, estilos (panel con F11: aplicar, crear, modificar con todo lo de los diálogos de párrafo y de letra, actualizar con la selección, borrar), formato de letra y de párrafo (diálogo de párrafo con sangrías, espaciado, nivel de esquema, flujo del texto, tabuladores con relleno, bordes con su separación por cada lado, línea entre párrafos y sombra, sombreado y letra capital) y listas.
+- Edición del texto, estilos (panel con F11: aplicar, crear, modificar con todo lo de los diálogos de párrafo y de letra, actualizar con la selección, borrar), formato de letra y de párrafo (diálogo de párrafo con sangrías, espaciado, nivel de esquema, flujo del texto, tabuladores con relleno, bordes con su separación por cada lado, línea entre párrafos y sombra, un color o un degradado detrás y letra capital) y listas.
 - Diálogo Carácter y menú x²: superíndice y subíndice (o elevado en puntos), versalitas y mayúsculas, espacio entre letras, subrayado simple, doble, grueso, de puntos, de rayas u ondulado con su propio color, suprarrayado de las mismas clases, tachado simple o doble, texto oculto, contorno, sombra, relieve, anchura de las letras e idioma del texto. Cambiar mayúsculas y minúsculas (Mayús+F3 las va alternando) y copiar formato con la brocha (doble clic para usarla varias veces).
 - Su página Avanzado: ligaduras, cifras de estilo antiguo y tabulares, las versalitas de la propia fuente, conjuntos de estilo y otras funciones de la fuente; transparencia; y letras giradas 90 o 270 grados.
 - Una cuadrícula de líneas para la página, y párrafos que no la siguen.

@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter: the colour behind a paragraph can be a gradient**, across, down, along the diagonal or from the middle (Format > Paragraph), with its preview. Copy
+  Formatting takes it, and it goes to HTML and EPUB; RTF, which has none, takes the colour of its middle.
 - **RustyImpress: the slides of another file are seen before importing them**, in small and as they come into view, with a click or the space to mark each one, and the
   arrows to go along them. There was only a list of titles.
 - **RustyCalc: the sheets inserted from another file come with all they have**: pictures, shapes, charts, notes, validations, conditional formats, sparklines, what is
