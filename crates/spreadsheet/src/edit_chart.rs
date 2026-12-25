@@ -325,7 +325,7 @@ impl Editor {
                 let Some(part) = part else { continue };
                 let theme = &l.styles.theme;
                 let Ok(b) = self.package.part(&part) else { continue };
-                let Ok(mut m) = Node::read(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
+                let Ok(mut m) = Node::read_chart(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
                 for (axis, x) in [&mut m.x, &mut m.y, &mut m.y2].into_iter().zip(new) {
                     if let Some((_, code)) = x {
                         axis.linked = code != "General";

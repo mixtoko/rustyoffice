@@ -1010,7 +1010,7 @@ impl DocReader<'_> {
             return d;
         }
         let r = n.find("chart").and_then(|c| c.rel("id")).and_then(|i| self.rels.get(i)).map(|r| r.target.clone());
-        match r.and_then(|r| self.q.xml(&r).ok()) {
+        match r.and_then(|r| self.q.chart(&r).ok()) {
             Some(x) => {
                 let g = ooxml::chart::read(&x, &self.e.theme);
                 g.warnings.iter().for_each(|a| self.warn(a));

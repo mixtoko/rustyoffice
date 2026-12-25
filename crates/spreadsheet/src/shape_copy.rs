@@ -206,7 +206,7 @@ impl Editor {
             } else if !r.external && matches!(r.kind.as_str(), "chart" | "chartEx") {
                 let b = l.chart_cells(&self.package.part(&r.target).ok()?).0.into_owned();
                 let theme = &l.styles.theme;
-                let g = l.drawn_chart(&ooxml::chart::read(&Node::read(&b).ok()?, theme), i);
+                let g = l.drawn_chart(&ooxml::chart::read(&Node::read_chart(&b).ok()?, theme), i);
                 let (xml, book) = carry::detached(Some(&b), &g, theme).ok()?;
                 Reference::Chart(ChartCopy { xml, book, own: Some((r.target.clone(), b)) })
             } else {
@@ -298,7 +298,7 @@ impl Editor {
                     Some(xml) => xml,
                     None => e.unrecorded(|e| e.chart_with_a_sheet(l, &g.xml, name))?.0,
                 };
-                let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
+                let g = ooxml::chart::read(&Node::read_chart(&xml).map_err(err)?, &l.styles.theme);
                 charts.push((xml, g));
             }
             let mut charts = charts.into_iter();

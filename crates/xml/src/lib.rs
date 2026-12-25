@@ -76,7 +76,13 @@ pub struct Reader<'a> {
     nodes: usize,
     /// Where the attributes of a node are gathered, to keep each list with the room it needs.
     gathered: Vec<(Box<str>, Box<str>)>,
+    /// Whether the points of a chart go together: see `Node::points`.
+    together: bool,
 }
+
+/// What ends the position of a point, and its value, where they go together. XML has neither.
+const VALUE: char = '\u{1}';
+const POINT: char = '\u{2}';
 
 /// The number that an attribute says.
 pub fn number<T: std::str::FromStr>(v: &[u8]) -> Option<T> {
@@ -228,6 +234,7 @@ impl<'a> Reader<'a> {
             depth: 0,
             nodes: 0,
             gathered: vec![],
+            together: false,
         };
         if !eof {
             l.read_more()?;
@@ -569,10 +576,16 @@ impl<'a> Reader<'a> {
         if self.nodes > MAX_NODES {
             return Err(Error::Large);
         }
+        let mut together = self.together;
         loop {
             match self.next()? {
                 Ev::Open => {
+                    if together && self.plain(&mut n.text)? {
+                        continue;
+                    }
                     let c = self.node()?;
+                    // They go before the others: not after one that could not.
+                    together &= !matches!(&*c.name, "pt" | "table-cell" | "covered-table-cell");
                     // Most have only one, and a vector starts with room for four.
                     if n.children.is_empty() {
                         n.children.reserve_exact(1);
@@ -584,6 +597,93 @@ impl<'a> Reader<'a> {
                 Ev::End => return Err(Error::Corrupt("XML incompleto".into())),
             }
         }
+    }
+}
+
+impl Reader<'_> {
+    /// From here on, the plain points of the charts, and the plain cells of their tables in ODF, go
+    /// together in the text of what has them: a chart has thousands, and each one apart takes
+    /// several nodes. Only for what asks `Node::points` or `Node::cells`.
+    pub fn join_points(&mut self) {
+        self.together = true;
+    }
+    /// After an `Open`, adds the element to `o` and goes past it, if it is a point or a cell with
+    /// just its value: `<c:pt idx="1"><c:v>2</c:v></c:pt>`, or
+    /// `<table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell>`.
+    fn plain(&mut self, o: &mut String) -> Result<bool, Error> {
+        let cell = match self.name() {
+            b"pt" => false,
+            b"table-cell" => true,
+            _ => return Ok(false),
+        };
+        if self.pending_end {
+            return Ok(false);
+        }
+        // More than nearly any of them takes.
+        self.bring(200)?;
+        let was = o.len();
+        let Some(end) = self.joined(cell, o) else {
+            o.truncate(was);
+            return Ok(false);
+        };
+        o.push(POINT);
+        self.nodes += 3;
+        if self.nodes > MAX_NODES {
+            return Err(Error::Large);
+        }
+        self.pos = end;
+        self.depth -= 1;
+        Ok(true)
+    }
+    /// Where the element ends, if it is one of those.
+    fn joined(&self, cell: bool, o: &mut String) -> Option<usize> {
+        let mut said = None;
+        for (k, v) in self.attributes() {
+            match local(k) {
+                b"idx" if !cell && said.is_none() => said = Some(v),
+                b"value" if cell && said.is_none() => said = Some(v),
+                b"value-type" if cell => {}
+                _ => return None,
+            }
+        }
+        let said = said.unwrap_or(b"");
+        // The position of a point is a number, and the value of a cell is looked at later.
+        if !cell && !((1..=9).contains(&said.len()) && said.iter().all(u8::is_ascii_digit)) {
+            return None;
+        }
+        let b = &self.buf[..];
+        // `<x:v>` or `<x:p>`, with whatever its prefix is, and nothing else until its end.
+        let open = b.get(self.pos..)?.strip_prefix(b"<")?;
+        let len = open.iter().take(40).position(|c| KIND[*c as usize] & (SPACE | QUOTE | END) != 0 || *c == b'/')?;
+        let inner = &open[..len];
+        if open[len] != b'>' || local(inner) != if cell { b"p" } else { b"v" } {
+            return None;
+        }
+        let from = self.pos + len + 2;
+        let to = from + soon(b'<', b.get(from..)?)?;
+        let at = self.name.start;
+        let outer = &b[b[..at].iter().rposition(|c| *c == b'<')? + 1..self.name.end];
+        let mut end = to;
+        for name in [inner, outer] {
+            for p in [&b"</"[..], name, b">"] {
+                end = b.get(end..)?.starts_with(p).then_some(end + p.len())?;
+            }
+        }
+        // The spaces of before are not of it.
+        if !o.is_empty() && !o.ends_with(POINT) {
+            o.push(POINT);
+        }
+        for (i, v) in [said, &b[from..to]].into_iter().enumerate() {
+            if i > 0 {
+                o.push(VALUE);
+            }
+            let begin = o.len();
+            unescape_into(o, v);
+            if o.as_bytes()[begin..].iter().any(|c| [VALUE as u8, POINT as u8].contains(c)) {
+                return None;
+            }
+        }
+        Some(end)
     }
 }
 
@@ -654,6 +754,28 @@ impl Node {
                 _ => {}
             }
         }
+    }
+    /// The same for the part of a chart, with its points together.
+    pub fn read_chart(b: &[u8]) -> Result<Node, Error> {
+        let mut l = Reader::of(b)?;
+        l.join_points();
+        loop {
+            match l.next()? {
+                Ev::Open => return l.node(),
+                Ev::End => return Err(Error::Corrupt("XML vacío".into())),
+                _ => {}
+            }
+        }
+    }
+    /// The position and the value of the points that a chart keeps here, however it was read. That
+    /// of those without a value is empty.
+    pub fn points(&self) -> impl Iterator<Item = (usize, &str)> {
+        self.cells().filter_map(|(i, v)| Some((i.parse().ok()?, v))).chain(self.children.iter().filter(|p| p.is("pt")).filter_map(|p| Some((p.num("idx")?, p.child("v").map_or("", |v| &v.text)))))
+    }
+    /// The value and the text of the cells of a row that go together: they are before those that are
+    /// among its children.
+    pub fn cells(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.text.split_terminator(POINT).filter_map(|p| p.split_once(VALUE))
     }
     pub fn is(&self, n: &str) -> bool {
         &*self.name == n
@@ -747,6 +869,57 @@ mod tests {
         assert_eq!((&*n.name, n.rel("id"), n.attr("id")), ("x", Some("k"), Some("3")));
         assert_eq!(n.child("b").unwrap().attr("v"), Some("1 > 0"));
         assert_eq!(n.text, "a&ñ<z>");
+    }
+    /// Together or apart, the points of a chart say the same, and the rest is the same tree.
+    #[test]
+    fn points_go_together() {
+        fn tree(n: &Node) -> String {
+            let inner: String = n.children.iter().filter(|c| !c.is("pt")).map(tree).collect();
+            format!("{}{:?}[{:?}{inner}]", n.name, n.attributes, n.points().collect::<Vec<_>>())
+        }
+        let many: String = (0..20_000).map(|i| format!("<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", i * 7)).collect();
+        for (points, together, all) in [
+            ("<c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"3\"><c:v>a &amp; b</c:v></c:pt>", true, 2),
+            ("\n <c:pt idx=\"0\"><c:v>1</c:v></c:pt>\n <c:pt idx=\"1\"><c:v></c:v></c:pt>\n", true, 2),
+            (&many, true, 20_000),
+            // Not as plain: they are still there, in their order.
+            ("<c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\" formatCode=\"0\"><c:v>2</c:v></c:pt><c:pt idx=\"1\"><c:v>3</c:v></c:pt>", false, 3),
+            ("<c:pt idx='0'><c:v>1</c:v></c:pt>", true, 1),
+            ("<pt idx='0'><v>1</v></pt>", true, 1),
+            ("<c:pt idx='0'><c:v a='>'>1</c:v></c:pt>", false, 1),
+            ("<c:pt idx='0'><c:v>1</c:v><c:v>2</c:v></c:pt>", false, 1),
+            ("<c:pt idx=\"0\"> <c:v>1</c:v></c:pt>", false, 1),
+            ("<c:pt idx=\"0\"><c:v>1<!-- --></c:v></c:pt>", false, 1),
+            ("<c:pt idx=\"0\"><c:v>&#1;5&#2;</c:v></c:pt>", false, 1),
+            ("<c:pt idx=\"0\"/><c:pt idx=\"1\"></c:pt>", false, 2),
+            ("<c:pt idx=\"99999999999\"><c:v>1</c:v></c:pt>", false, 1),
+            ("<c:pt idx=\"-1\"><c:v>1</c:v></c:pt><c:pt><c:v>1</c:v></c:pt>", false, 0),
+        ] {
+            let x = format!("<c:a xmlns:c=\"c\"><c:numCache><c:ptCount val=\"9\"/>{points}</c:numCache><c:b c=\"1\"/></c:a>");
+            let (a, b) = (Node::read(x.as_bytes()).unwrap(), Node::read_chart(x.as_bytes()).unwrap());
+            assert_eq!(tree(&a), tree(&b));
+            let c = b.child("numCache").unwrap();
+            assert_eq!((c.points().count(), c.child("pt").is_none()), (all, together), "{}", &points[..points.len().min(200)]);
+        }
+        // Cut anywhere, it is as wrong as always.
+        let x = "<c:a><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:a>";
+        assert!((1..x.len()).all(|n| Node::read_chart(&x.as_bytes()[..n]).is_err()));
+    }
+    #[test]
+    fn cells_of_a_chart_go_together() {
+        let float = |v: &str| format!("<t:table-cell o:value-type=\"float\" o:value=\"{v}\"><x:p>{v}</x:p></t:table-cell>");
+        let x = format!("<t:table-row>{}<t:table-cell o:value-type=\"string\"><x:p>a &lt; b</x:p></t:table-cell><t:table-cell><x:p/></t:table-cell>{}</t:table-row>", float("1.5"), float("2"));
+        let n = Node::read_chart(x.as_bytes()).unwrap();
+        assert_eq!(n.cells().collect::<Vec<_>>(), [("1.5", "1.5"), ("", "a < b")]);
+        assert_eq!((n.children.len(), n.children[1].attr("value")), (2, Some("2")));
+        // With anything else they are apart.
+        for odd in [" t:number-columns-repeated=\"2\"", " o:value=\"3\""] {
+            let n = Node::read_chart(x.replacen(" o:value-type", &format!("{odd} o:value-type"), 1).as_bytes()).unwrap();
+            assert_eq!((n.cells().count(), n.children.len()), (0, 4), "{odd}");
+        }
+        let n = Node::read_chart(x.replacen("</x:p>", "<x:s/></x:p>", 1).as_bytes()).unwrap();
+        assert_eq!((n.cells().count(), n.children.len()), (0, 4));
+        assert!((1..x.len()).all(|n| Node::read_chart(&x.as_bytes()[..n]).is_err()));
     }
     #[test]
     fn deep_xml_errors() {
