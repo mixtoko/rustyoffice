@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 #[cfg(feature = "typing")]
 mod day;
 #[cfg(feature = "typing")]
-pub use day::{Plan, Watch};
+pub use day::{Chore, Plan, Watch, CHORES};
 
 const SIZE: (usize, usize) = (760, 480);
 /// Longest script, in steps, and longest text of one.

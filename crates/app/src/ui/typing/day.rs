@@ -5,6 +5,8 @@
 //! The document does not grow beyond a size, so that a step late in the day has the same to do
 //! as one early in it.
 use super::*;
+mod chores;
+pub use chores::{Chore, CHORES};
 
 /// What a day is like.
 pub struct Plan {
