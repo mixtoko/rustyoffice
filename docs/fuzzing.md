@@ -8,7 +8,7 @@ and mutates them with knowledge of the formats.
 ## Running it
 
 ```sh
-cargo run --profile fuzz -p fuzz -j8 -- TARGET --seconds 600 --work DIR
+cargo run --profile fuzz -p fuzz --bin fuzz -j8 -- TARGET --seconds 600 --work DIR
 ```
 
 The `fuzz` profile (root `Cargo.toml`) is release with overflow checks and debug assertions, so
@@ -58,7 +58,7 @@ to eight while it derives keys).
 `typing` and `convert` need the whole app, so they are only there when the fuzzer is built with it:
 
 ```sh
-cargo run --profile fuzz -p fuzz --features typing -j8 -- typing --seconds 600
+cargo run --profile fuzz -p fuzz --features typing --bin fuzz -j8 -- typing --seconds 600
 ```
 
 The inputs of `typing` are text, one step a line, and most are made from scratch instead of by mutation: one
