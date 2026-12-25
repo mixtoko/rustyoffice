@@ -215,26 +215,26 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         _ => None,
     };
     let inside = |a: &Axis, k: Option<f32>| k.filter(|_| a.ticks == Ticks::Next && !a.hidden);
-    let mut title = |d: &mut D, x: &Axis, vertical: bool, end: bool| {
+    let mut title = |d: &mut D, which: Which, x: &Axis, vertical: bool, end: bool| {
         let Some(s) = x.title.as_ref().filter(|_| !x.hidden).map(|s| s.replace('\n', " ")).filter(|s| !s.is_empty()) else { return };
         let ink = d.ink(&x.title_font, &g.font, 1., true);
         let t = ink.t;
         let s = d.crop(&s, &ink, if vertical { a.h } else { a.w });
         let room = t * 1.6;
         if vertical {
-            d.vertical(&s, if end { a.x + a.w - t * 0.2 } else { a.x + t }, a.y + a.h / 2., &ink);
+            d.title_up(which, &s, if end { a.x + a.w - t * 0.2 } else { a.x + t }, a.y + a.h / 2., &ink);
             a.w -= room;
             a.x += if end { 0. } else { room };
         } else {
-            d.text(&s, a.x + a.w / 2., if end { a.y + t } else { a.y + a.h - t * 0.2 }, &ink, 0.5);
+            d.title(which, &s, a.x + a.w / 2., if end { a.y + t } else { a.y + a.h - t * 0.2 }, &ink);
             a.h -= room;
             a.y += if end { room } else { 0. };
         }
     };
-    title(d, &g.x, horizontal, xe);
-    title(d, &g.y, !horizontal, ye);
+    title(d, Which::X, &g.x, horizontal, xe);
+    title(d, Which::Y, &g.y, !horizontal, ye);
     if second {
-        title(d, &g.y2, !horizontal, y2e);
+        title(d, Which::Y2, &g.y2, !horizontal, y2e);
     }
 
     // What the numbers are divided by, in small letters at the end of its axis.

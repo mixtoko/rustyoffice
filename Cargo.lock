@@ -2004,6 +2004,7 @@ dependencies = [
  "ooxml",
  "presentation",
  "render",
+ "search",
  "spreadsheet",
  "testdir",
  "zip",

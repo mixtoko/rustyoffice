@@ -72,6 +72,12 @@ impl App {
         let f = &mut self.fonts;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
             View::Sheet(v) => {
+                // What is over the cells is seen before them.
+                if v.object_at(x, y).is_some() {
+                    let (at, word) = v.wrong_word_at(x, y)?;
+                    v.pick(vec![::spreadsheet::objects_many::Item::Object(at.object)]);
+                    return Some((Place::Shape(at), word, v.spell.code()));
+                }
                 let s = *v.spell.seen.borrow().iter().find(|s| crate::inside(s.bbox, x, y))?;
                 let h = v.sheet()?;
                 let w = v.workbook.raw(&h, h.cell(s.row, s.col)?).get(s.a as usize..s.b as usize)?.to_string();

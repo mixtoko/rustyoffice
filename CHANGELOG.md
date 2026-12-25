@@ -5,6 +5,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
+  from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
+  curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
+- **RustyCalc: links in the text of a shape** (Ctrl+Alt+K, or the right button): to a web page, a mail or a cell, followed with Ctrl+click and kept when they
+  are copied, pasted from another program and saved in both formats. The link that a whole shape, picture or group has in an XLSX is followed in the same way.
+- RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
+- RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
+- **The title of a chart and those of its axes are written where they are**, in the four programs, with a double click on them. Elsewhere in the chart it opens its
+  dialog, as before. A cell note that is always in view is written inside it too, and in a sheet from right to left it is by its cell. What is being written is undone by
+  steps, and goes in the recovery copy.
 - **On a system in a language that the interface does not have (Swedish, Danish, Czech, Greek, Russian, Turkish…)**, RustyCalc follows the numbers, dates and
   currency of the country with the names in English, instead of those of the United States. It can be chosen in Preferences as English (Europe).
 - RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,
@@ -92,6 +102,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
+  to the nearest side, and LibreOffice finds it where it was too.
+- RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
+- Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
   follow the country where the file is opened, in both programs, as they do in Excel files.
 - Reviewing the spelling without a dictionary of the language said that there was nothing left to review: it now says that it is missing and leads to where it is

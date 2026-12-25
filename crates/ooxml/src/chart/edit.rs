@@ -364,6 +364,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
         };
         // The series go after what introduces them.
         let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType" | "wireframe"))).map_or(0, |i| i + 1);
+        let code = olds.iter().filter(|o| o.0.secondary == q.secondary).find_map(|o| Some(cache(&sers[o.1.origin?])?.child("formatCode")?.text()));
         for s in &q.series {
             let from = s.origin.and_then(|k| olds.iter().find(|o| o.1.origin == Some(k)).map(|o| (k, o)));
             let x = match from {
@@ -383,7 +384,12 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
                     if s.color.is_none() && !q.kind.is_round() {
                         s.color = Some(new.palette(count));
                     }
-                    m.make(&w::series(&s, count, q))
+                    let mut x = m.make(&w::series(&s, count, q));
+                    // Its numbers are written as those of the others, that the axis follows.
+                    if let Some(code) = &code {
+                        m.put(&mut x, if q.kind.is_xy() { "yVal" } else { "val" }, Some(&w::values(&s, q.kind, Some(code))), SERIES);
+                    }
+                    x
                 }
             };
             e.children.insert(at, Child::E(x));
@@ -785,6 +791,12 @@ fn looks(e: Option<&Elem>) -> String {
     o
 }
 
+/// What is kept of the numbers of a series.
+fn cache(e: &Elem) -> Option<&Elem> {
+    let r = e.child("val").or_else(|| e.child("yVal"))?.elems().next()?;
+    r.child("numCache").or_else(|| r.is("numLit").then_some(r))
+}
+
 fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new): (&Group, &Series), theme: &Theme) {
     let (ka, kb) = (oq.kind, q.kind);
     let solid = (oq.solid.is_some(), q.solid.is_some());
@@ -848,7 +860,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     if (&old.name, &old.refs[0]) != (&new.name, &new.refs[0]) {
         m.put(e, "tx", w::name_of(new).as_deref(), SERIES);
     }
-    let format = e.child("val").or_else(|| e.child("yVal")).and_then(|v| v.elems().next()).and_then(|r| r.child("numCache").or_else(|| r.is("numLit").then_some(r))).and_then(|c| c.child("formatCode")).map(Elem::text);
+    let format = cache(e).and_then(|c| c.child("formatCode")).map(Elem::text);
     let tags = if kb.is_xy() { ("xVal", "yVal") } else { ("cat", "val") };
     if (&old.categories, &old.levels, &old.xs, &old.refs[1], &old.dates) != (&new.categories, &new.levels, &new.xs, &new.refs[1], &new.dates) || e.child(tags.0).is_none() {
         m.put(e, tags.0, w::across(new, kb).as_deref(), SERIES);

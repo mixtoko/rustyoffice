@@ -484,8 +484,17 @@ impl Editor {
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
+            s.drawn += 1;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            let done = edit(&mut s.package, &d, |a| Ok(f(a, n, h))).map_err(err)?;
+            let done = edit(&mut s.package, &d, |a| {
+                let lines = crate::joints::joints(a, h);
+                let r = f(a, n, h);
+                if r.is_some() {
+                    lines.follow(a, h);
+                }
+                Ok(r)
+            })
+            .map_err(err)?;
             done.ok_or_else(|| "este objeto no se puede cambiar".to_string())
         })
     }

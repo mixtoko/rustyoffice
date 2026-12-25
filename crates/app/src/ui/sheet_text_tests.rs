@@ -306,7 +306,7 @@ fn it_is_not_lost() {
     types(&mut b, "b");
     assert!(b.app.unsaved());
     // The copy that is made meanwhile has it, and the workbook does not yet.
-    let copy = b.app.tabs[0].later(later::For::Copy).unwrap()().unwrap().0;
+    let copy = b.app.tabs[0].later(None).unwrap()().unwrap().0;
     let x = String::from_utf8(ooxml::Package::from_bytes(copy).unwrap().part("xl/drawings/drawing1.xml").unwrap()).unwrap();
     assert!(x.contains(">ab<"), "{x}");
     assert!(writes(&b) && text(&mut b, 0) == "a");

@@ -33,7 +33,9 @@ pub(super) fn put(b: Vec<u8>, text: &str) -> Vec<u8> {
     }
     let b = Arc::new(b);
     let made = ooxml::Package::from_shared(b.clone()).ok().and_then(|mut q| {
-        q.set(PART, text.as_bytes().to_vec());
+        // There may be some already.
+        let had = if q.exists(PART) { q.part(PART).ok().and_then(|b| String::from_utf8(b).ok()) } else { None };
+        q.set(PART, join(had, text).into_bytes());
         q.write().ok()
     });
     made.unwrap_or_else(|| Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
