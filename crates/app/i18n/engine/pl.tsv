@@ -575,7 +575,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	W
 Son demasiadas de una vez	Za dużo naraz
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Arkusz jest chroniony: w usuwanym obszarze są zablokowane komórki
 No cabe en la hoja	Nie mieści się w arkuszu
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Najpierw usuń filtr: przy filtrowanych kolumnach nie można wstawiać ani usuwać kolumn wewnątrz filtra
 El nombre de la hoja debe tener entre 1 y 31 caracteres	Nazwa arkusza musi mieć od 1 do 31 znaków
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	Nazwa arkusza nie może zawierać [ ] : * ? / \\ ani zaczynać się lub kończyć apostrofem
 Ya hay una hoja con ese nombre	Istnieje już arkusz o tej nazwie

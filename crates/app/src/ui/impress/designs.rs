@@ -158,7 +158,7 @@ impl Content for Designs {
         Some("Aplicar")
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let options = DESIGNS.iter().map(|d| crate::lang::tr(d.name).to_string()).chain(self.own.iter().map(|t| t.name.clone())).collect();
+        let options = DESIGNS.iter().map(|d| crate::lang::tr(d.name).to_string()).chain(self.own.iter().map(|t| crate::lang::own(&t.name))).collect();
         let mut v = vec![vec![Control::List { id: LIST, width: 210., rows: 12, options, selected: self.chosen }, Control::Design(self.chosen.min(DESIGNS.len()) as u8)]];
         if !self.picked.is_empty() {
             v.push(vec![Control::Checkbox { id: PICKED, text: trf!("Solo en las {} diapositivas elegidas", self.picked.len()), on: self.only }]);

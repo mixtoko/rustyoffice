@@ -343,9 +343,12 @@ fn layers_are_renamed_removed_and_drawn_on() {
     let mut b = drawing();
     let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::LayersDialog))));
     open(&mut b);
+    b.paint();
     for n in ["Uno", "Dos"] {
+        // One after another, without the mouse.
         b.app.dialog.as_mut().unwrap().set(10, n);
-        b.app.dialog_action(Act::Button(11));
+        b.app.key(crate::ui::Key::Enter, crate::ui::Mods::default(), None);
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(10), "");
     }
     b.app.dialog_action(Act::Choose(13, 2));
     b.paint();

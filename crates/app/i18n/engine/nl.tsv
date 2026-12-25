@@ -575,7 +575,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	I
 Son demasiadas de una vez	Te veel tegelijk
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Het werkblad is beveiligd: er zijn beveiligde cellen in wat zou worden verwijderd
 No cabe en la hoja	Het past niet op het werkblad
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Verwijder eerst het filter: bij gefilterde kolommen kunnen daarbinnen geen kolommen worden ingevoegd of verwijderd
 El nombre de la hoja debe tener entre 1 y 31 caracteres	De naam van het werkblad moet 1 tot 31 tekens lang zijn
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	De naam van het werkblad mag geen [ ] : * ? / \\ bevatten en niet met een apostrof beginnen of eindigen
 Ya hay una hoja con ese nombre	Er is al een werkblad met die naam

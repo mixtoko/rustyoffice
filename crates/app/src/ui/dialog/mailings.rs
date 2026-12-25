@@ -372,7 +372,7 @@ impl Content for LabelsDialog {
             }
             2 => {
                 let mut names = vec![tr("Insertar un campo…")];
-                names.extend(self.names.iter().cloned());
+                names.extend(self.names.iter().map(|n| crate::lang::own(n)));
                 l.push(label("Campos"));
                 f.push(vec![Control::Dropdown { id: FIELD, width: FIELD_COLUMN - 16., options: names, selected: 0 }]);
                 if self.can_ask {

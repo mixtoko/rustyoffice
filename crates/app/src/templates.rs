@@ -533,8 +533,9 @@ impl Sheet {
             }
             None => String::new(),
         };
-        let page = format!("<pageSetup paperSize=\"{}\" {}/>", if ooxml::paper::is_letter() { 1 } else { 9 }, if self.horizontal { "orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"" } else { "orientation=\"portrait\"" });
-        let fitting = if self.horizontal { "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>" } else { "" };
+        // As wide as the paper, whatever fonts there are: the column of the amounts went to a page of its own.
+        let page = format!("<pageSetup paperSize=\"{}\" orientation=\"{}\" fitToWidth=\"1\" fitToHeight=\"0\"/>", if ooxml::paper::is_letter() { 1 } else { 9 }, if self.horizontal { "landscape" } else { "portrait" });
+        let fitting = "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>";
         format!("{X}<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\">{fitting}<sheetViews><sheetView{grid_attr} workbookViewId=\"0\">{panel}</sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>{cols}{s}{comb}<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>{page}</worksheet>")
     }
 }
@@ -827,6 +828,8 @@ mod tests {
             let l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap_or_else(|e| panic!("{b:?}: {e}"));
             let h = &l.sheets[0];
             assert!(h.warnings.is_empty(), "{b:?}: {:?}", h.warnings);
+            // The total is printed beside what it adds up.
+            assert_eq!(h.print.fit, Some((1, 0)), "{b:?}");
             assert!(l.warnings.is_empty(), "{b:?}: {:?}", l.warnings);
         }
         // Invoice: two lines and the total with VAT.

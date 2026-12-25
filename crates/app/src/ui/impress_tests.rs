@@ -174,6 +174,12 @@ fn notes_are_typed_below() {
     assert_eq!(b.vl().notes_of(0), "Recordar\nla cifra");
     let mut e = b.reread();
     assert_eq!(e.notes(0), "Recordar\nla cifra");
+    // A new slide while they are written, which keeps them.
+    let slides = b.vl().num();
+    b.click(n[0] + 40., n[1] + 20.);
+    b.press_key(Key::Char('m'), true, false);
+    assert_eq!((b.vl().num(), b.vl().current, b.vl().notes_of(0)), (slides + 1, 1, "Recordar\nla cifra".into()));
+    b.action(Action::Undo);
     // They can be hidden to gain space.
     b.action(Action::Notes);
     assert!(b.vl().position.notes[3] < 1.);

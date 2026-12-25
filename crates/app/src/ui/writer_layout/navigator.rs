@@ -143,7 +143,7 @@ impl App {
                         _ => 8.,
                     };
                     let buttons = if es { 102. } else { 0. };
-                    self.clipped(o, &e.text, c[0] + 12. + indent, y + ROW_H / 2., c[2] - 20. - indent - buttons, if matches!(e.kind, EntryKind::Title(0)) { SIZE } else { 13. }, t.text);
+                    self.raw_clipped(o, &e.text, c[0] + 12. + indent, y + ROW_H / 2., c[2] - 20. - indent - buttons, if matches!(e.kind, EntryKind::Title(0)) { SIZE } else { 13. }, t.text);
                     self.areas.push((r, Action::WriterLayout(Am::GoTo(*i as u32))));
                     if es {
                         // Move the whole chapter, or change its level.

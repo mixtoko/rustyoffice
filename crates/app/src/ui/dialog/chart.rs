@@ -376,7 +376,7 @@ fn field_number(s: &str) -> Result<Option<f64>, String> {
     if s.trim().is_empty() {
         return Ok(None);
     }
-    number(s).map(Some).ok_or_else(|| trf!("«{}» no es un número", s.trim()))
+    quantity(s, None).map(Some).ok_or_else(|| trf!("«{}» no es un número", s.trim()))
 }
 fn text(s: &str) -> Option<String> {
     Some(s.trim().to_string()).filter(|s| !s.is_empty())
@@ -472,7 +472,7 @@ impl Typed {
             let cell = |(j, s): (usize, &String)| match s.trim() {
                 "" => Value::Blank,
                 t if i == 0 || matches!(self.columns.get(j), Some(Column::Categories | Column::Level(_))) => Value::Text(t.into()),
-                t => number(t).map_or_else(|| Value::Text(t.into()), Value::Number),
+                t => quantity(t, None).map_or_else(|| Value::Text(t.into()), Value::Number),
             };
             r.iter().enumerate().map(cell).collect()
         });
@@ -769,7 +769,7 @@ impl ChartDialog {
         self.g.series().nth(self.series)
     }
     fn series_names(&self) -> Vec<String> {
-        self.g.series().take(ooxml::chart::MAX_SERIES).enumerate().map(|(i, s)| if s.name.trim().is_empty() { trf!("Serie {}", i + 1) } else { s.name.chars().take(60).collect() }).collect()
+        self.g.series().take(ooxml::chart::MAX_SERIES).enumerate().map(|(i, s)| if s.name.trim().is_empty() { trf!("Serie {}", i + 1) } else { crate::lang::own(&s.name.chars().take(60).collect::<String>()) }).collect()
     }
     /// The texts this chart has, with their names.
     fn texts(&self) -> Vec<(&'static str, Text)> {

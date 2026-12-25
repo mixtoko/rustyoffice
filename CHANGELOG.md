@@ -12,6 +12,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: the sheets inserted from another file come with all they have**: pictures, shapes, charts, notes, validations, conditional formats, sparklines, what is
   printed and how, from XLSX, ODS and XLS, and with the colours they had. Only the cells and their formats came. A chart of a sheet that is not brought keeps the
   values it had. Tables and pivot tables come as cells.
+- **RustyCalc: commands over whole columns of a million rows take tenths of a second**: formats, filling, pasting and clearing. Text to columns takes about one, and
+  sorting ten columns a few. They go now over any number of cells, and undoing them is immediate. A million copied formulas are computed at once, in several threads: filling a column with them takes a fifth of what it did.
 - **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
   Table Properties says whether the text goes round it, where it is from the page, the margins or the text, the space on each side and whether it may be over other
   tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
@@ -88,6 +90,25 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   plays the whole of it, as it has nothing for them. They were lost.
 - RustyCalc: duplicating a sheet of a damaged file does not take all the memory. The parts of a drawing that point at each other were copied again and again, and now once
   each, shared as in the original. What does not fit is said, and nothing changes.
+- **RustyCalc: columns can be inserted and deleted inside a list with a filter**, also in a table and with an advanced filter. Each condition follows its column; the one of a
+  deleted column goes with it, and the rows that only it hid are seen again. It asked for the filter to be removed first.
+- **RustyCalc: the average, the count and the sum of the status bar leave out the rows that are not seen**, filtered or hidden. With a filter on they were those of the whole list.
+- RustyCalc: the Standard Filter makes room for the buttons it puts on the titles, as the AutoFilter does. They covered the end of the names.
+- **RustyCalc: the invoice and the quote made from the templates are printed as wide as the paper.** The column of the amounts, with the total, went to a page of its own.
+- **Numbers with the separator of the thousands are understood in the limits of the axes and the data of a chart, in the rules of the conditional formatting and in the step of a series**: 10.000 was
+  taken as 10 where the comma is the decimal one. Percentages are too, and in the rules also dates, which were compared as texts and never matched.
+- **RustyImpress: the text is read on a dark background.** Choosing one for a slide, a layout or the master left the letters black on it; now text and background change places, as in the
+  background styles of PowerPoint, and slides with a background of their own stay as they were.
+- **In other languages than Spanish, the names given by the user are no longer translated in the dialogs.** A column called «Fecha» or «Total», a layer called «Fondo» and any other name that is also a
+  text of the interface was shown in German or in English when sorting, filtering, making subtotals, moving sheets and in the lists of layers, views, names and fields.
+- **Exporting as a picture or as a book with a name without an extension writes that picture or book.** The document was saved with that name instead, and nothing was exported.
+- RustyImpress and RustyDraw: the text cursor and the chosen text are seen over any colour. They were the same blue that shapes are filled with.
+- RustyDraw: Enter after the name of a new layer adds it and stays in the dialog, for the next one or to set it.
+- RustyImpress: Ctrl+M makes a new slide also while the notes are being written.
+- RustyWriter: the tip of a link inside the document says which paragraph it goes to, and not `#_Toc100000003`.
+- RustyWriter: going to the web view while writing a note stays at the note.
+- RustyWriter: the stylistic sets and the other font features show an example of what is written in them.
+- RustyImpress: the background of a slide without one of its own says that the one seen is that of its master, instead of an empty panel.
 - RustyCalc: F4 changes the two ends of a range just pointed at, or all the references chosen in the formula. It changed only the last one: `B2:$C$4`.
 - RustyCalc: in Data Validation, choosing a kind takes the keyboard to what has to be typed for it. The menu no longer has the dialog of the series twice.
 - RustyImpress: a click on the empty place of a picture, a chart, a table or a video asks for it. That of a picture let one write in it, and the others were not seen.
@@ -97,6 +118,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the list of comments offers to write one when there are none.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
+- XLSX: a workbook with a large sheet, saved again after changing which sheet is in front, had two sheets selected or none. Excel takes two as a group, and what is typed
+  in one goes to both.
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
   language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
 - RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.

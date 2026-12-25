@@ -586,7 +586,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	N
 Son demasiadas de una vez	São demasiadas de uma vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A folha está protegida: há células bloqueadas no que seria eliminado
 No cabe en la hoja	Não cabe na folha
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Retire primeiro o filtro: com colunas filtradas não se podem inserir nem eliminar colunas no meio
 El nombre de la hoja debe tener entre 1 y 31 caracteres	O nome da folha deve ter entre 1 e 31 carateres
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	O nome da folha não pode conter [ ] : * ? / \\ nem ter apóstrofos nos extremos
 Ya hay una hoja con ese nombre	Já existe uma folha com esse nome

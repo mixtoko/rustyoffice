@@ -1,0 +1,375 @@
+//! Columns of copied formulas, which are nearly all those of a big sheet, computed a stretch at a time: what
+//! they read is known from the first one and the last one, so none of them has to look for what it needs.
+//! What is not like that is left for `pass`, which goes one by one.
+use super::*;
+
+const MANY: usize = if cfg!(test) { 6 } else { 4_000 };
+const LONG: u32 = if cfg!(test) { 2 } else { 64 };
+/// With more than these there is more to look at among them than inside them.
+const MAX_STRETCHES: usize = 400;
+/// From so many rows on it is done in parts at once. They are always as many: each one counts its work.
+const WIDE: u32 = if cfg!(test) { 8 } else { 8_192 };
+const PARTS: u32 = 4;
+
+/// Formulas that are copies of the same one, in rows that follow each other.
+struct Stretch {
+    h: usize,
+    c: u32,
+    f0: u32,
+    f1: u32,
+    /// The cell where the expression is written.
+    base: (u32, u32),
+    e: Arc<Expr>,
+    refs: Vec<(usize, Corner, Corner)>,
+    state: State,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum State {
+    Waits,
+    Done,
+    Left,
+}
+impl Stretch {
+    /// What the one in row `f` reads with a reference.
+    fn reads(&self, x: &(usize, Corner, Corner), f: u32) -> Range {
+        let (df, dc) = (f as i64 - self.base.0 as i64, self.c as i64 - self.base.1 as i64);
+        bbox(&move_to(&x.1, df, dc), &move_to(&x.2, df, dc))
+    }
+    fn takes(&self, h: usize, g: &Range) -> bool {
+        self.h == h && (g.c0..=g.c1).contains(&self.c) && g.f0 <= self.f1 && self.f0 <= g.f1
+    }
+}
+
+/// The one of a column that may go on in the next row.
+enum Same<'a> {
+    Copy(Box<Original>, &'a str),
+    Shared(u32),
+}
+struct Open<'a> {
+    f0: u32,
+    f1: u32,
+    same: Same<'a>,
+}
+/// The stretch, if it is long and nothing in it needs a closer look.
+fn close(l: &Workbook, h: usize, c: u32, o: Open) -> Option<Stretch> {
+    if o.f1 - o.f0 + 1 < LONG {
+        return None;
+    }
+    let sheet = &l.sheets[h];
+    let (base, t) = match &o.same {
+        Same::Copy(x, t) => (x.at, *t),
+        Same::Shared(k) => sheet.bases.get(k).map(|b| ((b.0, b.1 as u32), &*b.2))?,
+    };
+    if t.len() > MAX_COPIED || t.contains('[') {
+        return None;
+    }
+    let mut d = Deps::default();
+    deps(l, h, base, t, 0, &mut d);
+    if d.row || d.named || d.always || !d.spans.is_empty() {
+        return None;
+    }
+    let e = compile_cell(t)?;
+    Some(Stretch { h, c, f0: o.f0, f1: o.f1, base, e: Arc::new(e), refs: d.ranges, state: State::Waits })
+}
+
+impl Open<'_> {
+    /// Whether the formula `x`, at `p`, is a copy of these.
+    fn has(&self, p: (u32, u32), x: &Formula) -> bool {
+        match (&self.same, x) {
+            (Same::Copy(a, _), Formula::Own(t)) => a.is_copy(p, t),
+            (Same::Shared(a), Formula::Shared(b)) => a == b,
+            _ => false,
+        }
+    }
+    /// The same for those that come just after.
+    fn goes_on(&self, c: u32, o: &Open) -> bool {
+        self.f1 + 1 == o.f0
+            && match (&self.same, &o.same) {
+                (Same::Copy(a, _), Same::Copy(b, t)) => b.at == (o.f0, c) && a.is_copy(b.at, t),
+                (Same::Shared(a), Same::Shared(b)) => a == b,
+                _ => false,
+            }
+    }
+}
+/// The copies that there are in `v`, all of the same sheet, by column.
+fn scan<'a>(l: &'a Workbook, v: &[Pos]) -> Vec<(u32, Open<'a>)> {
+    #[derive(Default)]
+    struct Column<'a> {
+        open: Option<Open<'a>>,
+        /// Those that were short, less those that were not.
+        odd: u32,
+    }
+    let Some(first) = v.first() else { return vec![] };
+    let formulas = &l.sheets[first.0].formulas;
+    let (mut all, mut columns): (Vec<(u32, Open)>, Vec<Column>) = (vec![], vec![]);
+    let mut k = 0;
+    for &(_, f, c) in v {
+        let at = |x: &(u32, u16, Formula)| (x.0, x.1 as u32);
+        if formulas.get(k).is_none_or(|x| at(x) != (f, c)) {
+            k += formulas[k..].partition_point(|x| at(x) < (f, c));
+        }
+        let Some(x) = formulas.get(k).filter(|x| at(x) == (f, c)) else { continue };
+        k += 1;
+        if columns.len() <= c as usize {
+            columns.resize_with(c as usize + 1, Default::default);
+        }
+        let column = &mut columns[c as usize];
+        if column.odd > MAX_ODD {
+            continue;
+        }
+        if let Some(o) = column.open.as_mut().filter(|o| o.f1 + 1 == f && o.has((f, c), &x.2)) {
+            o.f1 = f;
+            continue;
+        }
+        if let Some(o) = column.open.take() {
+            column.odd = if o.f1 - o.f0 < LONG { column.odd + 1 } else { 0 };
+            all.push((c, o));
+        }
+        let same = match &x.2 {
+            Formula::Shared(b) => Some(Same::Shared(*b)),
+            Formula::Own(t) if t.len() <= MAX_COPIED => Original::new((f, c), t).map(|x| Same::Copy(Box::new(x), t)),
+            Formula::Own(_) => None,
+        };
+        match same {
+            Some(same) => column.open = Some(Open { f0: f, f1: f, same }),
+            None => column.odd += 1,
+        }
+    }
+    all.extend(columns.into_iter().enumerate().filter_map(|(c, x)| Some((c as u32, x.open?))));
+    all
+}
+fn stretches(l: &Workbook, order: &[Pos]) -> Option<Vec<Stretch>> {
+    let mut all = vec![];
+    for v in order.chunk_by(|a, b| a.0 == b.0) {
+        let mut open: Vec<(u32, Open)> = if v.len() < WIDE as usize {
+            scan(l, v)
+        } else {
+            std::thread::scope(|t| {
+                let v: Vec<_> = v.chunks(v.len().div_ceil(PARTS as usize)).map(|v| t.spawn(move || scan(l, v))).collect();
+                v.into_iter().flat_map(|x| x.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+            })
+        };
+        open.sort_by_key(|x| (x.0, x.1.f0));
+        let mut last: Option<(u32, Open)> = None;
+        for (c, o) in open {
+            match &mut last {
+                Some((b, x)) if *b == c && x.goes_on(c, &o) => x.f1 = o.f1,
+                x => all.extend(x.replace((c, o)).and_then(|(c, o)| close(l, v[0].0, c, o))),
+            }
+            if all.len() > MAX_STRETCHES {
+                return None;
+            }
+        }
+        all.extend(last.and_then(|(c, o)| close(l, v[0].0, c, o)));
+    }
+    (all.len() <= MAX_STRETCHES).then_some(all)
+}
+
+/// What may still be spent: cells read and bytes of new text.
+#[derive(Clone, Copy)]
+struct Left {
+    work: u64,
+    text: usize,
+}
+impl Run {
+    /// What fails is computed again by `pass`: all that is lost that way counts too, apart.
+    fn left(&self) -> Left {
+        Left { work: MAX_WORK.saturating_sub(self.work.max(self.lost)), text: MAX_NEW.saturating_sub(self.new) }
+    }
+}
+/// The values of some of its rows, and what they cost. `None`: they have to be looked at one by one.
+fn values(l: &Workbook, s: &Stretch, bad: &Maps, rows: std::ops::RangeInclusive<u32>, left: Left) -> (Option<Vec<Value>>, u64) {
+    let (cache, none) = (crate::eval::Cache::default(), Maps::default());
+    let (mut work, mut text) = (0, 0);
+    let mut one = |f: u32| {
+        let v = value(l, s, f, bad, &none, &cache, &mut work)?;
+        text += if let Value::Txt(t) = &v { t.len() } else { 0 };
+        (work <= left.work && text <= left.text).then_some(v)
+    };
+    let v = rows.map(&mut one).collect::<Option<Vec<_>>>();
+    (v, work)
+}
+fn value(l: &Workbook, s: &Stretch, f: u32, bad: &Maps, none: &Maps, cache: &crate::eval::Cache, work: &mut u64) -> Option<Value> {
+    let mut x = Ctx::new(l, &l.sheets[s.h], (f, s.c), s.base);
+    (x.pending_items, x.without_result) = (Some(none), Some(bad));
+    x.cache = Some(cache);
+    let v = x.compute(&s.e);
+    *work += x.count.cells.get() + s.refs.len() as u64;
+    v.filter(|_| x.count.is_missing.get().is_none())
+}
+
+/// Leaves the values in the cells, from row `f` down.
+fn write(l: &mut Workbook, s: &Stretch, f: u32, v: impl IntoIterator<Item = Value>, run: &mut Run) {
+    let h = Arc::make_mut(&mut l.sheets[s.h]);
+    let waited = !h.no_value.is_empty();
+    let mut k = h.row_index(f).unwrap_or(0);
+    let mut at = 0;
+    for (f, v) in (f..).zip(v) {
+        // The rows with these formulas follow each other.
+        while h.rows.get(k).is_some_and(|r| r.num < f) {
+            k += 1;
+        }
+        let Some(r) = h.rows.get(k).filter(|r| r.num == f).copied() else { continue };
+        let cells = &h.cells[r.range()];
+        if cells.get(at).is_none_or(|x| x.col as u32 != s.c) {
+            let Ok(n) = cells.binary_search_by_key(&s.c, |x| x.col as u32) else { continue };
+            at = n;
+        }
+        let x = cells[at];
+        let same = match (&v, x.kind) {
+            (Value::Num(n), Kind::Num) => f64::from_bits(x.datum) == *n,
+            (Value::Empty, Kind::Num) => f64::from_bits(x.datum) == 0.,
+            (Value::Txt(t), Kind::Inline) => h.texts.get((x.datum >> 24) as usize..(x.datum >> 24) as usize + (x.datum & 0xFF_FFFF) as usize) == Some(&**t),
+            (Value::Log(b), Kind::Bool) => x.datum == *b as u64,
+            (Value::Error(e), Kind::Error) => x.datum == *e as u64,
+            _ => false,
+        };
+        let p = (s.h, f, s.c);
+        if same && !(waited && h.no_value.contains(&(f, s.c))) {
+            continue;
+        }
+        if run.quiet {
+            match run.changed.last_mut() {
+                Some((h, r)) if (*h, r.c0, r.c1, r.f1 + 1) == (s.h, s.c, s.c, f) => r.f1 = f,
+                _ => run.changed.push((s.h, Range::single(f, s.c))),
+            }
+        } else {
+            run.photos.push(h.snapshot(p));
+        }
+        if let Value::Txt(t) = &v {
+            run.new += t.len();
+        }
+        let (kind, datum) = h.stored(v);
+        h.own_row(k);
+        let begin = h.rows[k].begin as usize;
+        let x = &mut h.cells[begin + at];
+        (x.kind, x.datum) = (kind, datum);
+    }
+}
+
+#[cfg(test)]
+thread_local!(pub(crate) static DONE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
+#[cfg(test)]
+thread_local!(pub(crate) static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+/// Computes the stretches of `order`, which is sorted, and returns the formulas that are left.
+pub(super) fn stretch(l: &mut Workbook, order: Vec<Pos>, run: &mut Run) -> Vec<Pos> {
+    #[cfg(test)]
+    if OFF.get() {
+        return order;
+    }
+    if order.len() < MANY || l.calculation.iterate || !run.circular.is_empty() || l.sheets.iter().any(|h| !h.arrays.is_empty() || !h.loaded) {
+        return order;
+    }
+    let Some(mut all) = stretches(l, &order).filter(|v| !v.is_empty()) else { return order };
+    // Those that are not in any of them, and the ones without a result that nobody is going to compute.
+    let mut apart = Maps::default();
+    let mut bad = Maps::default();
+    let inside = left(&order, &all, |_| true);
+    inside.iter().for_each(|p| apart.put(*p));
+    for (i, h) in l.sheets.iter().enumerate() {
+        for (f, c) in &h.no_value {
+            if order.binary_search(&(i, *f, *c)).is_err() {
+                bad.put((i, *f, *c));
+            }
+        }
+    }
+    loop {
+        let mut moved = false;
+        for k in 0..all.len() {
+            let s = &all[k];
+            if s.state != State::Waits {
+                continue;
+            }
+            let (mut leave, mut wait, mut own) = (false, false, false);
+            for x in &s.refs {
+                let (a, b) = (s.reads(x, s.f0), s.reads(x, s.f1));
+                let g = Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) };
+                leave |= apart.any_found(x.0, &g).is_some() || bad.any_found(x.0, &g).is_some();
+                wait |= all.iter().enumerate().any(|(j, o)| j != k && o.state == State::Waits && o.takes(x.0, &g));
+                if s.takes(x.0, &g) {
+                    // Reading only the rows above, they go from the first one down.
+                    own = true;
+                    leave |= a.f1 >= s.f0 || b.f1 >= s.f1;
+                }
+            }
+            if wait && !leave {
+                continue;
+            }
+            moved = true;
+            let done = !leave && if own { downwards(l, s, &bad, run) } else { at_once(l, s, &bad, run) };
+            if !done {
+                (s.f0..=s.f1).for_each(|f| apart.put((s.h, f, s.c)));
+            }
+            #[cfg(test)]
+            DONE.set(DONE.get() + done as u32);
+            all[k].state = if done { State::Done } else { State::Left };
+        }
+        if !moved {
+            break;
+        }
+    }
+    let rest = left(&order, &all, |s| s.state == State::Done);
+    for i in 0..l.sheets.len() {
+        if !l.sheets[i].no_value.is_empty() && all.iter().any(|s| s.h == i && s.state == State::Done) {
+            let done = |f: u32, c: u32| all.iter().any(|s| s.state == State::Done && s.h == i && s.c == c && s.f0 <= f && f <= s.f1);
+            Arc::make_mut(&mut l.sheets[i]).no_value.retain(|p| !done(p.0, p.1));
+        }
+    }
+    rest
+}
+/// Those of `order` out of the stretches that count.
+fn left(order: &[Pos], all: &[Stretch], counts: impl Fn(&Stretch) -> bool) -> Vec<Pos> {
+    let mut by: HashMap<(usize, u32), Vec<(u32, u32)>> = HashMap::new();
+    let mut n = 0;
+    for s in all.iter().filter(|s| counts(s)) {
+        by.entry((s.h, s.c)).or_default().push((s.f0, s.f1));
+        n += (s.f1 - s.f0 + 1) as usize;
+    }
+    if n == order.len() {
+        return vec![];
+    }
+    let within = |p: &Pos| by.get(&(p.0, p.2)).is_some_and(|v| v.iter().any(|x| x.0 <= p.1 && p.1 <= x.1));
+    order.iter().filter(|p| !within(p)).copied().collect()
+}
+/// None of them reads another one.
+fn at_once(l: &mut Workbook, s: &Stretch, bad: &Maps, run: &mut Run) -> bool {
+    let (n, left) = (s.f1 - s.f0 + 1, run.left());
+    let parts: Vec<(Option<Vec<Value>>, u64)> = if n < WIDE {
+        vec![values(l, s, bad, s.f0..=s.f1, left)]
+    } else {
+        let l = &*l;
+        let part = |k: u32| s.f0 + (n as u64 * k as u64 / PARTS as u64) as u32;
+        // Each one its share: how much is computed does not depend on which goes first.
+        let left = Left { work: left.work / PARTS as u64, text: left.text / PARTS as usize };
+        std::thread::scope(|t| {
+            let v: Vec<_> = (0..PARTS).map(|k| t.spawn(move || values(l, s, bad, part(k)..=part(k + 1) - 1, left))).collect();
+            v.into_iter().map(|x| x.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        })
+    };
+    let work = parts.iter().map(|x| x.1).sum::<u64>();
+    let Some(v) = parts.into_iter().map(|x| x.0).collect::<Option<Vec<_>>>() else {
+        run.lost = run.lost.saturating_add(work);
+        return false;
+    };
+    run.work += work;
+    write(l, s, s.f0, v.into_iter().flatten(), run);
+    true
+}
+/// Each one may read those above.
+fn downwards(l: &mut Workbook, s: &Stretch, bad: &Maps, run: &mut Run) -> bool {
+    let (cache, none) = (crate::eval::Cache::default(), Maps::default());
+    let (mut work, left) = (0, run.left());
+    for f in s.f0..=s.f1 {
+        let v = value(l, s, f, bad, &none, &cache, &mut work).filter(|_| work <= left.work && run.new <= MAX_NEW);
+        // What has been written is right: it is computed again with the rest.
+        let Some(v) = v else {
+            run.laid = true;
+            run.lost = run.lost.saturating_add(work);
+            return false;
+        };
+        write(l, s, f, [v], run);
+        cache.invalidate((s.h, f, s.c));
+    }
+    run.work += work;
+    true
+}

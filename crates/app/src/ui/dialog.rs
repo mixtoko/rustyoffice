@@ -310,6 +310,10 @@ pub(super) trait Content {
     fn mark(&self, _id: u8) -> Option<Act> {
         None
     }
+    /// What can be typed in the field `id`, shown in grey while it is empty.
+    fn example(&self, _id: u8) -> Option<String> {
+        None
+    }
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
@@ -635,6 +639,17 @@ fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t: &Theme) {
 /// Number typed in a field, with a comma or a dot.
 pub(super) fn number(s: &str) -> Option<f64> {
     s.trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite())
+}
+/// An amount typed in a field, as in a cell: with the separators of the thousands of the locale, a
+/// percentage or a currency. Dates, only where they are asked for with the calendar of the workbook.
+pub(super) fn quantity(s: &str, dates: Option<bool>) -> Option<f64> {
+    use ::spreadsheet::input::Class;
+    let day = dates.map_or(0., ::spreadsheet::eval::today);
+    let read = ::spreadsheet::input::number(s, day, dates == Some(true));
+    let date = matches!(read, Some((_, Class::Date | Class::Hour(_))));
+    let read = read.map(|x| x.0).filter(|x| x.is_finite());
+    // «1.5» may be a day where the comma is the decimal one: here it is a number.
+    if date { number(s).or(read.filter(|_| dates.is_some())) } else { read.or_else(|| number(s)) }
 }
 
 impl App {
@@ -1607,6 +1622,9 @@ impl App {
                 o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                 let field = d.fields.get(&id).cloned().unwrap_or_default();
                 let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
+                if let Some(s) = d.what.example(id).filter(|_| field.text.is_empty()) {
+                    self.raw_clipped(o, &s, bbox[0], c[1] + ch / 2., bbox[2], SIZE, t.muted);
+                }
                 if focus {
                     let face = self.fonts.find("Carlito", false, false);
                     let e = self.paint_field(o, &field, bbox, &face, SIZE, t.text, t);

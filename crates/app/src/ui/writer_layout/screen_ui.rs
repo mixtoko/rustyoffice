@@ -18,9 +18,14 @@ impl App {
         self.writer_layout.deselect();
         let width = self.content[2];
         let Some(v) = self.vw_layout() else { return };
+        // A note goes from the foot of its page to the end of the text.
+        let seen = v.cursor_in_sight();
         if web { v.set_web(!v.is_web()) } else { v.toggle_codes() }
         if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             v.as_on_screen(&mut self.fonts, width);
+            if seen {
+                v.show_cursor();
+            }
         }
     }
 }

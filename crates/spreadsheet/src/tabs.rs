@@ -93,12 +93,12 @@ impl Editor {
         edit(&mut self.package, &p, |a| Ok(f(a))).map_err(err)
     }
     /// The file opens on the sheet that was in front when it was saved, as in other programs. With
-    /// `mend`, the sheets are looked at although it is the same one.
-    pub(crate) fn open_on(&mut self, active: usize, mend: bool) -> R<()> {
+    /// `mend`, the sheets are looked at although it is the same one. Whether they have been.
+    pub(crate) fn open_on(&mut self, active: usize, mend: bool) -> R<bool> {
         let part = self.workbook_part.clone();
         let old = self.package.xml(&part).map_err(err)?.path(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
         if old == active && !mend || active >= self.parts.len() {
-            return Ok(());
+            return Ok(false);
         }
         self.workbook_xml(|a| {
             // A damaged one may have the list without any.
@@ -133,7 +133,7 @@ impl Editor {
             }
             self.package.set(p, b);
         }
-        Ok(())
+        Ok(true)
     }
     /// The sheet positions stored by the workbook, with a different order.
     fn permute(&mut self, fresh: &dyn Fn(usize) -> usize) -> R<()> {

@@ -586,7 +586,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	E
 Son demasiadas de una vez	Són massa d'una vegada
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	El full està protegit: hi ha cel·les bloquejades en el que s'eliminaria
 No cabe en la hoja	No hi cap al full
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Lleveu primer el filtre: amb columnes filtrades no es poden inserir ni eliminar columnes dins
 El nombre de la hoja debe tener entre 1 y 31 caracteres	El nom del full ha de tenir entre 1 i 31 caràcters
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	El nom del full no pot portar [ ] : * ? / \\ ni apòstrofs als extrems
 Ya hay una hoja con ese nombre	Ja hi ha un full amb aquest nom

@@ -5293,6 +5293,9 @@ Diseño de página	Pagina-indeling
 Está aquí	Staat hier
 {} por {}	{} per {}
 {} por {} y {}	{} per {} en {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	De achtergrond van het model is te zien, als die er is. Kies een vulling in de lijst voor een eigen achtergrond.
+Ej.: {}	Bijv. {}
+Ir a «{}»	Ga naar ‘{}’
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: terug naar de normale weergave
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: ze komen terug in de normale weergave
 Diapositivas traídas de {}: {}	Dia's overgenomen uit {}: {}

@@ -200,9 +200,16 @@ impl Editor {
             };
         }
     }
-    /// Background of a slide, layout or master.
+    /// Background of a slide, layout or master. The text without a colour of its own is still read on it.
     pub fn set_background(&mut self, i: usize, f: Background) -> R<()> {
         self.ensure_masters();
+        self.group(|e| {
+            let before = e.colors_behind(i);
+            e.put_background(i, f)?;
+            e.keep_legible(i, &before)
+        })
+    }
+    fn put_background(&mut self, i: usize, f: Background) -> R<()> {
         if i >= MASTER && self.state.infos.get(i - MASTER).is_none_or(|x| x.class == Class::Theme) {
             return Err("esto no tiene fondo".into());
         }
@@ -268,7 +275,9 @@ impl Editor {
         self.group(|e| {
             for m in masters {
                 if m != from {
+                    let before = e.colors_behind(m);
                     e.copy_background(from, m)?;
+                    e.keep_legible(m, &before)?;
                 }
             }
             for k in covering {

@@ -1044,7 +1044,7 @@ impl Editor {
             if bare > h.no_value.len() {
                 any = true;
                 for (f, c, _) in &h.formulas {
-                    *self.k[i].cells.entry((*f, *c as u32)).or_default() |= crate::dump::VALUE;
+                    self.k[i].cells.add((*f, *c as u32), crate::dump::VALUE);
                 }
             }
         }
@@ -1504,8 +1504,11 @@ impl Editor {
         if h.arrays.wide().any(|a| !a.is_dynamic() && short(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
-        if !rows && h.filter.as_ref().is_some_and(|g| g.active() && short(&g.range)) {
-            return Err("Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro".into());
+        let gone = |c: u32| !rows && n < 0 && (en..end).contains(&c);
+        // What the filter of the sheet asks of a column goes with it, and the rows that only it hid are seen.
+        let freed = h.filter.as_ref().filter(|g| (g.range.c0..=g.range.c1).any(|c| gone(c) && g.uses(c)));
+        if freed.is_some_and(|g| g.criteria.iter().any(|(c, k)| !gone(*c) && *k == crate::filter::Criterion::Other)) {
+            return Err(crate::filter::SPECIAL.into());
         }
         for t in h.tables.iter().filter(|_| rows && n < 0) {
             let r = &t.range;
@@ -1552,6 +1555,14 @@ impl Editor {
                 .collect();
             s.recompute(l, &what, &mut vec![]);
             s.show_new_titles(l, i, &h, &op);
+            if freed.is_some() {
+                s.show_freed(l, i);
+            }
+            // A list without columns does not hide anything.
+            for r in h.filter.iter().filter(|g| g.active()).map(|g| g.range).chain(h.advanced).filter(|r| gone(r.c0) && gone(r.c1)) {
+                s.k[i].filter = true;
+                s.shown_or_hidden(l, i, (r.f0 + 1, r.f1.min(h.used.0)), &|_| true);
+            }
             if rows && n > 0 {
                 s.see_inserted(l, i, en, k);
             }
@@ -1561,6 +1572,15 @@ impl Editor {
             }
             Ok(())
         })
+    }
+    /// The rows that the filter of the sheet hid and that what is left of it lets through.
+    fn show_freed(&mut self, l: &mut Workbook, i: usize) {
+        let Some(g) = l.sheets[i].filter.clone() else { return };
+        // Without anything else to ask, the part no longer says that there are filtered rows.
+        self.k[i].filter |= !g.active();
+        let (a, b, show) = l.shown_rows(i, Some(&g), g.range);
+        let seen: Vec<bool> = (a..=b).map(|f| l.sheets[i].height.size(f) != 0.).collect();
+        self.shown_or_hidden(l, i, (a, b), &|f| show[(f - a) as usize] || seen[(f - a) as usize]);
     }
     /// The first row that is left of a filtered list takes the place of the titles that `op` deleted
     /// from `before`. It has the buttons, and nobody would show it again if it stayed hidden.
@@ -1802,6 +1822,8 @@ impl Editor {
             }
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
+            // The workbook says now another one, that does not know it.
+            s.unselected = true;
             s.drop_caches(l, &caches)?;
             s.reread(l)?;
             // And those of its tables on other sheets.
