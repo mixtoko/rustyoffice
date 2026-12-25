@@ -106,8 +106,8 @@ struct Printed {
 }
 #[derive(Debug)]
 pub(super) struct Pages {
-    pub(super) rows: Strips,
-    pub(super) cols: Strips,
+    pub(super) rows: Arc<Strips>,
+    pub(super) cols: Arc<Strips>,
     printed: Vec<Printed>,
     total: usize,
     scale: f32,
@@ -208,16 +208,26 @@ impl SheetView {
             let end = |now: u32, before: u32, end: u32| if now > before { now - 1 } else { end };
             p.content.filter(|_| same).map(|r| Range { f1: end(h.used.0, used.0, r.f1), c1: end(h.used.1, used.1, r.c1), ..r })
         });
-        let there = self.page_layout(&on_paper, grown, wider, f);
-        let content = there.as_ref().and_then(|l| l.areas.first()).map(|a| a.0).filter(|_| key.areas.is_empty());
-        let (scale, there) = there.map_or((if h.print.fit.is_some() { 1. } else { h.print.scale }, vec![]), |l| (l.scale, l.areas));
+        // If only what is in the cells has changed, the cuts are where they were.
+        let cut = self.overlay.pages.as_ref().filter(|p| {
+            known && p.wider == wider && key.areas.is_empty() && key.print.fit.is_none()
+                && p.key == Key { used: p.key.used, objects: p.key.objects, ..key.clone() }
+        }).map(|p| (p.rows.clone(), p.cols.clone()));
+        let (scale, there) = if cut.is_some() {
+            let r = grown.or_else(|| self.content_range(&on_paper, f, false, wider));
+            (h.print.scale, r.into_iter().collect::<Vec<_>>())
+        } else {
+            let l = self.page_layout(&on_paper, grown, wider, f);
+            l.map_or((if h.print.fit.is_some() { 1. } else { h.print.scale }, vec![]), |l| (l.scale, l.areas.into_iter().map(|a| a.0).collect()))
+        };
+        let content = there.first().copied().filter(|_| key.areas.is_empty());
         let (im, z) = (&h.print, scale as f64 * 0.75);
         let (across, down) = (|x: f32| x as f64 / z / wider, |y: f32| y as f64 / z);
         // Each range that was asked for begins a page, and so does what comes after it. When it is only up to
         // where there is something, the page goes on with the empty cells that fit.
         let asked: &[_] = if key.areas.is_empty() { &[] } else { &there };
         let edges = |max: u32, of: fn(&Range) -> [u32; 2]| {
-            let mut v: Vec<u32> = [0, max].into_iter().chain(asked.iter().take(MAX_AREAS).flat_map(|a| of(&a.0))).filter(|x| *x <= max).collect();
+            let mut v: Vec<u32> = [0, max].into_iter().chain(asked.iter().take(MAX_AREAS).flat_map(of)).filter(|x| *x <= max).collect();
             v.sort_unstable();
             v.dedup();
             v
@@ -231,10 +241,10 @@ impl SheetView {
                 Strips::new(&h.width, cut.into_iter(), (across(im.margin[0]), across(im.margin[1])), across(im.paper.0))
             }
         };
-        let (rows, cols) = (strips(true), strips(false));
+        let (rows, cols) = cut.unwrap_or_else(|| (Arc::new(strips(true)), Arc::new(strips(false))));
         let mut total = 0;
         let mut printed = vec![];
-        for (r, ..) in &there {
+        for r in &there {
             let mut p = Printed { rows: rows.at(r.f0)..rows.at(r.f1 + 1), cols: cols.at(r.c0)..cols.at(r.c1 + 1), first: total, blank: vec![] };
             let count = p.rows.len() * p.cols.len();
             if count <= MANY_PAGES {

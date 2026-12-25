@@ -443,7 +443,7 @@ fn many_rows_by_pages() {
     let mut b = Bench::new();
     b.app.new_workbook();
     b.wait();
-    for from in (0..600_000u32).step_by(10_000) {
+    for from in (0..1_000_000u32).step_by(10_000) {
         let row = |i: u32| [i.to_string(), (i % 97).to_string(), format!("palabra {i}"), (i % 13).to_string()];
         b.app.edit(|e, v| e.write(&mut v.workbook, 0, (from..from + 10_000).flat_map(|f| row(f).into_iter().enumerate().map(move |(c, t)| (f, c as u32, t))).collect())).unwrap();
     }
@@ -454,7 +454,7 @@ fn many_rows_by_pages() {
         eprintln!("{what}: {:.2?}", t.elapsed());
     };
     for by in ["cells", "pages"] {
-        for row in [10, 300_000, 599_998] {
+        for row in [10, 500_000, 999_990] {
             view(&mut b).go_to_cell(row, 1);
             b.paint();
             for _ in 0..3 {
@@ -469,6 +469,16 @@ fn many_rows_by_pages() {
         if by == "cells" {
             timed(&mut b, "entering", &mut toggle);
         }
+    }
+    // What is most done: one more at the end.
+    view(&mut b).go_to_cell(1_000_000, 1);
+    b.paint();
+    for _ in 0..4 {
+        timed(&mut b, "pages, a row more", &mut |b| {
+            b.app.key(Key::Char('5'), Mods::default(), Some("5"));
+            b.key(Key::Enter, false);
+            b.paint();
+        });
     }
     timed(&mut b, "another height", &mut |b| {
         b.app.edit(|e, v| e.heights_of(&mut v.workbook, 0, &[(5, 5)], ::spreadsheet::cells::Size::Pixels(50.)));
