@@ -73,6 +73,10 @@ impl LooseShape {
         })
     }
 }
+/// What an anchor has, by itself.
+fn taken(a: &Elem) -> Option<Elem> {
+    a.elems().find(|e| is_shape(e)).cloned().or_else(|| a.elems().find_map(ooxml::math_run::taken_out))
+}
 fn is_shape(e: &Elem) -> bool {
     e.is("sp") || e.is("cxnSp") || e.is("grpSp") || e.is("pic")
 }
@@ -84,6 +88,9 @@ fn chart_of(f: &Elem) -> Option<String> {
 /// the programs that do not know them, and named in the same way.
 fn undress(x: &mut Elem) {
     x.walk_mut(&mut |e| {
+        if let Some(s) = ooxml::math_run::taken_out(e) {
+            *e = s;
+        }
         if e.is("AlternateContent") {
             if let Some(f) = e.child("Choice").and_then(|c| c.child("graphicFrame")).filter(|f| chart_of(f).is_some()).cloned() {
                 *e = f;
@@ -164,7 +171,7 @@ impl Editor {
     /// The same from a drawing that has been read already, by its place in it. `with`: the numbers of the shapes that
     /// are copied together, which a line goes on being glued to.
     pub(crate) fn loose_from(&mut self, l: &Workbook, i: usize, tree: &Tree, part: &str, n: usize, (w, high): (f64, f64), with: &HashSet<String>) -> Option<LooseShape> {
-        let mut x = tree.root.elems().nth(n)?.elems().find(|e| is_shape(e))?.clone();
+        let mut x = taken(tree.root.elems().nth(n)?)?;
         undress(&mut x);
         if !usual_prefixes(&mut x, &tree.root) {
             return None;

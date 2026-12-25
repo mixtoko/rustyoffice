@@ -271,9 +271,9 @@ impl Editor {
                     let bad = "este objeto no se puede cambiar";
                     for n in v.iter().filter_map(|k| h.objects.get(*k)).map(|o| o.n) {
                         let drawn = |e: &Elem| e.is("sp") || e.is("grpSp");
-                        let mut x = anchor(t, n).and_then(|e| e.elems().find(|e| drawn(e)).cloned()).ok_or(bad)?;
+                        let mut x = anchor(t, n).and_then(|e| crate::equations::held(e, drawn).cloned()).ok_or(bad)?;
                         dress(t, &mut x, &theme, letters, paragraphs, down);
-                        *anchor(t, n).and_then(|e| e.elems_mut().find(|e| drawn(e))).ok_or(bad)? = x;
+                        *anchor(t, n).and_then(|e| crate::equations::held_mut(e, drawn)).ok_or(bad)? = x;
                     }
                     Ok(())
                 })?;

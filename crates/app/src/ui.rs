@@ -66,6 +66,7 @@ mod shape_letters;
 mod shape_links;
 mod in_place;
 mod sheet_text;
+mod sheet_equations;
 mod shape_find;
 #[cfg(test)]
 mod sheet_text_tests;

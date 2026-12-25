@@ -93,6 +93,26 @@ pub fn dress(a: &mut Tree, run: &mut Elem, change: &mut dyn FnMut(&mut Tree, &mu
     });
 }
 
+/// Of a shape written twice, for who knows what is in it (`a14`) and as something else for who does not, the
+/// first one. It may have no equation any more.
+pub fn in_pair(pair: &Elem) -> Option<&Elem> {
+    let choice = pair.child("Choice").filter(|c| pair.is("AlternateContent") && c.attr("Requires").as_deref() == Some("a14"))?;
+    let mut all = choice.elems();
+    let shape = all.next().filter(|s| matches!(s.local(), "sp" | "grpSp"))?;
+    all.next().is_none().then_some(shape)
+}
+pub fn in_pair_mut(pair: &mut Elem) -> Option<&mut Elem> {
+    in_pair(pair)?;
+    pair.child_mut("Choice")?.elems_mut().next()
+}
+/// The same in what has been read.
+pub fn in_pair_node(pair: &Node) -> Option<&Node> {
+    let choice = pair.child("Choice").filter(|c| pair.is("AlternateContent") && c.attr("Requires") == Some("a14"))?;
+    match choice.children.as_slice() {
+        [s] if s.is("sp") || s.is("grpSp") => Some(s),
+        _ => None,
+    }
+}
 /// A shape written twice, with its equations and as a picture for who does not know them: the first one, with
 /// the number of the pair and what the pair declared.
 pub fn unwrapped(pair: &Elem) -> Option<Elem> {
@@ -108,6 +128,13 @@ pub fn unwrapped(pair: &Elem) -> Option<Elem> {
     if all.next().is_some() {
         return None;
     }
+    Some(alone(pair, choice, shape))
+}
+/// The one of [`in_pair`] out of its pair, in the same way.
+pub fn taken_out(pair: &Elem) -> Option<Elem> {
+    Some(alone(pair, pair.child("Choice")?, in_pair(pair)?))
+}
+fn alone(pair: &Elem, choice: &Elem, shape: &Elem) -> Elem {
     let mut s = shape.clone();
     s.id = pair.id;
     for (k, v) in pair.list().into_iter().chain(choice.list()).filter(|(k, v)| k.starts_with("xmlns:") && *v != SPACE_MC) {
@@ -115,7 +142,7 @@ pub fn unwrapped(pair: &Elem) -> Option<Elem> {
             s.set_attr(k, &crate::xml::unescape(v.as_bytes()));
         }
     }
-    Some(s)
+    s
 }
 /// The pair of a shape with equations and what is seen in its place.
 pub fn wrapped(a: &mut Tree, shape: Elem, instead: Option<Elem>) -> Elem {
