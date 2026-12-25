@@ -1518,7 +1518,6 @@ Este fondo en todas las páginas	Diesen Hintergrund auf allen Seiten
 Sin fondo propio	Kein eigener Hintergrund
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Das geschieht auf den Folien: Schließen Sie zuerst die Masteransicht
 No se ha puesto el fondo: {}	Der Hintergrund wurde nicht gesetzt: {}
-esta diapositiva no tiene un color de fondo propio	diese Folie hat keine eigene Hintergrundfarbe
 la presentación no tiene patrón	die Präsentation hat keinen Master
 esto no tiene fondo	dies hat keinen Hintergrund
 no existe ese diseño	dieses Design existiert nicht
@@ -4149,7 +4148,7 @@ tecla::Inicio	Pos1
 tecla::Fin	Ende
 tecla::Retroceso	Rücktaste
 tecla::Espacio	Leertaste
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein; mit Eingabe geben Sie die Größe ein; Esc bricht ab.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein, die Eingabetaste am Cursor; Esc bricht ab.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kann nicht gezeichnet werden: Beginnen Sie innerhalb der Seite
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Wählen Sie für ein Diagramm Spalten mit denselben Zeilen oder Zeilen mit denselben Spalten
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	die Schriftart {} der PDF-Datei enthält „{}“ nicht: Diese Zeile wird mit der ähnlichen {} geschrieben
@@ -4167,7 +4166,7 @@ Copiar la dirección del enlace	Linkadresse kopieren
 Insertar leyenda…	Beschriftung einfügen…
 Color de fondo de la celda…	Hintergrundfarbe der Zelle…
 Sombreado: otro color…	Schattierung: andere Farbe…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Ziehen Sie es an seinen Platz und klicken Sie daneben, um es zu benutzen
+Pulsa fuera de él para empezar a usarlo	Klicken Sie daneben, um es zu benutzen
 Barra de desplazamiento	Bildlaufleiste
 Botón de opción	Optionsfeld
 Casilla de verificación	Kontrollkästchen
@@ -5089,3 +5088,4 @@ Inclinación (°)	Neigung (°)
 Perspectiva (°)	Perspektive (°)
 Con la tabla de datos se dibuja plano.	Mit der Datentabelle wird es flach gezeichnet.
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Zum Zeichnen auf dem Blatt ziehen. Ein Klick fügt es in üblicher Größe ein, die Eingabetaste auf der Zelle; Esc bricht ab.

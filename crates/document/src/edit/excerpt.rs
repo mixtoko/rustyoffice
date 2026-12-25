@@ -5,7 +5,7 @@ use super::*;
 
 /// Selected blocks, independent of the document they came from.
 #[derive(Clone, Debug, Default)]
-pub struct Excerpt(pub Vec<Block>, Arc<crate::Numbering>);
+pub struct Excerpt(pub Vec<Block>, Arc<crate::Numbering>, Arc<crate::UsualLetters>);
 
 /// The part of a paragraph between two positions of `logical`.
 fn cut(p: &Paragraph, from: usize, until: usize) -> Paragraph {
@@ -66,7 +66,7 @@ impl Editor {
                 p.mark = None;
             }
         }
-        Excerpt(out, self.doc.lists.clone())
+        Excerpt(out, self.doc.lists.clone(), self.doc.usual.clone())
     }
 }
 
@@ -123,8 +123,8 @@ impl Excerpt {
     /// HTML other programs paste with its format, tables included.
     pub fn html(&self) -> String {
         let mut o = String::new();
-        crate::export::html_blocks(&self.0, &mut o);
-        format!("<html><head><meta charset=\"utf-8\"></head><body><!--StartFragment-->{}<!--EndFragment--></body></html>", o.trim_end())
+        crate::export::copied_html(&self.0, &self.2, &mut o);
+        format!("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->{}<!--EndFragment--></body></html>", o.trim_end())
     }
     /// RTF, which LibreOffice, Word and WordPad take before HTML.
     pub fn rtf(&self) -> String {
@@ -174,7 +174,7 @@ mod tests {
         let e = editor_with(&format!("{}{table}{}", p("Antes del cuadro"), p("Después")));
         // Paragraphs in order: 0 Antes, 1 a1, 2 b1, 3 (empty), 4 b2, 5 ancha, 6 a4, 7 b4, 8 Después.
         let h = e.excerpt((pos_at(&e, 0, 6), pos_at(&e, 5, 3))).html();
-        assert!(h.starts_with("<html><head><meta charset=\"utf-8\"></head><body><!--StartFragment--><p>del cuadro</p>"), "{h}");
+        assert!(h.starts_with("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment--><p>del cuadro</p>"), "{h}");
         assert!(h.contains("<td rowspan=\"2\" style=\"background:#FFFF00\"><p>a1</p></td>"), "{h}");
         assert!(h.contains("<td colspan=\"2\"><p>ancha</p></td>"), "whole rows, not cut cells: {h}");
         assert!(!h.contains("a4") && !h.contains("Después"), "{h}");

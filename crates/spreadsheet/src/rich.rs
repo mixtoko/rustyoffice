@@ -454,12 +454,18 @@ impl Rich {
             _ => None,
         }
     }
-    /// The text with tags that other programs understand.
+    /// The text as a page that other programs understand.
     pub fn html(&self) -> String {
-        self.parts().map(|(a, b, f)| html_part(&self.text[a..b], f)).collect()
+        let body: String = self.parts().map(|(a, b, f)| html_part(&self.text[a..b], f)).collect();
+        format!("{}{body}<!--EndFragment--></body></html>", page_head())
     }
 }
 
+/// How a page of ours begins: it says which font is that of a cell where nobody chose one.
+pub(crate) fn page_head() -> String {
+    let f = Font::default();
+    format!("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"><meta name=\"rusty-font\" content=\"{};{}\"></head><body><!--StartFragment-->", f.size, escape(&f.name))
+}
 /// The text of a cell with runs, in HTML.
 pub(crate) fn runs_html(text: &str, runs: &[Run], cell: &Font) -> String {
     let begin = runs.first().map_or(text.len(), |r| r.begin);

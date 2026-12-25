@@ -456,7 +456,6 @@ Este fondo en todas las páginas	Este plano de fundo em todas as páginas
 Sin fondo propio	Sem plano de fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
 No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
-esta diapositiva no tiene un color de fondo propio	este slide não tem uma cor de plano de fundo própria
 la presentación no tiene patrón	a apresentação não tem slide mestre
 esto no tiene fondo	isto não tem plano de fundo
 Granate	Bordô
@@ -1716,3 +1715,4 @@ Giro (°)	Rotação (°)
 Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o restante não pode ser alterado
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na planilha para desenhá-lo. Um clique o coloca no tamanho normal; Enter, na célula; Esc cancela.

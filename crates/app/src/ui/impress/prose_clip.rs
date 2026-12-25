@@ -1,115 +1,10 @@
 //! Text of the slides to the clipboard and from it with what the other programs say of it too:
-//! bold and the like, links, bullets and their levels. Its size and its font are those of the place
-//! where it goes, as in RustyWriter.
+//! bold and the like, colours, links, bullets and their levels.
+use super::super::prose::{page, read_prose, to_write};
 use super::*;
 use crate::clip::{self, Ready, Source};
-use document::html::{read, HtmlBlock, HtmlRun};
-use ooxml::tree::escape;
-use presentation::edit::NewParagraph;
+#[cfg(test)]
 use presentation::TextView;
-use std::fmt::Write as _;
-
-/// Past these, what is pasted is only text.
-const MAX_PARAGRAPHS: usize = 2_000;
-const MAX_RUNS: usize = 10_000;
-
-/// Part of a text as a web page. `lines` has what each paragraph says.
-fn page(t: &TextView, lines: &[String], from: BodyPos, until: BodyPos) -> String {
-    let mut o = String::from("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->");
-    let mut open: Vec<&str> = vec![];
-    let up_to = |o: &mut String, open: &mut Vec<&str>, n: usize| {
-        while open.len() > n {
-            let _ = write!(o, "</{}>", open.pop().unwrap_or_default());
-        }
-    };
-    for (p, line) in lines.iter().enumerate().take(until.p + 1).skip(from.p) {
-        let (level, bullet) = t.paragraphs.get(p).map_or((0, 0), |x| (x.level.min(8), x.bullet));
-        let tag = if bullet == 0 { "p" } else { "li" };
-        if bullet == 0 {
-            up_to(&mut o, &mut open, 0);
-        } else {
-            let list = if bullet == 2 { "ol" } else { "ul" };
-            up_to(&mut o, &mut open, level + 1);
-            if open.len() == level + 1 && open.last() != Some(&list) {
-                up_to(&mut o, &mut open, level);
-            }
-            while open.len() <= level {
-                let _ = write!(o, "<{list}>");
-                open.push(list);
-            }
-        }
-        let _ = write!(o, "<{tag}>");
-        let first = if p == from.p { from.i } else { 0 };
-        let last = if p == until.p { until.i.min(line.len()) } else { line.len() };
-        let between = |a: usize, b: usize| line.get(a..b).map(|s| escape(s).replace('\u{b}', "<br>")).unwrap_or_default();
-        let mut at = first;
-        for h in t.checkpoints.iter().filter(|h| h.para == p) {
-            let (a, b) = (h.begin.max(at), h.end.min(last));
-            if a >= b {
-                continue;
-            }
-            // The space where a line breaks is not drawn.
-            o += &between(at, a);
-            let g = &h.letter;
-            let tags: Vec<&str> = [(g.bold, "b"), (g.italic, "i"), (g.underline, "u"), (g.strike, "s"), (g.rise > 0, "sup"), (g.rise < 0, "sub")].iter().filter(|t| t.0).map(|t| t.1).collect();
-            tags.iter().for_each(|t| o += &format!("<{t}>"));
-            o += &between(a, b);
-            tags.iter().rev().for_each(|t| o += &format!("</{t}>"));
-            at = b;
-        }
-        if at < last {
-            o += &between(at, last);
-        }
-        let _ = writeln!(o, "</{tag}>");
-    }
-    up_to(&mut o, &mut open, 0);
-    o + "<!--EndFragment--></body></html>"
-}
-
-/// What a run says of its letters that is not what the place gives.
-fn formats(r: &HtmlRun) -> Vec<TextFormat> {
-    let mut v = vec![];
-    if r.bold {
-        v.push(TextFormat::Bold(true));
-    }
-    if r.italic {
-        v.push(TextFormat::Italic(true));
-    }
-    if r.underline && r.link.is_none() {
-        v.push(TextFormat::Underline(true));
-    }
-    if r.strike {
-        v.push(TextFormat::Strike(true));
-    }
-    if r.raised != 0 {
-        v.push(TextFormat::Baseline(if r.raised > 0 { 30 } else { -25 }));
-    }
-    v
-}
-
-/// Whether the paragraphs of a page are what the text says. The signs and numbers of a list are
-/// letters in the text, with a tab, and not in the page.
-fn same_text(v: &[Paragraph], text: &str) -> bool {
-    const SIGN: usize = 12;
-    let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-    let all = bare(text);
-    let (mut rest, mut signs) = (all.as_str(), 0);
-    for (list, chunks) in v {
-        let p: String = chunks.iter().map(|r| bare(&r.text)).collect();
-        if let Some(r) = rest.strip_prefix(p.as_str()).filter(|_| !p.is_empty()) {
-            rest = r;
-            continue;
-        }
-        if p.is_empty() {
-            continue;
-        }
-        let near = rest.char_indices().skip(1).take(SIGN).find_map(|(k, _)| rest[k..].strip_prefix(p.as_str()));
-        let Some(r) = near.filter(|_| list.is_some()) else { return false };
-        (rest, signs) = (r, signs + 1);
-    }
-    // A tab of the text itself is not in the page.
-    rest.is_empty() && text.trim_end().matches('\t').count() <= signs
-}
 
 impl App {
     /// Leaves what is being copied of a text for the other programs.
@@ -117,14 +12,14 @@ impl App {
         let Some(v) = self.slides() else { return };
         let Some(t) = v.current_text_view().filter(|t| t.body == body).cloned() else { return };
         let i = v.current;
-        let Some(lines) = v.editor.as_mut().and_then(|e| e.lines_of(i, body)) else { return };
-        let html = page(&t, &lines, from, until);
+        let Some((lines, own)) = v.editor.as_mut().and_then(|e| Some((e.lines_of(i, body)?, e.own_looks(i, body)))) else { return };
+        let html = page(&t, &lines, &own, from, until);
         self.offer(Ready(clip::HTML, Arc::new(html.into_bytes())));
     }
     /// Text of another program with its bold, its links and its lists. False if it is not that,
     /// or if the page and the text do not say the same: then it goes as text.
     pub(in crate::ui) fn paste_prose(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        let Some(text) = text.filter(|t| !t.trim().is_empty() && t.matches('\t').take(MAX_PARAGRAPHS + 1).count() <= MAX_PARAGRAPHS) else { return false };
+        let Some(text) = text else { return false };
         if self.values_only || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) || !self.can_edit() {
             return false;
         }
@@ -137,23 +32,18 @@ impl App {
         if v.notes_field.is_some() || v.text.is_none() && v.copied_text().is_some_and(|o| clean(o) == clean(text)) {
             return false;
         }
-        let Some(blocks) = c.html().and_then(|h| clip::guarded(|| Some(read(&h)))) else { return false };
-        let mut v = vec![];
-        for b in blocks {
-            let HtmlBlock::Paragraph { list, chunks, .. } = b else { return false };
-            v.push((list, chunks));
-        }
-        let plain = v.iter().all(|p| p.0.is_none() && p.1.iter().all(|r| r.link.is_none() && formats(r).is_empty()));
-        if plain || !same_text(&v, text) || v.len() > MAX_PARAGRAPHS || v.iter().map(|p| p.1.len()).sum::<usize>() > MAX_RUNS {
-            return false;
-        }
+        let Some(v) = read_prose(text, c) else { return false };
         if self.slides().is_some_and(|v| v.text.is_none()) {
             self.impress_op(Op::TextBox);
         }
         let Some(t) = self.slides().and_then(|v| v.text.clone()) else { return false };
         self.slides_now();
         let here = self.slides().and_then(|v| v.current_text_view()).and_then(|x| x.paragraphs.get(t.range().0.p)).map_or((0, 0), |p| (p.level, p.bullet));
-        self.in_text(|e, i, t| write_prose(e, i, t, &v, here));
+        self.in_text(|e, i, t| {
+            let (from, until) = t.range();
+            let v = to_write(&v, here, from.i == 0, e.is_title(i, t.shape));
+            e.write_paragraphs(i, t.shape, t.body, from, until, &v, &t.pending)
+        });
         true
     }
     /// What there is on the slide, as it is after the last change.
@@ -163,24 +53,6 @@ impl App {
             v.ensure(f);
         }
     }
-}
-
-type Paragraph = (Option<document::html::HtmlList>, Vec<HtmlRun>);
-/// Writes those paragraphs over what is chosen. `here`: level and bullet of the one with the cursor.
-fn write_prose(e: &mut Editor, i: usize, t: &InText, v: &[Paragraph], here: (usize, u8)) -> Result<(u32, BodyPos), String> {
-    let (from, until) = t.range();
-    let title = e.is_title(i, t.shape);
-    let v: Vec<NewParagraph> = v.iter().enumerate().map(|(k, (list, chunks))| {
-        let mut changes = vec![];
-        // A title has no lists. In the middle of what a paragraph said, it stays what it was.
-        if let Some(l) = list.filter(|_| !title && (k > 0 || from.i == 0)) {
-            let kind = if l.numbered { 2 } else { 1 };
-            changes.extend((here.1 != kind).then_some((ParaFormat::Bullet(kind), here)));
-            changes.extend((l.level > 0).then_some((ParaFormat::Level(l.level as i32), (here.0, kind))));
-        }
-        NewParagraph { pieces: chunks.iter().map(|r| (r.text.clone(), formats(r), r.link.clone())).collect(), changes }
-    }).collect();
-    e.write_paragraphs(i, t.shape, t.body, from, until, &v, &t.pending)
 }
 
 #[cfg(test)]

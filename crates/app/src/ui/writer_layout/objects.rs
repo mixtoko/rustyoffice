@@ -98,8 +98,7 @@ impl ObjectDrag {
 /// A shape chosen in the menu, waiting to be drawn on the page.
 pub(super) struct Pen {
     tab: u64,
-    /// Which of `SHAPES`.
-    shape: u8,
+    kind: ShapeKind,
     /// From where and to where it is being drawn.
     drawn: Option<((f32, f32), (f32, f32))>,
 }
@@ -119,6 +118,20 @@ const SHAPES: [(&str, ShapeKind); 6] = [
     ("Flecha", ShapeKind::Arrow),
     ("Línea", ShapeKind::Line),
 ];
+/// A shape as it is put when nobody says its size.
+fn usual(kind: ShapeKind) -> NewShape {
+    let (frame, line) = (kind == ShapeKind::TextBox, kind == ShapeKind::Line);
+    NewShape {
+        x: None,
+        y: 0.,
+        kind,
+        text: String::new(),
+        fill: if line { None } else { Some(if frame { 0xFFFFFF } else { 0x4472C4 }) },
+        shape_outline: Some((if line { 1.5 } else { 1. }, if frame { 0 } else { 0x2F528F })),
+        width: CM * if line { 6. } else { 5. },
+        height: CM * if line { 0. } else { 3. },
+    }
+}
 /// Half the side of a handle, in window pixels.
 const T: f32 = 4.;
 /// The handle that turns, after the eight that change the size, and how far it is from the box.
@@ -627,12 +640,39 @@ impl App {
         let tab = self.layout_tab();
         self.writer_layout.pen.as_mut().filter(|p| p.tab == tab)
     }
-    /// Without drawing it; `ask` gives its data in the dialog.
-    pub(super) fn leave_pen(&mut self, ask: bool) {
+    /// The next drag draws this one.
+    pub(super) fn take_pen(&mut self, kind: ShapeKind) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let tab = self.layout_tab();
+        self.writer_layout.object = None;
+        self.writer_layout.pen = Some(Pen { tab, kind, drawn: None });
+        self.notify("Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.");
+    }
+    /// Without drawing it; `put` leaves one of the usual size at the cursor.
+    pub(super) fn leave_pen(&mut self, put: bool) {
         let Some(p) = self.writer_layout.pen.take() else { return };
         self.dnd = Drag::No;
-        if ask {
-            self.object_cmd(Am::Shape(p.shape));
+        self.tabs[self.current].note = None;
+        if put {
+            let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
+            self.put_shape_at(None, NewShape { x, y, ..usual(p.kind) });
+        }
+    }
+    /// Puts a new shape in the paragraph of that place, or in that of the cursor. It is left chosen, and
+    /// a text box with the cursor inside.
+    fn put_shape_at(&mut self, at: Option<TextPos>, f: NewShape) {
+        let mut new = None;
+        self.edit_word(|e, s| {
+            let s = e.insert_shape(at.map_or(s, |at| (at, at)), &f)?;
+            new = e.object_at(TextPos { p: s.1.p, i: s.1.i.saturating_sub(1) });
+            Ok(s)
+        });
+        let Some(id) = new else { return };
+        self.choose_object(id);
+        if f.kind == ShapeKind::TextBox {
+            self.write_in_chosen(None);
         }
     }
     /// Whether the mouse draws, for its pointer.
@@ -642,46 +682,28 @@ impl App {
     /// The end of the drawing: the shape goes where it was drawn, or with its usual size if there
     /// was only a click.
     fn draw_shape(&mut self, x: f32, y: f32) {
-        let Some(Pen { shape, drawn: Some((a, _)), .. }) = self.writer_layout.pen.take() else { return };
-        let Some((_, kind)) = SHAPES.get(shape as usize).copied() else { return };
-        let (frame, line) = (kind == ShapeKind::TextBox, kind == ShapeKind::Line);
+        let Some(Pen { kind, drawn: Some((a, _)), .. }) = self.writer_layout.pen.take() else { return };
+        self.tabs[self.current].note = None;
+        let line = kind == ShapeKind::Line;
+        let click = (x - a.0).abs() < 4. && (y - a.1).abs() < 4.;
+        let (a, (x, y)) = if click { (a, (x, y)) } else { draw_over::aimed(a, (x, y), self.mods, line) };
         let Some(v) = self.vw_layout() else { return };
         let k = v.scale().max(0.01);
-        let click = (x - a.0).abs() < 4. && (y - a.1).abs() < 4.;
-        let (w, h) = match (click, line) {
-            (true, true) => (CM * 6., 0.),
-            (true, false) => (CM * 5., CM * 3.),
-            _ => ((x - a.0).abs() / k, (y - a.1).abs() / k),
-        };
+        let new = usual(kind);
+        let (w, h) = if click { (new.width, new.height) } else { ((x - a.0).abs() / k, (y - a.1).abs() / k) };
         // From the corner at the top left, whichever way it was drawn.
         let (x0, y0) = if click { a } else { (a.0.min(x), a.1.min(y)) };
         // A line that goes up.
         let rises = line && !click && (x - a.0) * (y - a.1) < 0.;
         let (Some((at, [left, top])), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
-        let f = NewShape {
-            x: Some(px - left),
-            y: py - top,
-            kind,
-            text: String::new(),
-            fill: if line { None } else { Some(if frame { 0xFFFFFF } else { 0x4472C4 }) },
-            shape_outline: Some((if line { 1.5 } else { 1. }, if frame { 0 } else { 0x2F528F })),
-            width: w,
-            height: if rises { -h } else { h },
-        };
-        self.edit_word(|e, _| e.insert_shape((at, at), &f));
-        // It is left chosen, and a text box asks for its text.
-        let tab = self.layout_tab();
-        let Some(v) = self.vw_layout() else { return };
-        let Some(ov) = v.object_at_point(x0 + w * k / 2., y0 + h * k / 2.) else { return };
-        self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
-        if frame {
-            self.write_in_chosen(None);
-        }
+        self.put_shape_at(Some(at), NewShape { x: Some(px - left), y: py - top, width: w, height: if rises { -h } else { h }, ..new });
     }
     fn paint_pen(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let area = self.content;
-        let Some(Pen { shape, drawn: Some((a, b)), .. }) = self.pen_now() else { return };
-        let line = SHAPES.get(*shape as usize).is_some_and(|s| s.1 == ShapeKind::Line);
+        let m = self.mods;
+        let Some(&mut Pen { kind, drawn: Some((a, b)), .. }) = self.pen_now() else { return };
+        let line = kind == ShapeKind::Line;
+        let (a, b) = draw_over::aimed(a, b, m, line);
         let c = [a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs()];
         o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
         if line {
@@ -811,17 +833,6 @@ impl App {
         }
         v
     }
-    pub(super) fn shape_fields(frame: bool, line: bool) -> Vec<(&'static str, Value)> {
-        let mut v = vec![];
-        if !line {
-            v.push(("Texto", Value::Lines(TextField::new(""))));
-            v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
-        }
-        v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
-        v.push(("Ancho (cm)", length(CM * if line { 6. } else { 5. })));
-        v.push(("Alto (cm)", length(CM * if line { 0. } else { 3. })));
-        v
-    }
     pub(in crate::ui) fn object_cmd(&mut self, a: Am) {
         let tab = self.layout_tab();
         if let Am::ShapesMenu = a {
@@ -830,23 +841,10 @@ impl App {
             return;
         }
         if let Am::Draw(i) = a {
-            if let Err(e) = self.prepare_word() {
-                return self.notify(e);
+            if let Some(s) = SHAPES.get(i as usize) {
+                self.take_pen(s.1);
             }
-            self.writer_layout.object = None;
-            self.writer_layout.pen = Some(Pen { tab, shape: i, drawn: None });
-            return self.notify("Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.");
-        }
-        if let Am::Shape(i) = a {
-            let Some((name, kind)) = SHAPES.get(i as usize).copied() else { return };
-            if let Err(e) = self.prepare_word() {
-                return self.notify(e);
-            }
-            let frame = kind == ShapeKind::TextBox;
-            let line = kind == ShapeKind::Line;
-            let v = Self::shape_fields(frame, line);
-            let d = Dialog::new(&trf!("Insertar: {}", crate::lang::inside(name)), Target::Shape(kind), v, tab);
-            return self.open_layout_dialog(d);
+            return;
         }
         let Some(ov) = self.refreshed_selection() else { return };
         let id = ov.id;
@@ -1034,28 +1032,8 @@ impl App {
                 let t = d.text(0);
                 self.edit_word(|e, s| e.set_shape_text(s, id, &t));
             }
-            Target::Shape(kind) => return self.accept_shape(d, kind, 0),
             _ => {}
         }
-        Ok(())
-    }
-    /// `from` is the first of the fields of a shape in its dialog.
-    pub(super) fn accept_shape(&mut self, d: &Dialog, kind: ShapeKind, from: usize) -> Result<(), String> {
-        let line = kind == ShapeKind::Line;
-        let k = from + if line { 0 } else { 2 };
-        let (w, h) = (d.length(k + 1, 0.1..=2000.)?, d.length(k + 2, if line { 0. } else { 0.1 }..=2000.)?);
-        let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
-        let f = NewShape {
-            x,
-            y,
-            kind,
-            text: if line { String::new() } else { d.text(from) },
-            fill: if line { None } else { chosen_color(&d.fields[from + 1].1, None) },
-            shape_outline: chosen_color(&d.fields[k].1, None).map(|c| (if line { 1.5 } else { 1. }, c)),
-            width: w,
-            height: h,
-        };
-        self.edit_word(|e, s| e.insert_shape(s, &f));
         Ok(())
     }
 }

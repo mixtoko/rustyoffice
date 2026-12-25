@@ -124,6 +124,8 @@ fn shapes_and_sparklines() {
     let mut b = Bench::table();
     choose(&mut b, "D6");
     tool(&mut b, Tool::Shape(3));
+    b.key(Key::Enter, false);
+    tool(&mut b, Tool::EditShape);
     set(&mut b, 1, "Hola");
     dialog(&mut b, Act::Color(3, Some(0x00AA00)));
     dialog(&mut b, Act::Accept);

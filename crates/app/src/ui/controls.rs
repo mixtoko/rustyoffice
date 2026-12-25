@@ -18,6 +18,10 @@ const NEW: [(&str, (f64, f64)); 7] = [
     ("Control de número", (20., 40.)),
     ("Barra de desplazamiento", (180., 20.)),
 ];
+/// Its size when it is not drawn, in pixels of the sheet.
+pub(super) fn usual_size(k: usize) -> (f64, f64) {
+    NEW[k % NEW.len()].1
+}
 /// The longest list that a menu shows.
 const MENU: u32 = 500;
 
@@ -299,8 +303,8 @@ impl App {
         self.open_menu(x, y, v);
         true
     }
-    /// Asks for what a new control needs, and puts it on the selected cells.
-    pub(super) fn new_control(&mut self, n: usize) {
+    /// Asks for what a new control needs, and puts it in that box or on the selected cells.
+    pub(super) fn new_control(&mut self, n: usize, drawn: Option<[f64; 4]>) {
         let Some(((name, size), kind)) = NEW.get(n).copied().zip(KINDS.get(n).copied()) else { return };
         let Some((i, r, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
@@ -317,7 +321,8 @@ impl App {
         } else if several {
             at = [h.width.pos(r.c0), h.height.pos(r.f0), h.width.pos(r.c1 + 1) - h.width.pos(r.c0), h.height.pos(r.f1 + 1) - h.height.pos(r.f0)];
         }
-        new.anchor = corners(&h, at);
+        // The boxes too small to be seen are not what was meant.
+        new.anchor = corners(&h, drawn.map_or(at, |[x, y, w, h]| [x, y, w.max(8.), h.max(8.)]));
         if matches!(kind, Kind::Spin | Kind::Scroll) {
             new.value = [0, 0, 100];
         }
@@ -407,7 +412,7 @@ impl App {
             };
             app.hold_control(Some((k, true)));
             if new {
-                app.notify("Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo");
+                app.notify("Pulsa fuera de él para empezar a usarlo");
             }
             Ok(())
         };
@@ -420,7 +425,7 @@ impl App {
         match t {
             Tool::Control(k) => self.press_control(k as usize),
             Tool::Choose(k, n) => self.choose_control(k as usize, n.into()),
-            Tool::NewControl(n) => self.new_control(n as usize),
+            Tool::NewControl(n) => self.start_drawing(super::draw_over::What::Control(n)),
             Tool::EditControl(k) => self.edit_control(k as usize),
             Tool::RemoveControl(k) => self.remove_control(k as usize),
             Tool::UseControls => self.next_control(None, false),

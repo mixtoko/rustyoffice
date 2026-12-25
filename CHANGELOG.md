@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
+  data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
+  Alt draws it from its centre. It is left chosen, and a text box ready to be written in. The dialog is still in Edit the Shape.
+- RustyWriter: Shift and Alt do the same while a shape is drawn, Enter puts it at the cursor without a dialog, and those of More Shapes are drawn too.
+- **Text goes from one program to another with its look**: colours, highlighting, fonts, sizes, alignment and lists that somebody chose, from RustyWriter,
+  RustyCalc or another office program to a slide, a shape of a sheet or a document, and back. Of a web page, only the colours that stand out: its grey would
+  not be read over a dark slide.
+- RustyImpress and RustyDraw: This Background on All Slides works with any background, also a picture or one with colours of the theme.
 - **Columns, bars, lines and areas in 3D are drawn with volume**, in the three programs, on paper and in PDF: with right-angle axes or in perspective, turned and
   tilted as the file says, grouped, stacked or one series behind another, and as cylinders, cones and pyramids. They were seen flat. All of it is changed in the
   dialog of the chart and kept in Office files and in ODF ones, where LibreOffice sees them from the same side.
@@ -56,6 +64,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc and RustyImpress: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
+- Pasting in a slide or in a shape of a sheet, a line break is a line break and not a space.
+- RustyImpress: the prompt of an empty placeholder is behind what is put over it, and not on top of a pasted table.
 - The text of a shape turned over sideways, such as a right triangle or a callout, goes on the other side with it, in the three programs. It was outside of the shape.
 - Charts with a second axis over dates say that both axes are of dates, and Excel puts what goes on the second one under its days.
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
