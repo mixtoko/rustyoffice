@@ -62,7 +62,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and
   the points of its shape, by objects, by words or by letters (Transition > Morph, and its options). It is read and saved in PPTX, with a fade for the programs that do not
-  know it; in ODP LibreOffice sees that fade. It is in the show, the presenter console, the preview and the animated GIF. It was shown as a fade.
+  know it; in ODP LibreOffice sees that fade. It is in the show, the preview and the animated GIF. It was shown as a fade.
 - **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
 - **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
   that of the second, and from its colour and line to those of the other.
