@@ -5357,6 +5357,9 @@ Diseño de página	Mise en page
 Está aquí	Est ici
 {} por {}	{} par {}
 {} por {} y {}	{} par {} et {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	On voit l'arrière-plan du masque, s'il en a un. Choisissez un remplissage dans la liste pour en mettre un propre.
+Ej.: {}	Ex. : {}
+Ir a «{}»	Aller à « {} »
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : retour à l'affichage normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : ils reviendront avec l'affichage normal
 Diapositivas traídas de {}: {}	Diapositives importées de {} : {}

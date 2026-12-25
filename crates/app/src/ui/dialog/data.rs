@@ -293,7 +293,7 @@ impl Content for FillSeries {
             "" => None,
             t => Some(value(t).ok_or("El valor inicial tiene que ser un número o una fecha")?),
         };
-        let step = number(d.text(1)).ok_or("El incremento tiene que ser un número")?;
+        let step = quantity(d.text(1), None).ok_or("El incremento tiene que ser un número")?;
         let lim = d.text(2).trim();
         let limit = match lim {
             "" => None,
@@ -348,7 +348,7 @@ impl Content for Duplicates {
             vec![Control::Muted("Una fila se repite si coincide en estas columnas:".into())],
         ];
         let n = &self.names[self.header as usize];
-        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).cloned().unwrap_or_default(), on: *on }]);
+        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).map(|s| crate::lang::own(s)).unwrap_or_default(), on: *on }]);
         // In two columns, down the first one and then the other.
         let left = boxes.by_ref().take(self.marked.len().div_ceil(2)).collect();
         f.push(vec![Control::Column(240., left), Control::Column(240., boxes.collect())]);
@@ -494,7 +494,7 @@ impl Content for MoveSheet {
         380.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut v = self.names.clone();
+        let mut v: Vec<String> = self.names.iter().map(|n| crate::lang::own(n)).collect();
         v.push("(al final)".into());
         vec![
             vec![Control::Muted("Delante de:".into())],
@@ -583,7 +583,7 @@ impl Content for ShowSheets {
         340.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        vec![vec![Control::List { id: 10, width: 300., rows: 6, options: self.hidden_items.iter().map(|x| x.1.clone()).collect(), selected: self.selected }]]
+        vec![vec![Control::List { id: 10, width: 300., rows: 6, options: self.hidden_items.iter().map(|x| crate::lang::own(&x.1)).collect(), selected: self.selected }]]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         if let Act::Choose(10, i) = a {

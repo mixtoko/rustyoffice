@@ -5357,6 +5357,9 @@ Diseño de página	Disseny de pàgina
 Está aquí	És aquí
 {} por {}	{} per {}
 {} por {} y {}	{} per {} i {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Es veu el fons de la mestra, si en té. Tria un emplenament a la llista per posar-n'hi un de propi.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
 Diapositivas traídas de {}: {}	Diapositives portades de {}: {}

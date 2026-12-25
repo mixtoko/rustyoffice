@@ -74,6 +74,25 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyCalc: columns can be inserted and deleted inside a list with a filter**, also in a table and with an advanced filter. Each condition follows its column; the one of a
+  deleted column goes with it, and the rows that only it hid are seen again. It asked for the filter to be removed first.
+- **RustyCalc: the average, the count and the sum of the status bar leave out the rows that are not seen**, filtered or hidden. With a filter on they were those of the whole list.
+- RustyCalc: the Standard Filter makes room for the buttons it puts on the titles, as the AutoFilter does. They covered the end of the names.
+- **RustyCalc: the invoice and the quote made from the templates are printed as wide as the paper.** The column of the amounts, with the total, went to a page of its own.
+- **Numbers with the separator of the thousands are understood in the limits of the axes and the data of a chart, in the rules of the conditional formatting and in the step of a series**: 10.000 was
+  taken as 10 where the comma is the decimal one. Percentages are too, and in the rules also dates, which were compared as texts and never matched.
+- **RustyImpress: the text is read on a dark background.** Choosing one for a slide, a layout or the master left the letters black on it; now text and background change places, as in the
+  background styles of PowerPoint, and slides with a background of their own stay as they were.
+- **In other languages than Spanish, the names given by the user are no longer translated in the dialogs.** A column called «Fecha» or «Total», a layer called «Fondo» and any other name that is also a
+  text of the interface was shown in German or in English when sorting, filtering, making subtotals, moving sheets and in the lists of layers, views, names and fields.
+- **Exporting as a picture or as a book with a name without an extension writes that picture or book.** The document was saved with that name instead, and nothing was exported.
+- RustyImpress and RustyDraw: the text cursor and the chosen text are seen over any colour. They were the same blue that shapes are filled with.
+- RustyDraw: Enter after the name of a new layer adds it and stays in the dialog, for the next one or to set it.
+- RustyImpress: Ctrl+M makes a new slide also while the notes are being written.
+- RustyWriter: the tip of a link inside the document says which paragraph it goes to, and not `#_Toc100000003`.
+- RustyWriter: going to the web view while writing a note stays at the note.
+- RustyWriter: the stylistic sets and the other font features show an example of what is written in them.
+- RustyImpress: the background of a slide without one of its own says that the one seen is that of its master, instead of an empty panel.
 - RustyCalc: F4 changes the two ends of a range just pointed at, or all the references chosen in the formula. It changed only the last one: `B2:$C$4`.
 - RustyCalc: in Data Validation, choosing a kind takes the keyboard to what has to be typed for it. The menu no longer has the dialog of the series twice.
 - RustyImpress: a click on the empty place of a picture, a chart, a table or a video asks for it. That of a picture let one write in it, and the others were not seen.

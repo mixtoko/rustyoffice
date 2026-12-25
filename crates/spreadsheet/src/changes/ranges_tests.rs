@@ -229,6 +229,12 @@ fn the_whole_filter() {
     let before = all(&l);
     assert_eq!(e.insert(&mut l, 0, Axis2::Columns, 5, -2).unwrap_err(), NOT_NOW);
     same(all(&l), &before, "");
+    // So does what it asks of a column, but not the columns it does not ask about.
+    e.filter_by(&mut l, 0, 5, Some(Criterion::Values(["x".to_string()].into())), None).unwrap();
+    let before = all(&l);
+    assert_eq!(e.insert(&mut l, 0, Axis2::Columns, 5, -1).unwrap_err(), NOT_NOW);
+    same(all(&l), &before, "");
+    e.insert(&mut l, 0, Axis2::Columns, 6, -1).unwrap();
 }
 /// Another file may say anything.
 #[test]

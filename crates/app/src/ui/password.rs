@@ -45,6 +45,8 @@ pub(super) enum Op {
 pub enum SavePurpose {
     /// Save or export, as the name says.
     Plain,
+    /// Export with that extension, which a name typed without one gets.
+    Export(&'static str),
     /// Save, and ask for the password of the new file.
     SetPassword,
     /// Save without its password: a legacy file, or one that has changed.
@@ -75,11 +77,23 @@ impl SavePurpose {
     pub fn answer(self, id: u64, file: Option<PathBuf>) -> Event {
         match self {
             SavePurpose::Plain => Event::Save(id, file),
+            SavePurpose::Export(_) if file.is_none() => Event::Save(id, None),
             SavePurpose::SignedPdf => Event::Signatures(id, super::signing::Message::Target(file)),
             SavePurpose::FormCopy => Event::PdfForm(id, super::impress::pdf_form::Message::Target(file)),
             p => Event::SaveFor(id, p, file),
         }
     }
+}
+
+/// The file of an export: «photos» is not the document with another name, but `photos.png`.
+pub(super) fn exported(asked: &Path, ext: &str) -> PathBuf {
+    let typed = asked.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if typed == "epub" || crate::component::open_extensions().contains(&typed.as_str()) {
+        return asked.to_path_buf();
+    }
+    let mut n = asked.as_os_str().to_os_string();
+    n.push(format!(".{ext}"));
+    n.into()
 }
 
 #[derive(Default, Clone)]
@@ -444,6 +458,7 @@ impl App {
         };
         match purpose {
             SavePurpose::Plain => self.save_to(id, path),
+            SavePurpose::Export(ext) => self.save_to(id, exported(&path, ext)),
             SavePurpose::SetPassword => self.ask_new_password(id, &path),
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),

@@ -173,7 +173,7 @@ impl Content for Sort {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
+        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().map(|n| crate::lang::own(n)));
         let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
         let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
         for (k, mut row) in key_rows(&cols, &self.keys).into_iter().enumerate() {

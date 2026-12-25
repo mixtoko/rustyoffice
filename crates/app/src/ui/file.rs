@@ -412,6 +412,7 @@ impl App {
             }
             Plain | SetPassword | RemovePassword | Unrestrict | Again | Copy | Lighter => named(p, asked),
             Film => Self::film_name(p, asked),
+            Export(ext) => super::password::exported(asked, ext),
             _ => return false,
         };
         if path == asked || !path.exists() {
