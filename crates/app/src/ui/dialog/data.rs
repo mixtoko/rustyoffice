@@ -205,7 +205,9 @@ impl App {
                 if r.c0 != r.c1 {
                     return self.warn("Elige una sola columna para separar su texto");
                 }
-                let d = TextToColumns { sheet, range: r, seps: likely_separator(l, &h, r), join: false };
+                let last = r.f1.min(h.used.0.max(1) - 1).min(r.f0.saturating_add(199));
+                let first = (r.f0..=last).map(|f| l.visible(&h, f, r.c0).to_string()).filter(|t| !t.trim().is_empty()).take(3).collect();
+                let d = TextToColumns { sheet, range: r, seps: likely_separator(l, &h, r), join: false, first };
                 (Box::new(d), vec![(1, String::new())], 11)
             }
             Open::MoveSheet(i) => {
@@ -398,6 +400,8 @@ struct TextToColumns {
     /// Tab, semicolon, comma, space.
     seps: [bool; 4],
     join: bool,
+    /// The first texts, to show how they will be.
+    first: Vec<String>,
 }
 impl Content for TextToColumns {
     fn title(&self) -> String {
@@ -406,13 +410,15 @@ impl Content for TextToColumns {
     fn width(&self) -> f32 {
         440.
     }
-    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let bbox = |id: u8, t: &str, on: bool| Control::Checkbox { id, text: t.into(), on };
         vec![
             vec![Control::Muted("Separar por:".into())],
             vec![bbox(10, "Tabulación", self.seps[0]), bbox(11, "Punto y coma", self.seps[1]), bbox(12, "Coma", self.seps[2]), bbox(13, "Espacio", self.seps[3])],
             vec![Control::Label("Otro ".into()), Control::TextField { id: 1, width: 60. }],
             vec![bbox(14, "Juntar los separadores seguidos", self.join)],
+            vec![Control::Muted("Vista previa".into())],
+            vec![Control::Text(self.shown(&self.separators(d)))],
         ]
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
@@ -433,10 +439,23 @@ impl Content for TextToColumns {
 }
 const OVERWRITE: u8 = 20;
 impl TextToColumns {
+    fn separators(&self, d: &Dialog) -> Vec<char> {
+        let mut v: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
+        v.extend(d.text(1).chars().filter(|c| !c.is_control()).take(4));
+        v
+    }
+    /// The first texts with a bar between their columns, each in a line.
+    fn shown(&self, seps: &[char]) -> String {
+        let line = |t: &String| {
+            let v = if seps.is_empty() { vec![t.trim().into()] } else { ::spreadsheet::data::in_fields(t, seps, self.join) };
+            let s = v.iter().map(|x| x.trim()).collect::<Vec<_>>().join("  |  ").replace(['\n', '\t'], " ");
+            if s.chars().count() > 50 { s.chars().take(49).chain(['…']).collect() } else { s }
+        };
+        self.first.iter().map(line).collect::<Vec<_>>().join("\n")
+    }
     /// Splits it; if something would be written over, it asks before (`sure`: it already did).
     fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<(), String> {
-        let mut seps: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
-        seps.extend(d.text(1).chars().filter(|c| !c.is_control()).take(4));
+        let seps = self.separators(d);
         if seps.is_empty() {
             return Err("Elige un separador".into());
         }
@@ -728,5 +747,15 @@ mod tests {
         // There were none: it says so, and goes back to the values.
         assert_eq!(ways(&b), Some((0, 2)));
         assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    }
+    #[test]
+    fn text_to_columns_shows_how_it_will_be() {
+        let first = vec!["Ana;Ruiz,x".to_string(), "Eva;;Gil".into(), "word ".repeat(20)];
+        let mut d = TextToColumns { sheet: 0, range: Range { f0: 0, c0: 0, f1: 2, c1: 0 }, seps: [false, true, false, false], join: false, first };
+        let s = d.shown(&[';']);
+        assert!(s.starts_with("Ana  |  Ruiz,x\nEva  |    |  Gil\nword") && s.ends_with('…'), "{s}");
+        d.join = true;
+        assert_eq!(d.shown(&[';', ',']).lines().take(2).collect::<Vec<_>>(), ["Ana  |  Ruiz  |  x", "Eva  |  Gil"]);
+        assert!(d.shown(&[]).starts_with("Ana;Ruiz,x\n"));
     }
 }

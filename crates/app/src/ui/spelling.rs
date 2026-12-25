@@ -696,6 +696,21 @@ impl App {
         }
         true
     }
+    /// About where the word the panel asks for is, with some room around it.
+    fn word_box(&mut self, word: &str) -> Rect {
+        if let Some(View::Slides(v)) = self.view() {
+            if let Some([x, y, w, h]) = v.chosen_text_box() {
+                return [x - 6., y - 4., w + 12., h + 8.];
+            }
+        }
+        let (x, y) = self.keyboard_point();
+        if matches!(self.view(), Some(View::Sheet(_))) {
+            return [x - 60., y - 14., 120., 28.];
+        }
+        // The cursor is at its end.
+        let w = self.raw_width(word, SIZE * 1.4, false);
+        [x - w - 6., y - 18., w + 12., 36.]
+    }
     pub(super) fn paint_spell(&mut self, o: &mut Vec<Command>, t: &Theme) {
         if !self.spell_checkable() {
             return;
@@ -708,7 +723,12 @@ impl App {
         let find = if self.query.is_none() { 0. } else if self.replacement.is_some() { 80. } else { 46. };
         let n = word.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
         let height = if word.is_some() { 176. + n as f32 * 24. } else { 96. };
-        let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10. + find);
+        let (right, top) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10. + find);
+        let (left, low) = (c[0] + 12., c[1] + c[3] - height - 10.);
+        // In the corner that leaves the word in sight.
+        let seen = word.as_ref().map(|w| self.word_box(&w.0));
+        let free = |(x, y): (f32, f32)| x >= c[0] && y >= top && seen.is_none_or(|s| s[0] >= x + WIDTH || s[0] + s[2] <= x || s[1] >= y + height || s[1] + s[3] <= y);
+        let (x, y) = [(right, top), (right, low), (left, top), (left, low)].into_iter().find(|p| free(*p)).unwrap_or((right, top));
         // What lands on the panel does not reach the document.
         self.areas.push(([x, y, WIDTH, height], Action::Spell(Oo::Nothing)));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -1030,6 +1050,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_panel_leaves_the_word_in_sight() {
+        let mut b = bench();
+        b.app.new_presentation();
+        b.paint();
+        b.app.make(Action::Impress(crate::ui::impress::Op::New(1)));
+        b.paint();
+        // The last word of a line of the title, by the right edge of the slide.
+        typed(&mut b, "uno dos uno dos uno dos uno casaa");
+        b.key(Key::F7, false);
+        wait_sugg(&mut b);
+        b.paint();
+        assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("casaa"));
+        let word = b.app.slides().unwrap().chosen_text_box().unwrap();
+        let c = b.app.content;
+        let panel = b.app.areas.iter().find(|a| a.1 == Action::Spell(Oo::Nothing)).unwrap().0;
+        assert!(word[0] + word[2] > c[0] + c[2] - WIDTH - 12., "the corner of always would cover it: {word:?} {c:?}");
+        assert!(panel[0] >= word[0] + word[2] || panel[0] + panel[2] <= word[0] || panel[1] >= word[1] + word[3] || panel[1] + panel[3] <= word[1], "{panel:?} {word:?}");
+        assert!(panel[0] >= c[0] && panel[1] + panel[3] <= c[1] + c[3]);
+    }
     #[test]
     fn f7_panel() {
         let mut b = bench();

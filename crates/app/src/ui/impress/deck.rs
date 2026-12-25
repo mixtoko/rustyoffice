@@ -352,8 +352,35 @@ impl App {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
         }
+        let outline = catch_unwind(AssertUnwindSafe(|| super::outline::parts::read_outline(path))).unwrap_or_else(|_| Some(Err("no se ha podido leer".into())));
+        if let Some(r) = outline {
+            return self.import_outline(file_name(path), r);
+        }
         let read = read_import(path);
         self.choose_import(file_name(path), read, false);
+    }
+    /// The outline of a text file or a document, as slides after the one in view.
+    fn import_outline(&mut self, name: String, read: Result<Vec<super::outline::parts::Lines>, String>) {
+        let slides = match read {
+            Ok(v) if v.is_empty() => return self.notify("Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría"),
+            Ok(v) => v,
+            Err(e) => {
+                let e = e.strip_prefix(crate::formats::FOREIGN).unwrap_or(&e).to_string();
+                return self.notify(trf!("No se puede importar: {}", e));
+            }
+        };
+        let done = self.with_slides(|v, f| {
+            v.leave_text();
+            let at = if v.in_master() { v.num().saturating_sub(1) } else { v.current };
+            let first = super::outline::parts::insert_outline(v.editor.as_mut().ok_or("no se puede editar")?, f, at, &slides)?;
+            v.extra.picked.clear();
+            v.sel.clear();
+            v.current = first;
+            Ok(())
+        });
+        if done.is_some() {
+            self.notify(trf!("Diapositivas traídas de {}: {}", name, slides.len()));
+        }
     }
     /// Asks which slides or pages of a file just read come.
     fn choose_import(&mut self, name: String, read: Result<(Editor, Vec<String>), String>, pages: bool) {

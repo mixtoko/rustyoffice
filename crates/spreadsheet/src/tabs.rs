@@ -276,7 +276,7 @@ impl Editor {
             let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
-            let mut c = crate::sheet_copy::Copier { from: None, q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), charts: Default::default(), known: Default::default(), lost };
+            let mut c = crate::sheet_copy::Copier { from: None, q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), done: Default::default(), room: &mut Default::default(), known: Default::default(), lost };
             c.of_sheet(&origin, &part).map_err(err)?;
             let lost = c.lost;
             // If it reads nothing of itself by name, its cells are those of the other.

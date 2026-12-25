@@ -310,6 +310,23 @@ impl SlidesView {
         self.warp_marks(o);
         self.together_marks(o, d, t);
     }
+    /// Where the text chosen is on the screen, or the cursor if there is none.
+    pub(in crate::ui) fn chosen_text_box(&self) -> Option<Rect> {
+        let (t, tv) = (self.text.as_ref()?, self.current_text_view()?);
+        let (a, b) = t.range();
+        let mut v = text_moves::marks(tv, a, b);
+        if v.is_empty() {
+            let (x, y, h) = text_moves::cursor_pos(tv, t.cur)?;
+            v = vec![[x, y, 1., h]];
+        }
+        let fv = self.shape(t.shape)?;
+        let points: Vec<(f32, f32)> = v.iter().flat_map(|[x, y, w, h]| [(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)]).map(|p| self.to_screen(None, rotate(p, fv, fv.text_rotation()))).collect();
+        let (mut r, mut s) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for p in points {
+            (r, s) = ((r.0.min(p.0), r.1.min(p.1)), (s.0.max(p.0), s.1.max(p.1)));
+        }
+        Some([r.0, r.1, s.0 - r.0, s.1 - r.1])
+    }
     pub(super) fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
