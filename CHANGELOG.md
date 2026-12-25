@@ -54,7 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
-  on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page, and the new ones grow with their text.
+  on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
 - RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
 - RustyWriter: a click on the number of a list leaves the cursor at the start of its text, where it writes.
 - RustyCalc: the source of a list of allowed values can be a range or a name without the `=`; it became the only value of the list.

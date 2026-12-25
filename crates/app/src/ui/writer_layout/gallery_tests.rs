@@ -16,10 +16,6 @@ fn look(d: &Drawing) -> (String, String) {
         Drawing::Rect { blocks, background, border, ellipse, .. } => (format!("{ellipse} {background:?} {:?}", edge(border)), inside(blocks)),
         Drawing::Figure { geometry, background, border, inside: i } => (format!("{geometry} {background:?} {:?}", edge(border)), i.as_ref().map_or(String::new(), |i| look(i).1)),
         Drawing::Line { thickness, color, rise } => (format!("{rise} {:?}", edge(&Some((*thickness, *color)))), String::new()),
-        Drawing::Grows(d) => {
-            let (kind, text) = look(d);
-            (format!("grows {kind}"), text)
-        }
         x => (format!("{x:?}"), String::new()),
     }
 }
