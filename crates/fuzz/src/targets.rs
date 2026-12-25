@@ -1458,6 +1458,12 @@ fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook,
             let Ok(mut t) = e.take_text(l, i, k, member) else { continue };
             let mut x = t.root.clone();
             let pre = text::pre(&x);
+            // Its equations, with one more thing in them.
+            for (at, q) in presentation::equation::all_of(&x).into_iter().take(MAX_EACH) {
+                let mut row = q.root;
+                row.extend(presentation::equation::read_syntax("+ x"));
+                presentation::edit::change_in(&mut t, &mut x, at, &row, &pre);
+            }
             let end = BodyPos { p: text::para_count(&x).saturating_sub(1), i: usize::MAX };
             text::format_value(&mut t, &mut x, BodyPos::default(), end, &TextFormat::Bold(true), &pre);
             let to = text::write(&mut t, &mut x, BodyPos::default(), "a\nñ", &[], &pre);

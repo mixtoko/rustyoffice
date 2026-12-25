@@ -19,6 +19,12 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 const DEEP: usize = 20;
 /// Most pictures made for a drawing: the other shapes are seen with the letters of their equations.
 const MAX_PICTURES: usize = 500;
+/// Pixels of all of them, as they are drawn: some hundreds as big as usual, or a few that fill the screen.
+const MAX_PIXELS: f32 = 64e6;
+
+/// Pixels of the picture for each one of the sheet, and its longest side.
+pub const DETAIL: f32 = 3.;
+pub const MAX_SIDE: f32 = 2000.;
 
 /// What is seen of a shape, and what its equations say.
 #[derive(Clone, Debug)]
@@ -235,12 +241,16 @@ impl Editor {
         let mut made = made.lock().unwrap_or_else(|e| e.into_inner());
         let mut ids: HashMap<u64, Option<(String, String)>> = HashMap::new();
         let q = &mut self.package;
+        let mut left = MAX_PIXELS;
         let mut picture = |x: &Elem, size: (f32, f32)| {
             let key = ooxml::fingerprint_of(&[told(x).as_bytes(), &size.0.to_bits().to_le_bytes(), &size.1.to_bits().to_le_bytes(), look.as_bytes()]);
             if let Some(id) = ids.get(&key) {
                 return id.clone();
             }
-            if ids.len() >= MAX_PICTURES {
+            // Also those that are made already: what is saved does not depend on what was saved before.
+            let k = DETAIL.min(MAX_SIDE / size.0.max(size.1));
+            left -= (size.0 * k).max(1.) * (size.1 * k).max(1.);
+            if ids.len() >= MAX_PICTURES || !(left >= 0.) {
                 return None;
             }
             used.insert(key);

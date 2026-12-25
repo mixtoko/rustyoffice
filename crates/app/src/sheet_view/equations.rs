@@ -11,6 +11,8 @@ use presentation::edit::{change_in, equation_in, insert_in};
 use spreadsheet::equations::{Painting, Picture};
 use spreadsheet::shapes::{Place, Shape, Written};
 
+/// What a box leaves around its text when it does not say it, in points.
+const AROUND: (f32, f32) = (14.4, 7.2);
 /// Largest side of a new box, in pixels.
 const MOST: f32 = 4000.;
 
@@ -83,13 +85,15 @@ pub fn boxed(f: &Row, theme: &ooxml::theme::Theme, fonts: &mut Fonts) -> Option<
     let pre = text::pre(&x);
     if let Some(b) = x.child_mut("bodyPr") {
         b.set_attr("wrap", "none");
+        // Where the letters are wider than here, all of it is seen.
+        b.remove_attr("vertOverflow");
+        b.remove_attr("horzOverflow");
     }
     let zero = BodyPos::default();
     insert_in(&mut t, &mut x, zero, zero, f, &[], &pre);
     t.root = x;
     let w = Written { body: t.root.to_node(), links: vec![], color: None, major: false };
-    let room = (400., 300.);
-    let v = loose(&s, &w, None, theme).laid(room, fonts).view;
+    let v = loose(&s, &w, None, theme).laid((400., 300.), fonts).view;
     let wide = v.checkpoints.iter().map(|c| c.shape.width * c.size).fold(0., f32::max);
     let top = v.checkpoints.iter().map(|c| c.y).fold(f32::MAX, f32::min);
     let end = v.checkpoints.iter().map(|c| c.y + c.h).fold(f32::MIN, f32::max);
@@ -97,5 +101,5 @@ pub fn boxed(f: &Row, theme: &ooxml::theme::Theme, fonts: &mut Fonts) -> Option<
         return None;
     }
     let side = |v: f32, around: f32| f64::from(((v + around) * PT).clamp(20., MOST)).ceil();
-    Some((s, t, (side(wide + 1., room.0 - v.bbox[2]), side(end - top, room.1 - v.bbox[3]))))
+    Some((s, t, (side(wide + 1., AROUND.0), side(end - top, AROUND.1))))
 }

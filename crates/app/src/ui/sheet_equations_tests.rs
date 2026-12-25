@@ -35,6 +35,9 @@ fn a_new_one_in_a_box_of_its_own_and_changed() {
     let (own, other) = x.split_once("Fallback").unwrap();
     assert!(own.contains("Requires=\"a14\"") && own.contains("oMath") && own.contains("<m:f>"), "{x}");
     assert!(other.contains("blipFill") && !other.contains("oMath"), "{x}");
+    // All of it is inside of its box.
+    let [.., w, h] = view(&mut b).sheet().unwrap().item_box(Item::Object(1)).unwrap();
+    assert!(w > 45. && h > 32., "{w} {h}");
     // It is chosen: the same button asks for it, and it is changed.
     b.app.make(Action::Equation);
     assert!(b.app.equation.as_ref().unwrap().field.text.contains("over"));

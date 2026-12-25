@@ -143,3 +143,53 @@ fn many_do_not_cost_more_each() {
     let (few, many) = (time(100), time(1000));
     assert!(many < few * 40 + std::time::Duration::from_millis(200), "{few:?} {many:?}");
 }
+#[test]
+fn the_sheet_is_copied_with_them() {
+    let (mut l, mut e) = open(&file(&[pair(&sp(2, &math("a"))), sp(4, "")]));
+    e.copy_sheet(&mut l, 0).unwrap();
+    let b = e.bytes(&l).unwrap();
+    testdir::package::check("a sheet with equations", &b);
+    let has = |o: &Object| matches!(&o.content, Content::Shape(s) if s.written.as_ref().is_some_and(|w| math_run::inside_node(&w.body)));
+    for h in &open(&b).0.sheets {
+        assert_eq!(h.objects.iter().map(has).collect::<Vec<_>>(), [true, false]);
+    }
+}
+#[test]
+fn what_is_seen_stays_named_while_something_else_changes() {
+    // The picture of the pair is only named by what the other programs see.
+    let own = pair(&sp(2, &math("a"))).replace("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz=\"1800\"/><a:t>Mean </a:t></a:r><a:r><a:t>OLD", "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"rId7\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz=\"1800\"/><a:t>Mean </a:t></a:r><a:r><a:t>OLD");
+    assert!(own.contains("rId7"));
+    let mut q = Package::from_bytes(file(&[own, sp(4, "")])).unwrap();
+    q.set("xl/drawings/_rels/drawing1.xml.rels", format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId7\" Type=\"{REL}/image\" Target=\"../media/image1.png\"/></Relationships>").into_bytes());
+    q.set("xl/media/image1.png", png());
+    let kinds = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    if !kinds.contains("\"png\"") {
+        q.set("[Content_Types].xml", kinds.replacen("<Default", "<Default Extension=\"png\" ContentType=\"image/png\"/><Default", 1).into_bytes());
+    }
+    let (mut l, mut e) = open(&q.write().unwrap());
+    e.remove_object(&mut l, 0, 1).unwrap();
+    let mut now = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    assert!(now.part("xl/media/image1.png").is_ok());
+    // Changed, that one is not used any more.
+    types(&mut e, &mut l, 0, 0);
+    drawing(&mut e, &l);
+}
+fn png() -> Vec<u8> {
+    vec![0x89, b'P', b'N', b'G', 13, 10, 26, 10]
+}
+#[test]
+fn a_file_full_of_them_is_read_and_written_in_time() {
+    let c = testdir::CpuTimer::start();
+    // Many, one that is huge, and groups inside of groups.
+    let huge = math("a").replace("<m:r><m:t>2</m:t></m:r>", &"<m:r><m:t>2</m:t></m:r>".repeat(60_000));
+    let deep = (0..60).fold(pair(&sp(2, &math("a"))), |x, k| if k % 2 == 0 { group(&x) } else { pair(&group(&x)) });
+    for v in [vec![pair(&sp(2, &math("a"))); 3000], vec![sp(2, &math("a")); 3000], vec![pair(&sp(2, &huge))], vec![sp(2, &math("a").repeat(5000))], vec![deep]] {
+        let (mut l, mut e) = open(&file(&v));
+        let n = l.sheets[0].objects.len();
+        if n > 0 && e.take_text(&l, 0, n - 1, 0).is_ok() {
+            types(&mut e, &mut l, n - 1, 0);
+        }
+        e.bytes(&l).unwrap();
+    }
+    assert!(c.elapsed().as_secs() < 20, "{:?}", c.elapsed());
+}

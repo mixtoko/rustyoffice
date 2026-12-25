@@ -203,7 +203,7 @@ impl Editor {
                 let Some(e) = anchor(a, o.n) else { return Ok(None) };
                 let Some(path) = crate::chart_place::chart_elem(e, h, o, k.member).and_then(|id| e.path(id)) else { return Ok(None) };
                 // What holds its frame: the anchor, or its group.
-                let framed = |x: Option<&Elem>| x.is_some_and(|x| x.is("graphicFrame") || x.is("AlternateContent"));
+                let framed = |x: Option<&Elem>| x.is_some_and(|x| x.is("graphicFrame") || x.is("AlternateContent") && ooxml::math_run::in_pair(x).is_none());
                 let Some(up) = (0..path.len()).find(|n| framed(e.at_path(&path[..=*n]))) else { return Ok(None) };
                 let Some(old_frame) = e.at_path(&path[..=up]) else { return Ok(None) };
                 // Its name and what it says stay.
