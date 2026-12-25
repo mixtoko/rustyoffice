@@ -198,9 +198,23 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
         };
         looks.remove(k);
         let gone = p.masters.remove(k);
+        let was = p.masters[j].subtitle.clone();
         if let Some(f) = gone.shapes.iter().find(|f| from_odf && subtitle(f)).filter(|_| !p.masters[j].shapes.iter().any(subtitle)) {
             p.masters[j].shapes.push(f.clone());
             p.masters[j].subtitle = gone.subtitle.clone();
+        }
+        // A subtitle pasted where there was none keeps the look it had there.
+        for (at, was) in [(k, &gone.subtitle), (j, &was)] {
+            let Some(more) = unlike(was, &p.masters[j].subtitle).filter(|_| from_odf) else { continue };
+            for f in p.slides.iter_mut().filter(|s| s.master == at).flat_map(|s| &mut s.shapes).filter(|f| subtitle(f)) {
+                for x in f.text.iter_mut().flat_map(|t| &mut t.paragraphs).filter(|x| x.level == 0) {
+                    x.overlay(&more);
+                    for r in &mut x.runs {
+                        let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c)) = r;
+                        c.overlay(&more.end);
+                    }
+                }
+            }
         }
         layouts.remove(k);
         masters.remove(k);
@@ -208,6 +222,20 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
             s.master = if s.master == k { j } else { s.master - (s.master > k) as usize };
         }
     }
+}
+
+/// What a level says that another does not say the same, if there is something.
+fn unlike(a: &Level, b: &Level) -> Option<Level> {
+    let mut o = a.clone();
+    // What it leaves to be as always has to be said, if the other one says it.
+    o.overlay(&Level { align: Some(Align::Left), bullet: Some(Bullet::Nothing), margin_left: Some(0), indent: Some(0), ..Level::default() });
+    macro_rules! same {
+        ($a:expr, $b:expr, $($k:ident),*) => {$( if $a.$k == $b.$k { $a.$k = None; } )*};
+    }
+    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs);
+    same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
+    o.runs.clear();
+    (o != Level { level: o.level, ..Level::default() }).then_some(o)
 }
 
 /// The alternative text and the title of a shape or group, from its `cNvPr`.

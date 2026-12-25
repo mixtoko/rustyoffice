@@ -362,14 +362,18 @@ fn placed(group: &Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {
             }
             let f = if frame { s.child("xfrm") } else { s.child(if group { "grpSpPr" } else { "spPr" }).and_then(|p| p.child("xfrm")) };
             let ((x, y), (w, h)) = (pair(f, "off", "x", "y"), pair(f, "ext", "cx", "cy"));
-            let at = [to[0] + (x - inside[0]) * scale.0, to[1] + (y - inside[1]) * scale.1, w * scale.0, h * scale.1].map(|v| v.clamp(-FAR, FAR));
+            let how = stands(f);
+            // What is on its side is as wide as it was high: with the group a little wider it gets
+            // longer, not thicker. As the programs do, nearer to a quarter of a turn than to none.
+            let own = if (45. ..135.).contains(&how.0.rem_euclid(180.)) { (scale.1, scale.0) } else { scale };
+            let (w1, h1) = (w * own.0, h * own.1);
+            let at = [to[0] + (x + w / 2. - inside[0]) * scale.0 - w1 / 2., to[1] + (y + h / 2. - inside[1]) * scale.1 - h1 / 2., w1, h1].map(|v| v.clamp(-FAR, FAR));
             if !group {
                 o.push((at, s.clone()));
             } else if depth < 20 {
                 let ((x, y), (w, h)) = (pair(f, "chOff", "x", "y"), pair(f, "chExt", "cx", "cy"));
                 let first = o.len();
                 walk(s, [x, y, w, h], at, pair, o, depth + 1);
-                let how = stands(f);
                 o[first..].iter_mut().for_each(|m| stand(m, at, how));
             }
         }

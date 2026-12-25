@@ -204,7 +204,7 @@ mod tests {
         use ooxml::text_edit::TextFormat;
         let mut b = sheet();
         let looks = [TextFormat::Bold(true), TextFormat::Size(21.), TextFormat::Font("Lato".into()), TextFormat::Strike(true), TextFormat::Baseline(30), TextFormat::UnderlineKind(Some(document::Underline::Wave), Some(0x00B050)), TextFormat::Color(Some(0xC00000)), TextFormat::Caps(2)];
-        b.app.edit(|e, v| e.format_shapes(&mut v.workbook, 0, &[0], &looks, Some(3), None));
+        b.app.edit(|e, v| e.format_shapes(&mut v.workbook, 0, &[0], &looks, &[ooxml::text_edit::ParaFormat::Align(3)], None));
         b.paint();
         let look = |b: &mut Bench| {
             let v = b.app.sheet_view().unwrap();

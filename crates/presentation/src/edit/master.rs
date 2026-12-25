@@ -3,6 +3,7 @@
 //! the slides' undo. An edited one is put back in the package as soon as something is drawn, so
 //! every slide that inherits from it shows the change; undoing it restores the original part.
 use super::*;
+use crate::look::FillLook;
 
 /// Index of the first pseudo-slide: masters, layouts and themes.
 pub const MASTER: usize = 1 << 24;
@@ -32,10 +33,41 @@ pub enum Background {
     /// The one of the layout or master underneath.
     Inherited,
     Color(u32),
+    /// A gradient, a pattern or a colour.
+    Fill(FillLook),
     /// Picture bytes and their extension (`png`, `jpg`...), stretched over the slide.
     Image(Vec<u8>, String),
 }
 
+/// The fill inside `e`, if all its colours are plain ones.
+fn read_fill(e: &Elem) -> Option<FillLook> {
+    let color = |e: &Elem| -> Option<(u32, f32)> {
+        let c = e.child("srgbClr")?;
+        // Any other change to the colour is not read here.
+        if c.elems().any(|x| !x.is("alpha")) {
+            return None;
+        }
+        let alpha = c.child("alpha").and_then(|a| a.attr("val")?.parse::<f32>().ok()).unwrap_or(100_000.) / 100_000.;
+        Some((u32::from_str_radix(&c.attr("val")?, 16).ok()?, alpha))
+    };
+    if let Some(f) = e.child("solidFill") {
+        return color(f).map(|c| FillLook::Solid(c.0));
+    }
+    if let Some(f) = e.child("pattFill") {
+        return Some(FillLook::Pattern { prst: render::pattern::known(&f.attr("prst")?)?, front: color(f.child("fgClr")?)?.0, back: color(f.child("bgClr")?)?.0 });
+    }
+    let g = e.child("gradFill")?;
+    let number = |e: &Elem, k: &str| e.attr(k).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.);
+    let stops: Vec<render::figure::GradientStop> = g.child("gsLst")?.elems().map(|s| color(s).map(|(c, a)| (number(s, "pos").clamp(0., 100_000.) / 100_000., c, a))).collect::<Option<_>>()?;
+    let mut look = crate::Gradient { angle: g.child("lin").map_or(0., |l| (number(l, "ang") / 60_000.).rem_euclid(360.)), ..crate::Gradient::two(0, 0) };
+    if let Some(p) = g.child("path") {
+        look.spread = if p.attr("path").as_deref() == Some("circle") { crate::Spread::Radial } else { crate::Spread::Rectangular };
+        let r = p.child("fillToRect")?;
+        let part = |k: &str| number(r, k).clamp(0., 100_000.) / 100_000.;
+        look.focus = [part("l"), part("t"), 1. - part("r"), 1. - part("b")];
+    }
+    look.folded(&stops).map(FillLook::Gradient)
+}
 /// A built-in design: name, the twelve theme colours (dk1, lt1, dk2, lt2, accent1-6, hlink,
 /// folHlink) and the heading and body fonts.
 pub type Theme = (&'static str, [u32; 12], &'static str, &'static str);
@@ -197,6 +229,8 @@ impl Editor {
             let fill = match &f {
                 Background::Inherited => None,
                 Background::Color(c) => Some(format!("<{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\"/></{pa}:solidFill>", c & 0xFFFFFF)),
+                Background::Fill(FillLook::Nothing) => None,
+                Background::Fill(f) => Some(paint::fill_xml(&pa, f, 0.)?),
                 Background::Image(..) => {
                     let rid = add_rel(&mut x.1, dir_of(&part), "image", media.as_deref().unwrap_or_default(), false);
                     Some(format!("<{pa}:blipFill dpi=\"0\" rotWithShape=\"1\"><{pa}:blip {rp}:embed=\"{rid}\"/><{pa}:srcRect/><{pa}:stretch><{pa}:fillRect/></{pa}:stretch></{pa}:blipFill>"))
@@ -220,6 +254,12 @@ impl Editor {
         let x = self.xml(i).ok()?;
         let s = x.0.root.child("cSld")?.child("bg")?.child("bgPr")?.child("solidFill")?.child("srgbClr")?.attr("val")?;
         u32::from_str_radix(&s, 16).ok()
+    }
+    /// What fills the own background of a slide, layout or master: `Nothing` without one, `Other`
+    /// if it has colours of the theme or something that `Background::Fill` does not make.
+    pub fn background_look(&mut self, i: usize) -> FillLook {
+        let own = self.xml(i).ok().and_then(|x| x.0.root.child("cSld")?.child("bg").cloned());
+        own.map_or(FillLook::Nothing, |b| b.child("bgPr").and_then(read_fill).unwrap_or(FillLook::Other))
     }
     /// Applies a built-in design (colours and fonts) to every theme of the presentation.
     pub fn set_theme(&mut self, k: usize) -> R<()> {

@@ -817,14 +817,15 @@ fn solid_charts() -> Option<Vec<Vec<u8>>> {
     let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "-5", "2"], ["mar", "4", "6"]];
     e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
     for (i, (body, _)) in Body::ALL.into_iter().enumerate() {
-        let mut g = preset::sample(preset::COLUMNS, &["Luz", "Agua"], &["ene", "feb", "mar"], &Default::default());
+        let n = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, 0).ok()?;
+        let spreadsheet::Content::Chart(g) = l.sheets[0].objects.get(n)?.content.clone() else { return None };
+        let mut g = (*g).clone();
         g.set_solid(true);
         preset::set_kind(&mut g, [preset::COLUMNS, preset::BARS, preset::LINES, preset::AREAS][i % 4]);
         let q = &mut g.groups[0];
         (q.tilt, q.angle, q.grouping) = (Some(i as f32 * 30. - 60.), i as f32 * 70., [Grouping::No, Grouping::Yes, Grouping::Pct][i / 2]);
         let s = q.solid.as_mut()?;
         (s.body, s.deep, s.square, s.perspective, s.height) = (body, i % 2 == 0, i % 3 == 0, i as u32 * 45, (i > 3).then_some(80));
-        let n = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, 0).ok()?;
         e.set_chart(&mut l, 0, n, &g).ok()?;
     }
     e.group_items(&mut l, 0, &[0, 1, 2]).ok()?;

@@ -187,7 +187,7 @@ impl App {
     /// From `--script`: `o:Formato > Párrafo…`.
     pub fn menus_order(&mut self, s: &str) -> Option<WindowCommand> {
         match find(self.menus_kind(), s) {
-            Some((_, a, _)) => self.make(a),
+            Some((_, a, _)) => self.open_without_button(a),
             None => {
                 self.no_such_order = Some(table::bar(self.menus_kind()).iter().flat_map(|t| paths(t.0.0, t.1)).collect());
                 None
@@ -394,6 +394,7 @@ impl App {
             Action::Letters(letters::Op::Brush) => (Some(self.brush.is_some()), self.can_copy_format()),
             Action::Dialog(dialog::Act::Open(dialog::Open::Picture)) => (None, self.picture_chosen()),
             Action::Shared(shared::Cmd::ImageMap | shared::Cmd::Recolor) => (None, self.look_chosen()),
+            Action::Impress(impress::Op::Extra(impress::OpX::Obj(impress::OpO::Paragraph))) => (None, !matches!(self.view(), Some(View::Sheet(_))) || self.about_shape_text()),
             Action::Impress(impress::Op::Extra(impress::OpX::MediaOptions)) => (None, self.clip_chosen()),
             Action::Notes => (Some(matches!(self.view(), Some(View::Slides(v)) if !v.without_notes)), true),
             Action::Data(data::DataAction::Tool(data_tools::Tool::BreakView)) => (Some(self.sheet_view().is_some_and(|v| v.overlay.breaks)), true),

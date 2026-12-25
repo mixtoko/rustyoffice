@@ -253,6 +253,8 @@ impl App {
             Separator,
         }
         use B::*;
+        // The text of a shape over the cells, and not a cell.
+        let shape = e.paragraph.is_none() && self.about_shape_text();
         let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo)];
         if self.can_copy_format() {
             v.push(I(Icon::Brush, self.brush.is_some(), Action::Letters(letters::Op::Brush)));
@@ -281,14 +283,17 @@ impl App {
         if self.editing_letters() {
             // In the place of the borders, which are of the whole cell.
             v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
-        } else if e.paragraph.is_none() {
+        } else if e.paragraph.is_none() && !shape {
             v.push(I(Icon::Borders, false, Action::BordersMenu));
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
-        if e.paragraph.is_some() {
+        if e.paragraph.is_some() || shape {
             v.push(I(Icon::Justify, e.align == 3, Action::HAlign(3)));
-            v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
-            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu)]);
+            if !shape {
+                v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
+            }
+            let menu = if shape { impress::objects::obj(impress::OpO::ListMenu) } else { Action::Lists(lists::Op::Menu) };
+            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(menu), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu)]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -531,7 +536,7 @@ impl App {
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
-            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).collect(),
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).chain(self.about_shape_text().then(|| op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph)))).collect(),
             Action::InsertMenu => {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());

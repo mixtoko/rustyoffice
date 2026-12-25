@@ -662,7 +662,9 @@ impl W<'_> {
         }
         p += &n.map(extras::units).unwrap_or_default();
         let format = n.and_then(|n| n.child("numFmt"));
-        let linked = format.is_none_or(|f| matches!(f.attr("sourceLinked"), Some("1" | "true")));
+        // The cells of a chart with its own data say no format, and LibreOffice would follow them.
+        let own = matches!(self.data, Data::Own) && format.and_then(|f| f.attr("formatCode")).is_some_and(|c| c != "General");
+        let linked = !own && format.is_none_or(|f| matches!(f.attr("sourceLinked"), Some("1" | "true")));
         let _ = write!(p, " chart:link-data-style-to-source=\"{linked}\"");
         if let Some(r) = Self::rotation(n.and_then(|n| n.child("txPr"))) {
             let _ = write!(p, " style:rotation-angle=\"{r}\"");

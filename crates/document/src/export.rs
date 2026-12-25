@@ -150,6 +150,7 @@ struct Whole<'a> {
     maps: usize,
     lost: Lost,
     depth: usize,
+    in_cell: bool,
 }
 impl Whole<'_> {
     /// What an object leaves in the line; the text it has inside goes to `after`.
@@ -222,6 +223,11 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
                 opener.push_str(&format!("<span style=\"{style}\">"));
                 closes.push_str("</span>");
             }
+        }
+        // White on the dark background of its cell; elsewhere the page has its own.
+        if let Some(c) = t.prop.color.filter(|_| w.in_cell && e.is_none()) {
+            opener.push_str(&format!("<span style=\"color:#{:06X}\">", c & 0xFF_FFFF));
+            closes.push_str("</span>");
         }
         for (on, et) in [(t.prop.bold, "b"), (t.prop.italic, "i"), (t.prop.underline.is_some() && e.is_none(), "u"), (t.prop.strike || t.prop.double_strike, "s"), (t.prop.position > 0 && !note, "sup"), (t.prop.position < 0, "sub")] {
             if on {
@@ -357,7 +363,9 @@ fn table_html(t: &Table, w: &mut Whole, o: &mut String) {
                 a += &format!(" style=\"background:#{:06X}\"", b & 0xFFFFFF);
             }
             let mut s = String::new();
+            let was = std::mem::replace(&mut w.in_cell, true);
             blocks_html(&c.blocks, w, &mut s);
+            w.in_cell = was;
             o.push_str(&format!("<td{a}>{}</td>", s.trim_end()));
         }
         o.push_str("</tr>\n");

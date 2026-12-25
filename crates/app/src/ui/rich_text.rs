@@ -5,9 +5,10 @@ use super::*;
 use crate::clip::{self, Source};
 use ::spreadsheet::clip_table::read_fragment;
 use ::spreadsheet::edit::Editor;
-use ::spreadsheet::rich::{Rich, Typed};
+use ::spreadsheet::rich::{Piece as Looks, Rich, Typed};
 use ::spreadsheet::styles::Font;
 use ::spreadsheet::Restyle;
+use ooxml::text_edit::TextFormat;
 use render::Shape;
 
 /// The letters of the cell being edited.
@@ -133,6 +134,27 @@ fn rows(fonts: &mut Fonts, r: &Rich, zoom: Option<f32>) -> Vec<Row> {
     v
 }
 
+/// The text of the clipboard with what its HTML says of its letters: only when it is the same text, and
+/// it says something of them.
+fn pieces_of(text: Option<&str>, c: &mut dyn Source) -> Option<(String, Vec<(usize, Looks)>)> {
+    let (t, v) = c.html().and_then(|h| clip::guarded(|| read_fragment(&h)))?;
+    let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace() && *c != '\u{a0}').collect::<String>();
+    (!t.is_empty() && v.iter().any(|x| x.1 != Default::default()) && bare(text?) == bare(&t)).then_some((t, v))
+}
+/// What a piece says of its letters, for the text of a shape.
+fn looks_of_piece(p: Looks) -> Vec<TextFormat> {
+    let mut v = vec![];
+    for (m, f) in p.marks.into_iter().zip([TextFormat::Bold, TextFormat::Italic, TextFormat::Underline, TextFormat::Strike]) {
+        v.extend(m.map(f));
+    }
+    // Black is that of any page: it stays as the text of the shape is.
+    v.extend(p.color.filter(|c| *c != 0).map(|c| TextFormat::Color(Some(c))));
+    v.extend(p.font.map(TextFormat::Font));
+    v.extend(p.size.filter(|s| (1. ..=409.).contains(s)).map(TextFormat::Size));
+    v.extend(p.position.map(|k| TextFormat::Baseline([-25, 0, 30][(k.signum() + 1) as usize])));
+    v
+}
+
 impl App {
     fn cell_edit(&mut self) -> Option<&mut CellEdit> {
         self.tabs.get_mut(self.current)?.cell.as_mut()
@@ -253,17 +275,26 @@ impl App {
             self.offer(clip::Ready(clip::HTML, Arc::new(html.into_bytes())));
         }
     }
+    /// The same into the text of a shape over the cells that is being written.
+    pub(super) fn paste_pieces(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        if self.values_only || !self.writes_in_shape() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
+            return false;
+        }
+        // What was copied here has more than its letters.
+        if text.is_none_or(|s| self.own_text_copy(s).is_some()) {
+            return false;
+        }
+        let Some((t, v)) = pieces_of(text, c) else { return false };
+        let v: Vec<(usize, Vec<TextFormat>)> = v.into_iter().map(|(i, p)| (i, looks_of_piece(p))).collect();
+        self.on_writing(|w| w.write_pieces(&t, &v));
+        true
+    }
     /// Text with formats from this or another program, into the cell being edited.
     pub(super) fn paste_letters(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
         if text.is_none() || self.values_only || !self.editing_letters() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
             return false;
         }
-        let Some((t, v)) = c.html().and_then(|h| clip::guarded(|| read_fragment(&h))) else { return false };
-        // Only when it is the same text, and says something of its letters.
-        let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace() && *c != '\u{a0}').collect::<String>();
-        if t.is_empty() || t.len() > 32_767 || v.iter().all(|x| x.1 == Default::default()) || text.is_none_or(|s| bare(s) != bare(&t)) {
-            return false;
-        }
+        let Some((t, v)) = pieces_of(text, c).filter(|x| x.0.len() <= 32_767) else { return false };
         let p = &mut self.tabs[self.current];
         let (View::Sheet(w), Some(e), Some(cell)) = (&p.view, &mut p.editor, &p.cell) else { return false };
         let Ok(base) = e.cell_letters(&w.workbook, cell.sheet, cell.pos.0, cell.pos.1) else { return false };

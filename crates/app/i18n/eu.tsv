@@ -4925,6 +4925,13 @@ Tamaño del segundo (%)	Bigarrenaren tamaina (%)
 Unidad base	Oinarrizko unitatea
 Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
 Otros	Besteak
+Haga clic para cambiar el estilo del texto	Egin klik testuaren estiloa aldatzeko
+Segundo nivel	Bigarren maila
+Tercer nivel	Hirugarren maila
+Cuarto nivel	Laugarren maila
+Quinto nivel	Bosgarren maila
+Más colores y degradados…	Kolore eta gradiente gehiago…
+Fondo de la página	Orriaren atzeko planoa
 Ampliar la selección con las flechas	Zabaldu hautapena geziekin
 Ampliar selección	Zabaldu hautapena
 Bajar la diapositiva	Eraman diapositiba behera
@@ -5017,3 +5024,4 @@ Ejes en ángulo recto	Ardatzak angelu zuzenean
 Inclinación (°)	Inklinazioa (°)
 Perspectiva (°)	Perspektiba (°)
 Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
+{} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu

@@ -2,6 +2,8 @@
 //! as in LibreOffice: find options (match case, whole words, regular expressions) and the
 //! list of every result.
 use super::*;
+use ::spreadsheet::objects_many::Item;
+use crate::sheet_view::hits::Hit;
 use search::{RegexError, Options, Pattern};
 
 pub(super) mod contrast;
@@ -211,13 +213,24 @@ impl App {
     }
     /// Selects all the results at once and leaves the search, so that a format or a key is for them.
     fn select_all_found(&mut self) {
+        if !self.leave_shape_text() {
+            return;
+        }
         let n = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => v.select_matches(),
             Some(View::Sheet(v)) => {
                 let i = v.idx;
                 let r: Vec<_> = v.matches.iter().filter(|m| m.0 == i).map(|m| ::spreadsheet::Range::single(m.1, m.2)).collect();
-                v.choose_many(&r);
-                v.selections().len().min(r.len())
+                if r.is_empty() {
+                    // Only in shapes: these are chosen.
+                    let mut objects: Vec<usize> = v.in_shapes.iter().filter(|x| x.sheet == i).map(|x| x.object).collect();
+                    objects.dedup();
+                    v.pick(objects.iter().map(|k| Item::Object(*k)).collect());
+                    objects.len()
+                } else {
+                    v.choose_many(&r);
+                    v.selections().len().min(r.len())
+                }
             }
             _ => 0,
         };
@@ -228,7 +241,7 @@ impl App {
     }
     fn go_to_result(&mut self, k: usize) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) if k < v.matches.len() => v.which = k,
+            Some(View::Sheet(v)) if k < v.hit_count() => v.which = k,
             Some(View::Word(v)) if k < v.matches.len() => v.which = k,
             Some(View::Slides(v)) if k < v.extra.matches.len() => v.extra.which = k,
             _ => return,
@@ -270,7 +283,7 @@ impl App {
     /// Results and the current one, in any kind of document.
     pub(super) fn match_count(&self) -> (usize, usize) {
         match self.view() {
-            Some(View::Sheet(v)) => (v.matches.len(), v.which),
+            Some(View::Sheet(v)) => (v.hit_count(), v.which),
             Some(View::Word(v)) => (v.matches.len(), v.which),
             Some(View::Slides(v)) => (v.extra.matches.len(), v.extra.which),
             _ => (0, 0),
@@ -413,7 +426,16 @@ impl App {
         let outside = (String::new(), String::new());
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let Some(&(i, f, c)) = v.matches.get(k) else { return outside };
+                let (i, f, c) = match v.hit(k) {
+                    Some(Hit::Cell(i, f, c)) => (i, f, c),
+                    Some(Hit::Shape(x)) => {
+                        let kind = crate::lang::tr("Forma");
+                        let s = v.paragraph_of(&x).unwrap_or_default();
+                        let place = if v.everywhere { format!("{} {kind}", v.workbook.sheets[x.sheet].name) } else { kind.to_string() };
+                        return (place, context(&s, x.a.i, x.b.i));
+                    }
+                    None => return outside,
+                };
                 let Some(h) = v.workbook.sheets.get(i) else { return outside };
                 let cell = format!("{}{}", ::spreadsheet::letters(c), f + 1);
                 (if v.everywhere { format!("{} {cell}", h.name) } else { cell }, v.workbook.visible(h, f, c))
@@ -529,7 +551,7 @@ mod tests {
         b.a("A1");
         find(&mut b, "norte");
         let state = |b: &Bench| match b.app.view() {
-            Some(View::Sheet(v)) => (v.matches.len(), v.which, v.idx),
+            Some(View::Sheet(v)) => (v.hit_count(), v.which, v.idx),
             _ => panic!("not a sheet"),
         };
         assert_eq!(state(&b).0, 1);
@@ -792,7 +814,7 @@ mod tests {
         println!("the search: {:?}, {} found", t.elapsed(), n.len());
         let t = std::time::Instant::now();
         if let Some(View::Sheet(v)) = b.app.tabs.last_mut().map(|t| &mut t.view) {
-            v.set_matches(n);
+            v.set_hits(n, vec![]);
             v.next(1);
         }
         b.paint();
