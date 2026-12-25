@@ -185,12 +185,16 @@ fn a_turned_group_apart() {
     assert_eq!(v[1], ("B".into(), [110, 20, 80, 40], 180., (true, false)));
 }
 #[test]
-fn a_chart_does_not_go_in_a_group() {
+fn a_chart_goes_in_a_group() {
     let (mut l, mut e) = three();
     let c = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 1 }, 0).unwrap();
-    assert!(!l.can_join(0, c) && l.can_join(0, 0));
-    assert!(e.group_items(&mut l, 0, &[0, c]).is_err());
-    assert_eq!(l.sheets[0].objects.len(), 4);
+    let was = (names(&l), boxes(&l));
+    let g = e.group_items(&mut l, 0, &[0, c]).unwrap();
+    assert_eq!((l.sheets[0].objects.len(), l.sheets[0].charts().count()), (3, 1));
+    assert!(!l.can_join(0, 9) && l.is_group(0, g));
+    // Its copy would need another part: it says that it is left out.
+    assert_eq!(e.duplicate_items(&mut l, 0, &[Item::Object(g)], (5., 5.)).map(|d| d.1).unwrap_or(1), 1);
+    steady(&mut l, &mut e, was);
 }
 #[test]
 fn copies_of_several() {

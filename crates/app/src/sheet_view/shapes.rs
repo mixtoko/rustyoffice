@@ -116,6 +116,7 @@ pub(super) fn loose<'a>(s: &Shape, written: &'a Written, outline: Option<&'a oox
         rotation: s.rotation,
         upright: s.upright,
         over: s.flip.1,
+        across: s.flip.0,
     }
 }
 
@@ -127,6 +128,7 @@ struct Key {
     size: (f32, f32),
     rotation: f32,
     over: bool,
+    across: bool,
     fill: Option<u32>,
 }
 /// The texts of the shapes already laid out, in points from the corner of their shape.
@@ -143,7 +145,7 @@ impl Letters {
         let k = z * PT;
         // The same at any zoom, and wherever it is scrolled to.
         let round = |v: f32| (v / k * 64.).round() / 64.;
-        let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, fill: s.fill };
+        let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, across: s.flip.0, fill: s.fill };
         let at = Arc::as_ptr(&written) as usize;
         if self.kept.get(&at).is_none_or(|x| x.1 != key) {
             let v = loose(s, &written, s.outline_node().as_deref(), theme).draw(key.size, f);

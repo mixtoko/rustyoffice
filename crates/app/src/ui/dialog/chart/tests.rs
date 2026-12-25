@@ -745,3 +745,93 @@ fn the_other_pies() {
     let g = drawings(&mut b).remove(0);
     assert_eq!((g.groups[0].split.clone(), g.groups[0].is_cake()), (Some(Split { bar: true, apart: Apart::Last(3), size: 60, lines: true }), false));
 }
+
+/// A double click on a chart of a group that is chosen opens it, and only it is changed.
+#[test]
+fn inside_a_group() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.app.paste("mes\ta\nene\t1\nfeb\t2\n");
+    b.app.make(Action::Chart(0));
+    b.app.make(Action::Chart(1));
+    b.paint();
+    b.app.edit(|e, w| {
+        let l = &mut w.workbook;
+        e.place_items(l, 0, &[(::spreadsheet::objects_many::Item::Object(0), [100., 60., 220., 160.]), (::spreadsheet::objects_many::Item::Object(1), [340., 60., 220., 160.])]).unwrap();
+        e.group_items(l, 0, &[0, 1])
+    });
+    b.app.sheet_view().unwrap().reveal_object(0);
+    b.paint();
+    let titles = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().charts().map(|(_, g)| g.title.clone().unwrap_or_default()).collect::<Vec<_>>();
+    let before = titles(&mut b);
+    assert_eq!(before.len(), 2);
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    // With several charts, the group does not say which one.
+    act(&mut b, Act::Open(Open::Chart));
+    assert!(b.app.dialog.is_none());
+    for (k, x) in [0.2, 0.8].into_iter().enumerate() {
+        let (x, y) = (c[0] + c[2] * x, c[1] + c[3] / 2.);
+        b.click(x, y);
+        b.app.press(x, y, Mods::default(), 2);
+        b.app.release(x, y);
+        b.paint();
+        act(&mut b, Act::Choose(TAB, 2));
+        write(&mut b, TITLE, &format!("T{k}"));
+        act(&mut b, Act::Accept);
+    }
+    assert_eq!(titles(&mut b), ["T0", "T1"]);
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!(titles(&mut b), before);
+}
+
+/// With volume, from where it is seen and with other bodies; and undone in one step.
+#[test]
+fn with_volume() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t10\t3\nfeb\t20\t5\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    let flat = drawings(&mut b).remove(0);
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:C3");
+    act(&mut b, Act::Choose(TAB, 0));
+    act(&mut b, Act::Toggle(SOLID));
+    b.paint();
+    act(&mut b, Act::Choose(BODY, 1));
+    act(&mut b, Act::Toggle(DEEP));
+    act(&mut b, Act::Toggle(SQUARE));
+    write(&mut b, TILT, "35");
+    write(&mut b, ANGLE, "40");
+    write(&mut b, PERSPECTIVE, "20");
+    no_note(&b);
+    // Another kind keeps it all.
+    act(&mut b, Act::Choose(KIND, preset::BARS as u16));
+    for tab in 0..6 {
+        act(&mut b, Act::Choose(TAB, tab));
+        b.paint();
+    }
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    let q = &g.groups[0];
+    let s = q.solid.clone().unwrap();
+    assert_eq!((q.kind, q.tilt, q.angle), (ChartKind::Bars { horizontal: true }, Some(35.), 40.));
+    assert_eq!((s.body, s.deep, s.square, s.perspective), (Body::Cylinder, true, false, 40));
+    b.app.make(Action::Undo);
+    assert_eq!(drawings(&mut b).remove(0).groups[0].solid, flat.groups[0].solid);
+    b.app.make(Action::Redo);
+    // Flat again.
+    b.app.sheet_view().unwrap().reveal_object(0);
+    b.paint();
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    b.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+    act(&mut b, Act::Open(Open::Chart));
+    assert_eq!((dialog(&b).text(TILT).to_string(), dialog(&b).text(PERSPECTIVE).to_string()), ("35".into(), "20".into()));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Accept);
+    assert!(!drawings(&mut b)[0].is_solid());
+}

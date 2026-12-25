@@ -5077,4 +5077,16 @@ Que los nuevos empiecen con ella	Start new ones from it
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4 macro sheets do not belong in this format, and Excel may not open the file: save it as .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 macro sheets are saved as ordinary sheets
 Ajustar al papel	Fit to paper
+En 3D	In 3D
+Prismas	Boxes
+Cilindros	Cylinders
+Conos	Cones
+Conos hasta el máximo	Cones up to the maximum
+Pirámides	Pyramids
+Pirámides hasta el máximo	Pyramids up to the maximum
+Series una detrás de otra	Series one behind another
+Ejes en ángulo recto	Right-angle axes
+Inclinación (°)	Tilt (°)
+Perspectiva (°)	Perspective (°)
+Con la tabla de datos se dibuja plano.	With the data table it is drawn flat.
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
