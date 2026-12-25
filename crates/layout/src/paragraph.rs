@@ -41,6 +41,49 @@ pub(crate) struct Atom {
     /// Embedding level of Unicode's bidirectional algorithm: odd, right to left.
     pub level: u8,
 }
+/// The text of a paragraph with the codes of its fields in place of what they show, and where each
+/// piece begins and, if it is a code, ends.
+#[allow(clippy::type_complexity)]
+fn with_codes(p: &Paragraph, codes: &[Code]) -> (Vec<Run>, Vec<(u32, Option<u32>)>) {
+    let (mut v, mut places) = (vec![], vec![]);
+    let mut left = codes.iter().peekable();
+    let mut add = |prop: &Arc<PropC>, content, from, until| {
+        v.push(Run { prop: prop.clone(), content });
+        places.push((from, until));
+    };
+    let (mut pos, mut hidden) = (0, 0);
+    for t in &p.chunks {
+        let (mut a, end) = (pos, pos + t.content.len() as u32);
+        let start = pos;
+        pos = end;
+        loop {
+            while let Some(c) = left.next_if(|c| c.from <= a && (c.from < end || c.from == c.until)) {
+                add(&t.prop, RunContent::Text(c.text.to_string()), c.from, Some(c.until));
+                hidden = c.until.max(hidden);
+            }
+            a = a.max(hidden);
+            if a >= end {
+                if start == end && a <= end {
+                    add(&t.prop, t.content.clone(), a, None);
+                }
+                break;
+            }
+            let until = left.peek().map_or(end, |c| c.from.min(end));
+            match &t.content {
+                RunContent::Text(s) => add(&t.prop, RunContent::Text(s.get((a - start) as usize..(until - start) as usize).unwrap_or("").into()), a, None),
+                x => add(&t.prop, x.clone(), a, None),
+            }
+            a = until;
+            if a >= end {
+                break;
+            }
+        }
+    }
+    for c in left {
+        add(&p.end, RunContent::Text(c.text.to_string()), c.from, Some(c.until));
+    }
+    (v, places)
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Break {
     Page,
@@ -258,7 +301,14 @@ impl Engine<'_> {
         // The mark at the start of a note numbered by page is not the one written there.
         let own_mark = self.note_now.take().map(|i| (self.doc.notes.get(i).map_or("", |n| &n.mark), self.mark_of(i)));
         let mut pos = 0;
-        for t in &p.chunks {
+        // Nearly always none.
+        let codes = self.doc.codes(p.id);
+        let (shown, places) = if codes.is_empty() { Default::default() } else { with_codes(p, codes) };
+        for (n, t) in if codes.is_empty() { &p.chunks[..] } else { &shown[..] }.iter().enumerate() {
+            let place = places.get(n);
+            if let Some(q) = place {
+                pos = q.0;
+            }
             if pos as usize >= max {
                 complete = false;
                 break;
@@ -266,7 +316,14 @@ impl Engine<'_> {
             let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
             // What is deleted is not spell checked, nor what nobody wrote.
             let lang = if deleted || t.prop.computed { lang::NO_PROOFING } else { t.prop.lang };
-            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang };
+            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), more: 0, lang };
+            if let (Some((from, Some(until))), RunContent::Text(s)) = (place, &t.content) {
+                self.varies = true;
+                let at = SourcePos { p: if until > from { p.id } else { 0 }, begin: *from, fixed: true, brk: false, more: (until - from).saturating_sub(1), lang: lang::NO_PROOFING };
+                pos = *until;
+                self.text(s, &t.prop, at, &mut v);
+                continue;
+            }
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
             if !self.doc.show_changes && deleted {
@@ -276,7 +333,7 @@ impl Engine<'_> {
             let face = |s: &mut Self| s.face_of(&t.prop);
             // What is struck out and takes no place in the text: the cursor does not go through it.
             let (content, source) = match &t.content {
-                RunContent::Gone(x) => (&**x, SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: lang::NO_PROOFING }),
+                RunContent::Gone(x) => (&**x, SourcePos { p: 0, lang: lang::NO_PROOFING, ..Default::default() }),
                 x => (x, source),
             };
             match content {
@@ -401,6 +458,9 @@ impl Engine<'_> {
         }
         self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
+        if !codes.is_empty() {
+            pos = p.chunks.iter().map(|t| t.content.len() as u32).sum();
+        }
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
         if complete && (brk || pos == 0 && !v.is_empty()) {
             let c = self.face_of(&p.end);

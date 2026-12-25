@@ -26,6 +26,7 @@ mod drag_text;
 mod table_size;
 mod cell_ui;
 mod named_ui;
+mod screen_ui;
 mod section_key;
 mod sections_ui;
 mod frame_ui;
@@ -201,6 +202,10 @@ pub(super) enum Am {
     Condition,
     /// The code of the field at the cursor.
     FieldCode,
+    /// The codes of all the fields in place of what they show.
+    AllCodes,
+    /// The text without pages, as wide as the window.
+    WebView,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
     Distribute(bool),
@@ -396,6 +401,7 @@ impl App {
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                v.extend(self.screen_entries());
                 v.extend(self.view_tools());
                 v.extend(self.pane_entries());
                 v.push(rule());
@@ -434,6 +440,7 @@ impl App {
             Am::Named => self.named_dialog(),
             Am::Condition => self.condition_dialog(),
             Am::FieldCode => self.field_code_dialog(),
+            Am::AllCodes | Am::WebView => self.screen_cmd(a == Am::WebView),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),

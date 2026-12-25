@@ -937,3 +937,26 @@ fn what_is_added_to_the_lines_is_the_same_for_all() {
     let more: Vec<f32> = tops(10.).iter().zip(tops(0.)).map(|(a, b)| ((a - b) * 10.).round() / 10.).collect();
     assert_eq!(more, [0., 10., 20., 30.]);
 }
+
+/// It is one for the whole paragraph, also in a cell, where each line is drawn on its own.
+#[test]
+fn a_gradient_goes_over_the_whole_paragraph() {
+    let shade = |stops: Vec<(f32, u32)>| Some(Arc::new(ooxml::shade::Gradient::new(stops, ooxml::shade::Kind::Linear(90.)).unwrap()));
+    let mut p = para(&"word ".repeat(60));
+    p.prop.gradient = shade(vec![(0., 0xFF0000), (1., 0x0000FF)]);
+    p.prop.background = p.prop.gradient.as_ref().map(|g| g.mean());
+    let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(p.clone())], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+    let table = Table { grid: vec![150.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    for (b, one) in [(Block::Paragraph(p), true), (Block::Table(table), false)] {
+        let page = build(&doc(vec![b])).remove(0);
+        let all: Vec<_> = page.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f) } else { None }).collect();
+        assert_eq!(all.len() == 1, one);
+        let ys = |f: &render::Figure| f.contours[0].0.iter().fold((f32::MAX, f32::MIN), |m, p| (m.0.min(p.1), m.1.max(p.1)));
+        let (top, bottom) = (ys(all[0]).0, ys(all[all.len() - 1]).1);
+        assert!(bottom - top > 30.);
+        for f in &all {
+            let Some(render::Paint::Linear { a, b, .. }) = &f.fill else { panic!("{f:?}") };
+            assert!((a.1 - top).abs() < 0.1 && (b.1 - bottom).abs() < 0.1, "{a:?} {b:?} {top} {bottom}");
+        }
+    }
+}

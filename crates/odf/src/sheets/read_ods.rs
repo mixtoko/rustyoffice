@@ -779,8 +779,8 @@ struct ReadState {
     pending_items: Vec<(u32, u32, RowFormat)>,
     /// Long blocks of them that were not written.
     dropped: Vec<RowFormat>,
-    /// There are empty rows, seen and without a format.
-    plain: bool,
+    /// The empty rows that are seen and have no format: where they would go, the first and how many.
+    plain: Vec<(usize, u32, u32)>,
     val: Validated,
     /// The format of the columns goes down to the last row: empty cells do not need it.
     whole: bool,
@@ -2154,10 +2154,8 @@ impl Ods {
                 st.pending_items.push((st.row, 1, fmt));
             }
             let fmt = RowFormat { folded: false, ..fmt };
-            if fmt != RowFormat::default() && rep > first {
+            if rep > first {
                 st.pending_items.push((st.row + first, rep - first, fmt));
-            } else if rep > first {
-                st.plain = true;
             }
         } else {
             self.flush_pending(h, st, false);
@@ -2207,14 +2205,19 @@ impl Ods {
     /// is not written row by row: if it only carries a height, it becomes the default height.
     fn flush_pending(&mut self, h: &mut Sheet, st: &mut ReadState, end: bool) {
         let v = std::mem::take(&mut st.pending_items);
-        let last = v.len().saturating_sub(1);
+        let last = v.iter().rposition(|x| x.2 != RowFormat::default()).unwrap_or(0);
         for (i, (f, n, fmt)) in v.into_iter().enumerate() {
+            // They are not written, unless it turns out that those that are not there are hidden.
+            if fmt == RowFormat::default() {
+                st.plain.push((h.data.len(), f, n));
+                continue;
+            }
             let huge = n as u64 > 4096 || self.formatted_rows + n as u64 > MAX_FORMATTED_ROWS;
             if huge {
                 if end && i == last && !fmt.hidden && fmt.xf.is_none() {
                     h.default_height = fmt.height.map(|a| (a, fmt.fixed));
                     st.dropped.retain(|x| x.height != fmt.height || x.hidden || x.xf.is_some());
-                } else if end && i == last && fmt.hidden && fmt.xf.is_none() && !st.plain {
+                } else if end && i == last && fmt.hidden && fmt.xf.is_none() && Self::say_plain(h, st, f) {
                     h.default_hidden = true;
                     st.dropped.retain(|x| !x.hidden);
                 } else {
@@ -2235,6 +2238,21 @@ impl Ods {
         for x in if end { std::mem::take(&mut st.dropped) } else { vec![] } {
             self.warning(if x.hidden { "No se conservan algunas filas ocultas vacías." } else { "Se omitió el formato de algunas filas vacías." });
         }
+    }
+
+    /// Writes the rows that are seen and say nothing, as those from `rest` on are hidden all at once.
+    /// Whether it could: not if there are too many, or some after them.
+    fn say_plain(h: &mut Sheet, st: &mut ReadState, rest: u32) -> bool {
+        let many = st.plain.iter().map(|x| x.2 as u64).sum::<u64>() > MAX_FORMATTED_ROWS;
+        if many || st.plain.iter().any(|x| x.1 > rest) || !st.plain.is_empty() && !h.multiple.is_empty() {
+            return false;
+        }
+        let mut tail = String::new();
+        Self::row_start(&mut tail, RowFormat::default());
+        tail.push_str("/>");
+        h.repeats.extend(st.plain.drain(..).map(|(at, first, n)| repeats::Repeat { at, first, n, tail: tail.clone() }));
+        h.repeats.sort_by_key(|r| (r.at, r.first));
+        true
     }
 
     /// What all the copies of a row say after its number, if they can say the same.

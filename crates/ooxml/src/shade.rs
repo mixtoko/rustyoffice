@@ -1,0 +1,94 @@
+//! The gradient behind a paragraph. Word has only a colour there (`w:shd`), which is what it sees: the one
+//! of the middle. The rest goes beside it, in an attribute of our own (`ro:gradient`), so that whatever
+//! puts another colour in its place takes both away.
+use std::fmt::Write;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gradient {
+    /// Position from 0 to 1 and colour, in order. Those of a round one start from its centre.
+    pub stops: Vec<(f32, u32)>,
+    pub kind: Kind,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    /// Degrees as in DrawingML: 0 to the right, 90 downwards.
+    Linear(f32),
+    /// Its centre, in fractions of the box.
+    Round(f32, f32),
+    Square(f32, f32),
+}
+const MAX_STOPS: usize = 100;
+const MAX_WORD: usize = 4000;
+
+impl Gradient {
+    /// As it is written: `linear 90 0:FF0000 1:0000FF`.
+    pub fn word(&self) -> String {
+        let mut o = match self.kind {
+            Kind::Linear(a) => format!("linear {a}"),
+            Kind::Round(x, y) => format!("round {x},{y}"),
+            Kind::Square(x, y) => format!("square {x},{y}"),
+        };
+        for (p, c) in self.stops.iter().take(MAX_STOPS) {
+            let _ = write!(o, " {p}:{c:06X}");
+        }
+        o
+    }
+    pub fn from_word(s: &str) -> Option<Gradient> {
+        if s.len() > MAX_WORD {
+            return None;
+        }
+        let number = |s: &str| s.parse::<f32>().ok().filter(|v| v.is_finite());
+        let mut parts = s.split(' ');
+        let (kind, how) = (parts.next()?, parts.next()?);
+        let center = || how.split_once(',').and_then(|(x, y)| Some((number(x)?.clamp(0., 1.), number(y)?.clamp(0., 1.))));
+        let kind = match kind {
+            "linear" => Kind::Linear(number(how)? % 360.),
+            "round" => center().map(|(x, y)| Kind::Round(x, y))?,
+            "square" => center().map(|(x, y)| Kind::Square(x, y))?,
+            _ => return None,
+        };
+        let stop = |s: &str| {
+            let (p, c) = s.split_once(':')?;
+            Some((number(p)?, u32::from_str_radix(c, 16).ok().filter(|c| *c <= 0xFFFFFF)?))
+        };
+        Gradient::new(parts.take(MAX_STOPS).map(stop).collect::<Option<Vec<_>>>()?, kind)
+    }
+    /// With its stops in order; `None` with fewer than two.
+    pub fn new(mut stops: Vec<(f32, u32)>, kind: Kind) -> Option<Gradient> {
+        stops.truncate(MAX_STOPS);
+        let mut last = 0f32;
+        for s in &mut stops {
+            last = s.0.clamp(last, 1.);
+            s.0 = last;
+        }
+        (stops.len() > 1).then_some(Gradient { stops, kind })
+    }
+    /// The colour that stands for all of them: the mean along the gradient.
+    pub fn mean(&self) -> u32 {
+        let (first, last) = (self.stops[0], self.stops[self.stops.len() - 1]);
+        [16, 8, 0].iter().fold(0, |o, k| {
+            let c = |s: (f32, u32)| (s.1 >> k & 0xFF) as f32;
+            let sum = c(first) * first.0 + c(last) * (1. - last.0) + self.stops.windows(2).map(|w| (c(w[0]) + c(w[1])) / 2. * (w[1].0 - w[0].0)).sum::<f32>();
+            o | (sum.round() as u32).min(255) << k
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn it_is_read_as_it_is_written() {
+        let g = Gradient::new(vec![(0., 0xFF0000), (0.25, 0x00FF00), (1., 0x0000FF)], Kind::Linear(90.)).unwrap();
+        assert_eq!(Gradient::from_word(&g.word()), Some(g.clone()));
+        let r = Gradient { kind: Kind::Round(0.25, 0.5), ..g };
+        assert_eq!(Gradient::from_word(&r.word()), Some(r));
+        assert_eq!(Gradient::new(vec![(0., 0xFF0000), (1., 0x0000FF)], Kind::Linear(0.)).unwrap().mean(), 0x800080);
+        // Out of order, they are put in it; what makes no sense is not one.
+        assert_eq!(Gradient::from_word("linear 0 0.5:000000 0.2:FFFFFF").unwrap().stops[1].0, 0.5);
+        for bad in ["", "linear", "linear 0", "linear 0 0:000000", "linear NaN 0:000000 1:000000", "round 1 0:000000 1:000000", "linear 0 0:000000 1:1000000", "linear 0 x 1:000000", "other 0 0:000000 1:000000"] {
+            assert_eq!(Gradient::from_word(bad), None, "{bad}");
+        }
+        assert_eq!(Gradient::from_word(&format!("linear 0{}", " 0:000000".repeat(9000))), None);
+    }
+}

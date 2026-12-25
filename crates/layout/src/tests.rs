@@ -26,10 +26,10 @@ fn build(d: &Document) -> Vec<Page> {
 fn together(p: &[Page]) -> String {
     p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
 }
-fn cell(b: Vec<Block>) -> Cell {
+pub(crate) fn cell(b: Vec<Block>) -> Cell {
     Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None }
 }
-fn table(rows: Vec<Row>) -> Table {
+pub(crate) fn table(rows: Vec<Row>) -> Table {
     Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }
 }
 

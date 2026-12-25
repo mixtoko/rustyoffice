@@ -6,6 +6,7 @@ use super::model::*;
 use super::odt_read::extension;
 use ooxml::{Package, Relationships};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 mod shapes;
 mod table_styles;
@@ -294,8 +295,11 @@ impl L<'_, '_> {
             let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
             self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
             self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
+            self.doc.grid_in_tables = compat("w:adjustLineHeightInTable");
             let setting = |k: &str| s.child("w:compat")?.children("w:compatSetting").find(|x| x.attr("w:name") == Some(k))?.attr("w:val")?.parse::<i32>().ok();
             self.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
+            // Our own files said it so before.
+            self.doc.grid_in_tables |= setting(super::model::GRID_IN_TABLES) == Some(1);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
             self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
@@ -2176,7 +2180,8 @@ pub fn para_props_of(p: &E) -> PropP {
                     "right" | "end" => Align::Right,
                     "both" if x.attr("ro:last") == Some("center") => Align::JustCenter,
                     "both" | "lowKashida" | "mediumKashida" | "highKashida" => Align::Just,
-                    "distribute" | "thaiDistribute" => Align::JustAll,
+                    "distribute" => Align::JustAll,
+                    "thaiDistribute" => Align::JustThai,
                     _ => Align::Left,
                 })
             }
@@ -2239,7 +2244,10 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:snapToGrid" => r.grid = Some(active(x)),
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
-            "w:shd" => r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase()),
+            "w:shd" => {
+                r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                r.gradient = x.attr("ro:gradient").filter(|_| r.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+            }
             "w:pBdr" => {
                 let b = table_borders(x);
                 r.borders = Some([b[0].clone(), b[1].clone(), b[2].clone(), b[3].clone()]);

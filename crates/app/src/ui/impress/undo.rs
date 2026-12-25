@@ -55,6 +55,8 @@ impl SlidesView {
             (fits(cur) && fits(anchor)).then(|| InText { shape, body, cur, anchor, pending: vec![], x: None })
         });
         self.extra.cells = p.cells.zip(p.text).filter(|_| self.text.is_some()).map(|([from, to], t)| cells::ChosenCells { shape: t.0, from, to });
+        // Those in view are from before undoing.
+        self.shown_notes = None;
         self.notes_field = p.notes.map(|(anchor, cur)| {
             let mut c = TextField::new(&self.notes_of(p.slide));
             c.set(anchor, false);
@@ -342,6 +344,34 @@ mod tests {
         // In the panel, everything is all the slides.
         b.app.make(Action::All);
         assert_eq!(b.app.slides().unwrap().picked(), [0, 1, 2]);
+    }
+
+    #[test]
+    fn notes_are_undone_from_outside_them() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.move_to(n[0] + 40., n[1] + 20.);
+        b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+        b.app.release(n[0] + 40., n[1] + 20.);
+        write(&mut b, "note");
+        let leave = |b: &mut Bench| {
+            b.app.key(Key::Esc, Mods::default(), None);
+            b.paint();
+            let v = b.app.slides().unwrap();
+            assert!(v.notes_field.is_none());
+            v.editor.as_mut().unwrap().notes(0)
+        };
+        assert_eq!(leave(&mut b), "note");
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().notes_of(0), "");
+        assert_eq!(leave(&mut b), "");
+        b.app.make(Action::Redo);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().notes_of(0), "note");
+        assert_eq!(leave(&mut b), "note");
     }
 
     #[test]

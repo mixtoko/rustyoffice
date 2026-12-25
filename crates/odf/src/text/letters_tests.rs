@@ -127,3 +127,47 @@ fn the_automatic_colour_of_libreoffice_is_seen() {
     let x = of(&t("T2", r##"fo:color="#ff0000" loext:opacity="40%""##), &body.replace("</text:p>", r#"<text:span text:style-name="T2">dos</text:span></text:p>"#));
     assert_eq!((x.matches("<w14:alpha w14:val=\"60000\"/>").count(), x.matches("w14:val=\"100000\"").count()), (1, 0), "{x}");
 }
+
+#[test]
+fn the_grid_of_the_tables_from_one_format_to_another() {
+    let word = "adjustLineHeightInTable";
+    let grid = super::model::GRID_IN_TABLES;
+    let mut q = ooxml::Package::from_bytes(to_docx(&odt("", "", "<text:p>uno</text:p>", "")).unwrap().bytes).unwrap();
+    // An ODT that does not say it has it, as LibreOffice takes it.
+    let s = String::from_utf8(q.part("word/settings.xml").unwrap()).unwrap();
+    assert!(s.contains(&format!("<w:{word}/>")), "{s}");
+    for on in [true, false] {
+        let s = if on { s.clone() } else { s.replace(&format!("<w:{word}/>"), "") };
+        q.set("word/settings.xml", s.into_bytes());
+        let docx = q.write().unwrap();
+        well_formed(&docx);
+        let odt = from_docx(&docx).unwrap().bytes;
+        let x = part(&odt, "settings.xml");
+        assert!(x.matches(grid).count() == 1 && x.contains(&format!("config:name=\"{grid}\" config:type=\"boolean\">{on}<")), "{x}");
+        assert_eq!(part(&to_docx(&odt).unwrap().bytes, "word/settings.xml").matches(word).count(), on as usize);
+        let r = String::from_utf8(to_rtf(&docx, &mut |_, _| None).unwrap().bytes).unwrap();
+        assert_eq!(r.contains("\\nolnhtadjtbl"), !on);
+    }
+}
+
+#[test]
+fn thai_paragraphs_and_what_rtf_does_not_have() {
+    let docx = |s: &str| {
+        let mut q = ooxml::Package::from_bytes(to_docx(&aligned(r#"fo:text-align="justify" fo:text-align-last="center""#)).unwrap().bytes).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap() + &String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+        assert!(x.contains("ro:last=\"center\""), "{x}");
+        for n in ["word/document.xml", "word/styles.xml"] {
+            let x = String::from_utf8(q.part(n).unwrap()).unwrap();
+            q.set(n, x.replace("<w:jc w:val=\"both\" ro:last=\"center\"/>", s).into_bytes());
+        }
+        q.write().unwrap()
+    };
+    let centred = to_rtf(&docx("<w:jc w:val=\"both\" ro:last=\"center\"/>"), &mut |_, _| None).unwrap();
+    assert!(centred.warnings.iter().any(|w| w.contains("última línea centrada")), "{:?}", centred.warnings);
+    let thai = docx("<w:jc w:val=\"thaiDistribute\"/>");
+    let r = to_rtf(&thai, &mut |_, _| None).unwrap();
+    assert!(r.warnings.is_empty() && String::from_utf8(r.bytes).unwrap().contains("\\qt"));
+    let odt = from_docx(&thai).unwrap().bytes;
+    let x = part(&odt, "content.xml") + &part(&odt, "styles.xml");
+    assert!(x.contains("fo:text-align=\"justify\"") && !x.contains("text-align-last=\"justify\""), "{x}");
+}

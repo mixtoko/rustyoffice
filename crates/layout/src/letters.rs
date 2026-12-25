@@ -63,7 +63,10 @@ impl Engine<'_> {
             }
             let level = piece[0].level;
             let (face, source) = (piece[0].face.clone(), piece[0].source);
+            // The line it is in follows the grid of the page, not this one.
+            let grid = std::mem::take(&mut self.grid);
             let (mut l, _) = self.line(&p, &mut piece, 0, 0., length + 100., length + 100.);
+            self.grid = grid;
             if changed {
                 // The bar in the margin is that of the line it is in.
                 l.d.cmds.pop();

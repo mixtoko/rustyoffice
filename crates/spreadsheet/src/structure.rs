@@ -1524,6 +1524,9 @@ impl Editor {
                 .collect();
             s.recompute(l, &what, &mut vec![]);
             s.show_new_titles(l, i, &h, &op);
+            if rows && n > 0 {
+                s.see_inserted(l, i, en, k);
+            }
             // Without its titles the list of a filter begins in another row.
             if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
                 s.count_shown(l);
@@ -1568,6 +1571,7 @@ impl Editor {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);
+        let new: Vec<u32> = if h.rest_is_hidden() { pos.iter().zip(0..).map(|(p, n)| p + n).collect() } else { vec![] };
         let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
         let mut start: Vec<Pos> = folded;
@@ -1579,6 +1583,7 @@ impl Editor {
         }
         self.track_op(l, i, &op)?;
         self.perform(l, i, &op)?;
+        new.into_iter().for_each(|f| self.see_inserted(l, i, f, 1));
         let what: Vec<Pos> = what
             .into_iter()
             .filter_map(|(j, f, c)| if j == i { move_range(Range::single(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })

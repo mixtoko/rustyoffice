@@ -8,7 +8,7 @@ use render::bidi;
 use std::sync::Arc;
 
 /// A list marker comes from no paragraph and is not spell checked.
-const MARKER: SourcePos = SourcePos { p: 0, begin: 0, fixed: false, brk: false, lang: document::lang::NO_PROOFING };
+const MARKER: SourcePos = SourcePos { p: 0, begin: 0, fixed: false, brk: false, more: 0, lang: document::lang::NO_PROOFING };
 
 /// Levels of a paragraph, one per byte of `Paragraph::logical`.
 #[derive(Clone, Debug)]

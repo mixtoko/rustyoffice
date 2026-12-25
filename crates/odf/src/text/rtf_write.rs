@@ -480,7 +480,12 @@ impl<'a> RtfWriter<'a> {
             // The ones of RTF are of the page, and those of the model, of the paragraph.
             Some(Align::Right) if p.rtl == Some(true) => "\\ql",
             Some(Align::Right) => "\\qr",
-            Some(Align::Just | Align::JustCenter) => "\\qj",
+            Some(Align::Just) => "\\qj",
+            Some(Align::JustCenter) => {
+                self.warn("La última línea centrada de un párrafo justificado no se guarda en RTF.");
+                "\\qj"
+            }
+            Some(Align::JustThai) => "\\qt",
             Some(Align::JustAll) => "\\qd",
             _ if p.rtl == Some(true) => "\\qr",
             _ => "\\ql",
@@ -1236,6 +1241,9 @@ impl<'a> RtfWriter<'a> {
         let _ = write!(o, "\\deftab{}\\viewkind1", tw(d.default_tab.unwrap_or(36.)).max(1));
         if d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()) {
             o.push_str("\\facingp");
+        }
+        if !d.grid_in_tables {
+            o.push_str("\\nolnhtadjtbl");
         }
         if d.mirrored {
             o.push_str("\\margmirror");

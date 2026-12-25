@@ -397,7 +397,7 @@ impl WordView {
         Ok(self.editing.as_ref().map_or(s, |e| e.ed.spread(s)))
     }
     /// Where the selection was begun and where the cursor is.
-    fn ends(&self) -> Result<Selection, String> {
+    pub(super) fn ends(&self) -> Result<Selection, String> {
         const M: &str = "Pon el cursor en el texto del documento";
         let (a, b) = self.sel.ok_or(M)?;
         if a == b {
@@ -625,6 +625,7 @@ impl WordView {
     /// As it is printed and exported, without a shape seen straight. The next time it is painted
     /// it is so again.
     pub fn as_printed(&mut self, f: &mut Fonts) {
+        self.on_paper(f);
         if self.editing.as_ref().is_some_and(|e| e.ed.doc.straight != 0) {
             self.see_straight(f, 0);
             if let Some(e) = &mut self.editing {
@@ -723,6 +724,16 @@ impl WordView {
     }
     /// Replaces the current match or all of them. Returns how many.
     pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {
+        let art = if all { None } else { self.match_in_art() };
+        if let Some((id, k, n)) = art {
+            let e = self.editing.as_mut().ok_or("sin editor")?;
+            e.ed.search = self.search;
+            e.ed.new_format = look.clone();
+            let s = e.ed.start();
+            let s = e.ed.replace_one_in_art((s, s), id, de, a, (k, n))?;
+            self.redo(f, s);
+            return Ok(1);
+        }
         let only = if all {
             None
         } else {
@@ -743,6 +754,22 @@ impl WordView {
         self.scroll_to(false, x);
         self.scroll_to(true, y);
         Ok(n)
+    }
+    /// The SmartArt that the current match is in, which match of those in it is, and how many there are. What it says is
+    /// drawn from its own parts, and is not in the text of the document.
+    pub fn match_in_art(&self) -> Option<(u32, usize, usize)> {
+        let (page, v) = self.matches.get(self.which)?;
+        let g = self.pages.get(*page)?;
+        let center = |m: &(usize, Vec<(usize, usize, usize)>)| {
+            let t = g.texts.get(m.1.first()?.0).filter(|t| m.0 == *page && t.source.p == 0)?;
+            Some((t.x + t.w / 2., t.y + t.h / 2.))
+        };
+        let at = center(&(*page, v.clone()))?;
+        let e = &self.editing.as_ref()?.ed;
+        let (o, id) = g.objects.iter().filter(|o| o.holds(at.0, at.1)).find_map(|o| Some((o, self.seen(*page, o)?.id)).filter(|x| e.is_art(x.1)))?;
+        let inside = |m: &(usize, Vec<(usize, usize, usize)>)| center(m).is_some_and(|c| o.holds(c.0, c.1));
+        let before = self.matches[..self.which].iter().filter(|m| inside(m)).count();
+        Some((id, before, self.matches.iter().filter(|m| inside(m)).count()))
     }
     /// Results that start at the cursor or after it, to keep replacing.
     pub fn next_after_cursor(&mut self) {
@@ -953,6 +980,18 @@ impl WordView {
                 return e.ed.story_neighbor(s.p, 1).map_or(s, |p| TextPos { p, i: 0 });
             }
             TextPos { p: s.p, i: document::edit::skip(&t, s.i as usize, d, ctrl) as u32 }
+        };
+        // Over the code of a field, and past the paragraphs that one stands for.
+        let falls = |s: TextPos, d: i32| -> TextPos {
+            let mut s = falls(s, d);
+            if e.ed.doc.screen.is_none() {
+                return s;
+            }
+            while e.ed.doc.is_hidden(s.p) {
+                let Some(p) = e.ed.story_neighbor(s.p, d) else { break };
+                s = TextPos { p, i: if d < 0 { e.ed.len(p) } else { 0 } };
+            }
+            TextPos { i: e.ed.doc.past_code(s.p, s.i, d > 0), ..s }
         };
         let mut new_col = None;
         let pos = match k {

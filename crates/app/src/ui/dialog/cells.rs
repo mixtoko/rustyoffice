@@ -89,7 +89,7 @@ impl Content for SizeOf {
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         if a == Act::Button(2) {
-            let t = app.sheet_view().and_then(|v| v.sheet()).map_or(20., |h| if self.rows { h.height.default } else { h.width.default });
+            let t = app.sheet_view().and_then(|v| v.sheet()).map_or(20., |h| if self.rows { h.usual_height() as f64 } else { h.width.default });
             if let Some(c) = d.fields.get_mut(&1) {
                 *c = TextField::new(&shown(t));
                 self.was = t;

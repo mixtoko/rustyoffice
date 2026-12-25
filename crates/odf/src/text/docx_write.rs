@@ -509,6 +509,9 @@ impl DocxWriter<'_> {
         if self.d.no_expand_break {
             o.push_str("<w:doNotExpandShiftReturn/>");
         }
+        if self.d.grid_in_tables {
+            o.push_str("<w:adjustLineHeightInTable/>");
+        }
         if self.d.add_spacing {
             o.push_str("<w:doNotUseHTMLParagraphAutoSpacing/>");
         }
@@ -697,7 +700,8 @@ impl DocxWriter<'_> {
             o.push_str("</w:pBdr>");
         }
         if let Some(f) = &p.background {
-            let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"/>");
+            let more = p.gradient.as_ref().map(|g| format!(" xmlns:ro=\"{}\" ro:gradient=\"{}\"", ooxml::chart::ODF_URI, g.word())).unwrap_or_default();
+            let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"{more}/>");
         }
         if let Some(t) = &p.tabs {
             if !t.is_empty() {
@@ -781,6 +785,7 @@ impl DocxWriter<'_> {
                 Align::Right => "right",
                 Align::Just => "both",
                 Align::JustAll => "distribute",
+                Align::JustThai => "thaiDistribute",
                 Align::JustCenter => "both\" ro:last=\"center",
             };
             let _ = write!(o, "<w:jc w:val=\"{v}\"/>");

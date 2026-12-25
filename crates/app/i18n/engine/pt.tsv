@@ -1298,3 +1298,4 @@ la altura de la cuadrícula va de 1 a 1584 puntos	a altura da grelha vai de 1 a 
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Só os programas do RustyOffice leem a transparência das letras de um RTF.
 la presentación ha cambiado: compárala otra vez	a apresentação mudou: compare-a outra vez
 No existe esa tabla dinámica	Essa tabela dinâmica não existe
+La última línea centrada de un párrafo justificado no se guarda en RTF.	A última linha centrada de um parágrafo justificado não é guardada em RTF.

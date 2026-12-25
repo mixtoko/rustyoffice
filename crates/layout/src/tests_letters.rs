@@ -131,3 +131,49 @@ fn lines_of_whole_rows_of_the_grid() {
     near(at(20., &|p| p.prop.no_grid = true), [20., free]);
     near(at(free / 2. + 0.5, &|_| {}), [free + 1., free + 1.]);
 }
+
+#[test]
+fn the_grid_of_the_page_in_tables_and_turned_letters() {
+    let one = |t: &str| doc(vec![run(t, prop())], Align::Left).sections[0].blocks.remove(0);
+    let table = |blocks: Vec<Block>| Block::Table(super::tests::table(vec![Row { cells: vec![super::tests::cell(blocks)], ..Default::default() }]));
+    let rows = |grid: f32, all: bool| {
+        let mut d = doc(vec![run("x", prop())], Align::Left);
+        d.sections[0].grid = grid;
+        d.grid_in_tables = all;
+        d.sections[0].blocks = vec![table(vec![one("a"), one("b"), table(vec![one("c"), one("d")])]), one("e"), one("f")];
+        let y: Vec<f32> = lay(&d)[0].texts.iter().filter(|t| !t.shape.text.is_empty()).map(|t| t.y).collect();
+        assert_eq!(y.len(), 6);
+        [y[1] - y[0], y[3] - y[2], y[5] - y[4]]
+    };
+    let near = |a: [f32; 3], b: [f32; 3]| assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.06), "{a:?} {b:?}");
+    let free = rows(0., false)[0];
+    near(rows(30., false), [free, free, 30.]);
+    near(rows(30., true), [30.; 3]);
+    // The width of what is turned is that of its letters.
+    let next = |grid: f32| {
+        let mut d = doc(vec![run("antes ", prop()), run("girado", with(|c| c.fx.turn = 90)), run(" fin", prop())], Align::Left);
+        d.sections[0].grid = grid;
+        lay(&d)[0].texts.iter().find(|t| &*t.shape.text == "fin").unwrap().x
+    };
+    assert!((next(0.) - next(40.)).abs() < 0.01);
+}
+
+/// The grid is of the text of the body: LibreOffice leaves the rest without it.
+#[test]
+fn no_grid_in_headers_notes_and_what_ends_the_document() {
+    let two = |a: &str, b: &str| [a, b].map(|t| doc(vec![run(t, prop())], Align::Left).sections[0].blocks.remove(0)).to_vec();
+    let lines = |grid: f32| {
+        let note = |a, b, final_| Note { mark: "1".into(), blocks: two(a, b), final_, id: a.into() };
+        let mut d = doc(vec![run("x", prop()), Run { prop: Arc::new(prop()), content: RunContent::Note(0) }], Align::Left);
+        d.notes = vec![note("a", "b", false), note("c", "d", true)];
+        d.sections[0].grid = grid;
+        d.sections[0].header_dist = 2.;
+        d.sections[0].headers[0] = Some(Arc::new(two("e", "f")));
+        d.sections[0].blocks.extend(two("g", "h"));
+        let p = lay(&d);
+        let y = |s: &str| p[0].texts.iter().find(|t| &*t.shape.text == s).unwrap_or_else(|| panic!("{s}")).y;
+        [("a", "b"), ("c", "d"), ("e", "f"), ("g", "h")].map(|(a, b)| y(b) - y(a))
+    };
+    let (free, on) = (lines(0.), lines(30.));
+    assert!((0..3).all(|i| (free[i] - on[i]).abs() < 0.06) && (on[3] - 30.).abs() < 0.06, "{free:?} {on:?}");
+}
