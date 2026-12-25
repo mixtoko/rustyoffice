@@ -574,7 +574,7 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
                 begin -= 1;
                 previous = "\u{a0}".to_string();
             }
-        } else if signs < fresh.len() && fresh[..signs].chars().next_back().is_some_and(|c| c.is_alphanumeric() || ")]%".contains(c)) {
+        } else if signs < fresh.len() && fresh[..signs].chars().next_back().is_some_and(|c| c.is_alphanumeric() || ")]%»".contains(c)) {
             fresh.insert(signs, '\u{a0}');
         }
     }
@@ -754,6 +754,7 @@ mod tests {
         // Times, addresses and what is right already.
         assert_eq!(fr("À 10:30 sur http://a.fr/x?y=1 : ici\u{a0}! "), "À 10:30 sur http://a.fr/x?y=1~: ici~! ");
         assert_eq!(fr("\"\" "), "«~» ");
+        assert_eq!(fr("Il dit \"oui\"; bien "), "Il dit «~oui~»~; bien ");
         assert_eq!((f("Va! ", "fr-CH", Place::Text), f("Va! ", "fr-FR", Place::Cell), f("Go! ", "en-US", Place::Text)), ("Va! ".into(), "Va! ".into(), "Go! ".into()));
     }
 
