@@ -333,6 +333,8 @@ const MAX_LOOKED: usize = 16 << 20;
 fn closes_all(b: &[u8]) -> bool {
     let Ok(s) = std::str::from_utf8(b) else { return false };
     let s: std::borrow::Cow<str> = match s.split_once("<!DOCTYPE") {
+        // Only before the first element, which begins with a letter: inside of it nobody reads it.
+        Some((a, _)) if a.split('<').skip(1).any(|t| !t.starts_with(['?', '!'])) => return false,
         Some((a, r)) => format!("{a}{}", r.split_once('>').map_or("", |r| r.1)).into(),
         // To look at a very big one takes too much memory.
         None if b.len() > MAX_LOOKED => return true,

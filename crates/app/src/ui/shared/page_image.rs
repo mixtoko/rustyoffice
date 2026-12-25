@@ -19,7 +19,7 @@ impl App {
         };
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{n}.png"), folder, pdf: false, purpose: SavePurpose::Plain })
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{n}.png"), folder, pdf: false, purpose: SavePurpose::Export("png") })
     }
     /// Writes the page in sight, or the first one of the sheet or of what is selected in it.
     pub(in crate::ui) fn export_page_image(&mut self, path: PathBuf) {

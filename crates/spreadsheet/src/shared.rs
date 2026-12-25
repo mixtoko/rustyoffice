@@ -48,7 +48,8 @@ impl<T: Clone + Default> DerefMut for Shared<T> {
         }
         match self {
             Shared::Own(x) => x,
-            Shared::Common(x) => Arc::make_mut(x),
+            // It has just stopped being so. Nothing more is done here: this goes inside each loop that adds cells.
+            Shared::Common(_) => unreachable!(),
         }
     }
 }

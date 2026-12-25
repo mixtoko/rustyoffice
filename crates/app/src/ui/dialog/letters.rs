@@ -199,6 +199,14 @@ impl Character {
 }
 
 impl Content for Character {
+    fn example(&self, id: u8) -> Option<String> {
+        let s = match id {
+            SETS => "1, 3",
+            OTHERS => "frac, zero=1",
+            _ => return None,
+        };
+        Some(trf!("Ej.: {}", s))
+    }
     fn title(&self) -> String {
         "Carácter".into()
     }

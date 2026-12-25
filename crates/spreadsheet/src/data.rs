@@ -4,7 +4,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{cell_value, Value};
-use crate::{functions, Workbook, Range};
+use crate::{functions, Range, Sheet, Workbook};
 use ooxml::format::{date, series};
 use std::collections::HashSet;
 
@@ -59,6 +59,15 @@ fn key(v: &Value) -> String {
     }
 }
 
+/// What Text to Columns makes of a text: by spaces if there are no `separators`, and without empty
+/// fields if they are joined.
+pub fn in_fields<'a>(t: &'a str, separators: &[char], join: bool) -> Vec<std::borrow::Cow<'a, str>> {
+    let mut v = cut(t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
+    if join {
+        v.retain(|s| !s.is_empty());
+    }
+    v
+}
 /// The fields of a text. What goes in quotes, from the start of a field, is one of them even with
 /// separators inside, and a double quote there is a single one; quotes that do not close are letters.
 fn cut<'a>(t: &'a str, separates: &dyn Fn(char) -> bool) -> Vec<std::borrow::Cow<'a, str>> {
@@ -263,6 +272,22 @@ impl Editor {
 
     /// Splits the text of a column into the columns on its right. Empty `separators`: by spaces.
     pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<Range> {
+        if r.c0 == r.c1 && l.sheets[i].tables.is_empty() && self.in_bulk(l, i, r, true) {
+            let used = Range { f1: r.f1.min(l.sheets[i].used.0.max(1) - 1).max(r.f0), ..r };
+            let pieces = |l: &Workbook, h: &Sheet, f: u32| Self::pieces(l, h, f, r.c0, separators, join);
+            let h = &l.sheets[i];
+            let width = (used.f0..=used.f1).map(|f| pieces(l, h, f).len() as u32).max().unwrap_or(0);
+            if width == 0 {
+                return Err("No hay nada que separar con eso".into());
+            }
+            if r.c0 as u64 + width as u64 > crate::MAX_COLS as u64 {
+                return Err("No cabe en la hoja".into());
+            }
+            let to = Range { c1: r.c0 + width - 1, ..used };
+            if self.in_bulk(l, i, to, true) && self.lay_typed(l, i, to, &pieces)? {
+                return Ok(to);
+            }
+        }
         let (v, r) = Self::in_columns(l, i, r, separators, join)?;
         // Written as if typed: numbers and dates become so.
         self.write(l, i, v)?;
@@ -271,7 +296,27 @@ impl Editor {
     /// Whether that would write over something that is not in the column itself.
     pub fn columns_taken(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> bool {
         let h = &l.sheets[i];
-        Self::in_columns(l, i, r, separators, join).is_ok_and(|(v, _)| v.iter().any(|&(f, c, _)| c != r.c0 && h.cell(f, c).is_some_and(|x| x.formula || !l.raw(h, x).is_empty())))
+        let taken = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.formula || !l.raw(h, x).is_empty());
+        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| (1..Self::pieces(l, h, f, r.c0, separators, join).len() as u32).any(|k| taken(f, r.c0 + k)))
+    }
+    /// What a cell is cut in. Nothing: it stays as it is.
+    fn pieces(l: &Workbook, h: &Sheet, f: u32, c: u32, separators: &[char], join: bool) -> Vec<String> {
+        if h.cell(f, c).is_none_or(|x| x.formula) {
+            return vec![];
+        }
+        let t = l.visible(h, f, c);
+        let chunks = in_fields(&t, separators, join);
+        // One in quotes is left without them even if there is nothing else.
+        if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
+            return vec![];
+        }
+        let piece = |(c, s): (u32, std::borrow::Cow<str>)| {
+            let s = s.trim();
+            // Codes that would lose zeros or figures as numbers stay as texts, as when a CSV is read.
+            let code = (s.len() > 15 || s.len() > 1 && s.starts_with('0')) && s.bytes().all(|b| b.is_ascii_digit());
+            if code && !l.csv && !l.styles.format(h.style(f, c)).is_text() { format!("'{s}") } else { s.to_string() }
+        };
+        (c..).zip(chunks).map(piece).collect()
     }
     /// What goes in each cell, and the range they take.
     fn in_columns(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<(Vec<(u32, u32, String)>, Range)> {
@@ -283,22 +328,9 @@ impl Editor {
         let mut v = vec![];
         let mut width = 0;
         for f in r.f0..=r.f1 {
-            if h.cell(f, r.c0).is_none_or(|x| x.formula) {
-                continue;
-            }
-            let t = l.visible(h, f, r.c0);
-            let mut chunks = cut(&t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
-            if join {
-                chunks.retain(|s| !s.is_empty());
-            }
-            // One in quotes is left without them even if there is nothing else.
-            if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
-                continue;
-            }
+            let chunks = Self::pieces(l, h, f, r.c0, separators, join);
             width = width.max(chunks.len() as u32);
-            for (k, s) in chunks.into_iter().enumerate() {
-                v.push((f, r.c0 + k as u32, s.trim().to_string()));
-            }
+            v.extend((r.c0..).zip(chunks).map(|(c, s)| (f, c, s)));
             if v.len() as u64 > MAX_CELLS {
                 return Err("Son demasiadas celdas de una vez".into());
             }
@@ -377,6 +409,22 @@ mod tests {
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
+        // Postal codes and long numbers are left as they are.
+        let (mut l, mut e) = workbook(&[("A1", "Ana;08002;0;0,5"), ("A2", "Eva;28001;1234567890123456789;7")]);
+        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &[';'], false).unwrap();
+        assert_eq!(col(&l, "A1:D2"), ["Ana", "08002", "0", "0,5", "Eva", "28001", "1234567890123456789", "7"]);
+        assert_eq!([1, 2].map(|c| l.sheets[0].cell(0, c).unwrap().kind == crate::Kind::Num), [false, true]);
+        // The same when they are many, and are not written one by one.
+        let v: Vec<(String, String)> = (1..=60).map(|f| (format!("A{f}"), format!("0800{f};{f};12345678901234567{f:02}"))).collect();
+        let v: Vec<(&str, &str)> = v.iter().map(|x| (&*x.0, &*x.1)).collect();
+        let seen = |one_by_one: bool| {
+            let (mut l, mut e) = workbook(&v);
+            e.one_by_one = one_by_one;
+            e.text_to_columns(&mut l, 0, Range::read("A1:A60").unwrap(), &[';'], false).unwrap();
+            (col(&l, "A1:C60"), l.sheets[0].cells.iter().map(|c| (c.kind, l.styles.style(c.style).clone())).map(|x| format!("{x:?}")).collect::<Vec<_>>())
+        };
+        assert_eq!(seen(false), seen(true));
+        assert_eq!(seen(false).0[..3], ["08001", "1", "1234567890123456701"]);
     }
 
     /// As LibreOffice and Excel do.

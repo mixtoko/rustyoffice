@@ -490,6 +490,12 @@ pub fn quote_sheet(n: &str) -> String {
     if simple { n.into() } else { format!("'{}'", n.replace('\'', "''")) }
 }
 
+/// Two sheets and those between them, as a formula names them: `Ene:Dic`, `'Mes 1:Mes 12'`.
+pub fn quote_sheets(a: &str, b: &str) -> String {
+    let simple = |n| !quote_sheet(n).starts_with('\'');
+    if simple(a) && simple(b) { format!("{a}:{b}") } else { format!("'{}:{}'", a.replace('\'', "''"), b.replace('\'', "''")) }
+}
+
 /// A1 reference with its `$` marks: (column, absolute, row, absolute), from zero.
 pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
     let b = t.as_bytes();

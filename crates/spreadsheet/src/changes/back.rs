@@ -21,7 +21,9 @@ impl Editor {
             return Ok(());
         }
         // A filter with no rows or no columns left is gone, with what it asked for.
+        // So is what it asked of a column.
         let unfiltered = l.sheets[i].filter.as_ref().is_some_and(|g| gone.iter().any(|(axis, p, n)| match axis {
+            Axis::Columns if (g.range.c0..=g.range.c1).any(|c| c >= *p && c - p < *n && g.uses(c)) => true,
             Axis::Rows => *p <= g.range.f0 && g.range.f1 - p < *n,
             Axis::Columns => *p <= g.range.c0 && g.range.c1 - p < *n,
             Axis::Sheets => false,

@@ -151,6 +151,7 @@ impl Content for LayersDialog {
         let move_to = !self.ids.is_empty();
         let name = |s: String| Control::Column(170., vec![vec![Control::Label(s)]]);
         let to = |k: usize, id: u8| if self.here == Some(k) { Control::Idle("Está aquí".into()) } else { Control::Button { id, text: "Mover aquí".into() } };
+        let short = |l: &Layer| crate::lang::own(&l.name.chars().take(40).collect::<String>());
         let mut v = vec![];
         let mut row = vec![name(crate::lang::tr("Capa por defecto").to_string()), Control::Label("Siempre visible".into())];
         if move_to {
@@ -160,7 +161,7 @@ impl Content for LayersDialog {
         for (k, l) in self.layers.iter().take(MAX).enumerate() {
             let id = FIRST + 4 * k as u8;
             let mut row = vec![
-                name(l.name.chars().take(40).collect()),
+                name(short(l)),
                 Control::Checkbox { id, text: "Visible".into(), on: l.visible },
                 Control::Checkbox { id: id + 1, text: "Se imprime".into(), on: l.printable },
                 Control::Checkbox { id: id + 2, text: "Bloqueada".into(), on: l.locked },
@@ -172,7 +173,7 @@ impl Content for LayersDialog {
         }
         v.push(vec![Control::Label("Capa nueva".into()), Control::TextField { id: NEW, width: 220. }, Control::Button { id: ADD, text: "Añadir".into() }]);
         if !self.layers.is_empty() {
-            let names: Vec<String> = self.layers.iter().take(MAX).map(|l| l.name.chars().take(40).collect()).collect();
+            let names: Vec<String> = self.layers.iter().take(MAX).map(short).collect();
             let mut to = vec![crate::lang::tr("Capa por defecto").to_string()];
             to.extend(names.iter().cloned());
             v.push(vec![Control::Label("Las formas nuevas van a".into()), Control::Dropdown { id: ACTIVE, width: 220., options: to, selected: self.active.map_or(0, |a| a + 1) }]);
@@ -235,6 +236,10 @@ impl Content for LayersDialog {
         if let Err(e) = r {
             d.note = Some(e);
         }
+    }
+    /// The name of a layer is written, and after it that of the next one.
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        (d.focus == NEW && !d.text(NEW).trim().is_empty()).then_some(ADD)
     }
     /// What is written and was not added, or given to its layer, is not lost.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {

@@ -327,6 +327,8 @@ impl ReadState<'_> {
                     let valid = n < MAX_ROWS;
                     let mut cells = 0;
                     let mut col = 0u32;
+                    // The last style of a figure that `auto` already has.
+                    let mut tall = None;
                     let repeated = valid && !same.is_empty() && l.skip_if(&same)?;
                     if repeated {
                         h.repeat_row(n, style);
@@ -513,8 +515,11 @@ impl ReadState<'_> {
                                 if kind != Kind::Blank {
                                     shown = true;
                                     h.used = (h.used.0.max(n + 1), h.used.1.max(c + 1));
-                                    if ht.is_none() {
+                                    // Of a figure only its style matters, and the next one usually has the same.
+                                    let figure = !matches!(kind, Kind::Inline | Kind::SharedStr);
+                                    if ht.is_none() && !(figure && tall == Some(style)) {
                                         auto = auto.max(self.auto_height(h, &cell, h.width.size(c)));
+                                        tall = if figure { Some(style) } else { tall };
                                     }
                                 }
                                 h.cells.push(cell);
