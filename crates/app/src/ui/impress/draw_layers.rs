@@ -29,6 +29,8 @@ struct LayersDialog {
     which: usize,
     /// Shapes chosen when it was opened.
     ids: Vec<u32>,
+    /// The layer they are in, 0 for the default one, if all are in the same.
+    here: Option<usize>,
 }
 
 impl App {
@@ -38,12 +40,14 @@ impl App {
             return;
         }
         let ids: Vec<u32> = self.selected().iter().map(|x| x.0).collect();
-        let Some(e) = self.slides().and_then(|v| v.editor.as_mut()) else { return };
+        let Some((page, e)) = self.slides().and_then(|v| Some((v.current, v.editor.as_mut()?))) else { return };
         let layers = e.layers();
+        // One that is not in the list is as the default one.
+        let here = e.layer_of(page, &ids).map(|n| layers.iter().position(|l| Some(&l.name) == n.as_ref()).map_or(0, |k| k + 1));
         let active = e.active_layer.as_ref().and_then(|a| layers.iter().position(|l| l.name == *a));
         let before = layers.iter().map(|l| Some(l.name.clone())).collect();
         let name = layers.first().map(|l| l.name.clone()).unwrap_or_default();
-        self.open_dialog(Box::new(LayersDialog { layers, before, removed: vec![], active, which: 0, ids }), vec![(NEW, String::new()), (NAME, name)], NEW);
+        self.open_dialog(Box::new(LayersDialog { layers, before, removed: vec![], active, which: 0, ids, here }), vec![(NEW, String::new()), (NAME, name)], NEW);
     }
     /// A drawing is printed with the layers for the paper, and only the editor knows them.
     pub(in crate::ui) fn load_drawing(&mut self) {
@@ -146,10 +150,11 @@ impl Content for LayersDialog {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let move_to = !self.ids.is_empty();
         let name = |s: String| Control::Column(170., vec![vec![Control::Label(s)]]);
+        let to = |k: usize, id: u8| if self.here == Some(k) { Control::Idle("Está aquí".into()) } else { Control::Button { id, text: "Mover aquí".into() } };
         let mut v = vec![];
         let mut row = vec![name(crate::lang::tr("Capa por defecto").to_string()), Control::Label("Siempre visible".into())];
         if move_to {
-            row.insert(1, Control::Button { id: TO_DEFAULT, text: "Mover aquí".into() });
+            row.insert(1, to(0, TO_DEFAULT));
         }
         v.push(row);
         for (k, l) in self.layers.iter().take(MAX).enumerate() {
@@ -161,7 +166,7 @@ impl Content for LayersDialog {
                 Control::Checkbox { id: id + 2, text: "Bloqueada".into(), on: l.locked },
             ];
             if move_to {
-                row.push(Control::Button { id: id + 3, text: "Mover aquí".into() });
+                row.push(to(k + 1, id + 3));
             }
             v.push(row);
         }
@@ -199,6 +204,7 @@ impl Content for LayersDialog {
             Act::Button(REMOVE) if self.which < self.layers.len() => {
                 let w = self.which;
                 self.layers.remove(w);
+                self.here = self.here.map(|h| if h == w + 1 { 0 } else { h - (h > w + 1) as usize });
                 self.removed.extend(self.before.remove(w));
                 self.active = self.active.filter(|a| *a != w).map(|a| a - (a > w) as usize);
                 self.which = 0;
