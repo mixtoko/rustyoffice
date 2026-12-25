@@ -78,7 +78,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   you add to it.
 - **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and
   the points of its shape, by objects, by words or by letters (Transition > Morph, and its options). It is read and saved in PPTX, with a fade for the programs that do not
-  know it; in ODP LibreOffice sees that fade. It is in the show, the presenter console, the preview and the animated GIF. It was shown as a fade.
+  know it; in ODP LibreOffice sees that fade. It is in the show, the preview and the animated GIF. It was shown as a fade.
 - **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
 - **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
   that of the second, and from its colour and line to those of the other.
@@ -166,6 +166,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
   language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
 - RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.
+  Several of them together too; and if what was copied has no place where it is pasted, it says so.
 - **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
   the sheet without a row.
 - **RustyCalc: a workbook saved with a whole column or row selected opens at its first cell**, also in Excel and LibreOffice. It opened in row 1,048,576, or in column XFD.
