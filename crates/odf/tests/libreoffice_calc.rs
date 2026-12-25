@@ -576,3 +576,42 @@ fn glued_lines_go_through() {
         assert_eq!(e.line_joins(&first, 0, 2), [j(0, 3), j(1, 2)]);
     }
 }
+
+/// A line glued to a slanted point of an ellipse, that LibreOffice numbers without describing it.
+#[test]
+#[ignore = "necesita LibreOffice"]
+fn a_line_at_a_point_of_an_ellipse_stays_there() {
+    use spreadsheet::shapes::Shape;
+    let b = edited(|e, l| {
+        e.insert_shape(l, 0, [100., 100., 200., 100.], &Shape::new("ellipse")).unwrap();
+        let near = l.sheets[0].join_near((129.3, 114.6), 2., None).unwrap();
+        assert_eq!(near.join.site, 1);
+        e.insert_line(l, 0, [near.at, (500., 400.)], [Some(near.join), None], &Shape::new("line")).unwrap();
+    });
+    let mut ods = ooxml::Package::from_bytes(odf::sheets::from_xlsx(&b).unwrap().bytes).unwrap();
+    let x = String::from_utf8(ods.part("content.xml").unwrap()).unwrap();
+    let a = x.find("<draw:glue-point ").unwrap();
+    let x = format!("{}{}", &x[..a], &x[a + x[a..].find("/>").unwrap() + 2..]);
+    // Its ellipse with its eight points, of which the second one is up and to the left.
+    let old = x.split_once("draw:glue-points=\"").unwrap().1.split('"').next().unwrap();
+    let x = x.replacen(old, "2646 0 775 387 0 1323 775 2259 2646 2646 4517 2259 5292 1323 4517 387", 1);
+    ods.set("content.xml", x.replace("draw:start-glue-point=\"4\"", "draw:start-glue-point=\"5\"").into_bytes());
+    let lo = Lo::new("ellipse");
+    let theirs = lo.convert(&ods.write().unwrap(), "ods", "ods");
+    let start = |b: &[u8]| {
+        let l = book(&odf::sheets::to_xlsx(b).unwrap().bytes);
+        let spreadsheet::Content::Shape(s) = &l.sheets[0].objects[1].content else { panic!() };
+        // Its rows are of another height: where it begins is said by the ellipse.
+        let p = l.sheets[0].line_ends(1).unwrap()[0];
+        (l.sheets[0].join_near(p, 4., None).map(|n| n.join.site), s.joins[0].map(|j| j.1), p)
+    };
+    let was = start(&theirs);
+    assert_eq!((was.0, was.1), (Some(1), Some(1)), "{was:?}");
+    // Read here, saved and opened there again.
+    let ours = odf::sheets::from_xlsx(&odf::sheets::to_xlsx(&theirs).unwrap().bytes).unwrap().bytes;
+    if let Ok(d) = std::env::var("CALC_LO_KEEP") {
+        std::fs::write(PathBuf::from(d).join("ours.ods"), &ours).unwrap();
+    }
+    let now = start(&lo.convert(&ours, "ods", "ods"));
+    assert_eq!((now.0, now.1), (Some(1), Some(1)), "{was:?} {now:?}");
+}

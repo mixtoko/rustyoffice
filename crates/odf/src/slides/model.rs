@@ -303,6 +303,14 @@ impl Rect {
     }
     /// Connection point `idx` with the OOXML convention for a rectangle: 0 top, 1 left,
     /// 2 bottom, 3 right (middle of the side). With rotation, the point rotates with the shape.
+    /// The part of its width and of its height where a point of its edge or of its inside is, before being turned.
+    pub fn part_of(&self, p: (f64, f64)) -> Option<(f64, f64)> {
+        let (cx, cy) = self.point(0.5, 0.5);
+        let (s, co) = self.rot.to_radians().sin_cos();
+        let (x, y) = ((p.0 - cx) * co + (p.1 - cy) * s, (p.1 - cy) * co - (p.0 - cx) * s);
+        let part = |v: f64, l: Emu| Some(if l > 0 { v / l as f64 } else { 0. } + 0.5).filter(|v| (-0.02..=1.02).contains(v)).map(|v| v.clamp(0., 1.));
+        Some((part(x, self.w)?, part(y, self.h)?))
+    }
     pub fn connection(&self, idx: u32) -> Option<(f64, f64)> {
         let (fx, fy) = match idx {
             0 => (0.5, 0.),

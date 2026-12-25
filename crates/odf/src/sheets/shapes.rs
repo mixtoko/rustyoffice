@@ -249,6 +249,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
             geometry
         }
     };
+    let geometry = p.glued.in_geometry(x, geometry);
     (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{points}{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
 }
 

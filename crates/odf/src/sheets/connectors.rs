@@ -22,11 +22,18 @@ pub fn is_connector(prst: &str) -> bool {
 #[derive(Default)]
 pub struct Glued {
     shapes: HashMap<u32, Shape>,
-    lines: HashMap<u32, Link>,
+    /// What the ends of the lines say, and what that is in ODF.
+    lines: HashMap<[End; 2], Link>,
     /// The ones that have been named: two shapes of a damaged file can have the same number.
     done: std::cell::RefCell<std::collections::HashSet<u32>>,
     /// To tell them from those of other sheets.
     sheet: usize,
+}
+type End = Option<(u32, u32)>;
+/// What the ends of a line are glued to.
+fn said(x: &Node) -> [End; 2] {
+    let c = x.path(&["nvCxnSpPr", "cNvCxnSpPr"]);
+    ["stCxn", "endCxn"].map(|k| c.and_then(|c| c.child(k)).and_then(|e| Some((e.num("id")?, e.num("idx").unwrap_or(0)))))
 }
 fn number(x: &Node) -> Option<u32> {
     x.children.iter().find(|e| e.name.starts_with("nv"))?.child("cNvPr")?.num("id")
@@ -56,9 +63,9 @@ impl Glued {
                 s.id = number(x);
                 let f = x.path(&["spPr", "xfrm"]);
                 (s.bbox.fh, s.bbox.fv) = (yes(f, "flipH"), yes(f, "flipV"));
-                if let Some(c) = x.path(&["nvCxnSpPr", "cNvCxnSpPr"]) {
-                    let end = |k: &str| c.child(k).and_then(|e| Some((e.num("id")?, e.num("idx").unwrap_or(0))));
-                    s.link = Some(Link { begin: end("stCxn"), end: end("endCxn") }).filter(|l| l.begin.is_some() || l.end.is_some());
+                if x.is("cxnSp") {
+                    let [begin, end] = said(x);
+                    s.link = Some(Link { begin, end }).filter(|l| l.begin.is_some() || l.end.is_some());
                 } else if x.is("sp") {
                     s.line = line(super::shapes::outline(x, theme));
                 }
@@ -69,12 +76,13 @@ impl Glued {
         if v.iter().all(|s| s.link.is_none()) {
             return o;
         }
+        let said: Vec<_> = v.iter().map(|s| s.link.map(|l| [l.begin, l.end])).collect();
         glue::from_sites(&mut v);
         let mut named = std::collections::HashSet::new();
-        for s in &mut v {
-            if let (Some(id), Some(l)) = (s.id, s.link.take()) {
+        for (s, said) in v.iter_mut().zip(said) {
+            if let (Some(said), Some(l)) = (said, s.link.take()) {
                 named.extend([l.begin, l.end].into_iter().flatten().map(|e| e.0));
-                o.lines.entry(id).or_insert(l);
+                o.lines.insert(said, l);
             }
         }
         for s in v {
@@ -94,12 +102,19 @@ impl Glued {
         let id = self.id(id);
         (format!(" xml:id=\"{id}\" draw:id=\"{id}\""), glue::write(s))
     }
+    /// Its outline, with those points.
+    pub fn in_geometry(&self, x: &Node, geometry: String) -> String {
+        match number(x).and_then(|id| self.shapes.get(&id)) {
+            Some(s) => glue::in_geometry(s, geometry),
+            None => geometry,
+        }
+    }
     fn id(&self, n: u32) -> String {
         format!("sh{}n{n}", self.sheet)
     }
     /// The `draw:connector` of a line, but for its text. `None` if it can be a `draw:line`. `x`, `y`, `w`, `h` in points.
     pub fn connector(&self, x: &Node, who: &str, (px, py): (f64, f64), (w, h): (f64, f64), rot: f64) -> Option<String> {
-        let link = number(x).and_then(|id| self.lines.get(&id)).copied().unwrap_or_default();
+        let link = self.lines.get(&said(x)).copied().unwrap_or_default();
         let there = |e: Option<(u32, u32)>| e.filter(|e| self.shapes.contains_key(&e.0));
         let link = Link { begin: there(link.begin), end: there(link.end) };
         let prst = preset(x);
@@ -246,8 +261,9 @@ pub fn settle(all: &[Placed]) -> Vec<Option<Way>> {
         let _ = write!(xfrm, "><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"{prst}\"><a:avLst>{adj}</a:avLst></a:prstGeom>", b.x, b.y, b.w, b.h);
         let mut ends = String::new();
         for (k, e) in [("stCxn", s.link.and_then(|l| l.begin)), ("endCxn", s.link.and_then(|l| l.end))] {
-            if let Some((id, idx)) = e {
-                let _ = write!(ends, "<a:{k} id=\"{id}\" idx=\"{}\"/>", by.get(&id).map_or(idx % 4, |t| glue::site(t, idx)));
+            // At a point that has no number in an XLSX, it goes on being where it is, by itself.
+            if let Some((id, site)) = e.and_then(|(id, idx)| Some((id, by.get(&id).map_or(Some(idx % 4), |t| glue::exact_site(t, idx))?))) {
+                let _ = write!(ends, "<a:{k} id=\"{id}\" idx=\"{site}\"/>");
             }
         }
         Some(Way { at: [b.x, b.y, b.w, b.h].map(|v| v as f64 / EMU), turn: b.rot, xfrm, ends })

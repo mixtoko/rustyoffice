@@ -383,7 +383,8 @@ pub(crate) fn connection(point: Option<&str>) -> u32 {
     }
 }
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
-/// those that point to a shape that is not on the page.
+/// those that point to a shape that is not on the page. One glued to a point that the file does not
+/// describe, as those that the shapes of LibreOffice have, gets one of its own where it is.
 pub(crate) fn resolve_links(shapes: &mut [Shape]) {
     type Site = (Rect, Vec<(u32, f64, f64)>, f64);
     fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
@@ -396,7 +397,7 @@ pub(crate) fn resolve_links(shapes: &mut [Shape]) {
             }
         }
     }
-    fn continues(v: &mut [Shape], m: &HashMap<u32, Site>) {
+    fn continues(v: &mut [Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
@@ -411,14 +412,17 @@ pub(crate) fn resolve_links(shapes: &mut [Shape]) {
                 continue;
             };
             let (a, b) = f.bbox.ends();
-            let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
+            let mut fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
-                let (c, glue, _) = m.get(&id)?;
+                let (c, glue, _) = m.get_mut(&id)?;
                 if let Some(k) = (idx & OWN_POINT != 0 && idx != NO_POINT).then(|| super::glue::by_id(glue, idx - OWN_POINT)).flatten() {
                     return Some((id, k));
                 }
                 if idx < OWN_POINT {
                     return Some((id, idx));
+                }
+                if let Some(k) = (idx != NO_POINT).then(|| super::glue::put(glue, c.part_of(p)?)).flatten() {
+                    return Some((id, k));
                 }
                 let d = |k: u32| c.connection(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
                 Some((id, (0..4).min_by(|x, y| d(*x).total_cmp(&d(*y))).unwrap_or(0)))
@@ -439,7 +443,18 @@ pub(crate) fn resolve_links(shapes: &mut [Shape]) {
     }
     let mut m = HashMap::new();
     bboxes(shapes, &mut m);
-    continues(shapes, &m);
+    continues(shapes, &mut m);
+    fn put(v: &mut [Shape], m: &HashMap<u32, Site>) {
+        for f in v {
+            if let Some(s) = f.id.and_then(|i| m.get(&i)).filter(|s| s.1.len() > f.glue.len()) {
+                f.glue = s.1.clone();
+            }
+            if let Kind::Group(h) = &mut f.kind {
+                put(h, m);
+            }
+        }
+    }
+    put(shapes, &m);
 }
 
 /// LibreOffice calls unnamed slides `pageN`.

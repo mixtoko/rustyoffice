@@ -263,7 +263,7 @@ fn connectors_join_a_round_shape_where_they_did() {
     kept(&to(4), &["draw:start-glue-point=\"2\""], &["idx=\"4\""]);
     kept(&to(6), &["draw:start-glue-point=\"1\""], &["idx=\"6\""]);
     // Between two sides it is a point of the shape.
-    kept(&to(5), &["draw:start-glue-point=\"4\"", "<draw:glue-point draw:id=\"4\" svg:x=\"3.536cm\" svg:y=\"3.536cm\"/>"], &["idx=\"5\""]);
+    kept(&to(5), &["draw:start-glue-point=\"4\"", "<draw:glue-point draw:id=\"4\" svg:x=\"3.536cm\" svg:y=\"3.536cm\"/>", "draw:glue-points=\""], &["idx=\"5\""]);
 }
 
 #[test]

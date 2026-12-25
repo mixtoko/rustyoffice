@@ -1775,6 +1775,9 @@ fn path_shape(c: &Path, bbox: &Rect) -> (&'static str, String) {
 
 /// `draw:enhanced-geometry` with an explicit path, so LibreOffice does not depend on its own shapes.
 pub(super) fn odf_geometry(f: &Shape) -> String {
+    super::glue::in_geometry(f, its_geometry(f))
+}
+fn its_geometry(f: &Shape) -> String {
     let mut mirror = format!(" draw:mirror-horizontal=\"{}\" draw:mirror-vertical=\"{}\"", f.bbox.fh, f.bbox.fv);
     let turn = f.text.as_ref().map_or(0., |t| if t.upright { f.bbox.rot } else { -t.turn });
     if turn != 0. {

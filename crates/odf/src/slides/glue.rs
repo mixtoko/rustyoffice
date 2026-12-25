@@ -30,6 +30,18 @@ pub fn by_id(points: &[(u32, f64, f64)], id: u32) -> Option<u32> {
     connection(points, points.iter().position(|p| p.0 == id)?)
 }
 
+/// Connection to the point that there is at a place, or to one put there.
+pub fn put(points: &mut Vec<(u32, f64, f64)>, (x, y): (f64, f64)) -> Option<u32> {
+    let k = points.iter().position(|g| (g.1 - x).hypot(g.2 - y) < 0.01).unwrap_or(points.len());
+    if k == points.len() {
+        if k >= MAX {
+            return None;
+        }
+        points.push((points.iter().map(|g| g.0).max().unwrap_or(3).saturating_add(1), x, y));
+    }
+    connection(points, k)
+}
+
 type Sites = &'static [(f64, f64)];
 /// The sites of the preset of a shape, when they are not the four sides.
 pub fn sites(f: &Shape) -> Option<Sites> {
@@ -111,6 +123,15 @@ pub fn site(f: &Shape, idx: u32) -> u32 {
     there.unwrap_or_else(|| ooxml::shapes::site_of_side(s, side as u8 % 4)) as u32
 }
 
+/// The same, only if there is one right there: what is glued to another point is not at any site.
+pub fn exact_site(f: &Shape, idx: u32) -> Option<u32> {
+    let Some(k) = own(idx) else { return Some(site(f, idx)) };
+    let p = f.glue.get(k)?;
+    let q = |b: bool, x: f64| if b { 1. - x } else { x };
+    let s = sites(f).unwrap_or(&[(0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)]);
+    ooxml::shapes::site_at(s, (q(f.bbox.fh, p.1), q(f.bbox.fv, p.2))).map(|k| k as u32)
+}
+
 /// The points of a shape of an ODF.
 pub fn read(e: &El) -> Vec<(u32, f64, f64)> {
     points(e.all_items("draw:glue-point").map(|g| ["draw:id", "svg:x", "svg:y"].map(|k| g.attr(k))))
@@ -141,6 +162,24 @@ pub fn write(f: &Shape) -> String {
         let _ = write!(o, "<draw:glue-point draw:id=\"{}\" svg:x=\"{}\" svg:y=\"{}\"/>", k + 4, c(p.1), c(p.2));
     }
     o
+}
+/// The same points in its `draw:enhanced-geometry`: LibreOffice looks there for those of a `draw:custom-shape`,
+/// and gives them the same numbers. Before the ones that it had.
+pub fn in_geometry(f: &Shape, x: String) -> String {
+    if f.glue.is_empty() {
+        return x;
+    }
+    let attr = |k: &str| x.split('>').next()?.split_once(&format!(" {k}=\"")).map(|v| v.1.split('"').next().unwrap_or(""));
+    let v: Vec<f64> = attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|n| n.parse().ok()).collect();
+    let [left, top, w, h] = v[..] else { return x };
+    let q = |b: bool, x: f64| if b { 1. - x } else { x };
+    let ours = f.glue.iter().take(MAX).map(|p| format!("{} {}", (left + w * q(f.bbox.fh, p.1)).round(), (top + h * q(f.bbox.fv, p.2)).round())).collect::<Vec<_>>().join(" ");
+    match attr("draw:glue-points") {
+        Some(had) if had.starts_with(&ours) => x,
+        Some(had) if !had.trim().is_empty() => x.replacen(&format!(" draw:glue-points=\"{had}\""), &format!(" draw:glue-points=\"{ours} {had}\""), 1),
+        Some(had) => x.replacen(&format!(" draw:glue-points=\"{had}\""), &format!(" draw:glue-points=\"{ours}\""), 1),
+        None => x.replacen("<draw:enhanced-geometry", &format!("<draw:enhanced-geometry draw:glue-points=\"{ours}\""), 1),
+    }
 }
 /// What travels in the PPTX of the points of a shape and of the ends of a connector. The
 /// fractions are those of the shape without its flips.
