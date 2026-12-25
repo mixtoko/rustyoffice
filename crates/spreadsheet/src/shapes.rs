@@ -211,6 +211,14 @@ impl Shape {
         }
         self
     }
+    /// The same when it is another version of `old`, in the same drawing.
+    fn linked_as(mut self, old: &Shape) -> Shape {
+        self.link = old.link.clone();
+        if let (Some(w), Some(old)) = (self.written.as_mut().and_then(Arc::get_mut), &old.written) {
+            w.links = old.links.clone();
+        }
+        self
+    }
     /// Degrees its letters are turned, clockwise, and whether their lines go along its height.
     pub fn letters(&self) -> (f32, bool) {
         let quarter = |a: f32| (a.rem_euclid(180.) - 90.).abs() < 45.;
@@ -409,7 +417,7 @@ impl Editor {
                 x.children.retain(|c| !matches!(c, Child::E(e) if e.is("txBody")));
                 insert(&mut x, body, &["nvSpPr", "spPr", "style", "txBody", "extLst"]);
             }
-            let read = Shape::read(&x.to_node(), &theme);
+            let read = Shape::read(&x.to_node(), &theme).linked_as(&old);
             let e = anchor(a, n)?;
             *e.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
             h.objects.get_mut(k)?.content = Content::Shape(read.into());

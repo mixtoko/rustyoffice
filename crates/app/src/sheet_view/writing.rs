@@ -175,7 +175,8 @@ impl Writing {
     pub fn paste(&mut self, mut v: Vec<Elem>, links: &[(String, std::sync::Arc<str>)]) {
         let (a, b) = self.range();
         let own = &mut self.links;
-        let mut new = |id: &str| links.iter().find(|l| l.0 == id).map(|l| Writing::number_of(own, &l.1));
+        // Of another sheet, only those that can be put.
+        let mut new = |id: &str| links.iter().find(|l| l.0 == id && (own.iter().any(|o| o.1 == l.1) || ooxml::link::kept_target(&l.1).is_some())).map(|l| Writing::number_of(own, &l.1));
         v.iter_mut().for_each(|e| renumber_links(e, &mut new));
         self.act(false, |t, x, p| {
             let v = v.iter().map(|e| t.copy(e)).collect();

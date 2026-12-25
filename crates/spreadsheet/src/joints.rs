@@ -218,7 +218,17 @@ pub(crate) fn number(x: &Elem) -> Option<u32> {
     x.elems().find(|e| e.local().starts_with("nv"))?.child("cNvPr")?.attr("id")?.parse().ok()
 }
 fn drawn(e: &Elem) -> Option<&Elem> {
-    e.elems().find(|e| ["sp", "cxnSp", "pic", "grpSp", "graphicFrame"].iter().any(|n| e.is(n)))
+    let is = |e: &&Elem| ["sp", "cxnSp", "pic", "grpSp", "graphicFrame"].iter().any(|n| e.is(n));
+    // The charts of Office 2016 come with something else for the programs that do not know them.
+    e.elems().find(is).or_else(|| e.child("AlternateContent")?.child("Choice")?.elems().find(is))
+}
+/// Where the things that lines are glued to are, each one looked for once: a group places all that it has.
+#[derive(Default)]
+struct Spots(HashMap<usize, HashMap<usize, Spot>>);
+impl Spots {
+    fn of(&mut self, h: &Sheet, (k, m): (usize, usize)) -> Option<Spot> {
+        self.0.entry(k).or_insert_with(|| h.spots(k).into_iter().collect()).get(&m).copied()
+    }
 }
 /// An end of a line that is glued.
 struct End {
@@ -259,6 +269,12 @@ fn numbered(t: &Tree, h: &Sheet) -> (HashMap<u32, (usize, usize)>, HashMap<u32, 
     }
     (all, lines)
 }
+/// Every number of the drawing.
+fn numbers(t: &Tree) -> std::collections::HashSet<u32> {
+    let mut v = std::collections::HashSet::new();
+    t.root.walk(&mut |e| v.extend(Some(e).filter(|e| e.is("cNvPr")).and_then(|e| e.attr("id")?.parse::<u32>().ok())));
+    v
+}
 fn any(h: &Sheet) -> bool {
     h.objects.iter().filter_map(line_of).any(|s| s.joins != [None; 2])
 }
@@ -267,14 +283,15 @@ pub(crate) fn joints(t: &Tree, h: &Sheet) -> Joints {
         return Joints::default();
     }
     let (all, lines) = numbered(t, h);
-    let spot = |id: &u32| all.get(id).and_then(|(k, m)| h.spot_of(&Join { object: *k, member: *m, site: 0 }));
+    let mut spots = Spots::default();
+    let mut spot = |id: &u32| all.get(id).and_then(|at| spots.of(h, *at));
     let mut v: Vec<Joint> = lines
         .iter()
         .filter_map(|(id, k)| {
             let s = line_of(&h.objects[*k]).filter(|s| s.joins != [None; 2])?;
             let at = h.line_spot(*k)?;
             let ends = at.ends();
-            let end = |n: usize| {
+            let mut end = |n: usize| {
                 let (id, site) = s.joins[n]?;
                 let spot = spot(&id)?;
                 let said = spot.sites.get(site as usize).copied();
@@ -298,21 +315,24 @@ impl Joints {
         }
         let (all, lines) = numbered(t, h);
         // What names a shape that is not there would end in the next one with that number.
+        let mut every = None;
         for k in lines.values() {
             let Some(s) = line_of(&h.objects[*k]) else { continue };
-            let left = s.joins.map(|j| j.filter(|j| all.contains_key(&j.0)));
+            // There may be things that are not known here, and have their number.
+            let mut there = |id: &u32| all.contains_key(id) || every.get_or_insert_with(|| numbers(t)).contains(id);
+            let left = s.joins.map(|j| j.filter(|j| there(&j.0)));
             if left != s.joins {
                 glue(t, h, *k, left);
             }
         }
+        let mut spots = Spots::default();
         for j in self.0 {
             let Some(k) = lines.get(&j.line).copied() else { continue };
             let (Some(now), Some(s)) = (h.line_spot(k), line_of(&h.objects[k])) else { continue };
             let joins = s.joins;
             let ends = [0, 1].map(|n| {
                 let e = j.ends[n].as_ref().filter(|e| joins[n].is_some_and(|x| x.0 == e.id))?;
-                let (k, m) = all.get(&e.id)?;
-                Some((h.spot_of(&Join { object: *k, member: *m, site: 0 })?, e))
+                Some((spots.of(h, *all.get(&e.id)?)?, e))
             });
             if ends.iter().flatten().all(|(s, e)| s.like(&e.spot)) {
                 if !now.like(&j.at) {

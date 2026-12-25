@@ -106,9 +106,14 @@ impl Editor {
         let had = self.package.relationships(&drawing);
         let mut new = HashMap::new();
         for (id, to) in links.iter().filter(|l| used.contains(&l.0)) {
-            let to = ooxml::link::kept_target(to).ok_or("ese enlace no se puede poner")?;
-            let same = had.iter().find(|r| r.1.kind == "hyperlink" && r.1.target == to && r.1.external != to.starts_with('#')).map(|r| r.0.clone());
-            new.insert(id.clone(), same.map_or_else(|| self.link_of_drawing(&drawing, &to), Ok)?);
+            // One that the file already has stays, whatever it is; only another one has to be of those that can be put.
+            let same = |r: &ooxml::Relationship| r.kind == "hyperlink" && r.target == **to && r.external != to.starts_with('#');
+            let there = had.get(id).filter(|r| same(r)).map(|_| id.clone()).or_else(|| had.iter().find(|r| same(r.1)).map(|r| r.0.to_string()));
+            let there = match there {
+                Some(id) => id,
+                None => self.link_of_drawing(&drawing, &ooxml::link::kept_target(to).ok_or("ese enlace no se puede poner")?)?,
+            };
+            new.insert(id.clone(), there);
         }
         each_link(body, &mut |h| {
             if let Some(id) = h.attr("id").and_then(|id| new.get(&id)) {
@@ -211,5 +216,43 @@ mod tests {
         assert_eq!(said, ["", "Inside"]);
         assert!(e.take_text(&l, 0, g, 2).is_err() && e.take_text(&l, 0, 9, 0).is_err());
         drawing(&mut e, &l);
+    }
+    /// A link that the file brought, of any kind, does not stop its text from being changed; a new one of that kind is not put.
+    #[test]
+    fn a_link_that_was_there_stays() {
+        for to in ["tel:+34600000000", "ftp://example.org/a", "onenote:https://example.org", "https://example.org/a"] {
+            let (mut l, mut e) = workbook(&["1"]);
+            e.insert_shape(&mut l, 0, [0., 10., 150., 80.], &Shape { text: "Call".into(), ..Shape::new("rect") }).unwrap();
+            let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let part = "xl/drawings/drawing1.xml";
+            let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+            let a = x.find("<a:latin").unwrap();
+            let end = a + x[a..].find("/>").unwrap() + 2;
+            q.set(part, format!("{}<a:hlinkClick xmlns:r=\"{REL}\" r:id=\"rId7\"/>{}", &x[..end], &x[end..]).into_bytes());
+            q.set("xl/drawings/_rels/drawing1.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId7\" Type=\"{REL}/hyperlink\" Target=\"{to}\" TargetMode=\"External\"/></Relationships>").into_bytes());
+            let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(q).unwrap();
+            let links = |l: &Workbook| l.sheets[0].objects[0].content.with_text().unwrap().written.as_ref().unwrap().links.clone();
+            let was = links(&l);
+            assert_eq!(&*was[0].1, to);
+            let mut t = e.take_text(&l, 0, 0, 0).unwrap();
+            let mut b = t.root.clone();
+            let pre = text::pre(&b);
+            text::write(&mut t, &mut b, BodyPos::default(), "New ", &[], &pre);
+            e.put_text(&mut l, 0, 0, 0, &b, &was).unwrap();
+            assert_eq!((links(&l), l.sheets[0].objects[0].content.with_text().unwrap().text.as_str()), (was.clone(), "New Call"));
+            // Its fill is changed in the dialog, and its links go on leading there.
+            let s = l.sheets[0].objects[0].content.with_text().unwrap().clone();
+            e.change_shape(&mut l, 0, 0, &Shape { fill: Some(0x112233), ..s }).unwrap();
+            assert_eq!(links(&l), was, "{to}");
+            drawing(&mut e, &l);
+            // Another one, that was not in the file.
+            let mut b = e.take_text(&l, 0, 0, 0).unwrap().root;
+            renumber_links(&mut b, &mut |_| Some("new0".into()));
+            assert!(e.put_text(&mut l, 0, 0, 0, &b, &[("new0".into(), "tel:+34611111111".into())]).is_err());
+            // With the number of one that is there, but leading somewhere else.
+            let b = e.take_text(&l, 0, 0, 0).unwrap().root;
+            assert!(e.put_text(&mut l, 0, 0, 0, &b, &[("rId7".into(), "tel:+34611111111".into())]).is_err());
+        }
     }
 }

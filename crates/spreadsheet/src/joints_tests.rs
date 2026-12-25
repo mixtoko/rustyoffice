@@ -187,7 +187,7 @@ fn many_lines_in_a_row() {
             let x = if k % 2 == 0 { format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{}\" name=\"a\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp>", k + 2) } else { format!("<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id=\"{}\" name=\"a\"/><xdr:cNvCxnSpPr><a:stCxn id=\"{}\" idx=\"3\"/></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:cxnSp>", k + 2, k + 1) };
             (one(x), [k as f64, 10. * k as f64, 50., 20.], Hold::Cells)
         }).collect();
-        e.paste_shapes(&mut l, 0, &v.iter().map(|x| (&x.0, x.1, x.2)).collect::<Vec<_>>()).unwrap();
+        e.paste_shapes(&mut l, 0, &v.iter().map(|x| (&x.0, x.1, x.2)).collect::<Vec<_>>(), crate::shape_copy::Cells::Apart("D")).unwrap();
         let to: Vec<_> = (0..n).step_by(2).map(|k| (Item::Object(k), [k as f64 + 300., 10. * k as f64, 50., 20.])).collect();
         let t = testdir::CpuTimer::start();
         e.place_items(&mut l, 0, &to).unwrap();
@@ -214,4 +214,123 @@ fn a_line_that_is_not_a_connector() {
     e.move_object(&mut l, 0, 0, [100., 200., 100., 60.]).unwrap();
     let r = reread(&mut e, &l);
     assert!(near(ends(&r, 2)[0], (200., 230.)) && e.line_joins(&r, 0, 2) == [join(0, 3), join(1, 1)]);
+}
+/// What is grouped or taken apart stays where it is, and so do the lines from outside.
+#[test]
+fn a_group_made_and_undone_moves_no_line() {
+    for rtl in [false, true] {
+        let (mut l, mut e) = boxes(rtl);
+        let (a, b) = if rtl { (1, 3) } else { (3, 1) };
+        for preset in ["line", "bentConnector3"] {
+            e.insert_line(&mut l, 0, [(200., 130.), (400., 330.)], [join(0, a), join(1, b)], &Shape::new(preset)).unwrap();
+        }
+        let still = |l: &Workbook, e: &mut Editor, from: usize, why: &str| {
+            for k in from..from + 2 {
+                assert!(near(ends(l, k)[0], (200., 130.)) && near(ends(l, k)[1], (400., 330.)), "{why} {rtl}: {:?}", ends(l, k));
+                assert!(e.line_joins(l, 0, k).iter().all(Option::is_some), "{why}");
+            }
+        };
+        let g = e.group_items(&mut l, 0, &[0, 1]).unwrap();
+        assert_eq!(g, 0);
+        still(&l, &mut e, 1, "grouped");
+        let r = reread(&mut e, &l);
+        still(&r, &mut e, 1, "grouped, read");
+        assert_eq!(e.line_joins(&l, 0, 1)[1], Some(Join { object: 0, member: 1, site: b }));
+        e.ungroup_item(&mut l, 0, 0).unwrap();
+        still(&l, &mut e, 2, "apart");
+        assert_eq!(e.line_joins(&l, 0, 2), [join(0, a), join(1, b)]);
+        e.move_object(&mut l, 0, 1, [400., 400., 100., 60.]).unwrap();
+        assert!(near(ends(&l, 2)[1], (400., 430.)));
+    }
+}
+/// A chart of Office 2016 is dressed in another way in the file, and is glued as the others.
+#[test]
+fn glued_to_a_modern_chart() {
+    let (mut l, mut e) = boxes(false);
+    e.write(&mut l, 0, vec![(0, 0, "a".into()), (0, 1, "3".into()), (1, 0, "b".into()), (1, 1, "5".into())]).unwrap();
+    let c = e.insert_chart(&mut l, 0, Range::read("A1:B2").unwrap(), crate::objects::CHARTS.len()).unwrap();
+    e.move_object(&mut l, 0, c, [600., 400., 200., 100.]).unwrap();
+    let k = e.insert_line(&mut l, 0, [(200., 130.), (600., 450.)], [join(0, 3), join(c, 1)], &Shape::new("line")).unwrap();
+    assert_eq!(e.line_joins(&l, 0, k), [join(0, 3), join(c, 1)]);
+    // Something else is changed, and then the chart.
+    e.move_object(&mut l, 0, 1, [400., 310., 100., 60.]).unwrap();
+    assert_eq!(e.line_joins(&l, 0, k), [join(0, 3), join(c, 1)]);
+    e.move_object(&mut l, 0, c, [700., 500., 200., 100.]).unwrap();
+    assert!(near(ends(&l, k)[1], (700., 550.)), "{:?}", ends(&l, k));
+    let r = reread(&mut e, &l);
+    assert_eq!(e.line_joins(&r, 0, k), [join(0, 3), join(c, 1)]);
+}
+/// What is glued to something of the drawing that is not known here goes on being so.
+#[test]
+fn glued_to_what_is_not_known() {
+    let (mut l, mut e) = boxes(false);
+    let k = e.insert_line(&mut l, 0, [(200., 130.), (400., 330.)], [join(0, 3), join(1, 1)], &Shape::new("line")).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let part = "xl/drawings/drawing1.xml";
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let odd = "<xdr:absoluteAnchor><xdr:pos x=\"0\" y=\"0\"/><xdr:ext cx=\"9525\" cy=\"9525\"/><xdr:contentPart xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId99\"><xdr:nvContentPartPr><xdr:cNvPr id=\"700\" name=\"Ink\"/></xdr:nvContentPartPr></xdr:contentPart><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>";
+    let from = x.find("<a:stCxn").unwrap();
+    let old = &x[from..from + x[from..].find("/>").unwrap() + 2];
+    let x = x.replace(old, "<a:stCxn id=\"700\" idx=\"1\"/>").replace("</xdr:wsDr>", odd);
+    q.set(part, x.into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let says = |e: &mut Editor, l: &Workbook| drawing(e, l).contains("id=\"700\" idx=\"1\"");
+    e.move_object(&mut l, 0, 0, [100., 200., 100., 60.]).unwrap();
+    assert!(says(&mut e, &l) && near(ends(&l, k)[0], (200., 130.)));
+    e.insert(&mut l, 0, crate::edit::Axis2::Rows, 6, 3).unwrap();
+    assert!(says(&mut e, &l));
+    // Without it, the other end is let go and that one stays.
+    e.remove_items(&mut l, 0, &[Item::Object(1)]).unwrap();
+    assert!(says(&mut e, &l) && !drawing(&mut e, &l).contains("endCxn"));
+}
+/// Many lines, all of them to a group with many shapes.
+#[test]
+fn many_lines_to_a_big_group() {
+    let (lines, members) = if std::env::var_os("LONG").is_some() { (4_998, 2_000) } else { (1_000, 1_000) };
+    for turn in [0, 1_800_000] {
+        let (mut l, mut e) = workbook(&["1"]);
+        let mut x = String::new();
+        let around = |k: usize, s: String| format!("<xdr:absoluteAnchor><xdr:pos x=\"{}\" y=\"{}\"/><xdr:ext cx=\"952500\" cy=\"190500\"/>{s}<xdr:clientData/></xdr:absoluteAnchor>", 9525 * (k % 90) * 10, 9525 * (k / 90) * 30);
+        x += "<xdr:absoluteAnchor><xdr:pos x=\"9525000\" y=\"9525000\"/><xdr:ext cx=\"9525000\" cy=\"9525000\"/><xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"9001\" name=\"g\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr>";
+        x += &format!("<xdr:grpSpPr><a:xfrm rot=\"{turn}\"><a:off x=\"9525000\" y=\"9525000\"/><a:ext cx=\"9525000\" cy=\"9525000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"9525000\" cy=\"9525000\"/></a:xfrm></xdr:grpSpPr>");
+        for m in 0..members {
+            x += &format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{}\" name=\"m\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"95250\" cy=\"95250\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp>", 10_000 + m, (m % 50) * 190_000, (m / 50) * 190_000);
+        }
+        x += "</xdr:grpSp><xdr:clientData/></xdr:absoluteAnchor>";
+        x += &around(0, "<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"9002\" name=\"s\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp>".into());
+        for k in 0..lines {
+            x += &around(k, format!("<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id=\"{}\" name=\"l\"/><xdr:cNvCxnSpPr><a:stCxn id=\"{}\" idx=\"3\"/><a:endCxn id=\"{}\" idx=\"1\"/></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:cxnSp>", 20_000 + k, 10_000 + k % members, 10_000 + (k * 7 + 1) % members));
+        }
+        e.insert_shape(&mut l, 0, [0., 0., 9., 9.], &Shape::new("rect")).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        if std::env::var_os("LOOSE").is_some() {
+            x = x.replace("stCxn", "none").replace("endCxn", "none");
+        }
+        q.set("xl/drawings/drawing1.xml", format!("<xdr:wsDr xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{x}</xdr:wsDr>").into_bytes());
+        let b = q.write().unwrap();
+        let mut said = vec![];
+        let mut timed = |what: &'static str, t: testdir::CpuTimer| said.push((what, t.elapsed()));
+        let t = testdir::CpuTimer::start();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        timed("open", t);
+        assert_eq!(l.sheets[0].objects.len(), lines + 2);
+        let t = testdir::CpuTimer::start();
+        e.move_object(&mut l, 0, 1, [30., 40., 100., 20.]).unwrap();
+        timed("a loose shape", t);
+        let t = testdir::CpuTimer::start();
+        e.insert(&mut l, 0, crate::edit::Axis2::Rows, 2, 1).unwrap();
+        timed("a row", t);
+        let t = testdir::CpuTimer::start();
+        e.move_object(&mut l, 0, 0, [1100., 1000., 1000., 1000.]).unwrap();
+        timed("the group", t);
+        let t = testdir::CpuTimer::start();
+        e.undo(&mut l, false);
+        timed("undo", t);
+        println!("{lines} lines, {members} members, turned {turn}: {said:?}");
+        let most = if lines > 1_000 { 5_000 } else { 1_000 };
+        assert!(said.iter().all(|s| s.1.as_millis() < most), "{said:?}");
+    }
 }
