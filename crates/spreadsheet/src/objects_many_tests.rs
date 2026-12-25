@@ -627,14 +627,23 @@ fn what_does_not_follow_the_cells_keeps_its_box_when_rows_come() {
         let wider = |k: &str, v: f64, x: String| x.replace(&format!("{k}=\"{}\"", v * 9525.), &format!("{k}=\"{}\"", v * 10_000.));
         let d = wider("cx", 110., d.replace(&format!("<xdr:twoCellAnchor{head}>"), &format!("<xdr:twoCellAnchor editAs=\"{says}\">"))).replace("<a:off x=\"0\" y=\"0\"/>", "<a:off x=\"5000000\" y=\"381000\"/>");
         assert!(d.contains("x=\"5000000\"") && d.contains("cx=\"1100000\""), "{d}");
-        p.set("xl/drawings/drawing1.xml", d.into_bytes());
-        let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
-        let mut e = Editor::from_package(p).unwrap();
-        for _ in 0..3 {
-            e.insert(&mut l, 0, Axis2::Rows, 3, 1).unwrap();
-        }
-        let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
-        let d = String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+        p.set("xl/drawings/drawing1.xml", d.clone().into_bytes());
+        // What is not a measure is not taken for one.
+        let mut odd = ooxml::Package::from_bytes(p.write().unwrap()).unwrap();
+        odd.set("xl/drawings/drawing1.xml", ["cx=\"1100000\"", "x=\"5000000\""].iter().fold(d, |d, k| d.replace(k, &format!("{}=\"inf\"", k.split('=').next().unwrap()))).into_bytes());
+        let after = |mut p: ooxml::Package| {
+            let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(p).unwrap();
+            for _ in 0..3 {
+                e.insert(&mut l, 0, Axis2::Rows, 3, 1).unwrap();
+            }
+            let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap()
+        };
+        let x = after(odd);
+        let own = x.split("<xdr:sp ").next().unwrap();
+        assert!(own.contains(name) && own.contains(&format!("<xdr:ext cx=\"{}\"", 110 * 9525)) && !own.contains("inf"), "{x}");
+        let d = after(p);
         assert!(d.contains(name) && d.contains("<xdr:ext cx=\"1100000\""), "{d}");
         assert!(says != "absolute" || d.contains("<xdr:pos x=\"5000000\""), "{d}");
     }
