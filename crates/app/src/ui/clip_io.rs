@@ -257,6 +257,12 @@ impl App {
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
+        if let Some(f) = if self.values_only { None } else { super::prose::lone_equation(c) } {
+            if self.can_edit() {
+                self.put_sheet_equation(super::equation::Of::New, &f);
+            }
+            return true;
+        }
         let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html_page(&h))) else { return false };
         let values = std::mem::take(&mut self.values_only);
         if !self.can_edit() {
@@ -296,6 +302,13 @@ impl App {
                 if self.paste_object(&b) || self.paste_foreign_shapes(&b) {
                     return true;
                 }
+            }
+        }
+        // In a box of its size, as one made here.
+        if let Some(f) = if self.values_only || !c.has(clip::HTML) { None } else { super::prose::lone_equation(c) } {
+            if self.can_edit() && self.prepare_slides().is_ok() && self.slides().and_then(|v| v.editor.as_ref().map(|e| e.takes_equations(v.current))) == Some(true) {
+                self.put_slide_equation(super::equation::Of::New, &f);
+                return true;
             }
         }
         self.paste_table_on_slide(text, c) || self.paste_picture_from(text, c)

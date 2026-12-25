@@ -26,6 +26,8 @@ pub struct TableProps {
     pub whole: bool,
     /// On the page of the paragraph after it.
     pub with_next: bool,
+    /// Where it goes, if the text goes round it.
+    pub float: Option<crate::typography::TableFloat>,
 }
 
 /// The columns and the cells wider or narrower; not what a tracked change says that they were.
@@ -92,7 +94,7 @@ impl Editor {
         let rows_split = !rows.iter().any(|f| on(f, "cantSplit"));
         let (last, others) = rows.split_last()?;
         let whole = !others.is_empty() && others.iter().all(|f| stays(f));
-        Some(TableProps { width, share, align, indent, header, rows_split, whole, with_next: stays(last) })
+        Some(TableProps { width, share, align, indent, header, rows_split, whole, with_next: stays(last), float: self.table_float(p) })
     }
 
     fn trpr_mut<'a>(&mut self, f: &'a mut Elem) -> &'a mut Elem {
@@ -169,6 +171,7 @@ impl Editor {
             } else {
                 pr.remove("tblInd");
             }
+            e.write_float(pr, was.float.as_ref(), p.float.as_ref());
             // The columns follow the new width.
             if scale != 1. {
                 scale_widths(&mut t, scale);
@@ -202,6 +205,14 @@ impl Editor {
             }
             e.note_table(&before, &mut t);
             e.subst(parent, i, 1, vec![Child::E(t)]);
+            match &p.float {
+                Some(f) if was.float.is_none_or(|w| w.h != f.h) => e.settle_float(sel.1.p, f)?,
+                None if was.float.is_some() => {
+                    e.keep_apart(parent, i + 1);
+                    e.keep_apart(parent, i);
+                }
+                _ => {}
+            }
             Ok(sel)
         })
     }
@@ -229,6 +240,7 @@ impl Editor {
             }
             table_styles::forget_places(&mut a);
             table_styles::forget_places(&mut b);
+            e.not_over_others(&mut b);
             let p = e.e("p", &[]);
             let new = p.id;
             e.subst(parent, i, 1, vec![Child::E(a), Child::E(p), Child::E(b)]);

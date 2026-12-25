@@ -20,6 +20,7 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+mod float_table;
 pub(super) mod table_look;
 mod autotext;
 mod drag_text;
@@ -50,6 +51,8 @@ mod turned_tests;
 mod inside_tests;
 #[cfg(test)]
 mod multi_tests;
+#[cfg(test)]
+mod float_table_tests;
 #[cfg(test)]
 mod redact_tests;
 pub(super) mod tools;
@@ -252,6 +255,7 @@ pub(super) struct WriterLayout {
     linking: Option<linked_ui::Linking>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
+    table: Option<float_table::Held>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
     /// The edges of the cells without lines are hinted.
@@ -360,6 +364,7 @@ impl App {
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
+        self.paint_table_handle(o, t);
         self.paint_ruler(o, aw, t);
         if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
             self.paint_nav(o, self.panel_box(false, ah), t);
@@ -465,6 +470,8 @@ impl App {
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_chosen(k, m) => {}
+            Key::Left | Key::Right | Key::Up | Key::Down if !m.ctrl && self.nudge_table(k, m) => {}
+            Key::Esc if self.leave_table() => {}
             Key::Tab if !m.ctrl && !m.alt && self.object_selected() => self.next_object(m.shift),
             Key::Enter | Key::F2 if m == Mods::default() && self.object_selected() && self.write_in_chosen(None) => {}
             _ if self.object_selected() && self.key_document(k, m) == Some(keys::DOUBLE) => self.object_cmd(Am::Duplicate),

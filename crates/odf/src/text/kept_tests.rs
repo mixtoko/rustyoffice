@@ -230,6 +230,24 @@ fn tables_keep_their_name_and_the_values_of_their_cells() {
     assert!(!x.contains("1234.567") && x.contains("91.234,57") && x.contains(r#"office:value-type="string""#), "{x}");
 }
 
+/// Two cells of Word share the line between them. An ODT where each one has its own says so by not
+/// saying anything, and stays like that.
+#[test]
+fn cells_share_their_lines_as_in_word() {
+    let table = |props: &str| {
+        let auto = format!("<style:style style:name=\"T\" style:family=\"table\"><style:table-properties style:width=\"10cm\"{props}/></style:style>");
+        let body = r#"<table:table table:style-name="T"><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+        part(&from_docx(&to_docx(&odt("", &auto, body, "")).unwrap().bytes).unwrap().bytes, "content.xml")
+    };
+    for (said, then) in [("", "separating"), (" table:border-model=\"separating\"", "separating"), (" table:border-model=\"collapsing\"", "collapsing")] {
+        assert!(table(said).contains(&format!("table:border-model=\"{then}\"")), "{said}");
+    }
+    let mut e = Editor::new(to_docx(&odt("", "", "<text:p/>", "")).unwrap().bytes).unwrap();
+    let s = e.start();
+    e.insert_table((s, s), 2, 2).unwrap();
+    assert!(part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml").contains("table:border-model=\"collapsing\""));
+}
+
 /// LibreOffice takes for a drawing what does not come from `Graphics`: it does not crop it nor turn it
 /// upside down, and says nothing of its name.
 #[test]
