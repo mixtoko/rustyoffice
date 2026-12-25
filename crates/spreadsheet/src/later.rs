@@ -62,7 +62,7 @@ thread_local! {
     pub(crate) static LATER: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-fn key(part: &str) -> String {
+pub(crate) fn key(part: &str) -> String {
     part.trim_start_matches('/').to_ascii_lowercase()
 }
 /// Some formula of these rows has no result.
@@ -76,7 +76,7 @@ impl Editor {
         if self.k[i].moved.is_some() {
             return Ok(true);
         }
-        if h.truncated || !h.loaded || h.listed_height.is_some() {
+        if self.k[i].all || h.truncated || !h.loaded || h.listed_height.is_some() {
             return Ok(false);
         }
         let name = self.parts[i].clone();

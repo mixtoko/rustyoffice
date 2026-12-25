@@ -205,7 +205,7 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
             break;
         }
         // Most figures of a file are only digits with some decimals: read where they are.
-        if let Some((v, look, len)) = plain_figure(&b[i..], mark, sep).filter(|_| c < MAX_COLS && h.cells.len() < u32::MAX as usize) {
+        if let Some((v, look, len)) = plain_figure(&b[i..], mark, sep).filter(|_| c < MAX_COLS && h.cells.len() < MOST_CELLS) {
             if f < 1000 {
                 longest(&mut long, c, len);
             }
@@ -235,7 +235,7 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
             h.texts.push_str(if k > i && b[k - 1] == b'\r' { s[i..k].trim_end_matches('\r') } else { &s[i..k] });
             i = k;
             let n = h.texts.len() - begin;
-            if c >= MAX_COLS || n >= 1 << 24 || h.cells.len() >= u32::MAX as usize {
+            if c >= MAX_COLS || n >= 1 << 24 || h.cells.len() >= MOST_CELLS {
                 h.texts.truncate(begin);
                 cut = true;
             } else if n > 0 {
@@ -573,6 +573,7 @@ pub fn detect(b: &[u8]) -> (Options, bool) {
 type Fields<'a> = Vec<Cow<'a, str>>;
 /// Fields that are read of a line: more do not fit in a sheet, whatever the line says.
 const MOST_FIELDS: usize = MAX_COLS as usize;
+const MOST_CELLS: usize = ooxml::MAX_CELLS as usize;
 
 /// Hands over the lines cut always at the same letters, without the spaces around the fields.
 fn each_fixed<'a>(s: &'a str, from: u32, cuts: &[u32], each: &mut dyn FnMut(&mut Fields<'a>) -> bool) {
@@ -845,7 +846,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
                 if f < 1000 {
                     longest(&mut long, col, t.chars().take(60).count());
                 }
-                if h.cells.len() >= u32::MAX as usize {
+                if h.cells.len() >= MOST_CELLS {
                     cut = true;
                     break;
                 }
@@ -936,7 +937,7 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
     h.used = (f + 1, h.used.1.max(c + 1));
     Ok(())
 }
-const CUT: &str = "el CSV supera el tamaño de una hoja y se muestra cortado";
+const CUT: &str = "el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos";
 
 /// Options to write a sheet as CSV.
 #[derive(Clone, PartialEq, Debug)]

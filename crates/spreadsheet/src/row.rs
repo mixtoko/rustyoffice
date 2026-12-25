@@ -1,6 +1,6 @@
 //! The rows of a sheet: which cells are theirs. Equal rows, one after another, may share them: a
 //! column filled down to the last row, or a file of 1 KB that repeats a row a million times.
-use crate::{Cell, Sheet};
+use crate::{Cell, Sheet, Workbook};
 
 const NO_STYLE: u16 = u16::MAX;
 const SHARED: u16 = 1 << 15;
@@ -19,6 +19,10 @@ impl Row {
     /// Without cells yet: `Sheet::end_row` counts them.
     pub fn new(num: u32, begin: u32, style: Option<u16>) -> Row {
         Row { num, begin, style: style.unwrap_or(NO_STYLE), size: 0 }
+    }
+    /// The same, with that many cells of its own.
+    pub fn sized(self, n: usize) -> Row {
+        Row { size: n.min(MAX_LEN) as u16, ..self }
     }
     /// The same with its cells in another place.
     pub fn at(self, begin: u32) -> Row {
@@ -97,6 +101,26 @@ impl Sheet {
             r.size &= !SHARED;
             self.cells.extend_from_within(cells);
         }
+    }
+}
+
+impl Workbook {
+    /// Whether that many cells more fit: with more than that, what is saved could not be opened whole. Some
+    /// room is left for those that are typed one by one.
+    pub(crate) fn room(&self, more: usize) -> Result<(), String> {
+        const MOST: usize = ooxml::MAX_CELLS as usize / 64 * 63;
+        let all: usize = self.sheets.iter().map(|h| h.num_cells()).sum();
+        if more > 0 && all + more > MOST { Err("El libro tendría demasiadas celdas: repártelas en varios archivos".into()) } else { Ok(()) }
+    }
+    /// The same for the cells of each sheet that are not there yet.
+    pub(crate) fn room_for<P: Iterator<Item = (u32, u32)>>(&self, all: impl Iterator<Item = (usize, P)> + Clone) -> Result<(), String>
+    where
+        P: Clone,
+    {
+        if self.room(all.clone().map(|x| x.1.count()).sum()).is_ok() {
+            return Ok(());
+        }
+        self.room(all.map(|(i, v)| v.filter(|p| self.sheets[i].cell(p.0, p.1).is_none()).count()).sum())
     }
 }
 
