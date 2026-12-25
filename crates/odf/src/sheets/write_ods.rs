@@ -137,7 +137,8 @@ pub(super) fn page_looks(w: &Node, fit: bool) -> [String; 3] {
     }
     let po = w.child("printOptions");
     let si = |k: &str| po.and_then(|p| p.attr(k)).is_some_and(|x| x == "1" || x == "true");
-    let mut print = vec!["charts", "drawings", "objects", "zero-values"];
+    let without = p.and_then(|p| p.attr("ro:without")).unwrap_or("");
+    let mut print: Vec<&str> = super::print_options::SEEN.iter().filter(|k| !without.split(' ').any(|x| x == k.1)).map(|k| k.0).collect();
     let (notes, more) = super::print_options::odf(p);
     if notes {
         print.insert(0, "annotations");

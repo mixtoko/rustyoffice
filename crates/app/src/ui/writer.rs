@@ -341,6 +341,7 @@ impl App {
                     op("Fecha fija o con otra forma…", "", Action::WriterLayout(super::writer_layout::Am::Date)),
                     op("Campos de usuario y propiedades…", "", Action::WriterLayout(super::writer_layout::Am::Named)),
                     op("Texto según una condición…", "", Action::WriterLayout(super::writer_layout::Am::Condition)),
+                    op("Código del campo…", "Alt+F9", Action::WriterLayout(super::writer_layout::Am::FieldCode)),
                 ];
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([

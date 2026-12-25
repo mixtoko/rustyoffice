@@ -199,6 +199,32 @@ impl App {
         d.focus = 2;
         self.open_layout_dialog(d);
     }
+    pub(super) fn field_code_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(f) = self.vw_layout().and_then(|v| v.editor()?.field_code(v.current_selection()?)) else {
+            return self.notify("Pon el cursor en un campo: una fecha, un número de página, una referencia…");
+        };
+        if f.fixed {
+            return self.notify(trf!("Este campo solo se puede ver: {}", f.code.chars().take(200).collect::<String>()));
+        }
+        let fields = vec![("Código", Value::Text(TextField::new(&f.code)))];
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Código del campo", Target::FieldCode(f), fields, tab));
+    }
+    pub(super) fn accept_field_code(&mut self, d: &Dialog) -> Result<(), String> {
+        let Target::FieldCode(f) = &d.para else { return Ok(()) };
+        let code = d.text(0);
+        if code.trim().is_empty() {
+            return Err(crate::lang::tr("Escribe el código del campo").into());
+        }
+        if code.trim() != f.code {
+            let mut done = false;
+            self.edit_with_pages(|e, s, page| if std::mem::replace(&mut done, true) { Ok((s, ())) } else { Ok((e.set_field_code(s, f, &code, page)?, ())) });
+        }
+        Ok(())
+    }
     pub(super) fn accept_condition(&mut self, d: &Dialog) -> Result<(), String> {
         let Target::Condition(place, operands, known) = &d.para else { return Ok(()) };
         let Some(left) = operands.get(d.selected(0)).cloned() else { return Ok(()) };
@@ -244,6 +270,31 @@ mod tests {
         b.app.writer_layout_cmd(Am::Change(ACTION as u8, -1));
         accept(&mut b);
         assert!(kept(&mut b).is_empty());
+    }
+    fn vw_sel(e: &document::edit::Editor) -> Selection {
+        let p = e.start().p;
+        (document::edit::TextPos { p, i: 0 }, document::edit::TextPos { p, i: u32::MAX })
+    }
+    /// The code of the field at the cursor is seen, changed and undone; without a field, it is said.
+    #[test]
+    fn the_code_of_a_field() {
+        let mut b = bench("Hoy ");
+        b.app.writer_layout_cmd(Am::FieldCode);
+        assert!(b.app.writer_layout.dialog.is_none());
+        b.app.edit_word(|e, s| e.insert_condition(s, &Condition { op: Op::Equal, left: vec![Part::Text("1".into())], right: vec![Part::Text("1".into())], yes: vec![Part::Text("sí".into())], no: vec![] }));
+        b.app.key(Key::F9, Mods { alt: true, ..Default::default() }, None);
+        b.paint();
+        let had = b.app.writer_layout.dialog.as_ref().unwrap().text(0);
+        assert!(had.starts_with("IF "), "{had}");
+        set(&mut b, 0, "");
+        b.app.writer_layout_cmd(Am::Accept);
+        assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+        set(&mut b, 0, "DATE \\@ \"yyyy\"");
+        accept(&mut b);
+        let now = vw(&mut b).editor().and_then(|e| e.field_code(vw_sel(e))).unwrap();
+        assert!(now.code.starts_with("DATE") && now.shows.len() == 4 && now.shows.starts_with('2'), "{now:?}");
+        b.app.make(Action::Undo);
+        assert_eq!(texts(&mut b), ["Hoy sí"]);
     }
     #[test]
     fn a_condition_is_written_and_changed() {

@@ -850,6 +850,9 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
             insert(&mut a.root, e, ORDER);
         }
     }
+    if p.without != [false; 4] {
+        crate::protection::declare(&mut a.root);
+    }
     let fitting = a.new(&format!("{pre}pageSetUpPr"));
     if let Some(e) = a.root.child_mut("sheetPr") {
         if e.child("pageSetUpPr").is_none() && p.fit.is_some() {
@@ -894,6 +897,8 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
         } else if e.attr("cellComments").as_deref() == Some("atEnd") {
             e.remove_attr("cellComments");
         }
+        let without: Vec<&str> = crate::pages::WITHOUT.into_iter().zip(p.without).filter(|x| x.1).map(|x| x.0).collect();
+        if without.is_empty() { e.remove_attr("ro:without") } else { e.set_attr("ro:without", &without.join(" ")) }
         if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
         match p.first_page {
             Some(n) => {

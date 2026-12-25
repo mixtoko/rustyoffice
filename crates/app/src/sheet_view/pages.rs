@@ -79,7 +79,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 impl SheetPages {
     /// Pages of the requested sheets. `only` replaces the print area of the first one (printing
     /// the selection).
-    pub fn new(workbook: Workbook, edited: bool, sheets: &[usize], file: &str, cancel: &AtomicBool, mut only: Option<Range>) -> SheetPages {
+    pub fn new(mut workbook: Workbook, edited: bool, sheets: &[usize], file: &str, cancel: &AtomicBool, mut only: Option<Range>) -> SheetPages {
+        workbook.on_paper();
         let mut view = SheetView::fresh(workbook.clone());
         (view.paper, view.edited) = (true, edited);
         // Thin line of three quarters of a point.
@@ -609,6 +610,21 @@ mod tests {
         assert_eq!(order(&l), [(false, false), (false, true)]);
         Arc::make_mut(&mut l.sheets[0]).zeros = false;
         assert_eq!(order(&l), [(false, true), (true, true)]);
+    }
+
+    /// The zeros and the charts that are seen in the sheet stay out of its pages, if it says so.
+    #[test]
+    fn what_is_not_printed() {
+        let (mut l, mut e) = workbook(vec![(0, 0, "7".into()), (1, 0, "5".into()), (99, 0, "0".into())]);
+        e.insert_chart(&mut l, 0, spreadsheet::Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 0).unwrap();
+        let count = |l: &Workbook| pages(l, &[0]).inner.plan.len();
+        let (with, long) = (draw(&pages(&l, &[0]), 0), count(&l));
+        Arc::make_mut(&mut l.sheets[0]).print.without = [true, true, false, false];
+        assert!(draw(&pages(&l, &[0]), 0).len() < with.len() / 2);
+        assert!(count(&l) < long, "{long}");
+        assert!(l.sheets[0].zeros && l.sheets[0].objects.len() == 1);
+        Arc::make_mut(&mut l.sheets[0]).print.without = [false, false, true, true];
+        assert_eq!((draw(&pages(&l, &[0]), 0).len(), count(&l)), (with.len(), long));
     }
 
     /// Every kind of underline and the strike are drawn once, whichever way the text goes.

@@ -1254,3 +1254,17 @@ cada texto tiene como mucho 500 letras	testu bakoitzak gehienez 500 letra ditu
 escribe al menos un texto	idatzi testu bat gutxienez
 un diagrama tiene como mucho 60 textos	diagrama batek gehienez 60 testu ditu
 esa forma ya no está	forma hori ez dago jada
+La hoja tiene demasiadas fórmulas	Orriak formula gehiegi ditu
+No hay fórmulas que resuman las filas o columnas de al lado	Ez dago ondoko errenkadak edo zutabeak laburbiltzen dituen formularik
+Elige dos columnas: las fechas y los valores	Aukeratu bi zutabe: datak eta balioak
+Escribe cuántos periodos prever, de 1 a 500	Idatzi zenbat aldi aurreikusi, 1etik 500era
+Hacen falta al menos tres fechas con su valor	Gutxienez hiru data behar dira beren balioarekin
+Hacen falta datos de dos temporadas enteras	Bi denboraldi osoren datuak behar dira
+La confianza va de 1 a 99	Konfiantza 1etik 99ra doa
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Datek urrats berdinetan joan behar dute, asko falta gabe
+Límite inferior	Beheko muga
+Límite superior	Goiko muga
+Son demasiados datos para una previsión	Datu gehiegi dira aurreikuspen baterako
+aquí no hay ningún campo	hemen ez dago eremurik
+escribe el código del campo	idatzi eremuaren kodea
+el cursor no está en una lista	kurtsorea ez dago zerrenda batean

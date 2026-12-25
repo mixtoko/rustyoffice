@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Diagrams in the four programs** (Insert > Diagram): a list, a process, a cycle, an org chart or a pyramid from a list of texts with levels, seen while it is typed. They
   are shapes in a group with the colours of the document and glued connectors, which other programs open too, and they open again as a list to be changed.
   In slides and drawings, "Convert to Diagram" makes one from the text of a box.
+- **RustyCalc: forecast sheet** (Data > Forecast Sheet): from dates and values, a new sheet with what comes next, its limits and a chart, with formulas that are worked
+  out again when the data change.
+- RustyCalc: Auto Outline groups the rows and columns that the formulas sum up, and each sheet says whether its zeros, charts, pictures and drawings are printed.
+- RustyWriter: the code of a field is seen and changed (Alt+F9), and an item of a list can go without its number (Format > Lists).
 - **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
   touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Equation puts a new one in the text that is
   being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.

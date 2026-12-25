@@ -1254,3 +1254,17 @@ cada texto tiene como mucho 500 letras	każdy tekst ma najwyżej 500 liter
 escribe al menos un texto	wpisz co najmniej jeden tekst
 un diagrama tiene como mucho 60 textos	diagram ma najwyżej 60 tekstów
 esa forma ya no está	tego kształtu już nie ma
+La hoja tiene demasiadas fórmulas	Arkusz ma zbyt wiele formuł
+No hay fórmulas que resuman las filas o columnas de al lado	Żadna formuła nie podsumowuje sąsiednich wierszy ani kolumn
+Elige dos columnas: las fechas y los valores	Wybierz dwie kolumny: daty i wartości
+Escribe cuántos periodos prever, de 1 a 500	Wpisz liczbę okresów do prognozy, od 1 do 500
+Hacen falta al menos tres fechas con su valor	Potrzebne są co najmniej trzy daty z wartością
+Hacen falta datos de dos temporadas enteras	Potrzebne są dane z dwóch pełnych sezonów
+La confianza va de 1 a 99	Ufność wynosi od 1 do 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Daty muszą iść w równych odstępach, bez wielu braków
+Límite inferior	Dolna granica
+Límite superior	Górna granica
+Son demasiados datos para una previsión	Zbyt wiele danych do prognozy
+aquí no hay ningún campo	tu nie ma żadnego pola
+escribe el código del campo	wpisz kod pola
+el cursor no está en una lista	kursor nie znajduje się na liście

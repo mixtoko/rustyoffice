@@ -163,6 +163,11 @@ fn how_a_sheet_is_printed_and_seen() {
     has(&x, &all);
     has(&x, &[" view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\""]);
     has(&part(&o, "styles.xml"), &["style:print=\"annotations charts"]);
+    // Without zeros nor charts on paper: OpenDocument has it, and it comes back.
+    let (o, x, _) = sheet("<sheetData/><pageSetup xmlns:ro=\"urn:rustyoffice\" ro:without=\"zeros charts\"/>");
+    has(&part(&o, "styles.xml"), &["style:print=\"drawings objects\""]);
+    has(&x, &["ro:without=\"charts zeros\""]);
+    let (o, _, _) = sheet(&format!("<sheetViews><sheetView view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup {}/>", all.join(" ")));
     has(&part(&o, "settings.xml"), &["</config:config-item-map-named><config:config-item config:name=\"ActiveTable\"", "true</config:config-item><config:config-item config:name=\"ShowPageBreakPreview\""]);
     let x = sheet("<sheetViews><sheetView view=\"pageLayout\" zoomScale=\"90\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup cellComments=\"atEnd\"/>").1;
     has(&x, &[" view=\"pageLayout\" zoomScale=\"90\" zoomScaleNormal=\"100\"", "cellComments=\"atEnd\""]);

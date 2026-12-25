@@ -47,6 +47,32 @@ pub(crate) fn write_breaks(a: &mut Tree, pre: &str, (rows, cols): &(Vec<u32>, Ve
     }
 }
 
+/// What a sheet can be printed without: Excel does not have it, and OpenDocument does.
+pub const WITHOUT: [&str; 4] = ["zeros", "charts", "images", "drawings"];
+
+impl Workbook {
+    /// Takes out of each sheet what it is printed without. The workbook is a copy, to be printed.
+    pub fn on_paper(&mut self) {
+        for h in self.sheets.iter_mut().filter(|h| h.print.without != [false; 4]) {
+            Arc::make_mut(h).on_paper();
+        }
+    }
+}
+impl crate::Sheet {
+    pub fn on_paper(&mut self) {
+        use crate::Content;
+        let [zeros, charts, images, drawings] = self.print.without;
+        self.zeros &= !zeros;
+        self.objects.retain(|o| {
+            !match o.content {
+                Content::Chart(_) => charts,
+                Content::Image(_) => images,
+                _ => drawings,
+            }
+        });
+    }
+}
+
 /// How the pages of a sheet look, besides their size.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct PageLook {
@@ -59,6 +85,7 @@ pub struct PageLook {
     pub first_page: Option<u32>,
     /// The comments of the cells, after the sheet.
     pub comments: bool,
+    pub without: [bool; 4],
 }
 /// Size and repeated rows and columns, as [`Editor::fit_to_pages`] and [`Editor::print_titles`] take them.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -117,7 +144,7 @@ impl Editor {
                 s.print_titles(l, i, size.rows, size.cols)
             })?;
             let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
-            (p.gridlines, p.headings, p.centered, p.across, p.first_page, p.comments) = (look.gridlines, look.headings, look.centered, look.across, look.first_page, look.comments);
+            (p.gridlines, p.headings, p.centered, p.across, p.first_page, p.comments, p.without) = (look.gridlines, look.headings, look.centered, look.across, look.first_page, look.comments, look.without);
             s.k[i].print = true;
             Ok(())
         })

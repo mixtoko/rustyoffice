@@ -199,6 +199,8 @@ pub(super) enum Am {
     Named,
     /// Text that depends on the data.
     Condition,
+    /// The code of the field at the cursor.
+    FieldCode,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
     Distribute(bool),
@@ -424,6 +426,7 @@ impl App {
             Am::Date => self.date_dialog(),
             Am::Named => self.named_dialog(),
             Am::Condition => self.condition_dialog(),
+            Am::FieldCode => self.field_code_dialog(),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),

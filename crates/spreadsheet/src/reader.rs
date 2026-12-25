@@ -704,6 +704,8 @@ impl ReadState<'_> {
                             b"pageSetup" => {
                                 h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
                                 h.print.comments = n.attr("cellComments") == Some("atEnd");
+                                let without = n.attr("ro:without").unwrap_or("");
+                                h.print.without = crate::pages::WITHOUT.map(|k| without.split(' ').any(|x| x == k));
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;

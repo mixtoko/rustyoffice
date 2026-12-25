@@ -456,7 +456,7 @@ const LETTERS: Row = Always("Carácter…", "", letter(Le::Dialog));
 const FORMAT_WRITER: &[Row] = &[
     TEXT, Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, TO_RIGHT, TO_LEFT], &[]), Always("Interlineado", "", Action::LineSpacingMenu),
     Sub("Listas", &[
-        BULLETS, NUMBERS, Always("Sin lista", "", Action::Keys(Do::RemoveList)), Line,
+        BULLETS, NUMBERS, Always("Entrada sin número", "", Action::Lists(Li::NoNumber)), Always("Sin lista", "", Action::Keys(Do::RemoveList)), Line,
         Always("Lista de varios niveles y otros estilos", "", Action::Lists(Li::Menu)), Always("Lista a medida…", "", Action::Lists(Li::Custom)), Line,
         MORE_INDENT, LESS_INDENT,
     ], &[]), Line,
@@ -554,7 +554,7 @@ const DATA_CALC: &[Row] = &[
     Do("Validación de datos…", opens(Open::Validation)), Always("Seleccionar los datos no válidos", "", more(More::Invalid)), Do("Quitar duplicados…", opens(Open::Duplicates)), Do("Texto en columnas…", opens(Open::Columns)), Do("Formulario…", opens(Open::DataForm)), Do("Subtotales…", data(Da::Subtotals)), Line,
     Sub("Agrupar y esquema", &[
         Do("Agrupar filas", data(Da::Group(true))), Do("Agrupar columnas", data(Da::Group(false))), Do("Desagrupar filas", data(Da::Ungroup(true))), Do("Desagrupar columnas", data(Da::Ungroup(false))), Line,
-        Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Quitar el esquema", data(Da::RemoveOutline)),
+        Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Esquema automático", data(Da::AutoOutline)), Do("Quitar el esquema", data(Da::RemoveOutline)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]),
     // What the pivot table at the cursor can do.
     Sub("Tabla dinámica", &[

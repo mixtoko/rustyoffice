@@ -365,6 +365,12 @@ impl Editor {
     }
     /// The new result of a reference in the paragraph `at`: `None` if it is not one (or it is one we leave alone), and
     /// `Some(None)` if its target is gone.
+    /// What a reference shows now, if it is one and points at something.
+    pub(super) fn reference_now(&self, at: u32, instr: &str, page: &dyn Fn(u32) -> Option<usize>) -> Option<String> {
+        let (_, name, _) = parse_reference(instr)?;
+        let known = self.pointed(&HashSet::from([name.to_lowercase()]));
+        self.reference_value(at, instr, &known, &OnceCell::new(), page).flatten()
+    }
     fn reference_value(&self, at: u32, instr: &str, known: &HashMap<String, Pointed>, above: &OnceCell<Above>, page: &dyn Fn(u32) -> Option<usize>) -> Option<Option<String>> {
         let (kind, name, sw) = parse_reference(instr)?;
         let has = |s: &str| sw.iter().any(|x| x == s);
