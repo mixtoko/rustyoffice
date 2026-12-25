@@ -120,6 +120,12 @@ impl Field<'_> {
     }
 }
 
+/// The next field of the rows goes in the same column.
+fn compact_form(field: &Node) -> bool {
+    let info = field.child("data-pilot-level").and_then(|l| l.child("data-pilot-layout-info"));
+    info.is_some_and(|x| ["loext:layout-mode", "layout-mode"].iter().any(|k| x.attr(k) == Some("compact-layout")))
+}
+
 fn yes(n: &Node, k: &str) -> bool {
     n.attr(k) == Some("true")
 }
@@ -573,7 +579,12 @@ impl Ods {
         if let Some(t) = n.attr("grand-total-name").or_else(|| n.child("data-pilot-grand-total").and_then(|g| g.attr("display-name"))) {
             let _ = write!(o, " grandTotalCaption=\"{}\"", escaped(t));
         }
-        let _ = write!(o, "><location ref=\"{}\" firstHeaderRow=\"1\" firstDataRow=\"{}\" firstDataCol=\"{}\"", a1((top, tr.1, tr.2, tr.3)), 1 + cols.len(), rows.len().max(!cols.is_empty() as usize));
+        o += &super::super::tables_kept::pivot_words(n);
+        let above = |i: &usize| *i != usize::MAX && fields[*i].axis.is_some_and(compact_form);
+        let label_columns = rows.len() - rows.iter().rev().skip(1).filter(|i| above(i)).count();
+        // The names of the values can be in the first row.
+        let first = !(cols == [usize::MAX] && n.attr("values-row") == Some("false")) as usize;
+        let _ = write!(o, "><location ref=\"{}\" firstHeaderRow=\"{first}\" firstDataRow=\"{}\" firstDataCol=\"{}\"", a1((top, tr.1, tr.2, tr.3)), first + cols.len(), label_columns.max(!cols.is_empty() as usize));
         if !pages.is_empty() {
             let _ = write!(o, " rowPageCount=\"{}\" colPageCount=\"1\"", pages.len());
         }
@@ -653,8 +664,10 @@ impl Ods {
                 let _ = write!(own, " {k}=\"{v}\"");
             }
         }
-        if !own.is_empty() {
-            let _ = write!(o, "<extLst><ext uri=\"{EXT}\" xmlns:ro=\"{EXT_NS}\"><ro:odf{own}/></ext></extLst>");
+        let hides = if first == 0 { format!("<ext uri=\"{TABLE_EXT}\" xmlns:x14=\"{X14_NS}\"><x14:pivotTableDefinition hideValuesRow=\"1\"/></ext>") } else { String::new() };
+        if !own.is_empty() || !hides.is_empty() {
+            let own = if own.is_empty() { own } else { format!("<ext uri=\"{EXT}\" xmlns:ro=\"{EXT_NS}\"><ro:odf{own}/></ext>") };
+            let _ = write!(o, "<extLst>{hides}{own}</extLst>");
         }
         o.push_str("</pivotTableDefinition>");
         Ok((target_sheet, o, c))
@@ -682,12 +695,15 @@ impl Ods {
         }
         let level = node.child("data-pilot-level");
         let sub = |k: &str| level.and_then(|l| l.child(k));
-        let mode = sub("data-pilot-layout-info").and_then(|x| x.attr("layout-mode")).unwrap_or("tabular-layout");
-        let _ = write!(o, " compact=\"{}\"", (mode == "compact-layout") as u8);
+        let info = sub("data-pilot-layout-info");
+        // The compact form is in an attribute of LibreOffice, next to the tabular one for the others.
+        let compact = compact_form(node);
+        let mode = info.filter(|_| !compact).and_then(|x| x.attr("table:layout-mode").or(x.attr("layout-mode"))).unwrap_or(if compact { "compact-layout" } else { "tabular-layout" });
+        let _ = write!(o, " compact=\"{}\"", compact as u8);
         if mode == "tabular-layout" {
             o.push_str(" outline=\"0\"");
         }
-        if mode == "outline-subtotals-bottom" {
+        if mode == "outline-subtotals-bottom" || compact && info.is_some_and(|x| x.attr("subtotals") == Some("bottom")) {
             o.push_str(" subtotalTop=\"0\"");
         }
         let _ = write!(o, " showAll=\"{}\"", level.is_some_and(|l| yes(l, "show-empty")) as u8);

@@ -55,8 +55,10 @@ fn outline_repeated_and_blank() {
     assert_eq!(rows(&l, &d)[7..], ["||", "Sur||23", "Sur|Kiwis|3", "Sur|Peras|20", "||", "Total general||46"]);
     d.form.shape = Shape::Tabular;
     assert_eq!(rows(&l, &d)[1..7], ["Este|Uvas|7", "Este Total||7", "||", "Norte|Peras|11", "Norte|Uvas|5", "Norte Total||16"]);
-    // Three fields, the first alone in its column and the others together.
+    // The outer labels are also in the empty rows of the inner items.
     d.rows = vec![0, 1, 3];
+    assert_eq!(rows(&l, &d)[1..6], ["Este|Uvas|(vacío)|7", "Este|Uvas Total||7", "Este|||", "Este Total|||7", "|||"]);
+    // Three fields, the first alone in its column and the others together.
     d.forms.insert(1, Form { shape: Shape::Compact, ..Form::default() });
     d.form.blank = false;
     assert_eq!(rows(&l, &d)[..5], ["Región|Producto|Suma de Ventas", "Este|Uvas|7", "Este|(vacío)|7", "Este Total||7", "Norte|Peras|11"]);

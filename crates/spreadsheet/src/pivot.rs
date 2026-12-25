@@ -12,7 +12,7 @@ pub(crate) use pivot_groups::{group_xml, read_groups, MAX_IN_ALL};
 #[path = "pivot_form.rs"]
 mod pivot_form;
 pub use pivot_form::{Captions, Form, Shape};
-pub(crate) use pivot_form::{field_attrs, field_ext, put_lines, read as read_forms, root_attrs, MAX_LINES};
+pub(crate) use pivot_form::{field_attrs, field_ext, put_lines, NO_VALUES_ROW, read as read_forms, root_attrs, MAX_LINES};
 use pivot_form::{Kind as LineKind, Line};
 #[path = "pivot_calculated.rs"]
 mod pivot_calculated;
@@ -905,8 +905,10 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
         let (fa, fb) = node.map_or((0, row_paths.len()), |n| side(n, row_paths.len()));
         let bold = matches!(node, Some(Node::General | Node::Group { folded: false, .. } | Node::Head { .. }));
         // The labels of an item and of those it is in, if they are not there from the row before.
-        let mut labels = |cam: &[u32], strong: bool| {
-            let common = before.as_ref().map_or(0, |a| a.iter().zip(cam.iter()).take_while(|(a, b)| a == b).count()).min(cam.len() - 1);
+        // Without `own`, only those that are repeated.
+        let mut labels = |cam: &[u32], strong: bool, own: bool| {
+            let common = before.as_ref().map_or(0, |a| a.iter().zip(cam.iter()).take_while(|(a, b)| a == b).count());
+            let common = if own { common.min(cam.len() - 1) } else { cam.len() };
             for (j, x) in cam.iter().enumerate() {
                 if j < common && !repeats(j) {
                     continue;
@@ -919,23 +921,21 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
             before = Some(cam.to_vec());
         };
         match node {
-            Some(Node::Sheet(i)) if r > 0 => labels(&row_paths[*i], false),
-            Some(Node::Group { level, de, folded: true, .. }) => labels(&row_paths[*de][..=*level], false),
-            Some(Node::Head { level, de, .. }) => labels(&row_paths[*de][..=*level], true),
+            Some(Node::Sheet(i)) if r > 0 => labels(&row_paths[*i], false, true),
+            Some(Node::Group { level, de, folded: true, .. }) => labels(&row_paths[*de][..=*level], false, true),
+            Some(Node::Head { level, de, .. }) => labels(&row_paths[*de][..=*level], true, true),
             Some(Node::Group { level, de, .. }) => {
-                let cam = &row_paths[*de][..*level];
-                for j in (0..*level).filter(|j| repeats(*j)) {
-                    let (v, m) = fmt_item(d.rows[j], cam[j]);
-                    put(row, places[j].0, v, Mark { indent: indents.then_some(places[j].1), ..m });
-                    c.labels.insert((row, places[j].0), (d.rows[j], item_of(d.rows[j], cam[j]).key()));
-                }
+                // The outer ones go on below it.
+                labels(&row_paths[*de][..*level], false, false);
                 let it = item_of(d.rows[*level], row_paths[*de][*level]);
                 put(row, places[*level].0, Value::Txt(format!("{} Total", it.text())), Mark { indent: indents.then_some(places[*level].1), ..STRONG });
-                // The outer ones go on below it.
-                before = Some(cam.to_vec());
             }
             Some(Node::General) => put(row, 0, Value::Txt(caption(&d.captions.total, "Total general")), STRONG),
-            Some(Node::Blank { .. }) => continue,
+            Some(Node::Blank { level, de }) => {
+                // As LibreOffice does.
+                labels(&row_paths[*de][..*level], false, false);
+                continue;
+            }
             None if lab > 0 => put(row, 0, Value::Txt(if kn == 1 { title(0) } else { "Total".into() }), STRONG),
             Some(Node::Sheet(_)) | None => {}
         }

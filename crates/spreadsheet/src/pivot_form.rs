@@ -100,6 +100,8 @@ impl Definition {
 /// Extension of `pivotField` of Excel 2010, with the repeated labels.
 const FIELD_EXT: &str = "{2946ED86-A175-432a-8AC1-64E0C546D7DE}";
 const X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+/// The extension of a table that hides the row over its values.
+pub(crate) const NO_VALUES_ROW: &str = "<extLst><ext uri=\"{962EF5D1-5CA2-4c93-8EF4-DBF5C05439D2}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:pivotTableDefinition hideValuesRow=\"1\"/></ext></extLst>";
 
 /// The attributes of a `pivotField`, but for that of the subtotal.
 pub(crate) fn field_attrs(f: Form) -> String {

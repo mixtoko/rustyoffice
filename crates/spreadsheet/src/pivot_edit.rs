@@ -964,6 +964,9 @@ fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], titles: &
     o.push_str(&xml_fields(d, names, titles, calc, None));
     o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/>");
     o.push_str(&crate::pivot::filters_xml(d));
+    if !d.values_row {
+        o.push_str(crate::pivot::NO_VALUES_ROW);
+    }
     o.push_str("</pivotTableDefinition>");
     o
 }
