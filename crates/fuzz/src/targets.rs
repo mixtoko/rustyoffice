@@ -1456,12 +1456,12 @@ fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook,
             let to = BodyPos { p: 0, i: 1 };
             let new = |s: &str| text::NewParagraph { pieces: vec![(s.into(), vec![TextFormat::Italic(true)], None), ("c".into(), vec![], Some("https://example.org".into()))], changes: vec![(ParaFormat::Bullet(1), (0, 0)), (ParaFormat::Align(1), (0, 1))] };
             text::write_paragraphs(&mut t, &mut x, BodyPos::default(), to, &[new("b"), new("ñ\nñ")], &mut |_| None, &[], &pre);
-            assert!(e.put_text(l, i, k, member, &x).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
+            assert!(e.put_text(l, i, k, member, &x, &[("rIdLink".into(), "https://example.org".into())]).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
         }
     }
     // All that says "a", at once.
     let Ok(p) = search::Pattern::new("a", Default::default()) else { return };
-    let v: Vec<_> = l.find_in_shapes(i, &p, 200).into_iter().map(|x| (x, "ñu".to_string())).collect();
+    let v: Vec<_> = l.find_in_shapes(i, &p, None, 200).into_iter().map(|x| (x, "ñu".to_string())).collect();
     let _ = e.replace_in_shapes(l, i, &v, false, &[TextFormat::Bold(false)]);
 }
 

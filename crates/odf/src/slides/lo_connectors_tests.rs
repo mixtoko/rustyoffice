@@ -279,3 +279,17 @@ fn a_connector_of_a_master_page_goes_as_it_was_drawn() {
     let back = part(&from_pptx_drawing(&pptx).unwrap().bytes, "styles.xml");
     assert!(back.contains("draw:line-skew=\"0.7cm\""), "{back}");
 }
+
+/// A shape has points of its own that are not written: the end that is glued to one stays there.
+#[test]
+fn a_connector_at_a_point_without_a_name_begins_where_it_did() {
+    let page = r#"<draw:ellipse xml:id="a" draw:id="a" draw:name="A" svg:x="2cm" svg:y="2cm" svg:width="10cm" svg:height="4cm"/><draw:connector draw:name="K" draw:type="line" draw:start-shape="a" draw:start-glue-point="5" svg:x1="3.4645cm" svg:y1="2.5858cm" svg:x2="20cm" svg:y2="12cm"><text:p/></draw:connector>"#;
+    let mut b = odg("", "", "", page);
+    for _ in 0..2 {
+        let pptx = to_pptx(&b).unwrap().bytes;
+        b = from_pptx_drawing(&pptx).unwrap().bytes;
+        let c = part(&b, "content.xml");
+        assert!(c.contains("draw:start-glue-point=\"4\"") && c.contains("draw:id=\"4\" svg:x=\"-3.53") && c.contains("svg:y=\"-3.53"), "{c}");
+        assert!(part(&pptx, "ppt/slides/slide1.xml").contains("idx=\"1\""));
+    }
+}

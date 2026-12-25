@@ -2,6 +2,7 @@
 //! follow their shapes, freeform lines, any preset shape, rotation, line style and grouping.
 //! Everything goes through `make`, so each operation is one undo step.
 use super::*;
+use ooxml::connector::{follow, Joined, Line, Way};
 use std::collections::HashMap;
 
 /// End of a connector glued to a shape: the shape (its element in the slide tree) and the
@@ -17,74 +18,7 @@ pub struct Union {
 mod line_names;
 pub use line_names::*;
 
-/// Place of a shape in slide points, with its rotation in degrees.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Xf {
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
-    pub h: f32,
-    pub rot: f32,
-    pub fh: bool,
-    pub fv: bool,
-}
-impl Xf {
-    fn center(&self) -> (f32, f32) {
-        (self.x + self.w / 2., self.y + self.h / 2.)
-    }
-    pub(super) fn rotated(&self, p: (f32, f32)) -> (f32, f32) {
-        rotate_point(p, self.center(), self.rot)
-    }
-    /// Connection site in slide points.
-    pub fn position(&self, k: u8) -> (f32, f32) {
-        let (cx, cy) = self.center();
-        let p = match k % 4 {
-            0 => (cx, self.y),
-            1 => (self.x, cy),
-            2 => (cx, self.y + self.h),
-            _ => (self.x + self.w, cy),
-        };
-        self.rotated(p)
-    }
-    /// The side of the page a connection looks to, which is another one if the shape is turned.
-    fn seen(&self, k: u8) -> u8 {
-        // Clockwise: top, right, bottom, left.
-        let quarters = (self.rot / 90.).round() as i32;
-        (k as i32 - quarters).rem_euclid(4) as u8
-    }
-    /// Ends of a line drawn in this box: its flips say which corner is the start.
-    pub fn ends(&self) -> [(f32, f32); 2] {
-        let a = (if self.fh { self.x + self.w } else { self.x }, if self.fv { self.y + self.h } else { self.y });
-        let b = (if self.fh { self.x } else { self.x + self.w }, if self.fv { self.y } else { self.y + self.h });
-        [self.rotated(a), self.rotated(b)]
-    }
-    /// Box of a line from `a` to `b`, without rotation.
-    pub fn from_ends(a: (f32, f32), b: (f32, f32)) -> Xf {
-        Xf { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), rot: 0., fh: b.0 < a.0, fv: b.1 < a.1 }
-    }
-    /// The same line, as a level one that is turned.
-    pub fn along(a: (f32, f32), b: (f32, f32)) -> Xf {
-        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let w = dx.hypot(dy);
-        Xf { x: (a.0 + b.0 - w) / 2., y: (a.1 + b.1) / 2., w, h: 0., rot: dy.atan2(dx).to_degrees().rem_euclid(360.), fh: false, fv: false }
-    }
-    /// Axis-aligned box around the rotated shape.
-    pub(super) fn bounding_box(&self) -> [f32; 4] {
-        let c = [(self.x, self.y), (self.x + self.w, self.y), (self.x + self.w, self.y + self.h), (self.x, self.y + self.h)].map(|p| self.rotated(p));
-        let (x0, y0) = c.iter().fold((f32::MAX, f32::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
-        let (x1, y1) = c.iter().fold((f32::MIN, f32::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
-        [x0, y0, x1 - x0, y1 - y0]
-    }
-}
-
-pub(crate) fn rotate_point(p: (f32, f32), c: (f32, f32), degrees: f32) -> (f32, f32) {
-    if degrees == 0. {
-        return p;
-    }
-    let (s, k) = degrees.to_radians().sin_cos();
-    let (dx, dy) = (p.0 - c.0, p.1 - c.1);
-    (c.0 + dx * k - dy * s, c.1 + dx * s + dy * k)
-}
+pub(crate) use ooxml::connector::{rotate_point, Xf};
 
 fn num(e: Option<&Elem>, k: &str) -> f32 {
     e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(0.) as f32
@@ -168,17 +102,6 @@ fn joins_of(e: &Elem, sites: &label::Sites) -> [Option<(u32, u8)>; 2] {
     let [a, b] = label::glued(e, sites);
     [a.map(|u| (u.0, u.1 + 4 * own[0])), b.map(|u| (u.0, u.1 + 4 * own[1]))]
 }
-/// Site of `g` closest to `p`.
-fn nearest_site(g: &Xf, p: (f32, f32)) -> u8 {
-    (0..4u8).min_by(|a, b| {
-        let d = |k: u8| {
-            let q = g.position(k);
-            (q.0 - p.0).hypot(q.1 - p.1)
-        };
-        d(*a).total_cmp(&d(*b))
-    }).unwrap_or(0)
-}
-
 /// Moves the glued ends of the connectors of a slide whose shapes have moved, choosing on each
 /// shape the site that faces the other end unless the side is kept. A shape that is gone lets go
 /// of that end.
@@ -210,80 +133,21 @@ fn reconnect_all_of(a: &mut Tree, fresh: &[u32]) {
         if u.iter().all(Option::is_none) {
             continue;
         }
-        let Some(g) = xf_of(c) else { continue };
-        let [mut p0, mut p1] = g.ends();
-        let targets = u.map(|x| x.and_then(|(id, _)| bboxes.get(&id).copied().map(|g| (id, g))));
-        // Nothing it is glued to has moved, or both together: it goes as it did.
-        if !fresh.contains(&c.id) && (0..2).all(|k| u[k].is_none() || targets[k].is_some()) {
-            let moved = |k: usize, p: (f32, f32)| {
-                let ((id, g), at) = (targets[k]?, u[k]?.1);
-                let by = |q: (f32, f32)| (q.0 - p.0, q.1 - p.1);
-                let own = glue.get(&id).and_then(|v| Some(g.site(at, v)?.0));
-                if at >= 4 && at < glue::FIXED && own.is_none() {
-                    // That point is gone.
-                    return Some([(f32::NAN, 0.); 2]);
-                }
-                let side = by(own.unwrap_or_else(|| g.position(at % 4)));
-                Some([side, own_sites.get(&id).and_then(|s| true_site(c, k, &g, s)).map_or(side, by)])
-            };
-            let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.1 && (a.1 - b.1).abs() < 0.1;
-            let (d0, d1) = (moved(0, p0), moved(1, p1));
-            let free = |d: Option<[(f32, f32); 2]>| d.is_none_or(|d| d.iter().any(|d| near(*d, (0., 0.))));
-            if free(d0) && free(d1) {
-                continue;
-            }
-            if let (Some(d0), Some(d1)) = (d0, d1) {
-                if let Some(by) = d0.into_iter().find(|a| d1.iter().any(|b| near(*a, *b))) {
-                    shifted.push((c.id, Xf { x: g.x + by.0, y: g.y + by.1, ..g }));
-                    continue;
-                }
-            }
+        let Some(place) = xf_of(c) else { continue };
+        let joined = [0, 1].map(|k| {
+            let (id, at) = u[k]?;
+            let shape = *bboxes.get(&id)?;
+            let said = own_sites.get(&id).and_then(|s| true_site(c, k, &shape, s));
+            Some(Joined { shape, at, own: glue.get(&id).map_or(&[], |v| v), said, exact: false })
+        });
+        let lost = (0..2).any(|k| u[k].is_some() && joined[k].is_none());
+        let preset = connector::preset_of(c);
+        let line = Line { place, preset: preset.as_deref(), bend: connector::bend_of(c) };
+        match follow(&line, joined, lost, fresh.contains(&c.id)) {
+            None => {}
+            Some(Way::Moved(g)) => shifted.push((c.id, g)),
+            Some(Way::New { place, preset, bend, sites }) => changes.push((c.id, (place, preset, bend), [0, 1].map(|k| Some((u[k]?.0, sites[k]?))))),
         }
-        let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
-        // Glued to the same side of both, which is never the nearest: somebody wanted it so.
-        // The sides as they are seen, with their shapes turned.
-        let seen = |ends: [Option<(u32, u8)>; 2]| [0, 1].map(|k| Some(targets[k]?.1.seen(ends[k]?.1)));
-        let round = connector::same_side(seen(u)).filter(|_| kind != connector::ConnectorKind::Straight && targets.iter().all(Option::is_some));
-        // First guess each end from the other shape's centre (or the free end).
-        let scan = |k: usize, p: (f32, f32)| targets[k].map_or(p, |(_, g)| g.center());
-        // The one of its own it was put on, or the side that faces `p`.
-        let place = |end: usize, id: u32, g: &Xf, p: (f32, f32)| {
-            // A side chosen by hand is kept.
-            if let Some((_, k)) = u[end].filter(|x| x.1 >= glue::FIXED) {
-                return (g.position(k % 4), k);
-            }
-            let own = u[end].and_then(|x| g.site(x.1, glue.get(&id)?));
-            own.unwrap_or_else(|| {
-                let k = u[end].filter(|_| round.is_some()).map_or_else(|| nearest_site(g, p), |x| x.1 % 4);
-                (g.position(k), k)
-            })
-        };
-        let (m0, m1) = (scan(0, p0), scan(1, p1));
-        let mut positions = [None, None];
-        if let Some((id, g)) = targets[0] {
-            let (p, k) = place(0, id, &g, m1);
-            p0 = p;
-            positions[0] = Some((id, k));
-        }
-        if let Some((id, g)) = targets[1] {
-            let (p, k) = place(1, id, &g, p0);
-            p1 = p;
-            positions[1] = Some((id, k));
-        }
-        // The start again, now that the end is known.
-        if let Some((id, g)) = targets[0] {
-            let (p, k) = place(0, id, &g, if targets[1].is_some() { p1 } else { m0 });
-            p0 = p;
-            positions[0] = Some((id, k));
-        }
-        let sites = seen(positions);
-        let (mut g, prst) = connector::route(kind, p0, p1, sites[0], sites[1]);
-        let mut bend = None;
-        if let Some(side) = connector::same_side(sites).filter(|_| kind != connector::ConnectorKind::Straight) {
-            let (box_, v) = connector::around(kind, p0, p1, side, connector::out_of(c, side));
-            (g, bend) = (box_, Some(v));
-        }
-        changes.push((c.id, (g, prst, bend), positions));
     }
     if changes.is_empty() && shifted.is_empty() {
         return;

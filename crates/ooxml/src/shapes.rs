@@ -62,6 +62,15 @@ const SIDES: [(f64, f64); 4] = [(0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)];
 pub fn sites(prst: &str) -> Option<&'static [(f64, f64)]> {
     SITES.iter().find(|s| s.0 == prst).map(|s| s.1)
 }
+/// Whether a shape has just the middle of its four sides, in the order of a rectangle. The ones that are
+/// neither here nor in `sites` have others.
+pub fn has_four_sites(prst: &str) -> bool {
+    const FOUR: [&str; 20] = [
+        "rect", "roundRect", "diamond", "frame", "plaque", "foldedCorner", "flowChartProcess", "flowChartAlternateProcess", "flowChartDecision", "flowChartPredefinedProcess", "flowChartInternalStorage", "flowChartDocument", "flowChartTerminator", "flowChartPreparation",
+        "flowChartManualInput", "flowChartPunchedCard", "flowChartDelay", "flowChartDisplay", "flowChartOffpageConnector", "flowChartSort",
+    ];
+    FOUR.contains(&prst)
+}
 /// The first one of the nearest: with a corner as far from two sides, the last digit of the
 /// distance would choose, and it is not the same on every system.
 fn nearest(list: &[(f64, f64)], p: (f64, f64)) -> usize {

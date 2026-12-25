@@ -4,7 +4,7 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
 pub(crate) mod auto_color;
-mod connectors;
+pub(crate) mod connectors;
 mod comments;
 mod charts;
 pub(crate) mod dom;
@@ -15,7 +15,7 @@ pub(crate) mod write_pptx;
 mod geometry;
 pub(crate) mod fontwork;
 pub(crate) mod embedded;
-mod glue;
+pub(crate) mod glue;
 mod fields;
 mod groups;
 pub(crate) use groups::mirrored_turn;

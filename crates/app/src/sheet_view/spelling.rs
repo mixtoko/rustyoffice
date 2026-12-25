@@ -5,6 +5,7 @@ use crate::text::{Line, Run};
 use crate::word_view::spelling::{default_lang, wavy, SharedStr, Verdict};
 use ::spellcheck::FastBuildHasher;
 use render::Command;
+use spreadsheet::shape_words::InShape;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -46,6 +47,8 @@ pub struct SheetMisspellings {
     /// Some text was checked with a dictionary that is still loading.
     half: Cell<bool>,
     pub seen: RefCell<Vec<SeenWord>>,
+    /// Those of the shapes, with the corners of each one.
+    pub seen_in_shapes: RefCell<Vec<([(f32, f32); 4], InShape, String)>>,
 }
 
 fn fingerprint(s: &str) -> u64 {
@@ -64,6 +67,7 @@ impl SheetMisspellings {
         self.is_missing.set(false);
         self.half.set(false);
         self.seen.borrow_mut().clear();
+        self.seen_in_shapes.borrow_mut().clear();
         let Some(r) = &self.rev else {
             self.active.set(false);
             return;
@@ -98,6 +102,20 @@ impl SheetMisspellings {
         self.memo.borrow_mut().clear();
         self.words.borrow_mut().clear();
     }
+    /// Whether the time of this frame is over: the rest is for the next one.
+    pub fn is_late(&self) -> bool {
+        let t0 = self.start.get().unwrap_or_else(Instant::now);
+        self.start.set(Some(t0));
+        let late = t0.elapsed() > BUDGET;
+        if late {
+            self.is_missing.set(true);
+        }
+        late
+    }
+    /// The word of a shape at a point, before mirroring the sheet.
+    pub fn in_shape_at(&self, p: (f32, f32)) -> Option<(InShape, String)> {
+        self.seen_in_shapes.borrow().iter().rev().find(|s| super::shapes::in_corners(&s.0, p)).map(|s| (s.1, s.2.clone()))
+    }
     /// Misspelled words of a cell's text, if it was checked already or there is time.
     pub fn marks(&self, s: &str) -> Option<Marks> {
         if !self.active.get() || s.len() > MAX_TEXT || !s.chars().any(char::is_alphabetic) {
@@ -107,16 +125,7 @@ impl SheetMisspellings {
         if let Some(m) = self.memo.borrow().get(&h) {
             return (!m.is_empty()).then(|| m.clone());
         }
-        let t0 = match self.start.get() {
-            Some(t) => t,
-            None => {
-                let t = Instant::now();
-                self.start.set(Some(t));
-                t
-            }
-        };
-        if t0.elapsed() > BUDGET {
-            self.is_missing.set(true);
+        if self.is_late() {
             return None;
         }
         let (m, full) = self.check(s)?;

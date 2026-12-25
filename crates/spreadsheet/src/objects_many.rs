@@ -274,14 +274,28 @@ impl Editor {
     }
     /// Changes the drawing of a sheet and its objects in one go.
     pub(crate) fn touch_drawing<T>(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(&mut Tree, &mut Sheet) -> R<T>) -> R<T> {
+        self.touch_drawn(l, i, true, f)
+    }
+    /// The same. `moves`: the glued lines follow what has another place. Without it, nothing has, and the objects
+    /// may not be yet what the drawing says.
+    pub(crate) fn touch_drawn<T>(&mut self, l: &mut Workbook, i: usize, moves: bool, f: impl FnOnce(&mut Tree, &mut Sheet) -> R<T>) -> R<T> {
         if l.sheets.get(i).ok_or("No existe esa hoja")?.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
+            s.drawn += 1;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            edit(&mut s.package, &d, |a| Ok(f(a, h))).map_err(err)?
+            edit(&mut s.package, &d, |a| {
+                let lines = moves.then(|| crate::joints::joints(a, h));
+                let r = f(a, h);
+                if let (Ok(_), Some(lines)) = (&r, lines) {
+                    lines.follow(a, h);
+                }
+                Ok(r)
+            })
+            .map_err(err)?
         })
     }
     /// Puts each one in its box of the sheet, in pixels.

@@ -15,6 +15,8 @@ use ooxml::tree::Elem;
 pub(super) struct TextCopy {
     said: String,
     what: (Vec<Elem>, String),
+    /// Where its links lead.
+    links: Vec<(String, Arc<str>)>,
 }
 
 impl App {
@@ -84,7 +86,7 @@ impl App {
         if v.idx != w.sheet {
             v.go_to_sheet(w.sheet);
         }
-        let done = self.edit(|e, v| e.put_text(&mut v.workbook, w.sheet, w.object, w.member, w.body())).is_some();
+        let done = self.edit(|e, v| super::shape_find::same_places(e, v, |e, v| e.put_text(&mut v.workbook, w.sheet, w.object, w.member, w.body(), &w.links))).is_some();
         if let Some(v) = self.sheet_view() {
             v.selected = Some(w.object);
             if !done {
@@ -139,6 +141,12 @@ impl App {
         self.edit(|e, v| e.replace_in_shapes(&mut v.workbook, x.sheet, &[(*x, fresh.to_string())], false, &[]));
         Ok(())
     }
+    /// Whether there is one of the words underlined in the shapes at that point.
+    pub(super) fn over_wrong_word(&self, x: f32, y: f32) -> bool {
+        let Some(View::Sheet(v)) = self.view() else { return false };
+        let x = self.sheet_x(x, y);
+        inside(v.body(), x, y) && v.object_at(x, y).is_some_and(|k| v.wrong_word_at(x, y).is_some_and(|w| w.0.object == k))
+    }
     pub(super) fn shape_word_at(&mut self, x: f32, y: f32) -> Option<(spelling::Place, String, String)> {
         let v = self.sheet_view()?;
         let (at, word) = v.wrong_word_at(x, y)?;
@@ -186,7 +194,9 @@ impl App {
         if v.writing.as_ref().is_some_and(|w| w.cur == w.anchor) {
             v.write_at(sx, y, false);
         }
-        self.open_menu(x, y, vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule(), op("Seleccionar todo", "Ctrl+A", Action::All), op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph))]);
+        let mut all = vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule(), op("Seleccionar todo", "Ctrl+A", Action::All), op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph))];
+        all.extend(self.shape_link_menu());
+        self.open_menu(x, y, all);
         true
     }
 
@@ -279,10 +289,10 @@ impl App {
         self.calc.text_copy.as_ref().filter(|c| clean(&c.said) == clean(s))
     }
     pub(super) fn paste_in_shape(&mut self, s: &str, plain: bool) {
-        let own = self.own_text_copy(s).filter(|_| !plain).map(|c| c.what.0.clone());
+        let own = self.own_text_copy(s).filter(|_| !plain).map(|c| (c.what.0.clone(), c.links.clone()));
         let s = &s.replace("\r\n", "\n");
         self.on_writing(|w| match own {
-            Some(v) => w.paste(v),
+            Some((v, links)) => w.paste(v, &links),
             None if s.is_empty() => {}
             None => w.write(s),
         });
@@ -292,6 +302,9 @@ impl App {
 
     /// The orders that are for the text that is being written. `None` if it is another one.
     pub(super) fn shape_text_order(&mut self, a: Action) -> Option<Option<WindowCommand>> {
+        if let Some(r) = self.shape_link_order(a) {
+            return Some(r);
+        }
         if !matches!(a, Action::Undo | Action::Redo | Action::All | Action::Copy | Action::Cut) || !self.writes_in_shape() {
             return None;
         }
@@ -305,11 +318,12 @@ impl App {
                     return Some(None);
                 }
                 let what = w.chosen();
+                let links = w.links_of(&what.0);
                 let html = w.chosen_page();
                 if let Some(h) = html {
                     self.offer(crate::clip::Ready(crate::clip::HTML, Arc::new(h.into_bytes())));
                 }
-                self.calc.text_copy = Some(TextCopy { said: said.clone(), what });
+                self.calc.text_copy = Some(TextCopy { said: said.clone(), what, links });
                 if a == Action::Cut {
                     self.on_writing(|w| w.erase(true, false));
                 }

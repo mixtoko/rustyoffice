@@ -3,6 +3,7 @@ use super::language::Lang;
 use super::model::*;
 use super::write_pptx::{image_kind, in_text};
 use super::{read_pptx, Zip};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 /// Shapes ready to go in the line of a text document.
@@ -25,6 +26,9 @@ pub struct Picture {
 }
 /// Name of the relationships of the pictures and the charts, until they have their own.
 pub const NAME: &str = "rustyPicture";
+
+/// The numbers of the shapes without text begin here.
+const NO_TEXT: u32 = 1 << 24;
 
 /// What there is on the first page of a PPTX, as shapes no wider than `width` and no taller than
 /// `height`. An error when something in it would be lost (a table, a chart that
@@ -53,7 +57,9 @@ pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, St
     let k = [(width, shape.bbox.w), (height, shape.bbox.h)].iter().filter(|x| x.0 > 0 && x.1 > x.0).map(|x| x.0 as f64 / x.1 as f64).fold(1., f64::min);
     let origin = (shape.bbox.x, shape.bbox.y);
     let mut h = Host { texts: vec![], lang: p.lang, pictures: vec![], next: 1 };
-    prepare(&mut shape, k, origin, &mut h);
+    let mut numbers = HashMap::new();
+    prepare(&mut shape, k, origin, &mut h, &mut numbers);
+    glue(&mut shape, &numbers);
     let graphic = in_text::graphic(&shape, &mut h);
     let mut pictures = vec![];
     for m in &h.pictures {
@@ -84,7 +90,8 @@ pub(super) fn fits(s: &Shape) -> bool {
 }
 
 /// Scales a shape and gives it a number, by which its text will be asked for.
-fn prepare(s: &mut Shape, k: f64, origin: (Emu, Emu), h: &mut Host) {
+fn prepare(s: &mut Shape, k: f64, origin: (Emu, Emu), h: &mut Host, numbers: &mut HashMap<u32, u32>) {
+    let old = s.id;
     let by = |v: Emu| (v as f64 * k).round() as Emu;
     let b = &mut s.bbox;
     (b.x, b.y, b.w, b.h) = (by(b.x - origin.0), by(b.y - origin.1), by(b.w), by(b.h));
@@ -98,9 +105,26 @@ fn prepare(s: &mut Shape, k: f64, origin: (Emu, Emu), h: &mut Host) {
         let lang = h.lang;
         h.texts.push(if t.paragraphs.iter().any(|p| !p.runs.is_empty()) { paragraphs(&t.paragraphs, k, lang) } else { String::new() });
         s.id = Some(h.texts.len() as u32 - 1);
+    } else {
+        s.id = Some(NO_TEXT + numbers.len() as u32);
+    }
+    // Of a number that is twice, the first one.
+    if let Some((old, new)) = old.zip(s.id) {
+        numbers.entry(old).or_insert(new);
     }
     if let Kind::Group(v) = &mut s.kind {
-        v.iter_mut().for_each(|x| prepare(x, k, origin, h));
+        v.iter_mut().for_each(|x| prepare(x, k, origin, h, numbers));
+    }
+}
+/// The lines go on being glued to what comes with them.
+fn glue(s: &mut Shape, numbers: &HashMap<u32, u32>) {
+    if let Some(l) = &mut s.link {
+        for e in [&mut l.begin, &mut l.end] {
+            *e = e.and_then(|e| Some((*numbers.get(&e.0)?, e.1)));
+        }
+    }
+    if let Kind::Group(v) = &mut s.kind {
+        v.iter_mut().for_each(|x| glue(x, numbers));
     }
 }
 
@@ -122,6 +146,9 @@ impl in_text::Host for Host {
             self.pictures.len() - 1
         });
         Some(format!("{NAME}{i}"))
+    }
+    fn keeps_glue(&self) -> bool {
+        true
     }
     fn chart(&mut self, i: usize) -> Option<String> {
         Some(format!("{NAME}{i}"))
@@ -328,6 +355,22 @@ pub(super) mod tests {
         let r = for_writer(&page(&(a + &b)), 9_000_000, 9_000_000).unwrap();
         assert!((r.width - 4_000_000).abs() < 9 && (r.height - 4_000_000).abs() < 9, "{} {}", r.width, r.height);
         assert!(r.graphic.contains("wpg:wgp") && r.graphic.contains("rot=\"5400000\""));
+    }
+    /// A line goes on ending in the shapes that come with it, with text or without it, and not in others.
+    #[test]
+    fn the_lines_go_on_glued() {
+        let a = sp(7, "", "><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1000000\" cy=\"1000000\"/>", TEXT);
+        let b = sp(9, "", "><a:off x=\"3000000\" y=\"0\"/><a:ext cx=\"1000000\" cy=\"1000000\"/>", "<a:p/>");
+        let line = |to: u32| format!("<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"12\" name=\"c\"/><p:cNvCxnSpPr><a:stCxn id=\"7\" idx=\"3\"/><a:endCxn id=\"{to}\" idx=\"1\"/></p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x=\"1000000\" y=\"500000\"/><a:ext cx=\"2000000\" cy=\"0\"/></a:xfrm><a:prstGeom prst=\"straightConnector1\"><a:avLst/></a:prstGeom></p:spPr></p:cxnSp>");
+        let x = for_writer(&page(&(line(9) + &a + &b)), 9_000_000, 9_000_000).unwrap().graphic;
+        let of = |k: &str| x.split(k).nth(1).unwrap().split('"').next().unwrap().to_string();
+        for (k, name, site) in [("a:stCxn id=\"", "S7", 3), ("a:endCxn id=\"", "S9", 1)] {
+            let id = of(k);
+            assert!(x.contains(&format!("<wps:cNvPr id=\"{id}\" name=\"{name}\"")) && x.contains(&format!("{k}{id}\" idx=\"{site}\"")), "{x}");
+        }
+        assert_eq!(x.matches("<wps:cNvPr id=").count(), 3);
+        let x = for_writer(&page(&(line(40) + &a)), 9_000_000, 9_000_000).unwrap().graphic;
+        assert!(x.contains("a:stCxn") && !x.contains("a:endCxn"), "{x}");
     }
     #[test]
     fn what_would_be_lost_is_refused() {

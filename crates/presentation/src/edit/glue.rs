@@ -2,11 +2,15 @@
 //! the pages. A point travels in our extension of the shape as fractions of its box (without
 //! its flips); a connector says there which one each end uses, and `idx` keeps the nearest
 //! side for the programs that do not know about it.
-use super::stroke::{xf_of, Xf};
+use super::stroke::xf_of;
+#[cfg(test)]
+use super::stroke::Xf;
 use super::*;
 
-/// Most own points of a shape, and most guides.
-pub const MAX_GLUE: usize = 32;
+pub use ooxml::connector::{glue_site, FIXED, MAX_GLUE};
+use ooxml::connector::flipped;
+
+/// Most guides of a document.
 pub const MAX_GUIDES: usize = 100;
 const GUIDES_URI: &str = "{EFAFB233-063F-42B5-8137-9DF3F51BA10A}";
 const P15: &str = "http://schemas.microsoft.com/office/powerpoint/2012/main";
@@ -32,11 +36,6 @@ pub(super) fn attr(s: &Elem, k: &str) -> Option<String> {
 pub(super) fn glue_of(s: &Elem) -> Vec<(f32, f32)> {
     attr(s, "glue").map_or(vec![], |g| points(&g))
 }
-/// Added to the side of a connection that is kept when the shapes move, instead of taking the
-/// side that faces the other end: chosen by hand, or of another program, which always says the
-/// side. Past every `glue_site`.
-pub const FIXED: u8 = 160;
-
 /// Which own point (from 1) each end of a connector uses; `FIXED / 4` for a side that is kept and
 /// 0 for one that is chosen again (`sides`, with a 1 for each end that is kept: both, without it).
 pub(super) fn joins_attr(s: &Elem) -> [u8; 2] {
@@ -74,29 +73,6 @@ fn joins_values(own: [u8; 2]) -> [(&'static str, Option<String>); 2] {
 pub(super) fn joins_text(own: [u8; 2]) -> String {
     joins_values(own).into_iter().filter_map(|(k, v)| Some(format!(" {k}=\"{}\"", v?))).collect()
 }
-/// The side a point is nearest to: 0 top, 1 left, 2 bottom, 3 right.
-fn side(p: (f32, f32)) -> u8 {
-    let d = [p.1, p.0, 1. - p.1, 1. - p.0];
-    (0..4u8).min_by(|a, b| d[*a as usize].total_cmp(&d[*b as usize])).unwrap_or(0)
-}
-/// Connection number of an own point (`k` from 0) at `p`: `4 * (k + 1)` plus its side, so that
-/// the remainder of 4 is always a side.
-pub fn glue_site(k: usize, p: (f32, f32), flip: (bool, bool)) -> u8 {
-    (k.min(MAX_GLUE - 1) as u8 + 1) * 4 + side(flipped(p, flip))
-}
-fn flipped(p: (f32, f32), (h, v): (bool, bool)) -> (f32, f32) {
-    (if h { 1. - p.0 } else { p.0 }, if v { 1. - p.1 } else { p.1 })
-}
-impl Xf {
-    /// Any connection of a shape with these own points: where it is, and its number.
-    pub(super) fn site(&self, k: u8, glue: &[(f32, f32)]) -> Option<((f32, f32), u8)> {
-        let own = (k / 4) as usize;
-        let p = glue.get(own.checked_sub(1)?)?;
-        let q = flipped(*p, (self.fh, self.fv));
-        Some((self.rotated((self.x + q.0 * self.w, self.y + q.1 * self.h)), glue_site(own - 1, *p, (self.fh, self.fv))))
-    }
-}
-
 /// The guides in `presentation.xml`.
 fn guides_in(pres: &Elem) -> Vec<Guide> {
     let Some(l) = pres.child("extLst").and_then(|l| l.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(GUIDES_URI))).and_then(|e| e.child("sldGuideLst")) else { return vec![] };

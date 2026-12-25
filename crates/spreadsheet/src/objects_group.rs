@@ -57,7 +57,7 @@ impl Editor {
         }
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
-                let last = s.touch_drawing(l, i, |t, h| {
+                let last = s.touch_drawn(l, i, false, |t, h| {
                     let bad = "este objeto no se puede cambiar";
                     let old: Vec<Object> = v.iter().filter_map(|k| h.objects.get(*k).cloned()).collect();
                     let all = around(old.iter().map(|o| bbox(h, &o.anchor))).ok_or(bad)?;
@@ -101,7 +101,7 @@ impl Editor {
         }
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
-                let count = s.touch_drawing(l, i, |t, h| {
+                let count = s.touch_drawn(l, i, false, |t, h| {
                     let bad = "este grupo no se puede separar";
                     let o = h.objects[k].clone();
                     let e = anchor(t, o.n).ok_or(bad)?;
