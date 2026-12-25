@@ -1375,6 +1375,25 @@ pub(crate) fn fronts(xlsx: &[u8], l: &spreadsheet::Workbook, good: bool) -> Opti
     last
 }
 
+/// Its sheets, one alone and some together, go to another workbook and away from it.
+fn taken_elsewhere(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good: bool) {
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
+        return;
+    }
+    let all: Vec<usize> = (0..l.sheets.len()).filter(|i| l.sheets[*i].loaded && !l.sheets[*i].truncated).take(3).collect();
+    let mut q = spreadsheet::blank::template("Other");
+    let Ok(mut to) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return };
+    to.f1904 = l.f1904;
+    let Ok(mut other) = spreadsheet::edit::Editor::from_package(q) else { return };
+    for which in [&all[..all.len().min(1)], &all[..]] {
+        if other.import_sheets(&mut to, 0, l, e, which).is_ok() {
+            whole_book(&mut other, &to, good);
+            other.undo(&mut to, false);
+            whole_book(&mut other, &to, true);
+        }
+    }
+}
+
 /// Rows, columns and sheets come and go: the workbook in memory follows its package without reading the
 /// cells again, and saving compares them.
 fn rows_and_columns(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
@@ -1670,6 +1689,7 @@ fn sheets(b: &[u8]) -> bool {
     let small = |mut q: Package| q.part("xl/worksheets/sheet1.xml").is_ok_and(|b| b.len() < 1 << 20).then_some(q);
     if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(small).and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
         rows_and_columns(&mut e, l.clone(), good);
+        taken_elsewhere(&mut e, &l, good);
     }
     if l.sheets.iter().any(|h| !h.objects.is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {

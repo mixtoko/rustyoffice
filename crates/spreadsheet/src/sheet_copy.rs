@@ -34,10 +34,19 @@ fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String, usize>) -
     }
     name(*k)
 }
+/// What the parts with an extension hold, unless they say something else.
+fn by_extension(e: &str) -> String {
+    format!("*.{}", e.to_ascii_lowercase())
+}
 /// What each part holds, by its name in small letters.
 fn content_types(q: &mut Package) -> HashMap<String, String> {
     let mut v = HashMap::new();
     if let Ok(t) = q.xml("[Content_Types].xml") {
+        for o in t.all_items("Default") {
+            if let (Some(e), Some(c)) = (o.attr("Extension"), o.attr("ContentType")) {
+                v.entry(by_extension(e)).or_insert_with(|| c.to_string());
+            }
+        }
         for o in t.all_items("Override") {
             if let (Some(p), Some(c)) = (o.attr("PartName"), o.attr("ContentType")) {
                 v.entry(p.trim_start_matches('/').to_ascii_lowercase()).or_insert_with(|| c.to_string());
@@ -82,10 +91,19 @@ fn without_slicers(root: &mut Elem) -> bool {
 #[derive(Default)]
 pub(crate) struct Known {
     types: Option<HashMap<String, String>>,
+    /// Those of the workbook where the copies go, when it is another one.
+    here: Option<HashMap<String, String>>,
     /// The types of the copies, that are written at the end.
     new: Vec<(String, String)>,
     /// The first number that may be free for each kind of name.
     free: HashMap<String, usize>,
+}
+/// Another workbook, whose parts are brought to this one.
+pub(crate) struct Abroad<'a> {
+    pub q: &'a mut Package,
+    pub trip: &'a crate::sheet_shell::Trip<'a>,
+    /// The pictures that came already, and what they are called here.
+    pub pictures: &'a mut HashMap<String, String>,
 }
 pub(crate) struct Copier<'a> {
     pub q: &'a mut Package,
@@ -96,34 +114,53 @@ pub(crate) struct Copier<'a> {
     /// The charts that were copied, and what they are called: many frames may show the same.
     pub charts: HashMap<String, String>,
     pub known: Known,
+    /// The parts are of another workbook.
+    pub from: Option<Abroad<'a>>,
     /// Something of the original does not go.
     pub lost: bool,
 }
 impl Copier<'_> {
     /// The relationships that `part` keeps from `from`, with copies of what is its own.
-    pub fn relationships(&mut self, from: &str, part: &str, keeps: &dyn Fn(&str) -> bool, depth: usize) -> Result<(), Error> {
-        self.follow(from, part, keeps, depth)?;
-        add_types(self.q, &std::mem::take(&mut self.known.new))
+    /// Returns those that it has now.
+    pub fn relationships(&mut self, from: &str, part: &str, keeps: &dyn Fn(&str) -> bool, depth: usize) -> Result<HashSet<String>, Error> {
+        let kept = self.follow(from, part, keeps, depth)?;
+        add_types(self.q, &std::mem::take(&mut self.known.new))?;
+        Ok(kept)
     }
-    fn follow(&mut self, from: &str, part: &str, keeps: &dyn Fn(&str) -> bool, depth: usize) -> Result<(), Error> {
-        let rels = self.q.relationships(from);
-        let mut ids: Vec<&String> = rels.iter().filter(|r| r.1.external || keeps(&r.1.kind)).map(|r| r.0).collect();
+    /// Where the originals are.
+    fn source(&mut self) -> &mut Package {
+        match &mut self.from {
+            Some(f) => f.q,
+            None => self.q,
+        }
+    }
+    fn follow(&mut self, from: &str, part: &str, keeps: &dyn Fn(&str) -> bool, depth: usize) -> Result<HashSet<String>, Error> {
+        let rels = self.source().relationships(from);
+        let mut kept = HashSet::new();
+        // Of another workbook only what is known to be of its own, and not what else it may name.
+        let known = |r: &ooxml::Relationship, abroad: bool| !abroad || OWN.contains(&r.kind.as_str()) && r.kind != "printerSettings" || r.kind == "image" || r.target.starts_with('#');
+        let abroad = self.from.is_some();
+        let mut ids: Vec<&String> = rels.iter().filter(|r| r.1.external || keeps(&r.1.kind) && known(r.1, abroad)).map(|r| r.0).collect();
         if ids.is_empty() {
             // Those that cannot be read are not none: the copy would point at nothing.
             let path = rels_path(from);
-            return if self.q.exists(&path) { self.q.xml(&path).map(|_| ()) } else { Ok(()) };
+            return if self.source().exists(&path) { self.source().xml(&path).map(|_| kept) } else { Ok(kept) };
         }
         ids.light_sort();
         // The full type of each one: its last segment is not enough to write it.
         let types: HashMap<String, String> =
-            self.q.xml(&rels_path(from))?.all_items("Relationship").filter_map(|x| Some((x.attr("Id")?.to_string(), x.attr("Type")?.to_string()))).collect();
+            self.source().xml(&rels_path(from))?.all_items("Relationship").filter_map(|x| Some((x.attr("Id")?.to_string(), x.attr("Type")?.to_string()))).collect();
         let mut t = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
         for id in ids {
             let r = &rels[id];
             let target = if r.external {
                 r.target.clone()
-            } else if OWN.contains(&r.kind.as_str()) {
-                match self.part(&r.target, depth + 1)? {
+            } else if r.target.starts_with('#') {
+                // A place of the workbook.
+                let called = self.from.as_ref().and_then(|f| f.trip.formula(&r.target[1..]));
+                called.map_or_else(|| r.target.clone(), |t| format!("#{t}"))
+            } else if abroad || OWN.contains(&r.kind.as_str()) {
+                match self.part(&r.target, &r.kind, depth + 1)? {
                     Some(p) => format!("/{p}"),
                     None => continue,
                 }
@@ -131,22 +168,26 @@ impl Copier<'_> {
                 format!("/{}", r.target)
             };
             let esc = ooxml::tree::escape;
+            kept.insert(id.clone());
             let mode = if r.external { " TargetMode=\"External\"" } else { "" };
             t += &format!("<Relationship Id=\"{}\" Type=\"{}\" Target=\"{}\"{mode}/>", esc(id), esc(types.get(id).map_or("", |t| t)), esc(&target));
         }
         self.q.set(&rels_path(part), (t + "</Relationships>").into_bytes());
-        Ok(())
+        Ok(kept)
     }
-    pub fn of_sheet(&mut self, from: &str, part: &str) -> Result<(), Error> {
+    pub fn of_sheet(&mut self, from: &str, part: &str) -> Result<HashSet<String>, Error> {
         self.relationships(from, part, &|k| OF_SHEET.contains(&k), 0)
     }
-    fn part(&mut self, from: &str, depth: usize) -> Result<Option<String>, Error> {
-        if depth > DEPTH || !self.q.exists(from) {
+    fn part(&mut self, from: &str, kind: &str, depth: usize) -> Result<Option<String>, Error> {
+        if depth > DEPTH || !self.source().exists(from) {
             self.lost = true;
             return Ok(None);
         }
         if let Some(p) = self.charts.get(from) {
             return Ok(Some(p.clone()));
+        }
+        if self.from.is_some() {
+            return self.foreign(from, kind, depth);
         }
         let mut b = self.q.part(from)?;
         let drawing = from.contains("/drawings/") && from.ends_with(".xml");
@@ -190,6 +231,71 @@ impl Copier<'_> {
         if chart {
             self.charts.insert(from.into(), new.clone());
         }
+        Ok(Some(new))
+    }
+    /// A part of another workbook.
+    fn foreign(&mut self, from: &str, kind: &str, depth: usize) -> Result<Option<String>, Error> {
+        let Some(f) = &mut self.from else { return Ok(None) };
+        if let Some(p) = f.pictures.get(from).filter(|_| kind == "image") {
+            return Ok(Some(p.clone()));
+        }
+        let trip = f.trip;
+        let mut b = f.q.part(from)?;
+        let chart = matches!(kind, "chart" | "chartEx");
+        if chart {
+            if let Some((x, _)) = ooxml::chart::modern::without_names(&b, &|n| self.own.get(&n.to_lowercase()).cloned()) {
+                b = x;
+            }
+        }
+        let mut tree = match kind {
+            "drawing" | "chart" | "chartEx" | "diagramData" | "diagramDrawing" | "diagramColors" | "chartUserShapes" => Some(Tree::read(&b)?),
+            _ => None,
+        };
+        if let Some(a) = &mut tree {
+            match kind {
+                "drawing" => {
+                    self.lost |= without_slicers(&mut a.root);
+                    trip.drawing(&mut a.root);
+                }
+                "chart" | "chartEx" => {
+                    if !trip.chart(a) {
+                        self.lost = true;
+                        return Ok(None);
+                    }
+                }
+                _ => {}
+            }
+            trip.dress(&mut a.root);
+        }
+        if kind == "vmlDrawing" && has_controls(&b) {
+            if let Ok(mut a) = Tree::read(&well_formed(b.clone())) {
+                self.lost |= !trip.controls(&mut a.root);
+                b = a.write();
+            }
+        }
+        let new = free_name_after(self.q, from, &mut self.known.free);
+        self.q.set(&new, b);
+        let kept = self.follow(from, &new, &|_| true, depth)?;
+        if let Some(mut a) = tree {
+            self.lost |= crate::sheet_shell::without_missing(&mut a.root, kind == "drawing", &kept);
+            self.q.set(&new, a.write());
+        }
+        let ext = by_extension(from.rsplit_once('.').map_or("", |x| x.1));
+        let of = |t: &HashMap<String, String>| t.get(&from.to_ascii_lowercase()).or_else(|| t.get(&ext)).cloned();
+        if self.known.types.is_none() {
+            let t = content_types(self.source());
+            self.known.types = Some(t);
+        }
+        let content = self.known.types.as_ref().and_then(of);
+        let here = self.known.here.get_or_insert_with(|| content_types(self.q));
+        if let Some(c) = content.filter(|c| here.get(&ext) != Some(c)) {
+            self.known.new.push((new.clone(), c));
+        }
+        match kind {
+            "image" => self.from.as_mut().and_then(|f| f.pictures.insert(from.into(), new.clone())),
+            _ if chart => self.charts.insert(from.into(), new.clone()),
+            _ => None,
+        };
         Ok(Some(new))
     }
 }

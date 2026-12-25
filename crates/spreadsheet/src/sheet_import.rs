@@ -1,9 +1,10 @@
-//! Sheets of another workbook, brought into this one with their formulas, formats, sizes,
-//! merged cells, notes and validations.
+//! Sheets of another workbook, brought into this one with their formulas, formats and sizes. What
+//! they have around their cells is in `sheet_shell`.
 use crate::edit::{Content, Editor, Fills, MAX_CELLS, R};
 use crate::functions::{tokens, Token};
 use crate::parse::unprefixed;
 use crate::structure::{fix, Op};
+use crate::sheet_shell::Trip;
 use crate::stylize::Sheets;
 use crate::{Range, Workbook, MAX_ROWS};
 use ooxml::tree::{Child, Elem};
@@ -14,7 +15,7 @@ use std::sync::Arc;
 const MAX_SHEETS: usize = 100;
 
 /// Puts the prefix of our file, and removes what belongs to other namespaces.
-fn adopt(e: &mut Elem, from: &str, to: &str) {
+pub(crate) fn adopt(e: &mut Elem, from: &str, to: &str) {
     if let Some(n) = e.name.strip_prefix(from) {
         e.name = format!("{to}{n}").into();
     }
@@ -28,7 +29,7 @@ fn adopt(e: &mut Elem, from: &str, to: &str) {
 }
 
 /// Whether the formula only needs the sheets that come.
-fn travels(f: &str, from: &Workbook, sheet: usize, all: &[usize]) -> bool {
+pub(crate) fn travels(f: &str, from: &Workbook, all: &[usize]) -> bool {
     let v = tokens(f);
     // From one sheet to another: those between would be missing.
     !crate::sheet_span::has_span(f) && v.iter().all(|t| match t {
@@ -36,7 +37,7 @@ fn travels(f: &str, from: &Workbook, sheet: usize, all: &[usize]) -> bool {
             let n = crate::parse::sheet_name(t);
             !n.contains([':', '[']) && from.sheet_index(&n).is_some_and(|i| all.contains(&i))
         }
-        Token::Ident(t) => !t.contains('[') && from.name(&unprefixed(t), sheet).is_none(),
+        Token::Ident(t) => !t.contains('[') && from.names.called(&unprefixed(t)).next().is_none(),
         _ => true,
     })
 }
@@ -74,31 +75,48 @@ impl Editor {
             let name = options.take(100_000).find(|x| !taken(x) && self.is_valid_name(l, None, x).is_ok()).ok_or("Ya hay una hoja con ese nombre")?;
             names.push(name);
         }
+        // What the charts remember of their cells, for those whose cells do not come.
+        if which.iter().any(|i| from.sheets[*i].charts().next().is_some()) {
+            other.stale.all = true;
+            other.refresh_charts(from)?;
+        }
         self.whole(l, (after, Range::single(0, 0)), |s, l| {
             let mut lost = false;
             let mut styles: HashMap<u16, u16> = HashMap::new();
+            let theme = Some(&from.styles.theme).filter(|t| **t != l.styles.theme);
+            let trip = Trip { from, all: which, names: (&old, &names), theme };
             for (k, i) in which.iter().enumerate() {
                 let to = after + 1 + k;
                 s.unrecorded(|s| s.add_sheet(l, to - 1))?;
                 s.unrecorded(|s| s.rename(l, to, &names[k]))?;
-                lost |= s.bring_sheet(l, to, (from, *i), other, which, (&old, &names), &mut styles)?;
+                lost |= s.bring_sheet(l, to, *i, other, &trip, &mut styles)?;
             }
+            s.dump(l)?;
+            let (mut formats, mut pictures) = Default::default();
+            for (k, i) in which.iter().enumerate() {
+                lost |= s.bring_shell(l, (after + 1 + k, *i), other, &trip, &styles, &mut formats, &mut pictures)?;
+            }
+            s.bring_print_names(l, after + 1, other, &trip)?;
+            s.reread(l)?;
+            s.recompute_spans(l);
             Ok((after + 1, lost))
         })
     }
-    #[allow(clippy::too_many_arguments)]
-    fn bring_sheet(&mut self, l: &mut Workbook, to: usize, (from, i): (&Workbook, usize), other: &mut Editor, all: &[usize], names: (&[String], &[String]), styles: &mut HashMap<u16, u16>) -> R<bool> {
+    fn bring_sheet(&mut self, l: &mut Workbook, to: usize, i: usize, other: &mut Editor, trip: &Trip, styles: &mut HashMap<u16, u16>) -> R<bool> {
+        let (from, all, names) = (trip.from, trip.all, trip.names);
         let h = from.sheets[i].clone();
-        let mut lost = !(h.objects.is_empty() && h.tables.is_empty() && h.pivots.is_empty() && h.conditional.is_empty() && h.sparklines.is_empty() && h.links.is_empty() && h.scenarios.is_empty() && h.data_tables.is_empty());
+        let mut lost = !(h.tables.is_empty() && h.pivots.is_empty() && h.data_tables.is_empty());
         let r = Range { f0: 0, c0: 0, f1: h.used.0.max(1) - 1, c1: h.used.1.max(1) - 1 };
         let mut what = Editor::copy(from, i, r, String::new(), true);
         what.cut = false;
         // Its position is of the other workbook.
         what.sheet = to;
+        // These come with what is around the cells.
+        (what.notes, what.links, what.rules, what.merged, what.carries) = Default::default();
         let used = what.cells.iter().map(|c| c.2).chain(h.col_styles.iter().map(|c| c.2));
         let missing: Vec<u16> = used.filter(|s| *s != 0 && !styles.contains_key(s)).collect();
         if !missing.is_empty() {
-            self.adopt_styles(l, other, missing, styles)?;
+            self.adopt_styles(l, other, missing, trip, styles)?;
         }
         for (_, _, style, x, value) in &mut what.cells {
             *style = styles.get(style).copied().unwrap_or(0);
@@ -107,7 +125,7 @@ impl Editor {
             if x.covered {
                 continue;
             }
-            if !travels(f, from, i, all) {
+            if !travels(f, from, all) {
                 *x = Content::from_value(value.clone());
                 lost = true;
                 continue;
@@ -130,17 +148,7 @@ impl Editor {
             }
         }
         self.unrecorded(|s| s.paste(l, to, r, &what, false))?;
-        let widths: Vec<(u32, u32, f32)> = h.width.list().map(|(a, b, w)| (a, b - 1, w)).collect();
-        self.unrecorded(|s| s.widths_of(l, to, &widths))?;
-        for (a, b, st) in &h.col_styles {
-            let st = styles.get(st).copied().unwrap_or(0);
-            Arc::make_mut(&mut l.sheets[to]).col_styles.push((*a, *b, st));
-            self.k[to].column((*a, *b, None, Some(st)));
-        }
         let n = Arc::make_mut(&mut l.sheets[to]);
-        (n.rtl, n.gridlines, n.headers, n.zeros) = (h.rtl, h.gridlines, h.headers, h.zeros);
-        self.k[to].rtl = h.rtl;
-        self.k[to].view = !(h.gridlines && h.headers && h.zeros);
         for (a, b, t) in h.height.list().filter(|x| x.0 < h.used.0.min(MAX_ROWS)) {
             for f in a..b.min(h.used.0) {
                 let own = t == 0. || h.fixed_heights.binary_search(&f).is_ok();
@@ -155,18 +163,25 @@ impl Editor {
                 }
             }
         }
-        if h.frozen != (0, 0) {
-            self.unrecorded(|s| s.freeze(l, to, h.frozen.0, h.frozen.1))?;
+        (n.outline.rows, n.outline.collapsed_rows) = (h.outline.rows.clone(), h.outline.collapsed_rows.clone());
+        for (a, b, _) in h.outline.rows.runs() {
+            self.mark(to, true, *a, (b - 1).min(h.used.0));
+        }
+        for f in h.outline.collapsed_rows.range(..=h.used.0) {
+            self.mark(to, true, *f, *f);
         }
         Ok(lost)
     }
     /// The formats of another workbook in this one: `map` says which one is each.
-    fn adopt_styles(&mut self, l: &mut Workbook, other: &mut Editor, which: Vec<u16>, map: &mut HashMap<u16, u16>) -> R<()> {
+    fn adopt_styles(&mut self, l: &mut Workbook, other: &mut Editor, which: Vec<u16>, trip: &Trip, map: &mut HashMap<u16, u16>) -> R<()> {
         let from: Sheets = other.table_styles()?.clone();
         let to = self.table_styles()?;
         for s in which {
             if let std::collections::hash_map::Entry::Vacant(e) = map.entry(s) {
-                e.insert(to.adopt(&from, s, adopt)?);
+                e.insert(to.adopt(&from, s, |e, x, y| {
+                    adopt(e, x, y);
+                    trip.dress_cells(e);
+                })?);
             }
         }
         self.styles_written(l);
@@ -229,5 +244,68 @@ mod tests {
         ea.write(&mut a, 2, vec![(0, 0, "50".into())]).unwrap();
         assert_eq!(see(&a, 1, "B3"), "100");
         assert!(ea.import_sheets(&mut a, 0, &b, &mut eb, &[5]).is_err());
+    }
+    /// A sheet alone that looks at another one from its chart, its lists, its rules and its sparklines.
+    #[test]
+    fn what_reads_a_sheet_that_does_not_come() {
+        use crate::rules::{Definition, NewRule, RuleSource};
+        use crate::validation::{Class, Validation};
+        let (mut a, mut ea) = book(&["1"]);
+        let (mut b, mut eb) = book(&["z;n", "x;4", "y;5"]);
+        ea.rename(&mut a, 0, "Suya").unwrap();
+        eb.rename(&mut b, 0, "Datos").unwrap();
+        let k = eb.add_sheet(&mut b, 0).unwrap();
+        eb.rename(&mut b, k, "Vista").unwrap();
+        let r = |s: &str| Range::read(s).unwrap();
+        eb.write(&mut b, k, vec![(0, 0, "n".into()), (1, 0, "1".into()), (2, 0, "2".into())]).unwrap();
+        for i in [0, k] {
+            eb.insert_chart(&mut b, i, if i == 0 { r("A1:B3") } else { r("A1:A3") }, 0).unwrap();
+        }
+        // The chart of the data goes to the other sheet as it is.
+        let x = eb.bytes(&b).unwrap();
+        let mut q = Package::from_bytes(x).unwrap();
+        let charts: Vec<String> = q.names().filter(|n| n.starts_with("xl/charts/chart")).map(String::from).collect();
+        let read = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+        let one = charts.iter().find(|n| read(&mut q, n).contains("Datos")).unwrap().clone();
+        let two = charts.iter().find(|n| read(&mut q, n).contains("Vista")).unwrap().clone();
+        let t = read(&mut q, &one).into_bytes();
+        q.set(&two, t);
+        let (mut b, mut eb) = (Workbook::from_package(&mut Package::from_bytes(q.write().unwrap()).unwrap(), &mut |_| {}).unwrap(), Editor::new(q.write().unwrap(), false).unwrap());
+        let list = |f: &str| Some(Validation { class: Class::List, f1: f.into(), dropdown: true, blank: true, ..Default::default() });
+        eb.validate(&mut b, k, r("C1"), list("Datos!$A$2:$A$3")).unwrap();
+        eb.validate(&mut b, k, r("C2"), list("Vista!$A$2:$A$3")).unwrap();
+        let rule = |f: &str, a: &str| NewRule { ranges: vec![r(a)], source: RuleSource::New(Definition { kind: "expression".into(), formulas: vec![f.into()], ..Default::default() }, Some(crate::rules::Format { bold: true, ..Default::default() })) };
+        eb.conditional(&mut b, k, vec![rule("Datos!$B$2>1", "D1"), rule("Vista!$A$2>0", "D2")]).unwrap();
+        eb.insert_sparklines(&mut b, k, r("E1"), (0, r("B2:B3")), &Default::default()).unwrap();
+        eb.insert_sparklines(&mut b, k, r("E2"), (k, r("A2:A3")), &Default::default()).unwrap();
+        let before = testdir::package::parts(&ea.bytes(&a).unwrap()).unwrap();
+        let (i, lost) = ea.import_sheets(&mut a, 0, &b, &mut eb, &[k]).unwrap();
+        assert!(lost);
+        let bytes = ea.bytes(&a).unwrap();
+        testdir::package::check("a sheet alone", &bytes);
+        let again = Workbook::from_package(&mut Package::from_bytes(bytes.clone()).unwrap(), &mut |_| {}).unwrap();
+        for l in [&a, &again] {
+            let h = &l.sheets[i];
+            let c: Vec<_> = h.charts().flat_map(|g| g.1.series()).map(|s| (s.name.clone(), s.values.clone())).collect();
+            assert_eq!(c, [("n".to_string(), vec![Some(4.), Some(5.)])], "what the chart remembers");
+            let mut v: Vec<&str> = h.validations.iter().map(|v| v.f1.as_str()).collect();
+            v.sort();
+            assert_eq!(v, ["\"x,y\"", "Vista!$A$2:$A$3"]);
+            assert_eq!(h.conditional.iter().map(|c| c.ranges[0].a1()).collect::<Vec<_>>(), ["D2"]);
+            assert_eq!(h.sparklines.iter().map(|s| s.cell).collect::<Vec<_>>(), [(1, 4)]);
+        }
+        let parts = testdir::package::parts(&bytes).unwrap();
+        let looks: Vec<(&str, String)> = parts.iter().map(|(n, x)| (n.as_str(), String::from_utf8_lossy(x).into_owned())).filter(|(n, x)| !n.starts_with("docProps") && x.contains("Datos")).collect();
+        assert!(looks.is_empty(), "nothing points to what is not here: {looks:?}");
+        assert_eq!(parts.iter().filter(|p| p.0.starts_with("xl/charts/chart")).count(), 1);
+        ea.undo(&mut a, false).unwrap();
+        assert_eq!(before, testdir::package::parts(&ea.bytes(&a).unwrap()).unwrap());
+        // With the other one, all of it.
+        let (i, lost) = ea.import_sheets(&mut a, 0, &b, &mut eb, &[0, k]).unwrap();
+        assert!(!lost);
+        assert_eq!((a.sheets[i + 1].conditional.len(), a.sheets[i + 1].sparklines.len()), (2, 2));
+        ea.write(&mut a, i, vec![(1, 1, "9".into())]).unwrap();
+        let a = Workbook::from_package(&mut Package::from_bytes(ea.bytes(&a).unwrap()).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(a.sheets[i + 1].charts().next().unwrap().1.series().next().unwrap().values, [Some(9.), Some(5.)]);
     }
 }

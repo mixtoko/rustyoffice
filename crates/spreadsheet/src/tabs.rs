@@ -36,6 +36,57 @@ fn tab_selected(attrs: &[u8]) -> Vec<(std::ops::Range<usize>, bool)> {
     v
 }
 
+/// Takes out of the shell of a sheet what points to parts that are not `there`, and what a copy does
+/// not have. Says whether there was something.
+pub(crate) fn without_what_stays(root: &mut Elem, rels: &ooxml::Relationships, there: &dyn Fn(&str) -> bool) -> bool {
+    let mut lost = false;
+    let gone = |e: &Elem| e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|id| !there(&id));
+    for k in ["drawing", "legacyDrawing", "legacyDrawingHF", "picture"] {
+        if root.child(k).is_some_and(&gone) {
+            lost |= root.remove(k);
+        }
+    }
+    // The embedded objects, that may be inside of a choice.
+    root.children.retain(|c| {
+        let Child::E(e) = c else { return true };
+        let mut bad = false;
+        if e.is("oleObjects") || e.is("AlternateContent") {
+            e.walk(&mut |x| bad |= x.attr("r:id").is_some_and(|id| !there(&id)));
+        }
+        lost |= bad;
+        !bad
+    });
+    if let Some(p) = root.child_mut("pageSetup").filter(|p| gone(p)) {
+        p.remove_attr("r:id");
+    }
+    for k in NOT_COPIED {
+        lost |= root.remove(k);
+    }
+    // The extLst entries that point to other parts (slicers, timelines).
+    if let Some(ext) = root.child_mut("extLst") {
+        let before = ext.children.len();
+        ext.children.retain(|h| {
+            let mut r = false;
+            if let Child::E(e) = h {
+                e.walk(&mut |x| r |= x.attr("r:id").is_some());
+            }
+            !r
+        });
+        lost |= before != ext.children.len();
+    }
+    if let Some(hl) = root.child_mut("hyperlinks") {
+        for e in hl.elems_mut() {
+            if let Some(id) = e.attr("r:id").or_else(|| e.attr("id")) {
+                if !rels.get(&id).is_some_and(|r| r.external) {
+                    e.remove_attr("r:id");
+                    lost = true;
+                }
+            }
+        }
+    }
+    lost
+}
+
 impl Editor {
     pub(crate) fn workbook_xml<T>(&mut self, f: impl FnOnce(&mut Tree) -> T) -> R<T> {
         let p = self.workbook_part.clone();
@@ -209,50 +260,7 @@ impl Editor {
             let (copy, ()) = around(
                 &x,
                 |a, _| {
-                    let gone = |e: &Elem| e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|id| !there.contains(&&*id));
-                    for k in ["drawing", "legacyDrawing", "legacyDrawingHF", "picture"] {
-                        if a.root.child(k).is_some_and(&gone) {
-                            lost |= a.root.remove(k);
-                        }
-                    }
-                    // The embedded objects, that may be inside of a choice.
-                    a.root.children.retain(|c| {
-                        let Child::E(e) = c else { return true };
-                        let mut bad = false;
-                        if e.is("oleObjects") || e.is("AlternateContent") {
-                            e.walk(&mut |x| bad |= x.attr("r:id").is_some_and(|id| !there.contains(&&*id)));
-                        }
-                        lost |= bad;
-                        !bad
-                    });
-                    if let Some(p) = a.root.child_mut("pageSetup").filter(|p| gone(p)) {
-                        p.remove_attr("r:id");
-                    }
-                    for k in NOT_COPIED {
-                        lost |= a.root.remove(k);
-                    }
-                    // The extLst entries that point to other parts (slicers, timelines).
-                    if let Some(ext) = a.root.child_mut("extLst") {
-                        let before = ext.children.len();
-                        ext.children.retain(|h| {
-                            let mut r = false;
-                            if let Child::E(e) = h {
-                                e.walk(&mut |x| r |= x.attr("r:id").is_some());
-                            }
-                            !r
-                        });
-                        lost |= before != ext.children.len();
-                    }
-                    if let Some(hl) = a.root.child_mut("hyperlinks") {
-                        for e in hl.elems_mut() {
-                            if let Some(id) = e.attr("r:id").or_else(|| e.attr("id")) {
-                                if !rels.get(&id).is_some_and(|r| r.external) {
-                                    e.remove_attr("r:id");
-                                    lost = true;
-                                }
-                            }
-                        }
-                    }
+                    lost |= without_what_stays(&mut a.root, &rels, &|id| there.contains(id));
                     // A single selected sheet in the workbook: not the copy.
                     if let Some(v) = a.root.child_mut("sheetViews") {
                         v.elems_mut().for_each(|e| e.remove_attr("tabSelected"));
@@ -268,7 +276,7 @@ impl Editor {
             let part = crate::structure::free_sheet(&s.package);
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
-            let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), charts: Default::default(), known: Default::default(), lost };
+            let mut c = crate::sheet_copy::Copier { from: None, q: &mut s.package, names: (&base, &name), own: l.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), l.chart_ref(&n.name).to_string())).collect(), charts: Default::default(), known: Default::default(), lost };
             c.of_sheet(&origin, &part).map_err(err)?;
             let lost = c.lost;
             // If it reads nothing of itself by name, its cells are those of the other.
