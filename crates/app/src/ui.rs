@@ -120,6 +120,7 @@ mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
 mod calc_tables;
+mod ribbon;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
@@ -600,6 +601,7 @@ enum Action {
     Data(data::DataAction),
     /// The menu bar.
     Menus(menus::Go),
+    Ribbon(ribbon::Op),
     Windows(windows::Win),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
@@ -807,6 +809,7 @@ pub struct App {
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
+    ribbon: ribbon::State,
     /// Screen readers and keyboard focus on the bars (`access`).
     access: access::State,
 }
@@ -1070,6 +1073,7 @@ impl App {
             signing: Default::default(),
             herr: Default::default(),
             password: Default::default(),
+            ribbon: Default::default(),
             access: Default::default(),
         }
     }
@@ -1459,14 +1463,12 @@ impl App {
         if self.covered() {
             self.mouse = (-9., -9.);
         }
-        let mut y = TAB_HEIGHT + BAR_HEIGHT;
+        self.ribbon_begins(ah);
+        let mut y = TAB_HEIGHT + BAR_HEIGHT + self.format_height();
         let is_sheet = matches!(self.view(), Some(View::Sheet(_)));
         let slides = matches!(self.view(), Some(View::Slides(_)));
         let full = self.is_full();
         let with_format = is_sheet || slides || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
-        if with_format {
-            y += bar::FORMAT_BAR_HEIGHT;
-        }
         if is_sheet {
             y += FORMULA_HEIGHT;
         }
@@ -1541,6 +1543,8 @@ impl App {
         }
         if full {
             // Only the document and the status bar.
+        } else if self.has_ribbon() {
+            self.paint_ribbon(&mut o, aw, t);
         } else if slides && self.is_current_drawing() {
             self.drawing_bar(&mut o, aw, t);
         } else if slides {
@@ -1584,6 +1588,7 @@ impl App {
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
+        self.paint_fly(&mut o, aw, ah, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
         self.mouse = mouse;
@@ -1714,12 +1719,17 @@ impl App {
         self.paint_tabs(o, aw, t);
         let y = TAB_HEIGHT + 4.;
         let h = BAR_HEIGHT - 8.;
-        self.paint_menu_bar(o, aw, y, h, t);
+        if self.has_ribbon() {
+            self.paint_quick(o, t);
+            self.paint_ribbon_tabs(o, aw, t);
+        } else {
+            self.paint_menu_bar(o, aw, y, h, t);
+        }
         o.push(Command::Rect { x: 0., y: TAB_HEIGHT + BAR_HEIGHT - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
     }
 
     fn formula(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
-        let y = TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT;
+        let y = TAB_HEIGHT + BAR_HEIGHT + self.format_height();
         o.push(Command::Rect { x: 0., y, w: aw, h: FORMULA_HEIGHT, color: t.field });
         let Some(View::Sheet(v)) = self.view() else { return };
         let (Some(h), Some((r, (f, c)))) = (v.sheet(), v.selection()) else { return };
@@ -2323,6 +2333,7 @@ impl App {
             self.finish_saving();
         }
         self.note_order(a);
+        self.ribbon_noted(a);
         self.drawing_order(a);
         if let Some(r) = self.shape_text_order(a) {
             self.menu = None;
@@ -2332,6 +2343,7 @@ impl App {
             self.filter = None;
         }
         match a {
+            Action::Ribbon(o) => return self.ribbon_op(o),
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
                 if let Some(o) = self.sheets_file(d).or_else(|| self.replace_sheet_image(d)) {
@@ -2767,7 +2779,7 @@ impl App {
         if self.in_place_press(a, m, x, y, times) {
             return None;
         }
-        if self.press_divider(a, times) {
+        if self.ribbon_press(a, times) || self.press_divider(a, times) {
             return None;
         }
         if let Some(Action::Bar(vertical)) = a {
@@ -3254,6 +3266,9 @@ impl App {
         let Ok(m) = self.extended_key(k, m) else { return None };
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
+        }
+        if self.ribbon_key(k, m) {
+            return None;
         }
         if let Some(r) = self.access_key(k, m) {
             return r;

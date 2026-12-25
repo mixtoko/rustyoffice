@@ -1824,3 +1824,49 @@ Permitir superposición con otras tablas	Permitir sobreposição com outras tabe
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nenhum parágrafo em que a tabela possa ser ancorada começa nessa página
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+# Ribbon
+cinta::Inicio	Página Inicial
+cinta::Diseño	Design
+cinta::Disposición	Layout
+cinta::Girar	Girar
+Correspondencia	Correspondências
+Disposición de página	Layout da Página
+Nueva diapositiva	Novo slide
+Ordenar y filtrar	Classificar e filtrar
+Presentación con diapositivas	Apresentação de slides
+Cinta de opciones	Faixa de Opções
+Contraer la cinta	Recolher a faixa de opções
+Mostrar siempre la cinta	Mostrar sempre a faixa de opções
+cinta::Diapositiva	Slide
+cinta::Índice	Sumário
+Acerca de…	Sobre…
+Al guardar como CSV…	Ao salvar como CSV…
+Autocorrección	Autocorreção
+Bordes de página…	Bordas da página…
+Cambiar de ventana	Alternar janelas
+Clasificador	Classificação
+Configurar la segmentación	Configurações da segmentação
+Controles	Controles
+De un archivo…	De um arquivo…
+Disposición de tabla	Layout da Tabela
+Encabezados	Títulos
+Escala de tiempo	Linha do tempo
+Fondo de página	Plano de fundo da página
+Girar la página de la selección	Girar a página da seleção
+Impresión de la hoja	Impressão da planilha
+Inmovilizar	Congelar
+Marcador y referencia	Indicador e referência
+Multimedia	Mídia
+Ocultar diapositiva	Ocultar slide
+Opciones de la hoja	Opções da planilha
+Patrones	Mestres
+Proteger hoja	Proteger planilha
+Proteger libro	Proteger pasta
+Revisión	Revisão de texto
+Seguimiento	Controle
+Transición a esta diapositiva	Transição para este slide
+Vistas	Modos de exibição
+Vistas de patrón	Modos mestres
+Vistas de presentación	Modos de apresentação
+Vistas del libro	Modos da pasta
+Vínculos	Links

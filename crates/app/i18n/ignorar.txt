@@ -350,3 +350,15 @@ the engine does not take the file
 the file cannot be read
 Etiquetas de fila
 Etiquetas de columna
+Formato/Girar y voltear
+Hoja/Rellenar celdas
+Datos/Agrupar y esquema
+m 4.5 2 2.5 2 2.5 7 1 8 2.5 9 2.5 14 4.5 14 m 11.5 2 13.5 2 13.5 7 15 8 13.5 9 13.5 14 11.5 14 u 8 8 9 fx
+r 1.5 2.5 13 11 u 8 8 10 ab
+t 4 4 9 fx a 5 7.5 5 11.5 8.5 11.5 a 7 9.8 8.7 11.5 7 13.2 u 12.5 11.5 9 12
+t 5.5 5 11 ab u 13 2.7 8 i m 1 10.5 7 10.5 a 1 13.5 11 13.5
+t 5.5 7 11 ab u 13 4 8 1 m 1 13.5 9 13.5
+t 6 4.5 11 abc a 5 11.5 8 14.5 14 8
+t 7.5 5 11 abc a 1 12.5 3 11 5 12.5 7 11 9 12.5 11 11 13 12.5 15 11
+u 8 8 15 fx
+z 1 1.5 14 8 m 3 4 8 4 u 8 13 8 Alt

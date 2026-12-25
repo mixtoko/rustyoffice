@@ -55,7 +55,7 @@ impl App {
                     o.push(op("(no hay nombres)", "", Action::Cancelled));
                 }
                 o.extend([rule(), op("Gestionar nombres…", "Ctrl+F3", Action::Dialog(Act::Open(Open::Names)))]);
-                let y = TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT + FORMULA_HEIGHT;
+                let y = TAB_HEIGHT + BAR_HEIGHT + self.format_height() + FORMULA_HEIGHT;
                 self.open_menu(0., y, o);
             }
             Cmd::GoTo(i) => {

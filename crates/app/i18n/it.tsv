@@ -5360,3 +5360,127 @@ Está aquí	È qui
 {} por {} y {}	{} per {} e {}
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si è tornati alla vista normale
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si rivedranno nella vista normale
+# Ribbon
+cinta::Inicio	Home
+cinta::Diseño	Progettazione
+cinta::Disposición	Layout
+cinta::Edición	Modifica
+cinta::Rellenar	Riempi
+cinta::Borrar	Cancella
+cinta::Girar	Ruota
+cinta::Más	Altro
+Animaciones	Animazioni
+Buscar y seleccionar	Trova e seleziona
+Correspondencia	Lettere
+Disposición de página	Layout di pagina
+Estilo de relleno	Stile riempimento
+Estilos de forma	Stili forma
+Mayúsculas y minúsculas	Maiuscole/minuscole
+Nueva diapositiva	Nuova diapositiva
+Ordenar y filtrar	Ordina e filtra
+Portapapeles	Appunti
+Presentación con diapositivas	Presentazione
+Referencias	Riferimenti
+Transiciones	Transizioni
+Cinta de opciones	Barra multifunzione
+Interfaz	Interfaccia
+Menús	Menu
+Contraer la cinta	Riduci la barra multifunzione
+Mostrar siempre la cinta	Mostra sempre la barra multifunzione
+cinta::Diapositiva	Diapositiva
+cinta::Índice	Sommario
+cinta::Filtros	Filtri
+cinta::Campo	Campo
+cinta::Mostrar	Mostra
+Acerca de…	Informazioni…
+Actualizar todo	Aggiorna tutto
+Al guardar como CSV…	Al salvataggio in CSV…
+Ancho y alto	Larghezza e altezza
+Animación avanzada	Animazione avanzata
+Auditoría de fórmulas	Verifica formule
+Autocorrección	Correzione automatica
+Biblioteca de funciones	Libreria di funzioni
+Bordes de página…	Bordi pagina…
+Cambiar de ventana	Cambia finestra
+Cambiar los atajos	Cambia scorciatoie
+Cambios	Modifiche
+Campos y filtros	Campi e filtri
+Clasificador	Sequenza
+Color de las celdas	Colore celle
+Color de página	Colore pagina
+Columna a la derecha	Colonna a destra
+Columna a la izquierda	Colonna a sinistra
+Comparar	Confronta
+Configurar	Imposta
+Configurar la segmentación	Impostazioni filtro dati
+Configurar presentación	Imposta presentazione
+Configurar página	Imposta pagina
+Controles	Controlli
+Convertir en texto	Converti in testo
+Cotas	Quote
+Crear con los títulos…	Crea dai titoli…
+Curvas y puntos	Curve e punti
+De un archivo…	Da un file…
+Disposición de tabla	Layout tabella
+Encabezados	Intestazioni
+Escala de tiempo	Sequenza temporale
+Estadísticas	Statistiche
+Estilos de tabla	Stili tabella
+Fila debajo	Riga sotto
+Fila encima	Riga sopra
+Filas y columnas	Righe e colonne
+Fondo de página	Sfondo pagina
+Formato del documento	Formattazione documento
+Formulario	Modulo
+Girar la página de la selección	Ruota la pagina della selezione
+Herramientas de datos	Strumenti dati
+Ilustraciones	Illustrazioni
+Impresión de la hoja	Stampa del foglio
+Iniciar presentación	Avvia presentazione
+Inmovilizar	Blocca
+Insertar formas	Inserisci forme
+Insertar varias…	Inserisci più…
+Leyendas y referencias	Didascalie e riferimenti
+Marcador y referencia	Segnalibro e riferimento
+Multimedia	Multimedia
+Más herramientas	Altri strumenti
+Más opciones	Altre opzioni
+Nombres definidos	Nomi definiti
+Números de línea	Numeri di riga
+Obtener datos	Recupera dati
+Ocultar diapositiva	Nascondi diapositiva
+Opciones de la hoja	Opzioni del foglio
+Opciones de la transición	Opzioni transizione
+Panel de estilos	Riquadro stili
+Patrones	Schemi
+Personalizar	Personalizza
+Pie y número	Piè di pagina e numero
+Presentaciones a medida	Presentazioni personalizzate
+Propiedades	Proprietà
+Proteger	Proteggi
+Proteger hoja	Proteggi foglio
+Proteger libro	Proteggi cartella
+Rechazar	Rifiuta
+Rellenar con una imagen	Riempi con un'immagine
+Reproducción	Riproduzione
+Reutilizar	Riutilizza
+Revisión	Strumenti di correzione
+Saltos	Interruzioni
+Segmentación	Filtro dati
+Segmentación de datos	Filtro dati
+Seguimiento	Revisioni
+Separar celdas	Separa celle
+Símbolos	Simboli
+Tamaño y márgenes	Dimensioni e margini
+Tamaño y propiedades	Dimensioni e proprietà
+Temas	Temi
+Tipo de gráfico	Tipo di grafico
+Transición a esta diapositiva	Transizione a questa diapositiva
+Ver lo elegido	Vedi selezione
+Vistas	Visualizzazioni
+Vistas de patrón	Visualizzazioni schema
+Vistas de presentación	Visualizzazioni presentazione
+Vistas del libro	Visualizzazioni cartella
+Vínculos	Collegamenti
+Área de impresión	Area di stampa
+Índices, referencias y citas	Indici, riferimenti e citazioni

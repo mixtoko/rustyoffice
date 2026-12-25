@@ -5296,3 +5296,127 @@ Está aquí	Staat hier
 {} por {} y {}	{} per {} en {}
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: terug naar de normale weergave
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: ze komen terug in de normale weergave
+# Ribbon
+cinta::Inicio	Start
+cinta::Diseño	Ontwerpen
+cinta::Disposición	Indeling
+cinta::Edición	Bewerken
+cinta::Rellenar	Doorvoeren
+cinta::Borrar	Wissen
+cinta::Girar	Draaien
+cinta::Más	Meer
+Animaciones	Animaties
+Buscar y seleccionar	Zoeken en selecteren
+Correspondencia	Verzendlijsten
+Disposición de página	Pagina-indeling
+Estilo de relleno	Vulstijl
+Estilos de forma	Vormstijlen
+Mayúsculas y minúsculas	Hoofdletters en kleine letters
+Nueva diapositiva	Nieuwe dia
+Ordenar y filtrar	Sorteren en filteren
+Portapapeles	Klembord
+Presentación con diapositivas	Diavoorstelling
+Referencias	Verwijzingen
+Transiciones	Overgangen
+Cinta de opciones	Lint
+Interfaz	Interface
+Menús	Menu's
+Contraer la cinta	Lint verkleinen
+Mostrar siempre la cinta	Lint altijd weergeven
+cinta::Diapositiva	Dia
+cinta::Índice	Inhoudsopgave
+cinta::Filtros	Filters
+cinta::Campo	Veld
+cinta::Mostrar	Weergeven
+Acerca de…	Info…
+Actualizar todo	Alles bijwerken
+Al guardar como CSV…	Bij opslaan als CSV…
+Ancho y alto	Breedte en hoogte
+Animación avanzada	Geavanceerde animatie
+Auditoría de fórmulas	Formules controleren
+Autocorrección	Autocorrectie
+Biblioteca de funciones	Functiebibliotheek
+Bordes de página…	Paginaranden…
+Cambiar de ventana	Van venster wisselen
+Cambiar los atajos	Sneltoetsen wijzigen
+Cambios	Wijzigingen
+Campos y filtros	Velden en filters
+Clasificador	Sorteerder
+Color de las celdas	Celkleur
+Color de página	Paginakleur
+Columna a la derecha	Kolom rechts
+Columna a la izquierda	Kolom links
+Comparar	Vergelijken
+Configurar	Instellen
+Configurar la segmentación	Slicerinstellingen
+Configurar presentación	Diavoorstelling instellen
+Configurar página	Pagina-instelling
+Controles	Besturingselementen
+Convertir en texto	Omzetten in tekst
+Cotas	Maatlijnen
+Crear con los títulos…	Maken van titels…
+Curvas y puntos	Krommen en punten
+De un archivo…	Uit een bestand…
+Disposición de tabla	Tabelindeling
+Encabezados	Koppen
+Escala de tiempo	Tijdlijn
+Estadísticas	Statistieken
+Estilos de tabla	Tabelstijlen
+Fila debajo	Rij eronder
+Fila encima	Rij erboven
+Filas y columnas	Rijen en kolommen
+Fondo de página	Pagina-achtergrond
+Formato del documento	Documentopmaak
+Formulario	Formulier
+Girar la página de la selección	Pagina van selectie draaien
+Herramientas de datos	Hulpmiddelen voor gegevens
+Ilustraciones	Illustraties
+Impresión de la hoja	Werkblad afdrukken
+Iniciar presentación	Diavoorstelling starten
+Inmovilizar	Vastzetten
+Insertar formas	Vormen invoegen
+Insertar varias…	Meerdere invoegen…
+Leyendas y referencias	Bijschriften en verwijzingen
+Marcador y referencia	Bladwijzer en verwijzing
+Multimedia	Media
+Más herramientas	Meer hulpmiddelen
+Más opciones	Meer opties
+Nombres definidos	Gedefinieerde namen
+Números de línea	Regelnummers
+Obtener datos	Gegevens ophalen
+Ocultar diapositiva	Dia verbergen
+Opciones de la hoja	Werkbladopties
+Opciones de la transición	Overgangsopties
+Panel de estilos	Deelvenster Stijlen
+Patrones	Modellen
+Personalizar	Aanpassen
+Pie y número	Voettekst en nummer
+Presentaciones a medida	Aangepaste voorstellingen
+Propiedades	Eigenschappen
+Proteger	Beveiligen
+Proteger hoja	Blad beveiligen
+Proteger libro	Werkmap beveiligen
+Rechazar	Weigeren
+Rellenar con una imagen	Vullen met afbeelding
+Reproducción	Afspelen
+Reutilizar	Hergebruiken
+Revisión	Controle
+Saltos	Eindemarkeringen
+Segmentación	Slicer
+Segmentación de datos	Slicer
+Seguimiento	Bijhouden
+Separar celdas	Cellen scheiden
+Símbolos	Symbolen
+Tamaño y márgenes	Formaat en marges
+Tamaño y propiedades	Formaat en eigenschappen
+Temas	Thema's
+Tipo de gráfico	Grafiektype
+Transición a esta diapositiva	Overgang naar deze dia
+Ver lo elegido	Selectie tonen
+Vistas	Weergaven
+Vistas de patrón	Modelweergaven
+Vistas de presentación	Presentatieweergaven
+Vistas del libro	Werkmapweergaven
+Vínculos	Koppelingen
+Área de impresión	Afdrukbereik
+Índices, referencias y citas	Lijsten, verwijzingen en citaten

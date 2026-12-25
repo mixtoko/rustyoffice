@@ -5360,3 +5360,127 @@ Está aquí	Está aqui
 {} por {} y {}	{} por {} e {}
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltou-se à vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltarão a ver-se na vista normal
+# Ribbon
+cinta::Inicio	Base
+cinta::Diseño	Estrutura
+cinta::Disposición	Esquema
+cinta::Edición	Edição
+cinta::Rellenar	Preencher
+cinta::Borrar	Limpar
+cinta::Girar	Rodar
+cinta::Más	Mais
+Animaciones	Animações
+Buscar y seleccionar	Localizar e selecionar
+Correspondencia	Correio
+Disposición de página	Esquema de página
+Estilo de relleno	Estilo de preenchimento
+Estilos de forma	Estilos de forma
+Mayúsculas y minúsculas	Maiúsculas e minúsculas
+Nueva diapositiva	Novo diapositivo
+Ordenar y filtrar	Ordenar e filtrar
+Portapapeles	Área de transferência
+Presentación con diapositivas	Apresentação de diapositivos
+Referencias	Referências
+Transiciones	Transições
+Cinta de opciones	Friso
+Interfaz	Interface
+Menús	Menus
+Contraer la cinta	Recolher o friso
+Mostrar siempre la cinta	Mostrar sempre o friso
+cinta::Diapositiva	Diapositivo
+cinta::Índice	Índice
+cinta::Filtros	Filtros
+cinta::Campo	Campo
+cinta::Mostrar	Mostrar
+Acerca de…	Acerca de…
+Actualizar todo	Atualizar tudo
+Al guardar como CSV…	Ao guardar como CSV…
+Ancho y alto	Largura e altura
+Animación avanzada	Animação avançada
+Auditoría de fórmulas	Auditoria de fórmulas
+Autocorrección	Correção automática
+Biblioteca de funciones	Biblioteca de funções
+Bordes de página…	Limites de página…
+Cambiar de ventana	Mudar de janela
+Cambiar los atajos	Alterar atalhos
+Cambios	Alterações
+Campos y filtros	Campos e filtros
+Clasificador	Organizador
+Color de las celdas	Cor das células
+Color de página	Cor da página
+Columna a la derecha	Coluna à direita
+Columna a la izquierda	Coluna à esquerda
+Comparar	Comparar
+Configurar	Configurar
+Configurar la segmentación	Definições da segmentação
+Configurar presentación	Configurar apresentação
+Configurar página	Configurar página
+Controles	Controlos
+Convertir en texto	Converter em texto
+Cotas	Cotas
+Crear con los títulos…	Criar a partir dos títulos…
+Curvas y puntos	Curvas e pontos
+De un archivo…	De um ficheiro…
+Disposición de tabla	Esquema da tabela
+Encabezados	Cabeçalhos
+Escala de tiempo	Linha cronológica
+Estadísticas	Estatísticas
+Estilos de tabla	Estilos de tabela
+Fila debajo	Linha abaixo
+Fila encima	Linha acima
+Filas y columnas	Linhas e colunas
+Fondo de página	Fundo da página
+Formato del documento	Formatação do documento
+Formulario	Formulário
+Girar la página de la selección	Rodar a página da seleção
+Herramientas de datos	Ferramentas de dados
+Ilustraciones	Ilustrações
+Impresión de la hoja	Impressão da folha
+Iniciar presentación	Iniciar apresentação
+Inmovilizar	Fixar
+Insertar formas	Inserir formas
+Insertar varias…	Inserir várias…
+Leyendas y referencias	Legendas e referências
+Marcador y referencia	Marcador e referência
+Multimedia	Multimédia
+Más herramientas	Mais ferramentas
+Más opciones	Mais opções
+Nombres definidos	Nomes definidos
+Números de línea	Números de linha
+Obtener datos	Obter dados
+Ocultar diapositiva	Ocultar diapositivo
+Opciones de la hoja	Opções da folha
+Opciones de la transición	Opções da transição
+Panel de estilos	Painel de estilos
+Patrones	Modelos globais
+Personalizar	Personalizar
+Pie y número	Rodapé e número
+Presentaciones a medida	Apresentações personalizadas
+Propiedades	Propriedades
+Proteger	Proteger
+Proteger hoja	Proteger folha
+Proteger libro	Proteger livro
+Rechazar	Rejeitar
+Rellenar con una imagen	Preencher com uma imagem
+Reproducción	Reprodução
+Reutilizar	Reutilizar
+Revisión	Revisão
+Saltos	Quebras
+Segmentación	Segmentação
+Segmentación de datos	Segmentação de dados
+Seguimiento	Registo
+Separar celdas	Separar células
+Símbolos	Símbolos
+Tamaño y márgenes	Tamanho e margens
+Tamaño y propiedades	Tamanho e propriedades
+Temas	Temas
+Tipo de gráfico	Tipo de gráfico
+Transición a esta diapositiva	Transição para este diapositivo
+Ver lo elegido	Ver a seleção
+Vistas	Vistas
+Vistas de patrón	Vistas de modelo global
+Vistas de presentación	Vistas da apresentação
+Vistas del libro	Vistas do livro
+Vínculos	Ligações
+Área de impresión	Área de impressão
+Índices, referencias y citas	Índices, referências e citações

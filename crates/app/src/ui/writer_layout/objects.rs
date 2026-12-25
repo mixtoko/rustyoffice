@@ -259,6 +259,12 @@ impl App {
             self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
         }
     }
+    /// Where the middle of the chosen object is in the window.
+    pub(in crate::ui) fn chosen_middle(&mut self) -> Option<(f32, f32)> {
+        let o = self.refreshed_selection()?;
+        let b = self.vw_layout()?.to_screen(o.page_idx, o.bbox);
+        Some((b[0] + b[2] / 2., b[1] + b[3] / 2.))
+    }
     /// The chosen object, with its place brought up to date.
     pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();

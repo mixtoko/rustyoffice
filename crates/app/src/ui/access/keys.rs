@@ -40,8 +40,7 @@ impl App {
             return vec![];
         }
         let top = TAB_HEIGHT + BAR_HEIGHT;
-        let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
-        let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };
+        let format_end = top + self.format_height();
         let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
         let whole = self.whole();
         let footer = whole[1] + whole[3] + SCROLLBAR_WIDTH;
