@@ -5367,6 +5367,8 @@ Ej.: {}	Ex.: {}
 Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
+Transformación	Transformació
+Qué se mueve	Què es mou
 # Ribbon
 cinta::Inicio	Inici
 cinta::Diseño	Disseny
@@ -5516,3 +5518,81 @@ Deseado	Desitjat
 El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	L'espai mínim va de l'1 al 100 %, i el desitjat fins al 1000 %
 El espacio deseado no puede ser menor que el mínimo	L'espai desitjat no pot ser menor que el mínim
 {} (filtrado)	{} (filtrat)
+Título del gráfico…	Títol del gràfic…
+Títulos de los ejes…	Títols dels eixos…
+Valores en los puntos	Valors als punts
+Administrar fuentes	Gestiona les fonts
+Agregar elemento	Afegeix un element
+Ajustar a la página	Ajusta a la pàgina
+Ajustar área de impresión	Ajusta la impressió
+Cambiar entre filas y columnas	Intercanvia files i columnes
+Cambiar tipo de gráfico	Canvia el tipus de gràfic
+Citas y bibliografía	Citacions i bibliografia
+Colores de las series	Colors de les sèries
+Datos y tipo	Dades i tipus
+Diseño de gráfico	Disposició del gràfic
+Finalizar	Finalitza
+Finalizar y combinar	Finalitza i combina
+Iniciar combinación	Inicia la combinació
+Insertar campo combinado	Insereix un camp de combinació
+Insertar cita	Insereix una citació
+Insertar índice	Insereix un índex
+Marcar entrada	Marca una entrada
+Más comprobaciones	Més comprovacions
+Más funciones	Més funcions
+Registro anterior	Registre anterior
+Registro siguiente	Registre següent
+Sangría y espaciado	Sagnat i espaiat
+Seleccionar datos	Selecciona les dades
+Seleccionar destinatarios	Selecciona els destinataris
+Series y letra	Sèries i lletra
+Tabla de contenido	Taula de continguts
+Tabla de ilustraciones	Taula d'il·lustracions
+Tamaño de diapositiva	Mida de la diapositiva
+Variantes	Variants
+Personalizar…	Personalitza…
+cinta::Desvanecer a negro	Esvaïment a negre
+cinta::Columnas	Columnes
+Combinar formas	Combina formes
+Fragmentar	Fragmenta
+Elige dos formas	Trieu dues formes
+Agrupar el resultado	Agrupa el resultat
+Disolvencia	Fosa encadenada
+Disolvencia…	Fosa encadenada…
+Número de formas intermedias	Nombre de formes intermèdies
+Pasar también del color y la línea de una a los de la otra	Passa també del color i la línia d'una als de l'altra
+Inclinar	Inclina
+Inclinar…	Inclina…
+La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
+El lado derecho hacia abajo (°)	El costat dret cap avall (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Avís
+Calendario	Calendari
+Carpeta	Carpeta
+Casa	Casa
+Coche	Cotxe
+Correcto	Correcte
+Incorrecto	Incorrecte
+Grupo de personas	Grup de persones
+Gráfico de barras	Gràfic de barres
+Idea	Idea
+Informática	Informàtica
+Móvil	Mòbil
+Oficina	Oficina
+Persona	Persona
+Personas y lugares	Persones i llocs
+Portátil	Portàtil
+Reloj	Rellotge
+Servidor	Servidor
+Señales	Senyals
+Árbol	Arbre
+Añadir una carpeta…	Afegeix una carpeta…
+En esta carpeta no hay imágenes	En aquesta carpeta no hi ha imatges
+Esa carpeta no se puede usar	Aquesta carpeta no es pot fer servir
+Ese archivo ya no está	Aquest fitxer ja no hi és
+La galería tiene como mucho {} carpetas	La galeria té com a màxim {} carpetes
+Quitar de la galería	Treu de la galeria
+Elegir una carpeta para la galería	Trieu una carpeta per a la galeria
+Ordenador	Ordinador

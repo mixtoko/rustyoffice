@@ -5303,6 +5303,8 @@ Ej.: {}	Np. {}
 Ir a «{}»	Przejdź do „{}”
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: przywrócono widok normalny
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: wrócą w widoku normalnym
+Transformación	Przekształcenie
+Qué se mueve	Co się porusza
 # Ribbon
 cinta::Inicio	Narzędzia główne
 cinta::Diseño	Projektowanie
@@ -5331,7 +5333,7 @@ Menús	Menu
 Contraer la cinta	Zwiń wstążkę
 Mostrar siempre la cinta	Zawsze pokazuj wstążkę
 cinta::Diapositiva	Slajd
-cinta::Índice	Spis treści
+cinta::Índice	Indeks
 cinta::Filtros	Filtry
 cinta::Campo	Pole
 cinta::Mostrar	Pokaż
@@ -5452,3 +5454,81 @@ Deseado	Pożądany
 El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	Minimalny odstęp wynosi od 1 do 100%, a pożądany do 1000%
 El espacio deseado no puede ser menor que el mínimo	Pożądany odstęp nie może być mniejszy niż minimalny
 {} (filtrado)	{} (przefiltrowane)
+Título del gráfico…	Tytuł wykresu…
+Títulos de los ejes…	Tytuły osi…
+Valores en los puntos	Wartości przy punktach
+Administrar fuentes	Zarządzaj źródłami
+Agregar elemento	Dodaj element
+Ajustar a la página	Dopasuj do strony
+Ajustar área de impresión	Skalowanie
+Cambiar entre filas y columnas	Zamień wiersze i kolumny
+Cambiar tipo de gráfico	Zmień typ wykresu
+Citas y bibliografía	Cytaty i bibliografia
+Colores de las series	Kolory serii
+Datos y tipo	Dane i typ
+Diseño de gráfico	Układ wykresu
+Finalizar	Zakończ
+Finalizar y combinar	Zakończ i scal
+Iniciar combinación	Rozpocznij korespondencję
+Insertar campo combinado	Wstaw pole scalania
+Insertar cita	Wstaw cytat
+Insertar índice	Wstaw indeks
+Marcar entrada	Oznacz wpis
+Más comprobaciones	Więcej kontroli
+Más funciones	Więcej funkcji
+Registro anterior	Poprzedni rekord
+Registro siguiente	Następny rekord
+Sangría y espaciado	Wcięcie i odstępy
+Seleccionar datos	Zaznacz dane
+Seleccionar destinatarios	Wybierz adresatów
+Series y letra	Serie i czcionka
+Tabla de contenido	Spis treści
+Tabla de ilustraciones	Spis ilustracji
+Tamaño de diapositiva	Rozmiar slajdu
+Variantes	Warianty
+Personalizar…	Dostosuj…
+cinta::Desvanecer a negro	Zanikanie do czerni
+cinta::Columnas	Kolumny
+Combinar formas	Połącz kształty
+Fragmentar	Podziel na fragmenty
+Elige dos formas	Zaznacz dwa kształty
+Agrupar el resultado	Grupuj wynik
+Disolvencia	Przenikanie kształtów
+Disolvencia…	Przenikanie kształtów…
+Número de formas intermedias	Liczba kształtów pośrednich
+Pasar también del color y la línea de una a los de la otra	Przejdź także od koloru i linii jednego do drugiego
+Inclinar	Pochyl
+Inclinar…	Pochyl…
+La parte de arriba hacia la derecha (°)	Góra w prawo (°)
+El lado derecho hacia abajo (°)	Prawy bok w dół (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Także myszą: przeciągnij z Ctrl uchwyt pośrodku boku
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Ostrzeżenie
+Calendario	Kalendarz
+Carpeta	Folder
+Casa	Dom
+Coche	Samochód
+Correcto	Dobrze
+Incorrecto	Źle
+Grupo de personas	Grupa osób
+Gráfico de barras	Wykres słupkowy
+Idea	Pomysł
+Informática	Informatyka
+Móvil	Telefon komórkowy
+Oficina	Biuro
+Persona	Osoba
+Personas y lugares	Ludzie i miejsca
+Portátil	Laptop
+Reloj	Zegar
+Servidor	Serwer
+Señales	Znaki
+Árbol	Drzewo
+Añadir una carpeta…	Dodaj folder…
+En esta carpeta no hay imágenes	W tym folderze nie ma obrazów
+Esa carpeta no se puede usar	Nie można użyć tego folderu
+Ese archivo ya no está	Tego pliku już nie ma
+La galería tiene como mucho {} carpetas	Galeria ma co najwyżej {} folderów
+Quitar de la galería	Usuń z galerii
+Elegir una carpeta para la galería	Wybierz folder do galerii
+Ordenador	Komputer

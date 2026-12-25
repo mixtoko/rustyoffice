@@ -5368,6 +5368,8 @@ Ej.: {}	E.g. {}
 Ir a «{}»	Go to “{}”
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view
+Transformación	Morph
+Qué se mueve	What moves
 # Ribbon
 cinta::Inicio	Home
 cinta::Diseño	Design
@@ -5396,7 +5398,7 @@ Menús	Menus
 Contraer la cinta	Collapse the ribbon
 Mostrar siempre la cinta	Always show the ribbon
 cinta::Diapositiva	Slide
-cinta::Índice	Table of Contents
+cinta::Índice	Index
 cinta::Filtros	Filters
 cinta::Campo	Field
 cinta::Mostrar	Show
@@ -5517,3 +5519,81 @@ Deseado	Desired
 El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	The minimum space goes from 1 to 100%, and the desired one up to 1000%
 El espacio deseado no puede ser menor que el mínimo	The desired space cannot be less than the minimum
 {} (filtrado)	{} (filtered)
+Título del gráfico…	Chart Title…
+Títulos de los ejes…	Axis Titles…
+Valores en los puntos	Values on the Points
+Administrar fuentes	Manage Sources
+Agregar elemento	Add Element
+Ajustar a la página	Fit to Page
+Ajustar área de impresión	Scale to Fit
+Cambiar entre filas y columnas	Switch Rows and Columns
+Cambiar tipo de gráfico	Change Chart Type
+Citas y bibliografía	Citations and Bibliography
+Colores de las series	Series Colors
+Datos y tipo	Data and Type
+Diseño de gráfico	Chart Layout
+Finalizar	Finish
+Finalizar y combinar	Finish and Merge
+Iniciar combinación	Start Mail Merge
+Insertar campo combinado	Insert Merge Field
+Insertar cita	Insert Citation
+Insertar índice	Insert Index
+Marcar entrada	Mark Entry
+Más comprobaciones	More Checks
+Más funciones	More Functions
+Registro anterior	Previous Record
+Registro siguiente	Next Record
+Sangría y espaciado	Indent and Spacing
+Seleccionar datos	Select Data
+Seleccionar destinatarios	Select Recipients
+Series y letra	Series and Font
+Tabla de contenido	Table of Contents
+Tabla de ilustraciones	Table of Figures
+Tamaño de diapositiva	Slide Size
+Variantes	Variants
+Personalizar…	Customize…
+cinta::Desvanecer a negro	Fade Through Black
+cinta::Columnas	Columns
+Combinar formas	Combine Shapes
+Fragmentar	Fragment
+Elige dos formas	Select two shapes
+Agrupar el resultado	Group the result
+Disolvencia	Cross-fading
+Disolvencia…	Cross-fading…
+Número de formas intermedias	Number of shapes in between
+Pasar también del color y la línea de una a los de la otra	Also go from the colour and line of one to those of the other
+Inclinar	Slant
+Inclinar…	Slant…
+La parte de arriba hacia la derecha (°)	The top to the right (°)
+El lado derecho hacia abajo (°)	The right side down (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
+Galería…	Gallery…
+Galería	Gallery
+Aviso	Warning sign
+Calendario	Calendar
+Carpeta	Folder
+Casa	House
+Coche	Car
+Correcto	Right
+Incorrecto	Wrong
+Grupo de personas	Group of people
+Gráfico de barras	Bar chart
+Idea	Idea
+Informática	Computing
+Móvil	Mobile phone
+Oficina	Office
+Persona	Person
+Personas y lugares	People and places
+Portátil	Laptop
+Reloj	Clock
+Servidor	Server
+Señales	Signs
+Árbol	Tree
+Añadir una carpeta…	Add a Folder…
+En esta carpeta no hay imágenes	There are no pictures in this folder
+Esa carpeta no se puede usar	That folder cannot be used
+Ese archivo ya no está	That file is no longer there
+La galería tiene como mucho {} carpetas	The gallery has {} folders at most
+Quitar de la galería	Remove from the Gallery
+Elegir una carpeta para la galería	Choose a Folder for the Gallery
+Ordenador	Computer

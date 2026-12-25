@@ -143,3 +143,54 @@ fn a_clip_inside_a_group_goes_both_ways() {
     assert!(c[0].bbox.iter().zip(film.bbox).all(|(a, b)| (a - b).abs() < 0.5), "{:?}", c[0].bbox);
     assert_eq!(f.media_bytes(&c[0].part).unwrap(), VIDEO);
 }
+
+/// What is left out of a film, how it fades, its bookmarks and its subtitles.
+#[test]
+fn what_only_powerpoint_says_goes_both_ways() {
+    const WORDS: &[u8] = b"WEBVTT\n\n00:00.000 --> 00:02.000\nGood morning\n";
+    const MORE: &str = "<p14:trim st=\"500.5\" end=\"250\"/><p14:fade in=\"300\" out=\"700\"/><p14:bmkLst><p14:bmk name=\"One &amp; &lt;two&gt;\" time=\"1200\"/><p14:bmk name=\"\" time=\"0\"/></p14:bmkLst><p14:extLst><p:ext uri=\"{E8D4D0C6-0000-4000-8000-000000000001}\"><p173:tracksInfo xmlns:p173=\"http://schemas.microsoft.com/office/powerpoint/2017/3/main\" displayLoc=\"media\"><p173:trackLst><p173:track id=\"{E8D4D0C6-0000-4000-8000-000000000002}\" label=\"English, as it is\" lang=\"en\" r:embed=\"rId77\"/></p173:trackLst></p173:tracksInfo></p:ext></p14:extLst>";
+    let mut q = ooxml::Package::from_bytes(with_video()).unwrap();
+    let mut change = |n: &str, a: &str, b: &str| {
+        let s = String::from_utf8(q.part(n).unwrap()).unwrap();
+        assert!(s.contains(a), "{n}: {a}");
+        q.set(n, s.replacen(a, b, 1).into_bytes());
+    };
+    change("ppt/slides/slide1.xml", "r:embed=\"rId91\"/>", &format!("r:embed=\"rId91\">{MORE}</p14:media>"));
+    change("ppt/slides/slide1.xml", "<a:blip r:embed=\"rId92\"/>", "<a:blip r:embed=\"rId92\"/><a:srcRect l=\"10000\" t=\"20000\"/>");
+    change("ppt/slides/_rels/slide1.xml.rels", "</Relationships>", "<Relationship Id=\"rId77\" Type=\"http://schemas.microsoft.com/office/2017/06/relationships/track\" Target=\"../media/words.vtt\"/></Relationships>");
+    change("[Content_Types].xml", "<Default ", "<Default Extension=\"vtt\" ContentType=\"text/vtt\"/><Default ");
+    q.set("ppt/media/words.vtt", WORDS.to_vec());
+    let odp = from_pptx(&q.write().unwrap()).unwrap();
+    if let Some(d) = std::env::var_os("ODF_VOLCAR") {
+        std::fs::write(std::path::Path::new(&d).join("film.odp"), &odp.bytes).unwrap();
+    }
+    // Twice: the second time from what was made with the first one.
+    let mut b = to_pptx(&odp.bytes).unwrap().bytes;
+    b = to_pptx(&from_pptx(&b).unwrap().bytes).unwrap().bytes;
+    testdir::package::check("a film with everything", &b);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let part = "ppt/slides/slide1.xml";
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    for t in ["<p14:trim st=\"500.5\" end=\"250\"/>", "<p14:fade in=\"300\" out=\"700\"/>", "<p14:bmk name=\"One &amp; &lt;two&gt;\" time=\"1200\"/><p14:bmk name=\"\" time=\"0\"/>", "uri=\"{E8D4D0C6-0000-4000-8000-000000000001}\"", "label=\"English, as it is\" lang=\"en\""] {
+        assert!(x.contains(t), "{t}\n{x}");
+    }
+    let id = x.split("lang=\"en\" r:embed=\"").nth(1).unwrap().split('"').next().unwrap();
+    let r = &q.relationships(part)[id];
+    let target = r.target.clone();
+    assert_eq!((r.kind.as_str(), q.part(&target).unwrap()), ("track", WORDS.to_vec()));
+}
+/// A file may say anything of a clip.
+#[test]
+fn a_clip_that_says_too_much() {
+    let odp = from_pptx(&with_video()).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(odp).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    let bad: String = ["Trim\" draw:value=\"NaN -5", "Fade\" draw:value=\"1e300 inf", "Bookmark\" draw:value=\"", "Subtitles\" draw:value=\"../../etc/passwd en x", "Subtitles\" draw:value=\"content.xml en x", "SubtitlesIn\" draw:value=\"{x}"].iter().map(|s| format!("<draw:param draw:name=\"org.rustyoffice.{s}\"/>")).collect();
+    let many = "<draw:param draw:name=\"org.rustyoffice.Bookmark\" draw:value=\"5 a\"/>".repeat(5000);
+    q.set("content.xml", c.replacen("</draw:plugin>", &format!("{bad}{many}</draw:plugin>"), 1).into_bytes());
+    let b = to_pptx(&q.write().unwrap()).unwrap().bytes;
+    testdir::package::check("a clip that says too much", &b);
+    let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    assert!(!x.contains("p14:trim") && x.contains("<p14:fade in=\"604800000\" out=\"0\"/>") && !x.contains("tracksInfo"), "{}", &x[..x.len().min(3000)]);
+    assert_eq!(x.matches("<p14:bmk ").count(), 500);
+}

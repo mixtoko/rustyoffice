@@ -26,6 +26,8 @@ pub struct ParaChange {
     pub border_between: Option<Option<Side>>,
     pub border_shadow: Option<bool>,
     pub background: Option<Option<Color>>,
+    /// The gradient over that colour, which is then the mean of its own.
+    pub gradient: Option<Option<Arc<ooxml::shade::Gradient>>>,
     pub tabs: Option<Vec<TabStop>>,
     /// Right to left (`w:bidi`).
     pub rtl: Option<bool>,
@@ -58,6 +60,7 @@ impl ParaChange {
             border_between: d(&a.border_between, &b.border_between),
             border_shadow: d(&a.border_shadow, &b.border_shadow),
             background: d(&a.background, &b.background),
+            gradient: d(&a.gradient, &b.gradient),
             tabs: d(&a.tabs, &b.tabs),
             rtl: d(&a.rtl, &b.rtl),
         }
@@ -273,10 +276,16 @@ impl Editor {
                 insert(q, b, PPR_ORDER);
             }
         }
-        if let Some(v) = d.background {
+        if d.background.is_some() || d.gradient.is_some() {
             q.remove("shd");
-            let fill = v.map_or("auto".to_string(), |c| format!("{c:06X}"));
-            let x = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &fill)]);
+            let gradient = d.gradient.clone().flatten();
+            let color = gradient.as_ref().map(|g| g.mean()).or(d.background.unwrap_or(now.background));
+            let fill = color.map_or("auto".to_string(), |c| format!("{c:06X}"));
+            let mut x = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &fill)]);
+            if let Some(g) = gradient {
+                x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                x.set_attr("ro:gradient", &g.word());
+            }
             insert(q, x, PPR_ORDER);
         }
         if let Some(v) = &d.tabs {

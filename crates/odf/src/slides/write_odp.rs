@@ -336,6 +336,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if let Some((m, _)) = &t.sound {
                 sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
             }
+            // LibreOffice sees it as a fade.
+            if t.name == "morph" {
+                let _ = write!(dp, " ro:morph=\"{}\"", xml_escape(t.attrs.iter().find(|a| a.0 == "option").map_or("byObject", |a| &a.1)));
+            }
             // A cut is no transition at all, unless it is through black.
             if !t.name.is_empty() && (t.name != "cut" || !t.attrs.is_empty()) {
                 let (mut kind, mut sub, mut reverse) = smil_from_transition(t);
@@ -1480,7 +1484,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-            let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
+            let plugin = f.clip.as_ref().and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, c, &|i| ctx.media.get(i).cloned()))).unwrap_or_default();
             let leans = super::extras::get(&f.extras, super::extras::LEANS).and_then(|k| k.parse::<f64>().ok()).filter(|k| k.abs() <= 20.);
             let place = leans.map_or_else(|| position(&bbox), |k| leaning(&bbox, k));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{place}>{plugin}{}{}{listener}{description}</draw:frame>", ctx.object(f), picture(&h));

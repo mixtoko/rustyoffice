@@ -5,6 +5,24 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
+  letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
+- **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under
+  another, and the whole name of each series («North - Sum of Sales»). Its field buttons no longer cover the highest bars.
+- RustyCalc: two clicks on a field of a pivot table put it in the rows or in the values, or take it away; the right button says where to, each box shows its number, and the
+  dialog itself says what is missing to accept it.
+- RustyCalc: Recommended Charts proposes lines only for dates, months and numbers in order: many names are bars, and a list of sales is added up first.
+- RustyCalc: many charts chosen together are duplicated at once: 500 of them, half a second instead of 15.
+- The charts of pivot tables that LibreOffice writes in ODS are read with their names. They had numbers instead, and all their data as the name of the series.
+- In a chart with groups of categories, names that do not fit stand up over those of their groups. They went through them.
+- RustyCalc: a series can fill a column down to the last row of the sheet; it was refused beyond a million cells. It takes a quarter of what it did, and undoing it is
+  immediate.
+- RustyCalc: typing a value that a million formulas use takes a third of the time, and undoing it needs a fraction of the memory. A format given to whole columns, or to the
+  whole sheet, no longer goes cell by cell.
+- **RustyWriter: the colour behind a paragraph can be a gradient**, across, down, along the diagonal or from the middle (Format > Paragraph), with its preview. Copy
+  Formatting takes it, and it goes to HTML and EPUB; RTF, which has none, takes the colour of its middle.
+- **RustyImpress: the slides of another file are seen before importing them**, in small and as they come into view, with a click or the space to mark each one, and the
+  arrows to go along them. There was only a list of titles.
 - RustyWriter: the tables with text around them of a DOC and an RTF are read in their place, also on opposite sides of the page, and an RTF is saved with it. A web page
   has them at the left or the right, and one that is opened or pasted with its tables there brings them so.
 - RustyWriter: cutting a whole table takes it away, as in Word; it left an empty one behind. The properties of a table inside a text box say whether the text goes round it.
@@ -36,16 +54,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   RustyImpress did not see it.
 - The gradient behind a paragraph of an ODT is seen, printed and saved again, also through a DOCX, where Word sees the colour of its middle. It was lost.
 - A connector with an elbow between two shapes that are almost level is straight. It had a notch of one pixel.
-- **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
-  letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
-- **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under
-  another, and the whole name of each series («North - Sum of Sales»). Its field buttons no longer cover the highest bars.
-- RustyCalc: two clicks on a field of a pivot table put it in the rows or in the values, or take it away; the right button says where to, each box shows its number, and the
-  dialog itself says what is missing to accept it.
-- RustyCalc: Recommended Charts proposes lines only for dates, months and numbers in order: many names are bars, and a list of sales is added up first.
-- RustyCalc: many charts chosen together are duplicated at once: 500 of them, half a second instead of 15.
-- The charts of pivot tables that LibreOffice writes in ODS are read with their names. They had numbers instead, and all their data as the name of the series.
-- In a chart with groups of categories, names that do not fit stand up over those of their groups. They went through them.
 - **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without
   them, labels repeated in each row and a blank line after each item. They are read, changed and saved in XLSX and ODS (Data > Pivot Table > Pivot Table Design). A
   table in another form was made tabular as soon as it was changed.
@@ -67,9 +75,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: emphasis marks**, a dot, a comma or a circle over each letter or a dot under it: they are drawn, go to PDF, HTML and EPUB, and are chosen in the character
   dialog. DOCX, ODT and RTF kept them without showing them.
 - RustyWriter: the minimum and the desired space between the words of a justified paragraph (Format > Paragraph > Text Flow), read from ODT and used in the lines.
+- **RustyDraw and RustyImpress: a gallery of drawings** (Insert > Gallery): 24 plain ones that go in as shapes to be changed, and the pictures and SVG files of the folders
+  you add to it.
+- **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and
+  the points of its shape, by objects, by words or by letters (Transition > Morph, and its options). It is read and saved in PPTX, with a fade for the programs that do not
+  know it; in ODP LibreOffice sees that fade. It is in the show, the presenter console, the preview and the animated GIF. It was shown as a fade.
+- **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
+- **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
+  that of the second, and from its colour and line to those of the other.
+- **RustyDraw and RustyImpress: Slant** (Format, and the Arrange menu) makes shapes and groups lean, by degrees or with the mouse: Ctrl and the handle in the middle of a side.
+  Shift goes by 15 degrees. What is fragmented, faded or slanted is saved in PPTX, ODP and ODG as curves, which other programs show the same.
 - **A ribbon instead of the menus, for those who want it** (View > Interface, or Preferences): tabs with groups of buttons in the four programs, laid out as people who
   come from Microsoft Office know them, with all the commands of the menus, tabs of their own for tables, pictures, shapes, charts, pivot tables, slicers and SmartArt,
-  and the letters of the keyboard with Alt. It fits in narrow windows and folds with Ctrl+F1. The menus are still what there is by default; the program asks once.
+  and the letters of the keyboard with Alt. Styles are shown with their own letters; designs, transitions and effects, with a drawing. It fits in narrow windows and folds with Ctrl+F1. The menus are still what there is by default; the program asks once.
 - RustyCalc: Alt+F1 inserts a column chart of the table the cursor is in, as in Excel.
 - **RustyImpress: an outline written somewhere else becomes slides.** Pasted in the Outline view, each line goes to its slide, with the levels its tabs, spaces, bullets or
   Markdown headings give it. Slide > Import Slides also takes a text file or a document. A paste went to a text box on the slide behind, where it was not seen.
@@ -103,6 +121,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: the names of the fields and items of a pivot table are never translated in its dialog, in its design or in the slicers: a field called «Cantidad» was «Anzahl» in
   German.
+- RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
+- RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
+- RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.
+- RustyWriter: a line with a picture or a box in it follows the grid of the page, and what a multiple line spacing adds to it is of its letters and not of the mark at the end
+  of the paragraph. In a text made with LibreOffice, a multiple spacing on a grid adds what it adds there: some 5 points less in each line.
+- ODP: the part of a video or a sound that plays, its fades, its bookmarks and its subtitles are kept when a PPTX is saved as ODP, and are there again in a PPTX. LibreOffice
+  plays the whole of it, as it has nothing for them. They were lost.
+- The line around a shape has its thickness in thumbnails, exported pictures and screens with a scale. It was as wide as at 100%, and covered small shapes.
+- SVG files opened or inserted as shapes keep the round or square ends and corners of their lines.
 - RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
   also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
 - RustyImpress: the layouts of a design from somebody else keep their names in other languages. Those that were also a word of the interface were translated, and the rest were not.

@@ -219,9 +219,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
         let (master, size) = page_places.pages.get(i).copied().unwrap_or_default();
         let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n) && pg.attr("ro:title") != Some(n)).map(String::from), section: pg.attr("ro:section").map(|s| s.chars().take(200).collect()), show_master_shapes: true, ..Default::default() };
+        let mut morph = None;
         if let Some(e) = pg.attr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
             let dp = e.child("style:drawing-page-properties");
             let a = |k: &str| dp.and_then(|d| d.attr(k));
+            morph = a("ro:morph").map(|by| ["byWord", "byChar"].into_iter().find(|b| *b == by).unwrap_or("byObject").to_string());
             l.hidden = matches!(a("presentation:visibility"), Some("hidden"));
             l.show_master_shapes = !matches!(a("presentation:background-objects-visible"), Some("false"));
             if a("presentation:background-visible") != Some("false") {
@@ -314,6 +316,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 t.sound = l.transition.as_mut().and_then(|x| x.sound.take());
                 l.transition = Some(t);
             }
+        }
+        if let (Some(by), Some(t)) = (morph, l.transition.as_mut().filter(|t| t.name == "fade" && t.attrs.is_empty())) {
+            (t.name, t.attrs) = ("morph".into(), vec![("option".into(), by)]);
         }
         let master_def = p.masters.get(master).cloned().unwrap_or_default();
         let mut shapes = vec![];
@@ -1154,7 +1159,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     // A video or sound: LibreOffice's plugin next to its poster frame.
                     if let Some((x, c)) = e.child("draw:plugin").and_then(|x| Some((x, internal_part(x.attr("xlink:href")?, &self.zip.borrow().names)?))) {
                         let middle = p.middle(&c);
-                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x) });
+                        let more = super::media::More::from_odp(x, &mut |h| internal_part(h, &self.zip.borrow().names).filter(|h| h.to_ascii_lowercase().ends_with(".vtt")).map(|h| p.middle(&h)));
+                        f.clip = Some(Box::new(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x), more }));
                     }
                     if e.child("draw:image-map").is_some() {
                         let own = self.zip.borrow_mut().natural_size(&h).map(|(w, h)| (w as f64 / 12_700., h as f64 / 12_700.));

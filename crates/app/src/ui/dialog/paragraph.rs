@@ -5,6 +5,7 @@ use super::super::measures::{self, show_in as measure};
 use super::*;
 use crate::settings::Units;
 use document::edit::{DropCapSettings, ParaChange};
+use ooxml::shade::{Gradient, Kind as Shade};
 use document::{Align, BorderStyle, LineRule, PropP, Side, TabStop};
 
 const PAGE: u8 = 1;
@@ -43,14 +44,17 @@ const WIDTH: u8 = 41;
 pub(in super::super) const COLOR: u8 = 42;
 pub(in super::super) const ALL: u8 = 43;
 const NONE: u8 = 44;
-const FILL: u8 = 45;
+pub(in super::super) const FILL: u8 = 45;
 pub(in super::super) const BETWEEN: u8 = 48;
 pub(in super::super) const BOX_SHADOW: u8 = 49;
 pub(in super::super) const CAP: u8 = 46;
 pub(in super::super) const DIRECTION: u8 = 47;
 pub(in super::super) const ON_GRID: u8 = 50;
 /// The least and the wanted space between words.
-pub(in super::super) const SPACES: [u8; 2] = [51, 52];
+pub(in super::super) const SPACES: [u8; 2] = [53, 54];
+/// How the background changes from its colour to another, and that one.
+pub(in super::super) const SHADE: u8 = 51;
+pub(in super::super) const SECOND: u8 = 52;
 const DIRECTIONS: [&str; 2] = ["De izquierda a derecha", "De derecha a izquierda"];
 /// The alignment shown at place `i`: right to left, left and right are the end and the start.
 fn shown_align(i: usize, rtl: bool) -> usize {
@@ -65,6 +69,7 @@ const KINDS: [(&str, Align, bool); 4] = [("Izquierda", Align::Left, false), ("Ce
 const LEADERS: [(&str, Option<char>); 5] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Puntos altos ······", Some('·')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
 const STROKES: [(&str, BorderStyle); 4] = [("Simple", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
 const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 6.];
+const SHADES: [(&str, Shade); 4] = [("Degradado vertical", Shade::Linear(90.)), ("Degradado horizontal", Shade::Linear(0.)), ("Degradado diagonal", Shade::Linear(45.)), ("Degradado radial", Shade::Round(0.5, 0.5))];
 const LABEL: f32 = 140.;
 
 /// What is not on a page this wide is a mistake.
@@ -121,7 +126,18 @@ impl App {
     }
 }
 
+/// Which of the `SHADES` a gradient is, counted from 1; the next one is any other.
+fn shade_of(g: Option<&Gradient>) -> usize {
+    g.map_or(0, |g| SHADES.iter().position(|s| s.1 == g.kind && g.stops.len() == 2 && g.stops[0].0 == 0. && g.stops[1].0 == 1.).unwrap_or(SHADES.len()) + 1)
+}
+
 impl Form {
+    /// The gradient that is there with something changed, and its mean colour below.
+    fn shade(&mut self, f: impl FnOnce(&mut Gradient)) {
+        let Some(g) = &mut self.now.gradient else { return };
+        f(std::sync::Arc::make_mut(g));
+        self.now.background = Some(g.mean());
+    }
     /// The dialog for a paragraph, with what its fields say.
     pub fn of(p: PropP, cap: Option<DropCapSettings>, page: usize) -> (Form, Vec<(u8, String)>) {
         let units = measures::unit();
@@ -377,7 +393,7 @@ impl Content for Form {
                     (k, s.color)
                 };
                 let b = p.borders.each_ref().map(|s| s.as_ref().map(stroke));
-                let sample = Preview { width: 150., height: 132., text: crate::lang::tr("Párrafo").to_string(), size: 13., fill: p.background, align: 1, borders: [b[3], b[1], b[0], b[2], None, None], ..Default::default() };
+                let sample = Preview { width: 150., height: 132., text: crate::lang::tr("Párrafo").to_string(), size: 13., fill: p.background, gradient: p.gradient.clone(), align: 1, borders: [b[3], b[1], b[0], b[2], None, None], ..Default::default() };
                 let widths: Vec<f32> = if WIDTHS.contains(&self.side.thickness) { WIDTHS.to_vec() } else { WIDTHS.iter().copied().chain([self.side.thickness]).collect() };
                 let at = widths.iter().position(|w| *w == self.side.thickness).unwrap_or(1);
                 let form = vec![
@@ -391,7 +407,15 @@ impl Content for Form {
                 let gap = |name: &str, i: usize| vec![text(name), Control::TextField { id: GAPS[i], width: 48. }];
                 v.push(vec![tag("Separación del texto (pt)")]);
                 v.push([("Arriba", 0), ("Abajo", 2), ("Izquierda", 3), ("Derecha", 1)].into_iter().flat_map(|(name, i)| gap(name, i)).collect());
-                v.push(vec![tag("Color de fondo"), Control::Color { id: FILL, color: p.background }]);
+                let g = p.gradient.as_deref();
+                let mut shades: Vec<&str> = vec!["Color liso"];
+                shades.extend(SHADES.iter().map(|s| s.0));
+                if shade_of(g) > SHADES.len() {
+                    shades.push("Personalizado");
+                }
+                let mut fill = vec![tag("Color de fondo"), Control::Color { id: FILL, color: g.map_or(p.background, |g| Some(g.stops[0].1)) }, list(SHADE, 200., names(&shades), shade_of(g))];
+                fill.extend(g.map(|g| Control::Color { id: SECOND, color: g.stops.last().map(|s| s.1) }));
+                v.push(fill);
             }
             _ => {
                 v.push(vec![check(CAP, "Empezar con una letra capital", self.cap)]);
@@ -486,7 +510,22 @@ impl Content for Form {
                 self.side.color = c;
                 self.dress(|b| b.color = c);
             }
-            Act::Color(FILL, c) => p.background = c,
+            Act::Color(FILL, Some(c)) if p.gradient.is_some() => self.shade(|g| g.stops[0].1 = c),
+            Act::Color(FILL, c) => (p.background, p.gradient) = (c, None),
+            Act::Color(SECOND, c) => self.shade(|g| g.stops.iter_mut().last().into_iter().for_each(|s| s.1 = c.unwrap_or(0xFFFFFF))),
+            Act::Choose(SHADE, 0) => {
+                if let Some(g) = p.gradient.take() {
+                    p.background = Some(g.stops[0].1);
+                }
+            }
+            Act::Choose(SHADE, i) => {
+                let Some(shade) = SHADES.get(i as usize - 1) else { return };
+                let ends = p.gradient.as_ref().map_or((p.background.unwrap_or(0x9DC3E6), 0xFFFFFF), |g| (g.stops[0].1, g.stops[g.stops.len() - 1].1));
+                // From white to white there would be nothing to see.
+                let ends = if ends == (0xFFFFFF, 0xFFFFFF) { (0xFFFFFF, 0x9DC3E6) } else { ends };
+                p.gradient = Gradient::new(vec![(0., ends.0), (1., ends.1)], shade.1).map(std::sync::Arc::new);
+                self.shade(|_| {});
+            }
             Act::Toggle(CAP) => self.cap = !self.cap,
             _ => {}
         }

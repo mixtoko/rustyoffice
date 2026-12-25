@@ -5303,6 +5303,8 @@ Ej.: {}	Bijv. {}
 Ir a «{}»	Ga naar ‘{}’
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: terug naar de normale weergave
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: ze komen terug in de normale weergave
+Transformación	Morphen
+Qué se mueve	Wat beweegt
 # Ribbon
 cinta::Inicio	Start
 cinta::Diseño	Ontwerpen
@@ -5331,7 +5333,7 @@ Menús	Menu's
 Contraer la cinta	Lint verkleinen
 Mostrar siempre la cinta	Lint altijd weergeven
 cinta::Diapositiva	Dia
-cinta::Índice	Inhoudsopgave
+cinta::Índice	Index
 cinta::Filtros	Filters
 cinta::Campo	Veld
 cinta::Mostrar	Weergeven
@@ -5452,3 +5454,81 @@ Deseado	Gewenst
 El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	De minimale ruimte ligt tussen 1 en 100%, de gewenste is hoogstens 1000%
 El espacio deseado no puede ser menor que el mínimo	De gewenste ruimte mag niet kleiner zijn dan de minimale
 {} (filtrado)	{} (gefilterd)
+Título del gráfico…	Grafiektitel…
+Títulos de los ejes…	Astitels…
+Valores en los puntos	Waarden bij de punten
+Administrar fuentes	Bronnen beheren
+Agregar elemento	Element toevoegen
+Ajustar a la página	Aanpassen aan pagina
+Ajustar área de impresión	Schalen
+Cambiar entre filas y columnas	Rijen en kolommen omwisselen
+Cambiar tipo de gráfico	Grafiektype wijzigen
+Citas y bibliografía	Citaten en bibliografie
+Colores de las series	Reekskleuren
+Datos y tipo	Gegevens en type
+Diseño de gráfico	Grafiekindeling
+Finalizar	Voltooien
+Finalizar y combinar	Voltooien en samenvoegen
+Iniciar combinación	Samenvoegen starten
+Insertar campo combinado	Samenvoegveld invoegen
+Insertar cita	Citaat invoegen
+Insertar índice	Index invoegen
+Marcar entrada	Item markeren
+Más comprobaciones	Meer controles
+Más funciones	Meer functies
+Registro anterior	Vorige record
+Registro siguiente	Volgende record
+Sangría y espaciado	Inspringing en afstand
+Seleccionar datos	Gegevens selecteren
+Seleccionar destinatarios	Adressen selecteren
+Series y letra	Reeksen en lettertype
+Tabla de contenido	Inhoudsopgave
+Tabla de ilustraciones	Lijst met afbeeldingen
+Tamaño de diapositiva	Diaformaat
+Variantes	Varianten
+Personalizar…	Aanpassen…
+cinta::Desvanecer a negro	Vervagen naar zwart
+cinta::Columnas	Kolommen
+Combinar formas	Vormen combineren
+Fragmentar	Fragmenteren
+Elige dos formas	Selecteer twee vormen
+Agrupar el resultado	Het resultaat groeperen
+Disolvencia	Vloeiende overgang
+Disolvencia…	Vloeiende overgang…
+Número de formas intermedias	Aantal tussenliggende vormen
+Pasar también del color y la línea de una a los de la otra	Ook van de kleur en lijn van de ene naar die van de andere gaan
+Inclinar	Schuinzetten
+Inclinar…	Schuinzetten…
+La parte de arriba hacia la derecha (°)	De bovenkant naar rechts (°)
+El lado derecho hacia abajo (°)	De rechterkant naar beneden (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Ook met de muis: sleep de greep in het midden van een zijde met Ctrl
+Galería…	Galerij…
+Galería	Galerij
+Aviso	Waarschuwing
+Calendario	Kalender
+Carpeta	Map
+Casa	Huis
+Coche	Auto
+Correcto	Goed
+Incorrecto	Fout
+Grupo de personas	Groep mensen
+Gráfico de barras	Staafdiagram
+Idea	Idee
+Informática	Computers
+Móvil	Mobiele telefoon
+Oficina	Kantoor
+Persona	Persoon
+Personas y lugares	Mensen en plaatsen
+Portátil	Laptop
+Reloj	Klok
+Servidor	Server
+Señales	Borden
+Árbol	Boom
+Añadir una carpeta…	Map toevoegen…
+En esta carpeta no hay imágenes	Er zijn geen afbeeldingen in deze map
+Esa carpeta no se puede usar	Die map kan niet worden gebruikt
+Ese archivo ya no está	Dat bestand is er niet meer
+La galería tiene como mucho {} carpetas	De galerij heeft hoogstens {} mappen
+Quitar de la galería	Uit de galerij verwijderen
+Elegir una carpeta para la galería	Een map voor de galerij kiezen
+Ordenador	Computer

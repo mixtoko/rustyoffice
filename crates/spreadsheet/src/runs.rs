@@ -121,6 +121,14 @@ fn scan<'a>(l: &'a Workbook, v: &[Pos]) -> Vec<(u32, Open<'a>)> {
             o.f1 = f;
             continue;
         }
+        // The first one, as it was typed, and those that were filled from it.
+        if let (Some(o), Formula::Shared(b)) = (column.open.as_mut().filter(|o| o.f1 + 1 == f), &x.2) {
+            let base = l.sheets[first.0].bases.get(b);
+            if base.is_some_and(|b| matches!(&o.same, Same::Copy(a, _) if a.is_copy((b.0, b.1 as u32), &b.2))) {
+                (o.f1, o.same) = (f, Same::Shared(*b));
+                continue;
+            }
+        }
         if let Some(o) = column.open.take() {
             column.odd = if o.f1 - o.f0 < LONG { column.odd + 1 } else { 0 };
             all.push((c, o));
@@ -171,10 +179,17 @@ struct Left {
     work: u64,
     text: usize,
 }
+fn most_new() -> usize {
+    #[cfg(test)]
+    if LITTLE.get() {
+        return 100_000;
+    }
+    MAX_NEW
+}
 impl Run {
     /// What fails is computed again by `pass`: all that is lost that way counts too, apart.
     fn left(&self) -> Left {
-        Left { work: MAX_WORK.saturating_sub(self.work.max(self.lost)), text: MAX_NEW.saturating_sub(self.new) }
+        Left { work: MAX_WORK.saturating_sub(self.work.max(self.lost)), text: most_new().saturating_sub(self.new) }
     }
 }
 /// The values of some of its rows, and what they cost. `None`: they have to be looked at one by one.
@@ -198,6 +213,47 @@ fn value(l: &Workbook, s: &Stretch, f: u32, bad: &Maps, none: &Maps, cache: &cra
     v.filter(|_| x.count.is_missing.get().is_none())
 }
 
+/// What cells of a column that follow each other had, for undo: only their results changed.
+pub(crate) struct Were {
+    h: usize,
+    c: u32,
+    f0: u32,
+    old: Vec<(Kind, u64)>,
+}
+impl Were {
+    pub(crate) fn range(&self) -> (usize, Range) {
+        (self.h, Range { f0: self.f0, c0: self.c, f1: self.f0 + self.old.len().max(1) as u32 - 1, c1: self.c })
+    }
+    pub(crate) fn weight(&self) -> usize {
+        self.old.len() * std::mem::size_of::<(Kind, u64)>() + 100
+    }
+    /// Puts back what they had, and keeps what they have.
+    pub(crate) fn swap(&mut self, l: &mut Workbook) {
+        let h = Arc::make_mut(&mut l.sheets[self.h]);
+        let (mut k, mut at) = (h.rows.partition_point(|r| r.num < self.f0), 0);
+        for (f, x) in (self.f0..).zip(&mut self.old) {
+            while h.rows.get(k).is_some_and(|r| r.num < f) {
+                k += 1;
+            }
+            let Some(n) = place(h, k, f, self.c, at) else { continue };
+            at = n;
+            h.own_row(k);
+            let begin = h.rows[k].begin as usize;
+            let q = &mut h.cells[begin + at];
+            (*x, (q.kind, q.datum)) = ((q.kind, q.datum), *x);
+        }
+    }
+}
+/// Where the cell of column `c` is in row `f`, if it is the one at `k`. It is usually `at`, as in the one before.
+fn place(h: &Sheet, k: usize, f: u32, c: u32, at: usize) -> Option<usize> {
+    let r = h.rows.get(k).filter(|r| r.num == f)?;
+    let cells = &h.cells[r.range()];
+    if cells.get(at).is_some_and(|x| x.col as u32 == c) {
+        return Some(at);
+    }
+    cells.binary_search_by_key(&c, |x| x.col as u32).ok()
+}
+
 /// Leaves the values in the cells, from row `f` down.
 fn write(l: &mut Workbook, s: &Stretch, f: u32, v: impl IntoIterator<Item = Value>, run: &mut Run) {
     let h = Arc::make_mut(&mut l.sheets[s.h]);
@@ -209,13 +265,9 @@ fn write(l: &mut Workbook, s: &Stretch, f: u32, v: impl IntoIterator<Item = Valu
         while h.rows.get(k).is_some_and(|r| r.num < f) {
             k += 1;
         }
-        let Some(r) = h.rows.get(k).filter(|r| r.num == f).copied() else { continue };
-        let cells = &h.cells[r.range()];
-        if cells.get(at).is_none_or(|x| x.col as u32 != s.c) {
-            let Ok(n) = cells.binary_search_by_key(&s.c, |x| x.col as u32) else { continue };
-            at = n;
-        }
-        let x = cells[at];
+        let Some(n) = place(h, k, f, s.c, at) else { continue };
+        at = n;
+        let x = h.cells[h.rows[k].begin as usize + at];
         let same = match (&v, x.kind) {
             (Value::Num(n), Kind::Num) => f64::from_bits(x.datum) == *n,
             (Value::Empty, Kind::Num) => f64::from_bits(x.datum) == 0.,
@@ -225,10 +277,19 @@ fn write(l: &mut Workbook, s: &Stretch, f: u32, v: impl IntoIterator<Item = Valu
             _ => false,
         };
         let p = (s.h, f, s.c);
+        // Those that stay the same between others are kept too: they are all together.
+        let apart = run.were.is_some() && !waited;
+        if let Some(w) = run.were.as_mut().filter(|_| apart) {
+            match w.last_mut() {
+                Some(w) if (w.h, w.c, w.f0 + w.old.len() as u32) == (s.h, s.c, f) => w.old.push((x.kind, x.datum)),
+                _ if same => {}
+                _ => w.push(Were { h: s.h, c: s.c, f0: f, old: vec![(x.kind, x.datum)] }),
+            }
+        }
         if same && !(waited && h.no_value.contains(&(f, s.c))) {
             continue;
         }
-        if run.quiet {
+        if run.quiet || apart {
             match run.changed.last_mut() {
                 Some((h, r)) if (*h, r.c0, r.c1, r.f1 + 1) == (s.h, s.c, s.c, f) => r.f1 = f,
                 _ => run.changed.push((s.h, Range::single(f, s.c))),
@@ -247,6 +308,11 @@ fn write(l: &mut Workbook, s: &Stretch, f: u32, v: impl IntoIterator<Item = Valu
     }
 }
 
+// So that they fail half way.
+#[cfg(test)]
+thread_local!(pub(crate) static LITTLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+#[cfg(test)]
+thread_local!(pub(crate) static BACK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
 #[cfg(test)]
 thread_local!(pub(crate) static DONE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
 #[cfg(test)]
@@ -308,7 +374,7 @@ pub(super) fn stretch(l: &mut Workbook, order: Vec<Pos>, run: &mut Run) -> Vec<P
             break;
         }
     }
-    let rest = left(&order, &all, |s| s.state == State::Done);
+    let rest = if all.iter().all(|s| s.state == State::Done) { inside } else { left(&order, &all, |s| s.state == State::Done) };
     for i in 0..l.sheets.len() {
         if !l.sheets[i].no_value.is_empty() && all.iter().any(|s| s.h == i && s.state == State::Done) {
             let done = |f: u32, c: u32| all.iter().any(|s| s.state == State::Done && s.h == i && s.c == c && s.f0 <= f && f <= s.f1);
@@ -317,18 +383,37 @@ pub(super) fn stretch(l: &mut Workbook, order: Vec<Pos>, run: &mut Run) -> Vec<P
     }
     rest
 }
+/// How those of `s` were goes with the rest, as they will be computed again.
+fn one_by_one(l: &Workbook, s: &Stretch, run: &mut Run) {
+    let Some(were) = &mut run.were else { return };
+    let (own, rest) = std::mem::take(were).into_iter().partition(|w| s.takes(w.h, &w.range().1));
+    *were = rest;
+    #[cfg(test)]
+    BACK.set(BACK.get() + own.len() as u32);
+    for w in own {
+        run.photos.extend((w.f0..).zip(w.old).map(|(f, old)| {
+            let mut x = l.sheets[w.h].snapshot((w.h, f, w.c));
+            x.cell.iter_mut().for_each(|x| (x.kind, x.datum) = old);
+            x
+        }));
+    }
+}
 /// Those of `order` out of the stretches that count.
 fn left(order: &[Pos], all: &[Stretch], counts: impl Fn(&Stretch) -> bool) -> Vec<Pos> {
-    let mut by: HashMap<(usize, u32), Vec<(u32, u32)>> = HashMap::new();
+    // By sheet and column: this is asked of each cell.
+    let mut by: Vec<Vec<Vec<(u32, u32)>>> = vec![];
     let mut n = 0;
     for s in all.iter().filter(|s| counts(s)) {
-        by.entry((s.h, s.c)).or_default().push((s.f0, s.f1));
+        by.resize_with(by.len().max(s.h + 1), Vec::new);
+        let sheet = &mut by[s.h];
+        sheet.resize_with(sheet.len().max(s.c as usize + 1), Vec::new);
+        sheet[s.c as usize].push((s.f0, s.f1));
         n += (s.f1 - s.f0 + 1) as usize;
     }
     if n == order.len() {
         return vec![];
     }
-    let within = |p: &Pos| by.get(&(p.0, p.2)).is_some_and(|v| v.iter().any(|x| x.0 <= p.1 && p.1 <= x.1));
+    let within = |p: &Pos| by.get(p.0).and_then(|v| v.get(p.2 as usize)).is_some_and(|v| v.iter().any(|x| x.0 <= p.1 && p.1 <= x.1));
     order.iter().filter(|p| !within(p)).copied().collect()
 }
 /// None of them reads another one.
@@ -360,11 +445,12 @@ fn downwards(l: &mut Workbook, s: &Stretch, bad: &Maps, run: &mut Run) -> bool {
     let (cache, none) = (crate::eval::Cache::default(), Maps::default());
     let (mut work, left) = (0, run.left());
     for f in s.f0..=s.f1 {
-        let v = value(l, s, f, bad, &none, &cache, &mut work).filter(|_| work <= left.work && run.new <= MAX_NEW);
+        let v = value(l, s, f, bad, &none, &cache, &mut work).filter(|_| work <= left.work && run.new <= most_new());
         // What has been written is right: it is computed again with the rest.
         let Some(v) = v else {
             run.laid = true;
             run.lost = run.lost.saturating_add(work);
+            one_by_one(l, s, run);
             return false;
         };
         write(l, s, f, [v], run);

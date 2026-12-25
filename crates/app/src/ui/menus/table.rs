@@ -369,6 +369,7 @@ const VIEW_EMPTY: &[Row] = &[DARK];
 // ---------- Insertar ----------
 
 const IMAGE: Row = Always("Imagen…", "", Action::Image);
+const GALLERY: Row = Always("Galería…", "", deck(DeckCmd::Gallery));
 const QR: Row = Always("Código QR…", "", Action::Shared(Cmd::Qr));
 const FONTWORK: Row = Always("Fontwork…", "", Action::Shared(Cmd::Fontwork));
 const DIAGRAM: Row = Always("Diagrama…", "", Action::Shared(Cmd::Diagram));
@@ -399,7 +400,7 @@ const INSERT_CALC: &[Row] = &[
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
 const MORE_SHAPES: Row = Always("Más formas…", "", deck(DeckCmd::Shapes));
 const INSERT_IMPRESS: &[Row] = &[
-    Do("Imagen…", Action::Image), Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
+    Do("Imagen…", Action::Image), GALLERY, Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
     Sub("Forma", &[
         Do("Línea", show(OpX::Place(5))), Do("Flecha", show(OpX::Place(4))), Do("Conector con flecha", show(OpX::Place(6))), Line,
         Do("Rectángulo", show(OpX::Place(0))), Do("Rectángulo redondeado", show(OpX::Place(1))), Do("Elipse", show(OpX::Place(2))), Do("Triángulo", show(OpX::Place(3))), Line,
@@ -410,7 +411,7 @@ const INSERT_IMPRESS: &[Row] = &[
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
 const INSERT_DRAW: &[Row] = &[
-    IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), EQUATION, DIAGRAM, FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
+    IMAGE, GALLERY, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), EQUATION, DIAGRAM, FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
     Sub("menú::Líneas", &[
         Always("Línea", "", od(OpD::Herr(1))), Always("Flecha", "", od(OpD::Herr(2))), Always("Línea de cota", "", dr(DrawCmd::MeasureTool)), Always("Línea a mano alzada", "", od(OpD::Herr(4))), Line,
         PENS[0], PENS[1], PENS[2],
@@ -499,9 +500,13 @@ const ORDER: Row = Sub("Organizar", &[
     Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)),
 ], ARRANGE);
 const ALIGN_SHAPES: Row = Do("Alinear y distribuir…", od(OpD::AlignMenu));
-const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false)))], ARRANGE);
+const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false))), Line, Do("Inclinar…", curve(CurveCmd::Slant))], ARRANGE);
 const GROUP: Row = Sub("Grupo", &[Do("Agrupar", im(Im::Group)), Do("Desagrupar", im(Im::Ungroup)), Line, Do("Entrar en el grupo", obj(OpO::EnterGroup)), Do("Salir del grupo", obj(OpO::LeaveGroup))], ARRANGE);
 const CURVES: Row = Always("Curvas y puntos…", "", curve(CurveCmd::Menu));
+const COMBINE: Row = Sub("Combinar formas", &[
+    Do("forma::Unir", curve(CurveCmd::Combine(0))), Do("forma::Restar", curve(CurveCmd::Combine(1))), Do("forma::Intersecar", curve(CurveCmd::Combine(2))), Do("forma::Combinar", curve(CurveCmd::Combine(3))), Do("Fragmentar", curve(CurveCmd::Fragment)), Line,
+    Do("Disolvencia…", curve(CurveCmd::Blend)),
+], &[Menu(curve(CurveCmd::CombineMenu))]);
 const CROP: Row = Do("Recortar imagen", obj(OpO::Crop));
 const CLICK: Row = Do("Acción al hacer clic…", obj(OpO::ClickAction));
 const ARRANGE: &[Source] = &[Menu(im(Im::ArrangeMenu))];
@@ -513,7 +518,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
     PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
-    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
+    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
@@ -522,7 +527,7 @@ const FORMAT_DRAW: &[Row] = &[
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
     Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
-    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
+    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 
 // ---------- Tabla, Hoja, Datos, Diapositiva, Presentación, Página ----------

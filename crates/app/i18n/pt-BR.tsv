@@ -1829,6 +1829,8 @@ Permitir superposición con otras tablas	Permitir sobreposição com outras tabe
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nenhum parágrafo em que a tabela possa ser ancorada começa nessa página
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+Transformación	Transformar
+Qué se mueve	O que se move
 # Ribbon
 cinta::Inicio	Página Inicial
 cinta::Diseño	Design
@@ -1843,7 +1845,7 @@ Cinta de opciones	Faixa de Opções
 Contraer la cinta	Recolher a faixa de opções
 Mostrar siempre la cinta	Mostrar sempre a faixa de opções
 cinta::Diapositiva	Slide
-cinta::Índice	Sumário
+cinta::Índice	Índice remissivo
 Acerca de…	Sobre…
 Al guardar como CSV…	Ao salvar como CSV…
 Autocorrección	Autocorreção
@@ -1879,6 +1881,12 @@ Diapositivas traídas de {}: {}	Slides trazidos de {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse arquivo não tem um esquema: cada Título 1 é um slide ou, em um arquivo de texto, cada linha sem recuo
 El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: a formatação é alterada na exibição Normal
 una presentación admite hasta {} diapositivas desde un esquema	uma apresentação aceita até {} slides a partir de um esquema
+Número de formas intermedias	Número de formas intermediárias
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o mouse: arraste com Ctrl a alça do meio de um lado
+Móvil	Celular
+Portátil	Notebook
+Ese archivo ya no está	Esse arquivo não está mais lá
+forma::Combinar	Combinar sem a sobreposição
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para “{}”
@@ -1896,3 +1904,16 @@ Deseado	Desejado
 El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	O espaço mínimo vai de 1 a 100%, e o desejado até 1000%
 El espacio deseado no puede ser menor que el mínimo	O espaço desejado não pode ser menor que o mínimo
 {} (filtrado)	{} (filtrado)
+Administrar fuentes	Gerenciar fontes
+Diseño de gráfico	Layout do gráfico
+Finalizar y combinar	Concluir e mesclar
+Iniciar combinación	Iniciar mala direta
+Insertar campo combinado	Inserir campo de mesclagem
+Registro anterior	Registro anterior
+Registro siguiente	Próximo registro
+Sangría y espaciado	Recuo e espaçamento
+Series y letra	Séries e fonte
+Tabla de contenido	Sumário
+Tabla de ilustraciones	Lista de ilustrações
+Tamaño de diapositiva	Tamanho do slide
+cinta::Desvanecer a negro	Esmaecer em preto

@@ -5367,6 +5367,8 @@ Ej.: {}	Es.: {}
 Ir a «{}»	Vai a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si è tornati alla vista normale
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si rivedranno nella vista normale
+Transformación	Trasformazione
+Qué se mueve	Che cosa si muove
 # Ribbon
 cinta::Inicio	Home
 cinta::Diseño	Progettazione
@@ -5395,7 +5397,7 @@ Menús	Menu
 Contraer la cinta	Riduci la barra multifunzione
 Mostrar siempre la cinta	Mostra sempre la barra multifunzione
 cinta::Diapositiva	Diapositiva
-cinta::Índice	Sommario
+cinta::Índice	Indice analitico
 cinta::Filtros	Filtri
 cinta::Campo	Campo
 cinta::Mostrar	Mostra
@@ -5516,3 +5518,81 @@ Deseado	Desiderato
 El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %	Lo spazio minimo va da 1 a 100%, quello desiderato fino a 1000%
 El espacio deseado no puede ser menor que el mínimo	Lo spazio desiderato non può essere minore del minimo
 {} (filtrado)	{} (filtrato)
+Título del gráfico…	Titolo del grafico…
+Títulos de los ejes…	Titoli degli assi…
+Valores en los puntos	Valori sui punti
+Administrar fuentes	Gestisci fonti
+Agregar elemento	Aggiungi elemento
+Ajustar a la página	Adatta alla pagina
+Ajustar área de impresión	Adatta alla stampa
+Cambiar entre filas y columnas	Scambia righe e colonne
+Cambiar tipo de gráfico	Cambia tipo di grafico
+Citas y bibliografía	Citazioni e bibliografia
+Colores de las series	Colori delle serie
+Datos y tipo	Dati e tipo
+Diseño de gráfico	Layout del grafico
+Finalizar	Fine
+Finalizar y combinar	Finalizza e unisci
+Iniciar combinación	Inizia stampa unione
+Insertar campo combinado	Inserisci campo unione
+Insertar cita	Inserisci citazione
+Insertar índice	Inserisci indice
+Marcar entrada	Segna voce
+Más comprobaciones	Altri controlli
+Más funciones	Altre funzioni
+Registro anterior	Record precedente
+Registro siguiente	Record successivo
+Sangría y espaciado	Rientro e spaziatura
+Seleccionar datos	Seleziona dati
+Seleccionar destinatarios	Seleziona destinatari
+Series y letra	Serie e carattere
+Tabla de contenido	Sommario
+Tabla de ilustraciones	Indice delle figure
+Tamaño de diapositiva	Dimensioni diapositiva
+Variantes	Varianti
+Personalizar…	Personalizza…
+cinta::Desvanecer a negro	Dissolvenza in nero
+cinta::Columnas	Colonne
+Combinar formas	Combina forme
+Fragmentar	Frammenta
+Elige dos formas	Seleziona due forme
+Agrupar el resultado	Raggruppa il risultato
+Disolvencia	Dissolvenza incrociata
+Disolvencia…	Dissolvenza incrociata…
+Número de formas intermedias	Numero di forme intermedie
+Pasar también del color y la línea de una a los de la otra	Passa anche dal colore e dalla linea dell'una a quelli dell'altra
+Inclinar	Inclina
+Inclinar…	Inclina…
+La parte de arriba hacia la derecha (°)	La parte superiore verso destra (°)
+El lado derecho hacia abajo (°)	Il lato destro verso il basso (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Anche con il mouse: trascina con Ctrl la maniglia al centro di un lato
+Galería…	Galleria…
+Galería	Galleria
+Aviso	Avviso
+Calendario	Calendario
+Carpeta	Cartella
+Casa	Casa
+Coche	Automobile
+Correcto	Corretto
+Incorrecto	Errato
+Grupo de personas	Gruppo di persone
+Gráfico de barras	Grafico a barre
+Idea	Idea
+Informática	Informatica
+Móvil	Cellulare
+Oficina	Ufficio
+Persona	Persona
+Personas y lugares	Persone e luoghi
+Portátil	Computer portatile
+Reloj	Orologio
+Servidor	Server
+Señales	Segnali
+Árbol	Albero
+Añadir una carpeta…	Aggiungi una cartella…
+En esta carpeta no hay imágenes	In questa cartella non ci sono immagini
+Esa carpeta no se puede usar	Quella cartella non può essere usata
+Ese archivo ya no está	Quel file non c'è più
+La galería tiene como mucho {} carpetas	La galleria ha al massimo {} cartelle
+Quitar de la galería	Rimuovi dalla galleria
+Elegir una carpeta para la galería	Scegli una cartella per la galleria
+Ordenador	Computer

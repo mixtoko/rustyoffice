@@ -2,7 +2,9 @@
 //! deleted, loose fields, another picture in the place of one, photo albums and summary slides.
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::objects::{obj, OpO};
+use super::previews::{Grid, Previews};
 use super::*;
+use std::rc::Rc;
 use presentation::edit::{AlbumPicture, MasterKind, TextField as Field, MASTER};
 
 /// Copied slides travel with the clipboard format of the shapes: this tells them apart.
@@ -41,6 +43,8 @@ pub(in crate::ui) enum DeckCmd {
     ChangePicture,
     /// The shape library, by name.
     Shapes,
+    /// Our drawings and the pictures of the user's folders.
+    Gallery,
     NewMaster,
     /// Another like the master or layout in view.
     CopyMaster,
@@ -74,6 +78,8 @@ pub enum FilesFor {
     /// The design of another presentation.
     Design,
     Album,
+    /// A folder for the gallery of drawings.
+    Gallery,
     /// Sheets of another workbook.
     Sheets,
     /// A file a link leads to.
@@ -126,7 +132,7 @@ pub(super) fn file_name(p: &Path) -> String {
 
 /// Choosing which slides of another presentation come.
 struct Import {
-    from: Editor,
+    from: Rc<Previews>,
     name: String,
     titles: Vec<String>,
     at: usize,
@@ -208,6 +214,7 @@ impl App {
                 return Some(WindowCommand::Image(id));
             }
             DeckCmd::Shapes => self.open_shape_search(),
+            DeckCmd::Gallery => self.open_art_gallery(),
             DeckCmd::Properties => self.open_slide_properties(),
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
@@ -333,7 +340,7 @@ impl App {
         }
         match what {
             FilesFor::Sheets => {}
-            FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
+            FilesFor::Link | FilesFor::Gallery => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles | FilesFor::Object => {}
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Versus => self.start_versus(id, files.into_iter().next().unwrap_or_default()),
@@ -387,6 +394,7 @@ impl App {
                 let titles = (0..from.num()).map(|i| from.title(i)).collect();
                 let at = self.slides().map_or(0, |v| if v.in_master() { v.num() } else { v.current + 1 });
                 let all = write_range(&(0..from.num()).collect::<Vec<_>>());
+                let from = Rc::new(Previews::new(from, self.sender.clone()));
                 self.open_dialog(Box::new(Import { from, name, titles, at, design: true, last: 0, pages, warnings }), vec![(RANGE, all)], RANGE);
             }
             Ok(_) => self.notify(if pages { "Ese archivo no tiene páginas" } else { "Esa presentación no tiene diapositivas" }),
@@ -487,23 +495,29 @@ impl Content for Import {
         if self.pages { "Insertar páginas" } else { "Importar diapositivas" }.into()
     }
     fn width(&self) -> f32 {
-        560.
+        652.
     }
     fn button(&self) -> Option<&'static str> {
         Some(if self.pages { "Insertar" } else { "Importar" })
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let picked = parse_range(d.text(RANGE), self.titles.len()).unwrap_or_default();
-        let options = self.titles.iter().enumerate().map(|(k, t)| format!("{}{}. {}", if picked.contains(&k) { "✓ " } else { "     " }, k + 1, if !t.is_empty() { t } else if self.pages { crate::lang::tr("Página") } else { crate::lang::tr("Sin título") })).collect();
+        let names = self.titles.iter().enumerate().map(|(k, t)| if self.pages && t.is_empty() { (k + 1).to_string() } else { format!("{}. {}", k + 1, if t.is_empty() { crate::lang::tr("Sin título") } else { t }) }).collect();
+        let marked = (0..self.titles.len()).map(|k| picked.contains(&k)).collect();
         vec![
             vec![Control::Muted(self.name.clone())],
-            vec![Control::List { id: LIST, width: 528., rows: 11, options, selected: self.last }],
+            vec![Control::Slides(Grid { id: LIST, size: (620., 340.), names, selected: self.last, marked, previews: self.from.clone() })],
             vec![Control::Label(if self.pages { "Páginas" } else { "Diapositivas" }.into()), Control::TextField { id: RANGE, width: 220. }, Control::Muted(trf!("{} de {}", picked.len(), self.titles.len()))],
             if self.pages { vec![] } else { vec![Control::Checkbox { id: DESIGN, text: "Conservar su diseño".into(), on: self.design }] },
         ]
     }
+    fn mark(&self, id: u8) -> Option<Act> {
+        (id == LIST).then_some(Act::Choose(LIST, self.last as u16))
+    }
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         match a {
+            // The arrows only go along them: the space key marks.
+            Act::Choose(LIST, k) if d.by_key => self.last = k as usize,
             Act::Choose(LIST, k) => {
                 let mut v = parse_range(d.text(RANGE), self.titles.len()).unwrap_or_default();
                 let k = k as usize;
@@ -527,10 +541,10 @@ impl Content for Import {
             return Err(if self.pages { "Elige alguna página" } else { "Elige alguna diapositiva" }.into());
         }
         let (at, design) = (self.at, self.design);
-        let from = &mut self.from;
+        let from = &self.from;
         app.with_slides(|v, _| {
             let e = v.editor_for_import().ok_or("no se puede editar")?;
-            let made = catch_unwind(AssertUnwindSafe(|| e.import_slides(from, &p, at, design))).unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
+            let made = catch_unwind(AssertUnwindSafe(|| from.with(|q| e.import_slides(q, &p, at, design)))).unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
             v.show_new(made);
             Ok(())
         })

@@ -80,8 +80,8 @@ impl Editor {
         let Some((_, _, tc)) = self.around(p) else { return Ok(sel) };
         let (parent, at, mut tc) = {
             let id = tc.id;
-            let path = self.root(p).path(id).ok_or("no se encuentra la celda")?;
-            let up = self.root(p).at_path(&path[..path.len() - 1]).ok_or("no se encuentra la celda")?;
+            let path = self.root(p).path(id).ok_or("no se encuentra la tabla")?;
+            let up = self.root(p).at_path(&path[..path.len() - 1]).ok_or("no se encuentra la tabla")?;
             (up.id, path[path.len() - 1], tc.clone())
         };
         // Only a line of text, and nothing else, may be a number.
