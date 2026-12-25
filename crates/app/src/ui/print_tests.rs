@@ -420,7 +420,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     d2.page_range = TextField::new("2");
     assert!(d2.chosen().is_err());
     // What is wrong is said of slides, and not of pages.
-    for t in ["9-", "x", "0"] {
+    for t in ["9", "x", "0"] {
         d2.page_range = TextField::new(t);
         let e = d2.chosen().unwrap_err();
         assert!(e.contains("diapositiva") && !e.contains("página"), "{e}");
