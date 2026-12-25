@@ -19,6 +19,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   third of the memory. With two million formulas, a quarter of a second. Any number of rows can be deleted together, and as many inserted as fit: it was 100,000.
 - RustyCalc: hiding the rows from one down to the end of the sheet hides them all, as in Excel, and the file does not grow; it was only some way below the data.
   Rows put in a sheet like that, one of Excel too, are seen: they came out hidden, and the ones that were shown again were one pixel tall.
+- RustyCalc: with some cells already frozen, Freeze First Row or First Column changes to that; it only unfroze them.
 - Replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Office shows it too. RustyCalc only found it; RustyWriter and
   RustyImpress did not see it.
 - The gradient behind a paragraph of an ODT is seen, printed and saved again, also through a DOCX, where Word sees the colour of its middle. It was lost.
