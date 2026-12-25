@@ -50,9 +50,11 @@ impl Band {
         (v.join(" · "), r.doubt.is_some())
     }
 }
-/// The sheet a CSV just read is in.
-pub(super) fn first_sheet(t: &Tab) -> String {
-    if let View::Sheet(v) = &t.view { v.workbook.sheets.first().map(|s| s.name.to_string()).unwrap_or_default() } else { String::new() }
+/// A CSV has finished being read: the band is of the sheet it is in.
+pub(super) fn name_sheet(t: &mut Tab) {
+    if let (Some(b), View::Sheet(v)) = (&mut t.csv, &t.view) {
+        b.sheet = v.workbook.sheets.first().map(|s| s.name.to_string()).unwrap_or_default();
+    }
 }
 impl App {
     fn csv_band(&self) -> Option<&Band> {
@@ -103,7 +105,7 @@ impl App {
         let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
         // Read again because another program changed it: a closed band stays closed.
         if !t.reloading || t.csv.is_some() {
-            t.csv = Some(Box::new(Band { reading, path: t.path.clone(), sheet: first_sheet(t), again: None }));
+            t.csv = Some(Box::new(Band { reading, path: t.path.clone(), sheet: String::new(), again: None }));
         }
     }
     pub(super) fn close_csv_band(&mut self) {
@@ -179,6 +181,11 @@ mod tests {
         let mut b = Bench::new();
         b.open("other.csv", b"1,2\n");
         let p = open(&mut b, "band-1.csv", b"n,day\n1,12/31/2026\n2,01/02/2026\n");
+        // As soon as it is opened, only over its own sheet.
+        b.action(Action::NewSheet);
+        assert!(!there(&b));
+        b.action(Action::Undo);
+        assert!(there(&b) && !b.app.tabs[1].is_modified());
         b.open("last.csv", b"1,2\n");
         b.app.choose(1);
         b.paint();

@@ -59,6 +59,15 @@ fn key(v: &Value) -> String {
     }
 }
 
+/// What Text to Columns makes of a text: by spaces if there are no `separators`, and without empty
+/// fields if they are joined.
+pub fn in_fields<'a>(t: &'a str, separators: &[char], join: bool) -> Vec<std::borrow::Cow<'a, str>> {
+    let mut v = cut(t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
+    if join {
+        v.retain(|s| !s.is_empty());
+    }
+    v
+}
 /// The fields of a text. What goes in quotes, from the start of a field, is one of them even with
 /// separators inside, and a double quote there is a single one; quotes that do not close are letters.
 fn cut<'a>(t: &'a str, separates: &dyn Fn(char) -> bool) -> Vec<std::borrow::Cow<'a, str>> {
@@ -294,10 +303,7 @@ impl Editor {
                 continue;
             }
             let t = l.visible(h, f, r.c0);
-            let mut chunks = cut(&t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
-            if join {
-                chunks.retain(|s| !s.is_empty());
-            }
+            let chunks = in_fields(&t, separators, join);
             // One in quotes is left without them even if there is nothing else.
             if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
                 continue;

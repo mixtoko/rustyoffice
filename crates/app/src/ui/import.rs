@@ -318,10 +318,7 @@ impl App {
                 // What does not fit in a sheet would be lost: it is only seen, as when it is opened without asking.
                 t.editor = Some(e).filter(|_| l.sheets.iter().all(|h| !h.truncated));
                 t.view = View::Sheet(Box::new(SheetView::fresh(l)));
-                let sheet = super::csv_band::first_sheet(t);
-                if let Some(b) = t.csv.as_mut() {
-                    b.sheet = sheet;
-                }
+                super::csv_band::name_sheet(t);
             }
             Err(e) => t.view = View::Error(e),
         }

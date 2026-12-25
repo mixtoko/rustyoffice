@@ -71,6 +71,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: in the Outline view text can be chosen, with the mouse, Shift or Ctrl+A, also through several slides, to copy, cut, delete, type over or change its
   level. Ctrl and the arrows move by words, and Page Up and Page Down by screens.
 - RustyCalc: a Shift+click on another tab while a formula is written takes the same cells of all the sheets in between (`=SUM(Jan:Dec!C5)`). It took only the last one.
+- RustyCalc: Text to Columns shows how the first cells will be split.
 
 ### Fixed
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
@@ -110,6 +111,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the band that says how a CSV was read is over its sheet only, and not over the ones added beside it.
 - RustyCalc: Text to Columns keeps the zeros in front of a postal code and all the figures of a long number.
 - RustyImpress: an outline with titles pasted in the middle of a slide in the Outline view becomes slides after it, instead of more points in it.
+- RustyImpress: the list of comments offers to write one when there are none.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
 
