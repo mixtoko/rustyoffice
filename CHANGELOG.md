@@ -127,6 +127,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and a picture that does not follow the cells does not shrink and move with each row put in.
 - ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
   to the nearest side, and LibreOffice finds it where it was too.
+- Windows: shortcuts with Ctrl+Alt work on the keyboards that write another character with that letter and AltGr, which keeps writing it.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
