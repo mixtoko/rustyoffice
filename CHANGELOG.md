@@ -142,6 +142,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- Home, End, Page Up and Page Down work in the lists of the dialogs, such as the kinds of chart.
 - Charts: the last date or number of an axis is no longer cut at the edge of the chart.
 - RustyCalc: Descriptive Statistics and Consolidate with links write `STDEV.S`, `VAR.S` and the like with the name that Excel has for them in
   its files, `_xlfn.STDEV.S`.
