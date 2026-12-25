@@ -217,6 +217,8 @@ fn a_list_is_no_video() {
 /// The library of this system, if it has one, with a video of a few kilobytes: red, 64 by 36, a second long.
 #[test]
 fn the_system_plays() {
+    // Unlike what `eprintln` writes, it is in the log of a test that passes.
+    let tell = |s: &str| drop(writeln!(std::io::stderr(), "the_system_plays: {s}"));
     let d = testdir::TempDir::new("film");
     let f = d.join("red.mp4");
     std::fs::write(&f, include_bytes!("sample.mp4")).unwrap();
@@ -225,7 +227,7 @@ fn the_system_plays() {
     // The Mac one has to be there; the others may lack a decoder.
     let Some(mut e) = system::System::open(&o) else {
         assert!(cfg!(not(target_os = "macos")));
-        return eprintln!("no library for videos here");
+        return tell("no library for videos here");
     };
     assert_eq!(e.picture(), Some((64, 36)));
     assert!(e.length().is_some_and(|n| n.abs_diff(1000) < 150), "{:?}", e.length());
@@ -247,6 +249,7 @@ fn the_system_plays() {
         }
     }
     assert!(seen > 0);
+    tell(&format!("{seen} frames of 128x72 seen on {}", std::env::consts::OS));
     // Again from the middle.
     e.seek(500);
     let begun = Instant::now();

@@ -64,6 +64,8 @@ library! {
     CVPixelBufferRelease: fn(Id) -> ();
     CFRunLoopRunInMode: fn(Id, f64, u8) -> c_int;
 }
+/// `AVAssetReferenceRestrictionForbidAll`.
+const FORBID_ALL: usize = 0xFFFF;
 const READ_ONLY: u64 = 1;
 const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 const OPENING: Duration = Duration::from_secs(60);
@@ -152,8 +154,13 @@ impl System {
         if url.is_null() || class(c"AVPlayer").is_null() {
             return None;
         }
-        // A file here cannot send it to the network: that is what it does unless it is told otherwise.
-        let asset = message!(class(c"AVURLAsset"), c"URLAssetWithURL:options:", url => Id, null_mut() => Id; Id);
+        // A film may say that its pictures are in another file, here or in the network: that one is not opened.
+        let forbidden = message!(class(c"NSNumber"), c"numberWithUnsignedInteger:", FORBID_ALL => usize; Id);
+        let options = message!(class(c"NSDictionary"), c"dictionaryWithObject:forKey:", forbidden => Id, constant(c"AVURLAssetReferenceRestrictionsKey")? => Id; Id);
+        if options.is_null() {
+            return None;
+        }
+        let asset = message!(class(c"AVURLAsset"), c"URLAssetWithURL:options:", url => Id, options => Id; Id);
         if asset.is_null() {
             return None;
         }

@@ -317,3 +317,6 @@ SysAllocString
 tracksWithMediaType:
 valueForKey:
 videoCompositionWithPropertiesOfAsset:
+AVURLAssetReferenceRestrictionsKey
+NSDictionary
+numberWithUnsignedInteger:
