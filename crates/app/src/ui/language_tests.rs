@@ -95,3 +95,62 @@ fn function_help_in_the_interface_language() {
         assert!(d.iter().any(|x| x.starts_with(help)) && d.iter().any(|x| x == argument), "{l:?} wizard: {d:?}");
     }
 }
+
+/// Names that are also texts of the interface, in its dialogs: they stay as somebody wrote them.
+#[test]
+fn names_of_the_document_are_not_translated() {
+    use super::dialog::{Act, Open};
+    let _en = InEnglish::set();
+    let mut b = Bench::new();
+    b.action(Action::New);
+    let cells = [["Fecha", "Cantidad"], ["uno", "2"], ["dos", "3"]];
+    let cells = (0..).zip(cells).flat_map(|(r, l)| (0..).zip(l).map(move |(c, t)| (r, c, t.to_string()))).collect();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells)).unwrap();
+    b.app.edit(|e, v| e.rename(&mut v.workbook, 0, "Guardar")).unwrap();
+    b.paint();
+    for (o, name, translated) in [
+        (Action::Dialog(Act::Open(Open::Sort)), "Fecha", "Date"),
+        (Action::Dialog(Act::Open(Open::Duplicates)), "Cantidad", "Quantity"),
+        (Action::Dialog(Act::Open(Open::Standard(u32::MAX))), "Fecha", "Date"),
+        (Action::Dialog(Act::Open(Open::MoveSheet(0))), "Guardar", "Save"),
+        (Action::Data(data::DataAction::Subtotals), "Fecha", "Date"),
+    ] {
+        b.app.make(o);
+        b.paint();
+        take_drawn();
+        b.paint();
+        let d = take_drawn();
+        // The tab, the button to save and the formula bar are painted behind.
+        let behind = |s: &str| if s == "Guardar" || s == "Save" || s == "Fecha" { 1 } else { 0 };
+        let times = |s: &str| d.iter().filter(|x| *x == s).count();
+        assert!(times(name) > behind(name), "{name} is not in {o:?}: {d:?}");
+        assert!(times(translated) <= behind(translated), "{translated} in {o:?}: {d:?}");
+        b.app.dialog = None;
+        b.app.data.panel = None;
+    }
+    // Chosen in those dialogs, nothing of the mark goes to the file or to the names of the sheets.
+    b.app.make(Action::Dialog(Act::Open(Open::Sort)));
+    b.app.dialog_action(Act::Accept);
+    b.app.make(Action::Dialog(Act::Open(Open::MoveSheet(0))));
+    b.app.dialog_action(Act::Accept);
+    b.app.make(Action::Dialog(Act::Open(Open::Standard(u32::MAX))));
+    b.app.dialog.as_mut().unwrap().set(60, "2");
+    b.app.dialog_action(Act::Accept);
+    b.app.make(Action::Data(data::DataAction::Subtotals));
+    b.app.make(Action::Data(data::DataAction::Accept));
+    assert!(b.app.dialog.is_none() && b.app.data.panel.is_none());
+    let file = b.app.tabs[0].bytes().unwrap();
+    let View::Sheet(v) = &b.app.tabs[0].view else { panic!() };
+    assert!(v.workbook.sheets.len() == 2 && v.workbook.sheets.iter().all(|h| h.name.starts_with("Guardar")));
+    let mut p = ooxml::Package::from_bytes(file).unwrap();
+    let parts: Vec<String> = p.names().map(String::from).collect();
+    for n in parts {
+        let text = String::from_utf8_lossy(&p.part(&n).unwrap()).into_owned();
+        assert!(!text.contains('\u{2060}'), "{n}");
+    }
+    // One that is no text of the interface has no mark, nor has it in Spanish.
+    assert_eq!(crate::lang::own("Mi capa"), "Mi capa");
+    assert_eq!(crate::lang::tr(&crate::lang::own("Fecha")), "Fecha");
+    set_global(Lang::Es);
+    assert_eq!(crate::lang::own("Fecha"), "Fecha");
+}

@@ -136,7 +136,7 @@ impl App {
         let p = self.tabs.get(self.current).filter(|p| !p.is_loading && matches!(&p.view, View::Word(v) if v.slides.is_none()))?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.epub"), folder, pdf: false, purpose: SavePurpose::Plain })
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.epub"), folder, pdf: false, purpose: SavePurpose::Export("epub") })
     }
     /// The file chosen for a copy.
     pub(in crate::ui) fn save_copy_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {

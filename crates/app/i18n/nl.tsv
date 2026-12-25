@@ -3823,7 +3823,6 @@ Propiedades de celda	Celeigenschappen
 Reducir la sangría	Inspringing verkleinen
 Rellenar celdas	Cellen vullen
 Seleccionar	Selecteren
-Series con opciones…	Reeksen met opties…
 Tipo de conector	Type verbinding
 Insertar tabla	Tabel invoegen
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend
@@ -5294,5 +5293,17 @@ Diseño de página	Pagina-indeling
 Está aquí	Staat hier
 {} por {}	{} per {}
 {} por {} y {}	{} per {} en {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	De achtergrond van het model is te zien, als die er is. Kies een vulling in de lijst voor een eigen achtergrond.
+Ej.: {}	Bijv. {}
+Ir a «{}»	Ga naar ‘{}’
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: terug naar de normale weergave
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: ze komen terug in de normale weergave
+Diapositivas traídas de {}: {}	Dia's overgenomen uit {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Dat bestand heeft geen overzicht: elke Kop 1 is een dia of, in een tekstbestand, elke regel zonder inspringing
+El esquema es solo texto: el formato se cambia en la vista Normal	Het overzicht is alleen tekst: de opmaak wijzigt u in de weergave Normaal
+Entre lo elegido no hay líneas que puedan cambiar de nivel	In de selectie staat geen regel waarvan het niveau kan veranderen
+una presentación admite hasta {} diapositivas desde un esquema	een presentatie kan tot {} dia's uit een overzicht bevatten
+Presentaciones y esquemas	Presentaties en overzichten
+Haga clic para añadir un gráfico	Klik om een diagram toe te voegen
+Haga clic para añadir una tabla	Klik om een tabel toe te voegen
+Haga clic para añadir audio o vídeo	Klik om audio of video toe te voegen

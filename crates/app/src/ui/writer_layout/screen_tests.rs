@@ -95,6 +95,27 @@ fn without_pages_as_wide_as_the_window() {
     b.paint();
     assert!(!b.app.is_web() && doc(&b).pages.len() == paper.len());
 }
+/// At the end of the text, far from the foot of its page: the view goes there with the cursor.
+#[test]
+fn a_note_being_written_is_still_seen() {
+    let mut b = long(200);
+    b.app.make(Action::Writer(crate::ui::writer::Extra::Note(false)));
+    b.app.paste("la nota");
+    b.paint();
+    assert!(doc(&b).cursor_in_sight());
+    for _ in 0..2 {
+        b.action(wl(Am::WebView));
+        b.paint();
+        assert!(doc(&b).cursor_in_sight(), "web: {}", b.app.is_web());
+    }
+    // One that was not seen moves nothing.
+    b.app.wheel(0., 4000., Mods::default());
+    b.paint();
+    assert!(!doc(&b).cursor_in_sight());
+    b.action(wl(Am::WebView));
+    b.paint();
+    assert!(!doc(&b).cursor_in_sight());
+}
 #[test]
 fn it_follows_the_window_and_the_zoom() {
     let mut b = long(60);

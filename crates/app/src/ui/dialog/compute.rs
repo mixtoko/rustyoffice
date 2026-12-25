@@ -115,7 +115,7 @@ impl App {
     pub(in super::super) fn open_scenarios(&mut self) {
         let Some((i, r, _)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let names = |h: &::spreadsheet::Sheet| h.scenarios.iter().map(|s| if s.comment.is_empty() { s.name.clone() } else { format!("{} – {}", s.name, s.comment.replace('\n', " ")) }).collect::<Vec<_>>();
+        let names = |h: &::spreadsheet::Sheet| h.scenarios.iter().map(|s| if s.comment.is_empty() { crate::lang::own(&s.name) } else { format!("{} – {}", s.name, s.comment.replace('\n', " ")) }).collect::<Vec<_>>();
         let cells = |s: &::spreadsheet::scenarios::Scenario| {
             // Runs of a column together.
             let mut v: Vec<Range> = vec![];

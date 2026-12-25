@@ -124,7 +124,7 @@ fn from_formula(f: &str) -> String {
     format!("={}", to_spanish(f))
 }
 /// And the other way round: number, quoted text or formula in English.
-fn to_formula(s: &str) -> Result<String, String> {
+fn to_formula(s: &str, f1904: bool) -> Result<String, String> {
     let t = s.trim();
     if t.is_empty() {
         return Err("Falta un valor".into());
@@ -134,13 +134,13 @@ fn to_formula(s: &str) -> Result<String, String> {
         ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
         return Ok(f);
     }
-    if let Some(n) = number(t) {
+    if let Some(n) = quantity(t, Some(f1904)) {
         return Ok(n.to_string());
     }
     Ok(format!("\"{}\"", t.replace('"', "\"\"")))
 }
 /// A limit from what is chosen and typed.
-fn to_limit(l: &Limit, typed: &str) -> Result<Limit, String> {
+fn to_limit(l: &Limit, typed: &str, f1904: bool) -> Result<Limit, String> {
     let of = |kind: &str, value: String| Ok(Limit { kind: kind.into(), value, past: l.past });
     if !has_value(&l.kind) {
         return of(&l.kind, String::new());
@@ -155,7 +155,7 @@ fn to_limit(l: &Limit, typed: &str) -> Result<Limit, String> {
         ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
         return of(&l.kind, f);
     }
-    let n = number(t).ok_or("Escribe un número, o una fórmula que empiece por =")?;
+    let n = if l.kind == "num" { quantity(t, Some(f1904)) } else { number(t.trim_end_matches('%')) }.ok_or("Escribe un número, o una fórmula que empiece por =")?;
     if l.kind != "num" && !(0. ..=100.).contains(&n) {
         return Err("Los porcentajes y los percentiles van de 0 a 100".into());
     }
@@ -386,6 +386,7 @@ struct CfRule {
     bar: Option<Bar>,
     /// Those of the rule chosen one by one, until another set is chosen.
     own_icons: Vec<(String, u8)>,
+    f1904: bool,
     deviations: usize,
     style: usize,
     format: RuleFormat,
@@ -409,6 +410,7 @@ impl CfRule {
             limits: vec![],
             bar: Some(Bar::default()),
             own_icons: vec![],
+            f1904: false,
             deviations: 0,
             style: 0,
             format: RuleFormat { fill: STYLES[0].1, color: STYLES[0].2, ..Default::default() },
@@ -522,9 +524,9 @@ impl CfRule {
                 let (_, op) = OPERATORS[self.op % OPERATORS.len()];
                 d.kind = "cellIs".into();
                 d.operator = op.into();
-                d.formulas.push(to_formula(t(V1))?);
+                d.formulas.push(to_formula(t(V1), self.f1904)?);
                 if self.op < 2 {
-                    d.formulas.push(to_formula(t(V2))?);
+                    d.formulas.push(to_formula(t(V2), self.f1904)?);
                 }
             }
             1 => {
@@ -576,7 +578,7 @@ impl CfRule {
             }
         }
         for (i, l) in self.limits.iter().enumerate().take(self.count()) {
-            d.limits.push(to_limit(l, t(LIMIT + i as u8))?);
+            d.limits.push(to_limit(l, t(LIMIT + i as u8), self.f1904)?);
         }
         if self.kind == 9 {
             (d.icon_only, d.bar) = (self.only, self.bar.clone());
@@ -793,8 +795,9 @@ impl Content for CfRule {
             _ => {}
         }
     }
-    fn accept(&mut self, _: &mut App, d: &mut Dialog) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let ranges = read_ranges(d.text(RANGE))?;
+        self.f1904 = app.sheet_view().is_some_and(|v| v.workbook.f1904);
         let def = self.definition(&d.fields)?;
         let format = self.with_format();
         let same = self.initial.as_ref().is_some_and(|(a, b)| *a == def && *b == format);
@@ -809,10 +812,14 @@ mod tests {
     use super::*;
     #[test]
     fn values_and_ranges() {
-        assert_eq!(to_formula("1,5").unwrap(), "1.5");
-        assert_eq!(to_formula("hola").unwrap(), "\"hola\"");
-        assert_eq!(to_formula("=SUMA(A1:A3)").unwrap(), "SUM(A1:A3)");
-        assert!(to_formula("").is_err());
+        assert_eq!(to_formula("1,5", false).unwrap(), "1.5");
+        assert_eq!(to_formula("hola", false).unwrap(), "\"hola\"");
+        assert_eq!(to_formula("=SUMA(A1:A3)", false).unwrap(), "SUM(A1:A3)");
+        assert!(to_formula("", false).is_err());
+        // As in a cell, dates and percentages too.
+        assert_eq!(["1.000", "1.5", "10%", "1.200,50 €", "1/1/2026"].map(|s| to_formula(s, false).unwrap()), ["1000", "1.5", "0.1", "1200.5", "46023"]);
+        assert_eq!(to_formula("1/1/2026", true).unwrap(), "44561");
+        assert_eq!(to_limit(&Limit::new("percent", ""), "50 %", false).unwrap(), Limit::new("percent", "50"));
         assert_eq!(from_formula("1.5"), "1,5");
         assert_eq!(from_formula("\"hola\""), "hola");
         assert_eq!(from_formula("SUM(A1:A3)"), "=SUMA(A1:A3)");
@@ -841,11 +848,11 @@ mod tests {
         }
         let l = |kind: &str| Limit::new(kind, "");
         for kind in ["num", "percent", "percentile", "formula"] {
-            assert_eq!(to_limit(&l(kind), "=A1*2").unwrap(), Limit::new(kind, "A1*2"));
+            assert_eq!(to_limit(&l(kind), "=A1*2", false).unwrap(), Limit::new(kind, "A1*2"));
         }
-        assert_eq!(to_limit(&l("max"), "tonterías").unwrap(), l("max"));
+        assert_eq!(to_limit(&l("max"), "tonterías", false).unwrap(), l("max"));
         for (kind, bad) in [("num", "hola"), ("percent", "101"), ("percentile", "-1"), ("formula", "=)("), ("num", "")] {
-            assert!(to_limit(&l(kind), bad).is_err(), "{kind} {bad}");
+            assert!(to_limit(&l(kind), bad, false).is_err(), "{kind} {bad}");
         }
     }
     #[test]

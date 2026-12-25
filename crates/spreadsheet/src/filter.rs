@@ -102,6 +102,9 @@ pub(crate) use ooxml::FILTER_ANY as ANY;
 /// Most distinct values offered.
 pub const MAX_VALUES: usize = 10_000;
 
+/// Why the rows of a filter cannot be worked out here.
+pub(crate) const SPECIAL: &str = "Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar";
+
 fn key(s: &str) -> String {
     s.trim().to_lowercase()
 }
@@ -241,6 +244,9 @@ impl Filter {
         let mut e = a.new(&format!("{pre}autoFilter"));
         e.set_attr("ref", &self.range.a1());
         self.write_columns(a, pre, &mut e, old.as_ref(), self.criteria.iter());
+        // How the list was sorted, while it is of the same cells.
+        let sorted = old.and_then(|o| o.child("sortState").cloned()).filter(|s| s.attr("ref").as_deref().and_then(Range::read).is_some_and(|s| crate::areas::inside(s, self.range)));
+        e.children.extend(sorted.map(Child::E));
         e
     }
     fn write_columns<'a>(&self, a: &mut Tree, pre: &str, e: &mut Elem, old: Option<&Elem>, list: impl Iterator<Item = (&'a u32, &'a Criterion)>) {
@@ -563,7 +569,7 @@ impl Editor {
                 None => g.criteria.remove(&col),
             };
             if g.criteria.values().any(|k| *k == Criterion::Other) {
-                return Err("Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar".into());
+                return Err(SPECIAL.into());
             }
             Ok(Some(g))
         })
