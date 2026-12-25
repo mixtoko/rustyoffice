@@ -66,6 +66,10 @@ impl Package {
     pub fn watch_media(&mut self) {
         self.recent = Some(Recent::default());
     }
+    /// Whether that part is one of those put in since.
+    pub fn came_in(&self, part: &str) -> bool {
+        self.recent.as_ref().is_some_and(|r| r.names.contains(&normal(part)))
+    }
     /// The pictures that have come in, by their name in lower case, and their bytes: when enough of
     /// them have since the last time, and nothing otherwise.
     pub fn media_to_look_at(&mut self) -> Vec<(String, usize)> {

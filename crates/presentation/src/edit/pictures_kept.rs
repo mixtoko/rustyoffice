@@ -11,6 +11,22 @@ impl Editor {
         c.shapes.iter().for_each(|e| ooxml::embedded::used_relationships(e, &mut used));
         self.copied_parts = used.iter().filter_map(|i| c.rels.get(i)).filter(|r| !r.external).map(|r| key(&r.target)).collect();
     }
+    /// The slide stops leading to the pictures put in here that it no longer names: each step has
+    /// a list of its own, and after a day it would be long. Those of the file stay until it is written.
+    pub(super) fn forget_picture_links(&mut self, i: usize) -> R<()> {
+        let dir = dir_of(&self.d(i).ok_or("no existe esa diapositiva")?.part).to_string();
+        let pictures: Vec<_> = list_rels(&self.touch(i)?.1, &dir).into_iter().filter(|(_, r)| !r.external && r.kind == "image").collect();
+        let mut unnamed: HashSet<String> = pictures.into_iter().filter(|(_, r)| self.q.came_in(&r.target)).map(|x| x.0).collect();
+        if unnamed.is_empty() {
+            return Ok(());
+        }
+        let (xml, rels) = self.touch(i)?;
+        xml.root.walk(&mut |e| e.list().iter().for_each(|(_, v)| {
+            unnamed.remove(*v);
+        }));
+        rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| unnamed.contains(&i))));
+        Ok(())
+    }
     /// Lets go of the pictures that nobody needs, and of the oldest steps if with theirs they take
     /// more than `most`. It only looks when enough new ones have come in.
     pub(super) fn forget_old_pictures(&mut self, most: usize) {
@@ -102,6 +118,7 @@ mod tests {
         for k in 0..60 {
             let id = put(&mut e, k);
             e.delete_shapes(0, &[id]).unwrap();
+            assert!(e.rels(0).unwrap().len() <= 3, "a list that grows");
         }
         let most = MAX_WEIGHT / BIG + ooxml::recent::LOOK / BIG + 2;
         assert!(media(&e) <= most && media(&e) > 10, "{}", media(&e));
