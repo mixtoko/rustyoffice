@@ -30,6 +30,7 @@ pub mod word_art;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
+pub mod connector;
 pub mod custom;
 pub mod dash;
 pub mod decorative;

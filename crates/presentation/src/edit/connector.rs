@@ -1,86 +1,10 @@
-//! Connector kinds, as in LibreOffice Draw: standard (elbow), straight and curved. An elbow or
-//! curved connector leaves each shape perpendicular to the side it is glued to, so it is drawn
-//! horizontal first from a left or right site and vertical first (a quarter turn of the OOXML
-//! preset) from a top or bottom one.
+//! The connectors of a slide or a drawing: their kind, and where the leg across goes. The way they go
+//! is in `ooxml::connector`.
 use super::*;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ConnectorKind {
-    /// Elbow connector, LibreOffice's default.
-    #[default]
-    Standard,
-    Straight,
-    Curved,
-}
+pub use ooxml::connector::ConnectorKind;
+pub(crate) use ooxml::connector::{route, same_side, vertical, ROUND};
 
-impl ConnectorKind {
-    pub const ALL: [ConnectorKind; 3] = [ConnectorKind::Standard, ConnectorKind::Straight, ConnectorKind::Curved];
-    /// Kind of an OOXML connector preset.
-    pub fn of_preset(prst: &str) -> Option<ConnectorKind> {
-        if prst.starts_with("bentConnector") {
-            Some(ConnectorKind::Standard)
-        } else if prst.starts_with("curvedConnector") {
-            Some(ConnectorKind::Curved)
-        } else if matches!(prst, "straightConnector1" | "line") {
-            Some(ConnectorKind::Straight)
-        } else {
-            None
-        }
-    }
-    /// Family of presets of a routed kind (the number of bends is added by `route`).
-    fn family(self) -> Option<&'static str> {
-        match self {
-            ConnectorKind::Standard => Some("bentConnector"),
-            ConnectorKind::Curved => Some("curvedConnector"),
-            ConnectorKind::Straight => None,
-        }
-    }
-}
-
-/// Whether a connection site leaves its shape vertically (top or bottom).
-fn vertical(site: u8) -> bool {
-    site.is_multiple_of(2)
-}
-
-/// Box and preset of a connector of `kind` from `a` to `b`, glued at sites `s0` and `s1` (a free
-/// end takes the direction of the other one).
-pub(crate) fn route(kind: ConnectorKind, a: (f32, f32), b: (f32, f32), s0: Option<u8>, s1: Option<u8>) -> (Xf, String) {
-    let Some(family) = kind.family() else { return (Xf::from_ends(a, b), "straightConnector1".into()) };
-    let v0 = s0.or(s1).is_some_and(vertical);
-    let v1 = s1.or(s0).is_some_and(vertical);
-    let prst = format!("{family}{}", if v0 == v1 { 3 } else { 2 });
-    if !v0 {
-        return (Xf::from_ends(a, b), prst);
-    }
-    // A quarter turn clockwise: the preset's first (horizontal) leg becomes vertical. The flips
-    // put the start of the unrotated box where, once turned, it lands on `a`.
-    let c = ((a.0 + b.0) / 2., (a.1 + b.1) / 2.);
-    let (w, h) = ((b.1 - a.1).abs(), (b.0 - a.0).abs());
-    (Xf { x: c.0 - w / 2., y: c.1 - h / 2., w, h, rot: 90., fh: a.1 > c.1, fv: a.0 < c.0 }, prst)
-}
-
-/// How far from the shapes a connector goes round them, as in LibreOffice: half a centimetre.
-const ROUND: f32 = 72. / 5.08;
-
-/// The side both ends are glued to, when it is the same one: the connector goes out and comes
-/// back, as in the loops of a flowchart.
-pub(crate) fn same_side(sites: [Option<u8>; 2]) -> Option<u8> {
-    sites[0].filter(|s| sites[1].is_some_and(|t| t % 4 == s % 4)).map(|s| s % 4)
-}
-/// Box and adjust value of a connector that leaves both shapes by `side` and goes `out` points
-/// further than the one that sticks out most.
-pub(crate) fn around(kind: ConnectorKind, a: (f32, f32), mut b: (f32, f32), side: u8, out: Option<f32>) -> (Xf, i64) {
-    let along = |p: (f32, f32)| if vertical(side) { p.1 } else { p.0 };
-    // The leg is a part of the width of the box, which cannot be none.
-    if (along(b) - along(a)).abs() < 0.1 {
-        let to = along(a) + 0.1;
-        if vertical(side) { b.1 = to } else { b.0 = to }
-    }
-    let (p, q) = (along(a), along(b));
-    let out = out.unwrap_or(ROUND);
-    let edge = if side < 2 { p.min(q) - out } else { p.max(q) + out };
-    (route(kind, a, b, Some(side), Some(side)).0, ((edge - p) / (q - p) * 100_000.).round() as i64)
-}
 /// First adjust value of a connector.
 pub(crate) fn bend_of(e: &Elem) -> Option<f32> {
     let g = e.child("spPr")?.child("prstGeom")?.child("avLst")?.elems().find(|g| g.is("gd"))?.attr("fmla")?;
@@ -88,10 +12,7 @@ pub(crate) fn bend_of(e: &Elem) -> Option<f32> {
 }
 /// How far a connector that goes round now is from its shapes.
 pub(crate) fn out_of(e: &Elem, side: u8) -> Option<f32> {
-    let along = |p: (f32, f32)| if vertical(side) { p.1 } else { p.0 };
-    let [p, q] = xf_of(e)?.ends().map(along);
-    let edge = p + (q - p) * bend_of(e)? / 100_000.;
-    Some(if side < 2 { p.min(q) - edge } else { edge - p.max(q) }).filter(|o| (2. ..2000.).contains(o))
+    ooxml::connector::out_of(&xf_of(e)?, bend_of(e)?, side)
 }
 pub(crate) fn set_bend(a: &mut Tree, e: &mut Elem, v: i64, pa: &str) {
     let l = a.from_text(&format!("<{pa}:avLst><{pa}:gd name=\"adj1\" fmla=\"val {v}\"/></{pa}:avLst>"));
