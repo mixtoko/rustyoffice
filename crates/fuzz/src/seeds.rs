@@ -807,6 +807,33 @@ pub fn links() -> Vec<Vec<u8>> {
     ods.into_iter().chain([xlsx]).collect()
 }
 
+/// Charts with volume of each kind and body, some of them in a group, in XLSX and in ODS.
+fn solid_charts() -> Option<Vec<Vec<u8>>> {
+    use ooxml::chart::{preset, Body, Grouping};
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "-5", "2"], ["mar", "4", "6"]];
+    e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
+    for (i, (body, _)) in Body::ALL.into_iter().enumerate() {
+        let n = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, 0).ok()?;
+        let spreadsheet::Content::Chart(g) = l.sheets[0].objects.get(n)?.content.clone() else { return None };
+        let mut g = (*g).clone();
+        g.set_solid(true);
+        preset::set_kind(&mut g, [preset::COLUMNS, preset::BARS, preset::LINES, preset::AREAS][i % 4]);
+        let q = &mut g.groups[0];
+        (q.tilt, q.angle, q.grouping) = (Some(i as f32 * 30. - 60.), i as f32 * 70., [Grouping::No, Grouping::Yes, Grouping::Pct][i / 2]);
+        let s = q.solid.as_mut()?;
+        (s.body, s.deep, s.square, s.perspective, s.height) = (body, i % 2 == 0, i % 3 == 0, i as u32 * 45, (i > 3).then_some(80));
+        e.set_chart(&mut l, 0, n, &g).ok()?;
+    }
+    e.group_items(&mut l, 0, &[0, 1, 2]).ok()?;
+    let xlsx = e.bytes(&l).ok()?;
+    let ods = odf::sheets::from_xlsx(&xlsx).ok()?.bytes;
+    Some(vec![xlsx, ods])
+}
+
 /// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.
 pub fn charts() -> Vec<Vec<u8>> {
     use spreadsheet::{edit::Editor, Range, Workbook};
@@ -855,6 +882,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     let Ok(xlsx) = e.bytes(&l) else { return v };
     let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
     v.extend(greedy_charts(&xlsx));
+    v.extend(solid_charts().expect("the seeds of the charts with volume"));
     v.extend(modern_charts().expect("the seeds of the charts of Office 2016"));
     v.extend(newer_charts().expect("the seeds of the charts as they are inserted here"));
     v.extend(turned_groups().expect("the seeds of the turned groups"));

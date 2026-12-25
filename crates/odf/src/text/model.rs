@@ -497,6 +497,11 @@ pub struct Chart {
     pub anchor: Option<Anchor>,
     pub description: String,
 }
+impl From<crate::slides::model::ChartPart> for Chart {
+    fn from(c: crate::slides::model::ChartPart) -> Chart {
+        Chart { xml: c.xml, styles: c.styles, book: c.book, modern: c.modern, ..Default::default() }
+    }
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextBox {
     pub width: f32,
@@ -530,6 +535,8 @@ pub struct BoxLink {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Figure {
     pub shape: crate::slides::model::Shape,
+    /// Those that a group has inside, by the number that its shape says.
+    pub charts: Vec<Chart>,
     pub texts: Vec<(u32, Vec<Block>)>,
     pub anchor: Option<Anchor>,
     /// Room around it when it goes in the line: top, right, bottom and left, in points.

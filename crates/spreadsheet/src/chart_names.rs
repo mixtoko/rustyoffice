@@ -1,7 +1,8 @@
 //! The hidden names that Excel makes for the data of the charts of 2016: `_xlchart.v1.0` in the chart
 //! and `Data!$B$2:$B$5` in the name. In memory a chart has the cells; its part keeps the names.
 use crate::edit::{err, Editor, R};
-use crate::{Content, Range, Workbook};
+use crate::chart_place::{chart_elem, ChartAt};
+use crate::{Range, Workbook};
 use ooxml::chart::{modern, Chart};
 use ooxml::tree::{Child, Tree};
 use ooxml::xml::Node;
@@ -52,11 +53,8 @@ impl Workbook {
         // Many frames may show the same one.
         let mut known: Vec<(Arc<Chart>, Arc<Chart>)> = vec![];
         for i in 0..self.sheets.len() {
-            for k in 0..self.sheets[i].objects.len() {
-                let Content::Chart(g) = &self.sheets[i].objects[k].content else { continue };
-                if g.modern.is_none() || !(named(&g.title_ref) || g.series().any(|s| s.refs.iter().any(named))) {
-                    continue;
-                }
+            let all: Vec<_> = self.sheets[i].charts().filter(|(_, g)| g.modern.is_some() && (named(&g.title_ref) || g.series().any(|s| s.refs.iter().any(named)))).map(|(k, g)| (k, g.clone())).collect();
+            for (k, g) in &all {
                 let new = match known.iter().find(|x| Arc::ptr_eq(&x.0, g)) {
                     Some(x) => x.1.clone(),
                     None => {
@@ -68,7 +66,7 @@ impl Workbook {
                         n
                     }
                 };
-                Arc::make_mut(&mut self.sheets[i]).objects[k].content = Content::Chart(new);
+                Arc::make_mut(&mut self.sheets[i]).put_chart(*k, new);
             }
         }
     }
@@ -111,7 +109,7 @@ impl Editor {
         Ok(())
     }
     /// The part of a chart that only this object shows: a copy, if others show it too.
-    pub(crate) fn own_chart(&mut self, l: &Workbook, i: usize, k: usize) -> R<String> {
+    pub(crate) fn own_chart(&mut self, l: &Workbook, i: usize, k: ChartAt) -> R<String> {
         let part = self.chart_part(l, i, k)?;
         if self.users(&part)?.len() < 2 {
             return Ok(part);
@@ -123,15 +121,11 @@ impl Editor {
         let (kind, content) = if part.to_ascii_lowercase().contains("/chartex") { (modern::RELATIONSHIP, modern::CONTENT_TYPE) } else { ("chart", ooxml::chart::write::CONTENT_TYPE) };
         let id = ooxml::parts::add_part(q, &d, &new, b, kind, content).map_err(err)?;
         crate::sheet_copy::Copier { q, names: ("", ""), own: HashMap::new(), charts: HashMap::new(), lost: false }.relationships(&part, &new, &|_| true, 1).map_err(err)?;
-        let n = l.sheets[i].objects[k].n;
+        let h = &l.sheets[i];
+        let o = &h.objects[k.object];
         ooxml::parts::edit(q, &d, |a| {
-            if let Some(e) = crate::objects::anchor(a, n) {
-                let mut done = false;
-                e.walk_mut(&mut |x| {
-                    if x.is("chart") && !std::mem::replace(&mut done, true) {
-                        x.set_attr(if x.attr("r:id").is_some() { "r:id" } else { "id" }, &id);
-                    }
-                });
+            if let Some(x) = crate::objects::anchor(a, o.n).and_then(|e| Some((chart_elem(e, h, o, k.member)?, e))).and_then(|(id, e)| e.find_mut(id)) {
+                x.set_attr(if x.attr("r:id").is_some() { "r:id" } else { "id" }, &id);
             }
             Ok(())
         })

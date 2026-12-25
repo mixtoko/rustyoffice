@@ -73,6 +73,33 @@ fn an_axis_of_dates_is_changed_and_goes_back() {
     assert!(s.contains("<c:catAx>") && s.contains("</c:catAx>") && !s.contains("dateAx") && !s.contains("TimeUnit"), "{s}");
     assert!(of(&texts).dates().is_none());
 }
+/// The hidden categories of the second pair count the days as the ones that are seen.
+#[test]
+fn the_second_axis_is_of_dates_too() {
+    let mut g = of(&columns(&[45_658., 45_660., 45_700.], "dd/mm/yyyy", "dateAx", "<c:auto val=\"1\"/>"));
+    let mut q = g.groups[0].clone();
+    (q.kind, q.secondary) = (Kind::Lines, true);
+    q.series.iter_mut().for_each(|s| (s.origin, s.line) = (None, true));
+    g.groups.push(q);
+    g.x.time.base = Some(Span::Days);
+    let one = columns(&[45_658., 45_660., 45_700.], "dd/mm/yyyy", "dateAx", "<c:auto val=\"1\"/>");
+    for b in [write::write(&g, None).into_bytes(), edit::update(&one, &g, &Default::default()).unwrap()] {
+        let s = String::from_utf8(b.clone()).unwrap();
+        assert!(s.matches("<c:dateAx>").count() == 2 && s.matches("</c:dateAx>").count() == 2 && !s.contains("catAx"), "{s}");
+        let mut r = of(&b);
+        assert_eq!(edit::update(&b, &r, &Default::default()).unwrap(), b);
+        // What the first one counts, the second one too.
+        (r.x.time.base, r.x.min) = (Some(Span::Months), Some(45_600.));
+        let new = edit::update(&b, &r, &Default::default()).unwrap();
+        let s = String::from_utf8(new.clone()).unwrap();
+        assert!(s.matches("<c:baseTimeUnit val=\"months\"/>").count() == 2 && s.matches("<c:min val=\"45600\"/>").count() == 2, "{s}");
+        let mut r = of(&new);
+        (r.x.time.how, r.x.min) = (How::Texts, None);
+        r.series_mut().for_each(|s| s.dates.clear());
+        let s = String::from_utf8(edit::update(&new, &r, &Default::default()).unwrap()).unwrap();
+        assert!(s.matches("<c:catAx>").count() == 2 && !s.contains("dateAx") && !s.contains("TimeUnit"), "{s}");
+    }
+}
 #[test]
 fn a_new_chart_with_dates() {
     let mut g = of(&columns(&[45_658., 45_660.], "dd/mm/yyyy", "dateAx", "<c:auto val=\"1\"/>"));

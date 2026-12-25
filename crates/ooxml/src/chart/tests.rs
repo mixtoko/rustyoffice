@@ -457,7 +457,8 @@ fn ribbons_and_stock_charts_of_libreoffice() {
     let line = |w: &str| format!("<c:spPr><a:solidFill><a:srgbClr val=\"004586\"/></a:solidFill><a:ln{w}><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln></c:spPr>");
     let ribbon = chart("line3DChart", &line(" w=\"0\""));
     let of = |x: &str| parsed(x.as_bytes()).groups[0].series[0].clone();
-    assert_eq!([of(&ribbon).color, of(&chart("line3DChart", &line(""))).color, of(&chart("lineChart", &line(" w=\"0\""))).color], [Some(0x4586), Some(0), Some(0)]);
+    // A ribbon has the colour of its sides, and a line, that of its line.
+    assert_eq!([of(&ribbon).color, of(&chart("line3DChart", &line(""))).color, of(&chart("lineChart", &line(" w=\"0\""))).color], [Some(0x4586), Some(0x4586), Some(0)]);
     // Another colour is seen when read again.
     let mut g = parsed(ribbon.as_bytes());
     g.groups[0].series[0].color = Some(0xFF0000);

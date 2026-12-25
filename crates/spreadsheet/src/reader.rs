@@ -1097,8 +1097,24 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
         _ => Content::Other(ooxml::word("Imagen externa").into()),
     }
 }
+/// The chart that a frame shows.
+fn chart_in(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme, warnings: &mut Vec<String>) -> Option<Content> {
+    let r = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i))?;
+    let g = cache.chart(p, &r.target, theme)?;
+    // Those of 2016 seldom keep their data, that is in the cells.
+    if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
+        warnings.extend(g.warnings.iter().cloned());
+    }
+    Some(Content::Chart(g))
+}
 /// What a group has inside.
-fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
+fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme, warnings: &mut Vec<String>) -> Content {
+    if x.is("graphicFrame") {
+        return chart_in(x, p, rels, cache, theme, warnings).unwrap_or_else(|| {
+            warnings.push("objeto no compatible no visible".into());
+            Content::Other("Objeto no compatible".into())
+        });
+    }
     if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
@@ -1183,22 +1199,15 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     let content = if let Some(x) = a.child("pic") {
         picture(x, p, rels, cache)
     } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
-        let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
-        match g.and_then(|r| cache.chart(p, &r.target, theme)) {
-            Some(g) => {
-                // Those of 2016 seldom keep their data, that is in the cells.
-                if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
-                    h.warnings.extend(g.warnings.iter().cloned());
-                }
-                Content::Chart(g)
-            }
+        match chart_in(x, p, rels, cache, theme, &mut h.warnings) {
+            Some(g) => g,
             None => {
                 let [_, _, w, al] = crate::objects::bbox(h, &anchor);
                 let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, rels, (w as f32 * 0.75, al as f32 * 0.75)));
                 match art {
                     Some((v, part)) => {
                         let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                        Content::Group(Arc::new(crate::Group { members: v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect(), ..Default::default() }))
+                        Content::Group(Arc::new(crate::Group { members: v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme, &mut h.warnings))).collect(), ..Default::default() }))
                     }
                     None => Content::Other("Objeto no compatible".into()),
                 }
@@ -1209,7 +1218,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     } else if let Some(g) = a.child("grpSp") {
         let [_, _, w, al] = crate::objects::bbox(h, &anchor);
         let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));
-        let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect();
+        let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme, &mut h.warnings))).collect();
         Content::Group(Arc::new(crate::Group { members, flip, turn: Some(turn) }))
     } else {
         Content::Other("Objeto no compatible".into())

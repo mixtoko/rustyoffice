@@ -21,6 +21,18 @@ fn yes(e: &Elem, k: &str) -> bool {
     matches!(e.attr(k).as_deref(), Some("1" | "true"))
 }
 
+/// Puts there a drawing, a chart or all the ways of one that has several.
+fn put_at(t: &mut Tree, x: &mut Elem, to: [f64; 4]) -> Option<()> {
+    if x.is("AlternateContent") {
+        let mut any = None;
+        for c in x.elems_mut().flat_map(|c| c.elems_mut()).filter(|c| is_drawn(c) || c.is("graphicFrame")) {
+            any = Some(put_at(t, c, to)?);
+        }
+        return any;
+    }
+    set_frame(if x.is("graphicFrame") { x.child_mut("xfrm")? } else { frame_of(t, x)? }, to)
+}
+
 impl Workbook {
     /// Whether an object is a group that can be taken apart: a SmartArt cannot.
     pub fn is_group(&self, i: usize, k: usize) -> bool {
@@ -28,7 +40,7 @@ impl Workbook {
     }
     /// Whether an object can go in a group.
     pub fn can_join(&self, i: usize, k: usize) -> bool {
-        self.sheets.get(i).and_then(|h| h.objects.get(k)).is_some_and(|o| matches!(o.content, Content::Shape(_) | Content::Image(_) | Content::Group(_)) && !o.art)
+        self.sheets.get(i).and_then(|h| h.objects.get(k)).is_some_and(|o| matches!(o.content, Content::Shape(_) | Content::Image(_) | Content::Group(_) | Content::Chart(_)) && !o.art)
     }
 }
 impl Editor {
@@ -41,7 +53,7 @@ impl Editor {
             return Err("Elige antes dos objetos o más".into());
         }
         if v.iter().any(|k| !l.can_join(i, *k)) {
-            return Err("Solo se pueden agrupar formas, líneas e imágenes".into());
+            return Err("Solo se pueden agrupar formas, líneas, imágenes y gráficos".into());
         }
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
@@ -53,9 +65,9 @@ impl Editor {
                     let mut inside = vec![];
                     for o in &old {
                         let e = anchor(t, o.n).ok_or(bad)?;
-                        let mut x = e.elems().find(|e| is_drawn(e)).cloned().ok_or(bad)?;
+                        let mut x = e.elems().find(|e| is_drawn(e) || e.is("graphicFrame") || e.is("AlternateContent")).cloned().ok_or(bad)?;
                         x.declare_from(e, &[]);
-                        set_frame(frame_of(t, &mut x).ok_or(bad)?, bbox(h, &o.anchor)).ok_or(bad)?;
+                        put_at(t, &mut x, bbox(h, &o.anchor)).ok_or(bad)?;
                         inside.push(x);
                     }
                     let id = free_id(t);
@@ -171,15 +183,10 @@ fn apart(t: &mut Tree, g: &Elem, [gx, gy, gw, gh]: [f64; 4], hold: crate::object
     let (turn, flip) = f.map_or((0., (false, false)), |f| (number(Some(f), "rot"), (yes(f, "flipH"), yes(f, "flipV"))));
     let (sin, cos) = (turn / 60_000.).to_radians().sin_cos();
     let fill = props.elems().find(|e| FILLS.iter().any(|n| e.is(n)) && !e.is("grpFill")).cloned();
-    let mut v = vec![];
-    for x in g.elems() {
-        let mut x = x.clone();
-        x.declare_from(g, &[]);
+    // Puts something where it is seen, and says where that is.
+    let settle = |t: &mut Tree, x: &mut Elem| -> Option<[f64; 4]> {
         let chart = x.is("graphicFrame");
-        if !is_drawn(&x) && !chart {
-            continue;
-        }
-        let f = if chart { x.child_mut("xfrm")? } else { frame_of(t, &mut x)? };
+        let f = if chart { x.child_mut("xfrm")? } else { frame_of(t, x)? };
         let (off, ext) = (f.child("off").cloned(), f.child("ext").cloned());
         let (w, al) = (number(ext.as_ref(), "cx") / EMU * sx, number(ext.as_ref(), "cy") / EMU * sy);
         let (mx, my) = ((number(off.as_ref(), "x") - cx) / EMU * sx + w / 2., (number(off.as_ref(), "y") - cy) / EMU * sy + al / 2.);
@@ -219,6 +226,27 @@ fn apart(t: &mut Tree, g: &Elem, [gx, gy, gw, gh]: [f64; 4], hold: crate::object
                 }
             }
         }
+        Some(to)
+    };
+    let known = |x: &Elem| is_drawn(x) || x.is("graphicFrame");
+    let mut v = vec![];
+    for x in g.elems() {
+        let mut x = x.clone();
+        x.declare_from(g, &[]);
+        let to = if known(&x) {
+            settle(t, &mut x)?
+        } else if x.is("AlternateContent") {
+            // The same thing in several ways, all of them in the same place.
+            let mut to = None;
+            for c in x.elems_mut().flat_map(|c| c.elems_mut()).filter(|c| known(c)) {
+                let own = settle(t, c)?;
+                to = to.or(Some(own));
+            }
+            let Some(to) = to else { continue };
+            to
+        } else {
+            continue;
+        };
         let pre = prefix(&x);
         let mut e = t.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\"/>"));
         put_anchor(t, &mut e, &Anchor::like(hold, h, to), h, Some(&x));
