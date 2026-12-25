@@ -314,13 +314,14 @@ impl Editor {
     /// Writes in the axes that take their format from their cells the one these have: LibreOffice
     /// shows what the file says. What another program wrote stays, unless its cell has changed.
     pub(crate) fn sync_axes(&mut self, l: &Workbook) {
+        let mut seen = crate::SheetsSeen::new();
         for (i, h) in l.sheets.iter().enumerate() {
             let mut changes = vec![];
             for (k, g) in h.charts() {
                 let old = [&g.x, &g.y, &g.y2];
-                let mut new = l.axis_formats(g, i);
+                let mut new = l.axis_formats_seen(g, i, &mut seen);
                 for (x, old) in new.iter_mut().zip(old) {
-                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get(&(p.1, p.2)).is_some_and(|b| b & STYLE != 0));
+                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get((p.1, p.2)).is_some_and(|b| b & STYLE != 0));
                     // Without code in the file, or with one that is no longer that of the cell.
                     *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
                 }

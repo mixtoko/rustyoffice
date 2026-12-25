@@ -371,7 +371,7 @@ impl Editor {
             }
             // Which ones, only reading them would tell.
             for p in h.formulas.iter().map(|x| (x.0, x.1 as u32)).filter(|p| !h.no_value.contains(p)) {
-                *k.cells.entry(p).or_default() |= VALUE;
+                k.cells.add(p, VALUE);
             }
         }
     }
@@ -394,7 +394,8 @@ impl Editor {
 impl Changes {
     /// The cells and rows that wait go where `op` takes them.
     fn follow(&mut self, op: &Op) {
-        self.cells = std::mem::take(&mut self.cells).into_iter().filter_map(|(p, q)| Some((place(op, p.0, p.1)?, q))).collect::<Vec<_>>().into_iter().collect();
+        let old = std::mem::take(&mut self.cells);
+        self.cells.extend(old.iter().filter_map(|(p, q)| Some((place(op, p.0, p.1)?, q))));
         if !matches!(op, Op::Shift { axis: Axis2::Columns, .. }) {
             self.rows = std::mem::take(&mut self.rows).into_iter().filter_map(|(f, x)| Some((place(op, f, 0)?.0, x))).collect();
         }

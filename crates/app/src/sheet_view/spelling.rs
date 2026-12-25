@@ -173,7 +173,9 @@ impl SheetMisspellings {
                     x => *views.entry(h).or_insert(x == Verdict::Wrong),
                 },
             };
-            if bad && !::spellcheck::abbreviated(s, (a, b), code) {
+            // Alone in the cell, as the heading of a month, nobody writes its full stop.
+            let alone = bad && (a, b) == (0, s.len()) && ::spellcheck::abbreviated(&format!("{s}."), (a, b), code);
+            if bad && !alone && !::spellcheck::abbreviated(s, (a, b), code) {
                 v.push((a as u32, b as u32));
             }
         }

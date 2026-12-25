@@ -3444,14 +3444,14 @@ Gráfico dinámico	Pivot Chart
 Más órdenes de celdas	More Cell Commands
 1 celda no cumple su validación: está seleccionada	1 cell does not meet its validation: it is selected
 1 fórmula convertida en valor	1 formula converted to a value
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Something did not come with the sheets: charts, images, tables or formulas that use other sheets of that workbook (their result comes)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Tables and whatever uses other sheets of that workbook have not come (of the formulas, their result)
 Borrar parte del contenido…	Clear Part of the Contents…
 Con decimales	With decimals
 Con la columna de la derecha	From the right column
 Con la columna de la izquierda	From the left column
 Con la fila de abajo	From the bottom row
 Con la fila de arriba	From the top row
-Con sus fórmulas y formatos, detrás de la hoja actual.	With their formulas and formats, after the current sheet.
+Con todo lo que tienen, detrás de la hoja actual.	With everything they have, after the current sheet.
 Convertir fórmulas en valores	Convert Formulas to Values
 Crear nombres con los títulos	Create Names from Titles
 Crear nombres con los títulos…	Create Names from Titles…
@@ -3887,7 +3887,6 @@ Propiedades de celda	Cell Properties
 Reducir la sangría	Decrease Indent
 Rellenar celdas	Fill Cells
 Seleccionar	Select
-Series con opciones…	Series with Options…
 Tipo de conector	Connector Type
 Insertar tabla	Insert Table
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	The formula depends on its own cell (circular reference) and cannot be calculated
@@ -5359,7 +5358,19 @@ Diseño de página	Page Layout
 Está aquí	Is here
 {} por {}	{} by {}
 {} por {} y {}	{} by {} and {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	The background of the master is seen, if it has one. Choose a fill in the list to give it its own.
+Ej.: {}	E.g. {}
+Ir a «{}»	Go to “{}”
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view
 Transformación	Morph
 Qué se mueve	What moves
+Diapositivas traídas de {}: {}	Slides brought from {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	That file has no outline: each Heading 1 is a slide or, in a text file, each line that is not indented
+El esquema es solo texto: el formato se cambia en la vista Normal	The outline is only text: formatting is changed in the Normal view
+Entre lo elegido no hay líneas que puedan cambiar de nivel	No line in the selection can change its level
+una presentación admite hasta {} diapositivas desde un esquema	a presentation takes up to {} slides from an outline
+Presentaciones y esquemas	Presentations and outlines
+Haga clic para añadir un gráfico	Click to add a chart
+Haga clic para añadir una tabla	Click to add a table
+Haga clic para añadir audio o vídeo	Click to add audio or video

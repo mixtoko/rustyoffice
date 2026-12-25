@@ -241,14 +241,16 @@ impl Reader<'_> {
             for r in rest {
                 let mut more = edges.clone();
                 r.edges(&mut more);
-                if n > 0 && more.len() > MAX_EDGES {
+                if n > 0 && (more.len() > MAX_EDGES || !rest[n - 1].def.placed.same_table(&r.def.placed)) {
                     break;
                 }
                 edges = more;
                 n += 1;
             }
             let (now, later) = rest.split_at(n);
-            if !std::ptr::eq(now, rows) && rows.len() != now.len() {
+            // Two with a place of their own are never one.
+            let done = rows.len() - rest.len();
+            if done > 0 && !(rows[done - 1].def.placed.is_placed() && now[0].def.placed.is_placed()) {
                 o.push_str("<w:p/>");
             }
             self.one_table(o, now, &edges);
@@ -266,7 +268,10 @@ impl Reader<'_> {
         let at = |x: i32| grid.partition_point(|g| *g < x - 20).min(grid.len().saturating_sub(1));
         let Some(first) = rows.first() else { return };
         let gap = first.def.gap.clamp(0, 2000);
-        o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");
+        o.push_str("<w:tbl><w:tblPr>");
+        // As before Word 2013, the place is that of the letters of the first cell.
+        first.def.placed.write(o, -gap);
+        o.push_str("<w:tblW w:w=\"0\" w:type=\"auto\"/>");
         if first.def.rtl {
             o.push_str("<w:bidiVisual/>");
         }

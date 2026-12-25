@@ -1463,7 +1463,10 @@ fn sample_text_es(kind: &str) -> Option<&'static str> {
         "title" | "ctrTitle" => "Haga clic para añadir un título",
         "subTitle" => "Haga clic para añadir un subtítulo",
         "body" | "obj" => "Haga clic para añadir texto",
-        "pic" => "Haga clic para añadir una imagen",
+        "pic" | "clipArt" => "Haga clic para añadir una imagen",
+        "chart" => "Haga clic para añadir un gráfico",
+        "tbl" => "Haga clic para añadir una tabla",
+        "media" => "Haga clic para añadir audio o vídeo",
         _ => return None,
     })
 }

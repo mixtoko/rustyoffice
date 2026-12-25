@@ -3444,14 +3444,14 @@ Gráfico dinámico	Gràfic dinàmic
 Más órdenes de celdas	Més ordres de cel·les
 1 celda no cumple su validación: está seleccionada	1 cel·la no compleix la seva validació: està seleccionada
 1 fórmula convertida en valor	1 fórmula convertida en valor
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Alguna cosa no ha vingut amb els fulls: gràfics, imatges, taules o fórmules que fan servir altres fulls d’aquell llibre (en ve el resultat)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Les taules i el que fa servir altres fulls d’aquell llibre no han vingut (de les fórmules, el resultat)
 Borrar parte del contenido…	Esborra part del contingut…
 Con decimales	Amb decimals
 Con la columna de la derecha	Amb la columna de la dreta
 Con la columna de la izquierda	Amb la columna de l’esquerra
 Con la fila de abajo	Amb la fila de sota
 Con la fila de arriba	Amb la fila de dalt
-Con sus fórmulas y formatos, detrás de la hoja actual.	Amb les seves fórmules i formats, darrere del full actual.
+Con todo lo que tienen, detrás de la hoja actual.	Amb tot el que tenen, darrere del full actual.
 Convertir fórmulas en valores	Converteix les fórmules en valors
 Crear nombres con los títulos	Crea noms amb els títols
 Crear nombres con los títulos…	Crea noms amb els títols…
@@ -3887,7 +3887,6 @@ Propiedades de celda	Propietats de la cel·la
 Reducir la sangría	Redueix el sagnat
 Rellenar celdas	Emplena les cel·les
 Seleccionar	Selecciona
-Series con opciones…	Sèries amb opcions…
 Tipo de conector	Tipus de connector
 Insertar tabla	Insereix una taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La fórmula depèn de la seva pròpia cel·la (referència circular) i no es pot calcular
@@ -5358,7 +5357,19 @@ Diseño de página	Disseny de pàgina
 Está aquí	És aquí
 {} por {}	{} per {}
 {} por {} y {}	{} per {} i {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Es veu el fons de la mestra, si en té. Tria un emplenament a la llista per posar-n'hi un de propi.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
 Transformación	Transformació
 Qué se mueve	Què es mou
+Diapositivas traídas de {}: {}	Diapositives portades de {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Aquest fitxer no té un esquema: cada Títol 1 és una diapositiva o, en un fitxer de text, cada línia sense sagnat
+El esquema es solo texto: el formato se cambia en la vista Normal	L'esquema és només text: el format es canvia en la vista Normal
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Entre el que s'ha triat no hi ha línies que puguin canviar de nivell
+una presentación admite hasta {} diapositivas desde un esquema	una presentació admet fins a {} diapositives des d'un esquema
+Presentaciones y esquemas	Presentacions i esquemes
+Haga clic para añadir un gráfico	Feu clic per a afegir un gràfic
+Haga clic para añadir una tabla	Feu clic per a afegir una taula
+Haga clic para añadir audio o vídeo	Feu clic per a afegir àudio o vídeo

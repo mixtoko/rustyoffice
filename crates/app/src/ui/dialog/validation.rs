@@ -260,7 +260,17 @@ impl Content for ValidationDialog {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(0, i) => self.page = i as usize % PAGES.len(),
-            Act::Choose(10, i) => self.class = i as usize % CLASSES.len(),
+            Act::Choose(10, i) => {
+                self.class = i as usize % CLASSES.len();
+                // What there is to type, as in conditional formatting.
+                if !d.by_key {
+                    d.focus = match CLASSES[self.class].1 {
+                        Class::Any => 10,
+                        Class::List => SOURCE,
+                        _ => V1,
+                    };
+                }
+            }
             Act::Choose(11, i) => self.op = i as usize % OPERATORS.len(),
             Act::Toggle(12) => self.blank = !self.blank,
             Act::Toggle(13) => self.arrow = !self.arrow,
@@ -507,6 +517,21 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn choosing_the_list_goes_to_what_is_typed() {
+        let mut b = crate::ui::tests::Bench::new();
+        b.app.make(Action::New);
+        b.paint();
+        b.app.open_validation();
+        b.paint();
+        for (k, f) in [(3, SOURCE), (1, V1), (0, 10), (3, SOURCE)] {
+            b.app.dialog_action(Act::Choose(10, k));
+            b.paint();
+            assert_eq!(b.app.dialog.as_ref().unwrap().focus, f);
+        }
+        b.key(Key::Char('m'), false);
+        assert_eq!(b.app.dialog.as_ref().unwrap().fields[&SOURCE].text, "m");
+    }
     #[test]
     fn source_and_limits() {
         let read_source = |s: &str| read_source(s, &|t| t == "Meses");

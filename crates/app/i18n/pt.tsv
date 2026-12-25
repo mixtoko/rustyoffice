@@ -3444,14 +3444,14 @@ Gráfico dinámico	Gráfico dinâmico
 Más órdenes de celdas	Mais comandos de células
 1 celda no cumple su validación: está seleccionada	1 célula não cumpre a sua validação: está selecionada
 1 fórmula convertida en valor	1 fórmula convertida em valor
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as folhas: gráficos, imagens, tabelas ou fórmulas que usam outras folhas desse livro (vem o resultado)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	As tabelas e o que usa outras folhas desse livro não vieram (das fórmulas, o resultado)
 Borrar parte del contenido…	Apagar parte do conteúdo…
 Con decimales	Com decimais
 Con la columna de la derecha	Com a coluna da direita
 Con la columna de la izquierda	Com a coluna da esquerda
 Con la fila de abajo	Com a linha de baixo
 Con la fila de arriba	Com a linha de cima
-Con sus fórmulas y formatos, detrás de la hoja actual.	Com as suas fórmulas e formatos, depois da folha atual.
+Con todo lo que tienen, detrás de la hoja actual.	Com tudo o que têm, depois da folha atual.
 Convertir fórmulas en valores	Converter fórmulas em valores
 Crear nombres con los títulos	Criar nomes a partir dos títulos
 Crear nombres con los títulos…	Criar nomes a partir dos títulos…
@@ -3887,7 +3887,6 @@ Propiedades de celda	Propriedades da célula
 Reducir la sangría	Diminuir avanço
 Rellenar celdas	Preencher células
 Seleccionar	Selecionar
-Series con opciones…	Séries com opções…
 Tipo de conector	Tipo de conector
 Insertar tabla	Inserir tabela
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da própria célula (referência circular) e não pode ser calculada
@@ -5358,7 +5357,19 @@ Diseño de página	Esquema de página
 Está aquí	Está aqui
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o fundo do modelo global, se o tiver. Escolha um preenchimento na lista para pôr um próprio.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ir para «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltou-se à vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltarão a ver-se na vista normal
 Transformación	Transformar
 Qué se mueve	O que se move
+Diapositivas traídas de {}: {}	Diapositivos trazidos de {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse ficheiro não tem um esquema: cada Título 1 é um diapositivo ou, num ficheiro de texto, cada linha sem avanço
+El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: o formato muda-se na vista Normal
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Na seleção não há linhas que possam mudar de nível
+una presentación admite hasta {} diapositivas desde un esquema	uma apresentação admite até {} diapositivos a partir de um esquema
+Presentaciones y esquemas	Apresentações e esquemas
+Haga clic para añadir un gráfico	Clique para adicionar um gráfico
+Haga clic para añadir una tabla	Clique para adicionar uma tabela
+Haga clic para añadir audio o vídeo	Clique para adicionar áudio ou vídeo

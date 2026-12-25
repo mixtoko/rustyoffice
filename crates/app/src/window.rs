@@ -15,6 +15,10 @@ use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::component::Component;
 use crate::screens::{Preference, ScreenInfo};
 
+/// Files slides are taken from; those from `OUTLINES` on have presentations.
+const SLIDES_FROM: &[&str] = &["txt", "md", "docx", "odt", "doc", "rtf", "pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"];
+const OUTLINES: usize = 6;
+
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
 mod access;
@@ -623,7 +627,7 @@ impl<P: Screen> Frame<P> {
                             crate::ui::FilesFor::Slides => "Importar diapositivas",
                             crate::ui::FilesFor::Versus => "Comparar con otra presentación",
                             _ => "Diseños de diapositiva",
-                        })).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        })).add_filter(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Presentaciones y esquemas" } else { "Presentaciones" }), if what == crate::ui::FilesFor::Slides { SLIDES_FROM } else { &SLIDES_FROM[OUTLINES..] }).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Pages => d.set_title(crate::lang::tr("Insertar páginas de un archivo")).add_filter(crate::lang::tr("Dibujos y PDF"), &["odg", "otg", "fodg", "pdf"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {

@@ -719,6 +719,30 @@ fn it_opens_on_the_sheet_that_was_in_front() {
         assert_eq!(selected.iter().filter(|x| **x).count(), 1, "{selected:?}");
     }
 }
+/// Also the second time that sheets whose rows are compressed apart are saved: their parts go back to
+/// what they said, and two sheets selected are a group in Excel.
+#[test]
+fn only_one_sheet_is_selected_however_many_times_it_is_saved() {
+    let (mut l, mut e) = empty();
+    e.add_sheet(&mut l, 1).unwrap();
+    let start = e.bytes(&l).unwrap();
+    for changed in [&[0][..], &[1], &[0, 1]] {
+        let (mut l, mut e) = open(&start);
+        for i in changed {
+            e.write(&mut l, *i, vec![(0, 0, "7".into())]).unwrap();
+        }
+        for (n, active) in [1, 1, 1, 0, 0, 1, 1].into_iter().enumerate() {
+            l.active = active;
+            let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            let selected: Vec<bool> = e.parts.iter().map(|p| String::from_utf8(q.part(p).unwrap()).unwrap().contains("tabSelected=\"1\"")).collect();
+            assert_eq!(selected, [active == 0, active == 1], "{changed:?}, {n}");
+        }
+        // Without the one in front, the other one is.
+        e.remove_sheet(&mut l, 1).unwrap();
+        let x = Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(&e.parts[0]).unwrap();
+        assert!(String::from_utf8(x).unwrap().contains("tabSelected=\"1\""), "{changed:?}");
+    }
+}
 
 /// A lookup counts columns and rows inside of its range: what is inserted there changes its result.
 #[test]

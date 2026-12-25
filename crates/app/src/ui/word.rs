@@ -222,7 +222,7 @@ impl App {
             }
             self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
             if a == Action::Cut && whole {
-                self.edit_word(|e, s| e.delete_onwards(s));
+                self.edit_word(|e, s| e.cut(s));
             }
             return Some(WindowCommand::Copy(s));
         }

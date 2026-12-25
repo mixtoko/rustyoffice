@@ -1040,6 +1040,33 @@ pub fn sheet_equations() -> Option<Vec<Vec<u8>>> {
     let b = e.bytes(&l).ok()?;
     Some(vec![odf::sheets::from_xlsx(&b).ok()?.bytes, b])
 }
+/// A sheet with a chart whose parts point at themselves and at each other many times, in a ring and in a fan: a copy
+/// of the sheet has each one once.
+pub fn knotted_drawings() -> Option<Vec<Vec<u8>>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Data");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    e.write(&mut l, 0, (0..3).map(|f| (f, 0, (f + 1).to_string())).collect()).ok()?;
+    e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 2, c1: 0 }, 0).ok()?;
+    let b = e.bytes(&l).ok()?;
+    let knot = |links: &[(&str, &str)]| {
+        let mut q = ooxml::Package::from_bytes(b.clone()).ok()?;
+        for (from, to) in links {
+            let rels = ooxml::parts::rels_path(from);
+            let t = q.part(&rels).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or_else(|| "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>".into());
+            let more: String = (0..20).map(|k| format!("<Relationship Id=\"k{k}\" Type=\"{R}/{}\" Target=\"/{to}\"/>", if to.contains("chart") { "chart" } else { "drawing" })).collect();
+            q.set(&rels, t.replace("</Relationships>", &format!("{more}</Relationships>")).into_bytes());
+            if !q.exists(to) {
+                q.set(to, b"<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\"/>".to_vec());
+            }
+        }
+        q.write().ok()
+    };
+    let (d, c) = ("xl/drawings/drawing1.xml", "xl/charts/chart1.xml");
+    let more = ["xl/drawings/drawing2.xml", "xl/drawings/drawing3.xml", "xl/drawings/drawing4.xml"];
+    Some(vec![knot(&[(d, d), (c, c)])?, knot(&[(d, c), (c, d)])?, knot(&[(d, more[0]), (more[0], more[1]), (more[1], more[2]), (more[2], c)])?])
+}
 /// The charts of Office 2016: a sheet with one of each kind, a text and a slide with one, and all of them in ODF.
 pub fn modern_charts() -> Option<Vec<Vec<u8>>> {
     use ooxml::chart::{carry, modern, preset};
@@ -1273,6 +1300,10 @@ pub fn docx() -> Vec<Vec<u8>> {
     body += "<w:p><w:r><w:t xml:space=\"preserve\">ra una vez un texto largo que ocupa varias líneas para que la letra capital caiga a su lado y se numeren las líneas. </w:t></w:r></w:p>";
     body += "<w:p><w:pPr><w:pStyle w:val=\"Capital\"/></w:pPr><w:r><w:t>M</w:t></w:r></w:p><w:p><w:r><w:t>argen.</w:t></w:r></w:p>";
     body += "<w:p><w:pPr><w:framePr w:dropCap=\"margin\" w:lines=\"2\"/><w:suppressLineNumbers/></w:pPr><w:r><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:t>o</w:t></w:r></w:p>";
+    let table = |place: &str, t: &str| format!("<w:tbl><w:tblPr>{place}</w:tblPr><w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>");
+    body += &table("<w:tblpPr w:leftFromText=\"141\" w:topFromText=\"60\" w:vertAnchor=\"text\" w:horzAnchor=\"margin\" w:tblpX=\"-300\" w:tblpY=\"200\"/><w:tblOverlap w:val=\"never\"/>", "a");
+    body += &table("<w:tblpPr w:vertAnchor=\"page\" w:horzAnchor=\"page\" w:tblpXSpec=\"right\" w:tblpYSpec=\"bottom\"/>", "b");
+    body += "<w:p><w:r><w:t>Alrededor de las dos.</w:t></w:r></w:p>";
     let mut p = String::from("<w:p>");
     for (i, s) in [
         ("PAGE", "1"),
@@ -1420,6 +1451,8 @@ pub fn binary() -> Vec<Vec<u8>> {
         include_bytes!("../../binary/tests/fixtures/objects.ppt").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.xlsb").to_vec(),
         include_bytes!("../../binary/tests/fixtures/metafile.xls").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/placed.doc").to_vec(),
+        b"{\\rtf1 a\\par\\trowd\\tdfrmtxtLeft141\\tdfrmtxtTop60\\tpvpara\\tphmrg\\tposx-300\\tposnegx-300\\tposy200\\tabsnoovrlp1\\cellx1500\\intbl b\\cell\\row\\trowd\\tpvpg\\tphpg\\tposxr\\tposyb\\cellx1500\\intbl c\\cell\\row\\pard d\\par}".to_vec(),
     ];
     v.extend(legacy_encrypted());
     v

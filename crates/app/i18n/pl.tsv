@@ -3380,14 +3380,14 @@ Gráfico dinámico	Wykres przestawny
 Más órdenes de celdas	Więcej poleceń dla komórek
 1 celda no cumple su validación: está seleccionada	1 komórka nie spełnia reguły poprawności: została zaznaczona
 1 fórmula convertida en valor	1 formułę przekształcono w wartość
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Nie wszystko udało się wstawić z arkuszami: wykresy, obrazy, tabele lub formuły używające innych arkuszy tego skoroszytu (wstawiono ich wynik)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Tabele i to, co używa innych arkuszy tego skoroszytu, nie zostały wstawione (z formuł jest ich wynik)
 Borrar parte del contenido…	Usuń część zawartości…
 Con decimales	Z miejscami dziesiętnymi
 Con la columna de la derecha	Z prawej kolumny
 Con la columna de la izquierda	Z lewej kolumny
 Con la fila de abajo	Z dolnego wiersza
 Con la fila de arriba	Z górnego wiersza
-Con sus fórmulas y formatos, detrás de la hoja actual.	Z formułami i formatami, za bieżącym arkuszem.
+Con todo lo que tienen, detrás de la hoja actual.	Ze wszystkim, co zawierają, za bieżącym arkuszem.
 Convertir fórmulas en valores	Przekształć formuły w wartości
 Crear nombres con los títulos	Utwórz nazwy z nagłówków
 Crear nombres con los títulos…	Utwórz nazwy z nagłówków…
@@ -3823,7 +3823,6 @@ Propiedades de celda	Właściwości komórki
 Reducir la sangría	Zmniejsz wcięcie
 Rellenar celdas	Wypełnij komórki
 Seleccionar	Zaznacz
-Series con opciones…	Serie z opcjami…
 Tipo de conector	Typ łącznika
 Insertar tabla	Wstaw tabelę
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć
@@ -5294,7 +5293,19 @@ Diseño de página	Układ strony
 Está aquí	Jest tutaj
 {} por {}	{} według {}
 {} por {} y {}	{} według {} i {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Widać tło wzorca, jeśli je ma. Wybierz wypełnienie z listy, aby ustawić własne.
+Ej.: {}	Np. {}
+Ir a «{}»	Przejdź do „{}”
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: przywrócono widok normalny
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: wrócą w widoku normalnym
 Transformación	Przekształcenie
 Qué se mueve	Co się porusza
+Diapositivas traídas de {}: {}	Slajdy pobrane z {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Ten plik nie ma konspektu: każdy Nagłówek 1 to slajd, a w pliku tekstowym – każdy wiersz bez wcięcia
+El esquema es solo texto: el formato se cambia en la vista Normal	Konspekt to sam tekst: formatowanie zmienia się w widoku Normalny
+Entre lo elegido no hay líneas que puedan cambiar de nivel	W zaznaczeniu nie ma wiersza, którego poziom można zmienić
+una presentación admite hasta {} diapositivas desde un esquema	prezentacja przyjmuje do {} slajdów z konspektu
+Presentaciones y esquemas	Prezentacje i konspekty
+Haga clic para añadir un gráfico	Kliknij, aby dodać wykres
+Haga clic para añadir una tabla	Kliknij, aby dodać tabelę
+Haga clic para añadir audio o vídeo	Kliknij, aby dodać dźwięk lub wideo

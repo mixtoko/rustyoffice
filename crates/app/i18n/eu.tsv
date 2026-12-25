@@ -3380,14 +3380,14 @@ Gráfico dinámico	Diagrama dinamikoa
 Más órdenes de celdas	Gelaxka-komando gehiago
 1 celda no cumple su validación: está seleccionada	Gelaxka 1ek ez du bere baliozkotasuna betetzen: hautatuta dago
 1 fórmula convertida en valor	Formula 1 balio bihurtu da
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Zerbait ez da orriekin batera etorri: liburu horretako beste orri batzuk erabiltzen dituzten diagramak, irudiak, taulak edo formulak (haien emaitza etorri da)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Taulak eta liburu horretako beste orri batzuk erabiltzen dituena ez dira etorri (formulena, emaitza)
 Borrar parte del contenido…	Ezabatu edukiaren zati bat…
 Con decimales	Dezimalekin
 Con la columna de la derecha	Eskuineko zutabearekin
 Con la columna de la izquierda	Ezkerreko zutabearekin
 Con la fila de abajo	Beheko errenkadarekin
 Con la fila de arriba	Goiko errenkadarekin
-Con sus fórmulas y formatos, detrás de la hoja actual.	Beren formula eta formatuekin, uneko orriaren atzean.
+Con todo lo que tienen, detrás de la hoja actual.	Duten guztiarekin, uneko orriaren atzean.
 Convertir fórmulas en valores	Bihurtu formulak balio
 Crear nombres con los títulos	Sortu izenak izenburuekin
 Crear nombres con los títulos…	Sortu izenak izenburuekin…
@@ -3823,7 +3823,6 @@ Propiedades de celda	Gelaxkaren propietateak
 Reducir la sangría	Txikitu koska
 Rellenar celdas	Bete gelaxkak
 Seleccionar	Hautatu
-Series con opciones…	Serieak aukerekin…
 Tipo de conector	Konektore mota
 Insertar tabla	Txertatu taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu
@@ -5294,7 +5293,19 @@ Diseño de página	Orriaren diseinua
 Está aquí	Hemen dago
 {} por {}	{} / {}
 {} por {} y {}	{} / {} eta {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Maisuaren atzeko planoa ikusten da, baldin badu. Aukeratu betegarri bat zerrendan berea jartzeko.
+Ej.: {}	Adib.: {}
+Ir a «{}»	Joan hona: «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalera itzuli da
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalean ikusiko dira berriro
 Transformación	Eraldaketa
 Qué se mueve	Zer mugitzen den
+Diapositivas traídas de {}: {}	{} fitxategitik ekarritako diapositibak: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Fitxategi horrek ez du eskemarik: 1. izenburu bakoitza diapositiba bat da edo, testu-fitxategi batean, koskarik gabeko lerro bakoitza
+El esquema es solo texto: el formato se cambia en la vista Normal	Eskema testua besterik ez da: formatua ikuspegi Normalean aldatzen da
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Hautatutakoan ez dago mailaz alda daitekeen lerrorik
+una presentación admite hasta {} diapositivas desde un esquema	aurkezpen batek gehienez {} diapositiba onartzen ditu eskema batetik
+Presentaciones y esquemas	Aurkezpenak eta eskemak
+Haga clic para añadir un gráfico	Egin klik diagrama gehitzeko
+Haga clic para añadir una tabla	Egin klik taula gehitzeko
+Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko

@@ -1764,6 +1764,9 @@ impl L<'_, '_> {
             if let Some(p) = pr.child("w:tblpPr") {
                 // The place is that of the letters of the first cell, before Word 2013.
                 r.float = Some(super::floating_tables::Float::from_word(p, if self.indent_of_text { fill.map_or(5.4, |m| m[2]) } else { 0. }));
+                if let Some(f) = &mut r.float {
+                    f.never_over = val(pr, "w:tblOverlap") == Some("never");
+                }
             }
             let text = |k: &str| val(pr, k).unwrap_or("").chars().take(4000).collect();
             (r.title, r.description) = (text("w:tblCaption"), text("w:tblDescription"));

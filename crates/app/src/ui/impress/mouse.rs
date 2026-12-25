@@ -350,6 +350,11 @@ impl App {
                 let f = v.shape(id)?;
                 let empty = !f.track.is_empty();
                 let already = v.sel == [id];
+                // An empty place for a picture asks for it, as it says: it is not for writing.
+                if let Some(a) = f.placeholder.as_deref().filter(|_| empty && !v.in_master()).and_then(super::placing::asks_for) {
+                    v.sel = vec![id];
+                    return self.make(a);
+                }
                 let cell = v.cell_at(id, sx, sy).map(|c| c.text.body);
                 if let Some(c) = cell.filter(|_| already || times >= 2) {
                     v.write_cell(id, c, BodyPos::default());
@@ -610,6 +615,14 @@ impl App {
             }
         }
         let rows = self.drawn_fields.iter().find(|e| e.0 == FieldId::Notes).and_then(|e| e.1.rich.clone());
+        let Some((v, _)) = self.slides_view() else { return false };
+        // A new slide from the notes of the last one, as they are written one after another.
+        if m.ctrl && !m.alt && k == Key::Char('m') && v.notes_field.is_some() {
+            if let Err(e) = v.leave_notes() {
+                self.notify(e);
+                return true;
+            }
+        }
         let Some((v, _)) = self.slides_view() else { return false };
         if let Some(c) = &mut v.notes_field {
             match k {
