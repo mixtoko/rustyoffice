@@ -16,6 +16,8 @@ pub(in crate::ui) struct Glance {
     /// The effects still to play, by their place in the slide, from the last one to the next.
     left: Vec<u32>,
     now: Option<Playful>,
+    /// The slide is not in sight any more: nobody sees it, and it would never end.
+    lost: bool,
     px: Vec<u32>,
 }
 /// The one that plays, for where the slide was on the screen when it was made.
@@ -66,12 +68,15 @@ impl Glance {
         }
     }
     fn is_over(&self) -> bool {
-        self.now.as_ref().is_none_or(Playful::over) && self.left.is_empty()
+        self.lost || self.now.as_ref().is_none_or(Playful::over) && self.left.is_empty()
     }
     /// Paints it over the slide in view, that is at `p`.
     pub(in crate::ui) fn paint(&mut self, v: &SlidesView, l: &mut Canvas, painter: &mut Painter, e: f32) {
         let at = (v.position, e.to_bits());
-        let Some((corner, fit)) = seen(&v.position, (self.anim.page.width, self.anim.page.height), e) else { return };
+        let Some((corner, fit)) = seen(&v.position, (self.anim.page.width, self.anim.page.height), e) else {
+            self.lost = true;
+            return;
+        };
         let old = self.now.take_if(|n| n.at != at);
         if self.now.is_none() {
             // When the slide is seen in another size, the same one goes on from where it was.
@@ -137,7 +142,7 @@ impl App {
             return self.notify("Esos efectos no se pueden ver aquí: preséntala para verlos");
         }
         nodes.reverse();
-        self.glance = Some(Glance { tab: tab.id, k, version, anim, left: nodes, now: None, px: vec![] });
+        self.glance = Some(Glance { tab: tab.id, k, version, anim, left: nodes, now: None, lost: false, px: vec![] });
     }
     /// Before each frame: the next one, or the end if they are over or the slide is another.
     pub(in crate::ui) fn glance_goes_on(&mut self) {

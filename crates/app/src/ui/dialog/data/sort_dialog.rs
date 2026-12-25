@@ -258,16 +258,16 @@ impl Content for Sort {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let (keys, sheet, r, header, o) = (self.sort_keys(), self.sheet, self.range, self.header, self.options);
-        let (j, r) = if self.copy {
-            let (j, to) = super::super::form::range(app, d.text(TO).trim())?;
-            (j, app.edit(|e, v| e.sort_to(&mut v.workbook, sheet, r, &keys, header, o, (j, to.f0, to.c0))).ok_or_else(|| conditional::note(app))?)
-        } else {
-            app.edit(|e, v| e.sort_keys(&mut v.workbook, sheet, r, &keys, header, o)).ok_or_else(|| conditional::note(app))?;
-            (sheet, r)
+        let to = if self.copy { Some(super::super::form::range(app, d.text(TO).trim())?) } else { None };
+        let cells = app.cells_in(&[r]);
+        let sorted = move |e: &mut ::spreadsheet::edit::Editor, l: &mut Workbook| match to {
+            Some((j, to)) => Ok((j, e.sort_to(l, sheet, r, &keys, header, o, (j, to.f0, to.c0))?)),
+            None => e.sort_keys(l, sheet, r, &keys, header, o).map(|_| (sheet, r)),
         };
-        if let Some(v) = app.sheet_view().filter(|_| j == sheet) {
-            v.choose(r);
-        }
-        Ok(())
+        app.dialog_apart(cells, sorted, move |app, (j, r)| {
+            if let Some(v) = app.sheet_view().filter(|_| j == sheet) {
+                v.choose(r);
+            }
+        }).map(drop)
     }
 }

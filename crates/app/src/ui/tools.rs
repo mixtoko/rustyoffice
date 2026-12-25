@@ -759,6 +759,7 @@ mod tests {
         let mut b = Bench::new();
         b.app.make(Action::New);
         b.app.paste(&format!("x\naguja\n{}aguja\n", "x\n".repeat(60_000)));
+        b.wait();
         b.app.sheet_view().unwrap().choose(::spreadsheet::Range::single(0, 0));
         find(&mut b, "aguja");
         assert!(b.app.sheet_view().unwrap().only.is_none());

@@ -5674,6 +5674,30 @@ Colores del gráfico	Couleurs du graphique
 Estilos de gráfico	Styles de graphique
 Esos efectos no se pueden ver aquí: preséntala para verlos	Ces effets ne peuvent pas être vus ici : présentez la diapositive pour les voir
 La forma elegida no tiene efectos	La forme choisie n’a pas d’effets
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	le microphone ne s’ouvre pas : le système ne le permet peut-être pas, ce qui se change dans ses réglages de confidentialité
+la versión snap de RustyOffice no puede usar el micrófono	la version snap de RustyOffice ne peut pas utiliser le microphone
+otro programa está usando el micrófono	un autre programme utilise le microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Enregistrement gardé dans {} diapositives, mais pas dans celles-ci : {} ({})
+Queda sitio para {} de voz	Il reste de la place pour {} de voix
+no cabe más en la presentación	la présentation ne peut pas en contenir davantage
+no se ha podido guardar la grabación	l’enregistrement n’a pas pu être gardé
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows n’a pas Media Foundation : il s’installe avec le pack de fonctionnalités multimédias
+no se puede cargar AVFoundation	impossible de charger AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	il manque à GStreamer l’encodeur de son AAC : avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	il manque à GStreamer l’encodeur vidéo H.264 : x264enc (greffons « ugly ») ou openh264enc (« bad »)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	il manque à GStreamer ce qui écrit les fichiers MP4 : mp4mux (greffons « good »)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	il manque à GStreamer ce qui écrit les fichiers WebM : webmmux (greffons « good »)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	il manque à GStreamer les encodeurs WebM : vp8enc et opusenc
+el codificador del sistema ha fallado: {}	l’encodeur du système a échoué : {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	la vidéo durerait plus de quatre heures : choisissez moins de diapositives
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	la vidéo occupe plus de 8 Go : choisissez moins de diapositives ou une taille plus petite
+falta GStreamer, que es lo que escribe los vídeos	il manque GStreamer, qui est ce qui écrit les vidéos
+Exportar como vídeo…	Exporter en vidéo…
+Exportar como vídeo	Exporter en vidéo
+Exportado el vídeo {}	Vidéo {} exportée
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vidéo {} exportée, sans la voix de {} diapositives : elle n’a pas pu être lue
+Vídeo MP4	Vidéo MP4
+Vídeo WebM	Vidéo WebM
 Guía fonética…	Guide phonétique…
 Guía fonética	Guide phonétique
 Guía de «{}»	Guide de « {} »
@@ -5695,12 +5719,19 @@ Al aceptar cambia: {}	OK modifiera : {}
 De otra versión, se guarda sin usarse: {}	D'une autre version, conservé sans être utilisé : {}
 El archivo no cambia nada	Le fichier ne change rien
 Líneas que no caben y se quedan fuera: {}	Lignes en trop, laissées de côté : {}
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	le microphone ne s’ouvre pas : le système ne le permet peut-être pas, ce qui se change dans ses réglages de confidentialité
-la versión snap de RustyOffice no puede usar el micrófono	la version snap de RustyOffice ne peut pas utiliser le microphone
-otro programa está usando el micrófono	un autre programme utilise le microphone
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Enregistrement gardé dans {} diapositives, mais pas dans celles-ci : {} ({})
-Queda sitio para {} de voz	Il reste de la place pour {} de voix
-no cabe más en la presentación	la présentation ne peut pas en contenir davantage
-no se ha podido guardar la grabación	l’enregistrement n’a pas pu être gardé
 Leyendo el vídeo…	Lecture de la vidéo…
 Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Si la vidéo ne peut pas être affichée ici, elle s’ouvre dans le lecteur du système, qui décide quand s’arrêter et s’il répète.
+Cambiando…	Modification…
+Cancelado: la hoja se queda como estaba	Annulé : la feuille reste comme elle était
+Cancelando…	Annulation…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Il y a beaucoup de cellules et elles sont encore en cours de modification. Si vous annulez, la feuille reste telle quelle.
+Un momento…	Un instant…
+Espera a que termine lo que se está haciendo con esta hoja	Attendez la fin de ce qui est en cours sur cette feuille
+Con separadores	Avec des séparateurs
+De ancho fijo	De largeur fixe
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Cliquez entre deux lettres pour couper, faites glisser une coupure pour la déplacer et double-cliquez dessus pour l'enlever.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Au clavier : flèches, espace pour mettre ou enlever et Maj avec les flèches pour déplacer.
+Cortar tras las letras:	Couper après les lettres :
+Pon algún corte entre las letras	Mettez une coupure entre les lettres
+Cortes sobre las primeras líneas	Coupures sur les premières lignes
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Les vidéos des diapositives apparaissent avec leur première image, fixe et sans son.

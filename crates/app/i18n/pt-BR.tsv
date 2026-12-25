@@ -1985,6 +1985,30 @@ Colores del gráfico	Cores do gráfico
 Estilos de gráfico	Estilos de gráfico
 Esos efectos no se pueden ver aquí: preséntala para verlos	Esses efeitos não podem ser vistos aqui: apresente o slide para vê-los
 La forma elegida no tiene efectos	A forma escolhida não tem efeitos
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não permita, e isso se muda nas configurações de privacidade dele
+la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
+otro programa está usando el micrófono	outro programa está usando o microfone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação salva em {} slides, mas não nestes: {} ({})
+Queda sitio para {} de voz	Resta espaço para {} de voz
+no cabe más en la presentación	não cabe mais na apresentação
+no se ha podido guardar la grabación	não foi possível salvar a gravação
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	O Windows não tem o Media Foundation: ele é instalado com o pacote de recursos de mídia
+no se puede cargar AVFoundation	não é possível carregar o AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	falta ao GStreamer o codificador de som AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	falta ao GStreamer o codificador de vídeo H.264: x264enc (plug-ins “ugly”) ou openh264enc (“bad”)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	falta ao GStreamer o que grava arquivos MP4: mp4mux (plug-ins “good”)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	falta ao GStreamer o que grava arquivos WebM: webmmux (plug-ins “good”)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	faltam ao GStreamer os codificadores de WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	o codificador do sistema falhou: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	o vídeo duraria mais de quatro horas: escolha menos slides
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	o vídeo ocupa mais de 8 GB: escolha menos slides ou um tamanho menor
+falta GStreamer, que es lo que escribe los vídeos	falta o GStreamer, que é o que grava os vídeos
+Exportar como vídeo…	Exportar como vídeo…
+Exportar como vídeo	Exportar como vídeo
+Exportado el vídeo {}	Vídeo {} exportado
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vídeo {} exportado, sem a voz de {} slides: não foi possível lê-la
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
 Lo copiado no se puede pegar aquí	O que foi copiado não pode ser colado aqui
 Guía fonética…	Guia fonético…
 Guía fonética	Guia fonético
@@ -1996,12 +2020,19 @@ Una para cada letra, separadas por espacios	Um para cada letra, separados por es
 Cinta	Faixa de opções
 Pestaña nueva	Nova aba
 Tiene que quedar alguna pestaña	É preciso que reste alguma aba
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não permita, e isso se muda nas configurações de privacidade dele
-la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
-otro programa está usando el micrófono	outro programa está usando o microfone
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação salva em {} slides, mas não nestes: {} ({})
-Queda sitio para {} de voz	Resta espaço para {} de voz
-no cabe más en la presentación	não cabe mais na apresentação
-no se ha podido guardar la grabación	não foi possível salvar a gravação
 Leyendo el vídeo…	Lendo o vídeo…
 Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se não for possível mostrar o vídeo aqui, ele abre no reprodutor do sistema, que decide quando parar e se repete.
+Cambiando…	Alterando…
+Cancelado: la hoja se queda como estaba	Cancelado: a planilha fica como estava
+Cancelando…	Cancelando…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	São muitas células e ainda estão sendo alteradas. Se você cancelar, a planilha fica como está.
+Un momento…	Um momento…
+Espera a que termine lo que se está haciendo con esta hoja	Espere terminar o que está sendo feito com esta planilha
+Con separadores	Com separadores
+De ancho fijo	De largura fixa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Clique entre duas letras para cortar, arraste um corte para movê-lo e clique duas vezes nele para removê-lo.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Com o teclado: setas, espaço para pôr ou remover e Shift com as setas para mover.
+Cortar tras las letras:	Cortar depois das letras:
+Pon algún corte entre las letras	Ponha algum corte entre as letras
+Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos slides fica a primeira imagem, parada e sem som.

@@ -10,20 +10,20 @@ use std::time::{Duration, Instant};
 
 #[cfg(all(unix, not(target_os = "macos")))]
 #[path = "player/gstreamer.rs"]
-mod system;
+pub(crate) mod system;
 #[cfg(windows)]
 #[path = "player/media_foundation.rs"]
-mod system;
+pub(crate) mod system;
 #[cfg(target_os = "macos")]
 #[path = "player/av_foundation.rs"]
-mod system;
+pub(crate) mod system;
 // Those of the other systems, only to check their types: see `platform`.
 #[cfg(all(clip_check, not(windows)))]
 #[path = "player/media_foundation.rs"]
-mod media_foundation;
+pub(crate) mod media_foundation;
 #[cfg(all(clip_check, not(target_os = "macos")))]
 #[path = "player/av_foundation.rs"]
-mod av_foundation;
+pub(crate) mod av_foundation;
 
 pub mod still;
 
@@ -271,7 +271,7 @@ fn is_list(start: &[u8]) -> bool {
     let start = start.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(start).trim_ascii_start();
     [&b"#"[..], b"<", b"[", b"v=0", b"\xFF\xFE", b"\xFE\xFF", b"http", b"file:", b"RTSP"].iter().any(|x| start.starts_with(x))
 }
-fn list_in(f: &Path) -> bool {
+pub(crate) fn list_in(f: &Path) -> bool {
     let mut b = vec![];
     std::fs::File::open(f).and_then(|f| f.take(4096).read_to_end(&mut b)).is_ok() && is_list(&b)
 }
@@ -409,7 +409,7 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
 pub fn main(a: &[std::ffi::OsString]) -> ! {
     let Some(mut o) = Options::read(a) else { std::process::exit(2) };
     o.silent |= std::env::var_os(SILENT).is_some();
-    let Some(mut out) = system::prepare() else { std::process::exit(2) };
+    let Some(mut out) = system::prepare(false) else { std::process::exit(2) };
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         for l in std::io::stdin().lock().lines() {
@@ -431,6 +431,12 @@ pub fn wanted(window: bool) -> Option<bool> {
 }
 /// The command that plays a file.
 pub fn command(o: &Options) -> std::process::Command {
+    let mut c = own_command();
+    c.args(o.args());
+    c
+}
+/// This program again, for something that a library of the system does.
+pub fn own_command() -> std::process::Command {
     // Also when the program has been replaced by a new version since it started.
     #[cfg(target_os = "linux")]
     let exe = Path::new("/proc/self/exe").to_path_buf();
@@ -438,7 +444,7 @@ pub fn command(o: &Options) -> std::process::Command {
     let exe = std::env::current_exe().unwrap_or_else(|_| Path::new("rustyoffice").to_path_buf());
     let mut c = std::process::Command::new(exe);
     // Without a display it cannot open a window, whatever the file or a plugin wants.
-    c.args(o.args()).env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
+    c.env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
     system::environment(&mut c);
     c
 }

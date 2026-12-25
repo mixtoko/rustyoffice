@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
+  filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
+- **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
+  takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
+- RustyCalc: a conditional format compared with a date shows the date when it is opened again, not its number.
+- RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
+- RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.
+- RustyCalc: screen readers call the box of the cell styles by its name; it was that of the paragraphs.
 - RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
 - RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
 - RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
@@ -78,11 +86,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
   time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
-- RustyImpress: a video fades in and out as PowerPoint says, in picture and in sound, and what is cut out at its end no longer plays, also when only the player knows how long it is.
+- RustyImpress: a video fades in and out as PowerPoint says, in picture and in sound, and what is cut out at its end no longer plays, also when only the
+  player knows how long it is. A narration that was cut, or that fades, goes so to the exported video.
 - **The styles and the colors of a chart are chosen in the ribbon**, each one drawn with the colors of the document, in the three applications: eight looks for its background, its
   grid and its letters, and eleven palettes for its series, slices or branches. Each one is one step to undo, and the data stay as they were.
 - **RustyImpress: an animation effect is seen in the slide itself**, without starting the show: one from the Animation Pane, those of the chosen shapes from the ribbon and the
   menu, or all those of the slide one after another. A key or a click stops it. It makes no sound.
+- **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
+  the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
+  if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
 - **RustyImpress: a slide show is recorded with your voice** (Slide Show > Record): how long each slide lasts, when each click comes and what the microphone hears, with
   pause, one slide again, and a way to take away what was recorded. The microphone is open only while it records, and it is seen that it does. Without one, the times
   are recorded alone. It is saved in PPTX as PowerPoint does, and in ODP, and plays with the show; Slide Show Settings says whether the voice is heard.

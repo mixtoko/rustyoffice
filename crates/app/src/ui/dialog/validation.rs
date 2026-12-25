@@ -69,7 +69,7 @@ fn code_of(c: Class, n: f64) -> String {
     }
 }
 /// A limit as it is typed: number, date or time, or a formula.
-fn show(f: &str, c: Class, f1904: bool) -> String {
+pub(super) fn show(f: &str, c: Class, f1904: bool) -> String {
     if f.is_empty() {
         return String::new();
     }

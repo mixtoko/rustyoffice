@@ -152,3 +152,18 @@ fn zoomed_in_and_with_another_size() {
     assert_eq!(f.at, (-900., -1500.));
     assert!(seen(&TextPos { ox: 5000., ..far }, (960., 540.), 1.).is_none());
 }
+/// Taken out of sight while it plays, it does not go on for ever.
+#[test]
+fn it_ends_if_the_slide_is_out_of_sight() {
+    let (mut b, red, _) = deck(|e, red, _| e.set_effect(0, &[red], Some((Effect::Fade, false))).unwrap());
+    see(&mut b, &[red]);
+    let mut g = b.app.glance.take().unwrap();
+    let v = b.app.slides().unwrap();
+    let at = std::mem::replace(&mut v.position.ox, 50_000.);
+    g.paint(v, &mut Canvas::new(&mut [0; 100], 10, 10), &mut Painter::default(), 1.);
+    v.position.ox = at;
+    b.app.glance = Some(g);
+    assert!(b.app.animating());
+    b.app.glance_goes_on();
+    assert!(b.app.glance.is_none() && !b.app.animating());
+}

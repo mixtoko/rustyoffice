@@ -5674,6 +5674,30 @@ Colores del gráfico	Colors del gràfic
 Estilos de gráfico	Estils de gràfic
 Esos efectos no se pueden ver aquí: preséntala para verlos	Aquests efectes no es poden veure aquí: presenta la diapositiva per veure'ls
 La forma elegida no tiene efectos	La forma triada no té efectes
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	el micròfon no s’obre: potser el sistema no deixa fer-lo servir, i això es canvia als seus ajustos de privadesa
+la versión snap de RustyOffice no puede usar el micrófono	la versió snap de RustyOffice no pot fer servir el micròfon
+otro programa está usando el micrófono	un altre programa està fent servir el micròfon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desada a {} diapositives, però no en aquestes: {} ({})
+Queda sitio para {} de voz	Queda lloc per a {} de veu
+no cabe más en la presentación	no n’hi cap més a la presentació
+no se ha podido guardar la grabación	no s’ha pogut desar la gravació
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows no té Media Foundation: s’instal·la amb el paquet de característiques multimèdia
+no se puede cargar AVFoundation	no es pot carregar AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	a GStreamer li falta el codificador de so AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	a GStreamer li falta el codificador de vídeo H.264: x264enc (complements «ugly») o openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	a GStreamer li falta el que escriu fitxers MP4: mp4mux (complements «good»)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	a GStreamer li falta el que escriu fitxers WebM: webmmux (complements «good»)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	a GStreamer li falten els codificadors de WebM: vp8enc i opusenc
+el codificador del sistema ha fallado: {}	el codificador del sistema ha fallat: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	el vídeo duraria més de quatre hores: tria menys diapositives
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	el vídeo ocupa més de 8 GB: tria menys diapositives o una mida més petita
+falta GStreamer, que es lo que escribe los vídeos	falta GStreamer, que és el que escriu els vídeos
+Exportar como vídeo…	Exporta com a vídeo…
+Exportar como vídeo	Exporta com a vídeo
+Exportado el vídeo {}	S’ha exportat el vídeo {}
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	S’ha exportat el vídeo {}, sense la veu de {} diapositives: no s’ha pogut llegir
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
 Guía fonética…	Guia fonètica…
 Guía fonética	Guia fonètica
 Guía de «{}»	Guia de «{}»
@@ -5695,12 +5719,19 @@ Al aceptar cambia: {}	En acceptar canvia: {}
 De otra versión, se guarda sin usarse: {}	D'una altra versió, es desa sense fer-se servir: {}
 El archivo no cambia nada	El fitxer no canvia res
 Líneas que no caben y se quedan fuera: {}	Línies que no hi caben i en queden fora: {}
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	el micròfon no s’obre: potser el sistema no deixa fer-lo servir, i això es canvia als seus ajustos de privadesa
-la versión snap de RustyOffice no puede usar el micrófono	la versió snap de RustyOffice no pot fer servir el micròfon
-otro programa está usando el micrófono	un altre programa està fent servir el micròfon
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desada a {} diapositives, però no en aquestes: {} ({})
-Queda sitio para {} de voz	Queda lloc per a {} de veu
-no cabe más en la presentación	no n’hi cap més a la presentació
-no se ha podido guardar la grabación	no s’ha pogut desar la gravació
 Leyendo el vídeo…	S’està llegint el vídeo…
 Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Si el vídeo no es pot veure aquí, s’obre al reproductor del sistema, que decideix quan parar i si el repeteix.
+Cambiando…	Canviant…
+Cancelado: la hoja se queda como estaba	Cancel·lat: el full es queda com estava
+Cancelando…	Cancel·lant…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Són moltes cel·les i encara s'estan canviant. Si cancel·les, el full es queda com està.
+Un momento…	Un moment…
+Espera a que termine lo que se está haciendo con esta hoja	Espera que acabi el que s'està fent amb aquest full
+Con separadores	Amb separadors
+De ancho fijo	D'amplada fixa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Prem entre dues lletres per tallar, arrossega un tall per moure'l i fes-hi doble clic per treure'l.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Amb el teclat: fletxes, espai per posar o treure i Maj amb les fletxes per moure.
+Cortar tras las letras:	Talla després de les lletres:
+Pon algún corte entre las letras	Posa algun tall entre les lletres
+Cortes sobre las primeras líneas	Talls sobre les primeres línies
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dels vídeos de les diapositives en surt la primera imatge, quieta i sense so.
