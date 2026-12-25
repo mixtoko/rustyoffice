@@ -129,14 +129,15 @@ fn blocks(n: u32, rows: u32, cols: u32) -> Vec<String> {
     let last = Range::single(0, cols - 1).a1();
     (0..n).map(|k| format!("$A${}:${}${}", k + 1, last.trim_end_matches('1'), k + rows)).collect()
 }
-/// Draws until nothing is left for another frame. Returns how many it took and the last one.
-fn frames(v: &mut SheetView) -> (usize, Vec<Command>) {
+/// Draws until nothing is left for another frame, with none that takes more than `most`. Returns how many it took and
+/// the last one.
+fn frames(v: &mut SheetView, most: usize) -> (usize, Vec<Command>) {
     let h = v.sheet().unwrap();
     for n in 1.. {
         v.partial = false;
         let p = v.on_paper(&h, Range { f0: 0, c0: 0, f1: 40, c1: 210 }, (None, None), 1., &mut Fonts::default()).commands;
-        // One is always made, and here none takes more than another frame.
-        assert!(v.cameras.now.drawn <= MOST_NOW + MOST_NOW / 2 && n < 100, "{} in frame {n}", v.cameras.now.drawn);
+        // One is always made, with those that it shows.
+        assert!(v.cameras.now.drawn <= 2 * MOST_NOW + most && n < 100, "{} in frame {n}", v.cameras.now.drawn);
         if !v.partial {
             return (n, p);
         }
@@ -149,13 +150,17 @@ fn frames(v: &mut SheetView) -> (usize, Vec<Command>) {
 fn many_are_drawn_little_by_little() {
     let (l, _) = crowded((420, 40), true, 200, &blocks(20, 400, 40));
     let mut v = SheetView::fresh(l);
-    let (n, _) = frames(&mut v);
+    let (n, _) = frames(&mut v, 30_000);
     assert!(n > 2 && v.cameras.times == 20, "{n} frames, {}", v.cameras.times);
     assert!(v.cameras.shots.values().all(|s| s.2.is_some()));
     assert!(v.cameras.left() > 0);
     // Nothing has changed: nothing is drawn again.
     let was = v.cameras.drawn;
-    assert_eq!((frames(&mut v).0, v.cameras.drawn, v.cameras.times), (1, was, 20));
+    assert_eq!((frames(&mut v, 30_000).0, v.cameras.drawn, v.cameras.times), (1, was, 20));
+    // With a scale it cannot be told whether they look the same.
+    v.after_edit(&["H".into()]);
+    frames(&mut v, 30_000);
+    assert_eq!(v.cameras.times, 40);
     // In other colours they are pictures, which are made little by little too.
     let grey = |v: &mut SheetView| {
         for o in &mut Arc::make_mut(&mut v.workbook.sheets[0]).objects {
@@ -165,16 +170,16 @@ fn many_are_drawn_little_by_little() {
         v.after_edit(&["H".into()]);
     };
     grey(&mut v);
-    frames(&mut v);
+    frames(&mut v, 30_000);
     assert!(v.cameras.shots.values().all(|s| s.2.as_ref().is_some_and(|s| s.still.is_some())));
     // Those that show others, and many more than can be.
     for (rows, at, sources) in [((60, 20), 0, blocks(40, 20, 10)), ((3100, 40), 200, blocks(60, 3000, 40))] {
         let (l, _) = crowded(rows, true, at, &sources);
         let mut v = SheetView::fresh(l);
-        frames(&mut v);
+        frames(&mut v, 160_000);
         assert!(v.cameras.drawn <= MOST_CELLS + 60 * 1000, "{}", v.cameras.drawn);
         grey(&mut v);
-        frames(&mut v);
+        frames(&mut v, 160_000);
         assert!(v.cameras.drawn <= MOST_CELLS + 60 * 1000, "{}", v.cameras.drawn);
     }
 }
@@ -184,7 +189,7 @@ fn the_largest() {
     paint_for_others();
     let (l, mut e) = crowded((3000, 40), false, 200, &["$A$1:$AN$3000".to_string()]);
     let mut v = SheetView::fresh(l.clone());
-    frames(&mut v);
+    frames(&mut v, 160_000);
     assert!(Arc::ptr_eq(&v.workbook.sheets[0], &l.sheets[0]));
     let mut m = l.clone();
     e.write(&mut m, 0, vec![(0, 0, "5".into())]).unwrap();
@@ -215,6 +220,37 @@ fn what_they_cost() {
             v.after_edit(&["H".into()]);
         });
     };
+    if let Ok(name) = std::env::var("BOOK") {
+        use spreadsheet::rules::{Definition, NewRule, RuleSource};
+        let q = |b| ooxml::Package::from_bytes(b).unwrap();
+        let mut p = q(std::fs::read(name).unwrap());
+        let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(p).unwrap();
+        let all = Range { f0: 0, c0: 0, f1: l.sheets[0].used.0 - 1, c1: l.sheets[0].used.1 - 1 };
+        println!("{} cells", l.sheets[0].num_cells());
+        for ruled in [false, true] {
+            if ruled {
+                let d = Definition { kind: "colorScale".into(), colors: vec![0xF8696B, 0x63BE7B], ..Default::default() };
+                e.conditional(&mut l, 0, vec![NewRule { ranges: vec![all], source: RuleSource::New(d, None) }]).unwrap();
+            }
+            for more in [0, 1, 9, 40] {
+                for k in 0..more {
+                    e.insert_camera(&mut l, 0, (2 * k, 12), &format!("A{}:J{}", k + 1, k + 30)).unwrap();
+                }
+                println!("rule: {ruled}, {} pictures", l.sheets[0].objects.len());
+                let mut v = SheetView::fresh(l.clone());
+                show(&mut v);
+                for _ in 0..2 {
+                    type_in(&mut l, &mut e, &mut v);
+                    show(&mut v);
+                }
+                let mut f = e.fork().unwrap();
+                cost("  saving", || f.bytes(&l).unwrap().len());
+                println!("  some left: {}", f.cameras_behind()());
+            }
+        }
+        return;
+    }
     let only = std::env::var("ONLY").unwrap_or_default();
     for (what, size, scale, at, sources) in [
         ("the largest", (6000, 100), false, 200, vec!["$A$1:$CV$6000".to_string()]),

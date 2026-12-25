@@ -41,7 +41,7 @@ const EACH: usize = 1000;
 /// The most that one may cost for it to be put.
 const MOST_EACH: usize = 500_000;
 /// What is painted in a save, with all of them, in cells: past it, those left keep the picture they had.
-const MOST_SAVED: usize = if cfg!(test) { 60_000 } else { 3_000_000 };
+const MOST_SAVED: usize = if cfg!(test) { 60_000 } else { 1_500_000 };
 /// One transparent pixel, until somebody paints it.
 const EMPTY: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\x0bIDATx\xdac`\x00\x02\x00\x00\x05\x00\x01\xe9\xfa\xdc\xd8\x00\x00\x00\x00IEND\xaeB`\x82";
 

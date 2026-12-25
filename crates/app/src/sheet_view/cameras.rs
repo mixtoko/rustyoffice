@@ -14,7 +14,7 @@ const MOST_NOW: usize = 100_000;
 /// Drawing orders of the pictures in a frame: past them, they are seen as pictures.
 const MOST_ORDERS: usize = 300_000;
 /// Pixels of a picture that take as long as a cell.
-const PIXELS: usize = 64;
+const PIXELS: usize = 128;
 /// Pixels for each one of the sheet, of what is seen on screen or kept in a file, and on paper.
 const DETAIL: (f32, f32) = (2., 3.);
 /// Pictures kept when many have been seen.
@@ -197,7 +197,8 @@ impl SheetView {
         let mut v = SheetView::fresh(self.workbook.clone());
         v.edited = self.edited;
         v.cameras.inside = self.cameras.inside.iter().copied().chain([of]).collect();
-        v.cameras.most = Some(left);
+        // Those that it shows have to be in this frame too.
+        v.cameras.most = Some(if hurry { left.min(MOST_NOW) } else { left });
         // What the rules here have looked up is good for them too.
         std::mem::swap(&mut v.cameras.lookups, &mut self.cameras.lookups);
         v.cameras.lookups.insert(self.idx, std::mem::take(&mut self.lookups));
