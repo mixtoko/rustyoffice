@@ -44,6 +44,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
+- **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
+  that of the second, and from its colour and line to those of the other.
+- **RustyDraw and RustyImpress: Slant** (Format, and the Arrange menu) makes shapes and groups lean, by degrees or with the mouse: Ctrl and the handle in the middle of a side.
+  Shift goes by 15 degrees. What is fragmented, faded or slanted is saved in PPTX, ODP and ODG as curves, which other programs show the same.
 - **RustyImpress: an outline written somewhere else becomes slides.** Pasted in the Outline view, each line goes to its slide, with the levels its tabs, spaces, bullets or
   Markdown headings give it. Slide > Import Slides also takes a text file or a document. A paste went to a text box on the slide behind, where it was not seen.
 - RustyImpress: in the Outline view text can be chosen, with the mouse, Shift or Ctrl+A, also through several slides, to copy, cut, delete, type over or change its
@@ -74,6 +79,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- The line around a shape has its thickness in thumbnails, exported pictures and screens with a scale. It was as wide as at 100%, and covered small shapes.
+- SVG files opened or inserted as shapes keep the round or square ends and corners of their lines.
 - RustyCalc: F4 changes the two ends of a range just pointed at, or all the references chosen in the formula. It changed only the last one: `B2:$C$4`.
 - RustyCalc: in Data Validation, choosing a kind takes the keyboard to what has to be typed for it. The menu no longer has the dialog of the series twice.
 - RustyImpress: a click on the empty place of a picture, a chart, a table or a video asks for it. That of a picture let one write in it, and the others were not seen.

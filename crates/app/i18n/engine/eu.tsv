@@ -1282,3 +1282,9 @@ Otro campo de la tabla dinámica ya se llama así	Taula dinamikoaren beste eremu
 Otro elemento del campo ya se llama así	Eremuaren beste elementu batek badu izen hori
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Paragrafo justifikatu baten azken lerro zentratua ez da RTFn gordetzen.
 la tabla no puede ir ahí	taula ezin da hor jarri
+no hay nada que fragmentar: las formas no se tocan	ez dago ezer zatikatzeko: formek ez dute elkar ukitzen
+no hay nada que fragmentar: las formas tienen que ser cerradas	ez dago ezer zatikatzeko: formek itxiak izan behar dute
+elige dos formas	hautatu bi forma
+tienen que ser dos formas cerradas o dos líneas	bi forma itxi edo bi marra izan behar dute
+ese ángulo no vale	angelu horrek ez du balio
+solo se pueden inclinar formas, no imágenes ni tablas	formak bakarrik okertu daitezke, ez irudiak edo taulak

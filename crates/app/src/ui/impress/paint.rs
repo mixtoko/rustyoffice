@@ -309,6 +309,7 @@ impl SlidesView {
         }
         self.warp_marks(o);
         self.together_marks(o, d, t);
+        self.slant_marks(o, t);
     }
     /// Where the text chosen is on the screen, or the cursor if there is none.
     pub(in crate::ui) fn chosen_text_box(&self) -> Option<Rect> {
