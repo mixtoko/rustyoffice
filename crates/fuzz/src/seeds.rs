@@ -1031,7 +1031,7 @@ fn knotted_drawings() -> Option<Vec<Vec<u8>>> {
     e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 2, c1: 0 }, 0).ok()?;
     let b = e.bytes(&l).ok()?;
     let knot = |links: &[(&str, &str)]| {
-        let mut q = Package::from_bytes(b.clone()).ok()?;
+        let mut q = ooxml::Package::from_bytes(b.clone()).ok()?;
         for (from, to) in links {
             let rels = ooxml::parts::rels_path(from);
             let t = q.part(&rels).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or_else(|| "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>".into());
