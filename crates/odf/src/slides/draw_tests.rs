@@ -322,3 +322,17 @@ fn endless_numbers_in_a_style() {
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
     assert_eq!(part(&pptx, "ppt/slides/slide1.xml").matches("<p:sp>").count(), 2000);
 }
+/// LibreOffice says a font in the style of reserve that nobody sees: the letters of a drawing are those of `standard`.
+#[test]
+fn the_theme_of_a_drawing_has_its_ordinary_letters() {
+    let reserve = r#"<style:default-style style:family="graphic"><style:text-properties fo:font-family="Liberation Serif"/></style:default-style>"#;
+    let b = odg(reserve, "", "", "");
+    let minor = |b: &[u8]| {
+        let t = part(&to_pptx(b).unwrap().bytes, "ppt/theme/theme1.xml");
+        ["majorFont", "minorFont"].map(|k| t.split_once(&format!("<a:{k}><a:latin typeface=\"")).unwrap().1.split('"').next().unwrap().to_string())
+    };
+    assert_eq!(minor(&b), ["Liberation Serif"; 2]);
+    let standard = r#"<style:style style:name="standard" style:family="graphic">"#;
+    let own = super::tests::relayout(&b, &|_, t| t.replace(standard, &format!(r#"{standard}<style:text-properties fo:font-family="Carlito"/>"#)));
+    assert_eq!(minor(&own), ["Carlito"; 2]);
+}
