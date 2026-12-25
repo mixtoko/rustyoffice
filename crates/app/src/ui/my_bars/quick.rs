@@ -62,7 +62,8 @@ impl App {
     /// How each order is: on or off, and whether it can be done. A menu is asked only when
     /// something else than writing happened since.
     fn ask_quick(&mut self, m: &Mine, k: Kind) {
-        let rows: Vec<(Action, menus::Found)> = m.quick(k).iter().flatten().filter_map(|i| {
+        let in_format = m.bar(k).filter(|_| !self.has_ribbon()).unwrap_or_default().iter().filter_map(|p| if let format::Piece::Added(i) = p { Some(i) } else { None });
+        let rows: Vec<(Action, menus::Found)> = m.quick(k).iter().flatten().chain(in_format).filter_map(|i| {
             let x = &catalog(k)[*i];
             x.row.filter(|r| !matches!(r.row, menus::Row::Always(..) | menus::Row::Sub(..))).map(|r| (x.order, r))
         }).collect();
@@ -78,7 +79,11 @@ impl App {
     }
     pub(in crate::ui) fn paint_quick(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         self.my_bars.places.clear();
+        self.my_bars.added.clear();
         self.my_bars.wide = aw;
+        if let Some(m) = mine().filter(|_| has_bars(self.menus_kind())) {
+            self.ask_quick(&m, self.menus_kind());
+        }
         if !self.quick_there() {
             return;
         }
@@ -97,7 +102,6 @@ impl App {
                 }
             }
             Some(m) => {
-                self.ask_quick(m, k);
                 for (n, i) in m.quick(k).iter().enumerate().take(fit) {
                     let Some(i) = i else {
                         o.push(Command::Rect { x: x + 3., y: 9., w: 1. / self.e, h: TAB_HEIGHT - 18., color: t.line });
@@ -128,21 +132,27 @@ impl App {
     #[allow(clippy::too_many_arguments)]
     fn quick_button(&mut self, o: &mut Vec<Command>, x: f32, place: usize, a: Action, icon: Icon, name: &'static str, (on, can): Can, now: Option<&bar::Appearance>, t: &Theme) {
         let c = [x, 4., STEP - 2., TAB_HEIGHT - 8.];
+        let a = self.plain_button(o, c, a, icon, name, (on, can), now, t);
+        self.my_bars.places.push((c, a, name, Some(place)));
+    }
+    /// A button with only its icon. What it does now is told: nothing, if it cannot be done.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn plain_button(&mut self, o: &mut Vec<Command>, c: Rect, a: Action, icon: Icon, name: &'static str, (on, can): Can, now: Option<&bar::Appearance>, t: &Theme) -> Action {
         let over = inside(c, self.mouse.0, self.mouse.1);
         if on == Some(true) || over && can {
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if on == Some(true) { t.active_header } else { t.over } });
         }
         let color = if can { t.text } else { bar::half(t.line, t.muted) };
         let given = ribbon::given_color(a, now, color);
-        self.draw_order(o, a, icon, name, (c[0] + 14., c[1] + 13.), 16., &Paint { main: color, accent: if can { t.accent } else { color }, pale: t.muted, paper: t.field, given });
+        self.draw_order(o, a, icon, name, (c[0] + c[2] / 2., c[1] + c[3] / 2.), 16., &Paint { main: color, accent: if can { t.accent } else { color }, pale: t.muted, paper: t.field, given });
         if over {
             self.help = Some((name, c[0], c[1] + c[3]));
             self.help_keys = self.keys_of(a);
         }
         access::pressed(c, on == Some(true));
-        let here = self.order_here(a);
-        self.areas.push((c, if can { here } else { Action::MenuOff }));
-        self.my_bars.places.push((c, if can { here } else { Action::MenuOff }, name, Some(place)));
+        let here = if can { self.order_here(a) } else { Action::MenuOff };
+        self.areas.push((c, here));
+        here
     }
     /// The icon of an order, or the letters that stand for it.
     pub(in crate::ui) fn draw_order(&mut self, o: &mut Vec<Command>, a: Action, icon: Icon, name: &str, (x, y): (f32, f32), size: f32, p: &Paint) {
@@ -163,12 +173,19 @@ impl App {
     /// The menu of the button that is pressed opens under it, and not under another one of the same
     /// order: they are looked for from the first.
     pub(in crate::ui) fn quick_pressed(&mut self, a: Option<Action>) {
-        let (Some(a), None, false) = (a, &self.menu, self.my_bars.places.is_empty()) else { return };
+        let (Some(a), None) = (a, &self.menu) else { return };
+        if self.my_bars.places.is_empty() && mine().is_none() {
+            return;
+        }
         let (x, y) = self.mouse;
         let at = self.areas.iter().rposition(|z| z.1 == a && inside(z.0, x, y));
         if let Some((i, at)) = self.areas.iter().position(|z| z.1 == a).zip(at).filter(|(i, at)| i < at) {
             self.areas.swap(i, at);
         }
+    }
+    /// The name of an order put in the format bar.
+    pub(in crate::ui) fn added_name(&self, a: Action, r: Rect) -> Option<&'static str> {
+        self.my_bars.added.iter().find(|p| p.0 == r && p.1 == a).map(|p| p.2)
     }
     /// The name and the number of the button there, for the keyboard and a screen reader.
     pub(in crate::ui) fn quick_name(&self, a: Action, r: Rect) -> Option<(&'static str, usize)> {
@@ -211,7 +228,7 @@ impl App {
             let mark = if has(i) { "✓ " } else { bar::NO_MARK };
             v.push(op(format!("{mark}{}", catalog(k)[i].title().trim_end_matches('…')), "", bars(if has(i) { Op::Remove(i as u16) } else { Op::Add(i as u16) })));
         }
-        v.extend([rule(), op("Más órdenes…", "", bars(Op::Open)), op("Como de fábrica", "", bars(Op::Factory)).only_if(m.is_some())]);
+        v.extend([rule(), op("Más órdenes…", "", bars(Op::Open(Which::Quick))), op("Como de fábrica", "", bars(Op::Factory)).only_if(m.is_some())]);
         let (x, y) = self.areas.iter().find(|z| z.1 == bars(Op::Menu)).map_or(self.menu_pos, |z| (z.0[0], z.0[1] + z.0[3] + 1.));
         self.open_menu(x, y, v);
     }
@@ -226,6 +243,10 @@ impl App {
         } else {
             op("Añadir a la barra de acceso rápido", "", bars(Op::Add(i as u16)))
         }
+    }
+    /// The same for an order of the format bar; `None` if it cannot go there.
+    pub(in crate::ui) fn quick_entry_of(&self, a: Action) -> Option<Choice> {
+        by_order(self.menus_kind(), a).map(|i| self.quick_entry(i))
     }
     /// The right button on an order: of a menu, of the quick access bar or of the ribbon.
     pub(in crate::ui) fn bars_context(&mut self, x: f32, y: f32) -> bool {
@@ -252,7 +273,8 @@ impl App {
         if !v.is_empty() {
             v.push(rule());
         }
-        v.push(op("Personalizar las barras…", "", bars(Op::Open)));
+        let which = if self.menu.is_none() && y >= TAB_HEIGHT { Which::Ribbon } else { Which::Quick };
+        v.push(op("Personalizar las barras…", "", bars(Op::Open(which))));
         if self.has_ribbon() && self.menu.is_none() && y >= TAB_HEIGHT {
             v.push(self.fold_entry());
         }

@@ -609,7 +609,7 @@ const AUTOCORRECT_OPTIONS: Row = Do("Opciones de autocorrección…", spell(Oo::
 const DOCUMENT_LANGUAGE: Row = Do("Idioma del documento…", spell(Oo::LangMenu));
 const DICTIONARIES: Row = Do("Idiomas y diccionarios…", spell(Oo::Dictionaries));
 const OWN_WORDS: Row = Do("Palabras añadidas…", spell(Oo::OwnWords));
-const BARS: Row = Always("Personalizar las barras…", "", super::super::my_bars::bars(super::super::my_bars::Op::Open));
+const BARS: Row = Always("Personalizar las barras…", "", super::super::my_bars::bars(super::super::my_bars::Op::Open(super::super::my_bars::Which::Quick)));
 const KEYS: Row = Always("Cambiar los atajos de teclado…", "", Action::Keys(Do::Change));
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 

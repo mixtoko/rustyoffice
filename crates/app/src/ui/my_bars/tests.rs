@@ -146,7 +146,7 @@ fn the_right_button_on_the_ribbon() {
     // On a tab there is no order, but there is the way to the dialog.
     a.menu = None;
     right_on(&mut a, [300., TAB_HEIGHT + 4., 4., 4.]);
-    assert_eq!(menu(&a).first().map(|x| x.1), Some(Some(bars(Op::Open))));
+    assert_eq!(menu(&a).first().map(|x| x.1), Some(Some(bars(Op::Open(Which::Ribbon)))));
 }
 /// A menu opens under the button that was pressed, although the same order is in another place.
 #[test]
@@ -220,7 +220,7 @@ fn the_dialog_with_the_keyboard() {
     put(All::default());
     let k = Kind::Writer;
     let mut a = app(Component::Writer, false);
-    a.make(bars(Op::Open));
+    a.make(bars(Op::Open(Which::Quick)));
     look(&mut a, 1280);
     assert!(a.dialog.is_some());
     text(&mut a, "hipervinculo");
@@ -242,7 +242,7 @@ fn the_dialog_with_the_keyboard() {
     assert_eq!(v.len(), 5, "{v:?}");
     assert_eq!((&v[..2], v[3].as_str(), v[4].as_str()), (&["Save".to_string(), "Undo".to_string()][..], file::LINE, "Redo"));
     // And back.
-    a.make(bars(Op::Open));
+    a.make(bars(Op::Open(Which::Quick)));
     look(&mut a, 1280);
     a.dialog_action(Act::Button(10));
     a.dialog_action(Act::Accept);
@@ -252,7 +252,7 @@ fn the_dialog_with_the_keyboard() {
 fn the_dialog_changes_the_other_programs() {
     put(All::default());
     let mut a = app(Component::Writer, false);
-    a.make(bars(Op::Open));
+    a.make(bars(Op::Open(Which::Quick)));
     look(&mut a, 1280);
     use crate::ui::dialog::Act;
     a.dialog_action(Act::Choose(2, 1));
@@ -264,4 +264,223 @@ fn the_dialog_changes_the_other_programs() {
     }
     a.dialog_action(Act::Accept);
     assert_eq!((written(Kind::Writer), written(Kind::Calc)), (None, Some(vec![])));
+}
+
+// ---------- The format bar ----------
+
+const ALL_APPS: [Component; 4] = [Component::Writer, Component::Calc, Component::Impress, Component::Draw];
+
+fn drawing_too(c: Component, with_ribbon: bool) -> App {
+    let mut a = app(c, with_ribbon);
+    if c == Component::Draw {
+        a.new_drawing();
+        look(&mut a, 3000);
+    }
+    a
+}
+/// The orders of the format bar as it is painted, whatever its window.
+fn format_bar(a: &mut App) -> Vec<Action> {
+    look(a, 3000);
+    a.areas.iter().filter(|z| z.0[1] >= TAB_HEIGHT + BAR_HEIGHT && z.0[1] < TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT - 5.).map(|z| z.1).collect()
+}
+/// The dialog knows the buttons that there are, in their order.
+#[test]
+fn the_format_bar_is_the_one_painted() {
+    put(All::default());
+    for (c, k) in ALL_APPS.into_iter().zip(KINDS) {
+        let mut a = drawing_too(c, false);
+        let seen = format_bar(&mut a);
+        assert!(seen.len() > 15, "{k:?}");
+        let table: Vec<Action> = format::factory(k).iter().flatten().copied().collect();
+        let mut from = 0;
+        for x in &seen {
+            let Some(i) = table[from..].iter().position(|y| y == x) else { panic!("{k:?}: {x:?} is not in the table, or not in its place") };
+            from += i + 1;
+        }
+        // Those that are only there with something chosen.
+        let more: Vec<&Action> = table.iter().filter(|x| !seen.contains(x)).collect();
+        assert!(more.len() <= if k == Kind::Calc { 8 } else { 3 }, "{k:?} {more:?}");
+        for x in &table {
+            assert!(!format::label(*x).is_empty(), "{k:?} {x:?}");
+        }
+    }
+}
+#[test]
+fn the_format_bar_in_another_order() {
+    let k = Kind::Writer;
+    let mut all = All::parse("[writer]\nbar=Bold\nbar=+Writer(Link)\nbar=|\nbar=+Tomorrow\nbar=Undo\nbar-without=Italic\n");
+    put(all.clone());
+    let mut a = app(Component::Writer, false);
+    let v = format_bar(&mut a);
+    // What the list does not say goes after the one it follows in the bar.
+    let at = |x: Action| v.iter().position(|y| *y == x);
+    assert_eq!((at(Action::Bold), at(Action::Underline)), (Some(0), Some(1)));
+    assert!(at(LINK) > at(Action::Underline) && at(LINK) < at(Action::Undo));
+    assert_eq!(at(Action::Italic), None);
+    assert!(at(Action::Redo) > at(Action::Undo));
+    // Its name, for a screen reader.
+    let c = a.areas.iter().find(|z| z.1 == LINK).unwrap().0;
+    assert!(!a.ribbon_name(LINK, c).unwrap().is_empty());
+    // As a whole, for the dialog; and what is not known goes on being there.
+    let whole = format::whole(k, &all.of[0]);
+    assert!(whole.contains(&"+Writer(Link)".to_string()) && !whole.contains(&"Italic".to_string()));
+    all.of[0].bar = Some(whole);
+    put(all);
+    assert_eq!(format_bar(&mut a).len(), v.len());
+}
+/// Narrow, what does not fit is in the menu at its end, also what was put in it, with its name.
+#[test]
+fn the_format_bar_in_a_narrow_window() {
+    let k = Kind::Calc;
+    let mut all = All::default();
+    let mut v = format::whole(k, &all.of[1]);
+    v.extend(catalog(k).iter().take(12).map(|x| format::added(&x.key)));
+    all.of[1].bar = Some(v);
+    put(all);
+    let mut a = app(Component::Calc, false);
+    look(&mut a, 700);
+    a.make(Action::HiddenButtons);
+    let m = menu(&a);
+    assert!(m.len() > 12 && m.iter().all(|x| x.1.is_none() || x.0.trim().chars().count() > 1), "{m:?}");
+}
+#[test]
+fn the_menu_of_the_format_bar() {
+    put(All::default());
+    let mut a = app(Component::Writer, false);
+    let c = a.areas.iter().find(|z| z.1 == Action::Bold).unwrap().0;
+    right_on(&mut a, c);
+    let bold = by_order(Kind::Writer, Action::Bold).unwrap() as u16;
+    let m = menu(&a);
+    assert_eq!((m[0].1, m.last().unwrap().1), (Some(bars(Op::Add(bold))), Some(bars(Op::Open(Which::Format)))));
+    // An order that was put in it goes from the same menu.
+    put(All::parse("[writer]\nbar=+Writer(Link)\n"));
+    a.bars_changed();
+    a.menu = None;
+    look(&mut a, 1280);
+    let c = a.areas.iter().find(|z| z.1 == LINK).unwrap().0;
+    right_on(&mut a, c);
+    let name = menus::named(catalog(Kind::Writer)[by_order(Kind::Writer, LINK).unwrap()].name);
+    let out = menu(&a).into_iter().find(|x| x.0 == format!("✓ {name}")).unwrap().1.unwrap();
+    a.make(out);
+    assert!(!format_bar(&mut a).contains(&LINK));
+}
+
+// ---------- The ribbon ----------
+
+fn names(k: Kind) -> Vec<&'static str> {
+    tabs(k).iter().map(|t| menus::named(t.name)).collect()
+}
+#[test]
+fn the_ribbon_as_one_wants() {
+    put(All::default());
+    assert!(std::ptr::eq(tabs(Kind::Writer), places::tabs(Kind::Writer)), "nothing is made without changes");
+    put(All::parse("[writer]\nribbon-without=Insertar\nribbon-without=cinta::Inicio/Portapapeles\ntab=Mis cosas\ngroup=propio::Mis cosas/Uno\norder=Writer(Link)\norder=>Formato/Texto\norder=Tomorrow\ngroup=cinta::Inicio/Dos\norder=Print\ngroup=Tomorrow/Tres\norder=Save\n"));
+    let k = Kind::Writer;
+    let v = names(k);
+    assert!(v.contains(&"Mis cosas") && !v.contains(&"Insertar"));
+    // Before the ones that come and go.
+    let own = v.iter().position(|n| *n == "Mis cosas").unwrap();
+    assert!(tabs(k)[..own].iter().all(|t| t.when == ribbon::When::Always) && tabs(k)[own + 1].when != ribbon::When::Always);
+    let home = &tabs(k)[0];
+    assert!(!home.groups.iter().any(|g| g.name == "Portapapeles") && home.groups.last().unwrap().name == "propio::Dos");
+    assert_eq!(tabs(k)[own].groups[0].items.len(), 2);
+    let mut a = app(Component::Writer, true);
+    a.make(Action::Ribbon(ribbon::Op::Tab(own as u8)));
+    look(&mut a, 1280);
+    assert!(a.areas.iter().any(|z| z.1 == LINK));
+    // The submenu opens with what it has.
+    let list = a.areas.iter().find(|z| matches!(z.1, Action::Ribbon(ribbon::Op::ListMenu(..)))).unwrap().1;
+    a.make(list);
+    assert!(menu(&a).iter().any(|x| x.1 == Some(Action::Bold)));
+    // Every width, and every language with long names.
+    for w in [320, 600, 900] {
+        look(&mut a, w);
+    }
+}
+#[test]
+fn nobody_is_left_without_a_ribbon() {
+    for (c, k) in ALL_APPS.into_iter().zip(KINDS) {
+        let part = ["writer", "calc", "impress", "draw"][k as usize];
+        let all: String = places::tabs(k).iter().map(|t| format!("ribbon-without={}\n", t.name)).collect();
+        put(All::parse(&format!("[{part}]\n{all}")));
+        assert_eq!(tabs(k).len(), 1);
+        assert_eq!(tabs(k)[0].when, ribbon::When::Always);
+        let mut a = drawing_too(c, true);
+        look(&mut a, 900);
+        // And there is a way to the dialog.
+        a.make(Action::Menus(menus::Go::Top(0)));
+        assert!(menu(&a).iter().any(|x| x.1 == Some(bars(Op::Open(Which::Quick)))));
+    }
+}
+/// The names of the tabs and the groups say which one it is.
+#[test]
+fn names_of_the_ribbon_are_unique() {
+    for k in KINDS {
+        let mut v: Vec<String> = vec![];
+        for t in places::tabs(k) {
+            v.push(t.name.into());
+            assert!(!t.name.contains('/'));
+            v.extend(t.groups.iter().map(|g| own::group_key(t.name, g.name)));
+        }
+        let n = v.len();
+        v.sort();
+        v.dedup();
+        assert_eq!(v.len(), n, "{k:?}");
+    }
+}
+#[test]
+fn the_dialog_makes_a_tab() {
+    use crate::ui::dialog::Act;
+    put(All::default());
+    let mut a = app(Component::Writer, true);
+    a.make(bars(Op::Open(Which::Ribbon)));
+    look(&mut a, 1280);
+    a.dialog_action(Act::Button(13));
+    look(&mut a, 1280);
+    a.key(Key::Char('a'), Mods { ctrl: true, ..Mods::default() }, None);
+    text(&mut a, "Mía/x");
+    look(&mut a, 1280);
+    // With a tab chosen, an order makes its group; the name of the tab goes with it.
+    a.dialog_action(Act::Button(5));
+    look(&mut a, 1280);
+    // The first tab that comes, out; and all of them cannot be.
+    a.dialog_action(Act::Choose(4, 0));
+    a.dialog_action(Act::Button(12));
+    look(&mut a, 1280);
+    a.dialog_action(Act::Accept);
+    assert!(a.dialog.is_none());
+    let v = names(Kind::Writer);
+    assert!(v.contains(&"Míax") && !v.contains(&"Inicio"), "{v:?}");
+    let m = mine().unwrap();
+    assert_eq!((m.all.of[0].groups.len(), m.all.of[0].groups[0].orders.len()), (1, 1));
+    // Emptying it puts it back.
+    a.make(bars(Op::Open(Which::Ribbon)));
+    look(&mut a, 1280);
+    a.dialog_action(Act::Button(10));
+    a.dialog_action(Act::Accept);
+    assert!(mine().is_none());
+}
+#[test]
+fn the_dialog_changes_the_format_bar() {
+    use crate::ui::dialog::Act;
+    put(All::parse("[draw]\nbar=+Tomorrow\nbar-without=Yesterday\n"));
+    for app_place in 0..4u16 {
+        let mut a = app(Component::Writer, false);
+        a.make(bars(Op::Open(Which::Format)));
+        a.dialog_action(Act::Choose(2, app_place));
+        look(&mut a, 1280);
+        a.dialog_action(Act::Choose(4, 1));
+        a.dialog_action(Act::Button(8));
+        a.dialog_action(Act::Button(9));
+        a.dialog_action(Act::Choose(4, 0));
+        a.dialog_action(Act::Button(6));
+        look(&mut a, 1280);
+        a.dialog_action(Act::Accept);
+    }
+    let all = mine().unwrap().all.clone();
+    for (b, k) in all.of.iter().zip(KINDS) {
+        let first = format::name(format::factory(k)[0].unwrap());
+        assert!(!b.bar.as_ref().unwrap().contains(&first) && b.bar_without.as_ref().unwrap().contains(&first), "{k:?}");
+    }
+    assert!(all.of[3].bar.as_ref().unwrap().contains(&"+Tomorrow".into()) && all.of[3].bar_without.as_ref().unwrap().contains(&"Yesterday".into()));
 }

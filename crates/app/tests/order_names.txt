@@ -202,7 +202,7 @@ Calc MenuColor(true)
 Calc MenuSize
 Calc Menus(Quit)
 Calc Merge
-Calc MyBars(Open)
+Calc MyBars(Open(Quick))
 Calc NewCustom
 Calc NewSheet
 Calc Open
@@ -395,6 +395,7 @@ Draw Impress(Extra(Obj(Curve(Pen(2)))))
 Draw Impress(Extra(Obj(Curve(Slant))))
 Draw Impress(Extra(Obj(Deck(ChangePicture))))
 Draw Impress(Extra(Obj(Deck(FieldMenu))))
+Draw Impress(Extra(Obj(Deck(Gallery))))
 Draw Impress(Extra(Obj(Deck(MoveTo(false)))))
 Draw Impress(Extra(Obj(Deck(MoveTo(true)))))
 Draw Impress(Extra(Obj(Deck(Pages))))
@@ -457,7 +458,7 @@ Draw MenuColor(false)
 Draw MenuColor(true)
 Draw MenuSize
 Draw Menus(Quit)
-Draw MyBars(Open)
+Draw MyBars(Open(Quick))
 Draw NewCustom
 Draw Open
 Draw Password(SaveAs)
@@ -613,6 +614,7 @@ Impress Impress(Extra(Obj(Deck(Album))))
 Impress Impress(Extra(Obj(Deck(ChangePicture))))
 Impress Impress(Extra(Obj(Deck(Expand))))
 Impress Impress(Extra(Obj(Deck(FieldMenu))))
+Impress Impress(Extra(Obj(Deck(Gallery))))
 Impress Impress(Extra(Obj(Deck(GoTo))))
 Impress Impress(Extra(Obj(Deck(Import))))
 Impress Impress(Extra(Obj(Deck(MoveOne(false)))))
@@ -715,7 +717,7 @@ Impress MenuColor(false)
 Impress MenuColor(true)
 Impress MenuSize
 Impress Menus(Quit)
-Impress MyBars(Open)
+Impress MyBars(Open(Quick))
 Impress NewCustom
 Impress Notes
 Impress Open
@@ -857,7 +859,7 @@ Writer MenuColor(false)
 Writer MenuColor(true)
 Writer MenuSize
 Writer Menus(Quit)
-Writer MyBars(Open)
+Writer MyBars(Open(Quick))
 Writer NewCustom
 Writer Open
 Writer OpenHeaderFooter(false)

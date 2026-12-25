@@ -12,7 +12,7 @@ pub struct Known {
     /// How it is written in the file.
     pub key: String,
     /// Its name in Spanish, with its context, and the menu it is in, or the tab. Without a name, that of its button.
-    name: &'static str,
+    pub name: &'static str,
     pub menu: &'static str,
     pub icon: Icon,
     /// Its row in the menus, to know whether it can be done.

@@ -3123,7 +3123,7 @@ impl App {
         self.menu = None;
         self.sheet_name = None;
         if self.over_bar(y) {
-            self.buttons_menu(x);
+            self.buttons_menu_at(x, y);
             return;
         }
         match self.area(x, y) {

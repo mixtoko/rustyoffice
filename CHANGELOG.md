@@ -63,6 +63,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **The quick access bar has the commands you want** (Tools > Customize Toolbars, or the right button on a command of a menu, of the ribbon or of that bar): any
   command of the menus or the ribbon, in any order and with separators, for each program. With the menus it appears, beside the tabs of the documents, once something is put
   in it. The arrow at its end has the usual commands, those that do not fit, and the way back to how it was. Shift+F10 opens the menu of the button that has the keyboard.
+- **The format bar and the ribbon as you want them**, in the same dialog: put any command in the format bar and its buttons in another order; in the ribbon,
+  hide the tabs and groups you do not use and make your own, with the commands you choose. There is always some tab left, and one button puts it all back.
 - **RustyDraw and RustyImpress: a gallery of drawings** (Insert > Gallery): 24 plain ones that go in as shapes to be changed, and the pictures and SVG files of the folders
   you add to it.
 - **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and

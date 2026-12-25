@@ -146,6 +146,10 @@ pub(super) enum Op {
     Extra(OpX),
 }
 /// Name in the "»" menu of a bar of the buttons whose help says more than that.
+/// All the buttons of the format bar of the slides, or of the drawings; `None` is a separator.
+pub(super) fn bar_buttons(drawing: bool) -> Vec<Option<Action>> {
+    if drawing { stroke::bar_buttons() } else { paint::bar_buttons() }
+}
 pub(super) fn hidden_name(a: Action) -> Option<&'static str> {
     if a == Action::Image {
         return Some("Imagen");

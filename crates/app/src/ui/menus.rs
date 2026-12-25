@@ -208,6 +208,8 @@ pub(super) fn for_sheet(a: Action, i: usize) -> Action {
 /// A name of the table in the language of the interface; some say in which context.
 pub(super) fn named(s: &'static str) -> &'static str {
     match s.split_once("::") {
+        // The names that the user gives (`my_bars::own`).
+        Some(("propio", s)) => s,
         Some((context, s)) => crate::lang::trc(context, s),
         None => crate::lang::tr(s),
     }
@@ -610,7 +612,7 @@ impl App {
                 if i == 0 && self.has_ribbon() {
                     // As people who come to the ribbon look for them there.
                     let at = v.len().saturating_sub(1);
-                    v.insert(at, op("Personalizar las barras…", "", my_bars::bars(my_bars::Op::Open)));
+                    v.insert(at, op("Personalizar las barras…", "", my_bars::bars(my_bars::Op::Open(my_bars::Which::Quick))));
                     v.insert(at, op("Preferencias…", "", Action::Common(common::Op::Preferences)));
                 }
                 v
