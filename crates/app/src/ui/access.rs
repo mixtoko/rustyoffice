@@ -228,6 +228,7 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::Size(-1) => "Letra más pequeña",
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Rect" => "Cuadro de nombre",
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Menu" => "Nombres",
+        Action::Dialog(dialog::Act::Cuts(..)) => "Cortes sobre las primeras líneas",
         Action::Shared(shared::Cmd::Zoom(_)) => "Zoom",
         Action::Shared(shared::Cmd::Aloud(o)) => shared::aloud::help(o),
         Action::Close(_) => "Cerrar",
@@ -456,7 +457,7 @@ impl App {
             let info = |id: u8| controls.iter().find(|c| c.id == id);
             let Some(id) = self.access_area(b, notes, &l.texts, &mut used_texts, r, a) else { continue };
             let mine = match a {
-                Action::TextField(FieldId::Dialog(c)) | Action::Dialog(dialog::Act::Toggle(c) | dialog::Act::DropDown(c) | dialog::Act::Palette(c) | dialog::Act::Button(c)) => Some(c),
+                Action::TextField(FieldId::Dialog(c)) | Action::Dialog(dialog::Act::Toggle(c) | dialog::Act::DropDown(c) | dialog::Act::Palette(c) | dialog::Act::Button(c) | dialog::Act::Cuts(c, _)) => Some(c),
                 Action::Dialog(dialog::Act::Choose(c, _)) => Some(c),
                 Action::Dialog(dialog::Act::Accept) => Some(dialog::ACCEPT),
                 Action::Dialog(dialog::Act::Cancel) => Some(dialog::CANCEL),
@@ -653,7 +654,8 @@ impl App {
             crate::inside(r, x, y)
         }).collect();
         let text = plain(&inner.iter().map(|&t| notes.texts[t].s.as_str()).collect::<Vec<_>>().join(" "));
-        let tip = plain(crate::lang::tr(tooltip(a)));
+        let cells = a == Action::StylesMenu && matches!(self.view(), Some(View::Sheet(_)));
+        let tip = plain(crate::lang::tr(if cells { "Estilo de la celda" } else { tooltip(a) }));
         // The tooltip says what it is; a text that is not a symbol says what it holds (the
         // font, the size, the cell in the Name Box).
         let name = match (tip.is_empty(), text.is_empty() || symbolic(&text) || text == tip) {

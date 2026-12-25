@@ -158,6 +158,7 @@ impl Editor {
             x.formula = x.formula.map(|t| fix(&t, true, &name, &op).unwrap_or(t));
             moved.push((nf, nc, Some(x), Some(h.style(f, c))));
         }
+        crate::apart::go_on()?;
         moved.light_sort_by_key(|x| (x.0, x.1));
         let gone: Vec<Change> = h
             .in_range(zone)

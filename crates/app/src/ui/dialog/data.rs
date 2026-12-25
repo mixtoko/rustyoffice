@@ -1,8 +1,9 @@
 //! Data and sheet tools: fill series, multi-column sort, remove duplicates, text to
 //! columns, and the sheet tab menu (hide, move or copy, tab colour, protection).
+use super::super::apart::size;
 use super::*;
 use ::spreadsheet::cells::Side;
-use ::spreadsheet::data::{Series, Unit};
+use ::spreadsheet::data::{Split, Series, Unit};
 use ::spreadsheet::{letters, Sheet, Range, Workbook, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
 const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
@@ -206,9 +207,11 @@ impl App {
                     return self.warn("Elige una sola columna para separar su texto");
                 }
                 let last = r.f1.min(h.used.0.max(1) - 1).min(r.f0.saturating_add(199));
-                let first = (r.f0..=last).map(|f| l.visible(&h, f, r.c0).to_string()).filter(|t| !t.trim().is_empty()).take(3).collect();
-                let d = TextToColumns { sheet, range: r, seps: likely_separator(l, &h, r), join: false, first };
-                (Box::new(d), vec![(1, String::new())], 11)
+                let first: Vec<String> = (r.f0..=last).map(|f| l.visible(&h, f, r.c0).to_string()).filter(|t| !t.trim().is_empty()).collect();
+                let cuts = cuts::Cuts::new(CUTS, &first);
+                let places = cuts.text();
+                let d = TextToColumns { sheet, range: r, fixed: false, cuts, seps: likely_separator(l, &h, r), join: false, first: first.into_iter().take(3).collect() };
+                (Box::new(d), vec![(1, String::new()), (PLACES, places)], 11)
             }
             Open::MoveSheet(i) => {
                 let names = l.sheets.iter().map(|h| h.name.clone()).collect();
@@ -282,11 +285,11 @@ impl Content for FillSeries {
         let (sheet, side) = (self.sheet, WAYS[self.way].1);
         if self.kind == 3 {
             let r = self.range;
-            let done = app.edit(|e, v| e.auto_fill(&mut v.workbook, sheet, r, side)).ok_or_else(|| conditional::note(app))?;
-            if let Some(v) = app.sheet_view() {
-                v.choose(done);
-            }
-            return Ok(());
+            return app.dialog_apart(size(&r), move |e, l| e.auto_fill(l, sheet, r, side), |app, done| {
+                if let Some(v) = app.sheet_view() {
+                    v.choose(done);
+                }
+            }).map(drop);
         }
         let value = |t: &str| ::spreadsheet::input::number(t, ::spreadsheet::eval::today(self.f1904), self.f1904).map(|x| x.0);
         let start = match d.text(3).trim() {
@@ -317,12 +320,12 @@ impl Content for FillSeries {
                 Side::Left => r.c0 = 0,
             }
         }
-        let done = app.edit(|e, v| e.series(&mut v.workbook, sheet, r, side, kind, step, limit, start)).ok_or_else(|| conditional::note(app))?;
-        app.grow_columns(&[done]);
-        if let Some(v) = app.sheet_view() {
-            v.choose(done);
-        }
-        Ok(())
+        app.dialog_apart(size(&r), move |e, l| e.series(l, sheet, r, side, kind, step, limit, start), |app, done| {
+            app.grow_columns(&[done]);
+            if let Some(v) = app.sheet_view() {
+                v.choose(done);
+            }
+        }).map(drop)
     }
 }
 
@@ -369,13 +372,14 @@ impl Content for Duplicates {
         let r = self.range;
         let cols: Vec<u32> = self.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
         let (sheet, enc) = (self.sheet, self.header);
-        let n = app.edit(|e, v| e.remove_duplicates(&mut v.workbook, sheet, r, &cols, enc)).ok_or_else(|| conditional::note(app))?;
-        app.notify(match n {
-            0 => "No había filas repetidas".to_string(),
-            1 => "Quitada 1 fila repetida".to_string(),
-            n => trf!("Quitadas {} filas repetidas", n),
-        });
-        Ok(())
+        let cells = app.cells_in(&[r]);
+        app.dialog_apart(cells, move |e, l| e.remove_duplicates(l, sheet, r, &cols, enc), |app, n| {
+            app.notify(match n {
+                0 => "No había filas repetidas".to_string(),
+                1 => "Quitada 1 fila repetida".to_string(),
+                n => trf!("Quitadas {} filas repetidas", n),
+            });
+        }).map(drop)
     }
 }
 
@@ -397,6 +401,9 @@ fn likely_separator(l: &Workbook, h: &Sheet, r: Range) -> [bool; 4] {
 struct TextToColumns {
     sheet: usize,
     range: Range,
+    /// By their place, instead of by separators.
+    fixed: bool,
+    cuts: cuts::Cuts,
     /// Tab, semicolon, comma, space.
     seps: [bool; 4],
     join: bool,
@@ -408,11 +415,22 @@ impl Content for TextToColumns {
         "Texto en columnas".into()
     }
     fn width(&self) -> f32 {
-        440.
+        540.
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let bbox = |id: u8, t: &str, on: bool| Control::Checkbox { id, text: t.into(), on };
+        let tabs = vec![Control::Tabs { id: WAY, options: vec!["Con separadores", "De ancho fijo"], selected: self.fixed as usize }];
+        if self.fixed {
+            return vec![
+                tabs,
+                vec![Control::Cuts(Box::new(self.cuts.clone()))],
+                vec![Control::Muted("Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.".into())],
+                vec![Control::Muted("Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.".into())],
+                vec![Control::Label("Cortar tras las letras:".into()), Control::TextField { id: PLACES, width: 320. }],
+            ];
+        }
         vec![
+            tabs,
             vec![Control::Muted("Separar por:".into())],
             vec![bbox(10, "Tabulación", self.seps[0]), bbox(11, "Punto y coma", self.seps[1]), bbox(12, "Coma", self.seps[2]), bbox(13, "Espacio", self.seps[3])],
             vec![Control::Label("Otro ".into()), Control::TextField { id: 1, width: 60. }],
@@ -425,19 +443,32 @@ impl Content for TextToColumns {
         match a {
             // The answer to what `accept` asks.
             Act::Button(OVERWRITE) => match self.split(app, d, true) {
-                Ok(()) => d.close = true,
+                Ok(done) => d.close = done,
                 Err(e) => d.note = Some(e),
             },
+            Act::Choose(WAY, i) => self.fixed = i == 1,
+            Act::Cuts(_, x) => {
+                self.cuts.touch(x);
+                d.set(PLACES, &self.cuts.text());
+            }
             Act::Toggle(k @ 10..=13) => self.seps[(k - 10) as usize] = !self.seps[(k - 10) as usize],
             Act::Toggle(14) => self.join = !self.join,
             _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        self.split(app, d, false)
+        self.split(app, d, false).map(drop)
+    }
+    fn on_typed(&mut self, _: &mut App, d: &mut Dialog, id: u8) {
+        if id == PLACES {
+            self.cuts.read(d.text(PLACES));
+        }
     }
 }
 const OVERWRITE: u8 = 20;
+const WAY: u8 = 0;
+const PLACES: u8 = 2;
+const CUTS: u8 = 30;
 impl TextToColumns {
     fn separators(&self, d: &Dialog) -> Vec<char> {
         let mut v: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
@@ -453,14 +484,17 @@ impl TextToColumns {
         };
         self.first.iter().map(line).collect::<Vec<_>>().join("\n")
     }
-    /// Splits it; if something would be written over, it asks before (`sure`: it already did).
-    fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<(), String> {
-        let seps = self.separators(d);
-        if seps.is_empty() {
-            return Err("Elige un separador".into());
+    /// Splits it; if something would be written over, it asks before (`sure`: it already did). `true` if it
+    /// is done, and not being done.
+    fn split(&mut self, app: &mut App, d: &mut Dialog, sure: bool) -> Result<bool, String> {
+        let by = if self.fixed { Split::At(self.cuts.places()) } else { Split::By(self.separators(d), self.join) };
+        match &by {
+            Split::At(v) if v.is_empty() => return Err("Pon algún corte entre las letras".into()),
+            Split::By(v, _) if v.is_empty() => return Err("Elige un separador".into()),
+            _ => {}
         }
-        let (sheet, r, join) = (self.sheet, self.range, self.join);
-        if !sure && app.sheet_view().is_some_and(|v| ::spreadsheet::edit::Editor::columns_taken(&v.workbook, sheet, r, &seps, join)) {
+        let (sheet, r) = (self.sheet, self.range);
+        if !sure && app.sheet_view().is_some_and(|v| ::spreadsheet::edit::Editor::columns_taken(&v.workbook, sheet, r, &by)) {
             app.prompt = Some(super::super::file::Prompt {
                 de: Some(d.tab),
                 text: "¿Sobrescribir lo que hay a la derecha?".into(),
@@ -469,11 +503,13 @@ impl TextToColumns {
             });
             return Err(String::new());
         }
-        let done = app.edit(|e, v| e.text_to_columns(&mut v.workbook, sheet, r, &seps, join)).ok_or_else(|| conditional::note(app))?;
-        if let Some(v) = app.sheet_view() {
-            v.choose(done);
-        }
-        Ok(())
+        // Each text is read as if it were typed: it takes as long as several cells.
+        let cells = app.cells_in(&[r]).saturating_mul(10);
+        app.dialog_apart(cells, move |e, l| e.text_to_columns(l, sheet, r, &by), |app, done| {
+            if let Some(v) = app.sheet_view() {
+                v.choose(done);
+            }
+        })
     }
 }
 
@@ -751,7 +787,7 @@ mod tests {
     #[test]
     fn text_to_columns_shows_how_it_will_be() {
         let first = vec!["Ana;Ruiz,x".to_string(), "Eva;;Gil".into(), "word ".repeat(20)];
-        let mut d = TextToColumns { sheet: 0, range: Range { f0: 0, c0: 0, f1: 2, c1: 0 }, seps: [false, true, false, false], join: false, first };
+        let mut d = TextToColumns { sheet: 0, range: Range { f0: 0, c0: 0, f1: 2, c1: 0 }, fixed: false, cuts: Default::default(), seps: [false, true, false, false], join: false, first };
         let s = d.shown(&[';']);
         assert!(s.starts_with("Ana  |  Ruiz,x\nEva  |    |  Gil\nword") && s.ends_with('…'), "{s}");
         d.join = true;

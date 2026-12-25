@@ -5660,16 +5660,22 @@ Al aceptar cambia: {}	Onartzean aldatuko da: {}
 De otra versión, se guarda sin usarse: {}	Beste bertsio batekoa, erabili gabe gordetzen da: {}
 El archivo no cambia nada	Fitxategiak ez du ezer aldatzen
 Líneas que no caben y se quedan fuera: {}	Sartzen ez diren eta kanpoan geratzen diren lerroak: {}
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	mikrofonoa ez da irekitzen: agian sistemak ez du uzten erabiltzen, eta hori bere pribatutasun-ezarpenetan aldatzen da
-la versión snap de RustyOffice no puede usar el micrófono	RustyOfficeren snap bertsioak ezin du mikrofonoa erabili
-otro programa está usando el micrófono	beste programa bat mikrofonoa erabiltzen ari da
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Grabazioa gordeta {} diapositibatan, baina ez hauetan: {} ({})
-Queda sitio para {} de voz	{} ahotserako lekua geratzen da
-no cabe más en la presentación	ez da gehiago sartzen aurkezpenean
-no se ha podido guardar la grabación	ezin izan da grabazioa gorde
 no hay diapositivas	ez dago diapositibarik
 «{}» no es un número de diapositiva	«{}» ez da diapositiba-zenbaki bat
 las diapositivas empiezan en 1	diapositibak 1etik hasten dira
 escribe diapositivas entre 1 y {}, como 1-3, 5	idatzi 1 eta {} arteko diapositibak, adibidez 1-3, 5
 no hay diapositivas impares entre las elegidas	ez dago diapositiba bakoitirik aukeratutakoen artean
 no hay diapositivas pares entre las elegidas	ez dago diapositiba bikoitirik aukeratutakoen artean
+Cambiando…	Aldatzen…
+Cancelado: la hoja se queda como estaba	Bertan behera utzita: orria zegoen bezala geratzen da
+Cancelando…	Bertan behera uzten…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Gelaxka asko dira eta oraindik aldatzen ari dira. Bertan behera uzten baduzu, orria dagoen bezala geratuko da.
+Un momento…	Une bat…
+Espera a que termine lo que se está haciendo con esta hoja	Itxaron orri honekin egiten ari dena amaitu arte
+Con separadores	Bereizleekin
+De ancho fijo	Zabalera finkokoa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Sakatu bi letraren artean ebakitzeko, arrastatu ebaki bat mugitzeko eta egin klik bikoitza gainean kentzeko.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Teklatuarekin: geziak, zuriunea jartzeko edo kentzeko eta Maius geziekin mugitzeko.
+Cortar tras las letras:	Ebaki letra hauen ondoren:
+Pon algún corte entre las letras	Jarri ebakiren bat letren artean
+Cortes sobre las primeras líneas	Ebakiak lehen lerroen gainean

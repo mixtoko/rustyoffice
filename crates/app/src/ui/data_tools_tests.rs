@@ -524,6 +524,91 @@ fn text_to_columns_asks_only_if_something_is_lost() {
     assert!(b.app.prompt.is_none() && b.app.dialog.is_none());
     assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("Ana".into(), "Gil".into()));
 }
+/// Cut by their place, with the mouse and with the keyboard.
+#[test]
+fn text_of_a_fixed_width() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.paste("Ana  0012 3\nEva  7    4\n");
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("A1:A2").unwrap());
+    b.action(Action::Dialog(dialog::Act::Open(dialog::Open::Columns)));
+    b.action(Action::Dialog(dialog::Act::Choose(0, 1)));
+    b.paint();
+    let places = |b: &Bench| b.app.dialog.as_ref().unwrap().text(2).to_string();
+    assert_eq!(places(&b), "5; 10");
+    let c = b.app.dialog.as_ref().unwrap().place_of(30).unwrap();
+    let at = |k: f32| (c[0] + 4. + k * 8., c[1] + 40.);
+    let click = |b: &mut Bench, from: f32, to: f32, times: u32| {
+        b.app.press(at(from).0, at(from).1, Mods::default(), times);
+        b.app.move_to(at(to).0, at(to).1);
+        b.app.release(at(to).0, at(to).1);
+        b.paint();
+    };
+    click(&mut b, 2., 3., 1);
+    assert_eq!(places(&b), "3; 5; 10");
+    click(&mut b, 10., 9., 1);
+    assert_eq!(places(&b), "3; 5; 9");
+    click(&mut b, 3., 3., 1);
+    click(&mut b, 3., 3., 2);
+    assert_eq!(places(&b), "5; 9");
+    // The caret is where the last one was.
+    b.key(Key::Right, false);
+    b.key(Key::Char(' '), false);
+    // There is another one there: it does not go over it.
+    b.app.key(Key::Right, Mods { shift: true, ..Default::default() }, None);
+    b.key(Key::Right, true);
+    b.key(Key::Delete, false);
+    assert_eq!(places(&b), "4; 9");
+    if let Some(d) = &mut b.app.dialog {
+        d.focus = 2;
+        d.set(2, "");
+    }
+    b.type_chars("5 10");
+    b.paint();
+    b.key(Key::Enter, false);
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("no sheet") };
+    let shown = |f, c| v.workbook.visible(&v.workbook.sheets[0], f, c);
+    assert!(b.app.dialog.is_none());
+    assert_eq!([shown(0, 0), shown(0, 1), shown(0, 2), shown(1, 1), shown(1, 2)], ["Ana", "0012", "3", "7", "4"]);
+}
+/// What is not seen does not count, rows or columns.
+#[test]
+fn the_summary_leaves_hidden_columns_out() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.paste("1\t10\t100\n2\t20\t200\n");
+    let r = ::spreadsheet::Range::read("A1:C2").unwrap();
+    let sum = |b: &mut Bench| {
+        let v = b.app.sheet_view().unwrap();
+        v.choose(r);
+        v.summary(1 << 5 | 1 << 1).unwrap()
+    };
+    assert_eq!(sum(&mut b), "Recuento: 6    Suma: 333");
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read("B1").unwrap());
+    b.app.make(Action::Hide(false, true));
+    assert_eq!(sum(&mut b), "Recuento: 4    Suma: 303");
+}
+/// Its arguments are still seen while the cells of another sheet are pointed at.
+#[test]
+fn help_of_a_function_from_another_sheet() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    b.app.make(Action::NewSheet);
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.type_chars("=SUMA(");
+    let help = |b: &mut Bench| {
+        let (mut o, t) = (vec![], b.app.theme());
+        b.app.paint_over_sheet(&mut o, t);
+        o.iter().filter(|c| matches!(c, render::Command::Text { color, .. } if *color == t.accent)).count()
+    };
+    let here = help(&mut b);
+    b.app.make(Action::Sheet(1));
+    assert!(b.app.tabs[0].cell.is_some() && b.app.sheet_view().unwrap().idx == 1);
+    assert!(here > 0 && help(&mut b) >= here);
+}
 /// As in Excel, and of the whole table around the cursor.
 #[test]
 fn alt_f1_makes_a_chart() {

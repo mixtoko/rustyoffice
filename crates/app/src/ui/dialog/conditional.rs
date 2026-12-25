@@ -113,9 +113,22 @@ fn kind_of(d: &Definition) -> usize {
     }
 }
 
+/// Whether those cells have dates, and if they count from 1904: what they are compared with is one too.
+fn dates_in(l: &::spreadsheet::Workbook, h: &::spreadsheet::Sheet, ranges: &[Range]) -> Option<bool> {
+    let r = ranges.first()?;
+    (r.f0..=r.f1).take(20).any(|f| l.date_format(h.style(f, r.c0)).is_some()).then_some(l.f1904)
+}
+fn as_date(n: f64, dates: Option<bool>) -> Option<String> {
+    // Up to the end of 9999, which with the other calendar comes four years before: the rest is only a number.
+    let f1904 = dates.filter(|d| (1. ..if *d { 2_957_004. } else { 2_958_466. }).contains(&n))?;
+    Some(validation::show(&n.to_string(), ::spreadsheet::validation::Class::Date, f1904))
+}
 /// Value of a comparison as the user types it.
-fn from_formula(f: &str) -> String {
+fn from_formula(f: &str, dates: Option<bool>) -> String {
     if let Ok(n) = f.trim().parse::<f64>() {
+        if let Some(t) = as_date(n, dates) {
+            return t;
+        }
         return crate::regional::decimal(n.to_string());
     }
     if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
@@ -161,9 +174,10 @@ fn to_limit(l: &Limit, typed: &str, f1904: bool) -> Result<Limit, String> {
     }
     of(&l.kind, n.to_string())
 }
-fn limit_text(l: &Limit) -> String {
+fn limit_text(l: &Limit, dates: Option<bool>) -> String {
     match l.value.parse::<f64>() {
         _ if l.value.is_empty() => String::new(),
+        Ok(n) if l.kind == "num" && as_date(n, dates).is_some() => as_date(n, dates).unwrap_or_default(),
         Ok(n) => crate::regional::decimal(n.to_string()),
         Err(_) => format!("={}", to_spanish(&l.value)),
     }
@@ -178,9 +192,9 @@ pub(super) fn ranges_text(v: &[Range]) -> String {
 }
 
 /// How the rule reads in the list.
-fn describe(d: &Definition) -> String {
+fn describe(d: &Definition, dates: Option<bool>) -> String {
     let query = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| crate::lang::tr(x.0).to_string());
-    let f = |i: usize| d.formulas.get(i).map(|x| from_formula(x)).unwrap_or_default();
+    let f = |i: usize| d.formulas.get(i).map(|x| from_formula(x, dates)).unwrap_or_default();
     match d.kind.as_str() {
         "cellIs" if matches!(d.operator.as_str(), "between" | "notBetween") => trf!("Valor {} {} y {}", query(&OPERATORS, &d.operator), f(0), f(1)),
         "cellIs" => trf!("Valor {} {}", query(&OPERATORS, &d.operator), f(0)),
@@ -211,6 +225,8 @@ struct Item {
     format: Option<RuleFormat>,
     /// No longer as it was read.
     changed: bool,
+    /// Its cells have dates: `dates_in`.
+    dates: Option<bool>,
 }
 
 pub(in super::super) struct Manager {
@@ -245,7 +261,7 @@ impl App {
         let items: Vec<Item> = h
             .conditional
             .iter()
-            .map(|r| Item { ranges: r.ranges.clone(), order: Some(r.order), def: r.def.clone(), format: r.dxf.and_then(|i| dxf.get(i)).map(format_of), changed: false })
+            .map(|r| Item { ranges: r.ranges.clone(), order: Some(r.order), def: r.def.clone(), format: r.dxf.and_then(|i| dxf.get(i)).map(format_of), changed: false, dates: dates_in(&v.workbook, &h, &r.ranges) })
             .collect();
         let touches = |r: &Range| r.f0 <= range.f1 && r.f1 >= range.f0 && r.c0 <= range.c1 && r.c1 >= range.c0;
         let selected = items.iter().position(|x| x.ranges.iter().any(touches)).unwrap_or(0);
@@ -273,7 +289,7 @@ impl Content for Manager {
         600.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let ops: Vec<String> = self.items.iter().map(|x| format!("{}  —  {}", describe(&x.def), ranges_text(&x.ranges))).collect();
+        let ops: Vec<String> = self.items.iter().map(|x| format!("{}  —  {}", describe(&x.def, x.dates), ranges_text(&x.ranges))).collect();
         let mut f = vec![];
         if ops.is_empty() {
             f.push(vec![Control::Muted("Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.".into())]);
@@ -363,7 +379,7 @@ impl Content for Manager {
 }
 
 /// The reason for the last failure, or a general one.
-pub(super) fn note(app: &App) -> String {
+pub(in super::super) fn note(app: &App) -> String {
     app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido hacer".into())
 }
 
@@ -387,6 +403,7 @@ struct CfRule {
     /// Those of the rule chosen one by one, until another set is chosen.
     own_icons: Vec<(String, u8)>,
     f1904: bool,
+    dates: Option<bool>,
     deviations: usize,
     style: usize,
     format: RuleFormat,
@@ -411,6 +428,7 @@ impl CfRule {
             bar: Some(Bar::default()),
             own_icons: vec![],
             f1904: false,
+            dates: None,
             deviations: 0,
             style: 0,
             format: RuleFormat { fill: STYLES[0].1, color: STYLES[0].2, ..Default::default() },
@@ -426,6 +444,7 @@ impl CfRule {
         r.index = Some(i);
         r.order = x.order;
         r.kind = kind_of(d);
+        (r.dates, r.f1904) = (x.dates, x.dates == Some(true));
         let pos = |v: &[(&str, &str)], k: &str| v.iter().position(|x| x.1 == k).unwrap_or(0);
         r.op = match r.kind {
             0 => pos(&OPERATORS, &d.operator),
@@ -458,7 +477,7 @@ impl CfRule {
         r.limits = d.limits(r.count());
         r.format = x.format.clone().unwrap_or_default();
         r.style = STYLES.iter().position(|e| e.1 == r.format.fill && e.2 == r.format.color && e.3 == r.format.bold && !r.format.italic && !r.format.underline && !r.format.strike).unwrap_or(STYLES.len() - 1);
-        let f = |k: usize| d.formulas.get(k).map(|x| from_formula(x)).unwrap_or_default();
+        let f = |k: usize| d.formulas.get(k).map(|x| from_formula(x, r.dates)).unwrap_or_default();
         let mut fields = vec![
             (RANGE, ranges_text(&x.ranges)),
             (V1, if r.kind == 0 { f(0) } else { String::new() }),
@@ -467,7 +486,7 @@ impl CfRule {
             (COUNT, crate::regional::decimal(d.range.to_string())),
             (FORMULA, if r.kind == 7 { f(0) } else { String::new() }),
         ];
-        fields.extend(r.limits.iter().enumerate().map(|(i, l)| (LIMIT + i as u8, limit_text(l))));
+        fields.extend(r.limits.iter().enumerate().map(|(i, l)| (LIMIT + i as u8, limit_text(l, r.dates))));
         // What would come out without touching anything: if it is the same on accepting, the original is copied.
         let c: HashMap<u8, TextField> = fields.iter().map(|(k, s)| (*k, TextField::new(s))).collect();
         r.initial = r.definition(&c).ok().map(|d| (d, r.with_format()));
@@ -490,7 +509,7 @@ impl CfRule {
         let kind = ["colorScale", "dataBar", "iconSet"].get(self.kind.wrapping_sub(8)).copied().unwrap_or("");
         self.limits = Definition { kind: kind.into(), bar: self.bar.clone(), ..Default::default() }.limits(self.count());
         for (i, l) in self.limits.iter().enumerate() {
-            d.fields.insert(LIMIT + i as u8, TextField::new(&limit_text(l)));
+            d.fields.insert(LIMIT + i as u8, TextField::new(&limit_text(l, self.dates)));
         }
     }
     /// The bar with everything it can have. One of Excel 2007 has no axis and never fills the cell.
@@ -800,8 +819,9 @@ impl Content for CfRule {
         self.f1904 = app.sheet_view().is_some_and(|v| v.workbook.f1904);
         let def = self.definition(&d.fields)?;
         let format = self.with_format();
+        let dates = app.sheet_view().and_then(|v| dates_in(&v.workbook, &*v.sheet()?, &ranges));
         let same = self.initial.as_ref().is_some_and(|(a, b)| *a == def && *b == format);
-        let item = Item { ranges, order: self.order, def, format, changed: !same || self.order.is_none() };
+        let item = Item { ranges, order: self.order, def, format, changed: !same || self.order.is_none(), dates };
         d.returns = Some(Box::new((self.index, item)));
         Ok(())
     }
@@ -810,6 +830,7 @@ impl Content for CfRule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::tests::Bench;
     #[test]
     fn values_and_ranges() {
         assert_eq!(to_formula("1,5", false).unwrap(), "1.5");
@@ -820,11 +841,38 @@ mod tests {
         assert_eq!(["1.000", "1.5", "10%", "1.200,50 €", "1/1/2026"].map(|s| to_formula(s, false).unwrap()), ["1000", "1.5", "0.1", "1200.5", "46023"]);
         assert_eq!(to_formula("1/1/2026", true).unwrap(), "44561");
         assert_eq!(to_limit(&Limit::new("percent", ""), "50 %", false).unwrap(), Limit::new("percent", "50"));
-        assert_eq!(from_formula("1.5"), "1,5");
-        assert_eq!(from_formula("\"hola\""), "hola");
-        assert_eq!(from_formula("SUM(A1:A3)"), "=SUMA(A1:A3)");
+        assert_eq!(from_formula("1.5", None), "1,5");
+        assert_eq!(from_formula("\"hola\"", None), "hola");
+        assert_eq!(from_formula("SUM(A1:A3)", None), "=SUMA(A1:A3)");
         assert_eq!(read_ranges("a1:b2; $C$3").unwrap().len(), 2);
         assert!(read_ranges("hola").is_err());
+    }
+    #[test]
+    fn dates_come_back_as_dates() {
+        assert_eq!(["46023", "0.5", "-3", "1e9", "46023.25"].map(|f| from_formula(f, Some(false))), ["01/01/2026", "0,5", "-3", "1000000000", "01/01/2026 06:00:00"]);
+        for f1904 in [false, true] {
+            for n in ["1", "46023", "46023.25", "2957003", "2958465", "2958466"] {
+                assert_eq!(to_formula(&from_formula(n, Some(f1904)), f1904).unwrap(), n);
+            }
+        }
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("When\n1/1/2026\n1/2/2026\n");
+        b.app.sheet_view().unwrap().choose(Range::read("A1:A3").unwrap());
+        b.app.open_conditional(true);
+        if let Some(d) = &mut b.app.dialog {
+            d.set(V1, "15/1/2026");
+        }
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        b.app.open_conditional(false);
+        b.app.dialog_action(Act::Button(3));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(V1), "15/01/2026");
+        // Accepted as it is, it is the same rule.
+        b.app.dialog_action(Act::Accept);
+        b.app.dialog_action(Act::Accept);
+        let v = b.app.sheet_view().unwrap();
+        assert_eq!(v.sheet().unwrap().conditional[0].def.formulas, ["46037"]);
     }
     fn fields(v: Vec<(u8, String)>) -> HashMap<u8, TextField> {
         v.into_iter().map(|(k, s)| (k, TextField::new(&s))).collect()
@@ -838,7 +886,7 @@ mod tests {
             Definition { kind: "dataBar".into(), colors: vec![1], limits: limits[..2].to_vec(), ..Default::default() },
             Definition { kind: "aboveAverage".into(), over: true, deviations: 2, ..Default::default() },
         ] {
-            let item = Item { ranges: vec![Range::read("A1:A5").unwrap()], order: Some(0), def: def.clone(), format: None, changed: false };
+            let item = Item { ranges: vec![Range::read("A1:A5").unwrap()], order: Some(0), def: def.clone(), format: None, changed: false, dates: None };
             let (r, c) = CfRule::edit(0, item);
             let c = fields(c);
             assert_eq!(r.definition(&c).unwrap(), def);
@@ -911,6 +959,7 @@ mod tests {
             def: Definition { kind: "cellIs".into(), operator: "greaterThan".into(), formulas: vec!["5".into()], over: true, range: 10., ..Default::default() },
             format: Some(RuleFormat { fill: Some(0xFFC7CE), color: Some(0x9C0006), ..Default::default() }),
             changed: false,
+            dates: None,
         };
         let (r, c) = CfRule::edit(0, item);
         let c: HashMap<u8, TextField> = c.into_iter().map(|(k, s)| (k, TextField::new(&s))).collect();
