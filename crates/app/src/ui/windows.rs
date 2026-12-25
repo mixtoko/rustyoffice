@@ -248,8 +248,9 @@ impl App {
     }
     /// The user closes this window.
     pub fn start_closing(&mut self) -> Option<WindowCommand> {
-        // What it would ask is behind the show, and that is what the user sees closing.
-        if self.show_in_window() {
+        // What it would ask is behind the show, and that is what the user sees closing. What was recorded goes to its
+        // document, and closing again asks about it.
+        if self.show_in_window() || self.records() {
             return self.finish_show();
         }
         self.forget_answers();

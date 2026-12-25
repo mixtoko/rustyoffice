@@ -81,7 +81,7 @@ pub fn without_needless_prefix(name: &str) -> Option<&str> {
 }
 
 const MAX_PART: u64 = 512 << 20;
-const MAX_TOTAL: u64 = 1 << 30;
+pub const MAX_TOTAL: u64 = 1 << 30;
 /// Cells of all the sheets of a workbook, those of equal rows too: 45 whole columns. They take 16
 /// bytes each, whatever the file takes. Whoever makes cells stops here, so that what is open can
 /// always be saved and opened again. Fewer in debug builds and in the fuzzer, where they take minutes.
@@ -356,6 +356,13 @@ impl Package {
             r.note(&k, b.len());
         }
         self.changes.insert(k, (n.trim_start_matches('/').into(), Some(b)));
+    }
+    /// Bytes of all its parts, as they are counted when it is opened: more than `MAX_TOTAL` is not.
+    pub fn weight(&mut self) -> u64 {
+        let made: u64 = self.changes.values().filter_map(|c| c.1.as_ref()).map(|b| b.len() as u64).sum();
+        let old: Vec<usize> = self.index.iter().filter(|(n, _)| !self.changes.contains_key(*n)).map(|x| *x.1).collect();
+        let Some(z) = &mut self.zip else { return made };
+        old.into_iter().filter_map(|i| z.by_index_raw(i).ok().map(|e| believed(e.size(), e.compressed_size()))).fold(made, u64::saturating_add)
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));

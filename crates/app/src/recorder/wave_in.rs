@@ -4,6 +4,7 @@
 use super::*;
 use std::ffi::{c_void, CStr};
 use std::ptr::null_mut;
+use std::sync::atomic::{AtomicU32, Ordering::Acquire};
 
 type Ptr = *mut c_void;
 #[cfg_attr(windows, link(name = "kernel32"))]
@@ -89,6 +90,17 @@ struct Input {
 }
 const SIZE: u32 = std::mem::size_of::<Header>() as u32;
 
+/// What an error of `waveInOpen` means, of those of mmsystem.h.
+fn why(error: u32) -> &'static str {
+    const BADDEVICEID: u32 = 2;
+    const ALLOCATED: u32 = 4;
+    const NODRIVER: u32 = 6;
+    match error {
+        ALLOCATED => BUSY,
+        BADDEVICEID | NODRIVER => NO_MICROPHONE,
+        _ => NOT_OPEN,
+    }
+}
 pub(super) fn open(_: &AtomicBool) -> Result<Box<dyn Source>, &'static str> {
     const PCM: u16 = 1;
     const DEFAULT: u32 = u32::MAX;
@@ -101,8 +113,9 @@ pub(super) fn open(_: &AtomicBool) -> Result<Box<dyn Source>, &'static str> {
         if (calls.count)() == 0 {
             return Err(NO_MICROPHONE);
         }
-        if (calls.open)(&mut device, DEFAULT, &format, 0, 0, 0) != 0 {
-            return Err(NOT_ALLOWED);
+        let r = (calls.open)(&mut device, DEFAULT, &format, 0, 0, 0);
+        if r != 0 {
+            return Err(why(r));
         }
     }
     let sound = Box::into_raw(Box::new([[0i16; LONG]; BUFFERS]));
@@ -136,8 +149,9 @@ impl Input {
 impl Source for Input {
     fn read(&mut self, out: &mut Vec<i16>) -> Result<(), &'static str> {
         let h = self.header(self.next);
-        // SAFETY: the header is alive; its flags are written by another thread of the system.
-        if unsafe { (&raw const (*h).flags).read_volatile() } & DONE == 0 {
+        // SAFETY: the header is alive and its flags are aligned; another thread of the system writes them, and what it
+        // wrote in the buffer before is seen after this.
+        if unsafe { AtomicU32::from_ptr(&raw mut (*h).flags).load(Acquire) } & DONE == 0 {
             // One that has been unplugged gives nothing more.
             if self.since.elapsed() > FIRST {
                 return Err(LOST);

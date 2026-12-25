@@ -4,7 +4,7 @@
 //! stays in memory, as whole numbers of 16 bits and one channel, until it is taken.
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[cfg(all(unix, not(target_os = "macos")))]
 #[path = "recorder/programs.rs"]
@@ -27,17 +27,27 @@ mod audio_queue;
 pub const RATE: u32 = 24_000;
 /// How long a source may take to give its first sound.
 const FIRST: Duration = Duration::from_secs(5);
+/// One that has given sound and then nothing for this long is lost.
+const QUIET: Duration = if cfg!(test) { Duration::from_millis(300) } else { FIRST };
+/// The level begins to fall after this without any: buffers come every twentieth of a second.
+const FALLS: Duration = Duration::from_millis(150);
 /// How long a source waits for more each time it is asked.
 const WAIT: Duration = Duration::from_millis(100);
-/// What is not taken is lost from here on: an hour.
+/// What is not taken is lost from here on: an hour, and it is taken several times a second.
 const MOST: usize = RATE as usize * 3600;
 
 const NO_MICROPHONE: &str = "no hay ningún micrófono";
 #[cfg_attr(not(any(windows, target_os = "macos", clip_check)), allow(dead_code))]
 const NOT_ALLOWED: &str = "el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad";
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
+const BUSY: &str = "otro programa está usando el micrófono";
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
+const NOT_OPEN: &str = "el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad";
 const LOST: &str = "el micrófono ha dejado de responder";
 #[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
 const NO_PROGRAM: &str = "falta un programa para grabar: parec, pw-record o arecord";
+#[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
+const IN_SNAP: &str = "la versión snap de RustyOffice no puede usar el micrófono";
 
 /// Something that gives sound. It closes the microphone when it goes.
 pub trait Source {
@@ -81,12 +91,23 @@ impl Microphone {
         let listen = move || {
             let r = source(&stop).and_then(|mut s| {
                 let mut new = vec![];
+                let mut last: Option<Instant> = None;
                 while !stop.load(Relaxed) {
                     new.clear();
                     s.read(&mut new)?;
                     if new.is_empty() {
+                        // Before the first sound each source knows how long to wait: there may be a question to answer.
+                        let quiet = last.map_or(Duration::ZERO, |t| t.elapsed());
+                        if quiet > QUIET {
+                            return Err(LOST);
+                        }
+                        if quiet > FALLS {
+                            let mut h = lock(&heard);
+                            h.level = if h.level < 0.02 { 0. } else { h.level * 0.7 };
+                        }
                         continue;
                     }
+                    last = Some(Instant::now());
                     let mut h = lock(&heard);
                     h.state = State::On;
                     // It falls little by little, to be seen.
@@ -98,7 +119,8 @@ impl Microphone {
                 Ok(())
             });
             if let Err(why) = r {
-                lock(&heard).state = State::Failed(why);
+                let mut h = lock(&heard);
+                (h.state, h.level) = (State::Failed(why), 0.);
             }
         };
         if std::thread::Builder::new().name("microphone".into()).spawn(listen).is_err() {

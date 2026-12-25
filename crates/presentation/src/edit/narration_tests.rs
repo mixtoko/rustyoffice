@@ -73,3 +73,41 @@ fn only_the_narration_goes() {
     assert_eq!(e.media(0).iter().map(|c| c.shape).collect::<Vec<_>>(), [song]);
     assert!(slide(&mut e).contains("{BB962C8B"));
 }
+/// One slide that cannot have it does not take away the others, and it is left as it was.
+#[test]
+fn a_slide_that_fails_goes_alone() {
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.new_slide(Some(1), 1).unwrap();
+    // Without shapes there is nowhere to put the sound: it fails when the times are already in.
+    e.touch(1).unwrap().0.root.child_mut("cSld").unwrap().remove("spTree");
+    let before = source(&mut e, 1);
+    let steps = e.last_step();
+    let r = Recorded { ms: 700, clicks: vec![5], voice: Some(Voice { wav: wav(800), icon: PNG.to_vec() }) };
+    let mut failed = vec![];
+    e.group(|e| {
+        failed.extend((0..3).filter(|k| e.set_recorded(*k, &r).is_err()));
+        Ok(())
+    }).unwrap();
+    assert_eq!(failed, [1]);
+    assert_eq!((source(&mut e, 1), e.advance(1)), (before, None));
+    assert_eq!([0, 2].map(|k| (e.narration(k).len(), e.advance(k))), [(1, Some(700)); 2]);
+    // All of it is one step.
+    e.undo(false);
+    assert_eq!((e.last_step(), e.advance(0), e.advance(2)), (steps, None, None));
+}
+#[test]
+fn how_much_fits() {
+    let mut e = Editor::blank();
+    let before = e.room();
+    assert!(before > 900 << 20 && before < ooxml::MAX_TOTAL);
+    e.set_recorded(0, &Recorded { ms: 700, clicks: vec![], voice: Some(Voice { wav: wav(1_000_000), icon: PNG.to_vec() }) }).unwrap();
+    let after = e.room();
+    assert!((1_000_000..1_010_000).contains(&(before - after)), "{}", before - after);
+    // The same once it is in a file.
+    let b = e.bytes().unwrap();
+    assert!((before - Editor::new(b).unwrap().room()).abs_diff(1_000_000) < 60_000);
+}
+fn source(e: &mut Editor, i: usize) -> Vec<u8> {
+    e.xml(i).unwrap().0.write()
+}

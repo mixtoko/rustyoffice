@@ -278,6 +278,7 @@ impl App {
     }
     /// Starts from the first one or from the one in view.
     pub(super) fn present(&mut self, from_here: bool) -> Option<WindowCommand> {
+        self.keep_recorded();
         // Animations need the slide trees; without them the show still runs.
         if self.is_presentation() {
             let _ = self.load_slides();
@@ -349,6 +350,7 @@ impl App {
     }
     /// The program ends in the middle of a show: what it took out of its document goes with it.
     pub fn forget_show(&mut self) {
+        self.keep_recorded();
         self.show = None;
     }
     pub(super) fn show_view(&mut self) -> Option<&mut SlidesView> {
@@ -1184,6 +1186,9 @@ impl App {
     }
     pub fn finish_show(&mut self) -> Option<WindowCommand> {
         self.end_show()
+    }
+    pub fn shows(&self) -> bool {
+        self.show.is_some()
     }
     pub fn cursor_hidden(&self) -> bool {
         self.show_cursor_hidden()

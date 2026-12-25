@@ -99,9 +99,16 @@ impl Editor {
     pub fn recorded_clicks(&mut self, i: usize) -> Vec<u32> {
         self.xml(i).map(|x| clicks(&x.0.root)).unwrap_or_default()
     }
-    /// Puts what was recorded of slide `i` instead of what it had. Undone in one step.
+    /// Bytes that can still be put in the file so that it can be opened again.
+    pub fn room(&mut self) -> u64 {
+        // The slides themselves grow a little too, and so does what is written of them.
+        const SPARE: u64 = 64 << 20;
+        ooxml::MAX_TOTAL.saturating_sub(self.q.weight()).saturating_sub(SPARE)
+    }
+    /// Puts what was recorded of slide `i` instead of what it had. Undone in one step; if it fails, it is left
+    /// as it was.
     pub fn set_recorded(&mut self, i: usize, r: &Recorded) -> R<()> {
-        self.group(|e| {
+        self.all_or_nothing(|e| {
             e.remove_voice(i)?;
             e.make(None, |e| {
                 let a = &mut e.touch(i)?.0;

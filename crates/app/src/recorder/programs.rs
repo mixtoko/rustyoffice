@@ -72,7 +72,7 @@ pub(super) fn first(programs: impl Iterator<Item = Command>, stop: &AtomicBool) 
     for mut c in programs {
         let Ok(mut p) = Program::start(&mut c) else { continue };
         why = NO_MICROPHONE;
-        let begun = std::time::Instant::now();
+        let begun = Instant::now();
         let mut heard = vec![];
         while !stop.load(Relaxed) && begun.elapsed() < FIRST && p.read(&mut heard).is_ok() {
             if !heard.is_empty() {
@@ -85,13 +85,39 @@ pub(super) fn first(programs: impl Iterator<Item = Command>, stop: &AtomicBool) 
     }
     Err(why)
 }
+/// What a program that says little says, if it does before that time: a sound server that hangs does not answer.
+pub(super) fn answer(c: &mut Command, most: Duration, stop: &AtomicBool) -> Option<Vec<u8>> {
+    let mut child = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let begun = Instant::now();
+    let ended = loop {
+        match child.try_wait() {
+            Ok(None) if begun.elapsed() < most && !stop.load(Relaxed) => std::thread::sleep(Duration::from_millis(10)),
+            Ok(Some(s)) => break s.success(),
+            _ => break false,
+        }
+    };
+    if !ended {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    }
+    let mut v = vec![];
+    child.stdout.take()?.take(4096).read_to_end(&mut v).ok()?;
+    Some(v)
+}
 /// Without a microphone, PulseAudio offers what the loudspeakers play: that is not one.
-fn only_loudspeakers() -> bool {
-    let o = Command::new("pactl").arg("get-default-source").stdin(Stdio::null()).stderr(Stdio::null()).output();
-    o.is_ok_and(|o| o.stdout.trim_ascii().ends_with(b".monitor"))
+fn only_loudspeakers(stop: &AtomicBool) -> bool {
+    answer(Command::new("pactl").arg("get-default-source"), Duration::from_secs(2), stop).is_some_and(|o| o.trim_ascii().ends_with(b".monitor"))
+}
+/// Our snap has none of those programs, nor permission for the microphone: installing them is of no use.
+pub(super) fn why(e: &'static str, snap: Option<std::ffi::OsString>) -> &'static str {
+    if snap.is_some_and(|s| s == "rustyoffice") { IN_SNAP } else { e }
 }
 pub(super) fn open(stop: &AtomicBool) -> Result<Box<dyn Source>, &'static str> {
-    if only_loudspeakers() {
+    heard(stop).map_err(|e| why(e, std::env::var_os("SNAP_NAME")))
+}
+fn heard(stop: &AtomicBool) -> Result<Box<dyn Source>, &'static str> {
+    if only_loudspeakers(stop) {
         return Err(NO_MICROPHONE);
     }
     first(PROGRAMS.iter().map(|(p, a)| {

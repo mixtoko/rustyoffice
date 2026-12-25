@@ -5607,3 +5607,10 @@ La galería tiene como mucho {} carpetas	The gallery has {} folders at most
 Quitar de la galería	Remove from the Gallery
 Elegir una carpeta para la galería	Choose a Folder for the Gallery
 Ordenador	Computer
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	the microphone does not open: the system may not allow it, which is changed in its privacy settings
+la versión snap de RustyOffice no puede usar el micrófono	the snap version of RustyOffice cannot use the microphone
+otro programa está usando el micrófono	another program is using the microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Recording kept on {} slides, but not on these: {} ({})
+Queda sitio para {} de voz	Room left for {} of voice
+no cabe más en la presentación	no more fits in the presentation
+no se ha podido guardar la grabación	the recording could not be kept

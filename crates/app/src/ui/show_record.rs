@@ -14,6 +14,11 @@ const NOTICE: Duration = Duration::from_secs(8);
 /// A narration may take a little to begin to sound: its slide waits for its end.
 pub(super) const GRACE: Duration = Duration::from_millis(300);
 const RED: u32 = 0xE53935;
+/// Most voice of a recording, in samples: two hours. All of it is in memory until the document is saved.
+const MOST: usize = recorder::RATE as usize * 7200;
+/// What is left is told from here on, in samples: five minutes.
+const NEAR: usize = recorder::RATE as usize * 300;
+const FULL: &str = "no cabe más en la presentación";
 /// The bar: its height, and the space at its sides and between its parts.
 const HEIGHT: f32 = 44.;
 const GAP: f32 = 10.;
@@ -41,6 +46,8 @@ pub(in crate::ui) struct Recording {
     current: Option<(usize, Take)>,
     pub takes: HashMap<usize, Take>,
     notice: Option<(String, Instant)>,
+    /// How much voice fits, in samples.
+    pub room: usize,
     /// Instead of the microphone.
     #[cfg(test)]
     pub source: Option<fn() -> recorder::Open>,
@@ -54,8 +61,8 @@ enum Press {
     Finish,
 }
 impl Recording {
-    fn new() -> Recording {
-        Recording { voice: true, running: None, current: None, takes: HashMap::new(), notice: None, #[cfg(test)] source: None }
+    fn new(room: usize) -> Recording {
+        Recording { room, voice: true, running: None, current: None, takes: HashMap::new(), notice: None, #[cfg(test)] source: None }
     }
     pub fn runs(&self) -> bool {
         self.running.is_some()
@@ -74,8 +81,18 @@ impl Recording {
             Box::new(|_| Err("no hay ningún micrófono"))
         }
     }
+    /// How much more voice fits, in samples. What there was of the slide in hand goes when it is done.
+    fn left(&self) -> usize {
+        let now = self.current.as_ref();
+        let used = now.map_or(0, |c| c.1.sound.len()) + self.takes.iter().filter(|t| Some(*t.0) != now.map(|c| c.0)).map(|t| t.1.sound.len()).sum::<usize>();
+        self.room.saturating_sub(used)
+    }
+    fn has_something(&self) -> bool {
+        !self.takes.is_empty() || self.here() > 0
+    }
     /// What has gone by since the last time, added to the slide it is of.
     fn gather(&mut self) {
+        let left = self.left();
         let (Some(r), Some((_, t))) = (&mut self.running, &mut self.current) else { return };
         if let Some(s) = &mut r.since {
             let now = Instant::now();
@@ -83,7 +100,9 @@ impl Recording {
             *s = now;
         }
         if let Some(m) = &r.microphone {
-            t.sound.append(&mut m.take());
+            let mut new = m.take();
+            new.truncate(left);
+            t.sound.append(&mut new);
         }
     }
     /// The slide in hand is done.
@@ -95,6 +114,15 @@ impl Recording {
     fn stop(&mut self) {
         self.gather();
         self.running = None;
+    }
+    /// There is no room for more voice.
+    fn full(&mut self) {
+        self.stop();
+        self.without_voice(FULL);
+    }
+    fn without_voice(&mut self, why: &'static str) {
+        self.voice = false;
+        self.tell(trf!("Sin voz: {}. Se pueden grabar solo los tiempos.", crate::lang::tr(why)));
     }
     fn tell(&mut self, s: String) {
         self.notice = Some((s, Instant::now()));
@@ -123,15 +151,34 @@ impl App {
             self.notify(e);
             return None;
         }
+        let room = self.slides().and_then(|v| v.editor.as_mut()).map_or(0, |e| e.room());
+        let room = MOST.min(room as usize / 2);
         let o = self.present(from_here)?;
         if let Some(p) = self.show.as_mut() {
             (p.extra.looping, p.extra.kiosk, p.extra.no_click) = (false, None, false);
             if !from_here {
                 p.i = 0;
             }
-            p.extra.recording = Some(Recording::new());
+            p.extra.recording = Some(Recording::new(room));
         }
         Some(o)
+    }
+    /// A recording is in view, whatever it has.
+    pub(in crate::ui) fn records(&self) -> bool {
+        self.show.as_ref().is_some_and(|p| p.extra.recording.is_some())
+    }
+    /// Something recorded has not got to its document yet.
+    pub(in crate::ui) fn has_recorded(&self) -> bool {
+        self.show.as_ref().and_then(|p| p.extra.recording.as_ref()).is_some_and(Recording::has_something)
+    }
+    /// Whatever ends the show has to call this before deciding whether the document has changes: what was
+    /// recorded goes to it, and the show ends. Whether it did.
+    pub(in crate::ui) fn keep_recorded(&mut self) -> bool {
+        let on = self.records();
+        if on {
+            let _ = self.end_show();
+        }
+        on
     }
     fn recording(&mut self) -> Option<&mut Recording> {
         self.show.as_mut()?.extra.recording.as_mut()
@@ -153,6 +200,10 @@ impl App {
             r.current = Some((k, Take::default()));
         }
         r.notice = None;
+        if r.voice && r.left() == 0 {
+            r.full();
+            return;
+        }
         let microphone = r.voice.then(|| Microphone::open(r.open()));
         r.running = Some(Running { since: microphone.is_none().then(Instant::now), microphone });
         if !goes_on && moved {
@@ -180,19 +231,31 @@ impl App {
         r.notice.take_if(|n| n.1.elapsed() >= NOTICE);
         let Some(run) = &mut r.running else { return };
         match run.microphone.as_ref().map(Microphone::state) {
-            Some(State::On) if run.since.is_none() => run.since = Some(Instant::now()),
+            Some(State::On) if run.since.is_none() => {
+                run.since = Some(Instant::now());
+                // What went by without it is silence, so that what comes now sounds in its time.
+                let left = r.left();
+                if let Some((_, t)) = &mut r.current {
+                    let silent = (t.ms * recorder::RATE as u64 / 1000) as usize;
+                    t.sound.resize(silent.min(t.sound.len() + left).max(t.sound.len()), 0);
+                }
+            }
             Some(State::Failed(why)) => {
                 r.stop();
-                r.voice = false;
-                r.tell(trf!("Sin voz: {}. Se pueden grabar solo los tiempos.", crate::lang::tr(why)));
+                r.without_voice(why);
                 return;
             }
             _ => {}
         }
+        // It does not wait in the microphone, that would lose it.
+        r.gather();
+        if r.left() == 0 && r.running.as_ref().is_some_and(|r| r.microphone.is_some()) {
+            r.full();
+            return;
+        }
         if r.current.as_ref().map(|c| c.0) == k {
             return;
         }
-        r.gather();
         r.keep();
         match k {
             Some(k) => r.current = Some((k, Take::default())),
@@ -253,19 +316,27 @@ impl App {
         let icon = self.voice_icon();
         let Some(x) = self.tabs.iter_mut().find(|x| x.id == p.tab) else { return };
         let View::Slides(v) = &mut x.view else { return };
-        let Some(e) = v.editor.as_mut() else { return };
+        let Some(e) = v.editor.as_mut() else {
+            x.note = Some("no se ha podido guardar la grabación".into());
+            return;
+        };
         let n = takes.len();
-        let done = e.group(|e| {
+        // One that fails does not take away the rest.
+        let mut failed: Vec<(usize, String)> = vec![];
+        let _ = e.group(|e| {
             for (k, t) in takes {
                 let ms = t.ms.max(t.sound.len() as u64 * 1000 / recorder::RATE as u64).min(u32::MAX as u64) as u32;
                 let voice = (!t.sound.is_empty()).then(|| Voice { wav: recorder::wav(&t.sound), icon: icon.clone() });
-                e.set_recorded(k, &Recorded { ms, clicks: t.clicks, voice })?;
+                e.set_recorded(k, &Recorded { ms, clicks: t.clicks, voice }).unwrap_or_else(|e| failed.push((k, e)));
             }
             Ok(())
         });
-        x.note = Some(match done {
-            Ok(()) => trf!("Grabación guardada en {} diapositivas", n),
-            Err(e) => e,
+        x.note = Some(match failed.first() {
+            None => trf!("Grabación guardada en {} diapositivas", n),
+            Some((_, why)) => {
+                let which: Vec<String> = failed.iter().map(|f| (f.0 + 1).to_string()).collect();
+                trf!("Grabación guardada en {} diapositivas, pero no en estas: {} ({})", n - failed.len(), which.join(", "), crate::lang::message(why))
+            }
         });
     }
     /// The loudspeaker of a narration on its slide.
@@ -332,7 +403,8 @@ impl App {
         let Some(r) = p.extra.recording.as_ref() else { return };
         let (on, mouse) = (r.running.as_ref().is_some_and(|r| r.since.is_some()), p.mouse);
         let level = r.running.as_ref().and_then(|r| r.microphone.as_ref()).map(Microphone::level);
-        let notice = r.notice.as_ref().map(|n| n.0.clone());
+        let left = level.map(|_| r.left()).filter(|n| *n < NEAR).map(|n| trf!("Queda sitio para {} de voz", clock(n as u64 * 1000 / recorder::RATE as u64)));
+        let notice = r.notice.as_ref().map(|n| n.0.clone()).or(left);
         let runs = r.runs();
         o.push(Command::Rect { x: area[0], y: area[1], w: area[2], h: area[3], color: 0x2B2F35 });
         // Red all around while it records: it is seen from the other side of the room.

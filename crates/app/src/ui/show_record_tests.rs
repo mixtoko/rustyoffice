@@ -216,3 +216,217 @@ fn the_bar_does_what_it_says() {
     let (x, y) = middle(Press::Finish);
     assert_eq!(b.app.show_click(x, y), Some(WindowCommand::Fullscreen(false)));
 }
+
+/// One slide of two seconds, still being recorded.
+fn half_way(source: fn() -> Open) -> Bench {
+    let mut b = show(source);
+    key(&mut b, Key::Char('r'));
+    heard(&mut b);
+    let begun = Instant::now();
+    while rec(&mut b).current.as_ref().unwrap().1.sound.is_empty() {
+        assert!(begun.elapsed().as_secs() < 60);
+        std::thread::sleep(Duration::from_millis(2));
+        b.paint();
+    }
+    wait(&mut b, 2000);
+    assert!(!b.app.tabs[0].is_modified() || b.app.unsaved());
+    b
+}
+/// The show has ended, and what was recorded is in the first slide.
+fn kept(b: &mut Bench) {
+    assert!(b.app.show.is_none());
+    let e = editor(b);
+    assert!(e.narration(0).len() == 1 && e.advance(0).unwrap() >= 2000);
+    let part = e.media(0)[0].part.clone();
+    assert!(e.media_bytes(&part).unwrap().len() > 44);
+}
+/// As if it had been saved before recording.
+fn saved(b: &mut Bench) {
+    b.app.slides().unwrap().mark_saved();
+    assert!(!b.app.tabs[0].is_modified() && b.app.unsaved());
+}
+
+#[test]
+fn whatever_closes_it_keeps_what_was_recorded_and_asks() {
+    type Way = fn(&mut Bench) -> Option<WindowCommand>;
+    // Quitting, from this window or from another one; the menu that closes the tab, and the one that closes them all.
+    let ways: [Way; 3] = [|b| b.app.quit(), |b| b.app.make(Action::Close(0)), |b| b.app.close_all()];
+    for way in ways {
+        let mut b = half_way(voice);
+        saved(&mut b);
+        assert_eq!(way(&mut b), None);
+        kept(&mut b);
+        assert!(b.app.tabs[0].is_modified() && b.app.prompt.is_some());
+    }
+    // Closing the window ends the show, and closing it again asks.
+    let mut b = half_way(voice);
+    saved(&mut b);
+    assert_eq!(b.app.start_closing(), Some(WindowCommand::Fullscreen(false)));
+    kept(&mut b);
+    assert!(b.app.prompt.is_none());
+    assert_eq!(b.app.start_closing(), None);
+    assert!(b.app.prompt.is_some());
+    // Another show.
+    let mut b = half_way(voice);
+    b.app.present(false);
+    b.app.end_show();
+    kept(&mut b);
+}
+#[test]
+fn a_link_to_another_file_keeps_it() {
+    let d = testdir::TempDir::new("record-link");
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("other.txt");
+    std::fs::write(&f, "other").unwrap();
+    let mut b = half_way(voice);
+    saved(&mut b);
+    b.app.ask_in_show(&f.to_string_lossy());
+    assert!(b.app.show.as_ref().unwrap().extra.question.is_some());
+    b.app.answer_question(true);
+    b.app.choose(0);
+    kept(&mut b);
+    assert!(b.app.tabs[0].is_modified());
+}
+/// The file changes on disk meanwhile: it is not read again, that would leave the show without its document.
+#[test]
+fn a_file_that_changes_waits() {
+    let d = testdir::TempDir::new("record-change");
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("a.pptx");
+    let mut b = show(voice);
+    b.app.end_show();
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, f.clone());
+    b.app.finish_saving();
+    assert!(!b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+    b.app.start_recording(false).unwrap();
+    rec(&mut b).source = Some(voice);
+    b.paint();
+    key(&mut b, Key::Char('r'));
+    heard(&mut b);
+    wait(&mut b, 2000);
+    let mut bytes = std::fs::read(&f).unwrap();
+    bytes.push(0);
+    std::fs::write(&f, bytes).unwrap();
+    b.app.check();
+    assert!(b.app.tabs[0].id == id && b.app.show.is_some());
+    b.app.end_show();
+    kept(&mut b);
+    b.app.check();
+    assert!(b.app.tabs[0].id == id && b.app.tabs[0].is_modified());
+}
+/// The session ends without asking anything: there is a copy with what was recorded.
+#[test]
+fn a_program_that_ends_leaves_a_copy() {
+    let d = testdir::TempDir::new("record-copy");
+    std::fs::create_dir_all(&d).unwrap();
+    let copies = |d: &std::path::Path| std::fs::read_dir(d).unwrap().filter_map(|f| std::fs::read(f.ok()?.path()).ok()).filter(|b| b.starts_with(b"PK")).collect::<Vec<_>>();
+    let mut b = half_way(voice);
+    b.app.start_recovery_with(crate::recovery::Store::new(d.to_path_buf()));
+    saved(&mut b);
+    assert!(copies(&d).is_empty());
+    crate::window::end([&mut b.app].into_iter(), false);
+    let v = copies(&d);
+    assert_eq!(v.len(), 1);
+    let mut e = Editor::new(v.into_iter().next().unwrap()).unwrap();
+    assert!(e.narration(0).len() == 1 && e.advance(0).unwrap() >= 2000);
+}
+#[test]
+fn a_slide_that_fails_does_not_take_the_others() {
+    let mut b = show(voice);
+    let take = |n: usize| Take { ms: 900, clicks: vec![], sound: vec![500; n] };
+    // One of the three is not there any more.
+    rec(&mut b).takes = [(0, take(2400)), (2, take(4800))].into_iter().collect();
+    let p = b.app.show.as_ref().unwrap().tab;
+    editor(&mut b).delete_slides(&[1]).unwrap();
+    rec(&mut b).takes.insert(1, take(1200));
+    assert_eq!(b.app.tabs[0].id, p);
+    b.app.end_show();
+    let e = editor(&mut b);
+    assert_eq!([0, 1].map(|k| (e.narration(k).len(), e.advance(k))), [(1, Some(900)); 2]);
+    let note = b.app.tabs[0].note.clone().unwrap();
+    assert!(note.contains(": 3 ("), "{note}");
+    // One step for all that was kept.
+    b.app.make(Action::Undo);
+    assert_eq!([0, 1].map(|k| editor(&mut b).narration(k).len()), [0, 0]);
+}
+/// It gives nothing more from when it is told, but does not end.
+static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn quiet() -> Open {
+    struct Quiet;
+    impl Source for Quiet {
+        fn read(&mut self, out: &mut Vec<i16>) -> Result<(), &'static str> {
+            std::thread::sleep(Duration::from_millis(2));
+            if !QUIET.load(std::sync::atomic::Ordering::Relaxed) {
+                out.extend([3000; 240]);
+            }
+            Ok(())
+        }
+    }
+    Box::new(|_| Ok(Box::new(Quiet)))
+}
+#[test]
+fn one_that_goes_quiet_is_told_and_what_it_gave_stays() {
+    let mut b = half_way(quiet);
+    QUIET.store(true, std::sync::atomic::Ordering::Relaxed);
+    let begun = Instant::now();
+    while rec(&mut b).runs() {
+        assert!(begun.elapsed().as_secs() < 60);
+        std::thread::sleep(Duration::from_millis(2));
+        b.paint();
+    }
+    let r = rec(&mut b);
+    assert!(!r.voice && r.notice.is_some());
+    let had = r.current.as_ref().unwrap().1.sound.len();
+    assert!(had >= 240);
+    // With another microphone, what comes sounds in its time and not where the first one stopped.
+    r.source = Some(voice);
+    key(&mut b, Key::Char('m'));
+    key(&mut b, Key::Char('r'));
+    heard(&mut b);
+    key(&mut b, Key::Char('r'));
+    let t = &rec(&mut b).current.as_ref().unwrap().1;
+    // At least two seconds went by, and it had given nothing for the last of them.
+    let from = t.sound.iter().skip(had).position(|s| *s == 1000).unwrap() + had;
+    assert!(from >= 2 * recorder::RATE as usize && t.sound[had..from].iter().all(|s| *s == 0));
+    key(&mut b, Key::Esc);
+    kept(&mut b);
+}
+#[test]
+fn it_stops_before_the_file_is_too_big() {
+    let mut b = show(voice);
+    assert_eq!(rec(&mut b).room, MOST);
+    rec(&mut b).room = 5000;
+    key(&mut b, Key::Char('r'));
+    // It says how much is left while it records.
+    let mut o = vec![];
+    b.app.record_overlay(&mut o);
+    let drawn = o.len();
+    let begun = Instant::now();
+    while rec(&mut b).runs() {
+        assert!(begun.elapsed().as_secs() < 60);
+        std::thread::sleep(Duration::from_millis(2));
+        b.paint();
+    }
+    let r = rec(&mut b);
+    assert_eq!((r.current.as_ref().unwrap().1.sound.len(), r.left(), r.voice), (5000, 0, false));
+    assert!(r.notice.is_some() && drawn > 0);
+    // It does not open the microphone again, but the times go on.
+    key(&mut b, Key::Char('m'));
+    key(&mut b, Key::Char('r'));
+    assert!(!rec(&mut b).runs() && !rec(&mut b).voice);
+    key(&mut b, Key::Char('r'));
+    assert!(rec(&mut b).runs());
+    // Again: what there was makes room.
+    key(&mut b, Key::Char('t'));
+    assert_eq!(rec(&mut b).left(), 5000);
+}
+/// Nothing is recorded in what could not be saved.
+#[test]
+fn a_locked_presentation_is_not_recorded() {
+    let mut b = show(voice);
+    b.app.end_show();
+    b.app.tabs[0].modify.locked = true;
+    assert!(b.app.start_recording(false).is_none() && b.app.show.is_none());
+    assert!(b.app.tabs[0].note.is_some());
+}
