@@ -58,7 +58,7 @@ fn they_come_back_as_they_were() {
     assert_eq!((links(&r, 0), links(&r, 1)), (said.clone(), said.clone()));
     // Copied to another place, they go with it; the text without them comes back undoing.
     let copy = e.loose_shape(&l, 0, 0).expect("with its links");
-    let k = e.paste_shape(&mut l, 0, (20, 1), &copy).unwrap();
+    let k = e.paste_shape(&mut l, 0, (20, 1), &copy, "D").unwrap();
     assert_eq!(links(&l, k), said);
     let mut t = e.take_text(&l, 0, 0, 0).unwrap();
     let mut b = t.root.clone();
