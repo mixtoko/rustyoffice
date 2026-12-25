@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 mod decorations;
 mod shapes;
+pub mod shape_links;
 pub mod hits;
 pub mod writing;
 pub mod overlay;
@@ -81,7 +82,7 @@ pub struct SheetView {
     /// What was drawn of each object: its size, the commands and the chart, that others may show too.
     /// By sheet, object and, in a group, its place in it from 1.
     charts: HashMap<(usize, usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
-    letters: shapes::Letters,
+    pub letters: shapes::Letters,
     /// What is drawn is for the window, where the misspelled words are underlined.
     marking: bool,
     slicers: slicers::Slicers,
@@ -603,6 +604,7 @@ impl SheetView {
         self.e = e;
         self.partial = false;
         self.spell.start();
+        self.letters.links.clear();
         self.buttons.clear();
         self.bboxes.clear();
         self.control_boxes.clear();
@@ -915,11 +917,13 @@ impl SheetView {
             }
             let k0 = o.len();
             self.marking = !paper && !ob.is_art();
-            let seen = self.spell.seen_in_shapes.borrow().len();
+            let seen = (self.spell.seen_in_shapes.borrow().len(), self.letters.links.len());
             self.object(i, &ob.content, [x, y, w, hh], z, f, o);
             self.marking = false;
             if h.rtl {
-                self.spell.seen_in_shapes.borrow_mut()[seen..].iter_mut().flat_map(|s| &mut s.0).for_each(|p| p.0 = 2. * x + w - p.0);
+                let words = &mut self.spell.seen_in_shapes.borrow_mut()[seen.0..];
+                let all = words.iter_mut().map(|s| &mut s.0).chain(self.letters.links[seen.1..].iter_mut().map(|l| &mut l.corners));
+                all.flatten().for_each(|p| p.0 = 2. * x + w - p.0);
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {

@@ -1115,7 +1115,7 @@ fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pi
             Content::Other("Objeto no compatible".into())
         });
     }
-    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
+    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(rels).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
@@ -1214,7 +1214,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
             }
         }
     } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
-        Content::Shape(crate::shapes::Shape::read(x, theme).into())
+        Content::Shape(crate::shapes::Shape::read(x, theme).linked(rels).into())
     } else if let Some(g) = a.child("grpSp") {
         let [_, _, w, al] = crate::objects::bbox(h, &anchor);
         let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));

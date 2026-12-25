@@ -44,10 +44,10 @@ impl Tab {
                     let mut l = v.workbook.clone();
                     l.active = v.idx;
                     // A copy takes what is being written in a shape too.
-                    let open = v.writing.as_ref().filter(|w| w.changed()).map(|w| (w.sheet, w.object, w.member, w.body().clone()));
+                    let open = v.writing.as_ref().filter(|w| w.changed()).map(|w| (w.sheet, w.object, w.member, w.body().clone(), w.links.clone()));
                     return Ok(guarded(move || {
-                        if let Some((i, k, member, body)) = open {
-                            let _ = e.put_text(&mut l, i, k, member, &body);
+                        if let Some((i, k, member, body, links)) = open {
+                            let _ = e.put_text(&mut l, i, k, member, &body, &links);
                         }
                         if let Some(d) = folder {
                             e.place_books(&mut l, &d);

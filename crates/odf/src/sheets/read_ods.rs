@@ -308,6 +308,8 @@ struct Ods {
     row_default: Option<f64>,
     /// What the shapes have when no style says it.
     shape_default: Option<Node>,
+    /// Where the links of the texts of the shapes lead, by their number.
+    shape_links: HashMap<String, String>,
     fonts: HashMap<String, String>,
     views: HashMap<String, View>,
     active: Option<String>,
@@ -2719,6 +2721,7 @@ impl Ods {
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");
         };
+        self.shape_links.extend(r.links.iter().cloned());
         let sized = m.attr("end-cell-address").is_some();
         // A turned shape or a line ends where its box says, not in the cell of the file.
         let end = m.attr("end-cell-address").filter(|_| cell.is_some() && m.attr("x").is_some() && m.attr("transform").is_none()).and_then(|d| formulas::read_ref_odf(d).ok());
@@ -3311,6 +3314,13 @@ impl Ods {
                 }
                 for (rel, p) in pictures {
                     dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{R}/image\" Target=\"../media/{}\"/>", p.rsplit('/').next().unwrap_or("")));
+                }
+                // Each link of the texts, once.
+                let mut linked = HashSet::new();
+                for id in d.split("<a:hlinkClick r:id=\"").skip(1).filter_map(|s| s.split('"').next()) {
+                    if let Some(to) = self.shape_links.get(id).filter(|_| linked.insert(id)) {
+                        dr.push_str(&format!("<Relationship Id=\"{id}\" Type=\"{R}/hyperlink\" Target=\"{}\"{}/>", escaped(to), if to.starts_with('#') { "" } else { " TargetMode=\"External\"" }));
+                    }
                 }
                 d.push_str("</xdr:wsDr>");
                 dr.push_str("</Relationships>");

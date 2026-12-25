@@ -1,6 +1,7 @@
 //! The text of a shape that is being written over the cells. It is apart from the workbook until it
 //! is left, as the cell being typed is: a key only lays out that text, however many shapes there are.
 use super::shapes::{loose, PT};
+use super::shape_links;
 use super::spelling::SheetMisspellings;
 use super::*;
 use crate::ui::text_moves::{self, Around};
@@ -11,6 +12,7 @@ use presentation::loose::Laid;
 use presentation::{GlyphInfo, ParaInfo};
 use render::{Figure, Paint};
 use spreadsheet::shape_text::set_paragraphs;
+use spreadsheet::shape_write::renumber_links;
 use spreadsheet::shapes::{Shape, Written};
 
 /// What going back keeps at most, in bytes, and in steps.
@@ -30,6 +32,8 @@ pub struct Writing {
     /// How it is, without its text.
     shape: Shape,
     outline: Option<std::sync::Arc<ooxml::xml::Node>>,
+    /// Where the links of the text lead, by the number they have in it.
+    pub links: Vec<(String, std::sync::Arc<str>)>,
     /// It begins at the `txBody`.
     tree: Tree,
     /// What the file said.
@@ -69,7 +73,7 @@ impl Writing {
     pub fn new(at: (usize, usize, usize), shape: &Shape, tree: Tree) -> Writing {
         let first = said(&tree.root);
         let shape = Shape { text: String::new(), ..shape.clone() };
-        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, elsewhere: false, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
+        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, elsewhere: false, links: shape.written.as_ref().map_or(vec![], |w| w.links.clone()), outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
         w.cur = w.end();
         w.anchor = w.cur;
         w
@@ -115,7 +119,7 @@ impl Writing {
     fn lay(&mut self, size: (f32, f32), theme: &ooxml::theme::Theme, f: &mut Fonts) -> &Laid {
         if self.laid.as_ref().is_none_or(|l| l.0 != size) {
             let written = self.shape.written.as_ref();
-            let w = Written { body: self.tree.root.to_node(), color: written.and_then(|w| w.color), major: written.is_some_and(|w| w.major) };
+            let w = Written { body: self.tree.root.to_node(), links: self.links.clone(), color: written.and_then(|w| w.color), major: written.is_some_and(|w| w.major) };
             let laid = loose(&self.shape, &w, self.outline.as_deref(), theme).laid(size, f);
             self.laid = Some((size, laid));
         }
@@ -125,7 +129,7 @@ impl Writing {
     // ---------- Changes ----------
 
     /// Changes the text; the cursor ends where `f` says. Letters typed in a row are a single step.
-    fn act(&mut self, typed: bool, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> BodyPos) {
+    pub(super) fn act(&mut self, typed: bool, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> BodyPos) {
         let old = (self.tree.root.clone(), self.cur);
         let mut root = std::mem::replace(&mut self.tree.root, Elem::new(0, ""));
         let pre = text::pre(&root);
@@ -167,18 +171,25 @@ impl Writing {
             at((cur.i + s.len()).saturating_sub(until - from))
         });
     }
-    pub fn paste(&mut self, v: Vec<Elem>) {
+    /// `links`: where those of what is pasted lead.
+    pub fn paste(&mut self, mut v: Vec<Elem>, links: &[(String, std::sync::Arc<str>)]) {
         let (a, b) = self.range();
+        let own = &mut self.links;
+        let mut new = |id: &str| links.iter().find(|l| l.0 == id).map(|l| Writing::number_of(own, &l.1));
+        v.iter_mut().for_each(|e| renumber_links(e, &mut new));
         self.act(false, |t, x, p| {
             let v = v.iter().map(|e| t.copy(e)).collect();
             text::paste(t, x, a, b, v, p)
         });
     }
-    /// Writes text of another program, with its look. There are no links in a shape of a sheet.
+    /// Writes text of another program, with its look and its links.
     pub fn write_paragraphs(&mut self, v: &[text::NewParagraph]) {
         let (a, b) = self.range();
         let format = std::mem::take(&mut self.pending);
-        self.act(false, |t, x, p| text::write_paragraphs(t, x, a, b, v, &mut |_| None, &format, p));
+        let mut links = std::mem::take(&mut self.links);
+        let mut link = |to: &str| Some(TextFormat::Link(Some(("r:id".into(), Writing::number_of(&mut links, to), String::new(), None))));
+        self.act(false, |t, x, p| text::write_paragraphs(t, x, a, b, v, &mut link, &format, p));
+        self.links = links;
     }
     /// Another paragraph, or only another line.
     pub fn split(&mut self, line: bool) {
@@ -484,6 +495,10 @@ impl SheetView {
         let Some((_, laid)) = &w.laid else { return false };
         shapes::draw(&w.shape, b, z, &mut self.letters, None, &self.workbook.styles.theme, f, o);
         let k = z * PT;
+        if self.marking {
+            let now = Written { body: Default::default(), links: w.links.clone(), color: None, major: false };
+            self.letters.links.extend(laid.links.iter().map(|l| shape_links::seen(l, &now, (b[0], b[1]), k)));
+        }
         o.extend(laid.commands.iter().map(|c| {
             let mut c = c.clone();
             shapes::grow(&mut c, k);

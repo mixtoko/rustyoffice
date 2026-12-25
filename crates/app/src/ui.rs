@@ -63,6 +63,7 @@ mod object_clip;
 mod writer_clip;
 mod shape_clip;
 mod shape_letters;
+mod shape_links;
 mod sheet_text;
 mod shape_find;
 #[cfg(test)]
@@ -2560,6 +2561,8 @@ impl App {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if v.grip_at(x, y).is_none() && v.shape_link_at(x, y).is_some() {
+                        Cursor::Hand
                     } else if let Some(c) = Self::objects_cursor(v, x, y) {
                         c
                     } else if v.on_handle(x, y) {
@@ -2585,7 +2588,10 @@ impl App {
         });
         let note = match self.view() {
             _ if now.is_some() || !inside(self.content, x, y) => None,
-            Some(View::Sheet(v)) => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
+            Some(View::Sheet(v)) => match v.shape_link_at(x, y) {
+                Some(l) => Some(l.tip.clone()).filter(|t| !t.trim().is_empty()),
+                None => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
+            },
             Some(View::Word(v)) => v.comment_at(x, y),
             _ => None,
         };
@@ -2600,7 +2606,7 @@ impl App {
     }
     fn link_at(&self, x: f32, y: f32) -> Option<String> {
         match self.view()? {
-            View::Sheet(v) => v.link_at(x, y),
+            View::Sheet(v) => v.shape_link_at(x, y).map(|l| l.target.to_string()).or_else(|| v.link_at(x, y)),
             View::Word(v) => v.link_at(x, y),
             _ => None,
         }
@@ -2708,6 +2714,9 @@ impl App {
         }
         if self.prompt.is_none() && self.draw_over_press(a, x, y) {
             return None;
+        }
+        if let Some(r) = self.shape_link_press(a, m, x, y, times) {
+            return r;
         }
         if self.prompt.is_none() && self.shape_text_press(a, m, x, y, times) {
             return None;

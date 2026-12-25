@@ -61,11 +61,29 @@ pub struct Shape {
     /// file yet has none.
     pub written: Option<Arc<Written>>,
 }
+/// Most links of the text of a shape.
+const MOST_LINKS: usize = 2000;
+/// Where the links of a text lead: to an address, or to a place of the workbook as `#Sheet!A1`.
+fn links(body: &Node, rels: &ooxml::Relationships) -> Vec<(String, Arc<str>)> {
+    let mut v: Vec<(String, Arc<str>)> = vec![];
+    let runs = body.all_items("p").flat_map(|p| &p.children);
+    for id in runs.filter_map(|r| r.path(&["rPr", "hlinkClick"])?.rel("id")) {
+        if v.len() < MOST_LINKS && v.last().is_none_or(|l| l.0 != id) {
+            let to = rels.get(id).filter(|r| r.kind == "hyperlink" && (r.external || r.target.starts_with('#')));
+            v.extend(to.map(|r| (id.to_string(), r.target.as_str().into())));
+        }
+    }
+    v.sort_unstable();
+    v.dedup();
+    v
+}
 /// The text of a shape with all its letters and its paragraphs.
 #[derive(Debug)]
 pub struct Written {
     /// Its `txBody`.
     pub body: Node,
+    /// Where the links of its letters lead, by the number they have in it.
+    pub links: Vec<(String, Arc<str>)>,
     /// What the style of the shape says of its letters: their colour, and if they are those of the headings.
     pub color: Option<Color>,
     pub major: bool,
@@ -177,9 +195,16 @@ impl Shape {
             joins: ["stCxn", "endCxn"].map(|k| x.path(&["nvCxnSpPr", "cNvCxnSpPr", k]).and_then(|c| Some((c.num("id")?, c.num("idx").unwrap_or(0))))),
             written: body.filter(|_| !line).map(|b| {
                 let of_font = x.path(&["style", "fontRef"]);
-                Written { body: b.clone(), color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
+                Written { body: b.clone(), links: vec![], color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
             }),
         }
+    }
+    /// With where the links of its text lead, as the drawing it is in says.
+    pub fn linked(mut self, rels: &ooxml::Relationships) -> Shape {
+        if let Some(w) = self.written.as_mut().and_then(Arc::get_mut) {
+            w.links = links(&w.body, rels);
+        }
+        self
     }
     /// Degrees its letters are turned, clockwise, and whether their lines go along its height.
     pub fn letters(&self) -> (f32, bool) {
@@ -194,7 +219,7 @@ impl Shape {
     }
     /// Its text to draw it, also if it is not in a file yet.
     pub fn text_written(&self) -> Option<Arc<Written>> {
-        self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, color: None, major: false }.into()))
+        self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, links: vec![], color: None, major: false }.into()))
     }
     /// What its outline is, as the file says it.
     pub fn outline_node(&self) -> Option<Arc<Node>> {

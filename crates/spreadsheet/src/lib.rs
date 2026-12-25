@@ -120,7 +120,7 @@ pub mod filter;
 pub mod filter_more;
 pub mod standard_filter;
 pub mod shape_text;
-mod shape_write;
+pub mod shape_write;
 pub mod shape_words;
 pub mod shapes;
 pub mod sparklines_edit;

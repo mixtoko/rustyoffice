@@ -117,7 +117,7 @@ impl Editor {
                 continue;
             }
             let r = rels.get(&id)?;
-            let what = if r.external && r.kind == "hyperlink" {
+            let what = if (r.external || r.target.starts_with('#')) && r.kind == "hyperlink" {
                 Reference::Link(r.target.clone())
             } else if !r.external && r.kind == "image" {
                 let ext = r.target.rsplit_once('.')?.1.to_ascii_lowercase();
@@ -268,12 +268,14 @@ impl Editor {
         })
     }
     /// The relationship of the drawing with an address. Returns its id.
-    fn link_of_drawing(&mut self, drawing: &str, to: &str) -> R<String> {
+    pub(crate) fn link_of_drawing(&mut self, drawing: &str, to: &str) -> R<String> {
         let id = ooxml::parts::add_relationship(&mut self.package, drawing, "", "hyperlink").map_err(err)?;
         edit(&mut self.package, &rels_path(drawing), |a| {
             if let Some(r) = a.root.elems_mut().find(|r| r.attr("Id").as_deref() == Some(&id)) {
                 r.set_attr("Target", to);
-                r.set_attr("TargetMode", "External");
+                if !to.starts_with('#') {
+                    r.set_attr("TargetMode", "External");
+                }
             }
             Ok(())
         })

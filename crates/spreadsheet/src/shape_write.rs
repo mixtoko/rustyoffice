@@ -7,7 +7,10 @@ use crate::Workbook;
 use ooxml::text_edit as text;
 use ooxml::theme::Theme;
 use ooxml::tree::{insert, Child, Elem, Tree};
+use std::collections::HashMap;
+use std::sync::Arc;
 
+const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const ORDER: &[&str] = &["nvSpPr", "spPr", "style", "txBody", "extLst"];
 pub(crate) const BAD: &str = "este objeto no se puede cambiar";
 
@@ -56,7 +59,64 @@ fn body_of(t: &mut Tree, sp: &Elem, theme: &Theme) -> Option<Elem> {
     Some(tx)
 }
 
+/// What says where the links of a text lead.
+fn each_link(x: &mut Elem, f: &mut dyn FnMut(&mut Elem)) {
+    x.walk_mut(&mut |e| {
+        if e.is("rPr") || e.is("endParaRPr") {
+            e.elems_mut().filter(|h| h.is("hlinkClick")).for_each(&mut *f);
+        }
+    });
+}
+/// Gives other numbers to the links of a text; those without one are taken away.
+pub fn renumber_links(x: &mut Elem, new: &mut dyn FnMut(&str) -> Option<String>) {
+    x.walk_mut(&mut |e| {
+        if e.is("rPr") || e.is("endParaRPr") {
+            e.remove("hlinkMouseOver");
+            e.children.retain_mut(|c| match c {
+                Child::E(h) if h.is("hlinkClick") => match h.attr("id").and_then(|id| new(&id)) {
+                    Some(id) => {
+                        set_number(h, &id);
+                        true
+                    }
+                    None => false,
+                },
+                _ => true,
+            });
+        }
+    });
+}
+fn set_number(h: &mut Elem, id: &str) {
+    let old: Vec<String> = h.list().into_iter().map(|a| a.0.to_string()).filter(|k| k.ends_with(":id") || k == "id").collect();
+    old.iter().for_each(|k| h.remove_attr(k));
+    // Not all the drawings declare it.
+    h.set_attr("xmlns:r", REL);
+    h.set_attr("r:id", id);
+}
+
 impl Editor {
+    /// Puts in the drawing of a sheet the new links of a text.
+    fn link_text(&mut self, i: usize, body: &mut Elem, links: &[(String, Arc<str>)]) -> R<()> {
+        let mut used = vec![];
+        each_link(body, &mut |h| used.extend(h.attr("id").filter(|id| links.iter().any(|l| l.0 == *id) && !used.contains(id))));
+        if used.is_empty() {
+            return Ok(());
+        }
+        let drawing = self.drawing(i).ok_or("no se encuentra el dibujo")?;
+        self.package.refresh();
+        let had = self.package.relationships(&drawing);
+        let mut new = HashMap::new();
+        for (id, to) in links.iter().filter(|l| used.contains(&l.0)) {
+            let to = ooxml::link::kept_target(to).ok_or("ese enlace no se puede poner")?;
+            let same = had.iter().find(|r| r.1.kind == "hyperlink" && r.1.target == to && r.1.external != to.starts_with('#')).map(|r| r.0.clone());
+            new.insert(id.clone(), same.map_or_else(|| self.link_of_drawing(&drawing, &to), Ok)?);
+        }
+        each_link(body, &mut |h| {
+            if let Some(id) = h.attr("id").and_then(|id| new.get(&id)) {
+                set_number(h, id);
+            }
+        });
+        Ok(())
+    }
     /// The text of a shape, to be written in: a tree that begins at its `txBody`. In a group, that of
     /// `member`, by its place in `Content::Group`.
     pub fn take_text(&mut self, l: &Workbook, i: usize, k: usize, member: usize) -> R<Tree> {
@@ -73,9 +133,12 @@ impl Editor {
         t.root = body_of(&mut t, &sp, &l.styles.theme).ok_or(BAD)?;
         Ok(t)
     }
-    /// Puts back what `take_text` gave, as one step.
-    pub fn put_text(&mut self, l: &mut Workbook, i: usize, k: usize, member: usize, body: &Elem) -> R<()> {
+    /// Puts back what `take_text` gave, as one step. `links`: where those that are new in it lead, by the
+    /// number they have there.
+    pub fn put_text(&mut self, l: &mut Workbook, i: usize, k: usize, member: usize, body: &Elem, links: &[(String, Arc<str>)]) -> R<()> {
         self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            let mut body = body.clone();
+            s.link_text(i, &mut body, links)?;
             s.unrecorded(|s| {
                 s.touch_drawing(l, i, |t, h| {
                     let o = h.objects.get(k).filter(|o| !o.art).ok_or(BAD)?;
@@ -83,8 +146,8 @@ impl Editor {
                     let x = anchor(t, o.n).and_then(|e| e.elems_mut().find(|e| is_drawn(e))).ok_or(BAD)?;
                     let sp = shape(x, member, size).and_then(|id| x.find_mut(id)).ok_or(BAD)?;
                     match sp.child_mut("txBody") {
-                        Some(b) => *b = body.clone(),
-                        None => insert(sp, body.clone(), ORDER),
+                        Some(b) => *b = body,
+                        None => insert(sp, body, ORDER),
                     }
                     Ok(())
                 })?;
@@ -106,7 +169,7 @@ mod tests {
         let mut b = t.root.clone();
         let pre = text::pre(&b);
         text::write(&mut t, &mut b, BodyPos::default(), s, &[], &pre);
-        e.put_text(l, 0, k, member, &b).unwrap();
+        e.put_text(l, 0, k, member, &b, &[]).unwrap();
     }
     fn drawing(e: &mut Editor, l: &Workbook) -> String {
         let b = e.bytes(l).unwrap();

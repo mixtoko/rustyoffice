@@ -4,6 +4,7 @@ use render::geometry::{self, GeomPath};
 use render::{Figure, Paint};
 use ooxml::theme::Theme as OfficeTheme;
 use presentation::loose::LooseText;
+use super::shape_links::{self, SeenLink};
 use super::spelling::SheetMisspellings;
 use super::writing::own_words;
 use crate::ui::text_moves;
@@ -114,6 +115,7 @@ pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, spell: Checke
 pub(super) fn loose<'a>(s: &Shape, written: &'a Written, outline: Option<&'a ooxml::xml::Node>, theme: &'a OfficeTheme) -> LooseText<'a> {
     LooseText {
         body: &written.body,
+        links: &written.links,
         geometry: outline,
         color: written.color,
         major: written.major,
@@ -152,6 +154,7 @@ struct Kept {
     _text: Arc<Written>,
     key: Key,
     drawn: Vec<Command>,
+    links: Vec<layout::PageLink>,
     /// With the version of the checker that said so; nothing if it has not been checked.
     wrong: Option<(u64, Vec<Wrong>)>,
 }
@@ -159,6 +162,8 @@ struct Kept {
 #[derive(Default)]
 pub struct Letters {
     kept: HashMap<usize, Kept>,
+    /// The links in view.
+    pub links: Vec<SeenLink>,
 }
 /// The words of a text that are not in the dictionary. It is laid out again only if there is one.
 fn wrong_words(spell: &SheetMisspellings, s: &Shape, w: &Written, size: (f32, f32), theme: &OfficeTheme, f: &mut Fonts) -> (u64, Vec<Wrong>) {
@@ -204,11 +209,11 @@ impl Letters {
         let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, across: s.flip.0, fill: s.fill };
         let at = Arc::as_ptr(&written) as usize;
         if self.kept.get(&at).is_none_or(|x| x.key != key) {
-            let v = loose(s, &written, s.outline_node().as_deref(), theme).draw(key.size, f);
+            let (v, links) = loose(s, &written, s.outline_node().as_deref(), theme).draw(key.size, f);
             if self.kept.len() >= MAX_KEPT {
                 self.kept.clear();
             }
-            self.kept.insert(at, Kept { _text: written.clone(), key, drawn: v, wrong: None });
+            self.kept.insert(at, Kept { _text: written.clone(), key, drawn: v, links, wrong: None });
         }
         let Some(kept) = self.kept.get_mut(&at) else { return };
         if let Some((spell, _)) = spell.filter(|x| kept.wrong.as_ref().is_none_or(|w| w.0 != x.0.version())) {
@@ -229,6 +234,7 @@ impl Letters {
             c
         }));
         if let Some((spell, at)) = spell {
+            self.links.extend(kept.links.iter().map(|l| shape_links::seen(l, &written, (x, y), k)));
             for m in kept.wrong.iter().flat_map(|w| &w.1) {
                 for b in &m.boxes {
                     let c = b.map(|p| (x + p.0 * k, y + p.1 * k));

@@ -336,6 +336,13 @@ fn paragraphs(o: &mut String, t: &str, link: Option<(&str, bool)>) {
         o.push_str("</text:p>");
     }
 }
+/// Where a link leads, as OpenDocument says it: `#Sheet2!A1` is `#Sheet2.A1`.
+pub(super) fn link_target(to: &str) -> String {
+    match to.strip_prefix('#') {
+        Some(l) => format!("#{}", formulas::address_to_odf(l).map(|x| x.trim_start_matches('$').replace(":.", ":")).unwrap_or_else(|| l.to_string())),
+        None => to.to_string(),
+    }
+}
 pub(super) fn odf_text(o: &mut String, t: &str) {
     let mut spaces = 0;
     let mut prev_space = true;
@@ -1232,7 +1239,7 @@ impl Xlsx {
             let target = match (outside, h.attr("location")) {
                 (Some(u), Some(l)) => format!("{u}#{l}"),
                 (Some(u), None) => u,
-                (None, Some(l)) => format!("#{}", formulas::address_to_odf(l).map(|x| x.trim_start_matches('$').replace(":.", ":")).unwrap_or_else(|| l.to_string())),
+                (None, Some(l)) => link_target(&format!("#{l}")),
                 _ => continue,
             };
             let mut link = format!(" xlink:href=\"{}\"", escaped(&target));
@@ -2795,7 +2802,7 @@ impl Xlsx {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
-                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued }, &mut self.gradients);
+                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued, rels }, &mut self.gradients);
                     self.auto.push_str(&styles);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
