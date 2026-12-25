@@ -43,6 +43,13 @@ pub(crate) struct Laying<'a> {
     had: usize,
 }
 impl Laying<'_> {
+    /// What a cell has now that its letters changed with its look.
+    fn restyled(&mut self, t: &crate::rich::After) -> (Kind, u64) {
+        match t {
+            crate::rich::After::Shared(d) => (Kind::SharedStr, *d),
+            crate::rich::After::Plain(t) => (Kind::Inline, self.text(t)),
+        }
+    }
     pub fn text(&mut self, t: &str) -> u64 {
         let a = self.had + self.new.len();
         self.new.push_str(t);
@@ -330,10 +337,7 @@ impl Editor {
                 let style = new(s, l, mine.map_or(under, |x| x.style), f, c)?;
                 let mut x = Cell { style, ..mine.copied().unwrap_or(Cell { datum: 0, col: c as u16, style, kind: Kind::Blank, formula: false }) };
                 if let Some(t) = restyled.get(&(i, f, c)) {
-                    (x.kind, x.datum) = match t {
-                        crate::rich::After::Shared(d) => (Kind::SharedStr, *d),
-                        crate::rich::After::Plain(t) => (Kind::Inline, o.text(t)),
-                    };
+                    (x.kind, x.datum) = o.restyled(t);
                 }
                 if x.kind != Kind::Blank || x.formula || style != 0 || under != 0 {
                     o.out.push(x);
@@ -343,6 +347,24 @@ impl Editor {
         });
         self.restyled = restyled;
         self.styles_written(l);
+        done
+    }
+
+    /// The same for the cells that there are in whole columns: the others take the style of their column.
+    pub(crate) fn lay_styles_in_columns(&mut self, l: &mut Workbook, i: usize, r: Range, new: &mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>) -> R<()> {
+        let restyled = std::mem::take(&mut self.restyled);
+        let done = self.lay_rect(l, i, r, STYLE | if restyled.is_empty() { 0 } else { CONTENT }, &mut |s, l, f, own, o| {
+            for x in own {
+                let c = x.col as u32;
+                let mut x = Cell { style: new(s, l, x.style, f, c)?, ..*x };
+                if let Some(t) = restyled.get(&(i, f, c)) {
+                    (x.kind, x.datum) = o.restyled(t);
+                }
+                o.out.push(x);
+            }
+            Ok(())
+        });
+        self.restyled = restyled;
         done
     }
 
@@ -533,7 +555,15 @@ mod tests {
     /// What there is in a sheet, without where it is kept.
     fn seen(l: &Workbook) -> Vec<String> {
         let one = |h: &Sheet| {
-            let mut v = vec![format!("{:?} {:?}", h.used, h.col_styles)];
+            // Those together with the same look are one in the file.
+            let mut looks: Vec<(u32, u32, u16)> = vec![];
+            for x in &h.col_styles {
+                match looks.last_mut() {
+                    Some(y) if (y.1 + 1, y.2) == (x.0, x.2) => y.1 = x.1,
+                    _ => looks.push(*x),
+                }
+            }
+            let mut v = vec![format!("{:?} {looks:?}", h.used)];
             for r in h.rows.iter() {
                 for c in h.row(r.num) {
                     let c1 = c.col as u32;
@@ -607,6 +637,11 @@ mod tests {
                         5 => e.fill_side(l, 0, r, Side::Up),
                         6 => e.fill_in(l, 0, Range { f1: r.f0 + (text.len() as u32 - 1), ..r }, r),
                         7 => e.text_to_columns(l, 0, Range { f1: r.f0 + 60, c1: r.c0, ..r }, &[' '], false).map(drop),
+                        // Whole columns, and the sheet.
+                        8 if text.len() == 1 || text.ends_with(['4', '5', '6']) => {
+                            let r = Range { f0: 0, c0: if text.len() == 1 { 0 } else { r.c0 }, f1: MAX_ROWS - 1, c1: if text.len() == 1 { MAX_COLS - 1 } else { r.c1 } };
+                            e.style(l, 0, r, &|_, _| vec![Restyle::Bold(true)])
+                        }
                         8 => e.style_many(l, 0, &[r, Range { f0: r.f0 + 5, c0: r.c0 + 1, f1: r.f1 + 9, c1: r.c1 + 1 }], &|k, _, _| vec![if k == 0 { Restyle::Bold(true) } else { Restyle::Italic(true) }]),
                         9 => {
                             let (side, limit) = (if text.len() == 1 { Side::Up } else { Side::Down }, text.ends_with('7').then_some(45.));

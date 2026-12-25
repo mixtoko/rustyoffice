@@ -1630,8 +1630,18 @@ impl Editor {
         }
         self.whole(l, (i, r), |s, l| {
             let mut v = vec![];
-            for (f, c) in h.in_range(r) {
-                v.push((f, c.col as u32, None, Some(new(s, l, c.style, f, c.col as u32)?)));
+            // Also the empty ones with a look, which do not count as used.
+            let ends = h.rows.iter().filter_map(|x| h.cells[x.range()].last().map(|c| (x.num, c.col as u32)));
+            let ends = ends.fold((r.f0, r.c0), |a, b| (a.0.max(b.0), a.1.max(b.1)));
+            let there = Range { f1: ends.0.min(r.f1), c1: ends.1.min(r.c1), ..r };
+            let mut taller: std::collections::BTreeSet<u32> = Default::default();
+            if rows && s.in_bulk(l, i, there, false) {
+                s.lay_styles_in_columns(l, i, there, new)?;
+                taller.extend(h.in_range(Range { f1: there.f1.min(4999), ..there }).map(|x| x.0));
+            } else {
+                for (f, c) in h.in_range(r) {
+                    v.push((f, c.col as u32, None, Some(new(s, l, c.style, f, c.col as u32)?)));
+                }
             }
             if rows {
                 // Where a row with its own style crosses the column, a cell is needed; the whole of the
@@ -1712,9 +1722,9 @@ impl Editor {
             s.styles_written(l);
             v.light_sort_by_key(|x| (x.0, x.1));
             v.dedup_by_key(|x| (x.0, x.1));
-            let taller = v.iter().map(|x| x.0).filter(|f| *f < 5000).collect();
+            taller.extend(v.iter().map(|x| x.0).filter(|f| *f < 5000));
             s.change_unrecorded(l, vec![(i, v)])?;
-            s.grow_rows(l, i, taller);
+            s.grow_rows(l, i, taller.into_iter().collect());
             Ok(())
         })
     }
