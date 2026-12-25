@@ -30,7 +30,7 @@ pub fn sample(alt: &str) -> Document {
     item.prop.num = Some((1, 0));
     item.mark = Some(Mark { text: "•".into(), number: (0, 0), prop: Arc::new(PropC { font: "Carlito".into(), size: 11., ..Default::default() }), align: Align::Left, tab: true, space: false });
     let cell = |id: u32, t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![para(id, None, vec![run(t, |_| {})])], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell(10, "Cabecera"), cell(11, "Otra")], header: true, ..Default::default() }, Row { cells: vec![cell(12, "uno"), cell(13, "dos")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell(10, "Cabecera"), cell(11, "Otra")], header: true, ..Default::default() }, Row { cells: vec![cell(12, "uno"), cell(13, "dos")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
     s.blocks = vec![
         para(1, Some(0), vec![run("Título", |c| c.bold = true)]),
         para(2, None, vec![run("Texto con ", |_| {}), run("enlace", |c| c.link = Some("https://example.org".into())), run(" y nota", |_| {}), Run { prop: Arc::new(PropC::default()), content: RunContent::Note(0) }]),

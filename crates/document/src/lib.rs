@@ -582,6 +582,8 @@ pub struct Table {
     pub fixed_layout: bool,
     /// Room above and below, which only the tables of ODF have.
     pub space: [f32; 2],
+    /// It has its own place, and the text goes round it.
+    pub float: Option<Box<typography::TableFloat>>,
 }
 impl Table {
     /// Width of each column of the grid where there is `disp` for the text.

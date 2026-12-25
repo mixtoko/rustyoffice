@@ -270,3 +270,26 @@ fn a_drop_cap_goes_with_all_its_text() {
     e.undo(false);
     assert_eq!(texts(&e).concat(), "Había");
 }
+
+/// Tables with text around them: what Word takes when it is not said, and older documents.
+#[test]
+fn tables_with_a_place_of_their_own() {
+    use crate::typography::TableFloat;
+    let read = |pr: &str| {
+        let e = with(&format!("<w:tbl><w:tblPr>{pr}</w:tblPr><w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>"));
+        assert!(e.doc.warnings.is_empty(), "{:?}", e.doc.warnings);
+        let Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
+        t.float.as_deref().cloned()
+    };
+    assert_eq!(read("<w:tblW w:w=\"0\" w:type=\"auto\"/>"), None);
+    // The place is that of its text before Word 2013: this document does not say it is newer.
+    let of = |h, v, distance, overlap| Some(TableFloat { h, v, distance, overlap });
+    let shift = match read("<w:tblpPr/>").unwrap().h {
+        (RelativeTo::Text, Place::Offset(x)) => x,
+        h => panic!("{h:?}"),
+    };
+    assert_eq!(read("<w:tblpPr w:tblpX=\"400\" w:tblpY=\"-200\"/>"), of((RelativeTo::Text, Place::Offset(20. + shift)), (RelativeTo::Margin, Place::Offset(-10.)), [0.; 4], true));
+    let all = "<w:tblpPr w:leftFromText=\"20\" w:rightFromText=\"40\" w:topFromText=\"60\" w:bottomFromText=\"-80\" w:vertAnchor=\"page\" w:horzAnchor=\"margin\" w:tblpXSpec=\"center\" w:tblpYSpec=\"bottom\"/><w:tblOverlap w:val=\"never\"/>";
+    assert_eq!(read(all), of((RelativeTo::Margin, Place::Aligned(0.5)), (RelativeTo::Page, Place::Aligned(1.)), [3., 2., 0., 1.], false));
+    assert_eq!(read("<w:tblpPr w:vertAnchor=\"text\" w:tblpX=\"NaN\" w:tblpY=\"99999999\" w:tblpYSpec=\"center\"/>").unwrap().v, (RelativeTo::Text, Place::Offset(0.)));
+}

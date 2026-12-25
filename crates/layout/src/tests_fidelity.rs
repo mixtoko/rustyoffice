@@ -201,7 +201,7 @@ fn table_rules_take_height() {
     let table = |b: Option<Side>| {
         let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
         let rows = ["a", "b"].map(|t| Row { cells: vec![cell(t)], ..Default::default() }).to_vec();
-        let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }), Block::Paragraph(para("fin"))]));
+        let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }), Block::Paragraph(para("fin"))]));
         ["a", "b", "fin"].map(|t| word(&p[0], t).y)
     };
     let (none, thick) = (table(None), table(side(2.)));
@@ -217,7 +217,7 @@ fn the_sides_of_a_table_end_at_its_rules() {
     let b = Some(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 0. });
     let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
     let rows = ["a", "b", "c"].map(|t| Row { cells: vec![cell(t), cell(t)], ..Default::default() }).to_vec();
-    let p = build(&doc(vec![Block::Table(Table { grid: vec![100.; 2], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })]));
+    let p = build(&doc(vec![Block::Table(Table { grid: vec![100.; 2], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None })]));
     let (mut rules, mut sides) = (vec![], vec![]);
     for c in &p[0].commands {
         if let Command::Line { x0, y0, x1, y1, .. } = c {
@@ -255,7 +255,7 @@ fn turned_text_reads_along_its_box() {
     let cell = |d: &str, t: &str| Cell { turn: if d == "up" { -1 } else { (d == "down") as i8 }, blocks: vec![Block::Paragraph(para(t))], columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
     let build_row = |height: f32| {
         let rows = vec![Row { height, cells: vec![cell("up", "going up"), cell("down", "going down"), cell("", "as always")], ..Default::default() }];
-        build(&doc(vec![Block::Table(Table { grid: vec![60.; 3], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }), Block::Paragraph(para("end"))]))
+        build(&doc(vec![Block::Table(Table { grid: vec![60.; 3], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }), Block::Paragraph(para("end"))]))
     };
     let p = build_row(100.);
     let (up, up2, down, down2) = (word(&p[0], "going"), word(&p[0], "up"), p[0].texts.iter().filter(|t| &*t.shape.text == "going").nth(1).unwrap(), word(&p[0], "down"));
@@ -283,7 +283,7 @@ fn turned_cells_inside_others_take_no_longer() {
     let mut inner = vec![Block::Paragraph(para("deep"))];
     for _ in 0..24 {
         let cell = Cell { turn: 1, blocks: inner, columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
-        inner = vec![Block::Table(Table { grid: vec![60.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }), Block::Paragraph(para("x"))];
+        inner = vec![Block::Table(Table { grid: vec![60.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }), Block::Paragraph(para("x"))];
     }
     let time = testdir::CpuTimer::start();
     build(&doc(inner));
@@ -297,7 +297,7 @@ fn a_page_break_in_the_first_cell_goes_before_the_table() {
     first.prop.page_break_before = true;
     let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(first)], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
     let row = Row { cells: vec![cell], ..Default::default() };
-    let t = Table { grid: vec![200.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let t = Table { grid: vec![200.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
     let p = build(&doc(vec![Block::Paragraph(para("antes")), Block::Table(t)]));
     assert_eq!(p.len(), 2);
     assert!(p[1].texts.iter().any(|x| &*x.shape.text == "celda"));
@@ -385,7 +385,7 @@ fn a_heading_needs_the_lines_that_go_with_it_and_no_more() {
 fn a_table_keeps_the_room_around_it() {
     let at = |space: [f32; 2], add: bool| {
         let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para("a"))], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-        let t = Table { grid: vec![100.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space };
+        let t = Table { grid: vec![100.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space, float: None };
         let (mut first, mut last) = (para("up"), para("fin"));
         first.prop.after = 5.;
         last.prop.before = 5.;
@@ -448,7 +448,7 @@ fn cell(blocks: Vec<Block>) -> Cell {
 }
 fn table_of(cells: Vec<Cell>) -> Table {
     let width = 340. / cells.len() as f32;
-    Table { grid: vec![width; cells.len()], rows: vec![Row { cells, ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }
+    Table { grid: vec![width; cells.len()], rows: vec![Row { cells, ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }
 }
 
 /// Lines of each page that have some of these words.
@@ -584,7 +584,7 @@ fn the_text_of_a_cell_goes_round_its_objects() {
         let mut a = para(text);
         a.chunks.insert(0, Run { prop: a.end.clone(), content: floating(w, 60., 0., Wrap::Square) });
         let cell = Cell { columns: 1, blocks: vec![Block::Paragraph(a), Block::Paragraph(para("dos"))], turn: 0, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
-        let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+        let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
         build(&doc(vec![Block::Table(t), Block::Paragraph(para("después"))])).remove(0)
     };
     let p = page(100., "uno");
@@ -631,7 +631,7 @@ fn what_is_beside_the_text_leaves_it_room() {
 
 fn cell_page(b: Vec<Block>, change: impl Fn(&mut Document)) -> Page {
     let cell = Cell { columns: 1, blocks: b, turn: 0, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
-    let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let t = Table { grid: vec![300.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
     let mut d = doc(vec![Block::Table(t), Block::Paragraph(para("después"))]);
     change(&mut d);
     build(&d).remove(0)
@@ -946,7 +946,7 @@ fn a_gradient_goes_over_the_whole_paragraph() {
     p.prop.gradient = shade(vec![(0., 0xFF0000), (1., 0x0000FF)]);
     p.prop.background = p.prop.gradient.as_ref().map(|g| g.mean());
     let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(p.clone())], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-    let table = Table { grid: vec![150.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let table = Table { grid: vec![150.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
     for (b, one) in [(Block::Paragraph(p), true), (Block::Table(table), false)] {
         let page = build(&doc(vec![b])).remove(0);
         let all: Vec<_> = page.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(f) } else { None }).collect();
