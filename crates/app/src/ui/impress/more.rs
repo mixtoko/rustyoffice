@@ -54,6 +54,8 @@ pub(in crate::ui) struct Extra {
     pub sound: Option<bool>,
     /// A dialog asked for a file to link to, and its chooser still has to open.
     pub link_file: bool,
+    /// The gallery asks for a folder.
+    pub art_folder: bool,
     /// The dialog of designs asked for a presentation: only for these slides, if it says them.
     pub design_file: Option<Option<Vec<usize>>>,
     pub design_only: Option<Vec<usize>>,

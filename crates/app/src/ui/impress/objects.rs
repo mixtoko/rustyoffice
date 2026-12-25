@@ -132,6 +132,7 @@ impl App {
             "patron-notas" => OpO::Deck(DeckCmd::NotesMaster),
             "campo" => OpO::Deck(DeckCmd::Field(n())),
             "formas" => OpO::Deck(DeckCmd::Shapes),
+            "galeria" => OpO::Deck(DeckCmd::Gallery),
             "propiedades" => OpO::Deck(DeckCmd::Properties),
             "ir-a" => OpO::Deck(DeckCmd::GoTo),
             "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),

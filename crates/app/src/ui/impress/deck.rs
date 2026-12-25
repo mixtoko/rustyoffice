@@ -41,6 +41,8 @@ pub(in crate::ui) enum DeckCmd {
     ChangePicture,
     /// The shape library, by name.
     Shapes,
+    /// Our drawings and the pictures of the user's folders.
+    Gallery,
     NewMaster,
     /// Another like the master or layout in view.
     CopyMaster,
@@ -74,6 +76,8 @@ pub enum FilesFor {
     /// The design of another presentation.
     Design,
     Album,
+    /// A folder for the gallery of drawings.
+    Gallery,
     /// Sheets of another workbook.
     Sheets,
     /// A file a link leads to.
@@ -208,6 +212,7 @@ impl App {
                 return Some(WindowCommand::Image(id));
             }
             DeckCmd::Shapes => self.open_shape_search(),
+            DeckCmd::Gallery => self.open_art_gallery(),
             DeckCmd::Properties => self.open_slide_properties(),
             DeckCmd::GoTo => self.open_go_to_slide(),
             DeckCmd::Section(c) => self.section_cmd(c),
@@ -333,7 +338,7 @@ impl App {
         }
         match what {
             FilesFor::Sheets => {}
-            FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
+            FilesFor::Link | FilesFor::Gallery => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles | FilesFor::Object => {}
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Versus => self.start_versus(id, files.into_iter().next().unwrap_or_default()),
