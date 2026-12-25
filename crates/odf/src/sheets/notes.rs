@@ -31,10 +31,10 @@ pub fn to_odf(r: &Rect) -> String {
     format!(" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\"", cm(r[2]), cm(r[3]), cm(r[0]), cm(r[1]))
 }
 
-/// The style of all of them, with the name that LibreOffice knows.
-pub const STYLE: &str = "<style:style style:name=\"Note\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"solid\" draw:fill=\"solid\" draw:fill-color=\"#ffffc0\" draw:auto-grow-height=\"true\" draw:auto-grow-width=\"false\" fo:padding-top=\"0.1cm\" fo:padding-bottom=\"0.1cm\" fo:padding-left=\"0.1cm\" fo:padding-right=\"0.1cm\" draw:shadow=\"visible\" draw:shadow-offset-x=\"0.1cm\" draw:shadow-offset-y=\"0.1cm\"/><style:text-properties fo:font-size=\"10pt\"/></style:style>";
 /// That of the notes that are that high. LibreOffice adds the padding to the height of one that does not
-/// say its least, each time that it opens it.
+/// say its least, each time that it opens it. `Note` is the style that it has for all of them. It is not
+/// in the file: Calc does not open one with a common style of shapes and no default one, and with a
+/// default one the next shape drawn there would be another.
 pub fn style(name: &str, height: f64) -> String {
     let least = super::short((height / 72. * 2.54 - 0.2).max(0.));
     format!("<style:style style:name=\"{name}\" style:family=\"graphic\" style:parent-style-name=\"Note\"><style:graphic-properties fo:min-height=\"{least}cm\"/></style:style>")
