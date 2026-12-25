@@ -160,8 +160,8 @@ impl All {
         s
     }
     fn path() -> Option<PathBuf> {
-        // Tests never read or write what the user has.
-        if cfg!(test) {
+        // Tests never read or write what the user has, and neither does a screenshot.
+        if cfg!(test) || crate::settings::in_memory() {
             return None;
         }
         crate::settings::config_dir().map(|d| d.join("barras"))
@@ -174,7 +174,7 @@ impl All {
         if read { All::parse(&String::from_utf8_lossy(&b)) } else { All::default() }
     }
     pub fn save(&self) -> Result<(), String> {
-        let Some(p) = All::path().filter(|_| !crate::settings::in_memory()) else { return Ok(()) };
+        let Some(p) = All::path() else { return Ok(()) };
         let r = if *self == All::default() {
             match std::fs::remove_file(&p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
