@@ -146,7 +146,7 @@ impl App {
         let mut names: Vec<(usize, &::spreadsheet::Name)> = v.workbook.names.iter().enumerate().filter(|(k, n)| *k <= u16::MAX as usize && !n.name.starts_with('_') && n.sheet.is_none_or(|s| s == v.idx)).collect();
         names.light_sort_by_key(|n| n.1.name.to_lowercase());
         names.truncate(MAX_NAMES);
-        names.into_iter().map(|(k, n)| op(n.name.clone(), "", order(More::Name(k as u16)))).collect()
+        names.into_iter().map(|(k, n)| op(crate::lang::own(&n.name), "", order(More::Name(k as u16)))).collect()
     }
     /// Under the cell.
     fn name_place(&mut self) -> (f32, f32) {

@@ -95,3 +95,41 @@ fn function_help_in_the_interface_language() {
         assert!(d.iter().any(|x| x.starts_with(help)) && d.iter().any(|x| x == argument), "{l:?} wizard: {d:?}");
     }
 }
+
+/// Names that are also texts of the interface, in its dialogs: they stay as somebody wrote them.
+#[test]
+fn names_of_the_document_are_not_translated() {
+    use super::dialog::{Act, Open};
+    let _en = InEnglish::set();
+    let mut b = Bench::new();
+    b.open("a.csv", "Fecha;Cantidad\nuno;2\ndos;3\n".as_bytes());
+    if let View::Sheet(v) = &mut b.app.tabs[0].view {
+        std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).name = "Guardar".into();
+    }
+    b.paint();
+    for (o, name, translated) in [
+        (Action::Dialog(Act::Open(Open::Sort)), "Fecha", "Date"),
+        (Action::Dialog(Act::Open(Open::Duplicates)), "Cantidad", "Quantity"),
+        (Action::Dialog(Act::Open(Open::Standard(u32::MAX))), "Fecha", "Date"),
+        (Action::Dialog(Act::Open(Open::MoveSheet(0))), "Guardar", "Save"),
+        (Action::Data(data::DataAction::Subtotals), "Fecha", "Date"),
+    ] {
+        b.app.make(o);
+        b.paint();
+        take_drawn();
+        b.paint();
+        let d = take_drawn();
+        // The tab, the button to save and the formula bar are painted behind.
+        let behind = |s: &str| if s == "Guardar" || s == "Save" || s == "Fecha" { 1 } else { 0 };
+        let times = |s: &str| d.iter().filter(|x| *x == s).count();
+        assert!(times(name) > behind(name), "{name} is not in {o:?}: {d:?}");
+        assert!(times(translated) <= behind(translated), "{translated} in {o:?}: {d:?}");
+        b.app.dialog = None;
+        b.app.data.panel = None;
+    }
+    // One that is no text of the interface has no mark, nor has it in Spanish.
+    assert_eq!(crate::lang::own("Mi capa"), "Mi capa");
+    assert_eq!(crate::lang::tr(&crate::lang::own("Fecha")), "Fecha");
+    set_global(Lang::Es);
+    assert_eq!(crate::lang::own("Fecha"), "Fecha");
+}

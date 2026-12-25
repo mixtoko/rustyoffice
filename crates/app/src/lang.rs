@@ -331,7 +331,18 @@ pub fn in_language(l: Lang, s: &str) -> &str {
 }
 #[inline(never)]
 fn translate(l: Lang, s: &str) -> &str {
-    table(l).get(&[s]).unwrap_or(s)
+    table(l).get(&[s]).unwrap_or_else(|| s.strip_prefix(OWN).unwrap_or(s))
+}
+/// Goes before a name of the document that is also a text of the interface; [`tr`] takes it away.
+const OWN: char = '\u{2060}';
+/// A name that somebody gave (a layer, a sheet, the title of a column), to go among the texts of
+/// the interface: a column called «Fecha» is not «Datum» in German. Only to be shown.
+pub fn own(s: &str) -> String {
+    match lang() {
+        Lang::Es => s.into(),
+        l if table(l).get(&[s]).is_none() => s.into(),
+        _ => format!("{OWN}{s}"),
+    }
 }
 
 /// A finished warning or error of any crate in the current language. Fixed texts are in the

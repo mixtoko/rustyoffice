@@ -106,6 +106,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   taken as 10 where the comma is the decimal one. Percentages are too, and in the rules also dates, which were compared as texts and never matched.
 - **RustyImpress: the text is read on a dark background.** Choosing one for a slide, a layout or the master left the letters black on it; now text and background change places, as in the
   background styles of PowerPoint, and slides with a background of their own stay as they were.
+- **In other languages than Spanish, the names given by the user are no longer translated in the dialogs.** A column called «Fecha» or «Total», a layer called «Fondo» and any other name that is also a
+  text of the interface was shown in German or in English when sorting, filtering, making subtotals, moving sheets and in the lists of layers, views, names and fields.
 - **Exporting as a picture or as a book with a name without an extension writes that picture or book.** The document was saved with that name instead, and nothing was exported.
 - RustyImpress and RustyDraw: the text cursor and the chosen text are seen over any colour. They were the same blue that shapes are filled with.
 - RustyDraw: Enter after the name of a new layer adds it and stays in the dialog, for the next one or to set it.

@@ -54,7 +54,7 @@ pub(super) fn row_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, labels
         .take(MAX_COLUMNS)
         .map(|f| {
             let t = if labels { l.visible(h, f, r.c0) } else { String::new() };
-            if t.trim().is_empty() { trf!("Fila {}", f + 1) } else { t.chars().take(30).collect() }
+            if t.trim().is_empty() { trf!("Fila {}", f + 1) } else { crate::lang::own(&t.chars().take(30).collect::<String>()) }
         })
         .collect()
 }

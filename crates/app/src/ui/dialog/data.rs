@@ -66,7 +66,7 @@ fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) 
         .take(MAX_COLUMNS)
         .map(|c| {
             let t = if header { l.visible(h, r.f0, c) } else { String::new() };
-            if t.trim().is_empty() { trf!("Columna {}", letters(c)) } else { t.chars().take(30).collect() }
+            if t.trim().is_empty() { trf!("Columna {}", letters(c)) } else { crate::lang::own(&t.chars().take(30).collect::<String>()) }
         })
         .collect()
 }
@@ -475,7 +475,7 @@ impl Content for MoveSheet {
         380.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut v = self.names.clone();
+        let mut v: Vec<String> = self.names.iter().map(|n| crate::lang::own(n)).collect();
         v.push("(al final)".into());
         vec![
             vec![Control::Muted("Delante de:".into())],
@@ -564,7 +564,7 @@ impl Content for ShowSheets {
         340.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        vec![vec![Control::List { id: 10, width: 300., rows: 6, options: self.hidden_items.iter().map(|x| x.1.clone()).collect(), selected: self.selected }]]
+        vec![vec![Control::List { id: 10, width: 300., rows: 6, options: self.hidden_items.iter().map(|x| crate::lang::own(&x.1)).collect(), selected: self.selected }]]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         if let Act::Choose(10, i) = a {

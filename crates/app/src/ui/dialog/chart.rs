@@ -769,7 +769,7 @@ impl ChartDialog {
         self.g.series().nth(self.series)
     }
     fn series_names(&self) -> Vec<String> {
-        self.g.series().take(ooxml::chart::MAX_SERIES).enumerate().map(|(i, s)| if s.name.trim().is_empty() { trf!("Serie {}", i + 1) } else { s.name.chars().take(60).collect() }).collect()
+        self.g.series().take(ooxml::chart::MAX_SERIES).enumerate().map(|(i, s)| if s.name.trim().is_empty() { trf!("Serie {}", i + 1) } else { crate::lang::own(&s.name.chars().take(60).collect::<String>()) }).collect()
     }
     /// The texts this chart has, with their names.
     fn texts(&self) -> Vec<(&'static str, Text)> {

@@ -165,7 +165,7 @@ impl Content for Standard {
         let tr = |s: &str| crate::lang::tr(s).to_string();
         let ops: Vec<String> = CONDITIONS.iter().chain(&BEST).map(|s| tr(s)).collect();
         let mut names = vec![tr("(ninguna)")];
-        names.extend(self.columns.iter().map(|c| c.1.clone()));
+        names.extend(self.columns.iter().map(|c| crate::lang::own(&c.1)));
         let mut v: Vec<Vec<Control>> = vec![];
         for (k, x) in self.lines.iter().enumerate().take(self.shown()) {
             let id = k as u8;
