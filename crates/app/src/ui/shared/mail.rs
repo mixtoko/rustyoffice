@@ -184,6 +184,11 @@ mod tests {
             let (new, told) = copy(&p, false, true);
             assert!(new == b && told.iter().any(|w| w == crate::formats::STILL_THERE) == names, "{n}: {told:?}");
         }
+        // The comments of an .xlsb are not XML.
+        let p = t.join("a.xlsb");
+        std::fs::write(&p, include_bytes!("../../../../binary/tests/fixtures/mixed.xlsb")).unwrap();
+        assert!(copy(&p, false, false).1.is_empty());
+        assert_eq!(copy(&p, false, true).1, [crate::formats::STILL_THERE]);
         crate::settings::PRIVATE_HERE.set(true);
         let told = |b: &[u8]| !crate::ui::tools::properties::outgoing(b.to_vec()).1.is_empty();
         let flat = [told(b"<office:document><dc:creator>Z</dc:creator></office:document>"), told(b"<office:document/>")];

@@ -420,6 +420,11 @@ impl Package {
         }
         self.with_part(n, |r| r.take(most as u64).read_to_end(&mut v).map_err(Error::from_io)).ok().map(|_| v)
     }
+    /// Whether a part says that it has at most `most` bytes.
+    pub(crate) fn fits(&mut self, n: &str, most: u64) -> bool {
+        let i = self.index.get(&normal(n)).copied();
+        i.zip(self.zip.as_mut()).and_then(|(i, z)| z.by_index_raw(i).ok()).is_some_and(|e| e.size() <= most)
+    }
     /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
     pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
         let most = most.min(*left);

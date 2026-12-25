@@ -17,8 +17,11 @@ const NO_DATE_Z: &str = "1970-01-01T00:00:00Z";
 const DEPTH: usize = 2;
 /// What may be decompressed in each look, all together at each depth: the deepest first, and the file itself last.
 const MOST: [u64; DEPTH + 1] = [32 << 20, 128 << 20, 1 << 30];
-/// Letters of the comments of scenarios looked at, once for each name: further on they stay.
+/// Letters of the comments of scenarios looked at, once for each name, and what each time that one is there counts
+/// for: further on they stay, and so do the longest ones.
 const MOST_LOOKS: usize = 1 << 28;
+const EACH_LOOK: usize = 64;
+const MOST_COMMENT: usize = 64 << 10;
 /// Where the root of a part is looked for.
 const HEAD: usize = 64 << 10;
 /// Attributes of an element, and elements one inside another: with more it is not a document, but takes much more memory than the file.
@@ -96,6 +99,12 @@ impl People {
         if self.read[depth] >= MOST[depth] {
             return None;
         }
+        if may_be_document(n) {
+            // One that would not fit once open is not read at all, nor those that are too deep.
+            let most = MOST[depth.checked_sub(1)?];
+            let mut left = usize::MAX;
+            return self.reading(q, depth, |q| if q.fits(n, most) { q.small_part(n, most as usize, &mut left) } else { None }).map(Arc::new);
+        }
         let r = self.reading(q, depth, |q| q.shared(n));
         if matches!(r, Err(crate::Error::Large)) && depth < DEPTH {
             // One inside that does not fit: no more of them are looked at.
@@ -122,6 +131,10 @@ impl People {
     fn inside(&mut self, b: &Arc<Vec<u8>>, depth: usize) -> Option<Option<Vec<u8>>> {
         let (mut q, names) = self.open(b, depth)?;
         let mut changed = false;
+        if q.exists("xl/workbook.bin") {
+            // An .xlsb: the names are in parts that are not XML.
+            self.cannot(depth);
+        }
         for n in names {
             let part = self.part(&mut q, &n, depth);
             let new = if may_be_document(&n) {
@@ -143,15 +156,13 @@ impl People {
                 match part {
                     Some(p) => known(&p, &n).and_then(|(root, wide, x)| {
                         let new = x.ok().and_then(|x| rewritten(&x, root, self));
-                        match (&new, depth == DEPTH) {
-                            (None, true) => self.failed = true,
-                            (None, false) => self.unseen = true,
-                            _ => {}
+                        if new.is_none() {
+                            self.cannot(depth);
                         }
                         new.flatten().map(|x| wide.map_or_else(|| x.clone().into_bytes(), |w| w.bytes(&x)))
                     }),
                     None => {
-                        if depth == DEPTH { self.failed = true } else { self.unseen = true }
+                        self.cannot(depth);
                         None
                     }
                 }
@@ -165,6 +176,10 @@ impl People {
             return Some(None);
         }
         q.write().ok().map(Some)
+    }
+    /// Something of the file itself, or of a document inside, could not be looked at.
+    fn cannot(&mut self, depth: usize) {
+        *if depth == DEPTH { &mut self.failed } else { &mut self.unseen } = true;
     }
     /// The name that goes in place of that one, as it is in the file. `None`: it stays.
     fn of(&mut self, raw: &str) -> Option<String> {
@@ -182,35 +197,53 @@ impl People {
     }
     fn goes(&mut self, raw: &str) {
         let name = unescape(raw.as_bytes());
-        if (2..200).contains(&name.trim().len()) && self.gone.len() < 1000 {
+        if (1..1000).contains(&name.trim().len()) && self.gone.len() < 1000 {
             self.gone.insert(name.trim().to_string());
         }
     }
     /// A comment that the program starts («Created by Ana on…») and somebody may have gone on with, with
-    /// other names for the people: only whole names, and nothing else of what it says. `None`: it stays.
+    /// other names for the people: only whole names, and nothing else of what it says. `None`: it stays. Those of
+    /// a single letter stay too, as it may be a word, and are told.
     fn renamed_in(&mut self, raw: &str) -> Option<String> {
-        self.looks = self.looks.saturating_add((self.known.len() + self.gone.len()).saturating_mul(raw.len() + 64));
-        if self.looks > MOST_LOOKS {
+        let names = self.known.len() + self.gone.len();
+        if names == 0 || raw.is_empty() {
+            return None;
+        }
+        let mut looks = self.looks.saturating_add(names.saturating_mul(raw.len() + EACH_LOOK));
+        if looks > MOST_LOOKS || raw.len() > MOST_COMMENT {
             self.failed = true;
             return None;
         }
         let mut found = vec![];
-        for n in self.known.keys().chain(&self.gone).filter(|n| n.chars().nth(1).is_some()) {
+        for n in self.known.keys().chain(&self.gone) {
+            let short = n.chars().nth(1).is_none();
             let in_text = n.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
             let quoted = in_text.contains(['"', '\'']).then(|| in_text.replace('"', "&quot;").replace('\'', "&apos;"));
             for t in [Some(in_text), quoted].into_iter().flatten() {
                 let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-                found.extend(memchr::memmem::find_iter(raw.as_bytes(), t.as_bytes()).map(|a| (a, a + t.len())).filter(|(a, b)| {
+                for a in memchr::memmem::find_iter(raw.as_bytes(), t.as_bytes()) {
+                    looks += EACH_LOOK;
+                    if looks > MOST_LOOKS {
+                        (self.looks, self.failed) = (looks, true);
+                        return None;
+                    }
                     // Nor what is the name of a character, as in `&amp;`.
-                    let before = &raw[..*a];
-                    !word(before.chars().next_back()) && !word(raw[*b..].chars().next()) && !before.ends_with('&') && !before.ends_with("&#")
-                }));
+                    let (before, b) = (&raw[..a], a + t.len());
+                    if !word(before.chars().next_back()) && !word(raw[b..].chars().next()) && !before.ends_with('&') && !before.ends_with("&#") {
+                        found.push((a, b, short));
+                    }
+                }
             }
         }
+        self.looks = looks;
         // The longest first, of those that start at the same place.
-        found.sort_by_key(|(a, b)| (*a, std::cmp::Reverse(*b)));
+        found.sort_by_key(|(a, b, _)| (*a, std::cmp::Reverse(*b)));
         let (mut o, mut done) = (String::new(), 0);
-        for (a, b) in found {
+        for (a, b, short) in found {
+            if short {
+                self.failed |= a >= done;
+                continue;
+            }
             if let Some(new) = (a >= done).then(|| self.of(&raw[a..b])).flatten() {
                 o.push_str(&raw[done..a]);
                 o.push_str(&new);
@@ -246,7 +279,7 @@ fn may_be_document(n: &str) -> bool {
     n.starts_with("versions/") && n.len() > 9
         || n.contains("/embeddings/")
         || n.starts_with("object ") && !n.contains(['/', '.'])
-        || matches!(ext, "docx" | "docm" | "dotx" | "xlsx" | "xlsm" | "xltx" | "pptx" | "pptm" | "ppsx" | "potx" | "odt" | "ods" | "odp" | "odg" | "doc" | "xls" | "ppt")
+        || matches!(ext, "docx" | "docm" | "dotx" | "xlsx" | "xlsm" | "xlsb" | "xltx" | "pptx" | "pptm" | "ppsx" | "potx" | "odt" | "ods" | "odp" | "odg" | "doc" | "xls" | "ppt")
 }
 
 /// Two bytes to a letter.
@@ -289,9 +322,9 @@ fn known<'a>(b: &'a [u8], name: &str) -> Option<(Root, Option<Wide>, Result<Cow<
     let first = wide.map_or_else(|| String::from_utf8_lossy(head), |w| w.text(head).0.into());
     let root = match first_tag(&first) {
         Some((n, a)) => root_of(n, &a)?,
-        // One of a document has it there.
-        None if b.len() > HEAD && !name.starts_with("customxml/") => return Some((Root::Custom, wide, Err(()))),
-        None => return None,
+        // LibreOffice leaves some empty.
+        None if name.starts_with("customxml/") || memchr::memchr(b'<', b).is_none() => return None,
+        None => return Some((Root::Custom, wide, Err(()))),
     };
     // What others keep in there is theirs, whatever it is called.
     if name.starts_with("customxml/") && !matches!(root, Root::Track | Root::Library) {
@@ -466,8 +499,10 @@ fn root_of(name: &str, attrs: &[Attr]) -> Option<Root> {
 }
 /// Properties that Office and SharePoint write by themselves among those of the user, with the name or the address of somebody.
 fn of_office(name: &str) -> bool {
-    const SURE: [&str; 5] = ["_AuthorEmail", "_AuthorEmailDisplayName", "SharedWithUsers", "LastSharedByUser", "display_urn:schemas-microsoft-com:office:office#Author"];
-    SURE.contains(&name) || name.starts_with("MSIP_Label_") && name.ends_with("_Owner")
+    const SURE: [&str; 4] = ["_AuthorEmail", "_AuthorEmailDisplayName", "SharedWithUsers", "LastSharedByUser"];
+    // Those of the other columns are of the user, as the columns are.
+    let shown = name.strip_prefix("display_urn:schemas-microsoft-com:office:office#").is_some_and(|c| matches!(c, "Author" | "Editor" | "SharedWithUsers"));
+    shown || SURE.contains(&name) || name.starts_with("MSIP_Label_") && name.ends_with("_Owner")
 }
 /// What has the element of a name, up to its first child. Something odd there is somebody too.
 fn leaf(text: &str) -> &str {
@@ -784,7 +819,7 @@ mod tests {
             ("word/commentsExtensible.xml", "<w16cex:commentsExtensible xmlns:w16cex=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"><w16cex:commentExtensible w16cex:dateUtc=\"2026-05-01T10:00:00Z\"><cr:reaction><cr:reactionInfo dateUtc=\"2026-05-01T10:00:00Z\"><cr:user userId=\"S::zutana@x\" userProvider=\"AD\" userName=\"Zutana Gil\"/></cr:reactionInfo></cr:reaction></w16cex:commentExtensible></w16cex:commentsExtensible>".into()),
             ("word/documenttasks/documenttasks1.xml", "<t:Tasks xmlns:t=\"http://schemas.microsoft.com/office/tasks/2019/documenttasks\"><t:Task><t:History><t:Event time=\"2026-05-01T10:00:00Z\"><t:Attribution userId=\"S::zutana@x\" userName=\"Zutana Gil\" userProvider=\"AD\"/></t:Event></t:History></t:Task></t:Tasks>".into()),
             ("word/document.xml", format!("<w:document {W}><w:ins w:author=\"Zutana Gil\" w:date=\"2026-05-01T10:00:00Z\" w16du:dateUtc=\"2026-05-01T09:00:00Z\"/></w:document>")),
-            ("docProps/custom.xml", "<Properties xmlns=\"http://x/custom-properties\"><property name=\"_AuthorEmail\"><vt:lpwstr>zutana@x</vt:lpwstr></property><property name=\"SharedWithUsers\"><vt:lpwstr>7;#Zutana Gil</vt:lpwstr></property><property name=\"display_urn:schemas-microsoft-com:office:office#Author\"><vt:lpwstr>Zutana Gil</vt:lpwstr></property><property name=\"_EmailSubject\"><vt:lpwstr>Asunto</vt:lpwstr></property><property name=\"Cliente\"><vt:lpwstr>ACME</vt:lpwstr></property></Properties>".into()),
+            ("docProps/custom.xml", "<Properties xmlns=\"http://x/custom-properties\"><property name=\"_AuthorEmail\"><vt:lpwstr>zutana@x</vt:lpwstr></property><property name=\"SharedWithUsers\"><vt:lpwstr>7;#Zutana Gil</vt:lpwstr></property><property name=\"display_urn:schemas-microsoft-com:office:office#Author\"><vt:lpwstr>Zutana Gil</vt:lpwstr></property><property name=\"display_urn:schemas-microsoft-com:office:office#Editor\"><vt:lpwstr>Zutana Gil</vt:lpwstr></property><property name=\"display_urn:schemas-microsoft-com:office:office#SharedWithUsers\"><vt:lpwstr>Zutana Gil</vt:lpwstr></property><property name=\"display_urn:schemas-microsoft-com:office:office#Aprobador\"><vt:lpwstr>Fulano</vt:lpwstr></property><property name=\"_EmailSubject\"><vt:lpwstr>Asunto</vt:lpwstr></property><property name=\"Cliente\"><vt:lpwstr>ACME</vt:lpwstr></property></Properties>".into()),
             ("customXml/item2.xml", "<p:properties xmlns:p=\"http://schemas.microsoft.com/office/2006/metadata/properties\"><documentManagement><SharedWithUsers><UserInfo><DisplayName>Zutana Gil</DisplayName></UserInfo></SharedWithUsers><LastSharedByUser>Zutana Gil</LastSharedByUser></documentManagement></p:properties>".into()),
             ("VersionList.xml", "<VL:version-list xmlns:VL=\"http://openoffice.org/2001/versions-list\"><VL:version-entry VL:title=\"Version1\" VL:creator=\"Zutana Gil\"/></VL:version-list>".into()),
             ("content.xml", format!("<office:document-content {odf}><table:scenario table:comment=\"Creado por Zutana Gil\"/><office:annotation><dc:creator><![CDATA[Zutana Gil]]></dc:creator></office:annotation></office:document-content>")),
@@ -803,7 +838,7 @@ mod tests {
             let o = Arc::new(who.remove(&b).expect(n));
             let t = all(&o);
             assert!(!who.failed && !who.unseen && !t.to_lowercase().contains("zutana") && !t.contains("2026-05"), "{n}: {t}");
-            assert!(["ACME", "Cliente", "Asunto", "Imprimir", "Mejor", "Version1"].iter().all(|k| x.contains(k) == t.contains(k)), "{t}");
+            assert!(["ACME", "Cliente", "Asunto", "#Aprobador", "Fulano", "Imprimir", "Mejor", "Version1"].iter().all(|k| x.contains(k) == t.contains(k)), "{t}");
             // Again, by somebody that knows nothing: it is as it was.
             assert!(People::new(true).remove(&o).is_none(), "{n}");
         }
@@ -858,6 +893,32 @@ mod tests {
             assert!(!all(&who.remove(&Arc::new(q.write().unwrap())).unwrap()).contains("Zutana"));
             assert!(who.unseen && !who.failed, "{n}");
         }
+    }
+    /// In an .xlsb the comments are not XML.
+    #[test]
+    fn binary_workbooks_are_told() {
+        let mut q = Package::new(&[("docProps/core.xml", CORE)]);
+        q.set("xl/workbook.bin", vec![1]);
+        q.set("xl/comments1.bin", b"Zutana Gil".to_vec());
+        let b = q.write().unwrap();
+        let mut who = People::new(true);
+        assert!(!all(&who.remove(&Arc::new(b.clone())).unwrap()).contains("creator") && who.failed && !who.unseen);
+        let mut q = Package::new(&[("docProps/core.xml", CORE)]);
+        q.set("xl/embeddings/e0.xlsb", b);
+        let mut who = People::new(true);
+        assert!(who.remove(&Arc::new(q.write().unwrap())).is_some() && !who.failed && who.unseen);
+    }
+    /// One bigger than what may be read of it is not even read.
+    #[test]
+    fn huge_documents_inside_are_not_read() {
+        let mut q = Package::new(&[("docProps/core.xml", CORE)]);
+        let huge = [&b"PK"[..], &vec![b'P'; MOST[DEPTH - 1] as usize]].concat();
+        (0..2).for_each(|i| q.set(&format!("word/embeddings/{i}.docx"), huge.clone()));
+        let b = Arc::new(q.write().unwrap());
+        let before = crate::READ.get();
+        let mut who = People::new(true);
+        assert!(who.remove(&b).is_some() && who.unseen && !who.failed);
+        assert!(crate::READ.get() - before < 1 << 20, "{}", crate::READ.get() - before);
     }
     /// Many small ones with a lot inside: there is one limit for all of them.
     #[test]
@@ -918,10 +979,15 @@ mod tests {
             ("Ñu &amp; Co", "De Ñu &amp; Co, no de Ñu", Some("De Author1, no de Ñu")),
             ("amp", "a &amp; b, amp", Some("a &amp; b, Author1")),
             ("O'Hara", "de O&apos;Hara y O'Hara", Some("de Author1 y Author1")),
-            // Too short to tell it from a word.
-            ("A", "A favor", None),
         ] {
             assert_eq!(one(&sheet(user, was), true), sheet("Author1", now.unwrap_or(was)));
+        }
+        // One of a letter may be a word: it stays and is told, unless it is of a longer name or is not there.
+        for (was, told) in [("A favor", true), ("de A.", true), ("Ana, B &amp; b", false), ("de A Gil", false)] {
+            let mut who = People::new(true);
+            who.of("A Gil");
+            let o = rewritten(&sheet("A", was), Root::Sheet, &mut who).unwrap().unwrap();
+            assert!(who.failed == told && o.contains(&format!("comment=\"{}\"", was.replace("A Gil", "Author1"))), "{was}: {o}");
         }
         // The longest of the names that are there.
         let x = format!("<worksheet {X}><scenario user=\"Ana\"/><scenario user=\"Ana Gil\" comment=\"Ana Gil y Ana\"/></worksheet>");
@@ -933,6 +999,20 @@ mod tests {
         let mut who = People { looks: MOST_LOOKS, ..People::new(true) };
         let x = sheet("Ana", "de Ana");
         assert!(rewritten(&x, Root::Sheet, &mut who).unwrap().unwrap().contains("\"de Ana\"") && who.failed);
+    }
+    /// The same name many times: neither a huge comment nor many of them take much.
+    #[test]
+    fn comments_full_of_names() {
+        let sheet = |c: &str, n: usize| format!("<worksheet {X}><scenarios><scenario user=\"an\"/>{}</scenarios></worksheet>", format!("<scenario comment=\"{c}\"/>").repeat(n));
+        let mut who = People::new(true);
+        let x = sheet(&"an ".repeat(MOST_COMMENT / 3 + 1), 1);
+        assert!(rewritten(&x, Root::Sheet, &mut who).unwrap().unwrap().contains("\"an an") && who.failed && who.looks == 0);
+        // Those that fit are changed, up to a limit that counts each time.
+        let (each, n) = (MOST_COMMENT / 3, 250);
+        let mut who = People::new(true);
+        let o = rewritten(&sheet(&"an ".repeat(each), n), Root::Sheet, &mut who).unwrap().unwrap();
+        let changed = o.matches("Author1 Author1").count() / (each / 2);
+        assert!(who.failed && changed > 0 && changed <= MOST_LOOKS / (each * EACH_LOOK) && changed < n, "{changed}");
     }
     /// The columns of a library are of the user, and the document may show them.
     #[test]
@@ -954,8 +1034,18 @@ mod tests {
     fn odd_roots() {
         let far = format!("<!--{}--><w:document {W}/>", " ".repeat(HEAD));
         assert!(matches!(known(far.as_bytes(), "word/document.xml"), Some((_, _, Err(())))) && known(far.as_bytes(), "customxml/item1.xml").is_none());
-        let many = format!("<w:p {W}{}/>", " a=\"\"".repeat(MOST_ATTRS));
-        assert!(known(many.as_bytes(), "word/document.xml").is_none());
+        let many = format!("<worksheet {X}{}/>", (0..1000).map(|i| format!(" xmlns:n{i}=\"u\"")).collect::<String>());
+        for x in [&many, "<worksheet", "<?xml version=\"1.0\"?>", "a < b"] {
+            assert!(matches!(known(x.as_bytes(), "xl/worksheets/sheet1.xml"), Some((_, _, Err(())))), "{x}");
+            assert!(known(x.as_bytes(), "customxml/item1.xml").is_none());
+            let mut who = People::new(true);
+            who.remove(&package(&[("xl/worksheets/sheet1.xml", x)]));
+            assert!(who.failed);
+        }
+        for x in ["", " \n", "text"] {
+            let mut who = People::new(true);
+            assert!(who.remove(&package(&[("Configurations2/accelerator/current.xml", x), ("customXml/item1.xml", &many)])).is_none() && !who.failed);
+        }
         assert!(go(&format!("<w:document {W}><w:p author=\"\"{}/></w:document>", " a=\"\"".repeat(MOST_ATTRS)), true).is_none());
         // Letters of two bytes cut in the middle.
         for n in 0..4 {
