@@ -308,9 +308,9 @@ impl<'a> Reader<'a> {
     pub fn place(&self) -> u64 {
         self.passed + self.pos as u64
     }
-    /// All that has been read, while it is still here: the beginning of what is not very long.
+    /// All that has been read, while it is still here: the beginning, if it is not very long.
     pub fn so_far(&self) -> Option<&[u8]> {
-        (self.passed == 0).then(|| &self.buf[..self.pos])
+        (self.passed == 0 && self.pos <= MAX_KEPT).then(|| &self.buf[..self.pos])
     }
     /// What comes from here on is kept as it is, as well as being read: see `take_kept`.
     pub fn keep(&mut self) {
@@ -913,6 +913,34 @@ mod tests {
         assert_eq!(n.text, "a&ñ<z>");
     }
     /// Together or apart, the points of a chart say the same, and the rest is the same tree.
+    #[test]
+    fn what_was_read_is_kept_only_if_short() {
+        let go = |start: usize, rest: usize| {
+            let x = format!("<a><b x='{}'/><c/>{}</a>", "s".repeat(start), "r".repeat(rest));
+            let mut b = x.as_bytes();
+            let mut l = Reader::new(&mut b).unwrap();
+            while l.next().unwrap() != Ev::Open || l.name() != b"c" {}
+            let (begin, at) = (l.so_far().map(<[u8]>::to_vec), l.place() as usize);
+            l.keep();
+            while l.next().unwrap() != Ev::End {}
+            let end = l.take_kept();
+            assert!(begin.as_deref().is_none_or(|b| b == &x.as_bytes()[..at]) && end.as_deref().is_none_or(|e| e == &x.as_bytes()[at..]));
+            (begin.is_some(), end.is_some())
+        };
+        assert_eq!(go(10, 10), (true, true));
+        assert_eq!(go(10, 200_000), (true, true));
+        assert_eq!(go(10, 2_000_000), (true, false));
+        assert!(!go(2_000_000, 10).0);
+    }
+    /// The same when it is the tag that opens the rows what is long.
+    #[test]
+    fn a_long_tag_is_not_kept() {
+        let x = format!("<a x='{}'></a>", "s".repeat(2_000_000));
+        let mut b = x.as_bytes();
+        let mut l = Reader::new(&mut b).unwrap();
+        l.next().unwrap();
+        assert!(l.so_far().is_none());
+    }
     #[test]
     fn points_go_together() {
         fn tree(n: &Node) -> String {
