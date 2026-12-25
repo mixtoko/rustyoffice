@@ -88,6 +88,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
   are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
 - RustyCalc: the border and the background of a picture are seen, and changed in Format Picture.
+- **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
+  Windows and macOS. The word being said is highlighted and the page follows it, and a small bar pauses, goes to the next paragraph or the one before, and changes the speed and
+  the voice. Each paragraph is read in its language, tables go cell by cell, and a note is read after the sentence that cites it. The text does not leave the computer.
+- **The styles and the colors of a chart are chosen in the ribbon**, each one drawn with the colors of the document, in the three applications: eight looks for its background, its
+  grid and its letters, and eleven palettes for its series, slices or branches. Each one is one step to undo, and the data stay as they were.
+- **RustyImpress: an animation effect is seen in the slide itself**, without starting the show: one from the Animation Pane, those of the chosen shapes from the ribbon and the
+  menu, or all those of the slide one after another. A key or a click stops it. It makes no sound.
 - **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
   the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
   if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
@@ -153,6 +160,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
 - RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.

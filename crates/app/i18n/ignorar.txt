@@ -371,6 +371,46 @@ t 7.5 5 11 abc a 1 12.5 3 11 5 12.5 7 11 9 12.5 11 11 13 12.5 15 11
 u 8 8 15 fx
 z 1 1.5 14 8 m 3 4 8 4 u 8 13 8 Alt
 r 3 1.5 10 13 t 8 4.8 5 abc i 7.3 9.2 2.6 l 9.3 11.2 12 14
+# Reading aloud: the protocol, the messages of Objective-C, and what goes to the standard error.
+Alba
+Bruno
+Carla
+Daisy
+es-MX
+no voices
+AVSpeechSynthesisVoice
+AVSpeechSynthesizer
+AVSpeechUtterance
+CFRunLoopRunInMode
+NSObject
+RustyOfficeSpeaker
+initWithString:
+no class for its delegate
+no phrase
+no synthesizer
+objectAtIndex:
+setDelegate:
+setRate:
+setVoice:
+speakUtterance:
+stopSpeakingAtBoundary:
+voiceWithIdentifier:
+voiceWithLanguage:
+Attributes
+Language
+it does not say where it is
+no SAPI
+CANCEL self
+SET self NOTIFICATION all on
+SET self PRIORITY message
+a line without an end
+a phrase without a number
+an answer without an end
+no address for the service
+that is no answer
+the service does not answer
+the service has gone
+the service says
 it closed
 no aac
 no file

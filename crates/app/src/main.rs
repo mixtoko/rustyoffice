@@ -49,6 +49,7 @@ mod window;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod x11_clipboard;
 mod sheet_view;
+mod speaker;
 mod word_view;
 #[cfg(feature = "typing")]
 pub use ui::typing;
@@ -868,6 +869,7 @@ pub fn main() {
     let mut own = std::env::args_os().skip(1);
     match own.next() {
         Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),
+        Some(s) if s == speaker::OPTION => speaker::main(),
         Some(s) if s == movie::OPTION => movie::main(&own.collect::<Vec<_>>()),
         _ => {}
     }

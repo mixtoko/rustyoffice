@@ -1322,6 +1322,23 @@ Escribe las celdas que se verán, como A1:D8	Type the cells to show, such as A1:
 Son demasiadas celdas para una imagen	Too many cells for a picture
 las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	pictures linked to cells are saved as pictures that no longer change with them
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Data imported from other files is saved in ODS without where it comes from: it cannot be refreshed.
+Sin cuadrícula	No Gridlines
+Cuadrícula completa	Full Gridlines
+Área de datos gris	Gray Plot Area
+Fondo gris	Gray Background
+Fondo del color principal	Background in the Main Color
+Fondo de color intenso	Strong Color Background
+Fondo oscuro	Dark Background
+Colores del documento	Document Colors
+Colores alternos	Alternating Colors
+Colores alternos al revés	Alternating Colors, Reversed
+Colores al revés	Reversed Colors
+Tonos del color 1	Shades of Color 1
+Tonos del color 2	Shades of Color 2
+Tonos del color 3	Shades of Color 3
+Tonos del color 4	Shades of Color 4
+Tonos del color 5	Shades of Color 5
+Tonos del color 6	Shades of Color 6
 ahí no hay ninguna guía fonética	there is no phonetic guide there
 ahí no se puede poner una guía fonética	a phonetic guide cannot be put there
 con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	with a guide for each letter there must be as many as letters, separated by spaces: {} for {}

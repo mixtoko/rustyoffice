@@ -1321,6 +1321,23 @@ Escribe las celdas que se verán, como A1:D8	Escriu les cel·les que es veuran, 
 Son demasiadas celdas para una imagen	Són massa cel·les per a una imatge
 las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	les imatges vinculades a cel·les es desen com a imatges, que ja no canvien amb elles
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Les dades importades d’altres fitxers es desen en ODS sense dir d’on venen: no es podran actualitzar.
+Sin cuadrícula	Sense quadrícula
+Cuadrícula completa	Quadrícula completa
+Área de datos gris	Àrea de dades grisa
+Fondo gris	Fons gris
+Fondo del color principal	Fons del color principal
+Fondo de color intenso	Fons de color intens
+Fondo oscuro	Fons fosc
+Colores del documento	Colors del document
+Colores alternos	Colors alterns
+Colores alternos al revés	Colors alterns al revés
+Colores al revés	Colors al revés
+Tonos del color 1	Tons del color 1
+Tonos del color 2	Tons del color 2
+Tonos del color 3	Tons del color 3
+Tonos del color 4	Tons del color 4
+Tonos del color 5	Tons del color 5
+Tonos del color 6	Tons del color 6
 ahí no hay ninguna guía fonética	aquí no hi ha cap guia fonètica
 ahí no se puede poner una guía fonética	aquí no es pot posar una guia fonètica
 con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	amb una guia per a cada lletra en calen tantes com lletres, separades per espais: {} per a {}

@@ -209,6 +209,8 @@ pub enum Event {
     Painted,
     /// A video of the show has a new frame, or something to say.
     Film,
+    /// The voice that reads aloud has said something.
+    Aloud,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// A file written in another thread is ready.
@@ -796,6 +798,8 @@ pub struct App {
     show_warnings: bool,
     dropping: bool,
     show: Option<slides::SlideShow>,
+    /// An effect being seen in its slide.
+    glance: Option<slides::glance::Glance>,
     imp: print::State,
     show_notes: bool,
     /// The open save dialog is for a PDF.
@@ -1071,6 +1075,7 @@ impl App {
             show_warnings: false,
             dropping: false,
             show: None,
+            glance: None,
             imp: Default::default(),
             show_notes: false,
             wants_pdf: false,
@@ -1450,7 +1455,7 @@ impl App {
             Event::Spelling => self.spelling_ready(),
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             // Painting looks at it.
-            Event::Film => {}
+            Event::Film | Event::Aloud => {}
             Event::Filmed(id, m) => self.filmed(id, m),
             Event::Versus(m) => self.versus_done(*m),
             Event::Saved => self.receive_saved(),
@@ -1486,6 +1491,7 @@ impl App {
             }
             let _ = self.end_show();
         }
+        self.glance_goes_on();
         // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
         let mouse = self.mouse;
         if self.covered() {
@@ -1511,6 +1517,7 @@ impl App {
         self.reserve_layout();
         self.share_out();
         self.first_zoom();
+        self.aloud_goes_on();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let (area, other) = (self.content, self.other_pane());
         // A drawing failure only affects its own tab.
@@ -1540,11 +1547,15 @@ impl App {
             }
             Some(View::Slides(v)) => {
                 v.extra.elsewhere = elsewhere;
-                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t);
+                if let Some(g) = &mut self.glance {
+                    g.paint(v, &mut l, &mut self.painter, e);
+                }
             }
             _ => {}
         }));
         if r.is_err() {
+            self.glance = None;
             l = Canvas::new(px, w, h);
             l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
             self.tabs[self.current].view = View::Error("No se puede mostrar este archivo.".into());
@@ -1589,6 +1600,7 @@ impl App {
         } else if footer > 0. {
             self.footer(&mut o, aw, ah, t);
         }
+        self.paint_aloud(&mut o, aw, t);
         // Under every dialog and menu.
         self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
@@ -1627,7 +1639,9 @@ impl App {
         self.paint_spell(&mut o, t);
         self.paint_completion(&mut o, t);
         self.paint_layout_dialog(&mut o, aw, ah, t);
-        self.paint_dialog(&mut o, aw, ah, t);
+        if self.glance.is_none() {
+            self.paint_dialog(&mut o, aw, ah, t);
+        }
         self.paint_common(&mut o, aw, ah, t);
         self.paint_print(&mut o, aw, ah, t);
         self.paint_data(&mut o, aw, ah, t);
@@ -2796,6 +2810,9 @@ impl App {
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
+        if self.glance_ends() {
+            return None;
+        }
         self.layout_before(false);
         self.enter_pane(x, y);
         let m = self.extended_click(x, y, m);
@@ -3130,6 +3147,9 @@ impl App {
             self.show_window_right_click(x, y);
             return;
         }
+        if self.glance_ends() {
+            return;
+        }
         self.enter_pane(x, y);
         self.mouse = (x, y);
         self.leave_in_place();
@@ -3188,6 +3208,9 @@ impl App {
     pub fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         if self.show.is_some() {
             self.show_window_wheel(dy);
+            return;
+        }
+        if self.glance.is_some() {
             return;
         }
         if self.imp.dialog.is_some() {
@@ -3304,6 +3327,9 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
+        if self.glance_ends() {
+            return None;
+        }
         self.ribbon_alt_used();
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {
@@ -3375,6 +3401,9 @@ impl App {
         }
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
+        }
+        if k == Key::Esc && self.aloud_ends() {
+            return None;
         }
         if let Some(r) = self.reading_key(k, m) {
             return r;

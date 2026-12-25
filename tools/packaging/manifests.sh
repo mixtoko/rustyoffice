@@ -42,7 +42,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/mixtoko/rustyoffice"
 license=('MPL-2.0' 'OFL-1.1')
 depends=('fontconfig' 'gcc-libs' 'glibc' 'libxkbcommon' 'wayland')
-optdepends=('xdg-utils: open links and PDFs' 'libxkbcommon-x11: run on X11' 'libxcursor: run on X11' 'libxi: run on X11' 'libreoffice: view formats RustyOffice cannot read yet' 'gst-plugins-good: play videos inside the slides of a show' 'gst-libav: play H.264 and other videos inside the slides of a show')
+optdepends=('xdg-utils: open links and PDFs' 'libxkbcommon-x11: run on X11' 'libxcursor: run on X11' 'libxi: run on X11' 'libreoffice: view formats RustyOffice cannot read yet' 'gst-plugins-good: play videos inside the slides of a show' 'gst-libav: play H.264 and other videos inside the slides of a show' 'speech-dispatcher: read documents aloud')
 provides=('rustyoffice')
 conflicts=('rustyoffice')
 # Already a stripped release build.
@@ -87,6 +87,8 @@ finish-args:
   - --share=ipc
   - --socket=pulseaudio
   - --filesystem=home
+  # The voices of the system, to read aloud.
+  - --filesystem=xdg-run/speech-dispatcher:ro
 modules:
   - name: rustyoffice
     buildsystem: simple

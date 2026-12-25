@@ -223,6 +223,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+Supr", habit(Habit::DeleteSentence(false)), "Borrar hasta el final de la frase"),
     Entry(Writer, "Ctrl+Mayús+Retroceso", habit(Habit::DeleteSentence(true)), "Borrar hasta el principio de la frase"),
     Entry(Writer, "Alt+X", habit(Habit::CodeOfCharacter), "Cambiar un código por su carácter"),
+    Entry(Writer, "Ctrl+Alt+Espacio", Action::Shared(shared::Cmd::Aloud(shared::aloud::AloudOp::Read)), "Leer en voz alta"),
     Entry(Writer, "Mayús+Alt+Espacio", habit(Habit::Character(0)), "Espacio estrecho que no se parte"),
     Entry(Writer, "Ctrl+/", habit(Habit::Character(1)), "Permitir un salto de línea aquí"),
     Entry(Writer, "Mayús+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),

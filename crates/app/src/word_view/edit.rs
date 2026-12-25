@@ -373,14 +373,24 @@ impl WordView {
         }
         a..b + 1
     }
+    /// The same, also for one of a header.
+    pub(super) fn pages_with(&self, p: u32) -> std::ops::Range<usize> {
+        if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(p)) {
+            return self.pages_of(p);
+        }
+        self.pages_of_story().find(|i| self.pages[*i].texts.iter().any(|t| t.source.p == p)).map_or(0..0, |i| i..i + 1)
+    }
+    /// A header is whole on many pages: that of the cursor or, if it is not there, the next one.
+    fn pages_of_story(&self) -> impl Iterator<Item = usize> {
+        let n = self.pages.len();
+        let from = self.sel.map(|x| x.1.page_idx).or(self.editing.as_ref().map(|e| e.near)).map_or(0, |i| i.min(n.saturating_sub(1)));
+        (from..n).chain(0..from)
+    }
     pub(super) fn pos_of(&self, s: TextPos) -> Option<Pos> {
         if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(s.p)) {
             return self.pos_in(s, self.pages_of(s.p));
         }
-        // A header is whole on many pages: that of the cursor or, if it is not there, the next one.
-        let n = self.pages.len();
-        let from = self.sel.map(|x| x.1.page_idx).or(self.editing.as_ref().map(|e| e.near)).map_or(0, |i| i.min(n.saturating_sub(1)));
-        (from..n).chain(0..from).find_map(|i| self.pos_in(s, std::iter::once(i)))
+        self.pages_of_story().find_map(|i| self.pos_in(s, std::iter::once(i)))
     }
     fn pos_in(&self, s: TextPos, pages: impl Iterator<Item = usize>) -> Option<Pos> {
         let mut best: Option<(u32, Pos)> = None;

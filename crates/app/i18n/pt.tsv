@@ -5672,6 +5672,23 @@ La galería tiene como mucho {} carpetas	A galeria tem no máximo {} pastas
 Quitar de la galería	Remover da galeria
 Elegir una carpeta para la galería	Escolher uma pasta para a galeria
 Ordenador	Computador
+Leer en voz alta	Ler em voz alta
+Voz	Voz
+Pausar o seguir leyendo	Pausar ou retomar a leitura
+Párrafo anterior	Parágrafo anterior
+Párrafo siguiente	Parágrafo seguinte
+Velocidad de la voz	Velocidade da voz
+Voz que lee	Voz que lê
+Dejar de leer	Parar de ler
+Voz del sistema	Voz do sistema
+Buscando las voces…	A procurar as vozes…
+Aquí no hay texto que leer	Aqui não há texto para ler
+La voz del sistema ha dejado de funcionar	A voz do sistema deixou de funcionar
+La voz del sistema no contesta	A voz do sistema não responde
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Não há nenhuma voz para este idioma ({}): lê a habitual
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Não há nenhuma voz para ler: adicione uma em Definições, Hora e idioma, Voz
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Não há nenhuma voz para ler: adicione uma em Definições do Sistema, Acessibilidade, Conteúdo enunciado
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Não há nenhuma voz para ler: instale o speech-dispatcher e uma voz, como o espeak-ng
 el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não o permita, e isso muda-se nas suas definições de privacidade
 la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
 otro programa está usando el micrófono	outro programa está a usar o microfone
@@ -5696,6 +5713,19 @@ Exportado el vídeo {}	Vídeo {} exportado
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vídeo {} exportado, sem a voz de {} diapositivos: não foi possível lê-la
 Vídeo MP4	Vídeo MP4
 Vídeo WebM	Vídeo WebM
+no hay diapositivas	não há diapositivos
+«{}» no es un número de diapositiva	«{}» não é um número de diapositivo
+las diapositivas empiezan en 1	os diapositivos começam em 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	escreva diapositivos entre 1 e {}, como 1-3, 5
+no hay diapositivas impares entre las elegidas	não há diapositivos ímpares entre os escolhidos
+no hay diapositivas pares entre las elegidas	não há diapositivos pares entre os escolhidos
+Ver este efecto	Ver este efeito
+Ver los efectos aquí	Ver os efeitos aqui
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ver os efeitos da forma escolhida, ou todos os do diapositivo, sem o apresentar
+Colores del gráfico	Cores do gráfico
+Estilos de gráfico	Estilos de gráfico
+Esos efectos no se pueden ver aquí: preséntala para verlos	Esses efeitos não se podem ver aqui: apresente o diapositivo para os ver
+La forma elegida no tiene efectos	A forma escolhida não tem efeitos
 Guía fonética…	Guia fonético…
 Guía fonética	Guia fonético
 Guía de «{}»	Guia de «{}»
@@ -5717,12 +5747,6 @@ Al aceptar cambia: {}	Ao aceitar muda: {}
 De otra versión, se guarda sin usarse: {}	De outra versão, guarda-se sem se usar: {}
 El archivo no cambia nada	O ficheiro não muda nada
 Líneas que no caben y se quedan fuera: {}	Linhas que não cabem e ficam de fora: {}
-no hay diapositivas	não há diapositivos
-«{}» no es un número de diapositiva	«{}» não é um número de diapositivo
-las diapositivas empiezan en 1	os diapositivos começam em 1
-escribe diapositivas entre 1 y {}, como 1-3, 5	escreva diapositivos entre 1 e {}, como 1-3, 5
-no hay diapositivas impares entre las elegidas	não há diapositivos ímpares entre os escolhidos
-no hay diapositivas pares entre las elegidas	não há diapositivos pares entre os escolhidos
 Cambiando…	A alterar…
 Cancelado: la hoja se queda como estaba	Cancelado: a folha fica como estava
 Cancelando…	A cancelar…
