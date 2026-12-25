@@ -55,14 +55,14 @@ fn recommended_charts() {
 #[test]
 fn sums_of_a_list() {
     let mut b = Bench::table();
-    for (c, title, n) in [("A", "Zona", 3), ("B", "Mes", 4), ("C", "Ventas", 0)] {
-        b.go_to(&format!("{c}1"));
+    for (c, title, n) in [(0, "Zona", 3), (1, "Mes", 4), (2, "Ventas", 0)] {
+        b.app.sheet_view().unwrap().go_to_cell(0, c);
         b.type_chars(title);
         for i in 0..24 {
             b.type_chars(&if n > 0 { format!("{title} {}", i % n) } else { (i + 1).to_string() });
         }
     }
-    b.go_to("B2");
+    b.app.sheet_view().unwrap().go_to_cell(1, 1);
     b.action(Action::Data(DataAction::Advised));
     b.paint();
     assert_eq!(names(&b)[..2], ["Suma de Ventas por Zona", "Suma de Ventas por Mes y Zona"]);

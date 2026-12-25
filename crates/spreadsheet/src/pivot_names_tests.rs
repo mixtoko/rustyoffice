@@ -289,3 +289,24 @@ fn source_by_its_name() {
     e.change_pivot(&mut l, 0, 0, &d).unwrap();
     assert!(cache(&mut e).contains("ref=\"A1:D6\""));
 }
+
+/// A chart of a table has neither the totals of its values nor their subtotals, wherever they are.
+#[test]
+fn charts_with_the_values_in_the_rows() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 6)).unwrap();
+    let k = e.insert_pivot_chart(&mut l, 0, 0, 0).unwrap();
+    let mut plotted = |rows: &[usize], columns: &[usize], on_rows: bool, position: usize| {
+        let mut d = def(rows, columns);
+        d.place_values(on_rows, position);
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        let g = l.drawn_chart(l.sheets[0].chart(k).unwrap(), 0);
+        g.series().map(|s| s.values.iter().flatten().sum::<f64>()).collect::<Vec<_>>()
+    };
+    assert_eq!(plotted(&[0], &[], false, 9), [46., 5.]);
+    assert_eq!(plotted(&[0], &[], true, 9), [51.]);
+    assert_eq!(plotted(&[0, 1], &[], true, 0), [51.]);
+    assert_eq!(plotted(&[1], &[0], true, 9).iter().sum::<f64>(), 51.);
+    assert_eq!(plotted(&[1], &[0], false, 0).iter().sum::<f64>(), 51.);
+    assert_eq!(plotted(&[], &[1, 0], false, 1).iter().sum::<f64>(), 51.);
+}
