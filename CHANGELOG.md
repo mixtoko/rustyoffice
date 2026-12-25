@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
+  those that are under others.
+- RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into
+  a picture, copy an animation to other objects, and an eyedropper that takes a colour from the slide.
+- RustyImpress: rulers, zoom to what is selected, reverse the order of the objects, and four more layouts in new presentations (Comparison, Content with
+  Caption, Picture with Caption and Four Objects).
 - **RustyCalc: Flash Fill** (Sheet > Fill Cells, Ctrl+Alt+E): with one or two examples typed next to the data, the rest of the column is filled the same way. When
   the examples can be understood in more than one way it fills nothing, and goes to the cell that would settle it.
 - RustyCalc: Edit > Go to Special Cells selects the empty ones, those with formulas, errors, comments, validation or conditional formatting, the visible ones, those not

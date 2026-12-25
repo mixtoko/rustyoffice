@@ -288,8 +288,8 @@ mod tests {
         let mut f = render::Fonts::default();
         for (k, d) in DESIGNS.iter().enumerate() {
             let mut e = Editor::from_package(designed(k, "Calibri")).unwrap();
-            assert_eq!(e.layouts().len(), 6, "{}", d.name);
-            for l in 0..6 {
+            assert_eq!(e.layouts().len(), 10, "{}", d.name);
+            for l in 0..10 {
                 e.new_slide(Some(l), l).unwrap();
             }
             let covers = d.cover.pieces.len();
