@@ -9,7 +9,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the examples can be understood in more than one way it fills nothing, and goes to the cell that would settle it.
 - RustyCalc: Edit > Go to Special Cells selects the empty ones, those with formulas, errors, comments, validation or conditional formatting, the visible ones, those not
   protected or the last one.
-- RustyCalc: a formula can be evaluated step by step, and a panel with watched cells shows their value from any sheet; both are with the arrows that trace formulas.
+- RustyCalc: a formula can be evaluated step by step, and a panel with watched cells shows their value from any sheet, starting with those that Excel kept in the workbook; both are with the arrows that trace formulas.
 - RustyCalc: Fourier analysis and its inverse, and "Duplicate Sheet" and "Align Bottom" in the menus.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and

@@ -428,8 +428,13 @@ impl Editor {
         }
         let row = |f: u32| -> Row { from.iter().map(|x| seen(l, &h, f, *x)).collect() };
         let (mut examples, mut empty): (Vec<u32>, Vec<u32>) = (vec![], vec![]);
+        // What a merged cell covers is not seen: it is not an empty one.
+        let mut covered: Vec<(u32, u32)> = h.merged.iter().filter(|m| (m.c0..=m.c1).contains(&c)).map(|m| (m.f0 + (m.c0 == c) as u32, m.f1)).collect();
+        covered.sort_unstable();
+        let mut covered = covered.into_iter().peekable();
         for f in block.f0 + header as u32..=block.f1 {
-            if h.filtered(f) {
+            while covered.next_if(|m| m.1 < f).is_some() {}
+            if h.filtered(f) || covered.peek().is_some_and(|m| m.0 <= f) {
                 continue;
             }
             match h.cell(f, c) {
@@ -448,18 +453,20 @@ impl Editor {
         examples.sort_by_key(|f| (f.abs_diff(at.0), *f));
         examples.truncate(EXAMPLES);
         examples.sort();
-        let others: Vec<(u32, Row)> = empty.into_iter().map(|f| (f, row(f))).filter(|r| r.1.iter().any(|t| !t.is_empty())).collect();
-        if others.is_empty() {
+        empty.retain(|f| from.iter().any(|x| h.cell(*f, *x).is_some_and(|x| x.formula || x.kind != Kind::Blank)));
+        if empty.is_empty() {
             return Ok(Flash::Full);
         }
-        let compared: Vec<Row> = others.iter().step_by(others.len().div_ceil(COMPARED)).map(|r| r.1.clone()).collect();
+        // All the columns, only of some rows; of the others, those that the rule uses.
+        let compared: Vec<u32> = empty.iter().step_by(empty.len().div_ceil(COMPARED)).copied().collect();
+        let rows_compared: Vec<Row> = compared.iter().map(|f| row(*f)).collect();
         let attempt = |examples: &[u32]| {
             let rows: Vec<Row> = examples.iter().map(|f| row(*f)).collect();
             let results: Vec<String> = examples.iter().map(|f| seen(l, &h, *f, c)).collect();
             if results.iter().any(String::is_empty) {
                 return None;
             }
-            rules(&candidates(&rows, &results, &compared), &results).filter(|r| r.0.iter().any(|p| matches!(p, Piece::Cell(..))))
+            rules(&candidates(&rows, &results, &rows_compared), &results).filter(|r| r.0.iter().any(|p| matches!(p, Piece::Cell(..))))
         };
         // The first row may be a title that nothing says it is: it is not made of the others.
         let title = || {
@@ -469,31 +476,48 @@ impl Editor {
         let found = attempt(&examples).or_else(|| title().then(|| attempt(&examples[1..])).flatten());
         let Some((best, rivals)) = found else { return Ok(Flash::NoRule) };
         let best: Vec<&Piece> = best.iter().collect();
-        let gives: Vec<Option<String>> = others.iter().map(|r| run(&best, &r.1)).collect();
+        let wanted: Vec<Option<String>> = rows_compared.iter().map(|r| run(&best, r)).collect();
         for p in &rivals {
             let p: Vec<&Piece> = p.iter().collect();
-            for (k, (f, r)) in others.iter().enumerate().step_by(others.len().div_ceil(COMPARED)) {
-                if let (Some(a), Some(b)) = (&gives[k], run(&p, r)) {
+            for ((f, r), a) in compared.iter().zip(&rows_compared).zip(&wanted) {
+                if let (Some(a), Some(b)) = (a, run(&p, r)) {
                     if *a != b {
                         return Ok(Flash::Doubt(*f, c));
                     }
                 }
             }
         }
-        let lacking = gives.iter().filter(|g| g.is_none()).count();
-        let focus = Range { f0: others[0].0, c0: c, f1: others[others.len() - 1].0, c1: c };
-        let made = others.iter().zip(gives).filter_map(|(r, g)| Some((r.0, g?)));
-        // Numbers and dates, if the examples are.
+        let used: Vec<bool> = (0..from.len()).map(|k| best.iter().any(|p| matches!(p, Piece::Cell(x, ..) if *x == k))).collect();
+        // Numbers and dates, if the examples are; never what would be read as something else.
         let number = h.cell(last, c).is_some_and(|x| x.kind == Kind::Num);
-        let n;
-        if number {
-            let v: Vec<(u32, u32, String)> = made.map(|(f, t)| (f, c, t)).collect();
-            n = v.len();
-            self.write(l, i, v)?;
+        let today = crate::eval::today(l.f1904);
+        let is_number = |t: &str| number && !t.starts_with(['=', '\'']) && crate::input::number(t.trim(), today, l.f1904).is_some();
+        let (mut numbers, mut texts, mut lacking) = (vec![], vec![], 0);
+        let mut one: Row = vec![String::new(); from.len()];
+        for f in &empty {
+            for (k, x) in from.iter().enumerate().filter(|x| used[x.0]) {
+                one[k] = seen(l, &h, *f, *x);
+            }
+            match run(&best, &one) {
+                Some(t) if is_number(&t) => numbers.push((*f, c, t)),
+                Some(t) => texts.push((*f, c, Some(Content::from_value(Value::Txt(t))), None)),
+                None => lacking += row(*f).iter().any(|t| !t.is_empty()) as usize,
+            }
+        }
+        let n = numbers.len() + texts.len();
+        if n + lacking == 0 {
+            return Ok(Flash::Full);
+        }
+        let focus = Range { f0: empty[0], c0: c, f1: empty[empty.len() - 1], c1: c };
+        if numbers.is_empty() {
+            self.change(l, i, texts, focus)?;
+        } else if texts.is_empty() {
+            self.write(l, i, numbers)?;
         } else {
-            let v: Vec<_> = made.map(|(f, t)| (f, c, Some(Content::from_value(Value::Txt(t))), None)).collect();
-            n = v.len();
-            self.change(l, i, v, focus)?;
+            self.joined(l, |s, l| {
+                s.write(l, i, numbers)?;
+                s.change(l, i, texts, focus)
+            })?;
         }
         Ok(Flash::Done(n, lacking))
     }
@@ -579,9 +603,39 @@ mod tests {
         let v: Vec<&str> = v.iter().map(|s| &**s).collect();
         let t = testdir::CpuTimer::start();
         assert_eq!(fill(&[&v], &[(0, "Apellido0, Nombre0")]).0, Flash::Done(19_999, 0));
-        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
         // Long and with the same letter over and over.
         let long = "a".repeat(390);
         assert_eq!(fill(&[&[&long, &long, "b"]], &[(0, &long[..380])]).0, Flash::Done(1, 1));
+    }
+    #[test]
+    fn what_is_made_is_not_a_formula() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let v = ["a:'=2+x", "b:=1+1", "c:'5", "d:34", "e:TRUE", "f:12"];
+        e.write(&mut l, 0, v.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).chain([(0, 1, "''=2+x".into()), (5, 1, "12".into())]).collect()).unwrap();
+        let before = e.version();
+        let r = e.flash_fill(&mut l, 0, (1, 1), Range { f0: 0, c0: 0, f1: 5, c1: 1 }, false).unwrap();
+        assert_eq!(r, Flash::Done(4, 0));
+        let h = &l.sheets[0];
+        assert_eq!((0..6).map(|f| l.visible(h, f, 1)).collect::<Vec<_>>(), ["'=2+x", "=1+1", "'5", "34", "TRUE", "12"]);
+        assert!(h.formulas.is_empty());
+        assert_eq!((0..6).filter(|f| h.cell(*f, 1).unwrap().kind == Kind::Num).count(), 2);
+        e.undo(&mut l, false);
+        assert_eq!(e.version(), before);
+    }
+    #[test]
+    fn covered_cells_are_not_filled() {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let names = ["Juan García", "Ana Pérez", "José Núñez", "Marta Gil", "Eva Sanz"];
+        e.write(&mut l, 0, names.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).chain([(0, 1, "Juan".into())]).collect()).unwrap();
+        e.merge(&mut l, 0, Range::read("B2:B3").unwrap()).unwrap();
+        e.merge(&mut l, 0, Range::read("A4:B4").unwrap()).unwrap();
+        assert_eq!(e.flash_fill(&mut l, 0, (1, 1), Range { f0: 0, c0: 0, f1: 4, c1: 1 }, false).unwrap(), Flash::Done(2, 0));
+        let h = &l.sheets[0];
+        assert_eq!((0..5).map(|f| l.visible(h, f, 1)).collect::<Vec<_>>(), ["Juan", "Ana", "", "", "Eva"]);
     }
 }

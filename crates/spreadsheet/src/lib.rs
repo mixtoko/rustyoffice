@@ -593,6 +593,8 @@ pub struct Sheet {
     pub keys: key::Keys,
     /// Where the protection lets anyone write, without a password (`protectedRanges`).
     pub(crate) open_ranges: Vec<Range>,
+    /// Those the file keeps in the list of watched ones, as it was read.
+    pub(crate) watches: Vec<(u32, u32)>,
     pub print: Print,
     /// It could not be read entirely: it cannot be edited.
     pub truncated: bool,
@@ -660,6 +662,7 @@ impl Default for Sheet {
             protected: false,
             permissions: Default::default(),
             open_ranges: vec![],
+            watches: vec![],
             keys: Default::default(),
             print: Print::default(),
             truncated: false,

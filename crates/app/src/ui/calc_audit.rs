@@ -6,12 +6,11 @@ use super::writer_layout::PANEL_WIDTH;
 use super::*;
 use ::spreadsheet::flash_fill::Flash;
 use ::spreadsheet::special::Special;
-use ::spreadsheet::watch::Watch;
 use ::spreadsheet::Range;
 
 /// Ranges selected at once, and cells watched.
 const MAX_RANGES: usize = 2000;
-const MAX_WATCHED: usize = 200;
+pub(super) const MAX_WATCHED: usize = 200;
 /// Height of a watched cell: where and what it has, and its formula.
 const HEIGHT: f32 = 44.;
 
@@ -41,8 +40,6 @@ pub(in super::super) enum Look {
 #[derive(Default)]
 pub(super) struct Watching {
     pub open: bool,
-    /// One for each workbook, by its tab.
-    lists: Vec<(u64, Watch)>,
     from: usize,
 }
 
@@ -89,14 +86,12 @@ impl App {
             let within = app.ranges();
             let Some(w) = app.sheet_view() else { return Ok(()) };
             let what = KINDS[v.choice(1).min(KINDS.len() - 1)].1;
-            let mut found = w.workbook.special(w.idx, &within, what);
+            let (found, more) = w.workbook.special(w.idx, &within, what, MAX_RANGES);
             if found.is_empty() {
                 return Err("No hay ninguna celda así".into());
             }
-            let all = found.len();
-            found.truncate(MAX_RANGES);
             w.choose_all(found);
-            if all > MAX_RANGES {
+            if more {
                 app.notify(trf!("Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas", MAX_RANGES));
             }
             Ok(())
@@ -137,43 +132,39 @@ impl App {
         self.calc.watching.open && self.calc.changes.is_none() && !self.writer_layout.checks() && matches!(self.view(), Some(View::Sheet(_)))
     }
     pub(super) fn watch_op(&mut self, o: Look) {
-        let Some(id) = self.tabs.get(self.current).map(|p| p.id) else { return };
         match o {
             Look::Nothing => {}
             Look::Panel => {
                 let on = !self.has_watch_panel();
                 self.calc.watching.open = on;
                 if on {
+                    // What moves the cells is only known to who changes them.
+                    self.can_edit();
                     // There is room for one.
                     self.calc.changes = None;
                     self.writer_layout.leave_check();
                 }
             }
             Look::Add => {
+                if !self.can_edit() {
+                    return;
+                }
                 let ranges = self.ranges();
-                let open: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
-                let lists = &mut self.calc.watching.lists;
-                lists.retain(|x| open.contains(&x.0));
-                let k = lists.iter().position(|x| x.0 == id).unwrap_or_else(|| {
-                    lists.push((id, Watch::default()));
-                    lists.len() - 1
-                });
                 let Some(p) = self.tabs.get_mut(self.current) else { return };
                 let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return };
                 let Some(h) = v.sheet() else { return };
-                let w = &mut lists[k].1;
-                let room = MAX_WATCHED.saturating_sub(w.list.len());
+                let room = MAX_WATCHED.saturating_sub(e.watching().len());
                 let mut cells = ranges.iter().map(|r| if r.is_single() { *r } else { h.in_use(*r) }).flat_map(|r| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (f, c)))).take(room + 1).collect::<Vec<_>>();
                 let many = cells.len() > room;
                 cells.truncate(room);
-                w.add(e, v.idx, cells.into_iter());
+                e.watch(v.idx, cells.into_iter());
                 if many {
                     self.notify(trf!("Se pueden vigilar hasta {} celdas", MAX_WATCHED));
                 }
             }
             Look::Remove(k) => {
-                if let Some(x) = self.calc.watching.lists.iter_mut().find(|x| x.0 == id) {
-                    x.1.remove(k as usize);
+                if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.editor.as_mut()) {
+                    e.unwatch(k as usize);
                 }
             }
             Look::GoTo(k) => {
@@ -195,7 +186,7 @@ impl App {
     fn watched(&self, k: usize) -> Option<((usize, u32, u32), String, String)> {
         let p = self.tabs.get(self.current)?;
         let (View::Sheet(v), Some(e)) = (&p.view, &p.editor) else { return None };
-        let (i, f, c) = self.calc.watching.lists.iter().find(|x| x.0 == p.id)?.1.find(&v.workbook, e, k)?;
+        let (i, f, c) = e.watched(&v.workbook, k)?;
         let h = &v.workbook.sheets[i];
         let formula = h.formula(f, c).map(|t| format!("={}", v.workbook.books.local(&t))).unwrap_or_default();
         Some(((i, f, c), v.workbook.visible(h, f, c), formula))
@@ -228,13 +219,7 @@ impl App {
         let mut y = c[1] + 34.;
         self.button(o, "Vigilar las celdas elegidas", x, y, 26., look(Look::Add), t);
         y += 32.;
-        let mut n = 0;
-        if let Some(p) = self.tabs.get_mut(self.current) {
-            if let (Some(w), Some(e)) = (self.calc.watching.lists.iter_mut().find(|w| w.0 == p.id), &mut p.editor) {
-                w.1.update(e);
-                n = w.1.list.len();
-            }
-        }
+        let n = self.tabs.get(self.current).and_then(|p| p.editor.as_ref()).map_or(0, |e| e.watching().len());
         if n == 0 {
             self.raw_clipped(o, crate::lang::tr("Aquí se ve su valor desde cualquier hoja"), x + 6., y + 12., c[2] - 24., 12., t.muted);
             return;

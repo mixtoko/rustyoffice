@@ -251,7 +251,6 @@ impl Editor {
 
     /// Before rows, columns or cells of sheet `i` come, go or move.
     pub(crate) fn track_op(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
-        self.note_move(i, op);
         if self.untracked {
             return Ok(());
         }
