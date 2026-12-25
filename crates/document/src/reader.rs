@@ -1982,11 +1982,11 @@ impl Document {
 }
 
 
-/// Vertical alignment of the text inside a shape.
 /// Whether a box is as high as its text asks for.
 fn fits_text(body: Option<&Node>) -> bool {
     body.is_some_and(|b| b.child("spAutoFit").is_some())
 }
+/// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {
     match body.and_then(|c| c.attr("anchor")) {
         Some("ctr") => Vertical::Center,

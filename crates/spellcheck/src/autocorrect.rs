@@ -340,7 +340,7 @@ const ABBREVIATIONS: [(&str, &[&str]); 12] = [
         "aprox", "avgda", "cia", "dept", "gral", "hble", "mn", "ntra", "pça", "ref", "trad", "urb", "vegeu", "exp", "sts",
     ]),
     ("gl", &[
-        "art", "arts", "ed", "páx", "páxs", "prof", "profa", "máx", "mín", "pza", "dta", "esq", "xan", "feb", "abr", "xuñ", "xul", "ago", "out", "nov", "dec", "tfno",
+        "art", "arts", "ed", "páx", "páxs", "prof", "profa", "máx", "mín", "pza", "dta", "esq", "feb", "abr", "xuñ", "xul", "ago", "out", "nov", "dec", "tfno",
         "depto", "núm", "núms", "ctra", "dna", "ref",
     ]),
     ("pt", &[
@@ -355,7 +355,7 @@ const ABBREVIATIONS: [(&str, &[&str]); 12] = [
         "nachm", "nördl", "österr", "südl", "westl", "östl", "zit", "ztr", "dgl", "beil", "ev", "ff",
     ]),
     ("fr", &[
-        "art", "arts", "ed", "éd", "éds", "env", "réf", "tél", "chap", "max", "janv", "févr", "avr", "juil", "sept", "oct", "nov", "déc", "ex", "bd", "boul", "dépt",
+        "art", "arts", "ed", "éd", "éds", "env", "réf", "tél", "chap", "max", "janv", "févr", "avr", "juil", "oct", "nov", "déc", "ex", "bd", "boul", "dépt",
         "fasc", "hab", "ibid", "ill", "inéd", "obs", "op", "cit", "quest", "suiv", "sup", "trad", "vol", "bibliogr", "prof", "apr", "ing", "gal", "st", "ste", "ets", "cie",
     ]),
     ("it", &[
