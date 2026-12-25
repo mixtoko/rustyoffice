@@ -3983,7 +3983,6 @@ Al acabar la presentación	Po zakończeniu pokazu
 Al pasar de diapositiva	Przy zmianie slajdu
 Al pulsar sobre él	Po kliknięciu na nim
 Elige antes un audio o un vídeo	Najpierw wybierz dźwięk lub wideo
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Wideo otwiera się w odtwarzaczu systemowym, który decyduje o zatrzymaniu i powtarzaniu.
 Ocultarlo durante la presentación	Ukryj podczas pokazu
 Repetir hasta que se pare	Powtarzaj do zatrzymania
 Reproducción del audio	Odtwarzanie dźwięku
@@ -5639,3 +5638,5 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Nagranie zapis
 Queda sitio para {} de voz	Zostało miejsca na {} głosu
 no cabe más en la presentación	w prezentacji nie zmieści się więcej
 no se ha podido guardar la grabación	nie udało się zapisać nagrania
+Leyendo el vídeo…	Odczytywanie filmu…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Jeśli filmu nie można pokazać tutaj, otwiera się w odtwarzaczu systemowym, który decyduje, kiedy zatrzymać i czy powtarzać.

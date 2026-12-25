@@ -76,6 +76,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
+  time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
+- RustyImpress: a video fades in and out as PowerPoint says, in picture and in sound, and what is cut out at its end no longer plays, also when only the player knows how long it is.
 - **The styles and the colors of a chart are chosen in the ribbon**, each one drawn with the colors of the document, in the three applications: eight looks for its background, its
   grid and its letters, and eleven palettes for its series, slices or branches. Each one is one step to undo, and the data stay as they were.
 - **RustyImpress: an animation effect is seen in the slide itself**, without starting the show: one from the Animation Pane, those of the chosen shapes from the ribbon and the
@@ -142,6 +145,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
 - The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.

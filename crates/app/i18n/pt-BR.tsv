@@ -1173,7 +1173,6 @@ Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
 Se cerrará cuando esté terminado	Fechará quando estiver concluído
 Se cerrará cuando esté firmado	Fechará quando estiver assinado
 Al pasar de diapositiva	Ao mudar de slide
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
 Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
 Tras varias diapositivas	Após vários slides
 escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
@@ -2004,3 +2003,5 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação sal
 Queda sitio para {} de voz	Resta espaço para {} de voz
 no cabe más en la presentación	não cabe mais na apresentação
 no se ha podido guardar la grabación	não foi possível salvar a gravação
+Leyendo el vídeo…	Lendo o vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se não for possível mostrar o vídeo aqui, ele abre no reprodutor do sistema, que decide quando parar e se repete.

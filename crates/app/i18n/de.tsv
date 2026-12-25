@@ -4047,7 +4047,6 @@ Al acabar la presentación	Am Ende der Präsentation
 Al pasar de diapositiva	Beim Folienwechsel
 Al pulsar sobre él	Beim Klicken darauf
 Elige antes un audio o un vídeo	Wählen Sie zuerst ein Audio oder Video aus
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos öffnen sich im Player des Systems; dieser bestimmt, wann sie enden und ob sie sich wiederholen.
 Ocultarlo durante la presentación	Während der Präsentation ausblenden
 Repetir hasta que se pare	Bis zum Anhalten wiederholen
 Reproducción del audio	Audiowiedergabe
@@ -5703,3 +5702,5 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung a
 Queda sitio para {} de voz	Noch Platz für {} Ton
 no cabe más en la presentación	mehr passt nicht in die Präsentation
 no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
+Leyendo el vídeo…	Video wird gelesen…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Wenn das Video hier nicht gezeigt werden kann, öffnet es sich im Player des Systems, der entscheidet, wann er anhält und ob er wiederholt.

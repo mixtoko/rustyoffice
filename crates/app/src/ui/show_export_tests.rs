@@ -187,3 +187,21 @@ fn a_gif_of_a_morph() {
     assert!(at[0].is_none() && on[0].abs_diff(10) < 2 && on.last().unwrap().abs_diff(120) < 2, "{at:?}");
     assert!(on.windows(2).all(|w| w[0] <= w[1]) && on.iter().filter(|x| (20..110).contains(*x)).count() >= 4, "{at:?}");
 }
+
+/// A clip that is only seen while it plays: here a video leaves its first frame, and a sound nothing.
+#[test]
+fn a_video_leaves_its_poster() {
+    use presentation::edit::MediaPlay;
+    let d = testdir::TempDir::new("film-poster");
+    std::fs::create_dir_all(d.path()).unwrap();
+    for (mime, ext, seen) in [("video/mp4", "mp4", true), ("audio/mpeg", "mp3", false)] {
+        let mut e = Editor::blank();
+        e.set_background(0, Background::Color(0x102030)).unwrap();
+        let png = render::image_write::png(&[0xF0, 0x20, 0x10].repeat(64 * 36), 64, 36, image::ExtendedColorType::Rgb8).unwrap();
+        let id = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), ext, mime, "a", png, (640., 360.)).unwrap();
+        e.set_media_play(0, id, &MediaPlay { hide: true, ..Default::default() }).unwrap();
+        let v = made(&e, &film(GIF, vec![0]), &d);
+        let p = v[0].0.get_pixel(80, 45).0;
+        assert_eq!(p[0] > 200, seen, "{mime}: {p:?}");
+    }
+}

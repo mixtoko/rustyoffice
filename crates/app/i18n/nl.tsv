@@ -3983,7 +3983,6 @@ Al acabar la presentación	Aan het einde van de presentatie
 Al pasar de diapositiva	Bij de volgende dia
 Al pulsar sobre él	Als erop wordt geklikt
 Elige antes un audio o un vídeo	Kies eerst een audio of video
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Video's openen in de speler van het systeem, die bepaalt wanneer ze stoppen en of ze herhalen.
 Ocultarlo durante la presentación	Verbergen tijdens de presentatie
 Repetir hasta que se pare	Herhalen tot het wordt gestopt
 Reproducción del audio	Audio afspelen
@@ -5639,3 +5638,5 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Opname bewaard
 Queda sitio para {} de voz	Nog ruimte voor {} spraak
 no cabe más en la presentación	er past niet meer in de presentatie
 no se ha podido guardar la grabación	de opname kon niet worden bewaard
+Leyendo el vídeo…	Video wordt gelezen…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Als de video hier niet kan worden getoond, opent hij in de speler van het systeem, die bepaalt wanneer hij stopt en of hij herhaalt.

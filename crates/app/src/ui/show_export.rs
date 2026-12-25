@@ -83,7 +83,8 @@ impl Player {
             (self.editor, self.painter, self.made) = (copy(&self.source)?, Painter::default(), 0);
         }
         self.made += 1;
-        let clips: Vec<u32> = self.editor.media(k).iter().map(|c| c.shape).collect();
+        // A video that is only seen while it plays leaves its poster: here it does not play.
+        let clips: Vec<u32> = self.editor.media(k).iter().filter(|c| !c.video).map(|c| c.shape).collect();
         if let Some(a) = Anim::of(&mut self.editor, k, &clips, &[], None, &mut self.fonts) {
             return Ok((Some(a), None));
         }

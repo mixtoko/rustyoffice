@@ -4047,7 +4047,6 @@ Al acabar la presentación	En acabar la presentació
 Al pasar de diapositiva	En passar de diapositiva
 Al pulsar sobre él	En fer-hi clic
 Elige antes un audio o un vídeo	Tria abans un àudio o un vídeo
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Els vídeos s'obren al reproductor del sistema, que decideix quan parar i si repeteix.
 Ocultarlo durante la presentación	Amaga'l durant la presentació
 Repetir hasta que se pare	Repeteix fins que s'aturi
 Reproducción del audio	Reproducció de l'àudio
@@ -5703,3 +5702,5 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desa
 Queda sitio para {} de voz	Queda lloc per a {} de veu
 no cabe más en la presentación	no n’hi cap més a la presentació
 no se ha podido guardar la grabación	no s’ha pogut desar la gravació
+Leyendo el vídeo…	S’està llegint el vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Si el vídeo no es pot veure aquí, s’obre al reproductor del sistema, que decideix quan parar i si el repeteix.

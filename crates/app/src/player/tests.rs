@@ -3,13 +3,13 @@ use std::sync::mpsc::channel;
 
 #[test]
 fn options_and_orders_go_and_come() {
-    let o = Options { file: "/tmp/a b.mp4".into(), size: (640, 360), from: 5, to: Some(900), volume: 0.5, mute: true, looping: true, silent: true };
+    let o = Options { file: "/tmp/a b.mp4".into(), size: (640, 360), from: 5, to: Some(900), cut: 7, fade: (250, 0), volume: 0.5, mute: true, looping: true, silent: true, still: true };
     let a = o.args();
     assert_eq!(a[0], OPTION);
     assert_eq!(Options::read(&a[1..]).as_ref(), Some(&o));
-    let plain = Options { to: None, mute: false, looping: false, silent: false, ..o };
+    let plain = Options { to: None, cut: 0, fade: (0, 0), still: false, mute: false, looping: false, silent: false, ..o };
     assert_eq!(Options::read(&plain.args()[1..]), Some(plain));
-    for bad in [&[][..], &["a", "size=3"], &["a", "volume=nan"], &["a", "what"], &["a", "from=-1"]] {
+    for bad in [&[][..], &["a", "size=3"], &["a", "volume=nan"], &["a", "what"], &["a", "from=-1"], &["a", "fade=3"], &["a", "cut=x"]] {
         assert_eq!(Options::read(&bad.iter().map(Into::into).collect::<Vec<_>>()), None);
     }
     for o in [Order::Play, Order::Pause, Order::Seek(12), Order::Volume(0.25), Order::Mute(true), Order::Mute(false), Order::Show(false), Order::Size(3, 4)] {
@@ -116,7 +116,7 @@ impl Engine for Film {
     }
 }
 fn options(file: &str) -> Options {
-    Options { file: file.into(), size: (4, 2), from: 0, to: None, volume: 1., mute: false, looping: false, silent: true }
+    Options { file: file.into(), size: (4, 2), from: 0, to: None, cut: 0, fade: (0, 0), volume: 1., mute: false, looping: false, silent: true, still: false }
 }
 /// What it says until its orders end, or until as many messages.
 fn said(o: &Options, orders: &[Order], most: usize) -> Vec<Said> {
@@ -213,4 +213,33 @@ fn a_list_is_no_video() {
     for s in [&b"\0\0\0\x18ftypmp42"[..], b"\x1A\x45\xDF\xA3", b"RIFF\x10\0\0\0AVI LIST", b"OggS", b"ID3", b"\0\0\x01\xBA", b"G@\0\x10", b""] {
         assert!(!is_list(s), "{s:?}");
     }
+}
+
+#[test]
+fn its_end_when_only_the_player_knows_it() {
+    let o = Options { from: 100, cut: 200, ..options("a") };
+    assert_eq!(frames(&said(&o, &[], 100)), [140, 180, 220]);
+    assert_eq!([end_of(0, Some(5), 9, 100), end_of(0, None, 30, 100), end_of(0, None, 0, 0), end_of(50, None, 60, 100), end_of(0, None, u64::MAX, 9)], [Some(5), Some(70), None, None, None]);
+}
+#[test]
+fn it_comes_and_goes_little_by_little() {
+    let v = |at, end| faded(at, 1000, end, (500, 200));
+    assert_eq!([v(0, Some(3000)), v(1000, Some(3000)), v(1250, Some(3000)), v(2000, Some(3000)), v(2900, Some(3000)), v(3000, Some(3000)), v(9000, Some(3000))], [0., 0., 0.5, 1., 0.5, 0., 0.]);
+    // Without a known end it only comes.
+    assert_eq!(v(9000, None), 1.);
+    assert_eq!(faded(5, 5, Some(5), (0, 0)), 1.);
+    let mut px = [200, 100, 7, 255];
+    darken(&mut px, 1.);
+    assert_eq!(px, [200, 100, 7, 255]);
+    darken(&mut px, 0.5);
+    assert_eq!(px[..3], [100, 50, 3]);
+    darken(&mut px, 0.);
+    assert_eq!(px, [0; 4]);
+}
+#[test]
+fn only_its_first_frame() {
+    // All of it of one colour: the last one there is, and nothing more.
+    let still = Options { still: true, size: (960, 960), ..options("a") };
+    assert_eq!(said(&still, &[], 100), [Said::Frame { w: 4, h: 2, at: 0 }]);
+    assert_eq!(said(&Options { file: "nothing".into(), ..still }, &[], 100), [Said::Unknown]);
 }
