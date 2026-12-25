@@ -1480,7 +1480,6 @@ Este fondo en todas las páginas	Este fondo en todas as páxinas
 Sin fondo propio	Sen fondo propio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faise nas diapositivas: peche antes a vista principal
 No se ha puesto el fondo: {}	Non se puxo o fondo: {}
-esta diapositiva no tiene un color de fondo propio	esta diapositiva non ten unha cor de fondo propia
 la presentación no tiene patrón	a presentación non ten diapositiva principal
 esto no tiene fondo	isto non ten fondo
 no existe ese diseño	non existe esa disposición
@@ -4085,7 +4084,7 @@ tecla::Inicio	Inicio
 tecla::Fin	Fin
 tecla::Retroceso	Retroceso
 tecla::Espacio	Espazo
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, onde está o cursor; Esc déixao.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	a fonte {} do PDF non trae «{}»: esa liña escríbese con {}, que se lle parece
@@ -4103,7 +4102,7 @@ Copiar la dirección del enlace	Copiar o enderezo da ligazón
 Insertar leyenda…	Inserir lenda…
 Color de fondo de la celda…	Cor de fondo da cela…
 Sombreado: otro color…	Sombreado: outra cor…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrástrao ao seu sitio e preme fóra del para comezar a usalo
+Pulsa fuera de él para empezar a usarlo	Preme fóra del para comezar a usalo
 Barra de desplazamiento	Barra de desprazamento
 Botón de opción	Botón de opción
 Casilla de verificación	Caixa de verificación
@@ -5025,3 +5024,9 @@ Inclinación (°)	Inclinación (°)
 Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Coa táboa de datos debúxase plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o resto non se pode cambiar
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastra na folla para debuxalo. Un clic pono co tamaño normal; Intro, na cela; Esc déixao.
+Más bordes…	Máis bordos…
+Al incluirlas, también cuentan a partir de ahora.	Ao incluílas, tamén contan de agora en diante.
+Dejar fuera	Deixar fóra
+Hay una fila más debajo de los datos de la tabla dinámica	Hai unha fila máis debaixo dos datos da táboa dinámica
+Hay {} filas más debajo de los datos de la tabla dinámica	Hai {} filas máis debaixo dos datos da táboa dinámica

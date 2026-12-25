@@ -7,6 +7,8 @@ pub(super) enum DataAction {
     // Pivot tables.
     Pivot,
     Refresh,
+    /// With the rows added under its source, or without them.
+    RefreshWith(bool),
     RemovePivot,
     Collapse,
     /// The rows a value of a pivot table comes from, in a new sheet.
@@ -101,6 +103,7 @@ impl App {
         match a {
             DataAction::Pivot => self.open_pivot(),
             DataAction::Refresh => self.refresh_pivot(),
+            DataAction::RefreshWith(more) => self.refresh_pivot_with(more),
             DataAction::RemovePivot => self.remove_pivot(),
             DataAction::Collapse => self.toggle_pivot_item(),
             DataAction::Behind => {
@@ -135,7 +138,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {

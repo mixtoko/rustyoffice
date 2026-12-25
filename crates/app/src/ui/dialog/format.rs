@@ -384,7 +384,8 @@ impl Format {
 
 impl App {
     /// Opens the dialog with the format of the active cell.
-    pub(in super::super) fn open_format(&mut self) {
+    /// The format of the cells, at one of its pages.
+    pub(in super::super) fn open_format(&mut self, page: usize) {
         if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -459,7 +460,7 @@ impl App {
         ];
         let stroke = v.sides.iter().flatten().next().map_or(0, |x| STROKES.iter().position(|t| t.1 == x.0).unwrap_or(0));
         let border_color = v.sides.iter().flatten().next().map_or(0, |x| x.1);
-        let fmt = Format { sheet, range, page: 0, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, code0, value, text, used, f1904: l.f1904 };
+        let fmt = Format { sheet, range, page, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, code0, value, text, used, f1904: l.f1904 };
         self.open_dialog(Box::new(fmt), fields, 10);
     }
 }

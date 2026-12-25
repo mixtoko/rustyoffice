@@ -23,6 +23,8 @@ pub struct Picked {
     frames: Vec<(Rect, Rect)>,
     /// Where they would land when released, in pixels of the sheet, and how much each is turned.
     pub ghosts: Vec<([f64; 4], f32)>,
+    /// The ends of a line that is being drawn, in pixels of the sheet.
+    pub line: Option<((f64, f64), (f64, f64))>,
 }
 
 impl SheetView {
@@ -268,6 +270,9 @@ impl SheetView {
                 o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.12 });
             }
             outline(o, b, turn, 1.5, t.accent);
+        }
+        if let Some((a, b)) = self.picked.line {
+            o.push(Command::Line { x0: xd(a.0), y0: yd(a.1), x1: xd(b.0), y1: yd(b.1), thickness: 1.5, color: t.accent, dash: render::Dash::Solid });
         }
         let v = self.picks();
         let boxes: Vec<([f64; 4], f32)> = v.iter().filter_map(|i| Some((h.item_box(*i)?, self.leans(*i)))).collect();

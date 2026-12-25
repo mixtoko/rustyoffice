@@ -301,8 +301,15 @@ impl WordView {
         if t.source.p != 0 {
             return Some(TextPos { p: t.source.p, i: t.position(p.byte) });
         }
-        // A list's marker counts as the start of its text.
-        v[p.txt..].iter().take_while(|x| (t.corner_of(x).1 - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
+        let x = &v[self.past_marker(p)?.txt];
+        Some(TextPos { p: x.source.p, i: x.source.begin })
+    }
+    /// The start of the text of the line, from a list's marker: it counts as that.
+    pub(super) fn past_marker(&self, p: Pos) -> Option<Pos> {
+        let v = &self.pages.get(p.page_idx)?.texts;
+        let t = v.get(p.txt)?;
+        let n = v[p.txt..].iter().take_while(|x| (t.corner_of(x).1 - t.y).abs() < 1.).position(|x| x.source.p != 0)?;
+        Some(Pos { txt: p.txt + n, byte: 0, ..p })
     }
     /// The nearest editable text forwards or backwards.
     pub(super) fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {

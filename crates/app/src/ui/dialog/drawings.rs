@@ -31,44 +31,29 @@ fn shape_at(app: &mut App, k: usize) -> Option<Shape> {
         _ => None,
     }
 }
+/// One of them as it is put.
+pub(in super::super) fn new_shape(k: usize) -> Shape {
+    let preset = SHAPES[k % SHAPES.len()].1;
+    let mut s = Shape::new(if preset == "text" { "rect" } else { preset });
+    if preset == "text" {
+        (s.fill, s.border, s.across, s.down) = (Some(0xFFFFFF), Some(0xA0A0A0), Place::Start, Place::Start);
+    }
+    s.heads.1 = preset == "straightConnector1";
+    if preset == "rightBrace" {
+        s.fill = None;
+    }
+    s
+}
+/// Its size when it is not drawn, in pixels of the sheet.
+pub(in super::super) fn usual_size(k: usize) -> (f64, f64) {
+    if new_shape(k).line { (140., 60.) } else { (150., 80.) }
+}
 fn places(v: [&str; 3]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 const PLACES: [Place; 3] = [Place::Start, Place::Middle, Place::End];
 
 impl App {
-    /// Puts a shape on the selected cell.
-    pub(in super::super) fn insert_shape(&mut self, k: usize) {
-        let Some((i, r, (f, c))) = self.active() else { return };
-        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
-        let preset = SHAPES[k % SHAPES.len()].1;
-        let mut s = Shape::new(if preset == "text" { "rect" } else { preset });
-        if preset == "text" {
-            (s.fill, s.border, s.across, s.down) = (Some(0xFFFFFF), Some(0xA0A0A0), Place::Start, Place::Start);
-        }
-        s.heads.1 = preset == "straightConnector1";
-        if preset == "rightBrace" {
-            s.fill = None;
-        }
-        // Over the selected cells, if there are several.
-        let (x, y) = (h.width.pos(c), h.height.pos(f));
-        let several = (r.f0, r.c0) != (r.f1, r.c1) && r.f1 - r.f0 < 200 && r.c1 - r.c0 < 50;
-        let b = if several {
-            [h.width.pos(r.c0), h.height.pos(r.f0), h.width.pos(r.c1 + 1) - h.width.pos(r.c0), h.height.pos(r.f1 + 1) - h.height.pos(r.f0)]
-        } else if s.line {
-            [x + 8., y + 8., 140., 60.]
-        } else {
-            [x + 8., y + 8., 150., 80.]
-        };
-        let Some(n) = self.edit(|e, v| e.insert_shape(&mut v.workbook, i, b, &s)) else { return };
-        if let Some(v) = self.sheet_view() {
-            v.reveal_object(n);
-            v.selected = Some(n);
-        }
-        if !s.line {
-            self.edit_shape();
-        }
-    }
     /// Is the selected object a shape?
     pub(in super::super) fn on_shape(&mut self) -> bool {
         self.sheet_view().and_then(|v| v.selected).is_some_and(|k| shape_at(self, k).is_some())

@@ -1480,7 +1480,6 @@ Este fondo en todas las páginas	Deze achtergrond op alle pagina's
 Sin fondo propio	Geen eigen achtergrond
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Dit doet u op de dia's: sluit eerst de modelweergave
 No se ha puesto el fondo: {}	De achtergrond is niet ingesteld: {}
-esta diapositiva no tiene un color de fondo propio	deze dia heeft geen eigen achtergrondkleur
 la presentación no tiene patrón	de presentatie heeft geen model
 esto no tiene fondo	dit heeft geen achtergrond
 no existe ese diseño	die lay-out bestaat niet
@@ -4085,7 +4084,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Spatie
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; Enter plaatst hem bij de cursor; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	het lettertype {} van de PDF heeft geen ‘{}’: die regel wordt geschreven met {}, dat erop lijkt
@@ -4103,7 +4102,7 @@ Copiar la dirección del enlace	Linkadres kopiëren
 Insertar leyenda…	Bijschrift invoegen…
 Color de fondo de la celda…	Achtergrondkleur van de cel…
 Sombreado: otro color…	Arcering: andere kleur…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Sleep het op zijn plaats en klik ernaast om het te gebruiken
+Pulsa fuera de él para empezar a usarlo	Klik ernaast om het te gebruiken
 Barra de desplazamiento	Schuifbalk
 Botón de opción	Keuzerondje
 Casilla de verificación	Selectievakje
@@ -5025,3 +5024,9 @@ Inclinación (°)	Kanteling (°)
 Perspectiva (°)	Perspectief (°)
 Con la tabla de datos se dibuja plano.	Met de gegevenstabel wordt het plat getekend.
 {} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Sleep op het blad om te tekenen. Een klik plaatst het op de gewone grootte; Enter plaatst het op de cel; Esc annuleert.
+Más bordes…	Meer randen…
+Al incluirlas, también cuentan a partir de ahora.	Als u ze meeneemt, tellen ze voortaan ook mee.
+Dejar fuera	Weglaten
+Hay una fila más debajo de los datos de la tabla dinámica	Er staat nog een rij onder de gegevens van de draaitabel
+Hay {} filas más debajo de los datos de la tabla dinámica	Er staan nog {} rijen onder de gegevens van de draaitabel

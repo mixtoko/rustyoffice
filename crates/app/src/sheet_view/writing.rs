@@ -25,6 +25,8 @@ pub struct Writing {
     pub object: usize,
     /// Which one of a group.
     pub member: usize,
+    /// The keys are for something else, such as the box of the search: it has the only cursor.
+    pub elsewhere: bool,
     /// How it is, without its text.
     shape: Shape,
     outline: Option<std::sync::Arc<ooxml::xml::Node>>,
@@ -67,7 +69,7 @@ impl Writing {
     pub fn new(at: (usize, usize, usize), shape: &Shape, tree: Tree) -> Writing {
         let first = said(&tree.root);
         let shape = Shape { text: String::new(), ..shape.clone() };
-        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
+        let mut w = Writing { sheet: at.0, object: at.1, member: at.2, elsewhere: false, outline: shape.outline_node(), shape, tree, first, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], column: None, before: vec![], after: vec![], typing: false, laid: None, wrong: None };
         w.cur = w.end();
         w.anchor = w.cur;
         w
@@ -98,6 +100,12 @@ impl Writing {
     pub fn chosen_text(&self) -> String {
         let (a, b) = self.range();
         text::text_between(&self.tree.root, a, b)
+    }
+    /// The same for the other programs, with its look.
+    pub fn chosen_page(&self) -> Option<String> {
+        let (a, b) = self.range();
+        let lines: Vec<String> = self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect();
+        Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), a, b))
     }
     pub fn chosen(&self) -> (Vec<Elem>, String) {
         let (a, b) = self.range();
@@ -166,10 +174,11 @@ impl Writing {
             text::paste(t, x, a, b, v, p)
         });
     }
-    /// Writes a text with letters of several looks.
-    pub fn write_pieces(&mut self, s: &str, pieces: &[(usize, Vec<TextFormat>)]) {
+    /// Writes text of another program, with its look. There are no links in a shape of a sheet.
+    pub fn write_paragraphs(&mut self, v: &[text::NewParagraph]) {
         let (a, b) = self.range();
-        self.act(false, |t, x, p| text::write_pieces(t, x, a, b, s, pieces, p));
+        let format = std::mem::take(&mut self.pending);
+        self.act(false, |t, x, p| text::write_paragraphs(t, x, a, b, v, &mut |_| None, &format, p));
     }
     /// Another paragraph, or only another line.
     pub fn split(&mut self, line: bool) {
@@ -447,7 +456,7 @@ impl SheetView {
     /// The cursor in the window, for the input methods.
     pub fn writing_caret(&self) -> Option<Rect> {
         let b = self.writing_box(None)?;
-        let w = self.writing.as_ref()?;
+        let w = self.writing.as_ref().filter(|w| !w.elsewhere)?;
         let (size, laid) = w.laid.as_ref()?;
         let (x, y, h) = text_moves::cursor_pos(&laid.view, w.cur)?;
         let on = |p| {
@@ -493,7 +502,7 @@ impl SheetView {
                 o.push(Command::Polygon { points, color });
             }
         }
-        if let Some((x, y, h)) = text_moves::cursor_pos(&laid.view, w.cur) {
+        if let Some((x, y, h)) = text_moves::cursor_pos(&laid.view, w.cur).filter(|_| !w.elsewhere) {
             let (p, q) = (on((x, y)), on((x, y + h)));
             // Of the colour of its letters, that are seen over whatever there is.
             let color = w.letter().map_or(0, |l| l.color);

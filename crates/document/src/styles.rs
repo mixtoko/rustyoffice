@@ -202,6 +202,13 @@ impl Styles {
         (p, c)
     }
 
+    /// The letters of the text and of the headings that there are.
+    pub fn usual(&mut self) -> crate::UsualLetters {
+        let text = self.paragraph(None, &[]).1;
+        let headings = self.cache.iter().filter(|x| x.1 .0.outline.is_some()).map(|(k, x)| (k.clone(), x.1.clone())).collect();
+        crate::UsualLetters { text, headings }
+    }
+
     pub fn character(&self, c: &mut PropC, id: &str) {
         for n in self.string(id) {
             if let Some(x) = n.child("rPr") {

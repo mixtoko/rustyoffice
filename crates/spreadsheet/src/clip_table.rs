@@ -256,7 +256,7 @@ impl Table {
     /// as a table.
     pub fn html(&self) -> String {
         let mut o = String::with_capacity(256 + self.rows.iter().map(|r| r.len() * 48).sum::<usize>());
-        o += "<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->";
+        o += &crate::rich::page_head();
         o += "<table cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse\"><colgroup>";
         for w in &self.widths {
             o += &format!("<col width=\"{}\">", w.round().max(1.));

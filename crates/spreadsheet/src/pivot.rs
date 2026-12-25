@@ -90,6 +90,22 @@ pub struct Definition {
     pub subtotals: bool,
 }
 impl Definition {
+    /// Rows written just under the source since it was made, which it does not count: with something
+    /// where the source has it, up to the first empty one. A line of totals is not one of them.
+    pub fn rows_below(&self, l: &Workbook) -> u32 {
+        let Some(h) = l.sheets.get(self.sheet) else { return 0 };
+        let (r, inside) = (self.origin, |c: &&crate::Cell| (self.origin.c0..=self.origin.c1).contains(&(c.col as u32)));
+        let last: Vec<u16> = h.row(r.f1).iter().filter(inside).filter(|c| c.formula).map(|c| c.col).collect();
+        let full = |f: &u32| {
+            let mut v = h.row(*f).iter().filter(inside).filter(|c| c.kind != crate::Kind::Blank || c.formula).peekable();
+            // The first field is there, and what is computed is computed as above.
+            v.peek().is_some_and(|c| c.col as u32 == r.c0) && v.all(|c| !c.formula || last.contains(&c.col))
+        };
+        if h.tables.iter().any(|t| t.range.f0 <= r.f1 && t.range.f1 >= r.f1 && t.range.c0 <= r.c1 && t.range.c1 >= r.c0) {
+            return 0;
+        }
+        (r.f1 + 1..crate::MAX_ROWS).take_while(full).count() as u32
+    }
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
         Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, subtotals: true }
     }

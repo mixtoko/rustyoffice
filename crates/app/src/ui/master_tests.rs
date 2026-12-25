@@ -143,6 +143,13 @@ fn a_background_image() {
     let bytes = b.app.tabs[0].bytes().unwrap();
     let p = ooxml::Package::from_bytes(bytes).unwrap();
     assert!(p.names().any(|n| n.starts_with("ppt/media/fondo")));
+    // And behind all of them, those that come later too.
+    b.app.make(Action::Impress(Op::Master(OpP::BackgroundAll)));
+    b.app.make(Action::Impress(Op::New(1)));
+    b.paint();
+    let v = vl(&mut b);
+    assert!((0..2).all(|i| !v.editor.as_mut().unwrap().has_background(i)));
+    assert!(v.editor.as_mut().unwrap().draw(1, &mut render::Fonts::default()).unwrap().0.commands.iter().any(|c| matches!(c, render::Command::Image { .. })));
 }
 
 #[test]
