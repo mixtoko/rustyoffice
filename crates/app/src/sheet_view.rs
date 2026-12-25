@@ -15,6 +15,7 @@ mod shapes;
 pub mod shape_links;
 pub mod hits;
 pub mod writing;
+pub mod equations;
 pub mod overlay;
 pub mod spelling;
 pub mod slicers;

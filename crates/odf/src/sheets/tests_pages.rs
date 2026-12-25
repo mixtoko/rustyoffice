@@ -159,6 +159,52 @@ fn a_chart_keeps_what_only_libreoffice_has() {
     has(&part(&o, "META-INF/manifest.xml"), &["Chart 1/styles.xml"]);
 }
 
+/// A chart that is not read, for what it is or for what it takes, is in the file when it is saved.
+#[test]
+fn a_chart_that_is_not_read_is_saved_as_it_was() {
+    let good = crate::chart::sample_object();
+    let frame = |n: usize| format!("<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object {n}\"/></draw:frame>");
+    let body = format!("<table:table table:name=\"A\"><table:shapes>{}{}{}</table:shapes><table:table-row><table:table-cell/></table:table-row></table:table>", frame(1), frame(2), frame(3));
+    let mut q = Package::from_bytes(ods("", &body, "", "")).unwrap();
+    let class = &good[good.find(" chart:class=\"").unwrap()..];
+    let class = &class[..class[14..].find('"').unwrap() + 15];
+    let odd = good.replacen(class, " chart:class=\"chart:other\"", 1);
+    // Longer than what is read of one.
+    let long = good.replacen("<chart:plot-area ", &format!("<!--{}--><chart:plot-area ", " ".repeat(17 << 20)), 1);
+    for (n, x) in [(1, &odd), (2, &good), (3, &long)] {
+        q.set(&format!("Object {n}/content.xml"), x.clone().into_bytes());
+    }
+    let x = to_xlsx(&q.write().unwrap()).unwrap();
+    assert!(["Hay demasiados gráficos: faltan algunos.", "Algún gráfico es de un tipo que no se puede mostrar."].iter().all(|w| x.warnings.iter().any(|v| v == w)), "{:?}", x.warnings);
+    let mut o = x.bytes;
+    // Not only the first time.
+    for _ in 0..2 {
+        let b = from_xlsx(&o).unwrap().bytes;
+        assert!(part(&b, "Embedded 1/content.xml") == odd && part(&b, "Embedded 2/content.xml") == long);
+        has(&part(&b, "META-INF/manifest.xml"), &["\"Embedded 1/\"", "application/vnd.oasis.opendocument.chart"]);
+        has(&part(&b, "Chart 1/content.xml"), &["chart:series"]);
+        o = to_xlsx(&b).unwrap().bytes;
+    }
+}
+/// A thousand small charts are not many.
+#[test]
+fn all_the_charts_of_a_book_are_there() {
+    const N: usize = 1_200;
+    let frames: String = (0..N).map(|n| format!("<draw:frame svg:x=\"{n}cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object {n}\"/></draw:frame>")).collect();
+    let mut q = Package::from_bytes(ods("", &format!("<table:table table:name=\"A\"><table:shapes>{frames}</table:shapes><table:table-row><table:table-cell/></table:table-row></table:table>"), "", "")).unwrap();
+    let object = crate::chart::sample_object();
+    (0..N).for_each(|n| q.set(&format!("Object {n}/content.xml"), object.clone().into_bytes()));
+    let (b, t) = (q.write().unwrap(), testdir::CpuTimer::start());
+    let x = to_xlsx(&b).unwrap();
+    assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+    let o = from_xlsx(&x.bytes).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    let count = |b: &[u8], of: fn(&str) -> bool| Package::from_bytes(b.to_vec()).unwrap().names().filter(|n| of(n)).count();
+    assert_eq!(count(&x.bytes, |n| n.starts_with("xl/charts/chart")), N);
+    assert_eq!(count(&o.bytes, |n| n.starts_with("chart ") && n.ends_with("/content.xml")), N);
+}
+
 /// LibreOffice goes on counting pages while the page style is the same, and begins again with another one.
 #[test]
 fn pages_are_numbered_as_there() {

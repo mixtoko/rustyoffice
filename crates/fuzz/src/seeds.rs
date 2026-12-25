@@ -915,6 +915,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(modern_charts().expect("the seeds of the charts of Office 2016"));
     v.extend(newer_charts().expect("the seeds of the charts as they are inserted here"));
     v.extend(turned_groups().expect("the seeds of the turned groups"));
+    v.extend(sheet_equations().expect("the seeds of the equations of a sheet"));
     let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
     v.extend([xlsx, ods.bytes]);
     let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
@@ -977,6 +978,29 @@ pub fn turned_groups() -> Option<Vec<Vec<u8>>> {
         let k = e.group_items(&mut l, 0, &[0, 1]).ok()?;
         e.turn_shape(&mut l, 0, k, turn).ok()?;
     }
+    let b = e.bytes(&l).ok()?;
+    Some(vec![odf::sheets::from_xlsx(&b).ok()?.bytes, b])
+}
+/// Shapes with equations, one of them in a group, in a sheet and in a copy of it.
+pub fn sheet_equations() -> Option<Vec<Vec<u8>>> {
+    use ooxml::text_edit::{self, BodyPos};
+    use spreadsheet::{edit::Editor, equations::body_of, shapes::Shape, Workbook};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    for (k, f) in ["{a + b} over 2", "sum from{i=1} to{n} matrix{x_i # 1 ## 0 # y}", "sqrt %alpha"].iter().enumerate() {
+        let s = Shape { text: "See".repeat(k), ..Shape::new("rect") };
+        // On its own in ODF it is an object.
+        let s = if k == 0 { Shape { fill: None, border: None, ..s } } else { s };
+        let mut t = body_of(&s);
+        let mut x = t.root.clone();
+        let pre = text_edit::pre(&x);
+        let zero = BodyPos::default();
+        presentation::edit::insert_in(&mut t, &mut x, zero, zero, &presentation::equation::read_syntax(f), &[], &pre);
+        e.insert_written(&mut l, 0, [100. + 90. * k as f64, 100., 80., 50.], &s, &x).ok()?;
+    }
+    e.group_items(&mut l, 0, &[1, 2]).ok()?;
+    e.copy_sheet(&mut l, 0).ok()?;
     let b = e.bytes(&l).ok()?;
     Some(vec![odf::sheets::from_xlsx(&b).ok()?.bytes, b])
 }

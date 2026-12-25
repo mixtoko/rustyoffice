@@ -170,7 +170,9 @@ impl App {
         self.choose_items(vec![item]);
         if self.enter_shape_text(Some((x, y))) {
             // What is dragged from here is chosen in the text.
-            self.dnd = Drag::ShapeText;
+            if !self.sheet_equation_click(x, y) {
+                self.dnd = Drag::ShapeText;
+            }
         } else if self.on_shape() {
             self.edit_shape();
         } else if self.chosen_slicer().is_some() {
@@ -542,11 +544,17 @@ impl App {
     }
     /// What the menu of the right button over an object has besides what is its own.
     pub(super) fn arrange_entries(&mut self) -> Vec<bar::Choice> {
-        vec![
+        let mut v = vec![
             op(format!("{} ▸", crate::lang::tr("Organizar")), "", Action::Data(data::DataAction::Tool(Tool::Menu(Group::Arrange)))),
             op("Posición y tamaño…", "F4", ask(Ask::Place)),
             op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)),
-        ]
+        ];
+        // Only a group may be a diagram: for anything else the file is not read again just to show a menu.
+        let group = self.sheet_view().is_some_and(|v| matches!(v.picks()[..], [Item::Object(k)] if v.workbook.is_group(v.idx, k)));
+        if group && self.load_editing() {
+            v.splice(0..0, self.diagram_choice());
+        }
+        v
     }
     /// Exact place and size, in the unit of the preferences.
     fn open_place(&mut self, picks: Vec<Item>, b: [f64; 4]) {

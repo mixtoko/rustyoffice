@@ -1,6 +1,7 @@
 //! Writing in the text of a shape of a sheet. It is taken out of the drawing, changed there as many
 //! times as there are keys, and put back at once when it is left.
 use crate::edit::{err, Editor, R};
+use crate::equations::{held, held_mut};
 use crate::objects::anchor;
 use crate::shapes::Shape;
 use crate::Workbook;
@@ -24,7 +25,7 @@ pub(crate) fn places(x: &Elem, size: (f32, f32)) -> Vec<Option<u32>> {
         // One that is there in two ways would say two things.
         let mut twice = std::collections::HashSet::new();
         x.walk(&mut |e| {
-            if e.is("AlternateContent") {
+            if e.is("AlternateContent") && ooxml::math_run::in_pair(e).is_none() {
                 e.walk(&mut |y| if y.is("sp") { twice.extend([y.id]) });
             }
         });
@@ -133,7 +134,7 @@ impl Editor {
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.package.refresh();
         let mut t = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
-        let x = anchor(&mut t, o.n).and_then(|e| e.elems().find(|e| is_drawn(e))).ok_or(BAD)?;
+        let x = anchor(&mut t, o.n).and_then(|e| held(e, is_drawn)).ok_or(BAD)?;
         let sp = shape(x, member, size_of(h, o)).and_then(|id| x.find(id)).ok_or(BAD)?.clone();
         t.root = body_of(&mut t, &sp, &l.styles.theme).ok_or(BAD)?;
         Ok(t)
@@ -148,7 +149,7 @@ impl Editor {
                 s.touch_drawing(l, i, |t, h| {
                     let o = h.objects.get(k).filter(|o| !o.art).ok_or(BAD)?;
                     let size = size_of(h, o);
-                    let x = anchor(t, o.n).and_then(|e| e.elems_mut().find(|e| is_drawn(e))).ok_or(BAD)?;
+                    let x = anchor(t, o.n).and_then(|e| held_mut(e, is_drawn)).ok_or(BAD)?;
                     let sp = shape(x, member, size).and_then(|id| x.find_mut(id)).ok_or(BAD)?;
                     match sp.child_mut("txBody") {
                         Some(b) => *b = body,

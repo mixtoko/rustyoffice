@@ -31,7 +31,8 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
         Some(d) => {
             let mut s = String::new();
             xml(d, &mut s);
-            chart::to_ooxml(&budget.read(s.as_bytes())?, Data::Own)?
+            let doc = budget.read(s.as_bytes())?;
+            budget.to_ooxml(&doc, Data::Own)?
         }
         None => {
             let path = chart::content_path(o.attr("xlink:href")?, |p| z.exists(p))?;
@@ -39,7 +40,7 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
                 let b = z.read(&path)?;
                 let doc = budget.read(&b)?;
                 let was = budget.original(&doc, &b, &path, &mut |p, most| z.start(p, most));
-                let mut p = chart::to_ooxml(&doc, Data::Own)?;
+                let mut p = budget.to_ooxml(&doc, Data::Own)?;
                 if let Some(w) = was {
                     chart::keep(&mut p.xml, &w, Data::Own);
                 }

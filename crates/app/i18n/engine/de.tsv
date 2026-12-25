@@ -1264,3 +1264,27 @@ el documento no tiene portada	das Dokument hat kein Deckblatt
 no se puede leer el tema	das Design kann nicht gelesen werden
 son demasiados efectos para una diapositiva	es sind zu viele Effekte für eine Folie
 El libro tendría demasiadas celdas: repártelas en varios archivos	Die Arbeitsmappe hätte zu viele Zellen: Verteilen Sie sie auf mehrere Dateien
+los textos no caben en el diagrama	die Texte passen nicht in das Schaubild
+Diagrama de ciclo	Kreislaufdiagramm
+Diagrama de lista	Listendiagramm
+Diagrama de pirámide	Pyramidendiagramm
+Diagrama de proceso	Prozessdiagramm
+Organigrama	Organigramm
+cada texto tiene como mucho 500 letras	jeder Text hat höchstens 500 Zeichen
+escribe al menos un texto	schreiben Sie mindestens einen Text
+un diagrama tiene como mucho 60 textos	ein Schaubild hat höchstens 60 Texte
+esa forma ya no está	diese Form ist nicht mehr da
+La hoja tiene demasiadas fórmulas	Das Blatt hat zu viele Formeln
+No hay fórmulas que resuman las filas o columnas de al lado	Keine Formel fasst die benachbarten Zeilen oder Spalten zusammen
+Elige dos columnas: las fechas y los valores	Wählen Sie zwei Spalten: die Daten und die Werte
+Escribe cuántos periodos prever, de 1 a 500	Geben Sie an, wie viele Perioden prognostiziert werden sollen, von 1 bis 500
+Hacen falta al menos tres fechas con su valor	Es werden mindestens drei Daten mit ihrem Wert benötigt
+Hacen falta datos de dos temporadas enteras	Es werden Daten von zwei ganzen Saisons benötigt
+La confianza va de 1 a 99	Die Konfidenz reicht von 1 bis 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Die Daten müssen in gleichen Schritten verlaufen, ohne dass viele fehlen
+Límite inferior	Untergrenze
+Límite superior	Obergrenze
+Son demasiados datos para una previsión	Zu viele Daten für eine Prognose
+aquí no hay ningún campo	hier ist kein Feld
+escribe el código del campo	geben Sie die Feldfunktion ein
+el cursor no está en una lista	der Cursor steht nicht in einer Liste

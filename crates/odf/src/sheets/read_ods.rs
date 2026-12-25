@@ -46,7 +46,7 @@ const MAX_TEXTS: usize = 1 << 30;
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
 /// Pictures, charts and objects of a sheet, but for one more.
-pub(super) const MAX_FLOATING: usize = 500;
+pub(super) const MAX_FLOATING: usize = 5_000;
 /// `style:rotation-align="none"` in `alignment`.
 const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
@@ -385,6 +385,7 @@ struct Ods {
     /// The part of each picture of those, by where it is.
     signature_parts: HashMap<*const Vec<u8>, String>,
     charts: Vec<Chart>,
+    formulas: super::equations::Drawn,
     /// Height of a row of one line of the default style.
     row_height: f64,
     /// Common cell styles that become named styles.
@@ -403,6 +404,8 @@ enum Chart {
     Same(usize),
     /// It was not a chart, but a document.
     Object(Box<super::objects::Inside>),
+    /// It was a formula.
+    Formula(Box<crate::slides::equations::Formula>),
     /// It could not be read: its picture, if there is one that can be shown.
     Image(String),
     Lost,
@@ -623,6 +626,8 @@ enum Placed {
     Chart(usize),
     /// Its XML, with `{who}` where its name goes.
     Shape(String),
+    /// One with equations.
+    Equation(Box<super::equations::Both>),
     /// What it has, from the back to the front, each with its own place.
     Group(Vec<Floating>),
 }
@@ -773,8 +778,7 @@ struct ReadState {
     dropped: Vec<RowFormat>,
     /// There are empty rows, seen and without a format.
     plain: bool,
-    /// Validation per cell already written: (name, row, c0, c1).
-    val: Vec<(String, u32, u32, u32)>,
+    val: Validated,
     /// The format of the columns goes down to the last row: empty cells do not need it.
     whole: bool,
     /// The columns have a format, and it has been seen whether it reaches the last row.
@@ -1803,25 +1807,7 @@ impl Ods {
         if !st.whole || !st.measured && !self.own {
             h.cols.iter_mut().for_each(|c| c.xf = 0);
         }
-        if !st.val.is_empty() {
-            let mut by: Vec<(String, Vec<(u32, u32, u32, u32)>)> = vec![];
-            for (n, f, c0, c1) in st.val.drain(..) {
-                let i = match by.iter().position(|x| x.0 == n) {
-                    Some(i) => i,
-                    None => {
-                        by.push((n, vec![]));
-                        by.len() - 1
-                    }
-                };
-                let v = &mut by[i].1;
-                // Merges consecutive rows with the same columns into rectangles.
-                match v.iter_mut().rev().find(|r| r.1 == c0 && r.3 == c1 && r.2 + 1 == f) {
-                    Some(r) => r.2 = f,
-                    None => v.push((f, c0, f, c1)),
-                }
-            }
-            h.validations = by;
-        }
+        h.validations = std::mem::take(&mut st.val).by;
         if h.used.is_some_and(|u| u.0 >= MAX_ROWS - 1) {
             self.warning("Alguna hoja llega a la última fila.");
         }
@@ -2043,7 +2029,8 @@ impl Ods {
                         (0..n.min(1000)).for_each(|j| x.value(row, col + j, v));
                     }
                     let merged_at = a.cspan > 1 || a.rspan > 1;
-                    let highlighted = any || merged_at || !a.validation.is_empty();
+                    // A validation is said by its range: a whole sheet of empty cells with one has no cells.
+                    let highlighted = any || merged_at;
                     let mut xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
                     if cell.kind == Kind::Num && !cell.f.is_empty() {
                         xf = self.inherited(xf, &st.content.text, &cell.v);
@@ -2153,9 +2140,7 @@ impl Ods {
             return Ok(());
         }
         for (n, c0, c1) in row_validations {
-            for k in 0..rep.min(100_000) {
-                st.val.push((n.clone(), st.row + k, c0, c1));
-            }
+            st.val.add(n, (st.row, c0, st.row + rep - 1, c1));
         }
         let height = fmt.height.unwrap_or(default_row_height);
         if st.n == 0 {
@@ -2624,10 +2609,10 @@ impl Ods {
         }
         let content = if let Some(o) = m.child("object").or(m.child("object-ole")) {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
-                self.warning("Hay demasiados gráficos: faltan algunos.");
+                self.warning(crate::chart::TOO_MANY);
                 return;
             }
-            self.charts.push(match (o.child("document"), href(&o.name)) {
+            self.charts.push(match (o.child("document").or(o.child("math")), href(&o.name)) {
                 (Some(d), _) => Chart::Inline(d.clone()),
                 (None, Some(p)) => Chart::Pending(p, picture),
                 // Written inside of the file itself.
@@ -2659,9 +2644,11 @@ impl Ods {
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
         let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
         let picture = matches!(content, Placed::Image(_));
+        // A formula may be turned, and it is not known yet whether it is one.
+        let turns = picture || matches!(content, Placed::Chart(_));
         let over = |k: &str| prop("style:mirror").is_some_and(|v| v.split_whitespace().any(|w| w == k));
         let size = (pt("width").max(0.), pt("height").max(0.));
-        let (at, turn) = m.attr("transform").filter(|_| picture).map_or(((pt("x"), pt("y")), 0.), |t| super::shapes::turned(t, (pt("x"), pt("y")), size));
+        let (at, turn) = m.attr("transform").filter(|_| turns).map_or(((pt("x"), pt("y")), 0.), |t| super::shapes::turned(t, (pt("x"), pt("y")), size));
         h.floating.push(Floating {
             cell,
             x: at.0,
@@ -2783,7 +2770,7 @@ impl Ods {
             flip: Default::default(),
             clip: None,
             joint: super::connectors::read(m, Some(&r.xml), r.line),
-            content: Placed::Shape(r.xml),
+            content: if r.maths.is_empty() { Placed::Shape(r.xml) } else { Placed::Equation(Box::new(super::equations::Both::of(r.xml, &r.maths))) },
             z: m.num("z-index").unwrap_or(0),
         });
     }
@@ -2815,13 +2802,40 @@ impl Ods {
             _ => None,
         }
     }
+    /// The frames whose object was a formula are shapes with an equation.
+    fn with_equations(&mut self, v: &mut [Floating]) {
+        for m in v {
+            let i = match &mut m.content {
+                Placed::Chart(i) => *i,
+                Placed::Group(inside) => {
+                    self.with_equations(inside);
+                    continue;
+                }
+                _ => continue,
+            };
+            let i = if let Some(Chart::Same(k)) = self.charts.get(i) { *k } else { i };
+            if let Some(Chart::Formula(f)) = self.charts.get(i) {
+                // One that was never laid out says no size.
+                if m.w < 3. || m.h < 3. {
+                    let (w, h) = f.natural;
+                    (m.w, m.h) = (w as f64 / crate::slides::equations::POINT, h as f64 / crate::slides::equations::POINT);
+                }
+                match self.formulas.shape(f, [m.x, m.y, m.w, m.h], m.turn.map_or(0., |t| t.0), &mut self.read_images) {
+                    Some(x) => m.content = Placed::Equation(Box::new(x)),
+                    None => m.content = Placed::Chart(usize::MAX),
+                }
+            } else {
+                m.turn = None;
+            }
+        }
+    }
     /// The objects with what came of their charts: the ones that could not be read go, and the
     /// embedded objects are apart, also those of a group, because Excel has them outside.
     fn settled(&self, v: Vec<Floating>, controls: &mut Vec<(Floating, fc::Control)>) -> Vec<Floating> {
         let mut out = Vec::with_capacity(v.len());
         for mut m in v {
             match &mut m.content {
-                Placed::Chart(i) => match &self.charts[*i] {
+                Placed::Chart(i) => match self.charts.get(*i).unwrap_or(&Chart::Lost) {
                     Chart::Done(..) | Chart::Same(_) => {}
                     Chart::Image(p) => m.content = Placed::Image(p.clone()),
                     Chart::Object(o) => {
@@ -2861,9 +2875,9 @@ impl Ods {
             for m in v {
                 let way = ways.next().flatten();
                 if let (Some(w), Placed::Shape(x)) = (way, &mut m.content) {
-                    *x = w.put(x);
                     let (left, top) = m.cell.map_or((0., 0.), |(f, c)| (Ods::column_x(h, c), Ods::row_y(h, f)));
                     [m.x, m.y, m.w, m.h] = [w.at[0] - left, w.at[1] - top, w.at[2], w.at[3]];
+                    *x = w.put(x, (m.x, m.y));
                     m.turn = Some((w.turn, m.turn.is_some_and(|t| t.1)));
                     m.end = None;
                 }
@@ -2889,7 +2903,7 @@ impl Ods {
         if let Placed::Chart(i) = m.content {
             charts.push((rel.to_string(), i));
         }
-        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
+        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) | Placed::Equation(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
         let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
         if let Placed::Group(v) = &m.content {
@@ -2899,7 +2913,10 @@ impl Ods {
         }
         let [x, y, w, t] = if grouped { [m.x, m.y, m.w, m.h].map(e) } else { [0; 4] };
         let place = format!("<a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{t}\"/>");
-        if let Placed::Shape(x) = &m.content {
+        if let Placed::Equation(x) = &m.content {
+            pictures.extend(x.seen.clone().map(|p| (rel.to_string(), p)));
+            x.xml(&who, rel)
+        } else if let Placed::Shape(x) = &m.content {
             x.replacen("{who}", &who, 1)
         } else if let Some(k) = self.modern_at(m) {
             let space = ooxml::chart::modern::NAMESPACE;
@@ -2955,8 +2972,15 @@ impl Ods {
             let hold = if m.cell.is_none() { " editAs=\"absolute\"" } else if sized { "" } else { " editAs=\"oneCell\"" };
             // Its own box, that of before turning it, from the corner of the sheet and not of the cell.
             let (left, top) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y);
-            let off = body.find("<a:off ").and_then(|k| Some((k, k + body[k..].find("/>")? + 2)));
-            let body = off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]));
+            let place = |body: &str| {
+                let off = body.find("<a:off ").and_then(|k| Some((k, k + body[k..].find("/>")? + 2)));
+                off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]))
+            };
+            // One with equations is there twice.
+            let body = match body.split_once("<mc:Fallback>").filter(|_| matches!(m.content, Placed::Equation(_))) {
+                Some((a, b)) => place(a) + "<mc:Fallback>" + &place(b),
+                None => place(body),
+            };
             return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
         }
         // Over hidden rows or columns it would begin after where it ends: it is left where it says.
@@ -3092,7 +3116,15 @@ impl Ods {
                     continue;
                 }
             };
-            if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+            if let Some(m) = node.as_ref().filter(|n| n.is("math")) {
+                let own = path.as_ref().and_then(|p| q.as_mut()?.part(&format!("{}/settings.xml", p.trim_end_matches('/'))).ok());
+                if let Some(f) = self.formulas.read(m, own) {
+                    self.charts[i] = Chart::Formula(Box::new(f));
+                    done.extend(path.map(|p| (p, i)));
+                    continue;
+                }
+            }
+            if let Some(mut part) = node.as_ref().and_then(|n| budget.to_ooxml(n, crate::chart::Data::Sheets(""))) {
                 // The part is read again: the two of a big one do not have to be in memory.
                 drop(node);
                 if let Some(w) = was {
@@ -3103,9 +3135,10 @@ impl Ods {
                 done.extend(path.map(|p| (p, i)));
                 continue;
             }
-            // The size of a chart with something else is that of its content, already in memory.
+            // One that is not read, also a chart, goes as it is: saving does not lose it.
             let chart = node.as_ref().is_some_and(crate::chart::is_chart);
-            if let (false, Some(p), Some(q)) = (chart, &path, q.as_mut()) {
+            drop(node);
+            if let (Some(p), Some(q)) = (&path, q.as_mut()) {
                 if let Some(object) = objects.at(p, &mut |n| q.part(n).ok()) {
                     let seen = picture.and_then(|p| {
                         let n = seen.len();
@@ -3113,6 +3146,11 @@ impl Ods {
                         seen.entry(p.clone()).or_insert_with(read).clone()
                     });
                     self.charts[i] = Chart::Object(Box::new(super::objects::Inside { object, seen, picture: String::new() }));
+                    if budget.missed() {
+                        self.warning(crate::chart::TOO_MANY);
+                    } else if chart {
+                        self.warning("Algún gráfico es de un tipo que no se puede mostrar.");
+                    }
                     continue;
                 }
             }
@@ -3121,7 +3159,7 @@ impl Ods {
             if let Some(p) = shown {
                 self.charts[i] = Chart::Image(self.media_target(p));
             }
-            self.warning(if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
+            self.warning(if budget.missed() { crate::chart::TOO_MANY } else if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
         }
     }
 
@@ -3331,6 +3369,7 @@ impl Ods {
             let mut xml = self.sheet_head(&h, i == active);
             let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
             let mut extra = String::new();
+            self.with_equations(&mut h.floating);
             let mut floating = self.settled(std::mem::take(&mut h.floating), &mut h.controls);
             floating.light_sort_by_key(|m| m.z);
             Self::connect(&h, &mut floating);
@@ -3357,8 +3396,9 @@ impl Ods {
                             true => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
                             false => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
                         };
-                        if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
-                            set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
+                        if let (true, Chart::Done(x, _)) = (new, &mut self.charts[i]) {
+                            // It is there only once: without it there is room for the next ones.
+                            set(&mut z, &format!("xl/charts/{part}.xml"), std::mem::take(x).as_bytes(), true)?;
                             kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
                         }
                         dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{kind}\" Target=\"../charts/{part}.xml\"/>"));
@@ -3777,23 +3817,29 @@ impl Ods {
             let mut n = 0;
             for (name, ranges) in &h.validations {
                 let Some(x) = self.validations.get(name) else { continue };
-                let mut sqref = String::new();
-                for (f0, c0, f1, c1) in ranges.iter().take(5000) {
-                    if !sqref.is_empty() {
-                        sqref.push(' ');
+                let mut lost = false;
+                for ranges in ranges.chunks(5000) {
+                    let mut sqref = String::new();
+                    for (f0, c0, f1, c1) in ranges {
+                        if !sqref.is_empty() {
+                            sqref.push(' ');
+                        }
+                        cell(&mut sqref, *f0, *c0);
+                        if (f0, c0) != (f1, c1) {
+                            sqref.push(':');
+                            cell(&mut sqref, *f1, *c1);
+                        }
                     }
-                    cell(&mut sqref, *f0, *c0);
-                    if (f0, c0) != (f1, c1) {
-                        sqref.push(':');
-                        cell(&mut sqref, *f1, *c1);
+                    match validation_xml(x, &sqref) {
+                        Some(s) => {
+                            v.push_str(&s);
+                            n += 1;
+                        }
+                        None => lost = true,
                     }
                 }
-                match validation_xml(x, &sqref) {
-                    Some(s) => {
-                        v.push_str(&s);
-                        n += 1;
-                    }
-                    None => self.warning("Alguna validación de datos no se pudo traducir."),
+                if lost {
+                    self.warning("Alguna validación de datos no se pudo traducir.");
                 }
             }
             if n > 0 {
@@ -4215,6 +4261,32 @@ fn arguments(s: &str) -> Vec<String> {
     v
 }
 
+/// The ranges of each validation, in rectangles.
+#[derive(Default)]
+struct Validated {
+    by: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
+    names: HashMap<String, usize>,
+    /// The last rectangle of each one with the same columns.
+    last: HashMap<(usize, u32, u32), usize>,
+}
+impl Validated {
+    /// Some rows below those of before.
+    fn add(&mut self, name: String, r: (u32, u32, u32, u32)) {
+        let k = *self.names.entry(name).or_insert_with_key(|n| {
+            self.by.push((n.clone(), vec![]));
+            self.by.len() - 1
+        });
+        let v = &mut self.by[k].1;
+        let last = self.last.entry((k, r.1, r.3)).or_insert(usize::MAX);
+        match v.get_mut(*last) {
+            Some(x) if x.2 + 1 == r.0 => x.2 = r.2,
+            _ => {
+                *last = v.len();
+                v.push(r);
+            }
+        }
+    }
+}
 /// Some cells of a row are of a validation: they go on from those before if they can.
 fn validated(v: &mut Vec<(String, u32, u32)>, name: &str, col: u32, n: u32) {
     match v.last_mut() {

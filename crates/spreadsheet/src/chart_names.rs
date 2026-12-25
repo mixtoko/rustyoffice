@@ -76,7 +76,7 @@ impl Workbook {
         let theme = &self.styles.theme;
         let (plain, names) = self.chart_cells(part);
         let b = ooxml::chart::edit::update(&plain, g, theme).map_err(err)?;
-        let new = ooxml::chart::read(&Node::read(&b).map_err(err)?, theme);
+        let new = ooxml::chart::read(&Node::read_chart(&b).map_err(err)?, theme);
         let b = if names.is_empty() { b } else if b == *plain { part.to_vec() } else { modern::with_names(b, &names).map_err(err)? };
         Ok((b, new))
     }

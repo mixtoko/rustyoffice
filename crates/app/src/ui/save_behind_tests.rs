@@ -3,10 +3,13 @@ use super::*;
 use crate::recovery::Store;
 use std::time::Duration;
 
-const KINDS: [&str; 6] = ["docx", "odt", "xlsx", "ods", "pptx", "odp"];
+const KINDS: [&str; 7] = ["docx", "odt", "xlsx", "ods", "csv", "pptx", "odp"];
 
 /// A document of each kind, big enough to be saved behind.
 fn big(ext: &str) -> Vec<u8> {
+    if ext == "csv" {
+        return (0..6000).map(|i| format!("{i};\"a; b\";{}\r\n", i * 2)).collect::<String>().into_bytes();
+    }
     let ooxml = match ext {
         "docx" | "odt" => {
             let mut e = document::edit::Editor::blank();
@@ -70,6 +73,9 @@ fn change(b: &mut Bench, k: usize) {
 }
 /// What a file says, without the numbers that each program gives to its parts.
 fn said(p: &Path) -> String {
+    if p.extension().is_some_and(|e| e == "csv") {
+        return std::fs::read_to_string(p).unwrap();
+    }
     let b = crate::formats::read(p).unwrap().0;
     match odf::kind(&std::fs::read(p).unwrap()).map_or(p.extension().unwrap().to_string_lossy().into_owned(), |k| format!("{k:?}")).as_str() {
         "docx" | "Text" => {
@@ -293,7 +299,7 @@ fn the_program_ends_while_it_is_written() {
 /// told of it: that is not another program.
 #[test]
 fn twice_in_a_row() {
-    for ext in ["docx", "xlsx", "pptx"] {
+    for ext in ["docx", "xlsx", "csv", "pptx"] {
         let (_t, p, mut b) = opened("twice", ext);
         let mut c = opened("once", ext);
         change(&mut b, 1);

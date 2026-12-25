@@ -84,6 +84,19 @@ impl Editor {
             Ok((s, s))
         })
     }
+    /// The same for all the items selected: what each one says goes on under the item above.
+    pub fn without_number(&mut self, sel: Selection) -> R<Selection> {
+        let items: Vec<u32> = self.spans(self.normalized(sel)).into_iter().filter(|p| self.paragraph(*p).is_some_and(|q| q.prop.num.is_some_and(|n| n.0 > 0))).collect();
+        if items.is_empty() {
+            return Err("el cursor no está en una lista".into());
+        }
+        self.as_one(|e| {
+            for p in items {
+                e.leave_list(TextPos { p, i: 0 })?;
+            }
+            Ok(sel)
+        })
+    }
     /// What Backspace takes away at the start of an indented paragraph, before joining it to the
     /// one above: the indent of its first line, and then that of all of it.
     pub(super) fn indent_to_lose(&self, p: u32) -> Option<ParaChange> {

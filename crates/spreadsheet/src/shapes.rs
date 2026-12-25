@@ -379,7 +379,7 @@ impl Editor {
         let theme = l.styles.theme.clone();
         self.touch_object(l, i, k, |a, n, h| {
             let e = anchor(a, n)?;
-            let mut x = e.elems().find(|e| e.is("sp") || e.is("cxnSp"))?.clone();
+            let mut x = crate::equations::held(e, |e| e.is("sp") || e.is("cxnSp"))?.clone();
             let sp = x.child_mut("spPr")?;
             let mut put = |sp: &mut Elem, names: &[&str], xml: String| {
                 sp.children.retain(|c| !matches!(c, Child::E(e) if names.contains(&e.local())));
@@ -419,7 +419,7 @@ impl Editor {
             }
             let read = Shape::read(&x.to_node(), &theme).linked_as(&old);
             let e = anchor(a, n)?;
-            *e.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
+            *crate::equations::held_mut(e, |e| e.is("sp") || e.is("cxnSp"))? = x;
             h.objects.get_mut(k)?.content = Content::Shape(read.into());
             Some(())
         })
@@ -449,7 +449,7 @@ fn stand(t: &mut ooxml::tree::Tree, h: &mut crate::Sheet, (k, degrees, flip, to)
     }
     let drawn = |e: &Elem| crate::objects_many::is_drawn(e);
     let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
-    let done = e.elems_mut().find(|e| drawn(e)).and_then(|x| {
+    let done = crate::equations::held_mut(&mut e, drawn).and_then(|x| {
         let f = crate::objects_many::frame_of(t, x)?;
         match (turn * 60_000.).round() as i64 {
             0 => f.remove_attr("rot"),

@@ -221,7 +221,7 @@ const FEATURES: &[Feature] = &[
             e.write(l, i, vec![(f, 0, format!("Página {f}"))])?;
         }
         e.headers_and_footers(l, i, p("&LCabecera && <1>&C&A&R&D", "&CPágina &P de &N"), Some(p("&CPar", "")), Some(p("", "&R&F")))?;
-        e.set_pages(l, i, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: Some((0, 0)) }, PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3), comments: true })?;
+        e.set_pages(l, i, PageSize { fit: None, scale: 0.8, rows: Some((0, 0)), cols: Some((0, 0)) }, PageLook { gridlines: true, headings: true, centered: (true, false), across: true, first_page: Some(3), comments: true, without: [true, false, false, false] })?;
         e.page(l, i, ooxml::paper::Page::Rotated(true))?;
         e.set_print_area(l, i, Some(r("A1:C30")))?;
         e.page_break(l, i, true, 10, true)
@@ -288,6 +288,14 @@ const FEATURES: &[Feature] = &[
         }
         e.width(l, i, 0, 0, 240.)?;
         e.width(l, i, 1, 3, 110.)
+    }),
+    ("diagrams", &[("<draw:connector ", 6), ("<draw:g ", 5)], &["Dirección", "Ventas & más"], |e, l, i| {
+        use ooxml::diagram::{from_lines, Diagram, Kind};
+        for (k, kind) in Kind::ALL.into_iter().enumerate() {
+            let d = Diagram { kind, items: from_lines(crate::LIST) };
+            e.put_diagram(l, i, None, &d, &d.lay_out((390., 210.), 16., &mut crate::width), [20., [20., 320., 620., 1100., 1400.][k], 520., 280.])?;
+        }
+        Ok(())
     }),
 ];
 

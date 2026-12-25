@@ -10,6 +10,8 @@ pub(super) enum Op {
     /// One of the numbered lists of the library (or, with `false`, of the bulleted ones).
     Pick(bool, u8),
     Remove,
+    /// The items chosen lose their number, and their text stays where it is.
+    NoNumber,
     Custom,
     Chapters,
 }
@@ -65,6 +67,7 @@ impl App {
                 }
             }
             Op::Remove => self.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::List(None))),
+            Op::NoNumber => self.edit_word(|e, s| e.without_number(s)),
             Op::Custom => self.dialog_action(dialog::Act::Open(dialog::Open::List(false))),
             Op::Chapters => self.dialog_action(dialog::Act::Open(dialog::Open::List(true))),
             Op::Menu => {
@@ -77,6 +80,7 @@ impl App {
                 v.push(rule());
                 let o = |s: &str, a: Op| op(format!("     {}", crate::lang::tr(s)), "", Action::Lists(a));
                 if now.is_some() {
+                    v.push(o("Entrada sin número", Op::NoNumber));
                     v.push(o("Sin lista", Op::Remove));
                 }
                 v.extend([o("Lista a medida…", Op::Custom), o("Numerar los títulos…", Op::Chapters)]);
@@ -116,6 +120,24 @@ mod tests {
         assert_eq!(sample(&n[0]), "1.   a.   i.");
         assert_eq!(sample(&n[4]), "1   1.1   1.1.1");
         assert_eq!(sample(&bullet_library()[0]), "•   ◦   ▪");
+    }
+
+    /// An item without a number inside a list: the next one goes on counting, and its text stays in line.
+    #[test]
+    fn an_item_without_number() {
+        let mut b = writer(&["uno", "sigue", "dos"]);
+        let of = |e: &document::edit::Editor| { let mut o = vec![]; document::paragraphs(&e.doc.sections[0].blocks, &mut |p| o.push(document::edit::TextPos { p: p.id, i: 0 })); o };
+        b.app.edit_word(|e, _| Ok((of(e)[0], of(e)[2])));
+        b.app.lists_op(Op::Pick(true, 0));
+        assert_eq!(marks(&b), ["1.", "2.", "3."]);
+        b.app.edit_word(|e, _| Ok((of(e)[1], of(e)[1])));
+        b.app.lists_op(Op::NoNumber);
+        assert_eq!(marks(&b), ["1.", "", "2."]);
+        let left = |b: &Bench| { let Some(View::Word(v)) = b.app.view() else { panic!() }; let mut o = vec![]; document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| o.push(p.prop.left)); o };
+        let l = left(&b);
+        assert!(l[0] > 0. && l[0] == l[1] && l[1] == l[2], "{l:?}");
+        b.app.make(Action::Undo);
+        assert_eq!(marks(&b), ["1.", "2.", "3."]);
     }
 
     /// LibreOffice puts its headings in a list whose marker is nothing: they are not bullets.

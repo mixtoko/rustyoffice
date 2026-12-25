@@ -301,6 +301,31 @@ fn turned_groups() {
     assert_eq!(a.len(), b.len());
 }
 
+/// What is glued inside of a group stays in its place, wherever the group is.
+#[test]
+fn connectors_in_a_group_far_down() {
+    use ooxml::diagram::{from_lines, Diagram, Kind};
+    for kind in [Kind::Process, Kind::Cycle, Kind::Hierarchy] {
+        let x = edited(|e, l| {
+            let d = Diagram { kind, items: from_lines("Plan\n    Think\n    Ask\nDo\nCheck") };
+            let drawn = d.lay_out((390., 210.), 16., &mut |s, _| s.chars().count() as f32 * 0.5);
+            e.put_diagram(l, 0, None, &d, &drawn, [330., 720., 520., 280.]).unwrap();
+        });
+        let seen = |x: &[u8]| {
+            let l = workbook(x);
+            let h = &l.sheets[0];
+            let o = h.objects.last().unwrap();
+            let spreadsheet::Content::Group(g) = &o.content else { panic!() };
+            g.placed(spreadsheet::objects::bbox(h, &o.anchor).map(|v| v as f32)).map(|(b, _)| b).collect::<Vec<_>>()
+        };
+        let (a, b) = (seen(&x), seen(&crate::sheets::to_xlsx(&crate::sheets::from_xlsx(&x).unwrap().bytes).unwrap().bytes));
+        assert!(a.len() == b.len() && a.len() > 5, "{} {}", a.len(), b.len());
+        for (a, b) in a.iter().zip(&b) {
+            assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 2.), "{kind:?}: {a:?} {b:?}");
+        }
+    }
+}
+
 /// The shapes in groups count for the most there can be in a sheet, however they are put.
 #[test]
 fn groups_without_end() {

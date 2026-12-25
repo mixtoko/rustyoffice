@@ -34,6 +34,8 @@ pub(super) enum DataAction {
     Ungroup(bool),
     Detail(bool),
     RemoveOutline,
+    /// Groups what the formulas sum up.
+    AutoOutline,
     /// Margin buttons: level, and plus or minus of a group.
     Level(bool, u8),
     GroupButton(bool, u32),
@@ -118,6 +120,7 @@ impl App {
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
             DataAction::RemoveOutline => self.remove_outline(),
+            DataAction::AutoOutline => self.auto_outline(),
             DataAction::Level(f, n) => self.outline_level(f, n),
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
@@ -138,7 +141,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {
@@ -160,6 +163,7 @@ impl App {
             op("Desagrupar columnas", "", Action::Data(DataAction::Ungroup(false))),
             op("Ocultar detalle", "", Action::Data(DataAction::Detail(false))),
             op("Mostrar detalle", "", Action::Data(DataAction::Detail(true))),
+            op("Esquema automático", "", Action::Data(DataAction::AutoOutline)),
             op("Quitar el esquema", "", Action::Data(DataAction::RemoveOutline)),
             op("Subtotales…", "", Action::Data(DataAction::Subtotals)),
             rule(),

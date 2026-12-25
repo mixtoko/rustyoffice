@@ -5136,5 +5136,35 @@ Mosaico	Mosaikoa
 Lápiz	Arkatza
 Intensidad (%)	Indarra (%)
 La intensidad va de 1 a 100	Indarra 1etik 100era doa
+Convertir en diagrama…	Bihurtu diagrama…
+Diagrama…	Diagrama…
+Bajar de nivel	Jaitsi maila bat
+Ciclo	Zikloa
+Con tanto texto, la letra queda en {} puntos	Hainbeste testurekin, letra {} puntukoa geratzen da
+Diagrama	Diagrama
+Editar diagrama…	Editatu diagrama…
+Organigrama	Organigrama
+Pirámide	Piramidea
+Subir de nivel	Igo maila bat
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab eta Maius+Tab teklek maila aldatzen dute; Ktrl+Tab hurrengora doa
+Textos, uno en cada línea	Testuak, bat lerro bakoitzean
+elige un cuadro con texto	aukeratu testua duen koadro bat
 Abriendo el vídeo…	Bideoa irekitzen…
 El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	Bideoa ezin da hemen ikusi: egin klik haren gainean sistemaren erreproduzigailuan irekitzeko
+Esquema automático	Eskema automatikoa
+Hoja de previsión…	Aurreikuspen-orria…
+Hoja de previsión	Aurreikuspen-orria
+Confianza (%)	Konfiantza (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Orri bat sortzen du datuekin, aurreikuspenarekin eta haren mugekin, eta diagrama batekin. Denboraldiko 12 aldirekin, hileko datuak urtero errepikatzen dira; 0rekin ez dago denboraldirik.
+Fechas y valores	Datak eta balioak
+Periodos por temporada	Aldiak denboraldiko
+Periodos que prever	Aurreikusi beharreko aldiak
+Ceros	Zeroak
+Gráficos	Diagramak
+Imprimir también	Inprimatu hau ere
+Código del campo	Eremuaren kodea
+Código del campo…	Eremuaren kodea…
+Escribe el código del campo	Idatzi eremuaren kodea
+Este campo solo se puede ver: {}	Eremu hau ikusi baino ezin da egin: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Jarri kurtsorea eremu batean: data bat, orrialde-zenbaki bat, erreferentzia bat…
+Entrada sin número	Zenbakirik gabeko sarrera

@@ -269,3 +269,36 @@ fn a_sound_is_closed_by_its_own_thread() {
     }
     assert_eq!((fake.started.load(Relaxed), fake.closed.load(Relaxed)), (3, 3));
 }
+
+// ---------- The files taken out of the document ----------
+
+/// However the show ends, its files go; the one that another program has stays, and so do those of
+/// the show of another window.
+#[test]
+fn the_files_of_a_show_go_with_it() {
+    let ends: [(&str, fn(&mut Bench)); 4] = [
+        ("Esc", |b| drop(b.app.end_show())),
+        ("its document is closed", |b| b.app.close(0)),
+        ("its window is closed", |b| b.app.close_down()),
+        ("the program ends", |b| {
+            use crate::window::Screen;
+            b.app.finish(true);
+            b.app.flush();
+        }),
+    ];
+    let (mut other, _fake) = hostile(1, |e, i| put(e, i, 7, "mp3", &AUTO));
+    run(&mut other, Duration::from_millis(20));
+    let theirs = other.app.show.as_ref().unwrap().sound.voices[0].file.clone();
+    for (how, end) in ends {
+        let mut b = show(|e, song, _| e.set_media_play(0, song, &MediaPlay { start: MediaStart::Auto, looping: true, slides: ALL_SLIDES, hide: false }).unwrap());
+        b.paint();
+        let song = b.app.show.as_ref().unwrap().sound.voices[0].file.clone();
+        let Some(WindowCommand::OpenExternal(film)) = click(&mut b, 330., 130.) else { panic!("{how}") };
+        let folder = std::path::Path::new(&song).parent().unwrap().to_path_buf();
+        assert!(std::path::Path::new(&song).exists() && !std::path::Path::new(&film).starts_with(&folder), "{how}");
+        end(&mut b);
+        assert!(b.app.show.is_none() && !folder.exists(), "{how}");
+        assert_eq!(std::fs::read(&film).unwrap(), FILM, "{how}");
+        assert_eq!(std::fs::read(&theirs).unwrap(), b"ID3\x040-7", "{how}");
+    }
+}

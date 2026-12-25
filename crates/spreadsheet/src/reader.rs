@@ -704,6 +704,8 @@ impl ReadState<'_> {
                             b"pageSetup" => {
                                 h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
                                 h.print.comments = n.attr("cellComments") == Some("atEnd");
+                                let without = n.attr("ro:without").unwrap_or("");
+                                h.print.without = crate::pages::WITHOUT.map(|k| without.split(' ').any(|x| x == k));
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
@@ -1093,7 +1095,7 @@ impl Pictures {
             self.charts.insert(part.into(), (mark, g.clone()));
             return Some(g);
         }
-        let n = p.xml(part).ok()?;
+        let n = p.chart(part).ok()?;
         let g = Arc::new(ooxml::chart::read(&n, theme));
         // A map, or one that came later: it cannot be drawn, nor changed.
         if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {
@@ -1207,12 +1209,14 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         },
         "absoluteAnchor" => {
             // The box is that of before turning it, and that of what stands up may begin out of the sheet.
-            let turned = a.children.iter().find_map(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
+            let turned = a.children.iter().map(|x| ooxml::math_run::in_pair_node(x).unwrap_or(x)).find_map(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
             let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
             Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
         }
         _ => return,
     };
+    // One with equations comes with its picture.
+    let paired = a.children.iter().find_map(ooxml::math_run::in_pair_node);
     // A slicer; its parts say the rest.
     let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
     let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
@@ -1242,9 +1246,9 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
                 }
             }
         }
-    } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
+    } else if let Some(x) = a.child("sp").or(a.child("cxnSp")).or(paired.filter(|x| x.is("sp"))) {
         Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into())
-    } else if let Some(g) = a.child("grpSp") {
+    } else if let Some(g) = a.child("grpSp").or(paired) {
         let [_, _, w, al] = crate::objects::bbox(h, &anchor);
         let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));
         let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme, &mut h.warnings))).collect();
@@ -1255,7 +1259,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     if let Content::Other(t) = &content {
         h.warnings.push(format!("{} no visible", t.to_lowercase()));
     }
-    let art = matches!(content, Content::Group(_)) && a.child("grpSp").is_none();
+    let art = matches!(content, Content::Group(_)) && a.child("grpSp").or(paired).is_none();
     h.objects.push(Object { anchor, content, n: i, art });
 }
 /// Some of the objects of a drawing, with their place in it.

@@ -2322,6 +2322,9 @@ impl<'a> Reader<'a> {
             if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
                 return Some(c.placed(width, height, anchor, description));
             }
+            if self.charts.missed() {
+                self.doc.warn(crate::chart::TOO_MANY);
+            }
         }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();

@@ -163,6 +163,9 @@ impl App {
         let x = self.sheet_x(x, y);
         let Some(v) = self.sheet_view().filter(|v| inside(v.body(), x, y) && v.over_writing(x, y)) else { return false };
         v.write_at(x, y, m.shift);
+        if times == 2 && self.sheet_equation_click(x, y) {
+            return true;
+        }
         if times > 1 {
             if let Some(w) = self.writing() {
                 w.take(times > 2);

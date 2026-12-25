@@ -4,6 +4,7 @@ use super::*;
 use crate::sheets::formulas::{addresses, read_ref_odf, Ref};
 use crate::sheets::{color_hex, escaped, numbers, points};
 use ooxml::chart::data;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::fmt::Write;
@@ -15,6 +16,8 @@ const PALETTE: [&str; 12] = ["004586", "FF420E", "FFD320", "579D1C", "7E0021", "
 
 /// Bytes of text of the workbook inside a chart.
 const MAX_BOOK_TEXT: usize = 64 << 20;
+/// Cells of a table that are read only for the names of the series, that are in the first ones.
+const MAX_NAMES: usize = 5_000;
 
 #[derive(Default, Clone)]
 struct Cell {
@@ -32,9 +35,8 @@ struct Table {
     origins: HashMap<String, (usize, usize)>,
 }
 impl Table {
-    fn read(t: &Node) -> Table {
+    fn read(t: &Node, mut left: usize) -> Table {
         let mut r = Table::default();
-        let mut left = MAX_CELLS;
         r.collect(t, &mut left);
         r
     }
@@ -66,6 +68,13 @@ impl Table {
     }
     fn row(&mut self, n: &Node, left: &mut usize) -> Vec<Cell> {
         let mut v = vec![];
+        for (value, text) in n.cells() {
+            if v.len() >= MAX_COLS || *left == 0 {
+                return v;
+            }
+            *left -= 1;
+            v.push(Cell { levels: None, text: first(text).into(), value: finite(Some(value)) });
+        }
         for c in n.children.iter().filter(|c| c.is("table-cell") || c.is("covered-table-cell")) {
             if let Some(d) = c.find("desc") {
                 self.origins.entry(key(&d.text)).or_insert((self.rows.len(), v.len()));
@@ -126,6 +135,15 @@ impl Table {
     }
 }
 
+/// How many cells there are in some ranges.
+fn cells_of(range: &str) -> usize {
+    let of = |r: Ref| {
+        let b = r.b.unwrap_or(r.a);
+        let side = |a: Option<(u32, bool)>, b: Option<(u32, bool)>| a.zip(b).map_or(usize::MAX, |(a, b)| a.0.abs_diff(b.0) as usize + 1);
+        side(r.a.row, b.row).saturating_mul(side(r.a.col, b.col))
+    };
+    addresses(range).into_iter().filter_map(|a| read_ref_odf(a).ok()).fold(0, |n, r| n.saturating_add(of(r)))
+}
 fn is_own(r: &Ref) -> bool {
     r.sheet.as_deref() == Some("local-table")
 }
@@ -165,7 +183,11 @@ pub(super) fn text(p: &Node) -> String {
             _ => {}
         }
     }
-    o.chars().take(4_000).collect()
+    first(&o).into()
+}
+/// As much of a text as is read.
+fn first(t: &str) -> &str {
+    t.char_indices().nth(4_000).map_or(t, |(i, _)| &t[..i])
 }
 
 struct Series<'a> {
@@ -184,6 +206,10 @@ struct R<'a> {
     /// Properties of the plot area: what the series do not say.
     plot: Option<&'a Node>,
     points_left: usize,
+    /// What the points of all the charts of the file may still take, and whether this one needs
+    /// some that no longer fit.
+    room: usize,
+    short: bool,
     /// Bytes of texts, and places for the texts of the cells of labels.
     bytes_left: usize,
     cells_left: usize,
@@ -202,7 +228,12 @@ struct R<'a> {
 }
 
 /// The chart part of an ODF chart; `None` if it is not one, or of a kind that is not known.
+#[cfg(test)]
 pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
+    within(doc, data, &mut super::MAX_ROOM.clone())
+}
+/// The same, with what its points may take: it is left in zero if they do not fit.
+pub(super) fn within(doc: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
     if let Some(x) = ch.attr("ro:modern") {
         // It comes from outside, like anything else: only if it is one of those, and whole.
@@ -212,7 +243,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             (Some(xml), Some(_)) if data != Data::Own => return Some(Part { xml, ..Default::default() }),
             (Some(xml), Some(kind)) => {
                 let theme = Default::default();
-                let g = ooxml::chart::read(&Node::read(xml.as_bytes()).ok()?, &theme);
+                let g = ooxml::chart::read(&Node::read_chart(xml.as_bytes()).ok()?, &theme);
                 if let Ok((xml, book)) = ooxml::chart::carry::linked(xml.as_bytes(), &g, &theme, "rId1") {
                     let modern = String::from_utf8(xml).ok().map(|xml| Box::new(super::ModernPart { kind, xml, book }));
                     return Some(Part { xml: ooxml::chart::write::write(&g.plain(), None), book: None, modern });
@@ -221,9 +252,9 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             _ => {}
         }
     }
-    let mut p = usual(doc, ch, data)?;
+    let mut p = usual(doc, ch, data, room)?;
     if let Some(x) = ch.attr("ro:surface") {
-        let mut g = ooxml::chart::read(&Node::read(p.xml.as_bytes()).ok()?, &Default::default());
+        let mut g = ooxml::chart::read(&Node::read_chart(p.xml.as_bytes()).ok()?, &Default::default());
         if super::surface_heard(&mut g, x).is_some() {
             p.xml = ooxml::chart::write::write(&g, p.book.as_ref().map(|_| "rId1"));
         }
@@ -244,7 +275,7 @@ fn of_libreoffice(ch: &Node) -> Option<usize> {
 fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
     use ooxml::chart::{carry, modern, preset, write};
     let theme = Default::default();
-    let mut g = ooxml::chart::read(&Node::read(p.xml.as_bytes()).ok()?, &theme);
+    let mut g = ooxml::chart::read(&Node::read_chart(p.xml.as_bytes()).ok()?, &theme);
     // A Pareto chart comes with its line, that has nothing.
     for q in &mut g.groups {
         q.series.retain(|s| s.values.iter().any(Option::is_some));
@@ -267,9 +298,9 @@ fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
     let modern = Box::new(super::ModernPart { kind: g.modern.clone()?, xml: String::from_utf8(xml).ok()?, book });
     Some(Part { xml: write::write(&g.plain(), None), book: None, modern: Some(modern) })
 }
-fn usual(doc: &Node, ch: &Node, data: Data) -> Option<Part> {
+fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(|t| Table::read(t, if *room == 0 { MAX_NAMES } else { MAX_CELLS })).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, room: *room, short: false, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };
@@ -354,6 +385,12 @@ fn usual(doc: &Node, ch: &Node, data: Data) -> Option<Part> {
     for (kind, secondary) in &done {
         let of: Vec<&Series> = series.iter().filter(|s| (s.kind, s.secondary) == (*kind, *secondary)).collect();
         r.group(&mut x, *kind, *secondary, &of, base, categories, common, &axes, three_d);
+    }
+    if r.room == 0 {
+        *room = 0;
+    }
+    if r.short {
+        return None;
     }
     if !base.is_round() {
         for secondary in [false, true] {
@@ -594,21 +631,34 @@ impl<'a> R<'a> {
         let at = |p: (usize, usize)| format!("${}${}", crate::sheets::col_letters(p.1 as u32), p.0 + 1);
         whole.then(|| if a == b { format!("{}!{}", data::SHEET, at(a)) } else { format!("{}!{}:{}", data::SHEET, at(a), at(b)) })
     }
+    /// Whether the points of a range still fit. If they do not, they are read from its cells `f`.
+    fn fits(&mut self, range: &str, f: Option<&str>) -> bool {
+        if self.room > 0 {
+            return true;
+        }
+        self.short |= f.is_none() || self.data == Data::Own || cells_of(range) > super::MAX_DRAWN;
+        false
+    }
     fn strings(&mut self, tag: &str, range: &str) -> String {
-        let cells = self.table.cells(range);
+        let mut cells = self.table.cells(range);
         let f = self.address(range, &cells);
+        // The names are always there: they are few.
+        if tag != "tx" && !cells.is_empty() && !self.fits(range, f.as_deref()) {
+            cells.clear();
+        }
         if tag == "cat" && cells.iter().any(|p| self.table.at(*p).is_some_and(|c| c.levels.is_some())) {
             let v: Vec<&[String]> = cells.iter().map(|p| self.table.at(*p).and_then(|c| c.levels.as_deref()).map_or(&[][..], |v| v)).collect();
             if let Some(l) = extras::levels_part(&v, f.as_deref().unwrap_or(""), (&mut self.points_left, &mut self.bytes_left)) {
+                self.room = self.room.saturating_sub(l.len());
                 return format!("<c:cat>{l}</c:cat>");
             }
         }
         let mut o = format!("<c:ptCount val=\"{}\"/>", cells.len());
         for (i, p) in cells.iter().enumerate() {
             let Some(c) = self.table.at(*p) else { continue };
-            let t = match c.value {
-                Some(v) if c.text.is_empty() => number(v),
-                _ => c.text.to_string(),
+            let t: Cow<str> = match c.value {
+                Some(v) if c.text.is_empty() => number(v).into(),
+                _ => (&*c.text).into(),
             };
             if t.is_empty() || self.points_left == 0 || t.len() > self.bytes_left {
                 continue;
@@ -617,6 +667,7 @@ impl<'a> R<'a> {
             self.bytes_left -= t.len();
             let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", escaped(&t));
         }
+        self.room = self.room.saturating_sub(o.len());
         match f {
             Some(f) => format!("<c:{tag}><c:strRef><c:f>{}</c:f><c:strCache>{o}</c:strCache></c:strRef></c:{tag}>", escaped(&f)),
             None if tag == "tx" => {
@@ -645,8 +696,11 @@ impl<'a> R<'a> {
         self.strings("cat", range)
     }
     fn numbers(&mut self, tag: &str, range: &str) -> String {
-        let cells = self.table.cells(range);
+        let mut cells = self.table.cells(range);
         let f = self.address(range, &cells);
+        if !cells.is_empty() && !self.fits(range, f.as_deref()) {
+            cells.clear();
+        }
         let mut o = format!("<c:formatCode>General</c:formatCode><c:ptCount val=\"{}\"/>", cells.len());
         for (i, p) in cells.iter().enumerate() {
             let Some(v) = self.table.at(*p).and_then(|c| c.value) else { continue };
@@ -654,8 +708,10 @@ impl<'a> R<'a> {
                 break;
             }
             self.points_left -= 1;
-            let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", number(v));
+            // As `number` does, but straight there.
+            let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>");
         }
+        self.room = self.room.saturating_sub(o.len());
         match f {
             Some(f) => format!("<c:{tag}><c:numRef><c:f>{}</c:f><c:numCache>{o}</c:numCache></c:numRef></c:{tag}>", escaped(&f)),
             None => format!("<c:{tag}><c:numLit>{o}</c:numLit></c:{tag}>"),

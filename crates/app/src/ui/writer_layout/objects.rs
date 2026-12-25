@@ -804,7 +804,8 @@ impl App {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }
         let groups = self.group_options();
-        let inside = self.object_choices();
+        let mut inside = self.object_choices();
+        inside.extend(self.diagram_choice());
         // A group has no border of its own, nor has an object.
         if inside.is_empty() && !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));

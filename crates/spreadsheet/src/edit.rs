@@ -212,6 +212,8 @@ pub struct Editor {
     /// Which charts may no longer say what their cells do.
     pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
+    /// What is seen of the shapes with equations by who does not know them.
+    pub(crate) equations: crate::equations::Made,
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,
@@ -353,7 +355,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -1054,7 +1056,36 @@ impl Editor {
         Ok(())
     }
     pub fn delete(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
+        self.delete_by(l, i, r, 1 << 20)
+    }
+    /// So many cells at a time. To undo more than those the whole sheet is kept, that is there already:
+    /// each one with its place would take several times as much.
+    pub(crate) fn delete_by(&mut self, l: &mut Workbook, i: usize, r: Range, most: usize) -> R<()> {
         let h = &l.sheets[i];
+        let plain = self.csv.is_none() && l.changes.is_none() && l.sheets.iter().all(|h| h.arrays.is_empty() && h.data_tables.is_empty());
+        if plain && h.num_cells() > most && h.in_range(r).nth(most).is_some() {
+            let (mut pieces, mut n, mut f0) = (vec![], 0, r.f0);
+            for x in h.rows.iter().filter(|x| x.num >= r.f0 && x.num <= r.f1) {
+                if n > 0 && n + x.len() > most && x.num > f0 {
+                    pieces.push(Range { f0, f1: x.num - 1, ..r });
+                    (f0, n) = (x.num, 0);
+                }
+                n += x.len();
+            }
+            pieces.push(Range { f0, ..r });
+            if pieces.len() > 1 {
+                return self.whole(l, (i, r), |s, l| {
+                    // What is noted of each piece is put together at the end, once.
+                    let mut noted = vec![];
+                    for r in pieces {
+                        noted.extend(std::mem::take(&mut s.k[i].cells));
+                        s.unrecorded(|s| s.delete_by(l, i, r, usize::MAX))?;
+                    }
+                    s.k[i].mark(noted);
+                    Ok(())
+                });
+            }
+        }
         let v: Vec<_> = h.in_range(r).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
         self.empty(l, i, v, r, &[r])
     }
@@ -1944,6 +1975,7 @@ impl Editor {
             unknown: self.unknown.clone(),
             copied: self.copied.clone(),
             charts: Default::default(),
+            equations: self.equations.clone(),
             rules_left: self.rules_left,
             id: self.id,
             next: self.next,
@@ -2038,6 +2070,7 @@ impl Editor {
         let _ = ooxml::untyped::say_types(&mut self.package);
         // What has been deleted stays here, for undo, and not in the file.
         let kept = self.package.changes.clone();
+        self.pair_equations(l);
         if let Ok(Some((part, texts))) = self.without_old_texts(l) {
             self.package.set(&part, texts);
         }
@@ -2372,8 +2405,7 @@ impl Sheet {
             return;
         }
         let (rows, cells) = (std::mem::take(&mut self.rows), std::mem::take(&mut self.cells));
-        // With room for the next ones, that are put after the last row (see `put_few`).
-        self.cells.reserve(cells.len() + v.len() + cells.len() / 32);
+        self.cells.reserve(cells.len() + v.len());
         let mut v = v.into_iter().peekable();
         let mut i = 0;
         // The last shared cells: where they were and where they are.
@@ -2420,8 +2452,8 @@ impl Sheet {
         }
     }
     /// The same when they are few for the size of the sheet: the rows that change get their cells after
-    /// those of all the others, and what they had is left there, of nobody, until the room is over
-    /// and all of them are put together again. `false`: they are not few, or there is no room.
+    /// those of all the others, and what they had is left there, of nobody, until there is too much of it
+    /// and all of them are put together again. `false`: they are not few, or that is what has to be done.
     fn put_few(&mut self, v: &[(u32, u32, Option<Cell>, Option<Formula>)]) -> bool {
         const FEW: usize = 64;
         let rows = || v.chunk_by(|a, b| a.0 == b.0);
@@ -2431,7 +2463,12 @@ impl Sheet {
         let place = |h: &Sheet, f: u32| h.rows.binary_search_by_key(&f, |r| r.num);
         let more: usize = rows().map(|v| v.len() + place(self, v[0].0).map_or(0, |i| self.rows[i].len())).sum();
         if self.cells.capacity() - self.cells.len() < more {
-            return false;
+            // Making room for more costs less than putting all of them together, unless there is much to tidy up.
+            let own: usize = self.num_cells();
+            if self.cells.len() > own + own / 16 {
+                return false;
+            }
+            self.cells.reserve_exact(more + own / 32);
         }
         for v in rows() {
             let f = v[0].0;

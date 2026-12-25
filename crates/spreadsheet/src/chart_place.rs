@@ -75,7 +75,7 @@ pub(crate) fn chart_elems(e: &Elem, h: &Sheet, o: &Object, members: &[Option<usi
     if members.iter().all(Option::is_none) {
         return vec![first(e); members.len()];
     }
-    let Some(g) = e.child("grpSp") else { return vec![None; members.len()] };
+    let Some(g) = crate::equations::held(e, |x| x.is("grpSp")) else { return vec![None; members.len()] };
     let [_, _, w, t] = crate::objects::bbox(h, &o.anchor);
     let node = g.to_node();
     let all = ooxml::smartart::members(&node, (w as f32, t as f32), false);

@@ -19,6 +19,8 @@ const ORDER: u8 = 11;
 const FIRST: u8 = 12;
 const COMMENTS: u8 = 13;
 const TABS: u8 = 0;
+/// What it is printed with, from here on: zeros, charts, pictures and drawings.
+const WITH: u8 = 30;
 const PAPER: u8 = 14;
 const TURN: u8 = 15;
 const PAPER_WIDTH: u8 = 16;
@@ -151,6 +153,7 @@ impl Content for Print {
             check(GRID, "Imprimir las líneas de la cuadrícula", k.gridlines),
             check(HEADINGS, "Imprimir los encabezados de filas y columnas", k.headings),
             check(COMMENTS, "Imprimir los comentarios al final", k.comments),
+            std::iter::once(Control::Label("Imprimir también".into())).chain(["Ceros", "Gráficos", "Imágenes", "Dibujos"].iter().zip(k.without).enumerate().map(|(i, (s, off))| Control::Checkbox { id: WITH + i as u8, text: tr(s), on: !off })).collect(),
         ]
     }
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
@@ -180,6 +183,7 @@ impl Content for Print {
             Act::Toggle(ACROSS_CENTER) => k.centered.0 = !k.centered.0,
             Act::Toggle(DOWN_CENTER) => k.centered.1 = !k.centered.1,
             Act::Toggle(COMMENTS) => k.comments = !k.comments,
+            Act::Toggle(i @ WITH..) if i < WITH + 4 => k.without[(i - WITH) as usize] ^= true,
             Act::Choose(ORDER, i) => k.across = i == 1,
             _ => {}
         }
@@ -237,7 +241,7 @@ impl App {
         let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| format!("{}:{}", a + 1, b + 1));
         let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| format!("{}:{}", ::spreadsheet::letters(a), ::spreadsheet::letters(b)));
         let scale = format!("{}", (im.scale * 100.).round());
-        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments };
+        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page, comments: im.comments, without: im.without };
         let first = im.first_page.map_or(String::new(), |n| n.to_string());
         let on = PaperSetup { paper: im.paper, margin: im.margin };
         let sides = [(PAPER_WIDTH, on.paper.0), (PAPER_HEIGHT, on.paper.1)].into_iter().chain(on.margin.iter().enumerate().map(|(k, m)| (MARGIN + k as u8, *m)));

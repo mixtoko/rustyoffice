@@ -4,7 +4,7 @@
 //! slide (`film`) or, where that cannot be, is opened by the system's player.
 use ooxml::light_sort::LightSort;
 use super::*;
-use crate::ui::impress::{media_file, media_view};
+use crate::ui::impress::media_view;
 use presentation::animation::{Call, Effect};
 use presentation::edit::{MediaClip, MediaStart};
 
@@ -153,7 +153,9 @@ impl App {
         // The one on top is the last one.
         let (c, ..) = self.clips_shown().into_iter().rfind(|c| on_clip(c, x, y))?;
         let k = *self.show.as_ref()?.order.get(self.show.as_ref()?.i)?;
-        Some(match self.clip_order(k, &c, Call::Toggle, true) {
+        let f = self.clip_order(k, &c, Call::Toggle, true);
+        let handed = f.and_then(|f| f.zip(self.show.as_ref()).map(|(f, p)| p.clips.hand_over(&f)).transpose());
+        Some(match handed {
             Ok(f) => f.map(WindowCommand::OpenExternal),
             Err(e) => {
                 self.notify(e);
@@ -179,11 +181,9 @@ impl App {
         let e = self.show_view().and_then(|v| v.editor.as_mut()).ok_or("no se puede leer el vídeo o sonido")?;
         let how = e.media_play(k, c.shape);
         let b = e.media_bytes(&c.part).ok_or("no se puede leer el vídeo o sonido")?;
-        if c.video {
-            return media_file::write_clip(&c.part, &b).map(Some);
-        }
         match self.show.as_mut() {
-            Some(p) => p.sound.clip(&c.part, &b, how.looping, how.slides, clicked).map(|_| None),
+            Some(p) if c.video => p.clips.write(&c.part, &b).map(Some),
+            Some(p) => p.sound.clip(&mut p.clips, &c.part, &b, how.looping, how.slides, clicked).map(|_| None),
             None => Ok(None),
         }
     }

@@ -264,7 +264,8 @@ impl App {
         self.on_writing(|w| {
             let here = w.lists().first().copied().unwrap_or((0, 0));
             let whole = w.range().0.i == 0;
-            w.write_paragraphs(&to_write(&v, here, whole, false));
+            let maths = equations(&v, w.range().0);
+            w.write_paragraphs(&to_write(&v, here, whole, false), &maths);
         });
         true
     }

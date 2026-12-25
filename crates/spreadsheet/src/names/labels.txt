@@ -106,3 +106,7 @@ Valores esperados|Expected values|Valeurs attendues|Erwartete Werte|Valori attes
 Parte real|Real part|Partie réelle|Realteil|Parte reale|Parte real|Parte real|Part real|Parte real|Zati erreala|Reëel deel|Część rzeczywista
 Parte imaginaria|Imaginary part|Partie imaginaire|Imaginärteil|Parte immaginaria|Parte imaginária|Parte imaginária|Part imaginària|Parte imaxinaria|Zati irudikaria|Imaginair deel|Część urojona
 Amplitud|Amplitude|Amplitude|Amplitude|Ampiezza|Amplitude|Amplitude|Amplitud|Amplitude|Anplitudea|Amplitude|Amplituda
+Previsión|Forecast|Prévision|Prognose|Previsione|Previsão|Previsão|Previsió|Previsión|Aurreikuspena|Prognose|Prognoza
+Límite inferior|Lower limit|Limite inférieure|Untergrenze|Limite inferiore|Limite inferior|Limite inferior|Límit inferior|Límite inferior|Beheko muga|Ondergrens|Dolna granica
+Límite superior|Upper limit|Limite supérieure|Obergrenze|Limite superiore|Limite superior|Limite superior|Límit superior|Límite superior|Goiko muga|Bovengrens|Górna granica
+Fecha|Date|Date|Datum|Data|Data|Data|Data|Data|Data|Datum|Data

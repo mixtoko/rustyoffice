@@ -104,6 +104,9 @@ impl Content for Cover {
         }
         self.show(app, &Self::said(d));
     }
+    fn on_typed(&mut self, app: &mut App, d: &mut Window, _: u8) {
+        self.show(app, &Self::said(d));
+    }
     fn accept(&mut self, app: &mut App, d: &mut Window) -> Result<(), String> {
         let (k, t) = (self.chosen, Self::said(d));
         if t[0].is_empty() {

@@ -163,6 +163,11 @@ fn how_a_sheet_is_printed_and_seen() {
     has(&x, &all);
     has(&x, &[" view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\""]);
     has(&part(&o, "styles.xml"), &["style:print=\"annotations charts"]);
+    // Without zeros nor charts on paper: OpenDocument has it, and it comes back.
+    let (o, x, _) = sheet("<sheetData/><pageSetup xmlns:ro=\"urn:rustyoffice\" ro:without=\"zeros charts\"/>");
+    has(&part(&o, "styles.xml"), &["style:print=\"drawings objects\""]);
+    has(&x, &["ro:without=\"charts zeros\""]);
+    let (o, _, _) = sheet(&format!("<sheetViews><sheetView view=\"pageBreakPreview\" zoomScale=\"70\" zoomScaleNormal=\"120\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup {}/>", all.join(" ")));
     has(&part(&o, "settings.xml"), &["</config:config-item-map-named><config:config-item config:name=\"ActiveTable\"", "true</config:config-item><config:config-item config:name=\"ShowPageBreakPreview\""]);
     let x = sheet("<sheetViews><sheetView view=\"pageLayout\" zoomScale=\"90\" workbookViewId=\"0\"/></sheetViews><sheetData/><pageSetup cellComments=\"atEnd\"/>").1;
     has(&x, &[" view=\"pageLayout\" zoomScale=\"90\" zoomScaleNormal=\"100\"", "cellComments=\"atEnd\""]);
@@ -179,6 +184,25 @@ fn a_validation_with_only_a_message_and_lists_with_any_text() {
     );
     assert!(w.is_empty(), "{w:?}");
     has(&x, &["type=\"none\"", "prompt=\"Note\"", "<formula1>&quot;salt and pepper,one;two&quot;</formula1>"]);
+}
+
+/// A validation of empty cells is a range, not cells: it may be of all of them.
+#[test]
+fn a_validation_of_a_whole_sheet() {
+    let rule = |r: &str| format!("<dataValidation type=\"list\" allowBlank=\"1\" sqref=\"{r}\"><formula1>\"a,b\"</formula1></dataValidation>");
+    let data = "<sheetData><row r=\"2\"><c r=\"B2\"><v>7</v></c></row></sheetData><dataValidations count=\"1\">";
+    let (_, x, w) = sheet(&format!("{data}{}</dataValidations>", rule("A1:XFD1048576")));
+    assert!(w.iter().all(|w| !w.contains("faltan")), "{w:?}");
+    assert_eq!((x.matches("<c ").count(), x.matches("<dataValidation ").count()), (1, 1), "{x}");
+    // With what is not a rectangle whole columns are still a few ranges.
+    let (_, x, w) = sheet(&format!("{data}{}</dataValidations>", rule("A1:A1048576 C5:D1048576")));
+    assert!(w.iter().all(|w| !w.contains("faltan")), "{w:?}");
+    has(&x, &["sqref=\"A1:A1048576 C5:D1048576\""]);
+    // And with many ranges none is lost.
+    let many: Vec<String> = (0..6_000).map(|k| format!("A{0}", 2 * k + 1)).collect();
+    let (_, x, w) = sheet(&format!("{data}{}</dataValidations>", rule(&many.join(" "))));
+    assert!(w.is_empty(), "{w:?}");
+    has(&x, &["A9999\"", "A11999\""]);
 }
 
 #[test]

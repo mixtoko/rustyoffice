@@ -59,7 +59,7 @@ impl Default for Previews {
 
 pub fn convert(b: &[u8]) -> ConvResult {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
-    let mut x = Xlsx::default();
+    let mut x = Xlsx { chart_budget: crate::chart::Budget::of_office(), ..Default::default() };
     x.read(&mut q).map_err(|e| e.to_string())?;
     x.data = crate::text::properties::Data::of_package(&mut q);
     x.write()
@@ -137,7 +137,8 @@ pub(super) fn page_looks(w: &Node, fit: bool) -> [String; 3] {
     }
     let po = w.child("printOptions");
     let si = |k: &str| po.and_then(|p| p.attr(k)).is_some_and(|x| x == "1" || x == "true");
-    let mut print = vec!["charts", "drawings", "objects", "zero-values"];
+    let without = p.and_then(|p| p.attr("ro:without")).unwrap_or("");
+    let mut print: Vec<&str> = super::print_options::SEEN.iter().filter(|k| !without.split(' ').any(|x| x == k.1)).map(|k| k.0).collect();
     let (notes, more) = super::print_options::odf(p);
     if notes {
         print.insert(0, "annotations");
@@ -287,6 +288,7 @@ struct Xlsx {
     charts: Vec<(String, String, String)>,
     /// Documents inside of the sheets, and what is left to read of them.
     inside: crate::objects::Folders,
+    formulas: super::equations::Objects,
     placed_objects: usize,
     /// The name of each picture already written, by what it has.
     known_pictures: HashMap<u128, String>,
@@ -1731,7 +1733,7 @@ impl Xlsx {
             .merged
             .iter()
             .map(|r| r.2 + 1)
-            .chain(d.validations.iter().map(|v| (v.0 .2 + 1).min(next.max(v.0 .0) + 65_536)))
+            .chain(d.validations.iter().map(|v| v.0 .2 + 1))
             .chain(d.comments.keys().map(|k| k.0 + 1))
             .chain(d.frames.keys().map(|k| k.0 + 1))
             .chain(d.titles.map(|t| t.1 + 1))
@@ -2736,7 +2738,8 @@ impl Xlsx {
     /// `frames`, and the ones fixed on the sheet are returned.
     #[allow(clippy::too_many_arguments)]
     fn drawing(&mut self, q: &mut Package, path: &str, sheet: &str, frames: &mut BTreeMap<(u32, u32), String>, cols: &[(u32, u32, f64, bool, usize)], default_width_pt: f64, heights: &RowHeights) -> String {
-        let Ok(n) = q.xml(path) else { return String::new() };
+        let Ok(mut n) = q.xml(path) else { return String::new() };
+        super::equations::bare(&mut n);
         let rels = q.relationships(path);
         self.drawings += 1;
         let glued = super::connectors::Glued::read(&n, &self.theme, self.drawings);
@@ -2841,7 +2844,7 @@ impl Xlsx {
                 None => vec![(None, a.clone())],
             };
             for (part, a) in &pieces {
-                let ((x, y), (w, h), end) = match part {
+                let ((mut x, mut y), (mut w, mut h), mut end) = match part {
                     Some(p) => {
                         let p = p.map(|v| v as f64);
                         ((x + p[0] * w, y + p[1] * h), (p[2] * w, p[3] * h), None)
@@ -2930,6 +2933,12 @@ impl Xlsx {
                         self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
                     }
                     (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), ooxml::word("Imagen"))
+                } else if let Some(e) = a.child("sp").and_then(|s| super::equations::alone(s, &self.theme)) {
+                    self.shapes += 1;
+                    turn = e.turn;
+                    let (object, own) = self.formulas.add(&e, [&mut x, &mut y, &mut w, &mut h]);
+                    end = end.filter(|_| own);
+                    (object, ooxml::word("Forma"))
                 } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
                     self.shapes += 1;
                     let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
@@ -2947,7 +2956,7 @@ impl Xlsx {
                 };
                 let count = self.placed + self.charts.len() + self.shapes;
                 let who = a.find("cNvPr");
-                let named = glued.named(a.child("pic").or(a.find("graphicFrame"))).0;
+                let named = glued.named(a.child("pic").or(a.child("sp")).or(a.find("graphicFrame"))).0;
                 let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.filter(|_| turn == 0.).map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
@@ -3067,7 +3076,7 @@ impl Xlsx {
         content.push_str(&format!("<office:document-content {NS} office:version=\"1.3\"><office:scripts/><office:font-face-decls>{decl}</office:font-face-decls><office:automatic-styles>"));
         content.push_str(&self.auto);
         content.push_str(&cells);
-        if !self.images.is_empty() || !self.charts.is_empty() || self.placed_objects > 0 {
+        if !self.images.is_empty() || !self.charts.is_empty() || self.placed_objects > 0 || !self.formulas.parts.is_empty() {
             // Without a style of its own a frame gets the outline of a drawing.
             content.push_str("<style:style style:name=\"grFrame\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style>");
         }
@@ -3208,6 +3217,7 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n, !styles.is_empty()));
         }
         self.inside.all().for_each(|o| manifest.push_str(&o.manifest));
+        (0..self.formulas.parts.len()).for_each(|i| manifest.push_str(&crate::slides::equations::manifest(i)));
         if self.changes.are_some() {
             manifest.push_str(&format!("<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"text/xml\"/>", super::changes::FILE));
         }
@@ -3252,6 +3262,12 @@ impl Xlsx {
             if !styles.is_empty() {
                 z.start_file(format!("{n}/styles.xml"), compressed).map_err(|e| bad(&e))?;
                 z.write_all(styles.as_bytes()).map_err(|e| bad(&e))?;
+            }
+        }
+        for (i, p) in self.formulas.parts.iter().enumerate() {
+            for (n, x) in [("content.xml", &p.content), ("settings.xml", &p.settings)] {
+                z.start_file(format!("{}/{n}", crate::slides::equations::folder(i)), compressed).map_err(|e| bad(&e))?;
+                z.write_all(x.as_bytes()).map_err(|e| bad(&e))?;
             }
         }
         for (n, b) in self.inside.all().flat_map(|o| &o.parts) {

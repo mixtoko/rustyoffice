@@ -3,6 +3,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::edit::Axis2;
+use crate::equations::{held, held_mut};
 use crate::structure::Op;
 use crate::objects::{anchor, bbox, point};
 use crate::{Anchor, Content, Object, Point, Range, Sheet, Workbook};
@@ -162,7 +163,7 @@ pub(crate) fn set_frame(f: &mut Elem, [x, y, w, t]: [f64; 4]) -> Option<()> {
 /// not there yet.
 pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: Option<&Elem>) {
     let pre = prefix(e);
-    let side = x.or(e.elems().find(|e| is_drawn(e))).is_some_and(lies);
+    let side = x.or(held(e, is_drawn)).is_some_and(lies);
     let [x, y, w, al] = if side { on_its_side(bbox(h, a)) } else { bbox(h, a) };
     let (p, q) = match a {
         Anchor::TwoCell(p, q) if !side => (*p, *q),
@@ -179,7 +180,7 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
     e.children.splice(0..0, ends.map(Child::E));
     // Over the edge of the sheet, its own box is what says how big it is.
     if side {
-        if let Some(f) = e.elems_mut().find(|e| is_drawn(e)).and_then(|d| frame_of(t, d)) {
+        if let Some(f) = held_mut(e, is_drawn).and_then(|d| frame_of(t, d)) {
             set_frame(f, bbox(h, a));
         }
     }
@@ -198,7 +199,7 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
         let [x, y, w, al] = to;
         match e.local() {
             "twoCellAnchor" => {
-                let [x, y, w, al] = if e.elems().find(|e| is_drawn(e)).is_some_and(lies) { on_its_side(to) } else { to };
+                let [x, y, w, al] = if held(&e, is_drawn).is_some_and(lies) { on_its_side(to) } else { to };
                 set_corner(e.child_mut("from")?, &point(h, x, y))?;
                 set_corner(e.child_mut("to")?, &point(h, x + w, y + al))?;
             }
@@ -215,7 +216,7 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
             _ => return None,
         }
         // LibreOffice looks at the size of the shape itself unless it follows the cells.
-        if let Some(d) = e.elems_mut().find(|e| is_drawn(e)) {
+        if let Some(d) = held_mut(&mut e, is_drawn) {
             if let Some(f) = frame_of(t, d) {
                 set_frame(f, to);
             }
@@ -465,7 +466,7 @@ impl Editor {
                 }
             }
             let seen = bbox(h, &o.anchor);
-            let [x, y, w, al] = anchor(&mut t, o.n).and_then(|e| e.elems().find(|e| is_drawn(e))).map_or(seen, |e| own_box(e, seen));
+            let [x, y, w, al] = anchor(&mut t, o.n).and_then(|e| held(e, is_drawn)).map_or(seen, |e| own_box(e, seen));
             let (mut size, mut at) = (t.new(&format!("{pre}ext")), t.new(&format!("{pre}pos")));
             set_size(&mut size, w, al);
             at.set_attr("x", &emu(x).to_string());

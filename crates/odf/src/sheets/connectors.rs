@@ -204,8 +204,9 @@ pub struct Placed<'a> {
 pub struct Way {
     pub at: [f64; 4],
     pub turn: f64,
-    /// `xfrm` with its flips, up to its geometry.
-    xfrm: String,
+    /// `xfrm` with its flips, without its place, and its geometry.
+    turned: String,
+    geometry: String,
     ends: String,
 }
 /// How the connectors go, once everything has its place and its number: one for each that has something to say.
@@ -252,13 +253,13 @@ pub fn settle(all: &[Placed]) -> Vec<Option<Way>> {
         let adj = get("bend").or(get("bends")).unwrap_or("");
         let adj: String = adj.split(',').filter_map(|v| v.parse::<i64>().ok()).enumerate().map(|(k, v)| format!("<a:gd name=\"adj{}\" fmla=\"val {v}\"/>", k + 1)).collect();
         let rot = (b.rot.rem_euclid(360.) * 60_000.).round() as i64;
-        let mut xfrm = String::from("<a:xfrm");
+        let mut turned = String::from("<a:xfrm");
         for (k, v) in [("rot", rot), ("flipH", b.fh as i64), ("flipV", b.fv as i64)] {
             if v != 0 {
-                let _ = write!(xfrm, " {k}=\"{v}\"");
+                let _ = write!(turned, " {k}=\"{v}\"");
             }
         }
-        let _ = write!(xfrm, "><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"{prst}\"><a:avLst>{adj}</a:avLst></a:prstGeom>", b.x, b.y, b.w, b.h);
+        let geometry = format!("<a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"{prst}\"><a:avLst>{adj}</a:avLst></a:prstGeom>", b.w, b.h);
         let mut ends = String::new();
         for (k, e) in [("stCxn", s.link.and_then(|l| l.begin)), ("endCxn", s.link.and_then(|l| l.end))] {
             // At a point that has no number in an XLSX, it goes on being where it is, by itself.
@@ -266,15 +267,15 @@ pub fn settle(all: &[Placed]) -> Vec<Option<Way>> {
                 let _ = write!(ends, "<a:{k} id=\"{id}\" idx=\"{site}\"/>");
             }
         }
-        Some(Way { at: [b.x, b.y, b.w, b.h].map(|v| v as f64 / EMU), turn: b.rot, xfrm, ends })
+        Some(Way { at: [b.x, b.y, b.w, b.h].map(|v| v as f64 / EMU), turn: b.rot, turned, geometry, ends })
     };
     all.iter().zip(&v).map(way).collect()
 }
 impl Way {
-    /// Its XML, from the one it had.
-    pub fn put(&self, xml: &str) -> String {
+    /// Its XML, from the one it had, with its corner at `x`, `y`: in a group it is told from the same place as that of the group.
+    pub fn put(&self, xml: &str, (x, y): (f64, f64)) -> String {
         let (Some(a), Some(b)) = (xml.find("<a:xfrm"), xml.find("</a:prstGeom>")) else { return xml.into() };
-        let o = format!("{}{}{}", &xml[..a], self.xfrm, &xml[b + "</a:prstGeom>".len()..]);
+        let o = format!("{}{}><a:off x=\"{}\" y=\"{}\"/>{}{}", &xml[..a], self.turned, emu(x), emu(y), self.geometry, &xml[b + "</a:prstGeom>".len()..]);
         if self.ends.is_empty() { o } else { o.replacen("<xdr:cNvCxnSpPr/>", &format!("<xdr:cNvCxnSpPr>{}</xdr:cNvCxnSpPr>", self.ends), 1) }
     }
 }

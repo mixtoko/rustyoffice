@@ -194,9 +194,9 @@ impl Editor {
         Self::typed_formula(l, i, f, c, x.to_string())
     }
 
-    /// The styles of tables take their colours from the theme, and a new workbook has none:
+    /// The styles of tables and the diagrams take their colours from the theme, and a new workbook has none:
     /// LibreOffice would put its own.
-    fn with_theme(&mut self) -> R<()> {
+    pub(crate) fn with_theme(&mut self) -> R<()> {
         let from = self.workbook_part.clone();
         if !self.package.relationships(&from).values().any(|r| r.kind == "theme") {
             let t = ooxml::theme::Theme::default();

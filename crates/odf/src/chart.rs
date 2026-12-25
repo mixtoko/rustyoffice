@@ -20,17 +20,31 @@ mod write;
 #[cfg(test)]
 pub(crate) use tests::{check_sample, sample_object, SAMPLE_STYLES};
 
+#[cfg(test)]
 pub(crate) use read::to_ooxml;
 pub(crate) use whole::{give_back, keep, without_originals, Original};
 pub(crate) use write::from_ooxml;
 
-/// Charts read from one file, and the XML of all of them together.
-pub(crate) const MAX_CHARTS: usize = 500;
-const MAX_XML: usize = 64 << 20;
+/// Charts read from one file, and the XML of all of them together. What limits them is what they
+/// take: a book with a thousand small ones is as light as one with a few big ones.
+pub(crate) const MAX_CHARTS: usize = 5_000;
+const MAX_XML: usize = 512 << 20;
 /// Of all the charts of a file, as they were.
-const MAX_KEPT: usize = 16 << 20;
+const MAX_KEPT: usize = 24 << 20;
 /// What they become, in all the frames that show one.
 const MAX_MADE: usize = 64 << 20;
+/// What the charts of ODF become, all together: a row that says to be repeated makes a big one out of
+/// nothing. Past it they do not have a copy of what is in the cells, that is read from there, and
+/// those with data of their own are not read: they stay in the file as they are.
+const MAX_ROOM: usize = 128 << 20;
+/// What may still be made past that.
+const MAX_WITHOUT: usize = 64 << 20;
+/// The parts of Office that are saved as ODF: more than what any ODF gives when it is opened, so that
+/// what was read is not lost when it is saved.
+const MAX_OFFICE: usize = 320 << 20;
+/// Cells of a range that are read when a chart is drawn. Of more, what it shows is its copy.
+const MAX_DRAWN: usize = 20_000;
+pub(crate) const TOO_MANY: &str = "Hay demasiados gráficos: faltan algunos.";
 /// A single chart: its XML, its series and the values kept in it.
 const MAX_CHART_XML: usize = 16 << 20;
 const MAX_SERIES: usize = 256;
@@ -124,16 +138,25 @@ pub(crate) struct Budget {
     kept: usize,
     /// What may still come out of them.
     made: usize,
+    /// The same of those that come from ODF, with a copy of their cells and without it.
+    room: usize,
+    without: usize,
+    /// Whether the last one did not fit.
+    missed: bool,
     /// The last one, as many frames may show the same: where it was, at what size and what came out.
     last_part: Option<(String, Part)>,
     last_object: Option<(String, (f64, f64), Object)>,
 }
 impl Default for Budget {
     fn default() -> Self {
-        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT, made: MAX_MADE, last_part: None, last_object: None }
+        Budget { charts: MAX_CHARTS, bytes: MAX_XML, kept: MAX_KEPT, made: MAX_MADE, room: MAX_ROOM, without: MAX_WITHOUT, missed: false, last_part: None, last_object: None }
     }
 }
 impl Budget {
+    /// That of a file of Office, on its way to ODF.
+    pub fn of_office() -> Budget {
+        Budget { bytes: MAX_OFFICE, ..Default::default() }
+    }
     /// Whether another chart of `n` bytes fits.
     fn takes(&mut self, n: usize) -> bool {
         if self.charts == 0 || n > MAX_CHART_XML || n > self.bytes {
@@ -142,6 +165,31 @@ impl Budget {
         self.charts -= 1;
         self.bytes -= n;
         true
+    }
+    /// The chart part of an ODF chart. `None` if it is not one, or if it does not fit.
+    pub fn to_ooxml(&mut self, doc: &Node, data: Data) -> Option<Part> {
+        // Without room, one with data of its own has nowhere to take it from.
+        let mut p = if self.room == 0 && data == Data::Own { None } else { read::within(doc, data, &mut self.room) };
+        // One this long would not be read to save it. There has to be room for how it was, too.
+        let mut long = false;
+        if p.as_ref().is_some_and(|p| p.xml.len() > MAX_CHART_XML - (1 << 20)) {
+            p = read::within(doc, data, &mut 0).filter(|_| data != Data::Own);
+            long = p.is_none();
+        }
+        let p = p.and_then(|p| {
+            if self.room > 0 {
+                self.room = self.room.saturating_sub(p.len()).max(1);
+            } else {
+                self.without = self.without.checked_sub(p.len())?;
+            }
+            Some(p)
+        });
+        self.missed = p.is_none() && (self.room == 0 || long);
+        p
+    }
+    /// Whether the last chart was not read because of the ones before it.
+    pub fn missed(&mut self) -> bool {
+        std::mem::take(&mut self.missed)
     }
     /// The part of the chart at `path`, that `make` makes if it is not the last one.
     pub fn part(&mut self, path: &str, make: impl FnOnce(&mut Budget) -> Option<Part>) -> Option<Part> {
@@ -180,7 +228,11 @@ impl Budget {
     }
     /// The XML of a chart part or object, if it fits.
     pub fn read(&mut self, b: &[u8]) -> Option<Node> {
-        self.takes(b.len()).then(|| Node::read(b).ok())?
+        if !self.takes(b.len()) {
+            self.missed = memchr::memmem::find(b, b"<office:chart").is_some();
+            return None;
+        }
+        Node::read_chart(b).ok()
     }
     /// The subdocument of an embedded object of an ODF package, by its `xlink:href`, and how it was
     /// if it is a chart.
@@ -206,6 +258,10 @@ impl Budget {
     }
 }
 
+/// Whether what a `content.xml` begins with is that of a chart.
+pub(crate) fn begins(head: &[u8]) -> bool {
+    [&b"<office:chart"[..], b"style:family=\"chart\""].iter().any(|k| memchr::memmem::find(head, k).is_some())
+}
 /// The `content.xml` that an `xlink:href` points to, inside the package.
 pub(crate) fn content_path(href: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
     let h = href.trim().trim_start_matches("./").trim_end_matches('/');
@@ -251,7 +307,7 @@ pub(crate) fn modern(part: &str) -> Option<ooxml::chart::Modern> {
     if !head.contains(ooxml::chart::modern::NAMESPACE) {
         return None;
     }
-    let n = Node::read(part.as_bytes()).ok().filter(ooxml::chart::modern::is_modern)?;
+    let n = Node::read_chart(part.as_bytes()).ok().filter(ooxml::chart::modern::is_modern)?;
     ooxml::chart::read(&n, &Default::default()).modern
 }
 

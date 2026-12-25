@@ -5,7 +5,7 @@
 //!   like that kind of media; anything else is refused;
 //! - the file goes to a private per-user folder (0700, owned by the user, not a link), created
 //!   with `create_new` so no planted link is followed;
-//! - old clips are removed when a show starts.
+//! - what a show writes goes with it (`clip_files`).
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -126,11 +126,8 @@ pub(in crate::ui) fn safe_extension(part: &str, bytes: &[u8]) -> Option<&'static
     Some(own.unwrap_or_else(|| default_ext(fam)))
 }
 
-/// The private folder for clips: under XDG_RUNTIME_DIR or the user's cache folder.
-fn base_dir() -> Option<PathBuf> {
-    folder("rustyoffice-media")
-}
-fn folder(name: &str) -> Option<PathBuf> {
+/// A private folder under XDG_RUNTIME_DIR or the user's cache folder.
+pub(super) fn folder(name: &str) -> Option<PathBuf> {
     // The tests' clips go with the tests' folder, not into the user's runtime folder.
     #[cfg(test)]
     let d = Some(testdir::shared().join(name));
@@ -143,7 +140,7 @@ fn folder(name: &str) -> Option<PathBuf> {
     d
 }
 /// Creates (or checks) the folder: a real folder, the user's own and only theirs.
-fn private_dir(dir: &Path) -> Result<(), String> {
+pub(super) fn private_dir(dir: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -176,41 +173,6 @@ fn private_dir(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Writes a clip for the player and gives its path, or refuses it.
-pub(in crate::ui) fn write_clip(part: &str, bytes: &[u8]) -> Result<String, String> {
-    let dir = base_dir().ok_or("no hay dónde dejar el vídeo o sonido")?;
-    write_clip_in(&dir, part, bytes)
-}
-pub(in crate::ui) fn write_clip_in(dir: &Path, part: &str, bytes: &[u8]) -> Result<String, String> {
-    let ext = safe_extension(part, bytes).ok_or(REFUSED)?;
-    private_dir(dir)?;
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut h);
-    let f = dir.join(format!("{:016x}.{ext}", h.finish()));
-    // The same clip already written (a plain file of ours with that size) is used again;
-    // anything else there goes, a link included (replacing a link never touches its target).
-    let there = || std::fs::symlink_metadata(&f).is_ok_and(|m| m.file_type().is_file() && m.len() == bytes.len() as u64);
-    if !there() {
-        // Another show may be writing the same one: nobody sees it half written.
-        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let own = dir.join(format!("{:016x}-{}-{n}.tmp", h.finish(), std::process::id()));
-        write_new(&own, bytes)?;
-        // If the other one ended first, its file stays: on Windows, whoever opens it while it is being
-        // replaced is told that it cannot. A link never replaces what is there.
-        if std::fs::hard_link(&own, &f).is_ok() || there() {
-            let _ = std::fs::remove_file(&own);
-        } else if let Err(e) = std::fs::rename(&own, &f) {
-            let _ = std::fs::remove_file(&own);
-            // On Windows, one that is playing cannot be replaced, nor has to be.
-            if !there() {
-                return Err(e.to_string());
-            }
-        }
-    }
-    Ok(f.to_string_lossy().into_owned())
-}
 /// How long a file for another window is kept: that window reads it when it opens.
 const SENT: std::time::Duration = std::time::Duration::from_secs(600);
 
@@ -240,7 +202,7 @@ pub(in crate::ui) fn write_to_send(name: &str, bytes: &[u8]) -> Result<PathBuf, 
     }
     Err("no hay dónde dejar el archivo".into())
 }
-fn write_new(f: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn write_new(f: &Path, bytes: &[u8]) -> Result<(), String> {
     // `create_new` fails on anything already there, links too: nothing outside is written.
     let mut o = std::fs::OpenOptions::new();
     o.write(true).create_new(true);
@@ -250,23 +212,6 @@ fn write_new(f: &Path, bytes: &[u8]) -> Result<(), String> {
         let _ = std::fs::remove_file(f);
         e.to_string()
     })
-}
-/// Removes the clips of earlier shows (a player that still has one open keeps reading it).
-#[cfg_attr(test, allow(dead_code))]
-pub(in crate::ui) fn clear_clips() {
-    let Some(dir) = base_dir() else { return };
-    clear_in(&dir);
-}
-fn clear_in(dir: &Path) {
-    let Ok(m) = std::fs::symlink_metadata(dir) else { return };
-    if !m.file_type().is_dir() {
-        return;
-    }
-    for e in std::fs::read_dir(dir).into_iter().flatten().flatten().take(10_000) {
-        if e.file_type().is_ok_and(|t| t.is_file() || t.is_symlink()) {
-            let _ = std::fs::remove_file(e.path());
-        }
-    }
 }
 
 #[cfg(test)]

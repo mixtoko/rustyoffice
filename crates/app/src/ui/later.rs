@@ -40,6 +40,12 @@ impl Tab {
     pub(super) fn later_in(&mut self, to: For, folder: Option<&Path>, without: bool) -> Result<Work, String> {
         self.make_later(to, folder, without, None)
     }
+    /// The CSV it came from with what there is now in its sheet.
+    pub(super) fn csv_later(&mut self) -> Option<Work> {
+        let (View::Sheet(v), Some(e)) = (&self.view, &self.editor) else { return None };
+        let (e, l) = (e.fork()?, v.workbook.clone());
+        Some(guarded(move || e.csv_bytes(&l).map(|b| (b, false)).ok_or("no hay nada que guardar".into())))
+    }
     /// `copy`: it is to be recovered, with what is written over its sheet.
     fn make_later(&mut self, to: For, folder: Option<&Path>, without: bool, copy: Option<Option<OverSheet>>) -> Result<Work, String> {
         let folder = folder.and_then(|d| std::path::absolute(d).ok());

@@ -123,6 +123,8 @@ pub(super) struct SlideShow {
     sound: sound::Player,
     media: media::Media,
     films: film::Films,
+    /// The last one: what plays them stops before.
+    clips: crate::ui::impress::clip_files::Clips,
 }
 /// A slide drawn, without anything of it moving but its videos.
 enum Seen {
@@ -280,6 +282,7 @@ impl App {
             sound: Default::default(),
             media: Default::default(),
             films: Default::default(),
+            clips: Default::default(),
         });
         self.setup_show(from_here);
         if let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()) {
@@ -300,6 +303,10 @@ impl App {
         }
         self.ask_to_keep_ink(p.tab, strokes);
         Some(WindowCommand::Fullscreen(false))
+    }
+    /// The program ends in the middle of a show: what it took out of its document goes with it.
+    pub fn forget_show(&mut self) {
+        self.show = None;
     }
     pub(super) fn show_view(&mut self) -> Option<&mut SlidesView> {
         let id = self.show.as_ref()?.tab;

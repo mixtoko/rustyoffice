@@ -232,6 +232,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
+    Entry(Writer, "Alt+F9", Action::WriterLayout(Am::FieldCode), "Código del campo"),
     Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
     Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
@@ -805,6 +806,19 @@ mod tests {
         assert!(options.contains(&"Negrita\tCtrl+N, Ctrl+B".to_string()), "{options:?}");
         assert!(options.contains(&"Título 1\tCtrl+1".to_string()));
         assert!(!options.iter().any(|o| o.starts_with("Formato de celdas")));
+        // The list from one end to the other, and by pages.
+        let last = options.len() - 1;
+        let at = |b: &mut Bench, k: Key| {
+            b.key(k, false);
+            let d = b.app.dialog.as_ref().unwrap();
+            let Control::List { selected, .. } = d.content().rows(d)[0][0] else { panic!() };
+            selected
+        };
+        let first = at(&mut b, Key::Home);
+        assert!(first < 3);
+        assert_eq!(at(&mut b, Key::End), last);
+        assert!((last - 10..last).contains(&at(&mut b, Key::PageUp)));
+        assert_eq!((at(&mut b, Key::PageDown), at(&mut b, Key::Home)), (last, first));
         b.key(Key::Esc, false);
         assert!(b.app.dialog.is_none());
     }

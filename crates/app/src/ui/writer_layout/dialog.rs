@@ -92,6 +92,7 @@ pub(super) enum Target {
     /// What there is with a name, and the line whose values are shown.
     Named(Vec<super::named_ui::Kept>, usize),
     /// Where the condition being changed is, and what each field that can be looked at is.
+    FieldCode(document::edit::FieldCode),
     Condition(Option<document::edit::Selection>, Vec<Vec<ooxml::condition::Part>>, Vec<(String, ooxml::condition::Part)>),
     /// The widths there were, and how they were written.
     Columns(Vec<f32>, String),
@@ -610,6 +611,7 @@ impl App {
             Target::Date(..) => self.accept_date(&d),
             Target::Named(..) => self.accept_named(&d),
             Target::Condition(..) => self.accept_condition(&d),
+            Target::FieldCode(..) => self.accept_field_code(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry(_) | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),

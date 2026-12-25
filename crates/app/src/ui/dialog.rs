@@ -144,6 +144,19 @@ pub(super) enum Open {
     List(bool),
 }
 
+/// How far that key goes in a list.
+fn list_step(k: Key) -> Option<i64> {
+    Some(match k {
+        Key::Up => -1,
+        Key::Down => 1,
+        Key::PageUp => -8,
+        Key::PageDown => 8,
+        Key::Home => i64::from(i32::MIN),
+        Key::End => i64::from(i32::MAX),
+        _ => return None,
+    })
+}
+
 /// What a dialog draws, row by row.
 pub(super) enum Control {
     Label(String),
@@ -283,6 +296,12 @@ pub(super) trait Content {
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
+    /// Something was typed or pasted in the field `id`.
+    fn on_typed(&mut self, _app: &mut App, _d: &mut Dialog, _id: u8) {}
+    /// Whether the lines of a field have levels, which Tab changes; Ctrl+Tab goes to the next control.
+    fn levels(&self, _id: u8) -> bool {
+        false
+    }
     /// What a field takes from the cells behind the dialog.
     fn points(&self, _id: u8) -> Points {
         Points::No
@@ -798,11 +817,14 @@ impl App {
     }
     /// Notes that the field in focus was typed in, if it was.
     fn noting_typed<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> T {
-        let was = self.dialog.as_ref().and_then(|d| d.focused_text().filter(|x| !d.written.contains(&x.0)));
+        let was = self.dialog.as_ref().and_then(Dialog::focused_text);
         let r = f(self);
-        if let (Some((id, was)), Some(d)) = (was, &mut self.dialog) {
-            if d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was) {
+        let Some((id, was)) = was else { return r };
+        if self.dialog.as_ref().is_some_and(|d| d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was)) {
+            if let Some(mut d) = self.dialog.take() {
                 d.is_typed(id);
+                d.with_content(|q, d| q.on_typed(self, d, id));
+                self.dialog = Some(d);
             }
         }
         r
@@ -812,6 +834,9 @@ impl App {
             return None;
         }
         let d = self.dialog.as_mut()?;
+        if d.level_key(k, m) {
+            return None;
+        }
         let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
         let kind = focus.map(|x| x.1);
         // The list of a field that has one.
@@ -855,16 +880,16 @@ impl App {
             },
             Key::Down if combo.is_some() => combo,
             // From the only text, the only list: what is typed goes on where it was.
-            Key::Up | Key::Down if kind == Some(Kind::TextField) && d.only_list().is_some() => {
+            Key::Up | Key::Down | Key::PageUp | Key::PageDown if kind == Some(Kind::TextField) && d.only_list().is_some() => {
                 let ((id, _, e, n), text) = (d.only_list()?, d.focus);
-                let to = (e as i64 + if k == Key::Up { -1 } else { 1 }).clamp(0, n.max(1) as i64 - 1) as u16;
+                let to = (e as i64 + list_step(k).unwrap_or(0)).clamp(0, n.max(1) as i64 - 1) as u16;
                 self.dialog_action(Act::Choose(id, to));
                 if let Some(d) = &mut self.dialog {
                     d.focus = text;
                 }
                 return None;
             }
-            Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
+            _ if matches!(kind, Some(Kind::Options | Kind::List)) && list_step(k).is_some() => choose(list_step(k).unwrap_or(0)),
             // The options may be one beside another, as the colours of a row.
             Key::Left | Key::Right if matches!(kind, Some(Kind::Tabs | Kind::Options)) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
@@ -883,11 +908,11 @@ impl App {
         if let Some(a) = a {
             d.by_key = true;
             self.dialog_action(a);
-            // The arrows do not stop at one that cannot be chosen here.
-            if let (Act::Choose(id, to), Some(Kind::List), Key::Up | Key::Down) = (a, kind, k) {
+            // The keys do not stop at one that cannot be chosen here.
+            if let (Act::Choose(id, to), Some(Kind::List), Some(_)) = (a, kind, list_step(k)) {
                 let mut to = to as usize;
                 while let Some((v, now)) = self.dialog.as_ref().filter(|d| d.note.is_some() && d.focus == id).and_then(|d| d.options()) {
-                    let next = if k == Key::Up { to.checked_sub(1) } else { Some(to + 1).filter(|n| *n < v.len()) };
+                    let next = if matches!(k, Key::Up | Key::PageUp | Key::End) { to.checked_sub(1) } else { Some(to + 1).filter(|n| *n < v.len()) };
                     let Some(next) = next.filter(|_| now != to) else { break };
                     to = next;
                     self.dialog_action(Act::Choose(id, to as u16));
@@ -921,6 +946,7 @@ impl App {
             return self.give_dialog(tab, Box::new(s));
         }
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
+            let s = if d.what.levels(d.focus) { s.replace('\t', ooxml::diagram::STEP) } else { s.to_string() };
             let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
