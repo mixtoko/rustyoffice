@@ -2,6 +2,7 @@
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::effect_options::Sound;
 use super::*;
+use presentation::transition::By;
 
 const KIND: u8 = 10;
 const WAY: u8 = 11;
@@ -23,6 +24,10 @@ struct TransitionOptions {
     after: Option<u32>,
     /// A click goes on, now and at first.
     click: [bool; 2],
+}
+/// How long a new transition lasts, in milliseconds.
+pub(super) fn length(k: Kind) -> u32 {
+    if matches!(k, Kind::Morph(_)) { 2000 } else { 700 }
 }
 /// Longest time a slide stays before going on by itself, in seconds.
 const STAY: f64 = 86_400.;
@@ -61,6 +66,9 @@ impl Content for TransitionOptions {
             let k = SPOKES.iter().position(|s| s.0 == n).unwrap_or(3);
             v.push(vec![Control::Label("Radios".into()), Control::Dropdown { id: WAY, width: 280., options: names(SPOKES.iter().map(|w| w.1).collect()), selected: k }]);
         }
+        if let Kind::Morph(by) = self.t.kind {
+            v.push(vec![Control::Label("Qué se mueve".into()), Control::Dropdown { id: WAY, width: 280., options: names(By::ALL.iter().map(|b| b.2).collect()), selected: by as usize }]);
+        }
         if self.t.kind != Kind::Nothing {
             v.push(vec![Control::Label("Duración (s)".into()), Control::TextField { id: LENGTH, width: 70. }]);
         }
@@ -74,11 +82,16 @@ impl Content for TransitionOptions {
         v.push(vec![Control::Checkbox { id: ALL, text: "Aplicar a todas".into(), on: self.all }]);
         v
     }
-    fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(KIND, c) => {
                 let Some(k) = KINDS.get(c as usize).map(|k| k.0) else { return };
                 if k.index() != self.t.kind.index() {
+                    // It needs more time to be followed than the others: two seconds, if nobody has said another.
+                    let (now, new) = (length(self.t.kind), length(k));
+                    if d.text(LENGTH) == animation_pane::seconds(now) {
+                        d.set(LENGTH, &animation_pane::seconds(new));
+                    }
                     self.t.kind = k;
                     let ways = k.directions();
                     if !ways.iter().any(|w| w.0 == self.t.dir) {
@@ -87,6 +100,7 @@ impl Content for TransitionOptions {
                 }
             }
             Act::Choose(WAY, c) => match self.t.kind {
+                Kind::Morph(_) => self.t.kind = Kind::Morph(By::ALL.get(c as usize).map_or(By::Object, |b| b.0)),
                 Kind::Wheel(_) => self.t.kind = Kind::Wheel(SPOKES.get(c as usize).map_or(4, |s| s.0)),
                 k => self.t.dir = k.directions().get(c as usize).map_or(self.t.dir, |w| w.0),
             },
@@ -138,6 +152,30 @@ mod tests {
     use super::*;
     use crate::ui::tests::Bench;
 
+    #[test]
+    fn morph_and_what_moves() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.app.make(Action::Impress(Op::Extra(OpX::TransitionOptions)));
+        b.app.dialog_action(Act::Choose(KIND, Kind::Morph(By::Object).index() as u16));
+        b.paint();
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(LENGTH), "2");
+        b.app.dialog_action(Act::Choose(WAY, 2));
+        b.app.dialog_action(Act::Accept);
+        let v = b.app.slides().unwrap();
+        assert_eq!(v.transition(0), Transition { kind: Kind::Morph(By::Letter), dir: Direction::Left, ms: 2000 });
+        // What is chosen in the menu too, and one that is written stays.
+        b.app.make(Action::Impress(Op::Transition(Kind::Fade.index() as u8)));
+        assert_eq!(b.app.slides().unwrap().transition(0).ms, 700);
+        b.app.make(Action::Impress(Op::Transition(Kind::Morph(By::Object).index() as u8)));
+        assert_eq!(b.app.slides().unwrap().transition(0).ms, 2000);
+        b.app.make(Action::Impress(Op::Extra(OpX::TransitionOptions)));
+        b.app.dialog.as_mut().unwrap().set(LENGTH, "3");
+        b.app.dialog_action(Act::Choose(KIND, Kind::Push.index() as u16));
+        b.app.dialog_action(Act::Accept);
+        assert_eq!(b.app.slides().unwrap().transition(0).ms, 3000);
+    }
     #[test]
     fn kind_direction_length_and_all() {
         let mut b = Bench::new();

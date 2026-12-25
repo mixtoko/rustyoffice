@@ -369,6 +369,7 @@ const VIEW_EMPTY: &[Row] = &[DARK];
 // ---------- Insertar ----------
 
 const IMAGE: Row = Always("Imagen…", "", Action::Image);
+const GALLERY: Row = Always("Galería…", "", deck(DeckCmd::Gallery));
 const QR: Row = Always("Código QR…", "", Action::Shared(Cmd::Qr));
 const FONTWORK: Row = Always("Fontwork…", "", Action::Shared(Cmd::Fontwork));
 const DIAGRAM: Row = Always("Diagrama…", "", Action::Shared(Cmd::Diagram));
@@ -399,7 +400,7 @@ const INSERT_CALC: &[Row] = &[
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
 const MORE_SHAPES: Row = Always("Más formas…", "", deck(DeckCmd::Shapes));
 const INSERT_IMPRESS: &[Row] = &[
-    Do("Imagen…", Action::Image), Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
+    Do("Imagen…", Action::Image), GALLERY, Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
     Sub("Forma", &[
         Do("Línea", show(OpX::Place(5))), Do("Flecha", show(OpX::Place(4))), Do("Conector con flecha", show(OpX::Place(6))), Line,
         Do("Rectángulo", show(OpX::Place(0))), Do("Rectángulo redondeado", show(OpX::Place(1))), Do("Elipse", show(OpX::Place(2))), Do("Triángulo", show(OpX::Place(3))), Line,
@@ -410,7 +411,7 @@ const INSERT_IMPRESS: &[Row] = &[
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
 const INSERT_DRAW: &[Row] = &[
-    IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), EQUATION, DIAGRAM, FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
+    IMAGE, GALLERY, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), EQUATION, DIAGRAM, FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
     Sub("menú::Líneas", &[
         Always("Línea", "", od(OpD::Herr(1))), Always("Flecha", "", od(OpD::Herr(2))), Always("Línea de cota", "", dr(DrawCmd::MeasureTool)), Always("Línea a mano alzada", "", od(OpD::Herr(4))), Line,
         PENS[0], PENS[1], PENS[2],

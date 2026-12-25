@@ -647,7 +647,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         // One with a length of its own has an alternative for the programs that only know three.
         let two = s.node.all_items("AlternateContent").map(|a| ["Choice", "Fallback"].map(|k| a.child(k).and_then(|f| f.child("transition")))).find(|v| v.iter().any(Option::is_some));
-        if let Some(t) = s.node.child("transition").or_else(|| two.and_then(|v| v[1].or(v[0]))) {
+        let morph = two.and_then(|v| v[0]).filter(|t| t.child("morph").is_some());
+        if let Some(t) = s.node.child("transition").or(morph).or_else(|| two.and_then(|v| v[1].or(v[0]))) {
             let t_node = t;
             l.transition = transition(t);
             let smil = later_transition(two.and_then(|v| v[0]).unwrap_or(t));
@@ -1586,7 +1587,7 @@ impl super::animations::Source for Effects<'_, '_, '_> {
 
 /// Whether the transition is one there is in ODF, or is not one at all.
 fn known_transition(n: &str) -> bool {
-    ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb", "sndAc", "extLst"].contains(&n)
+    ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb", "morph", "sndAc", "extLst"].contains(&n)
 }
 /// What a transition of PowerPoint 2010 or later is in ODF.
 fn later_transition(t: &Node) -> Option<[String; 4]> {
@@ -1621,7 +1622,7 @@ fn transition(t: &Node) -> Option<Transition> {
         Some(e) => {
             // A `p14:` transition with no equivalent becomes a fade.
             if known_transition(&e.name) {
-                let attrs = ["dir", "orient", "thruBlk", "spokes"].iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.to_string()))).collect();
+                let attrs = ["dir", "orient", "thruBlk", "spokes", "option"].iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.to_string()))).collect();
                 (e.name.to_string(), attrs)
             } else {
                 ("fade".to_string(), vec![])

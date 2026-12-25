@@ -774,6 +774,14 @@ impl Editor {
             Ok(())
         })
     }
+    /// The tree of a slide.
+    pub(crate) fn slide_root(&mut self, i: usize) -> R<&Elem> {
+        self.xml(i).map(|x| &x.0.root)
+    }
+    /// The parts that some relationships of a slide point to.
+    pub(crate) fn parts_of(&mut self, i: usize, ids: &std::collections::HashSet<String>) -> std::collections::HashMap<String, String> {
+        self.rels(i).map(|r| r.into_iter().filter(|r| ids.contains(&r.0)).map(|(id, r)| (id, r.target)).collect()).unwrap_or_default()
+    }
     pub fn transition(&mut self, i: usize) -> Transition {
         self.xml(i).map(|x| transition::read(&x.0.root.to_node())).unwrap_or_default()
     }

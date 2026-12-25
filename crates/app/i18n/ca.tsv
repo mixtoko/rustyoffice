@@ -5362,6 +5362,8 @@ Ej.: {}	Ex.: {}
 Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
+Transformación	Transformació
+Qué se mueve	Què es mou
 # Ribbon
 cinta::Inicio	Inici
 cinta::Diseño	Disseny
@@ -5573,3 +5575,33 @@ Repetir la diapositiva (T)	Repeteix la diapositiva (T)
 Seguir grabando (R)	Continua gravant (R)
 Sin voz: {}. Se pueden grabar solo los tiempos.	Sense veu: {}. Es poden gravar només els temps.
 Narración	Narració
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Avís
+Calendario	Calendari
+Carpeta	Carpeta
+Casa	Casa
+Coche	Cotxe
+Correcto	Correcte
+Incorrecto	Incorrecte
+Grupo de personas	Grup de persones
+Gráfico de barras	Gràfic de barres
+Idea	Idea
+Informática	Informàtica
+Móvil	Mòbil
+Oficina	Oficina
+Persona	Persona
+Personas y lugares	Persones i llocs
+Portátil	Portàtil
+Reloj	Rellotge
+Servidor	Servidor
+Señales	Senyals
+Árbol	Arbre
+Añadir una carpeta…	Afegeix una carpeta…
+En esta carpeta no hay imágenes	En aquesta carpeta no hi ha imatges
+Esa carpeta no se puede usar	Aquesta carpeta no es pot fer servir
+Ese archivo ya no está	Aquest fitxer ja no hi és
+La galería tiene como mucho {} carpetas	La galeria té com a màxim {} carpetes
+Quitar de la galería	Treu de la galeria
+Elegir una carpeta para la galería	Trieu una carpeta per a la galeria
+Ordenador	Ordinador

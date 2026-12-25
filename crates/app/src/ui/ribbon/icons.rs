@@ -308,8 +308,9 @@ pub(in crate::ui) const CHART_PARTS: Icon = "m 1.5 1.5 1.5 12.5 11 12.5 f 3.5 7 
 pub(in crate::ui) const CHART_AXES: Icon = "a 2.5 1 2.5 13.5 15 13.5 w 5 10 14 10 w 5 6.5 14 6.5 w 5 3 14 3";
 pub(in crate::ui) const CHART_COLORS: Icon = "m 1.5 1.5 1.5 14.5 14.5 14.5 g 3.5 8 2.5 5 k 7 5 2.5 8 f 10.5 2.5 2.5 10.5";
 /// What each transition of a slide does, in their order.
-pub(in crate::ui) const TRANSITIONS: [Icon; 22] = [
+pub(in crate::ui) const TRANSITIONS: [Icon; 23] = [
     "z 1 2.5 14 11 w 3 12 13 4",
+    "z 1 2 5 5 d 11.5 10.5 3.5 a 6.5 7 9 9.2 a 9.2 6.8 9 9.2 6.4 9.4",
     "z 1 2.5 14 11 g 1 2.5 4 11 g 6 2.5 2.5 11 g 9.7 2.5 1.2 11",
     "z 1 2.5 14 11 g 1 2.5 4.5 11 f 5.5 2.5 5 11",
     "z 1 2.5 5 11 g 7.5 2.5 7.5 11 m 13.5 8 3 8 m 5 6 3 8 5 10",

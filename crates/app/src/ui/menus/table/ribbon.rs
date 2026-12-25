@@ -462,6 +462,7 @@ const ZOOM_MENU: Action = Action::Shared(Cmd::Zoom(Zo::Menu));
 const FIELD_SIGNS: Item = Big(ic::OMEGA, "Caracteres especiales", Action::Herr(Hr::SpecialChars));
 const SMALL_QR: Item = Small(ic::QR, "", Action::Shared(Cmd::Qr));
 const ART: Item = Small(ic::FONTWORK, "", Action::Shared(Cmd::Fontwork));
+const PICTURE_OR_GALLERY: Item = Both(ic::PICTURE, "", Action::Image, &[on(Action::Image), on(deck(DeckCmd::Gallery))]);
 const SMALL_DIAGRAM: Item = Small(ic::DIAGRAM, "", Action::Shared(Cmd::Diagram));
 const OBJECT_LIST: Item = SmallList(ic::OBJECT, "Objeto", &[Inside("Insertar/Objeto")]);
 const SIGNATURE_LINE: Item = Small(ic::SIGN, "", Action::Shared(Cmd::Signature(true)));
@@ -798,7 +799,7 @@ const INSERT_IN_IMPRESS: &[Set] = &[
         &[Big(ic::NEW_SLIDE, "Nueva diapositiva", im(Im::NewSlideMenu)), SmallList(ic::IMPORT, "Reutilizar", &[on(deck(DeckCmd::Import)), on(deck(DeckCmd::Summary)), on(deck(DeckCmd::Expand))]), SmallList(ic::MOVE_SLIDE, "cinta::Diapositiva", SLIDE_LIST)],
     ),
     set("Tablas", ic::TABLE, 9, &[Big(ic::TABLE, "", Action::TableMenu)]),
-    set("Imágenes", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::ALBUM, "", deck(DeckCmd::Album))]),
+    set("Imágenes", ic::PICTURE, 8, &[PICTURE_OR_GALLERY, Big(ic::ALBUM, "", deck(DeckCmd::Album))]),
     set("Ilustraciones", ic::SHAPES, 7, &[BigList(ic::SHAPES, "Formas", &[Inside("Insertar/Forma")]), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
     LINKS_SLIDES,
     COMMENTS_SLIDES,
@@ -908,7 +909,7 @@ const INSERT_IN_DRAW: &[Set] = &[
         ],
     ),
     set("Tablas", ic::TABLE, 7, &[Big(ic::TABLE, "", Action::TableMenu)]),
-    set("Ilustraciones", ic::PICTURE, 8, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", od(OpD::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
+    set("Ilustraciones", ic::PICTURE, 8, &[PICTURE_OR_GALLERY, Big(ic::SHAPES, "Formas", od(OpD::ShapesMenu)), Small(ic::CHART, "", opens(Open::NewChart)), SMALL_DIAGRAM, SMALL_QR]),
     LINKS_SLIDES,
     COMMENTS_SLIDES,
     set("Texto", ic::TEXT_BOX, 6, &[Big(ic::TEXT_BOX, "", od(OpD::Herr(TOOL_TEXT))), TEXT_SLIDES_REST[0], TEXT_SLIDES_REST[1], TEXT_SLIDES_REST[2], TEXT_SLIDES_REST[3]]),

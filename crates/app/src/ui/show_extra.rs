@@ -128,6 +128,23 @@ impl App {
                 p.extra.kiosk = None;
                 p.extra.pending = Some(true);
             }
+            // Without effects, what there is to see is how it comes in.
+            let k = self.show.as_ref().and_then(|p| p.order.get(p.i).copied());
+            if k.is_some_and(|k| self.show_steps(k) == 0) {
+                self.come_from_the_one_before();
+            }
+        }
+    }
+    /// The slide in view comes in with its transition, from the one before it as its clicks leave it.
+    fn come_from_the_one_before(&mut self) {
+        let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()).filter(|k| *k > 0) else { return };
+        let t = self.show_view().map(|v| v.transition(k)).unwrap_or_default();
+        if t.kind == Kind::Nothing || t.ms == 0 {
+            return;
+        }
+        let clicks = self.show_steps(k - 1);
+        if let Some(p) = self.show.as_mut() {
+            p.step = Some(Step { a: (k, 0), run: Run::Transition { de: Some((k - 1, clicks)), t: transitions::chosen(t, k), maps: None, morph: None } });
         }
     }
     /// Presents a custom show (or all slides with `None`), from a dialog.

@@ -5362,6 +5362,8 @@ Ej.: {}	Z. B. {}
 Ir a «{}»	Gehe zu „{}“
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: zurück zur normalen Ansicht
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: in der normalen Ansicht sind sie wieder da
+Transformación	Morphen
+Qué se mueve	Was sich bewegt
 # Ribbon
 cinta::Inicio	Start
 cinta::Diseño	Entwurf
@@ -5573,3 +5575,33 @@ Repetir la diapositiva (T)	Folie wiederholen (T)
 Seguir grabando (R)	Weiter aufzeichnen (R)
 Sin voz: {}. Se pueden grabar solo los tiempos.	Keine Stimme: {}. Es lassen sich nur die Zeiten aufzeichnen.
 Narración	Kommentar
+Galería…	Galerie…
+Galería	Galerie
+Aviso	Warnung
+Calendario	Kalender
+Carpeta	Ordner
+Casa	Haus
+Coche	Auto
+Correcto	Richtig
+Incorrecto	Falsch
+Grupo de personas	Personengruppe
+Gráfico de barras	Balkendiagramm
+Idea	Idee
+Informática	Computer
+Móvil	Handy
+Oficina	Büro
+Persona	Person
+Personas y lugares	Menschen und Orte
+Portátil	Laptop
+Reloj	Uhr
+Servidor	Server
+Señales	Schilder
+Árbol	Baum
+Añadir una carpeta…	Ordner hinzufügen…
+En esta carpeta no hay imágenes	In diesem Ordner sind keine Bilder
+Esa carpeta no se puede usar	Dieser Ordner kann nicht verwendet werden
+Ese archivo ya no está	Diese Datei ist nicht mehr da
+La galería tiene como mucho {} carpetas	Die Galerie hat höchstens {} Ordner
+Quitar de la galería	Aus der Galerie entfernen
+Elegir una carpeta para la galería	Ordner für die Galerie wählen
+Ordenador	Computer

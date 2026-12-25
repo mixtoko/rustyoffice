@@ -121,6 +121,7 @@ impl Read {
 
 #[path = "runs.rs"]
 pub(crate) mod runs;
+use runs::Were;
 
 /// The last formula read in a column that was not a copy of another, and what was read of it.
 struct Column {
@@ -375,6 +376,8 @@ struct Run {
     /// Nobody wants to know how they were: only which ones have changed.
     quiet: bool,
     changed: Vec<(usize, Range)>,
+    /// How the results of `changed` were, if they are not wanted one by one in `photos`.
+    were: Option<Vec<Were>>,
 }
 /// The result of an array on its way to its cells. No values: it cannot be computed.
 struct Laid {
@@ -414,6 +417,13 @@ pub(crate) fn complete_all(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>
     let more = rounds(l, what, graph, &mut run);
     run.changed.extend(run.photos.iter().map(one));
     (run.changed, more)
+}
+/// The same with those of the long columns of formulas apart, in `were`. Also which ones of them changed.
+pub(crate) fn complete_apart(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, were: &mut Vec<Were>) -> (Vec<Snapshot>, Vec<Pos>, Vec<(usize, Range)>) {
+    let mut run = Run { were: Some(std::mem::take(were)), ..Default::default() };
+    let more = rounds(l, what, graph, &mut run);
+    *were = run.were.unwrap_or_default();
+    (run.photos, more, run.changed)
 }
 fn rounds(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, run: &mut Run) -> Vec<Pos> {
     let mut deltas = pass(l, what, run);

@@ -536,7 +536,13 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         let kept = t.smil.as_ref().map(|s| super::extras::ext(&format!(" smil=\"{}\"", super::dom::xml_escape(&s.join("|"))))).unwrap_or_default();
         let body = format!("{adv}>{effect}{sound}{kept}</p:transition>");
         // PowerPoint 2007 only knows three lengths; the exact one goes in an alternative.
+        if t.name == "morph" {
+            // Of 2016: who does not know it sees a fade.
+            let dur = t.dur_ms.map(|d| format!(" p14:dur=\"{d}\"")).unwrap_or_default();
+            let _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"{speed}{dur}{adv}><p159:morph{attrs}/>{sound}</p:transition></mc:Choice><mc:Fallback><p:transition{speed}{adv}><p:fade/>{sound}</p:transition></mc:Fallback></mc:AlternateContent>");
+        }
         match t.dur_ms.filter(|d| !t.name.is_empty() && !matches!(d, 500 | 750 | 1000)) {
+            _ if t.name == "morph" => {}
             d if later.is_some() => {
                 let (name, attrs, ..) = later.unwrap();
                 let (pre, year) = if name.starts_with("p15") { ("p15", 2012) } else { ("p14", 2010) };
