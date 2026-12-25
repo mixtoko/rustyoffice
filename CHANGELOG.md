@@ -149,6 +149,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: the list of comments offers to write one when there are none.
 - RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
   also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
+- RustyImpress: the layouts of a design from somebody else keep their names in other languages. Those that were also a word of the interface were translated, and the rest were not.
 - RustyCalc: a month or a day cut short that is alone in its cell, such as «Feb» over a column, is not underlined as a mistake.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.

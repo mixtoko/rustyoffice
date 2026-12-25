@@ -746,11 +746,13 @@ impl SlidesView {
 }
 
 /// A layout as it is shown: those of the presentations made here have a name in each language, and
-/// with several masters theirs goes before it. The file keeps its own.
+/// with several masters theirs goes before it. The file keeps its own. The names that others gave
+/// theirs stay as they are, and not only those that are no text of the interface.
 fn layout_name(n: &str) -> String {
+    let shown = |s: &str| if presentation::template::is_layout(s) { crate::lang::tr(s).to_string() } else { s.into() };
     match n.rsplit_once(" · ") {
-        Some((master, layout)) => format!("{master} · {}", crate::lang::tr(layout)),
-        None => crate::lang::tr(n).into(),
+        Some((master, layout)) => format!("{master} · {}", shown(layout)),
+        None => shown(n),
     }
 }
 
@@ -1025,7 +1027,7 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(layout_name(&n), "", Action::Impress(Op::New(k as u8)))).collect();
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(crate::lang::own(&layout_name(&n)), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
         v
     }
