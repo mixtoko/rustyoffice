@@ -4916,7 +4916,6 @@ Alto (%)	Altuera (%)
 Es solo un adorno: el lector de pantalla se lo salta	Apaingarria baino ez da: pantaila-irakurleak saltatu egiten du
 Lo elegido no tiene texto	Hautatutakoak ez du testurik
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Objektu bat dago hautatuta: sakatu Esc gelaxkei formatua emateko
-Circular en 3D	Sektore-diagrama 3Dn
 Con un segundo círculo	Bigarren zirkulu batekin
 Con una barra al lado	Barra batekin alboan
 Porciones aparte	Aparteko zatiak
@@ -5024,6 +5023,7 @@ Inclinación (°)	Inklinazioa (°)
 Perspectiva (°)	Perspektiba (°)
 Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Grafikoen datuak orri berrietan daude, «{}» orritik «{}» orrira
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, gelaxkan; Esc teklak bertan behera uzten du.
 Más bordes…	Ertz gehiago…
 Al incluirlas, también cuentan a partir de ahora.	Sartuz gero, hemendik aurrera ere kontatuko dira.

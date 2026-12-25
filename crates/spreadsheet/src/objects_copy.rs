@@ -4,7 +4,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::controls::{corners, Control, Kind};
 use crate::edit::{Editor, R};
 use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
-use crate::shape_copy::LooseShape;
+use crate::shape_copy::{Cells, LooseShape};
 use crate::{Content, Range, Workbook};
 use ooxml::signature_line::SignatureLine;
 use ooxml::tree::Tree;
@@ -78,7 +78,7 @@ impl Editor {
                             Some(What::Chart { part, name: Some(name), alone, description: named })
                         }),
                         Content::Slicer(_) | Content::Other(_) => None,
-                        _ => tree.as_ref().zip(part.as_ref()).and_then(|(t, d)| self.loose_from(t, d, o.n, (at[2], at[3]))).map(What::Shape),
+                        _ => tree.as_ref().zip(part.as_ref()).and_then(|(t, d)| self.loose_from(l, i, t, d, o.n, (at[2], at[3]))).map(What::Shape),
                     };
                     (o.anchor.hold(), what)
                 }
@@ -144,7 +144,7 @@ impl Editor {
                     if n > 0 {
                         // Those that go together change the drawing once.
                         let some: Vec<(&LooseShape, [f64; 4], Hold)> = rest[..n].iter().filter_map(|p| if let What::Shape(x) = &p.what { Some((x, place(p.at), p.hold)) } else { None }).collect();
-                        out.extend(s.paste_shapes(l, i, &some)?.into_iter().map(Item::Object));
+                        out.extend(s.paste_shapes(l, i, &some, if here { Cells::Here(name) } else { Cells::Apart(name) })?.into_iter().map(Item::Object));
                         rest = &rest[n..];
                         continue;
                     }
@@ -155,7 +155,7 @@ impl Editor {
                             let mut k = None;
                             if here {
                                 // As it is now, if it is still there: rows may have gone in above its data.
-                                let now = own.as_ref().and_then(|p| s.chart_at(l, p)).and_then(|(i, k)| s.chart_source(l, i, k)).map(|x| x.1);
+                                let now = own.as_ref().and_then(|p| s.chart_now(l, p, part));
                                 k = s.copy_of_chart(l, i, (0, 0), size, now.as_ref().unwrap_or(part), descr)?;
                             }
                             let k = match k {

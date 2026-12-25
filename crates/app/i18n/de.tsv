@@ -4980,7 +4980,6 @@ Alto (%)	Höhe (%)
 Es solo un adorno: el lector de pantalla se lo salta	Nur dekorativ: Der Screenreader überspringt es
 Lo elegido no tiene texto	Das Ausgewählte enthält keinen Text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Ein Objekt ist ausgewählt: Drücken Sie Esc, um die Zellen zu formatieren
-Circular en 3D	3D-Kreis
 Con un segundo círculo	Mit einem zweiten Kreis
 Con una barra al lado	Mit einem Balken daneben
 Porciones aparte	Ausgelagerte Stücke
@@ -5088,6 +5087,7 @@ Inclinación (°)	Neigung (°)
 Perspectiva (°)	Perspektive (°)
 Con la tabla de datos se dibuja plano.	Mit der Datentabelle wird es flach gezeichnet.
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Die Daten der Diagramme stehen in neuen Blättern, von „{}“ bis „{}“
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Zum Zeichnen auf dem Blatt ziehen. Ein Klick fügt es in üblicher Größe ein, die Eingabetaste auf der Zelle; Esc bricht ab.
 Más bordes…	Weitere Rahmen…
 Al incluirlas, también cuentan a partir de ahora.	Wenn sie einbezogen werden, zählen sie ab jetzt mit.

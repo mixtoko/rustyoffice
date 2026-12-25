@@ -125,6 +125,7 @@ impl Chart {
             if q.kind.is_round() {
                 // A cake turns as a whole, as the first slice of a pie does.
                 q.tilt = on.then_some(30.);
+                q.counterclockwise &= !on;
                 continue;
             }
             q.solid = on.then(|| Solid { deep: q.kind == Kind::Lines || q.kind == Kind::Area && q.grouping == Grouping::No, ..Default::default() });
