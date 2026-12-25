@@ -1288,3 +1288,13 @@ elige dos formas	zaznacz dwa kształty
 tienen que ser dos formas cerradas o dos líneas	muszą to być dwa zamknięte kształty albo dwie linie
 ese ángulo no vale	ten kąt jest nieprawidłowy
 solo se pueden inclinar formas, no imágenes ni tablas	można pochylać tylko kształty, nie obrazy ani tabele
+ahí no hay ninguna guía fonética	tam nie ma przewodnika fonetycznego
+ahí no se puede poner una guía fonética	tam nie można umieścić przewodnika fonetycznego
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	przy przewodniku dla każdej litery musi ich być tyle, ile liter, oddzielonych spacjami: {} na {}
+el tamaño de la guía va de 1 a 200 puntos	rozmiar przewodnika wynosi od 1 do 200 punktów
+es demasiado texto para una guía fonética	to za dużo tekstu na przewodnik fonetyczny
+escribe la guía fonética	wpisz przewodnik fonetyczny
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	przewodnik fonetyczny musi być nad ciągłym tekstem, bez części łącza, pola lub zmiany
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	zaznacz słowo lub kilka liter akapitu, aby dodać do nich przewodnik fonetyczny
+una guía fonética solo va sobre texto	przewodnik fonetyczny może być tylko nad tekstem
+Las guías fonéticas que van debajo del texto se ponen encima.	Przewodniki fonetyczne pod tekstem są umieszczane nad nim.

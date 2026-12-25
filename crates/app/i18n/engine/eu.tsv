@@ -1288,3 +1288,13 @@ elige dos formas	hautatu bi forma
 tienen que ser dos formas cerradas o dos líneas	bi forma itxi edo bi marra izan behar dute
 ese ángulo no vale	angelu horrek ez du balio
 solo se pueden inclinar formas, no imágenes ni tablas	formak bakarrik okertu daitezke, ez irudiak edo taulak
+ahí no hay ninguna guía fonética	hor ez dago gida fonetikorik
+ahí no se puede poner una guía fonética	hor ezin da gida fonetikorik jarri
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	letra bakoitzeko gida batekin, letra adina behar dira, zuriunez bereizita: {} / {}
+el tamaño de la guía va de 1 a 200 puntos	gidaren tamaina 1 eta 200 puntu artekoa da
+es demasiado texto para una guía fonética	testu gehiegi da gida fonetiko baterako
+escribe la guía fonética	idatzi gida fonetikoa
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	gida fonetikoak testu jarraitu baten gainean joan behar du, esteka, eremu edo aldaketa baten zatirik gabe
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	hautatu paragrafo bateko hitz bat edo letra batzuk gida fonetikoa jartzeko
+una guía fonética solo va sobre texto	gida fonetikoa testuaren gainean bakarrik doa
+Las guías fonéticas que van debajo del texto se ponen encima.	Testuaren azpian doazen gida fonetikoak gainean jartzen dira.

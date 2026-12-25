@@ -110,3 +110,95 @@ fn a_change_in_the_guide_is_a_change() {
     assert_eq!(n("a", "a"), 0);
     assert!(n("a", "b") > 0);
 }
+
+use crate::edit::{RubySettings, TextPos};
+
+fn put(text: &str, each: bool) -> Option<RubySettings> {
+    Some(RubySettings { text: text.into(), each, align: RubyAlign::Center, size: 6. })
+}
+fn at(e: &Editor, a: u32, b: u32) -> (TextPos, TextPos) {
+    let p = e.start().p;
+    (TextPos { p, i: a }, TextPos { p, i: b })
+}
+
+#[test]
+fn it_is_put_changed_and_taken_away() {
+    let mut e = editor_with(&format!("<w:p><w:r><w:rPr><w:b/><w:u w:val=\"single\"/><w:sz w:val=\"24\"/></w:rPr><w:t>one two</w:t></w:r>{}</w:p>", t(" three")));
+    // With nothing selected, over the word.
+    let s = at(&e, 5, 5);
+    let was = e.ruby_at(s).unwrap();
+    assert_eq!((was.base.as_str(), was.now, was.usual_size), ("two", None, 6.));
+    e.set_ruby(s, put(" gu  ide ", false)).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("gu ide", "two")]));
+    let r = e.ruby_at(s).unwrap().now.unwrap();
+    assert_eq!(r, put("gu ide", false).unwrap());
+    let mut looks = vec![];
+    crate::all_paragraphs(&e.doc, &mut |p| looks.extend(p.chunks.iter().filter_map(|c| c.prop.ruby.clone())));
+    assert!(looks[0].prop.bold && looks[0].prop.underline.is_none() && looks[0].prop.size == 6.);
+    assert_eq!(guides(&open(e.bytes().unwrap())), guides(&e.doc));
+    // What is written at its ends is outside, and in the middle, under it.
+    e.write(at(&e, 7, 7), "X", &[]).unwrap();
+    e.write(at(&e, 4, 4), "Y", &[]).unwrap();
+    e.write(at(&e, 6, 6), "Z", &[]).unwrap();
+    assert_eq!((guides(&e.doc), e.logical(e.start().p)), (pairs(&[("gu ide", "tZwo")]), "one YtZwoX three".to_string()));
+    // Another one over it and what is around, and none.
+    e.set_ruby(at(&e, 0, 6), put("all", false)).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("all", "one YtZwo")]));
+    e.set_ruby(at(&e, 2, 2), None).unwrap();
+    assert!(guides(&e.doc).is_empty() && !e.bytes().is_err());
+    assert_eq!(e.logical(e.start().p), "one YtZwoX three");
+    assert!(e.set_ruby(at(&e, 2, 2), None).is_err());
+    e.undo(false).unwrap();
+    e.undo(false).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("gu ide", "tZwo")]));
+    // Without its text it goes away.
+    e.delete(at(&e, 5, 9)).unwrap();
+    assert!(!crate::index_tests::part(&mut e, "word/document.xml").contains("w:ruby"));
+}
+
+#[test]
+fn one_for_each_letter() {
+    let mut e = editor_with(&format!("<w:p>{}</w:p>", t("a 東京 z")));
+    let s = at(&e, 2, 8);
+    assert!(e.set_ruby(s, put("とう", true)).unwrap_err().contains("1 para 2"));
+    e.set_ruby(s, put("とう きょう", true)).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("とう", "東"), ("きょう", "京")]));
+    let r = e.ruby_at(s).unwrap();
+    assert_eq!((r.base.as_str(), r.now), ("東京", put("とう きょう", true)));
+    // All in one.
+    e.set_ruby(s, put("とうきょう", false)).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("とうきょう", "東京")]));
+    for (bad, a, b) in [("", 2, 8), ("x", 1, 2)] {
+        assert_eq!(e.set_ruby(at(&e, a, b), put(bad, false)).is_err(), bad.is_empty());
+    }
+}
+
+#[test]
+fn where_it_cannot_go() {
+    let link = "<w:hyperlink w:anchor=\"x\"><w:r><w:t>link</w:t></w:r></w:hyperlink>";
+    let mut e = editor_with(&format!("<w:p>{}{link}{}<w:r><w:br/></w:r></w:p>", t("ab"), t("cd")));
+    assert!(e.set_ruby(at(&e, 1, 4), put("x", false)).is_err());
+    assert!(e.set_ruby(at(&e, 7, 9), put("x", false)).is_err());
+    assert!(guides(&e.doc).is_empty());
+    e.set_ruby(at(&e, 3, 5), put("x", false)).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("x", "in")]));
+    // Another guide does not go under one: it is parted, and both halves keep it.
+    let c = e.copy(at(&e, 3, 5)).unwrap();
+    e.set_ruby(at(&e, 6, 8), put("y", false)).unwrap();
+    e.paste(at(&e, 7, 7), &c).unwrap();
+    assert_eq!(guides(&e.doc), pairs(&[("x", "in"), ("y", "c"), ("x", "in"), ("y", "d")]));
+}
+
+#[test]
+fn with_the_changes_tracked() {
+    let mut e = editor_with(&format!("<w:p>{}{}{}</w:p>", t("a "), guide("center", "gu", &t("base")), t(" z")));
+    e.doc.track_changes = true;
+    e.delete(at(&e, 2, 6)).unwrap();
+    let mut b = Editor::new(e.bytes().unwrap()).unwrap();
+    b.resolve_all_changes((b.start(), b.start()), true).unwrap();
+    assert!(!crate::index_tests::part(&mut b, "word/document.xml").contains("w:ruby"));
+    assert_eq!(b.logical(b.start().p), "a  z");
+    let mut b = Editor::new(e.bytes().unwrap()).unwrap();
+    b.resolve_all_changes((b.start(), b.start()), false).unwrap();
+    assert_eq!(guides(&b.doc), pairs(&[("gu", "base")]));
+}

@@ -1308,3 +1308,13 @@ elige dos formas	selecione duas formas
 tienen que ser dos formas cerradas o dos líneas	têm de ser duas formas fechadas ou duas linhas
 ese ángulo no vale	esse ângulo não é válido
 solo se pueden inclinar formas, no imágenes ni tablas	só é possível inclinar formas, não imagens nem tabelas
+ahí no hay ninguna guía fonética	não há nenhum guia fonético aí
+ahí no se puede poner una guía fonética	não é possível colocar um guia fonético aí
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	com um guia para cada letra são precisos tantos quantas as letras, separados por espaços: {} para {}
+el tamaño de la guía va de 1 a 200 puntos	o tamanho do guia vai de 1 a 200 pontos
+es demasiado texto para una guía fonética	é demasiado texto para um guia fonético
+escribe la guía fonética	escreva o guia fonético
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	o guia fonético tem de ficar sobre um texto contínuo, sem uma parte de uma ligação, de um campo ou de uma alteração
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecione uma palavra ou algumas letras de um parágrafo para lhes pôr um guia fonético
+una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
+Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam por baixo do texto são colocados por cima.

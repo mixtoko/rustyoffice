@@ -160,6 +160,7 @@ pub(super) enum Am {
     FiguresIndex,
     // Typography.
     DropCap,
+    Ruby,
     Hyphenation,
     ParagraphHyphenation,
     LineNumbering,
@@ -449,7 +450,7 @@ impl App {
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
-            Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
+            Am::DropCap | Am::Ruby | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
         None

@@ -54,7 +54,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Added
 - **RustyWriter: phonetic guides** (ruby), the small letters over a text that say how it is read. Those of DOCX, ODT, DOC, RTF and web pages are seen and kept; only the text
-  under them was, and saving a DOCX as ODT or RTF lost that one too.
+  under them was, and saving a DOCX as ODT or RTF lost that one too. "Phonetic Guide…", next to the
+  drop cap, puts them, changes them and takes them away: one for a word or one for each letter.
 - **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
 - **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
   that of the second, and from its colour and line to those of the other.
