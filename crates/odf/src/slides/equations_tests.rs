@@ -175,6 +175,22 @@ fn a_file_with_many_is_not_slow() {
     let (few, many) = (clock(10), clock(100));
     assert!(many < few * 25 + std::time::Duration::from_millis(200), "{few:?} {many:?}");
 }
+/// Huge ones have no picture for the other programs when there are many: they are what they say.
+#[test]
+fn the_pictures_of_many_huge_ones_have_a_limit() {
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\"";
+    let one = |k: usize| format!("<draw:frame svg:width=\"60cm\" svg:height=\"40cm\"><draw:object>{}</draw:object></draw:frame>", formula(&format!("{{a_{k} + b}} over c")));
+    let content = format!("<office:document-content {ns}><office:body><office:presentation><draw:page>{}</draw:page></office:presentation></office:body></office:document-content>", (0..300).map(one).collect::<String>());
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    for (n, b) in [("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", content.as_str())] {
+        w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(b.as_bytes()).unwrap();
+    }
+    let p = to_pptx(&w.finish().unwrap().into_inner()).unwrap().bytes;
+    let x = (1..9).map(|n| entry(&p, &format!("ppt/slides/slide{n}.xml"))).find(|x| x.contains("a14:m")).unwrap();
+    let pictures = x.matches("<p:pic>").count();
+    assert!(x.matches("<a14:m").count() == 300 && (5..100).contains(&pictures), "{pictures}");
+}
 /// To a sheet as what it says, and to a text as an equation: never as PowerPoint has it in its shape,
 /// which is not of their files. The same in a group.
 #[test]
