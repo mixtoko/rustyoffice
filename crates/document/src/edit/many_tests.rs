@@ -333,3 +333,39 @@ fn what_is_typed_over_several_runs_goes_in_their_place() {
         assert_eq!(e.logical(e.ids[0]), wanted, "{v:?} {a}..{b}");
     }
 }
+/// Everything is chosen and it is looked for something in it: the texts are read in one go, whatever
+/// the order they come in.
+#[test]
+fn looking_within_a_long_selection_goes_over_it_once() {
+    let mut e = of(&"<w:p><w:r><w:t>hola</w:t></w:r></w:p>".repeat(3000));
+    let s = whole(&e);
+    let n = near::LOOKED.get();
+    assert!(e.look_within(&[s]));
+    let n = near::LOOKED.get() - n;
+    assert!(n < 3000 * 12, "{n}");
+    assert_eq!(e.within().map(|w| w.len()), Some(3000));
+}
+/// Captions, references and a formula scattered over thousands of paragraphs, out of order in
+/// their numbers: who has something to work out is seen in one walk.
+#[test]
+fn a_long_document_is_brought_up_to_date_at_once() {
+    let field = |i: &str, t: &str| format!("<w:fldSimple w:instr=\" {i} \"><w:r><w:t>{t}</w:t></w:r></w:fldSimple>");
+    let mut body = String::new();
+    for i in 0..1500 {
+        body += &format!("<w:p><w:bookmarkStart w:id=\"{i}\" w:name=\"_Ref{i}\"/><w:r><w:t xml:space=\"preserve\">Figura </w:t></w:r>{}<w:bookmarkEnd w:id=\"{i}\"/><w:r><w:t>: una</w:t></w:r></w:p>", field("SEQ Figura \\* ARABIC", "9"));
+        body += &"<w:p><w:r><w:t>hola</w:t></w:r></w:p>".repeat(6);
+        body += &format!("<w:p>{}</w:p>", field(&format!("REF _Ref{i} \\h"), "x"));
+    }
+    body += &format!("<w:tbl><w:tr><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc><w:tc><w:p>{}</w:p></w:tc></w:tr></w:tbl><w:p/>", field("=A1*3", "0"));
+    let mut e = of(&body);
+    let n = near::LOOKED.get();
+    assert!(e.caption_labels().iter().any(|x| x.0 == "Figura"));
+    assert!(near::LOOKED.get() - n < 100_000, "{}", near::LOOKED.get() - n);
+    let s = (e.start(), e.start());
+    let t = testdir::CpuTimer::start();
+    e.update_all(s, &|_| None).unwrap();
+    assert!(t.elapsed().as_secs_f64() < 5., "{:?}", t.elapsed());
+    let xml = String::from_utf8(e.tree.write()).unwrap();
+    let n = [">1500<", ">9<", ">x<", ">0<", ">6<"].map(|t| xml.matches(t).count());
+    assert_eq!(n, [1, 1, 0, 0, 2]);
+}

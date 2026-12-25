@@ -198,7 +198,7 @@ impl SlidesView {
         }
         let (sw, sh) = self.sizes();
         for fv in self.shapes() {
-            let d = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
+            let d = if d != (0., 0.) && self.sel.contains(&fv.id) { d } else { (0., 0.) };
             let [x, y, w, h] = fv.bbox;
             let out = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().any(|p| {
                 let p = if fv.rotation != 0. { rotate(*p, fv, fv.rotation) } else { *p };
@@ -226,9 +226,11 @@ impl SlidesView {
             _ => (0., 0.),
         };
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), color: u32, p: Dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color, dash: p });
+        let mut chosen = self.sel.clone();
+        chosen.light_sort();
         for fv in self.shapes() {
             let type_text = self.text.as_ref().is_some_and(|x| x.shape == fv.id);
-            if !self.sel.contains(&fv.id) && !type_text || self.editing_points() {
+            if chosen.binary_search(&fv.id).is_err() && !type_text || self.editing_points() {
                 continue;
             }
             if fv.line && !type_text {

@@ -117,6 +117,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
 
+### Faster
+- **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
+  **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each
+  row. With 30,000 rows, changing a cell took from 2 to 43 seconds and the last 10,000 to 23,000 were left without a result, for being too much work. It takes
+  about a tenth of a second and all have theirs. Sorting rows with running totals is six times faster.
+- **RustyWriter: Ctrl+F with everything selected** took half a minute or more in a document of 5,000 pages, and is immediate. So is opening the dialog of captions
+  in a long document, and bringing indexes and references up to date takes a third less.
+- **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
+  redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
+
 ## [0.9.0-alpha] - 2026-12-24
 
 ### Fixed first
