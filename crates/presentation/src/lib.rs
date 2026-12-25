@@ -5,6 +5,7 @@ pub mod anim;
 pub mod animation;
 mod arrowheads;
 pub mod animation_pane;
+pub mod blend;
 pub mod boolean;
 pub mod curve;
 pub mod designs;

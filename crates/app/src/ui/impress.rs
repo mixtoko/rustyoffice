@@ -69,6 +69,7 @@ pub(super) mod place_shape;
 #[cfg(test)]
 mod many_tests;
 mod curve_edit;
+mod shape_tools;
 mod drag_cache;
 mod group_edit;
 pub(super) mod units;
@@ -284,6 +285,8 @@ pub(super) enum Gesture {
     SizeAll { handle: u8, box0: [f32; 4], bbox: [f32; 4], from: (f32, f32) },
     /// Turning several shapes about the centre of the box around them.
     TurnAll { box0: [f32; 4], g: f32 },
+    /// Making what is chosen lean, by the middle of a side.
+    Slant { handle: u8, box0: [f32; 4], from: (f32, f32), s: presentation::edit::Slant },
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -1112,6 +1115,7 @@ impl App {
                     op("Girar 90° a la izquierda", "", Action::Impress(Op::Rotate(-90))),
                     op("Voltear horizontalmente", "", Action::Impress(Op::Drawing(OpD::Flip(true)))),
                     op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
+                    op("Inclinar…", "", curve_edit::curve(curve_edit::CurveCmd::Slant)),
                     op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     op("Cambiar la forma…", "", object_pane::object(object_pane::ObjectCmd::ChangeShape)),

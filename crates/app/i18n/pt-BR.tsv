@@ -1874,6 +1874,9 @@ Diapositivas traídas de {}: {}	Slides trazidos de {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse arquivo não tem um esquema: cada Título 1 é um slide ou, em um arquivo de texto, cada linha sem recuo
 El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: a formatação é alterada na exibição Normal
 una presentación admite hasta {} diapositivas desde un esquema	uma apresentação aceita até {} slides a partir de um esquema
+Número de formas intermedias	Número de formas intermediárias
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o mouse: arraste com Ctrl a alça do meio de um lado
+forma::Combinar	Combinar sem a sobreposição
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para “{}”

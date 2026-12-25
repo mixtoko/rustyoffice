@@ -4237,7 +4237,7 @@ movimiento::Dirección	Direção
 forma::Duplicar	Duplicar
 degradado::Radial	Radial
 menú::Líneas	Linhas
-forma::Combinar	Combinar
+forma::Combinar	Combinar sem a sobreposição
 vertical::Medio	Meio
 Enlazar con…	Ligar a…
 Quitar enlace	Remover ligação
@@ -5538,3 +5538,16 @@ Variantes	Variantes
 Personalizar…	Personalizar…
 cinta::Desvanecer a negro	Desvanecer a preto
 cinta::Columnas	Colunas
+Combinar formas	Combinar formas
+Fragmentar	Fragmentar
+Elige dos formas	Selecione duas formas
+Agrupar el resultado	Agrupar o resultado
+Disolvencia	Transição entre formas
+Disolvencia…	Transição entre formas…
+Número de formas intermedias	Número de formas intermédias
+Pasar también del color y la línea de una a los de la otra	Passar também da cor e da linha de uma às da outra
+Inclinar	Inclinar
+Inclinar…	Inclinar…
+La parte de arriba hacia la derecha (°)	A parte de cima para a direita (°)
+El lado derecho hacia abajo (°)	O lado direito para baixo (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o rato: arraste com Ctrl a pega do meio de um lado

@@ -320,6 +320,10 @@ impl App {
                 v.gesture = Gesture::Rotate { id, g0: g, g, shift: m.shift };
                 return None;
             }
+            if let Some(g) = v.slant_grip(handle, x, y).filter(|_| m.ctrl) {
+                v.gesture = g;
+                return None;
+            }
             let c = v.shape(id).map_or([0.; 4], |f| f.bbox);
             // Pictures and what is set so keep their proportions; Shift does the opposite.
             let keep = v.keeps_ratio(id, handle);
@@ -480,6 +484,10 @@ impl App {
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
             Gesture::Curve(_) => self.curve_drag(x, y),
             Gesture::SizeAll { .. } | Gesture::TurnAll { .. } => v.together_drag(sx, sy),
+            Gesture::Slant { .. } => {
+                v.slant_drag(sx, sy);
+                Cursor::Crosshair
+            }
             Gesture::Warp { .. } => {
                 v.warp_drag(sx, sy);
                 Cursor::Hand
@@ -551,6 +559,10 @@ impl App {
             }
             g @ Gesture::Crop { .. } => self.crop_release(g),
             Gesture::Curve(g) => self.curve_release(g),
+            Gesture::Slant { s, .. } => {
+                let ids = self.affected();
+                self.slant(&ids, s);
+            }
             g @ (Gesture::SizeAll { .. } | Gesture::TurnAll { .. }) => self.together_release(g),
             Gesture::Warp { id, k, to } => self.warp_release(id, k, to),
             Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
