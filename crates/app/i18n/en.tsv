@@ -5352,3 +5352,5 @@ Columnas y líneas, con dos ejes	Columns and lines, with two axes
 Diseño de página	Page Layout
 {} por {}	{} by {}
 {} por {} y {}	{} by {} and {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view

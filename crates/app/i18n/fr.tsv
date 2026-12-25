@@ -5351,3 +5351,5 @@ Columnas y líneas, con dos ejes	Colonnes et lignes, avec deux axes
 Diseño de página	Mise en page
 {} por {}	{} par {}
 {} por {} y {}	{} par {} et {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : retour à l'affichage normal
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : ils reviendront avec l'affichage normal

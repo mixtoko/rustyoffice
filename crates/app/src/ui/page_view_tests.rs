@@ -256,10 +256,36 @@ fn from_right_to_left_and_other_sheets() {
     b.paint();
     assert!(view(&mut b).is_paged());
     assert_eq!(view(&mut b).looks()[0].origin, origin);
-    // What is frozen is not for pages.
+    // What is frozen is not for pages, and it is said.
+    let told = |b: &mut Bench| b.app.tabs[0].note.take().is_some();
+    let frozen = |b: &mut Bench| view(b).sheet().unwrap().frozen;
+    told(&mut b);
     b.app.make(Action::Freeze);
     b.paint();
-    assert!(!view(&mut b).is_paged());
+    assert!(!view(&mut b).is_paged() && told(&mut b));
+    let was = frozen(&mut b);
+    assert_ne!(was, (0, 0));
+    // By pages it is kept, and asking for it again goes back to it.
+    toggle(&mut b);
+    assert!(view(&mut b).is_paged() && told(&mut b));
+    b.app.make(Action::Freeze);
+    b.paint();
+    assert!(!view(&mut b).is_paged() && told(&mut b));
+    assert_eq!(frozen(&mut b), was);
+    for _ in 0..2 {
+        toggle(&mut b);
+        told(&mut b);
+        b.app.cells_op(super::calc_cells::CellsOp::FreezeFirst(true));
+        b.paint();
+        assert!(!view(&mut b).is_paged() && told(&mut b));
+        assert_eq!(frozen(&mut b), (1, 0));
+    }
+    // Out of the pages it is taken away as always, and nothing is said when there is nothing to say.
+    b.app.make(Action::Freeze);
+    assert_eq!(frozen(&mut b), (0, 0));
+    told(&mut b);
+    toggle(&mut b);
+    assert!(view(&mut b).is_paged() && !told(&mut b));
 }
 
 #[test]
