@@ -5292,7 +5292,7 @@ Una imagen de cada diapositiva y otra después de cada clic que la cambia.	One i
 hay algo en la presentación que no se puede dibujar	there is something in the presentation that cannot be drawn
 En una ventana, sin ocupar toda la pantalla	In a window, without filling the screen
 Aquí	Here
-Añadida	Added
+Solo está en la otra	Only in the other one
 Cambiada: {}	Changed: {}
 Cambios traídos: {}	Changes brought here: {}
 Comparar presentaciones	Compare Presentations
@@ -5306,8 +5306,8 @@ Marcar todas	Mark All
 Movida	Moved
 Movida y cambiada: {}	Moved and changed: {}
 No está	Not there
-Quitada	Removed
-Quitarla también aquí	Remove it here too
+Solo está aquí	Only here
+Quitarla de aquí	Remove it from here
 También cambia el diseño de los patrones.	The design of the masters is different too.
 Traer este cambio	Bring this change here
 Traer lo marcado	Bring What Is Marked

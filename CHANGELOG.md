@@ -4,23 +4,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### Added
-- **RustyImpress: present in a window** (Slide Show > In a Window), without taking the whole screen: the window can be resized and other programs used beside it, and F11
-  changes to the full screen and back in the middle of the show. It can be the way a presentation is always shown (Slide Show Settings), kept in PPTX and ODP.
-- **RustyImpress: export as an animated GIF, or as a picture of each step** (File > Export as GIF or Images): the slides, the size, the seconds of each one and the frames per
-  second are chosen, with the animations and the transitions. The pictures, PNG or JPG, are one of each slide and one more after each click that changes it. It is made
-  in the background and can be stopped.
-- **RustyImpress: compare with another presentation** (File > Compare with Another Presentation): the slides that were added, removed, moved or changed, with what
-  changed in each and how it looks in both. The ones that are chosen are brought here, in one step to undo; links, custom shows and sections go on with the new slide.
-- RustyImpress and RustyDraw: a web or e-mail address typed in a text becomes a link, as in RustyWriter. Ctrl+Z takes only the link away.
-
-### Fixed
-- RustyImpress: videos and sounds inside a group play in the show, in their place, turned and sized as the group shows them. They were only pictures.
-- **RustyImpress: a video with subtitles, or one in WMV, AVI, MKV, OGG and other formats, can be pasted into another presentation**, with its group if it is in one. It
-  could not be pasted, or was left out of what was. The subtitles go with the video, also out of the file when it is deleted, and the video is no longer pasted twice.
-- RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
-- **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
-  `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
 ### Changed
 - **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without
   them, labels repeated in each row and a blank line after each item. They are read, changed and saved in XLSX and ODS (Data > Pivot Table > Pivot Table Design). A
@@ -66,6 +49,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
+- RustyImpress: videos and sounds inside a group play in the show, in their place, turned and sized as the group shows them. They were only pictures.
+- **RustyImpress: a video with subtitles, or one in WMV, AVI, MKV, OGG and other formats, can be pasted into another presentation**, with its group if it is in one. It
+  could not be pasted, or was left out of what was. The subtitles go with the video, also out of the file when it is deleted, and the video is no longer pasted twice.
 
 ## [0.10.0-alpha] - 2026-12-25
 

@@ -5227,7 +5227,7 @@ Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Diapo
 hay algo en la presentación que no se puede dibujar	aurkezpenean marraztu ezin den zerbait dago
 En una ventana, sin ocupar toda la pantalla	Leiho batean, pantaila osoa bete gabe
 Aquí	Hemen
-Añadida	Gehituta
+Solo está en la otra	Bestean bakarrik
 Cambiada: {}	Aldatuta: {}
 Cambios traídos: {}	Ekarritako aldaketak: {}
 Comparar presentaciones	Konparatu aurkezpenak
@@ -5241,8 +5241,8 @@ Marcar todas	Markatu guztiak
 Movida	Lekuz aldatuta
 Movida y cambiada: {}	Lekuz aldatuta eta aldatuta: {}
 No está	Ez dago
-Quitada	Kenduta
-Quitarla también aquí	Kendu hemen ere
+Solo está aquí	Hemen bakarrik
+Quitarla de aquí	Kendu hemendik
 También cambia el diseño de los patrones.	Maisuen diseinua ere aldatzen da.
 Traer este cambio	Ekarri aldaketa hau
 Traer lo marcado	Ekarri markatutakoa
