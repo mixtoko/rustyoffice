@@ -810,7 +810,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
                     if matches!(a.kind, Kind::Text(_)) {
@@ -823,7 +823,7 @@ impl Engine<'_> {
                             rotation: 0.,
                         });
                     }
-                    l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
+                    l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
                     let mut d = self.object(&o.drawing, o.width, o.height);
@@ -863,7 +863,7 @@ impl Engine<'_> {
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
                         let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false, look: Default::default() });
-                        l.d.texts.push(PageText { turn: 0, angle: 0., x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
+                        l.d.texts.push(PageText { turn: 0, angle: crate::Angle::NONE, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
