@@ -9,6 +9,10 @@ const NAME: u8 = 4;
 const HIDDEN: u8 = 5;
 const SAVE: u8 = 6;
 
+fn shown(names: &[String]) -> Vec<String> {
+    names.iter().map(|n| crate::lang::own(n)).collect()
+}
+
 impl App {
     fn view_names(&mut self) -> Vec<String> {
         let e = self.tabs.get_mut(self.current).and_then(|p| p.editor.as_mut());
@@ -42,7 +46,7 @@ impl App {
         }
         let names = self.view_names();
         let items = vec![
-            Item::List(LIST, 6, names, 0),
+            Item::List(LIST, 6, shown(&names), 0),
             Item::Buttons(vec![(SHOW, "Mostrar"), (REMOVE, "Eliminar")]),
             Item::Note("Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta."),
             Item::Text(NAME, "Nombre", 260., ""),
@@ -87,7 +91,7 @@ impl App {
             }
             let n = app.view_names();
             k = k.min(n.len().saturating_sub(1));
-            items[0] = Item::List(LIST, 6, n, k);
+            items[0] = Item::List(LIST, 6, shown(&n), k);
             Ok(())
         });
         self.open_form(f, vec![(NAME, String::new())]);

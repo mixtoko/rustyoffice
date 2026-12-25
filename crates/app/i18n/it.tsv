@@ -3892,7 +3892,6 @@ Propiedades de celda	Proprietà cella
 Reducir la sangría	Riduci rientro
 Rellenar celdas	Riempi celle
 Seleccionar	Seleziona
-Series con opciones…	Serie con opzioni…
 Tipo de conector	Tipo di connettore
 Insertar tabla	Inserisci tabella
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formula dipende dalla propria cella (riferimento circolare) e non può essere calcolata
@@ -5363,5 +5362,17 @@ Diseño de página	Layout di pagina
 Está aquí	È qui
 {} por {}	{} per {}
 {} por {} y {}	{} per {} e {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Si vede lo sfondo dello schema, se ne ha uno. Scegli un riempimento nell'elenco per metterne uno proprio.
+Ej.: {}	Es.: {}
+Ir a «{}»	Vai a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si è tornati alla vista normale
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si rivedranno nella vista normale
+Diapositivas traídas de {}: {}	Diapositive importate da {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Quel file non ha una struttura: ogni Titolo 1 è una diapositiva o, in un file di testo, ogni riga senza rientro
+El esquema es solo texto: el formato se cambia en la vista Normal	La struttura è solo testo: il formato si cambia nella vista Normale
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Nella selezione non ci sono righe che possano cambiare livello
+una presentación admite hasta {} diapositivas desde un esquema	una presentazione accetta fino a {} diapositive da una struttura
+Presentaciones y esquemas	Presentazioni e strutture
+Haga clic para añadir un gráfico	Fai clic per aggiungere un grafico
+Haga clic para añadir una tabla	Fai clic per aggiungere una tabella
+Haga clic para añadir audio o vídeo	Fai clic per aggiungere audio o video

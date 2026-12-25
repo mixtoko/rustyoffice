@@ -233,7 +233,8 @@ impl Content for Comments {
         560.
     }
     fn button(&self) -> Option<&'static str> {
-        (!self.all.is_empty()).then_some("Ir al comentario")
+        // With none, the only thing to do is to write the first one.
+        Some(if self.all.is_empty() { "Comentario nuevo…" } else { "Ir al comentario" })
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         if self.all.is_empty() {
@@ -256,7 +257,11 @@ impl Content for Comments {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let Some((i, k, _)) = self.all.get(self.selected).cloned() else { return Ok(()) };
+        let Some((i, k, _)) = self.all.get(self.selected).cloned() else {
+            app.open_comment(None);
+            d.next = app.dialog.take().map(Box::new);
+            return Ok(());
+        };
         let Some(v) = app.slides() else { return Ok(()) };
         if v.extra.mode != Mode::Normal {
             v.exit_master();
@@ -288,7 +293,13 @@ mod tests {
         b.app.prepare_slides().unwrap();
         b.paint();
         for s in ["Falta la fuente", "Otro"] {
-            b.app.key(Key::Char('c'), Mods { ctrl: true, alt: true, shift: false }, None);
+            if s == "Otro" {
+                b.app.key(Key::Char('c'), Mods { ctrl: true, alt: true, shift: false }, None);
+            } else {
+                // The empty list leads to the first one.
+                b.app.make(obj(OpO::Comments));
+                b.app.dialog_action(Act::Accept);
+            }
             b.app.dialog.as_mut().unwrap().set(TEXT, s);
             b.app.dialog_action(Act::Accept);
             b.paint();

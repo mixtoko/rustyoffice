@@ -29,7 +29,17 @@ impl App {
     }
     /// A click on a tab with Ctrl or Shift. Returns whether it was.
     pub(super) fn press_tab(&mut self, i: usize, m: Mods) -> bool {
-        if !m.ctrl && !m.shift || self.prompt.is_some() || self.dialog.is_some() || self.señalando() {
+        if self.prompt.is_none() && self.dialog.is_none() && self.señalando() {
+            // In a formula Shift takes the reference from one sheet to another: `Ene:Dic!C5`.
+            let Some(v) = self.sheet_view() else { return false };
+            if m.shift && !m.ctrl && i != v.idx { v.sheets_up_to(i) } else { v.choose_sheets(false) }
+            if m.shift && !m.ctrl {
+                self.point_again();
+                self.mark();
+            }
+            return m.shift && !m.ctrl;
+        }
+        if !m.ctrl && !m.shift || self.prompt.is_some() || self.dialog.is_some() {
             return false;
         }
         self.confirm_name();

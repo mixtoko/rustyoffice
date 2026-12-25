@@ -1062,6 +1062,8 @@ fn levels((h, r): (usize, Range), (_, values): (usize, Range)) -> Option<Vec<(us
     Some(if down { (r.c0..=r.c1).rev().take(6).map(|c| (h, Range { c0: c, c1: c, ..r })).collect() } else { (r.f0..=r.f1).rev().take(6).map(|f| (h, Range { f0: f, f1: f, ..r })).collect() })
 }
 
+/// Where the sheets that some references name are; nothing for those that are not there.
+pub(crate) type SheetsSeen = std::collections::HashMap<String, Option<usize>>;
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
@@ -1163,18 +1165,32 @@ impl Workbook {
     /// The format that the X, Y and second Y axes take from their cells, and the cell it is of:
     /// only for those that leave it to them.
     pub(crate) fn axis_formats(&self, g: &Chart, sheet: usize) -> [Option<((usize, u32, u32), String)>; 3] {
-        let of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
+        self.axis_formats_seen(g, sheet, &mut SheetsSeen::new())
+    }
+    /// The same for many charts, that look for each sheet once.
+    pub(crate) fn axis_formats_seen(&self, g: &Chart, sheet: usize, seen: &mut SheetsSeen) -> [Option<((usize, u32, u32), String)>; 3] {
+        let mut of = |axis: &ooxml::chart::Axis, groups: &dyn Fn(&ooxml::chart::Group) -> bool, k: usize| {
             let refs = g.groups.iter().filter(|q| groups(q)).flat_map(|q| &q.series).filter_map(|s| s.refs[k].as_deref());
-            is_linked(axis).then(|| self.source_format(refs, sheet)).flatten()
+            is_linked(axis).then(|| self.source_format(refs, sheet, seen)).flatten()
         };
         let y = |second: bool| move |q: &ooxml::chart::Group| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct;
         // That of the dates goes with them.
         [of(&g.x, &|_| g.groups.iter().any(|q| q.kind.is_xy()), 1), of(&g.y, &y(false), 2), of(&g.y2, &y(true), 2)]
     }
     /// The first cell there is that begins one of those references, and its format.
-    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize) -> Option<((usize, u32, u32), String)> {
+    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize, seen: &mut SheetsSeen) -> Option<((usize, u32, u32), String)> {
         refs.find_map(|r| {
-            let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
+            let h = match r.rsplit_once('!') {
+                None => sheet,
+                Some((n, _)) => match seen.get(n) {
+                    Some(h) => (*h)?,
+                    None => {
+                        let h = self.sheet_index(&parse::sheet_name(&format!("{n}!")));
+                        seen.insert(n.to_string(), h);
+                        h?
+                    }
+                },
+            };
             let r = Range::read(r)?;
             let code = self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())?;
             Some(((h, r.f0, r.c0), if code == "@" { "General".into() } else { code }))
@@ -1183,7 +1199,8 @@ impl Workbook {
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {
             let n = n.to_lowercase();
-            self.sheets.iter().position(|h| h.name.to_lowercase() == n)
+            // Nearly all are ASCII, and there may be hundreds of them for each reference of a chart.
+            self.sheets.iter().position(|h| if h.name.is_ascii() { h.name.eq_ignore_ascii_case(&n) } else { h.name.to_lowercase() == n })
         })
     }
     /// Whether some sheet has that name defined.

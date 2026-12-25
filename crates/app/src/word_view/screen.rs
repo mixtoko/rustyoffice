@@ -100,6 +100,16 @@ impl WordView {
             }
         }
     }
+    /// Whether the cursor is inside the window now.
+    pub fn cursor_in_sight(&self) -> bool {
+        self.cursor().is_some_and(|(page_idx, c)| {
+            let y = self.top(page_idx) + (c[1] * self.k()) as f64;
+            y + (c[3] * self.k()) as f64 > self.y && y < self.y + self.area[3] as f64
+        })
+    }
+    pub fn show_cursor(&mut self) {
+        self.reveal_cursor();
+    }
     /// The first text in sight, and how far down it is.
     fn top_text(&self) -> Option<(TextPos, f64)> {
         if self.y <= 0. || self.area[3] <= 0. {

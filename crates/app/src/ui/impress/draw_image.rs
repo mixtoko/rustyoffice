@@ -116,7 +116,7 @@ impl App {
             What::All => format!("{base}.{ext}"),
             What::Selection => format!("{base}-{}.{ext}", crate::lang::tr("seleccion")),
         };
-        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
+        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Export(ext) })
     }
     /// Writes the export chosen in the dialog, if there is one. Says whether it did.
     pub(in crate::ui) fn export_job(&mut self, path: &Path) -> bool {

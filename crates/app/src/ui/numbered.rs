@@ -51,6 +51,7 @@ impl App {
         match purpose {
             SavePurpose::Film => v.film_pictures(asked),
             SavePurpose::Plain if !self.wants_pdf => v.all_as_pictures(asked),
+            SavePurpose::Export(ext) => v.all_as_pictures(&super::password::exported(asked, ext)),
             _ => None,
         }
     }

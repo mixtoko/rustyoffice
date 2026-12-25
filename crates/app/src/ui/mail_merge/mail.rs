@@ -118,12 +118,12 @@ impl Content for MailDialog {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let label = |s: &str| Control::Column(130., vec![vec![Control::Label(s.into())]]);
         let fields = |id: u8| {
-            let options = std::iter::once(crate::lang::tr("Poner un campo…").to_string()).chain(self.names.iter().cloned()).collect();
+            let options = std::iter::once(crate::lang::tr("Poner un campo…").to_string()).chain(self.names.iter().map(|n| crate::lang::own(n))).collect();
             Control::Dropdown { id: FIELD_FOR + id, width: 130., options, selected: 0 }
         };
         let mut v = vec![
             vec![Control::Muted(crate::lang::tr("RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.").to_string())],
-            vec![label("Dirección"), Control::Dropdown { id: TO, width: 240., options: self.names.clone(), selected: self.m.to }],
+            vec![label("Dirección"), Control::Dropdown { id: TO, width: 240., options: self.names.iter().map(|n| crate::lang::own(n)).collect(), selected: self.m.to }],
             vec![label("Asunto"), Control::TextField { id: SUBJECT, width: 240. }, fields(SUBJECT)],
             vec![label("El documento va"), Control::Dropdown { id: HOW, width: 240., options: HOWS.iter().map(|h| crate::lang::tr(h.1).to_string()).collect(), selected: HOWS.iter().position(|h| h.0 == self.m.how).unwrap_or(0) }],
         ];
