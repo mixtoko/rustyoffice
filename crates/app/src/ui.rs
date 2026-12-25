@@ -2761,6 +2761,11 @@ impl App {
         }
     }
     pub fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
+        let r = self.pressed_at(x, y, m, times);
+        self.number_left(false);
+        r
+    }
+    fn pressed_at(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
         self.calc.press_ctrl = m.ctrl;
         self.ring = None;
         self.alt_forgotten();
@@ -3264,6 +3269,11 @@ impl App {
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let r = self.key_down(k, m, text);
+        self.number_left(false);
+        r
+    }
+    fn key_down(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
             return self.show_key(k, m);
         }

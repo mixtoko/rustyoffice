@@ -181,6 +181,8 @@ pub(super) enum Am {
     // Table tools.
     TableFormula,
     UpdateFormulas,
+    /// What is typed in the table is taken for numbers, or no longer is.
+    TableNumbers,
     TableProps,
     /// Whole documents, pages turned for a selection, columns, note numbers and every shape.
     InsertDocument,
@@ -448,7 +450,7 @@ impl App {
             Am::AllCodes | Am::WebView => self.screen_cmd(a == Am::WebView),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
-            Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
+            Am::TableFormula | Am::UpdateFormulas | Am::TableNumbers | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }

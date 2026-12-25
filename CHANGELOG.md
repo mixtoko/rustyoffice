@@ -62,6 +62,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: numbers are recognized as they are typed in a table**, if it is asked for in that table (Table > Recognize Numbers as You Type): on leaving the cell they go to
+  the right and keep their value and format («3» is «3.00 €» in a cell that had euros). They go to ODT as numbers of the table. Dates are not recognized.
+- **RustyWriter: emphasis marks**, a dot, a comma or a circle over each letter or a dot under it: they are drawn, go to PDF, HTML and EPUB, and are chosen in the character
+  dialog. DOCX, ODT and RTF kept them without showing them.
+- RustyWriter: the minimum and the desired space between the words of a justified paragraph (Format > Paragraph > Text Flow), read from ODT and used in the lines.
 - **A ribbon instead of the menus, for those who want it** (View > Interface, or Preferences): tabs with groups of buttons in the four programs, laid out as people who
   come from Microsoft Office know them, with all the commands of the menus, tabs of their own for tables, pictures, shapes, charts, pivot tables, slicers and SmartArt,
   and the letters of the keyboard with Alt. It fits in narrow windows and folds with Ctrl+F1. The menus are still what there is by default; the program asks once.
@@ -96,6 +101,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyCalc: the names of the fields and items of a pivot table are never translated in its dialog, in its design or in the slicers: a field called «Cantidad» was «Anzahl» in
+  German.
 - RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
   also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
 - RustyImpress: the layouts of a design from somebody else keep their names in other languages. Those that were also a word of the interface were translated, and the rest were not.

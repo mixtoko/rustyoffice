@@ -794,6 +794,9 @@ impl DocxWriter<'_> {
         if let Some(n) = p.outline.map(|n| if n == 0 { 10 } else { n }).filter(|n| *n <= 10) {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", n - 1);
         }
+        if let Some([min, wanted, max]) = p.word_spaces {
+            let _ = write!(o, "<ro:spaces xmlns:ro=\"{}\" min=\"{min}\" wanted=\"{wanted}\" max=\"{max}\"/>", ooxml::chart::ODF_URI);
+        }
         let mut kept = String::new();
         for (n, k) in [("p", &p.kept), ("h", &p.breaks), ("c", &p.cap)] {
             if let Some(k) = k.word() {
@@ -1458,6 +1461,9 @@ impl DocxWriter<'_> {
         o.push_str("<w:tbl><w:tblPr");
         o.push_str(&t.kept.attr("table"));
         o.push_str(&t.name.attr("name"));
+        if t.numbers {
+            o.push_str(" ro:numbers=\"1\"");
+        }
         for (k, v) in ["above", "below"].iter().zip(space) {
             if v > 0. {
                 let _ = write!(o, " ro:{k}=\"{}\"", tw(v));

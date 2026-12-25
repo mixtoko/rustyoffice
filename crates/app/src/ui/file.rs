@@ -193,6 +193,7 @@ impl App {
         self.make(a)
     }
     pub(super) fn save(&mut self, following: After) -> Option<WindowCommand> {
+        self.number_left(true);
         self.finish_saving();
         if !self.confirm_cell(0, 0) {
             return None;

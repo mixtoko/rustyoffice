@@ -218,6 +218,8 @@ pub struct PropP {
     pub line_numbers: Option<bool>,
     /// Whether its lines follow the grid of the page.
     pub grid: Option<bool>,
+    /// Least, wanted and greatest space between the words of a justified line, in per cent; zero, not said.
+    pub word_spaces: Option<[u16; 3]>,
     /// What an ODT says and is not in the others, and the same of its hyphenation and its drop cap.
     pub kept: Kept,
     pub breaks: Kept,
@@ -234,6 +236,11 @@ impl PropP {
         if o.background.is_some() {
             self.gradient.clone_from(&o.gradient);
         }
+        if let Some(v) = o.word_spaces {
+            let mut now = self.word_spaces.unwrap_or_default();
+            now.iter_mut().zip(v).filter(|x| x.1 > 0).for_each(|x| *x.0 = x.1);
+            self.word_spaces = Some(now);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
@@ -243,7 +250,7 @@ impl PropP {
             self.gradient.clone_from(&o.gradient);
         }
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers, word_spaces);
     }
 }
 
@@ -858,6 +865,8 @@ pub struct Table {
     pub space: [f32; 2],
     /// Between its cells, which ODF's do not have.
     pub cell_spacing: Option<f32>,
+    /// What is typed in its cells is taken for a number if it is one.
+    pub numbers: bool,
     /// With text around it.
     pub float: Option<super::floating_tables::Float>,
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).

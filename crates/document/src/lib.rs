@@ -65,6 +65,34 @@ pub use ooxml::theme::Color;
 pub use ooxml::Error;
 use std::sync::Arc;
 
+/// A mark over or under each letter (`w:em`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Emphasis {
+    #[default]
+    None,
+    Dot,
+    Comma,
+    Circle,
+    /// A dot, under the letters.
+    Under,
+}
+impl Emphasis {
+    /// With the name Word gives them.
+    pub const ALL: [(&'static str, Emphasis); 5] = [("none", Emphasis::None), ("dot", Emphasis::Dot), ("comma", Emphasis::Comma), ("circle", Emphasis::Circle), ("underDot", Emphasis::Under)];
+    pub fn name(self) -> &'static str {
+        Emphasis::ALL.iter().find(|x| x.1 == self).map_or("none", |x| x.0)
+    }
+    /// The nearest thing in CSS.
+    pub(crate) fn css(self) -> &'static str {
+        match self {
+            Emphasis::None => "",
+            Emphasis::Dot => "text-emphasis:filled dot;text-emphasis-position:over right;",
+            Emphasis::Comma => "text-emphasis:filled sesame;text-emphasis-position:over right;",
+            Emphasis::Circle => "text-emphasis:open circle;text-emphasis-position:over right;",
+            Emphasis::Under => "text-emphasis:filled dot;text-emphasis-position:under right;",
+        }
+    }
+}
 /// What the letters have that their font does not.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LetterFx {
@@ -80,10 +108,11 @@ pub struct LetterFx {
     pub turn: u16,
     /// Those turned are fitted to the height of the line, as other programs may do.
     pub fit: bool,
+    pub emphasis: Emphasis,
 }
 impl Default for LetterFx {
     fn default() -> Self {
-        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0, opacity: 100, turn: 0, fit: false }
+        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0, opacity: 100, turn: 0, fit: false, emphasis: Emphasis::None }
     }
 }
 /// Widths of letters Word takes, in per cent.
@@ -290,6 +319,14 @@ pub struct TabStop {
     pub decimal: bool,
     pub leader: Option<char>,
 }
+/// The space between the words of a justified line, in per cent of that of the font; zero, not said.
+/// Word has none of it. The greatest does nothing alone, as in LibreOffice: it is kept.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WordSpaces {
+    pub min: u16,
+    pub wanted: u16,
+    pub max: u16,
+}
 /// Paragraph properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropP {
@@ -328,6 +365,8 @@ pub struct PropP {
     pub no_line_numbers: bool,
     /// Its lines do not follow the grid of the page (`w:snapToGrid`).
     pub no_grid: bool,
+    /// The space between the words of its justified lines, if it says something of its own.
+    pub word_spaces: Option<WordSpaces>,
     /// `w:bidi`: a right-to-left paragraph. Its indents and alignment stay logical: `left` is
     /// the start (the right side) and `Align::Left` aligns to the start.
     pub rtl: bool,
@@ -361,6 +400,7 @@ impl Default for PropP {
             no_hyphenation: false,
             no_line_numbers: false,
             no_grid: false,
+            word_spaces: None,
             rtl: false,
         }
     }

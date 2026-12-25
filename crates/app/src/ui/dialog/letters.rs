@@ -43,6 +43,9 @@ const OTHERS: u8 = 96;
 pub(in super::super) const SEEN_THROUGH: u8 = 97;
 pub(in super::super) const TURN: u8 = 98;
 const FIT: u8 = 99;
+pub(in super::super) const EMPHASIS: u8 = 110;
+/// In the order of `document::Emphasis::ALL`.
+const MARKS: [&str; 5] = ["Ninguno", "Punto", "Coma", "Círculo", "Punto debajo"];
 const PAGES: [&str; 2] = ["Letra", "Avanzado"];
 const LIGATURE_KINDS: [(&str, &str); 5] = [("Las habituales", ""), ("Ninguna", "liga=0&clig=0"), ("También las opcionales", "dlig"), ("También las históricas", "hlig"), ("Todas", "dlig&hlig")];
 const FIGURE_KINDS: [(&str, &str); 3] = [("Las de la fuente", ""), ("Alineadas", "lnum"), ("De estilo antiguo", "onum")];
@@ -295,6 +298,10 @@ impl Content for Character {
                 row.extend([tag("Relieve"), list(RELIEF, 120., RELIEFS.iter().map(|x| x.0).collect(), RELIEFS.iter().position(|r| r.1 == x.relief).unwrap_or(0))]);
             }
             v.insert(4, row);
+            if let Some(x) = l.fx {
+                let at = document::Emphasis::ALL.iter().position(|e| e.1 == x.emphasis).unwrap_or(0);
+                v.insert(5, vec![tag("Signos de énfasis"), list(EMPHASIS, 150., MARKS.to_vec(), at)]);
+            }
         }
         if l.features.is_some() {
             v.insert(0, tabs);
@@ -334,6 +341,7 @@ impl Content for Character {
             Act::Toggle(OUTLINE) => l.fx.iter_mut().for_each(|x| x.outline = !x.outline),
             Act::Toggle(SHADOW) => l.fx.iter_mut().for_each(|x| x.shadow = !x.shadow),
             Act::Choose(RELIEF, i) => l.fx.iter_mut().for_each(|x| x.relief = RELIEFS[i as usize % 3].1),
+            Act::Choose(EMPHASIS, i) => l.fx.iter_mut().for_each(|x| x.emphasis = document::Emphasis::ALL[i as usize % 5].1),
             Act::Toggle(77) => l.hidden = l.hidden.map(|h| !h),
             Act::Choose(UNDERLINE, i) => l.underline = UNDERLINES[i as usize % UNDERLINES.len()].1,
             Act::Choose(OVERLINE, i) => l.overline = Some(UNDERLINES[i as usize % UNDERLINES.len()].1.map(|k| (k, l.overline.flatten().and_then(|x| x.1)))),

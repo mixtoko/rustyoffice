@@ -342,6 +342,7 @@ impl Writer<'_> {
                     let _ = write!(style, "text-decoration-color: {};", css_color(k));
                 }
             }
+            style.push_str(c.fx.emphasis.css());
             if !style.is_empty() {
                 let _ = write!(open, "<span style=\"{style}\">");
                 close.insert_str(0, "</span>");

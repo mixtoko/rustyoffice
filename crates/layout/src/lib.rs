@@ -8,6 +8,7 @@ mod hyphenation;
 mod letters;
 mod pages;
 mod paragraph;
+pub use letters::marks;
 pub use paragraph::{letter_space, look_of, wave};
 mod table;
 mod turned;

@@ -49,6 +49,8 @@ pub(in super::super) const BOX_SHADOW: u8 = 49;
 pub(in super::super) const CAP: u8 = 46;
 pub(in super::super) const DIRECTION: u8 = 47;
 pub(in super::super) const ON_GRID: u8 = 50;
+/// The least and the wanted space between words.
+pub(in super::super) const SPACES: [u8; 2] = [51, 52];
 const DIRECTIONS: [&str; 2] = ["De izquierda a derecha", "De derecha a izquierda"];
 /// The alignment shown at place `i`: right to left, left and right are the end and the start.
 fn shown_align(i: usize, rtl: bool) -> usize {
@@ -144,6 +146,8 @@ impl Form {
             (CAP_LETTERS, c.letters.to_string()),
             (CAP_GAP, measure(c.distance, units)),
         ];
+        let share = |v: u16| if v == 0 { String::new() } else { v.to_string() };
+        fields.extend(SPACES.into_iter().zip(p.word_spaces.map_or([0; 2], |w| [w.min, w.wanted]).map(share)));
         fields.extend(GAPS.iter().zip(gaps).map(|(id, v)| (*id, points(v))));
         let special = if p.first_line > 0. { 1 } else if p.first_line < 0. { 2 } else { 0 };
         let mut f = Form { grid: p.no_grid, before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, gaps, units };
@@ -239,6 +243,22 @@ impl Form {
                 LineRule::Added(v) => LineRule::Added(v.clamp(0., 1500.)),
             };
         }
+        // Nothing in them: as the document does.
+        let was = p.word_spaces.unwrap_or_default();
+        let share = |id: u8, most: u16, was: u16| match d.text(id).trim().trim_end_matches('%').trim() {
+            "" => Ok(0),
+            // What the file says, however strange.
+            s if s == was.to_string() => Ok(was),
+            s => s.parse::<u16>().ok().filter(|v| (1..=most).contains(v)).ok_or((1, "El espacio mínimo va de 1 a 100 %, y el deseado hasta 1000 %".to_string())),
+        };
+        let (min, wanted) = (share(SPACES[0], 100, was.min)?, share(SPACES[1], 1000, was.wanted)?);
+        if (min, wanted) != (was.min, was.wanted) {
+            if wanted > 0 && wanted < min {
+                return Err((1, "El espacio deseado no puede ser menor que el mínimo".into()));
+            }
+            let max = if was.max > 0 { was.max.max(wanted).max(100) } else { 0 };
+            p.word_spaces = ((min, wanted) != (0, 0)).then_some(document::WordSpaces { min, wanted, max });
+        }
         for (i, id) in GAPS.iter().enumerate() {
             let Some(b) = &mut p.borders[i] else { continue };
             b.space = if d.text(*id) == points(self.gaps[i]) { self.gaps[i] } else { read_points(d.text(*id)).filter(|v| (0. ..=31.).contains(v)).ok_or((3, "La separación del borde va de 0 a 31 puntos".to_string()))?.round() };
@@ -332,6 +352,7 @@ impl Content for Form {
                 vec![check(KEEP_LINES, "No dividir el párrafo", p.keep_lines)],
                 vec![check(NEW_PAGE, "Salto de página antes", p.page_break_before)],
                 vec![check(NO_HYPHENS, "No separar las palabras en sílabas", p.no_hyphenation)],
+                vec![Control::Label("Espacio entre palabras al justificar (%)".into()), text("Mínimo"), field(SPACES[0]), text("Deseado"), field(SPACES[1])],
             ]),
             2 => {
                 let stops: Vec<String> = p.tabs.iter().map(|t| self.stop_text(t)).collect();
