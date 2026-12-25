@@ -24,7 +24,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
 - **RustyCalc: links in the text of a shape** (Ctrl+Alt+K, or the right button): to a web page, a mail or a cell, followed with Ctrl+click and kept when they
-  are copied, pasted from another program and saved in both formats.
+  are copied, pasted from another program and saved in both formats. The link that a whole shape, picture or group has in an XLSX is followed in the same way.
 - RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
 - RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
 - **The title of a chart and those of its axes are written where they are**, in the four programs, with a double click on them. Elsewhere in the chart it opens its

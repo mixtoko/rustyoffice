@@ -2581,7 +2581,7 @@ impl App {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
-                    } else if v.grip_at(x, y).is_none() && v.shape_link_at(x, y).is_some() {
+                    } else if v.grip_at(x, y).is_none() && (v.shape_link_at(x, y).is_some() || v.object_link_at(x, y).is_some()) {
                         Cursor::Hand
                     } else if let Some(c) = Self::objects_cursor(v, x, y) {
                         c
@@ -2610,7 +2610,10 @@ impl App {
             _ if now.is_some() || !inside(self.content, x, y) => None,
             Some(View::Sheet(v)) => match v.shape_link_at(x, y) {
                 Some(l) => Some(l.tip.clone()).filter(|t| !t.trim().is_empty()),
-                None => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
+                None => match v.object_link_at(x, y) {
+                    Some(l) => Some(l.tip.clone()).filter(|t| !t.trim().is_empty()),
+                    None => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
+                },
             },
             Some(View::Word(v)) => v.comment_at(x, y),
             _ => None,
@@ -2626,7 +2629,7 @@ impl App {
     }
     fn link_at(&self, x: f32, y: f32) -> Option<String> {
         match self.view()? {
-            View::Sheet(v) => v.shape_link_at(x, y).map(|l| l.target.to_string()).or_else(|| v.link_at(x, y)),
+            View::Sheet(v) => v.shape_link_at(x, y).map(|l| l.target.to_string()).or_else(|| Some(v.object_link_at(x, y)?.target.to_string())).or_else(|| v.link_at(x, y)),
             View::Word(v) => v.link_at(x, y),
             _ => None,
         }
@@ -2889,6 +2892,11 @@ impl App {
                     return None;
                 }
                 a = Drag::Selection;
+            }
+            Drag::Object { then: objects::Then::Follow { had }, item, copies, .. } => {
+                if let Some(to) = self.follow_release((item, had), copies, x, y) {
+                    return self.follow_from_shape(&to);
+                }
             }
             Drag::Object { grip, item, then, copies } => self.objects_release(grip, (item, then), copies, x, y),
             Drag::Marquee { add } => self.marquee_release(add, x, y),

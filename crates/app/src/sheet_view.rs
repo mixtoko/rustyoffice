@@ -29,12 +29,16 @@ mod mirror;
 struct Placed(Rect, usize, Rect, f32);
 impl Placed {
     fn holds(&self, x: f32, y: f32) -> bool {
+        self.holds_anywhere(x, y) && inside(self.2, x, y)
+    }
+    /// The same, also out of that part.
+    fn holds_anywhere(&self, x: f32, y: f32) -> bool {
         // A line may have no height, or no width: it is held from nearby.
         let [a, b, w, h] = self.0;
         let (e, f) = ((4. - w / 2.).max(0.), (4. - h / 2.).max(0.));
         // Where that point would be if it was not turned.
         let p = turned((x, y), (a + w / 2., b + h / 2.), -self.3);
-        inside([a - e, b - f, w + 2. * e, h + 2. * f], p.0, p.1) && inside(self.2, x, y)
+        inside([a - e, b - f, w + 2. * e, h + 2. * f], p.0, p.1)
     }
     /// The box that it is seen in, turned as it is.
     fn seen(&self) -> Rect {

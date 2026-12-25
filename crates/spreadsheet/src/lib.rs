@@ -364,6 +364,36 @@ pub enum Content {
     Slicer(Arc<slicers::Slicer>),
     Other(String),
 }
+/// Where a whole shape, picture or group leads, apart from the links of its text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ObjectLink {
+    /// An address, or a place of the workbook as `#Sheet!A1`.
+    pub target: Arc<str>,
+    /// What is read with the pointer over it; empty if nothing was written for it.
+    pub tip: String,
+}
+impl ObjectLink {
+    /// That of `sp`, `cxnSp`, `pic` or `grpSp`, as the relationships of its drawing say. Those that run something
+    /// have an action, and are not links.
+    pub(crate) fn read(x: &ooxml::xml::Node, rels: &ooxml::Relationships) -> Option<Arc<ObjectLink>> {
+        let h = x.children.iter().find(|c| c.name.starts_with("nv"))?.child("cNvPr")?.child("hlinkClick")?;
+        if h.attr("action").is_some_and(|a| !a.trim().is_empty()) {
+            return None;
+        }
+        let r = rels.get(h.rel("id")?).filter(|r| r.kind == "hyperlink" && (r.external || r.target.starts_with('#')))?;
+        Some(Arc::new(ObjectLink { target: r.target.as_str().into(), tip: h.attr("tooltip").unwrap_or_default().chars().take(255).collect() }))
+    }
+}
+impl Content {
+    pub fn link(&self) -> Option<&Arc<ObjectLink>> {
+        match self {
+            Content::Shape(s) => s.link.as_ref(),
+            Content::Image(p) => p.link.as_ref(),
+            Content::Group(g) => g.link.as_ref(),
+            _ => None,
+        }
+    }
+}
 /// What a group has, before turning all of it over and then around its centre.
 #[derive(Clone, Debug, Default)]
 pub struct Group {
@@ -371,6 +401,7 @@ pub struct Group {
     pub flip: (bool, bool),
     /// In degrees, clockwise. A SmartArt has none: it cannot be turned.
     pub turn: Option<f32>,
+    pub link: Option<Arc<ObjectLink>>,
 }
 impl std::ops::Deref for Group {
     type Target = Vec<([f32; 4], Content)>;
@@ -414,6 +445,7 @@ pub struct Picture {
     /// Turned over, in its box, and then turned that many degrees about its centre, clockwise.
     pub flip: (bool, bool),
     pub turn: f32,
+    pub link: Option<Arc<ObjectLink>>,
 }
 impl Picture {
     pub fn new(data: Arc<Vec<u8>>) -> Picture {

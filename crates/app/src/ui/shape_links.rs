@@ -57,7 +57,7 @@ impl App {
         self.open_dialog(Box::new(ShapeLink { from, until, there }), vec![(TEXT, String::new()), (ADDRESS, to), (TIP, tip)], focus);
     }
     /// Follows one: to a place of the workbook the text is left first.
-    fn follow_from_shape(&mut self, to: &str) -> Option<WindowCommand> {
+    pub(super) fn follow_from_shape(&mut self, to: &str) -> Option<WindowCommand> {
         if to.starts_with('#') {
             if self.leave_shape_text() {
                 self.sheet_view()?.go_to_reference(to);
@@ -232,5 +232,127 @@ mod tests {
         b.key(Key::Char('z'), true);
         b.paint();
         assert_eq!(seen(&mut b), 2);
+    }
+    /// A workbook with two shapes whose links are of all of them: `to`, and what else each one says.
+    fn leading(to: [&str; 2], more: &str, change: impl FnOnce(&mut ::spreadsheet::edit::Editor, &mut ::spreadsheet::Workbook)) -> Bench {
+        const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let mut b = sheet(&["", ""]);
+        b.app.edit(|e, v| {
+            change(e, &mut v.workbook);
+            Ok(())
+        });
+        let l = view(&mut b).workbook.clone();
+        let mut q = ooxml::Package::from_bytes(b.app.tabs[b.app.current].editor.as_mut().unwrap().bytes(&l).unwrap()).unwrap();
+        let drawing = "xl/drawings/drawing1.xml";
+        let mut t = ooxml::tree::Tree::read(&q.part(drawing).unwrap()).unwrap();
+        let (mut n, ids) = (0, to.map(|to| {
+            let id = ooxml::parts::add_relationship(&mut q, drawing, "PLACE", "hyperlink").unwrap();
+            let rels = ooxml::parts::rels_path(drawing);
+            let mode = if to.starts_with('#') { "" } else { " TargetMode=\"External\"" };
+            let x = String::from_utf8(q.part(&rels).unwrap()).unwrap();
+            let k = x.find(&format!("Id=\"{id}\"")).unwrap();
+            let end = k + x[k..].find("/>").unwrap();
+            q.set(&rels, format!("{}<Relationship Id=\"{id}\" Type=\"{REL}/hyperlink\" Target=\"{}\"{mode}/>{}", &x[..x[..k].rfind('<').unwrap()], ooxml::tree::escape(to), &x[end + 2..]).into_bytes());
+            id
+        }));
+        let links = ids.map(|id| t.from_text(&format!("<a:hlinkClick xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{REL}\" r:id=\"{id}\" tooltip=\"see it\"{more}/>")));
+        t.root.walk_mut(&mut |e| if e.is("nvSpPr") {
+            if let Some(h) = links.get(n) {
+                e.child_mut("cNvPr").unwrap().children.push(ooxml::tree::Child::E(h.clone()));
+            }
+            n += 1;
+        });
+        q.set(drawing, t.write());
+        let d = testdir::TempDir::new("links-of-shapes");
+        let p = d.path().join("a.xlsx");
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p);
+        b.wait();
+        b.paint();
+        b
+    }
+    fn over(b: &mut Bench, k: usize) -> (f32, f32) {
+        let p = middle(b, k);
+        let v = view(b);
+        (if v.rtl() { v.mirror_x(p.0) } else { p.0 }, p.1)
+    }
+    /// The link of a whole shape, straight or turned, from left to right or not, also in a group.
+    #[test]
+    fn of_a_whole_shape() {
+        let web = || Some(WindowCommand::OpenExternal("https://www.example.org/a".into()));
+        for rtl in [false, true] {
+            for group in [false, true] {
+                let mut b = leading(["https://www.example.org/a", "#Hoja1!C9"], "", |e, l| {
+                    e.right_to_left(l, 0, rtl).unwrap();
+                    e.turn_shape(l, 0, 0, 30.).unwrap();
+                    if group {
+                        e.group_items(l, 0, &[0, 1]).unwrap();
+                    }
+                });
+                let why = format!("rtl {rtl}, group {group}");
+                let (first, second) = if group {
+                    // What is in a group is not turned over with the sheet.
+                    let g = over(&mut b, 0);
+                    let w = view(&mut b).object_boxes(0).next().unwrap().0[2] * 0.4;
+                    ((g.0 - w, g.1), (g.0 + w, g.1))
+                } else {
+                    (over(&mut b, 0), over(&mut b, 1))
+                };
+                assert_eq!(b.app.move_to(first.0, first.1).1, Cursor::Hand, "{why}");
+                assert_eq!((b.app.target.as_deref(), b.app.comment.as_ref().map(|c| c.0.as_str())), (Some("https://www.example.org/a"), Some("see it")), "{why}");
+                assert_eq!(ctrl_click(&mut b, first), web(), "{why}");
+                assert!(b.app.picks().is_empty(), "{why}: nothing is chosen");
+                // Without Ctrl it is chosen, and stays so when it is followed.
+                click(&mut b, first, 1);
+                assert_eq!(b.app.picks(), [Item::Object(0)], "{why}");
+                assert_eq!((ctrl_click(&mut b, first), b.app.picks()), (web(), vec![Item::Object(0)]), "{why}");
+                view(&mut b).pick(vec![]);
+                assert_eq!(ctrl_click(&mut b, second), None);
+                assert_eq!(view(&mut b).moving_cell(), (8, 2), "{why}");
+            }
+        }
+    }
+    /// Dragged with Ctrl it is copied, with its link, and what is in front of it hides it.
+    #[test]
+    fn copied_and_covered() {
+        let mut b = leading(["https://www.example.org/a", "#Hoja1!C9"], "", |_, _| {});
+        let p = over(&mut b, 0);
+        let ctrl = Mods { ctrl: true, ..Default::default() };
+        b.app.mods = ctrl;
+        b.app.press(p.0, p.1, ctrl, 1);
+        b.app.move_to(p.0 + 30., p.1 + 200.);
+        assert_eq!(b.app.release(p.0 + 30., p.1 + 200.), None);
+        b.app.mods = Mods::default();
+        b.paint();
+        assert_eq!(view(&mut b).workbook.sheets[0].objects.len(), 3);
+        let q = over(&mut b, 2);
+        assert_eq!(ctrl_click(&mut b, q), Some(WindowCommand::OpenExternal("https://www.example.org/a".into())));
+        b.app.edit(|e, v| {
+            let to = v.workbook.sheets[0].item_box(Item::Object(0)).unwrap();
+            e.insert_shape(&mut v.workbook, 0, to, &::spreadsheet::shapes::Shape::new("rect")).map(|_| ())
+        });
+        b.paint();
+        assert_eq!(ctrl_click(&mut b, p), None);
+    }
+    /// The same is refused as in a cell: nothing is opened that is not a web page or a mail, and a file is asked about.
+    #[test]
+    fn what_a_shape_cannot_open() {
+        let mut b = leading(["javascript:alert(1)", "other.xlsx"], "", |_, _| {});
+        let p = over(&mut b, 0);
+        assert_eq!(ctrl_click(&mut b, p), None);
+        assert!(b.app.dialog.is_none() && b.app.prompt.is_none());
+        // The file is not there.
+        let p = over(&mut b, 1);
+        b.app.tabs[0].note = None;
+        assert_eq!(ctrl_click(&mut b, p), None);
+        assert!(b.app.tabs[0].note.is_some());
+        // A link that runs something is not one.
+        let mut b = leading(["https://www.example.org/a", "calc.exe"], " action=\"ppaction://program\"", |_, _| {});
+        for k in 0..2 {
+            let p = over(&mut b, k);
+            assert!(view(&mut b).workbook.sheets[0].objects[k].content.link().is_none());
+            assert_eq!(ctrl_click(&mut b, p), None);
+        }
     }
 }

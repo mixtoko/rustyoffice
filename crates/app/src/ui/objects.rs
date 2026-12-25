@@ -35,6 +35,8 @@ pub(super) enum Then {
     Only,
     /// It is not chosen any more.
     Leave,
+    /// With Ctrl, the link that all of it has is followed, and what was chosen stays so. `had`: it was too.
+    Follow { had: bool },
 }
 /// Several copied at once, whole for the workbooks of this window.
 pub(super) struct Several {
@@ -138,7 +140,9 @@ impl App {
         }
         let (had, many) = (picks.contains(&item), m.ctrl || m.shift);
         let mut v = if had || many { picks } else { vec![] };
+        let follows = m.ctrl && !m.shift && !m.alt && !arrow && times == 1 && self.sheet_view().is_some_and(|v| v.item_at(sx, y) == Some(item) && v.object_link_at(sx, y).is_some());
         let then = match (many, had) {
+            _ if follows => Then::Follow { had },
             (true, true) => Then::Leave,
             (false, true) if v.len() > 1 => Then::Only,
             _ => Then::Nothing,
@@ -248,6 +252,22 @@ impl App {
         }
         (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip, lean) })
     }
+    /// What was held with Ctrl by its link: moved, it is copied as any other. Returns where it leads if it was not.
+    pub(super) fn follow_release(&mut self, (item, had): (Item, bool), copies: bool, x: f32, y: f32) -> Option<std::sync::Arc<str>> {
+        if !self.dragged((0, 0), x, y).is_empty() {
+            self.objects_release((0, 0), (item, Then::Nothing), copies, x, y);
+            return None;
+        }
+        let v = self.sheet_view()?;
+        v.picked.ghosts.clear();
+        let to = v.object_link_at(x, y)?.target.clone();
+        if !had {
+            let mut picks = v.picks();
+            picks.retain(|i| *i != item);
+            self.choose_items(picks);
+        }
+        Some(to)
+    }
     pub(super) fn objects_release(&mut self, grip: Grip, (item, then): (Item, Then), copies: bool, x: f32, y: f32) {
         if grip == TURNS {
             let (to, picks) = (self.turned_to(x, y), self.picks());
@@ -278,7 +298,7 @@ impl App {
                     picks.retain(|i| *i != item);
                     self.choose_items(picks);
                 }
-                Then::Nothing => {}
+                Then::Nothing | Then::Follow { .. } => {}
             }
             return;
         };

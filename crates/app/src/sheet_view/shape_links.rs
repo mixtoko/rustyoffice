@@ -2,6 +2,7 @@
 //! being written.
 use super::shapes::in_corners;
 use super::writing::Writing;
+use spreadsheet::objects_many::Item;
 use super::*;
 use layout::PageLink;
 use ooxml::text_edit::{self as text, BodyPos, TextFormat};
@@ -37,6 +38,26 @@ impl SheetView {
             return None;
         }
         self.letters.links.iter().rev().find(|l| in_corners(&l.corners, (x, y)))
+    }
+}
+
+impl SheetView {
+    /// Where the object that is seen at a point leads, or the one of a group that is there. As `shape_link_at`.
+    pub fn object_link_at(&self, x: f32, y: f32) -> Option<Arc<spreadsheet::ObjectLink>> {
+        let Item::Object(k) = self.item_at(x, y).filter(|_| inside(self.body(), x, y))? else { return None };
+        let h = self.workbook.sheets.get(self.idx)?;
+        let content = &h.objects.get(k)?.content;
+        if let Content::Group(g) = content {
+            let (b, _) = self.object_boxes(k).find(|b| inside(b.1, x, y))?;
+            // What is in it is not turned over with the sheet.
+            let p = (if h.rtl { 2. * b[0] + b[2] - x } else { x }, y);
+            let mut there = g.placed(b).filter(|(b, c)| Placed(*b, 0, self.area, c.turn().unwrap_or(0.)).holds_anywhere(p.0, p.1)).map(|m| m.1.link().cloned());
+            // The front one, whether it leads somewhere or not.
+            if let Some(l) = there.by_ref().last().flatten() {
+                return Some(l);
+            }
+        }
+        content.link().cloned()
     }
 }
 

@@ -60,6 +60,8 @@ pub struct Shape {
     /// Its text as the file has it, that says more than the above. What is made here and is not in a
     /// file yet has none.
     pub written: Option<Arc<Written>>,
+    /// Where all of it leads.
+    pub link: Option<Arc<crate::ObjectLink>>,
 }
 /// Most links of the text of a shape.
 const MOST_LINKS: usize = 2000;
@@ -132,6 +134,7 @@ impl Shape {
             warp: None,
             joins: [None; 2],
             written: None,
+            link: None,
         }
     }
     /// Reads `xdr:sp` or `xdr:cxnSp`.
@@ -197,10 +200,12 @@ impl Shape {
                 let of_font = x.path(&["style", "fontRef"]);
                 Written { body: b.clone(), links: vec![], color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
             }),
+            link: None,
         }
     }
-    /// With where the links of its text lead, as the drawing it is in says.
-    pub fn linked(mut self, rels: &ooxml::Relationships) -> Shape {
+    /// With where it and the links of its text lead, as the drawing it is in says. `x`: what it was read from.
+    pub fn linked(mut self, x: &Node, rels: &ooxml::Relationships) -> Shape {
+        self.link = crate::ObjectLink::read(x, rels);
         if let Some(w) = self.written.as_mut().and_then(Arc::get_mut) {
             w.links = links(&w.body, rels);
         }

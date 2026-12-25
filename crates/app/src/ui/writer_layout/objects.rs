@@ -428,7 +428,7 @@ impl App {
                     all.retain(|o| o.id != id);
                     self.leave_chosen(all);
                 }
-                Then::Nothing => {}
+                Then::Nothing | Then::Follow { .. } => {}
             };
         };
         let Some(v) = self.vw_layout() else { return };
