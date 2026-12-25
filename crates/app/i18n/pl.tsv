@@ -5300,6 +5300,130 @@ El diseño de página no admite paneles inmovilizados ni la ventana dividida: se
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: wrócą w widoku normalnym
 Transformación	Przekształcenie
 Qué se mueve	Co się porusza
+# Ribbon
+cinta::Inicio	Narzędzia główne
+cinta::Diseño	Projektowanie
+cinta::Disposición	Układ
+cinta::Edición	Edytowanie
+cinta::Rellenar	Wypełnij
+cinta::Borrar	Wyczyść
+cinta::Girar	Obróć
+cinta::Más	Więcej
+Animaciones	Animacje
+Buscar y seleccionar	Znajdź i zaznacz
+Correspondencia	Korespondencja
+Disposición de página	Układ strony
+Estilo de relleno	Styl wypełnienia
+Estilos de forma	Style kształtów
+Mayúsculas y minúsculas	Wielkość liter
+Nueva diapositiva	Nowy slajd
+Ordenar y filtrar	Sortuj i filtruj
+Portapapeles	Schowek
+Presentación con diapositivas	Pokaz slajdów
+Referencias	Odwołania
+Transiciones	Przejścia
+Cinta de opciones	Wstążka
+Interfaz	Interfejs
+Menús	Menu
+Contraer la cinta	Zwiń wstążkę
+Mostrar siempre la cinta	Zawsze pokazuj wstążkę
+cinta::Diapositiva	Slajd
+cinta::Índice	Spis treści
+cinta::Filtros	Filtry
+cinta::Campo	Pole
+cinta::Mostrar	Pokaż
+Acerca de…	Informacje…
+Actualizar todo	Aktualizuj wszystko
+Al guardar como CSV…	Przy zapisie jako CSV…
+Ancho y alto	Szerokość i wysokość
+Animación avanzada	Animacja zaawansowana
+Auditoría de fórmulas	Inspekcja formuł
+Autocorrección	Autokorekta
+Biblioteca de funciones	Biblioteka funkcji
+Bordes de página…	Obramowanie strony…
+Cambiar de ventana	Przełącz okna
+Cambiar los atajos	Zmień skróty
+Cambios	Zmiany
+Campos y filtros	Pola i filtry
+Clasificador	Sortowanie
+Color de las celdas	Kolor komórek
+Color de página	Kolor strony
+Columna a la derecha	Kolumna z prawej
+Columna a la izquierda	Kolumna z lewej
+Comparar	Porównaj
+Configurar	Konfiguracja
+Configurar la segmentación	Ustawienia fragmentatora
+Configurar presentación	Konfiguruj pokaz
+Configurar página	Ustawienia strony
+Controles	Formanty
+Convertir en texto	Zamień na tekst
+Cotas	Wymiary
+Crear con los títulos…	Utwórz z nagłówków…
+Curvas y puntos	Krzywe i punkty
+De un archivo…	Z pliku…
+Disposición de tabla	Układ tabeli
+Encabezados	Nagłówki
+Escala de tiempo	Oś czasu
+Estadísticas	Statystyka
+Estilos de tabla	Style tabeli
+Fila debajo	Wiersz poniżej
+Fila encima	Wiersz powyżej
+Filas y columnas	Wiersze i kolumny
+Fondo de página	Tło strony
+Formato del documento	Formatowanie dokumentu
+Formulario	Formularz
+Girar la página de la selección	Obróć stronę zaznaczenia
+Herramientas de datos	Narzędzia danych
+Ilustraciones	Ilustracje
+Impresión de la hoja	Drukowanie arkusza
+Iniciar presentación	Rozpocznij pokaz
+Inmovilizar	Zablokuj
+Insertar formas	Wstaw kształty
+Insertar varias…	Wstaw kilka…
+Leyendas y referencias	Podpisy i odwołania
+Marcador y referencia	Zakładka i odwołanie
+Multimedia	Multimedia
+Más herramientas	Więcej narzędzi
+Más opciones	Więcej opcji
+Nombres definidos	Nazwy zdefiniowane
+Números de línea	Numery wierszy
+Obtener datos	Pobierz dane
+Ocultar diapositiva	Ukryj slajd
+Opciones de la hoja	Opcje arkusza
+Opciones de la transición	Opcje przejścia
+Panel de estilos	Okienko stylów
+Patrones	Wzorce
+Personalizar	Dostosuj
+Pie y número	Stopka i numer
+Presentaciones a medida	Pokazy niestandardowe
+Propiedades	Właściwości
+Proteger	Chroń
+Proteger hoja	Chroń arkusz
+Proteger libro	Chroń skoroszyt
+Rechazar	Odrzuć
+Rellenar con una imagen	Wypełnij obrazem
+Reproducción	Odtwarzanie
+Reutilizar	Użyj ponownie
+Revisión	Sprawdzanie
+Saltos	Znaki podziału
+Segmentación	Fragmentator
+Segmentación de datos	Fragmentator
+Seguimiento	Śledzenie
+Separar celdas	Rozdziel komórki
+Símbolos	Symbole
+Tamaño y márgenes	Rozmiar i marginesy
+Tamaño y propiedades	Rozmiar i właściwości
+Temas	Motywy
+Tipo de gráfico	Typ wykresu
+Transición a esta diapositiva	Przejście do tego slajdu
+Ver lo elegido	Pokaż zaznaczenie
+Vistas	Widoki
+Vistas de patrón	Widoki wzorca
+Vistas de presentación	Widoki prezentacji
+Vistas del libro	Widoki skoroszytu
+Vínculos	Łącza
+Área de impresión	Obszar wydruku
+Índices, referencias y citas	Spisy, odwołania i cytaty
 Diapositivas traídas de {}: {}	Slajdy pobrane z {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Ten plik nie ma konspektu: każdy Nagłówek 1 to slajd, a w pliku tekstowym – każdy wiersz bez wcięcia
 El esquema es solo texto: el formato se cambia en la vista Normal	Konspekt to sam tekst: formatowanie zmienia się w widoku Normalny
@@ -5309,3 +5433,24 @@ Presentaciones y esquemas	Prezentacje i konspekty
 Haga clic para añadir un gráfico	Kliknij, aby dodać wykres
 Haga clic para añadir una tabla	Kliknij, aby dodać tabelę
 Haga clic para añadir audio o vídeo	Kliknij, aby dodać dźwięk lub wideo
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Polecenia mogą być w menu albo na wstążce z kartami i przyciskami.
+Se cambia cuando quieras en el menú Ver.	Można to zmienić w każdej chwili w menu Widok.
+Usar la cinta	Użyj wstążki
+Seguir con los menús	Pozostań przy menu
+¿Cambiar también los atajos de teclado?	Zmienić też skróty klawiszowe?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Teraz są to skróty LibreOffice. Ze wstążką zwykle używa się Ctrl+G lub Ctrl+S do zapisu, Ctrl+N dla pogrubienia i Ctrl+K dla kursywy.
+Cambiarlos	Zmień
+Dejar los que hay	Zostaw obecne
+Combinar formas	Połącz kształty
+Fragmentar	Podziel na fragmenty
+Elige dos formas	Zaznacz dwa kształty
+Agrupar el resultado	Grupuj wynik
+Disolvencia	Przenikanie kształtów
+Disolvencia…	Przenikanie kształtów…
+Número de formas intermedias	Liczba kształtów pośrednich
+Pasar también del color y la línea de una a los de la otra	Przejdź także od koloru i linii jednego do drugiego
+Inclinar	Pochyl
+Inclinar…	Pochyl…
+La parte de arriba hacia la derecha (°)	Góra w prawo (°)
+El lado derecho hacia abajo (°)	Prawy bok w dół (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Także myszą: przeciągnij z Ctrl uchwyt pośrodku boku

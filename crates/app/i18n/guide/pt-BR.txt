@@ -171,6 +171,9 @@ Anote-a: sem ela, o arquivo não pode ser aberto.
 * Verificar a ortografia | corretor, dicionário, idioma
 Se faltar o idioma, baixe-o.
 * Encontrar um comando ou mudar o seu atalho | personalizar o teclado
+* Trocar os menus por uma faixa com guias | faixa de opções, barra, interface
+Com a faixa, Ctrl+F1 ou um clique duplo em uma guia a recolhe.
+Alt mostra a letra de cada guia e de cada botão.
 * Remover os dados pessoais | autor, privacidade, metadados
 Marque {}.
 São retirados o autor e os nomes e datas de comentários e alterações.

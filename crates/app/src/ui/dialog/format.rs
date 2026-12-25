@@ -252,6 +252,7 @@ impl Format {
         let size = c.get(&SIZE).and_then(|x| number(&x.text)).unwrap_or(11.).clamp(1., 409.) as f32;
         Box::new(Preview {
             width: 300.,
+            gradient: None,
             height: 64.,
             text: text.unwrap_or_else(|| if self.text.is_empty() { "AaBbYyZz".into() } else { self.text.clone() }),
             font: c.get(&FONT).map(|x| x.text.trim().to_string()).unwrap_or_default(),

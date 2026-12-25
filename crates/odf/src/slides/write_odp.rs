@@ -1484,7 +1484,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-            let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
+            let plugin = f.clip.as_ref().and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, c, &|i| ctx.media.get(i).cloned()))).unwrap_or_default();
             let leans = super::extras::get(&f.extras, super::extras::LEANS).and_then(|k| k.parse::<f64>().ok()).filter(|k| k.abs() <= 20.);
             let place = leans.map_or_else(|| position(&bbox), |k| leaning(&bbox, k));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{place}>{plugin}{}{}{listener}{description}</draw:frame>", ctx.object(f), picture(&h));

@@ -5365,6 +5365,130 @@ El diseño de página no admite paneles inmovilizados ni la ventana dividida: se
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view
 Transformación	Morph
 Qué se mueve	What moves
+# Ribbon
+cinta::Inicio	Home
+cinta::Diseño	Design
+cinta::Disposición	Layout
+cinta::Edición	Editing
+cinta::Rellenar	Fill
+cinta::Borrar	Clear
+cinta::Girar	Rotate
+cinta::Más	More
+Animaciones	Animations
+Buscar y seleccionar	Find and Select
+Correspondencia	Mailings
+Disposición de página	Page Layout
+Estilo de relleno	Fill Style
+Estilos de forma	Shape Styles
+Mayúsculas y minúsculas	Change Case
+Nueva diapositiva	New Slide
+Ordenar y filtrar	Sort and Filter
+Portapapeles	Clipboard
+Presentación con diapositivas	Slide Show
+Referencias	References
+Transiciones	Transitions
+Cinta de opciones	Ribbon
+Interfaz	Interface
+Menús	Menus
+Contraer la cinta	Collapse the ribbon
+Mostrar siempre la cinta	Always show the ribbon
+cinta::Diapositiva	Slide
+cinta::Índice	Table of Contents
+cinta::Filtros	Filters
+cinta::Campo	Field
+cinta::Mostrar	Show
+Acerca de…	About…
+Actualizar todo	Update All
+Al guardar como CSV…	When Saving as CSV…
+Ancho y alto	Width and Height
+Animación avanzada	Advanced Animation
+Auditoría de fórmulas	Formula Auditing
+Autocorrección	Autocorrect
+Biblioteca de funciones	Function Library
+Bordes de página…	Page Borders…
+Cambiar de ventana	Switch Windows
+Cambiar los atajos	Change Shortcuts
+Cambios	Changes
+Campos y filtros	Fields and Filters
+Clasificador	Sorter
+Color de las celdas	Cell Color
+Color de página	Page Color
+Columna a la derecha	Column to the Right
+Columna a la izquierda	Column to the Left
+Comparar	Compare
+Configurar	Set Up
+Configurar la segmentación	Slicer Settings
+Configurar presentación	Set Up Slide Show
+Configurar página	Page Setup
+Controles	Controls
+Convertir en texto	Convert to Text
+Cotas	Dimensions
+Crear con los títulos…	Create from Titles…
+Curvas y puntos	Curves and Points
+De un archivo…	From a File…
+Disposición de tabla	Table Layout
+Encabezados	Headings
+Escala de tiempo	Timeline
+Estadísticas	Statistics
+Estilos de tabla	Table Styles
+Fila debajo	Row Below
+Fila encima	Row Above
+Filas y columnas	Rows and Columns
+Fondo de página	Page Background
+Formato del documento	Document Formatting
+Formulario	Form
+Girar la página de la selección	Turn the Selection's Page
+Herramientas de datos	Data Tools
+Ilustraciones	Illustrations
+Impresión de la hoja	Sheet Printing
+Iniciar presentación	Start Slide Show
+Inmovilizar	Freeze
+Insertar formas	Insert Shapes
+Insertar varias…	Insert Several…
+Leyendas y referencias	Captions and References
+Marcador y referencia	Bookmark and Reference
+Multimedia	Media
+Más herramientas	More Tools
+Más opciones	More Options
+Nombres definidos	Defined Names
+Números de línea	Line Numbers
+Obtener datos	Get Data
+Ocultar diapositiva	Hide Slide
+Opciones de la hoja	Sheet Options
+Opciones de la transición	Transition Options
+Panel de estilos	Styles Pane
+Patrones	Masters
+Personalizar	Customize
+Pie y número	Footer and Number
+Presentaciones a medida	Custom Shows
+Propiedades	Properties
+Proteger	Protect
+Proteger hoja	Protect Sheet
+Proteger libro	Protect Workbook
+Rechazar	Reject
+Rellenar con una imagen	Fill with a Picture
+Reproducción	Playback
+Reutilizar	Reuse
+Revisión	Proofing
+Saltos	Breaks
+Segmentación	Slicer
+Segmentación de datos	Slicer
+Seguimiento	Tracking
+Separar celdas	Split Cells
+Símbolos	Symbols
+Tamaño y márgenes	Size and Margins
+Tamaño y propiedades	Size and Properties
+Temas	Themes
+Tipo de gráfico	Chart Type
+Transición a esta diapositiva	Transition to This Slide
+Ver lo elegido	Zoom to Selection
+Vistas	Views
+Vistas de patrón	Master Views
+Vistas de presentación	Presentation Views
+Vistas del libro	Workbook Views
+Vínculos	Links
+Área de impresión	Print Area
+Índices, referencias y citas	Tables, References and Citations
 Diapositivas traídas de {}: {}	Slides brought from {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	That file has no outline: each Heading 1 is a slide or, in a text file, each line that is not indented
 El esquema es solo texto: el formato se cambia en la vista Normal	The outline is only text: formatting is changed in the Normal view
@@ -5374,3 +5498,24 @@ Presentaciones y esquemas	Presentations and outlines
 Haga clic para añadir un gráfico	Click to add a chart
 Haga clic para añadir una tabla	Click to add a table
 Haga clic para añadir audio o vídeo	Click to add audio or video
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Commands can be in menus or in a ribbon with tabs and buttons.
+Se cambia cuando quieras en el menú Ver.	Change it whenever you want in the View menu.
+Usar la cinta	Use the Ribbon
+Seguir con los menús	Keep the menus
+¿Cambiar también los atajos de teclado?	Change the keyboard shortcuts too?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	They are LibreOffice's now. The ones that usually go with a ribbon are Ctrl+G or Ctrl+S to save, Ctrl+N for bold and Ctrl+K for italics.
+Cambiarlos	Change Them
+Dejar los que hay	Leave Them
+Combinar formas	Combine Shapes
+Fragmentar	Fragment
+Elige dos formas	Select two shapes
+Agrupar el resultado	Group the result
+Disolvencia	Cross-fading
+Disolvencia…	Cross-fading…
+Número de formas intermedias	Number of shapes in between
+Pasar también del color y la línea de una a los de la otra	Also go from the colour and line of one to those of the other
+Inclinar	Slant
+Inclinar…	Slant…
+La parte de arriba hacia la derecha (°)	The top to the right (°)
+El lado derecho hacia abajo (°)	The right side down (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
