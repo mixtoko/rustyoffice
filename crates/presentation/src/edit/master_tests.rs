@@ -29,10 +29,10 @@ fn list_of_masters_layouts_and_themes() {
     let e = blank();
     let v = e.masters();
     assert_eq!(v.iter().filter(|x| x.class == Class::Master).count(), 1);
-    assert_eq!(v.iter().filter(|x| x.class == Class::Layout).count(), 6);
+    assert_eq!(v.iter().filter(|x| x.class == Class::Layout).count(), 10);
     assert_eq!(v.iter().filter(|x| x.class == Class::Theme).count(), 1);
     assert_eq!(v[0].class, Class::Master);
-    assert!(v[1..7].iter().all(|x| x.master == 0));
+    assert!(v[1..11].iter().all(|x| x.master == 0));
     assert_eq!(v[1].name, "Diapositiva de título");
 }
 
@@ -103,7 +103,7 @@ fn slide_and_master_background() {
     let p = reread(b.clone());
     assert_eq!(color(&p.pages[0]), 0x203040);
     assert!(part(&b, "[Content_Types].xml").contains("/ppt/media/fondo1.png") || part(&b, "[Content_Types].xml").contains("Extension=\"png\""));
-    assert!(e.set_background(MASTER + 7, Background::Color(0)).is_err(), "a theme has no background");
+    assert!(e.set_background(MASTER + 11, Background::Color(0)).is_err(), "a theme has no background");
     // That picture behind all of them, as one step.
     e.background_on_all(1).unwrap();
     assert!(!e.has_background(0) && !e.has_background(1) && e.has_background(MASTER));

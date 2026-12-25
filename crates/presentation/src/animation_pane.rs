@@ -256,6 +256,19 @@ pub fn motions(root: &Elem) -> Vec<(u32, crate::anim::path::Path)> {
     }
     v
 }
+/// The paths that move shape `id`, as they are written, in the order they play.
+pub fn path_texts(root: &Elem, id: u32) -> Vec<String> {
+    let mapping = targets(root);
+    let mut v = vec![];
+    if let Some(t) = root.child("timing") {
+        t.walk(&mut |e| {
+            if e.is("animMotion") && v.len() < MAX_EFFECTS && targets_of(e).into_iter().next().and_then(|t| mapping.get(&t.0)).is_some_and(|t| t.0 == id) {
+                v.push(e.attr("path").unwrap_or_default());
+            }
+        });
+    }
+    v
+}
 /// How many paragraphs with something written shape `id` has.
 pub fn written_paragraphs(root: &Elem, id: u32) -> usize {
     let own = targets(root).into_iter().find(|t| t.1 .0 == id).map(|t| t.0);

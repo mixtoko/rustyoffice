@@ -1052,7 +1052,7 @@ pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
 }
 
 #[path = "draw_export.rs"]
-mod draw_export;
+pub(super) mod draw_export;
 pub(super) use draw_export::extent;
 #[path = "draw_layers.rs"]
 mod draw_layers;
@@ -1069,7 +1069,7 @@ mod draw_measure;
 #[path = "draw_style.rs"]
 pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
-mod draw_cmds;
+pub(super) mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
 pub(in crate::ui) use draw_cmds::{view_items, DrawCmd};
 #[path = "draw_svg.rs"]

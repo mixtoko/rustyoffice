@@ -4,7 +4,7 @@ use super::super::dialog::{Act, Content, Control, Dialog};
 use super::stroke::draw_shapes;
 use super::*;
 
-const SEARCH: u8 = 10;
+pub(super) const SEARCH: u8 = 10;
 const LIST: u8 = 11;
 const ROWS: usize = 12;
 const SAMPLE: f32 = 190.;
@@ -13,6 +13,8 @@ struct Shapes {
     chosen: usize,
     /// What was looked for when `chosen` was picked.
     searched: String,
+    /// These ones get that shape, instead of drawing a new one.
+    change: Vec<u32>,
 }
 
 /// Lower case and without accents, to look for a name.
@@ -52,7 +54,18 @@ impl App {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
         }
-        self.open_dialog(Box::new(Shapes { chosen: 0, searched: String::new() }), vec![(SEARCH, String::new())], SEARCH);
+        self.open_dialog(Box::new(Shapes { chosen: 0, searched: String::new(), change: vec![] }), vec![(SEARCH, String::new())], SEARCH);
+    }
+    /// The chosen shapes, or pictures, with another outline: what they have inside stays.
+    pub(super) fn change_shape(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let change = self.affected();
+        if change.is_empty() {
+            return self.notify("Elige antes un objeto");
+        }
+        self.open_dialog(Box::new(Shapes { chosen: 0, searched: String::new(), change }), vec![(SEARCH, String::new())], SEARCH);
     }
     /// Puts a shape of the library in the middle of what is seen of the page.
     pub(super) fn insert_library_shape(&mut self, group: u8, k: u8) {
@@ -71,18 +84,28 @@ impl App {
     }
 }
 
+impl Shapes {
+    /// A line has nothing inside: no other shape turns into one.
+    fn found(&self, d: &Dialog) -> Vec<(u8, u8)> {
+        let mut v = found(d.text(SEARCH));
+        if !self.change.is_empty() {
+            v.retain(|(g, k)| draw_shapes::entry(*g, *k).is_some_and(|e| e.1 != "line" && !e.1.contains("onnector")));
+        }
+        v
+    }
+}
 impl Content for Shapes {
     fn title(&self) -> String {
-        "Formas".into()
+        if self.change.is_empty() { "Formas" } else { "Cambiar la forma" }.into()
     }
     fn width(&self) -> f32 {
         580.
     }
     fn button(&self) -> Option<&'static str> {
-        Some("Insertar")
+        Some(if self.change.is_empty() { "Insertar" } else { "Cambiar" })
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
-        let v = found(d.text(SEARCH));
+        let v = self.found(d);
         let chosen = if self.searched == d.text(SEARCH) { self.chosen.min(v.len().saturating_sub(1)) } else { 0 };
         let options = v.iter().filter_map(|(g, k)| Some(format!("{}\t{}", crate::lang::tr(draw_shapes::entry(*g, *k)?.0), crate::lang::tr(draw_shapes::LIBRARY[*g as usize].0)))).collect();
         let sample = v.get(chosen).and_then(|(g, k)| draw_shapes::entry(*g, *k)).map(|e| Control::Figure { prst: e.1, side: SAMPLE });
@@ -96,9 +119,13 @@ impl Content for Shapes {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let v = found(d.text(SEARCH));
+        let v = self.found(d);
         let k = if self.searched == d.text(SEARCH) { self.chosen } else { 0 };
         let (g, k) = *v.get(k).ok_or("No hay ninguna forma con ese nombre")?;
+        if !self.change.is_empty() {
+            let prst = draw_shapes::entry(g, k).ok_or("No hay ninguna forma con ese nombre")?.1;
+            return app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.change_outline(v.current, &self.change, prst)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default());
+        }
         app.start_placing(place_shape::Shape::Library(g, k));
         Ok(())
     }
