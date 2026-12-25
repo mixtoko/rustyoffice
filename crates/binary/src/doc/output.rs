@@ -850,6 +850,22 @@ impl Writer<'_, '_> {
     }
 
     fn table(&mut self, o: &mut String, t: Table, nested: bool) {
+        // Rows with another place are of another table.
+        let mut now = Table::default();
+        for r in t.rows {
+            if let Some(last) = now.rows.last().filter(|l| !l.1.placed.same_table(&r.1.placed)) {
+                // Two with a place of their own are never one.
+                let apart = !(last.1.placed.is_placed() && r.1.placed.is_placed());
+                self.one_table(o, std::mem::take(&mut now), nested);
+                if apart {
+                    o.push_str("<w:p/>");
+                }
+            }
+            now.rows.push(r);
+        }
+        self.one_table(o, now, nested);
+    }
+    fn one_table(&mut self, o: &mut String, t: Table, nested: bool) {
         if t.rows.is_empty() {
             return;
         }
@@ -858,12 +874,15 @@ impl Writer<'_, '_> {
         grid.light_sort();
         grid.dedup();
         let first_line = &t.rows[0].1;
-        o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");
+        let pad = |k: usize| first_line.pads[k].map(|v| v.min(2000) as i32);
+        let margin = pad(1).unwrap_or(first_line.margin.unwrap_or(108).clamp(0, 2000) as i32);
+        o.push_str("<w:tbl><w:tblPr>");
+        // It is that of the edge, and in the document that is made, that of the letters.
+        first_line.placed.write(o, margin);
+        o.push_str("<w:tblW w:w=\"0\" w:type=\"auto\"/>");
         if let Some(j) = first_line.alignment.filter(|j| *j == 1 || *j == 2) {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", if j == 1 { "center" } else { "right" });
         }
-        let pad = |k: usize| first_line.pads[k].map(|v| v.min(2000) as i32);
-        let margin = pad(1).unwrap_or(first_line.margin.unwrap_or(108).clamp(0, 2000) as i32);
         let right = pad(3).unwrap_or(margin);
         let (above, below) = (pad(0).unwrap_or(0), pad(2).unwrap_or(0));
         if let Some(&x) = first_line.cell_borders.first() {

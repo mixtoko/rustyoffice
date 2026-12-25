@@ -332,6 +332,9 @@ impl Rtf<'_> {
     fn table(&mut self, t: &Table, level: u8) {
         for f in t.rows.iter().filter(|f| !f.deleted).take(10_000) {
             self.o.push_str("\\trowd\\trgaph108");
+            if let Some(f) = &t.float {
+                self.o += &placed(f);
+            }
             if f.header {
                 self.o.push_str("\\trhdr");
             }
@@ -393,6 +396,35 @@ impl Rtf<'_> {
             }
         }
     }
+}
+/// The place of a table with the text round it, in each of its rows.
+fn placed(f: &crate::typography::TableFloat) -> String {
+    use crate::{Place, RelativeTo};
+    let mut o = String::new();
+    for (k, v) in ["Top", "Right", "Bottom", "Left"].iter().zip(f.distance) {
+        let _ = write!(o, "\\tdfrmtxt{k}{}", tw(v));
+    }
+    for ((from, at), axis, text, sides) in [(f.h, 'x', "\\tphcol", ["l", "c", "r"]), (f.v, 'y', "\\tpvpara", ["t", "c", "b"])] {
+        o.push_str(match (from, axis) {
+            (RelativeTo::Text, _) => text,
+            (RelativeTo::Margin, 'x') => "\\tphmrg",
+            (RelativeTo::Margin, _) => "\\tpvmrg",
+            (RelativeTo::Page, 'x') => "\\tphpg",
+            (RelativeTo::Page, _) => "\\tpvpg",
+        });
+        let _ = match at {
+            Place::Aligned(k) => write!(o, "\\tpos{axis}{}", sides[(k * 2.).round().clamp(0., 2.) as usize]),
+            // Across, that of the letters of the first cell, with the margin of all of them here.
+            Place::Offset(v) => {
+                let v = v + if axis == 'x' { 5.4 } else { 0. };
+                write!(o, "\\tpos{}{axis}{}", if v < 0. { "neg" } else { "" }, tw(v))
+            }
+        };
+    }
+    if !f.overlap {
+        o.push_str("\\tabsnoovrlp1");
+    }
+    o
 }
 /// A nested table as text: cells by tabs, rows by lines.
 fn table_text(t: &Table, s: &mut String, level: u8) {
