@@ -421,3 +421,20 @@ fn a_fontwork_of_libreoffice_fills_its_arch() {
     let high = |v: &[[f32; 4]]| (v[1][3] - v[1][1]) / (v[0][3] - v[0][1]);
     assert!(high(&of("same=true", "textPlain")) > 0.98 && high(&of("same=false", "textPlain")) < 0.9);
 }
+
+#[test]
+fn even_lines_do_not_depend_on_the_font() {
+    let rows = |font: &str, even: &str| {
+        let row = format!("<a:p><a:r><a:rPr sz='2000'><a:latin typeface='{font}'/></a:rPr><a:t>x</a:t></a:r></a:p>");
+        let ext = format!("<p:nvPr><p:extLst><p:ext uri='urn:rustyoffice:odf'><o:odf xmlns:o='urn:rustyoffice:odf' {even}/></p:ext></p:extLst></p:nvPr>");
+        // The one after it goes on as always.
+        let one = |ext: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id='4' name='t'/><p:cNvSpPr/>{ext}</p:nvSpPr><p:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='5080000' cy='2540000'/></a:xfrm></p:spPr><p:txBody><a:bodyPr tIns='0'/>{}</p:txBody></p:sp>", row.repeat(2));
+        let c = read(&mut package(&(one(&ext) + &one("")), ""), &mut Fonts::default(), &mut |_| {}).unwrap().pages.remove(0).commands;
+        c.iter().filter_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None }).collect::<Vec<_>>()
+    };
+    for font in ["Carlito", "DejaVu Sans"] {
+        let (even, usual) = (rows(font, "even='1'"), rows(font, ""));
+        assert!((even[0] - 20.).abs() < 0.01 && (even[1] - 44.).abs() < 0.01, "{even:?}");
+        assert!(even[2..] == usual[2..] && usual[..2] == usual[2..], "{even:?} {usual:?}");
+    }
+}

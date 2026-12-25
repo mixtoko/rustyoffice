@@ -1087,3 +1087,28 @@ fn the_margin_on_the_right_counts_in_a_text_that_is_not_broken() {
     };
     assert!((x("") - x("fo:margin-right=\"20pt\"") - 10.).abs() < 0.1, "{} {}", x(""), x("fo:margin-right=\"20pt\""));
 }
+
+#[test]
+fn lines_that_do_not_depend_on_the_font_stay_so() {
+    const SAID: &str = "style:font-independent-line-spacing=\"true\"";
+    let look = |of: &str, said: &str| format!(r#"<style:style style:name="{of}" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid"/><style:paragraph-properties {said}/></style:style>"#);
+    let style = look("g", SAID) + &look("h", &SAID.replace("true", "false"));
+    let at = r#"svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm""#;
+    let geometry = r#"<draw:enhanced-geometry draw:type="rectangle"/>"#;
+    let shapes = |g: &str| [
+        format!(r#"<draw:rect draw:style-name="{g}" {at}><text:p>Ab</text:p></draw:rect>"#),
+        format!(r#"<draw:frame draw:style-name="{g}" {at}><draw:text-box><text:p>Ab</text:p></draw:text-box></draw:frame>"#),
+        format!(r#"<draw:custom-shape draw:style-name="{g}" {at}><text:p>Ab</text:p>{geometry}</draw:custom-shape>"#),
+        format!(r#"<draw:custom-shape draw:style-name="{g}" {at}>{geometry}</draw:custom-shape>"#),
+    ];
+    for (g, times) in [("g", 1), ("h", 0)] {
+        for (k, shape) in shapes(g).iter().enumerate() {
+            // Without text there is nothing to say it of.
+            let times = if k == 3 { 0 } else { times };
+            let (pptx, back) = round_trip(&odg("", "", &style, shape));
+            let (slide, back) = (part(&pptx, "ppt/slides/slide1.xml"), part(&back, "content.xml"));
+            assert_eq!((slide.matches(" even=\"1\"").count(), back.matches(SAID).count()), (times, times), "{shape}: {slide} {back}");
+            assert!(back.matches("<style:paragraph-properties").count() <= back.matches("<style:style").count(), "{back}");
+        }
+    }
+}
