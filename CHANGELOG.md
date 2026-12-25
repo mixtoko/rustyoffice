@@ -4,48 +4,181 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.10.0-alpha] - 2026-12-25
+
+### Fixed first
+- **RustyCalc: a CSV with more rows or columns than a sheet takes lost the rest when it was edited and saved**, or converted, and only the notice on opening it said
+  that it was cut. Now it is seen but not edited, as any other file that cannot be read whole, and converting it says why it is not done.
+- **RustyWriter: after undoing a correction of AutoCorrect, what was typed next took the place of the word**: `1/2`, Ctrl+Z and going on lost the `1/2`, and so did
+  the signs that start a list or a line. In slides it went before the space.
+- RustyCalc: a validation of whole columns or of a whole sheet goes to ODS and comes back whole. It stopped 65,536 rows after the data, and with all the cells of a
+  sheet the file grew to tens of megabytes and lost rows.
+- **ODT and ODP: the charts of Office 2016 are kept when a DOCX or a PPTX is saved as OpenDocument**, and so are surface charts in the three kinds of file. The
+  charts of those kinds that LibreOffice saves are read as such.
+- **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
+- **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
+  shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
+  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept (not in a DOCX, where nobody would see it, nor when personal
+  data is removed), and an index no longer adds a style and a tab with each save. In a sheet, merged cells keep the format of their column and shapes their font,
+  and a picture that does not follow the cells does not shrink and move with each row put in.
+- ODT: the gradient or the picture of a text frame is seen and kept, and its hatch is kept: they were lost. The gradient or the picture of a page is saved as
+  such, and not as a drawing in a header that moved the text down. The spacing added to each line is exactly what the file says, whatever the size of the letters.
+- **RustyCalc: rejecting changes over the titles of a table left `#REF!` in the formulas that name its columns**, as after a paste over the table. They
+  have their column again, also when two titles changed places, and a row that a filter hid is hidden again when its value comes back later.
+- RustyCalc: rejecting the changes gives back the format of the cells that were emptied and filled again, such as dates that came back as numbers.
+- RustyCalc: a data validation whose help or error message is switched off keeps their texts when its dialog is accepted. They were lost.
+- ODP: bold, the size and the rest of the look given to an empty placeholder before writing are saved, and a line with text in a turned group comes back as it was.
+- RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
+- **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
+- **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
+  follow the country where the file is opened, in both programs, as they do in Excel files.
+- RustyWriter: changing the text of a shape and undoing it leaves the file as it was, with the copy of the shape that old programs read. It was lost for
+  good. In a header that copy goes too when the text changes: it stayed with the old one.
+
+### Fixed: RustyWriter
+- **RustyWriter: accepting or rejecting with several changes selected decides on all of them**, as in Word: with a replaced word selected, only half of it was.
+- **ODT: the distance between tabs is written**, so that LibreOffice does not put them at 2 cm and move what is lined up with them.
+- **RustyWriter: charts, embedded objects, pictures and shapes that float in a footnote or a merged cell go where they are left.** In a note they
+  went a whole margin further to the right, and in a cell they could end up in another one or lower down.
+- RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
+  ODT from a Word file was moved here.
+- RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.
+- RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
+  on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
+- RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
+- RustyWriter: a click on the number of a list leaves the cursor at the start of its text, where it writes.
+- RustyWriter: bold, italics or a size asked for before Enter go to the next line, and a reference to a sub-item carries the numbers above it: "2.b" and not "b".
+- RustyWriter: the table of figures comes with a label that the document has, and that of the tables is called "List of tables".
+- RustyWriter: the edge of a column that a merged cell covers is no longer dragged by mistake when choosing what is over it.
+- RustyWriter: an object with the text above and below it stays where it is dropped. Dragged a little, it went back to its place or away from it.
+
+### Fixed: RustyCalc
+- **RustyCalc: a drop-down list that a formula gives works**: `INDIRECT` to depend on another cell, `OFFSET`, `UNIQUE`, `IF`. It was empty and refused every
+  value. A range without dollars is now another one in each cell, as in Excel.
+- RustyCalc: Descriptive Statistics and Consolidate with links write `STDEV.S`, `VAR.S` and the like with the name that Excel has for them in
+  its files, `_xlfn.STDEV.S`.
+- RustyCalc: `FORECAST.ETS` and its limits give a value when the first step of the season adds nothing to the trend, instead of `#NUM!`.
+- RustyCalc: a formula copied or sorted to where one end of its range is out of the sheet says `#REF!`, as in Excel, and so do those that use it. It was left as
+  `SUM(#REF!:B1)`, which was shown instead of a result; the files that have it are read right too. Turning cells on their side (Paste Special) moves both ends
+  of a range of another sheet.
+- ODS: a picture or a shape that begins in a hidden row or column is no longer some millimetres lower or further, here nor in LibreOffice.
+- RustyCalc: sheets of hundreds of thousands of rows are saved, up to the 1,048,576 that fit, in XLSX and ODS, and those of other programs are opened. Before, those that took
+  more than 512 MB inside the file were not. If a workbook has too many cells it is said on opening it, or when more are pasted, with what to do.
+- RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
+- RustyCalc: the source of a list of allowed values can be a range or a name without the `=`; it became the only value of the list.
+- RustyCalc: completing what is typed stops at an empty row (the title over a table is not proposed), merging cells that say the same does not ask, dates of
+  one year are grouped only by month, and the old text of a cell is not seen past the one being typed.
+- RustyCalc and RustyImpress: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
+- RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
+- ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.
+- RustyCalc: rows put in several sheets at once take along the formulas that add them up.
+- RustyCalc: a click outside the goal seek, pivot table or subtotals panel no longer closes it with what was typed.
+- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
+
+### Fixed: Charts
+- **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
+  usual colours, take the colours of the design by their name, so that they change with it, also in PowerPoint and LibreOffice.
+- Charts: the last date or number of an axis is no longer cut at the edge of the chart.
+- Charts with a second axis over dates say that both axes are of dates, and Excel puts what goes on the second one under its days.
+
+### Fixed: RustyImpress and RustyDraw
+- **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
+  when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video
+  that was opened in another program is kept for some hours.
+- **RustyImpress: the charts of Office 2016 in a slide can be selected**, moved and deleted. They were seen and could not be reached.
+- **RustyImpress and RustyDraw: the background of a slide or a page can be any colour, a gradient, a hatch or a pattern** (Background > More colours
+  and gradients…). There were only a few colours.
+- ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
+  to the nearest side, and LibreOffice finds it where it was too.
+- RustyImpress: in the designs with shapes at the edges, the date, the footer and the slide number are no longer over them.
+- RustyDraw: dimension lines go to the layer chosen for new shapes; a layer whose name was typed is not lost when the dialog is accepted without pressing Add.
+- RustyImpress: the prompt of an empty placeholder is behind what is put over it, and not on top of a pasted table.
+- RustyImpress: what is changed in a title or a text of a master is seen in the slides that use it, and Esc no longer leaves the masters: what was
+  typed next went on a slide. "Close" does it.
+- ODP: LibreOffice shows the footer of each slide, and the colour and the sign of its bullets.
+- ODP: a date or a footer that has just been added has its letter and its size at once. They were large and black until the file was opened again. A
+  subtitle pasted in a slide with text stays as it was seen.
+- RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
+- RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
+  measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
+
+### Fixed: The whole suite
+- **Undo**: what was erased with Backspace or Delete comes back on its own in RustyWriter, RustyImpress
+  and RustyDraw. Until now undoing it also took what had been typed just before.
+- **Undo**: what is typed over a selection is undone at once in the four applications. Its first letter stayed.
+- **Files with many or big charts open much sooner**, above all ODS, and with less memory. All the charts of a file are read, and not only the first 500: what counts is
+  what they take. One that is too much, or of a kind that is not known, goes back to the ODS, ODT or ODP as it was when it is saved, and it is said.
+- **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
+  (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
+- **Common abbreviations are not misspelled**, such as Mr., etc., Feb. or p., in the eleven languages, and the word after them does not get a capital.
+- **CSV: amounts with their thousands grouped with a space or an apostrophe are numbers**, as French and Swiss files have them, and so are negative ones in
+  brackets, with the sign behind or with the typographic minus. They were text and were not added up. The import dialog reads amounts as opening the file does.
+- **Text pasted in a slide or a drawing keeps its bold, italics, links and lists**, from RustyWriter and from other programs, and text copied from a
+  slide takes them there. Only the plain text went, with the bullets as letters.
+- **Tables and charts are copied between RustyWriter, RustyCalc, RustyImpress and RustyDraw as tables and charts, with their look**, and not as pictures.
+- AutoCorrect sees the last word of a line that ends with Enter in slides, drawings and the shapes of a sheet, as in RustyWriter: `--` before it stayed.
+- Home, End, Page Up and Page Down work in the lists of the dialogs, such as the kinds of chart.
+- A chart with thousands of bars as tall as those next to them makes a much smaller PDF.
+- Connectors glued inside of a group are no longer far from it when an ODS is opened.
+- In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
+- Closing everything after a long session gives back more memory: what the system's font library keeps was scattered among it (90 to 57 MB after 5,000 changes in
+  200 slides), and something of each font looked for was never let go.
+- With a screen reader in use, the program woke up twice a second with nothing to do.
+- Windows: shortcuts with Ctrl+Alt work on the keyboards that write another character with that letter and AltGr, which keeps writing it.
+- Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
+- Reviewing the spelling without a dictionary of the language said that there was nothing left to review: it now says that it is missing and leads to where it is
+  downloaded, and so does automatic hyphenation.
+- Dates and times put in a text, also in its header and footer, are written as in its language, and not always as in Spanish. Some names in Spanish no longer reach files
+  written in another language.
+- Percentages, the buttons of the decimals and the samples of the dialogs are written as in each language, and in a narrow window the box of styles shows the level of
+  a heading.
+- The recent files that are no longer in their place are marked in the list, as in the launcher.
+- The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
+- In the lists of the dialogs, an option is found by typing its name also when it has spaces.
+- Pasting in a slide or in a shape of a sheet, a line break is a line break and not a space.
+- The text of a shape turned over sideways, such as a right triangle or a callout, goes on the other side with it, in the three programs. It was outside of the shape.
+- Connectors go on joined to their shapes when they are pasted in a sheet, and a turned shape grows with its group.
+- Pictures in SVG that are inserted keep their gradients: each one was a flat colour.
+
 ### Added
+- RustyWriter: the code of a field is seen and changed (Alt+F9), and an item of a list can go without its number (Format > Lists).
+- **RustyWriter: cover pages** (Insert > Cover Page): five designs with the colours of the document, shown while they are chosen, and written and removed like any other
+  text. Also a blank page.
+- **RustyWriter: the colours and the fonts of a whole document are changed at once** (Format > Colors and Fonts), as in the design of a presentation.
+- RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,
+  Swiss and other quotes are those of each language.
+- RustyWriter and RustyImpress: a paragraph that begins with an Arabic or a Hebrew letter runs from right to left without asking for it.
+- **RustyWriter: a new text box grows with what is written in it**, as in LibreOffice, and any other one does it with "Fit height to text" in its size
+  dialog, kept in DOCX and ODT. When something does not fit in one of a fixed height, a red corner and a note beside the menus say so: it just was not seen.
+- RustyWriter: the paragraph dialog has the line spacing of OpenDocument that adds the same to each line.
+- **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
+  sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
+- RustyWriter: Shift and Alt do the same while a shape is drawn, Enter puts it at the cursor without a dialog, and those of More Shapes are drawn too.
+- **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
+  changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
+- RustyWriter shortcuts, as in LibreOffice: F8 selects with the arrows, F3 puts the AutoText whose name was typed, Alt+PgUp and Alt+PgDn go to
+  another page, Ctrl+PgUp and Ctrl+PgDn to the header and the footer, Ctrl+Shift+Del and Ctrl+Shift+Backspace delete up to the end or the start
+  of the sentence, Alt+X changes a code for its character, Shift+F4 chooses the next object and F4 its size, and those of styles, fields, page
+  format, narrow space and moving a paragraph with Alt+Shift+Up and Down.
+- RustyWriter: a double click on the number of a footnote goes to its text, and back from there.
+- **RustyWriter: a double click in a shape puts the cursor in its text, on the page**, also in one without text and in those of a group. Enter, F2 or just
+  typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
+  menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 - RustyCalc: Ctrl+Z and Ctrl+Y undo and redo what is typed in a cell while it is still being typed, and so do their buttons. The button of undo threw all of it away.
 - **RustyCalc: forecast sheet** (Data > Forecast Sheet): from dates and values, a new sheet with what comes next, its limits and a chart, with formulas that are worked
   out again when the data change.
 - RustyCalc: Auto Outline groups the rows and columns that the formulas sum up, and each sheet says whether its zeros, charts, pictures and drawings are printed.
-- RustyWriter: the code of a field is seen and changed (Alt+F9), and an item of a list can go without its number (Format > Lists).
 - **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
   touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Formula Object puts a new one in the text that is
   being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.
   The formulas of LibreOffice over the cells of an ODS are the same: they are equations here, and go back with what was typed for them, their size and
   their settings. Those among the words of a shape stay equations in the ODS for RustyCalc, and LibreOffice shows their letters.
-- **Diagrams in the four programs** (Insert > Diagram): a list, a process, a cycle, an org chart or a pyramid from a list of texts with levels, seen while it is typed. They
-  are shapes in a group with the colours of the document and glued connectors, which other programs open too, and they open again as a list to be changed.
-  In slides and drawings, "Convert to Diagram" makes one from the text of a box.
-- **RustyImpress: videos play inside their slide during a show**, with their crop, their turn and what is over them, instead of opening another program.
-  A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
-  a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
-  Linux, Media Foundation on Windows and AVFoundation on macOS): a broken file cannot stop the show, and without them the player of the system opens as before.
-  One that takes long to open, or that stops, says so on the slide.
-- The Flatpak package has permission to play sounds: those of a slide show were not heard.
-- **RustyWriter: cover pages** (Insert > Cover Page): five designs with the colours of the document, shown while they are chosen, and written and removed like any other
-  text. Also a blank page.
-- **RustyWriter: the colours and the fonts of a whole document are changed at once** (Format > Colors and Fonts), as in the design of a presentation.
-- Pictures: nine effects (blur, sharpen, remove noise, sepia, negative, few colours, mosaic, pencil and relief) in the four programs, and "Replace Colors" in RustyWriter and RustyCalc too.
-- **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
-  those that are under others.
-- RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into
-  a picture, copy an animation to other objects, and an eyedropper that takes a colour from the slide.
-- RustyImpress: rulers, zoom to what is selected, reverse the order of the objects, and four more layouts in new presentations (Comparison, Content with
-  Caption, Picture with Caption and Four Objects).
 - **RustyCalc: Flash Fill** (Sheet > Fill Cells, Ctrl+Alt+E): with one or two examples typed next to the data, the rest of the column is filled the same way. When
   the examples can be understood in more than one way it fills nothing, and goes to the cell that would settle it.
 - RustyCalc: Edit > Go to Special Cells selects the empty ones, those with formulas, errors, comments, validation or conditional formatting, the visible ones, those not
   protected or the last one.
 - RustyCalc: a formula can be evaluated step by step, and a panel with watched cells shows their value from any sheet, starting with those that Excel kept in the workbook; both are with the arrows that trace formulas.
 - RustyCalc: Fourier analysis and its inverse, and "Duplicate Sheet" and "Align Bottom" in the menus.
-- **RustyImpress and RustyDraw have equations**: those of PowerPoint are read, drawn with their size and their colour and written as they came, in a paragraph
-  or on their own, and not as a picture. Insert > Formula Object, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
-  the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
-  Those of LibreOffice, in ODP and ODG, are the same, also when a file goes from one format to the other, and they are copied between RustyWriter and the slides.
-  Copied to other programs they go as Word writes them, with the letters they say for those that do not know them; those copied from Word are pasted as
-  equations, and those of a web page that also draws them are pasted once.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
@@ -53,19 +186,67 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are copied, pasted from another program and saved in both formats. The link that a whole shape, picture or group has in an XLSX is followed in the same way.
 - RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
 - RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
+- RustyCalc understands the names that Excel gives to functions in each language, as well as those of LibreOffice, times with AM and PM, dates with their
+  weekday and prices in another currency.
+- RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
+- **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
+  data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
+  Alt draws it from its centre. It is left chosen, and a text box ready to be written in. The dialog is still in Edit the Shape.
+- **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
+- **RustyCalc: writing in a shape has what a slide has**: misspelled words are underlined, with their suggestions on the right button, and F7 goes on from the
+  cells to the shapes; bullets, numbers, levels with Tab and Shift+Tab, justified text and line spacing are in the bar, and Format > Paragraph opens the
+  dialog of the slides. They also work with whole shapes chosen.
+- **RustyCalc: find and replace look in the shapes too**, also in groups, in all the sheets and by format. The text found is shown chosen in its shape, and
+  replacing all is one step with the cells.
+- **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
+  operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
+- **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with
+  selection, copy and paste with its look, undo, autocorrection and the format of the bar for what is chosen, also in groups and in turned shapes. It goes to
+  the sheet as one step when it is left, as a cell does. Lines and bent WordArt keep the dialog.
+- RustyCalc shortcuts: End and Shift+End, Ctrl+Backspace back to the cell, Shift+Backspace, F8, F11, F12 and Ctrl+F12 to group and ungroup, Alt+PgUp
+  and Alt+PgDn sideways, Ctrl+' the formula of above, Ctrl+/ the array, and Ctrl+[ and Ctrl+] the cells that a formula uses and the formulas that
+  use a cell (they changed the size of the letters).
+- **Charts inside a group are seen, printed, changed and saved** in the three programs, in both formats. Excel, Word and PowerPoint put them there when a chart
+  is grouped with its arrows or its texts: a sheet left them out, also when it was saved as ODS, and so did a text and a presentation in some places. In
+  RustyCalc a double click on one of them opens its dialog, and a chart can now be grouped with shapes and pictures. The tables of a group of a slide too.
+  Those groups are copied, cut, pasted and duplicated with their charts, also from one program to another: in the same workbook they go on reading its cells, and
+  in another one their data goes to a new sheet.
+- **RustyImpress: videos play inside their slide during a show**, with their crop, their turn and what is over them, instead of opening another program.
+  A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
+  a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
+  Linux, Media Foundation on Windows and AVFoundation on macOS): a broken file cannot stop the show, and without them the player of the system opens as before.
+  One that takes long to open, or that stops, says so on the slide.
+- **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
+  those that are under others.
+- RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into
+  a picture, copy an animation to other objects, and an eyedropper that takes a colour from the slide.
+- RustyImpress: rulers, zoom to what is selected, reverse the order of the objects, and four more layouts in new presentations (Comparison, Content with
+  Caption, Picture with Caption and Four Objects).
+- **RustyImpress and RustyDraw have equations**: those of PowerPoint are read, drawn with their size and their colour and written as they came, in a paragraph
+  or on their own, and not as a picture. Insert > Formula Object, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
+  the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
+  Those of LibreOffice, in ODP and ODG, are the same, also when a file goes from one format to the other, and they are copied between RustyWriter and the slides.
+  Copied to other programs they go as Word writes them, with the letters they say for those that do not know them; those copied from Word are pasted as
+  equations, and those of a web page that also draws them are pasted once.
+- **RustyImpress: the path of a motion effect is seen over the slide** when its shape is chosen, with its start and its end, and the Animation menu makes the text
+  of a box appear paragraph by paragraph or all at once. The animation pane says how each text begins, to tell the boxes apart.
+- **RustyDraw and RustyImpress: the gallery of shapes works with the keyboard**: the arrows go through it, and Enter chooses a shape and, once more, puts it in the
+  middle of the page. Screen readers say the name of each shape.
+- RustyDraw: guides for a leaflet folded in three, the place of a guide while it is dragged, and the layer that new shapes go to, in the status bar.
+- RustyImpress: the Slide menu also has importing slides, the photo album, the summary slide and expanding a slide.
+- RustyImpress and RustyDraw: This Background on All Slides works with any background, also a picture or one with colours of the theme.
+- RustyImpress and RustyDraw shortcuts: Alt+Shift+PgUp, PgDn, Home and End move the slide, Ctrl+Shift++ and Ctrl+Shift+- bring to front and send to back,
+  F2 with nothing chosen draws a text box, and F12 and Shift+F12 make lists.
+- **Diagrams in the four programs** (Insert > Diagram): a list, a process, a cycle, an org chart or a pyramid from a list of texts with levels, seen while it is typed. They
+  are shapes in a group with the colours of the document and glued connectors, which other programs open too, and they open again as a list to be changed.
+  In slides and drawings, "Convert to Diagram" makes one from the text of a box.
+- The Flatpak package has permission to play sounds: those of a slide show were not heard.
+- Pictures: nine effects (blur, sharpen, remove noise, sepia, negative, few colours, mosaic, pencil and relief) in the four programs, and "Replace Colors" in RustyWriter and RustyCalc too.
 - **The title of a chart and those of its axes are written where they are**, in the four programs, with a double click on them. Elsewhere in the chart it opens its
   dialog, as before. A cell note that is always in view is written inside it too, and in a sheet from right to left it is by its cell. What is being written is undone by
   steps, and goes in the recovery copy.
 - **On a system in a language that the interface does not have (Swedish, Danish, Czech, Greek, Russian, Turkish…)**, RustyCalc follows the numbers, dates and
   currency of the country with the names in English, instead of those of the United States. It can be chosen in Preferences as English (Europe).
-- RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,
-  Swiss and other quotes are those of each language.
-- RustyWriter and RustyImpress: a paragraph that begins with an Arabic or a Hebrew letter runs from right to left without asking for it.
-- RustyCalc understands the names that Excel gives to functions in each language, as well as those of LibreOffice, times with AM and PM, dates with their
-  weekday and prices in another currency.
-- **RustyWriter: a new text box grows with what is written in it**, as in LibreOffice, and any other one does it with "Fit height to text" in its size
-  dialog, kept in DOCX and ODT. When something does not fit in one of a fixed height, a red corner and a note beside the menus say so: it just was not seen.
-- RustyWriter: the paragraph dialog has the line spacing of OpenDocument that adds the same to each line.
 - **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
   changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
   something cannot be cleaned or looked at, it is said. A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document
@@ -73,200 +254,33 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A page of a text or of a sheet as a picture** (PNG, JPG or SVG): File > Export Page as Image, Save As with that extension, or `--convert`.
 - **Where Enter goes in a sheet** is chosen in Tools > Preferences: down, right, up, left or nowhere; with Shift, the other way.
 - Mail merge: the texts of a condition can have other fields inside, written «Name».
-- **RustyImpress: the path of a motion effect is seen over the slide** when its shape is chosen, with its start and its end, and the Animation menu makes the text
-  of a box appear paragraph by paragraph or all at once. The animation pane says how each text begins, to tell the boxes apart.
-- **RustyDraw and RustyImpress: the gallery of shapes works with the keyboard**: the arrows go through it, and Enter chooses a shape and, once more, puts it in the
-  middle of the page. Screen readers say the name of each shape.
-- RustyDraw: guides for a leaflet folded in three, the place of a guide while it is dragged, and the layer that new shapes go to, in the status bar.
-- RustyImpress: the Slide menu also has importing slides, the photo album, the summary slide and expanding a slide.
-- **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
-  sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
-- RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
-- **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
-  data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
-  Alt draws it from its centre. It is left chosen, and a text box ready to be written in. The dialog is still in Edit the Shape.
-- RustyWriter: Shift and Alt do the same while a shape is drawn, Enter puts it at the cursor without a dialog, and those of More Shapes are drawn too.
 - **Text goes from one program to another with its look**: colours, highlighting, fonts, sizes, alignment and lists that somebody chose, from RustyWriter,
   RustyCalc or another office program to a slide, a shape of a sheet or a document, and back. Of a web page, only the colours that stand out: its grey would
   not be read over a dark slide.
-- RustyImpress and RustyDraw: This Background on All Slides works with any background, also a picture or one with colours of the theme.
 - **Columns, bars, lines and areas in 3D are drawn with volume**, in the three programs, on paper and in PDF: with right-angle axes or in perspective, turned and
   tilted as the file says, grouped, stacked or one series behind another, and as cylinders, cones and pyramids. They were seen flat. All of it is changed in the
   dialog of the chart and kept in Office files and in ODF ones, where LibreOffice sees them from the same side.
-- **Charts inside a group are seen, printed, changed and saved** in the three programs, in both formats. Excel, Word and PowerPoint put them there when a chart
-  is grouped with its arrows or its texts: a sheet left them out, also when it was saved as ODS, and so did a text and a presentation in some places. In
-  RustyCalc a double click on one of them opens its dialog, and a chart can now be grouped with shapes and pictures. The tables of a group of a slide too.
-  Those groups are copied, cut, pasted and duplicated with their charts, also from one program to another: in the same workbook they go on reading its cells, and
-  in another one their data goes to a new sheet.
-- **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
   with the content that its extension says. A file with macros can be saved in a format without them, with a warning. A file that already had them stays as it was
   when it is saved again, and the sheets of macros of Excel 4 are kept and warned about. Asking for a format that is
   not written here (such as .doc) saves in the modern one and says so, and a name that gets its extension asks before replacing another file.
 - **Your templates have a menu** (right button in New from Template): a new document from it, edit the template itself, or start the new ones with it.
-- **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
-  changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
 - **Surface charts are drawn, made and changed**, in the three programs: as a sheet seen from the side, only its lines, or as a map seen from above, with the
   height in colours. They were left blank.
-- **RustyCalc: writing in a shape has what a slide has**: misspelled words are underlined, with their suggestions on the right button, and F7 goes on from the
-  cells to the shapes; bullets, numbers, levels with Tab and Shift+Tab, justified text and line spacing are in the bar, and Format > Paragraph opens the
-  dialog of the slides. They also work with whole shapes chosen.
-- **RustyCalc: find and replace look in the shapes too**, also in groups, in all the sheets and by format. The text found is shown chosen in its shape, and
-  replacing all is one step with the cells.
 - Text copied from a web page or another program keeps its bold, italics, colours, fonts and sizes when it is pasted in a shape of a sheet.
-- **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
-  operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
-- **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with
-  selection, copy and paste with its look, undo, autocorrection and the format of the bar for what is chosen, also in groups and in turned shapes. It goes to
-  the sheet as one step when it is left, as a cell does. Lines and bent WordArt keep the dialog.
 - **Old and common shortcuts that did nothing**: Shift+Del, Ctrl+Ins and Shift+Ins cut, copy and paste, Ctrl+F4 closes and Alt+Backspace undoes, also in
   text fields, and so do the keys that some keyboards have for them. Ctrl+Shift+F repeats the last search with its box closed.
-- RustyWriter shortcuts, as in LibreOffice: F8 selects with the arrows, F3 puts the AutoText whose name was typed, Alt+PgUp and Alt+PgDn go to
-  another page, Ctrl+PgUp and Ctrl+PgDn to the header and the footer, Ctrl+Shift+Del and Ctrl+Shift+Backspace delete up to the end or the start
-  of the sentence, Alt+X changes a code for its character, Shift+F4 chooses the next object and F4 its size, and those of styles, fields, page
-  format, narrow space and moving a paragraph with Alt+Shift+Up and Down.
-- RustyCalc shortcuts: End and Shift+End, Ctrl+Backspace back to the cell, Shift+Backspace, F8, F11, F12 and Ctrl+F12 to group and ungroup, Alt+PgUp
-  and Alt+PgDn sideways, Ctrl+' the formula of above, Ctrl+/ the array, and Ctrl+[ and Ctrl+] the cells that a formula uses and the formulas that
-  use a cell (they changed the size of the letters).
-- RustyImpress and RustyDraw shortcuts: Alt+Shift+PgUp, PgDn, Home and End move the slide, Ctrl+Shift++ and Ctrl+Shift+- bring to front and send to back,
-  F2 with nothing chosen draws a text box, and F12 and Shift+F12 make lists.
 - **Status bar**: the page, the words and the language of the text can be clicked: to go to a page, to count, to change the language. In a sheet, the right
   button chooses what is computed from the selection (average, count, count of numbers, minimum, maximum and sum), lists the sheets, and
   a double click beside the tabs makes a new one.
 - **Right button**: every text field has cut, copy, paste and select all. The cells have a menu to paste only the values, the formulas or the formats, or
   transposed, without a dialog; a sheet can be duplicated in one click; and there are more orders at hand for the text, the slides, their panel and
   the outline, which had no menu.
-- RustyWriter: a double click on the number of a footnote goes to its text, and back from there.
-- **RustyWriter: a double click in a shape puts the cursor in its text, on the page**, also in one without text and in those of a group. Enter, F2 or just
-  typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
-  menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
-
-### Fixed
-- **RustyWriter: after undoing a correction of AutoCorrect, what was typed next took the place of the word**: `1/2`, Ctrl+Z and going on lost the `1/2`, and so did
-  the signs that start a list or a line. In slides it went before the space.
-- **Undo**: what was erased with Backspace or Delete comes back on its own in RustyWriter, RustyImpress
-  and RustyDraw. Until now undoing it also took what had been typed just before.
-- **Undo**: what is typed over a selection is undone at once in the four applications. Its first letter stayed.
-- AutoCorrect sees the last word of a line that ends with Enter in slides, drawings and the shapes of a sheet, as in RustyWriter: `--` before it stayed.
-- Home, End, Page Up and Page Down work in the lists of the dialogs, such as the kinds of chart.
-- Charts: the last date or number of an axis is no longer cut at the edge of the chart.
-- RustyCalc: Descriptive Statistics and Consolidate with links write `STDEV.S`, `VAR.S` and the like with the name that Excel has for them in
-  its files, `_xlfn.STDEV.S`.
-- RustyCalc: `FORECAST.ETS` and its limits give a value when the first step of the season adds nothing to the trend, instead of `#NUM!`.
-- RustyCalc: a formula copied or sorted to where one end of its range is out of the sheet says `#REF!`, as in Excel, and so do those that use it. It was left as
-  `SUM(#REF!:B1)`, which was shown instead of a result; the files that have it are read right too. Turning cells on their side (Paste Special) moves both ends
-  of a range of another sheet.
-- RustyCalc: a validation of whole columns or of a whole sheet goes to ODS and comes back whole. It stopped 65,536 rows after the data, and with all the cells of a
-  sheet the file grew to tens of megabytes and lost rows.
-- **Files with many or big charts open much sooner**, above all ODS, and with less memory. All the charts of a file are read, and not only the first 500: what counts is
-  what they take. One that is too much, or of a kind that is not known, goes back to the ODS, ODT or ODP as it was when it is saved, and it is said.
-- A chart with thousands of bars as tall as those next to them makes a much smaller PDF.
-- Connectors glued inside of a group are no longer far from it when an ODS is opened.
-- **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
-  when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video
-  that was opened in another program is kept for some hours.
-- RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
-  ODT from a Word file was moved here.
-- RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
-- **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
-- In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
-- RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.
-- ODS: a picture or a shape that begins in a hidden row or column is no longer some millimetres lower or further, here nor in LibreOffice.
-- Closing everything after a long session gives back more memory: what the system's font library keeps was scattered among it (90 to 57 MB after 5,000 changes in
-  200 slides), and something of each font looked for was never let go.
-- With a screen reader in use, the program woke up twice a second with nothing to do.
-- **RustyCalc: a CSV with more rows or columns than a sheet takes lost the rest when it was edited and saved**, or converted, and only the notice on opening it said
-  that it was cut. Now it is seen but not edited, as any other file that cannot be read whole, and converting it says why it is not done.
-- RustyCalc: sheets of hundreds of thousands of rows are saved, up to the 1,048,576 that fit, in XLSX and ODS, and those of other programs are opened. Before, those that took
-  more than 512 MB inside the file were not. If a workbook has too many cells it is said on opening it, or when more are pasted, with what to do.
-- **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
-  (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
-- **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
-  shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
-  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept (not in a DOCX, where nobody would see it, nor when personal
-  data is removed), and an index no longer adds a style and a tab with each save. In a sheet, merged cells keep the format of their column and shapes their font,
-  and a picture that does not follow the cells does not shrink and move with each row put in.
-- ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
-  to the nearest side, and LibreOffice finds it where it was too.
-- Windows: shortcuts with Ctrl+Alt work on the keyboards that write another character with that letter and AltGr, which keeps writing it.
-- RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
-- Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
-- **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
-  follow the country where the file is opened, in both programs, as they do in Excel files.
-- Reviewing the spelling without a dictionary of the language said that there was nothing left to review: it now says that it is missing and leads to where it is
-  downloaded, and so does automatic hyphenation.
-- Dates and times put in a text, also in its header and footer, are written as in its language, and not always as in Spanish. Some names in Spanish no longer reach files
-  written in another language.
-- Percentages, the buttons of the decimals and the samples of the dialogs are written as in each language, and in a narrow window the box of styles shows the level of
-  a heading.
-- **Common abbreviations are not misspelled**, such as Mr., etc., Feb. or p., in the eleven languages, and the word after them does not get a capital.
-- ODT: the gradient or the picture of a text frame is seen and kept, and its hatch is kept: they were lost. The gradient or the picture of a page is saved as
-  such, and not as a drawing in a header that moved the text down. The spacing added to each line is exactly what the file says, whatever the size of the letters.
-- ODP: bold, the size and the rest of the look given to an empty placeholder before writing are saved, and a line with text in a turned group comes back as it was.
-- RustyCalc: rejecting the changes gives back the format of the cells that were emptied and filled again, such as dates that came back as numbers.
-- The recent files that are no longer in their place are marked in the list, as in the launcher.
-- The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
-- **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
-  usual colours, take the colours of the design by their name, so that they change with it, also in PowerPoint and LibreOffice.
-- RustyImpress: in the designs with shapes at the edges, the date, the footer and the slide number are no longer over them.
-- RustyDraw: dimension lines go to the layer chosen for new shapes; a layer whose name was typed is not lost when the dialog is accepted without pressing Add.
-- In the lists of the dialogs, an option is found by typing its name also when it has spaces.
-- RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
-  on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
-- RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
-- RustyWriter: a click on the number of a list leaves the cursor at the start of its text, where it writes.
-- RustyCalc: the source of a list of allowed values can be a range or a name without the `=`; it became the only value of the list.
-- RustyCalc: completing what is typed stops at an empty row (the title over a table is not proposed), merging cells that say the same does not ask, dates of
-  one year are grouped only by month, and the old text of a cell is not seen past the one being typed.
-- RustyCalc and RustyImpress: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
-- Pasting in a slide or in a shape of a sheet, a line break is a line break and not a space.
-- RustyImpress: the prompt of an empty placeholder is behind what is put over it, and not on top of a pasted table.
-- The text of a shape turned over sideways, such as a right triangle or a callout, goes on the other side with it, in the three programs. It was outside of the shape.
-- Charts with a second axis over dates say that both axes are of dates, and Excel puts what goes on the second one under its days.
-- **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
-- RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
-- ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.
-- **RustyImpress: the charts of Office 2016 in a slide can be selected**, moved and deleted. They were seen and could not be reached.
-- **ODT and ODP: the charts of Office 2016 are kept when a DOCX or a PPTX is saved as OpenDocument**, and so are surface charts in the three kinds of file. The
-  charts of those kinds that LibreOffice saves are read as such.
-- **RustyCalc: a drop-down list that a formula gives works**: `INDIRECT` to depend on another cell, `OFFSET`, `UNIQUE`, `IF`. It was empty and refused every
-  value. A range without dollars is now another one in each cell, as in Excel.
-- **CSV: amounts with their thousands grouped with a space or an apostrophe are numbers**, as French and Swiss files have them, and so are negative ones in
-  brackets, with the sign behind or with the typographic minus. They were text and were not added up. The import dialog reads amounts as opening the file does.
-- RustyCalc: rows put in several sheets at once take along the formulas that add them up.
-- **RustyWriter: accepting or rejecting with several changes selected decides on all of them**, as in Word: with a replaced word selected, only half of it was.
-- RustyWriter: bold, italics or a size asked for before Enter go to the next line, and a reference to a sub-item carries the numbers above it: "2.b" and not "b".
-- **ODT: the distance between tabs is written**, so that LibreOffice does not put them at 2 cm and move what is lined up with them.
-- RustyWriter: the table of figures comes with a label that the document has, and that of the tables is called "List of tables".
-- RustyCalc: a click outside the goal seek, pivot table or subtotals panel no longer closes it with what was typed.
-- **RustyCalc: rejecting changes over the titles of a table left `#REF!` in the formulas that name its columns**, as after a paste over the table. They
-  have their column again, also when two titles changed places, and a row that a filter hid is hidden again when its value comes back later.
-- RustyCalc: a data validation whose help or error message is switched off keeps their texts when its dialog is accepted. They were lost.
-- **RustyWriter: charts, embedded objects, pictures and shapes that float in a footnote or a merged cell go where they are left.** In a note they
-  went a whole margin further to the right, and in a cell they could end up in another one or lower down.
-- RustyWriter: the edge of a column that a merged cell covers is no longer dragged by mistake when choosing what is over it.
-- **Text pasted in a slide or a drawing keeps its bold, italics, links and lists**, from RustyWriter and from other programs, and text copied from a
-  slide takes them there. Only the plain text went, with the bullets as letters.
-- **Tables and charts are copied between RustyWriter, RustyCalc, RustyImpress and RustyDraw as tables and charts, with their look**, and not as pictures.
-- **RustyImpress and RustyDraw: the background of a slide or a page can be any colour, a gradient, a hatch or a pattern** (Background > More colours
-  and gradients…). There were only a few colours.
-- RustyImpress: what is changed in a title or a text of a master is seen in the slides that use it, and Esc no longer leaves the masters: what was
-  typed next went on a slide. "Close" does it.
-- ODP: LibreOffice shows the footer of each slide, and the colour and the sign of its bullets.
-- ODP: a date or a footer that has just been added has its letter and its size at once. They were large and black until the file was opened again. A
-  subtitle pasted in a slide with text stays as it was seen.
-- Connectors go on joined to their shapes when they are pasted in a sheet, and a turned shape grows with its group.
-- Pictures in SVG that are inserted keep their gradients: each one was a flat colour.
-- RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
-- RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
-  measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
-- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
-- RustyWriter: changing the text of a shape and undoing it leaves the file as it was, with the copy of the shape that old programs read. It was lost for
-  good. In a header that copy goes too when the text changes: it stayed with the old one.
-- RustyWriter: an object with the text above and below it stays where it is dropped. Dragged a little, it went back to its place or away from it.
 
 ### Faster
+- **RustyWriter: Ctrl+F with everything selected** took half a minute or more in a document of 5,000 pages, and is immediate. So is opening the dialog of captions
+  in a long document, and bringing indexes and references up to date takes a third less.
 - RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
   A big CSV is saved, also by itself, without stopping whoever types, and deleting all the cells and undoing it takes a quarter of the memory.
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
@@ -274,11 +288,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each
   row. With 30,000 rows, changing a cell took from 2 to 43 seconds and the last 10,000 to 23,000 were left without a result, for being too much work. It takes
   about a tenth of a second and all have theirs. Sorting rows with running totals is six times faster.
-- **RustyWriter: Ctrl+F with everything selected** took half a minute or more in a document of 5,000 pages, and is immediate. So is opening the dialog of captions
-  in a long document, and bringing indexes and references up to date takes a third less.
+- RustyCalc: a sheet with more than sixty charts in view is painted again without drawing them all each time.
 - **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
   redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
-- RustyCalc: a sheet with more than sixty charts in view is painted again without drawing them all each time.
 
 ## [0.9.0-alpha] - 2026-12-24
 
@@ -2097,6 +2109,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.10.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.10.0-alpha
 [0.9.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.9.0-alpha
 [0.8.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.8.0-alpha
 [0.7.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.7.0-alpha

@@ -135,6 +135,7 @@ impl Editor {
     }
     fn cover_lines(&mut self, k: usize, text: &CoverText, high: f32, theme: &ooxml::theme::Theme) -> Vec<Elem> {
         let hex = |c: &str| format!("{:06X}", theme.by_name(c).unwrap_or(0));
+        let themed = self.q.relationships(&self.part).values().any(|r| r.kind == "theme");
         let line = format!("w:val=\"single\" w:color=\"{}\" w:themeColor=\"accent1\"", hex("accent1"));
         // What is left above a line that is missing goes to the next one.
         let (mut above, mut out) = (0, vec![]);
@@ -150,10 +151,12 @@ impl Editor {
             let (font, bold) = (if i < 2 { "major" } else { "minor" }, if l.bold { "<w:b/><w:bCs/>" } else { "" });
             let name = if i < 2 { &theme.major } else { &theme.minor };
             let name = ooxml::tree::escape(name);
+            // Without a theme, as those of LibreOffice, it goes in the letters of the document.
+            let letters = if themed { format!("<w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:asciiTheme=\"{font}HAnsi\" w:hAnsiTheme=\"{font}HAnsi\"/>") } else { String::new() };
             // Its borders are outside of the text: they are kept within the margins.
             let (left, right) = if l.around == BAND { (210, 210) } else if l.around == SIDE { (600, 0) } else { (0, 0) };
             let x = self.xml(&format!(
-                "<w:p><w:pPr>{around}<w:spacing w:before=\"{before}\" w:after=\"{}\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"{left}\" w:right=\"{right}\" w:firstLine=\"0\"/><w:jc w:val=\"{}\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:asciiTheme=\"{font}HAnsi\" w:hAnsiTheme=\"{font}HAnsi\"/>{bold}<w:color w:val=\"{}\" w:themeColor=\"{}\"/><w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
+                "<w:p><w:pPr>{around}<w:spacing w:before=\"{before}\" w:after=\"{}\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"{left}\" w:right=\"{right}\" w:firstLine=\"0\"/><w:jc w:val=\"{}\"/></w:pPr><w:r><w:rPr>{letters}{bold}<w:color w:val=\"{}\" w:themeColor=\"{}\"/><w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
                 if around.is_empty() { 120 } else { 0 }, l.side, hex(l.color), l.color, l.size, l.size, ooxml::tree::escape(&t)
             ));
             out.push(x);

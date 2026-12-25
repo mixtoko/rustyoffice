@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.9.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: alfa.** La v0.10.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -41,7 +41,7 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 
 ## Por qué RustyOffice
 - **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 39 MB para toda la suite, una descarga de 19 MB y unas decenas de megas de memoria con un documento abierto.
+- **Ligera.** Un solo programa de 41 MB para toda la suite, una descarga de 20 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
@@ -62,10 +62,10 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `
 | 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,07 s** | **48 MB** | 0 |
 | | LibreOffice | 1,27 s | 1,47 s | 555 MB | 1 |
 
-| Tamaño | RustyOffice 0.9.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice 0.10.0-alpha | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 18,5 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 37,5 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 19,5 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 39,5 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
@@ -88,7 +88,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Tablas con fórmulas, orden y autoformato; imágenes, formas, gráficos y ecuaciones con el texto alrededor.
 - Control de cambios con una lista para revisarlos, comentarios, comparar y combinar versiones.
 - Índice general y alfabético, leyendas, referencias cruzadas, notas al pie, citas y bibliografía.
-- Estilos de tabla, cuadros de texto enlazados, documentos maestros, combinar correspondencia (también en borradores de correo), sobres y etiquetas.
+- Portadas, estilos de tabla, cuadros de texto enlazados, documentos maestros, combinar correspondencia (también en borradores de correo), sobres y etiquetas.
 
 [Todo lo que hace RustyWriter](docs/features.es.md#rustywriter)
 
@@ -101,8 +101,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 
 - Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones, escalas de tiempo y gráficos dinámicos.
 - Controles de formulario sobre las celdas, y vínculos a otros libros que solo se actualizan cuando lo pides.
-- Formato condicional, minigráficos, validación de datos, 11 tipos de gráfico, filtros y orden por varias columnas.
-- Buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
+- Formato condicional, minigráficos, validación de datos, 19 tipos de gráfico (algunos también en 3D), filtros y orden por varias columnas.
+- Relleno rápido, hojas de previsión, buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
 - Control de cambios con quién, cuándo y qué había antes, para aceptarlos o rechazarlos; en ODS van a LibreOffice y vuelven.
 - Nombres de función, separadores, fechas y moneda como se escriben en cada una de 17 configuraciones regionales; el archivo no cambia.
 
@@ -119,7 +119,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 
 - Patrones y diseños, ocho diseños de serie, diapositivas importadas de otras presentaciones, álbumes de fotos.
 - Unas 120 formas, curvas con edición de puntos, grupos que se editan por dentro, guías, alinear y distribuir.
-- 21 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeo.
+- 21 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeos que se ven dentro de su diapositiva.
 - Consola del presentador con notas, cronómetro y miniaturas; puntero láser, lápiz y rotulador durante el pase.
 
 [Todo lo que hace RustyImpress](docs/features.es.md#rustyimpress)
@@ -143,6 +143,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Exportar a PDF** con marcadores, enlaces, PDF/A, PDF/UA para lectores de pantalla, formularios y contraseñas.
 - **Archivos con contraseña** y **firmas digitales**, en formatos de Office y OpenDocument.
 - **Imprimir** con vista previa, folletos y varias páginas por hoja.
+- **Diagramas** a partir de una lista de textos y **ecuaciones**, en las cuatro aplicaciones.
 - Una **barra de menús** en el orden de LibreOffice, varias ventanas y atajos que se pueden cambiar.
 - **Copias de recuperación**, guardado automático, plantillas, y buscar y reemplazar con formatos y expresiones regulares.
 - **Texto de derecha a izquierda**, Fontwork, SVG, exportar a EPUB y RTF, códigos QR.
