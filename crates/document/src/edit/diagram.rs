@@ -33,7 +33,9 @@ impl Editor {
         let theme = self.theme();
         let n = self.max_docpr() + 1;
         // The first number is for the drawing itself.
-        let graphic = drawn.xml(Place::Text, (0., 0.), n + 1, "", &theme, false).0;
+        // In a document without a theme, colours by the name they have in it would be drawn black.
+        let bare = !self.part_of("theme").is_some_and(|p| self.q.exists(&p));
+        let graphic = drawn.xml(Place::Text, (0., 0.), n + 1, "", &theme, bare).0;
         let said = d.said();
         let Some(id) = old else {
             let emu = |v: f32| (v as f64 * 12_700.).round() as i64;
@@ -102,6 +104,23 @@ mod tests {
             assert!(e.exists(s.0));
             e.undo(false);
             assert!(drawings(&e).is_empty());
+        }
+    }
+    #[test]
+    fn in_a_document_without_a_theme() {
+        let mut q = crate::blank::template();
+        let d = Diagram { kind: Kind::Hierarchy, items: from_lines("Boss\n    One\n    Two") };
+        for bare in [false, true] {
+            if bare {
+                q.delete("word/theme/theme1.xml");
+            }
+            let mut e = Editor::new(q.write().unwrap()).unwrap();
+            let s = (e.start(), e.start());
+            let size = e.diagram_room(s);
+            e.put_diagram(s, None, &d, &d.lay_out(size, 14., &mut width), size).unwrap();
+            let x = String::from_utf8(ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap().part("word/document.xml").unwrap()).unwrap();
+            assert!(x.contains("schemeClr") != bare && x.contains("themeColor") != bare && x.contains("asciiTheme") != bare && x.contains("srgbClr val=\"4472C4\"") == bare, "{x}");
+            assert_eq!(e.diagram(drawings(&e)[0]).as_ref(), Some(&d));
         }
     }
     #[test]

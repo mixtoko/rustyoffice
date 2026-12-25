@@ -627,7 +627,7 @@ impl Drawn<'_> {
             let owned = own("nvSpPr", first + k as u32, &named, &format!("<{p}:cNvSpPr/>"));
             let tag = if word { "wsp" } else { "sp" };
             let _ = write!(o, "<{p}:{tag}{}>{owned}<{p}:spPr>{}<{a}:prstGeom prst=\"{}\"><{a}:avLst>{adjust}</{a}:avLst></{a}:prstGeom><{a}:solidFill>{fill}</{a}:solidFill>{line}</{p}:spPr>", if place == Place::Sheet { " macro=\"\" textlink=\"\"" } else { "" }, frame(&xf(part.bbox)), part.preset);
-            let texts = if word { self.word_texts(part, letters, t) } else { self.texts(part, a, &color(letters, "")) };
+            let texts = if word { self.word_texts(part, letters, t, literal) } else { self.texts(part, a, &color(letters, "")) };
             let _ = match (word, part.items.is_empty()) {
                 (true, true) => write!(o, "<{p}:{body}</{p}:bodyPr></{p}:{tag}>"),
                 (true, false) => write!(o, "<{p}:txbx><w:txbxContent>{texts}</w:txbxContent></{p}:txbx><{p}:{body}</{p}:bodyPr></{p}:{tag}>"),
@@ -664,16 +664,17 @@ impl Drawn<'_> {
         }
         o
     }
-    fn word_texts(&self, part: &Part, color: usize, t: &Theme) -> String {
+    fn word_texts(&self, part: &Part, color: usize, t: &Theme, literal: bool) -> String {
         let value = t.unmapped.map_or(t.colors[color], |c| c[color]);
-        let color = ["dark1", "light1"][color & 1];
+        let named = if literal { String::new() } else { format!(" w:themeColor=\"{}\"", ["dark1", "light1"][color & 1]) };
+        let by = if literal { "" } else { " w:asciiTheme=\"minorHAnsi\" w:hAnsiTheme=\"minorHAnsi\"" };
         let font = escape(&t.minor);
         let mut o = String::new();
         for (n, k) in part.items.iter().enumerate() {
             let (size, bold, left, before) = self.look_of(part, n, *k);
             let twips = |v: f32| (v * 20.).round() as i64;
             let bold = if bold { "<w:b/><w:bCs/>" } else { "<w:b w:val=\"0\"/><w:bCs w:val=\"0\"/>" };
-            let _ = write!(o, "<w:p><w:pPr><w:spacing w:before=\"{}\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"{}\" w:right=\"0\" w:firstLine=\"0\"/><w:jc w:val=\"{}\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\" w:asciiTheme=\"minorHAnsi\" w:hAnsiTheme=\"minorHAnsi\"/>{bold}<w:color w:val=\"{value:06X}\" w:themeColor=\"{color}\"/><w:sz w:val=\"{3}\"/><w:szCs w:val=\"{3}\"/></w:rPr><w:t xml:space=\"preserve\">{4}</w:t></w:r></w:p>", twips(before), twips(left), if part.left { "left" } else { "center" }, (size * 2.).round() as i64, escape(&self.diagram.items[*k].text));
+            let _ = write!(o, "<w:p><w:pPr><w:spacing w:before=\"{}\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"{}\" w:right=\"0\" w:firstLine=\"0\"/><w:jc w:val=\"{}\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\"{by}/>{bold}<w:color w:val=\"{value:06X}\"{named}/><w:sz w:val=\"{3}\"/><w:szCs w:val=\"{3}\"/></w:rPr><w:t xml:space=\"preserve\">{4}</w:t></w:r></w:p>", twips(before), twips(left), if part.left { "left" } else { "center" }, (size * 2.).round() as i64, escape(&self.diagram.items[*k].text));
         }
         o
     }
