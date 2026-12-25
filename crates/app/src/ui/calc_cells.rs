@@ -150,14 +150,15 @@ impl App {
                 self.edit(|e, v| e.right_to_left(&mut v.workbook, sheet, on));
             }
             CellsOp::FreezeFirst(row) => {
-                self.leave_pages();
-                self.edit(|e, v| {
-                    let h = v.workbook.sheets[sheet].clone();
-                    let place = if row { (1, 0) } else { (0, 1) };
-                    // Again, it is taken away.
-                    let place = if h.frozen == place { (0, 0) } else { place };
-                    e.freeze(&mut v.workbook, sheet, place.0, place.1)
-                });
+                let left = self.leave_pages();
+                let place = if row { (1, 0) } else { (0, 1) };
+                let there = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.frozen == place);
+                // Again, it is taken away; but by pages it could not be seen.
+                if !left || !there {
+                    let place = if there { (0, 0) } else { place };
+                    self.edit(|e, v| e.freeze(&mut v.workbook, sheet, place.0, place.1));
+                }
+                self.tell_pages_left(left);
             }
         }
         let _ = r;

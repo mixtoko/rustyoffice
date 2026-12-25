@@ -175,6 +175,36 @@ mod tests {
         b.action(Action::Shared(Cmd::Button(ALL)));
         assert_eq!(on_bar(&b), all);
     }
+    /// With the mouse too: the list is one, where it was, and with its marks up to date.
+    #[test]
+    fn the_list_takes_its_own_place() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.paint();
+        b.app.right_click(300., TOP + 10.);
+        b.paint();
+        let entry = |b: &Bench, a: Action| {
+            let i = b.app.shared.buttons.here.iter().position(|x| *x == Some(a)).unwrap();
+            b.app.areas.iter().rfind(|z| z.1 == Action::Shared(Cmd::Button(i as u8))).unwrap().0
+        };
+        let marks = |b: &Bench| {
+            let bar::List::Options(v) = &b.app.menu.as_ref().unwrap().what else { panic!() };
+            v.iter().filter(|c| c.text.starts_with('✓')).count()
+        };
+        let (at, all) = (b.app.menu.as_ref().map(|m| (m.x, m.y)), marks(&b));
+        for (k, a) in [Action::Bold, Action::Italic].into_iter().enumerate() {
+            let c = entry(&b, a);
+            b.app.press(c[0] + 9., c[1] + 9., Mods::default(), 1);
+            b.app.release(c[0] + 9., c[1] + 9.);
+            b.paint();
+            assert_eq!(entry(&b, a), c);
+            let m = b.app.menu.as_ref().unwrap();
+            assert!(m.up.is_none() && m.which.is_some());
+            assert_eq!((Some((m.x, m.y)), marks(&b)), (at, all - k - 1));
+        }
+        b.key(Key::Esc, false);
+        assert!(b.app.menu.is_none());
+    }
     #[test]
     fn no_separator_is_left_alone() {
         let (a, z) = (Some((Action::Undo, false)), Some((Action::Bold, false)));

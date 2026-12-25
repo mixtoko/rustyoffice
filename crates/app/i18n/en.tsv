@@ -743,6 +743,7 @@ los encabezados, pies y notas no se editan aquí	headers, footers and notes are 
 sin cambios	no changes
 sin resultados	no results
 el documento no se puede leer para exportarlo	the document cannot be read to export it
+{} y 1 carácter elegidos, de {}	{} and 1 character selected, of {}
 {} y {} caracteres elegidos, de {}	{} and {} characters selected, of {}
 {}, {} caracteres	{}, {} characters
 palabra	word
@@ -5355,5 +5356,8 @@ Gráficos recomendados	Recommended charts
 Columnas apiladas	Stacked columns
 Columnas y líneas, con dos ejes	Columns and lines, with two axes
 Diseño de página	Page Layout
+Está aquí	Is here
 {} por {}	{} by {}
 {} por {} y {}	{} by {} and {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view

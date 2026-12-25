@@ -1830,7 +1830,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Freezes what is above and to the left of that cell, or unfreezes it.
+    /// Freezes what is above and to the left of that cell; with the first one, nothing.
     pub fn freeze(&mut self, l: &mut Workbook, i: usize, f: u32, c: u32) -> R<()> {
         self.table_styles()?;
         if f > 1000 || c > 100 {
@@ -1838,7 +1838,7 @@ impl Editor {
         }
         self.whole(l, (i, Range::single(f, c)), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.frozen = if h.frozen != (0, 0) { (0, 0) } else { (f, c) };
+            h.frozen = (f, c);
             h.division = (0., 0.);
             s.k[i].frozen = true;
             Ok(())

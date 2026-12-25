@@ -253,6 +253,7 @@ impl WordView {
         let (total, selected) = self.counts()?;
         // What is only deleted text counts nothing.
         Some(match selected.filter(|c| c.words + c.letters > 0) {
+            Some(c) if c.letters == 1 => trf!("{} y 1 carácter elegidos, de {}", words(c.words), words(total.words)),
             Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
             None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
         })

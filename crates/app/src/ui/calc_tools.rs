@@ -99,11 +99,25 @@ impl App {
         let split = matches!(self.view(), Some(View::Sheet(v)) if v.is_split());
         bar::op(if split { "Quitar la división" } else { "Dividir ventana" }, "", Action::Dialog(Act::Calc(CalcAct::Split)))
     }
-    /// Splits the window at the cell cursor, or removes the split.
-    /// What is frozen or split is not seen by pages.
-    pub(super) fn leave_pages(&mut self) {
-        if let Some(v) = self.sheet_view() {
+    /// What is frozen or split is not seen by pages. Whether they were in view.
+    pub(super) fn leave_pages(&mut self) -> bool {
+        let paged = self.sheet_view().is_some_and(|v| v.is_paged());
+        if let Some(v) = self.sheet_view().filter(|_| paged) {
             v.set_paged(false);
+        }
+        paged
+    }
+    /// After what made them go.
+    pub(super) fn tell_pages_left(&mut self, left: bool) {
+        if left && self.sheet_view().is_some_and(|v| !v.is_paged()) {
+            self.notify("El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal");
+        }
+    }
+    pub(super) fn toggle_pages(&mut self) {
+        let Some(v) = self.sheet_view() else { return };
+        v.set_paged(!v.is_paged());
+        if v.is_paged() && v.sheet().is_some_and(|h| h.frozen != (0, 0) || h.division != (0., 0.)) {
+            self.notify("El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal");
         }
     }
     /// The margins of the pages have no cells: with a double click, their header or their footer.
@@ -114,13 +128,18 @@ impl App {
         }
         true
     }
+    /// Splits the window at the cell cursor, or removes the split.
     fn split_window(&mut self) {
-        self.leave_pages();
+        let left = self.leave_pages();
         let Some((sheet, ..)) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
-        let d = if v.is_split() { (0., 0.) } else { v.split_here() };
-        v.prepare_split(d);
-        self.edit(|e, v| e.split(&mut v.workbook, sheet, d));
+        // One that there was could not be seen: it is there again.
+        if !left || !v.is_split() {
+            let d = if v.is_split() { (0., 0.) } else { v.split_here() };
+            v.prepare_split(d);
+            self.edit(|e, v| e.split(&mut v.workbook, sheet, d));
+        }
+        self.tell_pages_left(left);
     }
     /// The fill handle dropped with Ctrl.
     pub(super) fn fill_copy(&mut self, from: Range, to: Range) {
