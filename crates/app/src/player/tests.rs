@@ -180,3 +180,15 @@ fn who_plays_and_who_is_quiet() {
     let silent = std::env::var_os(SILENT).is_some();
     assert_eq!((wanted(true), wanted(false)), (Some(silent), silent.then_some(true)));
 }
+
+/// Whatever the file is, its process cannot open a window nor follow it to other places.
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn what_the_process_is_given() {
+    let o = Options::read(&["a.mp4".into()]).unwrap();
+    let c = command(&o);
+    let env = |k: &str| c.get_envs().find(|e| e.0 == k).map(|e| e.1.map(|v| v.to_string_lossy().into_owned()));
+    assert_eq!((env("DISPLAY"), env("WAYLAND_DISPLAY")), (Some(None), Some(None)));
+    let ranks = env("GST_PLUGIN_FEATURE_RANK").flatten().unwrap();
+    assert!(ranks.contains("hlsdemux2:NONE") && ranks.contains("dashdemux:NONE"), "{ranks}");
+}

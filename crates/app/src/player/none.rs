@@ -7,6 +7,7 @@ pub fn prepare() -> Option<impl Write> {
 pub fn leave(code: i32) -> ! {
     std::process::exit(code)
 }
+pub fn environment(_: &mut std::process::Command) {}
 pub struct System;
 impl Engine for System {
     fn open(_: &Options) -> Option<System> {

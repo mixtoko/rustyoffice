@@ -148,6 +148,19 @@ pub fn leave(code: i32) -> ! {
     unsafe { libc::_exit(code) }
 }
 
+/// A list of videos somewhere else (HLS, DASH and the like) is not a video: a file that says it is
+/// one would read other files, or call the network.
+pub fn environment(c: &mut std::process::Command) {
+    const RANKS: &str = "GST_PLUGIN_FEATURE_RANK";
+    let off = "hlsdemux:NONE,hlsdemux2:NONE,dashdemux:NONE,dashdemux2:NONE,mssdemux:NONE,mssdemux2:NONE,sdpdemux:NONE";
+    let mut v = std::env::var_os(RANKS).unwrap_or_default();
+    if !v.is_empty() {
+        v.push(",");
+    }
+    v.push(off);
+    c.env(RANKS, v);
+}
+
 fn nanoseconds(d: Duration) -> u64 {
     d.as_nanos().min(u64::MAX as u128 / 2) as u64
 }

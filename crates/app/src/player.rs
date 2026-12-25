@@ -341,6 +341,7 @@ pub fn command(o: &Options) -> std::process::Command {
     let mut c = std::process::Command::new(exe);
     // Without a display it cannot open a window, whatever the file or a plugin wants.
     c.args(o.args()).env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
+    system::environment(&mut c);
     c
 }
 
