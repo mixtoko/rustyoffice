@@ -168,7 +168,7 @@ impl Editor {
         let k = &mut self.k[i];
         if rows {
             if show {
-                let default = h.height.default.max(1.) as f32;
+                let default = h.usual_height();
                 let mut back = vec![];
                 for f in a..=b {
                     if h.height.size(f) > 0. {

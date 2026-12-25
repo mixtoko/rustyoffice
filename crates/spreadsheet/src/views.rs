@@ -119,12 +119,14 @@ fn write_runs(sheet: &str, v: &[(u32, u32)], rows: bool) -> String {
 }
 /// The rows and the columns that are hidden by hand, not by a filter.
 fn hidden(h: &crate::Sheet, rows: bool) -> Vec<(u32, u32)> {
-    let (axis, max) = if rows { (&h.height, MAX_ROWS) } else { (&h.width, MAX_COLS) };
-    let spans = axis.list().filter(|t| t.2 == 0.).map(|t| (t.0, t.1.min(max)));
-    if !rows || h.filtering().next().is_none() {
-        return spans.filter(|t| t.0 < t.1).map(|t| (t.0, t.1 - 1)).collect();
+    if !rows {
+        return h.width.list().filter(|t| t.2 == 0. && t.0 < MAX_COLS).map(|t| (t.0, t.1.min(MAX_COLS) - 1)).collect();
     }
-    runs(spans.flat_map(|t| t.0..t.1).filter(|f| !h.filtered(*f)))
+    let spans = h.hidden_rows();
+    if h.filtering().next().is_none() {
+        return spans;
+    }
+    runs(spans.into_iter().flat_map(|t| t.0..=t.1).filter(|f| !h.filtered(*f)))
 }
 
 impl Editor {
@@ -387,13 +389,16 @@ impl Editor {
         };
         let h = &l.sheets[i];
         let tables: Vec<Range> = h.tables.iter().filter_map(|t| t.filter.as_ref()).filter(|g| g.active()).map(|g| g.range).collect();
-        let last_used = h.used.0.saturating_add(1000);
-        let mut last = to;
-        for (_, b) in hide.iter().copied().chain(h.height.list().filter(|t| t.2 == 0.).map(|t| (t.0, t.1 - 1))) {
-            // To the end of the sheet, only what is in use and some more.
-            last = last.max(if b >= MAX_ROWS - 1 { last_used } else { b });
+        let before = h.clone();
+        // Those down to the end go all at once.
+        let rest = hide.last().filter(|r| r.1 >= MAX_ROWS - 1).map(|r| r.0);
+        match rest {
+            Some(from) => self.hide_rest(l, i, from),
+            None => self.show_rest(l, i, 0),
         }
-        let last = last.min(MAX_ROWS - 1);
+        let h = &l.sheets[i];
+        let ends = hide.iter().copied().chain(h.hidden_rows()).filter(|r| r.1 < MAX_ROWS - 1).map(|r| r.1);
+        let last = ends.chain(rest.map(|r| r.saturating_sub(1))).fold(to, u32::max).min(MAX_ROWS - 1);
         let mut show = vec![true; last as usize + 1];
         for (a, b) in hide {
             if *a <= last {
@@ -405,7 +410,7 @@ impl Editor {
         }
         for r in tables {
             for f in r.f0 + 1..=r.f1.min(last) {
-                show[f as usize] = h.height.size(f) > 0.;
+                show[f as usize] = before.height.size(f) > 0.;
             }
         }
         self.set_shown(l, i, filter, (0, last), &|f| show[f as usize]);

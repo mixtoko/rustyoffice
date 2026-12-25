@@ -242,6 +242,7 @@ impl Manager {
             }
         };
         r.ok_or_else(|| conditional::note(app))?;
+        d.kept();
         if let Some(v) = app.sheet_view() {
             self.reread(&v.workbook);
         }
@@ -264,6 +265,14 @@ impl Content for Manager {
     }
     fn button(&self) -> Option<&'static str> {
         None
+    }
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        if !matches!(d.focus, NAME | REF) || !d.typed_in(&[NAME, REF]) || d.text(NAME).trim().is_empty() {
+            return None;
+        }
+        // Another name is one more: the chosen one is not lost.
+        let same = self.list.get(self.selected).is_some_and(|x| x.0.eq_ignore_ascii_case(d.text(NAME).trim()));
+        Some(if same { CHANGE } else { ADD })
     }
     fn points(&self, id: u8) -> Points {
         match id {
@@ -303,6 +312,7 @@ impl Content for Manager {
                 let (n, h, r) = self.list[i as usize].clone();
                 d.set(NAME, &n);
                 d.set(REF, &r);
+                d.kept();
                 self.scope = h.map_or(0, |h| h + 1);
             }
             Act::Choose(SCOPE, i) => self.scope = (i as usize).min(self.sheets.len()),

@@ -10,6 +10,7 @@ mod panes;
 pub mod opening;
 mod paper;
 mod reading;
+mod screen;
 mod ruler;
 pub mod spelling;
 mod find_format;
@@ -102,6 +103,7 @@ pub struct WordView {
     resting: bool,
     /// Being read page by page, and how it was before.
     reading: Option<Box<reading::Reading>>,
+    seen: screen::Seen,
 }
 
 impl WordView {
@@ -166,7 +168,7 @@ impl WordView {
     }
     /// Top edge of the page in logical pixels from the start.
     fn top(&self, i: usize) -> f64 {
-        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + FIGURE_SPACE as f64 * (self.row(i) + 1) as f64
+        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + self.gaps(self.row(i))
     }
     fn page_at(&self, y: f64) -> usize {
         let (mut a, mut b) = (0, self.pages.len());
@@ -188,6 +190,9 @@ impl WordView {
         if vertical {
             (self.y, self.area[3] as f64, self.top(self.pages.len()).max(self.area[3] as f64))
         } else {
+            if self.laid_as_web() {
+                return (self.x, self.area[2] as f64, (self.row_width() as f64 - 1.).max(self.area[2] as f64));
+            }
             (self.x, self.area[2] as f64, ((self.row_width() + 2. * FIGURE_SPACE) as f64).max(self.area[2] as f64))
         }
     }
@@ -213,8 +218,9 @@ impl WordView {
     pub(crate) fn origin(&self, i: usize) -> (f32, f32) {
         let w = self.pages[i].width * self.k();
         let free = self.area[2] - self.row_width().max(w);
+        let edge = if self.laid_as_web() { 0. } else { FIGURE_SPACE };
         let column = (i % self.columns()) as f32 * (self.width * self.k() + FIGURE_SPACE);
-        let x = self.area[0] + (free / 2.).max(FIGURE_SPACE) + column + (self.width * self.k() - w) / 2. - self.x as f32;
+        let x = self.area[0] + (free / 2.).max(edge) + column + (self.width * self.k() - w) / 2. - self.x as f32;
         (x, self.area[1] + (self.top(i) - self.y) as f32)
     }
 
@@ -225,7 +231,7 @@ impl WordView {
         if resized {
             self.refit();
         }
-        if fresh && !self.zoom_chosen() && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
+        if fresh && !self.zoom_chosen() && !self.is_web() && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
             // Narrow window: fit to width.
             self.fit_width();
             self.touched = false;
@@ -233,7 +239,7 @@ impl WordView {
         self.shift(0., 0.);
         let [ax, ay, aw, ah] = area;
         l.push_clip(ax * e, ay * e, aw * e, ah * e);
-        l.rect(ax * e, ay * e, aw * e, ah * e, t.workspace);
+        l.rect(ax * e, ay * e, aw * e, ah * e, if self.laid_as_web() { 0xFFFFFF } else { t.workspace });
         self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
@@ -247,8 +253,10 @@ impl WordView {
             let g = &self.pages[i];
             let (w, h) = (g.width * k, g.height * k);
             let (dx, dy) = ((x * e).round(), (y * e).round());
-            l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
-            l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
+            if !self.laid_as_web() {
+                l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
+                l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
+            }
             l.push_clip(dx, dy, w * e, h * e);
             if self.cell_edges {
                 // Below everything: a line of the document covers them.

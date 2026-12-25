@@ -14,7 +14,7 @@ pub(super) mod buttons;
 pub(super) mod image_map;
 mod mail;
 mod page_image;
-mod panes;
+pub(super) mod panes;
 pub(super) mod master;
 mod qr;
 mod filter;

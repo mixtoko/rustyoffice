@@ -157,6 +157,7 @@ pub use tables_ods::{for_ods, for_ods_and};
 pub use slicers_edit::Of;
 pub mod trace;
 pub mod views;
+mod rest;
 pub mod areas;
 pub mod blank;
 pub mod cells;

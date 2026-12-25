@@ -80,6 +80,8 @@ impl WordView {
             return Err("El documento no tiene campos de combinación: ponlos con los botones del panel".into());
         }
         let mut doc = e.ed.doc.clone();
+        // The data are seen, by pages: it is what will be printed.
+        doc.screen = None;
         let mut blocks = vec![];
         for (s, sec) in doc.sections.iter().enumerate() {
             for (b, x) in sec.blocks.iter().enumerate() {

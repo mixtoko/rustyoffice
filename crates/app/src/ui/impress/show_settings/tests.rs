@@ -50,6 +50,29 @@ fn custom_shows_from_the_dialog_and_presented() {
 }
 
 #[test]
+fn enter_keeps_the_custom_show_that_is_written() {
+    let mut b = four();
+    b.app.make(Action::Impress(Op::Extra(OpX::CustomShows)));
+    b.paint();
+    let mut write = |id: u8, s: &str| {
+        b.app.dialog.as_mut().unwrap().focus = id;
+        for c in s.chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+    };
+    write(NAME, "Corta");
+    write(SLIDES, "42");
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "there is no slide 42");
+    b.app.key(Key::Backspace, Mods::default(), None);
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert_eq!(settings(&mut b).custom, vec![CustomShow { name: "Corta".into(), slides: vec![3] }]);
+    b.paint();
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.dialog.is_none());
+}
+
+#[test]
 fn settings_dialog_loop_and_start() {
     let mut b = four();
     b.app.make(Action::Impress(Op::Extra(OpX::ShowSettings)));

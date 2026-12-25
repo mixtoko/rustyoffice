@@ -128,6 +128,8 @@ pub enum Align {
     Just,
     /// The last line too.
     JustAll,
+    /// The same as `Just`, as Word has it for Thai.
+    JustThai,
     /// The last line in the centre.
     JustCenter,
 }
@@ -1040,6 +1042,8 @@ pub struct Doc {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
     pub no_expand_break: bool,
+    /// The lines of the tables follow the grid of the page too.
+    pub grid_in_tables: bool,
     /// The endnotes start a page of their own (LibreOffice's `ContinuousEndnotes` off).
     pub endnotes_apart: bool,
     /// Room for the line above the footnotes, with its spaces.
@@ -1409,10 +1413,12 @@ pub fn pt(v: f32) -> String {
 /// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
 /// the border, as ODF does and we write them.
 pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
+/// Whether the grid of the page is that of its tables too (`Doc::grid_in_tables`).
+pub const GRID_IN_TABLES: &str = "AdjustTableLineHeightsToGridHeight";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
 /// from Word and in one of its own.
 #[rustfmt::skip]
-pub const RULES: [(&str, bool, bool); 49] = [
+pub const RULES: [(&str, bool, bool); 48] = [
     ("PropLineSpacingShrinksFirstLine", true, true),
     ("AddParaSpacingToTableCells", true, true),
     ("AddParaLineSpacingToTableCells", true, true),
@@ -1458,7 +1464,6 @@ pub const RULES: [(&str, bool, bool); 49] = [
     ("IgnoreFirstLineIndentInNumbering", false, false),
     ("OutlineLevelYieldsNumbering", false, false),
     ("UseOldNumbering", false, false),
-    ("AdjustTableLineHeightsToGridHeight", false, true),
     ("DoNotCaptureDrawObjsOnPage", false, false),
     ("SmallCapsPercentage66", false, false),
     ("DoNotResetParaAttrsForNumFont", false, false),

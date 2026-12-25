@@ -129,3 +129,17 @@ fn what_libreoffice_writes_of_a_clip_is_read() {
     assert_eq!(plays[0].start, presentation::edit::MediaStart::Auto);
     assert_eq!(effects, [vec![Effect::Media(Call::Play)], vec![Effect::Media(Call::Stop)]]);
 }
+
+#[test]
+fn a_clip_inside_a_group_goes_both_ways() {
+    let mut e = Editor::new(with_video()).unwrap();
+    let film = e.media(0)[0].clone();
+    let s = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    e.group_shapes(0, &[(film.shape, film.bbox), (s, [10., 10., 50., 50.])]).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    let c = f.media(0);
+    assert!(c.len() == 1 && c[0].video, "{c:?}");
+    assert!(c[0].bbox.iter().zip(film.bbox).all(|(a, b)| (a - b).abs() < 0.5), "{:?}", c[0].bbox);
+    assert_eq!(f.media_bytes(&c[0].part).unwrap(), VIDEO);
+}

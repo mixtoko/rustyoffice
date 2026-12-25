@@ -149,6 +149,7 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
     d.note_gap = Some(6.2);
     d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
+    d.grid_in_tables = setting(settings, super::model::GRID_IN_TABLES).unwrap_or(true);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
     // Not said: as in LibreOffice's own texts, unless it is one from Word.
     d.endnotes_apart = setting(settings, "ContinuousEndnotes").map_or(d.add_spacing, |c| !c);

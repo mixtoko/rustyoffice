@@ -1278,3 +1278,4 @@ la altura de la cuadrícula va de 1 a 1584 puntos	saretaren altuera 1 eta 1584 p
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Letren gardentasuna RustyOfficeren programek bakarrik irakurtzen dute RTF batetik.
 la presentación ha cambiado: compárala otra vez	aurkezpena aldatu da: konparatu berriro
 No existe esa tabla dinámica	Taula dinamiko hori ez da existitzen
+La última línea centrada de un párrafo justificado no se guarda en RTF.	Paragrafo justifikatu baten azken lerro zentratua ez da RTFn gordetzen.

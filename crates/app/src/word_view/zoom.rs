@@ -81,6 +81,9 @@ impl WordView {
         if self.is_reading() {
             return self.fit_reading();
         }
+        if self.is_web() {
+            return;
+        }
         if let Some(f) = self.fit {
             self.set_fit(f);
         }

@@ -163,4 +163,4 @@ impl App {
 
 #[cfg(test)]
 #[path = "panes_tests.rs"]
-pub(super) mod tests;
+pub(in crate::ui) mod tests;

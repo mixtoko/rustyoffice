@@ -55,7 +55,7 @@ fn swap_first<T>(v: &mut Vec<T>, n: u32, new: Vec<T>) {
 
 impl Engine<'_> {
     pub(super) fn slot(&self, p: &PageState) -> usize {
-        if self.doc.sections[p.sec].title_page && p.first_line {
+        if self.doc.shape(p.sec).title_page && p.first_line {
             1
         } else if self.doc.even_and_odd_headers && p.num % 2 == 0 {
             2
@@ -65,14 +65,14 @@ impl Engine<'_> {
     }
     /// Remembers what the header or footer just measured leaves.
     pub(super) fn keep_room(&mut self, p: &PageState, footer: bool, story: &Arc<Vec<Block>>, h: f32) {
-        let s = &self.doc.sections[p.sec];
+        let s = self.doc.shape(p.sec);
         let (margin, dist) = if footer { (s.margin[2], s.footer_dist) } else { (s.margin[0], s.header_dist) };
         let boxes = self.story_boxes.get(&(Arc::as_ptr(story) as usize, p.sec, footer)).cloned().unwrap_or_default();
         self.rooms.push(Room { sec: p.sec, footer, slot: self.slot(p), story: story.clone(), page: (p.num, p.first_line), edge: if h > 0. { margin.max(dist + h) } else { margin }, boxes });
     }
     /// The header and footer of a page, with what is behind them and the borders of the page.
     pub(super) fn head(&mut self, p: &PageState, provisional: bool) -> DrawList {
-        let s = &self.doc.sections[p.sec];
+        let s = self.doc.shape(p.sec);
         self.page_num = number(p.num, &s.page_num_format);
         self.page_value = (p.num, p.sec);
         let margin = s.margins(self.doc.mirrored, p.num);
@@ -113,7 +113,7 @@ impl Engine<'_> {
         let mut rooms = c.rooms.clone();
         for i in 0..rooms.len() {
             let r = &rooms[i];
-            let Some(s) = self.doc.sections.get(r.sec) else { return false };
+            let Some(s) = (r.sec < self.doc.sections.len()).then(|| self.doc.shape(r.sec)) else { return false };
             let Some(z) = (if r.footer { &s.footers } else { &s.headers })[r.slot].clone() else { return false };
             if Arc::ptr_eq(&z, &r.story) {
                 continue;
@@ -148,7 +148,7 @@ impl Engine<'_> {
         }
         // One of the pages still to come may be among those that have changed.
         let known = |sec: usize, footer: bool, slot: usize| rooms.iter().any(|r| (r.sec, r.footer, r.slot) == (sec, footer, slot));
-        let every = || self.doc.sections.iter().enumerate().all(|(i, s)| [(false, &s.headers), (true, &s.footers)].into_iter().all(|(f, z)| (0..z.len()).all(|k| z[k].is_none() || known(i, f, k))));
+        let every = || (0..self.doc.sections.len()).map(|i| (i, self.doc.shape(i))).all(|(i, s)| [(false, &s.headers), (true, &s.footers)].into_iter().all(|(f, z)| (0..z.len()).all(|k| z[k].is_none() || known(i, f, k))));
         if c.stale().is_some() && !every() {
             return false;
         }
@@ -159,7 +159,7 @@ impl Engine<'_> {
     pub fn redo_heads(&mut self, pages: &mut [Page], c: &mut Checkpoints) {
         self.total = c.count.max(1);
         for g in pages {
-            let Some(s) = self.doc.sections.get(g.head.sec as usize) else { continue };
+            let Some(s) = ((g.head.sec as usize) < self.doc.sections.len()).then(|| self.doc.shape(g.head.sec as usize)) else { continue };
             // The pages after a change may still be those of another section.
             if (s.width, s.height) != (g.width, g.height) {
                 continue;

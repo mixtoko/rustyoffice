@@ -612,6 +612,7 @@ impl Editor {
             heights.push((x, y.min(a), t));
             heights.push((x.max(b + 1), y, t));
         }
+        let usual = h.usual_height();
         let (mut previous, mut changing) = (h.previous_heights.clone(), vec![]);
         for f in a..=b {
             let show = show(f);
@@ -622,7 +623,7 @@ impl Editor {
                     previous.insert(f, t);
                     0.
                 }
-                (true, true) => previous.remove(&f).unwrap_or(h.height.default as f32),
+                (true, true) => previous.remove(&f).unwrap_or(usual),
             };
             if n != t {
                 changing.push((f, n));
