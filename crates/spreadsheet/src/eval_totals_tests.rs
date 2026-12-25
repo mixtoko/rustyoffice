@@ -160,7 +160,7 @@ fn weight(t: &Totals) -> usize {
 }
 
 /// Columns asked by turns, as when looking for repeated values in all of them: together they take more
-/// than is usual, and each index is still made twice at most. When they do not fit in any way, those that
+/// than is usual, and each index is still made only once. When they do not fit in any way, those that
 /// are there stay, and the rest go without one.
 #[test]
 fn columns_by_turns() {
@@ -186,7 +186,7 @@ fn columns_by_turns() {
         }
         let t = &cache.totals;
         let indexes = if columns == 23 { 24 } else { columns + 1 } * kinds;
-        assert!((indexes..=2 * indexes).contains(&t.made.get()), "{columns} {kinds}: {}", t.made.get());
+        assert_eq!(t.made.get(), indexes, "{columns} {kinds}");
         assert_eq!(t.bytes.get(), weight(t));
         assert!(t.bytes.get() > USUAL_BYTES && t.bytes.get() <= MAX_BYTES, "{columns} {kinds}: {}", t.bytes.get());
         assert_eq!(t.left_out.borrow().is_empty(), columns < 23, "{columns} {kinds}");

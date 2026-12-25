@@ -112,16 +112,64 @@ impl Running {
     }
 }
 
-/// The numbers that go with one value of the criterion.
+/// The numbers that go with one value of the criterion: nearly always, one at most.
 #[derive(Default)]
-struct Group {
+enum Group {
+    #[default]
+    Nothing,
+    One(u32, f64),
+    Many(Box<Long>),
+}
+impl Group {
+    fn long(&mut self) -> &mut Long {
+        if !matches!(self, Group::Many(_)) {
+            let mut l = Box::<Long>::default();
+            if let Group::One(f, y) = *self {
+                l.rows.push(f);
+                l.values.push(y);
+            }
+            *self = Group::Many(l);
+        }
+        match self {
+            Group::Many(l) => l,
+            _ => unreachable!(),
+        }
+    }
+    fn push(&mut self, f: u32, y: f64) {
+        if let Group::Nothing = self {
+            *self = Group::One(f, y);
+            return;
+        }
+        let l = self.long();
+        // After an error nothing else counts.
+        if l.error.is_none() {
+            l.rows.push(f);
+            l.values.push(y);
+        }
+    }
+    fn fail(&mut self, f: u32, e: u8) {
+        self.long().error.get_or_insert((f, e));
+    }
+    /// The total down to a row.
+    fn until(&mut self, row: u32) -> Total {
+        let mut t = Total::default();
+        match self {
+            Group::Many(l) => return l.until(row),
+            Group::One(f, y) if *f <= row => t.add(*y),
+            _ => {}
+        }
+        t
+    }
+}
+#[derive(Default)]
+struct Long {
     rows: Vec<u32>,
     values: Vec<f64>,
     error: Option<(u32, u8)>,
     /// The total of the first ones, every few of them.
     marks: Vec<Total>,
 }
-impl Group {
+impl Long {
     /// The total down to a row.
     fn until(&mut self, row: u32) -> Total {
         const STEP: usize = 32;
@@ -141,8 +189,7 @@ impl Group {
     }
 }
 impl Slot for Group {
-    // The numbers and rows of a value of its own, as they are reserved.
-    const HEAP: usize = 80;
+    const HEAP: usize = 0;
 }
 /// Row, from the first one of the range, and column.
 type Spot = (u32, u32);
@@ -210,6 +257,10 @@ type Start = (usize, u32, u32, u32);
 type GroupsStart = (Start, (usize, u32, u32));
 /// In place of what is added, for the index of where the values are.
 const PLACES: (usize, u32, u32) = (usize::MAX, 0, 0);
+/// The same whatever the row where it starts.
+fn columns(k: &GroupsStart) -> GroupsStart {
+    (((k.0).0, 0, (k.0).2, (k.0).3), ((k.1).0, 0, (k.1).2))
+}
 /// When an index was asked for the time before, and whether that was not the first one.
 #[derive(Clone, Copy)]
 struct Before {
@@ -261,6 +312,8 @@ pub(super) struct Totals {
     /// When each index was asked for: the second time it pays to make it. A window that moves starts
     /// each time at another row, and none of its indexes would be used again.
     asked: RefCell<HashMap<GroupsStart, Before>>,
+    /// The first rows of what is asked for in the same columns: only one, or those of a window that moves.
+    starts: RefCell<HashMap<GroupsStart, (u32, bool)>>,
     /// Those that do not fit with the others.
     left_out: RefCell<HashSet<GroupsStart>>,
     clock: Cell<u64>,
@@ -279,6 +332,7 @@ impl Default for Totals {
             bytes: Default::default(),
             limit: Cell::new(USUAL_BYTES),
             asked: Default::default(),
+            starts: Default::default(),
             left_out: Default::default(),
             clock: Default::default(),
             numbers: Default::default(),
@@ -296,16 +350,19 @@ impl Totals {
     fn ask(&self, k: GroupsStart) -> Option<Before> {
         let at = self.tick();
         let there = if k.1 == PLACES { self.positions.borrow().contains_key(&k.0) } else { self.groups.borrow().contains_key(&k) };
+        let mut starts = self.starts.borrow_mut();
+        let first = starts.entry(columns(&k)).or_insert((k.0.1, false));
+        first.1 |= first.0 != k.0.1;
         let mut asked = self.asked.borrow_mut();
         let before = asked.get(&k).copied().filter(|x| there || at - x.at <= SOON);
         asked.insert(k, Before { at, often: before.is_some() });
         before.filter(|_| there || !self.left_out.borrow().contains(&k))
     }
-    /// The one used the longest ago, but for that one.
-    fn oldest(&self, but: &GroupsStart) -> Option<(u64, GroupsStart)> {
-        let (groups, positions) = (self.groups.borrow(), self.positions.borrow());
+    /// The one used the longest ago, but for that one: of all, or of the windows that move.
+    fn oldest(&self, but: &GroupsStart, windows: bool) -> Option<(u64, GroupsStart)> {
+        let (groups, positions, starts) = (self.groups.borrow(), self.positions.borrow(), self.starts.borrow());
         let all = groups.iter().map(|(k, x)| (x.used, *k)).chain(positions.iter().map(|(k, x)| (x.used, (*k, PLACES))));
-        all.filter(|x| x.1 != *but).min()
+        all.filter(|x| x.1 != *but && (!windows || starts.get(&columns(&x.1)).is_some_and(|x| x.1))).min()
     }
     fn forget(&self, k: &GroupsStart) {
         let bytes = if k.1 == PLACES { self.positions.borrow_mut().remove(&k.0).map(|x| x.bytes) } else { self.groups.borrow_mut().remove(k).map(|x| x.bytes) };
@@ -314,12 +371,14 @@ impl Totals {
     /// An index has grown. If all together take too much, those that nobody asks for any more go. One
     /// that has been asked for since this one was is used by turns with it: taking it out would be
     /// making it again for each formula, so both stay, and when that is too much, this one does not.
-    /// It takes three times to tell: twice may be two formulas over the same window.
+    /// With a window that moves it takes three times to tell: twice may be two formulas over it.
     fn grown(&self, k: &GroupsStart, by: usize, before: Before) {
         self.bytes.set(self.bytes.get() + by);
         while by > 0 && self.bytes.get() > self.limit.get() {
-            let Some((used, old)) = self.oldest(k) else { return };
-            if used < before.at || !before.often {
+            let Some((used, old)) = self.oldest(k, false) else { return };
+            if used < before.at {
+                self.forget(&old);
+            } else if let Some((_, old)) = self.oldest(k, true).filter(|_| !before.often) {
                 self.forget(&old);
             } else if self.limit.get() < MAX_BYTES {
                 self.limit.set((self.limit.get() * 2).min(MAX_BYTES));
@@ -598,11 +657,8 @@ impl<'a> Ctx<'a> {
                     for q in keys(&value(self.workbook, h, x)) {
                         let e: &mut Group = p.of(q, 28);
                         match y {
-                            Num(y) if e.error.is_none() => {
-                                e.rows.push(f);
-                                e.values.push(y);
-                            }
-                            Error(z) if e.error.is_none() => e.error = Some((f, z)),
+                            Num(y) => e.push(f, y),
+                            Error(z) => e.fail(f, z),
                             _ => {}
                         }
                     }
