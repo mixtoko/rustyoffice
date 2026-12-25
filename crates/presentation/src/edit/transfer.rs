@@ -470,7 +470,7 @@ impl Editor {
         if !charts.is_empty() {
             let theme = self.chart_theme(i, &mut render::Fonts::default())?;
             for (id, xml, book) in charts.into_iter().take(MAX_CHARTS) {
-                let Some((xml, g, book)) = carry::received(xml, book, &theme) else { continue };
+                let Some((xml, g, book)) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme) else { continue };
                 let put = self.put_carried(xml, &g, book, &theme)?;
                 let kind = if g.modern.is_some() { "chartEx" } else { "chart" };
                 relationships.insert(id.clone(), ooxml::Relationship { kind: kind.into(), target: put.part, external: false });

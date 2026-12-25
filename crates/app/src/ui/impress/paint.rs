@@ -67,6 +67,7 @@ impl SlidesView {
         let mut o = vec![];
         self.layer(&mut o, t);
         self.badges(&mut o, f, t);
+        self.motion_layer(&mut o, t);
         self.media_marks(&mut o);
         self.crop_layer(&mut o);
         self.cells_layer(&mut o, t);

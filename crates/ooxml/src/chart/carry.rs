@@ -112,6 +112,21 @@ mod tests {
         }
     }
     #[test]
+    fn the_usual_colours_are_those_of_where_it_goes() {
+        let g = preset::sample(preset::COLUMNS, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let xml = write::write(&g, None);
+        let mut q = Package::new(&[]);
+        let here = |q: &Package, x: &str| String::from_utf8(super::super::parts::arriving(q, x.as_bytes()).into_owned()).unwrap();
+        // Where there is no theme there is nothing to call them by.
+        assert_eq!(here(&q, &xml), xml);
+        q.set("ppt/theme/theme1.xml", b"<a/>".to_vec());
+        let new = here(&q, &xml);
+        assert!(["accent1", "accent2", "accent3", "tx1"].iter().all(|c| new.contains(&format!("schemeClr val=\"{c}\""))) && !new.contains("4472C4"), "{new}");
+        // One that already knew of a theme has the colours someone gave it.
+        let own = xml.replacen("<a:srgbClr val=\"4472C4\"/>", "<a:schemeClr val=\"accent6\"/>", 1);
+        assert_eq!(here(&q, &own), own);
+    }
+    #[test]
     fn the_data_goes_along() {
         let theme = Theme::default();
         for kind in 0..preset::COUNT {

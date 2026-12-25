@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress: the path of a motion effect is seen over the slide** when its shape is chosen, with its start and its end, and the Animation menu makes the text
+  of a box appear paragraph by paragraph or all at once. The animation pane says how each text begins, to tell the boxes apart.
+- **RustyDraw and RustyImpress: the gallery of shapes works with the keyboard**: the arrows go through it, and Enter chooses a shape and, once more, puts it in the
+  middle of the page. Screen readers say the name of each shape.
+- RustyDraw: guides for a leaflet folded in three, the place of a guide while it is dragged, and the layer that new shapes go to, in the status bar.
+- RustyImpress: the Slide menu also has importing slides, the photo album, the summary slide and expanding a slide.
 - **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
   sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
 - RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
@@ -67,6 +73,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
+  usual colours, take the colours of the design by their name, so that they change with it, also in PowerPoint and LibreOffice.
+- RustyImpress: in the designs with shapes at the edges, the date, the footer and the slide number are no longer over them.
+- RustyDraw: dimension lines go to the layer chosen for new shapes; a layer whose name was typed is not lost when the dialog is accepted without pressing Add.
+- In the lists of the dialogs, an option is found by typing its name also when it has spaces.
 - RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
   on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
 - RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
