@@ -15,6 +15,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Rows put in a sheet like that, one of Excel too, are seen: they came out hidden, and the ones that were shown again were one pixel tall.
 - Replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Office shows it too. RustyCalc only found it; RustyWriter and
   RustyImpress did not see it.
+- ODT: the rows of a table are as high in LibreOffice as here. Each cell was saved with a line of its own, and every row came out half a point higher.
 - The gradient behind a paragraph of an ODT is seen, printed and saved again, also through a DOCX, where Word sees the colour of its middle. It was lost.
 - A connector with an elbow between two shapes that are almost level is straight. It had a notch of one pixel.
 - **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without

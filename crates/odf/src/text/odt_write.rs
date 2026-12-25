@@ -2235,6 +2235,9 @@ pub(super) fn table_attrs(t: &Table) -> String {
     if t.rtl {
         props.push_str(" style:writing-mode=\"rl-tb\"");
     }
+    // As in Word, two cells share the line between them; without saying it each one has its own, and
+    // the rows are that much higher.
+    props.push_str(if t.cell_spacing.is_some_and(|s| s > 0.) { " table:border-model=\"separating\"" } else { " table:border-model=\"collapsing\"" });
     props
 }
 
