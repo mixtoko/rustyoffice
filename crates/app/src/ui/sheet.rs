@@ -766,6 +766,7 @@ impl App {
                 self.edit(|e, v| e.page(&mut v.workbook, sheet, q));
             }
             Action::Freeze => {
+                self.leave_pages();
                 let (f, c) = if h.frozen != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
                 self.edit(|e, v| e.freeze(&mut v.workbook, sheet, f, c));
             }

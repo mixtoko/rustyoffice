@@ -7,6 +7,7 @@ pub(super) enum Tool {
     /// A menu that opens in the place of this one.
     Menu(Group),
     BreakView,
+    PageView,
     RemoveBreaks,
     /// Of the column of a filter: background or letters, and the colour.
     FilterColor(u32, bool, Option<u32>),
@@ -171,6 +172,7 @@ impl App {
     pub(super) fn data_order(&mut self, s: &str) {
         let t = match s {
             "breaks" => Tool::BreakView,
+            "page-layout" => Tool::PageView,
             "precedents" => Tool::Trace(true),
             "dependents" => Tool::Trace(false),
             "advanced-filter" => Tool::AdvancedFilter,
@@ -209,7 +211,7 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         // The view and the menus work on a sheet that cannot be changed.
-        if !matches!(t, Tool::Menu(_) | Tool::Table(3 | 4) | Tool::BreakView | Tool::ClearTraces | Tool::ScrollSlicer(..)) && !self.can_edit() {
+        if !matches!(t, Tool::Menu(_) | Tool::Table(3 | 4) | Tool::BreakView | Tool::PageView | Tool::ClearTraces | Tool::ScrollSlicer(..)) && !self.can_edit() {
             return;
         }
         match t {
@@ -258,6 +260,11 @@ impl App {
             Tool::BreakView => {
                 if let Some(v) = self.sheet_view() {
                     v.show_breaks(!v.overlay.breaks);
+                }
+            }
+            Tool::PageView => {
+                if let Some(v) = self.sheet_view() {
+                    v.set_paged(!v.is_paged());
                 }
             }
             Tool::RemoveBreaks => {

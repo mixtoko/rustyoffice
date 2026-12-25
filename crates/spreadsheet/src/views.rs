@@ -38,6 +38,8 @@ pub struct CustomView {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub zoom: f32,
+    /// Seen by pages, as it is printed.
+    pub paged: bool,
     pub origin: (u32, u32),
     pub selected: Range,
 }
@@ -167,7 +169,7 @@ impl Editor {
                 s.forget_view(l, &views[k].guid)?;
             }
             for i in 0..l.sheets.len() {
-                let look = looks.get(i).copied().unwrap_or(Look { zoom: 1., origin: (0, 0), selected: Range::single(0, 0) });
+                let look = looks.get(i).copied().unwrap_or(Look { zoom: 1., paged: false, origin: (0, 0), selected: Range::single(0, 0) });
                 s.write_sheet_view(l, i, &guid, hidden, look)?;
             }
             let mut id = None;
@@ -244,6 +246,7 @@ impl Editor {
         flag(!rows.is_empty(), "hiddenRows", "1");
         flag(!cols.is_empty(), "hiddenColumns", "1");
         flag(h.hidden, "state", "hidden");
+        flag(look.paged, "view", "pageLayout");
         let mut inside = String::new();
         let origin = (look.origin.0.max(h.frozen.0), look.origin.1.max(h.frozen.1));
         let mut pane = "";
@@ -436,7 +439,7 @@ fn look_of(n: &Node) -> Look {
     let s = n.all_items("selection").last();
     let selected = s.and_then(|s| Range::read(s.attr("sqref")?.split_whitespace().next()?)).filter(|r| within(&(r.f1, r.c1)) && r.f0 <= r.f1 && r.c0 <= r.c1);
     let selected = selected.or(crate::place::read(n).map(|(f, c)| Range::single(f, c))).unwrap_or(Range::single(0, 0));
-    Look { zoom: (n.num::<f32>("scale").filter(|z| z.is_finite()).unwrap_or(100.) / 100.).clamp(0.1, 4.), origin, selected }
+    Look { zoom: (n.num::<f32>("scale").filter(|z| z.is_finite()).unwrap_or(100.) / 100.).clamp(0.1, 4.), paged: n.attr("view") == Some("pageLayout"), origin, selected }
 }
 
 #[cfg(test)]

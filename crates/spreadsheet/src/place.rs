@@ -9,6 +9,8 @@ pub struct Place {
     pub cursor: (u32, u32),
     /// The first cell in view, of those that scroll.
     pub origin: (u32, u32),
+    /// It is seen by pages.
+    pub paged: bool,
 }
 impl Workbook {
     pub(crate) fn place_of(&self, h: &Sheet) -> Option<Place> {
@@ -40,6 +42,11 @@ pub(crate) fn write(a: &mut Tree, pre: &str, h: &Sheet, place: Place) {
     }
     let mut new = a.new(&format!("{pre}selection"));
     let Some(v) = a.root.child_mut("sheetViews").and_then(|v| v.child_mut("sheetView")) else { return };
+    if place.paged {
+        v.set_attr("view", "pageLayout");
+    } else if v.attr("view").as_deref() == Some("pageLayout") {
+        v.remove_attr("view");
+    }
     // Each pane of a split window has its own.
     if h.division == (0., 0.) {
         let start = name(h.frozen);
@@ -85,12 +92,12 @@ mod tests {
             let mut e = Editor::from_package(q).unwrap();
             e.write(&mut l, 0, vec![(40, 5, "1".into())]).unwrap();
             e.freeze(&mut l, 0, frozen.0, frozen.1).unwrap();
-            for place in [Place { cursor: (39, 4), origin: (30, 3) }, Place { cursor: (0, 1), origin: frozen }] {
+            for place in [Place { cursor: (39, 4), origin: (30, 3), paged: true }, Place { cursor: (0, 1), origin: frozen, paged: false }] {
                 e.write(&mut l, 0, vec![(41, 5, format!("{}", place.cursor.0))]).unwrap();
                 l.places = vec![place];
                 let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
                 let n = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
-                assert_eq!((n.sheets[0].cursor, n.sheets[0].origin, n.sheets[0].frozen), (Some(place.cursor), place.origin, frozen));
+                assert_eq!((n.sheets[0].cursor, n.sheets[0].origin, n.sheets[0].frozen, n.sheets[0].page_layout), (Some(place.cursor), place.origin, frozen, place.paged));
             }
         }
     }

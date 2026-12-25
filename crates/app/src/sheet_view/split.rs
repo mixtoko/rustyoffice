@@ -30,7 +30,7 @@ impl SheetView {
     }
     /// The sheet in view is split (not frozen).
     pub fn is_split(&self) -> bool {
-        self.sheet().is_some_and(|h| h.frozen == (0, 0) && self.division_tmp.unwrap_or(h.division) != (0., 0.))
+        !self.is_paged() && self.sheet().is_some_and(|h| h.frozen == (0, 0) && self.division_tmp.unwrap_or(h.division) != (0., 0.))
     }
     pub(super) fn paint_split_bars(&self, g: &Geo, o: &mut Vec<Command>) {
         if !self.is_split() {
