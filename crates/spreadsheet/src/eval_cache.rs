@@ -233,6 +233,16 @@ impl<'a> Ctx<'a> {
             _ => return None,
         }
         let done = c.sorted.borrow().get(&k).cloned();
+        if let (None, Num(y)) = (&done, &criteria.val) {
+            if let Some([less, no_more, all]) = self.rising_around(c, h, g, *y) {
+                return Some(match criteria.op {
+                    "<" => less,
+                    "<=" => no_more,
+                    ">" => all - no_more,
+                    _ => all - less,
+                });
+            }
+        }
         let v = match done {
             Some(v) => v,
             None if c.sorted.borrow().len() >= MOST || !self.again(c, k) => return None,
