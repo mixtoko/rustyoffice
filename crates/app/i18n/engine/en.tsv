@@ -1320,3 +1320,6 @@ ese ángulo no vale	that angle is not valid
 solo se pueden inclinar formas, no imágenes ni tablas	only shapes can be slanted, not images or tables
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Data imported from other files is saved in ODS without where it comes from: it cannot be refreshed.
 se ha cancelado	it has been cancelled
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	some data of the CSV that does not fit in a sheet is missing: the file is as it was
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	There is data brought from other files in a way that cannot be updated here: its values stay.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	The workbook already has a thousand data sources: stop updating some, or bring the data without keeping where it comes from

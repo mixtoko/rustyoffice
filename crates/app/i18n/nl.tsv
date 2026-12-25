@@ -5578,3 +5578,20 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Knippen na letters:
 Pon algún corte entre las letras	Plaats een snede tussen de letters
 Cortes sobre las primeras líneas	Sneden over de eerste regels
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	Het bestand past niet helemaal in één blad: hier is maar een deel te zien
+Seguir en otras hojas	Doorgaan in andere bladen
+Quedarse con lo que cabe	Houden wat past
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	Niet opgeslagen: dat bestand heeft meer rijen dan er in een blad passen, en die zouden verloren gaan. Kies een andere naam
+Orígenes de los datos	Gegevensbronnen
+Orígenes de los datos…	Gegevensbronnen…
+Elegir otro archivo…	Ander bestand kiezen…
+Dejar de actualizar	Niet meer bijwerken
+Dejar de actualizar todos	Alle niet meer bijwerken
+Usar esta dirección	Dit adres gebruiken
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	Zonder bijwerken blijven de gegevens staan en bewaart de werkmap niet meer waar ze vandaan komen.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	Er zijn er ook {} van een soort die RustyCalc niet kan bijwerken: ze blijven zoals ze zijn.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Bron gewijzigd. De gegevens blijven zoals ze waren tot u bijwerkt
+Los datos se quedan en la hoja y ya no se actualizan	De gegevens blijven in het blad en worden niet meer bijgewerkt
+Está en otro equipo de la red: no se puede leer desde el libro	Het staat op een andere computer in het netwerk: de werkmap kan het niet lezen
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	de paden van gekoppelde bestanden of gegevensbronnen blijven: ze kunnen mapnamen van deze computer bevatten
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Het is niet gelukt: het blad is zoals het was, maar wat ervoor is gedaan kan niet meer ongedaan worden gemaakt

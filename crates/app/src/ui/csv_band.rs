@@ -17,6 +17,8 @@ pub(super) struct Band {
 }
 const HEIGHT: f32 = 28.;
 const CHANGE: Action = Action::Data(DataAction::CsvChange);
+const SHEETS: Action = Action::Data(DataAction::CsvFit(true));
+const KEEP: Action = Action::Data(DataAction::CsvFit(false));
 const CLOSE: Action = Action::Data(DataAction::CsvBandClosed);
 
 /// The order of the dates, as the kinds of column of the dialog name it between brackets.
@@ -72,27 +74,37 @@ impl App {
         if self.csv_band_height() == 0. {
             return;
         }
-        let Some((text, doubt)) = self.csv_band().map(Band::text) else { return };
+        let Some((mut text, mut doubt)) = self.csv_band().map(Band::text) else { return };
+        // It does not fit in the sheet, and it may be for its rows.
+        let cut = self.sheet_view().and_then(|v| v.workbook.sheets.first().map(|h| (h.truncated, h.used.0 >= ::spreadsheet::MAX_ROWS)));
+        let mut buttons = vec![("Cambiar…", CHANGE)];
+        if let Some((true, rows)) = cut {
+            (text, doubt) = (crate::lang::tr("El archivo no cabe entero en una hoja: aquí solo se ve una parte").into(), true);
+            buttons = [("Seguir en otras hojas", SHEETS), ("Quedarse con lo que cabe", KEEP), ("Cambiar…", CHANGE)].into_iter().filter(|x| rows || x.1 != SHEETS).collect();
+        }
         o.push(Command::Rect { x: 0., y, w: aw, h: HEIGHT, color: if doubt { t.active_header } else { t.bar } });
         o.push(Command::Rect { x: 0., y: y + HEIGHT - 1., w: aw, h: 1., color: t.line });
         if doubt {
             o.push(Command::Rect { x: 0., y, w: 4., h: HEIGHT, color: t.accent });
         }
-        let change = crate::lang::tr("Cambiar…");
-        let w = self.raw_width(change, SIZE, false) + 20.;
+        let buttons: Vec<_> = buttons.into_iter().map(|(s, a)| (crate::lang::tr(s), a)).map(|(s, a)| (s, a, self.raw_width(s, SIZE, false) + 20.)).collect();
+        let w: f32 = buttons.iter().map(|b| b.2 + 6.).sum::<f32>() - 6.;
         let room = (aw - w - 60.).max(20.);
         let long = self.raw_width(&text, SIZE, false).min(room);
         self.raw_clipped(o, &text, 12., y + HEIGHT / 2., room, SIZE, if doubt { t.text } else { t.muted });
-        let c = [12. + long + 8., y + 3., w, HEIGHT - 7.];
-        let over = inside(c, self.mouse.0, self.mouse.1);
-        if over {
-            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+        let mut x = 12. + long + 8.;
+        for (s, a, w) in buttons {
+            let c = [x, y + 3., w, HEIGHT - 7.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            if doubt {
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+            }
+            self.raw_label(o, s, c[0] + 10., y + HEIGHT / 2., SIZE, t.accent, false);
+            self.areas.push((c, a));
+            x += w + 6.;
         }
-        if doubt {
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
-        }
-        self.raw_label(o, change, c[0] + 10., y + HEIGHT / 2., SIZE, t.accent, false);
-        self.areas.push((c, CHANGE));
         let q = [aw - 28., y + 4., 20., 20.];
         if inside(q, self.mouse.0, self.mouse.1) {
             o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.over });
@@ -240,6 +252,37 @@ mod tests {
         b.wait();
         assert_eq!((b.app.tabs.len(), shown(&b, 9, 3)), (1, "d".into()));
         assert!(b.app.tabs[0].note.is_some());
+    }
+    /// More rows than a sheet has: all of them in two, or some, and the file is never lost.
+    #[test]
+    fn one_with_more_rows_than_a_sheet() {
+        let mut b = Bench::new();
+        let rows = ::spreadsheet::MAX_ROWS as usize;
+        let all = "7\n".repeat(rows) + "8\n9\n";
+        let p = open(&mut b, "band-3.csv", all.as_bytes());
+        b.paint();
+        assert!(b.app.areas.iter().any(|a| a.1 == SHEETS));
+        assert!(!b.app.can_edit());
+        for (action, sheets) in [(KEEP, 1), (SHEETS, 2)] {
+            b.action(action);
+            b.wait();
+            let v = b.app.sheet_view().unwrap();
+            assert_eq!((v.workbook.sheets.len(), v.workbook.sheets[0].used.0), (sheets, rows as u32));
+            assert!(b.app.tabs.len() == 1 && b.app.can_edit() && b.app.tabs[0].path.as_os_str().is_empty());
+            // Whatever is answered, it does not go over the whole one.
+            b.app.write_to(p.clone());
+            assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("más filas")), "{:?}", b.app.tabs[0].note);
+            assert!(std::fs::read(&p).unwrap() == all.as_bytes());
+            if sheets == 1 {
+                b.app.close(0);
+                b.app.open(p.clone());
+                b.wait();
+                b.paint();
+            }
+        }
+        let v = b.app.sheet_view().unwrap();
+        assert_eq!([0, 1].map(|f| v.workbook.visible(&v.workbook.sheets[1], f, 0)), ["8", "9"]);
+        std::fs::remove_file(p).unwrap();
     }
     #[test]
     fn other_files_do_not_have_it() {

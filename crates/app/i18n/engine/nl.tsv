@@ -1299,3 +1299,6 @@ ese ángulo no vale	die hoek is niet geldig
 solo se pueden inclinar formas, no imágenes ni tablas	alleen vormen kunnen worden schuingezet, geen afbeeldingen of tabellen
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Gegevens uit andere bestanden worden in ODS opgeslagen zonder hun herkomst: ze kunnen niet worden bijgewerkt.
 se ha cancelado	het is geannuleerd
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	er ontbreken gegevens van het CSV-bestand die niet in een blad passen: het bestand blijft zoals het was
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Er zijn gegevens uit andere bestanden die hier zo niet kunnen worden bijgewerkt: hun waarden blijven.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	De werkmap heeft al duizend gegevensbronnen: werk er enkele niet meer bij, of haal de gegevens op zonder te bewaren waar ze vandaan komen

@@ -549,6 +549,7 @@ struct Sheet {
     links: Vec<(u32, u32, (String, Option<String>))>,
     /// (row, column, author, text, visible, its box)
     comments: Vec<(u32, u32, String, String, bool, Option<super::notes::Rect>)>,
+    sources: Vec<((u32, u32), super::sources::Source)>,
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
     floating: Vec<Floating>,
@@ -716,6 +717,7 @@ struct Content {
     /// Where it goes and what it says under the pointer.
     link: Option<(String, Option<String>)>,
     comment: Option<Node>,
+    source: Option<super::sources::Source>,
     frames: Vec<Node>,
 }
 impl Content {
@@ -725,6 +727,7 @@ impl Content {
         self.runs.clear();
         self.link = None;
         self.comment = None;
+        self.source = None;
         self.frames.clear();
     }
 }
@@ -1954,6 +1957,9 @@ impl Ods {
                         let visible = c.attr("display") == Some("true");
                         h.comments.push((st.row, col, author, paragraphs(&c), visible, super::notes::of_odf(&c).filter(|_| !h.rtl)));
                     }
+                    if let Some(s) = st.content.source.take().filter(|_| n > 0) {
+                        h.sources.push(((st.row, col), s));
+                    }
                     if n == 0 || covered && !hidden {
                         if covered {
                             for m in std::mem::take(&mut st.content.frames) {
@@ -2410,6 +2416,12 @@ impl Ods {
                             depth -= 1;
                         }
                         b"a" => c.link = l.attr("xlink:href").map(|s| (s.into_owned(), l.attr("office:title").map(|t| t.into_owned()))),
+                        b"cell-range-source" => {
+                            c.source = super::sources::Source::read(l);
+                            if c.source.is_none() {
+                                self.warning(super::sources::UNKNOWN);
+                            }
+                        }
                         b"annotation" => {
                             c.comment = Some(mixed_node(l)?);
                             depth -= 1;
@@ -3363,12 +3375,17 @@ impl Ods {
         let mut object_pictures = super::objects::Pictures::default();
         let sheets = std::mem::take(&mut self.sheets);
         let sheet_names: Vec<String> = sheets.iter().map(|h| h.name.clone()).collect();
+        let mut sources = super::sources::In::default();
+        if sheets.iter().any(|h| !h.sources.is_empty()) {
+            self.names.iter().for_each(|n| sources.name(&n.0, n.1, &n.2));
+        }
         for (i, mut h) in sheets.into_iter().enumerate() {
             let k = i + 1;
             kinds.push_str(&format!("<Override PartName=\"/xl/worksheets/sheet{k}.xml\" ContentType=\"{T}.spreadsheetml.worksheet+xml\"/>"));
             workbook_rels.push_str(&format!("<Relationship Id=\"rId{k}\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet{k}.xml\"/>"));
             sheets_xml.push_str(&format!("<sheet name=\"{}\" sheetId=\"{k}\"{} r:id=\"rId{k}\"/>", escaped(&h.name), match (h.hidden, h.buried) { (false, _) => "", (_, false) => " state=\"hidden\"", _ => " state=\"veryHidden\"" }));
             let sheet_ref = |r: &str| format!("{}!{r}", formulas::Ref { sheet: Some(h.name.clone()), sheet2: None, a: formulas::Point { col: None, row: None }, b: None }.excel().trim_end_matches('!'));
+            let of_sheet = sheet_ref("");
             // Print range and print titles.
             let areas: Vec<String> = h
                 .areas
@@ -3560,6 +3577,19 @@ impl Ods {
                 }
                 extra.push_str("</tableParts>");
             }
+            for (at, s) in std::mem::take(&mut h.sources) {
+                let Some(x) = sources.add(i, at, &s) else {
+                    self.warning(super::sources::UNKNOWN);
+                    continue;
+                };
+                nrel += 1;
+                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/queryTable\" Target=\"../queryTables/{}\"/>", x.part));
+                kinds.push_str(&format!("<Override PartName=\"/xl/queryTables/{}\" ContentType=\"{T}.spreadsheetml.queryTable+xml\"/>", x.part));
+                set(&mut z, &format!("xl/queryTables/{}", x.part), x.xml.as_bytes(), true)?;
+                if let Some((name, cells)) = x.name {
+                    names_xml.push_str(&format!("<definedName name=\"{name}\" localSheetId=\"{i}\" hidden=\"1\">{}</definedName>", escaped(&format!("{of_sheet}{cells}"))));
+                }
+            }
             // `sheetData` in the middle, without copying it.
             xml.push_str("<sheetData>");
             let loose = loose(&h);
@@ -3604,6 +3634,11 @@ impl Ods {
         workbook_rels = workbook_rels.replace("</Relationships>", &format!("{r}</Relationships>"));
         for (name, x) in files {
             set(&mut z, &name, x.as_bytes(), true)?;
+        }
+        if let Some((x, k, r)) = sources.part() {
+            kinds.push_str(&k);
+            workbook_rels = workbook_rels.replace("</Relationships>", &format!("{r}</Relationships>"));
+            set(&mut z, "xl/connections.xml", x.as_bytes(), true)?;
         }
         let mut root = String::new();
         for (path, kind, rel, x) in self.properties.parts() {

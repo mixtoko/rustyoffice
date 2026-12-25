@@ -9,6 +9,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
 - **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
   takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
+- **RustyCalc: Data > Data Sources lists where the tables of web pages and XML files came from**: each one can be updated alone, taken from another file or address, or left as
+  it is, with its data and without its path. In ODS the source is kept too, as a link to external data that LibreOffice also has.
+- **RustyCalc: a CSV with more rows than a sheet goes on in other sheets**, or keeps only what fits, as is chosen over it. It is a new workbook, and the file is never written over
+  with a part of it.
+- With the personal data taken out on saving, it says that the paths of linked files stay, if there are any.
 - RustyCalc: a conditional format compared with a date shows the date when it is opened again, not its number.
 - RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
 - RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.

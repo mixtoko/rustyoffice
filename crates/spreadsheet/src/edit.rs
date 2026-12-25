@@ -2302,8 +2302,12 @@ impl Editor {
         }
         v
     }
-    /// The first sheet was filled in from outside: it is written whole when saving.
-    pub(crate) fn made_anew(&mut self) {
+    /// That sheet was filled in from outside: it is written whole when saving.
+    pub(crate) fn made_anew(&mut self, i: usize) {
+        if i > 0 {
+            self.k[i].all = true;
+            return;
+        }
         self.fresh = true;
         self.fresh_part = self.parts[0].clone();
     }

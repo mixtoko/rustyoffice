@@ -1319,3 +1319,6 @@ ese ángulo no vale	cet angle n'est pas valide
 solo se pueden inclinar formas, no imágenes ni tablas	seules les formes peuvent être inclinées, pas les images ni les tableaux
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Les données importées d’autres fichiers sont enregistrées en ODS sans leur provenance : elles ne pourront pas être actualisées.
 se ha cancelado	cela a été annulé
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	il manque des données du CSV qui ne tiennent pas dans une feuille : le fichier reste comme il était
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Des données viennent d'autres fichiers d'une façon qui ne peut pas être actualisée ici : leurs valeurs restent.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Le classeur a déjà mille sources de données : cessez d'en actualiser une, ou apportez les données sans garder leur provenance

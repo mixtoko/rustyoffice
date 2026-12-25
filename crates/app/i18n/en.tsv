@@ -5643,3 +5643,20 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Cut after letters:
 Pon algún corte entre las letras	Put a cut between the letters
 Cortes sobre las primeras líneas	Cuts over the first lines
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	The whole file does not fit in a sheet: only a part of it is seen here
+Seguir en otras hojas	Go On in Other Sheets
+Quedarse con lo que cabe	Keep What Fits
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	Not saved: that file has more rows than fit in a sheet, and they would be lost. Choose another name
+Orígenes de los datos	Data Sources
+Orígenes de los datos…	Data Sources…
+Elegir otro archivo…	Choose Another File…
+Dejar de actualizar	Stop Updating
+Dejar de actualizar todos	Stop Updating All
+Usar esta dirección	Use This Address
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	When you stop updating, the data stays and the workbook no longer keeps where it comes from.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	There are also {} of a kind that RustyCalc cannot update: they are kept as they are.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Source changed. The data stays as it was until you update it
+Los datos se quedan en la hoja y ya no se actualizan	The data stays in the sheet and is no longer updated
+Está en otro equipo de la red: no se puede leer desde el libro	It is on another computer of the network: the workbook cannot read it
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	the paths of the files it links to or brings data from stay: they may say names of folders of this computer
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	It could not be done: the sheet is as it was, but what was done before can no longer be undone

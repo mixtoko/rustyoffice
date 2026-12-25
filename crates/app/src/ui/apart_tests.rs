@@ -148,3 +148,35 @@ fn closed_meanwhile() {
         b.app.handle_event(e);
     }
 }
+
+/// How long the window stops with a million rows, when a change begins and when it is back.
+#[test]
+#[ignore = "takes long: it is only to measure"]
+fn time_of_the_window() {
+    let file = testdir::shared_file("a-million.csv");
+    let t: String = (0..1_000_000u64).map(|i| format!("{};n{};{};{};t\n", i * 7919 % 1_000_003, i % 997, i, i % 7)).collect();
+    std::fs::write(&file, t).unwrap();
+    let mut b = Bench::new();
+    b.app.open(file.clone());
+    b.wait();
+    assert!(b.app.load_editing(), "{:?}", b.app.tabs[0].note);
+    choose(&mut b, "A1");
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().used.0, 1_000_000);
+    for (what, action) in [("sort", Action::Sort(true)), ("sort again", Action::Sort(false)), ("undo", Action::Undo)] {
+        let t = std::time::Instant::now();
+        b.app.make(action);
+        let began = t.elapsed();
+        let mut back = Duration::ZERO;
+        while b.app.apart.job.is_some() {
+            let e = b.rx.recv_timeout(Duration::from_secs(60)).unwrap();
+            let t = std::time::Instant::now();
+            b.app.handle_event(e);
+            back = back.max(t.elapsed());
+        }
+        let t = std::time::Instant::now();
+        b.paint();
+        let (a2, painted) = (text(&mut b, "A2"), t.elapsed());
+        println!("{what}: begins {began:?}, back {back:?}, painted {painted:?}, {:?}, A2 = {a2}", b.app.tabs[0].note);
+    }
+    std::fs::remove_file(file).unwrap();
+}

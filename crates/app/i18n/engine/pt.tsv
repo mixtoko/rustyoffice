@@ -1319,3 +1319,6 @@ ese ángulo no vale	esse ângulo não é válido
 solo se pueden inclinar formas, no imágenes ni tablas	só é possível inclinar formas, não imagens nem tabelas
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os dados importados de outros ficheiros são guardados em ODS sem dizer de onde vêm: não poderão ser atualizados.
 se ha cancelado	foi cancelado
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem numa folha: o ficheiro continua como estava
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros ficheiros de um modo que aqui não se sabe atualizar: ficam os seus valores.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	O livro já tem mil origens de dados: deixe de atualizar alguma, ou traga os dados sem guardar de onde vêm

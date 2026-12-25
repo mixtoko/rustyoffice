@@ -5642,3 +5642,20 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Taglia dopo le lettere:
 Pon algún corte entre las letras	Metti un taglio tra le lettere
 Cortes sobre las primeras líneas	Tagli sulle prime righe
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	Il file non sta tutto in un foglio: qui se ne vede solo una parte
+Seguir en otras hojas	Continua in altri fogli
+Quedarse con lo que cabe	Tieni quello che ci sta
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	Non salvato: quel file ha più righe di quante ne stanno in un foglio, e andrebbero perse. Scegli un altro nome
+Orígenes de los datos	Origini dei dati
+Orígenes de los datos…	Origini dei dati…
+Elegir otro archivo…	Scegli un altro file…
+Dejar de actualizar	Non aggiornare più
+Dejar de actualizar todos	Non aggiornarne più nessuno
+Usar esta dirección	Usa questo indirizzo
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	Quando non si aggiorna più, i dati restano e la cartella non conserva più da dove vengono.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	Ce ne sono anche {} di un tipo che RustyCalc non sa aggiornare: si conservano come sono.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Origine cambiata. I dati restano com'erano finché non aggiorni
+Los datos se quedan en la hoja y ya no se actualizan	I dati restano nel foglio e non si aggiornano più
+Está en otro equipo de la red: no se puede leer desde el libro	È su un altro computer della rete: la cartella non può leggerlo
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	i percorsi dei file collegati o da cui porta dati restano: possono dire nomi di cartelle di questo computer
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Non è stato possibile farlo: il foglio resta com'era, ma ciò che precede non si può più annullare

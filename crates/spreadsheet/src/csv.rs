@@ -823,8 +823,34 @@ fn decode_whole(b: Vec<u8>, c: Encoding) -> (String, Code, bool) {
 pub fn import(b: &[u8], o: &Options, name: &str) -> Result<(Workbook, crate::edit::Editor), String> {
     import_until(b.to_vec(), o, name, &AtomicBool::new(false))
 }
+/// What is done with the rows that do not fit in a sheet.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Fit {
+    /// The sheet is only to be seen: what is missing is said.
+    Seen,
+    /// Another workbook with those that fit, or with all of them in as many sheets as they need.
+    Keep,
+    Sheets,
+}
+/// Sheets that a file can take.
+const MOST_SHEETS: usize = 100;
+/// Rows that a sheet takes: in the tests, a few.
+#[cfg(not(test))]
+fn rows_of_a_sheet() -> u32 {
+    MAX_ROWS
+}
+#[cfg(test)]
+thread_local! { static FEW: std::cell::Cell<u32> = const { std::cell::Cell::new(MAX_ROWS) }; }
+#[cfg(test)]
+fn rows_of_a_sheet() -> u32 {
+    FEW.get()
+}
 /// The same, leaving it as soon as `stop` is true.
 pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> Result<(Workbook, crate::edit::Editor), String> {
+    import_fitting(b, o, name, Fit::Seen, stop)
+}
+/// The same, choosing what is done with what does not fit in a sheet.
+pub fn import_fitting(b: Vec<u8>, o: &Options, name: &str, fit: Fit, stop: &AtomicBool) -> Result<(Workbook, crate::edit::Editor), String> {
     if b.len() as u64 > MAX {
         return Err("El archivo es demasiado grande".into());
     }
@@ -840,10 +866,17 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     let mut looks: Vec<(Cow<str>, u16)> = vec![];
     let mut tall: Vec<u32> = vec![];
     let (mut f, mut cut, mut result) = (0u32, false, Ok(()));
+    // The sheets that are already full, and the cells they have.
+    let (most_rows, mut full, mut before) = (rows_of_a_sheet(), vec![], 0);
     each_line(&s, o, &mut |v| {
-        if f >= MAX_ROWS {
-            cut = true;
-            return false;
+        if f >= most_rows {
+            if fit != Fit::Sheets || full.len() + 1 >= MOST_SHEETS || before + h.cells.len() >= MOST_CELLS {
+                cut = true;
+                return false;
+            }
+            before += h.cells.len();
+            full.push((std::mem::take(&mut h), long.clone(), std::mem::take(&mut tall)));
+            f = 0;
         }
         cut |= v.len() > MOST_FIELDS;
         h.rows.push(Row::new(f, h.cells.len() as u32, None));
@@ -857,7 +890,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
                 if f < 1000 {
                     longest(&mut long, col, t.chars().take(60).count());
                 }
-                if h.cells.len() >= MOST_CELLS {
+                if before + h.cells.len() >= MOST_CELLS {
                     cut = true;
                     break;
                 }
@@ -892,26 +925,38 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     if stop.load(Relaxed) {
         return Err(String::new());
     }
-    {
-        let to = Arc::make_mut(&mut l.sheets[0]);
-        h.cells.shrink_to_fit();
-        h.rows.shrink_to_fit();
-        h.texts.shrink_to_fit();
-        (to.cells, to.rows, to.texts, to.used) = (h.cells, h.rows, h.texts, h.used);
+    full.push((h, long, tall));
+    // First all of them empty: each one that is added writes those that there are.
+    for i in 1..full.len() {
+        let name: String = name.chars().take(24).collect();
+        e.unrecorded(|e| e.add_named_sheet(&mut l, i - 1, Some(format!("{name} ({})", i + 1))))?;
     }
-    e.made_anew();
-    e.unrecorded(|e| e.grow_rows(&mut l, 0, tall));
-    let widths = crate::reader::column_widths(&l.sheets[0], &long);
-    for (c, w) in widths.into_iter().enumerate() {
-        if w > l.sheets[0].width.size(c as u32) as f32 {
-            e.unrecorded(|e| e.width(&mut l, 0, c as u32, c as u32, w))?;
+    for (i, (mut h, long, tall)) in full.into_iter().enumerate() {
+        {
+            let to = Arc::make_mut(&mut l.sheets[i]);
+            h.cells.shrink_to_fit();
+            h.rows.shrink_to_fit();
+            h.texts.shrink_to_fit();
+            (to.cells, to.rows, to.texts, to.used) = (h.cells, h.rows, h.texts, h.used);
+        }
+        e.made_anew(i);
+        e.unrecorded(|e| e.grow_rows(&mut l, i, tall));
+        let widths = crate::reader::column_widths(&l.sheets[i], &long);
+        for (c, w) in widths.into_iter().enumerate() {
+            if w > l.sheets[i].width.size(c as u32) as f32 {
+                e.unrecorded(|e| e.width(&mut l, i, c as u32, c as u32, w))?;
+            }
         }
     }
     if cut {
-        Arc::make_mut(&mut l.sheets[0]).cut();
+        let h = Arc::make_mut(&mut l.sheets[0]);
+        if fit == Fit::Seen { h.cut() } else { h.warnings.push(LESS.into()) }
     }
-    // Saved again as a CSV, it goes on as it was.
-    e.read_from(Origin::read_with(s, code, old_mac, o));
+    l.active = 0;
+    // Saved again as a CSV, it goes on as it was. If it is not all of it, or not only it, it is another thing.
+    if fit == Fit::Seen {
+        e.read_from(Origin::read_with(s, code, old_mac, o));
+    }
     Ok((l, e))
 }
 /// The style of a format, made the first time.
@@ -949,6 +994,7 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
     Ok(())
 }
 const CUT: &str = "el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos";
+const LESS: &str = "faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba";
 impl Sheet {
     /// What did not fit is only in the file: saving over it what was read would lose it.
     fn cut(&mut self) {
@@ -1031,6 +1077,9 @@ pub fn open_reading(p: &Path) -> Result<(Workbook, Reading), Error> {
     Ok((l, r))
 }
 
+#[cfg(test)]
+#[path = "csv_fit_tests.rs"]
+mod fit_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

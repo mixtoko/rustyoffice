@@ -260,6 +260,33 @@ fn other_workbooks() {
 
 #[path = "../src/sheets/controls_sample_tests.rs"]
 mod sample;
+/// Data brought from a page: LibreOffice has it as a link to external data, and writes it again as one.
+#[test]
+#[ignore]
+fn data_from_a_page() {
+    use spreadsheet::brought::{extract, Which};
+    let page = "<table id=t><tr><td>1</td><td>b</td></tr><tr><td>2</td><td>d</td></tr></table>";
+    let b = extract(page.as_bytes(), &Which::Table(1)).unwrap();
+    let at = |t: &str, w: Which| (t.to_string(), w);
+    let from = [at("file:///nowhere/a%20b.html", Which::Id("t".into())), at("https://x.invalid/p?a=1&b=2", Which::Table(3))];
+    let x = edited(|e, l| {
+        for (i, (t, w)) in from.iter().enumerate() {
+            e.put_brought(l, 0, (10 + 5 * i as u32, 1), &b, Some((t, w))).unwrap();
+        }
+    });
+    let ods = odf::sheets::from_xlsx(&x).unwrap();
+    assert!(ods.warnings.is_empty(), "{:?}", ods.warnings);
+    let lo = Lo::new("page").convert(&ods.bytes, "ods", "ods");
+    let content = String::from_utf8(ooxml::Package::from_bytes(lo.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert_eq!(content.matches("<table:cell-range-source ").count(), 2, "{content}");
+    let r = odf::sheets::to_xlsx(&lo).unwrap();
+    let (l, mut e) = (book(&r.bytes), Editor::new(r.bytes, false).unwrap());
+    // It says the way from the workbook to a file.
+    let whole = |t: String| if t.starts_with("../") { format!("file:///{}", t.trim_start_matches("../")) } else { t };
+    let v: Vec<_> = e.brought(&l).0.into_iter().map(|k| (k.range.a1(), whole(k.target), k.which)).collect();
+    assert_eq!(v, [("B11:C12".to_string(), from[0].0.clone(), from[0].1.clone()), ("B16:C17".to_string(), from[1].0.clone(), from[1].1.clone())]);
+    assert_eq!(l.visible(&l.sheets[0], 11, 2), "d");
+}
 /// LibreOffice finds in our ODS the controls of the sheet, with their cells, and writes them again.
 #[test]
 #[ignore]
