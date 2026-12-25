@@ -128,8 +128,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: Text to Columns keeps the zeros in front of a postal code and all the figures of a long number.
 - RustyImpress: an outline with titles pasted in the middle of a slide in the Outline view becomes slides after it, instead of more points in it.
 - RustyImpress: the list of comments offers to write one when there are none.
-- RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design. And there
-  is room for two figures: from the tenth on, the text was not under that of the others.
+- RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
+  also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
 - RustyCalc: a month or a day cut short that is alone in its cell, such as «Feb» over a column, is not underlined as a mistake.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
