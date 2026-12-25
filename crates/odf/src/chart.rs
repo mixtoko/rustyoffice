@@ -32,7 +32,7 @@ const MAX_XML: usize = 512 << 20;
 /// Of all the charts of a file, as they were.
 const MAX_KEPT: usize = 24 << 20;
 /// What they become, in all the frames that show one.
-const MAX_MADE: usize = 128 << 20;
+const MAX_MADE: usize = 64 << 20;
 /// What the charts of ODF become, all together: a row that says to be repeated makes a big one out of
 /// nothing. Past it they do not have a copy of what is in the cells, that is read from there, and
 /// those with data of their own are not read: they stay in the file as they are.
@@ -155,7 +155,7 @@ impl Default for Budget {
 impl Budget {
     /// That of a file of Office, on its way to ODF.
     pub fn of_office() -> Budget {
-        Budget { bytes: MAX_OFFICE, made: MAX_OFFICE, ..Default::default() }
+        Budget { bytes: MAX_OFFICE, ..Default::default() }
     }
     /// Whether another chart of `n` bytes fits.
     fn takes(&mut self, n: usize) -> bool {
