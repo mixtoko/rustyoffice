@@ -196,7 +196,7 @@ impl App {
         r.single_quotes = false;
         let lang = self.autocorrect_lang();
         let table = self.auto_table(&lang);
-        let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) else { return };
+        let Some(c) = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()) else { return };
         let all = c.field.text.trim_start();
         if all.starts_with(|x: char| x.is_ascii_digit() || "=+-@".contains(x)) {
             return;
@@ -206,7 +206,11 @@ impl App {
         let line = format!("{}{}", &c.field.text[base..c.field.cur], if end { "\n" } else { "" });
         // A cell is not a sentence: «kg» stays as it is, and only what follows a full stop starts one.
         if let Some(x) = ac::on_type(&line, &r, &table, &lang, Place::Cell, false).filter(|x| x.until <= n) {
-            self.spell.auto.undo = in_field(&mut c.field, &x, base);
+            // What was typed is a step, and its correction another.
+            self.follow_letters();
+            if let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
+                in_field(&mut c.field, &x, base);
+            }
         }
     }
     /// After typing in the speaker notes.
@@ -227,9 +231,7 @@ impl App {
     /// Ctrl+Z right after a correction in a text field takes it back. Returns if it did.
     pub(super) fn undo_field_autocorrect(&mut self) -> bool {
         let Some((before, cur, after)) = self.spell.auto.undo.take() else { return false };
-        let is_editing = self.is_editing();
         let c = match self.tabs.get_mut(self.current) {
-            Some(p) if is_editing => p.cell.as_mut().map(|c| &mut c.field),
             Some(p) => match &mut p.view {
                 View::Slides(v) => v.notes_field.as_mut(),
                 _ => None,

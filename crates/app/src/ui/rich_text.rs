@@ -18,6 +18,14 @@ pub(in crate::ui) struct Editing {
     /// How it was drawn, in the cell and in the line, to know where a click lands.
     drawn: Vec<(FieldId, Vec<Row>)>,
 }
+impl Editing {
+    pub(in crate::ui) fn kept(&self) -> (Rich, bool) {
+        (self.text.clone(), self.changed)
+    }
+    pub(in crate::ui) fn again(text: Rich, changed: bool) -> Editing {
+        Editing { text, changed, drawn: vec![] }
+    }
+}
 struct Row {
     y: f32,
     h: f32,
@@ -166,6 +174,7 @@ impl App {
             r.changed |= r.text.text() != c.field.text;
             r.text.follow(&c.field.text, c.field.cur);
         }
+        self.note_cell_text();
     }
     /// The letters of the cell being edited, up to date, to change them.
     fn letters_mut(&mut self) -> Option<(&mut Editing, (usize, usize))> {

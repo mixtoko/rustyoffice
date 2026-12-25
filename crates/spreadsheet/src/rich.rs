@@ -246,6 +246,10 @@ pub struct Rich {
     pending: Option<(usize, Option<Arc<RunFont>>)>,
 }
 impl Rich {
+    /// The same letters with the same formats, whatever is chosen for the next ones.
+    pub fn looks_like(&self, o: &Rich) -> bool {
+        self.text == o.text && self.segs == o.segs
+    }
     pub fn new(text: &str, base: Arc<RunFont>) -> Rich {
         Rich { text: text.into(), segs: vec![(text.len(), None)], base, pending: None }
     }

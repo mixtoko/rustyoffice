@@ -24,6 +24,7 @@ pub(super) struct CellEdit {
     pub rich: Option<Box<super::rich_text::Editing>>,
     /// Where it will be written.
     pub sheets: Vec<usize>,
+    pub past: super::cell_undo::Past,
 }
 
 pub(super) const FORMATS: [(&str, &str); 10] = [
@@ -164,10 +165,11 @@ impl App {
         }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None, sheets });
+        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
         if text.is_none() {
             self.start_letters();
         }
+        self.start_past(text.is_some());
         self.internal = None;
         self.mark();
         true
@@ -190,6 +192,13 @@ impl App {
             return false;
         }
         self.accept_autoinput();
+        if self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).is_some_and(|c| c.past.taken_back() && c.field.text.is_empty()) {
+            self.cancel_cell();
+            if let Some(v) = self.sheet_view().filter(|_| df != 0 || dc != 0) {
+                v.move_to(df, dc, false, false);
+            }
+            return true;
+        }
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
         let mut text = c.field.text.clone();
@@ -354,6 +363,9 @@ impl App {
                 return (!s.is_empty()).then_some(WindowCommand::Copy(s));
             }
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            Key::Char('z' | 'y') if m.ctrl && !m.alt => {
+                self.undo_typed(k == Key::Char('y') || m.shift);
+            }
             _ if arrow.is_some() && c.direct => {
                 let (df, dc) = arrow.unwrap_or_default();
                 if señala {
@@ -927,6 +939,9 @@ impl App {
             rtl: None,
         };
         self.show_letters(&mut a);
+        if self.is_editing() {
+            a.can = self.typed_can();
+        }
         self.show_shape_letters(&mut a);
         Some(a)
     }
