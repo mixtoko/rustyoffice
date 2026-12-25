@@ -59,6 +59,14 @@ fn uncover(a: &mut Tree, p: &mut Elem, id: u32) {
     }
 }
 
+/// Whether there is a guide in a paragraph: asked at every key, so without looking for its text.
+pub(super) fn has(e: &Elem) -> bool {
+    e.elems().any(|x| match x.local() {
+        "r" => x.elems().any(|y| y.is("ruby")),
+        "pPr" | "rPr" => false,
+        _ => has(x),
+    })
+}
 /// What has just been put under a guide and cannot be there takes it away: another guide, a link, a
 /// picture, a note or a field.
 pub(super) fn tidy(a: &mut Tree, p: &mut Elem) {

@@ -2665,7 +2665,7 @@ impl Editor {
         r().ok_or_else(|| "no se encuentra el párrafo".into())
     }
     fn set_paragraph(&mut self, parent: u32, i: usize, mut e: Elem) {
-        if self.paragraph(e.id).is_some_and(|p| p.chunks.iter().any(|c| c.prop.ruby.is_some())) {
+        if ruby::has(&e) {
             ruby::tidy(&mut self.tree, &mut e);
         }
         self.touched.insert(e.id);
