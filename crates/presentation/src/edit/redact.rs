@@ -101,8 +101,7 @@ impl Editor {
                 let p = x.0.root.prefix().to_string();
                 let a = prefix(&mut x.0.root, A, "a");
                 let mut ids = vec![];
-                for r in areas {
-                    let n = next_cnv(&x.0.root);
+                for (n, r) in (next_cnv(&x.0.root)..).zip(areas) {
                     let g = Xf { x: r[0], y: r[1], w: (r[2] - r[0]).max(1.), h: (r[3] - r[1]).max(1.), ..Default::default() };
                     let color = |alpha: &str| format!("<{a}:solidFill><{a}:srgbClr val=\"{COLOR}\">{alpha}</{a}:srgbClr></{a}:solidFill>");
                     let s = format!(

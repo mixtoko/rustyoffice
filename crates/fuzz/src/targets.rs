@@ -1678,7 +1678,9 @@ fn sheets(b: &[u8]) -> bool {
             let v = testdir::package::problems(&c.bytes);
             // Of a ZIP with a part that cannot be read no more than that is said.
             let unread = testdir::package::parts(b).is_err();
-            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && (unread || before.contains(&said(p))))
+            // So does a chart that nobody changed, with the styles that it said wrong.
+            let kept = |p: &str| p.starts_with("Embedded ") || p.starts_with("Chart ") && p.contains(" style");
+            !v.is_empty() && v.iter().all(|p| kept(p) && (unread || before.contains(&said(p))))
         };
         if odf::kind(b).is_none() || !known() {
             whole("XLSX to ODS", Some(&xlsx), &c.bytes);

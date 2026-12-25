@@ -4,7 +4,7 @@ use crate::edit::{err, Editor, R};
 use crate::objects::anchor;
 use crate::chart_place::{chart_elems, ChartAt};
 use crate::{areas, letters, Kind as Cell, Range, Sheet, Workbook};
-use ooxml::chart::{edit::update, preset, Axis, Chart, Group, Pos, Series};
+use ooxml::chart::{edit::update, preset, Chart, Group, Pos, Series};
 use ooxml::tree::Tree;
 use ooxml::xml::Node;
 use std::sync::Arc;
@@ -192,7 +192,7 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
             }
         })
         .collect();
-    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: Axis { grid: true, ..Default::default() }, no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
+    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: preset::grid(&l.styles.theme), no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
     // Series that already are of that kind only get what a new one has.
     let mut base = Chart { groups: vec![Group::default()], ..Default::default() };
     base.groups[0].series.push(Series::default());
@@ -387,6 +387,30 @@ mod tests {
     }
     fn saved(l: &Workbook, e: &mut Editor) -> Workbook {
         Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()
+    }
+    #[test]
+    fn a_new_chart_has_the_colours_of_the_theme_by_their_name() {
+        let (mut l, mut e) = book();
+        // A workbook that has none says them one by one.
+        e.package.set("xl/theme/theme1.xml", b"<a/>".to_vec());
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 0).unwrap();
+        let g = of(&l, k);
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let part = q.names().find(|n| n.contains("charts/chart")).unwrap().to_string();
+        let xml = String::from_utf8(q.part(&part).unwrap()).unwrap();
+        for c in ["accent1", "accent2", "tx1", "bg1"] {
+            assert!(xml.contains(&format!("schemeClr val=\"{c}\"")), "{c}");
+        }
+        assert!(!xml.contains("595959") && !xml.contains("4472C4"));
+        // It looks the same here, and pasted over something dark it is read on it.
+        assert_eq!(g.font.color, Some(0x595959));
+        assert!(g.y.grid_color.is_none_or(|c| c == 0xD9D9D9));
+        let mut dark = l.styles.theme.clone();
+        (dark.colors[0], dark.colors[1], dark.colors[4]) = (0xFFFFFF, 0x1E2430, 0x4FA3E0);
+        let g = ooxml::chart::parts::chart_of(&mut q, &part, &dark).unwrap();
+        assert_eq!((g.font.color, g.colors.first()), (Some(0xFFFFFF), Some(&0x4FA3E0)));
+        let grid = g.y.grid_color.unwrap();
+        assert!((0x30..0x80).contains(&(grid & 255)), "{grid:06X}");
     }
     #[test]
     fn change_everything_in_one_step() {

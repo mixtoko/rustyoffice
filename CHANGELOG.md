@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress: the path of a motion effect is seen over the slide** when its shape is chosen, with its start and its end, and the Animation menu makes the text
+  of a box appear paragraph by paragraph or all at once. The animation pane says how each text begins, to tell the boxes apart.
+- **RustyDraw and RustyImpress: the gallery of shapes works with the keyboard**: the arrows go through it, and Enter chooses a shape and, once more, puts it in the
+  middle of the page. Screen readers say the name of each shape.
+- RustyDraw: guides for a leaflet folded in three, the place of a guide while it is dragged, and the layer that new shapes go to, in the status bar.
+- RustyImpress: the Slide menu also has importing slides, the photo album, the summary slide and expanding a slide.
 - **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
   sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
@@ -78,6 +84,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
+- **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
+  usual colours, take the colours of the design by their name, so that they change with it, also in PowerPoint and LibreOffice.
+- RustyImpress: in the designs with shapes at the edges, the date, the footer and the slide number are no longer over them.
+- RustyDraw: dimension lines go to the layer chosen for new shapes; a layer whose name was typed is not lost when the dialog is accepted without pressing Add.
+- In the lists of the dialogs, an option is found by typing its name also when it has spaces.
 - RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
   on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
 - RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
@@ -127,6 +138,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
+
+### Faster
+- **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
+  **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each
+  row. With 30,000 rows, changing a cell took from 2 to 43 seconds and the last 10,000 to 23,000 were left without a result, for being too much work. It takes
+  about a tenth of a second and all have theirs. Sorting rows with running totals is six times faster.
+- **RustyWriter: Ctrl+F with everything selected** took half a minute or more in a document of 5,000 pages, and is immediate. So is opening the dialog of captions
+  in a long document, and bringing indexes and references up to date takes a third less.
+- **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
+  redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
 
 ## [0.9.0-alpha] - 2026-12-24
 

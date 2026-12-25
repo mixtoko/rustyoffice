@@ -355,6 +355,13 @@ fn layers_are_renamed_removed_and_drawn_on() {
     let r = draw_stroke(&mut b, 5, (100., 100.), (200., 200.));
     let of = |b: &mut Bench| vd(b).editor.as_mut().unwrap().capa_de(0, r);
     assert_eq!(of(&mut b).as_deref(), Some("Dos"));
+    assert_eq!(vd(&mut b).layer_status(), "     Capa: Dos");
+    // A name that was written and not added goes in all the same.
+    open(&mut b);
+    b.app.dialog.as_mut().unwrap().set(10, "Cuatro");
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(vd(&mut b).editor.as_mut().unwrap().layers().len(), 3);
+    b.app.make(Action::Undo);
     // Renamed: its shapes and the layer being drawn on go with it. A repeated name does not go in.
     open(&mut b);
     b.app.dialog_action(Act::Choose(14, 1));

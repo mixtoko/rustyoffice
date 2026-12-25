@@ -113,6 +113,16 @@ fn shape_gallery_picks_any_group() {
     // The gallery opens again on the last group, with that shape marked.
     b.action(Action::Impress(Op::Drawing(OpD::ShapesMenu)));
     assert!(matches!(b.app.menu, Some(bar::Menu { what: bar::List::Gallery(3), .. })));
+    // With the keyboard: the group above, its second shape of the second row, in the middle.
+    for k in [Key::Up, Key::Right, Key::Right, Key::Down] {
+        b.key(k, false);
+    }
+    assert!(matches!(b.app.menu, Some(bar::Menu { what: bar::List::Gallery(2), which: Some(7), .. })));
+    b.key(Key::Enter, false);
+    assert!(b.app.menu.is_none());
+    b.key(Key::Enter, false);
+    assert!(slide(&mut b).contains(&format!("prst=\"{}\"", super::stroke::LIBRARY[2].1[7].1)));
+    assert!(vd(&mut b).sel.len() == 1 && vd(&mut b).tool().is_none());
     // Every shape of the library is drawn by the geometry engine.
     for (g, (_, v)) in super::stroke::LIBRARY.iter().enumerate() {
         for (k, (n, prst)) in v.iter().enumerate() {

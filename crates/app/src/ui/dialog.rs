@@ -311,10 +311,14 @@ impl Content for Empty {
 #[derive(Default)]
 pub(in crate::ui) struct Spelled(Option<(usize, String, std::time::Instant)>);
 impl Spelled {
+    const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
+    /// Whether what comes now goes on with the letters just typed on this list.
+    pub(in crate::ui) fn going_on(&self, list: usize) -> bool {
+        self.0.as_ref().is_some_and(|t| t.0 == list && t.2.elapsed() < Self::PAUSE)
+    }
     /// The option they spell, from the one it is `now` on. The same letter again goes to the next one.
     pub(in crate::ui) fn find(&mut self, list: usize, c: &str, options: &[impl AsRef<str>], now: usize) -> Option<usize> {
-        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
-        let mut s = self.0.take().filter(|t| t.0 == list && t.2.elapsed() < PAUSE).map(|t| t.1).unwrap_or_default();
+        let mut s = self.0.take().filter(|t| t.0 == list && t.2.elapsed() < Self::PAUSE).map(|t| t.1).unwrap_or_default();
         s += &c.to_lowercase();
         let n = options.len();
         let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(options[*k].as_ref()).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
@@ -836,6 +840,8 @@ impl App {
                 None
             }
             Key::Enter => Some(Act::Accept),
+            // In the middle of a name, the space is one of its letters.
+            Key::Char(' ') if !m.ctrl && !m.alt && matches!(kind, Some(Kind::Options | Kind::List)) && d.typed.going_on(d.focus as usize) => d.option_typed(" "),
             Key::Char(' ') if !m.ctrl => match focus {
                 Some((id, Kind::Checkbox, ..)) => Some(Act::Toggle(id)),
                 Some((id, Kind::Button, ..)) => Some(button_act(id)),
