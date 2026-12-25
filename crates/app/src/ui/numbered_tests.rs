@@ -113,3 +113,27 @@ fn the_one_that_the_chooser_asked_about_is_not_asked_again() {
     b.app.handle_event(purpose.answer(id, Some(d.join("p-1.png"))));
     assert!(b.app.prompt.is_none() && !mine(&d, "p-1.png") && d.join("p-2.png").exists());
 }
+
+/// The name proposed was cleared and another typed: it is still a picture, and not the document saved again.
+#[test]
+fn a_name_without_an_extension() {
+    let d = folder("numbered-bare");
+    put(&d, &["photos-1.png", "one.png"]);
+    let (mut b, purpose) = asked(0);
+    let id = b.app.tabs[b.app.current].id;
+    let title = b.app.tabs[b.app.current].title.clone();
+    b.app.handle_event(purpose.answer(id, Some(d.join("photos"))));
+    answer(&mut b, 1);
+    b.wait();
+    assert!(!mine(&d, "photos-1.png") && d.join("photos-2.png").exists());
+    // The one in view, over one that the chooser has not asked about: its name was another.
+    let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+    b.app.handle_event(purpose.answer(id, Some(d.join("one"))));
+    answer(&mut b, 0);
+    assert!(mine(&d, "one.png"));
+    let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
+    b.app.handle_event(purpose.answer(id, Some(d.join("version 2.5"))));
+    b.wait();
+    assert!(d.join("version 2.5.png").exists() && b.app.prompt.is_none());
+    assert_eq!(b.app.tabs[b.app.current].title, title);
+}

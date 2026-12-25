@@ -153,6 +153,8 @@ impl App {
     }
     /// The outline had no menu.
     pub(in crate::ui) fn outline_menu() -> Vec<bar::Choice> {
-        vec![op("Subir un nivel", "Mayús+Tab", habit(Habit::OutlineLevel(true))), op("Bajar un nivel", "Tab", habit(Habit::OutlineLevel(false))), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Im::NewSlideMenu)), op("Normal", "", Action::Impress(Im::Mode(0)))]
+        let mut v: Vec<bar::Choice> = vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()];
+        v.extend([op("Subir un nivel", "Mayús+Tab", habit(Habit::OutlineLevel(true))), op("Bajar un nivel", "Tab", habit(Habit::OutlineLevel(false))), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Im::NewSlideMenu)), op("Normal", "", Action::Impress(Im::Mode(0)))]);
+        v
     }
 }

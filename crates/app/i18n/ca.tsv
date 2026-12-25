@@ -3887,7 +3887,6 @@ Propiedades de celda	Propietats de la cel·la
 Reducir la sangría	Redueix el sagnat
 Rellenar celdas	Emplena les cel·les
 Seleccionar	Selecciona
-Series con opciones…	Sèries amb opcions…
 Tipo de conector	Tipus de connector
 Insertar tabla	Insereix una taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La fórmula depèn de la seva pròpia cel·la (referència circular) i no es pot calcular
@@ -5358,6 +5357,9 @@ Diseño de página	Disseny de pàgina
 Está aquí	És aquí
 {} por {}	{} per {}
 {} por {} y {}	{} per {} i {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Es veu el fons de la mestra, si en té. Tria un emplenament a la llista per posar-n'hi un de propi.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
 # Ribbon
@@ -5484,3 +5486,12 @@ Vistas del libro	Vistes del llibre
 Vínculos	Enllaços
 Área de impresión	Àrea d'impressió
 Índices, referencias y citas	Índexs, referències i cites
+Diapositivas traídas de {}: {}	Diapositives portades de {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Aquest fitxer no té un esquema: cada Títol 1 és una diapositiva o, en un fitxer de text, cada línia sense sagnat
+El esquema es solo texto: el formato se cambia en la vista Normal	L'esquema és només text: el format es canvia en la vista Normal
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Entre el que s'ha triat no hi ha línies que puguin canviar de nivell
+una presentación admite hasta {} diapositivas desde un esquema	una presentació admet fins a {} diapositives des d'un esquema
+Presentaciones y esquemas	Presentacions i esquemes
+Haga clic para añadir un gráfico	Feu clic per a afegir un gràfic
+Haga clic para añadir una tabla	Feu clic per a afegir una taula
+Haga clic para añadir audio o vídeo	Feu clic per a afegir àudio o vídeo

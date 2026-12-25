@@ -359,3 +359,30 @@ fn svg_files_come_in_as_editable_shapes() {
     b.app.make(Action::Undo);
     assert!(!slide(&mut b).contains("custGeom"));
 }
+
+/// Typing in a box as shapes are drawn, filled with the blue of the cursor: it stands out all the same.
+#[test]
+fn the_text_cursor_is_seen_over_the_blue_of_shapes() {
+    use render::Command;
+    let mut b = drawing();
+    let (r1, _) = two_boxes(&mut b);
+    vd(&mut b).sel = vec![r1];
+    b.app.key(Key::F2, Mods::default(), None);
+    for c in "ab".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+    let edged = |b: &mut Bench| {
+        let mut o = vec![];
+        let v = vd(b);
+        let shape = v.shape(r1).unwrap().clone();
+        v.text_marks(&mut o, &shape);
+        o
+    };
+    let o = edged(&mut b);
+    let Some([Command::Line { thickness: w, color: 0xFFFFFF, .. }, Command::Line { thickness: n, .. }]) = o.get(o.len() - 2..) else { panic!("no cursor") };
+    assert!(w > n);
+    b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+    b.paint();
+    assert!(matches!(edged(&mut b)[..], [Command::Overlay { color: 0xFFFFFF, .. }, Command::Overlay { .. }, ..]));
+}

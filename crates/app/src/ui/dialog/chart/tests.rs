@@ -673,6 +673,12 @@ fn the_less_common_options() {
     let g = drawings(&mut b).remove(0);
     assert!(g.table.is_none() && g.series().all(|s| !s.labels.any() && s.point_labels.is_empty()));
 }
+/// The limits of an axis and the data of a chart are typed as in a cell.
+#[test]
+fn numbers_with_thousands() {
+    assert_eq!(["10.000", "1.200,5", "2,5", "1.5", "25%", ""].map(|t| field_number(t).unwrap()), [Some(10000.), Some(1200.5), Some(2.5), Some(1.5), Some(0.25), None]);
+    assert!(field_number("mil").is_err());
+}
 /// Dates go on an axis of dates, which can be told how to count them or that they are texts.
 #[test]
 fn an_axis_of_dates() {

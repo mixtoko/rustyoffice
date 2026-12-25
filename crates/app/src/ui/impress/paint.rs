@@ -310,6 +310,23 @@ impl SlidesView {
         self.warp_marks(o);
         self.together_marks(o, d, t);
     }
+    /// Where the text chosen is on the screen, or the cursor if there is none.
+    pub(in crate::ui) fn chosen_text_box(&self) -> Option<Rect> {
+        let (t, tv) = (self.text.as_ref()?, self.current_text_view()?);
+        let (a, b) = t.range();
+        let mut v = text_moves::marks(tv, a, b);
+        if v.is_empty() {
+            let (x, y, h) = text_moves::cursor_pos(tv, t.cur)?;
+            v = vec![[x, y, 1., h]];
+        }
+        let fv = self.shape(t.shape)?;
+        let points: Vec<(f32, f32)> = v.iter().flat_map(|[x, y, w, h]| [(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)]).map(|p| self.to_screen(None, rotate(p, fv, fv.text_rotation()))).collect();
+        let (mut r, mut s) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for p in points {
+            (r, s) = ((r.0.min(p.0), r.1.min(p.1)), (s.0.max(p.0), s.1.max(p.1)));
+        }
+        Some([r.0, r.1, s.0 - r.0, s.1 - r.1])
+    }
     pub(super) fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
@@ -317,14 +334,20 @@ impl SlidesView {
         if fv.text_rotation() == 0. {
             for [x, y, w, h] in text_moves::marks(tv, a, b) {
                 let p = self.to_screen(None, (x, y));
-                o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color: INK, alpha: 0.3 });
+                // Over white that is the blue alone, and over a shape of that blue it is still seen.
+                for (color, alpha) in [(0xFFFFFF, 0.25), (INK, 0.3)] {
+                    o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color, alpha });
+                }
             }
         }
         // The box of the search, for example, has the only cursor while the keys are for it.
         if let Some((x, y, h)) = text_moves::cursor_pos(tv, t.cur).filter(|_| !self.extra.elsewhere) {
             let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
             let (a, b) = (on((x, y)), on((x, y + h)));
-            o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
+            // Edged in white: shapes are filled with that same blue when they are drawn.
+            for (thickness, color) in [(3.6, 0xFFFFFF), (1.6, INK)] {
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color, dash: Dash::Solid });
+            }
         }
     }
     /// Handle to turn a shape, above its top side. Tables do not turn.

@@ -118,7 +118,7 @@ impl App {
         if range.f1 <= range.f0 || range.c1 - range.c0 > 1000 {
             return self.notify("Pon el cursor en una tabla con títulos y datos, o elígela entera");
         }
-        let names: Vec<String> = (range.c0..=range.c1).map(|x| v.workbook.visible(&h, range.f0, x)).map(|s| if s.is_empty() { "(sin título)".into() } else { s }).collect();
+        let names: Vec<String> = (range.c0..=range.c1).map(|x| v.workbook.visible(&h, range.f0, x)).map(|s| if s.is_empty() { crate::lang::tr("(sin título)").to_string() } else { s }).collect();
         let number = |x: u32| h.cell(range.f0 + 1, x).is_some_and(|c| c.kind == ::spreadsheet::Kind::Num);
         let by = (c.clamp(range.c0, range.c1) - range.c0) as usize;
         let columns = (range.c0..=range.c1).map(|x| x - range.c0 != by as u32 && number(x)).collect();
@@ -129,7 +129,7 @@ impl App {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };
         match a {
             DataAction::SBy => {
-                let (v, now) = (p.names.iter().enumerate().take(500).map(|(i, s)| op(s.clone(), "", Action::Data(DataAction::SByIs(i as u16)))).collect(), p.by);
+                let (v, now) = (p.names.iter().enumerate().take(500).map(|(i, s)| op(crate::lang::own(s), "", Action::Data(DataAction::SByIs(i as u16)))).collect(), p.by);
                 self.open_below(Action::Data(a), v, now);
             }
             DataAction::SByIs(i) => p.by = (i as usize).min(p.names.len() - 1),
@@ -210,7 +210,7 @@ impl App {
         let mut yy = y + 44.;
         let lw = ["Agrupar por", "Función"].iter().map(|s| self.width(s, SIZE, false)).fold(74., f32::max) + 28.;
         // Two choosers: the column that groups and the function.
-        for (rot, value, a) in [("Agrupar por", names[by].clone(), DataAction::SBy), ("Función", FUNCTIONS[function].1.trim_end_matches('.').to_string(), DataAction::SFunction)] {
+        for (rot, value, a) in [("Agrupar por", crate::lang::own(&names[by]), DataAction::SBy), ("Función", FUNCTIONS[function].1.trim_end_matches('.').to_string(), DataAction::SFunction)] {
             self.label(o, rot, x + 12., yy + 13., SIZE, t.text, false);
             self.dropdown(o, &value, x + lw, yy, WIDTH - 12. - lw, Action::Data(a), t);
             yy += 34.;
@@ -227,7 +227,7 @@ impl App {
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.active_header });
             }
             self.paint_check(o, [c[0] + 4., fy + 4., 14., 14.], columns[i], t);
-            self.clipped(o, &names[i], c[0] + 24., fy + 11., lw - 30., SIZE, t.text);
+            self.raw_clipped(o, &names[i], c[0] + 24., fy + 11., lw - 30., SIZE, t.text);
             self.areas.push((c, Action::Data(DataAction::SColumn(i as u16))));
         }
         yy += LIST as f32 * ROW_H + 10.;

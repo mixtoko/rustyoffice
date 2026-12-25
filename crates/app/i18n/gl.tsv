@@ -3823,7 +3823,6 @@ Propiedades de celda	Propiedades da cela
 Reducir la sangría	Reducir a sangría
 Rellenar celdas	Encher celas
 Seleccionar	Seleccionar
-Series con opciones…	Series con opcións…
 Tipo de conector	Tipo de conector
 Insertar tabla	Inserir táboa
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da súa propia cela (referencia circular) e non se pode calcular
@@ -5294,6 +5293,9 @@ Diseño de página	Deseño de páxina
 Está aquí	Está aquí
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vese o fondo do patrón, se o ten. Escolle un recheo na lista para poñer un propio.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ir a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O deseño de páxina non admite paneis inmobilizados nin a xanela dividida: volveuse á vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O deseño de páxina non admite paneis inmobilizados nin a xanela dividida: volveranse ver na vista normal
 # Ribbon
@@ -5420,3 +5422,12 @@ Vistas del libro	Vistas do libro
 Vínculos	Ligazóns
 Área de impresión	Área de impresión
 Índices, referencias y citas	Índices, referencias e citas
+Diapositivas traídas de {}: {}	Diapositivas traídas de {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Ese ficheiro non ten un esquema: cada Título 1 é unha diapositiva ou, nun ficheiro de texto, cada liña sen sangría
+El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: o formato cámbiase na vista Normal
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Entre o elixido non hai liñas que poidan cambiar de nivel
+una presentación admite hasta {} diapositivas desde un esquema	unha presentación admite ata {} diapositivas desde un esquema
+Presentaciones y esquemas	Presentacións e esquemas
+Haga clic para añadir un gráfico	Prema para engadir unha gráfica
+Haga clic para añadir una tabla	Prema para engadir unha táboa
+Haga clic para añadir audio o vídeo	Prema para engadir son ou vídeo
