@@ -378,3 +378,79 @@ fn a_row_before_the_totals_is_filtered() {
     q.set(&n, s.into_bytes());
     assert_eq!(open(&q.write().unwrap()).0.sheets[0].tables[0].filter.as_ref().unwrap().range.f1, 2);
 }
+/// How cells look is not a change, but what is filled or pasted takes a format with it: a value that comes back has its own.
+#[test]
+fn formats_of_what_was_emptied() {
+    let format = |l: &Workbook, f: u32, c: u32| l.visible(&l.sheets[0], f, c);
+    let (mut l, mut e) = book(true);
+    e.write(&mut l, 0, vec![(8, 0, "x".into()), (8, 1, "9/12/2025".into()), (9, 1, "10/12/2025".into())]).unwrap();
+    let r = Range { f0: 0, f1: 9, c0: 0, c1: 6 };
+    let was = [format(&l, 8, 1), format(&l, 9, 1)];
+    let before = seen_with(&l, true);
+    assert!(was[0].contains('/'), "{was:?}");
+    e.record_changes(&mut l, true).unwrap();
+    e.delete(&mut l, 0, Range { f0: 8, ..r }).unwrap();
+    let from = e.version();
+    e.fill_side(&mut l, 0, Range { f0: 8, ..r }, crate::cells::Side::Right).unwrap();
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(e.version(), from);
+    e.undo(&mut l, true).unwrap();
+    for saved in [true, false] {
+        let (mut m, mut d) = if saved { open(&e.bytes(&l).unwrap()) } else { (l.clone(), Editor::new(e.bytes(&l).unwrap(), false).unwrap()) };
+        assert_eq!(d.decide_all(&mut m, false).unwrap().left, 0);
+        assert_eq!([format(&m, 8, 1), format(&m, 9, 1)], was, "{saved}");
+        assert_eq!(seen_with(&m, true), before);
+    }
+    // A format that somebody gives afterwards stays.
+    e.style(&mut l, 0, Range::single(8, 1), &|_, _| vec![crate::stylize::Restyle::Format("0".into())]).unwrap();
+    e.decide_all(&mut l, false).unwrap();
+    assert_eq!([format(&l, 8, 1), format(&l, 9, 1)], ["46000", &was[1]]);
+}
+/// A whole column copied over others, after deleting one.
+#[test]
+fn whole_columns_pasted() {
+    let (mut l, mut e) = open(&crate::blank::template("Uno").write().unwrap());
+    e.write(&mut l, 0, (0..40).map(|k| (k / 5, k % 5, format!("{k}"))).collect()).unwrap();
+    let before = seen_with(&l, true);
+    let column = |c: u32| Range { f0: 0, f1: crate::MAX_ROWS - 1, c0: c, c1: c };
+    for (gone, to) in [(0, 1), (4, 0), (2, 6)] {
+        e.record_changes(&mut l, true).unwrap();
+        delete(&mut e, &mut l, Axis2::Columns, gone, 1);
+        let clip = Editor::copy(&l, 0, column(0), String::new(), false);
+        e.paste(&mut l, 0, column(to), &clip, false).unwrap();
+        let done = e.decide_all(&mut l, false).unwrap();
+        assert_eq!((done.left, done.why), (0, None), "{gone} {to}");
+        assert_eq!(seen_with(&l, true), before, "{gone} {to}");
+        e.record_changes(&mut l, false).unwrap();
+    }
+}
+/// All the sheet pasted a bit further on, over a table with a row of totals.
+#[test]
+fn a_book_pasted_over_a_table() {
+    let mut pasted = 0;
+    for (f, c) in [(0, 0), (0, 2), (0, 3), (3, 1), (3, 2)] {
+        for own in ["=SUBTOTAL(9,B1:B9)", "=$B$2+C3"] {
+            for to in [(1, 2), (1, 0), (2, 1)] {
+                let (mut l, mut e) = open(&crate::blank::template("Uno").write().unwrap());
+                let v = ["Name", "Qty", "a", "1", "b", "2", "c", "3"];
+                e.write(&mut l, 0, v.iter().enumerate().map(|(k, t)| (f + k as u32 / 2, c + k as u32 % 2, t.to_string())).collect()).unwrap();
+                e.create_table(&mut l, 0, Range { f0: f, f1: f + 3, c0: c, c1: c + 1 }, true, None).unwrap();
+                let x = crate::tables_edit::Settings { totals: true, ..crate::tables_edit::Settings::of(&l.sheets[0].tables[0]) };
+                e.set_table(&mut l, 0, 0, &x).unwrap();
+                let before = all(&l);
+                e.record_changes(&mut l, true).unwrap();
+                let clip = Editor::copy(&l, 0, Range { f0: 0, c0: 0, f1: crate::MAX_ROWS - 1, c1: 7 }, String::new(), false);
+                let what = format!("{f} {c} {own} {to:?}");
+                // Not over the titles of the table.
+                if e.write(&mut l, 0, vec![(0, 2, own.into())]).is_err() || e.paste(&mut l, 0, Range::single(to.0, to.1), &clip, false).is_err() {
+                    continue;
+                }
+                pasted += 1;
+                let done = e.decide_all(&mut l, false).unwrap();
+                assert_eq!((done.left, done.why), (0, None), "{what}");
+                same(all(&l), &before, &what);
+            }
+        }
+    }
+    assert!(pasted > 8, "{pasted}");
+}

@@ -345,3 +345,21 @@ fn an_imported_one_goes_on_as_it_was() {
     assert!(changed(t.as_bytes(), &crate::csv::Options { kinds: vec![ColumnKind::Standard, ColumnKind::Hide], ..o.clone() }).is_none());
     assert!(changed(t.as_bytes(), &crate::csv::Options { cuts: Some(vec![2]), ..o }).is_none());
 }
+/// Left with a single column, it is saved as such, and again after opening it.
+#[test]
+fn down_to_a_single_column() {
+    for (file, want) in [("a,b\n1,2\n3,4\n", "a\n1\n3\n"), ("a;b\r\n1;2\r\n3;4\r\n", "a\r\n1\r\n3\r\n"), ("a,b,\n1,2,\n3,4,\n", "a,\n1,\n3,\n")] {
+        for clear in [false, true] {
+            let (mut l, mut e) = open(file.as_bytes());
+            if clear {
+                e.write(&mut l, 0, (0..3).map(|f| (f, 1, String::new())).collect()).unwrap();
+            } else {
+                e.insert(&mut l, 0, Axis2::Columns, 1, -1).unwrap();
+            }
+            let saved = text(&l, &e);
+            let (mut l, mut e) = open(saved.as_bytes());
+            e.write(&mut l, 0, vec![(1, 0, "9".into())]).unwrap();
+            assert_eq!((saved.as_str(), text(&l, &e)), (want, want.replace('1', "9")), "{file:?} {clear}");
+        }
+    }
+}
