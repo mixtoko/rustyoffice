@@ -549,9 +549,10 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(crate::ui::shared::buttons::Bar::Slides, &widths, &what, aw, |_| false);
         let mut x = 6.;
-        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
+        let mut v: Vec<Option<B>> = v.into_iter().map(Some).collect();
+        for s in self.fit_bar(crate::ui::shared::buttons::Bar::Slides, &widths, &what, aw) {
+            let Some(b) = self.paint_slot(o, &mut x, s, t).and_then(|i| v[i].take()) else { continue };
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -606,6 +607,22 @@ impl App {
         }
         self.more_buttons(o, x, m, t);
     }
+}
+
+/// What `slides_bar` has, in its order: a test says if they differ.
+pub(super) fn bar_buttons() -> Vec<Option<Action>> {
+    let p = Action::Impress;
+    let direction = |left| Action::WriterLayout(crate::ui::writer_layout::Am::Direction(left));
+    let groups: [&[Action]; 7] = [
+        &[Action::Undo, Action::Redo, Action::Letters(letters::Op::Brush)],
+        &[p(Op::NewSlideMenu)],
+        &[Action::FontsMenu, Action::Size(-1), Action::MenuSize, Action::Size(1)],
+        &[Action::Bold, Action::Italic, Action::Underline, Action::MenuColor(false), Action::MenuColor(true), Action::Letters(letters::Op::Menu), p(Op::OutlineMenu)],
+        &[Action::HAlign(0), Action::HAlign(1), Action::HAlign(2), Action::HAlign(3), direction(false), direction(true)],
+        &[Action::ListText(false), Action::ListText(true), Action::Indent(-1), Action::Indent(1), p(Op::Extra(super::OpX::Obj(super::OpO::ListMenu)))],
+        &[p(Op::ArrangeMenu), p(Op::LayoutMenu), p(Op::AnimationMenu), p(Op::TransitionMenu)],
+    ];
+    groups.map(|g| g.iter().copied().map(Some).collect::<Vec<_>>()).join(&None)
 }
 
 #[cfg(test)]

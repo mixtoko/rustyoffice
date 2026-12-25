@@ -22,7 +22,7 @@ pub(super) struct Tabs {
 impl App {
     /// Width of each, and how many fit.
     fn tab_sizes(&self, aw: f32) -> (f32, usize) {
-        let (n, room) = (self.tabs.len().max(1), aw - 8. - self.quick_width());
+        let (n, room) = (self.tabs.len().max(1), aw - 8. - self.quick_width(aw));
         if n as f32 * LEAST <= room || n == 1 {
             return ((room / n as f32).min(WIDEST), n);
         }
@@ -41,7 +41,7 @@ impl App {
         }
         b.first = b.first.min(n.saturating_sub(k));
         let first = b.first;
-        let left = 4. + self.quick_width();
+        let left = 4. + self.quick_width(aw);
         for i in first..(first + k).min(n) {
             let x = left + (i - first) as f32 * w;
             let c = [x, 4., w - 2., TAB_HEIGHT - 4.];

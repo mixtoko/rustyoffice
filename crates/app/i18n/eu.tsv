@@ -5536,6 +5536,16 @@ Dirección:	Helbidea:
 Son demasiados datos de una vez	Datu gehiegi dira aldi berean
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Datuak oraindik irakurtzen ari dira. Utziz gero, orria dagoen bezala geratuko da.
 Lo copiado no se puede pegar aquí	Kopiatutakoa ezin da hemen itsatsi
+Personalizar las barras…	Pertsonalizatu barrak…
+Personalizar las barras	Pertsonalizatu barrak
+Barra de acceso rápido	Sarbide bizkorreko barra
+No caben más órdenes en la barra	Ez da agindu gehiago sartzen barran
+Programa	Programa
+Órdenes	Aginduak
+Añadir a la barra de acceso rápido	Gehitu sarbide bizkorreko barran
+Más órdenes…	Agindu gehiago…
+Personalizar la barra de acceso rápido	Pertsonalizatu sarbide bizkorreko barra
+Quitar de la barra de acceso rápido	Kendu sarbide bizkorreko barratik
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Abisua
@@ -5573,3 +5583,10 @@ Quitar la guía	Kendu gida
 Repartida de lado a lado	Alde batetik bestera banatuta
 Repartida, con aire en los extremos	Banatuta, muturretan tartea utzita
 Una para cada letra, separadas por espacios	Letra bakoitzeko bat, zuriunez bereizita
+Cinta	Zinta
+Con ✓, lo que se ve.	✓ duena, ikusten dena.
+Grupo nuevo	Talde berria
+No caben más grupos	Ez da talde gehiago sartzen
+No caben más órdenes	Ez da agindu gehiago sartzen
+Pestaña nueva	Fitxa berria
+Tiene que quedar alguna pestaña	Fitxaren bat geratu behar da

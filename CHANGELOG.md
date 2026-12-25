@@ -71,6 +71,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **The quick access bar has the commands you want** (Tools > Customize Toolbars, or the right button on a command of a menu, of the ribbon or of that bar): any
+  command of the menus or the ribbon, in any order and with separators, for each program. With the menus it appears, beside the tabs of the documents, once something is put
+  in it. The arrow at its end has the usual commands, those that do not fit, and the way back to how it was. Shift+F10 opens the menu of the button that has the keyboard.
+- **The format bar and the ribbon as you want them**, in the same dialog: put any command in the format bar and its buttons in another order; in the ribbon,
+  hide the tabs and groups you do not use and make your own, with the commands you choose. There is always some tab left, and one button puts it all back.
 - **RustyWriter: phonetic guides** (ruby), the small letters over a text that say how it is read. Those of DOCX, ODT, DOC, RTF and web pages are seen and kept; only the text
   under them was, and saving a DOCX as ODT or RTF lost that one too. "Phonetic Guide…", next to the
   drop cap, puts them, changes them and takes them away: one for a word or one for each letter.

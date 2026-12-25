@@ -448,7 +448,7 @@ const HOME_DRAW: &[Set] = &[
 
 const HELPING: &[Set] = &[
     set("Ayuda", ic::HELP, 5, &[Big(ic::HELP, "", Action::Help(help::Ay::Guide)), Big(ic::FIND, "Buscar una orden…", Action::Shared(Cmd::Palette)), Big(ic::KEYBOARD, "", Action::Keys(Do::Help))]),
-    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
+    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), Big(ic::MY_BARS, "Personalizar las barras", crate::ui::my_bars::bars(crate::ui::my_bars::Op::Open(crate::ui::my_bars::Which::Quick))), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
     set("RustyOffice", ic::INFO, 3, &[Big(ic::INFO, "Acerca de…", Action::Help(help::Ay::About)), BigList(ic::DOTS, "cinta::Más", &[on(Action::Help(help::Ay::Donate)), Entry::Rest("Ayuda"), Entry::Rest("Herramientas")])]),
 ];
 const WINDOWS_SET: Set = set(

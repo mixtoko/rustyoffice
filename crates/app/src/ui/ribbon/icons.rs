@@ -12,6 +12,9 @@ use render::Dash;
 pub(in crate::ui) type Icon = &'static str;
 
 pub(in crate::ui) const SAVE: Icon = "m 2 2 11.5 2 14 4.5 14 14 2 14 2 2 g 5 2 6 4 r 4.5 8.5 7 5.5";
+pub(in crate::ui) const SAVE_AS: Icon = "m 8.5 12 1.5 12 1.5 1.5 10 1.5 12.5 4 12.5 6 g 4 1.5 5 3.5 m 4 12 4 7.5 8.5 7.5 l 14.5 8 10 13.5 q 9.7 12.7 10.8 13.8 9 14.8";
+pub(in crate::ui) const OPEN: Icon = "m 1.5 13 1.5 2.5 6 2.5 7.5 4.5 12.5 4.5 12.5 7 a 1.5 13.3 4 7 15 7 12.5 13.3 1.5 13.3";
+pub(in crate::ui) const PDF: Icon = "m 11.5 6 11.5 4.5 8.5 1.5 2 1.5 2 14.5 6 14.5 m 8.5 1.5 8.5 4.5 11.5 4.5 a 12 7.5 12 14.5 a 9.5 12 12 14.5 14.5 12";
 pub(in crate::ui) const UNDO: Icon = "m 5.5 2 2 5.5 5.5 9 m 2 5.5 10 5.5 13 7 14 9.7 13 12.4 10 14 6.5 14";
 pub(in crate::ui) const REDO: Icon = "m 10.5 2 14 5.5 10.5 9 m 14 5.5 6 5.5 3 7 2 9.7 3 12.4 6 14 9.5 14";
 pub(in crate::ui) const PASTE: Icon = "r 2 3 9.5 11 f 4.5 1.5 4.5 2.8 y 7 6.5 7 8.5 a 8.7 9 12.3 9 a 8.7 11 12.3 11 a 8.7 13 11 13";
@@ -185,6 +188,7 @@ pub(in crate::ui) const WINDOW: Icon = "z 1.5 2.5 13 11 g 1.5 2.5 13 3";
 pub(in crate::ui) const WINDOWS: Icon = "z 1 1.5 10 8 g 1 1.5 10 2.4 z 5 6.5 10 8 g 5 6.5 10 2.4";
 pub(in crate::ui) const SPLIT: Icon = "r 1.5 2 13 12 a 1.5 8 14.5 8 w 4 5 12 5 w 4 11 12 11";
 pub(in crate::ui) const MOON: Icon = "p 9 1.5 5.8 2.2 3 4.8 2.3 8 3.3 11.5 6 14 9.5 14.4 13 12.5 14 10.5 11 11 8.3 9.8 7 7.3 7.3 4.3";
+pub(in crate::ui) const MY_BARS: Icon = "r 1 2 14 4.5 z 3 3.4 2 1.7 z 6.5 3.4 2 1.7 a 8 8.5 8 14.5 a 5 11.5 11 11.5";
 pub(in crate::ui) const BARS: Icon = "z 1.5 2 13 12 g 1.5 2 13 4.5 w 3.5 9 12.5 9 w 3.5 11.5 12.5 11.5";
 pub(in crate::ui) const FREEZE: Icon = "z 1.5 1.5 13 13 f 1.5 1.5 13 1.2 a 6 1.7 6 14.3 a 1.7 6 14.3 6 g 1.7 1.7 4.3 4.3";
 pub(in crate::ui) const NORMAL: Icon = "z 1 2 14 12 g 2.5 4 3 2.3 g 2.5 7.5 3 2.3 r 7.5 4 6 7.5";
