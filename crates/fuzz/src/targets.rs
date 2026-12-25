@@ -1563,6 +1563,27 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
                 whole_book(e, &l, good);
             }
             let _ = e.style_pivot(&mut l, i, k, &Default::default());
+            // The names of the values at each place, with some names and subtotals of their own.
+            for j in 0..4 {
+                let mut n = d.clone();
+                n.values.push(spreadsheet::pivot::Data::new(j, spreadsheet::pivot::Function::Count));
+                n.place_values(j % 2 == 0, j / 2);
+                if let Some(f) = d.rows.first() {
+                    n.names.insert(*f, format!("Nombre {j}"));
+                    n.subtotals.insert(*f, spreadsheet::pivot::Function::all().skip(j).step_by(3).collect());
+                }
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            // Written over it: names, or nothing.
+            if let Some(r) = l.sheets[i].pivots().get(k).copied() {
+                for (j, c) in (r.c0..=r.c1).take(3).enumerate() {
+                    for f in (r.f0.saturating_sub(2)..=r.f1).take(6) {
+                        let _ = e.write(&mut l, i, vec![(f, c, format!("Nombre {j} {f}"))]);
+                    }
+                }
+                whole_book(e, &l, good);
+            }
             let mut n = d.clone();
             let names = spreadsheet::pivot::fields(&l, &d);
             let quoted = |k: usize| names.get(k).map_or("1".into(), |n| format!("'{}'", n.replace('\'', "''")));

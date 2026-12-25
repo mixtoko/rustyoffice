@@ -97,6 +97,9 @@ fn not_data(h: &Sheet, r: Range) -> Option<Vec<bool>> {
     let v: Vec<bool> = if let Some(l) = h.pivot_layouts.iter().find(|l| l.range.contains(r.f0, r.c0)) {
         let (lines, depth) = (&l.rows.lines, l.rows.fields.len());
         let out = |i: usize| {
+            if lines[i].head {
+                return true;
+            }
             let a = &lines[i].items;
             let inside = |k: Option<usize>| k.and_then(|k| lines.get(k)).map(|b| &b.items).filter(|b| b.starts_with(a));
             a.len() < depth && (inside(i.checked_sub(1)).is_some() || inside(Some(i + 1)).is_some_and(|b| b.len() > a.len()))

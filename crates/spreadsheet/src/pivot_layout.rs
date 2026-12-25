@@ -21,11 +21,13 @@ pub(crate) struct Line {
     pub items: Vec<u32>,
     /// Which of the values it has.
     pub value: u32,
+    /// It is only over the lines of the values.
+    pub head: bool,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Axis {
-    /// Name and items of each field.
-    pub fields: Vec<(String, Vec<Value>)>,
+    /// Names of each field, that of the source and its own, and its items.
+    pub fields: Vec<(Vec<String>, Vec<Value>)>,
     pub lines: Vec<Line>,
     /// It says which value each line has.
     pub values: bool,
@@ -56,7 +58,8 @@ pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range, mut fiel
     let no = |n: &Node, a: &str| matches!(n.attr(a), Some("0" | "false"));
     let fields: Vec<&Node> = t.child("pivotFields").map(|x| x.all_items("pivotField").collect()).unwrap_or_default();
     let plain = |f: &Node| no(f, "outline") && f.child("extLst").is_none() && !matches!(f.attr("insertBlankRow"), Some("1" | "true"));
-    let compact = !(no(t, "compact") && no(t, "compactData")) || t.child("rowFields").iter().flat_map(|x| x.all_items("field")).filter_map(|f| fields.get(f.num::<usize>("x")?)).any(|f| !plain(f));
+    let rows_of_values = t.child("rowFields").is_some_and(|x| x.all_items("field").any(|f| f.attr("x") == Some("-2")));
+    let compact = rows_of_values || !(no(t, "compact") && no(t, "compactData")) || t.child("rowFields").iter().flat_map(|x| x.all_items("field")).filter_map(|f| fields.get(f.num::<usize>("x")?)).any(|f| !plain(f));
     if !compact && fields_out.is_none() {
         return None;
     }
@@ -102,7 +105,7 @@ pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range, mut fiel
                 None => i.num::<usize>("x").and_then(|k| all.get(k)).map_or(Value::Empty, |n| item(n)),
             };
             let items = table.get(x)?.child("items").map(|l| l.all_items("item").map(of).collect()).unwrap_or_default();
-            a.fields.push((names.get(x)?.to_lowercase(), items));
+            a.fields.push((std::iter::once(names.get(x)?.as_str()).chain(table.get(x)?.attr("name")).map(str::to_lowercase).collect(), items));
         }
         a.values = position.is_some();
         let mut path: Vec<u32> = vec![];
@@ -114,7 +117,8 @@ pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range, mut fiel
             path.extend(l.all_items("x").take(65).map(|x| x.num::<u32>("v").unwrap_or(0)));
             let total = l.attr("t") == Some("grand");
             let items = if total { vec![] } else { path.iter().enumerate().filter(|(k, x)| Some(*k) != position && **x != SKIPPED).map(|x| *x.1).collect() };
-            a.lines.push(Line { items, value: l.num("i").unwrap_or(0) });
+            let head = !total && l.attr("t").is_none_or(|t| t == "data") && position.is_some_and(|p| path.len() <= p);
+            a.lines.push(Line { items, head, value: l.num("i").unwrap_or(0) });
         }
         Some(a)
     };
@@ -137,15 +141,15 @@ impl Layout {
     pub(crate) fn find(&self, value: &str, pairs: &[(String, Value)], same: &dyn Fn(&Value, &Value) -> bool) -> Option<(Vec<u32>, Vec<u32>)> {
         let w = value.trim().to_lowercase();
         let value = self.values.iter().position(|v| v.0.trim().to_lowercase() == w).or_else(|| self.values.iter().position(|v| v.1.trim().to_lowercase() == w))? as u32;
-        if !pairs.iter().all(|p| self.rows.fields.iter().chain(&self.cols.fields).any(|f| f.0 == p.0)) {
+        if !pairs.iter().all(|p| self.rows.fields.iter().chain(&self.cols.fields).any(|f| f.0.contains(&p.0))) {
             return None;
         }
         let lines = |a: &Axis, first: u32| -> Vec<u32> {
-            let wanted = pairs.iter().filter(|p| a.fields.iter().any(|f| f.0 == p.0)).count();
+            let wanted = pairs.iter().filter(|p| a.fields.iter().any(|f| f.0.contains(&p.0))).count();
             let fits = |l: &Line| {
-                (!a.values || l.value == value)
+                !l.head && (!a.values || l.value == value)
                     && l.items.len() == wanted
-                    && l.items.iter().zip(&a.fields).all(|(i, f)| pairs.iter().any(|p| p.0 == f.0 && f.1.get(*i as usize).is_some_and(|v| same(v, &p.1))))
+                    && l.items.iter().zip(&a.fields).all(|(i, f)| pairs.iter().any(|p| f.0.contains(&p.0) && f.1.get(*i as usize).is_some_and(|v| same(v, &p.1))))
             };
             a.lines.iter().enumerate().filter(|x| fits(x.1)).map(|x| first + x.0 as u32).collect()
         };

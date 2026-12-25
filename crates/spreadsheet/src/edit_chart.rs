@@ -70,9 +70,9 @@ impl Cells<'_> {
         self.l.number(self.h.cell(f, c)?).filter(|v| v.is_finite())
     }
     /// Those of the first series.
-    fn dates(&self, a: u32, b: u32) -> (Vec<Option<f64>>, String) {
+    fn dates(&self, points: impl Iterator<Item = u32>) -> (Vec<Option<f64>>, String) {
         let Some(i) = self.l.sheets.iter().position(|h| std::ptr::eq(&**h, self.h)) else { return Default::default() };
-        let v: Vec<_> = (a..b).map(|p| self.at(0, p)).map(|(f, c)| (i, f, c)).collect();
+        let v: Vec<_> = points.map(|p| self.at(0, p)).map(|(f, c)| (i, f, c)).collect();
         self.l.dates(&v, Default::default(), &[])
     }
     fn text(&self, s: u32, p: u32) -> String {
@@ -106,15 +106,22 @@ pub fn by_rows(r: Range, kind: usize) -> bool {
 
 /// The chart of a range. `kind` is one of `objects::CHARTS`.
 pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>) -> R<Chart> {
-    chart_of(l, h, r, &[], kind, rows, false)
+    chart_of(l, h, r, &[], kind, rows, false, u32::MAX)
 }
 /// That of a pivot table: these columns of the range, the first one with the names of the points
 /// and the first row with those of the series, though they may be numbers.
 pub(crate) fn chart_of_pivot(l: &Workbook, h: &Sheet, r: Range, columns: &[u32], kind: usize) -> R<Chart> {
-    chart_of(l, h, r, columns, kind, Some(false), true)
+    chart_of(l, h, r, columns, kind, Some(false), true, u32::MAX)
 }
 /// The chart of columns that are not together, but have the same rows, or the other way round.
 pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -> R<Chart> {
+    chart_from(l, h, v, kind, u32::MAX)
+}
+/// The same with no more points than those, taken here and there: to see how it looks.
+pub(crate) fn chart_from(l: &Workbook, h: &Sheet, v: &[Range], kind: usize, most: u32) -> R<Chart> {
+    if let [r] = v {
+        return chart_of(l, h, *r, &[], kind, None, false, most);
+    }
     let (rows, columns) = (areas::spans(v, true), areas::spans(v, false));
     let count = |s: &[(u32, u32)]| s.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>();
     let cells: u64 = areas::disjoint(v).iter().map(|r| (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64).sum();
@@ -125,12 +132,13 @@ pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -
     let sideways = rows.len() > 1;
     let apart = if sideways { &rows } else { &columns };
     if apart.len() == 1 {
-        return chart(l, h, r, kind, None);
+        return chart_of(l, h, r, &[], kind, None, false, most);
     }
     let only: Vec<u32> = apart.iter().flat_map(|x| x.0..=x.1).take(MAX_SERIES as usize + 2).collect();
-    chart_of(l, h, r, &only, kind, Some(sideways), false)
+    chart_of(l, h, r, &only, kind, Some(sideways), false, most)
 }
-fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool) -> R<Chart> {
+#[allow(clippy::too_many_arguments)]
+fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool, most: u32) -> R<Chart> {
     let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
     // Those of Office 2016 start as columns; only the one with boxes has several series.
     let modern = kind.checked_sub(preset::COUNT);
@@ -168,6 +176,8 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         preset::STOCK => (s0 + 4).min(ns),
         _ => ns,
     };
+    let every = (np - p0).div_ceil(most).max(1);
+    let shown = || (p0..np).step_by(every as usize);
     let points = |s: u32| v.reference(s, p0, np - 1);
     // With an odd number of columns after X, there is no size for the last one.
     let step = if kind == preset::BUBBLES { 2 } else { 1 };
@@ -175,16 +185,16 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         .step_by(step)
         .map(|s| {
             let size = Some(s + 1).filter(|s| step == 2 && *s < until);
-            let (dates, date_format) = if cat && !xy && deep == 0 && modern.is_none() && kind != preset::RADAR && !shape_is_round(kind) { v.dates(p0, np) } else { Default::default() };
+            let (dates, date_format) = if cat && !xy && deep == 0 && modern.is_none() && kind != preset::RADAR && !shape_is_round(kind) { v.dates(shown()) } else { Default::default() };
             Series {
                 dates,
                 date_format,
                 name: if header { v.text(s, 0) } else { String::new() },
-                categories: if cat && !xy { (p0..np).map(|p| v.text(deep, p)).collect() } else { vec![] },
-                levels: (0..deep).rev().map(|s| (p0..np).map(|p| v.text(s, p)).collect()).collect(),
-                xs: if xy { (p0..np).map(|p| v.number(skip, p).unwrap_or((p - p0 + 1) as f64)).collect() } else { vec![] },
-                values: (p0..np).map(|p| v.number(s, p)).collect(),
-                sizes: size.map(|s| (p0..np).map(|p| v.number(s, p).unwrap_or(0.)).collect()).unwrap_or_default(),
+                categories: if cat && !xy { shown().map(|p| v.text(deep, p)).collect() } else { vec![] },
+                levels: (0..deep).rev().map(|s| shown().map(|p| v.text(s, p)).collect()).collect(),
+                xs: if xy { shown().map(|p| v.number(skip, p).unwrap_or((p - p0 + 1) as f64)).collect() } else { vec![] },
+                values: shown().map(|p| v.number(s, p)).collect(),
+                sizes: size.map(|s| shown().map(|p| v.number(s, p).unwrap_or(0.)).collect()).unwrap_or_default(),
                 size_ref: size.map(points),
                 line: kind != preset::SCATTER && kind != preset::STOCK,
                 refs: [header.then(|| v.reference(s, 0, 0)), cat.then(|| if deep > 0 { v.block(0, deep, p0, np - 1) } else { points(skip) }), Some(points(s))],
@@ -192,6 +202,11 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
             }
         })
         .collect();
+    let title = header.then(|| (v.text(s0, 0), v.reference(s0, 0, 0)));
+    Ok(dressed(l, kind, modern, series, title))
+}
+/// A new chart of that kind with its series. A single one with a name gives the title.
+pub(crate) fn dressed(l: &Workbook, kind: usize, modern: Option<usize>, series: Vec<Series>, title: Option<(String, String)>) -> Chart {
     let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: preset::grid(&l.styles.theme), no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
     // Series that already are of that kind only get what a new one has.
     let mut base = Chart { groups: vec![Group::default()], ..Default::default() };
@@ -216,12 +231,10 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
         g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
     }
     // With a single named series, the name is the title.
-    if header && count == 1 {
-        g.title = Some(v.text(s0, 0));
-        g.title_ref = Some(v.reference(s0, 0, 0));
-        g.no_title = false;
+    if let Some((title, at)) = title.filter(|_| count == 1) {
+        (g.title, g.title_ref, g.no_title) = (Some(title), Some(at), false);
     }
-    Ok(g)
+    g
 }
 fn shape_is_round(kind: usize) -> bool {
     matches!(kind, preset::PIE | preset::RING)

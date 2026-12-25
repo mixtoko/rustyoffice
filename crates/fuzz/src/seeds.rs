@@ -680,6 +680,13 @@ fn pivot_values() -> Vec<Vec<u8>> {
     d.captions.rows = Some("Filas".into());
     d.style.paint = Some(("Propio".into(), 0x336699));
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 20, 5));
+    // The names of the values between the fields of the rows, and what somebody called the others.
+    d.place_values(true, 1);
+    d.names.insert(0, "Sitio".into());
+    d.item_names.insert(1, [("uva".to_string(), "Uva blanca".to_string())].into());
+    d.by_hand.insert(0, vec!["sur".into(), "norte".into(), "oeste".into()]);
+    d.subtotals.insert(0, vec![Function::Average, Function::Max]);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 40, 5));
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     // The same value thousands of times.
