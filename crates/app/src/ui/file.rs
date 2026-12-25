@@ -821,6 +821,7 @@ impl App {
     }
     /// Closes the tab, asking first if it has changes.
     pub(super) fn request_close(&mut self, i: usize) {
+        self.leave_in_place();
         self.finish_saving();
         self.dropped = None;
         if !self.ask_typed(Some(i), After::Close) {
@@ -853,10 +854,11 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some())
+        self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
+        self.leave_in_place();
         self.leave(After::Quit)
     }
     pub(super) fn dont_save(&mut self, t: After) -> Option<WindowCommand> {

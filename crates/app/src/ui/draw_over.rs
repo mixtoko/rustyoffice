@@ -3,6 +3,7 @@
 use super::*;
 use super::dialog::drawings::{new_shape, usual_size};
 use super::impress::transform::straight;
+use ::spreadsheet::joints::Join;
 use ::spreadsheet::objects_many::Item;
 use ::spreadsheet::protection::Permission;
 
@@ -27,6 +28,8 @@ pub(super) fn aimed(a: (f32, f32), b: (f32, f32), m: Mods, line: bool) -> ((f32,
     let b = if m.shift { straight(a, b, line) } else { b };
     (if m.alt { (2. * a.0 - b.0, 2. * a.1 - b.1) } else { a }, b)
 }
+/// The first of the shapes of the menu that is a connector: over a shape, its ends are always glued.
+const CONNECTORS: usize = 16;
 type Ends = ((f64, f64), (f64, f64));
 
 impl App {
@@ -102,6 +105,9 @@ impl App {
     }
     fn show_drawn(&mut self, to: Option<Ends>) {
         let line = self.calc.drawing.as_ref().is_some_and(|d| d.what.is_line());
+        let shape = self.calc.drawing.as_ref().and_then(|d| if let What::Shape(k) = d.what { Some(k as usize) } else { None });
+        self.show_sites(&to.filter(|_| line).map_or(vec![], |t| vec![t.0, t.1]), None);
+        let to = to.map(|t| shape.and_then(|k| self.glued(k, t)).map_or(t, |g| (g.0[0], g.0[1])));
         if let Some(v) = self.sheet_view() {
             v.picked.line = to.filter(|_| line);
             v.picked.ghosts = to.filter(|_| !line).map(|e| (box_of(e), 0.)).into_iter().collect();
@@ -158,15 +164,34 @@ impl App {
         let (from, (sw, sh)) = ((x + 8., y + 8.), usual_size(k));
         self.put_shape(k, if several { ((x, y), (x + w, y + h)) } else { (from, (from.0 + sw, from.1 + sh)) });
     }
+    /// The ends of a line where it is drawn, and what they are glued to.
+    fn glued(&self, k: usize, (a, b): Ends) -> Option<([(f64, f64); 2], [Option<Join>; 2])> {
+        let (s, Some(View::Sheet(v))) = (new_shape(k), self.view()) else { return None };
+        s.line.then(|| v.sheet().map(|h| h.drop_ends([a, b], v.sticks(), k >= CONNECTORS)))?
+    }
+    /// Shows where a line can be glued at some points. Says whether something changed.
+    pub(super) fn show_sites(&mut self, at: &[(f64, f64)], except: Option<usize>) -> bool {
+        let Some(v) = self.sheet_view() else { return false };
+        let near = v.sheet().map_or(vec![], |h| at.iter().filter_map(|p| h.join_near(*p, v.sticks(), except)).flat_map(|n| n.sites).collect());
+        std::mem::replace(&mut v.picked.sites, near) != v.picked.sites
+    }
+    /// The same with the mouse over the sheet and a line to draw.
+    pub(super) fn hover_sites(&mut self, x: f32, y: f32) -> bool {
+        let Some(What::Shape(k)) = self.calc.drawing.as_ref().map(|d| d.what) else { return false };
+        if !new_shape(k as usize).line || !self.draws_over() {
+            return false;
+        }
+        let at = self.sheet_view().filter(|v| v.over_cells(x, y)).and_then(|v| v.sheet_point(x, y));
+        self.show_sites(at.as_slice(), None)
+    }
     /// Puts one there and leaves it chosen; a text box, with the cursor inside.
     fn put_shape(&mut self, k: usize, to: Ends) {
-        let mut s = new_shape(k);
-        if s.line {
-            // The place of a shape is mirrored in a right-to-left sheet, and what it has inside is not.
-            let rtl = self.sheet_view().is_some_and(|v| v.rtl());
-            s.flip = ((to.1.0 < to.0.0) != rtl, to.1.1 < to.0.1);
-        }
-        let Some(n) = self.edit(|e, v| e.insert_shape(&mut v.workbook, v.idx, box_of(to), &s)) else { return };
+        let s = new_shape(k);
+        let glued = self.glued(k, to);
+        let Some(n) = self.edit(|e, v| match glued {
+            Some((ends, joins)) => e.insert_line(&mut v.workbook, v.idx, ends, joins, &s),
+            None => e.insert_shape(&mut v.workbook, v.idx, box_of(to), &s),
+        }) else { return };
         if let Some(v) = self.sheet_view() {
             v.pick(vec![Item::Object(n)]);
             v.reveal_picks();

@@ -149,6 +149,8 @@ pub struct Editor {
     saved: u64,
     /// Excel has to be asked to compute on opening.
     pub(crate) compute: bool,
+    /// How many times a drawing has been changed.
+    pub(crate) drawn: u64,
     /// Cells are being moved with what hangs from them: the header of a table goes too.
     pub(crate) moving: bool,
     /// The results of the multiple operations are being computed.
@@ -318,7 +320,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -460,10 +462,15 @@ impl Editor {
         }
         let before = self.state(l);
         self.late.moved();
+        let (i, drawn) = (focus.0, self.drawn);
         self.within += 1;
-        let r = f(self, l).and_then(|_| self.track_sheets(l));
+        let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
+            Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
+            _ => Ok(()),
+        });
+        let done = done.and_then(|_| self.track_sheets(l));
         self.within -= 1;
-        match r {
+        match done {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
@@ -1816,6 +1823,7 @@ impl Editor {
     pub fn fork(&self) -> Option<Editor> {
         Some(Editor {
             package: self.package.fork()?,
+            drawn: 0,
             csv: self.csv.clone(),
             from_csv: self.from_csv.clone(),
             fresh: self.fresh,

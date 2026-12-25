@@ -33,6 +33,7 @@ mod print_options;
 mod header_footer;
 mod color_filter;
 mod shape_letters;
+mod connectors;
 mod shapes;
 mod data_bars;
 mod sparklines;

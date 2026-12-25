@@ -170,3 +170,55 @@ fn what_is_searched_has_the_only_cursor() {
     b.paint();
     assert!(b.app.sheet_view().unwrap().writing_caret().is_some());
 }
+/// Two boxes and a line from one to the other, in both senses of the sheet: it follows them, and its ends are moved.
+#[test]
+fn a_line_glued_to_what_it_joins() {
+    for (rtl, kind) in [(false, LINE), (false, LINE + 2), (true, LINE + 1), (true, LINE + 3)] {
+        let mut b = book();
+        if rtl {
+            b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+            b.paint();
+        }
+        // The same place of the sheet, wherever it is seen.
+        let at = |b: &mut Bench, x: f32, y: f32| {
+            let v = b.app.sheet_view().unwrap();
+            let c = v.body();
+            let x = c[0] + x;
+            (if v.rtl() { v.mirror_x(x) } else { x }, c[1] + y)
+        };
+        for (x, y) in [(100., 60.), (400., 200.)] {
+            b.app.make(tool(Tool::Shape(RECTANGLE)));
+            let (p, q) = (at(&mut b, x, y), at(&mut b, x + 100., y + 60.));
+            drag_with(&mut b, p, q, Mods::default());
+        }
+        b.app.make(tool(Tool::Shape(kind)));
+        // Near a shape, its sites are seen.
+        let (p, q) = (at(&mut b, 160., 90.), at(&mut b, 420., 230.));
+        b.app.move_to(p.0, p.1);
+        assert_eq!(b.app.sheet_view().unwrap().picked.sites.len(), 4);
+        drag_with(&mut b, p, q, Mods::default());
+        assert!(b.app.sheet_view().unwrap().picked.sites.is_empty());
+        let ends = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().line_ends(2).unwrap().map(|p| (p.0.round() as i32, p.1.round() as i32));
+        assert_eq!(ends(&mut b), [(200, 90), (400, 230)], "{rtl} {kind}");
+        // Moving one of them.
+        let (p, q) = (at(&mut b, 470., 250.), at(&mut b, 470., 330.));
+        drag_with(&mut b, p, p, Mods::default());
+        drag_with(&mut b, p, q, Mods::default());
+        assert_eq!(ends(&mut b), [(200, 90), (400, 310)], "{rtl} {kind}");
+        // Its end, to another site.
+        let mid = b.app.sheet_view().unwrap().sheet().unwrap().line_ends(2).unwrap();
+        b.app.sheet_view().unwrap().pick(vec![Item::Object(2)]);
+        b.paint();
+        let (p, q) = (at(&mut b, mid[1].0 as f32, mid[1].1 as f32), at(&mut b, 451., 283.));
+        drag_with(&mut b, p, q, Mods::default());
+        assert_eq!((ends(&mut b), b.app.picks()), ([(200, 90), (450, 280)], vec![Item::Object(2)]), "{rtl} {kind}");
+        // And out of everything.
+        let (p, q) = (at(&mut b, 450., 280.), at(&mut b, 300., 400.));
+        drag_with(&mut b, p, q, Mods::default());
+        assert_eq!(ends(&mut b), [(200, 90), (300, 400)]);
+        for _ in 0..2 {
+            b.key(Key::Char('z'), true);
+        }
+        assert_eq!(ends(&mut b), [(200, 90), (400, 310)]);
+    }
+}

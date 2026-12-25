@@ -30,6 +30,7 @@ pub mod word_art;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
+pub mod connector;
 pub mod custom;
 pub mod dash;
 pub mod decorative;
@@ -493,11 +494,14 @@ impl Package {
             .filter_map(|x| {
                 let external = x.plain_attr("TargetMode") == Some("External");
                 let d = x.plain_attr("Target")?;
+                let kind = x.plain_attr("Type")?.rsplit('/').next()?;
+                // A link to a place of the same file does not name a part.
+                let as_it_is = external || kind == "hyperlink" && d.starts_with('#');
                 Some((
                     x.plain_attr("Id")?.to_string(),
                     Relationship {
-                        kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
-                        target: if external { d.into() } else { resolve(dir, d) },
+                        kind: kind.to_string(),
+                        target: if as_it_is { d.into() } else { resolve(dir, d) },
                         external,
                     },
                 ))
