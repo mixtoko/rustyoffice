@@ -582,7 +582,7 @@ impl App {
             return;
         }
         v.ensure(fonts);
-        if h.fixed {
+        if h.fixed || h.art {
             v.leave_text();
             v.sel = vec![h.shape];
             return;

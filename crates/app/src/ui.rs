@@ -70,6 +70,8 @@ mod sheet_text;
 mod sheet_equations;
 mod shape_find;
 #[cfg(test)]
+mod arts_tests;
+#[cfg(test)]
 mod sheet_text_tests;
 pub(crate) mod text_moves;
 mod sheet_group;
