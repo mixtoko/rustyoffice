@@ -3,10 +3,12 @@
 //! places those sprites where their timelines say, so its cost does not depend on what is drawn.
 use ooxml::light_sort::LightSort as _;
 use super::effects::{split, transform};
+use super::film::{hole, Films};
 use super::*;
 use presentation::anim::filter::Filter;
 use presentation::anim::options::TextBy;
 use presentation::anim::play::{self, Recolor, State, Timeline};
+use render::film::Hole;
 use render::sprite::{bounds, recoloured, Placement, sprite, Role, Sprite};
 
 /// Moments of an effect looked at to know how far it reaches.
@@ -134,8 +136,8 @@ impl Anim {
         }
     }
     /// The orders of the slide by shape, from the bottom up, after `click` clicks. Those in
-    /// `moving` are there even when they cannot be seen.
-    fn groups(&self, click: usize, moving: &[Part], going: bool) -> Vec<Group> {
+    /// `moving` are there even when they cannot be seen, and those in `films` are always on their own.
+    fn groups(&self, click: usize, moving: &[Part], films: &[u32], going: bool) -> Vec<Group> {
         let total = self.page.commands.len();
         // Which group each order belongs to: 0 is the slide itself.
         let mut owner = vec![0usize; total];
@@ -146,7 +148,8 @@ impl Anim {
         let depth = |p: Part| std::iter::successors(self.holder(p), |q| self.holder(*q)).count();
         parts.light_sort_by_cached_key(|p| (p.0 .1.is_some(), depth(*p.0), p.1, p.0 .0));
         for (p, (i0, i1)) in parts {
-            let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click, going));
+            let film = p.1.is_none() && films.contains(&p.0);
+            let look = (film || self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click, going));
             if let Some(q) = self.holder(*p) {
                 let Some(l) = &look else { continue };
                 // A paragraph or a shape that is just there is part of what holds it.
@@ -154,7 +157,7 @@ impl Anim {
                 let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
                 let moved_with = near(l.state.x - l.rest.x, s.state.x - s.rest.x) && near(l.state.y - l.rest.y, s.state.y - s.rest.y);
                 let same = (l.state.w, l.state.h, l.state.rot, l.state.opacity) == (l.rest.w, l.rest.h, 0., 1.);
-                if l.state.visible && l.tints.is_empty() && !moving.contains(p) && moved_with && same {
+                if l.state.visible && l.tints.is_empty() && !film && !moving.contains(p) && moved_with && same {
                     continue;
                 }
             }
@@ -197,7 +200,7 @@ impl Anim {
     /// The slide after `click` clicks, as orders. See-through emphasis is the only thing left out.
     pub(super) fn page_with(&self, click: usize) -> Page {
         let mut commands = vec![];
-        for g in self.groups(click, &[], false) {
+        for g in self.groups(click, &[], &[], false) {
             match &g.look {
                 Some(l) if !l.plain() => commands.extend(self.placed(&g.cmds, l)),
                 _ => commands.extend(g.cmds),
@@ -275,6 +278,20 @@ struct Piece {
     /// Without effects, and when the scene begins.
     rest: State,
     from: State,
+    /// A video that plays while it moves.
+    film: Option<Film>,
+}
+/// The shape of a video, with the hole of its frames.
+struct Film {
+    shape: u32,
+    hole: Hole,
+    /// The frame it has now.
+    number: u64,
+}
+impl Film {
+    fn new(shape: u32, hole: Hole) -> Film {
+        Film { shape, hole, number: 0 }
+    }
 }
 struct Actor {
     plays: Vec<usize>,
@@ -284,6 +301,7 @@ struct Actor {
 }
 enum Layer {
     Still(Sprite, Placement),
+    Film(Film, Placement),
     Moving(Actor),
 }
 /// A click being played.
@@ -299,6 +317,9 @@ pub(super) struct Scene {
     began: Instant,
     /// Sounds still to play: when, and their relationship.
     sounds: Vec<(f32, String)>,
+    /// The videos it was made with, and the size of each one on the screen.
+    pub films: Vec<u32>,
+    pub wishes: Vec<(u32, (u32, u32))>,
 }
 
 impl Actor {
@@ -347,7 +368,8 @@ impl Actor {
 
 impl Scene {
     /// The scene of a click: `click` clicks are already shown.
-    pub fn build(a: &Anim, click: usize, mut plays: Vec<Playing>, w: usize, h: usize, painter: &mut Painter) -> Scene {
+    /// Without effects it is the slide standing still, with the videos in `films` playing in it.
+    pub fn build(a: &Anim, click: usize, mut plays: Vec<Playing>, films: Vec<u32>, w: usize, h: usize, painter: &mut Painter) -> Scene {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
         let began = Instant::now();
         for p in &mut plays {
@@ -362,13 +384,25 @@ impl Scene {
         // Where something passes, in pixels: what is over it there cannot be in the base.
         let mut reach: Vec<[f32; 4]> = vec![];
         let mut looks = 0;
-        let mut layers = vec![];
+        let (mut layers, mut wishes) = (vec![], vec![]);
         let (mut length, mut endless) = (0f32, false);
         let mut px = vec![0; w * h];
         let mut l = Canvas::new(&mut px, w, h);
         fit.clip(&mut l);
-        for g in &a.groups(click, &moving, true) {
+        for g in &a.groups(click, &moving, &films, !plays.is_empty()) {
+            let film = g.part.filter(|p| p.1.is_none() && films.contains(&p.0)).map(|p| p.0);
             let Some((part, look)) = g.part.filter(|p| moving.contains(p)).zip(g.look.as_ref()) else {
+                if let (Some(id), Some(look)) = (film, &g.look) {
+                    let bbox = a.ranges.get(&(id, None)).map_or([0.; 4], |r| r.1);
+                    let made = hole(&colours(&g.cmds, &look.tints), bbox, (fit.s, fit.at.0, fit.at.1), &mut |c| fit.sprite(painter, c, 1.));
+                    if let Some((made, wish)) = made {
+                        let at = fit.place(&look.state, &look.rest, 1.);
+                        reach.push(covered(&made.image, &at));
+                        wishes.push((id, wish));
+                        layers.push(Layer::Film(Film::new(id, made), at));
+                        continue;
+                    }
+                }
                 // Over what moves, it is an image of its own.
                 let still = g.look.as_ref().filter(|l| !l.plain());
                 let at = still.map_or(Placement { m: [1., 0., 0., 1., 0., 0.], opacity: 1. }, |l| fit.place(&l.state, &l.rest, 1.));
@@ -399,11 +433,22 @@ impl Scene {
                 // What earlier clicks did to the shape, on this piece of it.
                 let (s, r) = (&look.state, &look.rest);
                 let from = State { visible: s.visible, x: rest.x + s.x - r.x, y: rest.y + s.y - r.y, w: rest.w * s.w / r.w, h: rest.h * s.h / r.h, rot: s.rot, opacity: s.opacity, ..rest };
-                let mut p = Piece { index: it.index, z: 1., image: Sprite::default(), tinted: None, rest, from };
+                let mut p = Piece { index: it.index, z: 1., image: Sprite::default(), tinted: None, rest, from, film: None };
                 // Sharp at the size it ends with, if it grows.
                 let end = actor.state(&p, &plays, f32::INFINITY);
                 let z = (end.w / rest.w).max(end.h / rest.h).clamp(1., 2.);
                 p.z = if z < 1.05 { 1. } else { z };
+                if let Some(id) = film.filter(|_| n == 1) {
+                    let bbox = a.ranges.get(&(id, None)).map_or([0.; 4], |r| r.1);
+                    if let Some((made, wish)) = hole(&it.cmds, bbox, (fit.s * p.z, fit.at.0 * p.z, fit.at.1 * p.z), &mut |c| fit.sprite(painter, c, p.z)) {
+                        wishes.push((id, wish));
+                        // Where it goes is known by its image, also before its first frame.
+                        p.image = made.image.clone();
+                        p.film = Some(Film::new(id, made));
+                        actor.pieces.push(p);
+                        continue;
+                    }
+                }
                 let Some(image) = fit.sprite(painter, &it.cmds, p.z) else { continue };
                 p.image = image;
                 p.tinted = if tints.is_empty() { None } else { fit.sprite(painter, &colours(&it.cmds, &tints), p.z) };
@@ -420,7 +465,29 @@ impl Scene {
         let mut sounds: Vec<(f32, String)> = plays.iter().filter(|p| p.begun.is_none()).filter_map(|p| Some((p.since, p.tl.sound.clone()?))).collect();
         sounds.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         length = length.max(sounds.last().map_or(0., |s| s.0));
-        Scene { base: Map { w, h, px }, fit, layers, plays, length, endless, began: Instant::now(), sounds }
+        Scene { base: Map { w, h, px }, fit, layers, plays, length, endless, began: Instant::now(), sounds, films, wishes }
+    }
+    /// The frames that the videos of slide `k` have now.
+    pub fn feed(&mut self, k: usize, films: &Films) {
+        let all = self.layers.iter_mut().flat_map(|l| match l {
+            Layer::Film(f, _) => vec![f],
+            Layer::Moving(a) => a.pieces.iter_mut().filter_map(|p| p.film.as_mut()).collect(),
+            Layer::Still(..) => vec![],
+        });
+        for f in all {
+            if let Some(x) = films.frame(k, f.shape).filter(|x| x.number != f.number) {
+                f.hole.fill(&x.px, x.w, x.h);
+                f.number = x.number;
+            }
+        }
+    }
+    /// It takes the place of another one of the same click, that has already begun.
+    pub fn go_on_from(&mut self, old: &Scene) {
+        (self.began, self.sounds) = (old.began, old.sounds.clone());
+        for (p, o) in self.plays.iter_mut().zip(&old.plays) {
+            p.since = o.since;
+        }
+        (self.length, self.endless) = (old.length, old.endless);
     }
     /// Draws the scene `ms` milliseconds after it began.
     pub fn draw(&self, l: &mut Canvas, ms: f32) {
@@ -430,6 +497,10 @@ impl Scene {
             let actor = match x {
                 Layer::Still(s, at) => {
                     s.draw(l, at, None);
+                    continue;
+                }
+                Layer::Film(f, at) => {
+                    f.hole.image.draw(l, at, None);
                     continue;
                 }
                 Layer::Moving(a) => a,
@@ -442,6 +513,7 @@ impl Scene {
                 let mut at = self.fit.place(&s, &p.rest, p.z);
                 let mixed;
                 let image = match &p.tinted {
+                    _ if p.film.is_some() => p.film.as_ref().map_or(&p.image, |f| &f.hole.image),
                     Some(t) if s.tint >= 1. => t,
                     Some(t) if s.tint > 0. => {
                         mixed = p.image.mix(t, s.tint);
@@ -508,14 +580,21 @@ fn covered(s: &Sprite, p: &Placement) -> [f32; 4] {
     moved_box([s.x as f32, s.y as f32, (s.x + s.w as i32) as f32, (s.y + s.h as i32) as f32], p)
 }
 
-/// The slide after `click` clicks, on the whole screen.
-pub(super) fn still(a: &Anim, click: usize, w: usize, h: usize, painter: &mut Painter) -> Map {
+/// The slide after `click` clicks, on the whole screen, with its videos as they are now.
+pub(super) fn still(a: &Anim, click: usize, films: &Films, w: usize, h: usize, painter: &mut Painter) -> Map {
     let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
     let mut px = vec![0; w * h];
+    let on = films.on(a.k);
+    if !on.is_empty() {
+        let mut s = Scene::build(a, click, vec![], on, w, h, painter);
+        s.feed(a.k, films);
+        s.draw(&mut Canvas::new(&mut px, w, h), 0.);
+        return Map { w, h, px };
+    }
     let mut l = Canvas::new(&mut px, w, h);
     let f = Fit::of(&a.page, w, h);
     f.clip(&mut l);
-    for g in a.groups(click, &[], false) {
+    for g in a.groups(click, &[], &[], false) {
         paint_still(&g, a, &f, &mut l, painter);
     }
     Map { w, h, px }

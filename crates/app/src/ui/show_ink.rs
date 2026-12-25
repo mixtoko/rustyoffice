@@ -99,12 +99,17 @@ impl App {
     }
     /// Over the slide: the stroke being drawn, and the others while something moves under them.
     pub(super) fn ink_overlay(&mut self, o: &mut Vec<Command>) {
-        let Some(p) = self.show.as_ref().filter(|p| p.extra.ink.busy() || p.step.is_some()) else { return };
+        let Some(p) = self.show.as_ref().filter(|p| p.extra.ink.busy() || p.step.is_some() || p.filmed()) else { return };
         let (tw, th) = p.size;
         let Some((pw, ph)) = self.show_size() else { return };
         let (s, ox, oy) = place(pw, ph, tw, th);
         let Some(p) = self.show.as_ref() else { return };
-        if let (Some(Step { run: Run::Effects { .. }, .. }), Some(k)) = (&p.step, p.order.get(p.i)) {
+        let over = match &p.step {
+            Some(s) => matches!(s.run, Run::Effects { .. }),
+            // The image of the slide has them, but not when a video plays under them.
+            None => p.filmed(),
+        };
+        if let Some(k) = p.order.get(p.i).filter(|_| over) {
             o.extend(p.extra.ink.on(*k).iter().map(|t| figure(t, s, ox, oy)));
         }
         o.extend(p.extra.ink.current(false).map(|t| figure(t, s, ox, oy)));

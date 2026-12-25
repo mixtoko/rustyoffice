@@ -1,0 +1,349 @@
+//! The process that plays a video of a slide show. The program starts itself with `OPTION` and a
+//! file; the media library of the system, loaded only here, decodes it, plays its sound and gives
+//! the frames, already scaled, that go out through the standard output. Orders come in through
+//! the standard input, a line each, and when it ends so does this process: it never outlives the
+//! show. The file may be of anybody: whatever happens to its decoder happens here.
+use std::io::{BufRead, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[path = "player/gstreamer.rs"]
+mod system;
+#[cfg(any(windows, target_os = "macos"))]
+#[path = "player/none.rs"]
+mod system;
+
+/// The option that starts it. It is not in the help: nobody else has a use for it.
+pub const OPTION: &str = "--media-player";
+/// With this in the environment nothing sounds, and a capture of a slide show plays its videos.
+pub const SILENT: &str = "RUSTYOFFICE_SILENT_MEDIA";
+/// Most pixels of a frame: those of a 4K screen.
+pub const MAX_PIXELS: usize = 3840 * 2160;
+/// Up to here a frame is always scaled to the size on the screen; over it, only a video that has
+/// that many pixels of its own.
+const FULL_HD: usize = 1920 * 1080;
+/// Looping something shorter would only keep the machine busy.
+const MIN_LOOP: u64 = 200;
+/// How often it tells where it is.
+const TELL: Duration = Duration::from_millis(250);
+
+/// How to play a file. Times are in milliseconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Options {
+    pub file: PathBuf,
+    /// Size of the whole picture on the screen.
+    pub size: (u32, u32),
+    /// Where it begins and ends, if a part is cut out.
+    pub from: u64,
+    pub to: Option<u64>,
+    pub volume: f32,
+    pub mute: bool,
+    pub looping: bool,
+    pub silent: bool,
+}
+impl Options {
+    pub fn args(&self) -> Vec<std::ffi::OsString> {
+        let mut v: Vec<std::ffi::OsString> = vec![OPTION.into(), self.file.clone().into()];
+        v.push(format!("size={}x{}", self.size.0, self.size.1).into());
+        v.push(format!("from={}", self.from).into());
+        v.extend(self.to.map(|t| format!("to={t}").into()));
+        v.push(format!("volume={}", self.volume).into());
+        v.extend([(self.mute, "mute"), (self.looping, "loop"), (self.silent, "silent")].iter().filter(|x| x.0).map(|x| x.1.into()));
+        v
+    }
+    fn read(a: &[std::ffi::OsString]) -> Option<Options> {
+        let mut o = Options { file: a.first()?.into(), size: (1280, 720), from: 0, to: None, volume: 1., mute: false, looping: false, silent: false };
+        for s in &a[1..] {
+            let s = s.to_str()?;
+            let (k, v) = s.split_once('=').unwrap_or((s, ""));
+            match k {
+                "size" => o.size = size(v)?,
+                "from" => o.from = v.parse().ok()?,
+                "to" => o.to = Some(v.parse().ok()?),
+                "volume" => o.volume = volume(v)?,
+                "mute" => o.mute = true,
+                "loop" => o.looping = true,
+                "silent" => o.silent = true,
+                _ => return None,
+            }
+        }
+        Some(o)
+    }
+}
+fn size(s: &str) -> Option<(u32, u32)> {
+    let (w, h) = s.split_once('x')?;
+    Some((w.parse().ok()?, h.parse().ok()?))
+}
+fn volume(s: &str) -> Option<f32> {
+    s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0., 1.))
+}
+
+/// What the show asks for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Order {
+    Play,
+    Pause,
+    Seek(u64),
+    Volume(f32),
+    Mute(bool),
+    /// Whether its frames are wanted: not while its slide is out of sight.
+    Show(bool),
+    /// The size of the whole picture on the screen.
+    Size(u32, u32),
+}
+impl Order {
+    pub fn line(&self) -> String {
+        match self {
+            Order::Play => "play\n".into(),
+            Order::Pause => "pause\n".into(),
+            Order::Seek(t) => format!("seek {t}\n"),
+            Order::Volume(v) => format!("volume {v}\n"),
+            Order::Mute(b) => format!("mute {}\n", *b as u8),
+            Order::Show(b) => format!("show {}\n", *b as u8),
+            Order::Size(w, h) => format!("size {w}x{h}\n"),
+        }
+    }
+    fn read(s: &str) -> Option<Order> {
+        let (k, v) = s.trim().split_once(' ').unwrap_or((s.trim(), ""));
+        Some(match k {
+            "play" => Order::Play,
+            "pause" => Order::Pause,
+            "seek" => Order::Seek(v.parse().ok()?),
+            "volume" => Order::Volume(volume(v)?),
+            "mute" => Order::Mute(v == "1"),
+            "show" => Order::Show(v == "1"),
+            "size" => size(v).map(|(w, h)| Order::Size(w, h))?,
+            _ => return None,
+        })
+    }
+}
+
+/// What comes out of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Said {
+    /// Ready to play: how long it is (0 if it is not known) and whether it has a picture.
+    Ready { length: u64, picture: bool },
+    /// A frame of that size at that time; its pixels go after it.
+    Frame { w: usize, h: usize, at: u64 },
+    At(u64),
+    /// It has played to its end.
+    Ended,
+    /// It cannot be played here: there is no library for it, or it does not know this file.
+    Unknown,
+}
+/// Bytes of each message before the pixels.
+const HEAD: usize = 20;
+impl Said {
+    pub fn write(&self) -> [u8; HEAD] {
+        let (tag, a, b, t) = match *self {
+            Said::Ready { length, picture } => (b"RDY.", picture as u32, 0, length),
+            Said::Frame { w, h, at } => (b"FRM.", w as u32, h as u32, at),
+            Said::At(t) => (b"AT..", 0, 0, t),
+            Said::Ended => (b"END.", 0, 0, 0),
+            Said::Unknown => (b"UNK.", 0, 0, 0),
+        };
+        let mut o = [0; HEAD];
+        o[..4].copy_from_slice(tag);
+        o[4..8].copy_from_slice(&a.to_le_bytes());
+        o[8..12].copy_from_slice(&b.to_le_bytes());
+        o[12..].copy_from_slice(&t.to_le_bytes());
+        o
+    }
+    /// Reads a message, and the pixels of a frame into `px`. An error is also what is no message:
+    /// nothing that comes after it can be trusted.
+    pub fn read(r: &mut impl Read, px: &mut Vec<u32>) -> std::io::Result<Said> {
+        let mut o = [0; HEAD];
+        r.read_exact(&mut o)?;
+        let n = |i: usize| u32::from_le_bytes([o[i], o[i + 1], o[i + 2], o[i + 3]]);
+        let t = n(12) as u64 | (n(16) as u64) << 32;
+        Ok(match &o[..4] {
+            b"RDY." => Said::Ready { length: t, picture: n(4) == 1 },
+            b"AT.." => Said::At(t),
+            b"END." => Said::Ended,
+            b"UNK." => Said::Unknown,
+            b"FRM." => {
+                let (w, h) = (n(4) as usize, n(8) as usize);
+                if w == 0 || h == 0 || w.checked_mul(h).is_none_or(|n| n > MAX_PIXELS) {
+                    return Err(std::io::ErrorKind::InvalidData.into());
+                }
+                px.clear();
+                px.reserve_exact(w * h);
+                let mut part = vec![0; (w * h * 4).min(1 << 18)];
+                let mut left = w * h * 4;
+                while left > 0 {
+                    let part = &mut part[..left.min(1 << 18)];
+                    r.read_exact(part)?;
+                    px.extend(part.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b) & 0xFF_FFFF));
+                    left -= part.len();
+                }
+                Said::Frame { w, h, at: t }
+            }
+            _ => return Err(std::io::ErrorKind::InvalidData.into()),
+        })
+    }
+}
+
+/// What an engine gives each time it is asked.
+enum Next {
+    /// A frame of that size, whose pixels (blue, green, red and nothing) are in the buffer.
+    Frame(u32, u32),
+    Nothing,
+    Ended,
+    Broken,
+}
+/// The media library of a system with a file open in it.
+trait Engine: Sized {
+    /// Opens the file and waits until it could play. `None` if it cannot be played here.
+    fn open(o: &Options) -> Option<Self>;
+    /// Milliseconds, if it is known.
+    fn length(&mut self) -> Option<u64>;
+    /// The size of its picture, if it has one.
+    fn picture(&mut self) -> Option<(u32, u32)>;
+    /// The size of the next frames.
+    fn size(&mut self, w: u32, h: u32);
+    fn play(&mut self, on: bool);
+    fn seek(&mut self, ms: u64);
+    fn volume(&mut self, volume: f32, mute: bool);
+    fn position(&mut self) -> u64;
+    /// The next frame when its time comes, or what happens before `wait` goes by.
+    fn next(&mut self, wait: Duration, out: &mut Vec<u8>) -> Next;
+}
+
+/// The size to scale to: that on the screen, unless it is only to make the picture bigger.
+fn scaled((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
+    let area = |w: u32, h: u32| w as f64 * h as f64;
+    let most = own.map_or(0., |o| area(o.0, o.1)).clamp(FULL_HD as f64, MAX_PIXELS as f64);
+    let k = (most / area(w.max(1), h.max(1))).sqrt().min(1.);
+    let (w, h) = ((w as f64 * k) as u32, (h as f64 * k) as u32);
+    // One side alone may be very long.
+    (w.clamp(2, 8192), h.clamp(2, 8192).min((MAX_PIXELS as u32 / w.clamp(2, 8192)).max(2)))
+}
+
+/// Plays until the orders or what listens to it end.
+fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -> std::io::Result<()> {
+    let mut tell = |s: Said, px: &[u8]| out.write_all(&s.write()).and_then(|_| out.write_all(px)).and_then(|_| out.flush());
+    let Some(mut e) = E::open(o) else { return tell(Said::Unknown, &[]) };
+    let own = e.picture();
+    let mut wish = scaled(o.size, own);
+    e.size(wish.0, wish.1);
+    e.volume(o.volume, o.mute);
+    tell(Said::Ready { length: e.length().unwrap_or(0), picture: own.is_some() }, &[])?;
+    if o.from > 0 {
+        e.seek(o.from);
+    }
+    e.play(true);
+    let (mut playing, mut shown, mut loud) = (true, true, (o.volume, o.mute));
+    // Paused, a frame is still to come after a jump: until when it is waited for.
+    let mut awaited: Option<Instant> = None;
+    let mut told = Instant::now();
+    let mut px = vec![];
+    loop {
+        let first = if playing || awaited.is_some_and(|t| t > Instant::now()) {
+            orders.try_recv().ok()
+        } else {
+            match orders.recv_timeout(Duration::from_secs(3600)) {
+                Ok(o) => Some(o),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            }
+        };
+        let mut jump = None;
+        let mut size = None;
+        for x in first.into_iter().chain(orders.try_iter()) {
+            match x {
+                Order::Play | Order::Pause => playing = x == Order::Play,
+                // Of many, as while the bar is dragged, only the last one counts.
+                Order::Seek(t) => jump = Some(t),
+                Order::Volume(v) => loud.0 = v,
+                Order::Mute(m) => loud.1 = m,
+                Order::Show(s) => shown = s,
+                Order::Size(w, h) => size = Some(scaled((w, h), own)),
+            }
+        }
+        e.volume(loud.0, loud.1);
+        if let Some(s) = size.filter(|s| *s != wish) {
+            wish = s;
+            e.size(s.0, s.1);
+            // The one in view again, at its new size.
+            jump = jump.or_else(|| (!playing).then(|| e.position()));
+        }
+        if let Some(t) = jump {
+            e.seek(t.max(o.from));
+            awaited = Some(Instant::now() + Duration::from_secs(5));
+        }
+        e.play(playing);
+        let mut over = false;
+        match e.next(Duration::from_millis(40), &mut px) {
+            Next::Frame(w, h) => {
+                if !playing {
+                    awaited = None;
+                }
+                if shown && px.len() == w as usize * h as usize * 4 && px.len() <= MAX_PIXELS * 4 {
+                    told = Instant::now();
+                    tell(Said::Frame { w: w as usize, h: h as usize, at: e.position() }, &px)?;
+                }
+            }
+            Next::Nothing => {}
+            Next::Ended => over = true,
+            Next::Broken => return Err(std::io::ErrorKind::Other.into()),
+        }
+        let at = e.position();
+        over |= playing && o.to.is_some_and(|t| at >= t);
+        if over {
+            if o.looping && at.saturating_sub(o.from) >= MIN_LOOP {
+                e.seek(o.from);
+            } else {
+                playing = false;
+                e.play(false);
+                tell(Said::Ended, &[])?;
+            }
+        }
+        if playing && told.elapsed() >= TELL {
+            told = Instant::now();
+            tell(Said::At(at), &[])?;
+        }
+    }
+}
+
+/// The process itself: what goes after `OPTION`. It ends when nobody listens.
+pub fn main(a: &[std::ffi::OsString]) -> ! {
+    let Some(mut o) = Options::read(a) else { std::process::exit(2) };
+    o.silent |= std::env::var_os(SILENT).is_some();
+    let Some(mut out) = system::prepare() else { std::process::exit(2) };
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for l in std::io::stdin().lock().lines() {
+            let Ok(l) = l else { break };
+            if let Some(x) = Order::read(&l) {
+                let _ = tx.send(x);
+            }
+        }
+        // Also with a decoder that does not answer, and without waiting for it.
+        system::leave(0)
+    });
+    let r = run::<system::System>(&o, &rx, &mut out);
+    system::leave(r.is_err() as i32)
+}
+/// Whether there is somebody to play for: a window, or a capture that asks for it. And whether it has to be quiet.
+pub fn wanted(window: bool) -> Option<bool> {
+    let silent = std::env::var_os(SILENT).is_some();
+    (window || silent).then_some(silent)
+}
+/// The command that plays a file.
+pub fn command(o: &Options) -> std::process::Command {
+    // Also when the program has been replaced by a new version since it started.
+    #[cfg(target_os = "linux")]
+    let exe = Path::new("/proc/self/exe").to_path_buf();
+    #[cfg(not(target_os = "linux"))]
+    let exe = std::env::current_exe().unwrap_or_else(|_| Path::new("rustyoffice").to_path_buf());
+    let mut c = std::process::Command::new(exe);
+    // Without a display it cannot open a window, whatever the file or a plugin wants.
+    c.args(o.args()).env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
+    c
+}
+
+#[cfg(test)]
+#[path = "player/tests.rs"]
+mod tests;

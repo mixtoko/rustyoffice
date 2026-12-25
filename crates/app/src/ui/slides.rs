@@ -18,6 +18,8 @@ mod play;
 pub(crate) mod sound;
 #[path = "show_media.rs"]
 mod media;
+#[path = "show_film.rs"]
+mod film;
 #[path = "show_triggers.rs"]
 mod triggers;
 #[path = "show_extra.rs"]
@@ -103,7 +105,7 @@ pub(super) struct SlideShow {
     pub(super) moved_at: Instant,
     pub(super) laser: bool,
     /// The slide as last shown: (slide, clicks, version, width, height).
-    frame: Option<((usize, usize, u64, usize, usize), Map)>,
+    frame: Option<((usize, usize, u64, usize, usize), Seen)>,
     pub(super) console: Console,
     /// The show has its own window on another screen; the main window shows the console.
     pub(super) separate: bool,
@@ -120,6 +122,21 @@ pub(super) struct SlideShow {
     fired: Vec<(usize, u32, usize)>,
     sound: sound::Player,
     media: media::Media,
+    films: film::Films,
+}
+/// A slide drawn, without anything of it moving but its videos.
+enum Seen {
+    Map(Map),
+    Films(Box<play::Scene>),
+}
+impl Seen {
+    /// The videos it was drawn for.
+    fn films(&self) -> &[u32] {
+        match self {
+            Seen::Map(_) => &[],
+            Seen::Films(s) => &s.films,
+        }
+    }
 }
 /// A shape, or one paragraph of its text.
 type Part = (u32, Option<u32>);
@@ -141,6 +158,8 @@ struct Anim {
     timelines: HashMap<u32, Arc<Timeline>>,
     /// Clips that are not seen in the show.
     hidden: HashSet<u32>,
+    /// Those, and the ones that are seen only because they play now.
+    hideable: HashSet<u32>,
 }
 /// Something in progress.
 struct Step {
@@ -179,6 +198,10 @@ impl SlideShow {
     #[cfg(test)]
     pub(super) fn now(&self) -> (usize, (f32, f32)) {
         (self.sound.voices.len(), self.mouse)
+    }
+    /// The slide in view has videos playing in it.
+    fn filmed(&self) -> bool {
+        self.order.get(self.i).is_some_and(|k| !self.films.on(*k).is_empty())
     }
     pub(super) fn at_end(&self) -> bool {
         self.i >= self.order.len()
@@ -256,6 +279,7 @@ impl App {
             fired: vec![],
             sound: Default::default(),
             media: Default::default(),
+            films: Default::default(),
         });
         self.setup_show(from_here);
         if let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()) {
@@ -294,13 +318,14 @@ impl App {
             Some(p) => p.tab,
             None => return 0,
         };
+        let filmed = self.show.as_ref().is_some_and(|p| !p.films.on(k).is_empty());
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == id).map(|p| &mut p.view) else { return 0 };
         let Some(e) = v.editor.as_mut() else { return 0 };
         let mut steps = e.effects(k);
         let triggers = e.triggers(k);
-        let hidden = media::hidden(v, k, &triggers);
-        if steps.is_empty() && triggers.is_empty() && hidden.is_empty() {
+        let hideable = media::hidden(v, k, &triggers);
+        if steps.is_empty() && triggers.is_empty() && hideable.is_empty() && !filmed {
             return 0;
         }
         let Some(e) = v.editor.as_mut() else { return 0 };
@@ -319,7 +344,9 @@ impl App {
             steps.extend(clicks);
         }
         let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
-        let mut a = Anim { k, page, ranges, within, steps, trig, triggers: HashSet::new(), fired: fired.len(), timelines, hidden };
+        let films = self.show.as_ref().map(|p| &p.films);
+        let hidden = hideable.iter().copied().filter(|c| !films.is_some_and(|f| f.unhides(k, *c))).collect();
+        let mut a = Anim { k, page, ranges, within, steps, trig, triggers: HashSet::new(), fired: fired.len(), timelines, hidden, hideable };
         triggers::replay(&mut a, &fired);
         let n = a.main();
         if let Some(p) = self.show.as_mut() {
@@ -496,6 +523,10 @@ impl App {
             p.extra.used = Some(Instant::now());
             return if k == Key::Esc { self.end_show() } else { None };
         }
+        if m.alt && self.film_key(k) {
+            return None;
+        }
+        let p = self.show.as_mut()?;
         if m.ctrl {
             use ink::{PenCmd, Tool};
             match k {
@@ -556,6 +587,9 @@ impl App {
         if self.ink_press(x, y, false) {
             return None;
         }
+        if self.film_press(x, y) {
+            return None;
+        }
         if let Some(o) = self.media_click(x, y) {
             return o;
         }
@@ -589,7 +623,7 @@ impl App {
     }
     /// The pointer moved over the show. Whether to repaint.
     pub(super) fn show_mouse_move(&mut self, x: f32, y: f32) -> bool {
-        let drawn = self.ink_move(x, y);
+        let drawn = self.ink_move(x, y) | self.film_move(Some((x, y)), false).0;
         let Some(p) = self.show.as_mut() else { return false };
         let still = p.moved_at.elapsed() >= CURSOR_IDLE;
         p.mouse = (x, y);
@@ -617,7 +651,7 @@ impl App {
         let now = Instant::now();
         let clock = p.with_console().then(|| p.console.next_tick(now));
         let cursor = (p.extra.pointer == Default::default() && !self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
-        let clip = p.media.next().into_iter().chain(p.sound.next()).min();
+        let clip = p.media.next().into_iter().chain(p.sound.next()).chain(p.films.next()).min();
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
         [clock, cursor, only, clip, p.extra.next_tick(), p.abandoned_at()].into_iter().flatten().min()
     }
@@ -645,10 +679,23 @@ impl App {
         self.ink_on_map(k, &mut m);
         Some(m)
     }
+    /// The slide as it is shown: an image, or a scene if it has videos playing.
+    fn slide_seen(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Seen> {
+        let on = self.films_on(k);
+        if on.is_empty() {
+            return self.show_bitmap(k, click, w, h).map(Seen::Map);
+        }
+        self.show_steps(k);
+        let a = self.show.as_ref()?.anim.as_ref().filter(|a| a.k == k)?;
+        Some(Seen::Films(Box::new(play::Scene::build(a, click, vec![], on, w, h, &mut self.painter))))
+    }
+    fn films_on(&self, k: usize) -> Vec<u32> {
+        self.show.as_ref().map_or(vec![], |p| p.films.on(k))
+    }
     fn clean_bitmap(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Map> {
         self.show_steps(k);
-        if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k) {
-            return Some(play::still(a, click, w, h, &mut self.painter));
+        if let Some((a, films)) = self.show.as_ref().and_then(|p| Some((p.anim.as_ref().filter(|a| a.k == k)?, &p.films))) {
+            return Some(play::still(a, click, films, w, h, &mut self.painter));
         }
         let g = self.show_page(k, click)?;
         Some(Map::from_page(&g, w, h, 0, &mut self.painter))
@@ -697,7 +744,8 @@ impl App {
             self.go_to_show_slide(0);
             return;
         }
-        let still = !p.busy() && p.screen.is_none() && p.menu.is_none();
+        // Neither in the middle of a video that began by itself.
+        let still = !p.busy() && p.screen.is_none() && p.menu.is_none() && !k.is_some_and(|k| p.films.waits(k));
         if still && p.arrival.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
             if self.preview_over() {
                 return;
@@ -713,6 +761,7 @@ impl App {
         self.auto_advance();
         let Some(p) = self.show.as_mut() else { return false };
         p.size = (w as f32 / e, h as f32 / e);
+        p.films.scale = e;
         let (current, click, seen) = (p.order.get(p.i).copied(), p.click, p.screen.is_none());
         // Images are prepared once and then only blended or moved. A black or white screen hides
         // what is moving too.
@@ -732,16 +781,26 @@ impl App {
             (None, Some(k)) => {
                 let show = self.show_view().map_or(0, |v| v.show(k));
                 let key = (k, click, show, w, h);
-                let done = self.show.as_ref().and_then(|p| p.frame.as_ref()).is_some_and(|c| c.0 == key);
+                let films = self.films_on(k);
+                let done = self.show.as_ref().and_then(|p| p.frame.as_ref()).is_some_and(|c| c.0 == key && c.1.films() == films);
                 if !done {
                     // The file has changed and is now shorter.
-                    let Some(m) = self.show_bitmap(k, click, w, h) else { return false };
+                    let Some(m) = self.slide_seen(k, click, w, h) else { return false };
                     if let Some(p) = self.show.as_mut() {
+                        if let Seen::Films(s) = &m {
+                            s.wishes.iter().for_each(|x| p.films.want(k, x.0, x.1));
+                        }
                         p.frame = Some((key, m));
                     }
                 }
-                if let Some((_, m)) = self.show.as_ref().and_then(|p| p.frame.as_ref()) {
-                    l.dump(0, 0, m.w, m.h, &m.px);
+                if let Some((films, Some((_, m)))) = self.show.as_mut().map(|p| (&p.films, &mut p.frame)) {
+                    match m {
+                        Seen::Map(m) => l.dump(0, 0, m.w, m.h, &m.px),
+                        Seen::Films(s) => {
+                            s.feed(k, films);
+                            s.draw(l, 0.);
+                        }
+                    }
                 }
             }
             (None, None) => {
@@ -761,7 +820,9 @@ impl App {
         let Some(Step { a, run }) = self.show.as_ref().and_then(|p| p.step.as_ref()) else { return false };
         let a = *a;
         let ready = match run {
-            Run::Transition { maps: Some(_), .. } | Run::Effects { scene: Some(_), .. } => return true,
+            Run::Transition { maps: Some(_), .. } => return true,
+            // A video that has begun or ended since then has its own place in it.
+            Run::Effects { scene: Some(s), .. } if s.films == self.films_on(a.0) => return true,
             Run::Transition { de, .. } => {
                 let de = *de;
                 let m0 = match de {
@@ -780,9 +841,14 @@ impl App {
             Run::Effects { plays, .. } => {
                 let plays = plays.clone();
                 self.show_steps(a.0);
+                let on = self.films_on(a.0);
                 match self.show.as_mut().map(|p| (p.anim.as_ref().filter(|x| x.k == a.0), p.step.as_mut().map(|s| &mut s.run))) {
                     Some((Some(an), Some(Run::Effects { scene, .. }))) => {
-                        *scene = Some(Box::new(play::Scene::build(an, a.1.saturating_sub(1), plays, w, h, &mut self.painter)));
+                        let mut s = play::Scene::build(an, a.1.saturating_sub(1), plays, on, w, h, &mut self.painter);
+                        if let Some(old) = scene {
+                            s.go_on_from(old);
+                        }
+                        *scene = Some(Box::new(s));
                         true
                     }
                     _ => false,
@@ -809,7 +875,7 @@ impl App {
     }
     /// One frame of a transition or of a click's effects. True when it is over.
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
-        let Some(Step { a, run }) = self.show.as_mut().and_then(|p| p.step.as_mut()) else { return true };
+        let Some((films, Step { a, run })) = self.show.as_mut().and_then(|p| Some((&p.films, p.step.as_mut()?))) else { return true };
         match run {
             Run::Transition { t, maps: Some((m0, m1, t0)), .. } => {
                 let k = t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32;
@@ -823,6 +889,7 @@ impl App {
                 let sounds = s.due_sounds();
                 let over = s.settled() && !s.endless;
                 if !over {
+                    s.feed(k, films);
                     s.draw(l, s.elapsed());
                 }
                 for r in sounds {
@@ -860,6 +927,7 @@ impl App {
         }
         self.rehearsal_overlay(&mut o, th);
         self.media_overlay(&mut o);
+        self.film_overlay(&mut o, false);
         self.paint_question(&mut o);
         if laser && mouse.0 >= 0. && menu.is_none() {
             let (x, y) = mouse;
@@ -989,13 +1057,15 @@ impl App {
             if let (true, Some(p)) = (laser, self.show.as_mut()) {
                 p.mouse = at.unwrap_or((-1., -1.));
             }
-            return (self.ink_move(x, y) || laser || before != self.area(x, y), c);
+            let over = self.console_to_show(x, y);
+            let (film, on) = self.film_move(over, true);
+            return (self.ink_move(x, y) || film || laser || before != self.area(x, y), if on { Cursor::Hand } else { c });
         }
         let redraw = self.show_mouse_move(x, y);
         if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {
             return (redraw, Cursor::Crosshair);
         }
-        (redraw, if self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
+        (redraw, if self.film_hand() || self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {
@@ -1048,6 +1118,7 @@ impl App {
         self.show_click(x, y)
     }
     pub fn release_separate(&mut self) {
+        self.film_release();
         self.ink_release();
     }
     pub fn wheel_separate(&mut self, dy: f64) {
