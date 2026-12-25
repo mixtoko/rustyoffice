@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyWriter: opening a long document and typing in it take a fifth fewer processor instructions, and exporting it to PDF a tenth.
+- RustyCalc: a group with many copies of the same chart is copied, duplicated and pasted in a third of the time, and its data goes once to the workbook where it is pasted.
 - The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
 - RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their

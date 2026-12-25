@@ -199,8 +199,8 @@ impl Editor {
         }
         let rels = self.package.relationships(part);
         let mut all = HashMap::new();
-        // Many frames may show the same chart.
-        let mut charts: HashMap<&str, ChartCopy> = HashMap::new();
+        // Many frames may show the same chart, or others that say the same.
+        let mut charts: HashMap<Vec<u8>, (Vec<u8>, Vec<u8>)> = HashMap::new();
         for id in references(&x) {
             if all.contains_key(&id) {
                 continue;
@@ -213,17 +213,18 @@ impl Editor {
                 PICTURES.iter().find(|p| p.0 == ext)?;
                 Reference::Picture(ext, self.package.part(&r.target).ok()?)
             } else if !r.external && matches!(r.kind.as_str(), "chart" | "chartEx") {
-                if let Some(c) = charts.get(r.target.as_str()) {
-                    all.insert(id, Reference::Chart(c.clone()));
-                    continue;
-                }
                 let b = l.chart_cells(&self.package.part(&r.target).ok()?).0.into_owned();
-                let theme = &l.styles.theme;
-                let g = l.drawn_chart(&ooxml::chart::read(&Node::read_chart(&b).ok()?, theme), i);
-                let (xml, book) = carry::detached(Some(&b), &g, theme).ok()?;
-                let c = ChartCopy { xml, book, own: Some((r.target.clone(), b)) };
-                charts.insert(&r.target, c.clone());
-                Reference::Chart(c)
+                let (xml, book) = match charts.get(&b) {
+                    Some(c) => c.clone(),
+                    None => {
+                        let theme = &l.styles.theme;
+                        let g = l.drawn_chart(&ooxml::chart::read(&Node::read_chart(&b).ok()?, theme), i);
+                        let c = carry::detached(Some(&b), &g, theme).ok()?;
+                        charts.insert(b.clone(), c.clone());
+                        c
+                    }
+                };
+                Reference::Chart(ChartCopy { xml, book, own: Some((r.target.clone(), b)) })
             } else {
                 return None;
             };
