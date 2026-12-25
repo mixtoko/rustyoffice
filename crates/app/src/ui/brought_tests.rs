@@ -12,7 +12,7 @@ fn act(b: &mut Bench, a: Action) -> Option<WindowCommand> {
     r
 }
 fn done(b: &mut Bench) {
-    b.wait_for(|e| matches!(e, Event::Brought(_)));
+    b.wait_for(|e| matches!(e, Event::Brought(m) if !matches!(*m.2, dialog::brought::Read::Slow)));
     b.paint();
 }
 fn see(b: &mut Bench, i: usize, f: u32, c: u32) -> String {
@@ -195,10 +195,65 @@ fn from_an_address() {
         b.wait();
         assert!(b.app.brought.busy.is_none());
         refresh(&mut b);
-        act(&mut b, Action::Dialog(Act::Accept));
+        assert_eq!(b.app.dialog.is_some(), ok, "{t}");
+        if ok {
+            act(&mut b, Action::Dialog(Act::Accept));
+        }
         done(&mut b);
         assert_eq!(note(&b) == "1 tabla actualizada", ok, "{t}: {}", note(&b));
     }
+}
+/// A server that does not answer until it is left.
+fn never(_: &str, _: u64, stop: &std::sync::atomic::AtomicBool) -> Result<Vec<u8>, String> {
+    LEFT.store(false, std::sync::atomic::Ordering::SeqCst);
+    for _ in 0..3000 {
+        if stop.load(std::sync::atomic::Ordering::Relaxed) {
+            LEFT.store(true, std::sync::atomic::Ordering::SeqCst);
+            return Err("left".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    Ok(PAGE.into())
+}
+static LEFT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[test]
+fn what_takes_too_long_can_be_left() {
+    let left = |b: &mut Bench| {
+        assert!(b.app.dialog.is_none() && b.app.brought.busy.is_none());
+        // Its job ends, and what comes of it is for nobody.
+        done(b);
+        assert!(LEFT.load(std::sync::atomic::Ordering::SeqCst) && b.app.dialog.is_none());
+        assert_eq!(note(b), "");
+    };
+    let mut b = Bench::new();
+    b.app.brought.fetch = Some(never);
+    b.action(Action::New);
+    act(&mut b, Action::Data(DataAction::FromWeb));
+    b.app.dialog.as_mut().unwrap().set(5, "https://example.org/a%C3%B1o?x=1");
+    act(&mut b, Action::Dialog(Act::Accept));
+    assert!(b.app.brought.busy.is_some());
+    act(&mut b, Action::Dialog(Act::Cancel));
+    left(&mut b);
+    // And it can be used again at once.
+    b.app.brought.fetch = Some(answer);
+    act(&mut b, Action::Data(DataAction::FromWeb));
+    b.app.dialog.as_mut().unwrap().set(5, "https://example.org/a%C3%B1o?x=1");
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert_eq!(see(&mut b, 0, 1, 0), "007");
+    // Reading again has no dialog of its own: one appears when it takes long.
+    b.app.brought.fetch = Some(never);
+    b.app.tabs[0].note = None;
+    refresh(&mut b);
+    act(&mut b, Action::Dialog(Act::Accept));
+    b.wait_for(|e| matches!(e, Event::Brought(m) if matches!(*m.2, dialog::brought::Read::Slow)));
+    b.paint();
+    assert!(b.app.dialog.is_some());
+    act(&mut b, Action::Dialog(Act::Cancel));
+    left(&mut b);
+    assert_eq!(see(&mut b, 0, 1, 0), "007");
 }
 /// A workbook made to read what it should not.
 #[test]
@@ -225,15 +280,11 @@ fn what_a_workbook_cannot_read() {
     let good = std::fs::read(&book).unwrap();
     let own = ::spreadsheet::books::target_of(&page).unwrap();
     let at = |n: &str| ::spreadsheet::books::target_of(&dir.join(n)).unwrap();
-    let mut all = vec![at("secreto.txt"), at("programa.html"), at("carpeta.html"), at("falta.html"), "file://servidor/x/p.html".into(), "\\\\servidor\\x\\p.html".into(), "file:///proc/self/p.html".into(), "http://example.invalid/p.html".into(), "javascript:p.html".into(), "p.html".into()];
+    let mut all = vec![at("secreto.txt"), at("programa.html"), at("carpeta.html"), at("falta.html"), format!("{}/../p.html", ::spreadsheet::books::target_of(&dir.path().join("carpeta.html")).unwrap()), "file://servidor/x/p.html".into(), "\\\\servidor\\x\\p.html".into(), "file:///proc/self/p.html".into(), "http://example.invalid/p.html".into(), "javascript:p.html".into(), "p.html".into()];
     #[cfg(unix)]
     all.extend([at("cero.html"), at("enlace.html")]);
     // One too long to be seen whole is not asked about, nor read.
     let long = format!("file:///{}secreto.html", "carpeta/".repeat(60));
-    // What is seen is what is read: nothing turned round, hidden or decoded twice.
-    for (t, seen) in [("file:///a/%E2%80%AElmth.html", "/a/\u{fffd}lmth.html"), ("file:///a%2520b/c.html", "/a%20b/c.html"), ("file:///a%0Ab.html", "/a\u{fffd}b.html")] {
-        assert_eq!(::spreadsheet::books::shown_target(t), seen);
-    }
     for t in all {
         let mut q = ooxml::Package::from_bytes(good.clone()).unwrap();
         let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();
@@ -244,8 +295,10 @@ fn what_a_workbook_cannot_read() {
         b.app.open(book.clone());
         b.wait();
         refresh(&mut b);
-        assert!(b.app.dialog.is_some(), "{t}");
-        act(&mut b, Action::Dialog(Act::Accept));
+        // What its text alone says that is not read, is not asked about.
+        if b.app.dialog.is_some() {
+            act(&mut b, Action::Dialog(Act::Accept));
+        }
         done(&mut b);
         assert!(note(&b).contains("No se ha podido leer"), "{t}: {}", note(&b));
         assert_eq!(see(&mut b, 0, 1, 0), "007", "{t}");

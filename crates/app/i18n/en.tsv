@@ -5556,3 +5556,5 @@ La dirección no es válida	The address is not valid
 El servidor tarda demasiado	The server takes too long
 Descargando…	Downloading…
 Dirección:	Address:
+Son demasiados datos de una vez	It is too much data at once
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	The data is still being read. If you cancel, the sheet stays as it is.

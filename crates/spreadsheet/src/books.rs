@@ -208,11 +208,6 @@ fn books_in(f: &str) -> Vec<usize> {
 pub fn target_of(path: &Path) -> Option<String> {
     paths::to_target(path.to_str()?, None).ok().filter(|t| t.starts_with("file://"))
 }
-/// The path in a target, to be seen: what is not seen, or turns the rest round, is marked.
-pub fn shown_target(t: &str) -> String {
-    let hidden = |c: char| c.is_control() || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}');
-    paths::path_of(t).chars().map(|c| if hidden(c) { '\u{fffd}' } else { c }).collect()
-}
 
 impl Books {
     pub fn is_empty(&self) -> bool {

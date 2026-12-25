@@ -3,7 +3,7 @@
 //! a workbook names it. An address is asked about every time, also the ones typed here.
 use super::*;
 use crate::file_link::{self, Refusal};
-use ::spreadsheet::books::{shown_target, target_of};
+use ::spreadsheet::books::target_of;
 use ::spreadsheet::brought::{self, Brought, Choices, Which};
 use ::spreadsheet::brought_edit::Link;
 use ::spreadsheet::edit::Editor;
@@ -24,6 +24,10 @@ fn lines_of(shown: &str) -> usize {
 }
 /// For reading again all that a workbook has: it may have the same large file a thousand times.
 const MAX_TIME: std::time::Duration = std::time::Duration::from_secs(60);
+/// Bytes of all the files that are read again at once.
+const MAX_BYTES: usize = 4 * brought::MAX_FILE as usize;
+/// What is read in less than this does not need to say it.
+const SOON: std::time::Duration = std::time::Duration::from_millis(400);
 const SAMPLE: (f32, f32) = (408., 11. * 22. + 4.);
 
 /// Where data comes from.
@@ -53,6 +57,8 @@ pub enum Read {
     /// The cells of what was chosen in it.
     Cells(Result<Brought, String>),
     Again(Got),
+    /// It is taking its time, and goes on.
+    Slow,
 }
 /// Its tab and the number of the job.
 pub type Message = (u64, u64, Box<Read>);
@@ -61,6 +67,10 @@ pub type Message = (u64, u64, Box<Read>);
 pub(in super::super) struct Bringing {
     num: u64,
     pub(in super::super) busy: Option<u64>,
+    /// Stops the job that is being done.
+    stop: Arc<AtomicBool>,
+    /// The dialog that says that it is reading is there.
+    reading: bool,
     /// Targets that can be read in each tab without asking again. The ones that were chosen in the
     /// file dialog have the path that was chosen; the others are checked each time.
     accepted: HashMap<(u64, String), Option<PathBuf>>,
@@ -83,6 +93,25 @@ fn bytes_of(p: &Path) -> Result<Vec<u8>, String> {
     let mut v = vec![];
     std::fs::File::open(p).and_then(|f| f.take(brought::MAX_FILE + 1).read_to_end(&mut v)).map_err(|e| e.to_string())?;
     if v.len() as u64 > brought::MAX_FILE { Err(said("El archivo es demasiado grande")) } else { Ok(v) }
+}
+fn refused(e: Refusal) -> String {
+    said(if e == Refusal::Kind { "No es un archivo HTML ni XML" } else { e.message() })
+}
+/// What a target of a workbook leads to, whole and as it is going to be read, to be seen before that;
+/// or why it is not read.
+fn seen(target: &str) -> Result<String, String> {
+    let s = if is_web(target) {
+        address(target).ok().filter(|u| u == target).ok_or_else(|| said("La dirección no es válida"))?
+    } else {
+        file_link::data_path(target).map_err(refused)?.to_string_lossy().into_owned()
+    };
+    if lines_of(&s) > MAX_LINES { Err(said("La ruta es demasiado larga para enseñarla entera")) } else { Ok(s) }
+}
+/// The end of a target, for a message.
+fn end_of(target: &str) -> String {
+    let s = seen(target).unwrap_or_else(|_| target.to_string());
+    let v: Vec<char> = s.rsplit(['/', '\\']).next().unwrap_or_default().chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
+    v[v.len().saturating_sub(60)..].iter().collect()
 }
 fn is_web(target: &str) -> bool {
     target.get(..6).is_some_and(|t| t.eq_ignore_ascii_case("https:"))
@@ -119,19 +148,20 @@ fn address(typed: &str) -> Result<String, String> {
     Ok(url)
 }
 /// Downloads it. A slow server does not hold it for longer than `MAX_TIME`.
-fn download(f: Fetch, url: &str) -> Result<Vec<u8>, String> {
-    let stop = Arc::new(AtomicBool::new(false));
+fn download(f: Fetch, url: &str, stop: &Arc<AtomicBool>) -> Result<Vec<u8>, String> {
+    let late = Arc::new(AtomicBool::new(false));
     let (done, wait) = std::sync::mpsc::channel::<()>();
-    let s = stop.clone();
+    let (s, l) = (stop.clone(), late.clone());
     std::thread::spawn(move || {
         if wait.recv_timeout(MAX_TIME) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            l.store(true, Relaxed);
             s.store(true, Relaxed);
         }
     });
-    let r = f(url, brought::MAX_FILE, &stop);
+    let r = f(url, brought::MAX_FILE, stop);
     drop(done);
     match r {
-        Err(_) if stop.load(Relaxed) => Err(said("El servidor tarda demasiado")),
+        Err(_) if late.load(Relaxed) => Err(said("El servidor tarda demasiado")),
         Ok(b) if b.len() as u64 > brought::MAX_FILE => Err(said("El archivo es demasiado grande")),
         r => r,
     }
@@ -140,9 +170,9 @@ fn download(f: Fetch, url: &str) -> Result<Vec<u8>, String> {
 fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err("no se ha podido leer".into())).map_err(|e| said(&e))
 }
-/// Where a target of a workbook leads, once accepted.
+/// The file of a target of a workbook, once accepted: by the same path that was shown.
 fn checked(target: &str) -> Result<PathBuf, String> {
-    file_link::check_data(target).map_err(|e| said(if e == Refusal::Kind { "No es un archivo HTML ni XML" } else { e.message() }))
+    file_link::data_path(target).and_then(|p| file_link::check_data(&p)).map_err(refused)
 }
 
 /// Which table of the file, and where it goes.
@@ -222,10 +252,15 @@ impl Content for Choose {
             self.put(app, d, false);
         } else {
             let (b, w) = (self.bytes.clone(), self.c.list[self.at].which.clone());
-            app.read_apart(d.tab, move || Read::Cells(guarded(|| brought::extract(&b, &w))))?;
+            app.read_apart(d.tab, move |_| Read::Cells(guarded(|| brought::extract(&b, &w))))?;
             self.working = true;
         }
         if d.close { Ok(()) } else { Err(d.note.take().unwrap_or_default()) }
+    }
+    fn cancel(&mut self, app: &mut App, _: &mut Dialog) {
+        if self.working {
+            app.stop_reading();
+        }
     }
     fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         let Ok(x) = x.downcast::<Result<Brought, String>>() else { return };
@@ -332,11 +367,45 @@ impl Content for Address {
         self.working = true;
         Err(String::new())
     }
+    fn cancel(&mut self, app: &mut App, _: &mut Dialog) {
+        if self.working {
+            app.stop_reading();
+        }
+    }
     fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         if let Ok(e) = x.downcast::<String>() {
             self.working = false;
             d.note = Some(*e);
         }
+    }
+}
+
+/// Something is being read, and it takes its time.
+struct Reading;
+/// It has been read.
+struct Done;
+impl Content for Reading {
+    fn title(&self) -> String {
+        "Leyendo…".into()
+    }
+    fn button(&self) -> Option<&'static str> {
+        None
+    }
+    fn close_button(&self) -> &'static str {
+        "Cancelar"
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![vec![Control::Muted("Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.".into())]]
+    }
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        app.stop_reading();
+        Ok(())
+    }
+    fn cancel(&mut self, app: &mut App, _: &mut Dialog) {
+        app.stop_reading();
+    }
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        d.close |= x.is::<Done>();
     }
 }
 
@@ -385,10 +454,10 @@ impl Content for Accept {
     }
 }
 impl Accept {
-    fn of(v: Vec<String>) -> Accept {
+    fn of(v: Vec<(String, String)>) -> Accept {
         let all = v.len();
         let mut left = MAX_LINES;
-        let list = v.into_iter().map(|t| (shown_target(&t), t)).map_while(|(s, t)| {
+        let list = v.into_iter().map_while(|(t, s)| {
             left = left.checked_sub(lines_of(&s))?;
             Some((t, s))
         });
@@ -420,15 +489,33 @@ impl App {
         }
         self.open_dialog(Box::new(Address { working: false }), vec![(ADDRESS, "https://".into())], ADDRESS);
     }
-    /// Does a job in another thread, one at a time.
-    fn read_apart(&mut self, tab: u64, job: impl FnOnce() -> Read + Send + 'static) -> Result<(), String> {
+    /// Leaves what is being read: what comes of it is not for anybody.
+    fn stop_reading(&mut self) {
+        let b = &mut self.brought;
+        b.stop.store(true, Relaxed);
+        b.num += 1;
+        (b.busy, b.reading) = (None, false);
+    }
+    /// Does a job in another thread, one at a time. What it is given stops it.
+    fn read_apart(&mut self, tab: u64, job: impl FnOnce(&Arc<AtomicBool>) -> Read + Send + 'static) -> Result<(), String> {
         if self.brought.busy.is_some() {
             return Err("Ya se está leyendo otro archivo".into());
         }
         self.brought.num += 1;
         let (num, em) = (self.brought.num, self.sender.clone());
+        let stop = Arc::new(AtomicBool::new(false));
+        self.brought.stop = stop.clone();
+        let (done, wait) = std::sync::mpsc::channel::<()>();
+        let slow = em.clone();
+        std::thread::spawn(move || {
+            if wait.recv_timeout(SOON) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                slow(Event::Brought((tab, num, Box::new(Read::Slow))));
+            }
+        });
         let thread = move || {
-            em(Event::Brought((tab, num, Box::new(job()))));
+            let r = job(&stop);
+            drop(done);
+            em(Event::Brought((tab, num, Box::new(r))));
             crate::platform::release_memory();
         };
         std::thread::Builder::new().name("datos".into()).stack_size(16 << 20).spawn(thread).map_err(|_| "no se ha podido empezar")?;
@@ -442,11 +529,11 @@ impl App {
         }
     }
     fn read_source(&mut self, id: u64, from: Source, fetch: Fetch) -> Result<(), String> {
-        let job = move || {
+        let job = move |stop: &Arc<AtomicBool>| {
             let r = guarded(|| {
                 let b = match &from {
                     Source::File(p) => bytes_of(p)?,
-                    Source::Web(u) => download(fetch, u)?,
+                    Source::Web(u) => download(fetch, u, stop)?,
                 };
                 let c = brought::choices(&b)?;
                 Ok((b, c))
@@ -479,12 +566,12 @@ impl App {
         let Some(Tab { view: View::Sheet(v), editor: Some(e), .. }) = self.tabs.get_mut(self.current) else { return (vec![], 0) };
         e.brought(&v.workbook)
     }
-    /// The targets of those that nobody has accepted in this tab. Those too long to be seen whole are not even
-    /// asked about, and addresses are asked about each time.
-    fn not_accepted(&self, links: &[Link]) -> Vec<String> {
+    /// The targets of those that nobody has accepted in this tab, and how they are seen. What cannot be
+    /// read, or seen whole, is not even asked about; and addresses are asked about each time.
+    fn not_accepted(&self, links: &[Link]) -> Vec<(String, String)> {
         let tab = self.current_tab();
-        let mut seen = HashSet::new();
-        links.iter().map(|k| k.target.clone()).filter(|t| !self.brought.accepted.contains_key(&(tab, t.clone())) && lines_of(&shown_target(t)) <= MAX_LINES && seen.insert(t.clone())).collect()
+        let mut once = HashSet::new();
+        links.iter().map(|k| k.target.clone()).filter(|t| !self.brought.accepted.contains_key(&(tab, t.clone())) && once.insert(t.clone())).filter_map(|t| seen(&t).ok().map(|s| (t, s))).collect()
     }
     /// Data > Refresh All. With `over`, the answer to whether it goes over other cells.
     pub(in super::super) fn refresh_data(&mut self, over: bool) {
@@ -518,26 +605,39 @@ impl App {
         // An address is accepted only for this time.
         self.brought.accepted.retain(|(_, t), _| !is_web(t));
         let fetch = self.brought.fetch.unwrap_or(crate::outside::download);
-        let job = move || {
+        let job = move |stop: &Arc<AtomicBool>| {
             let mut files: HashMap<String, Result<Arc<Vec<u8>>, String>> = HashMap::new();
-            let mut left = ::spreadsheet::edit::MAX_CELLS as usize;
+            // Cells, their text and the files, all of them together.
+            let (mut cells, mut text, mut bytes) = (::spreadsheet::edit::MAX_CELLS as usize, brought::MAX_TOTAL, MAX_BYTES);
+            let much = || said("Son demasiados datos de una vez");
+            let mut full = false;
             let since = std::time::Instant::now();
             let got = from.into_iter().map(|(chosen, k)| {
-                let Some(chosen) = chosen else { return (k, Err(said("La ruta es demasiado larga para enseñarla entera"))) };
+                let Some(chosen) = chosen else {
+                    let why = seen(&k.target).err().unwrap_or_else(|| said("El libro ha cambiado mientras se leía"));
+                    return (k, Err(why));
+                };
+                if full || stop.load(Relaxed) {
+                    return (k, Err(much()));
+                }
                 if since.elapsed() > MAX_TIME {
                     return (k, Err(said("Se tarda demasiado en leer todos los archivos")));
                 }
                 let b = files.entry(k.target.clone()).or_insert_with(|| guarded(|| {
-                    if is_web(&k.target) {
-                        // As it was seen, or not at all.
-                        let url = address(&k.target).ok().filter(|u| *u == k.target).ok_or("La dirección no es válida")?;
-                        return download(fetch, &url).map(Arc::new);
-                    }
-                    bytes_of(&chosen.map_or_else(|| checked(&k.target), Ok)?).map(Arc::new)
+                    // As it was seen, or not at all.
+                    let b = if is_web(&k.target) { download(fetch, &seen(&k.target)?, stop)? } else { bytes_of(&chosen.map_or_else(|| checked(&k.target), Ok)?)? };
+                    bytes = bytes.checked_sub(b.len()).ok_or_else(much)?;
+                    Ok(Arc::new(b))
                 })).clone();
                 let r = b.and_then(|b| guarded(|| brought::extract(&b, &k.which))).and_then(|b| {
                     let (f, c) = b.size();
-                    left = left.checked_sub(f * c).ok_or_else(|| said("Son demasiadas celdas de una vez"))?;
+                    match (cells.checked_sub(f * c), text.checked_sub(b.bytes())) {
+                        (Some(n), Some(t)) => (cells, text) = (n, t),
+                        _ => {
+                            full = true;
+                            return Err(much());
+                        }
+                    }
                     Ok(b)
                 });
                 (k, r)
@@ -550,9 +650,22 @@ impl App {
         if num != self.brought.num {
             return;
         }
+        let at = self.tabs.iter().position(|p| p.id == tab);
+        if matches!(*r, Read::Slow) {
+            // The others have their own button to leave it.
+            if at == Some(self.current) && self.dialog.is_none() && self.prompt.is_none() {
+                self.open_dialog(Box::new(Reading), vec![], CANCEL);
+                self.brought.reading = true;
+            }
+            return;
+        }
         self.brought.busy = None;
-        let Some(i) = self.tabs.iter().position(|p| p.id == tab) else { return };
+        if std::mem::take(&mut self.brought.reading) {
+            self.give_dialog(tab, Box::new(Done));
+        }
+        let Some(i) = at else { return };
         match *r {
+            Read::Slow => {}
             // Its dialog was closed while it was coming.
             Read::File(Source::Web(_), ..) if self.dialog.is_none() => {}
             Read::File(from, b, Ok(c)) => {
@@ -604,8 +717,7 @@ impl App {
             match r {
                 Ok(b) => good.push((k, b)),
                 Err(e) => {
-                    let p = shown_target(&k.target);
-                    failed.push(trf!("No se ha podido leer «{}»: {}", p.rsplit('/').next().unwrap_or_default(), e));
+                    failed.push(trf!("No se ha podido leer «{}»: {}", end_of(&k.target), e));
                 }
             }
         }

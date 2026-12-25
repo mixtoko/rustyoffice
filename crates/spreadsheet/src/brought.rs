@@ -21,6 +21,9 @@ const MAX_XML_COLUMNS: usize = 1000;
 const MAX_NAME: usize = 255;
 /// The most text a cell holds.
 const MAX_TEXT: usize = 32_767;
+/// The most text that is brought at once, all the cells together: what an XML says once can go in
+/// every row.
+pub const MAX_TOTAL: usize = 64 << 20;
 
 /// What is brought of a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,6 +71,10 @@ pub struct Brought {
 impl Brought {
     pub fn size(&self) -> (usize, usize) {
         (self.rows.len(), self.rows.iter().map(Vec::len).max().unwrap_or(0))
+    }
+    /// What the text of its cells takes.
+    pub fn bytes(&self) -> usize {
+        self.rows.iter().flatten().flatten().map(|x| x.text.len()).sum()
     }
 }
 
@@ -183,12 +190,13 @@ fn tables(s: &str) -> Result<Choices, String> {
             r.cut = true;
             break;
         }
-        let (id, title) = clip_table::table_names(html, &lower, k);
+        let (id, tag) = clip_table::table_id(html, k);
+        let (title, looked) = clip_table::table_title(html, &lower, tag);
         if let Some(id) = &id {
             *ids.entry(id.clone()).or_default() += 1;
         }
         let (t, end) = clip_table::table_from(html, &lower, k);
-        work = work.saturating_sub(end - k);
+        work = work.saturating_sub(end - k + looked);
         let Some(t) = t else { continue };
         let columns = t.rows.iter().map(Vec::len).max().unwrap_or(0);
         cells = cells.saturating_sub(t.rows.iter().map(Vec::len).sum());
@@ -218,7 +226,7 @@ fn table(s: &str, which: &Which) -> Option<Brought> {
         n += 1;
         let found = match which {
             Which::Table(m) => *m == n,
-            Which::Id(i) => clip_table::table_names(html, &lower, k).0.as_ref() == Some(i),
+            Which::Id(i) => clip_table::table_id(html, k).0.as_ref() == Some(i),
             Which::Rows(_) => false,
         };
         if found {
@@ -486,9 +494,12 @@ impl<'a> Elements<'a> {
             })
             .collect();
         let of: HashMap<u32, usize> = v.iter().enumerate().map(|(i, t)| (t.place, i)).collect();
-        fn add(cell: &mut Option<Field>, t: &str, long: usize) {
+        // The text that still fits in all the tables together.
+        let mut free = MAX_TOTAL;
+        fn add(cell: &mut Option<Field>, t: &str, long: usize, free: &mut usize) {
             let c = cell.get_or_insert_default();
-            if c.text.len() >= long {
+            let was = c.text.len();
+            if was >= long || *free == 0 {
                 return;
             }
             if !c.text.is_empty() {
@@ -497,6 +508,7 @@ impl<'a> Elements<'a> {
             let room = long.saturating_sub(c.text.len());
             let k = (0..=t.len().min(room)).rev().find(|k| t.is_char_boundary(*k)).unwrap_or(0);
             c.text += &t[..k];
+            *free = free.saturating_sub(c.text.len() - was);
         }
         let mut r = Self::reader(self.parts)?;
         /// An open element: its path, its text, and its attributes if a table wants them.
@@ -518,12 +530,12 @@ impl<'a> Elements<'a> {
                     let mut o = Open { place, text: String::new(), attrs: vec![] };
                     if let Some(t) = of.get(&place) {
                         let x = &mut v[*t];
-                        if x.left > 0 {
+                        if x.left > 0 && free > 0 {
                             let mut row = vec![None; x.r.rows[0].len()];
                             for (p, k, c) in &x.above {
                                 let said = open.iter().rfind(|o| o.place == *p).and_then(|o| o.attrs.iter().find(|a| a.0 == *k));
                                 if let Some((_, s)) = said {
-                                    add(&mut row[*c], s, long);
+                                    add(&mut row[*c], s, long, &mut free);
                                 }
                             }
                             x.now = Some(row);
@@ -545,7 +557,7 @@ impl<'a> Elements<'a> {
                             for t in &active {
                                 let t = &mut v[*t];
                                 if let (Some(c), Some(row)) = (t.at.get(&(place, k as u32)), &mut t.now) {
-                                    add(&mut row[*c], s, long);
+                                    add(&mut row[*c], s, long, &mut free);
                                 }
                             }
                             if kept {
@@ -568,7 +580,7 @@ impl<'a> Elements<'a> {
                         for t in &active {
                             let t = &mut v[*t];
                             if let (Some(c), Some(row)) = (t.at.get(&(o.place, TEXT)), &mut t.now) {
-                                add(&mut row[*c], s, long);
+                                add(&mut row[*c], s, long, &mut free);
                             }
                         }
                     }
@@ -584,6 +596,14 @@ impl<'a> Elements<'a> {
                     }
                 }
                 Ev::End => break,
+            }
+            if free == 0 {
+                // What is half done is left as it is, and nothing else comes.
+                for t in &mut v {
+                    t.r.cut = true;
+                    t.r.rows.extend(t.now.take());
+                }
+                break;
             }
         }
         Ok(v.into_iter().map(|t| t.r).collect())

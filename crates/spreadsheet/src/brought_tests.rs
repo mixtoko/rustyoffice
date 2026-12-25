@@ -220,3 +220,58 @@ fn of_other_programs() {
     let mut q = ooxml::Package::from_bytes(file).unwrap();
     assert!(String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap().contains("DSN=x"));
 }
+/// Titles that never end, with tables that end at once: what is looked at grows with the file, and no more.
+#[test]
+fn titles_without_end() {
+    let page = |n: usize| format!("<html>{}", "<table><caption></table>".repeat(n));
+    for which in [None, Some(Which::Id("x".into())), Some(Which::Table(u32::MAX))] {
+        let t = testdir::CpuTimer::start();
+        let p = page(80_000);
+        match &which {
+            None => assert!(choices(p.as_bytes()).is_err()),
+            Some(w) => assert!(extract(p.as_bytes(), w).is_err()),
+        }
+        println!("{which:?}: {:?}", t.elapsed());
+        assert!(t.elapsed().as_secs_f32() < 2., "{which:?}: {:?}", t.elapsed());
+    }
+    // The empty ones do not leave without the good one that comes after them.
+    let c = choices(format!("{}<table><caption>Good</caption><tr><td>1</td></tr></table>", "<table></table><table><caption></table>".repeat(500)).as_bytes()).unwrap();
+    assert_eq!((c.list.len(), c.list[0].name.as_str(), &c.list[0].which, c.cut), (1, "Good", &Which::Table(1001), false));
+    let b = extract("<table><caption>a</table><table id=g><tr><td>1</td></tr></table>".as_bytes(), &Which::Id("g".into())).unwrap();
+    assert_eq!(b.size(), (1, 1));
+    // A title without its end is none.
+    assert_eq!(choices(b"<table><caption>a<tr><td>1</td></tr></table>").unwrap().list[0].name, "");
+    // The titles of all of them, long, that are only looked at in part.
+    let long = format!("<table><caption>{}</table>", "a ".repeat(3000)).repeat(8000);
+    let t = testdir::CpuTimer::start();
+    let _ = choices(long.as_bytes());
+    println!("long: {:?}", t.elapsed());
+    assert!(t.elapsed().as_secs_f32() < 5., "{:?}", t.elapsed());
+}
+/// The attribute of what the rows are in goes in every row: a small file that would be gigabytes.
+#[test]
+fn text_that_multiplies() {
+    let file = format!("<r><d a=\"{}\"><b/>{}</d><d/></r>", "x".repeat(32_000), "<i/>".repeat(20_000));
+    let b = extract(file.as_bytes(), &Which::Rows("/r/d/i".into())).unwrap();
+    println!("{} rows, {} bytes", b.size().0, b.bytes());
+    assert!(b.cut && b.bytes() <= crate::brought::MAX_TOTAL + 100_000, "{}", b.bytes());
+    assert!(b.size().0 > 1000);
+    let t = testdir::CpuTimer::start();
+    assert!(choices(file.as_bytes()).is_ok());
+    assert!(t.elapsed().as_secs_f32() < 5., "{:?}", t.elapsed());
+}
+/// The files of whoever reviewed this, from `BROUGHT_FILES`: what they take whole.
+#[test]
+#[ignore]
+fn files_by_hand() {
+    for f in std::env::var("BROUGHT_FILES").unwrap_or_default().split(':').filter(|f| !f.is_empty()) {
+        let b = std::fs::read(f).unwrap();
+        let t = testdir::CpuTimer::start();
+        let c = choices(&b);
+        println!("{f}: {:?} to look, {:?}", t.elapsed(), c.as_ref().map(|c| (c.list.len(), c.cut)));
+        let which = c.map_or(Which::Id("x".into()), |c| c.list[c.best].which.clone());
+        let t = testdir::CpuTimer::start();
+        let r = extract(&b, &which);
+        println!("{which:?}: {:?}, {:?}", t.elapsed(), r.map(|r| (r.size(), r.bytes(), r.cut)));
+    }
+}

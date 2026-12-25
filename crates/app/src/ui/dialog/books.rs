@@ -228,9 +228,9 @@ impl App {
         let p = self.tabs.get(self.current).ok_or("No hay ninguna hoja")?;
         let View::Sheet(w) = &p.view else { return Err("No hay ninguna hoja".into()) };
         let base = w.workbook.books.folder.clone().or_else(|| std::path::absolute(&p.path).ok().filter(|_| !p.path.as_os_str().is_empty())?.parent().map(Path::to_path_buf));
-        let jobs: Vec<(usize, Option<String>, String)> = v.into_iter().filter_map(|(k, new)| {
+        let jobs: Vec<(usize, Option<String>, String, String)> = v.into_iter().filter_map(|(k, new)| {
             let b = w.workbook.books.list.get(k).filter(|b| b.is_file)?;
-            Some((k, new.map(|p| p.to_string_lossy().into_owned()), b.target.clone()))
+            Some((k, new.map(|p| p.to_string_lossy().into_owned()), b.target.clone(), w.workbook.books.path_text(k)))
         }).collect();
         let (tab, em) = (p.id, self.sender.clone());
         self.books.num += 1;
@@ -238,9 +238,10 @@ impl App {
         self.books.busy = Some(tab);
         (self.books.taken, self.books.failed) = (vec![], vec![]);
         let thread = move || {
-            for (k, source, target) in jobs {
-                // A path as it is, and not as a link writes it, where `%` means something.
-                let t = source.as_ref().map_or_else(|| target.clone(), |s| s.replace('%', "%25").replace('#', "%23"));
+            for (k, source, target, shown) in jobs {
+                // A path as it is, and not as a link writes it, where `%` means something: what the
+                // user has seen is what is read, however the link says it.
+                let t = source.as_ref().unwrap_or(&shown).replace('%', "%25").replace('#', "%23");
                 let book = std::panic::catch_unwind(|| load(&t, base.as_deref())).unwrap_or_else(|_| Err(crate::lang::tr("no se ha podido leer").into()));
                 em(Event::Books((tab, num, Some(Box::new(Read { k, source, target, book })))));
             }

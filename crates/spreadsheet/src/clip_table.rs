@@ -780,7 +780,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     // Styles before the table (Excel puts its classes in the head).
     let mut rules = HashMap::new();
     let start = first_table(html, &lower, &mut rules)?;
-    let p = read_from(html, &lower, &rules, start, page)?.0;
+    let p = read_from(html, &lower, &rules, start, page).map(|x| x.0).filter(|p| !p.rows.is_empty())?;
     Some(Pasted { cut: p.cut || cut, ..p })
 }
 /// As much of it as is read.
@@ -802,25 +802,34 @@ pub(crate) fn next_table(html: &str, lower: &str, from: usize) -> Option<usize> 
 }
 /// The table that starts at `start`, without its colours, and where it ends.
 pub(crate) fn table_from(html: &str, lower: &str, start: usize) -> (Option<Pasted>, usize) {
-    read_from(html, lower, &HashMap::new(), start, false).map_or((None, html.len()), |(p, e)| (Some(p), e))
+    read_from(html, lower, &HashMap::new(), start, false).map_or((None, html.len()), |(p, e)| ((!p.rows.is_empty()).then_some(p), e))
 }
-/// The attributes of the tag that starts there, and the text of the title of the table it opens.
-pub(crate) fn table_names(html: &str, lower: &str, start: usize) -> (Option<String>, Option<String>) {
+/// Bytes of a title that are looked at, with its tags: in a file it may never end.
+const MAX_TITLE: usize = 4096;
+/// The `id` of the table whose tag starts there, and where that tag ends.
+pub(crate) fn table_id(html: &str, start: usize) -> (Option<String>, usize) {
     let end = html[start..].find('>').map_or(html.len(), |k| start + k);
-    let id = attr(&attributes(&html[start + 1..end]), "id").map(str::trim).filter(|s| !s.is_empty()).map(String::from);
-    let rest = end + lower[end..].len() - lower[end..].trim_start_matches(|c: char| c == '>' || c.is_whitespace()).len();
-    let title = lower[rest..].starts_with("<caption").then(|| {
-        let to = lower[rest..].find("</caption").map_or(rest, |k| rest + k);
-        let mut o = String::new();
-        for part in html[rest..to].split('<').skip(1) {
-            o += part.split_once('>').map_or("", |x| x.1);
-            if o.len() > 1000 {
-                break;
-            }
+    (attr(&attributes(&html[start + 1..end]), "id").map(str::trim).filter(|s| !s.is_empty()).map(String::from), end)
+}
+/// The text of the title of the table whose tag ends at `end`, and how much has been looked at.
+pub(crate) fn table_title(html: &str, lower: &str, end: usize) -> (Option<String>, usize) {
+    let most = (0..=lower.len().min(end + MAX_TITLE)).rev().find(|k| lower.is_char_boundary(*k)).unwrap_or(0).max(end);
+    let lower = &lower[..most];
+    let rest = most - lower[end..].trim_start_matches(|c: char| c == '>' || c.is_whitespace()).len();
+    if !lower[rest..].starts_with("<caption") {
+        return (None, rest - end);
+    }
+    let stop = lower[rest..].find("</table").map_or(most, |k| rest + k);
+    let to = lower[rest..stop].find("</caption").map_or(rest, |k| rest + k);
+    let mut o = String::new();
+    for part in html[rest..to].split('<').skip(1) {
+        o += part.split_once('>').map_or("", |x| x.1);
+        if o.len() > 1000 {
+            break;
         }
-        unescape(&o).split_whitespace().collect::<Vec<_>>().join(" ")
-    });
-    (id, title.filter(|s| !s.is_empty()))
+    }
+    let title = unescape(&o).split_whitespace().collect::<Vec<_>>().join(" ");
+    (Some(title).filter(|s| !s.is_empty()), stop - end)
 }
 /// What there is from there on, and where it ends: a table or, with `page`, everything.
 fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: usize, page: bool) -> Option<(Pasted, usize)> {
@@ -1146,7 +1155,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    (!grid.is_empty()).then_some((Pasted { rows: grid, cut: cut.get() }, i.min(b.len())))
+    Some((Pasted { rows: grid, cut: cut.get() }, i.min(b.len())))
 }
 
 impl Pasted {

@@ -668,7 +668,8 @@ fn brought(b: &[u8]) {
             Ok(r) => r,
             Err(e) => panic!("what is offered cannot be brought: {e}"),
         };
-        assert_eq!(r.size(), (x.rows, x.columns), "it is not what was offered");
+        assert!(r.cut || r.size() == (x.rows, x.columns), "it is not what was offered");
+        assert!(r.bytes() <= spreadsheet::brought::MAX_TOTAL + (1 << 20), "too much text");
         let to = format!("file:///t/{n}.xml");
         if let Ok(r) = e.put_brought(&mut l, 0, (at, 0), &r, Some((&to, &x.which))) {
             at = r.f1 + 2;

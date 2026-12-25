@@ -235,17 +235,28 @@ fn is_program(b: &[u8]) -> bool {
 pub fn check(target: &str, base: Option<&Path>) -> Result<PathBuf, Refusal> {
     check_with(target, base, &crate::platform::is_remote)
 }
-/// The same for a page or an XML that is read as data and never opened. It has its whole path.
-pub fn check_data(target: &str) -> Result<PathBuf, Refusal> {
-    check_as(target, None, &crate::platform::is_remote, is_data)
+/// The path of a page or an XML that is read as data and never opened, whole and from what the target
+/// says alone: nothing is touched. It is what is shown before `check_data` reads that same path, so
+/// one that goes up from where it seems to be is not taken.
+pub fn data_path(target: &str) -> Result<PathBuf, Refusal> {
+    let s = parse_as(target, cfg!(windows), is_data)?;
+    let p = Path::new(&s);
+    if !p.is_absolute() || p.components().any(|c| c == Component::ParentDir) {
+        return Err(Refusal::Name);
+    }
+    Ok(p.components().collect())
+}
+pub fn check_data(p: &Path) -> Result<PathBuf, Refusal> {
+    verify(p, &crate::platform::is_remote, is_data)
 }
 fn check_with(target: &str, base: Option<&Path>, remote: &dyn Fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
-    check_as(target, base, remote, allowed)
-}
-fn check_as(target: &str, base: Option<&Path>, remote: &dyn Fn(&Path) -> bool, kind: fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
-    let p = PathBuf::from(parse_as(target, cfg!(windows), kind)?);
+    let p = PathBuf::from(parse_as(target, cfg!(windows), allowed)?);
     let p = if p.is_absolute() { p } else { base.filter(|b| b.is_absolute()).ok_or(Refusal::NoFolder)?.join(p) };
-    let real = resolve(&p, remote, cfg!(not(target_os = "macos")))?;
+    verify(&p, remote, allowed)
+}
+/// The file itself, once followed.
+fn verify(p: &Path, remote: &dyn Fn(&Path) -> bool, kind: fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
+    let real = resolve(p, remote, cfg!(not(target_os = "macos")))?;
     // A link can have another name than the file.
     if !kind(&real) {
         return Err(Refusal::Kind);
@@ -287,6 +298,33 @@ fn unescape(s: &str) -> String {
 mod tests {
     use super::*;
 
+    /// What is shown is what is read, or it is not read.
+    #[cfg(unix)]
+    #[test]
+    fn the_path_of_data() {
+        for (t, r) in [
+            ("file:///home/u/a.html#/otra/carpeta/b.html", Ok("/home/u/a.html")),
+            ("file:///home/u/a%23/b.html", Ok("/home/u/a#/b.html")),
+            ("file:///home/u/a.html%23/b.html", Ok("/home/u/a.html#/b.html")),
+            ("file://localhost/home/u/./b.html", Ok("/home/u/b.html")),
+            ("FILE:/home//u/b.html", Ok("/home/u/b.html")),
+            ("file:\\home\\u\\b.html", Ok("/home/u/b.html")),
+            ("file:///home/u%5Cb.html", Ok("/home/u/b.html")),
+            ("file:///home/a%2520b.html", Ok("/home/a%20b.html")),
+            ("file:///home/u/../v/b.html", Err(Refusal::Name)),
+            ("file:///home/u/%2e%2e/v/b.html", Err(Refusal::Name)),
+            ("file:///home/u/..%5Cv/b.html", Err(Refusal::Name)),
+            ("u/b.html", Err(Refusal::Name)),
+            ("file:///home/%E2%80%AElmth.html", Err(Refusal::Name)),
+            ("file:///home/a%0Ab.html", Err(Refusal::Name)),
+            ("file:///home/u/b.html#x/../../c.html", Ok("/home/u/b.html")),
+            ("file://server/u/b.html", Err(Refusal::Network)),
+            ("file://localhost%2Fserver/b.html", Ok("/server/b.html")),
+            ("file:///home/u/b.docx", Err(Refusal::Kind)),
+        ] {
+            assert_eq!(data_path(t), r.map(PathBuf::from), "{t}");
+        }
+    }
     #[test]
     fn what_the_target_says() {
         use Refusal::*;
