@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter: cover pages** (Insert > Cover Page): five designs with the colours of the document, shown while they are chosen, and written and removed like any other
+  text. Also a blank page.
+- **RustyWriter: the colours and the fonts of a whole document are changed at once** (Format > Colors and Fonts), as in the design of a presentation.
+- Pictures: nine effects (blur, sharpen, remove noise, sepia, negative, few colours, mosaic, pencil and relief) in the four programs, and "Replace Colors" in RustyWriter and RustyCalc too.
 - **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
   those that are under others.
 - RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into

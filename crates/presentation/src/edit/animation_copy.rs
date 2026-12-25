@@ -32,26 +32,7 @@ impl Editor {
         self.make(None, |ed| {
             let t = &mut ed.touch(i)?.0;
             crate::animation::remove(t, ids);
-            for id in ids {
-                for (x, path) in &from.0 {
-                    let Some(effect) = x.effect else { continue };
-                    crate::animation::add(t, &[*id], effect, x.output)?;
-                    // The new one is the last of the slide's own clicks.
-                    let v = pane::list(&t.root);
-                    let k = v.iter().rposition(|e| e.trigger.is_none()).ok_or("no se puede")?;
-                    let text = v[k].has_text;
-                    if let Some(d) = path {
-                        pane::set_path(t, k, d)?;
-                    }
-                    pane::set_options(t, k, &x.options)?;
-                    pane::set_timing(t, k, x.delay_ms, (x.dur_ms > 1).then_some(x.dur_ms))?;
-                    pane::set_start(t, k, x.start)?;
-                    if let Some(l) = x.build_level.filter(|_| text) {
-                        pane::set_text_build(t, k, Some(l))?;
-                    }
-                }
-            }
-            Ok(())
+            pane::append(t, ids, &from.0)
         })
     }
 }
@@ -83,5 +64,38 @@ mod tests {
         assert!(paths(&mut e, ids[0]).len() == 1 && paths(&mut e, ids[0]) == paths(&mut e, ids[2]));
         e.undo(false);
         assert_eq!(e.animation_list(0).len(), 3);
+    }
+    /// Also onto a slide where nothing is played yet, and by paragraphs.
+    #[test]
+    fn a_text_by_paragraphs() {
+        let mut e = Editor::from_package(crate::template::drawing()).unwrap();
+        let ids: Vec<u32> = (0..2).map(|k| e.insert_text_box(0, [20. + 200. * k as f32, 20., 150., 60.]).unwrap()).collect();
+        for (id, s) in ids.iter().zip(["One\nTwo", "Three\nFour\nFive"]) {
+            e.write(0, *id, 0, Default::default(), Default::default(), s, &[]).unwrap();
+        }
+        e.set_effect(0, &ids[..1], Some((Effect::Fade, false))).unwrap();
+        e.set_by_paragraphs(0, &ids[..1], true).unwrap();
+        let c = e.copy_animation(0, ids[0]).unwrap();
+        assert_eq!(c.0.len(), 1);
+        e.set_effect(0, &ids[..1], None).unwrap();
+        assert!(e.animation_list(0).is_empty());
+        e.paste_animation(0, &ids[1..], &c).unwrap();
+        let v = e.animation_list(0);
+        assert!(v.len() == 3 && v.iter().enumerate().all(|(k, x)| x.shape == Some(ids[1]) && x.para == Some(k as u32) && x.effect == Some(Effect::Fade) && x.start == Start::Click), "{v:#?}");
+    }
+    #[test]
+    fn to_many_shapes_in_a_moment() {
+        let mut e = Editor::from_package(crate::template::drawing()).unwrap();
+        let ids: Vec<u32> = (0..301).map(|k| e.insert_shape(0, 0, [20. + 2. * k as f32, 20., 80., 60.]).unwrap()).collect();
+        for x in [Effect::Fade, Effect::Pulse, Effect::Rotate] {
+            e.make(None, |e| crate::animation::add(&mut e.touch(0)?.0, &ids[..1], x, false)).unwrap();
+        }
+        let c = e.copy_animation(0, ids[0]).unwrap();
+        assert_eq!(c.0.len(), 3);
+        let t = testdir::CpuTimer::start();
+        e.paste_animation(0, &ids[1..], &c).unwrap();
+        println!("{:?}", t.elapsed());
+        assert_eq!(e.animation_list(0).len(), 903);
+        assert!(t.elapsed().as_secs_f32() < 2., "{:?}", t.elapsed());
     }
 }
