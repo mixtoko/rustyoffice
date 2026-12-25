@@ -13,6 +13,10 @@ pub trait Host {
     }
     /// A new drawing identifier.
     fn next(&mut self) -> u32;
+    /// Whether the links of its lines are by the number of the shapes.
+    fn keeps_glue(&self) -> bool {
+        false
+    }
 }
 
 pub const SHAPE: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
@@ -33,13 +37,35 @@ pub fn graphic(f: &Shape, h: &mut dyn Host) -> String {
         }
     };
     let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"{uri}\">");
-    write_shape(&mut x, &f, h, true);
+    let mut numbers = HashMap::new();
+    if h.keeps_glue() {
+        number(&f, h, &mut numbers);
+    }
+    write_shape(&mut x, &f, h, &numbers, true);
     x.raw("</a:graphicData></a:graphic>");
     x.0
 }
 
-fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
-    let id = h.next();
+/// The identifiers of the drawing for the shapes in it, which its lines refer to.
+fn number(f: &Shape, h: &mut dyn Host, o: &mut HashMap<u32, u32>) {
+    if let Some(id) = f.id {
+        o.insert(id, h.next());
+    }
+    if let Kind::Group(v) = &f.kind {
+        v.iter().for_each(|s| number(s, h, o));
+    }
+}
+/// What the ends of a line are glued to.
+fn glue(f: &Shape, numbers: &HashMap<u32, u32>) -> String {
+    let ends = f.link.map_or([None; 2], |l| [l.begin, l.end]);
+    let said = ["a:stCxn", "a:endCxn"].into_iter().zip(ends).filter_map(|(k, e)| {
+        let (id, site) = e?;
+        Some(format!("<{k} id=\"{}\" idx=\"{}\"/>", numbers.get(&id)?, if super::super::glue::own(site).is_some() { site % 1000 } else { site }))
+    });
+    said.collect()
+}
+fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, u32>, top: bool) {
+    let id = f.id.and_then(|i| numbers.get(&i)).copied().unwrap_or_else(|| h.next());
     let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let descr = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::super::dom::xml_escape(d))).unwrap_or_default();
     let nv = |tag: &str| format!("<{tag} id=\"{id}\" name=\"{}\"{descr}/>", super::super::dom::xml_escape(&name));
@@ -49,7 +75,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
             let (b, o) = (&f.bbox, if top { (0, 0) } else { (f.bbox.x, f.bbox.y) });
             let _ = write!(x.0, "<{tag}>{}<wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/><a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{w}\" cy=\"{h}\"/></a:xfrm></wpg:grpSpPr>", if top { String::new() } else { nv("wpg:cNvPr") }, o.0, o.1, b.x, b.y, w = b.w.max(0), h = b.h.max(0));
             for s in v {
-                write_shape(x, s, h, false);
+                write_shape(x, s, h, numbers, false);
             }
             let _ = write!(x.0, "</{tag}>");
         }
@@ -90,7 +116,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
                 *t = super::super::fontwork::paint_word_runs(t, &super::super::fontwork::word_paint(&p.0));
             }
             // Word does not take text in a connector.
-            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" });
+            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { format!("<wps:cNvCnPr>{}</wps:cNvCnPr>", glue(f, numbers)).replace("<wps:cNvCnPr></wps:cNvCnPr>", "<wps:cNvCnPr/>") } else { "<wps:cNvSpPr/>".into() });
             xfrm(x, &f.bbox, "a:xfrm");
             geometry(x, &f.kind);
             if warp {
