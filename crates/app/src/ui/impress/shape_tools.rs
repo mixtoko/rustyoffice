@@ -223,6 +223,10 @@ mod tests {
         b.app.modifiers(ctrl);
         b.app.move_to(q.0, q.1);
         b.paint();
+        // How it would be is seen before letting go: its corner, out of the box it had.
+        let (c, d) = (at(&mut b, (205., 95.)), at(&mut b, (255., 130.)));
+        let marks = (c.1 as usize..d.1 as usize).flat_map(|y| (c.0 as usize..d.0 as usize).map(move |x| (x, y))).filter(|p| b.pixel(p.0, p.1) != 0xFFFFFF).count();
+        assert!(marks > 20, "{marks}");
         b.app.release(q.0, q.1);
         assert!((wide(&mut b) - 200.).abs() < 4., "{}", wide(&mut b));
         // Without Ctrl it is made larger, as always; taken and let go, nothing.
