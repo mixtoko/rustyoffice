@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// A few of each kind: what is wanted here is what the other targets do not go through.
 pub fn seeds() -> Vec<Vec<u8>> {
-    let plain = ["<!DOCTYPE html><html><head><title>t</title></head><body><h1>Uno</h1><ul><li>a<ul><li>b</li></ul></li></ul><table><tr><td>1</td><td><b>2</b></td></tr></table></body></html>", "# Uno\n\n- a\n  - b\n\n| a | b |\n|---|---|\n| 1 | **2** |\n", "a;b\n1;2,5\n\"x\";=1+1\n"];
+    let plain = ["<!DOCTYPE html><html><head><title>t</title></head><body><h1>Uno</h1><ul><li>a<ul><li>b</li></ul></li></ul><table align=left width=40% style=\"margin:1em 5px\"><tr><td>1</td><td><b>2</b></td></tr></table></body></html>", "# Uno\n\n- a\n  - b\n\n| a | b |\n|---|---|\n| 1 | **2** |\n", "a;b\n1;2,5\n\"x\";=1+1\n"];
     [seeds::docx(), seeds::sheets(), seeds::slides(), seeds::charts(), seeds::embedded(), seeds::binary(), seeds::pdf().into_iter().take(3).collect(), moving().into_iter().collect()].into_iter().flatten().chain(plain.map(|s| s.into())).filter(|b| b.len() < 1 << 18 && extension(b).is_some()).collect()
 }
 
