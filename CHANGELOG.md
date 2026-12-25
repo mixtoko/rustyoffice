@@ -175,6 +175,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
+- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 
 ### Faster
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
@@ -186,9 +187,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   in a long document, and bringing indexes and references up to date takes a third less.
 - **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
   redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
-
-### Fixed: RustyCalc
-- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 - RustyCalc: a sheet with more than sixty charts in view is painted again without drawing them all each time.
 
 ## [0.9.0-alpha] - 2026-12-24
