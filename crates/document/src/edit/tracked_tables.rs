@@ -55,7 +55,10 @@ impl Editor {
         let mut a = t;
         self.put_rows(&mut a, &rest, vec![]);
         table_styles::forget_places(&mut a);
-        v.iter_mut().for_each(table_styles::forget_places);
+        for b in &mut v {
+            table_styles::forget_places(b);
+            self.not_over_others(b);
+        }
         let p = self.e("p", &[]);
         let s = TextPos { p: p.id, i: 0 };
         v.insert(0, p);

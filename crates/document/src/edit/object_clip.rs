@@ -190,10 +190,11 @@ impl Editor {
         let i = super::runs(&self.fonts(p)).find(|(_, f)| f.id == id)?.0;
         Some(TextPos { p, i })
     }
-    /// Whether there is a drawing in what was copied, which goes to other documents only as [`Carried`].
-    pub fn has_drawings(c: &Clip) -> bool {
+    /// Whether there is something in what was copied that goes to other documents only as [`Carried`]:
+    /// a drawing, or a table with the text round it.
+    pub fn only_whole(c: &Clip) -> bool {
         let mut any = false;
-        c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object")));
+        c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object" | "tblpPr")));
         any
     }
     /// What was copied, as a document with what it uses. With the boxes of some drawings, also how
