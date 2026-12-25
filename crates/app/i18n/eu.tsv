@@ -3823,7 +3823,6 @@ Propiedades de celda	Gelaxkaren propietateak
 Reducir la sangría	Txikitu koska
 Rellenar celdas	Bete gelaxkak
 Seleccionar	Hautatu
-Series con opciones…	Serieak aukerekin…
 Tipo de conector	Konektore mota
 Insertar tabla	Txertatu taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu
@@ -5291,3 +5290,12 @@ Está aquí	Hemen dago
 {} por {} y {}	{} / {} eta {}
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalera itzuli da
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalean ikusiko dira berriro
+Diapositivas traídas de {}: {}	{} fitxategitik ekarritako diapositibak: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Fitxategi horrek ez du eskemarik: 1. izenburu bakoitza diapositiba bat da edo, testu-fitxategi batean, koskarik gabeko lerro bakoitza
+El esquema es solo texto: el formato se cambia en la vista Normal	Eskema testua besterik ez da: formatua ikuspegi Normalean aldatzen da
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Hautatutakoan ez dago mailaz alda daitekeen lerrorik
+una presentación admite hasta {} diapositivas desde un esquema	aurkezpen batek gehienez {} diapositiba onartzen ditu eskema batetik
+Presentaciones y esquemas	Aurkezpenak eta eskemak
+Haga clic para añadir un gráfico	Egin klik diagrama gehitzeko
+Haga clic para añadir una tabla	Egin klik taula gehitzeko
+Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko

@@ -3887,7 +3887,6 @@ Propiedades de celda	Propriétés de la cellule
 Reducir la sangría	Diminuer le retrait
 Rellenar celdas	Remplir les cellules
 Seleccionar	Sélectionner
-Series con opciones…	Séries avec options…
 Tipo de conector	Type de connecteur
 Insertar tabla	Insérer un tableau
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée
@@ -5355,3 +5354,12 @@ Está aquí	Est ici
 {} por {} y {}	{} par {} et {}
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : retour à l'affichage normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : ils reviendront avec l'affichage normal
+Diapositivas traídas de {}: {}	Diapositives importées de {} : {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Ce fichier n'a pas de plan : chaque Titre 1 est une diapositive ou, dans un fichier texte, chaque ligne sans retrait
+El esquema es solo texto: el formato se cambia en la vista Normal	Le plan n'est que du texte : la mise en forme se change dans l'affichage Normal
+Entre lo elegido no hay líneas que puedan cambiar de nivel	Aucune ligne de la sélection ne peut changer de niveau
+una presentación admite hasta {} diapositivas desde un esquema	une présentation accepte jusqu'à {} diapositives à partir d'un plan
+Presentaciones y esquemas	Présentations et plans
+Haga clic para añadir un gráfico	Cliquez pour ajouter un graphique
+Haga clic para añadir una tabla	Cliquez pour ajouter un tableau
+Haga clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo

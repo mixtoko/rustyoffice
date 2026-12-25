@@ -165,6 +165,11 @@ impl App {
         }
         let text = c.text();
         if self.pastes_on_document() {
+            // The slide behind the outline is not seen: what is copied goes to the lines.
+            if let Some(s) = text.as_deref().filter(|s| !s.trim().is_empty() && self.in_outline()) {
+                self.values_only = false;
+                return self.outline_paste(s);
+            }
             let done = match self.view() {
                 Some(View::Sheet(_)) => self.paste_cells_from(text.as_deref(), c),
                 Some(View::Slides(_)) => self.paste_shapes_from(text.as_deref(), c),

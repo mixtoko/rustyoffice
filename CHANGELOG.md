@@ -62,6 +62,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: custom views (View menu) keep with a name the hidden rows and columns, the filters, what is frozen, the zoom and the place. They are those of Excel in
   XLSX and are saved in ODS too, where LibreOffice does not see them.
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
+- **RustyImpress: an outline written somewhere else becomes slides.** Pasted in the Outline view, each line goes to its slide, with the levels its tabs, spaces, bullets or
+  Markdown headings give it. Slide > Import Slides also takes a text file or a document. A paste went to a text box on the slide behind, where it was not seen.
+- RustyImpress: in the Outline view text can be chosen, with the mouse, Shift or Ctrl+A, also through several slides, to copy, cut, delete, type over or change its
+  level. Ctrl and the arrows move by words, and Page Up and Page Down by screens.
+- RustyCalc: a Shift+click on another tab while a formula is written takes the same cells of all the sheets in between (`=SUM(Jan:Dec!C5)`). It took only the last one.
 
 ### Fixed
 - **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
@@ -92,6 +97,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
 - RustyCalc: asking for a pivot table with empty cells beyond the data chosen says what to choose,
   instead of opening a dialog without fields.
+- RustyCalc: F4 changes the two ends of a range just pointed at, or all the references chosen in the formula. It changed only the last one: `B2:$C$4`.
+- RustyCalc: in Data Validation, choosing a kind takes the keyboard to what has to be typed for it. The menu no longer has the dialog of the series twice.
+- RustyImpress: a click on the empty place of a picture, a chart, a table or a video asks for it. That of a picture let one write in it, and the others were not seen.
+- RustyCalc: the band that says how a CSV was read is over its sheet only, and not over the ones added beside it.
+- The spelling panel goes to another corner when it would cover the word it asks about.
+- The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
 
 ## [0.10.0-alpha] - 2026-12-25
 

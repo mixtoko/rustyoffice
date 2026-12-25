@@ -9,6 +9,8 @@ use ::spreadsheet::csv_reading::{Doubt, Reading};
 pub(super) struct Band {
     pub reading: Reading,
     pub path: PathBuf,
+    /// The name of the sheet it was read into.
+    pub sheet: String,
     /// The tab whose place this one takes when it is read, and whether it had changes that were
     /// already given up.
     pub again: Option<(u64, bool)>,
@@ -48,11 +50,18 @@ impl Band {
         (v.join(" · "), r.doubt.is_some())
     }
 }
+/// The sheet a CSV just read is in.
+pub(super) fn first_sheet(t: &Tab) -> String {
+    if let View::Sheet(v) = &t.view { v.workbook.sheets.first().map(|s| s.name.to_string()).unwrap_or_default() } else { String::new() }
+}
 impl App {
     fn csv_band(&self) -> Option<&Band> {
         let t = self.tabs.get(self.current).filter(|t| matches!(t.view, View::Sheet(_)) && !t.is_loading)?;
         // Saved as something else, it no longer comes from there.
-        t.csv.as_deref().filter(|b| t.path.as_os_str().is_empty() || t.path == b.path)
+        let b = t.csv.as_deref().filter(|b| t.path.as_os_str().is_empty() || t.path == b.path)?;
+        // The sheets added beside it do not come from the file.
+        let View::Sheet(v) = &t.view else { return None };
+        (v.workbook.sheets.len() < 2 || b.sheet.is_empty() || v.sheet()?.name == b.sheet).then_some(b)
     }
     pub(super) fn csv_band_height(&self) -> f32 {
         if self.csv_band().is_some() && !self.is_full() { HEIGHT } else { 0. }
@@ -94,7 +103,7 @@ impl App {
         let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
         // Read again because another program changed it: a closed band stays closed.
         if !t.reloading || t.csv.is_some() {
-            t.csv = Some(Box::new(Band { reading, path: t.path.clone(), again: None }));
+            t.csv = Some(Box::new(Band { reading, path: t.path.clone(), sheet: first_sheet(t), again: None }));
         }
     }
     pub(super) fn close_csv_band(&mut self) {
@@ -183,6 +192,11 @@ mod tests {
         // It is no longer the file: what was read otherwise is not written over it without asking.
         assert!(b.app.tabs[1].path.as_os_str().is_empty() && b.app.tabs[1].title.ends_with("band-1.csv"));
         assert!(!b.app.csv_band().unwrap().text().1);
+        // Not in the sheets added beside it, but still in its own.
+        b.action(Action::NewSheet);
+        assert!(!there(&b));
+        b.action(Action::Undo);
+        assert!(there(&b));
         // And again, now with something written: it asks first.
         "mine".chars().for_each(|c| drop(b.key(Key::Char(c), false)));
         b.key(Key::Enter, false);

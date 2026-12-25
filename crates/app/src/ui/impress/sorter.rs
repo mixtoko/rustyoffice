@@ -372,7 +372,10 @@ impl App {
             return self.press_master(x, y);
         }
         if mode == Mode::Outline {
-            return self.outline_click(x, y);
+            self.outline_click(x, y, m.shift, times)?;
+            self.slides()?.gesture = Gesture::Text;
+            self.dnd = Drag::Impress;
+            return Some(());
         }
         let v = self.slides()?;
         if let Some(i) = v.grid_thumb_at(x, y) {
@@ -393,8 +396,14 @@ impl App {
         Some(())
     }
     pub(super) fn mode_drag(&mut self, x: f32, y: f32) -> Option<(bool, Cursor)> {
-        self.slides_mode().filter(|m| *m == Mode::Sorter)?;
+        let mode = self.slides_mode().filter(|m| matches!(m, Mode::Sorter | Mode::Outline))?;
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;
+        if mode == Mode::Outline {
+            if !still && matches!(self.slides()?.gesture, Gesture::Text) {
+                self.outline_click(x, y, true, 1);
+            }
+            return Some((true, Cursor::Text));
+        }
         let v = self.slides()?;
         let g = match v.gesture {
             Gesture::Mini { de, moved, .. } => Some(Gesture::Mini { de, a: v.grid_gap(x, y), moved: moved || !still }),
