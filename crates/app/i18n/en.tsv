@@ -5664,6 +5664,30 @@ La galería tiene como mucho {} carpetas	The gallery has {} folders at most
 Quitar de la galería	Remove from the Gallery
 Elegir una carpeta para la galería	Choose a Folder for the Gallery
 Ordenador	Computer
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	the microphone does not open: the system may not allow it, which is changed in its privacy settings
+la versión snap de RustyOffice no puede usar el micrófono	the snap version of RustyOffice cannot use the microphone
+otro programa está usando el micrófono	another program is using the microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Recording kept on {} slides, but not on these: {} ({})
+Queda sitio para {} de voz	Room left for {} of voice
+no cabe más en la presentación	no more fits in the presentation
+no se ha podido guardar la grabación	the recording could not be kept
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows has no Media Foundation: it is installed with the Media Feature Pack
+no se puede cargar AVFoundation	AVFoundation cannot be loaded
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer lacks the AAC sound encoder: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer lacks the H.264 video encoder: x264enc (“ugly” plugins) or openh264enc (“bad”)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer lacks what writes MP4 files: mp4mux (“good” plugins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer lacks what writes WebM files: webmmux (“good” plugins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer lacks the WebM encoders: vp8enc and opusenc
+el codificador del sistema ha fallado: {}	the system’s encoder has failed: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	the video would last more than four hours: choose fewer slides
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	the video takes more than 8 GB: choose fewer slides or a smaller size
+falta GStreamer, que es lo que escribe los vídeos	GStreamer is missing, which is what writes the videos
+Exportar como vídeo…	Export as Video…
+Exportar como vídeo	Export as Video
+Exportado el vídeo {}	Video {} exported
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exported, without the voice of {} slides: it could not be read
+Vídeo MP4	MP4 video
+Vídeo WebM	WebM video
 Guía fonética…	Phonetic Guide…
 Guía fonética	Phonetic guide
 Guía de «{}»	Guide for “{}”
