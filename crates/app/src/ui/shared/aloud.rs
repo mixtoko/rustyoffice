@@ -219,7 +219,7 @@ impl Session {
         let Some(e) = v.editor() else { return false };
         while self.phase == Phase::Playing && self.told.len() < AHEAD {
             let (i, from) = self.told.back().map_or(self.at, |t| (t.i + 1, 0));
-            let Some(f) = self.course.get(&e.doc, i, &|s| v.shown_at(s)) else { break };
+            let Some(f) = self.course.get(&e.doc, i, &v.shown()) else { break };
             let lang = document::lang::name(f.lang).map_or_else(|| crate::word_view::spelling::default_lang().replace('_', "-"), |l| l.to_string());
             let (lang, _) = spoken(&self.voices, &lang);
             let voice = self.tastes.voice(&self.voices, &lang).map(|v| v.id.clone()).unwrap_or_default();
@@ -245,7 +245,7 @@ impl Session {
     fn word(&mut self, v: &crate::word_view::WordView) -> Option<(document::edit::TextPos, document::edit::TextPos)> {
         let e = v.editor()?;
         let (i, at) = self.at;
-        let f = self.course.get(&e.doc, i, &|s| v.shown_at(s))?;
+        let f = self.course.get(&e.doc, i, &v.shown())?;
         if !self.words {
             return f.source(0, f.text.len());
         }
@@ -340,7 +340,7 @@ impl App {
     fn aloud_go(&mut self, back: bool) {
         let Some(mut s) = self.shared.aloud.session.take() else { return };
         if let Some((v, e)) = self.aloud_view(s.tab).and_then(|v| Some((v, v.editor()?))) {
-            let shown = |s| v.shown_at(s);
+            let shown = v.shown();
             let (i, at) = s.at;
             if back {
                 // A word or two in, it is still the start.
@@ -366,11 +366,12 @@ impl App {
         let e = v.editor().ok_or("no es un documento")?;
         const NOTHING: &str = "Aquí no hay texto que leer";
         let s = v.to_read().ok_or(NOTHING)?;
-        let shown = |s| v.shown_at(s);
+        let shown = v.shown();
         let (mut course, i, at) = Course::new(&e.doc, s.from, s.until, s.only.as_ref(), &shown).ok_or(NOTHING)?;
         // From the start of the word, unless that is what is selected.
         let at = if s.until.is_some() { at } else { course.get(&e.doc, i, &shown).map_or(0, |f| f.word_start(at)) };
         course.get(&e.doc, i, &shown).ok_or(NOTHING)?;
+        drop(shown);
         let version = v.version();
         let Some(link) = self.aloud_link() else { return Err(missing().into()) };
         self.shared.aloud.session = Some(Session { tab, version, link, course, phase: Phase::Opening, at: (i, at), told: VecDeque::new(), n: 0, voices: vec![], tastes: Tastes::kept(), lang: String::new(), words: true, telling: false, asked: true, lacking: false, heard: Instant::now() });
@@ -497,7 +498,7 @@ impl App {
                 return Err(String::new());
             }
             // The language of the phrase it is at, for the list of voices and to say that there is none.
-            let own = v.editor().and_then(|e| s.course.get(&e.doc, s.at.0, &|p| v.shown_at(p))).and_then(|f| document::lang::name(f.lang)).map_or_else(|| crate::word_view::spelling::default_lang().replace('_', "-"), |l| l.to_string());
+            let own = v.editor().and_then(|e| s.course.get(&e.doc, s.at.0, &v.shown())).and_then(|f| document::lang::name(f.lang)).map_or_else(|| crate::word_view::spelling::default_lang().replace('_', "-"), |l| l.to_string());
             let (lang, there) = spoken(&s.voices, &own);
             s.lang = lang;
             if !there && !std::mem::replace(&mut s.lacking, true) {

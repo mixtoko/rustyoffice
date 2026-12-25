@@ -217,3 +217,32 @@ fn what_comes_out_of_a_broken_process() {
     listen(&b"what\n\xff\xfe\nready\nbro"[..], &h, &|| {});
     assert_eq!(lock(&h).news, [Said::Ready]);
 }
+/// A word that is on no page is not looked for in all of them again and again.
+#[test]
+fn a_word_without_a_place() {
+    let n = std::env::var("PAGES").ok().and_then(|v| v.parse().ok()).unwrap_or(200);
+    let page = format!("<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>{}", p("es-ES", "Una línea.").repeat(45));
+    let mut v = Voiced::new(&page.repeat(n));
+    v.begin();
+    let t = testdir::CpuTimer::start();
+    let Some(View::Word(w)) = v.b.app.tabs.iter_mut().next().map(|p| &mut p.view) else { unreachable!() };
+    let at = |i| document::edit::TextPos { p: 3_000_000_000, i };
+    for i in 0..5000 {
+        w.say_word(Some((at(i), at(i + 1))), false);
+    }
+    let t = t.elapsed();
+    let all = testdir::CpuTimer::start();
+    (0..100).for_each(|i| w.say_word(Some((at(i), at(i + 1))), true));
+    eprintln!("{n} pages, 5000 words: {t:?}; looking for 100 in all of them: {:?}", all.elapsed());
+    assert!(t < Duration::from_millis(500), "{t:?}");
+}
+/// What fields show is said as it is seen, each one its own.
+#[test]
+fn fields_as_they_are_seen() {
+    let f = |code: &str, s: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>{code}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{s}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let t = |s: &str| format!("<w:r><w:t xml:space=\"preserve\">{s}</w:t></w:r>");
+    let body = format!("<w:p>{}{}{}{}</w:p><w:p><w:pPr><w:pageBreakBefore/></w:pPr>{}{}{}</w:p>", t("Página "), f("PAGE", "9"), t(" de "), f("NUMPAGES", "9"), t("Y esta es la "), f("PAGE", "9"), t("."));
+    let mut v = Voiced::new(&body);
+    let o = v.begin();
+    assert_eq!(o.iter().map(|o| say(o).1).collect::<Vec<_>>(), ["Página 1 de 2", "Y esta es la 2."]);
+}

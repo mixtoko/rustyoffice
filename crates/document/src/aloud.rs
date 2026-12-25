@@ -1,13 +1,19 @@
 //! What is said of a document when it is read aloud: its text as it is seen, cut into phrases that
 //! know where each of their letters comes from, and in which language they are. It goes block by
-//! block, so that beginning costs the same in a document of any length.
+//! block, and by parts in a long table, so that beginning costs the same in a document of any length.
 use crate::edit::TextPos;
 use crate::{lang, Block, Document, Paragraph, RevisionKind, Run, RunContent, UnionV};
+use std::collections::HashSet;
 
 /// Longest phrase, in bytes: what is said again if the voice does not tell which word it is at.
 const LONGEST: usize = 500;
 /// Boxes inside boxes and tables inside tables.
 const DEEPEST: usize = 30;
+/// Paragraphs of a table that are read at a time, and bytes after which no more are.
+const MOST: usize = 500;
+const ENOUGH: usize = 1 << 17;
+/// Languages that are counted in a paragraph.
+const LANGS: usize = 50;
 
 /// Some bytes of a phrase, and the part of a paragraph they come from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -102,23 +108,74 @@ impl Said {
 pub type Shown<'a> = &'a dyn Fn(TextPos) -> Option<String>;
 
 /// The block where the reading of block `k` has to begin: a drop cap goes with the paragraph after it.
-pub fn first_of(b: &[Block], k: usize) -> usize {
+fn first_of(b: &[Block], k: usize) -> usize {
     let cap = |k: usize| matches!(b.get(k), Some(Block::Paragraph(p)) if p.prop.drop_cap.is_some());
     if k > 0 && cap(k - 1) && !cap(k) { k - 1 } else { k }
 }
-/// What is said of block `k`, and the next one to go on with. `note`: they are those of a note.
-pub fn block(d: &Document, b: &[Block], k: usize, note: bool, shown: Shown) -> (Said, usize) {
-    let mut r = Reader { d, shown, out: Said::default(), para: 0, note, cap: None };
-    let mut next = k;
+/// A paragraph of a block, or of a cell of a table, with the boxes it carries.
+struct Unit<'a> {
+    p: &'a Paragraph,
+    /// The last one of its cell: a drop cap does not go with what follows.
+    last: bool,
+}
+impl Unit<'_> {
+    /// Whether it goes with the next one.
+    fn cap(&self) -> bool {
+        self.p.prop.drop_cap.is_some() && !self.last
+    }
+}
+fn flat<'a>(b: &'a Block, depth: usize, v: &mut Vec<Unit<'a>>) {
+    if depth > DEEPEST || b.is_deleted() {
+        return;
+    }
+    match b {
+        Block::Paragraph(p) => v.push(Unit { p, last: false }),
+        Block::Table(t) => {
+            for c in t.rows.iter().filter(|r| !r.deleted).flat_map(|r| &r.cells).filter(|c| c.union != UnionV::Continue) {
+                let n = v.len();
+                c.blocks.iter().for_each(|b| flat(b, depth + 1, v));
+                if let Some(u) = v[n..].last_mut() {
+                    u.last = true;
+                }
+            }
+        }
+    }
+}
+/// The paragraphs of block `k`, or only some of them, and the next block to go on with.
+fn units<'a>(b: &'a [Block], k: usize, only: Option<&HashSet<u32>>) -> (Vec<Unit<'a>>, usize) {
+    let (mut v, mut next) = (vec![], k);
     while let Some(x) = b.get(next) {
         next += 1;
-        r.block(x, 0);
-        if r.cap.is_none() {
+        flat(x, 0, &mut v);
+        if !v.last().is_some_and(Unit::cap) {
+            break;
+        }
+    }
+    if let Some(only) = only {
+        v.retain(|u| only.contains(&u.p.id));
+    }
+    (v, next)
+}
+/// Where to begin to read one of them: at the drop cap before it.
+fn with_cap(v: &[Unit], mut i: usize) -> usize {
+    while i > 0 && v.get(i - 1).is_some_and(Unit::cap) {
+        i -= 1;
+    }
+    i
+}
+/// What is said of some paragraphs, and how many of them it is. `note`: they are those of a note.
+fn read<'a>(d: &'a Document, v: &[Unit<'a>], note: bool, shown: Shown<'a>) -> (Said, usize) {
+    let mut r = Reader { d, shown, out: Said::default(), para: 0, note, cap: None, bytes: 0 };
+    let mut n = 0;
+    for u in v {
+        r.unit(u);
+        n += 1;
+        if r.cap.is_none() && (n >= MOST || r.bytes >= ENOUGH) {
             break;
         }
     }
     r.end_cap();
-    (r.out, next)
+    (r.out, n)
 }
 
 /// Which text of a document: the body from a section on, a note, or a header or footer.
@@ -135,6 +192,10 @@ fn blocks(d: &Document, s: Story) -> &[Block] {
         Story::Edge(i, k) => d.sections.get(i).and_then(|s| s.headers.iter().chain(&s.footers).nth(k)?.as_ref()).map(|b| &b[..]),
     };
     v.unwrap_or(&[])
+}
+/// Whether a paragraph is in a box of another one.
+fn has(p: &Paragraph, q: u32) -> bool {
+    p.chunks.iter().any(|t| matches!(&t.content, RunContent::Object(o) if o.drawing.holds(q)))
 }
 /// Where a paragraph is: its text and its block there.
 fn find(d: &Document, p: u32) -> Option<(Story, usize)> {
@@ -153,11 +214,13 @@ fn find(d: &Document, p: u32) -> Option<(Story, usize)> {
 #[derive(Clone, Debug)]
 pub struct Course {
     phrases: Vec<Phrase>,
-    /// The first block that has been taken, and the next one to take.
-    first: (Story, usize),
-    next: (Story, usize),
+    /// The first block that has been taken, and the next one to take, with the paragraphs of it that are before.
+    first: (Story, usize, usize),
+    next: (Story, usize, usize),
     /// Where what was selected ends.
     until: Option<TextPos>,
+    /// Only these paragraphs of the first block.
+    only: Option<HashSet<u32>>,
     over: bool,
     /// Only a part is read: there is nothing before it.
     part: bool,
@@ -165,38 +228,46 @@ pub struct Course {
 impl Course {
     /// From a place on, or up to another one, or only some paragraphs of the table that place is in.
     /// With the phrase, and its byte, to begin at.
-    pub fn new(d: &Document, from: TextPos, until: Option<TextPos>, only: Option<&std::collections::HashSet<u32>>, shown: Shown) -> Option<(Course, usize, usize)> {
+    pub fn new(d: &Document, from: TextPos, until: Option<TextPos>, only: Option<&HashSet<u32>>, shown: Shown) -> Option<(Course, usize, usize)> {
         let (story, k) = find(d, from.p)?;
         let k = first_of(blocks(d, story), k);
-        let mut c = Course { phrases: vec![], first: (story, k), next: (story, k), until, over: false, part: until.is_some() || only.is_some() };
+        let (v, _) = units(blocks(d, story), k, None);
+        let at = v.iter().position(|u| u.p.id == from.p || has(u.p, from.p))?;
+        let at = if only.is_some() { 0 } else { with_cap(&v, at) };
+        let first = (story, k, at);
+        let mut c = Course { phrases: vec![], first, next: first, until, only: only.cloned(), over: false, part: until.is_some() || only.is_some() };
         let said = c.take(d, shown)?;
-        if let Some(only) = only {
-            c.phrases.retain(|f| f.parts.iter().any(|x| only.contains(&x.p)));
-            c.over = true;
+        if only.is_some() {
             return Some((c, 0, 0));
         }
         let (i, at) = said.place(from)?;
         Some((c, i, at))
     }
-    /// The next block, with what is said of it.
+    /// The next block, or the next part of it, with what is said.
     fn take(&mut self, d: &Document, shown: Shown) -> Option<Said> {
         loop {
-            let (story, k) = self.next;
-            let b = blocks(d, story);
-            if self.over || k < b.len() {
+            let (story, k, _) = self.next;
+            if self.over || k < blocks(d, story).len() {
                 break;
             }
             match story {
-                Story::Body(i) if i + 1 < d.sections.len() => self.next = (Story::Body(i + 1), 0),
+                Story::Body(i) if i + 1 < d.sections.len() => self.next = (Story::Body(i + 1), 0, 0),
                 _ => self.over = true,
             }
         }
         if self.over {
             return None;
         }
-        let (story, k) = self.next;
-        let (said, next) = block(d, blocks(d, story), k, matches!(story, Story::Note(_)), shown);
-        self.next = (story, next);
+        let (story, k, from) = self.next;
+        let (v, next) = units(blocks(d, story), k, self.only.as_ref());
+        let rest = v.get(from..).unwrap_or(&[]);
+        let (said, n) = read(d, rest, matches!(story, Story::Note(_)), shown);
+        if n < rest.len() {
+            self.next = (story, k, from + n);
+        } else {
+            self.next = (story, next, 0);
+            self.over |= self.only.is_some();
+        }
         let mut new = said.phrases.clone();
         if let Some(u) = self.until.filter(|u| said.has(u.p)) {
             self.over = true;
@@ -235,19 +306,29 @@ impl Course {
         }
         let mut put = 0;
         while s + put == 0 && !self.part {
-            let (story, k) = self.first;
-            let (story, k) = match (story, k) {
-                (_, 1..) => (story, k),
-                (Story::Body(i @ 1..), 0) => (Story::Body(i - 1), blocks(d, Story::Body(i - 1)).len()),
+            let (story, k, from) = self.first;
+            let k = match (story, k, from) {
+                (_, _, 1..) => k,
+                (_, 1.., 0) => first_of(blocks(d, story), k - 1),
+                (Story::Body(i @ 1..), 0, 0) => {
+                    self.first = (Story::Body(i - 1), blocks(d, Story::Body(i - 1)).len(), 0);
+                    continue;
+                }
                 _ => break,
             };
-            self.first = (story, k);
-            if k == 0 {
+            let (v, _) = units(blocks(d, story), k, None);
+            // The last one that says something.
+            let mut end = if from > 0 { from.min(v.len()) } else { v.len() };
+            let mut said = Said::default();
+            while end > 0 && said.phrases.is_empty() {
+                let a = with_cap(&v, end - 1);
+                said = read(d, &v[a..end], matches!(story, Story::Note(_)), shown).0;
+                end = a;
+            }
+            self.first = (story, k, end);
+            if said.phrases.is_empty() {
                 continue;
             }
-            let k = first_of(blocks(d, story), k - 1);
-            self.first = (story, k);
-            let (said, _) = block(d, blocks(d, story), k, matches!(story, Story::Note(_)), shown);
             let n = said.phrases.last().map_or(0, |f| f.para + 1);
             put = said.phrases.len();
             self.phrases.iter_mut().for_each(|f| f.para += n);
@@ -265,6 +346,8 @@ struct Reader<'a> {
     note: bool,
     /// A drop cap, for the paragraph after it.
     cap: Option<Line>,
+    /// Text that has been gone through.
+    bytes: usize,
 }
 /// A paragraph before it is cut.
 #[derive(Default)]
@@ -304,9 +387,10 @@ impl Line {
         }
     }
     fn count(&mut self, lang: u16, n: usize) {
-        match self.langs.iter_mut().find(|x| x.0 == lang) {
-            Some(x) => x.1 += n,
-            None => self.langs.push((lang, n)),
+        match self.langs.iter().position(|x| x.0 == lang) {
+            Some(i) => self.langs[i].1 += n,
+            None if self.langs.len() < LANGS => self.langs.push((lang, n)),
+            None => {}
         }
     }
     fn phrase(&self, a: usize, b: usize, lang: u16, para: usize) -> Option<Phrase> {
@@ -316,7 +400,8 @@ impl Line {
         if !s.contains(char::is_alphanumeric) {
             return None;
         }
-        let parts = self.parts.iter().filter(|x| x.at < b && x.at + x.len > a).map(|x| {
+        let first = self.parts.partition_point(|x| x.at + x.len <= a);
+        let parts = self.parts[first..].iter().take_while(|x| x.at < b).map(|x| {
             if !x.letters() {
                 let at = x.at.max(a);
                 return Part { at: at - a, len: (x.at + x.len).min(b) - at, ..*x };
@@ -329,18 +414,10 @@ impl Line {
 }
 
 impl<'a> Reader<'a> {
-    fn block(&mut self, b: &'a Block, depth: usize) {
-        if depth > DEEPEST || b.is_deleted() {
-            return;
-        }
-        match b {
-            Block::Paragraph(p) => self.paragraph(p, false),
-            Block::Table(t) => {
-                for c in t.rows.iter().filter(|r| !r.deleted).flat_map(|r| &r.cells).filter(|c| c.union != UnionV::Continue) {
-                    c.blocks.iter().for_each(|b| self.block(b, depth + 1));
-                    self.end_cap();
-                }
-            }
+    fn unit(&mut self, u: &Unit<'a>) {
+        self.paragraph(u.p, false);
+        if u.last {
+            self.end_cap();
         }
     }
     /// `boxed`: it is in a box, and those of the boxes it has come by themselves.
@@ -405,7 +482,10 @@ impl<'a> Reader<'a> {
     fn end(&mut self, l: Line) {
         let lang = l.langs.iter().filter(|x| x.0 != lang::UNSPECIFIED && x.0 != lang::NO_PROOFING).max_by_key(|x| x.1).map_or(lang::UNSPECIFIED, |x| x.0);
         let para = self.para;
+        self.bytes += l.text.len();
         let mut notes = l.notes.iter().peekable();
+        // Once in each paragraph, however many times it is cited.
+        let mut read = HashSet::new();
         let ends = sentences(&l.text, l.hold);
         let mut a = 0;
         for b in ends {
@@ -413,7 +493,9 @@ impl<'a> Reader<'a> {
                 self.out.phrases.extend(l.phrase(a, b, lang, para));
             }
             while let Some((_, n)) = notes.next_if(|n| n.0 <= b || b == l.text.len()) {
-                self.cited(*n);
+                if read.insert(*n) {
+                    self.cited(*n);
+                }
             }
             a = b;
         }
@@ -422,9 +504,12 @@ impl<'a> Reader<'a> {
     /// The note cited by what has just been said.
     fn cited(&mut self, n: usize) {
         let Some(n) = self.d.notes.get(n).filter(|_| !self.note) else { return };
-        let mut r = Reader { d: self.d, shown: self.shown, out: Said::default(), para: 0, note: true, cap: None };
-        n.blocks.iter().for_each(|b| r.block(b, 0));
+        let mut r = Reader { d: self.d, shown: self.shown, out: Said::default(), para: 0, note: true, cap: None, bytes: 0 };
+        let mut v = vec![];
+        n.blocks.iter().for_each(|b| flat(b, 0, &mut v));
+        v.iter().for_each(|u| r.unit(u));
         r.end_cap();
+        self.bytes += r.bytes;
         self.out.phrases.extend(r.out.phrases.into_iter().map(|f| Phrase { para: self.para, ..f }));
     }
 }
@@ -433,6 +518,8 @@ impl<'a> Reader<'a> {
 fn sentences(s: &str, hold: usize) -> Vec<usize> {
     let mut v = vec![];
     let mut it = s.char_indices().peekable();
+    // Where the last text that was looked for begins: a run of spaces is gone through once.
+    let mut text = 0;
     while let Some((i, c)) = it.next() {
         let wide = matches!(c, '。' | '！' | '？' | '｡');
         if !wide && !matches!(c, '.' | '!' | '?' | '…' | '\n' | '؟' | '।') {
@@ -443,8 +530,14 @@ fn sentences(s: &str, hold: usize) -> Vec<usize> {
         let end = it.peek().map_or(s.len(), |x| x.0);
         let rest = &s[end..];
         let spaced = c == '\n' || rest.starts_with(char::is_whitespace);
-        let next = rest.trim_start().chars().next();
-        if end <= hold || !(wide || spaced) || next.is_none_or(char::is_lowercase) {
+        if end <= hold || !(wide || spaced) {
+            continue;
+        }
+        if text < end {
+            text = s.len() - rest.trim_start().len();
+        }
+        let next = s[text..].chars().next();
+        if next.is_none_or(char::is_lowercase) {
             continue;
         }
         if c == '.' && end == i + 1 {

@@ -2,7 +2,8 @@
 //! that goes after it.
 use super::*;
 use document::edit::TextPos;
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 
 /// What is to be read: from a place, up to another one, or only some paragraphs of a table.
 pub(crate) struct Stretch {
@@ -15,6 +16,8 @@ pub struct Aloud {
     word: Option<(TextPos, TextPos)>,
     /// The page of the last word: the next one is there or beside it.
     page: usize,
+    /// A paragraph with a word that is on no page: the next ones are not looked for in all of them.
+    lost: Option<u32>,
 }
 
 impl WordView {
@@ -34,20 +37,50 @@ impl WordView {
         })?;
         Some(Stretch { from, until: None, only: None })
     }
-    /// What a field or a page number shows.
-    pub(crate) fn shown_at(&self, s: TextPos) -> Option<String> {
-        let p = self.pos_of(s)?;
-        let v = &self.pages.get(p.page_idx)?.texts;
-        let is = |t: &&PageText| t.source.fixed && t.source.p == s.p && t.source.begin == s.i;
-        let t: String = v[p.txt..].iter().take_while(is).map(|t| &*t.shape.text).collect();
-        Some(t).filter(|t| !t.is_empty())
+    /// What says what a field or a page number shows. Those of a paragraph are looked for once.
+    pub(crate) fn shown(&self) -> impl Fn(TextPos) -> Option<String> + '_ {
+        let last = RefCell::new((0, HashMap::new()));
+        move |s| {
+            let mut l = last.borrow_mut();
+            if l.0 != s.p {
+                *l = (s.p, self.shown_in(s.p));
+            }
+            l.1.get(&s.i).cloned()
+        }
+    }
+    /// What each field of a paragraph shows, by its place in it.
+    fn shown_in(&self, p: u32) -> HashMap<u32, String> {
+        let mut v = HashMap::<u32, String>::new();
+        for i in self.pages_with(p) {
+            // Pieces in a row are of the same field; if it is painted again, it is the same.
+            let mut open = None;
+            for t in &self.pages[i].texts {
+                let s = &t.source;
+                if s.p != p || !s.fixed {
+                    open = None;
+                } else if open == Some(s.begin) || !v.contains_key(&s.begin) {
+                    open = Some(s.begin);
+                    v.entry(s.begin).or_default().push_str(&t.shape.text);
+                } else {
+                    open = None;
+                }
+            }
+        }
+        v
     }
     /// The word that is being said, or none. The view goes to it if it went with the one before, and
     /// so it stays where somebody has taken it, unless it is `asked`.
     pub(crate) fn say_word(&mut self, word: Option<(TextPos, TextPos)>, asked: bool) {
-        let before = self.aloud.word.and_then(|w| self.aloud_box(w));
+        let before = self.aloud.word.and_then(|w| self.aloud_box(w, false));
         self.aloud.word = word;
-        let Some((i, c)) = word.and_then(|w| self.aloud_box(w)) else { return };
+        let Some(w) = word else {
+            self.aloud.lost = None;
+            return;
+        };
+        let Some((i, c)) = self.aloud_box(w, asked || self.aloud.lost != Some(w.0.p)) else {
+            self.aloud.lost = Some(w.0.p);
+            return;
+        };
         self.aloud.page = i;
         let height = self.area[3] as f64;
         let ends = |(i, c): (usize, Rect)| {
@@ -71,11 +104,11 @@ impl WordView {
         }
         self.scroll_to(true, y - height / 4.);
     }
-    /// The page and the box of the start of a word.
-    fn aloud_box(&self, w: (TextPos, TextPos)) -> Option<(usize, Rect)> {
+    /// The page and the box of the start of a word: near the last one or, if so asked, on any page.
+    fn aloud_box(&self, w: (TextPos, TextPos), all: bool) -> Option<(usize, Rect)> {
         let near = self.aloud.page.saturating_sub(1)..(self.aloud.page + 2).min(self.pages.len());
         let of = |i: usize| self.pages[i].texts.iter().find(|t| said(t, w).is_some()).map(|t| (i, [t.x, t.y, t.w, t.h]));
-        near.clone().find_map(of).or_else(|| (0..self.pages.len()).filter(|i| !near.contains(i)).find_map(of))
+        near.clone().find_map(of).or_else(|| (0..self.pages.len()).filter(|i| all && !near.contains(i)).find_map(of))
     }
     pub(super) fn paint_aloud(&self, g: &Page, o: &mut Vec<Command>) {
         let Some(w) = self.aloud.word else { return };

@@ -7,7 +7,9 @@ fn said(e: &Editor) -> Said {
     for s in &e.doc.sections {
         let mut k = 0;
         while k < s.blocks.len() {
-            let (x, next) = block(&e.doc, &s.blocks, k, false, &|_| Some("7".into()));
+            let (v, next) = units(&s.blocks, k, None);
+            let (x, n) = read(&e.doc, &v, false, &|_| Some("7".into()));
+            assert_eq!(n, v.len());
             out.phrases.extend(x.phrases);
             out.paragraphs.extend(x.paragraphs);
             k = next;
@@ -92,7 +94,7 @@ fn notes_go_after_their_sentence() {
     let k = e.logical(q).find("Segunda").unwrap() as u32;
     assert_eq!(r.place(TextPos { p: q, i: k }), Some((3, 0)));
     // With the cursor in the note, it is read by itself.
-    let (own, _) = block(&e.doc, &e.doc.notes[0].blocks, 0, true, &|_| None);
+    let (own, _) = read(&e.doc, &units(&e.doc.notes[0].blocks, 0, None).0, true, &|_| None);
     assert_eq!(own.phrases[0].text, "1. De la nota.");
     assert_eq!(own.place(TextPos { p: a.p, i: a.i }), Some((0, 6)));
 }
@@ -218,4 +220,138 @@ fn any_text_knows_where_it_comes_from() {
             assert!(k == r.phrases.len() || r.phrases[k].text.get(at..).is_some());
         }
     }
+}
+/// The paragraph `like` as many times as asked, each with its own number.
+fn many(like: &Block, n: usize) -> impl Iterator<Item = Block> + '_ {
+    (0..n).map(move |i| {
+        let mut b = like.clone();
+        if let Block::Paragraph(p) = &mut b {
+            p.id = 1_000_000 + i as u32;
+        }
+        b
+    })
+}
+/// A table of one column with a paragraph in each cell.
+fn tall(e: &mut Editor, n: usize) {
+    let Block::Table(t) = &mut e.doc.sections[0].blocks[0] else { unreachable!() };
+    let row = t.rows[0].clone();
+    let like = row.cells[0].blocks[0].clone();
+    t.rows = many(&like, n)
+        .map(|b| {
+            let mut r = row.clone();
+            r.cells[0].blocks = vec![b];
+            r
+        })
+        .collect();
+}
+fn one_cell(s: &str) -> String {
+    format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\"/></w:tcPr>{s}</w:tc></w:tr></w:tbl>{}", p("Fin."))
+}
+/// How long the window waits for the longest of the first readings, in milliseconds.
+fn wait_of(e: &Editor, from: u32, n: usize) -> (u128, usize) {
+    let none: Shown = &|_| None;
+    let t = testdir::CpuTimer::start();
+    let (mut c, i, _) = Course::new(&e.doc, TextPos { p: from, i: 0 }, None, None, none).unwrap();
+    let mut worst = t.elapsed();
+    for k in i..i + n {
+        let t = testdir::CpuTimer::start();
+        c.get(&e.doc, k, none);
+        worst = worst.max(t.elapsed());
+    }
+    (worst.as_millis(), c.phrases.iter().map(|f| f.text.len()).sum())
+}
+fn size(name: &str, usual: usize) -> usize {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual)
+}
+#[test]
+fn a_note_cited_very_often() {
+    let mut e = editor_with(&p("Una frase."));
+    let q = e.start().p;
+    let s = e.insert_note((TextPos { p: q, i: 10 }, TextPos { p: q, i: 10 }), false).unwrap();
+    e.write(s, &"De la nota larga. ".repeat(300), &[]).unwrap();
+    let n = size("CITED", 100_000);
+    let Block::Paragraph(p) = &mut e.doc.sections[0].blocks[0] else { unreachable!() };
+    let cite = p.chunks.iter().find(|t| matches!(t.content, RunContent::Note(_))).unwrap().clone();
+    p.chunks.extend(std::iter::repeat_n(cite, n));
+    let r = wait_of(&e, q, 400);
+    eprintln!("cited {n}: {r:?}");
+    assert!(r.0 < 300 && r.1 < 20_000, "{r:?}");
+}
+#[test]
+fn a_table_without_an_end() {
+    let mut e = editor_with(&one_cell(&p("Una celda con algo.")));
+    let n = size("CELLS", 100_000);
+    tall(&mut e, n);
+    let r = wait_of(&e, 1_000_000, 2000);
+    eprintln!("cells {n}: {r:?}");
+    assert!(r.0 < 300 && r.1 < 1_000_000, "{r:?}");
+}
+#[test]
+fn a_paragraph_without_an_end() {
+    let n = size("RUNS", 100_000);
+    for s in ["Hola. Adiós. ", "a\n", ".\n\n\n", "\n"] {
+        let mut e = editor_with(&p("x"));
+        let q = e.start().p;
+        let Block::Paragraph(p) = &mut e.doc.sections[0].blocks[0] else { unreachable!() };
+        let mut run = p.chunks[0].clone();
+        run.content = RunContent::Text(s.into());
+        p.chunks = std::iter::repeat_n(run, n).collect();
+        p.chunks.push(e_run("fin", &p.chunks[0]));
+        let r = wait_of(&e, q, 10);
+        eprintln!("runs {n} of {s:?}: {r:?}");
+        assert!(r.0 < 1500, "{r:?}");
+    }
+}
+fn e_run(s: &str, like: &Run) -> Run {
+    Run { content: RunContent::Text(s.into()), ..like.clone() }
+}
+/// Back over what has nothing to say, and in a table by parts, with the same phrases as onwards.
+#[test]
+fn back_through_a_long_one() {
+    let none: Shown = &|_| None;
+    let mut e = editor_with(&format!("{}{}<w:p/>{}", p("Antes."), one_cell(&p("Una celda.")), p("Después.")));
+    let first = e.start().p;
+    let t = e.doc.sections[0].blocks.remove(1);
+    e.doc.sections[0].blocks.insert(0, t);
+    tall(&mut e, 1300);
+    e.doc.sections[0].blocks.swap(0, 1);
+    let gap = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Paragraph(p) if p.logical().is_empty())).unwrap().clone();
+    let at = e.doc.sections[0].blocks.len() - 1;
+    e.doc.sections[0].blocks.splice(at..at, many(&gap, size("EMPTY", 100_000)).map(|mut b| {
+        if let Block::Paragraph(p) = &mut b {
+            p.id += 1_000_000;
+        }
+        b
+    }));
+    let (mut c, i, _) = Course::new(&e.doc, TextPos { p: first, i: 0 }, None, None, none).unwrap();
+    let mut on = vec![];
+    while let Some(f) = c.get(&e.doc, i + on.len(), none) {
+        on.push(f.text.clone());
+    }
+    assert_eq!(on.len(), 1303);
+    let last = match e.doc.sections[0].blocks.last() {
+        Some(Block::Paragraph(p)) => p.id,
+        _ => unreachable!(),
+    };
+    let (mut c, mut i, _) = Course::new(&e.doc, TextPos { p: last, i: 0 }, None, None, none).unwrap();
+    let t = testdir::CpuTimer::start();
+    let mut back = vec![];
+    for _ in 0..on.len() {
+        back.push(c.get(&e.doc, i, none).unwrap().text.clone());
+        i = c.before(&e.doc, i, false, none).0;
+    }
+    eprintln!("back: {:?}", t.elapsed());
+    back.reverse();
+    assert_eq!(back, on);
+    // From the middle of the table, only what is after it is read.
+    let (mut c, i, _) = Course::new(&e.doc, TextPos { p: 1_000_900, i: 0 }, None, None, none).unwrap();
+    let mut left = 0;
+    while c.get(&e.doc, i + left, none).is_some() {
+        left += 1;
+    }
+    assert_eq!(left, 402);
+    // And only the cells that are asked for.
+    let only = [1_000_003, 1_000_004, 1_001_200].into();
+    let (mut c, i, _) = Course::new(&e.doc, TextPos { p: 1_000_003, i: 0 }, None, Some(&only), none).unwrap();
+    assert!(c.get(&e.doc, i + 2, none).is_some() && c.get(&e.doc, i + 3, none).is_none());
 }
