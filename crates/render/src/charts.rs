@@ -652,6 +652,29 @@ pub fn contrast(c: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Thousands of bars that step on each other are painted as the strips that are seen.
+    #[test]
+    fn bars_thinner_than_a_dot_make_strips() {
+        for horizontal in [false, true] {
+            let bars = |values: Vec<Option<f64>>| {
+                let s = Series { values, color: Some(0x123456), edge: Some(0x654321).filter(|_| !horizontal), ..Default::default() };
+                let g = Chart { groups: vec![Group { kind: Kind::Bars { horizontal }, series: vec![s], ..Default::default() }], ..Default::default() };
+                draw_new(&g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter_map(|c| if let Command::Rect { x, y, w, h, color: 0x123456 } = c { Some(if horizontal { (*y, *h, *w) } else { (*x, *w, *h) }) } else { None }).collect::<Vec<_>>()
+            };
+            let all = bars(vec![Some(5.); 2_000]);
+            assert_eq!(all.len(), 1, "{all:?}");
+            assert!(all[0].1 > 200.);
+            // Another height, or a hole that is seen, cuts it.
+            let mut v = vec![Some(5.); 2_000];
+            v[900..1_100].fill(Some(3.));
+            v[1_500..1_600].fill(None);
+            let cut = bars(v);
+            assert_eq!(cut.len(), 4, "{cut:?}");
+            assert!(cut.iter().map(|r| r.1).sum::<f32>() < all[0].1 && (cut[1].2 - all[0].2 * 0.6).abs() < 0.1);
+            // Those that have room are one by one.
+            assert_eq!(bars(vec![Some(5.); 20]).len(), 20);
+        }
+    }
     /// The colours of the areas are painted, and a series can be out of the legend.
     #[test]
     fn areas_and_what_is_not_in_the_legend() {

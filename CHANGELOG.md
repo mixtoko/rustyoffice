@@ -120,6 +120,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **Files with many or big charts open much sooner**, above all ODS, and with less memory. All the charts of a file are read, and not only the first 500: what counts is
   what they take. One that is too much, or of a kind that is not known, goes back to the ODS, ODT or ODP as it was when it is saved, and it is said.
+- A chart with thousands of bars as tall as those next to them makes a much smaller PDF.
 - **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
   (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
 - **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
