@@ -34,6 +34,11 @@ pub(crate) fn tree(name: &str, shapes: &str) -> String {
     let n = if name.is_empty() { String::new() } else { format!(" name=\"{name}\"") };
     format!("<p:cSld{n}><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>{shapes}</p:spTree></p:cSld>")
 }
+const NOTHING: &str = "<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>";
+/// The text of the placeholders of a master or of a layout, that only says what they are for.
+fn told(shape: String, text: &str) -> String {
+    shape.replace(NOTHING, text)
+}
 /// Date, footer and number: small and grey, at the left, centred and at the right.
 fn footers() -> String {
     let y = HEIGHT - 365_125 - 270_000;
@@ -64,7 +69,7 @@ fn master(drawing: bool) -> String {
     let n = |sz: u32, b: &str| format!("<a:defRPr sz=\"{sz}\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"{b}\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr>");
     let level = |i: u32, marl: u32, sz: u32| format!("<a:lvl{i}pPr marL=\"{marl}\" indent=\"-228600\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>{}</a:lvl{i}pPr>", n(sz, "+mn-lt"));
     let body: String = [(1, 228_600, 2800), (2, 685_800, 2400), (3, 1_143_000, 2000), (4, 1_600_200, 1800), (5, 2_057_400, 1800)].map(|(i, m, s)| level(i, m, s)).concat();
-    let shapes = ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", "")
+    let shapes = told(ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", ""), &ooxml::title_line())
         + &ph(3, "Texto", "body", Some(1), Some((838_200, 1_825_625, 10_515_600, 4_351_338)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\"", "").replace("<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>", &ooxml::body_levels())
         + &footers();
     // The letters get smaller when the text does not fit, as in PowerPoint and LibreOffice.
@@ -96,6 +101,11 @@ fn plain(shape: &str, size: u32, bold: bool) -> String {
 fn layout(i: usize, drawing: bool) -> String {
     let (name, kind) = LAYOUTS[i];
     let center = " anchor=\"ctr\"";
+    // With its words, LibreOffice takes from each one how a new slide with it is.
+    let ph = |id, name, kind: &str, idx, position, more, text| {
+        let line = if kind.ends_with("itle") && kind != "subTitle" { ooxml::title_line() } else { ooxml::body_levels() };
+        told(ph(id, name, kind, idx, position, more, text), &line)
+    };
     let shapes = match kind {
         "title" => {
             // The other levels of a subtitle are centred and without a bullet too.

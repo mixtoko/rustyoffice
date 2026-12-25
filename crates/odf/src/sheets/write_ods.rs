@@ -243,6 +243,8 @@ struct Xlsx {
     row_styles: HashMap<String, String>,
     /// Height and whether it is fixed, of each row style written.
     row_defs: HashMap<String, (Option<f64>, bool)>,
+    /// The style of the notes of each height.
+    note_styles: HashMap<String, String>,
     /// Height of the rows that say nothing, in points: that of the first sheet. It goes once, in the
     /// default style of the rows.
     row_default: Option<f64>,
@@ -325,6 +327,40 @@ fn hex(c: Color) -> String {
     format!("#{:06x}", c & 0xFF_FFFF)
 }
 
+/// Where something is that begins that far inside of a row or a column: nowhere further in a hidden one.
+fn inside(far: f64, start: impl Fn(u32) -> f64, k: u32) -> f64 {
+    if far > 0. && start(k + 1) <= start(k) { 0. } else { far }
+}
+/// Row, column, and how far inside of them.
+type Corner = (u32, u32, f64, f64);
+/// The cell of something that begins there, how far inside, and the attribute with its own cell if that
+/// is hidden. LibreOffice places what is in a hidden cell as if all the rows before were seen, so it goes
+/// at the end of the one before, as it writes it.
+fn start_of(p: Corner, left: impl Fn(u32) -> f64, top: impl Fn(u32) -> f64) -> ((u32, u32), (f64, f64), String) {
+    let seen = |k: u32, far: f64, start: &dyn Fn(u32) -> f64, most: u32| {
+        let at = start(k);
+        if start(k + 1) > at {
+            return (k, far);
+        }
+        // The first one that is not before it, and with none before, the first that is seen.
+        let first = |reached: &dyn Fn(u32) -> bool| {
+            let (mut a, mut z) = (0, most);
+            while a < z {
+                let m = a + (z - a) / 2;
+                if reached(m) { z = m } else { a = m + 1 }
+            }
+            a
+        };
+        match first(&|r| start(r) >= at) {
+            0 => (first(&|r| start(r + 1) > at).min(most - 1), 0.),
+            r => (r - 1, at - start(r - 1)),
+        }
+    };
+    let (row, y) = seen(p.0, p.3, &top, MAX_ROWS);
+    let (col, x) = seen(p.1, p.2, &left, MAX_COLS);
+    let own = if (row, col) == (p.0, p.1) { String::new() } else { format!(" ro:start=\"{} {} {} {}\"", p.0, p.1, short(p.2), short(p.3)) };
+    ((row, col), (x, y), own)
+}
 /// The cell where something over the cells begins, and the attributes that say its place.
 fn over_cells(c: &ooxml::form_controls::Control, sheet: &str, z: usize, cols: &[(u32, u32, f64, bool, usize)], width: f64, heights: &RowHeights) -> ((u32, u32), String) {
     let corner = |k: usize| {
@@ -332,13 +368,15 @@ fn over_cells(c: &ooxml::form_controls::Control, sheet: &str, z: usize, cols: &[
         (row, col, c.anchor[k + 1].min(10_000) as f64 * 0.75, c.anchor[k + 3].min(10_000) as f64 * 0.75)
     };
     let (a, e) = (corner(0), corner(4));
-    let place = |p: (u32, u32, f64, f64)| (column_left(cols, width, p.1) + p.2, heights.top(p.0) + p.3);
+    let (left, top) = (|c: u32| column_left(cols, width, c), |f: u32| heights.top(f));
+    let place = |p: Corner| (left(p.1) + inside(p.2, left, p.1), top(p.0) + inside(p.3, top, p.0));
     let (p, u) = (place(a), place(e));
+    let (cell, (x, y), own) = start_of(a, left, top);
     let x = format!(
-        " table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\" draw:z-index=\"{}\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\"",
-        escaped(&dir(sheet, e.0, e.1)), cm(e.2), cm(e.3), 10_000 + z, cm((u.0 - p.0).max(1.)), cm((u.1 - p.1).max(1.)), cm(a.2), cm(a.3)
+        " table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\" draw:z-index=\"{}\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\"{own}",
+        escaped(&dir(sheet, e.0, e.1)), cm(e.2), cm(e.3), 10_000 + z, cm((u.0 - p.0).max(1.)), cm((u.1 - p.1).max(1.)), cm(x), cm(y)
     );
-    ((a.0, a.1), x)
+    (cell, x)
 }
 fn cm(pt: f64) -> String {
     format!("{}cm", short(pt / 72. * 2.54))
@@ -485,6 +523,8 @@ struct Deco {
     comments: BTreeMap<(u32, u32), (String, String)>,
     /// Those that are always seen.
     seen_comments: std::collections::HashSet<(u32, u32)>,
+    /// The attributes with the box of each one that has a place of its own.
+    comment_boxes: HashMap<(u32, u32), String>,
     /// Pictures and charts anchored to each cell, already in ODF.
     frames: BTreeMap<(u32, u32), String>,
     /// The attributes of each `text:a`.
@@ -1307,10 +1347,15 @@ impl Xlsx {
                 d.comments.insert(p, (author, t));
             }
         }
+        let mut boxes = vec![];
         if !d.comments.is_empty() {
             for r in rels.values().filter(|r| r.kind == "vmlDrawing" && !r.external) {
-                let Some(b) = q.part(&r.target).ok().filter(|b| b.windows(7).any(|w| w == b"Visible")) else { continue };
+                let Some(b) = q.part(&r.target).ok().filter(|b| memchr::memmem::find(b, b"Note").is_some()) else { continue };
                 let Ok(n) = Node::read(&b) else { continue };
+                // From right to left, LibreOffice measures from the other side.
+                if !w.path(&["sheetViews", "sheetView"]).is_some_and(|v| matches!(v.attr("rightToLeft"), Some("1" | "true"))) {
+                    super::notes::of_vml(&n, &mut boxes);
+                }
                 n.walk(&mut |x| {
                     if x.is("ClientData") && x.attr("ObjectType") == Some("Note") && x.child("Visible").is_some_and(|v| !v.text.trim().eq_ignore_ascii_case("false")) {
                         let of = |k: &str| x.child(k).and_then(|n| n.text.trim().parse::<u32>().ok());
@@ -1500,6 +1545,22 @@ impl Xlsx {
             cols.push((a - 1, z.min(MAX_COLS), width, c.attr("hidden").is_some_and(|h| h == "1" || h == "true"), c.num("style").unwrap_or(0)));
         }
         cols.light_sort_by_key(|c| c.0);
+        if !boxes.is_empty() {
+            let columns = super::notes::Columns::new(cols.iter().map(|c| (c.0, c.1, if c.3 { 0. } else { c.2 })), default_width_pt);
+            let heights = row_heights(&b[begin..end], default_height, default_hidden);
+            // By their place, so that the styles come out always in the same order.
+            boxes.light_sort_by_key(|x| x.0);
+            for (p, a) in &boxes {
+                let Some(r) = a.rect(|c| columns.left(c), |f| heights.top(f)) else { continue };
+                let n = self.note_styles.len() + 1;
+                let style = self.note_styles.entry(short(r[3])).or_insert_with(|| {
+                    let name = format!("note{n}");
+                    self.auto.push_str(&super::notes::style(&name, r[3]));
+                    name
+                });
+                d.comment_boxes.insert(*p, format!(" draw:style-name=\"{style}\"{}", super::notes::to_odf(&r)));
+            }
+        }
         let mut shapes = String::new();
         if let Some(drawing) = w.child("drawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)) {
             let drawing = drawing.target.clone();
@@ -2323,7 +2384,9 @@ impl Xlsx {
         }
         t.push('>');
         if let Some((author, x)) = comment {
-            t.push_str(if d.seen_comments.contains(&(f, col)) { "<office:annotation office:display=\"true\">" } else { "<office:annotation>" });
+            t.push_str(if d.seen_comments.contains(&(f, col)) { "<office:annotation office:display=\"true\"" } else { "<office:annotation" });
+            t.push_str(d.comment_boxes.get(&(f, col)).map_or("", String::as_str));
+            t.push('>');
             if !author.is_empty() {
                 t.push_str("<dc:creator>");
                 xml_escape(t, author);
@@ -2680,12 +2743,20 @@ impl Xlsx {
             // Row, column, and position inside them.
             let point = |p: Option<&Node>| {
                 let k = |s: &str| p.and_then(|p| p.child(s)).and_then(|x| x.text.trim().parse::<u32>().ok()).unwrap_or(0);
-                (k("row").min(MAX_ROWS - 1), k("col").min(MAX_COLS - 1), emu(p, "colOff").max(0.), emu(p, "rowOff").max(0.))
+                let (row, col) = (k("row").min(MAX_ROWS - 1), k("col").min(MAX_COLS - 1));
+                (row, col, emu(p, "colOff").max(0.), emu(p, "rowOff").max(0.))
             };
-            let place = |p: (u32, u32, f64, f64)| (x_col(p.1) + p.2, heights.top(p.0) + p.3);
+            let top = |f: u32| heights.top(f);
+            let place = |p: Corner| (x_col(p.1) + inside(p.2, x_col, p.1), top(p.0) + inside(p.3, top, p.0));
+            let mut own_place = String::new();
+            let mut begin = |p: Corner| {
+                let (cell, at, own) = start_of(p, x_col, top);
+                own_place = own;
+                (Some(cell), at)
+            };
             let k = |n: Option<&Node>, s: &str| n.and_then(|e| e.num::<f64>(s)).filter(|v| v.is_finite()).unwrap_or(0.) / 12700.;
             // (cell and position inside it, or in the sheet; size; cell where it ends)
-            let (cell, (x, y), (w, h), end) = match &*a.name {
+            let ((cell, (x, y)), (w, h), end) = match &*a.name {
                 "twoCellAnchor" => {
                     let (from, to) = (point(a.child("from")), point(a.child("to")));
                     let ((x0, y0), (x1, y1)) = (place(from), place(to));
@@ -2693,19 +2764,19 @@ impl Xlsx {
                     let least = if a.child("cxnSp").is_some() || a.child("sp").is_some_and(super::shapes::is_line) { 0. } else { 1. };
                     let size = ((x1 - x0).max(least), (y1 - y0).max(least));
                     match a.attr("editAs") {
-                        Some("absolute") => (None, (x0, y0), size, None),
-                        Some("oneCell") => (Some((from.0, from.1)), (from.2, from.3), size, None),
-                        _ => (Some((from.0, from.1)), (from.2, from.3), size, Some(to)),
+                        Some("absolute") => ((None, (x0, y0)), size, None),
+                        Some("oneCell") => (begin(from), size, None),
+                        _ => (begin(from), size, Some(to)),
                     }
                 }
                 "oneCellAnchor" => {
                     let from = point(a.child("from"));
                     let e = a.child("ext");
-                    (Some((from.0, from.1)), (from.2, from.3), (k(e, "cx"), k(e, "cy")), None)
+                    (begin(from), (k(e, "cx"), k(e, "cy")), None)
                 }
                 "absoluteAnchor" => {
                     let (p, e) = (a.child("pos"), a.child("ext"));
-                    (None, (k(p, "x"), k(p, "y")), (k(e, "cx"), k(e, "cy")), None)
+                    ((None, (k(p, "x"), k(p, "y"))), (k(e, "cx"), k(e, "cy")), None)
                 }
                 _ => continue,
             };
@@ -2726,6 +2797,13 @@ impl Xlsx {
                 Some(turn) if &*a.name == "twoCellAnchor" && ooxml::on_its_side(turn) && !own.is_some_and(|(_, b)| ooxml::as_not_turned((w, h), (b[2], b[3]))) => ((x + (w - h) / 2., y + (h - w) / 2.), (h, w), None),
                 Some(_) => ((x, y), (w, h), None),
                 None => ((x, y), (w, h), end),
+            };
+            let own_place = own_place;
+            let put = |frames: &mut BTreeMap<(u32, u32), String>, c: (u32, u32), xml: &str| {
+                let name = xml.find(' ').filter(|_| !own_place.is_empty()).unwrap_or(0);
+                let (tag, rest) = xml.split_at(name);
+                let to = frames.entry(c).or_default();
+                [tag, if name > 0 { &own_place } else { "" }, rest].iter().for_each(|x| to.push_str(x));
             };
             // What a group or a SmartArt has, one by one.
             let anchored = |n: Node| {
@@ -2856,7 +2934,7 @@ impl Xlsx {
                     self.auto.push_str(&styles);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
-                        (None, Some(c)) => frames.entry(c).or_default().push_str(&xml),
+                        (None, Some(c)) => put(frames, c, &xml),
                         _ => o.push_str(&xml),
                     }
                     continue;
@@ -2878,7 +2956,7 @@ impl Xlsx {
                 );
                 match (&mut together, cell) {
                     (Some(g), _) => g.push_str(&frame),
-                    (None, Some(c)) => frames.entry(c).or_default().push_str(&frame),
+                    (None, Some(c)) => put(frames, c, &frame),
                     _ => o.push_str(&frame),
                 }
             }
@@ -2889,7 +2967,7 @@ impl Xlsx {
                 let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name));
                 match cell {
-                    Some(c) => frames.entry(c).or_default().push_str(&g),
+                    Some(c) => put(frames, c, &g),
                     None => o.push_str(&g),
                 }
             }

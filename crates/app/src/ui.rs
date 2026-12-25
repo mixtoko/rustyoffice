@@ -1239,6 +1239,7 @@ impl App {
         if self.tabs.is_empty() {
             self.fonts.forget_texts();
             self.painter.forget_all();
+            render::let_go_of_installed();
         }
         crate::platform::release_memory();
         self.sheet_name = None;
