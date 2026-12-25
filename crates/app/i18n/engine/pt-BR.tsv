@@ -124,6 +124,7 @@ Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são sa
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser salva em ODS.
 Las formas de Excel no se guardan en ODS.	As formas do Excel não são salvas em ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Não foi possível ler algumas anotações: elas não estão no ODS.
 Algún gráfico no se pudo guardar en ODS.	Não foi possível salvar um gráfico em ODS.
 un dibujo no tiene páginas ocultas: se ven todas	um desenho não tem páginas ocultas: todas são exibidas
 las transiciones no se guardan en un dibujo	as transições não são salvas em um desenho

@@ -251,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel-en taulak barruti nor
 Las tablas de datos de Excel se guardan como valores.	Excel-en datu-taulak balio gisa gordetzen dira.
 Algún formato condicional no se pudo guardar en ODS.	Baldintzapeko formaturen bat ezin izan da ODSn gorde.
 Las formas de Excel no se guardan en ODS.	Excel-en formak ez dira ODSn gordetzen.
+Algunas notas no se han podido leer: no están en el ODS.	Ohar batzuk ezin izan dira irakurri: ez daude ODSan.
 Algún gráfico no se pudo guardar en ODS.	Diagramaren bat ezin izan da ODSn gorde.
 un dibujo no tiene páginas ocultas: se ven todas	marrazki batek ez du ezkutuko orririk: guztiak ikusten dira
 las transiciones no se guardan en un dibujo	trantsizioak ez dira marrazki batean gordetzen

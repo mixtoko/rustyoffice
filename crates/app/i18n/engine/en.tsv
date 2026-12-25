@@ -257,6 +257,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as p
 Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
 Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.
 Las formas de Excel no se guardan en ODS.	Excel shapes are not saved in ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Some comments could not be read: they are not in the ODS.
 Algún gráfico no se pudo guardar en ODS.	A chart could not be saved in ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	a drawing has no hidden pages: all are shown

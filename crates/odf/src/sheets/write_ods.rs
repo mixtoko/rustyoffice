@@ -1332,9 +1332,13 @@ impl Xlsx {
         }
         // Comments.
         for r in rels.values().filter(|r| r.kind == "comments") {
-            let Ok(n) = q.xml(&r.target) else { continue };
+            // As many as a tree has room for.
+            let Ok(n) = q.xml(&r.target) else {
+                self.warning("Algunas notas no se han podido leer: no están en el ODS.");
+                continue;
+            };
             let authors: Vec<String> = n.child("authors").iter().flat_map(|a| a.all_items("author")).map(|a| a.text.clone()).collect();
-            for c in n.child("commentList").iter().flat_map(|l| l.all_items("comment")).take(100_000) {
+            for c in n.child("commentList").iter().flat_map(|l| l.all_items("comment")) {
                 let Some(p) = c.attr("ref").and_then(pos) else { continue };
                 let mut t = String::new();
                 c.walk(&mut |x| {

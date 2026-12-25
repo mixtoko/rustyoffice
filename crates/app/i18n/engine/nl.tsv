@@ -251,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als g
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
 Las formas de Excel no se guardan en ODS.	Excel-vormen worden niet in ODS opgeslagen.
+Algunas notas no se han podido leer: no están en el ODS.	Sommige opmerkingen konden niet worden gelezen: ze staan niet in de ODS.
 Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden opgeslagen.
 un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
 las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen

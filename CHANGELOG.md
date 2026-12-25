@@ -118,6 +118,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
 - **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
 - In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
 - RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.

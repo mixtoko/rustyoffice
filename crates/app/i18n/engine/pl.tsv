@@ -251,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są z
 Las tablas de datos de Excel se guardan como valores.	Tabele danych programu Excel są zapisywane jako wartości.
 Algún formato condicional no se pudo guardar en ODS.	Nie udało się zapisać w ODS części formatowania warunkowego.
 Las formas de Excel no se guardan en ODS.	Kształty programu Excel nie są zapisywane w ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Nie udało się odczytać niektórych notatek: nie ma ich w pliku ODS.
 Algún gráfico no se pudo guardar en ODS.	Nie udało się zapisać w ODS jednego z wykresów.
 un dibujo no tiene páginas ocultas: se ven todas	rysunek nie ma ukrytych stron: widoczne są wszystkie
 las transiciones no se guardan en un dibujo	przejścia nie są zapisywane w rysunku
