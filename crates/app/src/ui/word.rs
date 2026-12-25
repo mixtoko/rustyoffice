@@ -205,6 +205,9 @@ impl App {
             self.copy_html();
             // Not cut if it could not be pasted.
             let whole = r.as_ref().is_none_or(|r| self.copy_text_with_drawings(r));
+            if let Some(r) = &r {
+                self.writer_editor(|e| e.keep_for(r));
+            }
             self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
             if a == Action::Cut && whole {
                 self.edit_word(|e, s| e.delete_onwards(s));

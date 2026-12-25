@@ -105,6 +105,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
+  (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
 - **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
   shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
   title its box, nor a footer its letter. In a text, the note written about a tracked change is kept (not in a DOCX, where nobody would see it, nor when personal
