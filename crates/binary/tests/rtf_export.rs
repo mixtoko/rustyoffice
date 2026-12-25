@@ -205,3 +205,10 @@ fn the_grid_of_the_page() {
     back(&docx(body, &[("settings", &format!("<w:compat>{on}</w:compat>"))])).has("settings", &[on]);
     back(&docx("<w:p><w:pPr><w:jc w:val=\"thaiDistribute\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>", &[])).has("document", &["<w:jc w:val=\"thaiDistribute\"/>"]);
 }
+
+#[test]
+fn faded_letters_without_a_colour_say_which_one_it_is() {
+    let b = binary::rtf::to_docx(br"{\rtf1\ansi{\colortbl;\red255\green0\blue0;}{\rofaint60 one}{\rofaint60\cf1 two}\par}").unwrap().bytes;
+    let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("word/document.xml").unwrap()).unwrap();
+    assert!(x.matches("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>").count() == 1 && x.contains("<w:color w:val=\"FF0000\"/>"), "{x}");
+}
