@@ -30,6 +30,8 @@ pub(in crate::ui) enum OpP {
     AdvanceAll,
     /// Every slide as a PNG file: asks for the first name.
     PngAll,
+    /// The show as a GIF, or a picture of each step.
+    Film,
     /// Emphasis or motion path from `EMPHASIS`.
     Emphasis(u8),
     /// When the chosen shape's last effect starts: on click, with or after the previous one.
@@ -318,6 +320,7 @@ impl App {
             "disenos" => Op::Master(OpP::Designs),
             "menu-diseno" => Op::LayoutMenu,
             "pie" => Op::Master(OpP::Footer),
+            "exportar-gif" => Op::Master(OpP::Film),
             "png-todas" => Op::Master(OpP::PngAll),
             _ => return self.views_cmd(k, arg),
         };
@@ -393,6 +396,7 @@ impl App {
                     e.set_advance(&(0..n).collect::<Vec<_>>(), ms)
                 });
             }
+            OpP::Film => self.open_film_dialog(),
             OpP::PngAll => {
                 let o = self.request_image(false);
                 if let Some(v) = self.slides() {

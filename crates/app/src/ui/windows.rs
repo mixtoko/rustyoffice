@@ -91,8 +91,9 @@ impl Event {
     pub fn tab(&self) -> Option<u64> {
         use Event::*;
         match self {
-            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
+            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Filmed(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
             Printer(print::Warning::Printed(id, _)) | Compare(compare::Message::Chosen(id, ..) | compare::Message::Done { tab: id, .. }) => Some(*id),
+            Versus(m) => Some(m.tab()),
             _ => None,
         }
     }
@@ -247,6 +248,10 @@ impl App {
     }
     /// The user closes this window.
     pub fn start_closing(&mut self) -> Option<WindowCommand> {
+        // What it would ask is behind the show, and that is what the user sees closing.
+        if self.show_in_window() {
+            return self.finish_show();
+        }
         self.forget_answers();
         self.leave(After::Window)
     }

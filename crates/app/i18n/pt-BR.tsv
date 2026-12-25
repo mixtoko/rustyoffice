@@ -1771,3 +1771,19 @@ Escribe el código del campo	Digite o código do campo
 Este campo solo se puede ver: {}	Este campo só pode ser visto: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Coloque o cursor em um campo: uma data, um número de página, uma referência…
 Entrada sin número	Item sem número
+Ancho (píxeles)	Largura (pixels)
+Fotogramas por segundo	Quadros por segundo
+Segundos por diapositiva y por clic	Segundos por slide e por clique
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Uma imagem de cada slide e outra depois de cada clique que o altera.
+En una ventana, sin ocupar toda la pantalla	Em uma janela, sem ocupar toda a tela
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Os slides são os mesmos; só muda o design dos mestres
+También cambia el diseño de los patrones.	Também muda o design dos mestres.
+diseño	layout
+esa presentación no tiene diapositivas	essa apresentação não tem slides
+objetos o aspecto	objetos ou aparência
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Diferenças: {}. Slides iguais: {}
+Exportando la diapositiva {} de {}…	Exportando o slide {} de {}…
+En una ventana	Em uma janela
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	a apresentação é longa demais para um GIF: escolha menos slides ou um tamanho menor
+En una ventana (F11)	Em uma janela (F11)
+Pantalla completa (F11)	Tela cheia (F11)

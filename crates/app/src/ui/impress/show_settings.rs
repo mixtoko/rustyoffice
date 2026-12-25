@@ -18,6 +18,7 @@ const BY_CLICK: u8 = 19;
 const POINTER: u8 = 27;
 const SCREEN: u8 = 28;
 const CONSOLE: u8 = 29;
+const WINDOW: u8 = 30;
 
 const LIST: u8 = 20;
 const NAME: u8 = 21;
@@ -75,7 +76,7 @@ impl App {
     }
     pub(super) fn menu_show(&mut self) {
         let custom = self.show_settings_now().map(|s| s.0.custom).unwrap_or_default();
-        let mut v = vec![op("Desde el principio", "F5", Action::Present), op("Desde la diapositiva actual", "Mayús+F5", Action::PresentHere)];
+        let mut v = vec![op("Desde el principio", "F5", Action::Present), op("Desde la diapositiva actual", "Mayús+F5", Action::PresentHere), op("En una ventana", "", Action::Impress(Op::Extra(OpX::InWindow)))];
         for (k, c) in custom.iter().enumerate().take(20) {
             v.push(op(trf!("Presentar «{}»", c.name), "", Action::Impress(Op::Extra(OpX::PresentCustom(k as u8)))));
         }
@@ -190,10 +191,13 @@ impl Content for SettingsDialog {
         if self.s.kiosk.is_some() {
             kiosk.extend([Control::Label("Vuelve al principio sin uso (s)".into()), Control::TextField { id: RESTART, width: 60. }]);
         }
+        // A kiosk takes the whole screen.
+        let window = if self.s.kiosk.is_some() { vec![] } else { vec![Control::Checkbox { id: WINDOW, text: "En una ventana, sin ocupar toda la pantalla".into(), on: self.s.window }] };
         vec![
             row,
             looping,
             kiosk,
+            window,
             vec![Control::Muted("En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.".into())],
             vec![Control::Checkbox { id: TIMINGS, text: "Pasar las diapositivas con sus tiempos".into(), on: self.s.use_timings }],
             vec![Control::Checkbox { id: BY_CLICK, text: "Pasar de diapositiva también con un clic".into(), on: self.s.by_click }],
@@ -223,6 +227,7 @@ impl Content for SettingsDialog {
                 self.s.kiosk = if self.s.kiosk.is_some() { None } else { Some(KIOSK_RESTART) };
                 self.s.looping |= self.s.kiosk.is_some();
             }
+            Act::Toggle(WINDOW) => self.s.window = !self.s.window,
             Act::Toggle(TIMINGS) => self.s.use_timings = !self.s.use_timings,
             Act::Toggle(BY_CLICK) => self.s.by_click = !self.s.by_click,
             Act::Choose(POINTER, k) => self.s.pointer = Pointer::ALL[k as usize % 3],

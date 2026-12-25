@@ -267,12 +267,16 @@ impl App {
         }
         let (mut note, mut busy) = (None, None);
         if let Some(p) = self.tabs.get(self.current) {
-            busy = p.conversion.is_some().then(|| if p.pdf { "Preparando el PDF…" } else { "Convirtiendo con LibreOffice…" });
+            busy = p.conversion.is_some().then(|| match p.filming {
+                Some((k, n)) => trf!("Exportando la diapositiva {} de {}…", k, n),
+                None if p.pdf => "Preparando el PDF…".into(),
+                None => "Convirtiendo con LibreOffice…".into(),
+            });
             note = p.note.clone();
         }
         if let Some(s) = busy {
             x += 8. + self.button(o, "Cancelar", x + 8., y, h, Action::Cancel, t) + 8.;
-            return self.clipped(o, s, x, y + h / 2., (aw - x - 6.).max(0.), SIZE, t.muted);
+            return self.clipped(o, &s, x, y + h / 2., (aw - x - 6.).max(0.), SIZE, t.muted);
         }
         let mut end = aw - 6.;
         // What there is to say goes before the buttons, which are all in the menus as well.

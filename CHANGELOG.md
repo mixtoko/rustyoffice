@@ -4,6 +4,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **RustyImpress: present in a window** (Slide Show > In a Window), without taking the whole screen: the window can be resized and other programs used beside it, and F11
+  changes to the full screen and back in the middle of the show. It can be the way a presentation is always shown (Slide Show Settings), kept in PPTX and ODP.
+- **RustyImpress: export as an animated GIF, or as a picture of each step** (File > Export as GIF or Images): the slides, the size, the seconds of each one and the frames per
+  second are chosen, with the animations and the transitions. The pictures, PNG or JPG, are one of each slide and one more after each click that changes it. It is made
+  in the background and can be stopped.
+- **RustyImpress: compare with another presentation** (File > Compare with Another Presentation): the slides that were added, removed, moved or changed, with what
+  changed in each and how it looks in both. The ones that are chosen are brought here, in one step to undo; links, custom shows and sections go on with the new slide.
+- RustyImpress and RustyDraw: a web or e-mail address typed in a text becomes a link, as in RustyWriter. Ctrl+Z takes only the link away.
+
+### Fixed
+- RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
+
 ## [0.10.0-alpha] - 2026-12-25
 
 ### Fixed first

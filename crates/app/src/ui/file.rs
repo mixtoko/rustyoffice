@@ -139,6 +139,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            filming: None,
             printing: false,
             filling: Default::default(),
             props: None,
@@ -407,6 +408,7 @@ impl App {
                 PathBuf::from(n)
             }
             Plain | SetPassword | RemovePassword | Unrestrict | Again | Copy | Lighter => named(p, asked),
+            Film => Self::film_name(p, asked),
             _ => return false,
         };
         if path == asked || !path.exists() {

@@ -306,12 +306,12 @@ enum Layer {
 }
 /// A click being played.
 pub(super) struct Scene {
-    base: Map,
+    pub base: Map,
     fit: Fit,
     layers: Vec<Layer>,
     plays: Vec<Playing>,
     /// When everything that ends has ended, in milliseconds.
-    length: f32,
+    pub length: f32,
     /// Something goes on after that.
     pub endless: bool,
     began: Instant,
@@ -561,6 +561,12 @@ impl Scene {
     pub fn carried(&self) -> Vec<Playing> {
         let begin = |p: &Playing| self.began + Duration::from_secs_f32(p.since.max(0.) / 1000.);
         self.plays.iter().filter(|p| p.tl.endless() && p.tl.after.is_none_or(|a| !a.0)).map(|p| Playing { begun: Some(p.begun.unwrap_or_else(|| begin(p))), ..p.clone() }).collect()
+    }
+    /// The same, when that much of it has been seen, whatever the clock says.
+    pub fn carried_at(&self, ms: f32) -> Vec<Playing> {
+        let now = Instant::now();
+        let begun = |p: &Playing| now.checked_sub(Duration::from_secs_f32((ms - p.since).max(0.) / 1000.)).unwrap_or(now);
+        self.carried().into_iter().map(|p| Playing { begun: Some(begun(&p)), ..p }).collect()
     }
     /// Sounds whose time has come.
     pub fn due_sounds(&mut self) -> Vec<String> {

@@ -65,6 +65,8 @@ pub enum SavePurpose {
     FormCopy,
     /// Write what an object has inside.
     Object,
+    /// Write the show as a GIF or as pictures.
+    Film,
     /// Write a master document and its chapters.
     Master,
 }
@@ -456,6 +458,10 @@ impl App {
             }
             SavePurpose::Master => {
                 self.make_master(id, path);
+                None
+            }
+            SavePurpose::Film => {
+                self.export_film(id, &path);
                 None
             }
             SavePurpose::Picture => {

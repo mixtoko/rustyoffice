@@ -208,6 +208,8 @@ pub(super) enum Control {
     Chart(Box<ooxml::chart::Chart>, f32, f32, f32),
     /// Cells to type in.
     Grid(Box<grid::Grid>),
+    /// A picture in a frame, no larger than that, or what is said in its place.
+    Picture { png: Option<std::sync::Arc<Vec<u8>>>, size: (f32, f32), none: &'static str },
     /// A picture to draw over.
     Board(std::rc::Rc<std::cell::RefCell<super::shared::image_map::Board>>),
     /// Rows inside a column of that width, next to the rest.
@@ -997,6 +999,7 @@ impl App {
             Control::Folded { starts, .. } => starts.len() as f32 * 28. + 2.,
             Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
+            Control::Picture { size, .. } => size.1,
             Control::Board(b) => b.borrow().size.1,
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
@@ -1173,6 +1176,7 @@ impl App {
             Control::SlicerStyle(..) => 198.,
             Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
+            Control::Picture { size, .. } => size.0 + 8.,
             Control::Board(b) => b.borrow().size.0 + 8.,
             Control::Column(a, _) => *a,
         }
@@ -1710,6 +1714,21 @@ impl App {
             Control::Board(b) => {
                 let w = b.borrow().size.0;
                 self.paint_board(o, &b, (xx, yy), t);
+                w + 8.
+            }
+            Control::Picture { png, size: (w, h), none } => {
+                let own = png.as_ref().and_then(|b| b.get(16..24)).map(|b| [0, 4].map(|k| u32::from_be_bytes([b[k], b[k + 1], b[k + 2], b[k + 3]]) as f32));
+                if let (Some(data), Some([a, b])) = (png, own.filter(|s| s[0] > 0. && s[1] > 0.)) {
+                    let k = (w / a).min(h / b);
+                    let (pw, ph) = (a * k, b * k);
+                    let (px, py) = (xx + (w - pw) / 2., yy + (h - ph) / 2.);
+                    o.push(Command::Image { x: px, y: py, w: pw, h: ph, data, clip: [0.; 4] });
+                    o.extend(render::frame(px, py, pw, ph, 1., t.line));
+                } else {
+                    o.extend(render::frame(xx, yy, w, h, 1., t.line));
+                    let long = self.width(none, SIZE, false);
+                    self.label(o, none, xx + (w - long) / 2., yy + h / 2., SIZE, t.muted, false);
+                }
                 w + 8.
             }
             Control::Figure { prst, side } => {

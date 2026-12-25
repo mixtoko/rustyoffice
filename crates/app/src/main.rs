@@ -714,7 +714,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
                 asked = a.handle_event(ev).or(asked);
             }
             // What a dialog asks of the window: a file, or where to leave one.
-            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_))));
+            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_) | ui::WindowCommand::WindowShow)));
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
