@@ -905,6 +905,7 @@ Writer Ribbon(Use(false))
 Writer Ribbon(Use(true))
 Writer Save
 Writer SaveAs
+Writer Shared(Aloud(Read))
 Writer Shared(Buttons)
 Writer Shared(Diagram)
 Writer Shared(File(CloseAll))

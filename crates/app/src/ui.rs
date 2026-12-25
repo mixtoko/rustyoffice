@@ -208,6 +208,8 @@ pub enum Event {
     Painted,
     /// A video of the show has a new frame, or something to say.
     Film,
+    /// The voice that reads aloud has said something.
+    Aloud,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// A file written in another thread is ready.
@@ -1452,7 +1454,7 @@ impl App {
             Event::Spelling => self.spelling_ready(),
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             // Painting looks at it.
-            Event::Film => {}
+            Event::Film | Event::Aloud => {}
             Event::Filmed(id, m) => self.filmed(id, m),
             Event::Versus(m) => self.versus_done(*m),
             Event::Saved => self.receive_saved(),
@@ -1514,6 +1516,7 @@ impl App {
         self.reserve_layout();
         self.share_out();
         self.first_zoom();
+        self.aloud_goes_on();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let (area, other) = (self.content, self.other_pane());
         // A drawing failure only affects its own tab.
@@ -1596,6 +1599,7 @@ impl App {
         } else if footer > 0. {
             self.footer(&mut o, aw, ah, t);
         }
+        self.paint_aloud(&mut o, aw, t);
         // Under every dialog and menu.
         self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
@@ -3396,6 +3400,9 @@ impl App {
         }
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
+        }
+        if k == Key::Esc && self.aloud_ends() {
+            return None;
         }
         if let Some(r) = self.reading_key(k, m) {
             return r;

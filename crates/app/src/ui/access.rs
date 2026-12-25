@@ -230,6 +230,7 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Menu" => "Nombres",
         Action::Dialog(dialog::Act::Cuts(..)) => "Cortes sobre las primeras líneas",
         Action::Shared(shared::Cmd::Zoom(_)) => "Zoom",
+        Action::Shared(shared::Cmd::Aloud(o)) => shared::aloud::help(o),
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",
         Action::Next(1) => "Siguiente",
