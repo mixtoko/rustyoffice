@@ -76,6 +76,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
   on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.

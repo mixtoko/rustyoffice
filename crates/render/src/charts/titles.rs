@@ -39,6 +39,8 @@ impl Which {
 pub struct TitleAt {
     pub which: Which,
     pub area: [f32; 4],
+    /// Written upwards.
+    pub up: bool,
     pub face: Arc<Face>,
     pub size: f32,
     pub color: Color,
@@ -51,24 +53,24 @@ pub fn titles(g: &Chart, (w, h): (f32, f32), unit: f32, f: &mut Fonts) -> Vec<Ti
 
 impl D<'_> {
     /// One more, written there; that of the chart has several lines.
-    pub(super) fn title_at(&mut self, which: Which, a: Area, ink: &Ink) {
+    fn title_at(&mut self, which: Which, a: Area, up: bool, ink: &Ink) {
         if let Some(t) = self.titles.iter_mut().find(|t| t.which == which) {
             let (x, y) = (t.area[0].min(a.x), t.area[1].min(a.y));
             t.area = [x, y, (t.area[0] + t.area[2]).max(a.x + a.w) - x, (t.area[1] + t.area[3]).max(a.y + a.h) - y];
         } else {
-            self.titles.push(TitleAt { which, area: [a.x, a.y, a.w, a.h], face: ink.face.clone(), size: ink.t, color: ink.color });
+            self.titles.push(TitleAt { which, area: [a.x, a.y, a.w, a.h], up, face: ink.face.clone(), size: ink.t, color: ink.color });
         }
     }
     /// A title with its middle at `x` and its letters on `y`.
     pub(super) fn title(&mut self, which: Which, s: &str, x: f32, y: f32, ink: &Ink) {
         let w = self.width(s, ink);
-        self.title_at(which, Area { x: x - w / 2., y: y - ink.t, w, h: ink.t * 1.3 }, ink);
+        self.title_at(which, Area { x: x - w / 2., y: y - ink.t, w, h: ink.t * 1.3 }, false, ink);
         self.text(s, x, y, ink, 0.5);
     }
     /// The same going up.
     pub(super) fn title_up(&mut self, which: Which, s: &str, x: f32, y: f32, ink: &Ink) {
         let w = self.width(s, ink);
-        self.title_at(which, Area { x: x - ink.t, y: y - w / 2., w: ink.t * 1.3, h: w }, ink);
+        self.title_at(which, Area { x: x - ink.t, y: y - w / 2., w: ink.t * 1.3, h: w }, true, ink);
         self.vertical(s, x, y, ink);
     }
 }
@@ -88,7 +90,8 @@ mod tests {
         let at = |v: &[TitleAt], w: Which| v.iter().find(|t| t.which == w).unwrap_or_else(|| panic!("{w:?}")).area;
         assert_eq!(v.len(), 4);
         let (t, x, y, y2) = (at(&v, Which::Chart), at(&v, Which::X), at(&v, Which::Y), at(&v, Which::Y2));
-        assert!(t[1] < 20. && t[3] > 30. && x[1] > 270. && y[0] < 20. && y2[0] > 370. && y[3] > y[2] && x[2] > x[3], "{v:?}");
+        assert!(t[1] < 20. && t[3] > 30. && x[1] > 270. && y[0] < 20. && y2[0] > 370., "{v:?}");
+        assert!(v.iter().all(|t| t.up == matches!(t.which, Which::Y | Which::Y2)), "{v:?}");
         // With volume too.
         g.groups.truncate(1);
         g.groups[0].solid = Some(Solid::default());

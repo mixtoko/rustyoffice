@@ -323,9 +323,9 @@ impl App {
         let h = lines.len() as f32 * step + EDGE;
         let area = match (&p.what, chart, corner) {
             (What::Title { at, .. }, Some((c, _)), _) => {
-                let [x, y, w, hh] = at.area;
+                let [x, y, w, height] = at.area;
                 let wide = wide.max(40.) + 2. * EDGE;
-                let top = if hh > w && at.which != Which::Chart { y + hh / 2. - h / 2. } else { y - EDGE / 2. };
+                let top = if at.up { y + height / 2. - h / 2. } else { y - EDGE / 2. };
                 [c[0] + x + w / 2. - wide / 2., c[1] + top, wide, h]
             }
             (_, _, Some((x, y, left))) => [if left { x - NOTE - 2. * EDGE } else { x }, y, NOTE + 2. * EDGE, h],

@@ -83,12 +83,12 @@ pub(super) fn commands(o: &mut [Command], area: Rect) {
                     }
                 }
             }
-            Command::Text { x, y, size, shape, rotation, .. } => {
+            Command::Text { x, size, shape, rotation, .. } => {
                 // It starts where it used to end.
                 let (sn, cs) = rotation.to_radians().sin_cos();
                 let w = shape.width * *size;
-                *x = m - (*x + cs * w);
-                *y -= sn * w;
+                // Turned, what is mirrored is its middle, that is over the line it is written on.
+                *x = m - (*x + cs * w) + sn * *size * 0.7;
             }
             Command::EndClip | Command::ScreenOnly(_) => {}
         }
@@ -115,5 +115,20 @@ mod tests {
         commands(&mut o, [0., 0., 100., 50.]);
         let Command::Figure(f) = &o[0] else { panic!() };
         assert!(f.is_upright_picture() && matches!(&f.fill, Some(render::figure::Paint::Image { m, .. }) if *m == [20., 0., 0., 8., 70., 5.]), "{f:?}");
+    }
+    /// Twice is as it was, also turned: what is in a chart is not mirrored.
+    #[test]
+    fn a_turned_text_stays_at_its_height() {
+        let mut f = render::Fonts::default();
+        let face = f.find("Carlito", false, false);
+        let shape = f.shape_text(&face, "some words");
+        for rotation in [90., -90., 45.] {
+            let mut o = vec![Command::Text { x: 10., y: 60., size: 10., color: 0, shape: shape.clone(), rotation }];
+            let place = |o: &[Command]| if let Command::Text { x, y, .. } = &o[0] { (*x, *y) } else { panic!() };
+            commands(&mut o, [0., 0., 100., 50.]);
+            assert_eq!(place(&o).1, 60.);
+            commands(&mut o, [0., 0., 100., 50.]);
+            assert!((place(&o).0 - 10.).abs() < 1e-3);
+        }
     }
 }

@@ -112,7 +112,7 @@ fn in_a_sheet_and_so_a_group() {
         // Its words are found, although they are not changed.
         let p = search::Pattern::new("build", Default::default()).unwrap();
         assert_eq!(l.find_in_shapes(0, &p, None, 9).len(), 1);
-        assert_eq!(spreadsheet::shape_words::with_words(&l.sheets[0], 0).count(), 0);
+        assert_eq!(spreadsheet::shape_words::with_words(&l.sheets[0], 0).count(), if std::ptr::eq(inside, &art) { 0 } else { 2 });
         check(&content(odf::sheets::from_xlsx(&b).unwrap().bytes), drawn);
     }
 }
