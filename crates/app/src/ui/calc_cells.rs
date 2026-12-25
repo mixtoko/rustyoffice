@@ -137,7 +137,9 @@ impl App {
             CellsOp::Shift { insert, axis } => {
                 let Some((_, r, _)) = self.only_range() else { return };
                 self.internal = None;
-                self.edit_group(|e, l, i| if insert { e.insert_cells(l, i, r, axis) } else { e.remove_cells(l, i, r, axis) });
+                // All those after them move.
+                let cells = self.cells_in(&[if axis == Axis2::Rows { Range { f1: MAX_ROWS - 1, ..r } } else { Range { c1: MAX_COLS - 1, ..r } }]);
+                self.edit_group_apart(cells.saturating_mul(5), move |e, l, i| if insert { e.insert_cells(l, i, r, axis) } else { e.remove_cells(l, i, r, axis) }, |_, _| ());
             }
             CellsOp::Fill(side) => self.fill_side(side),
             CellsOp::Series => self.dialog_action(Act::Open(dialog::Open::Series)),
@@ -175,9 +177,8 @@ impl App {
                 _ => {}
             }
         }
-        if self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side)).is_some() {
-            self.grow_columns(&v);
-        }
+        let (cells, filled) = (self.cells_in(&v), v.clone());
+        self.edit_group_apart(cells, move |e, l, i| e.fill_sides(l, i, &v, side), move |app, _| app.grow_columns(&filled));
     }
     pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -290,11 +291,12 @@ impl App {
         };
         let copy = self.calc.press_ctrl;
         let Some(sheet) = self.sheet_view().map(|v| v.idx) else { return true };
-        if let Some(r) = self.edit(|e, v| e.drag_cells(&mut v.workbook, sheet, from, to, copy)) {
-            if let Some(v) = self.sheet_view() {
+        let cells = self.cells_in(&[from]).saturating_mul(5);
+        self.edit_apart(cells, move |e, l| e.drag_cells(l, sheet, from, to, copy), |app, r| {
+            if let Some(v) = app.sheet_view() {
                 v.choose(r);
             }
-        }
+        });
         true
     }
     /// A click that did not drag anything: with Ctrl, what was already selected no longer is.

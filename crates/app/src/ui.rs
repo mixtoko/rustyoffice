@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod apart;
 mod numbered;
 mod help;
 mod guide;
@@ -191,6 +192,8 @@ pub enum Event {
     Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
+    /// Change number so-and-so of a workbook has been made in another thread.
+    Apart(u64),
     /// Other workbooks that the formulas of a sheet read.
     Books(dialog::books::Message),
     Brought(dialog::brought::Message),
@@ -674,6 +677,8 @@ enum Drag {
     Panel { by: (f32, f32) },
     /// Something over the picture of a dialog.
     Board,
+    /// A cut of a text of a fixed width.
+    Cut,
     /// The tab of a sheet.
     SheetTab(usize),
     /// The thumb of a bar over the cells, held this far from its beginning.
@@ -731,6 +736,7 @@ pub struct App {
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
+    apart: apart::Apart,
     books: dialog::books::Books,
     brought: dialog::brought::Bringing,
     /// The dialog that is open wants a picture from a file.
@@ -1023,6 +1029,7 @@ impl App {
             merge: None,
             comparing: Default::default(),
             solving: Default::default(),
+            apart: Default::default(),
             books: Default::default(),
             brought: Default::default(),
             dialog_picture: false,
@@ -1160,6 +1167,10 @@ impl App {
     }
     /// Reads the current tab again if the file has changed.
     pub fn check(&mut self) {
+        // Read again, it would be another document, without what is being recorded.
+        if self.records() {
+            return;
+        }
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
@@ -1171,6 +1182,7 @@ impl App {
         }
     }
     fn reload(&mut self) {
+        self.keep_recorded();
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         if p.is_modified() {
             p.note = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
@@ -1252,6 +1264,7 @@ impl App {
         }
     }
     fn close(&mut self, i: usize) {
+        self.leave_apart();
         self.finish_saving();
         if i >= self.tabs.len() {
             return;
@@ -1427,6 +1440,7 @@ impl App {
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
+            Event::Apart(n) => self.apart_event(n),
             Event::Books(m) => self.books_event(m),
             Event::Brought(m) => self.brought_event(m),
             Event::Shared(m) => self.shared_event(m),
@@ -1470,7 +1484,7 @@ impl App {
             if self.paint_show(&mut l, w, h, e) {
                 return;
             }
-            self.show = None;
+            let _ = self.end_show();
         }
         // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
         let mouse = self.mouse;
@@ -1881,9 +1895,10 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return };
         if p.is_loading && !matches!(p.view, View::Loading) {
-            let w = self.width("Leyendo…", SIZE, false) + 14.;
+            let s = if self.is_apart(p.id) { "Cambiando…" } else { "Leyendo…" };
+            let w = self.width(s, SIZE, false) + 14.;
             right -= w;
-            self.label(o, "Leyendo…", right, m, SIZE, t.muted, false);
+            self.label(o, s, right, m, SIZE, t.muted, false);
         }
         let n = self.tabs[self.current].warnings.len();
         if n > 0 {
@@ -2676,6 +2691,10 @@ impl App {
                 self.board_drag(x, y);
                 return (true, Cursor::Cell);
             }
+            Drag::Cut => {
+                self.cuts_drag(x);
+                return (true, Cursor::ColResize);
+            }
             Drag::No => {}
         }
         let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
@@ -2861,6 +2880,10 @@ impl App {
         if self.pointer_press(a, x, y, m) {
             return None;
         }
+        if self.prompt.is_none() && self.cuts_press(a, x, times) {
+            self.dnd = Drag::Cut;
+            return None;
+        }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
             self.dnd = Drag::Board;
             return None;
@@ -3025,6 +3048,7 @@ impl App {
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
             Drag::Board => self.board_release(),
+            Drag::Cut => self.cuts_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {

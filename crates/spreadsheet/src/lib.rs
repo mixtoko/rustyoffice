@@ -1,5 +1,6 @@
 //! Compact model of an Excel workbook, read-only.
 pub mod accessibility;
+mod apart;
 pub mod parse;
 use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;

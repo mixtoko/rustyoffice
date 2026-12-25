@@ -88,11 +88,11 @@ fn cmd(t: Tool) -> Action {
 
 /// The named orders of a script (`o:`), to say which one looks like one that is not there.
 const ORDERS: &[&str] = &[
-    "accion", "advanced-filter", "analysis", "area", "arrange-menu", "breaks", "calculation", "campo", "cards", "cells", "clasificador", "combinar-celdas",
+    "accion", "advanced-filter", "analysis", "area", "arrange-menu", "borrar-grabacion", "breaks", "calculation", "campo", "cards", "cells", "clasificador", "combinar-celdas",
     "combinar-formas", "combine=", "comentario", "comentarios", "compare=", "compute-menu", "conectar-lineas", "configurar-presentacion", "consolidate",
     "controls-menu", "curva", "custom-views", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
     "dividir-celda", "dividir-lineas", "duplicar", "en-curva", "ensayar", "entrar-grupo", "envelope", "errors", "esquema", "expandir", "filtro-estandar",
-    "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "guardar-plantilla", "guia", "importar",
+    "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "grabar", "guardar-plantilla", "guia", "importar",
     "impresion-hoja", "insert-cells", "insert=", "insertar-medio", "ir-a", "labels", "linea", "menu-curvas", "menu-diseno", "menu-fondo", "menu-guias",
     "menu-patrones", "menu-presentacion", "menu-tema", "more-cells", "nombres", "normal", "opciones-medio", "opciones-transicion", "otro-efecto", "pagina-notas",
     "panel-animacion", "parrafo", "paso-rejilla", "patron", "patron-notas", "patron-nuevo", "personalizadas", "pie", "pivot-chart", "place", "plantillas",

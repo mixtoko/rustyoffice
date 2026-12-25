@@ -16,19 +16,21 @@ pub fn sheet() -> (f32, f32) {
 }
 
 /// Pages of a range like "1-3, 5, 8-" (from 1), in the written order.
-pub fn page_range(s: &str, total: usize) -> Result<Vec<usize>, String> {
+/// What is wrong with it is said of pages, or of `slides`.
+pub fn page_range(s: &str, total: usize, slides: bool) -> Result<Vec<usize>, String> {
+    let none = || if slides { "no hay diapositivas" } else { "no hay páginas" }.to_string();
     if total == 0 {
-        return Err("no hay páginas".into());
+        return Err(none());
     }
     let mut v = vec![];
-    let num = |x: &str| x.trim().parse::<usize>().map_err(|_| trf!("«{}» no es un número de página", x.trim()));
+    let num = |x: &str| x.trim().parse::<usize>().map_err(|_| if slides { trf!("«{}» no es un número de diapositiva", x.trim()) } else { trf!("«{}» no es un número de página", x.trim()) });
     for part in s.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
         let (a, b) = match part.split_once(['-', '–']) {
             Some((a, b)) => (if a.trim().is_empty() { 1 } else { num(a)? }, if b.trim().is_empty() { total } else { num(b)? }),
             None => (num(part)?, num(part)?),
         };
         if a == 0 || b == 0 {
-            return Err("las páginas empiezan en 1".into());
+            return Err(if slides { "las diapositivas empiezan en 1" } else { "las páginas empiezan en 1" }.into());
         }
         // Pages past the end are skipped, like LibreOffice does.
         if a > total && b > total {
@@ -45,7 +47,7 @@ pub fn page_range(s: &str, total: usize) -> Result<Vec<usize>, String> {
         }
     }
     if v.is_empty() {
-        return Err(if total == 0 { "no hay páginas".into() } else { trf!("escribe páginas entre 1 y {}, como 1-3, 5", total) });
+        return Err(if slides { trf!("escribe diapositivas entre 1 y {}, como 1-3, 5", total) } else { trf!("escribe páginas entre 1 y {}, como 1-3, 5", total) });
     }
     Ok(v)
 }
@@ -532,16 +534,20 @@ mod tests {
 
     #[test]
     fn intervals() {
-        assert_eq!(page_range("1-3, 5", 10).unwrap(), [0, 1, 2, 4]);
-        assert_eq!(page_range(" 8- ", 10).unwrap(), [7, 8, 9]);
-        assert_eq!(page_range("-2;10", 10).unwrap(), [0, 1, 9]);
-        assert_eq!(page_range("3-1", 10).unwrap(), [2, 1, 0]);
-        assert_eq!(page_range("2-99", 4).unwrap(), [1, 2, 3]);
-        assert!(page_range("0", 4).is_err());
-        assert!(page_range("a-b", 4).is_err());
-        assert!(page_range("  ", 4).is_err());
-        assert!(page_range("9", 4).unwrap_err().contains("entre 1 y 4"));
-        assert_eq!(page_range("1-", 0).unwrap_err(), "no hay páginas");
+        assert_eq!(page_range("1-3, 5", 10, false).unwrap(), [0, 1, 2, 4]);
+        assert_eq!(page_range(" 8- ", 10, false).unwrap(), [7, 8, 9]);
+        assert_eq!(page_range("-2;10", 10, false).unwrap(), [0, 1, 9]);
+        assert_eq!(page_range("3-1", 10, false).unwrap(), [2, 1, 0]);
+        assert_eq!(page_range("2-99", 4, false).unwrap(), [1, 2, 3]);
+        assert!(page_range("0", 4, false).is_err());
+        assert!(page_range("a-b", 4, false).is_err());
+        assert!(page_range("  ", 4, false).is_err());
+        assert!(page_range("9", 4, false).unwrap_err().contains("entre 1 y 4"));
+        assert_eq!(page_range("1-", 0, false).unwrap_err(), "no hay páginas");
+        for (s, total) in [("1-", 0), ("a", 4), ("0", 4), ("9", 4)] {
+            let e = page_range(s, total, true).unwrap_err();
+            assert!(e.contains("diapositiva") && !e.contains("página"), "{e}");
+        }
     }
 
     fn slide(n: u32) -> Page {

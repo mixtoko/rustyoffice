@@ -559,6 +559,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
     let texts = std::mem::take(&mut ctx.texts);
     x.0 += &super::animations::to_pptx(&l.animations, &clips, (&ids, &texts), &mut |m| ctx.sound(m));
     ctx.ids = ids;
+    x.0 += &l.transition.as_ref().map_or(String::new(), |t| super::media::clicks_ext(&t.clicks));
     x.raw("</p:sld>");
     x.0
 }

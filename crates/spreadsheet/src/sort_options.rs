@@ -158,6 +158,7 @@ fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &S
         };
         if k.descending { c.reverse() } else { c }
     };
+    crate::apart::go_on()?;
     lines.light_sort_by(|a, b| {
         let mut c = by(first, &a.2, &b.2);
         for (k, key) in rest.iter().enumerate() {
@@ -169,6 +170,7 @@ fn order(l: &Workbook, i: usize, r: Range, keys: &[SortKey], header: bool, o: &S
         }
         c
     });
+    crate::apart::go_on()?;
     Ok(Order { r, places, lines: lines.into_iter().map(|x| x.0).collect() })
 }
 

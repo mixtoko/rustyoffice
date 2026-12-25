@@ -78,23 +78,26 @@ impl App {
         }
         let p = self.tabs.get_mut(self.current)?;
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
-        let (before, version) = (v.names(), e.version());
-        if v.workbook.is_recording() && !e.is_signed() {
-            e.sign_as(&crate::settings::user_name());
-        }
-        // Some changes write first those that there were.
-        v.tell_place();
-        let place = v.place_now();
+        Self::sign_changes(e, v);
+        let before = super::apart::Before::of(e, v);
+        let version = before.version;
         let r = f(e, v);
         // Whatever it takes, it is undone at once.
         e.join_since(version);
-        if e.version() != version {
-            v.keep_place(version, place);
+        before.shown(e, v, r.is_ok());
+        self.changed(r)
+    }
+    /// The changes that are recorded say whose they are.
+    pub(super) fn sign_changes(e: &mut Editor, v: &SheetView) {
+        if v.workbook.is_recording() && !e.is_signed() {
+            e.sign_as(&crate::settings::user_name());
         }
-        if e.version() != version || r.is_ok() {
-            v.after_edit(&before);
-        }
-        let left = std::mem::take(&mut e.rules_left);
+    }
+    /// After a change of the workbook in view: tells why not, if it was not made, and looks again at what
+    /// depends on the cells.
+    pub(super) fn changed<T>(&mut self, r: Result<T, String>) -> Option<T> {
+        let p = self.tabs.get_mut(self.current)?;
+        let left = p.editor.as_mut().is_some_and(|e| std::mem::take(&mut e.rules_left));
         let r = match r {
             Ok(r) => {
                 p.note = left.then(|| "Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.".into());
@@ -470,11 +473,13 @@ impl App {
         self.optimal_widths(&v);
     }
     pub(super) fn fill_in(&mut self, de: Range, until: Range) {
-        if de != until && self.edit_group(|e, l, i| e.fill_in(l, i, de, until)).is_some() {
-            self.grow_columns(&[until]);
-            if let Some(v) = self.sheet_view() {
-                v.choose(until);
-            }
+        if de != until {
+            self.edit_group_apart(super::apart::size(&until), move |e, l, i| e.fill_in(l, i, de, until), move |app, _| {
+                app.grow_columns(&[until]);
+                if let Some(v) = app.sheet_view() {
+                    v.choose(until);
+                }
+            });
         }
     }
     /// Range the fill reaches depending on where the mouse is.
@@ -563,17 +568,31 @@ impl App {
             self.internal = own;
             return self.open_paste_special(c, sheet);
         }
-        let done = match &own {
-            Some((_, c, _)) if c.cut => self.edit(|e, v| e.paste(&mut v.workbook, sheet, r, c, values)),
-            Some((_, c, _)) => self.edit_group(|e, l, i| e.paste(l, i, r, c, values)),
-            None if s.is_empty() => None,
-            None => self.edit_group(|e, l, i| e.paste_text(l, i, a, s)),
+        // What was copied can be pasted again, once it is; not what was cut.
+        let copied = own.map(|(id, c, sheet)| (id, Arc::new(c), sheet));
+        let pasted = |app: &mut App, r: Range| {
+            if let Some(v) = app.sheet_view() {
+                v.choose_pasted(r);
+            }
+            app.grow_columns(&[r]);
         };
-        if let (Some(r), Some(v)) = (done, self.sheet_view()) {
-            v.choose_pasted(r);
-            self.grow_columns(&[r]);
+        match copied.as_ref().map(|c| c.1.clone()) {
+            Some(c) => {
+                // What moves takes with it all that reads it.
+                let cells = c.num_cells().max(if r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 { super::apart::size(&r) } else { 0 });
+                if c.cut {
+                    self.edit_apart(cells.saturating_mul(5), move |e, l| e.paste(l, sheet, r, &c, values), pasted);
+                } else {
+                    self.edit_group_apart(cells, move |e, l, i| e.paste(l, i, r, &c, values), pasted);
+                }
+            }
+            None if s.is_empty() => {}
+            None => {
+                let (s, cells) = (s.to_string(), s.len() as u64 / 4);
+                self.edit_group_apart(cells, move |e, l, i| e.paste_text(l, i, a, &s), pasted);
+            }
         }
-        self.internal = own.filter(|c| !c.1.cut);
+        self.internal = copied.filter(|c| !c.1.cut).map(|(id, c, sheet)| (id, Arc::unwrap_or_clone(c), sheet));
         self.mark();
     }
     pub(super) fn sheet_undo(&mut self, redo: bool) {
@@ -753,7 +772,8 @@ impl App {
                     });
                     return None;
                 }
-                self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
+                let cells = self.cells_in(&[z]);
+                self.edit_apart(cells, move |e, l| e.sort(l, sheet, z, c, desc), |_, _| ());
             }
             // One of a pivot table goes with it, and leaves its totals out.
             Action::Chart(kind) if ::spreadsheet::pivot_charts::suits(kind as usize) && self.on_pivot().is_some() => self.pivot_chart(kind, false),
@@ -775,7 +795,8 @@ impl App {
             }
             Action::SortNow(desc, table) => {
                 let z = if table { block(&h, f, c) } else { r };
-                self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
+                let cells = self.cells_in(&[z]);
+                self.edit_apart(cells, move |e, l| e.sort(l, sheet, z, c, desc), |_, _| ());
             }
             Action::Page(q) => {
                 self.edit(|e, v| e.page(&mut v.workbook, sheet, q));
@@ -886,7 +907,8 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return };
         let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
-        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };
+        // Pointing at another sheet, what the function takes is still seen, under the bar.
+        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return self.paint_formula_help(o, t, None) };
         let (f, col) = c.pos;
         let b = v.seen(v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col))));
         let z = v.body();

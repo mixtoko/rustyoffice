@@ -12,6 +12,9 @@ pub(super) use access::Value;
 mod cell;
 mod cells;
 mod conditional;
+mod cuts;
+pub(super) use cuts::CutOp;
+pub(super) use conditional::note;
 pub(super) mod data;
 mod data_form;
 pub(super) use data::block_of;
@@ -75,6 +78,8 @@ pub(super) enum Act {
     Grid(u8, GridOp),
     /// Over the picture of the dialog (`shared::image_map`).
     Board,
+    /// Where a text of a fixed width is cut.
+    Cuts(u8, CutOp),
     Accept,
     Cancel,
     /// Opens a dialog from a menu.
@@ -225,6 +230,8 @@ pub(super) enum Control {
     Picture { png: Option<std::sync::Arc<Vec<u8>>>, size: (f32, f32), none: &'static str },
     /// A picture to draw over.
     Board(std::rc::Rc<std::cell::RefCell<super::shared::image_map::Board>>),
+    /// Where the first lines of a text are cut.
+    Cuts(Box<cuts::Cuts>),
     /// Rows inside a column of that width, next to the rest.
     Column(f32, Vec<Vec<Control>>),
 }
@@ -284,6 +291,7 @@ enum Kind {
     Button,
     Tabs,
     Grid,
+    Cuts,
 }
 
 /// What is specific to each dialog.
@@ -337,6 +345,10 @@ pub(super) trait Content {
     }
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
+    /// It only says that something is being done.
+    fn working(&self) -> bool {
+        false
+    }
     /// When it is cancelled, before closing.
     fn cancel(&mut self, _app: &mut App, _d: &mut Dialog) {}
     /// What a dialog opened on top of this one returns when it is accepted.
@@ -469,6 +481,13 @@ impl Dialog {
     /// Another dialog on top of this one, from the same tab.
     pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
         self.next = Some(Box::new(Dialog::new(self.tab, what, fields, focus)));
+    }
+    pub fn is_working(&self) -> bool {
+        self.what.working()
+    }
+    /// The one it was opened on top of.
+    pub fn under_it(self) -> Option<Box<Dialog>> {
+        self.previous
     }
     /// The same, when it is not a control that asks for it.
     pub fn under(self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
@@ -716,6 +735,12 @@ impl App {
             self.close_dialog();
         }
     }
+    /// What it asked for is being done, and the dialog that says so is already there.
+    fn wait_below(&mut self, d: Dialog) {
+        if let Some(n) = &mut self.dialog {
+            n.previous = Some(Box::new(d));
+        }
+    }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
         self.stop_pointing();
@@ -742,6 +767,7 @@ impl App {
                     *n
                 });
             }
+            Ok(()) if self.dialog.as_ref().is_some_and(|n| n.is_working()) => self.wait_below(d),
             // One dialog that leads to another takes its place.
             Ok(()) if d.next.is_some() => self.dialog = d.next.take().map(|n| *n),
             Ok(()) => {
@@ -862,10 +888,13 @@ impl App {
                     return;
                 }
             }
-            Act::Toggle(i) | Act::Choose(i, _) | Act::Color(i, _) | Act::Button(i) | Act::Grid(i, _) => {
+            Act::Toggle(i) | Act::Choose(i, _) | Act::Color(i, _) | Act::Button(i) | Act::Grid(i, _) | Act::Cuts(i, _) => {
                 d.focus = i;
                 d.note = None;
                 d.with_content(|q, d| q.touch(self, d, a));
+                if self.dialog.as_ref().is_some_and(|n| n.is_working()) {
+                    return self.wait_below(d);
+                }
             }
         }
         if d.close {
@@ -950,6 +979,7 @@ impl App {
         // At an end there is nothing to choose.
         let choose = |d: i64| focus.map(|(id, _, e, n)| (id, e, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as usize)).filter(|x| x.1 != x.2).map(|x| Act::Choose(x.0, x.2 as u16));
         let in_grid = (kind == Some(Kind::Grid)).then(|| grid::key(d, k, m)).flatten();
+        let in_cuts = (kind == Some(Kind::Cuts)).then(|| cuts::key(k, m)).flatten();
         let across = d.across.filter(|x| x.0 == d.focus).map(|x| x.1 as i64);
         // Down is a row, not the next one.
         let step = |k: Key| match (k, across) {
@@ -961,6 +991,7 @@ impl App {
         };
         let a = match k {
             _ if in_grid.is_some() => in_grid.map(|x| Act::Grid(d.focus, x)),
+            _ if in_cuts.is_some() => in_cuts.map(|x| Act::Cuts(d.focus, x)),
             Key::Esc => Some(Act::Cancel),
             Key::Tab if !d.order.is_empty() => {
                 d.focus = d.next_control(d.focus as usize, m.shift, CANCEL).unwrap_or(d.focus);
@@ -1085,7 +1116,10 @@ impl App {
             }
         }
         let over = d.order.iter().find(|x| x.1 == Kind::Grid && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, mouse.0, mouse.1))).map(|x| x.0);
-        if let Some(id) = over {
+        let cut = d.order.iter().find(|x| x.1 == Kind::Cuts && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, mouse.0, mouse.1))).map(|x| x.0);
+        if let Some(id) = cut {
+            self.dialog_action(Act::Cuts(id, CutOp::Scroll(dy.signum() as i8)));
+        } else if let Some(id) = over {
             self.dialog_action(Act::Grid(id, GridOp::Scroll(dy.signum() as i8 * 3)));
         } else if !taken {
             // Painting keeps it within what there is.
@@ -1119,6 +1153,7 @@ impl App {
             Control::Picture { size, .. } => size.1,
             Control::Cells(_, size) => size.1,
             Control::Board(b) => b.borrow().size.1,
+            Control::Cuts(_) => cuts::HEIGHT,
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
         }
@@ -1299,6 +1334,7 @@ impl App {
             Control::Cells(_, size) => size.0 + 8.,
             Control::Slides(g) => g.size.0 + 8.,
             Control::Board(b) => b.borrow().size.0 + 8.,
+            Control::Cuts(_) => cuts::WIDTH + 8.,
             Control::Column(a, _) => *a,
         }
     }
@@ -1838,6 +1874,10 @@ impl App {
                 let w = g.width();
                 self.paint_grid(o, d, *g, xx, yy, t);
                 w + 8.
+            }
+            Control::Cuts(g) => {
+                self.paint_cuts(o, d, &g, xx, yy, t);
+                cuts::WIDTH + 8.
             }
             Control::Board(b) => {
                 let w = b.borrow().size.0;

@@ -183,7 +183,7 @@ pub struct Editor {
     /// The graph being built in another thread since the workbook was read.
     pending_graph: Option<PendingGraph>,
     pub(crate) done: Vec<Step>,
-    undone: Vec<Step>,
+    pub(crate) undone: Vec<Step>,
     /// Whole changes being made, one inside another.
     within: usize,
     id: u64,
@@ -210,7 +210,7 @@ pub struct Editor {
     /// Texts with several formats of the cells whose whole format is being changed.
     pub(crate) restyled: crate::rich::Restyled,
     /// Steps that will be a single one are being made: none can be forgotten.
-    gathering: bool,
+    pub(crate) gathering: bool,
     /// While the same is done on several sheets: what moved in each of them.
     pub(crate) in_group: Option<Vec<(usize, crate::structure::Op)>>,
     /// The cells somebody follows, and what has moved cells since the last step (see `watch`).
@@ -261,7 +261,7 @@ fn different(l: &Workbook, before: &[Snapshot]) -> Vec<Pos> {
 }
 
 /// Maximum memory for undo.
-const MAX_WEIGHT: usize = 256 << 20;
+pub(crate) const MAX_WEIGHT: usize = 256 << 20;
 pub const MAX_CELLS: u64 = MAX_ROWS as u64;
 pub(crate) type R<T> = Result<T, String>;
 pub(crate) fn err(e: Error) -> String {
@@ -315,6 +315,11 @@ impl Under {
     }
 }
 impl Clipboard {
+    /// How many cells it takes, with those that are empty.
+    pub fn num_cells(&self) -> u64 {
+        let Some((l, i, r)) = &self.later else { return area(&self.range) };
+        l.sheets.get(*i).map_or(0, |h| area(&h.in_use(*r)))
+    }
     /// Its cells, wherever they are.
     pub(crate) fn all_cells(&self) -> std::borrow::Cow<'_, [CopiedCell]> {
         match &self.later {
@@ -519,6 +524,7 @@ impl Editor {
         if self.within == 0 && !self.gathering {
             self.package.let_go_of_unnamed();
         }
+        crate::apart::go_on()?;
         self.cameras = l.has_cameras();
         if self.cameras {
             self.settle_cameras(l);
@@ -535,6 +541,7 @@ impl Editor {
         });
         let done = done.and_then(|_| self.track_sheets(l));
         let done = if self.lost_cameras.is_empty() { done } else { done.and_then(|_| self.keep_last_cameras(l, (&before.workbook, &before.parts))) };
+        let done = done.and_then(|_| crate::apart::go_on());
         self.within -= 1;
         match done {
             Ok(()) => {
@@ -830,6 +837,7 @@ impl Editor {
             self.books_dirty |= !v.is_empty();
             l.miss(v);
         }
+        crate::apart::go_on()?;
         let mut photos: Vec<Snapshot> = vec![];
         let (mut changed, mut formulas): (Vec<Pos>, Vec<Pos>) = (vec![], vec![]);
         let mut redo: Vec<Pos> = vec![];

@@ -759,10 +759,16 @@ impl Dialog {
     fn source_total(&self) -> Option<usize> {
         self.font.as_ref().map(|f| f.len())
     }
+    /// Its pages are slides, and that is how they are called.
+    fn of_slides(&self) -> bool {
+        self.class == Class::Slides && !self.drawing
+    }
     /// Source pages that come out, or why it is not known.
     fn selected(&self) -> Result<Vec<usize>, String> {
         let v = imposition::parity(self.chosen()?, self.odd);
         match (v.is_empty(), self.odd) {
+            (true, Some(true)) if self.of_slides() => Err("no hay diapositivas impares entre las elegidas".into()),
+            (true, Some(false)) if self.of_slides() => Err("no hay diapositivas pares entre las elegidas".into()),
             (true, Some(true)) => Err("no hay páginas impares entre las elegidas".into()),
             (true, Some(false)) => Err("no hay páginas pares entre las elegidas".into()),
             _ => Ok(v),
@@ -774,10 +780,10 @@ impl Dialog {
             Scope::All => Ok((0..n).collect()),
             Scope::Current => Ok(vec![self.current.min(n.saturating_sub(1))]),
             Scope::Selection => Ok(self.selected_doc.map_or(vec![], |(a, b)| (a..=b.min(n.saturating_sub(1))).collect())),
-            Scope::PageRange if self.numbers.is_empty() => imposition::page_range(&self.page_range.text, n),
+            Scope::PageRange if self.numbers.is_empty() => imposition::page_range(&self.page_range.text, n, self.of_slides()),
             // By the number each slide has in the presentation.
             Scope::PageRange => {
-                let v = imposition::page_range(&self.page_range.text, self.numbers.last().map_or(0, |i| i + 1))?;
+                let v = imposition::page_range(&self.page_range.text, self.numbers.last().map_or(0, |i| i + 1), true)?;
                 let v: Vec<usize> = v.into_iter().filter_map(|i| self.numbers.binary_search(&i).ok()).collect();
                 if v.is_empty() { Err("las diapositivas elegidas están ocultas".into()) } else { Ok(v) }
             }

@@ -134,6 +134,10 @@ impl App {
     /// that may look at them.
     pub(super) fn finish_saving(&mut self) {
         for i in 0..self.tabs.len() {
+            // The workbook that has to know it is in another thread, and nothing is saved until it is back.
+            if self.is_apart(self.tabs[i].id) {
+                continue;
+            }
             let Some(s) = self.tabs[i].saving.take() else { continue };
             let r = s.result.recv();
             self.saved_behind(i, *s, r.unwrap_or_else(|e| Err(e.to_string())));
@@ -141,6 +145,9 @@ impl App {
     }
     pub(super) fn receive_saved(&mut self) {
         for i in 0..self.tabs.len() {
+            if self.is_apart(self.tabs[i].id) {
+                continue;
+            }
             let Some(r) = self.tabs[i].saving.as_ref().and_then(|s| s.result.try_recv().ok()) else { continue };
             if let Some(s) = self.tabs[i].saving.take() {
                 self.saved_behind(i, *s, r);

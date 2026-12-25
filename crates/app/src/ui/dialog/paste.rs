@@ -10,7 +10,7 @@ const ROOM: [&str; 3] = ["No desplazar", "Hacia abajo", "Hacia la derecha"];
 const OPERATIONS: [(&str, Operation); 5] = [("Ninguna", Operation::Nothing), ("Sumar", Operation::Add), ("Restar", Operation::Subtract), ("Multiplicar", Operation::Multiply), ("Dividir", Operation::Divide)];
 
 struct PasteSpecial {
-    clipboard: Clipboard,
+    clipboard: std::sync::Arc<Clipboard>,
     /// Where it was copied from.
     sheet: usize,
     what: usize,
@@ -28,7 +28,7 @@ impl App {
         if c.cut {
             return self.warn("Lo cortado solo se pega entero: cópialo para el pegado especial");
         }
-        let d = PasteSpecial { clipboard: c, sheet, what: 1, operation: 0, transpose: false, skip: false, link: false, room: 0 };
+        let d = PasteSpecial { clipboard: std::sync::Arc::new(c), sheet, what: 1, operation: 0, transpose: false, skip: false, link: false, room: 0 };
         self.open_dialog(Box::new(d), vec![], 10);
     }
 }
@@ -67,11 +67,11 @@ impl Content for PasteSpecial {
         let Some((sheet, r, _)) = app.active() else { return Ok(()) };
         let Some((_, what)) = PASTE_WHAT.get(self.what).copied() else { return app.paste_camera(self.sheet, self.clipboard.mark) };
         let p = Special { what, operation: OPERATIONS[self.operation].1, transpose: self.transpose, skip_blanks: self.skip, link: self.link, shift: [None, Some(Axis2::Rows), Some(Axis2::Columns)][self.room] };
-        let c = &self.clipboard;
-        let done = app.edit(|e, v| e.paste_special(&mut v.workbook, sheet, r, c, p)).ok_or_else(|| conditional::note(app))?;
-        if let Some(v) = app.sheet_view() {
-            v.choose_pasted(done);
-        }
-        Ok(())
+        let c = self.clipboard.clone();
+        app.dialog_apart(c.num_cells().saturating_mul(5), move |e, l| e.paste_special(l, sheet, r, &c, p), |app, done| {
+            if let Some(v) = app.sheet_view() {
+                v.choose_pasted(done);
+            }
+        }).map(drop)
     }
 }

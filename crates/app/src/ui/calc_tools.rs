@@ -144,11 +144,13 @@ impl App {
     /// The fill handle dropped with Ctrl.
     pub(super) fn fill_copy(&mut self, from: Range, to: Range) {
         let Some((sheet, ..)) = self.active() else { return };
-        if from != to && self.edit(|e, v| e.fill_copy(&mut v.workbook, sheet, from, to)).is_some() {
-            self.grow_columns(&[to]);
-            if let Some(v) = self.sheet_view() {
-                v.choose(to);
-            }
+        if from != to {
+            self.edit_apart(super::apart::size(&to), move |e, l| e.fill_copy(l, sheet, from, to), move |app, _| {
+                app.grow_columns(&[to]);
+                if let Some(v) = app.sheet_view() {
+                    v.choose(to);
+                }
+            });
         }
     }
     /// A split bar dropped at (x, y).

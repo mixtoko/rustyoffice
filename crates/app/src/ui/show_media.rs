@@ -223,6 +223,9 @@ impl App {
         let mut done: Vec<(Instant, String, Call)> = vec![];
         for o in due {
             let Some(c) = self.show_view().and_then(|v| v.clips(k).iter().find(|c| c.shape == o.shape).cloned()) else { continue };
+            if self.hushed(k, o.shape) {
+                continue;
+            }
             // The same clip twice at the same moment is once.
             let this = (o.at, c.part.clone(), o.call);
             if done.contains(&this) {
