@@ -303,6 +303,10 @@ pub(super) trait Content {
     fn enter(&self, _d: &Dialog) -> Option<u8> {
         None
     }
+    /// What marks the line of the list `id` that is chosen: the space key, or a double click.
+    fn mark(&self, _id: u8) -> Option<Act> {
+        None
+    }
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
@@ -842,6 +846,15 @@ impl App {
         }
         true
     }
+    /// Marks the chosen line of a list whose lines are marked. The keyboard stays in it.
+    pub(super) fn dialog_mark(&mut self, id: u8) -> bool {
+        let Some(a) = self.dialog.as_ref().and_then(|d| d.what.mark(id)) else { return false };
+        self.dialog_action(a);
+        if let Some(d) = &mut self.dialog {
+            d.focus = id;
+        }
+        true
+    }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         self.noting_typed(|a| a.paste_dialog_in(s));
     }
@@ -906,6 +919,10 @@ impl App {
                 Some((id, Kind::Button, ..)) => Some(button_act(id)),
                 Some((id, Kind::Color, ..)) => Some(Act::Palette(id)),
                 Some((id, Kind::Options, ..)) => Some(Act::DropDown(id)),
+                Some((id, Kind::List, ..)) => {
+                    self.dialog_mark(id);
+                    return None;
+                }
                 Some((id, Kind::TextField | Kind::Lines | Kind::Grid, ..)) => {
                     d.fields.entry(id).or_default().key(k, m, text);
                     None
@@ -1141,8 +1158,9 @@ impl App {
         let w = self.width(s, SIZE, false) + 20.;
         let over = inside([x, y, w, h], self.mouse.0, self.mouse.1);
         o.push(Command::Rect { x, y, w, h, color: if over { t.over } else { t.field } });
+        let w = self.button(o, s, x, y, h, a, t);
         o.extend(render::frame(x, y, w, h, 1., t.line));
-        self.button(o, s, x, y, h, a, t)
+        w
     }
     /// Of the areas added since `from`, what is out of `c` cannot be pressed.
     pub(super) fn keep_in_sight(&mut self, from: usize, c: Rect) {
@@ -1718,8 +1736,9 @@ impl App {
             Control::Button { id, text } => {
                 let bw = self.width(&text, SIZE, false) + 20.;
                 let c = [xx, yy, bw, ch];
-                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
                 self.button(o, &text, xx, yy, ch, Action::Dialog(Act::Button(id)), t);
+                // After what the mouse paints over it, or two of its sides are lost.
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
                 d.order.push((id, Kind::Button, 0, 0));
                 d.bboxes.insert(id, c);
                 bw + 8.

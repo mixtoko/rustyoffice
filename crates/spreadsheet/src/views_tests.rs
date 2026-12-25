@@ -80,6 +80,38 @@ fn they_follow_the_cells_and_the_sheets() {
     assert_eq!(e.show_view(&mut l, 0).unwrap().looks.iter().filter(|x| x.is_some()).count(), 2);
     assert!(l.sheets.len() == 3 && n == 2);
 }
+/// Its conditions go with their column, as those of the filter of the sheet.
+#[test]
+fn a_filter_follows_the_columns_put_and_deleted() {
+    use crate::edit::Axis2::Columns;
+    let (mut l, mut e) = book();
+    e.write(&mut l, 0, (0..20).map(|f| (f, 2, if f == 0 { "Sello".into() } else { ["a", "b"][f as usize % 2].into() })).collect()).unwrap();
+    let all = Range { f0: 0, c0: 0, f1: 19, c1: 2 };
+    e.filter_by(&mut l, 0, 2, Some(Criterion::Values(["a".to_string()].into())), Some(all)).unwrap();
+    e.save_view(&mut l, "A", true, 0, &[LOOK; 2]).unwrap();
+    let seen = rows(&l, 0);
+    e.filter_values(&mut l, 0, None).unwrap();
+    e.save_view(&mut l, "Todo", true, 0, &[LOOK; 2]).unwrap();
+    let check = |e: &mut Editor, l: &mut Workbook, c: Option<u32>| {
+        e.show_view(l, 0).unwrap();
+        let g = l.sheets[0].filter.as_ref();
+        assert_eq!(g.map(|g| g.criteria.keys().copied().collect::<Vec<_>>()), Some(c.into_iter().collect()));
+        assert_eq!(rows(l, 0), if c.is_some() { seen.clone() } else { vec![] });
+        e.show_view(l, 1).unwrap();
+        assert_eq!(rows(l, 0), []);
+    };
+    e.insert(&mut l, 0, Columns, 1, -1).unwrap();
+    check(&mut e, &mut l, Some(1));
+    e.insert(&mut l, 0, Columns, 1, 2).unwrap();
+    check(&mut e, &mut l, Some(3));
+    e.insert(&mut l, 0, Columns, 0, 1).unwrap();
+    check(&mut e, &mut l, Some(4));
+    let (mut l, mut e) = reopen(&mut e, &l);
+    check(&mut e, &mut l, Some(4));
+    // Without its column there is nothing left to ask for.
+    e.insert(&mut l, 0, Columns, 4, -1).unwrap();
+    check(&mut e, &mut l, None);
+}
 #[test]
 fn same_name_goes_in_its_place_and_all_goes() {
     let (mut l, mut e) = book();

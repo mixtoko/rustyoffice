@@ -725,6 +725,7 @@ los encabezados, pies y notas no se editan aquí	główki, stopki i przypisy nie
 sin cambios	bez zmian
 sin resultados	brak wyników
 el documento no se puede leer para exportarlo	nie można odczytać dokumentu, aby go wyeksportować
+{} y 1 carácter elegidos, de {}	Zaznaczono: {}, znaki: 1, z {}
 {} y {} caracteres elegidos, de {}	Zaznaczono: {}, znaki: {}, z {}
 {}, {} caracteres	{}, znaki: {}
 palabra	słowo
@@ -5285,5 +5286,6 @@ Gráficos recomendados	Polecane wykresy
 Columnas apiladas	Kolumny skumulowane
 Columnas y líneas, con dos ejes	Kolumny i linie z dwiema osiami
 Diseño de página	Układ strony
+Está aquí	Jest tutaj
 {} por {}	{} według {}
 {} por {} y {}	{} według {} i {}

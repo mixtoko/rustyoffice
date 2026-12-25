@@ -741,6 +741,7 @@ los encabezados, pies y notas no se editan aquí	les capçaleres, els peus i les
 sin cambios	sense canvis
 sin resultados	no hi ha resultats
 el documento no se puede leer para exportarlo	el document no es pot llegir per a exportar-lo
+{} y 1 carácter elegidos, de {}	{} i 1 caràcter seleccionats, de {}
 {} y {} caracteres elegidos, de {}	{} i {} caràcters seleccionats, de {}
 {}, {} caracteres	{}, {} caràcters
 palabra	paraula
@@ -5349,5 +5350,6 @@ Gráficos recomendados	Diagrames recomanats
 Columnas apiladas	Columnes apilades
 Columnas y líneas, con dos ejes	Columnes i línies, amb dos eixos
 Diseño de página	Disseny de pàgina
+Está aquí	És aquí
 {} por {}	{} per {}
 {} por {} y {}	{} per {} i {}

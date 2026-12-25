@@ -741,6 +741,7 @@ los encabezados, pies y notas no se editan aquí	intestazioni, piè di pagina e 
 sin cambios	nessuna modifica
 sin resultados	nessun risultato
 el documento no se puede leer para exportarlo	il documento non si può leggere per esportarlo
+{} y 1 carácter elegidos, de {}	{} e 1 carattere selezionati, su {}
 {} y {} caracteres elegidos, de {}	{} e {} caratteri selezionati, su {}
 {}, {} caracteres	{}, {} caratteri
 palabra	parola
@@ -5349,5 +5350,6 @@ Gráficos recomendados	Grafici consigliati
 Columnas apiladas	Colonne in pila
 Columnas y líneas, con dos ejes	Colonne e linee, con due assi
 Diseño de página	Layout di pagina
+Está aquí	È qui
 {} por {}	{} per {}
 {} por {} y {}	{} per {} e {}

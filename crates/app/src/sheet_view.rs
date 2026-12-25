@@ -311,7 +311,8 @@ impl SheetView {
     pub fn tell_place(&mut self) {
         self.workbook.active = self.idx;
         let places = self.est.iter().take(self.workbook.sheets.len()).enumerate().map(|(i, s)| spreadsheet::place::Place {
-            cursor: s.cur,
+            // The active cell: with a whole column selected, the other end is its last one.
+            cursor: s.anchor,
             origin: self.origin(i),
             paged: s.paged,
         });
