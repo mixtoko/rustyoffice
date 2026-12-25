@@ -904,6 +904,7 @@ Hay fórmulas que no se han podido calcular	Certaines formules n’ont pas pu ê
 La hoja no tiene comentarios	La feuille n’a pas de commentaires
 No hay títulos que sirvan de nombre	Aucun titre ne peut servir de nom
 Selecciona los datos junto con sus títulos	Sélectionnez les données avec leurs titres
+Los dibujos de las hojas ocupan demasiado para copiarlos	Les dessins des feuilles prennent trop de place pour être copiés
 Son demasiados comentarios de una vez	Il y a trop de commentaires à la fois
 Son demasiados nombres de una vez	Il y a trop de noms à la fois
 Esa hoja no se ha podido leer entera	Cette feuille n’a pas pu être lue entièrement
@@ -1301,3 +1302,9 @@ Otro campo de la tabla dinámica ya se llama así	Un autre champ du tableau croi
 Otro elemento del campo ya se llama así	Un autre élément du champ porte déjà ce nom
 La última línea centrada de un párrafo justificado no se guarda en RTF.	La dernière ligne centrée d’un paragraphe justifié n’est pas enregistrée en RTF.
 la tabla no puede ir ahí	le tableau ne peut pas aller là
+no hay nada que fragmentar: las formas no se tocan	il n'y a rien à fragmenter : les formes ne se touchent pas
+no hay nada que fragmentar: las formas tienen que ser cerradas	il n'y a rien à fragmenter : les formes doivent être fermées
+elige dos formas	sélectionnez deux formes
+tienen que ser dos formas cerradas o dos líneas	il faut deux formes fermées ou deux lignes
+ese ángulo no vale	cet angle n'est pas valide
+solo se pueden inclinar formas, no imágenes ni tablas	seules les formes peuvent être inclinées, pas les images ni les tableaux

@@ -42,7 +42,18 @@ fn frame(x: &mut Tree, pa: &str) {
     // Only its place is needed, not a copy of all it has.
     let mut g = x.new(&format!("{pp}:grpSp"));
     g.children.extend(own.map(Child::E));
-    set_xf(x, &mut g, Xf { x: b[0], y: b[1], w: b[2], h: b[3], ..Default::default() }, pa);
+    set_frame(x, &mut g, b, pa);
+    let Some(pr) = g.children.pop() else { return };
+    if let Some(d) = scoped_mut(x) {
+        match d.children.iter_mut().find(|h| matches!(h, Child::E(e) if e.is("grpSpPr"))) {
+            Some(h) => *h = pr,
+            None => d.children.insert(1.min(d.children.len()), pr),
+        }
+    }
+}
+/// Puts a group in a box, with its shapes in the measurements of what surrounds it.
+pub(super) fn set_frame(x: &mut Tree, g: &mut Elem, b: [f32; 4], pa: &str) {
+    set_xf(x, g, Xf { x: b[0], y: b[1], w: b[2], h: b[3], ..Default::default() }, pa);
     let Some(f) = g.child_mut("grpSpPr").and_then(|p| p.child_mut("xfrm")) else { return };
     for (k, names) in [("chOff", ["x", "y"]), ("chExt", ["cx", "cy"])] {
         if f.child(k).is_none() {
@@ -52,13 +63,6 @@ fn frame(x: &mut Tree, pa: &str) {
         let c = f.child_mut(k).expect("added");
         c.set_attr(names[0], &emu(if k == "chOff" { b[0] } else { b[2] }));
         c.set_attr(names[1], &emu(if k == "chOff" { b[1] } else { b[3] }));
-    }
-    let Some(pr) = g.children.pop() else { return };
-    if let Some(d) = scoped_mut(x) {
-        match d.children.iter_mut().find(|h| matches!(h, Child::E(e) if e.is("grpSpPr"))) {
-            Some(h) => *h = pr,
-            None => d.children.insert(1.min(d.children.len()), pr),
-        }
     }
 }
 

@@ -122,4 +122,7 @@ fn the_names_of_the_layouts_in_every_language() {
         assert!(same <= 1, "{l:?}: {:?}", names(&mut b));
     }
     assert_eq!(super::layout_name("Azul · En blanco"), "Azul · Pusty");
+    // That of somebody else's design is not a word of the interface, even if it is written the same.
+    assert!(crate::lang::tr("Contenido") != "Contenido");
+    assert_eq!(super::layout_name("Contenido"), "Contenido");
 }

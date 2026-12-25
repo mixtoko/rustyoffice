@@ -144,6 +144,7 @@ fn save_theme(dark: bool) {
 fn saved_theme() -> Option<bool> {
     let t = theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     support::read_settings(&t);
+    ui::offer::read_settings(&t);
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
@@ -179,11 +180,11 @@ programa.
 Para desarrollo y paquetes:
   --screenshot ARCHIVO SALIDA.png [--component C] [--size ANxAL] [--scale E]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXTO] [--dark]
-            [--script PASOS] [--donation-banner] [--recover]
+            [--script PASOS] [--donation-banner] [--ribbon-offer] [--recover]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --component
             rustyoffice, el lanzador; --donation-banner enseña el aviso de
-            donativos del arranque)
+            donativos del arranque, y --ribbon-offer la pregunta de la cinta)
   --desktop-entry C PROGRAMA
             escribe el .desktop del componente (lo usa install.sh)
   --components
@@ -214,11 +215,11 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
 For development and packaging:
   --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]
             [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]
-            [--script STEPS] [--donation-banner] [--recover]
+            [--script STEPS] [--donation-banner] [--ribbon-offer] [--recover]
             draw the window into an image without opening it (FILE can be
             +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
             --component rustyoffice, the launcher; --donation-banner shows the
-            donation banner)
+            donation banner and --ribbon-offer the question about the ribbon)
   --desktop-entry C PROGRAM
             write the component's .desktop file (used by install.sh)
   --components
@@ -659,6 +660,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     let e = num("--scale").unwrap_or(1.);
     // Off by default, so screenshots and click coordinates stay the same.
     support::show_at_start(a.iter().any(|x| x == "--donation-banner"));
+    ui::offer::show_at_start(a.iter().any(|x| x == "--ribbon-offer"));
     if launcher {
         use window::Screen;
         let t = std::time::Instant::now();

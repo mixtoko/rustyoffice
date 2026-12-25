@@ -171,6 +171,9 @@ Write it down: without it the file cannot be opened.
 * Check the spelling | spell checker, dictionary, language
 If the language is missing, download it.
 * Find a command or change its shortcut | customise the keyboard
+* Change the menus for a ribbon with tabs | ribbon, toolbar, interface
+With the ribbon, Ctrl+F1 or a double click on a tab folds it.
+Alt shows the letter of each tab and each button.
 * Remove personal data | author, privacy, metadata
 Tick {}.
 The author goes, and the names and dates of comments and changes.

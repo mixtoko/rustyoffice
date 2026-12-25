@@ -524,3 +524,19 @@ fn text_to_columns_asks_only_if_something_is_lost() {
     assert!(b.app.prompt.is_none() && b.app.dialog.is_none());
     assert_eq!((shown(&b, 0, 0), shown(&b, 1, 1)), ("Ana".into(), "Gil".into()));
 }
+/// As in Excel, and of the whole table around the cursor.
+#[test]
+fn alt_f1_makes_a_chart() {
+    let mut b = Bench::new();
+    b.app.new_workbook();
+    b.wait();
+    for (a, t) in [("A1", "Mes"), ("B1", "Ventas"), ("A2", "Enero"), ("B2", "10"), ("A3", "Marzo"), ("B3", "25")] {
+        b.a(a);
+        b.type_chars(t);
+        b.key(Key::Enter, false);
+    }
+    b.a("A2");
+    b.app.key(Key::F1, Mods { alt: true, ..Default::default() }, None);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.workbook.sheets[0].objects.len(), 1);
+}

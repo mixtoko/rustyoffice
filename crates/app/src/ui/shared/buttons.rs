@@ -134,7 +134,7 @@ impl App {
     /// The right button over the bar.
     pub(in crate::ui) fn over_bar(&self, y: f32) -> bool {
         let top = TAB_HEIGHT + BAR_HEIGHT;
-        !self.is_full() && !self.shared.buttons.here.is_empty() && self.view().is_some() && (top..top + bar::FORMAT_BAR_HEIGHT).contains(&y)
+        !self.is_full() && !self.has_ribbon() && !self.shared.buttons.here.is_empty() && self.view().is_some() && (top..top + bar::FORMAT_BAR_HEIGHT).contains(&y)
     }
 }
 

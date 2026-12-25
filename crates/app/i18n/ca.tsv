@@ -3444,14 +3444,14 @@ Gráfico dinámico	Gràfic dinàmic
 Más órdenes de celdas	Més ordres de cel·les
 1 celda no cumple su validación: está seleccionada	1 cel·la no compleix la seva validació: està seleccionada
 1 fórmula convertida en valor	1 fórmula convertida en valor
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Alguna cosa no ha vingut amb els fulls: gràfics, imatges, taules o fórmules que fan servir altres fulls d’aquell llibre (en ve el resultat)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Les taules i el que fa servir altres fulls d’aquell llibre no han vingut (de les fórmules, el resultat)
 Borrar parte del contenido…	Esborra part del contingut…
 Con decimales	Amb decimals
 Con la columna de la derecha	Amb la columna de la dreta
 Con la columna de la izquierda	Amb la columna de l’esquerra
 Con la fila de abajo	Amb la fila de sota
 Con la fila de arriba	Amb la fila de dalt
-Con sus fórmulas y formatos, detrás de la hoja actual.	Amb les seves fórmules i formats, darrere del full actual.
+Con todo lo que tienen, detrás de la hoja actual.	Amb tot el que tenen, darrere del full actual.
 Convertir fórmulas en valores	Converteix les fórmules en valors
 Crear nombres con los títulos	Crea noms amb els títols
 Crear nombres con los títulos…	Crea noms amb els títols…
@@ -5362,6 +5362,130 @@ Ej.: {}	Ex.: {}
 Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
+# Ribbon
+cinta::Inicio	Inici
+cinta::Diseño	Disseny
+cinta::Disposición	Disposició
+cinta::Edición	Edició
+cinta::Rellenar	Emplena
+cinta::Borrar	Esborra
+cinta::Girar	Gira
+cinta::Más	Més
+Animaciones	Animacions
+Buscar y seleccionar	Cerca i selecciona
+Correspondencia	Correspondència
+Disposición de página	Disposició de pàgina
+Estilo de relleno	Estil d'emplenament
+Estilos de forma	Estils de forma
+Mayúsculas y minúsculas	Majúscules i minúscules
+Nueva diapositiva	Diapositiva nova
+Ordenar y filtrar	Ordena i filtra
+Portapapeles	Porta-retalls
+Presentación con diapositivas	Presentació de diapositives
+Referencias	Referències
+Transiciones	Transicions
+Cinta de opciones	Cinta d'opcions
+Interfaz	Interfície
+Menús	Menús
+Contraer la cinta	Redueix la cinta
+Mostrar siempre la cinta	Mostra sempre la cinta
+cinta::Diapositiva	Diapositiva
+cinta::Índice	Índex
+cinta::Filtros	Filtres
+cinta::Campo	Camp
+cinta::Mostrar	Mostra
+Acerca de…	Quant a…
+Actualizar todo	Actualitza-ho tot
+Al guardar como CSV…	En desar com a CSV…
+Ancho y alto	Amplada i alçada
+Animación avanzada	Animació avançada
+Auditoría de fórmulas	Auditoria de fórmules
+Autocorrección	Correcció automàtica
+Biblioteca de funciones	Biblioteca de funcions
+Bordes de página…	Vores de pàgina…
+Cambiar de ventana	Canvia de finestra
+Cambiar los atajos	Canvia les dreceres
+Cambios	Canvis
+Campos y filtros	Camps i filtres
+Clasificador	Classificador
+Color de las celdas	Color de les cel·les
+Color de página	Color de pàgina
+Columna a la derecha	Columna a la dreta
+Columna a la izquierda	Columna a l'esquerra
+Comparar	Compara
+Configurar	Configura
+Configurar la segmentación	Configura la segmentació
+Configurar presentación	Configura la presentació
+Configurar página	Configura la pàgina
+Controles	Controls
+Convertir en texto	Converteix en text
+Cotas	Cotes
+Crear con los títulos…	Crea amb els títols…
+Curvas y puntos	Corbes i punts
+De un archivo…	D'un fitxer…
+Disposición de tabla	Disposició de taula
+Encabezados	Capçaleres
+Escala de tiempo	Escala de temps
+Estadísticas	Estadístiques
+Estilos de tabla	Estils de taula
+Fila debajo	Fila a sota
+Fila encima	Fila a sobre
+Filas y columnas	Files i columnes
+Fondo de página	Fons de pàgina
+Formato del documento	Format del document
+Formulario	Formulari
+Girar la página de la selección	Gira la pàgina de la selecció
+Herramientas de datos	Eines de dades
+Ilustraciones	Il·lustracions
+Impresión de la hoja	Impressió del full
+Iniciar presentación	Inicia la presentació
+Inmovilizar	Immobilitza
+Insertar formas	Insereix formes
+Insertar varias…	Insereix-ne diverses…
+Leyendas y referencias	Llegendes i referències
+Marcador y referencia	Marcador i referència
+Multimedia	Multimèdia
+Más herramientas	Més eines
+Más opciones	Més opcions
+Nombres definidos	Noms definits
+Números de línea	Números de línia
+Obtener datos	Obtén dades
+Ocultar diapositiva	Amaga la diapositiva
+Opciones de la hoja	Opcions del full
+Opciones de la transición	Opcions de la transició
+Panel de estilos	Tauler d'estils
+Patrones	Patrons
+Personalizar	Personalitza
+Pie y número	Peu i número
+Presentaciones a medida	Presentacions a mida
+Propiedades	Propietats
+Proteger	Protegeix
+Proteger hoja	Protegeix el full
+Proteger libro	Protegeix el llibre
+Rechazar	Rebutja
+Rellenar con una imagen	Emplena amb una imatge
+Reproducción	Reproducció
+Reutilizar	Reutilitza
+Revisión	Revisió
+Saltos	Salts
+Segmentación	Segmentació
+Segmentación de datos	Segmentació de dades
+Seguimiento	Seguiment
+Separar celdas	Separa les cel·les
+Símbolos	Símbols
+Tamaño y márgenes	Mida i marges
+Tamaño y propiedades	Mida i propietats
+Temas	Temes
+Tipo de gráfico	Tipus de gràfic
+Transición a esta diapositiva	Transició a aquesta diapositiva
+Ver lo elegido	Mostra la selecció
+Vistas	Vistes
+Vistas de patrón	Vistes de patró
+Vistas de presentación	Vistes de presentació
+Vistas del libro	Vistes del llibre
+Vínculos	Enllaços
+Área de impresión	Àrea d'impressió
+Índices, referencias y citas	Índexs, referències i cites
 Diapositivas traídas de {}: {}	Diapositives portades de {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Aquest fitxer no té un esquema: cada Títol 1 és una diapositiva o, en un fitxer de text, cada línia sense sagnat
 El esquema es solo texto: el formato se cambia en la vista Normal	L'esquema és només text: el format es canvia en la vista Normal
@@ -5371,3 +5495,24 @@ Presentaciones y esquemas	Presentacions i esquemes
 Haga clic para añadir un gráfico	Feu clic per a afegir un gràfic
 Haga clic para añadir una tabla	Feu clic per a afegir una taula
 Haga clic para añadir audio o vídeo	Feu clic per a afegir àudio o vídeo
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les ordres poden ser en menús o en una cinta amb pestanyes i botons.
+Se cambia cuando quieras en el menú Ver.	Es canvia quan vulgueu al menú Visualitza.
+Usar la cinta	Fes servir la cinta
+Seguir con los menús	Continua amb els menús
+¿Cambiar también los atajos de teclado?	Voleu canviar també les dreceres de teclat?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ara són les del LibreOffice. Les que solen anar amb una cinta són Ctrl+G o Ctrl+S per a desar, Ctrl+N per a la negreta i Ctrl+K per a la cursiva.
+Cambiarlos	Canvia-les
+Dejar los que hay	Deixa-les
+Combinar formas	Combina formes
+Fragmentar	Fragmenta
+Elige dos formas	Trieu dues formes
+Agrupar el resultado	Agrupa el resultat
+Disolvencia	Fosa encadenada
+Disolvencia…	Fosa encadenada…
+Número de formas intermedias	Nombre de formes intermèdies
+Pasar también del color y la línea de una a los de la otra	Passa també del color i la línia d'una als de l'altra
+Inclinar	Inclina
+Inclinar…	Inclina…
+La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
+El lado derecho hacia abajo (°)	El costat dret cap avall (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat

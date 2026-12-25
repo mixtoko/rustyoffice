@@ -27,7 +27,7 @@ pub struct Series {
     pub colors: Option<(u32, u32)>,
 }
 /// The colour at `t` (0 to 1) of the way from `a` to `b`.
-fn mixed(a: u32, b: u32, t: f32) -> u32 {
+pub(super) fn mixed(a: u32, b: u32, t: f32) -> u32 {
     [16, 8, 0].iter().fold(0, |c, k| {
         let (x, y) = ((a >> k & 255) as f32, (b >> k & 255) as f32);
         c << 8 | (x + (y - x) * t).round() as u32

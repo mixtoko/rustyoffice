@@ -154,6 +154,10 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 
 **¿Cómo se hace…?** Pulsa F1 en cualquier programa o [lee aquí la guía](docs/guide.es.md).
 
+**Menús o cinta.** Las órdenes están en menús y barras, o en una cinta con pestañas, con la distribución que conoce quien viene de Microsoft Office: *Ver > Interfaz*.
+
+![RustyWriter con la cinta en vez de los menús](docs/images/writer-ribbon.png)
+
 | Tema oscuro | |
 |---|---|
 | ![RustyWriter con el tema oscuro](docs/images/writer-dark.png) | ![RustyCalc con el tema oscuro](docs/images/calc-dark.png) |

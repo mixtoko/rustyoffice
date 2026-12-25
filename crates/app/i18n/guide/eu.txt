@@ -171,6 +171,9 @@ Idatzi nonbait: ahaztuz gero, fitxategia ezin da ireki.
 * Ortografia egiaztatu | zuzentzailea, hiztegia, hizkuntza
 Hizkuntza falta bada, deskargatu.
 * Agindu bat aurkitu edo haren lasterbidea aldatu | teklatua pertsonalizatu
+* Menuen ordez fitxak dituen zinta jarri | zinta, barra, interfazea
+Zintarekin, Ctrl+F1 edo fitxa batean klik bikoitza eginda tolesten da.
+Alt teklak fitxa eta botoi bakoitzaren letra erakusten du.
 * Datu pertsonalak kendu | egilea, pribatutasuna, metadatuak
 Markatu {}.
 Egilea eta iruzkinen eta aldaketen izenak eta datak kentzen dira.

@@ -342,8 +342,7 @@ impl App {
     /// The window itself: tabs, bars, panels and the document.
     fn access_base(&mut self, b: &mut Builder, notes: &Notes, l: &Layer, ah: f32) -> (Vec<NodeId>, Option<NodeId>) {
         let top = TAB_HEIGHT + BAR_HEIGHT;
-        let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
-        let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };
+        let format_end = top + self.format_height();
         let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
         let footer = if self.tabs.is_empty() { ah + 1. } else { ah - FOOTER_HEIGHT };
         // Which group each area and text goes to, by where it is.
@@ -664,6 +663,10 @@ impl App {
         let name = match a {
             Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) => format!("#{k:06X}"),
             Action::Table(f, c) => format!("{f} × {c}"),
+            _ => name,
+        };
+        let name = match self.ribbon_name(a, r) {
+            Some(s) if name.is_empty() || symbolic(&name) => plain(s),
             _ => name,
         };
         if name.is_empty() {

@@ -357,7 +357,7 @@ impl Painter {
         if let Some(t) = &g.stroke {
             let k = op(t.alpha);
             // The thinnest strokes get lighter instead of thinner.
-            let g2 = t.thickness.max(1.);
+            let g2 = (t.thickness * e).max(1.);
             let v = crate::figure::stroke_outline(&g.contours, g2, t);
             let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
             l.cover_flat(&c, true, t.color, k);
@@ -548,6 +548,22 @@ mod tests {
         let im = |d: Vec<u8>| Command::Image { x: 0., y: 0., w: 10., h: 10., data: Arc::new(d), clip: [0.; 4] };
         p.paint(&mut l, &[im(png), im(vec![1, 2, 3])], 2., 40., 0.);
         assert!(px[45 + 500] != 0xFFFFFF);
+    }
+    /// The line around a figure grows and shrinks with it: in a thumbnail it covered all of it.
+    #[test]
+    fn the_line_of_a_figure_is_scaled() {
+        let square = Figure {
+            contours: vec![(vec![(10., 10.), (90., 10.), (90., 90.), (10., 90.)], true)],
+            fill: None,
+            stroke: Some(crate::Stroke { thickness: 8., color: 0, alpha: 1., dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() }),
+        };
+        let dark = |e: f32| {
+            let n = (100. * e) as usize;
+            let mut px = vec![0xFFFFFFu32; n * n];
+            Painter::default().paint(&mut Canvas::new(&mut px, n, n), &[Command::Figure(Box::new(square.clone()))], e, 0., 0.);
+            px.iter().filter(|p| **p == 0).count() as f32 / (e * e)
+        };
+        assert!([0.5, 2.].iter().all(|e| (dark(*e) - 2560.).abs() < 30.), "{} {}", dark(0.5), dark(2.));
     }
     /// Pictures that go and others that come, all of one size: in a long session one of them ends up
     /// where another was.

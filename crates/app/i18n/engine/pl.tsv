@@ -884,6 +884,7 @@ Hay fórmulas que no se han podido calcular	Niektórych formuł nie udało się 
 La hoja no tiene comentarios	Arkusz nie ma komentarzy
 No hay títulos que sirvan de nombre	Brak nagłówków, których można użyć jako nazw
 Selecciona los datos junto con sus títulos	Zaznacz dane razem z nagłówkami
+Los dibujos de las hojas ocupan demasiado para copiarlos	Rysunki arkuszy zajmują zbyt dużo miejsca, aby je skopiować
 Son demasiados comentarios de una vez	Za dużo komentarzy naraz
 Son demasiados nombres de una vez	Za dużo nazw naraz
 Esa hoja no se ha podido leer entera	Nie udało się odczytać całego arkusza
@@ -1281,3 +1282,9 @@ Otro campo de la tabla dinámica ya se llama así	Inne pole tabeli przestawnej m
 Otro elemento del campo ya se llama así	Inny element pola ma już taką nazwę
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Wyśrodkowany ostatni wiersz wyjustowanego akapitu nie jest zapisywany w RTF.
 la tabla no puede ir ahí	tabela nie może się tam znaleźć
+no hay nada que fragmentar: las formas no se tocan	nie ma czego dzielić: kształty nie stykają się ze sobą
+no hay nada que fragmentar: las formas tienen que ser cerradas	nie ma czego dzielić: kształty muszą być zamknięte
+elige dos formas	zaznacz dwa kształty
+tienen que ser dos formas cerradas o dos líneas	muszą to być dwa zamknięte kształty albo dwie linie
+ese ángulo no vale	ten kąt jest nieprawidłowy
+solo se pueden inclinar formas, no imágenes ni tablas	można pochylać tylko kształty, nie obrazy ani tabele

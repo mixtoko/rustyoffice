@@ -36,7 +36,14 @@ fn about(c: Component, donate: Option<&str>) -> file::Prompt {
 impl App {
     /// Height of the banner, 0 if there is none.
     pub(super) fn notice_height(&mut self, aw: f32) -> f32 {
-        self.csv_band_height() + if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }
+        self.csv_band_height() + self.band().map_or(0., |b| support::height(&mut self.fonts, b, aw))
+    }
+    /// What there is to say or ask at the start, one thing at a time and never without a document.
+    fn band(&self) -> Option<&'static support::Band> {
+        if self.offer.is_some() {
+            return (!self.tabs.is_empty()).then_some(&ribbon::offer::BAND);
+        }
+        (self.warning && self.donate.is_some()).then_some(&support::DONATIONS)
     }
     /// The banner, under the bars. The content, with its ruler, starts lower while it is there.
     pub(super) fn paint_notice(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
@@ -46,7 +53,9 @@ impl App {
         if h == 0. {
             return;
         }
-        let z = support::paint(o, &mut self.fonts, 0., self.bars_end + band, aw, self.mouse, t);
+        let Some(b) = self.band() else { return };
+        self.offer_seen();
+        let z = support::paint(o, &mut self.fonts, b, 0., self.bars_end + band, aw, self.mouse, t);
         self.areas.extend(z.into_iter().map(|(c, p)| (c, Action::Help(Ay::Warning(p)))));
     }
     pub(super) fn help_cmd(&mut self, a: Ay) -> Option<WindowCommand> {
@@ -61,6 +70,7 @@ impl App {
             Ay::About => self.prompt = Some(about(self.suite.component, donate)),
             Ay::Donate => return donate.map(|u| WindowCommand::OpenExternal(u.into())),
             Ay::Code => return support::link(support::REPOSITORY).map(|u| WindowCommand::OpenExternal(u.into())),
+            Ay::Warning(p) if self.offer.is_some() => self.offer_answered(p),
             Ay::Warning(p) => {
                 // Any answer hides it for this session.
                 self.warning = false;
