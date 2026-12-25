@@ -1557,7 +1557,8 @@ impl L<'_, '_> {
                 });
                 let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
                 let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link, name: super::model::picture_name(name), kept })));
+                let fill = if shapes::has_rich_fill(w) { self.fill_of(w, (width, height)) } else { None };
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, fill, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link, name: super::model::picture_name(name), kept })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
@@ -1665,7 +1666,7 @@ impl L<'_, '_> {
             let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
             let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, fill: None, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
         }
         let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
@@ -2163,6 +2164,11 @@ pub fn para_props_of(p: &E) -> PropP {
                         Some("atLeast") => LineRule::AtLeast(l / 20.),
                         _ => LineRule::Prop((l / 240.).clamp(0.1, 10.)),
                     });
+                    // As in `document`: only while what stands for it is the same.
+                    let added = x.attr("ro:added").and_then(|a| a.split_once('/')).filter(|a| a.1.parse() == Ok(l)).and_then(|a| tw(a.0));
+                    if let (Some(v), Some(LineRule::Prop(_))) = (added.filter(|v| *v >= 0.), r.line_spacing) {
+                        r.line_spacing = Some(LineRule::Added(v.min(1500.), l / 240.));
+                    }
                 }
             }
             "w:tabs" => {

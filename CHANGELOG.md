@@ -71,6 +71,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a double click in a shape puts the cursor in its text, on the page**, also in one without text and in those of a group. Enter, F2 or just
   typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
+- **RustyWriter: a new text box grows with what is written in it**, as in LibreOffice, and any other one does it with "Fit height to text" in its size
+  dialog, kept in DOCX and ODT. When something does not fit in one of a fixed height, a red corner and a note in the status bar say so: it just was not seen.
+- RustyWriter: the paragraph dialog has the line spacing of OpenDocument that adds the same to each line.
 
 ### Fixed
 - **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
@@ -127,6 +130,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
+- **Common abbreviations are not misspelled**, such as Mr., etc., Feb. or p., in the eleven languages, and the word after them does not get a capital.
+- ODT: the gradient, the picture or the hatch of a text frame is seen and kept: it was lost. The spacing added to each line is exactly what the
+  file says, whatever the size of the letters.
+- ODP: bold, the size and the rest of the look given to an empty placeholder before writing are saved, and a line with text in a turned group comes back as it was.
+- RustyCalc: rejecting the changes gives back the format of the cells that were emptied and filled again, such as dates that came back as numbers.
 
 ### Faster
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
@@ -137,6 +145,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   in a long document, and bringing indexes and references up to date takes a third less.
 - **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
   redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
+- RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 
 ## [0.9.0-alpha] - 2026-12-24
 

@@ -1776,6 +1776,10 @@ impl OdtWriter<'_> {
         let (props, attrs) = placed(c.anchor.as_ref(), c.rise, c.height);
         let mut look = props + &frame_look(c, c.border.as_ref());
         c.kept.look.put(super::kept::GRAPHIC, &mut look);
+        if let Some(s) = &c.fill {
+            let fill = self.fill_of(s, c.width, c.height);
+            look = look.replacen(" fo:background-color=\"transparent\" draw:fill=\"none\"", &fill, 1);
+        }
         self.frame_style = true;
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}/>"));
         let n = self.next_frame;
@@ -2319,6 +2323,9 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
         }
         Some(LineRule::Exact(v)) => {
             let _ = write!(o, " fo:line-height=\"{}\"", pt(v));
+        }
+        Some(LineRule::Added(v, _)) => {
+            let _ = write!(o, " style:line-spacing=\"{}\"", pt(v));
         }
         Some(LineRule::AtLeast(v)) => {
             let _ = write!(o, " style:line-height-at-least=\"{}\"", pt(v));

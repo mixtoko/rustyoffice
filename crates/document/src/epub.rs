@@ -190,7 +190,7 @@ impl Writer<'_> {
         if p.prop.first_line != 0. && p.prop.num.is_none() {
             let _ = write!(r, " text-indent: {};", pt(p.prop.first_line));
         }
-        if let LineRule::Multiple(m) = p.prop.line_spacing {
+        if let LineRule::Multiple(m) = p.prop.line_spacing.as_multiple() {
             if m > 0. && (m - 1.).abs() > 0.01 {
                 let _ = write!(r, " line-height: {:.2};", m * 1.15);
             }

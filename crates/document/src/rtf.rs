@@ -258,7 +258,7 @@ impl Rtf<'_> {
             let _ = write!(self.o, "\\ls{n}\\ilvl{l}");
         }
         let _ = write!(self.o, "\\li{}\\ri{}\\fi{}\\sb{}\\sa{}", tw(p.prop.left), tw(p.prop.right), tw(p.prop.first_line), tw(p.prop.before), tw(p.prop.after));
-        match p.prop.line_spacing {
+        match p.prop.line_spacing.as_multiple() {
             LineRule::Multiple(m) if (m - 1.).abs() > 0.01 => {
                 let _ = write!(self.o, "\\sl{}\\slmult1", (m.clamp(0.1, 20.) * 240.).round() as i64);
             }

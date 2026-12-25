@@ -130,7 +130,24 @@ fn turned_group(f: &mut Shape) -> bool {
     false
 }
 
+/// The frames with text under `e`.
+fn frames<'a>(e: &'a E, v: &mut Vec<&'a E>) {
+    for c in e.elems() {
+        if c.is("draw:frame") && c.child("draw:text-box").is_some() {
+            v.push(c);
+        }
+        frames(c, v);
+    }
+}
+
 impl<'a> Reader<'a> {
+    /// Whether a frame is filled with more than a colour.
+    pub(super) fn has_rich_fill(&self, f: &E) -> bool {
+        let chain = self.graphic(f);
+        let fill = chain.iter().find_map(|s| s.child("style:graphic-properties")?.attr("draw:fill"));
+        matches!(fill, Some("gradient" | "bitmap" | "hatch"))
+    }
+
     fn read_shapes(&mut self) {
         let mut tops = vec![];
         if let Some(b) = self.content.child("office:body") {
@@ -163,6 +180,24 @@ impl<'a> Reader<'a> {
                 tops.push(e);
                 jobs.push((job, true));
             }
+        }
+        // The fills of the frames, as rectangles with their style.
+        let mut boxes = vec![];
+        if let Some(b) = self.content.child("office:body") {
+            frames(b, &mut boxes);
+        }
+        let in_body = boxes.len();
+        self.master_pages.iter().for_each(|m| frames(m, &mut boxes));
+        for (i, f) in boxes.into_iter().enumerate().filter(|(_, f)| self.has_rich_fill(f)).take(MAX_SHAPES) {
+            let mut r = El::new("draw:rect");
+            r.a = vec![("svg:x".into(), "0cm".into()), ("svg:y".into(), "0cm".into())];
+            for (k, usual) in [("draw:style-name", None), ("svg:width", Some("4cm")), ("svg:height", Some("2cm"))] {
+                r.a.extend(f.attr(k).or(usual).map(|v| (k.into(), v.to_string())));
+            }
+            let mut job = El::new("office:text");
+            job.h.push(Node::E(r));
+            tops.push(f);
+            jobs.push((job, i >= in_body && !flat));
         }
         // The pictures of a flat ODT are in the XML: they are taken out to a package.
         let package;

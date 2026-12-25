@@ -37,10 +37,20 @@ pub struct Media {
     pub sizes: HashMap<usize, (Emu, Emu)>,
 }
 
+fn context<'a>(p: &'a Pres, definitions: &'a mut Definitions, media: &'a Media) -> Ctx<'a> {
+    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None }
+}
+/// The fill of a shape, as the attributes of its style.
+pub fn fill(f: &Shape, definitions: &mut Definitions, media: &Media) -> String {
+    let p = Pres::default();
+    let mut ctx = context(&p, definitions, media);
+    f.fill.as_ref().map_or_else(|| " draw:fill=\"none\"".into(), |r| fill_of(r, f, &mut ctx))
+}
+
 /// Writes a shape whose position is already that of the page; `attrs` are those of its anchor.
 pub fn shape(o: &mut String, f: &Shape, attrs: &str, definitions: &mut Definitions, media: &Media, h: &mut dyn Host) {
     let p = Pres::default();
-    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = context(&p, definitions, media);
     write_shape(o, f, Some(attrs), &mut ctx, h);
 }
 

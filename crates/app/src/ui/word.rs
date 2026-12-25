@@ -133,7 +133,7 @@ impl App {
         let r = r.and_then(|_| f(v, &mut self.fonts));
         match r {
             Ok(x) => {
-                p.note = None;
+                p.note = v.writes_out_of_box().then(|| crate::lang::tr("El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño").to_string());
                 self.find_again_here();
                 Some(x)
             }

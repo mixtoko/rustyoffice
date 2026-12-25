@@ -105,8 +105,14 @@ pub struct PageObject {
     pub turn: f32,
     /// It floats in a header or a footer: it is for who is editing them.
     pub of_story: bool,
+    /// Some of its text is past its lower edge.
+    pub spills: bool,
 }
 impl PageObject {
+    /// Where a point of its box is on the page.
+    pub fn seen(&self, x: f32, y: f32) -> (f32, f32) {
+        if self.turn == 0. { (x, y) } else { turned::over(self.bbox, self.turn, (x, y)) }
+    }
     /// A point of the page as its box would have it if it were not turned.
     pub fn flat(&self, x: f32, y: f32) -> (f32, f32) {
         if self.turn == 0. { (x, y) } else { turned::over(self.bbox, -self.turn, (x, y)) }

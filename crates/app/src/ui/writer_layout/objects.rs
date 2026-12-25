@@ -19,6 +19,7 @@ fn dash_of(name: &str) -> usize {
 
 const SCALE: &str = "Escala (% del original)";
 const TURN: &str = "Giro (grados)";
+pub(super) const FITS_TEXT: &str = "Ajustar el alto al texto";
 /// How big a picture is by itself, in points, without what is cropped.
 fn natural_size(b: &[u8], clip: [f32; 4]) -> Option<(f32, f32)> {
     let (w, h) = crate::clip::own_points(b)?;
@@ -895,6 +896,9 @@ impl App {
                 if self.vw_layout().and_then(|v| v.with_editor(|e| e.can_turn(id))) == Some(true) {
                     fields.push((TURN, Value::Text(TextField::new(&crate::regional::decimal(format!("{}", (ov.turn * 100.).round() / 100.))))));
                 }
+                if let Some(grows) = i.grows {
+                    fields.push((FITS_TEXT, Value::Check(grows)));
+                }
                 let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01), of_file), fields, tab);
                 self.open_layout_dialog(d);
             }
@@ -985,11 +989,14 @@ impl App {
                     return Err("Ese tamaño no cabe en una página".into());
                 }
                 let sized = !d.is_same(0) || !d.is_same(1);
-                let turn = 3 + of_file.is_some() as usize;
-                let degrees = if d.fields.len() > turn && !d.is_same(turn) { Some(num(turn, TURN)?) } else { None };
+                let changed = |name: &str| d.fields.iter().position(|f| f.0 == name).filter(|k| !d.is_same(*k));
+                let degrees = changed(TURN).map(|k| num(k, TURN)).transpose()?;
+                let grows = changed(FITS_TEXT).map(|k| d.is_checked(k));
                 self.edit_word(|e, s| {
                     e.as_one(|e| {
                         let s = if sized { e.object_size(s, id, w, h)? } else { s };
+                        // Before turning it: then it no longer grows.
+                        let s = grows.map_or(Ok(s), |g| e.object_grows(s, id, g))?;
                         degrees.map_or(Ok(s), |g| e.turn_object(s, id, g))
                     })
                 });

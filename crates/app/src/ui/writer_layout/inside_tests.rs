@@ -60,6 +60,54 @@ fn with_drawing(inside: &str, width: i64) -> Bench {
     b
 }
 
+/// The height of the only object, and whether its text does not fit in it.
+fn height(b: &mut Bench) -> (f32, bool) {
+    let o = vw(b).pages[0].objects[0];
+    (o.bbox[3], o.spills)
+}
+
+#[test]
+fn a_new_text_box_grows_and_one_that_does_not_says_so() {
+    let mut b = bench("Body");
+    let f = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((1., 0)), text: "a".into(), width: 160., height: 40., x: Some(100.), y: 60. };
+    b.app.edit_word(|e, _| {
+        let s = e.start();
+        e.insert_shape((s, s), &f)
+    });
+    b.paint();
+    assert_eq!(height(&mut b), (40., false));
+    let at = middle(&mut b);
+    click(&mut b, at, 2);
+    for _ in 0..5 {
+        key(&mut b, Key::Enter);
+        types(&mut b, "x");
+    }
+    let (tall, spills) = height(&mut b);
+    assert!(tall > 80. && !spills && b.app.tabs[b.app.current].note.is_none(), "{tall}");
+    // Of a fixed height, by its dialog.
+    key(&mut b, Key::Esc);
+    assert!(b.app.object_selected());
+    let box_of = |b: &mut Bench, on: bool| {
+        b.app.object_cmd(Am::Size);
+        let d = b.app.writer_layout.dialog.as_mut().unwrap();
+        let k = d.fields.iter().position(|f| f.0 == super::objects::FITS_TEXT).unwrap();
+        assert!(matches!(d.fields[k].1, super::dialog::Value::Check(was) if was != on));
+        d.fields[k].1 = super::dialog::Value::Check(on);
+        super::tools_tests::accept(b);
+        b.paint();
+    };
+    box_of(&mut b, false);
+    assert_eq!(height(&mut b), (40., true));
+    b.app.write_in_chosen(None);
+    types(&mut b, "z");
+    assert!(b.app.tabs[b.app.current].note.as_ref().is_some_and(|n| n.contains('«') || n.contains('“')));
+    key(&mut b, Key::Esc);
+    box_of(&mut b, true);
+    assert_eq!(height(&mut b), (tall, false));
+    undo(&mut b);
+    assert_eq!(height(&mut b), (40., true));
+}
+
 #[test]
 fn a_double_click_puts_the_cursor_and_esc_goes_back() {
     let mut b = with_shape("hipopotamo");
