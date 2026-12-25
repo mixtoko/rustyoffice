@@ -289,7 +289,8 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
     };
     let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None };
     let mut r = html;
-    let mut closed = true;
+    // How much was left after the end of a `math` that could not be read: those inside it cannot either.
+    let mut tried = usize::MAX;
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
             r = c.find("-->").map_or("", |f| &c[f + 3..]);
@@ -316,9 +317,8 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
             continue;
         }
         // Its text says little without its places: what it says in one line is taken instead.
-        if name == "math" && !closes && closed {
-            let end = r.find("</math>").or_else(|| r.find("</MATH>"));
-            closed = end.is_some();
+        if name == "math" && !closes && r.len() <= tried {
+            let end = r.find("</math>");
             let whole = end.filter(|k| *k <= MAX_MATH);
             let read = whole.and_then(|k| equations::mathml::read_xml(format!("<{tag}>{}</math>", &r[..k]).as_bytes()));
             if let Some((e, k)) = read.filter(|e| !e.root.is_empty()).zip(whole) {
@@ -326,6 +326,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
                 l.equation(e);
                 continue;
             }
+            tried = end.map_or(0, |k| r.len() - k);
         }
         l.on_tag(&name, tag, closes);
     }
@@ -656,6 +657,18 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_equation_that_never_ends_is_not_read_again_and_again() {
+        let clock = testdir::CpuTimer::start();
+        for (one, times) in [("<math/>", 200_000), ("<math>", 200_000), ("<math><mi>x</mi><mi>x</mi><mi>x</mi>", 40_000)] {
+            assert_eq!(read(&format!("<p>a {}</math> b</p>", one.repeat(times))).len(), 1);
+        }
+        assert!(clock.elapsed().as_secs() < 3, "{:?}", clock.elapsed());
+        // Those that come after a broken one are read.
+        let v = read("<p><math><mi>a</math> <math><mi>b</mi></math></p>");
+        let HtmlBlock::Paragraph { chunks, .. } = &v[0] else { panic!("{v:?}") };
+        assert_eq!(chunks.iter().filter(|r| r.equation.is_some()).count(), 1, "{v:?}");
+    }
     #[test]
     fn reads_format_headings_lists_and_tables() {
         let h = "<html><head><style>p{}</style></head><body><!--StartFragment--><h1>Título</h1><p>Hola <b>negrita</b> y <span style=\"font-style: italic\">cursiva</span> &amp; <a href=\"https://x.es\">enlace</a><a href=\"javascript:x\">malo</a></p>\

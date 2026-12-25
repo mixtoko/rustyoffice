@@ -23,6 +23,8 @@ const MAX_FORMULA: usize = 1 << 20;
 const MAX_ALL: usize = 16 << 20;
 /// Most pictures made for the programs that do not know the equations. The rest say them.
 const MAX_PICTURES: usize = 1000;
+/// Pixels of all of them: a thousand formulas of the size of a text, or a few as big as the slide.
+const MAX_PIXELS: usize = 64 << 20;
 /// Size of the letters of a formula that does not say it, and of the text of a slide.
 const ODF_SIZE: f32 = 12.;
 const PPTX_SIZE: f32 = 18.;
@@ -403,18 +405,18 @@ pub(super) fn draw(p: &mut Pres, z: &mut Zip) {
         }
     }
     p.slides.iter_mut().for_each(|l| plain(&mut l.notes));
-    let (mut fonts, mut painter) = (Fonts::default(), render::Painter::default());
+    let (mut fonts, mut painter, mut left) = (Fonts::default(), render::Painter::default(), MAX_PIXELS);
     for (k, e) in wanted {
         if p.equations.contains_key(&k) {
             continue;
         }
-        let Some((size, png)) = picture(&e, f32::from_bits(k.1), k.2, &mut fonts, &mut painter) else { continue };
+        let Some((size, png)) = picture(&e, f32::from_bits(k.1), k.2, &mut fonts, &mut painter, &mut left) else { continue };
         let name = z.drawn(&format!("equation {k:x?}"), png);
         let m = p.middle(&name);
         p.equations.insert(k, (m, size));
     }
 }
-fn picture(e: &Equation, size: f32, color: u32, f: &mut Fonts, painter: &mut render::Painter) -> Option<((Emu, Emu), Vec<u8>)> {
+fn picture(e: &Equation, size: f32, color: u32, f: &mut Fonts, painter: &mut render::Painter, left: &mut usize) -> Option<((Emu, Emu), Vec<u8>)> {
     let d = equations::layout(e, size, color, f);
     let (w, h) = (d.width + 2. * AROUND, d.height + d.depth + 2. * AROUND);
     if !(w.is_finite() && h.is_finite()) || d.commands.is_empty() {
@@ -422,6 +424,7 @@ fn picture(e: &Equation, size: f32, color: u32, f: &mut Fonts, painter: &mut ren
     }
     let k = DETAIL.min(MAX_SIDE / w.max(h));
     let (pw, ph) = (((w * k).round() as usize).max(1), ((h * k).round() as usize).max(1));
+    *left = left.checked_sub(pw * ph)?;
     let mut over = |behind: u32| {
         let mut px = vec![behind; pw * ph];
         painter.paint(&mut render::Canvas::new(&mut px, pw, ph), &d.commands, k, AROUND * k, (AROUND + d.height) * k);
