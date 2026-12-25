@@ -1627,7 +1627,6 @@ Alto (%)	Altura (%)
 Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de tela o ignora
 Lo elegido no tiene texto	O que está selecionado não tem texto
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: pressione Esc para formatar as células
-Circular en 3D	Pizza 3D
 Con un segundo círculo	Com uma segunda pizza
 Con una barra al lado	Com uma barra ao lado
 Porciones aparte	Fatias separadas
@@ -1716,3 +1715,4 @@ Giro (°)	Rotação (°)
 Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o restante não pode ser alterado
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em planilhas novas, de “{}” a “{}”

@@ -80,7 +80,9 @@ pub struct SheetView {
     /// Charts already prepared, by sheet, number and size.
     /// What was drawn of each object: its size, the commands and the chart, that others may show too.
     /// By sheet, object and, in a group, its place in it from 1.
-    charts: HashMap<(usize, usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
+    charts: HashMap<(usize, usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>, u32)>,
+    /// How many times the sheet has been drawn: by the last one that used them, charts are forgotten.
+    turn: u32,
     letters: shapes::Letters,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
@@ -224,7 +226,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -597,6 +599,7 @@ impl SheetView {
         }
         self.area = area;
         self.e = e;
+        self.forget_charts();
         self.partial = false;
         self.spell.start();
         self.buttons.clear();
@@ -1374,6 +1377,14 @@ impl SheetView {
         }
         o
     }
+    /// Before drawing the sheet again: when there are many charts, only those seen lately are kept.
+    fn forget_charts(&mut self) {
+        self.turn = self.turn.wrapping_add(1);
+        if self.charts.len() > 60 {
+            let now = self.turn;
+            self.charts.retain(|_, g| now.wrapping_sub(g.4) <= 2);
+        }
+    }
     #[allow(clippy::too_many_arguments)]
     fn chart(&mut self, i: usize, member: usize, g: &std::sync::Arc<ooxml::chart::Chart>, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         // Kept while it measures the same.
@@ -1382,12 +1393,10 @@ impl SheetView {
             // With what the cells say: the copy in the file may be older.
             let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
             let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
-            if self.charts.len() > 60 {
-                self.charts.clear();
-            }
-            self.charts.insert(k, (w, h, v, g.clone()));
+            self.charts.insert(k, (w, h, v, g.clone(), self.turn));
         }
-        if let Some(g) = self.charts.get(&k) {
+        if let Some(g) = self.charts.get_mut(&k) {
+            g.4 = self.turn;
             let mut v = g.2.clone();
             v.iter_mut().for_each(|q| layout::translate(q, x, y));
             o.extend(v);
@@ -2037,5 +2046,32 @@ mod chart_tests {
         assert_eq!(text(0), text(2));
         assert_ne!((v.charts[&(0, 0, 0)].0, text(0)), (v.charts[&(0, 3, 0)].0, text(3)));
         assert!(Arc::ptr_eq(&v.charts[&(0, 0, 0)].3, &v.charts[&(0, 1, 0)].3));
+    }
+    /// However many are seen at once, each is drawn only the first time; those left behind go.
+    #[test]
+    fn many_charts_at_once_are_kept() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "1".into()), (1, 0, "2".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 0).unwrap();
+        let one = l.sheets[0].objects[k].clone();
+        Arc::make_mut(&mut l.sheets[0]).objects.extend((1..150).map(|_| one.clone()));
+        let mut v = SheetView::fresh(l);
+        let h = v.sheet().unwrap();
+        let f = &mut Fonts::default();
+        let page = |v: &mut SheetView, f0, f: &mut Fonts| v.on_paper(&h, Range { f0, c0: 0, f1: f0 + 60, c1: 20 }, (None, None), 1., f).commands.len();
+        let n = page(&mut v, 0, f);
+        assert_eq!(v.charts.len(), 150);
+        // What is kept is what is used: marked, it is still there after drawing it all again.
+        v.charts.values_mut().for_each(|g| g.2.clear());
+        for _ in 0..5 {
+            assert!(page(&mut v, 0, f) < n);
+            assert!(v.charts.len() == 150 && v.charts.values().all(|g| g.2.is_empty()));
+        }
+        for _ in 0..3 {
+            page(&mut v, 500, f);
+        }
+        assert!(v.charts.is_empty());
     }
 }

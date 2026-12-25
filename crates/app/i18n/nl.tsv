@@ -4917,7 +4917,6 @@ Alto (%)	Hoogte (%)
 Es solo un adorno: el lector de pantalla se lo salta	Alleen decoratief: de schermlezer slaat het over
 Lo elegido no tiene texto	De selectie bevat geen tekst
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Er is een object geselecteerd: druk op Esc om de cellen op te maken
-Circular en 3D	3D-cirkel
 Con un segundo círculo	Met een tweede cirkel
 Con una barra al lado	Met een staaf ernaast
 Porciones aparte	Aparte punten
@@ -5025,3 +5024,4 @@ Inclinación (°)	Kanteling (°)
 Perspectiva (°)	Perspectief (°)
 Con la tabla de datos se dibuja plano.	Met de gegevenstabel wordt het plat getekend.
 {} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	De gegevens van de grafieken staan op nieuwe bladen, van ‘{}’ tot ‘{}’

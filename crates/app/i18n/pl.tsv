@@ -4917,7 +4917,6 @@ Alto (%)	Wysokość (%)
 Es solo un adorno: el lector de pantalla se lo salta	Tylko ozdoba: czytnik ekranu ją pomija
 Lo elegido no tiene texto	Zaznaczenie nie zawiera tekstu
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Wybrano obiekt: naciśnij Esc, aby sformatować komórki
-Circular en 3D	Kołowy 3D
 Con un segundo círculo	Z drugim kołem
 Con una barra al lado	Ze słupkiem obok
 Porciones aparte	Wydzielone wycinki
@@ -5025,3 +5024,4 @@ Inclinación (°)	Nachylenie (°)
 Perspectiva (°)	Perspektywa (°)
 Con la tabla de datos se dibuja plano.	Z tabelą danych jest rysowany płasko.
 {} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Dane wykresów są w nowych arkuszach, od „{}” do „{}”

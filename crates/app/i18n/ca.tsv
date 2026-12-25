@@ -4981,7 +4981,6 @@ Alto (%)	Alçada (%)
 Es solo un adorno: el lector de pantalla se lo salta	És només un adorn: el lector de pantalla se’l salta
 Lo elegido no tiene texto	El que has triat no té text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Hi ha un objecte triat: prem Esc per donar format a les cel·les
-Circular en 3D	Circular en 3D
 Con un segundo círculo	Amb un segon cercle
 Con una barra al lado	Amb una barra al costat
 Porciones aparte	Porcions a part
@@ -5089,3 +5088,4 @@ Inclinación (°)	Inclinació (°)
 Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Amb la taula de dades es dibuixa pla.
 {} de {}: el resto no se puede cambiar	{} de {}: la resta no es pot canviar
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les dades dels gràfics són en fulls nous, de «{}» a «{}»

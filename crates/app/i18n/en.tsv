@@ -4982,7 +4982,6 @@ Alto (%)	Height (%)
 Es solo un adorno: el lector de pantalla se lo salta	Decorative only: screen readers skip it
 Lo elegido no tiene texto	What is chosen has no text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	An object is chosen: press Esc to format the cells
-Circular en 3D	3D Pie
 Con un segundo círculo	With a second pie
 Con una barra al lado	With a bar beside it
 Porciones aparte	Slices apart
@@ -5090,3 +5089,4 @@ Inclinación (°)	Tilt (°)
 Perspectiva (°)	Perspective (°)
 Con la tabla de datos se dibuja plano.	With the data table it is drawn flat.
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	The data of the charts is in new sheets, from “{}” to “{}”

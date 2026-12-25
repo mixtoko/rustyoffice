@@ -4981,7 +4981,6 @@ Alto (%)	Altura (%)
 Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de ecrã ignora-o
 Lo elegido no tiene texto	O que está selecionado não tem texto
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: prima Esc para formatar as células
-Circular en 3D	Circular em 3D
 Con un segundo círculo	Com um segundo círculo
 Con una barra al lado	Com uma barra ao lado
 Porciones aparte	Fatias à parte
@@ -5089,3 +5088,4 @@ Inclinación (°)	Inclinação (°)
 Perspectiva (°)	Perspetiva (°)
 Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o resto não pode ser alterado
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em folhas novas, de «{}» a «{}»

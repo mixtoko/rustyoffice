@@ -11,6 +11,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Charts inside a group are seen, printed, changed and saved** in the three programs, in both formats. Excel, Word and PowerPoint put them there when a chart
   is grouped with its arrows or its texts: a sheet left them out, also when it was saved as ODS, and so did a text and a presentation in some places. In
   RustyCalc a double click on one of them opens its dialog, and a chart can now be grouped with shapes and pictures. The tables of a group of a slide too.
+  Those groups are copied, cut, pasted and duplicated with their charts, also from one program to another: in the same workbook they go on reading its cells, and
+  in another one their data goes to a new sheet.
 - **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
@@ -194,6 +196,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: a picture just inserted is left chosen, so that it can be given its size or its format at once; typing goes on after it.
 
 ### Fixed: RustyCalc
+- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
+- RustyCalc: a sheet with more than sixty charts in view is painted again without drawing them all each time.
 - **RustyCalc: the text of shapes and text boxes is seen with all its look**: each run with its font, size, colour, underline, strike and height, and
   each paragraph with its alignment, spacing, margins and bullets. All of it was drawn as its first letters, on screen and in PDF.
 - **RustyCalc: a picture or a shape turned at the top or the left edge of a sheet keeps its size when the file is saved and opened**, as XLSX and as ODS.

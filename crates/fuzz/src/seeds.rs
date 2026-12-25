@@ -71,6 +71,22 @@ pub fn clipboard() -> Vec<Vec<u8>> {
     if let (Ok(a), Ok(b)) = (e.insert_shape(0, 0, [10., 10., 90., 50.]), e.insert_image(0, picture, "jpg", 40, 24)) {
         let c = e.copy(0, &[(a, [10., 10., 90., 50.]), (b, [0., 0., 40., 24.])]).and_then(|c| e.clip_bytes(0, &c));
         v.extend(c);
+        // A group with a chart, and the same as a sheet gives it.
+        let g = preset::sample(0, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let chart = carry::detached(None, &g, &Default::default());
+        let group = chart.map_err(|e| e.to_string()).and_then(|(_, book)| {
+            let k = e.insert_chart(0, &g, book, &mut Default::default())?;
+            let k = e.group_shapes(0, &[(a, [10., 10., 90., 50.]), (k, [100., 80., 300., 200.])])?;
+            let c = e.copy(0, &[(k, [10., 10., 390., 270.])])?;
+            e.clip_bytes(0, &c)
+        });
+        if let Ok(b) = group {
+            if let Some(s) = presentation::edit::Editor::clip_as_drawing(&b).ok().and_then(|q| odf::slides::to_sheet::for_sheet(&q).ok()) {
+                let charts = s.references.into_iter().filter_map(|(id, r)| if let odf::slides::to_sheet::Reference::Chart(xml, book) = r { Some((id, xml, book)) } else { None }).collect();
+                v.extend(presentation::edit::SheetShape { xml: s.xml, pictures: vec![], links: vec![], charts, size: (390., 270.) }.bytes(None));
+            }
+            v.push(b);
+        }
     }
     v
 }

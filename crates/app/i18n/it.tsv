@@ -4981,7 +4981,6 @@ Alto (%)	Altezza (%)
 Es solo un adorno: el lector de pantalla se lo salta	Solo decorativo: il lettore di schermo lo salta
 Lo elegido no tiene texto	Ciò che è selezionato non contiene testo
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	È selezionato un oggetto: premi Esc per formattare le celle
-Circular en 3D	Torta 3D
 Con un segundo círculo	Con una seconda torta
 Con una barra al lado	Con una barra accanto
 Porciones aparte	Fette separate
@@ -5089,3 +5088,4 @@ Inclinación (°)	Inclinazione (°)
 Perspectiva (°)	Prospettiva (°)
 Con la tabla de datos se dibuja plano.	Con la tabella dati viene disegnato piatto.
 {} de {}: el resto no se puede cambiar	{} di {}: il resto non si può modificare
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	I dati dei grafici sono in fogli nuovi, da «{}» a «{}»
