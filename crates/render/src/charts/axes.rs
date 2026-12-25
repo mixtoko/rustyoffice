@@ -585,6 +585,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     let begin = (band - thick - step * (m - 1.)) / 2. + k as f32 * step;
                     let wide = thick.max(0.6);
                     let mut last = (f32::MIN, 0., 0.);
+                    // Where the last one goes, with those of before that it makes a single one with.
+                    let mut run: Option<([f32; 4], u32)> = None;
+                    // Bars this thin are drawn wider, each over the next. Their edge is not seen, but for that of the long ones.
+                    let strip = thick < 0.6 && (s.edge.is_none() || !p.horizontal);
                     for (i, u) in v.iter().enumerate() {
                         let Some((u, w)) = u else { continue };
                         let c0 = if g.x.reversed { along - (begins(slot(i)) + begin) - wide } else { begins(slot(i)) + begin };
@@ -598,7 +602,15 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                         let (a, b) = (p.at(c0, lo), p.at(c0 + wide, hi));
                         let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (b.0 - a.0).abs(), (b.1 - a.1).abs());
                         if !s.is_hollow(i) {
-                            d.o.push(Command::Rect { x, y, w, h, color: own_color(i) });
+                            let color = own_color(i);
+                            let mut at = [c0, c0 + wide, lo, hi];
+                            if let Some((r, _)) = run.filter(|(r, k)| strip && *k == color && (r[2], r[3]) == (lo, hi) && c0 <= r[1] && c0 + wide >= r[0]) {
+                                d.o.pop();
+                                (at[0], at[1]) = (at[0].min(r[0]), at[1].max(r[1]));
+                            }
+                            let (a, b) = (p.at(at[0], lo), p.at(at[1], hi));
+                            d.o.push(Command::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color });
+                            run = Some((at, color));
                         }
                         // Around thousands of them there would be nothing else.
                         if let Some(c) = s.edge.filter(|_| w > 3. && h > 0.) {

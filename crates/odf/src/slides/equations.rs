@@ -159,7 +159,8 @@ impl Formulas {
                 Some(f) => f.clone()?,
                 None => {
                     let path = format!("{h}/content.xml");
-                    let b = if z.exists(&path) { z.read(&path) } else { None };
+                    // A chart that could not be read is not a formula, and it may be a big one.
+                    let b = if z.exists(&path) && !z.start(&path, 64 << 10).is_some_and(|b| crate::chart::begins(&b)) { z.read(&path) } else { None };
                     let f = b.and_then(|b| self.read(&b, z.read(&format!("{h}/settings.xml")))).map(Rc::new);
                     self.seen.insert(h.into(), f.clone());
                     f?

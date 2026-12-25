@@ -1093,7 +1093,7 @@ impl Pictures {
             self.charts.insert(part.into(), (mark, g.clone()));
             return Some(g);
         }
-        let n = p.xml(part).ok()?;
+        let n = p.chart(part).ok()?;
         let g = Arc::new(ooxml::chart::read(&n, theme));
         // A map, or one that came later: it cannot be drawn, nor changed.
         if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {

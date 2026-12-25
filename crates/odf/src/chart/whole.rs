@@ -55,15 +55,82 @@ fn table(x: &str) -> Option<std::ops::Range<usize>> {
 /// are in the cells of a sheet do not count, and it also says whether they are there.
 fn stamp(part: &Node, data: Data) -> Option<(String, bool)> {
     let data = if matches!(data, Data::Own) { data } else { Data::Sheets("") };
-    let o = from_ooxml(part, &Theme::default(), data, (400., 300.))?;
-    let hide = table(&o.xml).filter(|_| !o.ranges.is_empty());
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for (i, b) in o.xml.bytes().enumerate() {
-        if !hide.as_ref().is_some_and(|r| r.contains(&i)) {
-            h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3);
+    let mut points = Points { all: FIRST, across: FIRST };
+    // Writing thousands of points only to hash them is most of the work: they are hashed as they are.
+    let light = without_points(part, &mut points);
+    let o = from_ooxml(light.as_ref().unwrap_or(part), &Theme::default(), data, (400., 300.))?;
+    let from_cells = !o.ranges.is_empty();
+    let mut h = FIRST;
+    if light.is_some() {
+        hash(&mut h, &if from_cells { points.across } else { points.all }.to_le_bytes());
+    }
+    let hide = table(&o.xml).filter(|_| from_cells).unwrap_or(0..0);
+    hash(&mut h, &o.xml.as_bytes()[..hide.start]);
+    hash(&mut h, &o.xml.as_bytes()[hide.end..]);
+    Some((format!("{h:016x}"), from_cells))
+}
+const FIRST: u64 = 0xcbf2_9ce4_8422_2325;
+fn hash(h: &mut u64, b: &[u8]) {
+    for b in b {
+        *h = (*h ^ *b as u64).wrapping_mul(0x100_0000_01b3);
+    }
+}
+/// What the points that were taken out said.
+struct Points {
+    /// All of them.
+    all: u64,
+    /// With cells, what is seen of them out of the table: whether the X of a series are numbers.
+    across: u64,
+}
+/// The same chart without the points of its series. `None` if something else is made from them: the
+/// texts of its labels, the slices that go apart, or another kind of chart.
+fn without_points(part: &Node, points: &mut Points) -> Option<Node> {
+    if ooxml::chart::modern::is_modern(part) {
+        return None;
+    }
+    let area = part.path(&["chart", "plotArea"])?;
+    let labels = |s: &Node| s.child("dLbls").is_some_and(|l| l.child("dLbl").is_some());
+    if area.children.iter().any(|g| matches!(&*g.name, "surfaceChart" | "surface3DChart" | "ofPieChart") || g.all_items("ser").any(labels)) {
+        return None;
+    }
+    let mut n = part.clone();
+    fn inside<'a>(n: &'a mut Node, name: &str) -> Option<&'a mut Node> {
+        n.children.iter_mut().find(|c| c.is(name))
+    }
+    let area = inside(inside(&mut n, "chart")?, "plotArea")?;
+    for s in area.children.iter_mut().flat_map(|g| &mut g.children).filter(|s| s.is("ser")) {
+        for x in s.children.iter_mut().filter(|x| matches!(&*x.name, "cat" | "val" | "xVal" | "yVal" | "bubbleSize")) {
+            if x.is("xVal") {
+                hash(&mut points.across, &[super::write::only_texts(x) as u8]);
+            }
+            hash(&mut points.all, x.name.as_bytes());
+            points.take(x);
         }
     }
-    Some((format!("{h:016x}"), !o.ranges.is_empty()))
+    Some(n)
+}
+impl Points {
+    fn take(&mut self, n: &mut Node) {
+        let h = &mut self.all;
+        if n.is("lvl") || n.child("ptCount").is_some() || n.points().next().is_some() {
+            for (k, v) in [("formatCode", n.child("formatCode").map(|f| &*f.text)), ("ptCount", n.child("ptCount").and_then(|c| c.attr("val")))] {
+                hash(h, k.as_bytes());
+                hash(h, v.unwrap_or("").as_bytes());
+            }
+            for (i, v) in n.points() {
+                hash(h, &(i as u64).to_le_bytes());
+                // The same number may be written in two ways.
+                match v.trim().parse::<f64>() {
+                    Ok(v) => hash(h, &v.to_bits().to_le_bytes()),
+                    _ => hash(h, v.as_bytes()),
+                }
+                hash(h, &[0xFF]);
+            }
+            n.text = String::new();
+            n.children.retain(|c| !c.is("pt") && !c.is("ptCount"));
+        }
+        n.children.iter_mut().for_each(|c| self.take(c));
+    }
 }
 
 /// Where the table was. The values that are in cells are not kept: they may have changed since.
@@ -77,7 +144,7 @@ fn around() -> (String, &'static str) {
 /// Puts it in the chart part made from it.
 pub(crate) fn keep(part: &mut String, o: &Original, data: Data) {
     let end = "</c:chartSpace>";
-    let Some((k, from_cells)) = Node::read(part.as_bytes()).ok().and_then(|n| stamp(&n, data)) else { return };
+    let Some((k, from_cells)) = Node::read_chart(part.as_bytes()).ok().and_then(|n| stamp(&n, data)) else { return };
     let mut content = Cow::Borrowed(o.content.as_str());
     if from_cells {
         let Some(r) = table(&content) else { return };

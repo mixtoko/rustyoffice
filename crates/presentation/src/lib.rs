@@ -1394,7 +1394,7 @@ impl Slide<'_, '_> {
         if let Some((_, g)) = self.m.charts.get(&part).filter(|c| c.0 == self.theme.colors) {
             return Some(g.clone());
         }
-        let p = self.m.q.xml(&part).ok()?;
+        let p = self.m.q.chart(&part).ok()?;
         let mut g = ooxml::chart::read(&p, &self.theme);
         // On a slide, with no background stated, what is underneath shows.
         if p.child("spPr").is_none_or(|s| s.child("solidFill").is_none()) {

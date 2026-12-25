@@ -189,10 +189,11 @@ fn a_picture_of_many_sheets_leaves_room_for_the_rest() {
 #[test]
 fn more_than_what_is_read_again_is_said() {
     let png = Some(b"\x89PNG\r\n\x1a\n".to_vec());
-    for (n, all) in [(500, true), (600, false)] {
+    for (n, all) in [(1_000, true), (1_100, false)] {
         let c = crate::sheets::from_xlsx(&book(1, n, png.clone())).unwrap();
         let back = crate::sheets::to_xlsx(&c.bytes).unwrap();
-        assert_eq!((c.warnings.is_empty(), back.warnings.is_empty()), (all, all), "{n}: {:?} {:?}", c.warnings, back.warnings);
+        // Those that are not there have been said when they were left out.
+        assert!(c.warnings.is_empty() == all && back.warnings.is_empty(), "{n}: {:?} {:?}", c.warnings, back.warnings);
         let read = text_of(&back.bytes, "xl/worksheets/sheet1.xml").matches("<mc:Choice ").count();
         assert_eq!(read == n, all, "{read} of {n}");
     }
