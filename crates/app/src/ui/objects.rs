@@ -549,8 +549,11 @@ impl App {
             op("Posición y tamaño…", "F4", ask(Ask::Place)),
             op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)),
         ];
-        self.load_editing();
-        v.splice(0..0, self.diagram_choice());
+        // Only a group may be a diagram: for anything else the file is not read again just to show a menu.
+        let group = self.sheet_view().is_some_and(|v| matches!(v.picks()[..], [Item::Object(k)] if v.workbook.is_group(v.idx, k)));
+        if group && self.load_editing() {
+            v.splice(0..0, self.diagram_choice());
+        }
         v
     }
     /// Exact place and size, in the unit of the preferences.
