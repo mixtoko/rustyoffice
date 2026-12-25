@@ -88,7 +88,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Tablas con fórmulas, orden y autoformato; imágenes, formas, gráficos y ecuaciones con el texto alrededor.
 - Control de cambios con una lista para revisarlos, comentarios, comparar y combinar versiones.
 - Índice general y alfabético, leyendas, referencias cruzadas, notas al pie, citas y bibliografía.
-- Estilos de tabla, cuadros de texto enlazados, documentos maestros, combinar correspondencia (también en borradores de correo), sobres y etiquetas.
+- Portadas, estilos de tabla, cuadros de texto enlazados, documentos maestros, combinar correspondencia (también en borradores de correo), sobres y etiquetas.
 
 [Todo lo que hace RustyWriter](docs/features.es.md#rustywriter)
 
@@ -101,8 +101,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 
 - Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones, escalas de tiempo y gráficos dinámicos.
 - Controles de formulario sobre las celdas, y vínculos a otros libros que solo se actualizan cuando lo pides.
-- Formato condicional, minigráficos, validación de datos, 11 tipos de gráfico, filtros y orden por varias columnas.
-- Buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
+- Formato condicional, minigráficos, validación de datos, 19 tipos de gráfico (algunos también en 3D), filtros y orden por varias columnas.
+- Relleno rápido, hojas de previsión, buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
 - Control de cambios con quién, cuándo y qué había antes, para aceptarlos o rechazarlos; en ODS van a LibreOffice y vuelven.
 - Nombres de función, separadores, fechas y moneda como se escriben en cada una de 17 configuraciones regionales; el archivo no cambia.
 
@@ -119,7 +119,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 
 - Patrones y diseños, ocho diseños de serie, diapositivas importadas de otras presentaciones, álbumes de fotos.
 - Unas 120 formas, curvas con edición de puntos, grupos que se editan por dentro, guías, alinear y distribuir.
-- 21 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeo.
+- 21 transiciones, efectos de entrada, salida y énfasis, trayectorias, desencadenantes, sonido y vídeos que se ven dentro de su diapositiva.
 - Consola del presentador con notas, cronómetro y miniaturas; puntero láser, lápiz y rotulador durante el pase.
 
 [Todo lo que hace RustyImpress](docs/features.es.md#rustyimpress)
@@ -143,6 +143,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Exportar a PDF** con marcadores, enlaces, PDF/A, PDF/UA para lectores de pantalla, formularios y contraseñas.
 - **Archivos con contraseña** y **firmas digitales**, en formatos de Office y OpenDocument.
 - **Imprimir** con vista previa, folletos y varias páginas por hoja.
+- **Diagramas** a partir de una lista de textos y **ecuaciones**, en las cuatro aplicaciones.
 - Una **barra de menús** en el orden de LibreOffice, varias ventanas y atajos que se pueden cambiar.
 - **Copias de recuperación**, guardado automático, plantillas, y buscar y reemplazar con formatos y expresiones regulares.
 - **Texto de derecha a izquierda**, Fontwork, SVG, exportar a EPUB y RTF, códigos QR.

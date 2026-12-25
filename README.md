@@ -86,7 +86,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Tables with formulas, sorting and AutoFormat; pictures, shapes, charts and equations with text around them.
 - Track changes with a list to review them, comments, comparing and merging versions.
 - Table of contents, alphabetical index, captions, cross-references, footnotes, citations and a bibliography.
-- Table styles, linked text boxes, master documents, mail merge (also to e-mail drafts), envelopes and labels.
+- Cover pages, table styles, linked text boxes, master documents, mail merge (also to e-mail drafts), envelopes and labels.
 
 [Everything RustyWriter does](docs/features.md#rustywriter)
 
@@ -99,8 +99,8 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 
 - Dynamic arrays, `LAMBDA`, tables with structured references, slicers, timelines and pivot charts.
 - Form controls over the cells, and links to other workbooks that are only updated when you ask.
-- Conditional formatting, sparklines, data validation, 11 kinds of chart, filters and multi-column sort.
-- Goal seek, solver, scenarios, subtotals, consolidation and statistics.
+- Conditional formatting, sparklines, data validation, 19 kinds of chart (some also in 3D), filters and multi-column sort.
+- Flash Fill, forecast sheets, goal seek, solver, scenarios, subtotals, consolidation and statistics.
 - Track changes with who, when and what there was before, to accept or reject them; in ODS files they go to LibreOffice and come from it.
 - Function names, separators, dates and currency as each of 17 locales writes them; the file stays the same.
 
@@ -117,7 +117,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 
 - Masters and layouts, eight built-in designs, slides imported from other presentations, photo albums.
 - About 120 shapes, curves with point editing, groups edited from inside, guides, align and distribute.
-- 21 transitions, entrance, exit and emphasis effects, motion paths, triggers, audio and video.
+- 21 transitions, entrance, exit and emphasis effects, motion paths, triggers, audio, and videos that play inside their slide.
 - A presenter console with notes, timer and thumbnails; laser pointer, pen and highlighter during the show.
 
 [Everything RustyImpress does](docs/features.md#rustyimpress)
@@ -141,6 +141,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **PDF export** with bookmarks, links, PDF/A, PDF/UA for screen readers, forms and passwords.
 - **Password-protected files** and **digital signatures**, in Office and OpenDocument formats.
 - **Printing** with preview, brochures and several pages per sheet.
+- **Diagrams** from a list of texts and **equations**, in the four applications.
 - A **menu bar** in the order of LibreOffice, several windows, and shortcuts you can change.
 - **Recovery copies**, autosave, templates, and find and replace with formats and regular expressions.
 - **Right-to-left text**, Fontwork, SVG, EPUB and RTF export, QR codes.
