@@ -281,6 +281,16 @@ impl App {
         self.ask_file_link(&d);
         None
     }
+    /// What a link to a place of this text goes to, in place of the name of its bookmark: those of
+    /// an index are numbers.
+    pub(super) fn place_name(&self, d: &str) -> Option<String> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let e = v.editor()?;
+        let text = e.logical(e.go_to_bookmark(d.strip_prefix('#')?)?.p);
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let short: String = text.chars().take(80).collect();
+        (!text.is_empty()).then(|| trf!("Ir a «{}»", if short.len() < text.len() { short + "…" } else { short }))
+    }
     pub(super) fn go_to_bookmark(&mut self, name: &str) {
         let r = self.in_word(|v, _| {
             let s = v.editor().and_then(|e| e.go_to_bookmark(name)).ok_or("Ese marcador no está en el documento")?;
