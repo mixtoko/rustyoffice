@@ -232,7 +232,7 @@ pub struct Editor {
     /// The same with the live pictures of cells; whether there is any, and those that have just lost their cells.
     pub(crate) shots: crate::cameras::Made,
     pub(crate) cameras: bool,
-    pub(crate) lost_cameras: Vec<(String, Vec<(usize, String)>)>,
+    pub(crate) lost_cameras: Vec<(String, Vec<((usize, usize), String)>)>,
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,

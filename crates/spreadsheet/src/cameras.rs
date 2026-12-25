@@ -8,9 +8,9 @@ use crate::edit::{err, Editor, R};
 use crate::objects::bbox;
 use crate::objects_many::{put_anchor, Hold, DML};
 use crate::structure::{fix, Op};
-use crate::{names, Anchor, Content, Object, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use crate::{names, Anchor, Axis, Content, Object, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::well_formed;
-use ooxml::parts::{add_part, add_relationship, edit};
+use ooxml::parts::{add_part, add_parts, add_relationship, edit};
 use ooxml::tree::{escape, Child, Elem, Tree};
 use ooxml::xml::Node;
 use ooxml::Package;
@@ -30,25 +30,88 @@ const MAX_OLD: usize = 500;
 pub const MAX_SIDE: f64 = 12_000.;
 /// Cells looked at to know if they are the same.
 const MAX_LOOKED: usize = 100_000;
+/// Cells that can be looked at for the cost of drawing one.
+const LOOK: usize = 16;
 /// Columns on the left whose text may come into the range.
 const SPILL: u32 = 60;
-/// Pictures kept for the next save.
-const MAX_MADE: usize = 24;
+/// Bytes of the pictures kept for the next save.
+const MAX_MADE: usize = 32 << 20;
+/// What a camera costs besides its cells, in cells.
+const EACH: usize = 1000;
+/// The most that one may cost for it to be put.
+const MOST_EACH: usize = 500_000;
+/// What is painted in a save, with all of them, in cells: past it, those left keep the picture they had.
+const MOST_SAVED: usize = if cfg!(test) { 60_000 } else { 3_000_000 };
 /// One transparent pixel, until somebody paints it.
 const EMPTY: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\x0bIDATx\xdac`\x00\x02\x00\x00\x05\x00\x01\xe9\xfa\xdc\xd8\x00\x00\x00\x00IEND\xaeB`\x82";
 
+const TOO_MANY: &str = "Son demasiadas celdas para una imagen";
 /// What is said when they are saved in a format without them.
 pub const STILL: &str = "las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas";
 
-/// Who draws some cells of a sheet, as a PNG.
-pub type Painter = fn(&Workbook, usize, Range) -> Option<Vec<u8>>;
+/// Said when some of them were too much to be painted again.
+pub const BEHIND: &str = "quien no conozca las imágenes vinculadas a celdas verá algunas como estaban antes";
+
+/// Draws some cells of a sheet of a workbook, as a PNG. It takes what it costs besides those cells from the last
+/// number, in cells, and gives nothing if there is not enough.
+pub type Painting<'a> = Box<dyn FnMut(usize, Range, &mut usize) -> Option<Vec<u8>> + 'a>;
+/// Who draws, with what is good for many of the same workbook.
+pub type Painter = for<'a> fn(&'a Workbook) -> Painting<'a>;
 static PAINTER: OnceLock<Painter> = OnceLock::new();
 /// Without anybody, the pictures of the file stay as they were.
 pub fn paint_with(f: Painter) {
     let _ = PAINTER.set(f);
 }
 /// The pictures already made, by what they are of: for the next save too, also in another thread.
-pub(crate) type Made = Arc<Mutex<Vec<(u64, Arc<Vec<u8>>)>>>;
+#[derive(Default)]
+pub(crate) struct Kept {
+    made: Vec<(u64, Arc<Vec<u8>>)>,
+    /// In the last save some were left as they were.
+    behind: bool,
+}
+pub(crate) type Made = Arc<Mutex<Kept>>;
+/// The pictures of a workbook that are made at once.
+struct Making<'a> {
+    l: &'a Workbook,
+    painting: Option<Painting<'a>>,
+    /// What can still be done, in cells.
+    left: usize,
+    /// There was not enough for some.
+    behind: bool,
+    kept: Made,
+}
+impl<'a> Making<'a> {
+    fn new(l: &'a Workbook, kept: &Made) -> Self {
+        Making { l, painting: None, left: MOST_SAVED, behind: false, kept: kept.clone() }
+    }
+    /// The picture of some cells, or the one that was made of them when they looked the same.
+    fn picture(&mut self, i: usize, r: Range) -> Option<Arc<Vec<u8>>> {
+        self.l.size_seen(i, r)?;
+        let kept = self.kept.clone();
+        let look = self.l.look_of_cells(i, r, &mut self.left);
+        if let Some(b) = look.and_then(|k| kept.lock().ok()?.made.iter().find(|x| x.0 == k).map(|x| x.1.clone())) {
+            return Some(b);
+        }
+        let painter = PAINTER.get()?;
+        let Some(b) = self.l.pay_for_cells(i, r, &mut self.left).then(|| self.painting.get_or_insert_with(|| painter(self.l))(i, r, &mut self.left)).flatten() else {
+            self.behind = true;
+            return None;
+        };
+        let b = Arc::new(b);
+        if let Some((k, mut v)) = look.zip(kept.lock().ok()) {
+            v.made.push((k, b.clone()));
+            let mut all: usize = v.made.iter().map(|x| x.1.len()).sum();
+            let first = v.made.iter().take_while(|x| {
+                let more = all > MAX_MADE;
+                all -= x.1.len();
+                more
+            });
+            let n = first.count();
+            v.made.drain(..n);
+        }
+        Some(b)
+    }
+}
 
 /// What a picture shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -186,14 +249,28 @@ impl Workbook {
         let (w, t) = (h.width.pos(r.c1 + 1) - h.width.pos(r.c0), h.height.pos(r.f1 + 1) - h.height.pos(r.f0));
         (w > 0. && t > 0. && w <= MAX_SIDE && t <= MAX_SIDE).then_some((w, t))
     }
+    /// Takes from `left` what drawing some cells costs. If there is not enough, `false`: only that it was looked at.
+    pub fn pay_for_cells(&self, i: usize, r: Range, left: &mut usize) -> bool {
+        let Some(h) = self.sheets.get(i) else { return false };
+        // Where there is nothing the lines and the backgrounds are looked at all the same.
+        let grid = shown(&h.height, r.f0, r.f1).saturating_mul(shown(&h.width, r.c0, r.c1)) / 4;
+        let n = grid.saturating_add(EACH + self.sheets.len() / 8);
+        let n = n + if n > *left { 0 } else { h.in_range(r).take(*left).count() };
+        let enough = n <= *left;
+        *left = left.saturating_sub(if enough { n } else { EACH });
+        enough
+    }
     /// Whether some sheet has one.
     pub fn has_cameras(&self) -> bool {
         self.sheets.iter().any(|h| h.has_cameras())
     }
     /// A number that changes when those cells look different. `None` if there is something in them whose look also
-    /// depends on others, and it cannot be told.
-    pub fn look_of_cells(&self, i: usize, r: Range) -> Option<u64> {
+    /// depends on others, and it cannot be told. What it costs to know goes out of `left`, in cells drawn.
+    pub fn look_of_cells(&self, i: usize, r: Range, left: &mut usize) -> Option<u64> {
         let h = self.sheets.get(i)?;
+        let rows = (h.rows.partition_point(|x| x.num < r.f0), h.rows.partition_point(|x| x.num <= r.f1));
+        let many = h.conditional.len() + h.pivots.len() + h.tables.len() + h.sparklines.len() + h.objects.len() + h.controls.len() + h.merged.len() + rows.1.saturating_sub(rows.0) + 100;
+        *left = left.checked_sub(many / LOOK)?;
         let near = |x: &Range| x.f0 <= r.f1 && x.f1 >= r.f0 && x.c0 <= r.c1 && x.c1 >= r.c0;
         let cell = |f: u32, c: u32| near(&Range::single(f, c));
         if h.show_formulas || h.conditional.iter().any(|c| c.ranges.iter().any(near)) || h.pivots.iter().any(near) || h.tables.iter().any(|t| near(&t.range)) || h.sparklines.iter().any(|s| cell(s.cell.0, s.cell.1)) {
@@ -211,11 +288,9 @@ impl Workbook {
         }
         let mut s = DefaultHasher::new();
         (r.f0, r.c0, r.f1, r.c1, h.gridlines, h.zeros, h.rtl, self.f1904, self.measured).hash(&mut s);
-        for c in r.c0.saturating_sub(SPILL)..=r.c1 {
-            h.width.size(c).to_bits().hash(&mut s);
-        }
-        for f in r.f0..=r.f1 {
-            h.height.size(f).to_bits().hash(&mut s);
+        for (e, a, b) in [(&h.width, r.c0.saturating_sub(SPILL), r.c1), (&h.height, r.f0, r.f1)] {
+            e.default.to_bits().hash(&mut s);
+            runs(e, a, b).for_each(|(a, b, t)| (a, b, t.to_bits()).hash(&mut s));
         }
         for m in h.merged.iter().filter(|m| near(m)) {
             (m.f0, m.c0, m.f1, m.c1).hash(&mut s);
@@ -233,16 +308,17 @@ impl Workbook {
         for (a, b, k) in h.col_styles.iter().filter(|x| x.0 <= r.c1 && x.1 >= r.c0) {
             (a, b, look(*k)).hash(&mut s);
         }
-        for row in h.rows.iter().filter(|x| x.num >= r.f0 && x.num <= r.f1) {
+        for row in &h.rows[rows.0..rows.1.max(rows.0)] {
             (row.num, row.style().map(&mut look)).hash(&mut s);
         }
         let mut n = 0;
         // A long text on the right of the range comes into it too, if it is aligned so.
         for (f, c) in h.in_range(Range { c0: r.c0.saturating_sub(SPILL), c1: (r.c1 + SPILL).min(MAX_COLS - 1), ..r }) {
             n += 1;
-            if n > MAX_LOOKED {
+            if n > MAX_LOOKED || *left == 0 {
                 return None;
             }
+            *left -= (n % LOOK == 0) as usize;
             (f, c.col, look(c.style), c.kind as u8).hash(&mut s);
             match c.kind {
                 crate::Kind::Num | crate::Kind::Bool => c.datum.hash(&mut s),
@@ -256,10 +332,15 @@ impl Workbook {
         Some(s.finish())
     }
 }
-/// The picture of some cells.
-fn painted(l: &Workbook, i: usize, r: Range) -> Option<Vec<u8>> {
-    l.size_seen(i, r)?;
-    PAINTER.get().and_then(|f| f(l, i, r))
+/// The sizes of its own that an axis has from `a` to `b`, both included.
+fn runs(e: &Axis, a: u32, b: u32) -> impl Iterator<Item = (u32, u32, f32)> + '_ {
+    let first = e.runs.partition_point(|t| t.1 <= a);
+    e.runs[first..].iter().take_while(move |t| t.0 <= b).map(move |t| (t.0.max(a), t.1.min(b + 1), t.2))
+}
+/// How many rows or columns are not hidden from `a` to `b`, both included.
+fn shown(e: &Axis, a: u32, b: u32) -> usize {
+    let (own, seen) = runs(e, a, b).fold((0, 0), |n, t| (n.0 + t.1 - t.0, n.1 + if t.2 > 0. { t.1 - t.0 } else { 0 }));
+    (seen + if e.default > 0. { (b + 1).saturating_sub(a + own) } else { 0 }) as usize
 }
 /// The pictures of an object, also those of a group.
 fn each<'a>(c: &'a Content, f: &mut dyn FnMut(&'a crate::Picture)) {
@@ -471,11 +552,13 @@ impl Editor {
             let mut t = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
             let (mut changed, mut lost) = (false, vec![]);
             for (n, a) in t.root.elems_mut().enumerate() {
+                let mut m = 0;
                 pictures(a, &mut |p| {
+                    m += 1;
                     let Some(old) = source_of(p) else { return };
                     let Some(new) = fix(&old, j == i, name, op) else { return };
                     if new.contains("#REF!") && !old.contains("#REF!") {
-                        lost.push((n, old));
+                        lost.push(((n, m), old));
                     }
                     p.walk_mut(&mut |e| if e.is("cameraTool") {
                         e.set_attr("cellRange", &new);
@@ -512,107 +595,133 @@ impl Editor {
     /// Those whose cells have just gone keep the picture of when they were there. `before` is the workbook with its
     /// parts of then.
     pub(crate) fn keep_last_cameras(&mut self, l: &mut Workbook, before: (&Workbook, &[String])) -> R<()> {
+        let mut making = Making::new(before.0, &self.shots);
         for (part, v) in std::mem::take(&mut self.lost_cameras) {
             let (Some(old), Some(now)) = (before.1.iter().position(|p| *p == part), self.parts.iter().position(|p| *p == part)) else { continue };
             let Some(d) = self.drawing(now) else { continue };
-            for (n, source) in v {
-                let c = Camera { source };
-                let Some(b) = before.0.seen_by(old, &c).and_then(|(j, r)| painted(before.0, j, r)) else { continue };
-                let rel = self.still(&d, b)?;
-                let mut was = None;
-                edit(&mut self.package, &d, |t| {
-                    if let Some(a) = t.root.elems_mut().nth(n) {
-                        // In a group with several, the first one that has not been done.
-                        pictures(a, &mut |p| if was.is_none() && source_of(p).is_some_and(|s| s.contains("#REF!")) {
-                            was = show(p, &rel);
-                        });
-                    }
-                    Ok(())
+            let new: HashMap<(usize, usize), Arc<Vec<u8>>> = v
+                .into_iter()
+                .filter_map(|(at, source)| {
+                    let (j, r) = before.0.seen_by(old, &Camera { source })?;
+                    Some((at, making.picture(j, r)?))
                 })
-                .map_err(err)?;
-                self.package.refresh();
-                let rels = self.package.relationships(&d);
-                let data = rels.get(&rel).map(|r| r.target.clone()).and_then(|p| self.package.shared(&p).ok());
-                if let (Some(h), Some(data)) = (l.sheets.get_mut(now), data) {
-                    for o in Arc::make_mut(h).objects.iter_mut().filter(|o| o.n == n) {
-                        if let Content::Image(p) = &mut o.content {
-                            p.data = data.clone();
-                        }
-                    }
+                .collect();
+            if new.is_empty() {
+                continue;
+            }
+            let mut t = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
+            self.show_these(&d, &mut t, &new)?;
+            let Some(h) = l.sheets.get_mut(now) else { continue };
+            for o in &mut Arc::make_mut(h).objects {
+                if let (Content::Image(p), Some(b)) = (&mut o.content, new.get(&(o.n, 1))) {
+                    p.data = b.clone();
                 }
-                self.drop_picture(&d, was)?;
             }
         }
         Ok(())
     }
-    /// The part of a picture that is no longer shown goes, if nothing else does.
-    fn drop_picture(&mut self, drawing: &str, id: Option<String>) -> R<()> {
+    /// Other pictures for some of those of a drawing, by their anchor and their place in it, from 1.
+    fn show_these(&mut self, d: &str, t: &mut Tree, new: &HashMap<(usize, usize), Arc<Vec<u8>>>) -> R<()> {
         self.package.refresh();
-        let old = id.and_then(|i| self.package.relationships(drawing).get(&i).filter(|r| !r.external).map(|r| r.target.clone()));
-        match old {
-            Some(p) => self.let_go(&[Some(drawing.to_string())], &[p]),
-            None => Ok(()),
+        let rels = self.package.relationships(d);
+        // How many times each part and each relationship of this drawing are named.
+        let lists: Vec<String> = self.package.names().filter_map(|n| Some(n.strip_suffix(".rels")?.replacen("_rels/", "", 1))).collect();
+        let mut named: HashMap<String, usize> = HashMap::new();
+        for n in &lists {
+            for r in self.package.relationships(n).into_values().filter(|r| !r.external) {
+                *named.entry(r.target.to_ascii_lowercase()).or_default() += 1;
+            }
         }
+        let mut ids: HashMap<String, usize> = HashMap::new();
+        t.root.walk(&mut |e| for (k, v) in e.list() {
+            if k.contains(':') && rels.contains_key(v) {
+                *ids.entry(v.to_string()).or_default() += 1;
+            }
+        });
+        let (mut fresh, mut old) = (vec![], vec![]);
+        for (n, a) in t.root.elems_mut().enumerate() {
+            let mut m = 0;
+            pictures(a, &mut |p| {
+                m += 1;
+                let Some(b) = new.get(&(n, m)) else { return };
+                let was = embedded(p).and_then(|id| Some((rels.get(&id).filter(|r| !r.external)?.target.clone(), id)));
+                match was {
+                    // If nobody else has it, the part is another one and nothing changes in the drawing.
+                    Some((part, id)) if part.ends_with(".png") && ids.get(&id) == Some(&1) && named.get(&part.to_ascii_lowercase()) == Some(&1) && alone_in(p) => self.package.set(&part, b.to_vec()),
+                    was => {
+                        old.extend(was.map(|w| w.0));
+                        fresh.push(((n, m), b.to_vec()));
+                    }
+                }
+            });
+        }
+        if fresh.is_empty() {
+            return Ok(());
+        }
+        let mut free = (1..).map(|k| format!("xl/media/image{k}.png"));
+        let (at, parts): (Vec<_>, Vec<_>) = fresh.into_iter().map(|(at, b)| (at, (free.find(|p| !self.package.exists(p)).unwrap_or_default(), b, "image", "image/png"))).unzip();
+        let ids: HashMap<(usize, usize), String> = at.into_iter().zip(add_parts(&mut self.package, d, parts).map_err(err)?).collect();
+        for (n, a) in t.root.elems_mut().enumerate() {
+            let mut m = 0;
+            pictures(a, &mut |p| {
+                m += 1;
+                if let Some(id) = ids.get(&(n, m)) {
+                    show(p, id);
+                }
+            });
+        }
+        self.package.set(d, t.write());
+        self.package.refresh();
+        // The parts that are no longer shown go, if nothing else does.
+        self.let_go(&[Some(d.to_string())], &old)
     }
     /// Leaves in the file each camera as it is seen now, for the programs that only show its picture.
     pub(crate) fn refresh_cameras(&mut self, l: &Workbook) -> R<()> {
         if PAINTER.get().is_none() || !l.has_cameras() || self.stale.is_empty() {
             return Ok(());
         }
+        let mut making = Making::new(l, &self.shots);
         for (i, d) in self.drawings_with_cameras() {
             let Ok(mut t) = Tree::read(&self.package.part(&d).map_err(err)?) else { continue };
             let rels = self.package.relationships(&d);
-            let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
-            let mut old = vec![];
-            let mut wrong = None;
-            pictures(&mut root, &mut |p| {
-                let Some((j, r)) = source_of(p).and_then(|source| l.seen_by(i, &Camera { source })) else { return };
-                let Some(b) = self.made_of(l, j, r) else { return };
-                let now = embedded(p).and_then(|k| rels.get(&k)).filter(|r| !r.external).and_then(|r| self.package.shared(&r.target).ok());
-                if now.is_some_and(|n| *n == *b) {
-                    return;
-                }
-                match self.still(&d, b.to_vec()) {
-                    Ok(rel) => old.extend(show(p, &rel)),
-                    Err(e) => wrong = Some(e),
-                }
-            });
-            t.root = root;
-            if let Some(e) = wrong {
-                return Err(e);
+            let (mut new, mut seen) = (HashMap::new(), HashMap::new());
+            for (n, a) in t.root.elems_mut().enumerate() {
+                let mut m = 0;
+                pictures(a, &mut |p| {
+                    m += 1;
+                    let Some(source) = source_of(p) else { return };
+                    // The same cells are looked at once.
+                    let Some(b) = seen.entry(source).or_insert_with_key(|source| {
+                        let (j, r) = l.seen_by(i, &Camera { source: source.clone() })?;
+                        making.picture(j, r)
+                    }) else { return };
+                    let now = embedded(p).and_then(|k| rels.get(&k)).filter(|r| !r.external).and_then(|r| self.package.shared(&r.target).ok());
+                    if now.is_none_or(|n| *n != **b) {
+                        new.insert((n, m), b.clone());
+                    }
+                });
             }
-            if !old.is_empty() {
-                self.package.set(&d, t.write());
-                for k in old {
-                    self.drop_picture(&d, Some(k))?;
-                }
+            if !new.is_empty() {
+                self.show_these(&d, &mut t, &new)?;
             }
+        }
+        if let Ok(mut k) = self.shots.lock() {
+            k.behind = making.behind;
         }
         Ok(())
     }
-    /// The picture of some cells, or the one that was made of them when they looked the same.
-    fn made_of(&self, l: &Workbook, i: usize, r: Range) -> Option<Arc<Vec<u8>>> {
-        let look = l.look_of_cells(i, r);
-        let kept = || self.shots.lock().ok();
-        if let Some(b) = look.and_then(|k| kept()?.iter().find(|x| x.0 == k).map(|x| x.1.clone())) {
-            return Some(b);
-        }
-        let b = Arc::new(painted(l, i, r)?);
-        if let Some((k, mut v)) = look.zip(kept()) {
-            if v.len() >= MAX_MADE {
-                v.remove(0);
-            }
-            v.push((k, b.clone()));
-        }
-        Some(b)
+    /// Whether the last save, here or in another thread, left some as they were before: painting them all was too much.
+    pub fn cameras_behind(&self) -> impl Fn() -> bool + Send + 'static {
+        let kept = self.shots.clone();
+        move || kept.lock().is_ok_and(|k| k.behind)
     }
 
     /// Puts a live picture of some cells on the cell `at`, as big as they are. `source` is what a formula of the
     /// sheet would say. Returns its number.
     pub fn insert_camera(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), source: &str) -> R<usize> {
         let (c, j, r) = Self::looked(l, i, source)?;
-        let (w, h) = l.size_seen(j, r).ok_or("Son demasiadas celdas para una imagen")?;
-        let b = self.made_of(l, j, r).map_or_else(|| EMPTY.to_vec(), |b| b.to_vec());
+        let (w, h) = l.size_seen(j, r).ok_or(TOO_MANY)?;
+        let b = Making::new(l, &self.shots).picture(j, r).map_or_else(|| EMPTY.to_vec(), |b| b.to_vec());
         self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
             s.unrecorded(|s| {
                 let k = s.insert_image(l, i, at, b, "png", ((w as u32).max(1), (h as u32).max(1)))?;
@@ -638,6 +747,9 @@ impl Editor {
         let source = clean(source).ok_or("Escribe las celdas que se verán, como A1:D8")?;
         let c = Camera { source };
         let (j, r) = l.seen_by(i, &c).ok_or("Escribe las celdas que se verán, como A1:D8")?;
+        if !l.pay_for_cells(j, r, &mut MOST_EACH.clone()) {
+            return Err(TOO_MANY.into());
+        }
         // As Excel does: with dollars, and the sheet if it is another one. A name stays.
         let source = match names::range_of_ref(l, &c.source, i) {
             Some((j, r)) if l.name(&c.source, i).is_none() => said(l, i, j, r),
@@ -662,9 +774,9 @@ impl Editor {
         if c == *old {
             return Ok(());
         }
-        let size = l.size_seen(j, r).ok_or("Son demasiadas celdas para una imagen")?;
+        let size = l.size_seen(j, r).ok_or(TOO_MANY)?;
         let was = l.seen_by(i, &old).and_then(|(j, r)| l.size_seen(j, r));
-        let b = self.made_of(l, j, r).map(|b| b.to_vec());
+        let b = Making::new(l, &self.shots).picture(j, r).map(|b| b.to_vec());
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 if let Some(b) = b {
@@ -710,6 +822,10 @@ pub(crate) fn from_there(l: &Workbook, i: usize, source: &str) -> Option<String>
         Some((j, r)) if l.name(source, i).is_none() => said(l, i, j, r),
         _ => source.into(),
     })
+}
+/// It has no other forms of its picture.
+fn alone_in(pic: &Elem) -> bool {
+    pic.child("blipFill").and_then(|b| b.child("blip")).is_some_and(|b| b.child("extLst").is_none())
 }
 fn embedded(pic: &Elem) -> Option<String> {
     let b = pic.child("blipFill")?.child("blip")?;

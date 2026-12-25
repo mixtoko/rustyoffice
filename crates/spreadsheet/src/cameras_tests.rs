@@ -4,10 +4,12 @@ use crate::edit::Axis2;
 const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
 /// Says which cells it is of, in place of drawing them.
-fn paint(l: &Workbook, i: usize, r: Range) -> Option<Vec<u8>> {
-    let h = &l.sheets[i];
-    let said: Vec<String> = h.in_range(r).map(|(_, c)| l.text(h, c).formatted.text.to_string()).collect();
-    Some([EMPTY, format!("{}!{} {}", h.name, r.a1(), said.join(",")).as_bytes()].concat())
+fn paint(l: &Workbook) -> Painting<'_> {
+    Box::new(|i, r, _| {
+        let h = &l.sheets[i];
+        let said: Vec<String> = h.in_range(r).map(|(_, c)| l.text(h, c).formatted.text.to_string()).collect();
+        Some([EMPTY, format!("{}!{} {}", h.name, r.a1(), said.join(",")).as_bytes()].concat())
+    })
 }
 fn told(b: &[u8]) -> String {
     String::from_utf8_lossy(&b[EMPTY.len().min(b.len())..]).into_owned()
@@ -195,19 +197,19 @@ fn copied() {
 fn the_look_of_some_cells() {
     let (mut l, mut e) = book();
     let r = Range { f0: 1, c0: 1, f1: 2, c1: 2 };
-    let was = l.look_of_cells(0, r);
-    assert!(was.is_some() && was == l.look_of_cells(0, r));
+    let was = l.look_of_cells(0, r, &mut 1000);
+    assert!(was.is_some() && was == l.look_of_cells(0, r, &mut 1000));
     e.write(&mut l, 0, vec![(5, 0, "far".into())]).unwrap();
-    assert_eq!(l.look_of_cells(0, r), was);
+    assert_eq!(l.look_of_cells(0, r, &mut 1000), was);
     e.write(&mut l, 0, vec![(1, 1, "near".into())]).unwrap();
-    assert_ne!(l.look_of_cells(0, r), was);
+    assert_ne!(l.look_of_cells(0, r, &mut 1000), was);
     e.undo(&mut l, false).unwrap();
-    assert_eq!(l.look_of_cells(0, r), was);
+    assert_eq!(l.look_of_cells(0, r, &mut 1000), was);
     e.height(&mut l, 0, 1, 1, 40.).unwrap();
-    assert_ne!(l.look_of_cells(0, r), was);
+    assert_ne!(l.look_of_cells(0, r, &mut 1000), was);
     // With something over them it cannot be told.
     e.insert_camera(&mut l, 0, (1, 1), "Dos!A1").unwrap();
-    assert_eq!(l.look_of_cells(0, r), None);
+    assert_eq!(l.look_of_cells(0, r, &mut 1000), None);
 }
 
 #[test]
@@ -234,4 +236,72 @@ fn for_formats_without_them() {
     let (l, _) = open(b.unwrap());
     let pictures = l.sheets[1].objects.iter().filter(|o| matches!(&o.content, Content::Image(p) if p.camera.is_none() && told(&p.data) == "old")).count();
     assert_eq!((pictures, l.has_cameras()), (3, false));
+}
+
+/// `n` cameras in `Dos`, one over the other, of cells with a rule in `Uno`: they are painted in each save.
+fn many(n: u32) -> (Workbook, Editor) {
+    let (mut l, mut e) = book();
+    e.insert_camera(&mut l, 1, (0, 0), "Uno!A1:B2").unwrap();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let part = "xl/worksheets/sheet1.xml";
+    let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+    q.set(part, s.replace("</sheetData>", "</sheetData><conditionalFormatting sqref=\"A1:C6\"><cfRule type=\"expression\" priority=\"1\"><formula>A1&gt;500</formula></cfRule></conditionalFormatting>").into_bytes());
+    let part = "xl/drawings/drawing1.xml";
+    let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let (a, z) = (s.find("<xdr:oneCellAnchor").or(s.find("<xdr:twoCellAnchor")).unwrap(), s.rfind("Anchor>").unwrap() + 7);
+    let one = |k: u32| s[a..z].replace("$A$1:$B$2", &format!("$A$1:$B${}", k + 2));
+    q.set(part, format!("{}{}{}", &s[..a], (0..n).map(one).collect::<String>(), &s[z..]).into_bytes());
+    let (l, e) = open(q.write().unwrap());
+    assert_eq!((l.sheets[1].objects.len(), l.sheets[0].conditional.len()), (n as usize, 1));
+    (l, e)
+}
+/// The same picture is of all of them at first. Each save paints those it can, and says if some are left.
+#[test]
+fn a_save_does_not_paint_without_end() {
+    for (n, done) in [(20, 20), (200, MOST_SAVED / EACH - 1)] {
+        let (mut l, mut e) = many(n);
+        e.write(&mut l, 0, vec![(0, 0, "99".into())]).unwrap();
+        let now = |l: &Workbook| cameras(l).iter().filter(|c| c.2.contains(" 99,")).count();
+        let (m, _) = saved(&l, &mut e);
+        assert!(now(&m) == n as usize || now(&m).abs_diff(done) < 3, "{} of {n}", now(&m));
+        assert_eq!(e.cameras_behind()(), now(&m) < n as usize);
+        // The same when their cells go.
+        e.insert(&mut l, 0, Axis2::Rows, 0, -300).unwrap();
+        assert!(now(&l) == n as usize || now(&l).abs_diff(done) < 3, "{} of {n}", now(&l));
+        let m = saved(&l, &mut e).0;
+        assert!(cameras(&m).iter().all(|c| c.1.contains("#REF!")) && now(&m) == now(&l));
+        assert!(!e.cameras_behind()());
+    }
+}
+/// Another picture goes in the place of the one there was, if it is only of one.
+#[test]
+fn painted_in_its_place() {
+    let (mut l, mut e) = many(3);
+    let parts = |e: &mut Editor, l: &Workbook| {
+        let mut q = Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        let mut v: Vec<String> = q.names().filter(|n| n.contains("media")).map(String::from).collect();
+        v.sort();
+        (v, q.part("xl/drawings/drawing1.xml").unwrap())
+    };
+    e.write(&mut l, 0, vec![(0, 0, "99".into())]).unwrap();
+    let was = parts(&mut e, &l);
+    assert_eq!(was.0.len(), 3);
+    e.write(&mut l, 0, vec![(0, 0, "88".into())]).unwrap();
+    assert!(parts(&mut e, &l) == was);
+    assert!(cameras(&saved(&l, &mut e).0).iter().all(|c| c.2.contains(" 88,")));
+}
+/// Those of thousands of hidden rows are looked at as quickly as the rest.
+#[test]
+fn hidden_rows_do_not_count() {
+    let (mut l, _) = book();
+    let r = Range { f0: 0, c0: 0, f1: 999_999, c1: 9 };
+    let cost = |l: &Workbook| {
+        let mut left = 100_000_000;
+        l.pay_for_cells(0, r, &mut left).then_some(100_000_000 - left)
+    };
+    assert_eq!(cost(&l), Some(EACH + 10_000_000 / 4 + 18));
+    Arc::make_mut(&mut l.sheets[0]).height.set(5, 999_989, 0.);
+    assert_eq!(cost(&l), Some(EACH + 15 * 10 / 4 + 18));
+    let mut left = 100;
+    assert!(!l.pay_for_cells(0, r, &mut left) && left == 0);
 }

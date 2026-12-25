@@ -681,6 +681,9 @@ impl App {
             if left_out {
                 lost.push(::spreadsheet::changes::LEFT_OUT.into());
             }
+            if matches!(&p.editor, Some(e) if e.cameras_behind()()) {
+                lost.push(::spreadsheet::cameras::BEHIND.into());
+            }
             let b = match &version {
                 Some(c) if odf::kind(&b).is_some() => odf::versions::change(&b, c)?,
                 _ => b,

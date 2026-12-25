@@ -828,7 +828,7 @@ impl SheetView {
         let (x0, y0) = (xd(vc[0].1), yd(vf[0].1));
         let (x1, y1) = (xd(vc[vc.len() - 1].1 + vc[vc.len() - 1].2), yd(vf[vf.len() - 1].1 + vf[vf.len() - 1].2));
         let paper = self.paper;
-        let gridlines = if paper { h.print.gridlines } else { h.gridlines };
+        let gridlines = if paper && !self.cameras.alone { h.print.gridlines } else { h.gridlines };
         if gridlines {
             for (_, p, q) in vf {
                 o.push(Command::Rect { x: x0, y: yd(p + q) - px, w: x1 - x0, h: px, color: 0xE1E1E1 });
