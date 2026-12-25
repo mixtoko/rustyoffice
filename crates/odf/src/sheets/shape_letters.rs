@@ -120,7 +120,7 @@ type Of<'a> = dyn Fn(&str) -> Option<String> + 'a;
 
 /// The `rPr` of some letters, or the `endParaRPr` of a paragraph, without its end. `paint`: that of the whole shape.
 /// `usual`: the automatic colour.
-pub fn read_letters(tag: &str, of: &Of, paint: Option<&str>, usual: &str, find: &Find) -> String {
+pub fn read_letters(tag: &str, of: &Of, paint: Option<&str>, usual: &str) -> String {
     let size = of("font-size").and_then(|s| points(&s)).filter(|s| *s > 0.).unwrap_or(18.).clamp(1., 400.);
     let mut o = format!("<a:{tag} sz=\"{}\"", (size * 100.).round() as i64);
     if of("font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)) {
@@ -163,7 +163,7 @@ pub fn read_letters(tag: &str, of: &Of, paint: Option<&str>, usual: &str, find: 
     if let Some(c) = color("text-underline-color").filter(|_| line.is_some()) {
         let _ = write!(o, "<a:uFill>{}</a:uFill>", solid(&c));
     }
-    if let Some(f) = of("font-family").or_else(|| of("font-name").and_then(|n| find("font", &n, "", ""))) {
+    if let Some(f) = of("font-family") {
         let _ = write!(o, "<a:latin typeface=\"{}\"/>", escaped(f.trim_matches('\'')));
     }
     o

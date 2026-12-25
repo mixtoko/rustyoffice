@@ -658,6 +658,18 @@ pub enum Ins {
     Formula(Box<equations::Equation>),
 }
 
+/// Longest note of a tracked change that is kept.
+const NOTE: usize = 10_000;
+/// The date of a tracked change with the note somebody wrote about it, which goes wherever the date
+/// goes. No date nor XML has that sign.
+pub fn date_with_note(date: &str, note: &str) -> String {
+    if note.trim().is_empty() { date.into() } else { format!("{date}\u{1}{}", note.chars().take(NOTE).collect::<String>()) }
+}
+/// The two of them apart.
+pub fn date_and_note(date: &str) -> (&str, &str) {
+    date.split_once('\u{1}').unwrap_or((date, ""))
+}
+
 /// Who changed a format and what it was: the style of characters and what was set by hand. `None` if
 /// the file does not say it.
 #[derive(Clone, Debug, Default, PartialEq)]

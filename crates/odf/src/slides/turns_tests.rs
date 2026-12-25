@@ -32,7 +32,9 @@ fn the_footer_of_a_master_keeps_its_letter() {
     let foot = r#"svg:x="9cm" svg:y="14cm" svg:width="8cm" svg:height="1cm""#;
     let by_paragraph = r#"<style:style style:name="MP1" style:family="paragraph"><style:text-properties fo:font-size="13pt"/></style:style>"#;
     let by_span = r#"<style:style style:name="MT1" style:family="text"><style:text-properties fo:font-size="13pt"/></style:style>"#;
-    for (style, text) in [(by_paragraph, r#"<text:p text:style-name="MP1"><presentation:footer/></text:p>"#), (by_span, r#"<text:p><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#)] {
+    // LibreOffice leaves a space beside it when it had one.
+    let spaced = r#"<text:p><text:span text:style-name="MT1"><text:s/></text:span><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#;
+    for (style, text) in [(by_span, spaced), (by_paragraph, r#"<text:p text:style-name="MP1"><presentation:footer/></text:p>"#), (by_span, r#"<text:p><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#)] {
         let b = deck(styles, style, &frame("footer", "Home-backgroundobjects", foot, text), r#"<draw:page draw:name="One" draw:master-page-name="Home"/>"#);
         for x in turns(&b) {
             let name = x.split("<presentation:footer/></text:span>").next().unwrap().rsplit("text:style-name=\"").next().unwrap().split('"').next().unwrap();
@@ -162,4 +164,50 @@ fn a_new_footer_is_as_in_its_master() {
     assert_eq!(look(&mut e), (1, 11., 0x595959));
     let o = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
     assert_eq!(look(&mut presentation::edit::Editor::new(super::to_pptx(&o).unwrap().bytes).unwrap()), (1, 11., 0x595959));
+}
+
+/// Of the frames of a master LibreOffice only keeps their style: that is what has to say that the text is made to fit.
+#[test]
+fn a_master_that_makes_its_text_fit_says_it_in_its_style() {
+    let fits = r#"<style:style style:name="Home-outline1" style:family="presentation"><style:graphic-properties draw:auto-grow-height="false" draw:fit-to-size="false" style:shrink-to-fit="true"/></style:style>"#;
+    let never = r#"<style:style style:name="pr1" style:family="presentation" style:parent-style-name="Home-outline1"><style:graphic-properties draw:auto-grow-height="false" draw:fit-to-size="false" style:shrink-to-fit="false"/></style:style>"#;
+    let master = frame("outline", "Home-outline1", BELOW, "<text:p>Outline</text:p>");
+    let page = |k: &str, style: &str| format!(r#"<draw:page draw:name="{k}" draw:master-page-name="Home">{}</draw:page>"#, frame("outline", style, BELOW, &format!("<text:p>Text {k}</text:p>")));
+    let b = deck(fits, "", &master, &(page("One", "Home-outline1") + &page("Two", "pr1")));
+    let b = relayout(&b, &|n, x| if n == "content.xml" { x.replace("<office:body>", &format!("<office:automatic-styles>{never}</office:automatic-styles><office:body>")) } else { x });
+    let of = |x: &str, name: &str| x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().to_string();
+    for x in turns(&b) {
+        assert!(x.split("style:display-name=\"Home-outline1\"").nth(1).unwrap().split("</style:style>").next().unwrap().contains("style:shrink-to-fit=\"true\""), "{x}");
+        let style = |k: &str| of(&x, x.split(&format!("Text {k}<")).next().unwrap().rsplit("presentation:style-name=\"").next().unwrap().split('"').next().unwrap());
+        assert!(!style("One").contains("style:shrink-to-fit=\"false\""), "{}", style("One"));
+        assert!(style("Two").contains("style:shrink-to-fit=\"false\""), "{}", style("Two"));
+    }
+}
+
+/// The next shape drawn in LibreOffice was not seen: its style had neither fill nor line once saved here.
+#[test]
+fn the_next_shape_is_painted_as_the_file_says() {
+    let own = r##"<style:style style:name="standard" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#127a02" draw:fill="solid" draw:fill-color="#18a303"/></style:style>"##;
+    let bare = r#"<style:style style:name="gr1" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="none" draw:fill="none"/></style:style>"#;
+    let shape = |style: &str, text: &str, x: u32| format!(r#"<draw:custom-shape draw:style-name="{style}" svg:x="{x}cm" svg:y="4cm" svg:width="3cm" svg:height="2cm"><text:p>{text}</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 Z N"/></draw:custom-shape>"#);
+    let b = deck("", "", "", &format!(r#"<draw:page draw:name="One" draw:master-page-name="Home">{}{}</draw:page>"#, shape("standard", "Green", 2), shape("gr1", "Bare", 9)));
+    let b = relayout(&b, &|n, x| match n {
+        "styles.xml" => x.replace(r##"<style:style style:name="standard" style:family="graphic"><style:graphic-properties draw:fill-color="#112233"/></style:style>"##, own),
+        "content.xml" => x.replace("<office:body>", &format!("<office:automatic-styles>{bare}</office:automatic-styles><office:body>")),
+        _ => x,
+    });
+    let of = |x: &str, name: &str| x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().to_string();
+    for x in turns(&b) {
+        let standard = of(&x, "standard");
+        assert!(["draw:fill=\"solid\"", "draw:fill-color=\"#18a303\"", "svg:stroke-color=\"#127a02\"", "svg:stroke-width=\"0.1cm\""].iter().all(|k| standard.contains(k)), "{standard}");
+        let page = x.split("<office:body>").nth(1).unwrap();
+        for (text, fill) in [("Green", "draw:fill-color=\"#18a303\""), ("Bare", "draw:fill=\"none\"")] {
+            let style = of(&x, page.split(&format!(">{text}<")).next().unwrap().rsplit("draw:style-name=\"").next().unwrap().split('"').next().unwrap());
+            assert!(style.contains(fill) && style.contains("draw:stroke="), "{text}: {style}");
+        }
+    }
+    // Without anything of its own, that of LibreOffice.
+    let b = presentation::edit::Editor::blank().bytes().unwrap();
+    let standard = of(&part(&super::from_pptx(&b).unwrap().bytes, "styles.xml"), "standard");
+    assert!(standard.contains("draw:fill-color=\"#729fcf\"") && standard.contains("svg:stroke-color=\"#3465a4\""), "{standard}");
 }
