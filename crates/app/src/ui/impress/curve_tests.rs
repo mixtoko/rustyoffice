@@ -213,6 +213,29 @@ fn combining_and_same_size_from_the_menus() {
     }
 }
 
+#[test]
+fn shapes_in_pieces() {
+    for drawing in [true, false] {
+        let mut b = bench(drawing);
+        let i = v(&mut b).current;
+        let ids: Vec<u32> = [("rect", 100.), ("ellipse", 150.)].map(|(p, x)| b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_geometry(i, "x", p, [x, 100., 100., 100.])).unwrap()).to_vec();
+        b.paint();
+        let n = v(&mut b).shapes().len();
+        v(&mut b).sel = vec![];
+        assert_eq!(b.app.menu_with(curve(CurveCmd::Fragment)), None, "nothing chosen");
+        v(&mut b).sel = ids.clone();
+        assert!(b.app.menu_with(curve(CurveCmd::Fragment)).is_some());
+        order(&mut b, CurveCmd::Fragment);
+        assert_eq!((v(&mut b).shapes().len(), v(&mut b).sel.len()), (n + 1, 3), "{drawing}");
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(v(&mut b).shapes().len(), n);
+        v(&mut b).sel = ids[..1].to_vec();
+        order(&mut b, CurveCmd::Fragment);
+        assert!(b.app.tabs[b.app.current].note.is_some());
+    }
+}
+
 /// A page with an open curve, a turned heart as a curve, and a shape with a hole.
 fn sample(b: &mut Bench) -> Vec<u8> {
     b.app

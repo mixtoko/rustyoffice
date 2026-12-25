@@ -905,6 +905,7 @@ Hay fórmulas que no se han podido calcular	Some formulas could not be calculate
 La hoja no tiene comentarios	The sheet has no comments
 No hay títulos que sirvan de nombre	There are no titles that can be used as names
 Selecciona los datos junto con sus títulos	Select the data together with their titles
+Los dibujos de las hojas ocupan demasiado para copiarlos	The drawings of the sheets take too much room to copy them
 Son demasiados comentarios de una vez	There are too many comments at once
 Son demasiados nombres de una vez	There are too many names at once
 Esa hoja no se ha podido leer entera	That sheet could not be read entirely
@@ -1311,3 +1312,9 @@ La página no tiene ninguna tabla	The page has no tables
 La tabla está vacía	The table is empty
 El libro ha cambiado mientras se leía	The workbook changed while the file was being read
 La ruta del archivo es demasiado larga	The path of the file is too long
+no hay nada que fragmentar: las formas no se tocan	there is nothing to fragment: the shapes do not touch each other
+no hay nada que fragmentar: las formas tienen que ser cerradas	there is nothing to fragment: the shapes must be closed
+elige dos formas	select two shapes
+tienen que ser dos formas cerradas o dos líneas	they must be two closed shapes or two lines
+ese ángulo no vale	that angle is not valid
+solo se pueden inclinar formas, no imágenes ni tablas	only shapes can be slanted, not images or tables

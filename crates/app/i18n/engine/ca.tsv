@@ -904,6 +904,7 @@ Hay fórmulas que no se han podido calcular	Hi ha fórmules que no s’han pogut
 La hoja no tiene comentarios	El full no té comentaris
 No hay títulos que sirvan de nombre	No hi ha títols que serveixin de nom
 Selecciona los datos junto con sus títulos	Selecciona les dades juntament amb els seus títols
+Los dibujos de las hojas ocupan demasiado para copiarlos	Els dibuixos dels fulls ocupen massa per copiar-los
 Son demasiados comentarios de una vez	Són massa comentaris de cop
 Son demasiados nombres de una vez	Són massa noms de cop
 Esa hoja no se ha podido leer entera	Aquest full no s’ha pogut llegir sencer
@@ -1310,3 +1311,9 @@ La página no tiene ninguna tabla	La pàgina no té cap taula
 La tabla está vacía	La taula és buida
 El libro ha cambiado mientras se leía	El llibre ha canviat mentre es llegia
 La ruta del archivo es demasiado larga	La ruta del fitxer és massa llarga
+no hay nada que fragmentar: las formas no se tocan	no hi ha res a fragmentar: les formes no es toquen
+no hay nada que fragmentar: las formas tienen que ser cerradas	no hi ha res a fragmentar: les formes han de ser tancades
+elige dos formas	trieu dues formes
+tienen que ser dos formas cerradas o dos líneas	han de ser dues formes tancades o dues línies
+ese ángulo no vale	aquest angle no val
+solo se pueden inclinar formas, no imágenes ni tablas	només es poden inclinar formes, no imatges ni taules

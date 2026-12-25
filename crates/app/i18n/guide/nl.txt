@@ -171,6 +171,9 @@ Schrijf het op: zonder wachtwoord gaat het bestand niet open.
 * De spelling controleren | spellingcontrole, woordenboek, taal
 Ontbreekt de taal, download haar dan.
 * Een opdracht vinden of de sneltoets ervan wijzigen | toetsenbord aanpassen
+* De menu's vervangen door een lint met tabbladen | lint, werkbalk, interface
+Met het lint klapt Ctrl+F1 of dubbelklikken op een tabblad het in.
+Alt toont de letter van elk tabblad en elke knop.
 * Persoonsgegevens verwijderen | auteur, privacy, metagegevens
 Vink {} aan.
 De auteur verdwijnt, en ook de namen en datums van opmerkingen en wijzigingen.

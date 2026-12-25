@@ -40,8 +40,7 @@ impl App {
             return vec![];
         }
         let top = TAB_HEIGHT + BAR_HEIGHT;
-        let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
-        let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };
+        let format_end = top + self.format_height();
         let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
         let whole = self.whole();
         let footer = whole[1] + whole[3] + SCROLLBAR_WIDTH;
@@ -53,6 +52,9 @@ impl App {
             Pane::Footer if self.tabs.is_empty() => return vec![],
             Pane::Footer => (footer, f32::MAX),
         };
+        if p == Pane::Format && self.ribbon_flies() {
+            return self.flying_items();
+        }
         // Only what is under no backdrop: the window's own bars.
         let end = self.areas.iter().position(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= whole[2] && z.0[3] >= whole[1] + whole[3]).unwrap_or(self.areas.len());
         let mut v: Vec<(Rect, Action)> = vec![];
@@ -121,6 +123,17 @@ impl App {
         let i = v.iter().position(|x| x.1 == a).unwrap_or(0);
         let n = v.len();
         let go = |i: usize| Some((p, v[i].1));
+        // The ribbon has its tabs over its buttons, and these in rows.
+        if self.has_ribbon() && (k == Key::Up || k == Key::Down && !opens_menu(v[i].1)) && matches!(p, Pane::Top | Pane::Format) {
+            let next = if p == Pane::Format { beside(&v, i, k == Key::Down) } else { None };
+            self.access.pane = match (next, p, k) {
+                (Some(j), ..) => go(j),
+                (None, Pane::Top, Key::Down) => self.pane_items(Pane::Format).first().map(|x| (Pane::Format, x.1)).or(go(i)),
+                (None, Pane::Format, Key::Up) => Some((Pane::Top, self.ribbon_tab_action())),
+                _ => go(i),
+            };
+            return Some(None);
+        }
         match k {
             Key::Right | Key::Down if k == Key::Right || !opens_menu(a) => self.access.pane = go((i + 1) % n),
             Key::Tab if !m.shift => self.access.pane = go((i + 1) % n),
@@ -187,4 +200,15 @@ impl App {
         self.access.pane = Some((p, a));
         o.extend(render::frame(r[0] - 1., r[1] - 1., r[2] + 2., r[3] + 2., 2., t.accent));
     }
+}
+/// The nearest of `v` over the one at `i`, or under it.
+fn beside(v: &[(Rect, Action)], i: usize, down: bool) -> Option<usize> {
+    let (x, y) = centre(v[i].0);
+    let far = |r: Rect| {
+        let (a, b) = centre(r);
+        let along = if down { b - y } else { y - b };
+        let across = (a - x).abs();
+        (along > 8. && across < 60.).then_some(along + across)
+    };
+    (0..v.len()).filter_map(|j| Some((j, far(v[j].0)?))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
 }

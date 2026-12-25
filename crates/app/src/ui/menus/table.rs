@@ -25,6 +25,8 @@ use crate::ui::writer_layout::{changes_ui::ChangeOp, check_ui::CheckOp, redact_u
 use ::document::compare::Task;
 use ::spreadsheet::cells::Side;
 
+pub(in crate::ui) mod ribbon;
+
 const fn wr(m: Wr) -> Action {
     Action::Writer(m)
 }
@@ -333,26 +335,28 @@ const ZOOM: Row = Always("Zoom", "", Action::Shared(Cmd::Zoom(Zo::Menu)));
 const BUTTONS: Row = Always("Botones de la barra…", "", Action::Shared(Cmd::Buttons));
 const FULL: Row = Always("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cmd::FullScreen));
 
+const INTERFACE: Row = Sub("Interfaz", &[Always("Menús", "", Action::Ribbon(crate::ui::ribbon::Op::Use(false))), Always("Cinta de opciones", "", Action::Ribbon(crate::ui::ribbon::Op::Use(true)))], &[]);
+
 const VIEW_WRITER: &[Row] = &[
     Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Line,
     Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
-    Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, Line, BUTTONS, FULL, ZOOM,
+    Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];
 const VIEW_CALC: &[Row] = &[
     Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Always("Diseño de página", "", dt(Dt::PageView)), Line,
     Own("Inmovilizar hasta aquí", Action::Freeze), Own("Inmovilizar la primera fila", cells(CellsOp::FreezeFirst(true))), Own("Inmovilizar la primera columna", cells(CellsOp::FreezeFirst(false))), Own("Dividir ventana", Action::Dialog(Act::Calc(calc_tools::CalcAct::Split))), Always("Vistas personalizadas…", "", dt(Dt::CustomViews)), Rest, Line,
-    DARK, Line, BUTTONS, FULL, ZOOM,
+    DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
     Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
     Always("Notas", "", Action::Notes), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
-    DARK, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
+    DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const VIEW_DRAW: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Patrón", im(Im::Mode(2))), Line,
     Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
-    DARK, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
+    DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const GRID: Row = Always("Rejilla y guías…", "", obj(OpO::Snap(SnapCmd::Menu)));
 const ZOOM_IN: Row = Do("Acercar", Action::Zoom(1));
@@ -495,9 +499,13 @@ const ORDER: Row = Sub("Organizar", &[
     Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)),
 ], ARRANGE);
 const ALIGN_SHAPES: Row = Do("Alinear y distribuir…", od(OpD::AlignMenu));
-const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false)))], ARRANGE);
+const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false))), Line, Do("Inclinar…", curve(CurveCmd::Slant))], ARRANGE);
 const GROUP: Row = Sub("Grupo", &[Do("Agrupar", im(Im::Group)), Do("Desagrupar", im(Im::Ungroup)), Line, Do("Entrar en el grupo", obj(OpO::EnterGroup)), Do("Salir del grupo", obj(OpO::LeaveGroup))], ARRANGE);
 const CURVES: Row = Always("Curvas y puntos…", "", curve(CurveCmd::Menu));
+const COMBINE: Row = Sub("Combinar formas", &[
+    Do("forma::Unir", curve(CurveCmd::Combine(0))), Do("forma::Restar", curve(CurveCmd::Combine(1))), Do("forma::Intersecar", curve(CurveCmd::Combine(2))), Do("forma::Combinar", curve(CurveCmd::Combine(3))), Do("Fragmentar", curve(CurveCmd::Fragment)), Line,
+    Do("Disolvencia…", curve(CurveCmd::Blend)),
+], &[Menu(curve(CurveCmd::CombineMenu))]);
 const CROP: Row = Do("Recortar imagen", obj(OpO::Crop));
 const CLICK: Row = Do("Acción al hacer clic…", obj(OpO::ClickAction));
 const ARRANGE: &[Source] = &[Menu(im(Im::ArrangeMenu))];
@@ -509,7 +517,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
     PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
-    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
+    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
     TEXT, ALIGN_TEXT, Sub("Listas", &[BULLETS, NUMBERS], &[]), Line,
@@ -518,7 +526,7 @@ const FORMAT_DRAW: &[Row] = &[
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
     Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
-    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
+    ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, COMBINE, Rest,
 ];
 
 // ---------- Tabla, Hoja, Datos, Diapositiva, Presentación, Página ----------

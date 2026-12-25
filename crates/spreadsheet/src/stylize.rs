@@ -324,6 +324,22 @@ impl Sheets {
         let x = self.tree.copy(&x);
         self.put("cellXfs", x).map(|i| i as u16)
     }
+    /// The same with a differential format. `None` if there is no such one.
+    pub fn adopt_dxf(&mut self, from: &Sheets, k: usize, ours: impl Fn(&mut Elem, &str, &str)) -> Result<Option<usize>, String> {
+        let Some(mut x) = from.elem("dxfs", k) else { return Ok(None) };
+        ours(&mut x, &from.pre(), &self.pre());
+        if let Some(f) = x.child("numFmt") {
+            let id = f.attr("numFmtId").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let code = f.attr("formatCode").unwrap_or_else(|| from.code(id));
+            let new = self.format_id(&code)?;
+            if let Some(f) = x.child_mut("numFmt") {
+                f.set_attr("numFmtId", &new.to_string());
+                f.set_attr("formatCode", &code);
+            }
+        }
+        let x = self.tree.copy(&x);
+        self.add_dxf(x).map(Some)
+    }
     /// Style `s` with a note of the one it was made from (see `for_ods`).
     pub fn marked(&mut self, s: u16, base: u16) -> Result<u16, String> {
         let mut x = self.elem("cellXfs", s as usize).ok_or("estilos dañados")?;

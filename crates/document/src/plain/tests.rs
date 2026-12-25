@@ -160,3 +160,16 @@ fn more_tables_than_are_read() {
     let d = crate::Document::from_package(&mut ooxml::Package::from_bytes(b).unwrap()).unwrap();
     assert!(!d.sections.is_empty());
 }
+
+#[test]
+fn a_table_at_a_side_of_a_page() {
+    let page = "<table style='float: right; margin-left: 10pt' width=200><tr><td>a</td><td>b</td></tr></table><p>round</p><table align=left><tr><td>one two</td></tr></table><p>x</p><table><tr><td>c</td></tr></table>";
+    let (b, _) = to_docx(page.as_bytes(), Format::Html).unwrap();
+    let d = crate::Document::from_package(&mut ooxml::Package::from_bytes(b).unwrap()).unwrap();
+    let v: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let crate::Block::Table(t) = b { Some((t.float.as_deref().map(|f| (f.h.1, f.distance[3])), t.grid.iter().sum::<f32>())) } else { None }).collect();
+    assert_eq!(v[..2], [(Some((crate::Place::Aligned(1.), 10.)), 150.), (Some((crate::Place::Aligned(0.), 0.)), 54.)]);
+    assert!(v[2].0.is_none());
+    // And it goes out as it came in.
+    let h = html(&format!("<!DOCTYPE html><html><body>{page}</body></html>"));
+    assert!(h.contains("<table style=\"float:right;margin:0pt 0pt 0pt 10pt;width:150pt\">") && h.contains("<table>\n"), "{h}");
+}

@@ -54,6 +54,10 @@ pub trait Screen {
     fn modifiers(&mut self, _: Mods) -> bool {
         false
     }
+    /// The window is no longer in front. Whether what is seen changes.
+    fn left(&mut self) -> bool {
+        false
+    }
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
@@ -259,6 +263,9 @@ impl Screen for App {
     }
     fn modifiers(&mut self, m: Mods) -> bool {
         App::modifiers(self, m)
+    }
+    fn left(&mut self) -> bool {
+        App::alt_forgotten(self)
     }
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         App::wheel(self, dx, dy, m)
@@ -874,7 +881,12 @@ impl<P: Screen> Frame<P> {
                 self.app.check();
                 self.redraw();
             }
-            WindowEvent::Focused(false) => self.down.forget(),
+            WindowEvent::Focused(false) => {
+                self.down.forget();
+                if self.app.left() {
+                    self.redraw();
+                }
+            }
             WindowEvent::RedrawRequested => self.draw(),
             WindowEvent::ActivationTokenDone { token, .. } => {
                 // The window that opens, or the one that receives the files, will use it to come to the front.

@@ -411,6 +411,15 @@ fn tables_with_text_around_and_spaced_cells() {
     // What Word takes when it is not said.
     let c = body(&format!("{}{p}", t("<w:tblpPr w:tblpX=\"400\"/>"))).0;
     has(&c, &["style:horizontal-rel=\"paragraph\"", "style:vertical-rel=\"page-content\""]);
+    // Whether it may be over others.
+    let c = body(&format!("{}{p}", t(&format!("{place}<w:tblOverlap w:val=\"never\"/>"))));
+    has(&c.0, &["loext:allow-overlap=\"false\""]);
+    has(&c.1, &["<w:tblOverlap w:val=\"never\"/>"]);
+    assert!(!d.contains("tblOverlap"));
+    // An RTF says it in each row, with the place of the letters.
+    let r = to_rtf(&docx(&format!("{}{p}", t(&format!("{}<w:tblOverlap w:val=\"never\"/>", place.replace("4000", "-400")))), "", "", "", ""), &mut |_, _| None).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    has(&String::from_utf8_lossy(&r.bytes), &["\\trowd\\tdfrmtxtLeft141\\tdfrmtxtRight141\\tpvpara\\tphmrg\\tposx-400\\tposnegx-400\\tposy200\\tabsnoovrlp1"]);
     // In a list and in a cell.
     let item = |t: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
     let b = item("a") + &t(place) + &item("b") + &format!("<w:tbl><w:tblGrid><w:gridCol w:w=\"5000\"/></w:tblGrid><w:tr><w:tc>{}<w:p/></w:tc></w:tr></w:tbl><w:p/>", t(place));

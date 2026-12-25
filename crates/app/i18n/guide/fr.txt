@@ -171,6 +171,9 @@ Notez-le : sans lui, le fichier ne peut pas s'ouvrir.
 * Vérifier l'orthographe | correcteur, dictionnaire, langue
 Si la langue manque, téléchargez-la.
 * Trouver une commande ou changer son raccourci | personnaliser le clavier
+* Remplacer les menus par un ruban avec des onglets | ruban, barre, interface
+Avec le ruban, Ctrl+F1 ou un double clic sur un onglet le réduit.
+Alt montre la lettre de chaque onglet et de chaque bouton.
 * Retirer les données personnelles | auteur, confidentialité, métadonnées
 Cochez {}.
 L'auteur est retiré, ainsi que les noms et les dates des commentaires et des modifications.

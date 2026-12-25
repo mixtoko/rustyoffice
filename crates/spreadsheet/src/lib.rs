@@ -29,6 +29,7 @@ mod sheet_span;
 pub mod shape_copy;
 pub mod equations;
 mod sheet_import;
+mod sheet_shell;
 pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;

@@ -35,7 +35,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Turn one page sideways
 
 1. Select what goes on that page.
-2. Choose “Rotate the Page of the Selection”. **Format > Page Setup…**
+2. Choose “Turn the Selection's Page”. **Format > Page Setup…**
 
 ### Write in columns
 
@@ -367,6 +367,12 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. **Help > Find a Command…**
 2. **Tools > Change Keyboard Shortcuts…**
+
+### Change the menus for a ribbon with tabs
+
+1. **View > Interface > Ribbon**
+2. With the ribbon, Ctrl+F1 or a double click on a tab folds it.
+3. Alt shows the letter of each tab and each button.
 
 ### Remove personal data
 

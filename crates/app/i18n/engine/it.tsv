@@ -904,6 +904,7 @@ Hay fórmulas que no se han podido calcular	Alcune formule non si sono potute ca
 La hoja no tiene comentarios	Il foglio non ha commenti
 No hay títulos que sirvan de nombre	Non ci sono titoli utilizzabili come nomi
 Selecciona los datos junto con sus títulos	Seleziona i dati insieme ai loro titoli
+Los dibujos de las hojas ocupan demasiado para copiarlos	I disegni dei fogli occupano troppo spazio per copiarli
 Son demasiados comentarios de una vez	I commenti sono troppi in una volta
 Son demasiados nombres de una vez	I nomi sono troppi in una volta
 Esa hoja no se ha podido leer entera	Non è stato possibile leggere tutto quel foglio
@@ -1310,3 +1311,9 @@ La página no tiene ninguna tabla	La pagina non ha nessuna tabella
 La tabla está vacía	La tabella è vuota
 El libro ha cambiado mientras se leía	La cartella di lavoro è cambiata durante la lettura
 La ruta del archivo es demasiado larga	Il percorso del file è troppo lungo
+no hay nada que fragmentar: las formas no se tocan	non c'è nulla da frammentare: le forme non si toccano
+no hay nada que fragmentar: las formas tienen que ser cerradas	non c'è nulla da frammentare: le forme devono essere chiuse
+elige dos formas	seleziona due forme
+tienen que ser dos formas cerradas o dos líneas	devono essere due forme chiuse o due linee
+ese ángulo no vale	quell'angolo non è valido
+solo se pueden inclinar formas, no imágenes ni tablas	si possono inclinare solo le forme, non le immagini né le tabelle

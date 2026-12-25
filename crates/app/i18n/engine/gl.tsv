@@ -884,6 +884,7 @@ Hay fórmulas que no se han podido calcular	Hai fórmulas que non se puideron ca
 La hoja no tiene comentarios	A folla non ten comentarios
 No hay títulos que sirvan de nombre	Non hai títulos que sirvan de nome
 Selecciona los datos junto con sus títulos	Seleccione os datos xunto cos seus títulos
+Los dibujos de las hojas ocupan demasiado para copiarlos	Os debuxos das follas ocupan demasiado para copialos
 Son demasiados comentarios de una vez	Son demasiados comentarios dunha vez
 Son demasiados nombres de una vez	Son demasiados nomes dunha vez
 Esa hoja no se ha podido leer entera	Esa folla non se puido ler enteira
@@ -1290,3 +1291,9 @@ La página no tiene ninguna tabla	A páxina non ten ningunha táboa
 La tabla está vacía	A táboa está baleira
 El libro ha cambiado mientras se leía	O libro cambiou mentres se lía
 La ruta del archivo es demasiado larga	A ruta do ficheiro é demasiado longa
+no hay nada que fragmentar: las formas no se tocan	non hai nada que fragmentar: as formas non se tocan
+no hay nada que fragmentar: las formas tienen que ser cerradas	non hai nada que fragmentar: as formas teñen que ser pechadas
+elige dos formas	escolle dúas formas
+tienen que ser dos formas cerradas o dos líneas	teñen que ser dúas formas pechadas ou dúas liñas
+ese ángulo no vale	ese ángulo non vale
+solo se pueden inclinar formas, no imágenes ni tablas	só se poden inclinar formas, non imaxes nin táboas

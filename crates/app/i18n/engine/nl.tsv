@@ -884,6 +884,7 @@ Hay fórmulas que no se han podido calcular	Sommige formules konden niet worden 
 La hoja no tiene comentarios	Het werkblad heeft geen opmerkingen
 No hay títulos que sirvan de nombre	Er zijn geen koppen die als naam kunnen dienen
 Selecciona los datos junto con sus títulos	Selecteer de gegevens samen met de koppen
+Los dibujos de las hojas ocupan demasiado para copiarlos	De tekeningen van de bladen nemen te veel ruimte in om ze te kopiëren
 Son demasiados comentarios de una vez	Te veel opmerkingen tegelijk
 Son demasiados nombres de una vez	Te veel namen tegelijk
 Esa hoja no se ha podido leer entera	Dat werkblad kon niet volledig worden gelezen
@@ -1290,3 +1291,9 @@ La página no tiene ninguna tabla	De pagina heeft geen tabellen
 La tabla está vacía	De tabel is leeg
 El libro ha cambiado mientras se leía	De werkmap is tijdens het lezen veranderd
 La ruta del archivo es demasiado larga	Het pad van het bestand is te lang
+no hay nada que fragmentar: las formas no se tocan	er valt niets te fragmenteren: de vormen raken elkaar niet
+no hay nada que fragmentar: las formas tienen que ser cerradas	er valt niets te fragmenteren: de vormen moeten gesloten zijn
+elige dos formas	selecteer twee vormen
+tienen que ser dos formas cerradas o dos líneas	het moeten twee gesloten vormen of twee lijnen zijn
+ese ángulo no vale	die hoek is niet geldig
+solo se pueden inclinar formas, no imágenes ni tablas	alleen vormen kunnen worden schuingezet, geen afbeeldingen of tabellen

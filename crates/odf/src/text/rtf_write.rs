@@ -708,16 +708,15 @@ impl<'a> RtfWriter<'a> {
             match b {
                 Block::P(p) => self.paragraph(p, e, false),
                 Block::T(t) => {
-                    if t.float.is_some() {
-                        self.warn(super::floating_tables::IN_PLACE);
-                    }
                     if t.cell_spacing.is_some() {
                         self.warn("El espacio entre las celdas de una tabla no se guarda en RTF.");
                     }
                     self.table(t);
                     // Something has to come after a table, as small as it can be: in a page that the table
                     // fills, such as an envelope, a line of text would open another one.
-                    if e != End::Par || matches!(v[i + 1..].iter().find(|b| shown(b)), Some(Block::T(_))) {
+                    let next = v[i + 1..].iter().find(|b| shown(b));
+                    // Two with places of their own are two already.
+                    if e != End::Par || matches!(next, Some(Block::T(n)) if t.float.is_none() || n.float.is_none() || t.float == n.float) {
                         let pp = PropP { before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(1.)), ..Default::default() };
                         self.paragraph(&Paragraph { pp, pc: PropC { size: Some(1.), ..Default::default() }, ..Default::default() }, e, false);
                     }

@@ -1282,7 +1282,10 @@ impl OdtWriter<'_> {
     /// A table with text around it goes in a frame, as LibreOffice does it.
     fn floating_table(&mut self, t: &Table) {
         let Some(f) = &t.float else { return };
-        let (props, attrs) = placement(Some(&f.anchor()));
+        let (mut props, attrs) = placement(Some(&f.anchor()));
+        if f.never_over {
+            props.push_str(" loext:allow-overlap=\"false\"");
+        }
         self.frame_style = true;
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props} fo:padding=\"0pt\" fo:border=\"none\" fo:background-color=\"transparent\" draw:fill=\"none\"/>"));
         let n = self.next_frame;

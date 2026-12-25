@@ -69,6 +69,7 @@ pub(super) mod place_shape;
 #[cfg(test)]
 mod many_tests;
 mod curve_edit;
+mod shape_tools;
 mod drag_cache;
 mod group_edit;
 pub(super) mod units;
@@ -283,6 +284,8 @@ pub(super) enum Gesture {
     SizeAll { handle: u8, box0: [f32; 4], bbox: [f32; 4], from: (f32, f32) },
     /// Turning several shapes about the centre of the box around them.
     TurnAll { box0: [f32; 4], g: f32 },
+    /// Making what is chosen lean, by the middle of a side.
+    Slant { handle: u8, box0: [f32; 4], from: (f32, f32), s: presentation::edit::Slant },
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -746,11 +749,13 @@ impl SlidesView {
 }
 
 /// A layout as it is shown: those of the presentations made here have a name in each language, and
-/// with several masters theirs goes before it. The file keeps its own.
+/// with several masters theirs goes before it. The file keeps its own. The names that others gave
+/// theirs stay as they are, and not only those that are no text of the interface.
 fn layout_name(n: &str) -> String {
+    let shown = |s: &str| if presentation::template::is_layout(s) { crate::lang::tr(s).to_string() } else { s.into() };
     match n.rsplit_once(" · ") {
-        Some((master, layout)) => format!("{master} · {}", crate::lang::tr(layout)),
-        None => crate::lang::tr(n).into(),
+        Some((master, layout)) => format!("{master} · {}", shown(layout)),
+        None => shown(n),
     }
 }
 
@@ -987,13 +992,19 @@ impl App {
                 let cells = v.table_bodies(*id).into_iter().flatten();
                 data.extend(cells.filter_map(|b| v.tv_of(*id, b).map(|t| (*id, b, 0, t.paragraphs.len().saturating_sub(1), t.paragraphs.iter().map(|p| (p.level, p.bullet)).collect()))));
             }
+            let room: Vec<_> = data.iter().map(|(id, body, a, b, _)| v.tv_of(*id, *body).map_or(vec![], |t| paragraph::room_for_numbers(t, *a, *b))).collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
             e.at_once(|e| {
-                for (id, body, a, b, act) in &data {
+                for ((id, body, a, b, act), room) in data.iter().zip(&room) {
                     let mut c = *body;
-                    for f in x(act) {
+                    let all = x(act);
+                    let widen = all.iter().any(|f| matches!(f, ParaFormat::Number(..) | ParaFormat::Bullet(2))) && !all.iter().any(|f| matches!(f, ParaFormat::Indent { .. }));
+                    for f in all {
                         c = e.paragraphs(i, *id, c, *a, *b, f, act)?;
+                    }
+                    for (p, f) in room.iter().filter(|_| widen) {
+                        c = e.paragraphs(i, *id, c, *p, *p, f.clone(), &act[(p - a).min(act.len())..])?;
                     }
                     changed.push((*id, *body, c));
                 }
@@ -1019,7 +1030,7 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(layout_name(&n), "", Action::Impress(Op::New(k as u8)))).collect();
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(crate::lang::own(&layout_name(&n)), "", Action::Impress(Op::New(k as u8)))).collect();
         v.extend(deck::slide_menu());
         v
     }
@@ -1103,6 +1114,7 @@ impl App {
                     op("Girar 90° a la izquierda", "", Action::Impress(Op::Rotate(-90))),
                     op("Voltear horizontalmente", "", Action::Impress(Op::Drawing(OpD::Flip(true)))),
                     op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
+                    op("Inclinar…", "", curve_edit::curve(curve_edit::CurveCmd::Slant)),
                     op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     op("Cambiar la forma…", "", object_pane::object(object_pane::ObjectCmd::ChangeShape)),

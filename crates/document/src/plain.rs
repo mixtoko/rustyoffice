@@ -192,7 +192,8 @@ struct Cell {
 enum Node {
     Para(Para),
     /// Rows of cells and the depth of the quotes around it.
-    Table(Vec<Vec<Cell>>, u8),
+    /// With its place, if the text goes round it.
+    Table(Vec<Vec<Cell>>, u8, Option<crate::html::HtmlFloat>),
 }
 
 // ---------- To DOCX ----------
@@ -382,7 +383,7 @@ impl Docx {
         self.runs(&p.runs, false);
         self.body.push_str("</w:p>");
     }
-    fn table(&mut self, rows: &[Vec<Cell>], quote: u8) {
+    fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>) {
         // Cells that go on from the row above: column → rows left and columns it takes.
         let mut open: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
         // First, where each one starts, to know how many columns there are.
@@ -424,8 +425,21 @@ impl Docx {
             grid.push(line);
         }
         let total = grid.iter().filter_map(|l| l.last()).map(|c| c.0 + c.2).max().unwrap_or(0).max(1);
-        let width = 9000 / total.min(MAX_COLS * 4);
-        self.body.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>");
+        let columns = total.min(MAX_COLS * 4);
+        let mut width = 9000 / columns;
+        self.body.push_str("<w:tbl><w:tblPr>");
+        if let Some(f) = float {
+            let mut longest = vec![0; columns];
+            for (k, c, _) in grid.iter().flatten().filter(|c| c.2 == 1) {
+                if let (Some(l), Some(c)) = (longest.get_mut(*k), c) {
+                    *l = c.runs.iter().map(|r| r.text.chars().take(100).count()).sum::<usize>().max(*l);
+                }
+            }
+            width = ((f.wide(480., longest.into_iter()) * 20.) as usize / columns).max(1);
+            let _ = write!(self.body, "{}<w:tblW w:w=\"{}\" w:type=\"dxa\"/><w:tblBorders>", f.place(), width * columns);
+        } else {
+            self.body.push_str("<w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>");
+        }
         for s in ["top", "left", "bottom", "right", "insideH", "insideV"] {
             let _ = write!(self.body, "<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
         }
@@ -585,7 +599,7 @@ pub fn to_docx(b: &[u8], f: Format) -> Result<(Vec<u8>, Vec<String>), String> {
             for n in &nodes {
                 match n {
                     Node::Para(p) => d.para(p),
-                    Node::Table(t, quote) => d.table(t, *quote),
+                    Node::Table(t, quote, float) => d.table(t, *quote, *float),
                 }
             }
             defaults("Calibri", 22, "<w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/>")
@@ -802,7 +816,7 @@ impl Reader<'_> {
                             p.runs.into_iter().for_each(|r| push(&mut x.runs, r));
                         }
                         // A table inside a cell: its text.
-                        Node::Table(t, _) => {
+                        Node::Table(t, ..) => {
                             self.lost.merged = true;
                             for r in t.iter().flatten().flat_map(|c| c.runs.iter().cloned().chain([Run { text: " ".into(), ..Default::default() }])) {
                                 push(&mut x.runs, r);
@@ -818,7 +832,8 @@ impl Reader<'_> {
             }
             out.push(line);
         }
-        Node::Table(out, quote)
+        self.lost.format |= t.float.is_some() && self.f != Format::Html;
+        Node::Table(out, quote, t.float.as_ref().and_then(|f| f.side(t.grid.iter().sum())))
     }
 }
 
@@ -900,7 +915,7 @@ fn text(v: &[Node], lost: &mut Lost) -> String {
                 o.push_str(&plain(&p.runs, lost));
                 o.push('\n');
             }
-            Node::Table(t, _) => {
+            Node::Table(t, ..) => {
                 lost.format = true;
                 for r in t {
                     let cells: Vec<String> = r.iter().map(|c| plain(&c.runs, lost).replace('\n', " ")).collect();

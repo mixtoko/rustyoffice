@@ -5,6 +5,7 @@
 //! pictures are left out (`skipped` counts them).
 use render::figure::{color_at, GradientStop, Paint};
 use render::svg::{fill_of, read, Drawing, Item, Sec, Shape};
+use render::{LineCap, LineJoin};
 use std::fmt::Write;
 use std::io::Write as _;
 
@@ -162,6 +163,16 @@ fn odg(drawing: &Drawing, shapes: &[&Shape]) -> Vec<u8> {
             Some(c) => {
                 let _ = write!(g, " draw:stroke=\"solid\" svg:stroke-color=\"{}\" svg:stroke-width=\"{}\"", hex(c), cm(st.width * s.k));
                 let a = st.opacity * st.stroke_opacity;
+                g.push_str(match st.cap {
+                    LineCap::Flat => "",
+                    LineCap::Round => " svg:stroke-linecap=\"round\"",
+                    LineCap::Square => " svg:stroke-linecap=\"square\"",
+                });
+                g.push_str(match st.join {
+                    LineJoin::Miter(_) => " draw:stroke-linejoin=\"miter\"",
+                    LineJoin::Round => " draw:stroke-linejoin=\"round\"",
+                    LineJoin::Bevel => " draw:stroke-linejoin=\"bevel\"",
+                });
                 if a < 1. {
                     let _ = write!(g, " svg:stroke-opacity=\"{:.0}%\"", a * 100.);
                 }
@@ -227,6 +238,12 @@ mod tests {
         assert!(p.warnings.is_empty(), "{:?}", p.warnings);
     }
 
+    #[test]
+    fn ends_and_corners_of_the_lines() {
+        let i = import(b"<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0L50 50L90 0' fill='none' stroke='red' stroke-width='9' stroke-linecap='round' stroke-linejoin='bevel'/><path d='M0 60L50 90L90 60' fill='none' stroke='red'/></svg>").unwrap();
+        let x = super::super::draw_tests::part(&super::super::to_pptx(&i.odg).unwrap().bytes, "ppt/slides/slide1.xml");
+        assert!(x.contains("cap=\"rnd\"") && x.contains("<a:bevel/>") && x.contains("<a:miter"), "{x}");
+    }
     #[test]
     fn a_circle_has_the_box_of_a_circle() {
         let k = 55.228;
