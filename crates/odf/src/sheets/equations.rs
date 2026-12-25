@@ -170,6 +170,9 @@ impl Drawn {
     }
     /// The shape of a formula in a frame, in points. Its size is said if it had none.
     pub fn shape(&mut self, f: &Formula, [x, y, w, h]: [f64; 4], turn: f64, images: &mut Vec<(String, Vec<u8>)>) -> Option<Both> {
+        if self.made > MAX_MADE {
+            return None;
+        }
         let emu = |v: f64| (v.clamp(-1e7, 1e7) * POINT).round() as i64;
         let size = f.fitted((emu(w), emu(h)));
         let color = f.color & 0xFF_FFFF;
@@ -188,9 +191,6 @@ impl Drawn {
         let shape = |inside: &str, fill: &str, s: &str| format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{inside}</xdr:nvSpPr><xdr:spPr>{place}{fill}<a:ln><a:noFill/></a:ln></xdr:spPr>{}</xdr:sp>", text(s));
         let own = shape(&format!(" txBox=\"1\">{kept}</xdr:cNvSpPr>"), "<a:noFill/>", &m);
         self.made += own.len();
-        if self.made > MAX_MADE {
-            return None;
-        }
         let seen = self.picture(&f.equation, size, color, images);
         let instead = match &seen {
             Some((_, (pw, ph))) => {
