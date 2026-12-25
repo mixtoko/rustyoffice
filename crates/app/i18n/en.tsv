@@ -5350,6 +5350,11 @@ Gráficos recomendados…	Recommended Charts…
 Gráficos recomendados	Recommended charts
 Columnas apiladas	Stacked columns
 Columnas y líneas, con dos ejes	Columns and lines, with two axes
+Ajuste del texto	Text wrapping
+Alrededor	Around
+Posición en la página	Position on the page
+Permitir superposición con otras tablas	Allow overlap with other tables
+En esa página no empieza ningún párrafo del que pueda colgar la tabla	No paragraph that the table could be anchored to begins on that page
 Diseño de página	Page Layout
 Está aquí	Is here
 {} por {}	{} by {}
@@ -5357,3 +5362,5 @@ Está aquí	Is here
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	The background of the master is seen, if it has one. Choose a fill in the list to give it its own.
 Ej.: {}	E.g. {}
 Ir a «{}»	Go to “{}”
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view

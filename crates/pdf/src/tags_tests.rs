@@ -314,3 +314,39 @@ fn a_right_to_left_letter_made_of_shared_glyphs_says_which_it_is() {
     assert_eq!((spans, spans), (s.matches("BDC").count(), s.matches("EMC").count()), "{s}");
     assert!(spans == 0 || s.contains("ActualText <FEFF>"), "{s}");
 }
+
+/// The kids of an object of the tree, and its role.
+fn kids(t: &str, id: usize) -> (String, Vec<usize>) {
+    let o = t.split(&format!("\n{id} 0 obj")).nth(1).unwrap().split("endobj").next().unwrap();
+    let role = o.split("/S/").nth(1).unwrap().split('/').next().unwrap().to_string();
+    let k = o.split("/K[").nth(1).unwrap().split(']').next().unwrap();
+    let w: Vec<&str> = k.split_whitespace().collect();
+    (role, w.windows(3).filter(|w| w[1] == "0" && w[2] == "R").filter_map(|w| w[0].parse().ok()).collect())
+}
+
+/// A table with the text round it is read where it is in the document, wherever it is on the page.
+#[test]
+fn a_table_with_its_own_place_is_read_in_its_place() {
+    use document::typography::TableFloat;
+    use document::{Place, RelativeTo};
+    let long = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(12);
+    for (from, y) in [(RelativeTo::Text, Place::Offset(30.)), (RelativeTo::Page, Place::Aligned(1.)), (RelativeTo::Margin, Place::Offset(0.))] {
+        let mut d = sample("x");
+        d.notes.clear();
+        let b = &mut d.sections[0].blocks;
+        b.truncate(4);
+        b.remove(2);
+        b[1] = para(2, None, vec![run(&long, |_| {})]);
+        b.push(para(6, None, vec![run(&long, |_| {})]));
+        b.push(para(7, None, vec![run(&long, |_| {})]));
+        let Block::Table(t) = &mut b[2] else { panic!() };
+        t.float = Some(Box::new(TableFloat { h: (RelativeTo::Margin, Place::Offset(150.)), v: (from, y), distance: [0., 7., 0., 7.], overlap: true }));
+        let (t, _) = tagged(&d, Options::default());
+        let root: usize = t.split("/Type/StructTreeRoot/K ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        let (role, all) = kids(&t, root);
+        assert_eq!(role, "Document");
+        assert_eq!(all.iter().map(|k| kids(&t, *k).0).collect::<Vec<_>>(), ["H1", "P", "Table", "P", "P"], "{from:?}");
+        let rows: Vec<Vec<String>> = kids(&t, all[2]).1.iter().map(|r| kids(&t, *r).1.iter().map(|c| kids(&t, *c).0).collect()).collect();
+        assert_eq!(rows, [["TH", "TH"], ["TD", "TD"]]);
+    }
+}

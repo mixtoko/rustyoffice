@@ -5349,6 +5349,11 @@ Gráficos recomendados…	Gráficos recomendados…
 Gráficos recomendados	Gráficos recomendados
 Columnas apiladas	Colunas empilhadas
 Columnas y líneas, con dos ejes	Colunas e linhas, com dois eixos
+Ajuste del texto	Moldagem do texto
+Alrededor	À volta
+Posición en la página	Posição na página
+Permitir superposición con otras tablas	Permitir sobreposição com outras tabelas
+En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nessa página não começa nenhum parágrafo ao qual a tabela possa ser ancorada
 Diseño de página	Esquema de página
 Está aquí	Está aqui
 {} por {}	{} por {}
@@ -5356,3 +5361,5 @@ Está aquí	Está aqui
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o fundo do modelo global, se o tiver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para «{}»
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltou-se à vista normal
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltarão a ver-se na vista normal

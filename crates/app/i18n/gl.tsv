@@ -5285,6 +5285,11 @@ Gráficos recomendados…	Gráficas recomendadas…
 Gráficos recomendados	Gráficas recomendadas
 Columnas apiladas	Columnas amoreadas
 Columnas y líneas, con dos ejes	Columnas e liñas, con dous eixes
+Ajuste del texto	Axuste do texto
+Alrededor	Arredor
+Posición en la página	Posición na páxina
+Permitir superposición con otras tablas	Permitir superposición con outras táboas
+En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nesa páxina non comeza ningún parágrafo ao que se poida ancorar a táboa
 Diseño de página	Deseño de páxina
 Está aquí	Está aquí
 {} por {}	{} por {}
@@ -5292,3 +5297,5 @@ Está aquí	Está aquí
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vese o fondo do patrón, se o ten. Escolle un recheo na lista para poñer un propio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir a «{}»
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O deseño de páxina non admite paneis inmobilizados nin a xanela dividida: volveuse á vista normal
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O deseño de páxina non admite paneis inmobilizados nin a xanela dividida: volveranse ver na vista normal

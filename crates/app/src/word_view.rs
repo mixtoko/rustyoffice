@@ -19,7 +19,7 @@ pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use panes::Panes;
-pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
+pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation, TableBox};
 pub use ruler::RuledPage;
 use ooxml::light_sort::LightSort as _;
 use crate::{Rect, Theme};

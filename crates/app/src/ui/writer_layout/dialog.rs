@@ -236,7 +236,7 @@ impl Dialog {
     /// writes nothing, since what it shows may be less than what there is.
     fn is_untouched(&self) -> bool {
         use Target::*;
-        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
+        let shows = matches!(self.para, Page(_) | PageBorders(_) | FramePosition(_) | TableProps | Size(..) | Clip(..) | Border(..) | Fill(_) | AltText(_) | ObjectLink(_) | Columns(..));
         shows && !self.new && (0..self.fields.len()).all(|i| self.is_same(i))
     }
     /// What is typed in it, for the recovery copy of a tab.
@@ -494,7 +494,7 @@ impl App {
         let Some(mut d) = self.writer_layout.dialog.take() else { return };
         let mut shown = d.shown.take().unwrap_or_else(|| Box::new(shared::Dialog::new(d.tab, Box::new(Frame(String::new(), 0., "")), vec![], 0)));
         let rows = d.rows(aw);
-        shown.show(Box::new(Frame(d.title.clone(), if d.sketch { 700. } else { 460. }, "Aceptar")), d.focus as u8, d.error.clone());
+        shown.show(Box::new(Frame(d.title.clone(), if d.sketch { 700. } else if d.lines.iter().any(|l| matches!(l, Line::Of(v) if v.len() > 1)) { 580. } else { 460. }, "Aceptar")), d.focus as u8, d.error.clone());
         for (i, (_, v)) in d.fields.iter().enumerate() {
             match v {
                 Value::Text(c) | Value::Lines(c) | Value::Length(c, ..) => drop(shown.fields.insert(i as u8, c.clone())),
@@ -569,7 +569,7 @@ impl App {
         true
     }
     /// What depends on something else in the form follows it.
-    fn form_changed(&mut self) {
+    pub(super) fn form_changed(&mut self) {
         self.refresh_reference_dialog();
         self.refresh_page_dialog();
         self.refresh_object_dialog();

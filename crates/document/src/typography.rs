@@ -82,7 +82,7 @@ impl Frame {
     }
 }
 /// The place of a table with text around it (`w:tblpPr`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TableFloat {
     pub h: (RelativeTo, Place),
     pub v: (RelativeTo, Place),
