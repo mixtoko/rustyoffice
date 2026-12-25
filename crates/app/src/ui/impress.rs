@@ -835,7 +835,9 @@ impl App {
         }
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
+        v.note_place(true);
         let r = catch_unwind(AssertUnwindSafe(|| f(v, &mut self.fonts))).unwrap_or_else(|_| Err("no se ha podido hacer".into()));
+        v.note_place(false);
         v.touched();
         match r {
             Ok(x) => {
@@ -1248,6 +1250,7 @@ impl App {
                     let s = c.selected().to_string();
                     if a == Action::Cut {
                         c.insert("");
+                        v.sync_notes();
                     }
                     return (!s.is_empty()).then_some(WindowCommand::Copy(s));
                 }
@@ -1430,6 +1433,7 @@ impl App {
         let Some(v) = self.slides() else { return };
         if let Some(c) = &mut v.notes_field {
             c.insert(&s);
+            v.sync_notes();
             return;
         }
         // What goes to the system clipboard also serves to recognise it when pasting.

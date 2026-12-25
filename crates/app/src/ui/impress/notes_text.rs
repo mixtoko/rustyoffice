@@ -2,6 +2,8 @@
 //! lives in the presentation, which gets what is typed as soon as it is drawn.
 use super::rich::Rich;
 use super::*;
+use crate::typed_past::Made;
+use presentation::edit::Place;
 use presentation::{NoteList, Notes};
 
 /// The word around byte `i`, or nothing.
@@ -53,34 +55,52 @@ impl SlidesView {
         let i = self.current;
         let Some(text) = self.notes_field.as_ref().map(|c| c.text.clone()) else { return };
         let before = self.rich_notes_base(i);
-        let cur = self.notes_field.as_ref().map_or(0, |c| c.range().1);
+        let field = self.notes_field.clone().unwrap_or_default();
+        let cur = field.range().1;
+        let (seen, last) = std::mem::take(&mut self.extra.notes_seen);
         if before == text.as_str() {
+            let last = last.filter(|_| seen == field);
+            self.extra.notes_seen = (field, last);
             if (self.extra.notes_pending.0.0, self.extra.notes_pending.0.2) != (i, cur) {
                 self.extra.notes_pending.1.clear();
             }
             return;
         }
-        let ((slide, from, last), pending) = std::mem::take(&mut self.extra.notes_pending);
+        let ((slide, start, until), pending) = std::mem::take(&mut self.extra.notes_pending);
         // Letters just typed where a format was asked for the ones to come.
-        let typed = !pending.is_empty() && slide == i && last < cur && text.len() == before.text.len() + cur - last;
+        let typed = !pending.is_empty() && slide == i && until < cur && text.len() == before.text.len() + cur - until;
+        // Letters, those erased and what is changed at once are undone apart.
+        let known = before == seen.text.as_str();
+        let made = if known { Made::between(&seen, &field) } else { Made::Other };
+        let place = |c: &TextField| Place { slide: i, notes: Some((c.anchor, c.cur)), ..Default::default() };
+        let (from, to) = (place(if known { &seen } else { &field }), place(&field));
+        self.extra.notes_seen = (field, Some(made.followed()));
         let Some(e) = self.editor.as_mut() else { return };
-        if typed && !text[from..cur].trim().is_empty() {
+        if made.apart(last) {
+            e.close_group();
+        }
+        e.begin_at(from);
+        if typed && !text[start..cur].trim().is_empty() {
             let r = e.group(|e| {
                 e.type_notes(i, &text)?;
-                pending.iter().try_for_each(|f| e.format_notes(i, from..cur, f))
+                pending.iter().try_for_each(|f| e.format_notes(i, start..cur, f))
             });
+            e.now_at(to.clone());
             if r.is_ok() {
+                e.notes_go_on(i);
                 let n = e.rich_notes(i);
                 self.shown_notes = Some((i, n.follow(&text)));
                 return;
             }
         }
-        if e.type_notes(i, &text).is_ok() {
+        let written = e.type_notes(i, &text).is_ok();
+        e.now_at(to);
+        if written {
             // Spaces at the end are not notes, but they are still being typed.
             self.shown_notes = Some((i, before.follow(&text)));
             if typed {
                 // Only spaces so far: still to come.
-                self.extra.notes_pending = ((i, from, cur), pending);
+                self.extra.notes_pending = ((i, start, cur), pending);
             }
         }
     }

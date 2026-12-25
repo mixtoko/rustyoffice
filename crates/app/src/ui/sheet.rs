@@ -375,12 +375,12 @@ impl App {
                 } else if !c.field.text.starts_with('=') {
                     self.confirm_cell(df, dc);
                 } else {
-                    c.field.key(k, m, text);
+                    c.field.plain_key(k, m, text);
                 }
             }
             _ => {
                 c.arrowhead = None;
-                c.field.key(k, m, text);
+                c.field.plain_key(k, m, text);
                 if !m.ctrl && !m.alt {
                     self.autocorrect_cell(text.unwrap_or(""));
                     self.autoinput_after_key(k, text);

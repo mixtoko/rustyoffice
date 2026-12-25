@@ -486,7 +486,7 @@ impl WordView {
         (e.column, e.pending) = (None, vec![]);
         e.ed.lend_ranges(s, &more);
         let r = op(&mut e.ed, s);
-        e.ed.drop_ranges();
+        e.ed.drop_ranges(r.as_ref().ok().copied());
         let r = r?;
         self.redo(f, r);
         if r == s {
@@ -664,6 +664,10 @@ impl WordView {
     }
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
         let Some(s) = self.editing.as_mut().and_then(|e| e.ed.undo(redo)) else { return false };
+        if let Some(e) = &mut self.editing {
+            // A format for the letters to come was for where the cursor was.
+            (e.column, e.pending) = (None, vec![]);
+        }
         self.redo(f, s);
         // It may have brought or taken away some.
         self.refresh_styles();

@@ -172,7 +172,7 @@ fn cite_with_a_new_source() {
     b.app.writer_layout_cmd(Am::Citation);
     set(&mut b, 1, "7");
     accept(&mut b);
-    assert!(texts(&mut b).iter().any(|t| t == "Hola [1][1, p. 7]"), "{:?}", texts(&mut b));
+    assert!(texts(&mut b).iter().any(|t| t == "Hola [1] [1, p. 7]"), "{:?}", texts(&mut b));
 }
 #[test]
 fn table_size_borders_and_sharing_out() {

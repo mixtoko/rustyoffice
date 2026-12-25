@@ -948,10 +948,10 @@ impl App {
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
             let s = if d.what.levels(d.focus) { s.replace('\t', ooxml::diagram::STEP) } else { s.to_string() };
             let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
-            d.fields.entry(d.focus).or_default().insert(&s);
+            d.fields.entry(d.focus).or_default().put(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
-            d.fields.entry(d.focus).or_default().insert(&s);
+            d.fields.entry(d.focus).or_default().put(&s);
         }
     }
     pub(super) fn dialog_wheel(&mut self, dy: f64) {
@@ -1552,7 +1552,7 @@ impl App {
                 // not copied: it is a password.
                 let hidden = d.fields.get(&id).map_or_else(TextField::default, |field| {
                     let points = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
-                    TextField { text: "•".repeat(field.text.chars().count()), cur: points(field.cur), anchor: points(field.anchor) }
+                    TextField::at("•".repeat(field.text.chars().count()), points(field.cur), points(field.anchor))
                 });
                 let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
                 if focus {

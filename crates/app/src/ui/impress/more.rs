@@ -100,6 +100,8 @@ pub(in crate::ui) struct Extra {
     /// The rulers of a presentation; a drawing has its own say.
     pub rulers: bool,
     pub last_copy: Option<super::arrange::LastCopy>,
+    /// The notes as they were given to the editor the last time, and what the last change was.
+    pub notes_seen: (TextField, Option<crate::typed_past::Made>),
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
     /// The curve being drawn, or whose points are shown.

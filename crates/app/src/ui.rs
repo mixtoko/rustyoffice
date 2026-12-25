@@ -3120,25 +3120,25 @@ impl App {
             return;
         }
         if let Some(c) = self.common_field() {
-            c.insert(&line());
+            c.put(&line());
         } else if let Some(p) = &mut self.equation {
-            p.field.insert(&line());
+            p.field.put(&line());
         } else if self.dialog.is_some() {
             self.paste_dialog(s);
         } else if self.data.opened() {
             self.paste_data(&line());
         } else if let Some(p) = &mut self.filter {
-            p.field.insert(&line());
+            p.field.put(&line());
             p.from = 0;
         } else if let Some((_, c)) = &mut self.sheet_name {
-            c.insert(&line());
+            c.put(&line());
         } else if self.writes_in_shape() {
             self.paste_in_shape(s, values);
         } else if self.is_editing() {
             self.type_in_cell(&s.replace('\r', ""));
         } else if let Some(c) = self.focus.filter(|_| self.query.is_some()) {
             if let Some(c) = self.field(c) {
-                c.insert(&line());
+                c.put(&line());
             }
             if c == FieldId::Search {
                 self.find_again();
@@ -3270,10 +3270,6 @@ impl App {
             }
             return None;
         }
-        // Ctrl+Z right after an AutoCorrect change in a text field undoes just that.
-        if m.ctrl && !m.shift && k == Key::Char('z') && self.undo_field_autocorrect() {
-            return None;
-        }
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
         }
@@ -3372,7 +3368,7 @@ impl App {
                         return if k == Key::Char('c') { self.make(Action::Copy) } else { None };
                     }
                     if k == Key::Char('x') {
-                        c.insert("");
+                        c.put("");
                         self.find_again();
                     }
                     return Some(WindowCommand::Copy(s));

@@ -562,7 +562,7 @@ impl App {
             return false;
         }
         if let Some(p) = &mut self.merge {
-            p.filter.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
+            p.filter.put(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
             p.refilter();
         }
         self.on_records_changed();

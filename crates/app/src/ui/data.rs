@@ -260,7 +260,7 @@ impl App {
             _ => return,
         };
         if let Some(c) = self.data_field(i) {
-            c.insert(s);
+            c.put(s);
         }
     }
     pub(super) fn data_wheel(&mut self, dy: f64) {

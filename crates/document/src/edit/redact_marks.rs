@@ -69,9 +69,11 @@ impl Editor {
     }
     fn background_of(&mut self, sel: Selection, v: Vec<Selection>, c: Option<u32>) -> R<Selection> {
         let (first, rest) = v.split_first().ok_or("no hay nada marcado para censurar")?;
+        let mark = self.step_mark();
         self.lend_ranges(*first, rest);
+        self.came_from = Some((sel, mark));
         let r = self.format_value(*first, &[CharFormat::Background(c)]);
-        self.drop_ranges();
+        self.drop_ranges(Some(sel));
         r.map(|_| sel)
     }
 }

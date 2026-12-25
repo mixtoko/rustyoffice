@@ -394,7 +394,7 @@ impl WordView {
         (e.column, e.pending) = (None, vec![]);
         e.ed.lend_ranges(s, &more);
         let r = op(&mut e.ed, s);
-        e.ed.drop_ranges();
+        e.ed.drop_ranges(r.as_ref().ok().copied());
         let r = r?;
         if r != s {
             more.clear();
