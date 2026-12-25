@@ -124,6 +124,8 @@ struct DocxWriter<'a> {
     /// The tracked change of format of the text being written, and how many there have been.
     format: Option<(String, Option<String>)>,
     formats: u32,
+    /// Letters of the notes of the changes written so far.
+    said: std::cell::Cell<usize>,
     /// What goes at the start of the next paragraph (the mark of a note).
     prefix: Option<String>,
     /// If the paragraph being written has another one after it.
@@ -177,6 +179,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         change: None,
         format: None,
         formats: 0,
+        said: Default::default(),
         prefix: None,
         followed: false,
         then: false,
@@ -390,6 +393,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
 
 /// ODF date (`2024-01-02T03:04:05.123`) the way Word wants it.
 fn date(f: &str) -> String {
+    let f = super::model::date_and_note(f).0;
     let f = f.split('.').next().unwrap_or("");
     if f.len() >= 19 { format!("{}Z", &f[..19]) } else { f.to_string() }
 }
@@ -1204,7 +1208,17 @@ impl DocxWriter<'_> {
     /// The attributes of a tracked change of format.
     fn who(&mut self, author: &str, f: &str) -> String {
         self.formats += 1;
-        format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)))
+        format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"{}", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)), self.note(f))
+    }
+    /// The note of a tracked change, for ODF: Word has none. Each run says it again, so there is a limit for all.
+    fn note(&self, f: &str) -> String {
+        let note = super::model::date_and_note(f).1;
+        let spent = self.said.get() + note.len();
+        if note.is_empty() || spent > 8 << 20 {
+            return String::new();
+        }
+        self.said.set(spent);
+        format!(" ro:note=\"{}\"", xml_escape(note).replace('\n', "&#10;"))
     }
     /// The mark of an end of paragraph or of a row.
     fn mark(&mut self, m: &Mark) -> String {
@@ -1220,7 +1234,7 @@ impl DocxWriter<'_> {
         match &self.change {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
-                let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\">", xml_escape(author), xml_escape(&date(f)));
+                let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\"{}>", xml_escape(author), xml_escape(&date(f)), self.note(f));
                 let (mut a, mut z) = (open(e, 9000 + id, &m.author, &m.date), format!("</{e}>"));
                 if let Some(x) = &m.inserted {
                     a.insert_str(0, &open("w:ins", 3_000_000 + id, &x.0, &x.1));

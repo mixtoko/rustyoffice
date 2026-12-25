@@ -2705,11 +2705,12 @@ fn turn_of(t: &str, width: f32, height: f32) -> Option<(f64, f32, f32)> {
     let (cx, cy) = (width / 2., height / 2.);
     Some(((-(rad as f64)).to_degrees().rem_euclid(360.), tx - cx + (cx * cs + cy * sn), ty - cy + (-cx * sn + cy * cs)))
 }
-/// Author and date of a tracked change.
+/// Author and date of a tracked change, with its note.
 fn who(d: &E) -> (String, String) {
     let info = d.child("office:change-info");
+    let note: Vec<String> = info.map(|i| i.children("text:p").map(|p| p.text()).collect()).unwrap_or_default();
     let datum = |k: &str| info.and_then(|i| i.child(k)).map(|t| t.text()).unwrap_or_default();
-    (datum("dc:creator"), datum("dc:date"))
+    (datum("dc:creator"), super::model::date_with_note(&datum("dc:date"), &note.join("\n")))
 }
 /// The style of the span that covers a whole paragraph, if there is one.
 fn only_span(p: &E) -> Option<&str> {

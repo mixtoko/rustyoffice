@@ -477,3 +477,26 @@ fn a_deleted_break_and_changes_of_format() {
         }
     }
 }
+
+/// LibreOffice lets one write why something was changed.
+#[test]
+fn the_note_of_a_change_is_kept() {
+    let note = "</dc:date><text:p>Too long &amp; dull</text:p><text:p>See &lt;page 2&gt;</text:p></office:change-info>";
+    let regions = (inserted(1, "Eva") + &deleted(2, "Eva", "<text:p>old</text:p>")).replace("</dc:date></office:change-info>", note) + &inserted(3, "Eva");
+    let mut b = file(&regions, r#"<text:p>A <text:change-start text:change-id="c1"/>very new<text:change-end text:change-id="c1"/><text:change text:change-id="c2"/> thing <text:change-start text:change-id="c3"/>here<text:change-end text:change-id="c3"/></text:p>"#);
+    for turn in 0..3 {
+        let mut e = open(&b);
+        // What is typed inside of it by somebody else leaves the note on both sides.
+        if turn == 1 {
+            e.doc.track_changes = true;
+            let at = e.start();
+            let at = TextPos { i: 5, ..at };
+            e.write((at, at), "X", &[]).unwrap();
+        }
+        b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        let x = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+        well_formed(&b);
+        assert_eq!(x.matches(note).count(), if turn == 0 { 2 } else { 3 }, "{turn}: {x}");
+        assert!(x.contains("</dc:date></office:change-info>"), "{x}");
+    }
+}
