@@ -201,6 +201,19 @@ fn the_pages_say_the_number_they_have_on_paper() {
     footer(&mut b, "1/2");
     b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(300, 25, "3".into())])).unwrap();
     footer(&mut b, "1/3");
+    // In one with more cells, what goes on after the end is counted too.
+    let mut b = pages(600);
+    let count = |b: &mut Bench| {
+        let l = view(b).workbook.clone();
+        layout::PageList::len(&crate::sheet_view::pages::SheetPages::new(l, true, &[0], "x", &Default::default(), None))
+    };
+    let before = count(&mut b);
+    assert_eq!(view(&mut b).page_numbers(), [1, before]);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(700, 0, "1".into())])).unwrap();
+    b.paint();
+    let after = count(&mut b);
+    assert!(after > before);
+    assert_eq!(view(&mut b).page_numbers(), [1, after]);
 }
 
 #[test]
@@ -330,11 +343,13 @@ fn several_areas_and_a_filter() {
 #[ignore]
 fn many_rows_by_pages() {
     use std::time::Instant;
-    let text: String = (0..600_000).map(|i| format!("{i};{};palabra {i};{}\n", i % 97, i % 13)).collect();
     let mut b = Bench::new();
     b.app.new_workbook();
     b.wait();
-    b.app.edit(|e, v| e.write(&mut v.workbook, 0, text.lines().enumerate().flat_map(|(f, l)| l.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect())).unwrap();
+    for from in (0..600_000u32).step_by(10_000) {
+        let row = |i: u32| [i.to_string(), (i % 97).to_string(), format!("palabra {i}"), (i % 13).to_string()];
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, (from..from + 10_000).flat_map(|f| row(f).into_iter().enumerate().map(move |(c, t)| (f, c as u32, t))).collect())).unwrap();
+    }
     b.paint();
     let timed = |b: &mut Bench, what: &str, f: &mut dyn FnMut(&mut Bench)| {
         let t = Instant::now();
@@ -362,4 +377,31 @@ fn many_rows_by_pages() {
         b.app.edit(|e, v| e.heights_of(&mut v.workbook, 0, &[(5, 5)], ::spreadsheet::cells::Size::Pixels(50.)));
         b.paint();
     });
+}
+
+/// Below the size from which the pages are not looked at again after each change.
+/// `cargo test --release -p app typing_in_a_smaller_one -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn typing_in_a_smaller_one() {
+    // The second one has blank pages between the ones with something.
+    for (step, wide) in [(1, 4), (40, 4)] {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, (0..4_900).step_by(step).flat_map(|f| (0..wide).map(move |c| (f as u32, c, format!("palabra {f} {c}")))).collect())).unwrap();
+        b.paint();
+        for by in ["cells", "pages"] {
+            for _ in 0..4 {
+                let t = std::time::Instant::now();
+                b.app.key(Key::Char('5'), Mods::default(), Some("5"));
+                b.key(Key::Enter, false);
+                b.paint();
+                eprintln!("one row in {step}, {by}: {:.2?}", t.elapsed());
+            }
+            if by == "cells" {
+                toggle(&mut b);
+            }
+        }
+    }
 }

@@ -12,8 +12,8 @@ const GAP: f64 = 16.;
 /// Ranges to print that begin a page of their own; with more, those pages are where they would be without them.
 const MAX_AREAS: usize = 64;
 /// From this many cells on, finding again where the sheet ends after each change would be felt.
-const MANY_CELLS: u64 = 20_000;
-/// And with more pages than these it is not looked at which ones are blank, that are not printed.
+const MANY_CELLS: u64 = 2_000;
+/// With more pages than these it is not looked at which ones are blank, that are not printed.
 const MANY_PAGES: usize = 200;
 
 /// The rows, or the columns, that go on one page.
@@ -235,7 +235,7 @@ impl SheetView {
         for (r, ..) in &there {
             let mut p = Printed { rows: rows.at(r.f0)..rows.at(r.f1 + 1), cols: cols.at(r.c0)..cols.at(r.c1 + 1), first: total, blank: vec![] };
             let count = p.rows.len() * p.cols.len();
-            if !many && count <= MANY_PAGES {
+            if count <= MANY_PAGES {
                 let page = |k: usize| {
                     let (i, j) = if on_paper.print.across { (k / p.cols.len(), k % p.cols.len()) } else { (k % p.rows.len(), k / p.rows.len()) };
                     let (r, c) = (&rows.0[p.rows.start + i], &cols.0[p.cols.start + j]);

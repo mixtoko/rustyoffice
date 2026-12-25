@@ -397,22 +397,23 @@ impl SheetView {
     /// Which of these pages, in the order they are printed, are not, for they would be blank.
     pub(super) fn blank_pages(&self, h: &Arc<Sheet>, pages: &[Range], titles: [Option<(u32, u32)>; 2], z: f32, wider: f64, f: &mut Fonts) -> Vec<usize> {
         // Those with a doubt are drawn, in a view of their own: this one keeps what is on the screen.
-        let mut paper: Option<(SheetView, Arc<Sheet>, Solid)> = None;
+        let mut paper: Option<(SheetView, Arc<Sheet>)> = None;
         let mut blank = |r: Range| {
             if shows_something(&self.workbook, h, r, &self.lookups) {
                 return false;
             }
-            let (v, h, solid) = paper.get_or_insert_with(|| {
+            let (v, h) = paper.get_or_insert_with(|| {
                 let mut l = self.workbook.clone();
                 l.on_paper();
                 let mut v = SheetView::fresh(l);
                 (v.paper, v.edited, v.wider, v.e) = (true, self.edited, wider, 96. / 72.);
                 v.go_to_sheet(self.idx);
                 let h = v.sheet().unwrap_or_else(|| h.clone());
-                let solid = v.solid_range(&h, f);
-                (v, h, solid)
+                (v, h)
             });
-            out_of(*solid, r) || !v.prints(h, r, (titles[0].filter(|t| t.1 < r.f0), titles[1].filter(|t| t.1 < r.c0)), z, *solid, f)
+            // Where the last thing is would only save drawing some of them, and costs more to find.
+            let solid = (!h.print.gridlines && !h.print.headings).then_some(Some(r));
+            !v.prints(h, r, (titles[0].filter(|t| t.1 < r.f0), titles[1].filter(|t| t.1 < r.c0)), z, solid, f)
         };
         pages.iter().enumerate().filter(|p| blank(*p.1)).map(|p| p.0).collect()
     }
