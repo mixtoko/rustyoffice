@@ -67,7 +67,8 @@ const fn heading(n: u8) -> Action {
 /// Excel's, in sheets: each only where the language leaves its key free, so that none takes
 /// a key from LibreOffice's.
 pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
-const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla")];
+const FLASH: Action = calc_more::order(calc_more::More::FlashFill);
+const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+E", FLASH, "Relleno rápido")];
 
 /// Spanish as this program has always had it, plus what was missing.
 const SPANISH: &[Entry] = &[
@@ -244,6 +245,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Mayús+Intro", ELSEWHERE, "Salto de línea"),
     Entry(Writer, "Ctrl+Intro", Action::PageBreak, "Salto de página"),
     Entry(Writer, "Ctrl+Mayús+Intro", Action::Writer(Extra::ColumnBreak), "Salto de columna"),
+    Entry(Writer, "Alt+=", ELSEWHERE, "Ecuación"),
     // Sheets.
     Entry(Sheet, "Ctrl+1", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
     Entry(Sheet, "Ctrl+Mayús+L", Action::Filter, "Filtro"),
@@ -304,6 +306,7 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Inicio", object(OpO::Deck(DeckCmd::MoveTo(true))), "Mover la diapositiva al principio"),
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
+    Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
@@ -423,6 +426,8 @@ const SAME: &[(At, &str, Action)] = &[
     (Sheet, "Mayús+F9", Action::Data(data::DataAction::Tool(data_tools::Tool::Trace(true)))),
     (Sheet, "Mayús+F5", Action::Data(data::DataAction::Tool(data_tools::Tool::Trace(false)))),
     (Sheet, "Alt+=", Action::Sum),
+    (Writer, "Alt+=", Action::Equation),
+    (Slides, "Alt+=", Action::Equation),
     (Sheet, "F5", Action::Dialog(Act::Name(super::dialog::names::Cmd::Rect))),
     (Sheet, "Ctrl+F2", Action::Dialog(Act::Open(Open::FunctionWizard))),
     (Sheet, "Ctrl+F3", Action::Dialog(Act::Open(Open::Names))),
@@ -452,7 +457,7 @@ fn tables(libre: bool) -> impl Iterator<Item = &'static Entry> {
     let l = crate::lang::lang();
     // Which are is worked out once per language.
     static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
-    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
+    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| TABLES.iter().any(|t| (t.1, t.2) == (e.1, e.2))).collect())).collect());
     let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
     lists(l, libre).into_iter().flatten().chain(free.get(k).map_or(&[][..], |v| &v[..]).iter().copied())
 }
@@ -666,6 +671,9 @@ mod tests {
         assert_eq!(b.app.key_document(Key::F3, ctrl), Some(Action::WriterLayout(Am::AutoText)));
         b.app.make(Action::New);
         assert_eq!((b.app.key_document(Key::F9, Mods::default()), b.app.key_document(Key::F3, ctrl)), (None, None));
+        // Those of `TABLES` get to the program too.
+        let both = Mods { alt: true, ..ctrl };
+        assert_eq!((b.app.key_document(Key::Char('t'), both), b.app.key_document(Key::Char('e'), both)), (Some(TABLE), Some(FLASH)));
     }
     #[test]
     fn combinations() {

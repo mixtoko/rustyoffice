@@ -271,6 +271,19 @@ pub fn slides() -> Vec<Vec<u8>> {
             let _ = e.set_effect(i, &[id], Some((Effect::FlyIn(Direction::Down), false)));
         }
     }
+    // Equations among letters, on their own and turned.
+    if let Ok(i) = e.new_slide(Some(0), 1) {
+        let f = presentation::equation::read_syntax("{-b +- sqrt{b^2 - 4 a c}} over {2 a} = sum from{i=1} to{n} matrix{x_i # 1 ## 0 # y}");
+        let start = presentation::edit::BodyPos::default();
+        if let Ok(id) = e.insert_text_box(i, [10., 10., 400., 50.]) {
+            if let Ok((body, at)) = e.write(i, id, 0, start, start, "Area ", &[]) {
+                let _ = e.insert_equation(i, id, body, at, at, &f, &[]);
+                let _ = e.write(i, id, body, start, start, "The ", &[]);
+            }
+            let _ = e.rotate_shapes(i, &[(id, [10., 10., 400., 50.], 30.)]);
+        }
+        let _ = e.insert_equation_box(i, &f, &mut render::Fonts::default());
+    }
     // A group in a group, turned and flipped.
     if let Ok(i) = e.new_slide(Some(0), 1) {
         let boxes = [[100., 100., 80., 40.], [260., 180., 60., 90.], [400., 90., 50., 50.]];

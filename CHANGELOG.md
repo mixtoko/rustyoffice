@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: Flash Fill** (Sheet > Fill Cells, Ctrl+Alt+E): with one or two examples typed next to the data, the rest of the column is filled the same way. When
+  the examples can be understood in more than one way it fills nothing, and goes to the cell that would settle it.
+- RustyCalc: Edit > Go to Special Cells selects the empty ones, those with formulas, errors, comments, validation or conditional formatting, the visible ones, those not
+  protected or the last one.
+- RustyCalc: a formula can be evaluated step by step, and a panel with watched cells shows their value from any sheet, starting with those that Excel kept in the workbook; both are with the arrows that trace formulas.
+- RustyCalc: Fourier analysis and its inverse, and "Duplicate Sheet" and "Align Bottom" in the menus.
+- **RustyImpress and RustyDraw have equations**: those of PowerPoint are read, drawn with their size and their colour and written as they came, in a paragraph
+  or on their own, and not as a picture. Insert > Equation, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
+  the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
@@ -102,6 +111,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
+  (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
+- **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
+  shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
+  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept (not in a DOCX, where nobody would see it, nor when personal
+  data is removed), and an index no longer adds a style and a tab with each save. In a sheet, merged cells keep the format of their column and shapes their font,
+  and a picture that does not follow the cells does not shrink and move with each row put in.
 - ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
   to the nearest side, and LibreOffice finds it where it was too.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.

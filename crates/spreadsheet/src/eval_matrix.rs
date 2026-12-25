@@ -130,7 +130,7 @@ fn regression(columns: &[Vec<f64>], y: &[f64], constant: bool) -> Fit {
 }
 
 /// Discrete Fourier transform of any length, without normalizing.
-fn transform(re: &mut Vec<f64>, im: &mut Vec<f64>, inverse: bool) {
+pub(crate) fn transform(re: &mut Vec<f64>, im: &mut Vec<f64>, inverse: bool) {
     let n = re.len();
     let sign = if inverse { 1. } else { -1. };
     if n.is_power_of_two() {

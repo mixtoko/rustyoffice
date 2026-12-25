@@ -530,6 +530,10 @@ impl<'z, 'b> Reader<'z, 'b> {
     }
 
     fn master(&mut self, c: &Layers, n: usize) -> Master {
+        if self.p.new_shapes.is_none() {
+            let d = c.format.as_ref().and_then(|f| f.node.path(&["objectDefaults", "spDef", "spPr"]).cloned());
+            self.p.new_shapes = d.and_then(|d| super::new_shapes::NewShapes::from_pptx(self.fill(&d, c, &Default::default(), None), d.child("ln").and_then(|l| self.line(l, c, None))));
+        }
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
         let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();

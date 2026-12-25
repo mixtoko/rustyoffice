@@ -302,7 +302,7 @@ const EDIT_CALC: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
     CUT, COPY, PASTE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
-    FIND, REPLACE, Line,
+    FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
     Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
@@ -360,6 +360,7 @@ const VIEW_EMPTY: &[Row] = &[DARK];
 const IMAGE: Row = Always("Imagen…", "", Action::Image);
 const QR: Row = Always("Código QR…", "", Action::Shared(Cmd::Qr));
 const FONTWORK: Row = Always("Fontwork…", "", Action::Shared(Cmd::Fontwork));
+const EQUATION: Row = Always("Ecuación…", "Alt+=", Action::Equation);
 const SIGNATURE: Row = Always("Espacio de firma…", "", Action::Shared(Cmd::Signature(true)));
 const CHARACTERS: Row = Always("Caracteres especiales…", "", Action::Herr(Hr::SpecialChars));
 
@@ -386,7 +387,7 @@ const INSERT_CALC: &[Row] = &[
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
 const MORE_SHAPES: Row = Always("Más formas…", "", deck(DeckCmd::Shapes));
 const INSERT_IMPRESS: &[Row] = &[
-    Do("Imagen…", Action::Image), Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), FONTWORK, QR, OBJECT, Line,
+    Do("Imagen…", Action::Image), Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, FONTWORK, QR, OBJECT, Line,
     Sub("Forma", &[
         Do("Línea", show(OpX::Place(5))), Do("Flecha", show(OpX::Place(4))), Do("Conector con flecha", show(OpX::Place(6))), Line,
         Do("Rectángulo", show(OpX::Place(0))), Do("Rectángulo redondeado", show(OpX::Place(1))), Do("Elipse", show(OpX::Place(2))), Do("Triángulo", show(OpX::Place(3))), Line,
@@ -397,7 +398,7 @@ const INSERT_IMPRESS: &[Row] = &[
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
 const INSERT_DRAW: &[Row] = &[
-    IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
+    IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), EQUATION, FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
     Sub("menú::Líneas", &[
         Always("Línea", "", od(OpD::Herr(1))), Always("Flecha", "", od(OpD::Herr(2))), Always("Línea de cota", "", dr(DrawCmd::MeasureTool)), Always("Línea a mano alzada", "", od(OpD::Herr(4))), Line,
         PENS[0], PENS[1], PENS[2],
@@ -462,7 +463,7 @@ const FORMAT_CALC: &[Row] = &[
         FONT, SIZE, BIGGER, SMALLER, TEXT_COLOR, Line,
         Always("minúsculas", "", more(More::Case(LetterCase::Lower))), Always("MAYÚSCULAS", "", more(More::Case(LetterCase::Upper))), Always("Tipo oración", "", more(More::Case(LetterCase::Sentence))), Always("Poner En Mayúsculas Cada Palabra", "", more(More::Case(LetterCase::Title))), Always("iNVERTIR mAYÚSCULAS y minúsculas", "", more(More::Case(LetterCase::Toggle))),
     ], &[]),
-    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
+    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Always("Alinear abajo", "", Action::VAlign(2)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
     Always("Párrafo…", "", obj(OpO::Paragraph)), Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
     BRUSH, CLEAR, Line,
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
@@ -532,10 +533,10 @@ const SHEET_CALC: &[Row] = &[
     Sub("Filas", &[Always("Insertar filas encima", "", Action::Rows(1)), Always("Insertar filas debajo", "", Action::Rows(2)), Always("Eliminar filas", "", Action::Rows(-1))], &[]),
     Sub("menú::Columnas", &[Always("Insertar columnas a la izquierda", "", Action::Columns(1)), Always("Insertar columnas a la derecha", "", Action::Columns(2)), Always("Eliminar columnas", "", Action::Columns(-1))], &[]),
     Always("Saltos de página", "", dt(Dt::Menu(Group::Breaks))), Line,
-    Always("Insertar hoja", "Mayús+F11", Action::NewSheet), Do("Insertar hojas de un archivo…", more(More::FromFile)), Do("Eliminar hoja", Action::RemoveSheet(0)), Do("Cambiar nombre…", Action::RenameSheet(0)), Do("Mover o copiar…", opens(Open::MoveSheet(0))), Do("Color de pestaña…", opens(Open::SheetColor(0))), Do("Ocultar hoja", Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), Own("Mostrar hojas ocultas…", opens(Open::ShowSheets)), Own("Hoja de derecha a izquierda", cells(CellsOp::RightToLeft)), Line,
+    Always("Insertar hoja", "Mayús+F11", Action::NewSheet), Do("Insertar hojas de un archivo…", more(More::FromFile)), Do("Eliminar hoja", Action::RemoveSheet(0)), Do("Cambiar nombre…", Action::RenameSheet(0)), Always("Duplicar hoja", "", crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), Do("Mover o copiar…", opens(Open::MoveSheet(0))), Do("Color de pestaña…", opens(Open::SheetColor(0))), Do("Ocultar hoja", Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), Own("Mostrar hojas ocultas…", opens(Open::ShowSheets)), Own("Hoja de derecha a izquierda", cells(CellsOp::RightToLeft)), Line,
     Sub("Rellenar celdas", &[
         Do("Rellenar hacia abajo", cells(CellsOp::Fill(Side::Down))), Do("Rellenar hacia la derecha", cells(CellsOp::Fill(Side::Right))), Do("Rellenar hacia arriba", cells(CellsOp::Fill(Side::Up))), Do("Rellenar hacia la izquierda", cells(CellsOp::Fill(Side::Left))), Line,
-        Do("Rellenar serie…", cells(CellsOp::Series)), Always("Series con opciones…", "", opens(Open::Series)), Always("Números al azar…", "", more(More::Random)), Always("Desordenar las filas", "", more(More::Shuffle)),
+        Do("Rellenar serie…", cells(CellsOp::Series)), Always("Series con opciones…", "", opens(Open::Series)), Always("Relleno rápido", "Ctrl+Alt+E", more(More::FlashFill)), Always("Números al azar…", "", more(More::Random)), Always("Desordenar las filas", "", more(More::Shuffle)),
     ], &[Menu(cells(CellsOp::Menu))]), Rest, Line,
     Do("Volver a calcular", cells(CellsOp::Recalculate)), Do("Opciones de cálculo…", cells(CellsOp::Calculation)),
 ];

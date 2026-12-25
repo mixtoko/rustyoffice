@@ -1013,6 +1013,7 @@ impl App {
             op("Combinar o separar celdas", "", Action::Merge),
             op("Alinear arriba", "", Action::VAlign(0)),
             op("Centrar en vertical", "", Action::VAlign(1)),
+            op("Alinear abajo", "", Action::VAlign(2)),
             op(if frozen { "Movilizar filas y columnas" } else { "Inmovilizar hasta aquí" }, "", Action::Freeze),
             self.split_menu_entry(),
         ]);

@@ -42,7 +42,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Master documents (ODM): File > Create a Master Document… cuts a text into chapters at its headings, each in its own file, and Chapters of the Master Document… puts them in another order, adds, takes out and opens them. Chapters are only read from the folder of the master or below it. The text itself is seen with its chapters joined and is not edited there: saving makes another document.
 - Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF, one PDF per record or e-mail drafts: an `.eml` for each record in a folder, with the document as its text or attached (DOCX, ODT or PDF). Nothing is sent: they open in your e-mail program. Text that depends on a condition (`IF`, LibreOffice's conditional text).
 - Envelopes (DL, C6, C6/C5, C5, C4, #10 or custom) in the document or on their own; sheets of labels and business cards with the measures of the usual Avery sheets or custom ones, all the same, a single one or a different mail merge record on each.
-- Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation and double-click open an editor in LibreOffice Math syntax with a live preview and a palette.
+- Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation (Alt+=) and double-click open an editor in LibreOffice Math syntax with a live preview and a palette. Also in RustyImpress and RustyDraw, with those of PowerPoint, which keep a picture for the programs that do not know them.
 
 ## RustyCalc
 
@@ -88,6 +88,9 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Tables as in Excel (Insert > Table; Ctrl+T where the interface language leaves it free, Ctrl+Alt+T otherwise): 60 table styles with a preview, banded rows and columns, filter buttons, a totals row with a function per column, structured references (`Table1[Column]`, `[@Column]`) that follow renames, and growth when typing beside them; saved as tables in XLSX and as database ranges in ODS, which come back here as tables, with their style, totals row and formulas. The header row can be removed and put back, and columns can be inserted and deleted across a table. Slicers of tables and pivot tables (Insert > Slicer): click to filter, Ctrl for several, with 14 styles, new ones from a colour and settings for title, columns, order and button height, kept in XLSX; ODS has none and keeps only the filter. Timelines of the dates of a pivot table (Data > Timeline), by years, quarters, months or days, chosen by dragging. Pivot charts of eight kinds that redraw with their pivot table and have field buttons that filter it. New rows go on with the formulas, formats and rules of the table; Tab in its last cell makes one more, and a formula typed in an empty column fills it.
 - Statistics on a new sheet: descriptive, correlation, covariance, regression, ANOVA, t, F, z and chi-square tests, moving average, exponential smoothing, random or periodic sampling and histogram. Table looks in any colour.
 - Trace precedents, dependents and errors with arrows, and a list of the errors of the sheet.
+- Evaluate a formula step by step, and a list of watched cells that is seen from any sheet.
+- Flash Fill from examples: the first name, the initials, the domain of an address… If the examples can be understood in more than one way, it asks for another instead of guessing.
+- Go to special cells: empty, with formulas, with errors, visible, not protected, with a comment, with validation…
 
 ## RustyImpress
 

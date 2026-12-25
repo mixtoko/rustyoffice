@@ -94,7 +94,7 @@ pub(crate) fn page(t: &TextView, lines: &[String], own: &[(bool, Vec<OwnLook>)],
             }
             let tags: Vec<&str> = [(g.bold, "b"), (g.italic, "i"), (g.underline, "u"), (g.strike, "s"), (g.rise > 0, "sup"), (g.rise < 0, "sub")].iter().filter(|t| t.0).map(|t| t.1).collect();
             tags.iter().for_each(|t| o += &format!("<{t}>"));
-            o += &between(a, b);
+            o += &if h.is_equation() { escape(h.said()) } else { between(a, b) };
             tags.iter().rev().for_each(|t| o += &format!("</{t}>"));
             if !css.is_empty() {
                 o += "</span>";

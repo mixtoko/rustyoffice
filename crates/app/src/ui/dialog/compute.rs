@@ -43,7 +43,7 @@ fn limits(app: &mut App, t: &str) -> Result<Vec<Limit>, String> {
     Ok(v)
 }
 
-const ANALYSES: [&str; 15] = [
+const ANALYSES: [&str; 17] = [
     "Correlación",
     "Covarianza",
     "Regresión lineal",
@@ -59,6 +59,8 @@ const ANALYSES: [&str; 15] = [
     "Prueba ji cuadrado de independencia",
     "Suavizado exponencial",
     "Muestra de las filas",
+    "Análisis de Fourier",
+    "Inversa de Fourier",
 ];
 
 impl App {
@@ -303,6 +305,7 @@ impl App {
                 12 => Analysis::Independence,
                 13 => Analysis::Smoothing(v.number(11)?),
                 14 => Analysis::Sample { every: if v.choice(12) == 1 { Some(whole(13)?) } else { None }, count: whole(13)?, seed: super::super::calc_more::seed() },
+                15 | 16 => Analysis::Fourier(v.choice(1) == 16),
                 _ => Analysis::Histogram(if v.text(8).is_empty() { None } else { Some(whole(8)?) }),
             };
             let titles = v.on(3);

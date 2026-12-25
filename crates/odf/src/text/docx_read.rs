@@ -1038,7 +1038,8 @@ impl L<'_, '_> {
                     let kind = if x.is("w:ins") || x.is("w:moveTo") { ChangeKind::Insertion } else { ChangeKind::Deleted };
                     let id = self.next_change;
                     self.next_change += 1;
-                    o.push(Ins::ChangeStart { id, kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into(), inserted: None });
+                    let (author, date) = who(x);
+                    o.push(Ins::ChangeStart { id, kind, author, date, inserted: None });
                     self.inline(x, o);
                     o.push(Ins::ChangeEnd(id));
                 }
@@ -2014,9 +2015,10 @@ fn texts(v: &[Ins]) -> String {
         .collect()
 }
 
-/// Author and date of a tracked change.
+/// Author and date of a tracked change, with its note.
 fn who(x: &E) -> (String, String) {
-    (x.attr("w:author").unwrap_or("").into(), x.attr("w:date").unwrap_or("").trim_end_matches('Z').into())
+    let date = x.attr("w:date").unwrap_or("").trim_end_matches('Z');
+    (x.attr("w:author").unwrap_or("").into(), super::model::date_with_note(date, x.attr("ro:note").unwrap_or("")))
 }
 /// The mark of an end of paragraph or of a row, which may have been inserted and deleted.
 fn mark_in(x: &E, deleted: [&str; 2], inserted: [&str; 2]) -> Option<Box<Mark>> {

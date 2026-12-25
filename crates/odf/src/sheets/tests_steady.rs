@@ -63,6 +63,23 @@ fn what_a_merged_range_covers_keeps_its_own_look() {
     }
 }
 
+/// LibreOffice gives the most common format to the column, and then no cell says it.
+#[test]
+fn what_a_merged_range_covers_has_the_format_of_its_column() {
+    let auto = "<style:style style:name=\"ce1\" style:family=\"table-cell\" style:parent-style-name=\"Default\"><style:table-cell-properties fo:background-color=\"#ffff00\"/></style:style>";
+    let row = |cells: &str| format!("<table:table-row>{cells}<table:table-cell table:style-name=\"Default\" table:number-columns-repeated=\"16382\"/></table:table-row>");
+    let first = "<table:table-cell table:number-columns-spanned=\"2\" table:number-rows-spanned=\"2\" office:value-type=\"string\"><text:p>a</text:p></table:table-cell><table:covered-table-cell/>";
+    let body = format!("<table:table table:name=\"S\"><table:table-column table:number-columns-repeated=\"2\" table:default-cell-style-name=\"ce1\"/><table:table-column table:number-columns-repeated=\"16382\" table:default-cell-style-name=\"Default\"/>{}{}</table:table>", row(first), row("<table:covered-table-cell table:number-columns-repeated=\"2\"/>"));
+    let mut b = ods(auto, &body, "", "");
+    for turn in 0..3 {
+        let (l, o) = again(&b);
+        b = o;
+        for (f, c) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            assert!(l.styles.style(l.sheets[0].style(f, c)).fill.is_some(), "{turn}: {f} {c}");
+        }
+    }
+}
+
 #[test]
 fn a_table_called_as_a_cell_is_still_one() {
     let cell = |t: &str| format!("<table:table-cell office:value-type=\"string\"><text:p>{t}</text:p></table:table-cell>");

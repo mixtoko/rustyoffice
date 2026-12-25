@@ -5055,4 +5055,42 @@ Ajustar el alto al texto	Hoogte aan tekst aanpassen
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	De tekst past niet in het vak: maak het hoger of kies ‘Hoogte aan tekst aanpassen’ bij de grootte
 Añadido a cada línea	Aan elke regel toegevoegd
 En francés, espacios de no separación ante : ; ! ? y en « »	In het Frans vaste spaties voor : ; ! ? en binnen « »
+1 celda rellena. Con Ctrl+Z se quita	1 cel gevuld. Ctrl+Z maakt het ongedaan
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cellen gevuld. Ctrl+Z maakt het ongedaan
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cellen gevuld; {} blijven leeg omdat ze missen wat de voorbeelden vragen
+Aquí se ve su valor desde cualquier hoja	Hier ziet u hun waarde vanuit elk werkblad
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Elke regel is de formule met één deel meer berekend. Kies er een om te zien welk.
+Celdas vigiladas	Gevolgde cellen
+Con comentario	Met opmerking
+Con datos escritos	Met getypte gegevens
+Con errores	Met fouten
+Con formato condicional	Met voorwaardelijke opmaak
+Con fórmulas	Met formules
+Con números	Met getallen
+Con texto	Met tekst
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Met één gekozen cel wordt het hele werkblad doorzocht; met meer alleen die cellen.
+Con validación de datos	Met gegevensvalidatie
+Elige una celda con una fórmula	Kies een cel met een formule
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Typ eerst een of twee voorbeelden in de kolom naast de gegevens
+Esta fórmula no se puede calcular paso a paso	Deze formule kan niet stap voor stap worden berekend
+Evaluar la fórmula	Formule evalueren
+Evaluar la fórmula…	Formule evalueren…
+Fórmula de {}	Formule van {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Het zijn er te veel: alleen de eerste {} groepen cellen zijn geselecteerd
+Ir a celdas especiales	Naar speciale cellen gaan
+Ir a celdas especiales…	Naar speciale cellen gaan…
+La última con datos	De laatste met gegevens
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	De voorbeelden volgen geen regel die op de andere rijen kan worden toegepast
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	De voorbeelden zijn op meer dan één manier te begrijpen. Typ ook {} en probeer het opnieuw
+No hay ninguna celda así	Er zijn geen zulke cellen
+No queda nada que rellenar en esta columna	Er is niets meer te vullen in deze kolom
+Se pueden vigilar hasta {} celdas	Er kunnen tot {} cellen worden gevolgd
+Sin proteger	Niet beveiligd
+Vacías	Leeg
+Vigilar las celdas elegidas	Gekozen cellen volgen
+Visibles, sin las ocultas	Zichtbaar, zonder de verborgen cellen
+Ya no está	Niet meer aanwezig
+Relleno rápido	Snel aanvullen
+Análisis de Fourier	Fourieranalyse
+Inversa de Fourier	Inverse Fourier
 Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Dat is intussen gewijzigd, en wat u aan het schrijven was is niet geplaatst: ‘{}’

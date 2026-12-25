@@ -5119,4 +5119,42 @@ Ajustar el alto al texto	Höhe an Text anpassen
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Der Text passt nicht in das Feld: Machen Sie es höher oder wählen Sie bei seiner Größe „Höhe an Text anpassen“
 Añadido a cada línea	Zu jeder Zeile hinzugefügt
 En francés, espacios de no separación ante : ; ! ? y en « »	Im Französischen geschützte Leerzeichen vor : ; ! ? und in « »
+1 celda rellena. Con Ctrl+Z se quita	1 Zelle ausgefüllt. Mit Strg+Z rückgängig
+{} celdas rellenas. Con Ctrl+Z se quitan	{} Zellen ausgefüllt. Mit Strg+Z rückgängig
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} Zellen ausgefüllt; {} bleiben leer, weil ihnen fehlt, was die Beispiele verlangen
+Aquí se ve su valor desde cualquier hoja	Ihr Wert ist hier von jedem Blatt aus zu sehen
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Jede Zeile ist die Formel mit einem weiteren berechneten Teil. Wählen Sie eine, um ihn zu sehen.
+Celdas vigiladas	Überwachte Zellen
+Con comentario	Mit Kommentar
+Con datos escritos	Mit eingegebenen Daten
+Con errores	Mit Fehlern
+Con formato condicional	Mit bedingter Formatierung
+Con fórmulas	Mit Formeln
+Con números	Mit Zahlen
+Con texto	Mit Text
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Bei nur einer gewählten Zelle wird im ganzen Blatt gesucht, bei mehreren nur in diesen.
+Con validación de datos	Mit Datengültigkeit
+Elige una celda con una fórmula	Wählen Sie eine Zelle mit einer Formel
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Geben Sie zuerst ein oder zwei Beispiele in die Spalte neben den Daten ein
+Esta fórmula no se puede calcular paso a paso	Diese Formel lässt sich nicht schrittweise berechnen
+Evaluar la fórmula	Formel auswerten
+Evaluar la fórmula…	Formel auswerten…
+Fórmula de {}	Formel von {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Es sind zu viele: Nur die ersten {} Zellgruppen sind ausgewählt
+Ir a celdas especiales	Zu besonderen Zellen gehen
+Ir a celdas especiales…	Zu besonderen Zellen gehen…
+La última con datos	Die letzte mit Daten
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Die Beispiele folgen keiner Regel, die sich auf die übrigen Zeilen anwenden lässt
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Die Beispiele lassen sich verschieden verstehen. Geben Sie auch {} ein und versuchen Sie es erneut
+No hay ninguna celda así	Es gibt keine solchen Zellen
+No queda nada que rellenar en esta columna	In dieser Spalte gibt es nichts mehr auszufüllen
+Se pueden vigilar hasta {} celdas	Es lassen sich bis zu {} Zellen überwachen
+Sin proteger	Nicht geschützt
+Vacías	Leer
+Vigilar las celdas elegidas	Gewählte Zellen überwachen
+Visibles, sin las ocultas	Sichtbare, ohne die ausgeblendeten
+Ya no está	Nicht mehr da
+Relleno rápido	Blitzvorschau
+Análisis de Fourier	Fourier-Analyse
+Inversa de Fourier	Inverse Fourier-Transformation
 Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Das hat sich inzwischen geändert, und das Geschriebene wurde nicht eingefügt: „{}“

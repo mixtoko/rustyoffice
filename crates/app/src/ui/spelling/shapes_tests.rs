@@ -112,6 +112,10 @@ fn in_the_shapes_that_are_not_being_written() {
             e.group_items(&mut v.workbook, 0, &[2, 3]).map(|_| ())
         });
         b.paint();
+        // What there is no time for in a frame is for the next one.
+        while view(&mut b).spell.is_missing() {
+            b.paint();
+        }
         let seen = |b: &mut Bench| view(b).spell.seen_in_shapes.borrow().clone();
         let v = seen(&mut b);
         let mut found: Vec<_> = v.iter().map(|x| (x.1.object, x.1.member, x.1.a.i, x.2.as_str())).collect();

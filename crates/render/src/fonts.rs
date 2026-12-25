@@ -724,6 +724,11 @@ impl Fonts {
     /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
     /// kept here (one reference each) and by `own`.
     pub fn forget_closed(&mut self) {
+        // The names of the last document laid out keep its fonts.
+        if self.of_document.as_ref().is_some_and(|d| d.is_closed()) {
+            self.of_document = None;
+            self.recent = Default::default();
+        }
         let Fonts { own, shapes, fast, num_shapes, shapes_weight, .. } = self;
         own.retain(|c| {
             let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
@@ -739,6 +744,17 @@ impl Fonts {
         });
     }
 
+    /// Nothing is open: what is kept of the texts that there were goes. It is not much, but it is in
+    /// small pieces among all that the documents took, and none of that could be given back. The
+    /// fonts stay, as they are the files themselves.
+    pub fn forget_texts(&mut self) {
+        (self.shapes, self.fast, self.own) = Default::default();
+        (self.num_shapes, self.shapes_weight) = (0, 0);
+        self.cx = ShapeContext::with_max_entries(16);
+        (self.charts, self.fontwork) = Default::default();
+        self.substituted = BTreeSet::new();
+        self.forget_closed();
+    }
     /// The fonts carried by documents that are kept here.
     pub fn own(&self) -> &[Arc<Face>] {
         &self.own
@@ -1086,6 +1102,31 @@ mod tests {
         assert_eq!(closed.iter().filter(|c| c.strong_count() > 0).count(), 1);
         assert_eq!((f.own.len(), f.fast.len(), f.num_shapes), (2, 1, 7));
         assert!(Arc::ptr_eq(&kept, &f.shape_text(&open, "still open")));
+    }
+    /// The table of a document has the fonts it carries: it goes with the document.
+    #[test]
+    fn the_table_of_a_closed_document_is_let_go() {
+        let mut f = Fonts::default();
+        let t = Arc::new(ooxml::font_table::FontTable::default());
+        f.of_document(Some(&t)).find("Carlito", false, false);
+        f.forget_closed();
+        assert_eq!(Arc::strong_count(&t), 2, "still open");
+        let gone = Arc::downgrade(&t);
+        drop(t);
+        f.forget_closed();
+        assert!(gone.upgrade().is_none());
+    }
+    /// With nothing open nothing is kept of the texts there were, and they come out the same again.
+    #[test]
+    fn with_nothing_open_the_texts_go() {
+        let mut f = Fonts::default();
+        let c = f.find("Carlito", false, false);
+        let widths = |f: &mut Fonts| ["uno", "dos ☐", "AVA"].map(|t| f.shape_text(&c, t).glyphs.iter().map(|g| g.advance.to_bits()).collect::<Vec<_>>());
+        let was = widths(&mut f);
+        assert!(f.num_shapes > 0 && f.shapes_weight > 0);
+        f.forget_texts();
+        assert!(f.shapes.is_empty() && f.own.is_empty() && (f.num_shapes, f.shapes_weight) == (0, 0));
+        assert_eq!(widths(&mut f), was);
     }
     #[test]
     fn included_symbols() {

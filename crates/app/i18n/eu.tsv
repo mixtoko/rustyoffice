@@ -5055,4 +5055,42 @@ Ajustar el alto al texto	Doitu altuera testura
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Testua ez da koadroan sartzen: egin altuagoa edo markatu «Doitu altuera testura» bere tamainan
 Añadido a cada línea	Lerro bakoitzari gehitua
 En francés, espacios de no separación ante : ; ! ? y en « »	Frantsesez, zuriune zatiezinak : ; ! ? aurretik eta « » barruan
+1 celda rellena. Con Ctrl+Z se quita	Gelaxka 1 bete da. Ctrl+Z sakatuta kentzen da
+{} celdas rellenas. Con Ctrl+Z se quitan	{} gelaxka bete dira. Ctrl+Z sakatuta kentzen dira
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} gelaxka bete dira; {} hutsik geratu dira, adibideek eskatzen dutena falta zaielako
+Aquí se ve su valor desde cualquier hoja	Hemen ikusten da balioa edozein orritatik
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Lerro bakoitza formula bera da, beste zati bat kalkulatuta. Aukeratu bat zein den ikusteko.
+Celdas vigiladas	Zaindutako gelaxkak
+Con comentario	Iruzkina dutenak
+Con datos escritos	Idatzitako datuak dituztenak
+Con errores	Erroreak dituztenak
+Con formato condicional	Baldintzapeko formatua dutenak
+Con fórmulas	Formulak dituztenak
+Con números	Zenbakiak dituztenak
+Con texto	Testua dutenak
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Gelaxka bakarra aukeratuta, orri osoan bilatzen da; gehiagorekin, haien artean bakarrik.
+Con validación de datos	Datuen balidazioa dutenak
+Elige una celda con una fórmula	Aukeratu formula bat duen gelaxka bat
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Idatzi lehenik adibide bat edo bi zutabean, datuen ondoan
+Esta fórmula no se puede calcular paso a paso	Formula hau ezin da urratsez urrats kalkulatu
+Evaluar la fórmula	Ebaluatu formula
+Evaluar la fórmula…	Ebaluatu formula…
+Fórmula de {}	{} gelaxkako formula
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Gehiegi dira: lehenengoak bakarrik daude hautatuta, {} gelaxka-multzo
+Ir a celdas especiales	Joan gelaxka berezietara
+Ir a celdas especiales…	Joan gelaxka berezietara…
+La última con datos	Datuak dituen azkena
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Adibideek ez dute beste errenkadetan aplika daitekeen araurik jarraitzen
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Adibideak modu batean baino gehiagotan uler daitezke. Idatzi {} ere eta saiatu berriro
+No hay ninguna celda así	Ez dago horrelako gelaxkarik
+No queda nada que rellenar en esta columna	Ez da ezer geratzen zutabe honetan betetzeko
+Se pueden vigilar hasta {} celdas	Gehienez {} gelaxka zaindu daitezke
+Sin proteger	Babesik gabeak
+Vacías	Hutsak
+Vigilar las celdas elegidas	Zaindu aukeratutako gelaxkak
+Visibles, sin las ocultas	Ikusgaiak, ezkutukoak gabe
+Ya no está	Jada ez dago
+Relleno rápido	Betetze azkarra
+Análisis de Fourier	Fourier-en analisia
+Inversa de Fourier	Fourier-en alderantzizkoa
 Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Hori aldatu egin da bitartean, eta idazten ari zinena ez da jarri: «{}»

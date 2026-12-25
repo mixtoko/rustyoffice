@@ -17,8 +17,10 @@ const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NAMESPACES: &str = "xmlns:script=\"urn:oasis:names:tc:opendocument:xmlns:script:1.0\" xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooow=\"http://openoffice.org/2004/writer\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 fn change_info(author: &str, date: &str) -> String {
+    let (date, note) = super::model::date_and_note(date);
+    let note: String = note.lines().map(|l| format!("<text:p>{}</text:p>", xml_escape(l))).collect();
     let date = if date.is_empty() { "1970-01-01T00:00:00" } else { date };
-    format!("<office:change-info><dc:creator>{}</dc:creator><dc:date>{}</dc:date></office:change-info>", xml_escape(author), xml_escape(date))
+    format!("<office:change-info><dc:creator>{}</dc:creator><dc:date>{}</dc:date>{note}</office:change-info>", xml_escape(author), xml_escape(date))
 }
 
 /// Automatic styles without repeats: the same formatting gets the same name.
@@ -507,12 +509,22 @@ fn encode(s: &str) -> String {
     if o.is_empty() { ooxml::word("Estilo").into() } else { o }
 }
 
+/// The style that LibreOffice gives to the links of its indexes.
+fn is_index_link(s: &Style) -> bool {
+    s.kind == StyleKind::Character && s.name == "Index Link"
+}
+
 impl OdtWriter<'_> {
     fn assign_names(&mut self) {
         let mut used = std::collections::HashSet::new();
         let known = |s: &Style| KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id);
         let by_id: std::collections::BTreeSet<&str> = self.d.styles.iter().filter_map(|s| Some(known(s)?.0)).collect();
         for s in &self.d.styles {
+            // The links of the indexes are written with this one: it is the same style, not one more.
+            if is_index_link(s) {
+                self.names.insert(s.id.clone(), "Index_20_Link".into());
+                continue;
+            }
             // Word gives the styles it comes with an identifier in its own language (`Ttulo1`): the name says which one it is.
             let by_name = || KNOWN.iter().find(|c| c.2.eq_ignore_ascii_case(&s.name) && !by_id.contains(&c.0));
             let n = match known(s).or_else(by_name) {
@@ -659,7 +671,12 @@ impl OdtWriter<'_> {
         }
         // A damaged file may have one twice: the first is the one that is used.
         let mut seen = std::collections::HashSet::new();
+        let mut links = 0;
         for s in d.styles.iter().filter(|s| seen.insert(&s.id)) {
+            links += is_index_link(s) as u32;
+            if is_index_link(s) && links > 1 {
+                continue;
+            }
             let n = self.name(&s.id);
             // Known names are shown as in LibreOffice.
             let visible = KNOWN.iter().find(|c| c.0 == n).map(|c| super::odt_read::decode(c.0));
