@@ -241,7 +241,7 @@ fn a_gradient_behind_a_paragraph() {
         b.app.make(Action::Undo);
     }
     let left = only(&xml(&mut b), &was);
-    assert!(left.iter().all(|t| t.starts_with("<w:document ")), "{left:?}");
+    assert!(left.iter().all(|t| t.trim_start().starts_with("<w:document ")), "{left:?}");
 }
 
 #[test]

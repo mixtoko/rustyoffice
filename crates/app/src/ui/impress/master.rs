@@ -460,9 +460,9 @@ impl App {
     /// A menu without it.
     pub(super) fn for_master(mut o: Vec<bar::Choice>) -> Vec<bar::Choice> {
         o.retain(|c| match c.order {
+            Some(a) if a == super::deck::deck(super::deck::DeckCmd::Properties) => false,
             Some(Action::Impress(o)) => !Self::of_slides(o),
-            Some(a) => a != super::deck::deck(super::deck::DeckCmd::Properties),
-            None => true,
+            _ => true,
         });
         o.dedup_by(|a, b| a.order.is_none() && b.order.is_none());
         if o.last().is_some_and(|c| c.order.is_none()) {

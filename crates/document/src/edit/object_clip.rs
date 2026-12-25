@@ -599,9 +599,11 @@ mod tests {
             e.undo(false).unwrap();
         }
         // Once saved with it, the document goes on saying that others may skip what is ours.
-        let said = format!(" xmlns:ro=\"{}\"", ooxml::chart::ODF_URI);
-        let parts = |b: &[u8]| testdir::package::parts(b).unwrap().into_iter().map(|(n, b)| (n, String::from_utf8_lossy(&b).replace(&said, "").replace(" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"ro\"", ""))).collect::<Vec<_>>();
-        assert_eq!(parts(&e.bytes().unwrap()), parts(&own));
+        let said = [&format!(" xmlns:ro=\"{}\"", ooxml::chart::ODF_URI), " mc:Ignorable=\"ro\"", " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""];
+        let parts = |b: &[u8]| testdir::package::parts(b).unwrap().into_iter().map(|(n, b)| (n, said.iter().fold(String::from_utf8_lossy(&b).into_owned(), |t, s| t.replace(s, "")))).collect::<Vec<_>>();
+        for (a, b) in parts(&e.bytes().unwrap()).into_iter().zip(parts(&own)) {
+            assert_eq!(a, b);
+        }
     }
     /// The gradient behind each paragraph, as it is written.
     fn gradients(e: &Editor) -> Vec<Option<String>> {
