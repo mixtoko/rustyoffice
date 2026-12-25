@@ -2017,3 +2017,28 @@ fn typing_in_a_text_box_reads_only_its_paragraph() {
     assert_eq!(texts(&e), before);
     e.bytes().unwrap();
 }
+
+/// Undoing what was erased brings it back without taking what had been typed before it.
+#[test]
+fn typing_and_erasing_are_undone_apart() {
+    let mut e = editor_with("<w:p/>");
+    let at = e.start();
+    let mut s = (at, at);
+    for c in ["one ", "t", "w", "o"] {
+        s = e.write(s, c, &[]).unwrap();
+    }
+    for _ in 0..2 {
+        s = e.delete_forward(s.1, -1, false).unwrap();
+    }
+    s = e.write(s, "x", &[]).unwrap();
+    s = e.delete_forward(s.1, -1, true).unwrap();
+    e.write(s, "y", &[]).unwrap();
+    let mut seen = vec![texts(&e)[0].clone()];
+    for _ in 0..5 {
+        assert!(e.undo(false).is_some());
+        seen.push(texts(&e)[0].clone());
+    }
+    assert_eq!(seen, ["one y", "one ", "one tx", "one t", "one two", ""]);
+    while e.undo(true).is_some() {}
+    assert_eq!(texts(&e)[0], "one y");
+}

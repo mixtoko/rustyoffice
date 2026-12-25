@@ -2,8 +2,8 @@
 use super::*;
 
 /// Where the text of `new` stops being different from `old`, in bytes. Nothing if they are equal.
-/// With the cursor of `old` after what made a correction (a space, or the next word), it is still after
-/// it: what is typed next goes there.
+/// With the cursor of `old` a little after that, where a correction leaves it (behind the rest of the
+/// word, a space, or the next word), it stays there: what is typed next goes there.
 fn changed_until(old: &str, new: &str, cur: usize) -> Option<usize> {
     if old == new {
         return None;
@@ -11,7 +11,7 @@ fn changed_until(old: &str, new: &str, cur: usize) -> Option<usize> {
     let same: usize = old.chars().zip(new.chars()).take_while(|(a, b)| a == b).map(|(c, _)| c.len_utf8()).sum();
     let tail: usize = old[same..].chars().rev().zip(new[same..].chars().rev()).take_while(|(a, b)| a == b).map(|(c, _)| c.len_utf8()).sum();
     let between = old.get(old.len() - tail..cur).unwrap_or("");
-    let near = between.starts_with(|c: char| !c.is_alphanumeric()) && !between.contains('\n') && between.split_whitespace().count() < 2;
+    let near = !between.contains('\n') && between.split_whitespace().count() < 3;
     Some(new.len() - tail + if near { between.len() } else { 0 })
 }
 
@@ -129,8 +129,8 @@ mod tests {
         assert_eq!(changed_until("la que ", "la qeu ", 7), Some(7));
         assert_eq!(changed_until("la que ", "la qeu ", 6), Some(6));
         assert_eq!(changed_until("la que y", "la qeu y", 8), Some(8));
-        assert_eq!(changed_until("la que y más", "la qeu y más", 13), Some(6));
-        assert_eq!(changed_until("la quede", "la qeude", 8), Some(6));
+        assert_eq!(changed_until("Ñu ", "ñu ", 4), Some(4));
+        assert_eq!(changed_until("la que y uno más", "la qeu y uno más", 17), Some(6));
     }
 
     #[test]
