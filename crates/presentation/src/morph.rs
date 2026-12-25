@@ -17,6 +17,17 @@ const MAX_PIXELS: usize = 64 << 20;
 /// Most orders of a slide; with more, one slide fades into the other.
 const MAX_ORDERS: usize = 60_000;
 
+/// Most pixels of all of a picture of which a part is seen.
+const MAX_WHOLE: usize = 24 << 20;
+
+/// Where all of a picture would be, if what is seen of it is there.
+fn uncropped([x, y, w, h]: [f32; 4], c: &[f32; 4]) -> Option<[f32; 4]> {
+    let (across, down) = (1. - c[0] - c[2], 1. - c[1] - c[3]);
+    let r = [x - c[0] * w / across, y - c[1] * h / down, w / across, h / down];
+    // With less than nothing cut there is room around it, which is not in the picture.
+    (across > 1e-3 && down > 1e-3 && c.iter().all(|v| *v >= 0.) && r.iter().all(|v| v.is_finite())).then_some(r)
+}
+
 /// Where the slide is on the screen: pixels in a unit, and its corner.
 #[derive(Clone, Copy)]
 struct Fit {
@@ -59,6 +70,8 @@ enum Layer {
     Moving(Vec<Pair>, Frame),
     /// A picture of them, stretched as its frame goes if `stretched`; `last` is its end of it.
     Picture { image: Sprite, frame: Option<Frame>, last: bool, stretched: bool, seen: Seen },
+    /// A picture whose crop changes, scaled once: all of it, and only a part of it is seen at each moment.
+    Cropped(Pair, Frame, Sprite),
     /// Letters that come or go.
     Letters { cmds: Vec<Command>, frame: Frame, last: bool, seen: Seen },
 }
@@ -103,6 +116,22 @@ impl Builder<'_> {
         self.left -= cost;
         self.layers.push(Layer::Picture { image, frame, last, stretched, seen });
     }
+    /// All of a picture that is cropped in another way at each end, as big as it is going to be seen.
+    /// To scale it again in every frame is what takes longest of a slide.
+    fn whole(&mut self, p: &Pair, f: &Frame) -> Option<Sprite> {
+        let end = |k: f32| match p.at(k, &f.turn(k)) {
+            Command::Image { x, y, w, h, data, clip } => uncropped([x, y, w, h], &clip).map(|r| (data, r)),
+            _ => None,
+        };
+        let ((data, a), (_, b)) = (end(0.)?, end(1.)?);
+        let (w, h) = ((a[2].max(b[2]) * self.fit.s).ceil(), (a[3].max(b[3]) * self.fit.s).ceil());
+        // Of one that is hardly seen, the whole may be enormous: then it is scaled each time.
+        if !(1. ..=16384.).contains(&w) || !(1. ..=16384.).contains(&h) || w * h > self.left.min(MAX_WHOLE) as f32 {
+            return None;
+        }
+        self.left -= (w * h) as usize;
+        sprite(self.painter, &[Command::Image { x: 0., y: 0., w, h, data, clip: [0.; 4] }], 1., 0., 0., [0, 0, w as i32, h as i32])
+    }
     /// What is drawn of two paired objects, without their text.
     fn bodies(&mut self, a: &Object, b: &Object, f: Frame) {
         let (x, y) = (a.body(), b.body());
@@ -115,7 +144,13 @@ impl Builder<'_> {
         }
         let alike = !a.kind.is_empty() && a.kind == b.kind;
         match between::pairs(&x, &y, &f, alike, &mut self.looks) {
-            Some(v) => self.layers.push(Layer::Moving(v, f)),
+            Some(v) => {
+                let whole = if let [p] = &v[..] { self.whole(p, &f) } else { None };
+                self.layers.push(match (whole, v) {
+                    (Some(image), mut v) if v.len() == 1 => Layer::Cropped(v.remove(0), f, image),
+                    (_, v) => Layer::Moving(v, f),
+                })
+            }
             None => {
                 self.picture(&x, Some(f), false, true, Seen::Under);
                 self.picture(&y, Some(f), true, true, Seen::Over);
@@ -218,6 +253,18 @@ impl Morph {
                     let turn = frame.turn(k);
                     self.buffer.extend(v.iter().map(|p| p.at(k, &turn)));
                     painter.paint(l, &self.buffer, f.s, f.at.0, f.at.1);
+                }
+                Layer::Cropped(p, frame, image) => {
+                    let c = p.at(k, &frame.turn(k));
+                    if let Command::Image { x, y, w, h, clip, .. } = &c {
+                        if let Some(r) = uncropped([*x, *y, *w, *h], clip) {
+                            let on = |v: f32, d: f32| v * f.s + d;
+                            let (rx, ry) = (r[2] * f.s / image.w as f32, r[3] * f.s / image.h as f32);
+                            l.push_clip(on(*x, f.at.0), on(*y, f.at.1), w * f.s, h * f.s);
+                            image.draw(l, &Placement { m: [rx, 0., 0., ry, on(r[0], f.at.0), on(r[1], f.at.1)], opacity: 1. }, None);
+                            l.pop_clip();
+                        }
+                    }
                 }
                 Layer::Letters { cmds, frame, last, seen } => {
                     let alpha = seen.at(k);
