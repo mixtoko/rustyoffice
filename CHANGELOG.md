@@ -7,6 +7,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
   sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
+- **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
+  from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
+  curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
+- **RustyCalc: links in the text of a shape** (Ctrl+Alt+K, or the right button): to a web page, a mail or a cell, followed with Ctrl+click and kept when they
+  are copied, pasted from another program and saved in both formats.
+- RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
 - RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
 - **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
   data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
