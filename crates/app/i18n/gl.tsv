@@ -906,6 +906,8 @@ Neerlandés	Neerlandés
 No está en el diccionario:	Non está no dicionario:
 No hay diccionarios instalados	Non hai dicionarios instalados
 No quedan palabras por revisar.	Non quedan palabras por revisar.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Non hai regras de separación silábica para {}: descárgaas en Ferramentas > Idioma
+No hay un diccionario de este idioma.	Non hai un dicionario desta lingua.
 Ortografía	Ortografía
 Ortografía…	Ortografía…
 Portugal	Portugal
@@ -2046,6 +2048,7 @@ Español (México)	Español (México)
 Inglés (Australia)	Inglés (Australia)
 Inglés (Canadá)	Inglés (Canadá)
 Inglés (India)	Inglés (India)
+Inglés (Europa)	Inglés (Europa)
 Del sistema: {}	Do sistema: {}
 Australia	Australia
 Austria	Austria
@@ -5034,3 +5037,4 @@ Hacer aparecer el texto de una vez	Facer aparecer o texto dunha vez
 Hacer aparecer el texto párrafo a párrafo	Facer aparecer o texto parágrafo a parágrafo
 Capa: {}	Capa: {}
 Guías para un tríptico	Guías para un tríptico
+En francés, espacios de no separación ante : ; ! ? y en « »	En francés, espazos de non separación ante : ; ! ? e en « »

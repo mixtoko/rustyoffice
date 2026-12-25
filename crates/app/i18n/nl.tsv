@@ -248,7 +248,7 @@ Duplicados o únicos	Dubbel of uniek
 Editar regla	Regel bewerken
 Esa fórmula no se entiende	Die formule is ongeldig
 Escala de colores	Kleurenschaal
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Voer in hoeveel, van 1 tot 1000 (of tot 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Voer in hoeveel, van 1 tot 1000 (of tot 100%)
 Escribe el texto que se busca	Voer de te zoeken tekst in
 Escribe una fórmula que dé VERDADERO o FALSO	Voer een formule in die TRUE of FALSE oplevert
 Ese rango no vale: escríbelo como A1:B10	Dat bereik is ongeldig: schrijf het als A1:B10
@@ -767,7 +767,7 @@ Ordenar toda la tabla	De hele tabel sorteren
 Pegado especial…	Plakken speciaal…
 Pegar	Plakken
 Pegar sin formato	Plakken zonder opmaak
-Porcentaje  12,50 %	Percentage  12,50 %
+Porcentaje  12,50 %	Percentage  12,50%
 Quitar el filtro	AutoFilter verwijderen
 Quitar formato	Opmaak wissen
 Selecciona solo las filas o columnas que quieras cambiar	Selecteer alleen de rijen of kolommen die u wilt wijzigen
@@ -906,6 +906,8 @@ Neerlandés	Nederlands
 No está en el diccionario:	Niet in woordenboek:
 No hay diccionarios instalados	Er zijn geen woordenboeken geïnstalleerd
 No quedan palabras por revisar.	De spellingcontrole is voltooid.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Geen afbreekregels voor {}: download ze in Extra > Taal
+No hay un diccionario de este idioma.	Geen woordenboek voor deze taal.
 Ortografía	Spelling
 Ortografía…	Spelling…
 Portugal	Portugal
@@ -1819,8 +1821,8 @@ Las formas se quedan donde están	De vormen blijven staan waar ze staan
 Pantalla 16:9	Scherm 16:9
 Página	Pagina
 Sin transparencia	Geen transparantie
-Transparencia del 50 %	50 % transparantie
-Transparencia del 75 %	75 % transparantie
+Transparencia del 50 %	50% transparantie
+Transparencia del 75 %	75% transparantie
 Estilo de relleno…	Vulstijl…
 Página…	Pagina…
 Líneas horizontales	Horizontale lijnen
@@ -2046,6 +2048,7 @@ Español (México)	Spaans (Mexico)
 Inglés (Australia)	Engels (Australië)
 Inglés (Canadá)	Engels (Canada)
 Inglés (India)	Engels (India)
+Inglés (Europa)	Engels (Europa)
 Del sistema: {}	Systeem: {}
 Australia	Australië
 Austria	Oostenrijk
@@ -2079,7 +2082,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Voor die taal
 Extensión de LibreOffice	LibreOffice-extensie
 Idiomas que se pueden revisar	Talen die kunnen worden gecontroleerd
 Instalado: {}	Geïnstalleerd: {}
-Instalando {}… {} %	{} installeren… {} %
+Instalando {}… {} %	{} installeren… {}%
 Instalar desde un archivo .oxt…	Installeren vanuit een .oxt-bestand…
 Instalar diccionarios	Woordenboeken installeren
 Licencia ({}): {}	Licentie ({}): {}
@@ -2543,7 +2546,7 @@ tecla::RePág	PgUp
 Actualizar	Bijwerken
 Agujero (%)	Gat (%)
 Apilado	Gestapeld
-Apilado al 100 %	100 % gestapeld
+Apilado al 100 %	100% gestapeld
 Aspa	Kruis (X)
 Automática	Automatisch
 Añadir serie	Reeks toevoegen
@@ -2698,13 +2701,13 @@ Ayuda	Help
 Ejecutar	Uitvoeren
 Herramientas	Extra
 Ninguna orden se llama así	Geen enkele opdracht heeft die naam
-Alta (25 %)	Hoog (25 %)
-Baja (7 %)	Laag (7 %)
+Alta (25 %)	Hoog (25%)
+Baja (7 %)	Laag (7%)
 Código QR	QR-code
 Es demasiado largo para un código QR	Het is te lang voor een QR-code
 Escribe el texto o la dirección del código	Voer de tekst of het adres van de code in
-Media (15 %)	Gemiddeld (15 %)
-Máxima (30 %)	Hoogste (30 %)
+Media (15 %)	Gemiddeld (15%)
+Máxima (30 %)	Hoogste (30%)
 Resistencia a manchas y dobleces	Bestendigheid tegen vlekken en vouwen
 Texto o dirección web	Tekst of webadres
 Documentos recientes	Recente documenten
@@ -2719,7 +2722,7 @@ Ancho de los datos	Breedte van de gegevens
 Ancho de página	Paginabreedte
 Cuatro páginas	Vier pagina's
 Dos páginas	Twee pagina's
-El zoom va del 25 al 400 %	De zoom loopt van 25 tot 400 %
+El zoom va del 25 al 400 %	De zoom loopt van 25 tot 400%
 Otro porcentaje…	Ander percentage…
 Página entera	Hele pagina
 Tres páginas	Drie pagina's
@@ -4221,7 +4224,7 @@ Buscar solo en lo elegido (Alt+X)	Alleen in de selectie zoeken (Alt+X)
 Elegir todos	Alles selecteren
 No distinguir los acentos (Alt+Q)	Accenten negeren (Alt+Q)
 Ancho (cm o %; vacío: automático)	Breedte (cm of %; leeg: automatisch)
-El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100 %
+El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100%
 Filas de título, que se repiten en cada página	Kopregels, herhaald op elke pagina
 Junto al párrafo siguiente	Bij de volgende alinea houden
 Las filas de título van de 0 a 100	De kopregels lopen van 0 tot 100
@@ -5034,3 +5037,4 @@ Hacer aparecer el texto de una vez	Tekst in één keer laten verschijnen
 Hacer aparecer el texto párrafo a párrafo	Tekst alinea voor alinea laten verschijnen
 Capa: {}	Laag: {}
 Guías para un tríptico	Hulplijnen voor een drieluik
+En francés, espacios de no separación ante : ; ! ? y en « »	In het Frans vaste spaties voor : ; ! ? en binnen « »

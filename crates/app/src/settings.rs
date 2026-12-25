@@ -331,7 +331,8 @@ pub fn system_language() -> String {
         return crate::word_view::spelling::DEFAULT_LANG.into();
     }
     let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).or_else(crate::lang::from_system).unwrap_or_default();
-    code(&l).unwrap_or_else(|| crate::word_view::spelling::DEFAULT_LANG.into())
+    // A system that says none (`LANG=C`): that of the interface, with its main country.
+    code(&l).unwrap_or_else(|| ::ooxml::regional::Regional::from_code(crate::lang::system_default().code()).map_or(crate::word_view::spelling::DEFAULT_LANG, |r| r.conventions().code).into())
 }
 fn code(l: &str) -> Option<String> {
     let l = l.split(['.', '@']).next()?;

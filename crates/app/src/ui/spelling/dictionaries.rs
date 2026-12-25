@@ -56,38 +56,6 @@ pub(super) fn take_changes() -> bool {
     std::mem::take(&mut job().unseen)
 }
 
-/// Name of a language for the lists: the spelling module's, or a longer table for the rest.
-fn name(code: &str) -> String {
-    let n = lang_name(code);
-    if n != ::spellcheck::normalize(code) {
-        return n;
-    }
-    let l = match code.split(['_', '-']).next().unwrap_or("") {
-        "cs" => "Checo",
-        "da" => "Danés",
-        "el" => "Griego",
-        "hr" => "Croata",
-        "hu" => "Húngaro",
-        "nb" => "Noruego (bokmål)",
-        "nn" => "Noruego (nynorsk)",
-        "oc" => "Occitano",
-        "pl" => "Polaco",
-        "ro" => "Rumano",
-        "ru" => "Ruso",
-        "sk" => "Eslovaco",
-        "sl" => "Esloveno",
-        "sv" => "Sueco",
-        "uk" => "Ucraniano",
-        "tr" => "Turco",
-        "fi" => "Finés",
-        "ar" => "Árabe",
-        "he" => "Hebreo",
-        _ => return n,
-    };
-    // One variant each in the catalog: the country adds nothing.
-    crate::lang::tr(l).into()
-}
-
 /// `3,8 MB`.
 fn size(b: u64) -> String {
     let mb = b as f64 / 1_048_576.;
@@ -142,7 +110,7 @@ impl Content for Dictionaries {
         let rows: Vec<String> = l
             .1
             .iter()
-            .map(|x| trf!("{} — ortografía: {} · guiones: {} · sinónimos: {}", name(&x.code), crate::lang::tr(origin(&x.spelling)), crate::lang::tr(origin(&x.hyphenation)), crate::lang::tr(origin(&x.thesaurus))))
+            .map(|x| trf!("{} — ortografía: {} · guiones: {} · sinónimos: {}", lang_name(&x.code), crate::lang::tr(origin(&x.spelling)), crate::lang::tr(origin(&x.hyphenation)), crate::lang::tr(origin(&x.thesaurus))))
             .collect();
         let n = rows.len();
         let mut f = vec![vec![Control::Label("Idiomas que se pueden revisar".into())]];
@@ -153,7 +121,7 @@ impl Content for Dictionaries {
             f.push(vec![Control::Button { id: REMOVE, text: "Quitar el descargado".into() }]);
         }
         let c = install::catalog();
-        let packages: Vec<String> = c.packages.iter().map(|p| format!("{}   ·   {}", name(&p.code), size(p.size()))).collect();
+        let packages: Vec<String> = c.packages.iter().map(|p| format!("{}   ·   {}", lang_name(&p.code), size(p.size()))).collect();
         f.push(vec![Control::Label("Diccionarios de LibreOffice para descargar".into())]);
         f.push(vec![Control::List { id: CATALOG, width: 600., rows: 5, options: packages, selected: self.package.min(c.packages.len().saturating_sub(1)) }]);
         if let Some(p) = self.package() {
@@ -164,7 +132,7 @@ impl Content for Dictionaries {
             if p.has(Kind::Thesaurus) {
                 has.push(crate::lang::tr("sinónimos"));
             }
-            f.push(vec![Control::Muted(trf!("{}: {} ({})", name(&p.code), has.join(", "), size(p.size())))]);
+            f.push(vec![Control::Muted(trf!("{}: {} ({})", lang_name(&p.code), has.join(", "), size(p.size())))]);
             // The licences, before anything is downloaded; the same one for every part on one line.
             let parts = [("ortografía", &p.licences[0]), ("guiones", &p.licences[1]), ("sinónimos", &p.licences[2])];
             let mut lines: Vec<(Vec<String>, &String)> = vec![];
@@ -220,7 +188,7 @@ impl Content for Dictionaries {
                 match install::remove(&root, &folder) {
                     Ok(()) => {
                         d.note = None;
-                        finished(shared(), Ok(trf!("Quitado: {}", name(&folder))));
+                        finished(shared(), Ok(trf!("Quitado: {}", lang_name(&folder))));
                         app.dictionaries_changed();
                     }
                     Err(e) => d.note = Some(e),
@@ -229,11 +197,11 @@ impl Content for Dictionaries {
             Act::Button(CANCEL) => CANCELLING.store(true, std::sync::atomic::Ordering::Relaxed),
             Act::Button(DOWNLOAD) => {
                 let Some(p) = self.package() else { return };
-                d.note = start(app, name(&p.code), move |progress| {
+                d.note = start(app, lang_name(&p.code), move |progress| {
                     let root = ::spellcheck::dictionaries::user_root().ok_or("no hay carpeta de datos del usuario")?;
                     let fetch = |u: &str, max: u64| crate::outside::download(u, max, &CANCELLING);
                     install::install(install::catalog(), p, &root, &fetch, progress)?;
-                    Ok(trf!("Instalado: {}", name(&p.code)))
+                    Ok(trf!("Instalado: {}", lang_name(&p.code)))
                 })
                 .err();
             }
@@ -243,7 +211,7 @@ impl Content for Dictionaries {
                     let root = ::spellcheck::dictionaries::user_root().ok_or("no hay carpeta de datos del usuario")?;
                     let dest = install::install_oxt(&f, &root)?;
                     let code = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    Ok(trf!("Instalado: {}", name(&code)))
+                    Ok(trf!("Instalado: {}", lang_name(&code)))
                 })
                 .err();
             }
@@ -335,8 +303,8 @@ mod tests {
     fn sizes_and_names() {
         assert_eq!(size(3_984_588), "3,8 MB");
         assert_eq!(size(2048), "2 KB");
-        assert_eq!(name("es_ES"), "Español (España)");
-        assert_eq!(name("pl_PL"), "Polaco");
+        assert_eq!(lang_name("es_ES"), "Español (España)");
+        assert_eq!(lang_name("pl_PL"), "Polaco");
         assert_eq!(origin(&Some(Origin::System)), "del sistema");
     }
 

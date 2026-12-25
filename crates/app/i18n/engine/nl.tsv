@@ -515,7 +515,7 @@ Elige al menos una columna que totalizar	Selecteer minstens één kolom om te to
 Las columnas tienen que ser de la tabla	De kolommen moeten bij de tabel horen
 Salen más de {} grupos: ordena antes la tabla por esa columna	Er zouden meer dan {} groepen ontstaan: sorteer de tabel eerst op die kolom
 Escribe de 1 a 999 páginas de ancho o de alto	Voer 1 tot 999 pagina's breed of hoog in
-La escala va del 10 % al 400 %	De schaal loopt van 10 % tot 400 %
+La escala va del 10 % al 400 %	De schaal loopt van 10% tot 400%
 Un CSV no guarda cómo se imprime: guárdalo como Excel	Een CSV bewaart geen afdrukinstellingen: sla het op als Excel
 Esas filas o columnas no existen	Die rijen of kolommen bestaan niet
 Ahí no puede empezar una página	Daar kan geen pagina beginnen
@@ -871,13 +871,13 @@ La tabla dinámica no tiene nombre	De draaitabel heeft geen naam
 El factor va de 0 a 1	De factor loopt van 0 tot 1
 El periodo va de 1 a la cantidad de filas	De periode loopt van 1 tot het aantal rijen
 Estadístico z	z-waarde
-Ji cuadrado crítico al 5 %	Kritieke chi-kwadraat bij 5 %
+Ji cuadrado crítico al 5 %	Kritieke chi-kwadraat bij 5%
 La muestra tiene que ser más pequeña que los datos	De steekproef moet kleiner zijn dan de gegevens
 Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	De aantallen kunnen niet negatief zijn, en elke rij en kolom moet er een hebben
 Prueba ji cuadrado de independencia	Chi-kwadraattoets voor onafhankelijkheid
 Prueba z de dos medias	z-toets voor twee gemiddelden
-z crítico de dos colas al 5 %	Tweezijdige kritieke z bij 5 %
-z crítico de una cola al 5 %	Eenzijdige kritieke z bij 5 %
+z crítico de dos colas al 5 %	Tweezijdige kritieke z bij 5%
+z crítico de una cola al 5 %	Eenzijdige kritieke z bij 5%
 El número de la primera página va de 1 a 9999	Het nummer van de eerste pagina loopt van 1 tot 9999
 Hay celdas con letras de varios formatos: no se cambian aquí	Er zijn cellen met letters in verschillende opmaken: die worden hier niet gewijzigd
 Hay fórmulas que no se han podido calcular	Sommige formules konden niet worden berekend

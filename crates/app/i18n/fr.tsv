@@ -926,6 +926,8 @@ Neerlandés	Néerlandais
 No está en el diccionario:	Pas dans le dictionnaire :
 No hay diccionarios instalados	Aucun dictionnaire n'est installé
 No quedan palabras por revisar.	La vérification de l'orthographe est terminée.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Aucune règle de coupure des mots pour {} : téléchargez-les dans Outils > Langue
+No hay un diccionario de este idioma.	Aucun dictionnaire pour cette langue.
 Ortografía	Orthographe
 Ortografía…	Orthographe…
 Portugal	Portugal
@@ -2073,6 +2075,7 @@ Español (México)	Espagnol (Mexique)
 Inglés (Australia)	Anglais (Australie)
 Inglés (Canadá)	Anglais (Canada)
 Inglés (India)	Anglais (Inde)
+Inglés (Europa)	Anglais (Europe)
 Del sistema: {}	Système : {}
 # Screen reader names (accessibility)
 Quitar de la lista	Supprimer de la liste
@@ -5098,3 +5101,4 @@ Hacer aparecer el texto de una vez	Faire apparaître le texte en une fois
 Hacer aparecer el texto párrafo a párrafo	Faire apparaître le texte paragraphe par paragraphe
 Capa: {}	Calque : {}
 Guías para un tríptico	Repères pour un dépliant à trois volets
+En francés, espacios de no separación ante : ; ! ? y en « »	En français, espaces insécables avant : ; ! ? et dans « »

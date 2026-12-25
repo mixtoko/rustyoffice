@@ -767,7 +767,7 @@ Ordenar toda la tabla	Sortuj całą tabelę
 Pegado especial…	Wklej specjalnie…
 Pegar	Wklej
 Pegar sin formato	Wklej tekst niesformatowany
-Porcentaje  12,50 %	Procent  12,50 %
+Porcentaje  12,50 %	Procent  12,50%
 Quitar el filtro	Usuń autofiltr
 Quitar formato	Wyczyść formatowanie bezpośrednie
 Selecciona solo las filas o columnas que quieras cambiar	Zaznacz tylko wiersze lub kolumny, które chcesz zmienić
@@ -906,6 +906,8 @@ Neerlandés	niderlandzki
 No está en el diccionario:	Brak w słowniku:
 No hay diccionarios instalados	Brak zainstalowanych słowników
 No quedan palabras por revisar.	Sprawdzanie pisowni zostało zakończone.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Brak reguł dzielenia wyrazów dla języka: {}. Pobierz je w menu Narzędzia > Język
+No hay un diccionario de este idioma.	Brak słownika tego języka.
 Ortografía	Pisownia
 Ortografía…	Pisownia…
 Portugal	Portugalia
@@ -2046,6 +2048,7 @@ Español (México)	hiszpański (Meksyk)
 Inglés (Australia)	angielski (Australia)
 Inglés (Canadá)	angielski (Kanada)
 Inglés (India)	angielski (Indie)
+Inglés (Europa)	angielski (Europa)
 Del sistema: {}	Systemowy: {}
 Australia	Australia
 Austria	Austria
@@ -4221,7 +4224,7 @@ Buscar solo en lo elegido (Alt+X)	Szukaj tylko w zaznaczeniu (Alt+X)
 Elegir todos	Zaznacz wszystkie
 No distinguir los acentos (Alt+Q)	Ignoruj znaki diakrytyczne (Alt+Q)
 Ancho (cm o %; vacío: automático)	Szerokość (cm lub %; puste: automatycznie)
-El ancho va del 1 al 100 %	Szerokość może wynosić od 1 do 100 %
+El ancho va del 1 al 100 %	Szerokość może wynosić od 1 do 100%
 Filas de título, que se repiten en cada página	Wiersze nagłówka, powtarzane na każdej stronie
 Junto al párrafo siguiente	Razem z następnym akapitem
 Las filas de título van de 0 a 100	Wierszy nagłówka może być od 0 do 100
@@ -5034,3 +5037,4 @@ Hacer aparecer el texto de una vez	Pokaż cały tekst naraz
 Hacer aparecer el texto párrafo a párrafo	Pokazuj tekst akapit po akapicie
 Capa: {}	Warstwa: {}
 Guías para un tríptico	Prowadnice do ulotki składanej na trzy
+En francés, espacios de no separación ante : ; ! ? y en « »	W języku francuskim twarde spacje przed : ; ! ? oraz wewnątrz « »

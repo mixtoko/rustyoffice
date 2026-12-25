@@ -258,7 +258,7 @@ Duplicados o únicos	Duplicate or unique
 Editar regla	Edit Rule
 Esa fórmula no se entiende	That formula is not valid
 Escala de colores	Color Scale
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Enter how many, from 1 to 1000 (or to 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Enter how many, from 1 to 1000 (or to 100%)
 Escribe el texto que se busca	Enter the text to look for
 Escribe una fórmula que dé VERDADERO o FALSO	Enter a formula that returns TRUE or FALSE
 Ese rango no vale: escríbelo como A1:B10	That range is not valid: write it like A1:B10
@@ -786,7 +786,7 @@ Ordenar toda la tabla	Sort the whole table
 Pegado especial…	Paste Special…
 Pegar	Paste
 Pegar sin formato	Paste Unformatted Text
-Porcentaje  12,50 %	Percent  12,50 %
+Porcentaje  12,50 %	Percent  12,50%
 Quitar el filtro	Remove AutoFilter
 Quitar formato	Clear Direct Formatting
 Selecciona solo las filas o columnas que quieras cambiar	Select only the rows or columns you want to change
@@ -928,6 +928,8 @@ Neerlandés	Dutch
 No está en el diccionario:	Not in dictionary:
 No hay diccionarios instalados	No dictionaries are installed
 No quedan palabras por revisar.	The spellcheck is complete.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	No hyphenation rules for {}: download them in Tools > Language
+No hay un diccionario de este idioma.	There is no dictionary for this language.
 Ortografía	Spelling
 Ortografía…	Spelling…
 Portugal	Portugal
@@ -1772,7 +1774,7 @@ Conector estándar	Standard connector
 Conector recto	Straight connector
 Tipo de conector: estándar, recto o curvo	Connector type: standard, straight or curved
 Almacenamiento interno	Internal storage
-Anillo	Ring
+Anillo	Donut
 Arco de bloque	Block arc
 Bisel	Bevel
 Cara sonriente	Smiley face
@@ -2095,6 +2097,7 @@ Español (México)	Spanish (Mexico)
 Inglés (Australia)	English (Australia)
 Inglés (Canadá)	English (Canada)
 Inglés (India)	English (India)
+Inglés (Europa)	English (Europe)
 Del sistema: {}	System: {}
 Australia	Australia
 Austria	Austria
@@ -2128,7 +2131,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nothing was d
 Extensión de LibreOffice	LibreOffice extension
 Idiomas que se pueden revisar	Languages that can be checked
 Instalado: {}	Installed: {}
-Instalando {}… {} %	Installing {}… {} %
+Instalando {}… {} %	Installing {}… {}%
 Instalar desde un archivo .oxt…	Install from an .oxt file…
 Instalar diccionarios	Install dictionaries
 Licencia ({}): {}	Licence ({}): {}
@@ -2696,7 +2699,7 @@ Vertical (valores)	Vertical (values)
 Burbujas	Bubble
 Columnas y líneas	Columns and lines
 Cotización	Stock
-Radial	Net
+Radial	Radar
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	The file of the link does not exist
 Este enlace no se abre por seguridad: el archivo es un programa	This link is not opened for safety: the file is a program
@@ -4285,7 +4288,7 @@ Buscar solo en lo elegido (Alt+X)	Search only the selection (Alt+X)
 Elegir todos	Select All
 No distinguir los acentos (Alt+Q)	Ignore accents (Alt+Q)
 Ancho (cm o %; vacío: automático)	Width (cm or %; empty: automatic)
-El ancho va del 1 al 100 %	The width goes from 1 to 100 %
+El ancho va del 1 al 100 %	The width goes from 1 to 100%
 Filas de título, que se repiten en cada página	Heading rows, repeated on each page
 Junto al párrafo siguiente	Keep with the next paragraph
 Las filas de título van de 0 a 100	The heading rows go from 0 to 100
@@ -5099,3 +5102,4 @@ Hacer aparecer el texto de una vez	Make the Text Appear All at Once
 Hacer aparecer el texto párrafo a párrafo	Make the Text Appear Paragraph by Paragraph
 Capa: {}	Layer: {}
 Guías para un tríptico	Guides for a Tri-fold Leaflet
+En francés, espacios de no separación ante : ; ! ? y en « »	In French, no-break spaces before : ; ! ? and inside « »
