@@ -21,6 +21,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or on their own, and not as a picture. Insert > Equation, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
   the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
   Those of LibreOffice, in ODP and ODG, are the same, also when a file goes from one format to the other, and they are copied between RustyWriter and the slides.
+  Copied to other programs they go as Word writes them, with the letters they say for those that do not know them; those copied from Word are pasted as
+  equations, and those of a web page that also draws them are pasted once.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.

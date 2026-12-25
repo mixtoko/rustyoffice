@@ -885,6 +885,12 @@ mod tests {
     }
 
     #[test]
+    fn an_equation_of_another_program_is_what_is_seen_of_it() {
+        let h = "<body><!--StartFragment-->See <!--[if gte msEquation 12]><m:oMath><m:f><m:num><m:r>a</m:r></m:num></m:f></m:oMath><![endif]--><![if !msEquation]>(a)/(b)<![endif]> <b>end</b><!--EndFragment--></body>";
+        let plain = "<body><!--StartFragment-->See (a)/(b) <b>end</b><!--EndFragment--></body>";
+        assert_eq!(crate::clip_table::read_fragment(h).unwrap(), crate::clip_table::read_fragment(plain).unwrap());
+    }
+    #[test]
     fn to_and_from_html() {
         use crate::clip_table::{read_fragment, read_html, Table};
         let (mut l, mut e) = book();

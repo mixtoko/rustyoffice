@@ -16,7 +16,7 @@ impl App {
         let e = v.editor.as_mut();
         let mut equations = e.map(|e| t.checkpoints.iter().filter(|h| h.is_equation()).filter_map(|h| {
             let at = BodyPos { p: h.para, i: h.begin };
-            Some((at, document::equations::mathml::write_inside(&e.equation_at(i, body, at)?)))
+            Some((at, document::html::maths::write(&e.equation_at(i, body, at)?)))
         }).collect::<Vec<_>>()).unwrap_or_default();
         equations.sort_by_key(|e| (e.0.p, e.0.i));
         let html = page(&t, &lines, &own, &equations, from, until);
