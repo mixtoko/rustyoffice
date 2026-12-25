@@ -254,7 +254,7 @@ fn different(l: &Workbook, before: &[Snapshot]) -> Vec<Pos> {
 
 /// Maximum memory for undo.
 const MAX_WEIGHT: usize = 256 << 20;
-pub const MAX_CELLS: u64 = 1_000_000;
+pub const MAX_CELLS: u64 = MAX_ROWS as u64;
 pub(crate) type R<T> = Result<T, String>;
 pub(crate) fn err(e: Error) -> String {
     e.to_string()
@@ -1164,7 +1164,7 @@ impl Editor {
     }
 
     /// The same for a cell copied with the rest of `r`: what an array leaves out are its values.
-    fn copied(l: &Workbook, i: usize, r: Range, f: u32, c: u32) -> Content {
+    pub(crate) fn copied(l: &Workbook, i: usize, r: Range, f: u32, c: u32) -> Content {
         let mut x = Self::content(l, i, f, c);
         if x.covered && !l.sheets[i].array(f, c).is_some_and(|a| r.contains(a.range.f0, a.range.c0)) {
             return Content::from_value(crate::eval::cell_value(l, &l.sheets[i], f, c));
@@ -1443,8 +1443,8 @@ impl Editor {
     /// Extends a block up to `until`, which contains it and grows in a single direction.
     pub fn fill_in(&mut self, l: &mut Workbook, i: usize, de: Range, until: Range) -> R<()> {
         let vertical = until.c0 == de.c0 && until.c1 == de.c1;
-        if vertical && self.in_bulk(l, i, until, true) && self.fill_copies(l, i, de, until)? {
-            return Ok(());
+        if vertical && self.in_bulk(l, i, until, true) {
+            return self.fill_down(l, i, de, until);
         }
         if (until.f1 - until.f0 + 1) as u64 * (until.c1 - until.c0 + 1) as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
@@ -1457,41 +1457,18 @@ impl Editor {
             let pos = |k: u32| if vertical { (k, x) } else { (x, k) };
             let source = |f: u32, c: u32| Self::copied(l, i, Range::single(f, c), f, c);
             let origin: Vec<(Content, u16)> = (a0..=a1).map(|k| (source(pos(k).0, pos(k).1), l.sheets[i].style(pos(k).0, pos(k).1))).collect();
-            let nums: Vec<f64> = origin.iter().filter_map(|o| if let (Value::Num(x), None) = (&o.0.value, &o.0.formula) { Some(*x) } else { None }).collect();
-            let date = l.styles.format(origin[0].1).is_date();
-            // Two or more numbers set the step; a single date advances one day.
-            let step = if nums.len() as i64 != n {
-                None
-            } else if n == 1 {
-                let hour = if l.styles.format(origin[0].1).is_time() { 1. / 24. } else { 1. };
-                date.then_some(hour)
-            } else {
-                let d = (nums[nums.len() - 1] - nums[0]) / (n - 1) as f64;
-                nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.)).then_some(d)
-            };
-            let months = (date && nums.len() as i64 == n).then(|| crate::fill::Months::of(&nums, l.styles.format(origin[0].1).is_month(), l.f1904)).flatten();
-            let texts = origin.iter().map(|o| if let (Value::Txt(t), None) = (&o.0.value, &o.0.formula) { Some(t.as_str()) } else { None }).collect::<Vec<_>>();
-            let named = crate::fill::Series::of(&texts);
-            let counted = crate::fill::Counted::of(&texts);
+            let line = crate::fill::Line::of(l, &origin);
             for k in (b0..a0).chain(a1 + 1..=b1) {
                 let d = k as i64 - a0 as i64;
                 let o = &origin[d.rem_euclid(n) as usize];
-                let mut c = o.0.clone();
-                if let Some(x) = months.as_ref().and_then(|m| m.at(d)) {
-                    c = Content::from_value(Value::Num(x));
-                } else if let Some(p) = step {
-                    let x = nums[0] + p * d as f64;
-                    // The digits that are seen of a number: with fewer, 11:00 would be 10:59.
-                    c = Content::from_value(Value::Num(format!("{x:.14e}").parse().unwrap_or(x)));
-                } else if let Some(t) = &c.formula {
-                    let m = d - d.rem_euclid(n);
-                    c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
-                } else if let Some(s) = &named {
-                    c = Content::from_value(Value::Txt(s.at(d)));
-                } else if let Some(t) = counted.as_ref().and_then(|t| t.at(d)) {
-                    // «Factura 7» continues with «Factura 8».
-                    c = Content::from_value(Value::Txt(t));
-                }
+                let c = line.at(d).map(Content::from_value).unwrap_or_else(|| {
+                    let mut c = o.0.clone();
+                    if let Some(t) = &c.formula {
+                        let m = d - d.rem_euclid(n);
+                        c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                    }
+                    c
+                });
                 let (f, q) = pos(k);
                 // What the filter hides is not touched.
                 if !l.sheets[i].filtered(f) {
