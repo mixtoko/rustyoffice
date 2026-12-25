@@ -103,6 +103,12 @@ impl Table {
     }
     /// Cells of the table that hold a range: one of its own, or one of a sheet that was copied.
     fn cells(&self, range: &str) -> Vec<(usize, usize)> {
+        // The charts of the pivot tables of LibreOffice call their ranges by what they are.
+        if let Some(what) = range.strip_prefix("PT@") {
+            let Some(&(f0, c)) = self.origins.get(&key(range)) else { return vec![] };
+            let last = if what.starts_with("label") { f0 + 1 } else { self.rows.len() };
+            return (f0..last).take(MAX_ROWS).map(|f| (f, c)).collect();
+        }
         let list = addresses(range);
         let mut v = vec![];
         for a in list.iter().take(MAX_COLS) {

@@ -15,7 +15,36 @@ pub(crate) enum Named {
     Total,
 }
 
+/// The places of some items, in order: those that are of a list of the user or of the program go
+/// before the other texts and as in it, if `lists`.
+pub(crate) fn in_order(v: &[Item], lists: bool) -> Vec<usize> {
+    let texts = |v: &[Item]| crate::fill::places(&v.iter().map(|x| if let Item::Txt(t) = x { Some(t.as_str()) } else { None }).collect::<Vec<_>>());
+    let place = if lists { texts(v) } else { None };
+    let mut order: Vec<usize> = (0..v.len()).collect();
+    ooxml::light_sort::sort_positions(&mut order, &mut |a, b| {
+        let by_list = match &place {
+            Some(p) if p[a].or(p[b]).is_some() && matches!((&v[a], &v[b]), (Item::Txt(_), Item::Txt(_))) => p[a].unwrap_or(u32::MAX).cmp(&p[b].unwrap_or(u32::MAX)),
+            _ => std::cmp::Ordering::Equal,
+        };
+        by_list.then_with(|| v[a].compare(&v[b]))
+    });
+    order
+}
+pub(crate) fn sorted(v: Vec<Item>, lists: bool) -> Vec<Item> {
+    let order = in_order(&v, lists);
+    let mut v: Vec<Option<Item>> = v.into_iter().map(Some).collect();
+    order.into_iter().filter_map(|i| v[i].take()).collect()
+}
+/// Whether some items already are as `in_order` puts them.
+pub(crate) fn is_sorted(v: &[Item], lists: bool) -> bool {
+    in_order(v, lists).into_iter().eq(0..v.len())
+}
+
 impl Definition {
+    /// The items of a field that are of a list go as in it.
+    pub(crate) fn by_lists(&self, field: usize) -> bool {
+        self.lists && !self.by_letters.contains(&field)
+    }
     /// The name of an item, if it is not its own text.
     pub fn item_name(&self, field: usize, i: &Item) -> Option<&str> {
         self.item_names.get(&field)?.get(&i.key()).map(String::as_str)
@@ -121,19 +150,30 @@ pub(crate) fn read(d: &mut Definition, fields: &[&Node], names: &[String], items
             d.item_names.insert(i, own);
         }
         // By its values, what the file has is not an order somebody chose.
-        if !d.rows.contains(&i) && !d.columns.contains(&i) || d.by(i).is_some() || p.child("autoSortScope").is_some() {
+        if d.by(i).is_some() || p.child("autoSortScope").is_some() {
             continue;
         }
-        let mut list: Vec<&Item> = listed.into_iter().map(|x| x.1).collect();
-        let sorted = |list: &[&Item]| !list.windows(2).any(|w| w[0].compare(w[1]).is_gt());
-        if p.attr("sortType") == Some("descending") {
+        let list: Vec<Item> = listed.into_iter().map(|x| x.1.clone()).collect();
+        // What the lists would change stays by its letters if the file has it so.
+        let mut known = |list: &[Item]| {
+            let as_lists = d.lists && is_sorted(list, true);
+            let known = as_lists || is_sorted(list, false);
+            if d.lists && known && !as_lists {
+                d.by_letters.insert(i);
+            }
+            known
+        };
+        let list = if p.attr("sortType") == Some("descending") {
+            let back: Vec<Item> = list.iter().rev().cloned().collect();
             // Some programs list them up all the same.
-            if sorted(&list) {
+            if known(&back) || known(&list) {
                 continue;
             }
-            list.reverse();
-        }
-        if !sorted(&list) {
+            back
+        } else {
+            list
+        };
+        if !known(&list) && (d.rows.contains(&i) || d.columns.contains(&i)) {
             let mut seen = HashSet::new();
             d.by_hand.insert(i, list.iter().map(|x| x.key()).filter(|k| seen.insert(k.clone())).collect());
         }

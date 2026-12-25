@@ -185,40 +185,73 @@ fn names_written_over_the_cells() {
     assert_eq!(see(&l, "G1"), "Unidades");
 }
 
-/// The order that somebody gave to the items, or that of the lists of Excel, stays.
+/// The items of a list go as in it, unless the file has them by their letters, says that they do not,
+/// or somebody gave them another order.
 #[test]
-fn items_in_order_by_hand() {
-    let (mut l, mut e) = workbook(&["Mes;Uds", "ene;1", "feb;2", "mar;3", "abr;4"]);
+fn items_in_the_order_of_a_list() {
+    let (mut l, mut e) = workbook(&["Mes;Uds", "abr;4", "feb;2", "mar;3", "ene;1"]);
     let mut d = Definition::fresh(0, Range::read("A1:B5").unwrap());
     (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).unwrap();
     let months = |l: &Workbook| (1..6).map(|f| l.visible(&l.sheets[0], f, 4)).collect::<Vec<_>>().join(" ");
-    assert_eq!(months(&l), "abr ene feb mar Total general");
-    // In the cache they are abr, ene, feb, mar.
-    let sorted = "<item x=\"0\"/><item x=\"1\"/><item x=\"2\"/><item x=\"3\"/>";
-    for kind in ["", " sortType=\"ascending\""] {
-        let (mut l, mut e) = altered(&mut e, &l, |x| x.replacen(sorted, "<item x=\"1\"/><item x=\"2\"/><item x=\"3\"/><item x=\"0\"/>", 1).replacen(" axis=\"axisRow\"", &format!(" axis=\"axisRow\"{kind}"), 1));
+    assert_eq!(months(&l), "ene feb mar abr Total general");
+    let listed = |x: &str| x.split("<item x=\"").skip(1).filter_map(|x| x.chars().next()).collect::<String>();
+    let by_list = listed(&part(&mut e));
+    let put = |x: String, to: &str, more: &str| to.chars().zip(by_list.chars()).fold(x, |x, (new, was)| x.replacen(&format!("<item x=\"{was}\"/>"), &format!("<item  x=\"{new}\"/>"), 1)).replacen(" axis=\"axisRow\"", &format!(" axis=\"axisRow\"{more}"), 1);
+    // The same ones, by their letters and as somebody could put them.
+    let c: Vec<char> = by_list.chars().collect();
+    let (letters, odd) = ([c[3], c[0], c[1], c[2]].iter().collect::<String>(), [c[2], c[0], c[3], c[1]].iter().collect::<String>());
+    let up = " sortType=\"ascending\"";
+    for (order, kind, seen, with_new, down) in [
+        (&by_list, "", "ene feb mar abr", "feb mar abr dic", "dic abr mar feb"),
+        (&by_list, up, "ene feb mar abr", "feb mar abr dic", "dic abr mar feb"),
+        (&letters, "", "abr ene feb mar", "abr dic feb mar", "mar feb dic abr"),
+        (&letters, up, "abr ene feb mar", "abr dic feb mar", "mar feb dic abr"),
+        (&odd, "", "mar ene abr feb", "mar abr feb dic", "dic feb abr mar"),
+    ] {
+        let (mut l, mut e) = altered(&mut e, &l, |x| put(x, order, kind));
         e.refresh_pivot(&mut l, 0, 0).unwrap();
-        assert_eq!(months(&l), "ene feb mar abr Total general");
+        assert_eq!(months(&l), format!("{seen} Total general"));
         let mut d = e.read_pivot(&l, 0, 0).unwrap();
         d.form.shape = Shape::Compact;
         e.change_pivot(&mut l, 0, 0, &d).unwrap();
-        assert_eq!(months(&l), "ene feb mar abr Total general");
+        assert_eq!(months(&l), format!("{seen} Total general"));
         assert_eq!(part(&mut e).contains("sortType=\"ascending\""), !kind.is_empty());
-        // A new one goes last.
-        e.write(&mut l, 0, vec![(1, 0, "dic".into())]).unwrap();
+        // A new one goes in its place, or last if there is none.
+        e.write(&mut l, 0, vec![(4, 0, "dic".into())]).unwrap();
         e.refresh_pivot(&mut l, 0, 0).unwrap();
-        assert_eq!(months(&l), "feb mar abr dic Total general");
+        assert_eq!(months(&l), format!("{with_new} Total general"));
         d.order.insert(0, crate::pivot::Order { descending: true, by: None });
         e.change_pivot(&mut l, 0, 0, &d).unwrap();
-        assert_eq!(months(&l), "dic abr mar feb Total general");
+        assert_eq!(months(&l), format!("{down} Total general"));
         let (l2, mut e2) = reread(&mut e, &l);
-        assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap().order, d.order);
+        let again = e2.read_pivot(&l2, 0, 0).unwrap();
+        assert_eq!((&again.order, &again.by_letters, again.by_hand.is_empty()), (&d.order, &d.by_letters, d.by_hand.is_empty()));
         d.by_hand.clear();
+        d.by_letters.clear();
         d.order.clear();
         e.change_pivot(&mut l, 0, 0, &d).unwrap();
-        assert_eq!(months(&l), "abr dic feb mar Total general");
+        assert_eq!(months(&l), "feb mar abr dic Total general");
     }
+    // The table says that lists do not count, and goes on saying it.
+    let (mut l2, mut e2) = altered(&mut e, &l, |x| put(x, &letters, "").replacen(" indent=", " customListSort=\"0\" indent=", 1));
+    e2.write(&mut l2, 0, vec![(4, 0, "dic".into())]).unwrap();
+    e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+    assert_eq!(months(&l2), "abr dic feb mar Total general");
+    let mut d = e2.read_pivot(&l2, 0, 0).unwrap();
+    assert!(!d.lists);
+    d.form.shape = Shape::Tabular;
+    e2.change_pivot(&mut l2, 0, 0, &d).unwrap();
+    assert!(part(&mut e2).contains("customListSort=\"0\""));
+    // Those of the list first, and the others by their letters; blanks and numbers where they were.
+    let t = |v: &[&str]| v.iter().map(|x| Item::Txt(x.to_string())).collect::<Vec<_>>();
+    let mixed = [t(&["Total", "Marzo", "Enero ", "anual"]), vec![Item::Empty, Item::Num(3.)]].concat();
+    let texts: Vec<String> = crate::pivot::pivot_names::sorted(mixed, true).iter().map(Item::key).collect();
+    assert_eq!(texts, ["3", "enero ", "marzo", "anual", "total", ""]);
+    // A word of another language is not of a list, all of them are.
+    let keys = |v: &[&str]| crate::pivot::pivot_names::sorted(t(v), true).iter().map(Item::text).collect::<Vec<_>>();
+    assert_eq!(keys(&["Carl", "Fr", "Ana"]), ["Ana", "Carl", "Fr"]);
+    assert_eq!(keys(&["April", "January", "March"]), ["January", "March", "April"]);
 }
 
 #[test]
@@ -309,4 +342,77 @@ fn charts_with_the_values_in_the_rows() {
     assert_eq!(plotted(&[1], &[0], true, 9).iter().sum::<f64>(), 51.);
     assert_eq!(plotted(&[1], &[0], false, 0).iter().sum::<f64>(), 51.);
     assert_eq!(plotted(&[], &[1, 0], false, 1).iter().sum::<f64>(), 51.);
+}
+
+/// Each point says all it is of, and each series, in every form of the table.
+#[test]
+fn levels_of_the_points_of_a_chart() {
+    use crate::pivot::Shape;
+    let (mut l, mut e) = workbook(&["Zone;Month;Fruit;Sales", "North;Jan;Pears;1", "North;Feb;Kiwis;2", "South;Jan;Pears;4", "South;Feb;Kiwis;8", "South;Feb;Pears;16"]);
+    let mut d = crate::pivot::Definition::fresh(0, Range::read("A1:D6").unwrap());
+    let (sum, count) = (Data::new(3, Function::Sum), Data::new(3, Function::Count));
+    (d.rows, d.columns, d.values) = (vec![0, 1], vec![], vec![sum.clone(), count.clone()]);
+    d.place_values(true, 9);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let o = e.insert_pivot_chart(&mut l, 0, 0, 0).unwrap();
+    // Each series: its name, and its points with all their labels and their value.
+    let said = |g: &ooxml::chart::Chart| -> Vec<(String, Vec<String>)> {
+        let of = |s: &ooxml::chart::Series| {
+            let mut last = vec![String::new(); s.levels.len()];
+            (0..s.values.len())
+                .map(|i| {
+                    let mut t = vec![];
+                    for (k, v) in s.levels.iter().enumerate().rev() {
+                        if !v[i].is_empty() {
+                            last[k] = v[i].clone();
+                        }
+                        t.push(last[k].clone());
+                    }
+                    format!("{}/{}={}", t.join("/"), s.categories[i], s.values[i].unwrap_or(-1.))
+                })
+                .collect()
+        };
+        g.series().map(|s| (s.name.clone(), of(s))).collect()
+    };
+    let read = |e: &mut Editor, l: &Workbook| {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        let part = q.names().find(|n| n.starts_with("xl/charts/chart")).unwrap().to_string();
+        // What other programs see without looking at the table.
+        let kept = ooxml::chart::read(&ooxml::xml::Node::read_chart(&q.part(&part).unwrap()).unwrap(), &l.styles.theme);
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (said(&kept), said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0)))
+    };
+    for shape in Shape::ALL {
+        for k in 0..8 {
+            d.each_form(|f| (f.shape, f.subtotal, f.top, f.repeat, f.blank) = (shape, k & 1 > 0, k & 2 > 0, k & 2 > 0, k & 4 > 0));
+            // Both values in the rows, inside and outside.
+            (d.rows, d.columns, d.values) = (vec![0, 1], vec![], vec![sum.clone(), count.clone()]);
+            for (at, first) in [(9, "North/Jan/Suma de Sales=1"), (0, "Suma de Sales/North/Jan=1"), (1, "North/Suma de Sales/Jan=1")] {
+                d.place_values(true, at);
+                e.change_pivot(&mut l, 0, 0, &d).unwrap();
+                let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
+                assert_eq!((v.len(), v[0].0.as_str(), v[0].1.len(), v[0].1.contains(&first.to_string())), (1, "Total", 8, true), "{shape:?} {k} {v:?}");
+                assert_eq!(v[0].1.iter().filter(|t| t.contains("South") && t.contains("Feb")).count(), 2, "{shape:?} {k} {v:?}");
+                assert_eq!(read(&mut e, &l), (v.clone(), v), "{shape:?} {k}");
+            }
+            // Fields and values in the columns.
+            (d.rows, d.columns) = (vec![1], vec![0, 2]);
+            d.place_values(false, 9);
+            e.change_pivot(&mut l, 0, 0, &d).unwrap();
+            let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
+            let names: Vec<&str> = v.iter().map(|x| x.0.as_str()).collect();
+            assert_eq!((names.len(), names[0], names[7]), (8, "North - Kiwis - Suma de Sales", "South - Pears - Cuenta de Sales"), "{shape:?} {k} {names:?}");
+            assert_eq!(v[6].1, ["/Jan=4", "/Feb=16"]);
+            assert_eq!(read(&mut e, &l), (v.clone(), v), "{shape:?} {k}");
+        }
+    }
+    // Folded, it is one point with only its own name.
+    d.each_form(|f| (f.shape, f.subtotal, f.top, f.repeat, f.blank) = (Shape::Compact, true, true, false, false));
+    (d.rows, d.columns, d.values) = (vec![0, 1], vec![], vec![sum]);
+    d.collapsed.insert(0, ["north".to_string()].into());
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
+    assert_eq!(v, [("Suma de Sales".to_string(), vec!["North/=3".to_string(), "South/Jan=4".into(), "South/Feb=24".into()])]);
+    e.undo(&mut l, false);
+    assert_eq!(l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0).series().count(), 8);
 }
