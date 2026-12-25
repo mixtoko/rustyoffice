@@ -280,8 +280,17 @@ impl Editor {
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
+            s.drawn += 1;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            edit(&mut s.package, &d, |a| Ok(f(a, h))).map_err(err)?
+            edit(&mut s.package, &d, |a| {
+                let lines = crate::joints::joints(a, h);
+                let r = f(a, h);
+                if r.is_ok() {
+                    lines.follow(a, h);
+                }
+                Ok(r)
+            })
+            .map_err(err)?
         })
     }
     /// Puts each one in its box of the sheet, in pixels.

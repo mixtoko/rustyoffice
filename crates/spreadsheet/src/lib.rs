@@ -49,6 +49,7 @@ mod grouped_charts_tests;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
+pub mod joints;
 pub mod notes;
 pub mod links;
 pub mod paste;

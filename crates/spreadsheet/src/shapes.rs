@@ -55,6 +55,8 @@ pub struct Shape {
     /// Arrow heads at the start and at the end.
     pub heads: (bool, bool),
     pub warp: Option<Warp>,
+    /// What the ends of a line are glued to: the number of the shape in the drawing, and which of its sites.
+    pub joins: [Option<(u32, u32)>; 2],
     /// Its text as the file has it, that says more than the above. What is made here and is not in a
     /// file yet has none.
     pub written: Option<Arc<Written>>,
@@ -110,6 +112,7 @@ impl Shape {
             line,
             heads: (false, false),
             warp: None,
+            joins: [None; 2],
             written: None,
         }
     }
@@ -171,6 +174,7 @@ impl Shape {
             line,
             heads: (head("headEnd"), head("tailEnd")),
             warp,
+            joins: ["stCxn", "endCxn"].map(|k| x.path(&["nvCxnSpPr", "cNvCxnSpPr", k]).and_then(|c| Some((c.num("id")?, c.num("idx").unwrap_or(0))))),
             written: body.filter(|_| !line).map(|b| {
                 let of_font = x.path(&["style", "fontRef"]);
                 Written { body: b.clone(), color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()

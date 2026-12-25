@@ -58,7 +58,7 @@ fn usual_prefixes(x: &mut Elem, root: &Elem) -> bool {
     }
 }
 /// The numbers of the shapes in it.
-fn ids(x: &Elem) -> HashSet<String> {
+pub(crate) fn ids(x: &Elem) -> HashSet<String> {
     let mut v = HashSet::new();
     x.walk(&mut |e| v.extend(e.is("cNvPr").then(|| e.attr("id")).flatten()));
     v
@@ -80,10 +80,11 @@ impl Editor {
         self.package.refresh();
         let part = self.drawing(i)?;
         let tree = Tree::read(&self.package.part(&part).ok()?).ok()?;
-        self.loose_from(&tree, &part, o.n, (w, high))
+        self.loose_from(&tree, &part, o.n, (w, high), &HashSet::new())
     }
-    /// The same from a drawing that has been read already, by its place in it.
-    pub(crate) fn loose_from(&mut self, tree: &Tree, part: &str, n: usize, (w, high): (f64, f64)) -> Option<LooseShape> {
+    /// The same from a drawing that has been read already, by its place in it. `with`: the numbers of the shapes that
+    /// are copied together, which a line goes on being glued to.
+    pub(crate) fn loose_from(&mut self, tree: &Tree, part: &str, n: usize, (w, high): (f64, f64), with: &HashSet<String>) -> Option<LooseShape> {
         let mut x = tree.root.elems().nth(n)?.elems().find(|e| is_shape(e))?.clone();
         if !usual_prefixes(&mut x, &tree.root) {
             return None;
@@ -95,7 +96,7 @@ impl Editor {
             e.remove_attr("macro");
             e.remove_attr("textlink");
             if e.is("cNvCxnSpPr") {
-                e.children.retain(|c| !matches!(c, Child::E(e) if (e.is("stCxn") || e.is("endCxn")) && e.attr("id").is_none_or(|id| !own.contains(&id))));
+                e.children.retain(|c| !matches!(c, Child::E(e) if (e.is("stCxn") || e.is("endCxn")) && e.attr("id").is_none_or(|id| !own.contains(&id) && !with.contains(&id))));
             }
             // What the sheet takes for granted, another place does not.
             if (e.is("rPr") || e.is("endParaRPr")) && e.attr("sz").is_none() {
@@ -222,8 +223,8 @@ impl Editor {
                 let mut id = 1u32;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let mut n = a.root.elems().count();
-                for (x, _, to, hold) in &mut read {
-                    let mut new: HashMap<String, String> = HashMap::new();
+                let mut new: HashMap<String, String> = HashMap::new();
+                for (x, ..) in &mut read {
                     x.walk_mut(&mut |e| if e.is("cNvPr") {
                         if let Some(old) = e.attr("id") {
                             new.entry(old).or_insert_with(|| id.to_string());
@@ -231,6 +232,8 @@ impl Editor {
                         e.set_attr("id", &id.to_string());
                         id = id.saturating_add(1);
                     });
+                }
+                for (x, _, to, hold) in &mut read {
                     // The connectors go on ending in the shapes that came with them.
                     x.walk_mut(&mut |e| if e.is("cNvCxnSpPr") {
                         e.children.retain_mut(|c| match c {
