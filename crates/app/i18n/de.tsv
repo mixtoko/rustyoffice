@@ -741,6 +741,7 @@ los encabezados, pies y notas no se editan aquí	Kopf- und Fußzeilen sowie Fuß
 sin cambios	keine Änderungen
 sin resultados	keine Ergebnisse
 el documento no se puede leer para exportarlo	das Dokument kann zum Exportieren nicht gelesen werden
+{} y 1 carácter elegidos, de {}	{} und 1 Zeichen ausgewählt, von {}
 {} y {} caracteres elegidos, de {}	{} und {} Zeichen ausgewählt, von {}
 {}, {} caracteres	{}, {} Zeichen
 palabra	Wort
@@ -5348,6 +5349,14 @@ Gráficos recomendados…	Empfohlene Diagramme…
 Gráficos recomendados	Empfohlene Diagramme
 Columnas apiladas	Gestapelte Säulen
 Columnas y líneas, con dos ejes	Säulen und Linien mit zwei Achsen
+Ajuste del texto	Textumlauf
+Alrededor	Umgebend
+Posición en la página	Position auf der Seite
+Permitir superposición con otras tablas	Überlappung mit anderen Tabellen zulassen
+En esa página no empieza ningún párrafo del que pueda colgar la tabla	Auf dieser Seite beginnt kein Absatz, an dem die Tabelle verankert werden kann
 Diseño de página	Seitenlayout
+Está aquí	Ist hier
 {} por {}	{} nach {}
 {} por {} y {}	{} nach {} und {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: zurück zur normalen Ansicht
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: in der normalen Ansicht sind sie wieder da

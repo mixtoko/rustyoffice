@@ -324,6 +324,9 @@ impl App {
                 });
             }
         }
+        if self.over_table_handle(x, y) {
+            return Some(Cursor::Hand);
+        }
         self.vw_layout()?.over_object(x, y).then_some(Cursor::Arrow)
     }
     /// A click on the document: on an object, it is chosen and starts to move. `true` if it was.
@@ -341,7 +344,7 @@ impl App {
             self.click_to_link(x, y);
             return true;
         }
-        if self.column_click(x, y) {
+        if self.table_click(x, y) || self.column_click(x, y) {
             return true;
         }
         if let Some((ov, c)) = self.selected_box() {
@@ -396,7 +399,7 @@ impl App {
         if self.ruler_drag(x, y) {
             return;
         }
-        if self.column_drag(x) {
+        if self.table_drag(x, y) || self.column_drag(x) {
             return;
         }
         if let Some((_, until)) = self.pen_now().and_then(|p| p.drawn.as_mut()) {
@@ -411,7 +414,7 @@ impl App {
         if self.ruler_release(x, y) {
             return;
         }
-        if self.column_release(x) {
+        if self.table_release(x, y) || self.column_release(x) {
             return;
         }
         if self.pen_now().is_some_and(|p| p.drawn.is_some()) {

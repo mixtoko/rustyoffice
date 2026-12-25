@@ -222,6 +222,12 @@ impl WordView {
         self.set_sel(s);
     }
 
+    /// The drawing in the line of the text that is all there is in the selection.
+    pub fn lone_object(&self) -> Option<u32> {
+        let (a, b) = self.selection().ok().filter(|_| !self.has_ranges())?;
+        let one = a.p == b.p && a.i.abs_diff(b.i) == 1;
+        self.editor().filter(|_| one)?.object_at(document::edit::TextPos { i: a.i.min(b.i), ..a })
+    }
     /// The selection as blocks, to give it as HTML when another program asks for it.
     pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
@@ -253,6 +259,7 @@ impl WordView {
         let (total, selected) = self.counts()?;
         // What is only deleted text counts nothing.
         Some(match selected.filter(|c| c.words + c.letters > 0) {
+            Some(c) if c.letters == 1 => trf!("{} y 1 carácter elegidos, de {}", words(c.words), words(total.words)),
             Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
             None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
         })

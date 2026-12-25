@@ -76,6 +76,22 @@ fn text_format_and_structure() {
 }
 
 /// Corrupted variants: no panics or hangs, and whatever comes out is readable by `document`.
+/// All the text goes with the first style: were it of letters, others would not find the one of the paragraphs.
+#[test]
+fn normal_is_of_paragraph_whatever_it_says() {
+    let mut b = MIXED.to_vec();
+    let name: Vec<u8> = "Normal".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    // Before the name, its length; and 10 bytes before that begins the style, that says second what kind it is.
+    let kind = b.windows(name.len()).position(|w| w == name).unwrap() - 2 - 10 + 2;
+    assert_eq!(b[kind] & 0xF, 1);
+    for other in [2, 3, 4, 9] {
+        b[kind] = b[kind] & 0xF0 | other;
+        let q = binary::doc::to_docx(&b).unwrap().bytes;
+        let x = String::from_utf8(part(&q, "word/styles.xml")).unwrap();
+        assert!(x.contains(r#"<w:style w:type="paragraph" w:styleId="Normal" w:default="1">"#), "{x}");
+    }
+}
+
 #[test]
 fn broken_files() {
     corrupt(MIXED, 1);

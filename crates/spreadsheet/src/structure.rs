@@ -628,6 +628,18 @@ fn fix_rule(e: &mut Elem, sheet: &str, op: &Op) {
     });
 }
 
+/// What a filter over `r` asks of each column goes with it, and with those that are deleted.
+fn filter_columns(e: &mut Elem, r: Range, op: &Op) {
+    let Op::Shift { axis: Axis2::Columns, .. } = op else { return };
+    let Some(to) = move_range(r, op) else { return };
+    e.children.retain_mut(|x| {
+        let Child::E(x) = x else { return true };
+        let Some(c) = x.attr("colId").and_then(|c| c.parse::<u32>().ok()).and_then(|c| c.checked_add(r.c0)).filter(|c| *c <= r.c1) else { return true };
+        let now = move_range(Range { c0: c, c1: c, ..r }, op);
+        now.inspect(|n| x.set_attr("colId", &(n.c0 - to.c0).to_string())).is_some()
+    });
+}
+
 /// Fixes a part with loose formulas: charts, tables, sheet headers.
 pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Result<(), String> {
     if custom && (op.moves() || op.areas()) && matches!(e.local(), "conditionalFormatting" | "dataValidation") {
@@ -681,6 +693,9 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
             if let Some(r) = e.attr("r").and_then(|t| Range::read(&t)) {
                 e.set_attr("r", &move_range(r, op).map(|r| r.a1()).unwrap_or_default());
             }
+        }
+        if let (true, Some(r)) = (e.is("autoFilter"), e.attr("ref").and_then(|t| Range::read(&t))) {
+            filter_columns(e, r, op);
         }
         for k in ["ref", "sqref", "topLeftCell", "activeCell"] {
             // `r:id` and the like are not cells.

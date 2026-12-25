@@ -13,7 +13,7 @@ impl Editor {
         self.root(p).find(object).is_some_and(|x| x.find(p).is_some())
     }
     /// The blocks where a paragraph is, however deep, and the change that lays them out again.
-    fn place_of_text(&self, p: u32) -> Option<(&[Block], Change)> {
+    pub(super) fn place_of_text(&self, p: u32) -> Option<(&[Block], Change)> {
         let group = *self.groups.get(&p)? as usize;
         let has = |b: &Block| {
             let mut has = false;

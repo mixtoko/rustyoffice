@@ -23,10 +23,35 @@ pub struct Parts {
     q: Package,
     from: Option<Package>,
     later: Vec<String>,
+    /// The text, that is not written until then either.
+    text: Option<Text>,
+}
+/// What was copied, and what goes around it in its document: the root, the body and the page.
+struct Text {
+    clip: Arc<Clip>,
+    part: String,
+    root: Elem,
+    body: Elem,
+    page: Option<Elem>,
+}
+impl Text {
+    fn write(self) -> R<Vec<u8>> {
+        let Text { clip, mut root, mut body, page, .. } = self;
+        let mut t = Tree::read(b"<?xml version=\"1.0\"?><x></x>").map_err(err)?;
+        body.children.extend(clip.0.iter().cloned().chain(page).map(Child::E));
+        root.children.push(Child::E(body));
+        t.root = root;
+        t.mend(KNOWN);
+        Ok(t.write())
+    }
 }
 impl Parts {
     /// All of them.
     pub fn whole(&mut self) -> R<Package> {
+        if let Some(t) = self.text.take() {
+            let part = t.part.clone();
+            self.q.set(&part, t.write()?);
+        }
         if let Some(mut f) = self.from.take() {
             f.refresh();
             for n in &self.later {
@@ -47,7 +72,7 @@ impl Parts {
 pub struct Carried {
     /// `None` if it takes too much: it can only be pasted where it was copied.
     pub parts: Option<Parts>,
-    /// What they take.
+    /// What they take, without the text.
     pub size: usize,
     /// The drawings, each in its place of the page: how they look together.
     pub shown: Option<Document>,
@@ -190,15 +215,16 @@ impl Editor {
         let i = super::runs(&self.fonts(p)).find(|(_, f)| f.id == id)?.0;
         Some(TextPos { p, i })
     }
-    /// Whether there is a drawing in what was copied, which goes to other documents only as [`Carried`].
-    pub fn has_drawings(c: &Clip) -> bool {
+    /// Whether there is something in what was copied that goes to other documents only as [`Carried`]:
+    /// a drawing, or a table with the text round it.
+    pub fn only_whole(c: &Clip) -> bool {
         let mut any = false;
-        c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object")));
+        c.0.iter().for_each(|e| e.walk(&mut |x| any |= matches!(x.local(), "drawing" | "pict" | "object" | "tblpPr")));
         any
     }
     /// What was copied, as a document with what it uses. With the boxes of some drawings, also how
     /// they look.
-    pub fn carry(&mut self, c: &Clip, boxes: &[(u32, [f32; 4])]) -> R<Carried> {
+    pub fn carry(&mut self, c: &Arc<Clip>, boxes: &[(u32, [f32; 4])]) -> R<Carried> {
         // What has been edited is written where it is read.
         self.q.refresh();
         let styles = self.snapshot_names();
@@ -297,24 +323,14 @@ impl Editor {
             n.children.extend(s.elems().filter(|x| x.is("pgSz") || x.is("pgMar")).cloned().map(Child::E));
             n
         });
-        let whole = |v: Vec<Elem>| -> R<Vec<u8>> {
-            let mut t = Tree::read(b"<?xml version=\"1.0\"?><x></x>").map_err(err)?;
-            let mut body = Elem::new(0, &self.name("body"));
-            body.children.extend(v.into_iter().chain(page.clone()).map(Child::E));
-            t.root = root.clone();
-            t.root.children.push(Child::E(body));
-            t.mend(KNOWN);
-            Ok(t.write())
-        };
-        let text = whole(c.0.clone())?;
         let part = self.part.clone();
-        q.set(&part, text.clone());
-        let mut parts = Parts { q, from, later };
+        let text = Text { clip: c.clone(), part: part.clone(), root, body: Elem::new(0, &self.name("body")), page };
+        let mut parts = Parts { q, from, later, text: Some(text) };
         let mut shown = None;
         if !boxes.is_empty() {
             let mut q = parts.whole()?;
             // Read again: what is changed here has nothing to do with the document.
-            let mut t = Tree::read(&text).map_err(err)?;
+            let mut t = Tree::read(&q.part(&part).map_err(err)?).map_err(err)?;
             let mut root = std::mem::replace(&mut t.root, Elem::new(0, "x"));
             let mut v = vec![];
             drawings_mut(&mut root, &mut v);
@@ -330,7 +346,7 @@ impl Editor {
             q.set(&part, t.write());
             shown = Document::from_package(&mut q).ok();
         }
-        Ok(Carried { parts: Some(parts), size: size + text.len(), shown })
+        Ok(Carried { parts: Some(parts), size, shown })
     }
     /// `name` with the prefix of the elements of Word.
     fn name(&self, name: &str) -> String {
@@ -514,7 +530,7 @@ mod tests {
             assert_eq!(v.len(), 3);
             let was: Vec<String> = v.iter().map(|x| said(&mut e, x.0)).collect();
             assert!(was[0].contains("srcRect") && was[1].contains("inside"));
-            let c = e.copy_objects(&v).unwrap();
+            let c = Arc::new(e.copy_objects(&v).unwrap());
             let w = e.carry(&c, &v).unwrap();
             assert_eq!(w.shown.unwrap().sections[0].blocks.len(), 1);
             let mut parts = w.parts.unwrap().whole().unwrap();
@@ -590,7 +606,7 @@ mod tests {
         e.undo(false).unwrap();
         assert_eq!(gradients(e), [g.clone(), no.clone()]);
         // Copied here and to another document, and there undone and done again.
-        let c = e.copy((e.start(), e.final_())).unwrap();
+        let c = Arc::new(e.copy((e.start(), e.final_())).unwrap());
         // In an empty line: in one with text, the text that comes is of that one.
         let s = e.split(end(e)).unwrap();
         e.paste(s, &c).unwrap();
@@ -655,7 +671,7 @@ mod tests {
     fn what_comes_from_outside() {
         let e = &mut open(&doc(&p(&picture(1)), PNG));
         let v = chosen(e);
-        let c = e.copy_objects(&v).unwrap();
+        let c = Arc::new(e.copy_objects(&v).unwrap());
         let b = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap().write().unwrap();
         let before = e.bytes().unwrap();
         for n in (0..b.len()).step_by(97) {

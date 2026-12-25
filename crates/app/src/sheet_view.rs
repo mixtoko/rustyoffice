@@ -311,7 +311,8 @@ impl SheetView {
     pub fn tell_place(&mut self) {
         self.workbook.active = self.idx;
         let places = self.est.iter().take(self.workbook.sheets.len()).enumerate().map(|(i, s)| spreadsheet::place::Place {
-            cursor: s.cur,
+            // The active cell: with a whole column selected, the other end is its last one.
+            cursor: s.anchor,
             origin: self.origin(i),
             paged: s.paged,
         });
@@ -1718,10 +1719,10 @@ impl SheetView {
         };
         let s = &mut self.est[self.idx];
         if f < MAX_ROWS - 1 || s.anchor.0 != 0 {
-            s.y = show(&h.height, f, g.frozen.0, s.y, ((self.area[3] - g.header.1 - g.fixed.1 - 14.) as f64 / z).max(1.), pages.as_ref().map(|p| &p.rows));
+            s.y = show(&h.height, f, g.frozen.0, s.y, ((self.area[3] - g.header.1 - g.fixed.1 - 14.) as f64 / z).max(1.), pages.as_ref().map(|p| &*p.rows));
         }
         if c < MAX_COLS - 1 || s.anchor.1 != 0 {
-            s.x = show(&h.width, c, g.frozen.1, s.x, ((self.area[2] - g.header.0 - g.fixed.0 - 14.) as f64 / z).max(1.), pages.as_ref().map(|p| &p.cols));
+            s.x = show(&h.width, c, g.frozen.1, s.x, ((self.area[2] - g.header.0 - g.fixed.0 - 14.) as f64 / z).max(1.), pages.as_ref().map(|p| &*p.cols));
         }
     }
     pub fn move_to(&mut self, df: i64, dc: i64, extend: bool, brk: bool) {

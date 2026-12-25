@@ -208,7 +208,7 @@ fn page_dialog_names_and_resizes_the_page() {
 
 #[test]
 fn layers_dialog_hides_locks_and_moves_shapes() {
-    use super::super::dialog::Act;
+    use super::super::dialog::{Act, Control};
     let mut b = drawing();
     let (r1, r2) = two_boxes(&mut b);
     vd(&mut b).sel = vec![r1];
@@ -224,6 +224,18 @@ fn layers_dialog_hides_locks_and_moves_shapes() {
     assert!(slide(&mut b).contains("layer=\"Bocetos\""), "{}", slide(&mut b));
     b.paint();
     let n = vd(&mut b).shapes().len();
+    // What is chosen says which layer it is in, and only offers the others.
+    let here = |b: &Bench| {
+        let d = b.app.dialog.as_ref().unwrap();
+        let rows = d.content().rows(d);
+        rows.iter().map(|r| r.iter().any(|c| matches!(c, Control::Idle(_)))).take(2).collect::<Vec<_>>()
+    };
+    for (sel, at) in [(vec![r1], [false, true]), (vec![r2], [true, false]), (vec![r1, r2], [false; 2]), (vec![], [false; 2])] {
+        vd(&mut b).sel = sel;
+        b.app.make(cmd(DrawCmd::LayersDialog));
+        assert_eq!(here(&b), at);
+        b.app.dialog_action(Act::Cancel);
+    }
     // Hide it: the box is neither drawn nor chosen.
     b.app.make(cmd(DrawCmd::LayersDialog));
     b.app.dialog_action(Act::Toggle(20));
