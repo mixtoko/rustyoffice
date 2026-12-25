@@ -5535,6 +5535,17 @@ Descargando…	Deskargatzen…
 Dirección:	Helbidea:
 Son demasiados datos de una vez	Datu gehiegi dira aldi berean
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Datuak oraindik irakurtzen ari dira. Utziz gero, orria dagoen bezala geratuko da.
+Lo copiado no se puede pegar aquí	Kopiatutakoa ezin da hemen itsatsi
+Personalizar las barras…	Pertsonalizatu barrak…
+Personalizar las barras	Pertsonalizatu barrak
+Barra de acceso rápido	Sarbide bizkorreko barra
+No caben más órdenes en la barra	Ez da agindu gehiago sartzen barran
+Programa	Programa
+Órdenes	Aginduak
+Añadir a la barra de acceso rápido	Gehitu sarbide bizkorreko barran
+Más órdenes…	Agindu gehiago…
+Personalizar la barra de acceso rápido	Pertsonalizatu sarbide bizkorreko barra
+Quitar de la barra de acceso rápido	Kendu sarbide bizkorreko barratik
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Abisua
@@ -5582,3 +5593,17 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	Ez dago ahotsik
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Ez dago irakurtzeko ahotsik: gehitu bat Ezarpenak, Ordua eta hizkuntza, Hizketa atalean
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Ez dago irakurtzeko ahotsik: gehitu bat Sistemaren ezarpenak, Irisgarritasuna, Ahozko edukia atalean
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Ez dago irakurtzeko ahotsik: instalatu speech-dispatcher eta ahots bat, espeak-ng adibidez
+Guía fonética…	Gida fonetikoa…
+Guía fonética	Gida fonetikoa
+Guía de «{}»	«{}» testuaren gida
+Quitar la guía	Kendu gida
+Repartida de lado a lado	Alde batetik bestera banatuta
+Repartida, con aire en los extremos	Banatuta, muturretan tartea utzita
+Una para cada letra, separadas por espacios	Letra bakoitzeko bat, zuriunez bereizita
+Cinta	Zinta
+Con ✓, lo que se ve.	✓ duena, ikusten dena.
+Grupo nuevo	Talde berria
+No caben más grupos	Ez da talde gehiago sartzen
+No caben más órdenes	Ez da agindu gehiago sartzen
+Pestaña nueva	Fitxa berria
+Tiene que quedar alguna pestaña	Fitxaren bat geratu behar da

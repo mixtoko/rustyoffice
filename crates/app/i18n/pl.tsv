@@ -5535,6 +5535,17 @@ Descargando…	Pobieranie…
 Dirección:	Adres:
 Son demasiados datos de una vez	Za dużo danych naraz
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Dane są nadal odczytywane. Po anulowaniu arkusz pozostanie bez zmian.
+Lo copiado no se puede pegar aquí	Skopiowanej zawartości nie można tu wkleić
+Personalizar las barras…	Dostosuj paski…
+Personalizar las barras	Dostosuj paski
+Barra de acceso rápido	Pasek szybkiego dostępu
+No caben más órdenes en la barra	Na pasku nie zmieści się więcej poleceń
+Programa	Program
+Órdenes	Polecenia
+Añadir a la barra de acceso rápido	Dodaj do paska szybkiego dostępu
+Más órdenes…	Więcej poleceń…
+Personalizar la barra de acceso rápido	Dostosuj pasek szybkiego dostępu
+Quitar de la barra de acceso rápido	Usuń z paska szybkiego dostępu
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Ostrzeżenie
@@ -5582,3 +5593,17 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	Brak głosu dla
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Brak głosu do czytania: dodaj go w Ustawieniach, Czas i język, Mowa
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Brak głosu do czytania: dodaj go w Ustawieniach systemowych, Dostępność, Treść mówiona
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Brak głosu do czytania: zainstaluj speech-dispatcher i głos, na przykład espeak-ng
+Guía fonética…	Przewodnik fonetyczny…
+Guía fonética	Przewodnik fonetyczny
+Guía de «{}»	Przewodnik dla „{}”
+Quitar la guía	Usuń przewodnik
+Repartida de lado a lado	Rozłożony od krawędzi do krawędzi
+Repartida, con aire en los extremos	Rozłożony, z odstępem na końcach
+Una para cada letra, separadas por espacios	Jeden dla każdej litery, oddzielone spacjami
+Cinta	Wstążka
+Con ✓, lo que se ve.	Z ✓: to, co widać.
+Grupo nuevo	Nowa grupa
+No caben más grupos	Nie zmieści się więcej grup
+No caben más órdenes	Nie zmieści się więcej poleceń
+Pestaña nueva	Nowa karta
+Tiene que quedar alguna pestaña	Musi zostać co najmniej jedna karta

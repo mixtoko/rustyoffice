@@ -2,6 +2,7 @@
 use super::super::tests::Bench;
 use super::dialog::Value;
 use super::*;
+use document::ruby::RubyAlign;
 
 fn bench(text: &str) -> Bench {
     let mut b = Bench::new();
@@ -60,6 +61,40 @@ fn drop_cap_from_the_dialog() {
     set(&mut b, 1, "40");
     b.app.writer_layout_cmd(Am::Accept);
     assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+}
+
+#[test]
+fn a_phonetic_guide_from_the_dialog() {
+    let mut b = bench("z 東京");
+    let guides = |b: &mut Bench| {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let mut o = vec![];
+        document::all_paragraphs(v.document().unwrap(), &mut |p| o.extend(p.chunks.iter().filter_map(|c| c.prop.ruby.as_ref().map(|r| (r.text.clone(), r.align, r.prop.size)))));
+        o
+    };
+    assert!(b.app.writer_insert_menu().iter().any(|o| o.order == Some(Action::WriterLayout(Am::Ruby))));
+    b.app.writer_layout_cmd(Am::Ruby);
+    b.paint();
+    set(&mut b, 0, "とう");
+    if let Some((_, Value::Check(x))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(1) {
+        *x = true;
+    }
+    // One is missing: the dialog stays with the reason.
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "とう きょう");
+    set(&mut b, 3, "7");
+    accept(&mut b);
+    assert_eq!(guides(&mut b), [("とう".to_string(), RubyAlign::Center, 7.), ("きょう".to_string(), RubyAlign::Center, 7.)]);
+    // It shows the one there is, and takes it away.
+    b.app.writer_layout_cmd(Am::Ruby);
+    let d = b.app.writer_layout.dialog.as_mut().unwrap();
+    assert_eq!((d.text(3).as_str(), d.fields.len()), ("7", 5));
+    if let Some((_, Value::Check(x))) = d.fields.get_mut(4) {
+        *x = true;
+    }
+    accept(&mut b);
+    assert!(guides(&mut b).is_empty());
 }
 
 #[test]

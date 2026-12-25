@@ -403,6 +403,7 @@ impl App {
             op("Numerar los títulos…", "", Action::Lists(lists::Op::Chapters)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
+            op("Guía fonética…", "", Action::WriterLayout(super::writer_layout::Am::Ruby)),
         ]
     }
     /// What can be done with the link at the cursor, besides changing it.

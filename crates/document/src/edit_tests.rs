@@ -203,10 +203,25 @@ fn word_breaks() {
     assert_eq!(find_in("ÁRBOL árbol", "árbol"), [(0, 6), (7, 13)]);
 }
 
+/// A guide is always over something, and has what a file needs.
+fn whole_guides(e: &Editor, when: &str) {
+    e.tree.root.walk(&mut |x| {
+        if x.is("ruby") {
+            let parts: String = x.elems().map(|y| y.local()).collect::<Vec<_>>().join(" ");
+            let bad = {
+                let mut n = 0;
+                x.walk(&mut |y| n += usize::from(y.is("ruby")));
+                n > 1
+            } || x.child("rubyBase").is_none_or(|b| b.elems().next().is_none());
+            assert!(parts == "rubyPr rt rubyBase" && !bad, "{when}: {parts}");
+        }
+    });
+}
+
 /// Random edits: the text comes out as in a simple model, everything can be undone and it saves well.
 #[test]
 fn random() {
-    let chunks = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>"];
+    let chunks = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>", "<w:r><w:rPr><w:b/></w:rPr><w:ruby><w:rubyPr><w:hps w:val=\"10\"/></w:rubyPr><w:rt><w:r><w:t>guía</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>bajo</w:t></w:r><w:r><w:t>ñ</w:t></w:r></w:rubyBase></w:ruby></w:r>"];
     for seed in 1..200u64 {
         let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let mut r = |n: usize| {
@@ -215,7 +230,7 @@ fn random() {
             x ^= x << 17;
             (x % n.max(1) as u64) as usize
         };
-        let body: String = (0..4).map(|_| format!("<w:p>{}</w:p>", (0..r(5)).map(|_| chunks[r(6)]).collect::<String>())).collect();
+        let body: String = (0..4).map(|_| format!("<w:p>{}</w:p>", (0..r(5)).map(|_| chunks[r(chunks.len())]).collect::<String>())).collect();
         let mut e = editor_with(&body);
         let initial = texts(&e);
         let mut hist = vec![];
@@ -278,6 +293,7 @@ fn random() {
             let d = d.unwrap_or_else(|m| panic!("{seed} op {op}: {m}"));
             assert_eq!(texts(&e), want, "semilla {seed} op {op} {a:?} {b:?}");
             assert!(e.exists(d.1));
+            whole_guides(&e, &format!("seed {seed} op {op}"));
             hist.push(want);
             if r(8) == 0 {
                 e.bytes().unwrap();

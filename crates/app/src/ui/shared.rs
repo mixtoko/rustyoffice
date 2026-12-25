@@ -175,7 +175,7 @@ impl App {
             Cmd::Divider => {}
             Cmd::Reading(o) => self.reading_op(o),
             Cmd::Aloud(o) => self.aloud_op(o),
-            Cmd::Buttons => self.buttons_menu(6.),
+            Cmd::Buttons => self.buttons_menu_at(6., -1.),
             Cmd::Button(i) => self.toggle_button(i),
         }
         None

@@ -5600,6 +5600,17 @@ Descargando…	Downloading…
 Dirección:	Address:
 Son demasiados datos de una vez	It is too much data at once
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	The data is still being read. If you cancel, the sheet stays as it is.
+Lo copiado no se puede pegar aquí	What was copied cannot be pasted here
+Personalizar las barras…	Customize Toolbars…
+Personalizar las barras	Customize Toolbars
+Barra de acceso rápido	Quick Access Toolbar
+No caben más órdenes en la barra	No more commands fit in the toolbar
+Programa	Program
+Órdenes	Commands
+Añadir a la barra de acceso rápido	Add to Quick Access Toolbar
+Más órdenes…	More Commands…
+Personalizar la barra de acceso rápido	Customize Quick Access Toolbar
+Quitar de la barra de acceso rápido	Remove from Quick Access Toolbar
 Galería…	Gallery…
 Galería	Gallery
 Aviso	Warning sign
@@ -5647,3 +5658,17 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	There is no voi
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	There is no voice to read with: add one in Settings, Time and language, Speech
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	There is no voice to read with: add one in System Settings, Accessibility, Spoken Content
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	There is no voice to read with: install speech-dispatcher and a voice, such as espeak-ng
+Guía fonética…	Phonetic Guide…
+Guía fonética	Phonetic guide
+Guía de «{}»	Guide for “{}”
+Quitar la guía	Remove the guide
+Repartida de lado a lado	Spread from side to side
+Repartida, con aire en los extremos	Spread, with space at the ends
+Una para cada letra, separadas por espacios	One for each letter, separated by spaces
+Cinta	Ribbon
+Con ✓, lo que se ve.	With ✓, what is shown.
+Grupo nuevo	New Group
+No caben más grupos	No more groups fit
+No caben más órdenes	No more commands fit
+Pestaña nueva	New Tab
+Tiene que quedar alguna pestaña	At least one tab must remain

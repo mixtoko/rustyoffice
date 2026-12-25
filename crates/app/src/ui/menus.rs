@@ -208,6 +208,8 @@ pub(super) fn for_sheet(a: Action, i: usize) -> Action {
 /// A name of the table in the language of the interface; some say in which context.
 pub(super) fn named(s: &'static str) -> &'static str {
     match s.split_once("::") {
+        // The names that the user gives (`my_bars::own`).
+        Some(("propio", s)) => s,
         Some((context, s)) => crate::lang::trc(context, s),
         None => crate::lang::tr(s),
     }
@@ -221,7 +223,7 @@ impl Title {
     }
 }
 /// An order without the sheet it is for. Two of them open the same panel.
-fn whole(a: Action) -> Action {
+pub(super) fn whole(a: Action) -> Action {
     use super::dialog::{Act, Open::*};
     match a {
         Action::RemoveSheet(_) => Action::RemoveSheet(0),
@@ -610,6 +612,7 @@ impl App {
                 if i == 0 && self.has_ribbon() {
                     // As people who come to the ribbon look for them there.
                     let at = v.len().saturating_sub(1);
+                    v.insert(at, op("Personalizar las barras…", "", my_bars::bars(my_bars::Op::Open(my_bars::Which::Quick))));
                     v.insert(at, op("Preferencias…", "", Action::Common(common::Op::Preferences)));
                 }
                 v
@@ -777,6 +780,24 @@ impl App {
         self.menu_pos = (8., TAB_HEIGHT + BAR_HEIGHT);
         self.open_without_button(now)
     }
+}
+/// Every order of the menus of an app, also those of its buttons, with the menu it is in; those
+/// that open a menu inside another have its path, as `sub_of` takes it.
+pub(super) fn placed_orders(k: Kind) -> Vec<(&'static str, Option<String>, Action)> {
+    let mut o = vec![];
+    for (i, t) in table::bar(k).iter().enumerate() {
+        for (j, r) in t.1.iter().enumerate() {
+            match *r {
+                Do(_, a) | Own(_, a) | Always(_, _, a) => o.push((t.0.0, None, whole(a))),
+                Sub(s, v, _) => {
+                    o.push((t.0.0, Some(format!("{}/{}", bare(t.0.0), bare(s))), Action::Menus(Go::Sub(i as u8, j as u8))));
+                    o.extend(v.iter().filter_map(|r| if let Do(_, a) | Own(_, a) | Always(_, _, a) = *r { Some((s, None, whole(a))) } else { None }));
+                }
+                Line | Rest => {}
+            }
+        }
+    }
+    o
 }
 /// Every order of the menus of an app that has a name there, with the menu it is in.
 pub(super) fn named_orders(k: Kind) -> Vec<(&'static str, &'static str, Action)> {

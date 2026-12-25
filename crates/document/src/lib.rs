@@ -24,6 +24,7 @@ pub mod rtf;
 pub mod html;
 pub mod fields;
 pub mod watermark;
+pub mod ruby;
 pub mod typography;
 pub mod table_formula;
 #[cfg(test)]
@@ -44,6 +45,8 @@ mod table_grid_tests;
 mod part_columns_tests;
 #[cfg(test)]
 mod letter_fx_tests;
+#[cfg(test)]
+mod ruby_tests;
 #[cfg(test)]
 mod overline_tests;
 #[cfg(test)]
@@ -137,6 +140,8 @@ pub struct PropC {
     /// What the font is asked for (old-style figures, its own small capitals...), as
     /// `ooxml::font_features` has it. None if it is nothing.
     pub features: Option<Arc<str>>,
+    /// The phonetic guide it is under: the runs with the same one go together.
+    pub ruby: Option<Arc<ruby::Ruby>>,
 }
 impl PropC {
     /// The properties of complex-script text: those of this run with its `cs` font, size,
@@ -218,6 +223,7 @@ impl Default for PropC {
             cs_bold: None,
             cs_italic: None,
             features: None,
+            ruby: None,
         }
     }
 }

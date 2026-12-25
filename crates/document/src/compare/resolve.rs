@@ -75,6 +75,11 @@ pub(crate) fn emptied(p: &Elem, accept: bool) -> bool {
                     }
                 }
                 "hyperlink" | "fldSimple" | "smartTag" | "customXml" | "dir" | "bdo" | "sdt" | "sdtContent" => look(x, accept, r),
+                // What says how it is read goes with the text.
+                "r" if x.child("ruby").is_some() => x.elems().filter(|y| !y.is("rPr")).for_each(|y| match y.child("rubyBase") {
+                    Some(b) => look(b, accept, r),
+                    None => r.1 = true,
+                }),
                 _ => r.1 = true,
             }
         }
@@ -239,6 +244,8 @@ fn resolve_inside(e: &mut Elem, accept: bool) {
         let holds = |x: &Elem| match x.local() {
             "hyperlink" | "fldSimple" | "smartTag" | "customXml" | "dir" | "bdo" => x.elems().any(|y| is_content(y) && !y.local().ends_with("Pr")),
             "sdt" => x.child("sdtContent").is_some_and(|c| c.elems().any(is_content)),
+            "ruby" => x.child("rubyBase").is_some_and(|c| c.elems().any(is_content)),
+            "r" => x.elems().any(|y| !y.is("rPr")),
             _ => true,
         };
         let before = holds(x);

@@ -280,7 +280,7 @@ fn with_the_mouse() {
     b.paint();
     assert!(b.app.menu.is_none());
     // An entry with a menu inside opens it without a click, and the first one stays.
-    b.action(top(6));
+    b.action(top(2));
     let sub = b.app.areas.iter().find_map(|z| if let Action::Menus(Go::Sub(..)) = z.1 { Some(z.1) } else { None }).unwrap();
     let (x, y) = at(&b, sub);
     b.app.move_to(x, y);
@@ -295,10 +295,10 @@ fn with_the_mouse() {
     b.app.move_to(inside[0] + 20., inside[1] + inside[3] - 14.);
     b.paint();
     assert_eq!(b.app.menu_levels.len(), 2);
-    // At the end of the first menu, it closes, and the first is still there.
-    b.app.move_to(x, first[1] + first[3] - 14.);
+    // At the top of the first menu, it closes, and the first is still there.
+    b.app.move_to(x, first[1] + 14.);
     b.paint();
-    assert_eq!((b.app.menu_levels.len(), open(&b)), (1, Some(Go::Top(6))));
+    assert_eq!((b.app.menu_levels.len(), open(&b)), (1, Some(Go::Top(2))));
     // Outside, everything closes.
     b.click(700., 500.);
     assert!(b.app.menu.is_none());

@@ -5599,6 +5599,17 @@ Descargando…	S’està baixant…
 Dirección:	Adreça:
 Son demasiados datos de una vez	Són massa dades de cop
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les dades encara s’estan llegint. Si cancel·les, el full es queda com està.
+Lo copiado no se puede pegar aquí	El que s’ha copiat no es pot enganxar aquí
+Personalizar las barras…	Personalitza les barres…
+Personalizar las barras	Personalitza les barres
+Barra de acceso rápido	Barra d'accés ràpid
+No caben más órdenes en la barra	No caben més ordres a la barra
+Programa	Programa
+Órdenes	Ordres
+Añadir a la barra de acceso rápido	Afegeix a la barra d'accés ràpid
+Más órdenes…	Més ordres…
+Personalizar la barra de acceso rápido	Personalitza la barra d'accés ràpid
+Quitar de la barra de acceso rápido	Treu de la barra d'accés ràpid
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Avís
@@ -5646,3 +5657,17 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	No hi ha cap ve
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	No hi ha cap veu per llegir: afegiu-ne una a Configuració, Hora i idioma, Veu
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	No hi ha cap veu per llegir: afegiu-ne una a Configuració del Sistema, Accessibilitat, Contingut llegit
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	No hi ha cap veu per llegir: instal·leu speech-dispatcher i una veu, com ara espeak-ng
+Guía fonética…	Guia fonètica…
+Guía fonética	Guia fonètica
+Guía de «{}»	Guia de «{}»
+Quitar la guía	Treu la guia
+Repartida de lado a lado	Repartida de banda a banda
+Repartida, con aire en los extremos	Repartida, amb espai als extrems
+Una para cada letra, separadas por espacios	Una per a cada lletra, separades per espais
+Cinta	Cinta
+Con ✓, lo que se ve.	Amb ✓, el que es veu.
+Grupo nuevo	Grup nou
+No caben más grupos	No hi caben més grups
+No caben más órdenes	No hi caben més ordres
+Pestaña nueva	Pestanya nova
+Tiene que quedar alguna pestaña	Ha de quedar alguna pestanya

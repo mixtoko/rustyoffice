@@ -1388,6 +1388,29 @@ impl L<'_, '_> {
                         o.push(i);
                     }
                 }
+                "w:ruby" if !self.in_instr() => {
+                    let inner = |s: &mut Self, n: &str| {
+                        let mut v = vec![];
+                        if let Some(e) = x.child(n) {
+                            s.inline(e, &mut v);
+                        }
+                        super::changes::flat(v, &[])
+                    };
+                    let pr = x.child("w:rubyPr");
+                    let half = |n: &str| pr.and_then(|p| val(p, n)?.parse::<f32>().ok()).map(|v| v / 2.).filter(|v| (0.5..=400.).contains(v));
+                    // Fields that go on from one to the other would take both.
+                    let fields = std::mem::take(&mut self.fields);
+                    let over = inner(self, "w:rt");
+                    self.fields.clear();
+                    let mut r = super::ruby::guide(&over, half("w:hpsRaise"), pr.and_then(|p| val(p, "w:rubyAlign")).map(super::ruby::RubyAlign::from_word).unwrap_or_default());
+                    if let Some(r) = r.as_mut().filter(|r| r.style.is_none() && r.pc.size.is_none()) {
+                        r.pc.size = half("w:hps");
+                    }
+                    let base = inner(self, "w:rubyBase");
+                    self.fields = fields;
+                    // The result of a field, or the text of a form.
+                    o.extend(super::ruby::under(r.filter(|_| self.fields.is_empty()), base));
+                }
                 "mc:AlternateContent" => {
                     if let Some(c) = self.choose(x) {
                         let r2 = E { n: "w:r".into(), a: vec![], h: r.h.iter().filter(|h| matches!(h, H::E(e) if e.n == "w:rPr")).cloned().chain(c.h.iter().cloned()).collect() };
