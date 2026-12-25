@@ -633,7 +633,7 @@ impl Engine<'_> {
             }
             _ => line_height(&pr.line_spacing, asc, desc),
         };
-        let lead = if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) { (height - asc - desc).max(0.) } else { 0. };
+        let lead = if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) || matches!(pr.line_spacing, LineRule::Added(_)) { (height - asc - desc).max(0.) } else { 0. };
         let mut l = Line { height, brk, base, lead, ..Default::default() };
         let mut shift = moves;
         let mut changed = false;
@@ -705,7 +705,7 @@ impl Engine<'_> {
                     let (left, top) = (x + before, base - o.height - a.prop.raise - below);
                     l.d.put(d, left, top);
                     areas.extend(o.areas().into_iter().rev().map(|([x, y, w, h], target)| PageLink { turn: 0., bbox: [left + x, top + y, w, h], target }));
-                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false });
+                    l.d.objects.push(crate::PageObject { bbox: [left, top, o.width, o.height], source: a.source, floating: false, turn: self.turn_of(&o.drawing), of_story: false, spills: std::mem::take(&mut self.spills) });
                     empty(&mut l, w, After::Nothing);
                 }
                 Kind::Equation(e) => {
@@ -976,6 +976,7 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
             (h, if *m >= 1. { asc } else { h - desc * m })
         }
         LineRule::AtLeast(v) => (n.max(*v), n.max(*v) - desc),
+        LineRule::Added(v) => (n + v, asc),
         LineRule::Exact(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),
     }
 }

@@ -300,7 +300,67 @@ impl Numbers {
     }
 }
 
+/// The numbers of a range that grows, in order: in blocks, so that one more moves only a few.
+#[derive(Default)]
+struct Rising {
+    /// The first row that is not in it yet.
+    next: u32,
+    blocks: Vec<Vec<f64>>,
+    len: usize,
+    /// The first error found.
+    error: Option<u8>,
+    /// Something that does not compare with others: it has no place among them.
+    odd: bool,
+    used: u64,
+}
+impl Rising {
+    const BLOCK: usize = 512;
+    fn add(&mut self, new: Vec<f64>) {
+        self.odd |= new.iter().any(|x| x.is_nan());
+        self.len += new.len();
+        if new.len() > 64 + self.len / 16 {
+            let mut all: Vec<f64> = self.blocks.drain(..).flatten().chain(new).collect();
+            all.sort_by(f64::total_cmp);
+            self.blocks = all.chunks(Self::BLOCK).map(<[f64]>::to_vec).collect();
+            return;
+        }
+        for x in new {
+            // The first block that ends at it or after it, or the last one.
+            let i = self.blocks.partition_point(|b| b.last().is_some_and(|y| y.total_cmp(&x).is_lt())).min(self.blocks.len().saturating_sub(1));
+            let Some(b) = self.blocks.get_mut(i) else {
+                self.blocks.push(vec![x]);
+                continue;
+            };
+            b.insert(b.partition_point(|y| y.total_cmp(&x).is_lt()), x);
+            if b.len() > 2 * Self::BLOCK {
+                let rest = b.split_off(Self::BLOCK);
+                self.blocks.insert(i + 1, rest);
+            }
+        }
+    }
+    /// How many go before the first one that is not `below`.
+    fn count(&self, below: impl Fn(f64) -> bool) -> usize {
+        let i = self.blocks.partition_point(|b| b.last().is_some_and(|x| below(*x)));
+        self.blocks[..i].iter().map(Vec::len).sum::<usize>() + self.blocks.get(i).map_or(0, |b| b.partition_point(|x| below(*x)))
+    }
+    /// The one in that place, from the smallest one.
+    fn nth(&self, mut k: usize) -> Option<f64> {
+        for b in &self.blocks {
+            if k < b.len() {
+                return Some(b[k]);
+            }
+            k -= b.len();
+        }
+        None
+    }
+}
+/// Most ranges that grow whose numbers are kept in order.
+const MAX_RISING: usize = 64;
+
 pub(super) struct Totals {
+    /// The numbers in order of the ranges that grow, and how far down each range went the time before.
+    rising: RefCell<HashMap<Start, Rising>>,
+    went: RefCell<HashMap<Start, u32>>,
     running: RefCell<HashMap<RunningKey, Running>>,
     /// How many of them are kept, and those that were not.
     most: Cell<usize>,
@@ -326,6 +386,8 @@ pub(super) struct Totals {
 impl Default for Totals {
     fn default() -> Totals {
         Totals {
+            rising: Default::default(),
+            went: Default::default(),
             running: Default::default(),
             most: Cell::new(MOST),
             lost: Default::default(),
@@ -445,6 +507,10 @@ impl Totals {
             });
         }
         let within = |k: &Start, next: u32| k.0 == h && columns(k.2, k.3) && k.1 <= r.f1 && r.f0 < next;
+        let mut x = self.rising.borrow_mut();
+        if !x.is_empty() {
+            x.retain(|k, x| !within(k, x.next));
+        }
         let mut gone = 0;
         let mut x = self.positions.borrow_mut();
         if !x.is_empty() {
@@ -543,6 +609,80 @@ impl<'a> Ctx<'a> {
         }
         Ok(t)
     }
+    /// Does something with the numbers, in order, of a range that others like it but shorter have asked
+    /// for: `A$1:A9` after `A$1:A8`. `None` if it is not one of those, or if they cannot be used.
+    fn with_rising<T>(&self, c: &Cache, h: &Sheet, g: Range, f: impl FnOnce(&Rising) -> T) -> Option<T> {
+        if g.f1 - g.f0 < SHORT {
+            return None;
+        }
+        let k = (self.index_of(h), g.f0, g.c0, g.c1);
+        let mut went = c.totals.went.borrow_mut();
+        if went.len() >= MANY_ASKED {
+            went.clear();
+        }
+        let before = went.insert(k, g.f1);
+        drop(went);
+        let mut all = c.totals.rising.borrow_mut();
+        let mut x = match all.remove(&k) {
+            Some(x) => x,
+            None if before.is_some_and(|b| b < g.f1) => Rising { next: g.f0, ..Default::default() },
+            None => return None,
+        };
+        if x.next > g.f1 + 1 {
+            all.insert(k, x);
+            return None;
+        }
+        if x.next <= g.f1 && x.error.is_none() && !x.odd {
+            let mut new = vec![];
+            for (_, y) in h.in_range(Range { f0: x.next, ..g }) {
+                if !self.spend(1) {
+                    return None;
+                }
+                match y.kind {
+                    Kind::Num => new.push(f64::from_bits(y.datum)),
+                    Kind::Error if x.error.is_none() => x.error = Some(y.datum.min(255) as u8),
+                    _ => {}
+                }
+            }
+            // What comes after an error is not kept: nobody asks for it.
+            x.add(new);
+            x.next = g.f1 + 1;
+        }
+        self.spend(1);
+        x.used = c.totals.tick();
+        let r = (!x.odd).then(|| f(&x));
+        let kept: usize = all.values().map(|x| x.len).sum();
+        if all.len() >= MAX_RISING || kept + x.len > MAX_LISTED {
+            if let Some(old) = all.iter().min_by_key(|x| x.1.used).map(|x| *x.0) {
+                all.remove(&old);
+            }
+        }
+        if x.len <= MAX_LISTED {
+            all.insert(k, x);
+        }
+        r
+    }
+    /// How many numbers of a range that grows compare as less than another, and as no more than it, and all of them.
+    pub(super) fn rising_around(&self, c: &Cache, h: &Sheet, g: Range, y: f64) -> Option<[u64; 3]> {
+        let up_to = |x: &Rising, last: std::cmp::Ordering| x.count(|v| compare_numbers(v, y).is_some_and(|o| o <= last)) as u64;
+        self.with_rising(c, h, g, |x| x.error.is_none().then(|| [up_to(x, std::cmp::Ordering::Less), up_to(x, std::cmp::Ordering::Equal), x.len as u64]))?
+    }
+    /// The median of a range that grows.
+    fn rising_median(&self, a: &[Expr]) -> Option<R> {
+        let (c, [Expr::R(_)]) = (self.cache?, a) else { return None };
+        let (h, g) = self.one_range(a)?.ok()?;
+        self.with_rising(c, h, g, |x| {
+            if let Some(e) = x.error {
+                return Some(Err(e));
+            }
+            // As in `percentile`.
+            let k = 0.5 * x.len.checked_sub(1)? as f64;
+            let i = k.floor() as usize;
+            let v = x.nth(i)?;
+            let m = v + (x.nth((i + 1).min(x.len - 1))? - v) * k.fract();
+            Some(if m.is_finite() { Ok(Num(m)) } else { Err(NUM) })
+        })?
+    }
     /// The numbers of a list of arguments. Those of a range are kept when it is asked for again.
     pub(super) fn listed_numbers(&self, a: &[Expr]) -> Result<Arc<Numbers>, u8> {
         let place = match (self.cache, a) {
@@ -566,6 +706,11 @@ impl<'a> Ctx<'a> {
     }
     /// `aggregate` of the numbers of a list of arguments.
     pub(super) fn of_numbers(&self, n: &str, a: &[Expr]) -> R {
+        if n == "MEDIAN" {
+            if let Some(r) = self.rising_median(a) {
+                return r;
+            }
+        }
         let x = self.listed_numbers(a)?;
         let done = x.results.lock().ok().and_then(|v| v.iter().find(|r| r.0 == n).map(|r| r.1));
         if let Some(r) = done {

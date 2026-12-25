@@ -32,9 +32,14 @@ pub(super) fn orient(f: &mut Shape) {
 }
 
 /// How a bent or curved connector goes, for what ODF and reading it again do not tell: its preset,
-/// its turn and its adjust values, as ` ro:route="preset turn values"`.
+/// its turn and its adjust values, as ` ro:route="preset turn values"`. Of a straight one, how its text
+/// is turned: in ODF it is level.
 pub(super) fn route(f: &Shape) -> String {
     let Kind::Connector(prst) = &f.kind else { return String::new() };
+    if matches!(prst.as_str(), "line" | "straightConnector1") {
+        let turned = f.bbox.rot.abs() > 0.01 && f.text.as_ref().is_some_and(|t| !t.upright && t.paragraphs.iter().any(|p| !p.runs.is_empty()));
+        return if turned { format!(" ro:route=\"line {}\"", f.bbox.rot.rem_euclid(360.)) } else { String::new() };
+    }
     if !prst.starts_with("bent") && !prst.starts_with("curved") {
         return String::new();
     }
@@ -64,6 +69,15 @@ fn placed(a: (f64, f64), b: (f64, f64), rot: f64) -> Rect {
 /// The other way: gives a connector, which has its ends, the way it goes.
 pub(super) fn follow(f: &mut Shape, route: &str) {
     let mut v = route.split(' ');
+    if let Some(turn) = route.strip_prefix("line ") {
+        if let (Some(rot), Kind::Connector(p)) = (turn.trim().parse::<f64>().ok().filter(|r| (0. ..360.).contains(r)), &f.kind) {
+            if p == "straightConnector1" {
+                let (a, b) = f.bbox.ends();
+                f.bbox = placed(a, b, rot);
+            }
+        }
+        return;
+    }
     let Some(prst) = v.next().filter(|p| ["bentConnector", "curvedConnector"].iter().any(|n| p.strip_prefix(n).is_some_and(|k| matches!(k, "2" | "3" | "4" | "5")))) else { return };
     let Some(rot) = v.next().and_then(|r| r.parse::<f64>().ok()).filter(|r| (0. ..360.).contains(r)) else { return };
     let (a, b) = f.bbox.ends();

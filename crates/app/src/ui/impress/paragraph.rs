@@ -514,6 +514,15 @@ mod tests {
         assert_eq!(rtl(&mut b), Some(false));
     }
     #[test]
+    fn a_text_that_begins_in_hebrew_runs_from_right_to_left() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        b.app.key(Key::Backspace, Mods::default(), None);
+        b.write("\u{5e9}\u{5dc}\u{5d5}\u{5dd}.");
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().appearance().rtl, Some(true));
+    }
+    #[test]
     fn the_cursor_in_text_from_right_to_left() {
         let mut b = bench();
         b.app.make(Action::All);

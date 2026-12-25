@@ -103,7 +103,7 @@ Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um 
 3 flechas grises	3 setas cinza
 4 flechas grises	4 setas cinza
 5 flechas grises	5 setas cinza
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Digite quantos, de 1 a 1000 (ou até 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Digite quantos, de 1 a 1000 (ou até 100%)
 Escribe el texto que se busca	Digite o texto a procurar
 Escribe una fórmula que dé VERDADERO o FALSO	Digite uma fórmula que retorne VERDADEIRO ou FALSO
 Ese rango no vale: escríbelo como A1:B10	Esse intervalo não é válido: digite-o como A1:B10
@@ -214,7 +214,7 @@ Filtrar	Autofiltro
 La hoja está protegida: esta celda no se puede cambiar	A planilha está protegida: esta célula não pode ser alterada
 Movilizar filas y columnas	Liberar linhas e colunas
 Pegar sin formato	Colar texto sem formatação
-Porcentaje  12,50 %	Porcentagem  12,50 %
+Porcentaje  12,50 %	Porcentagem  12,50%
 Quitar el filtro	Remover autofiltro
 Selecciona solo las filas o columnas que quieras cambiar	Selecione somente as linhas ou colunas que deseja alterar
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se você ordenar somente a seleção, suas linhas deixarão de corresponder ao resto.
@@ -659,7 +659,7 @@ Polaco	Polonês
 Descargar	Baixar
 Diccionarios de LibreOffice para descargar	Dicionários do LibreOffice para baixar
 Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi baixado para esse idioma: vem do sistema ou deste computador.
-Instalando {}… {} %	Instalando {}… {} %
+Instalando {}… {} %	Instalando {}… {}%
 Instalar desde un archivo .oxt…	Instalar de um arquivo .oxt…
 Ninguno: descarga uno de la lista de abajo.	Nenhum: baixe um da lista abaixo.
 Quitar el descargado	Remover o baixado
@@ -1281,7 +1281,7 @@ Buscar solo en lo elegido (Alt+X)	Pesquisar só na seleção (Alt+X)
 Elegir todos	Selecionar todos
 No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
 Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
-El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+El ancho va del 1 al 100 %	A largura vai de 1 a 100%
 Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
 Junto al párrafo siguiente	Manter com o próximo parágrafo
 Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
@@ -1738,3 +1738,7 @@ Hacer aparecer el texto de una vez	Fazer o texto aparecer de uma vez
 Hacer aparecer el texto párrafo a párrafo	Fazer o texto aparecer parágrafo a parágrafo
 Capa: {}	Camada: {}
 Guías para un tríptico	Guias para um folheto de três dobras
+Ajustar el alto al texto	Ajustar a altura ao texto
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto não cabe na caixa: aumente a altura ou marque “Ajustar a altura ao texto” no tamanho
+Añadido a cada línea	Adicionado a cada linha
+En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços não separáveis antes de : ; ! ? e dentro de « »

@@ -293,6 +293,14 @@ impl SpellService {
             Verdict::Wrong
         }
     }
+    /// Whether a language was looked for and has no dictionary.
+    pub fn lacks(&self, code: &str) -> bool {
+        match self.alias.get(code) {
+            Some(Some(key)) => matches!(self.dicts.get(key.as_str()), Some(State::Missing)),
+            Some(None) => true,
+            None => false,
+        }
+    }
     /// For tests: an already loaded dictionary for a code.
     #[cfg(test)]
     pub fn with_dictionary(&mut self, code: &str, d: Dictionary) {
@@ -422,6 +430,7 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
                     }
                     let code = names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(default_lang));
                     match r.inspect(code, &strip[a..b]) {
+                        Verdict::Wrong if ::spellcheck::abbreviated(strip, (a, b), code) => {}
                         Verdict::Wrong => w.push((a, b, code.clone())),
                         Verdict::Pending => whole = false,
                         _ => {}

@@ -926,6 +926,8 @@ Neerlandés	Niederländisch
 No está en el diccionario:	Nicht im Wörterbuch:
 No hay diccionarios instalados	Es sind keine Wörterbücher installiert
 No quedan palabras por revisar.	Die Rechtschreibprüfung ist abgeschlossen.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Keine Silbentrennungsregeln für {}: unter Extras > Sprache herunterladen
+No hay un diccionario de este idioma.	Für diese Sprache fehlt ein Wörterbuch.
 Ortografía	Rechtschreibung
 Ortografía…	Rechtschreibung…
 Portugal	Portugal
@@ -2073,6 +2075,7 @@ Español (México)	Spanisch (Mexiko)
 Inglés (Australia)	Englisch (Australien)
 Inglés (Canadá)	Englisch (Kanada)
 Inglés (India)	Englisch (Indien)
+Inglés (Europa)	Englisch (Europa)
 Del sistema: {}	System: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Aus der Liste entfernen
@@ -5112,3 +5115,7 @@ Hacer aparecer el texto de una vez	Text auf einmal erscheinen lassen
 Hacer aparecer el texto párrafo a párrafo	Text absatzweise erscheinen lassen
 Capa: {}	Ebene: {}
 Guías para un tríptico	Führungslinien für ein Faltblatt mit drei Teilen
+Ajustar el alto al texto	Höhe an Text anpassen
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Der Text passt nicht in das Feld: Machen Sie es höher oder wählen Sie bei seiner Größe „Höhe an Text anpassen“
+Añadido a cada línea	Zu jeder Zeile hinzugefügt
+En francés, espacios de no separación ante : ; ! ? y en « »	Im Französischen geschützte Leerzeichen vor : ; ! ? und in « »

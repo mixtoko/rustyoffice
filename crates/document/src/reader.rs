@@ -755,7 +755,7 @@ impl DocReader<'_> {
     }
 
     fn image(&mut self, id: &str) -> Drawing {
-        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub("Imagen no encontrada".into()) };
+        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub(ooxml::word("Imagen no encontrada").into()) };
         if r.external {
             self.warn("imagen externa no descargada");
             return Drawing::Stub(ooxml::word("Imagen externa").into());
@@ -895,14 +895,17 @@ impl DocReader<'_> {
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)), style("lnRef").is_some());
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
-            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
+            let level = rotation == 0. && flip == (false, false) && letters.turn == 0. && !letters.across;
+            let grows = level && turn == 0 && geo == "rect" && inside.is_some() && fits_text(body);
+            let art = Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
+            return if grows { Drawing::Grows(Box::new(art)) } else { art };
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && body.is_some_and(|b| b.child("spAutoFit").is_some());
+        let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && fits_text(body);
         let bbox = turned(Drawing::Rect {
             blocks,
             background,
@@ -1014,7 +1017,7 @@ impl DocReader<'_> {
                 Drawing::Chart(g.into())
             }
             None => {
-                let s = if n.find("relIds").is_some() { "SmartArt" } else { "Objeto no compatible" };
+                let s = if n.find("relIds").is_some() { "SmartArt" } else { ooxml::word("Objeto no compatible") };
                 self.warn(&format!("{s}: no visible"));
                 Drawing::Stub(s.into())
             }
@@ -1979,6 +1982,10 @@ impl Document {
 }
 
 
+/// Whether a box is as high as its text asks for.
+fn fits_text(body: Option<&Node>) -> bool {
+    body.is_some_and(|b| b.child("spAutoFit").is_some())
+}
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {
     match body.and_then(|c| c.attr("anchor")) {

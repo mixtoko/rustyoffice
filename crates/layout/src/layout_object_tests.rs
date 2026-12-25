@@ -98,7 +98,7 @@ fn page_borders_watermark_and_column_line() {
 
 #[test]
 fn a_point_is_on_a_turned_object_where_it_is_seen() {
-    let o = |turn: f32| crate::PageObject { bbox: [100., 100., 40., 20.], source: Default::default(), floating: false, turn, of_story: false };
+    let o = |turn: f32| crate::PageObject { bbox: [100., 100., 40., 20.], source: Default::default(), floating: false, turn, of_story: false, spills: false };
     // The corner of its box, and over its centre.
     for (turn, corner, above) in [(0., true, false), (180., true, false), (90., false, true), (-90., false, true), (45., true, false), (-45., false, false)] {
         assert_eq!((o(turn).holds(101., 101.), o(turn).holds(120., 92.), o(turn).holds(120., 110.)), (corner, above, true), "{turn}");

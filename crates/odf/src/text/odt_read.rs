@@ -818,7 +818,7 @@ impl<'a> Reader<'a> {
         } else {
             // There is nothing here that adds to each line: as much of the letters of the style as it comes to.
             let tall = ooxml::odf_lines::tall(letters.filter(|v| *v > 0.).unwrap_or(12.), None);
-            a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + (e / tall).clamp(0., 12.)))
+            a("style:line-spacing").and_then(length).map(|e| LineRule::Added(e.clamp(0., 1500.), 1. + (e / tall).clamp(0., 12.)))
         };
         if let Some(t) = p.child("style:tab-stops") {
             let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent, 0)) };
@@ -2301,7 +2301,9 @@ impl<'a> Reader<'a> {
             let border = ga("fo:border").and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
-            let b = TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link, name, kept: Default::default() };
+            let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };
+            let background = background.filter(|_| fill.is_none());
+            let b = TextBox { width, height, anchor, rise: 0., background, fill, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link, name, kept: Default::default() };
             return Some(Ins::TextBox(Box::new(b)));
         }
         let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));

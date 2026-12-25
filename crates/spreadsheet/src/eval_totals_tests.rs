@@ -218,3 +218,37 @@ fn columns_by_turns() {
     let t = &cache.totals;
     assert_eq!((t.running.borrow().len(), t.most.get()), (92, 128));
 }
+
+/// Counts and medians of a range that grows are those of all its cells, also after changing some, and a column of
+/// them does not walk through it again for each one.
+#[test]
+fn what_grows_is_kept_in_order() {
+    let l = Workbook::default();
+    for errors in [&[][..], &[250]] {
+        let mut h = sheet(3000, errors);
+        let cache = Cache::default();
+        let round = |h: &Sheet, step: usize| {
+            for to in (1..3000).step_by(step).chain([2990, 40, 1500, 3000]) {
+                for f in [">", "<", ">=", "<="].iter().flat_map(|o| ["A", "B", "C"].map(|c| format!("COUNTIF({c}$1:{c}{to},\"{o}\"&{c}{to})"))).chain(["A", "B", "C"].map(|c| format!("MEDIAN({c}$1:{c}{to})"))) {
+                    let (with, without) = (compute(&l, h, Some(&cache), &f), compute(&l, h, None, &f));
+                    assert!(same(&with, &without), "{f} {with:?} {without:?}");
+                }
+            }
+        };
+        round(&h, 37);
+        for (row, v) in [(700, Num(-3.)), (5, Num(1e300)), (2900, Num(-0.))] {
+            h.set_value(row, 1, v);
+            cache.invalidate((Ctx::new(&l, &h, (0, 0), (0, 0)).index_of(&h), row, 1));
+            round(&h, 211);
+        }
+    }
+    let h = sheet(20_000, &[]);
+    let work = |n: usize| {
+        let cache = Cache::default();
+        let t = CpuTimer::start();
+        (100..n).for_each(|to| drop((compute(&l, &h, Some(&cache), &format!("COUNTIF(C$1:C{to},\">\"&C{to})")), compute(&l, &h, Some(&cache), &format!("MEDIAN(C$1:C{to})")))));
+        t.elapsed().as_secs_f64()
+    };
+    let (small, large) = (work(2_000), work(20_000));
+    assert!(large < 30. * small + 0.05, "{small} {large}");
+}

@@ -140,6 +140,22 @@ impl Figure {
 }
 
 impl OdtWriter<'_> {
+    /// The fill of a text box that is more than a colour, now that it is so big.
+    pub(super) fn fill_of(&mut self, s: &Shape, width: f32, height: f32) -> String {
+        let mut all = std::mem::take(&mut self.drawings);
+        if all.media.paths.is_empty() {
+            all.media.paths = self.d.media.iter().map(|m| format!("Pictures/{}", m.0)).collect();
+        }
+        let mut used = vec![];
+        pictures(s, &mut used);
+        used.into_iter().for_each(|(m, _)| _ = self.media_path(m));
+        let mut s = s.clone();
+        (s.bbox.w, s.bbox.h) = ((width as f64 * PT) as Emu, (height as f64 * PT) as Emu);
+        let fill = in_text::fill(&s, &mut all.definitions, &all.media);
+        self.drawings = all;
+        fill
+    }
+
     pub(super) fn figure(&mut self, f: &Figure, o: &mut String) {
         let d = self.d;
         if let Some((im, more, turn)) = plain_picture(f, &d.media) {

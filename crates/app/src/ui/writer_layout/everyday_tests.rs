@@ -32,6 +32,19 @@ fn letters(b: &mut Bench) -> String {
     texts(b).concat()
 }
 
+/// A paragraph that begins in Hebrew runs from right to left, and the next ones like it; one that
+/// has something written stays as it was.
+#[test]
+fn hebrew_runs_from_right_to_left() {
+    let mut b = bench("");
+    write(&mut b, "a \u{5e9}\n\u{5e9}\u{5dc}.\nword");
+    let mut rtl = vec![];
+    for s in &vw(&mut b).document().unwrap().sections {
+        document::paragraphs(&s.blocks, &mut |p| rtl.push(p.prop.rtl));
+    }
+    assert_eq!(rtl, [false, true, true]);
+}
+
 #[test]
 fn whole_cells() {
     let mut b = table();
@@ -161,6 +174,14 @@ fn language_of_a_text() {
     };
     b.app.make(order.unwrap());
     assert_eq!(document::lang::name(lang(&mut b)).as_deref(), Some("en-GB"));
+    // An empty paragraph after it says the one it will be written in.
+    b.app.menu = None;
+    b.app.key(Key::End, Mods::default(), None);
+    write(&mut b, "\n");
+    let v = vw(&mut b);
+    let (at, e) = (v.cursor_pos().unwrap(), v.editor().unwrap());
+    assert!(e.paragraph(at.p).unwrap().chunks.is_empty());
+    assert_eq!(e.language_at(at).as_deref(), Some("en-GB"));
 }
 
 #[test]

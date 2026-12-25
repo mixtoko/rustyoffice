@@ -523,3 +523,40 @@ fn proportions_and_reflections_that_odf_lacks() {
     let group = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G"/><p:cNvGrpSpPr><a:grpSpLocks noChangeAspect="1"/></p:cNvGrpSpPr><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="4000000"/><a:chOff x="0" y="0"/><a:chExt cx="4000000" cy="4000000"/></a:xfrm></p:grpSpPr>{inside}</p:grpSp>"#);
     kept(&group, &[], &["<a:grpSpLocks noChangeAspect=\"1\""]);
 }
+
+/// The box of a shape of the slide, with its turn and its flips.
+fn transform(slide: &str, name: &str) -> String {
+    slide.split_once(&format!("name=\"{name}\"")).unwrap().1.split_once("<a:xfrm").unwrap().1.split("</a:xfrm>").next().unwrap().to_string()
+}
+#[test]
+fn a_line_with_words_in_a_turned_group_comes_back_turned() {
+    let line = |turn: &str| format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="7" name="S"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm{turn}><a:off x="360000" y="360000"/><a:ext cx="3600000" cy="1800000"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Words</a:t></a:r></a:p></p:txBody></p:sp>"#);
+    for turn in ["", " flipV=\"1\"", " rot=\"1200000\""] {
+        let group = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm rot="1800000"><a:off x="0" y="0"/><a:ext cx="4000000" cy="4000000"/><a:chOff x="0" y="0"/><a:chExt cx="4000000" cy="4000000"/></a:xfrm></p:grpSpPr>{}</p:grpSp>"#, line(turn));
+        let (odp, back) = both(&group);
+        assert!(odp.contains("ro:route=\"line "), "{odp}");
+        let once = transform(&back, "S");
+        assert!(once.contains("rot=\""), "{once}");
+        // It is the same however many times it goes.
+        let again = both(&line("").replace(&transform(&line(""), "S"), &once)).1;
+        assert_eq!(transform(&again, "S"), once);
+    }
+    // A level one says nothing.
+    assert!(!both(&line("")).0.contains("ro:route"));
+}
+
+#[test]
+fn letters_given_to_an_empty_placeholder_are_kept() {
+    let b = presentation::edit::Editor::blank().bytes().unwrap();
+    let place = r#"<p:sp><p:nvSpPr><p:cNvPr id="7" name="T"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US" sz="2700" b="1"/></a:p></p:txBody></p:sp>"#;
+    let b = relayout(&b, &|n, x| if n == "ppt/slides/slide1.xml" { x.replace("</p:spTree>", &format!("{place}</p:spTree>")) } else { x });
+    let o = super::from_pptx(&b).unwrap().bytes;
+    let odp = part(&o, "content.xml");
+    assert!(odp.contains("presentation:placeholder=\"true\"") && odp.contains("fo:font-size=\"27pt\"") && odp.contains("fo:font-weight=\"bold\""), "{odp}");
+    let back = super::to_pptx(&o).unwrap().bytes;
+    let slide = part(&back, "ppt/slides/slide1.xml");
+    let end = slide.split("<a:endParaRPr").skip(1).map(|x| x.split('>').next().unwrap()).find(|x| x.contains("sz=\"2700\"")).unwrap_or_else(|| panic!("{slide}"));
+    assert!(end.contains("b=\"1\""), "{end}");
+    // And the second time.
+    assert!(part(&super::from_pptx(&back).unwrap().bytes, "content.xml").contains("fo:font-size=\"27pt\""));
+}

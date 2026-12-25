@@ -255,6 +255,7 @@ impl App {
         use B::*;
         // The text of a shape over the cells, and not a cell.
         let shape = e.paragraph.is_none() && self.about_shape_text();
+        let comma = ::ooxml::regional::current().decimal == ',';
         let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo)];
         if self.can_copy_format() {
             v.push(I(Icon::Brush, self.brush.is_some(), Action::Letters(letters::Op::Brush)));
@@ -302,8 +303,8 @@ impl App {
                 L(e.format.clone(), 104., Action::FormatMenu),
                 T(::ooxml::regional::current().currency, false, Action::Format(3)),
                 T("%", false, Action::Format(5)),
-                T(",0−", false, Action::Decimals(-1)),
-                T(",0+", false, Action::Decimals(1)),
+                T(if comma { ",0−" } else { ".0−" }, false, Action::Decimals(-1)),
+                T(if comma { ",0+" } else { ".0+" }, false, Action::Decimals(1)),
                 Separator,
                 T("Σ", false, Action::Sum),
                 T("A↓Z", false, Action::Sort(false)),
@@ -386,7 +387,9 @@ impl App {
                 L(s, w, a) => {
                     let c = self.checkbox(o, x, w, false, a, t);
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
-                    if is_document_cmd(Some(a)) {
+                    if a == Action::StylesMenu {
+                        self.middle_clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    } else if is_document_cmd(Some(a)) {
                         self.raw_clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
                     } else {
                         self.clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);

@@ -194,7 +194,19 @@ fn new_shapes_and_text_boxes() {
     assert!(texts(&e).contains(&"dentro".to_string()));
     let c = NewShape { kind: ShapeKind::TextBox, fill: Some(0xFFFFFF), shape_outline: Some((0.75, 0)), text: "a\nb".into(), width: 100., height: 50., x: None, y: 0. };
     e.insert_shape(s, &c).unwrap();
-    assert!(matches!(&object(&e, 1).drawing, Drawing::Rect { .. }));
+    // A new text box grows with its text, and that is changed with its size.
+    assert!(matches!(&object(&e, 1).drawing, Drawing::Grows(_)));
+    let bbox = e.object_at(TextPos { p: s.0.p, i: 6 }).unwrap();
+    assert_eq!(e.object_info(bbox).unwrap().grows, Some(true));
+    let xml = e.bytes().unwrap();
+    e.object_grows(s, bbox, true).unwrap();
+    assert!(e.bytes().unwrap() == xml, "nothing changed");
+    e.object_grows(s, bbox, false).unwrap();
+    assert!(matches!(&object(&e, 1).drawing, Drawing::Rect { .. }) && e.object_info(bbox).unwrap().grows == Some(false));
+    e.undo(false).unwrap();
+    assert_eq!(e.object_info(bbox).unwrap().grows, Some(true));
+    // One with other corners, or turned, does not.
+    assert_eq!(e.object_info(e.object_at(TextPos { p: s.0.p, i: 5 }).unwrap()).unwrap().grows, None);
     let id = e.object_at(TextPos { p: s.0.p, i: 5 }).unwrap();
     e.object_fill(s, id, None).unwrap();
     assert!(matches!(&object(&e, 0).drawing, Drawing::Figure { background: None, .. }));

@@ -37,6 +37,11 @@ impl in_text::Host for Host<'_, '_, '_> {
 }
 
 impl DocxWriter<'_> {
+    /// The fill of a text box that is more than a colour.
+    pub(super) fn fill_of(&mut self, s: &crate::slides::model::Shape, rels: &mut Rels) -> String {
+        in_text::fill_xml(s, &mut Host { w: self, rels, texts: &[], charts: &[] })
+    }
+
     pub(super) fn figure(&mut self, f: &Figure, rels: &mut Rels) -> String {
         let s = &f.shape;
         let group = matches!(s.kind, Kind::Group(_));

@@ -352,6 +352,11 @@ impl Styles {
                             Some("atLeast") => LineRule::AtLeast(l / 20.),
                             _ => LineRule::Multiple((l / 240.).clamp(0.06, 132.)),
                         };
+                        // What OpenDocument adds, if what stands for it is still as it was written.
+                        let added = x.attr("added").and_then(|a| a.split_once('/')).filter(|a| a.1.parse() == Ok(l)).and_then(|a| a.0.parse::<f32>().ok());
+                        if let Some(v) = added.filter(|v| *v >= 0. && matches!(p.line_spacing, LineRule::Multiple(_))) {
+                            p.line_spacing = LineRule::Added((v / 20.).min(1500.));
+                        }
                     }
                 }
                 "contextualSpacing" => p.contextual = x.active(),

@@ -188,7 +188,7 @@ fn describe(d: &Definition) -> String {
         "timePeriod" => trf!("Fecha de {}", query(&PERIODS, &d.operator)),
         "duplicateValues" => "Valores duplicados".into(),
         "uniqueValues" => "Valores únicos".into(),
-        "top10" => format!("{} {}{}", crate::lang::tr(if d.bottom { "Inferiores" } else { "Superiores" }), d.range, if d.pct { " %" } else { "" }),
+        "top10" => format!("{} {}", crate::lang::tr(if d.bottom { "Inferiores" } else { "Superiores" }), if d.pct { crate::regional::percent(d.range) } else { d.range.to_string() }),
         "aboveAverage" => {
             let t = trf!("{}{} de la media", crate::lang::tr(if d.same { "Igual o " } else { "" }), crate::lang::tr(if d.over { "por encima" } else { "por debajo" }));
             if d.deviations > 0 { format!("{t} ({} {} σ)", if d.over { '+' } else { '−' }, d.deviations) } else { t }

@@ -133,7 +133,7 @@ impl App {
         let r = r.and_then(|_| f(v, &mut self.fonts));
         match r {
             Ok(x) => {
-                p.note = None;
+                p.note = v.writes_out_of_box().then(|| crate::lang::tr("El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño").to_string());
                 self.find_again_here();
                 Some(x)
             }
@@ -410,6 +410,7 @@ impl App {
                     return false;
                 }
                 self.note_typing(&s);
+                self.direction_of_typed(&s);
                 self.in_word(|v, f| v.write(f, &s));
                 if !self.auto_list(&s) {
                     self.autocorrect(&s);

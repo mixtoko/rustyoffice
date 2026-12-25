@@ -38,6 +38,8 @@ pub struct ObjectInfo {
     pub look: ooxml::picture::Look,
     pub alt_text: String,
     pub name: String,
+    /// Whether it is as high as its text asks for, if it is a box that can be.
+    pub grows: Option<bool>,
 }
 /// The line and the fill of an object, as they are seen.
 #[derive(Clone, Debug, PartialEq)]
@@ -98,6 +100,17 @@ pub(super) fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
 }
 pub(super) fn sppr_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.elems_mut().find(|x| x.is("spPr") || x.is("grpSpPr"))
+}
+/// Whether the height of a shape may follow its text: a level box with a text of its own.
+fn can_grow(f: &Elem) -> bool {
+    let sp = f.child("spPr");
+    let level = |k: &str| sp.and_then(|s| s.child("xfrm")).and_then(|x| x.attr(k)).is_none_or(|v| matches!(v.trim(), "" | "0" | "false"));
+    let body = f.child("bodyPr");
+    f.is("wsp")
+        && f.child("txbx").is_some_and(|t| t.attr("id").is_none())
+        && sp.is_some_and(|s| s.child("custGeom").is_none() && s.child("prstGeom").and_then(|g| g.attr("prst")).is_none_or(|g| g == "rect"))
+        && ["rot", "flipH", "flipV"].iter().all(|k| level(k))
+        && body.is_some_and(|b| b.attr("vert").is_none_or(|v| v == "horz") && b.child("prstTxWarp").is_none_or(|w| w.attr("prst").as_deref() == Some("textNoShape")))
 }
 /// The width, height and turn of a drawing.
 type TurnedBox = (f32, f32, f32);
@@ -234,6 +247,22 @@ impl Editor {
             look: f.and_then(|f| f.child("blipFill")).and_then(|b| b.child("blip")).map(ooxml::picture::Look::of_elem).unwrap_or_default(),
             name: m.child("docPr").and_then(|d| d.attr("name")).unwrap_or_default(),
             alt_text: m.child("docPr").and_then(|d| d.attr("descr")).unwrap_or_default(),
+            grows: f.filter(|f| can_grow(f)).map(|f| f.child("bodyPr").is_some_and(|b| b.child("spAutoFit").is_some())),
+        })
+    }
+    /// Makes a text box as high as its text asks for, or as high as it says and no more.
+    pub fn object_grows(&mut self, sel: Selection, id: u32, grows: bool) -> R<Selection> {
+        self.with_drawing(sel, id, |e, d| {
+            let f = frame_mut(d).and_then(figure_mut).filter(|f| can_grow(f)).ok_or("ese objeto no se puede cambiar aquí")?;
+            let b = f.child_mut("bodyPr").ok_or("ese objeto no se puede cambiar aquí")?;
+            if b.child("spAutoFit").is_some() == grows {
+                return Ok(());
+            }
+            b.children.retain(|c| !matches!(c, Child::E(x) if ["noAutofit", "normAutofit", "spAutoFit"].iter().any(|k| x.is(k))));
+            let at = b.children.iter().position(|c| matches!(c, Child::E(x) if x.is("prstTxWarp"))).map_or(0, |k| k + 1);
+            let fit = e.xml(&format!("<a:{} xmlns:a=\"{A}\"/>", if grows { "spAutoFit" } else { "noAutofit" }));
+            b.children.insert(at, Child::E(fit));
+            Ok(())
         })
     }
 
@@ -696,7 +725,7 @@ impl Editor {
             let v: Vec<String> = t.split('\n').map(|l| format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{}</w:pPr>{}</w:p>", if f.kind == ShapeKind::TextBox { "" } else { "<w:jc w:val=\"center\"/>" }, if l.is_empty() { String::new() } else { format!("<w:r><w:rPr><w:color w:val=\"000000\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(l)) })).collect();
             format!("<wps:txbx><w:txbxContent>{}</w:txbxContent></wps:txbx>", v.join(""))
         };
-        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\"><a:noAutofit/></wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" });
+        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\"><a:{}/></wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" }, if f.kind == ShapeKind::TextBox { "spAutoFit" } else { "noAutofit" });
         let (fitting, behind) = if f.kind == ShapeKind::TextBox { ("<wp:wrapSquare wrapText=\"bothSides\"/>", 0) } else { ("<wp:wrapNone/>", 0) };
         let name = match f.kind {
             ShapeKind::TextBox => ooxml::word("Cuadro de texto"),

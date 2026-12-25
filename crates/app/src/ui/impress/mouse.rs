@@ -845,10 +845,21 @@ impl App {
                 if s.is_empty() {
                     return false;
                 }
+                let from_right = render::bidi::starts_rtl(&s);
+                let mut begins = false;
                 self.in_text(|e, i, t| {
                     let (a, b) = t.range();
+                    if from_right && a == b && a.i == 0 {
+                        let end = e.text_end(i, t.body);
+                        let rest = e.text_between(i, t.body, a, end);
+                        begins = rest.is_empty() || rest.starts_with('\n');
+                    }
                     e.write(i, t.shape, t.body, a, b, &s, &t.pending)
                 });
+                // As in RustyWriter: it runs from right to left without asking for it.
+                if begins && self.slides().is_some_and(|v| v.appearance().rtl == Some(false)) {
+                    self.paragraph_direction(true);
+                }
                 self.autocorrect_slides(&s);
             }
             _ => return false,

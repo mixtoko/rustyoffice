@@ -164,7 +164,7 @@ impl SheetMisspellings {
                     x => *views.entry(h).or_insert(x == Verdict::Wrong),
                 },
             };
-            if bad {
+            if bad && !::spellcheck::abbreviated(s, (a, b), code) {
                 v.push((a as u32, b as u32));
             }
         }

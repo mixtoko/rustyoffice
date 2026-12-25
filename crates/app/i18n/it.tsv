@@ -256,7 +256,7 @@ Duplicados o únicos	Duplicati o univoci
 Editar regla	Modifica regola
 Esa fórmula no se entiende	Quella formula non è valida
 Escala de colores	Scala di colori
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Inserisci quanti, da 1 a 1000 (o fino a 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Inserisci quanti, da 1 a 1000 (o fino a 100%)
 Escribe el texto que se busca	Inserisci il testo da cercare
 Escribe una fórmula que dé VERDADERO o FALSO	Inserisci una formula che restituisca VERO o FALSO
 Ese rango no vale: escríbelo como A1:B10	Quell'area non è valida: scrivila come A1:B10
@@ -784,7 +784,7 @@ Ordenar toda la tabla	Ordina l'intera tabella
 Pegado especial…	Incolla speciale…
 Pegar	Incolla
 Pegar sin formato	Incolla testo non formattato
-Porcentaje  12,50 %	Percentuale  12,50 %
+Porcentaje  12,50 %	Percentuale  12,50%
 Quitar el filtro	Rimuovi filtro automatico
 Quitar formato	Cancella formattazione diretta
 Selecciona solo las filas o columnas que quieras cambiar	Seleziona solo le righe o le colonne che vuoi modificare
@@ -926,6 +926,8 @@ Neerlandés	Olandese
 No está en el diccionario:	Non presente nel dizionario:
 No hay diccionarios instalados	Non ci sono dizionari installati
 No quedan palabras por revisar.	Controllo ortografico terminato.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Nessuna regola di sillabazione per {}: scaricale in Strumenti > Lingua
+No hay un diccionario de este idioma.	Nessun dizionario per questa lingua.
 Ortografía	Ortografia
 Ortografía…	Controllo ortografico…
 Portugal	Portogallo
@@ -2073,6 +2075,7 @@ Español (México)	Spagnolo (Messico)
 Inglés (Australia)	Inglese (Australia)
 Inglés (Canadá)	Inglese (Canada)
 Inglés (India)	Inglese (India)
+Inglés (Europa)	Inglese (Europa)
 Del sistema: {}	Di sistema: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Rimuovi dall'elenco
@@ -2128,7 +2131,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Per questa li
 Extensión de LibreOffice	Estensione di LibreOffice
 Idiomas que se pueden revisar	Lingue che si possono controllare
 Instalado: {}	Installato: {}
-Instalando {}… {} %	Installazione di {}… {} %
+Instalando {}… {} %	Installazione di {}… {}%
 Instalar desde un archivo .oxt…	Installa da un file .oxt…
 Instalar diccionarios	Installa dizionari
 Licencia ({}): {}	Licenza ({}): {}
@@ -4284,7 +4287,7 @@ Buscar solo en lo elegido (Alt+X)	Cerca solo nella selezione (Alt+X)
 Elegir todos	Seleziona tutti
 No distinguir los acentos (Alt+Q)	Ignora gli accenti (Alt+Q)
 Ancho (cm o %; vacío: automático)	Larghezza (cm o %; vuoto: automatica)
-El ancho va del 1 al 100 %	La larghezza va da 1 a 100 %
+El ancho va del 1 al 100 %	La larghezza va da 1 a 100%
 Filas de título, que se repiten en cada página	Righe di intestazione, ripetute in ogni pagina
 Junto al párrafo siguiente	Tieni con il paragrafo successivo
 Las filas de título van de 0 a 100	Le righe di intestazione vanno da 0 a 100
@@ -4644,11 +4647,11 @@ Anchura (%)	Larghezza (%)
 Relieve	Rilievo
 Realzado	In rilievo
 Grabado	Incavato
-La anchura de las letras va del 1 al 600 %	La larghezza dei caratteri va da 1 a 600 %
+La anchura de las letras va del 1 al 600 %	La larghezza dei caratteri va da 1 a 600%
 Línea de las notas al pie…	Linea delle note a piè di pagina…
 Línea de las notas al pie	Linea delle note a piè di pagina
 Largo (% del texto)	Lunghezza (% del testo)
-El largo de la línea va del 1 al 100 %	La lunghezza della linea va da 1 a 100 %
+El largo de la línea va del 1 al 100 %	La lunghezza della linea va da 1 a 100%
 El grosor de la línea va de 0,25 a 12 pt	Lo spessore della linea va da 0,25 a 12 pt
 Signo delante del número	Segno prima del numero
 Signo detrás del número	Segno dopo il numero
@@ -5112,3 +5115,7 @@ Hacer aparecer el texto de una vez	Fai apparire il testo tutto insieme
 Hacer aparecer el texto párrafo a párrafo	Fai apparire il testo un paragrafo alla volta
 Capa: {}	Livello: {}
 Guías para un tríptico	Guide per un pieghevole a tre ante
+Ajustar el alto al texto	Adatta l'altezza al testo
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Il testo non entra nel riquadro: aumentane l'altezza o seleziona «Adatta l'altezza al testo» nelle dimensioni
+Añadido a cada línea	Aggiunto a ogni riga
+En francés, espacios de no separación ante : ; ! ? y en « »	In francese, spazi unificatori prima di : ; ! ? e dentro « »

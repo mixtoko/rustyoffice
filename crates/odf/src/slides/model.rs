@@ -959,6 +959,15 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
     }
 }
 
+/// The letters that were given to a placeholder without text, for what is written in it: as a paragraph
+/// with nothing else.
+pub fn waiting_letters(f: &Shape) -> Option<Paragraph> {
+    let t = f.text.as_ref().filter(|_| f.empty && f.placeholder.is_some())?;
+    let [p] = t.paragraphs.as_slice() else { return None };
+    let end = Char { lang: None, link: None, ..p.end.clone() };
+    (p.runs.is_empty() && end != Char::default()).then(|| Paragraph { end, ..Default::default() })
+}
+
 /// In ODF a link looks as the text around it, and in PPTX as the theme says: it has to say how it is.
 pub fn links_as_text(f: &mut Shape, master_def: &Master) {
     let class = f.placeholder.map(|m| m.class);

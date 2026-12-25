@@ -100,13 +100,34 @@ fn completion_in_new_locales() {
     });
 }
 
+/// The day of the week in front, if it is that one, «1er» in French, and money of another country.
+#[test]
+fn dates_with_their_day_and_foreign_money() {
+    let n = |t: &str, cv| number_with(t, 46000., false, cv);
+    let day = Some((46381., Date));
+    let us = &ooxml::regional::EN_US;
+    assert_eq!((n("Friday, December 25, 2026", us), n("Fri 25 Dec 2026", us), n("Monday, December 25, 2026", us)), (day, day, None));
+    assert_eq!((n("Freitag, 25. Dezember 2026", &DE_DE), n("Fr., 25.12.2026", &DE_DE), n("vendredi 25 décembre 2026", &FR_FR), n("piątek, 25 grudnia 2026", &PL_PL)), (day, day, day, day));
+    // March and Tuesday are written the same.
+    assert_eq!(n("mar 2026", &ooxml::regional::ES_ES), Some((46082., MonthYear)));
+    assert_eq!((n("1er janvier 2026", &FR_FR), n("1er janvier 2026", &DE_DE)), (Some((46023., Date)), None));
+    assert_eq!((n("€20", us), n("20 €", us), n("20 $", &DE_DE), n("€20", &DE_DE), n("£5.50", us)), (Some((20., Currency(0, '€', true))), Some((20., Currency(0, '€', false))), Some((20., Currency(0, '$', false))), Some((20., Currency(0, '€', false))), Some((5.5, Currency(2, '£', true)))));
+}
+/// The names of Excel where they are not those of LibreOffice.
+#[test]
+fn functions_by_their_name_in_excel() {
+    let f = |n: &str, cv| crate::catalog::by_name(n, cv).map(|f| (f.english, f.name_in(cv.language)));
+    assert_eq!((f("DATWERT", &DE_DE), f("sequenz", &DE_DE), f("DATUMWERT", &DE_DE)), (Some(("DATEVALUE", "DATUMWERT")), Some(("SEQUENCE", "FOLGE")), Some(("DATEVALUE", "DATUMWERT"))));
+    assert_eq!((f("si.non.disp", &FR_FR), f("ILE.LICZB", &PL_PL), f("SENÃODISP", &PT_BR)), (Some(("IFNA", "SINA")), Some(("COUNT", "LICZBA")), Some(("IFNA", "SE.É.NÃO.DISP"))));
+}
+
 /// Numbers, dates and currency typed in each locale.
 #[test]
 fn numbers_typed_in_new_locales() {
     let today = 46000.;
     let fr = |t: &str| number_with(t, today, false, &FR_FR);
     assert_eq!((fr("1,5"), fr("1 234,5"), fr("1\u{a0}234,5"), fr("1\u{202f}234")), (Some((1.5, Number)), Some((1234.5, Thousands(2))), Some((1234.5, Thousands(2))), Some((1234., Thousands(0)))));
-    assert_eq!((fr("31/12/2026"), fr("31 décembre 2026"), fr("31 déc. 2026"), fr("5 €"), fr("12,5 %")), (Some((46387., Date)), Some((46387., Date)), Some((46387., Date)), Some((5., Currency(0, '€'))), Some((0.125, Percent(1)))));
+    assert_eq!((fr("31/12/2026"), fr("31 décembre 2026"), fr("31 déc. 2026"), fr("5 €"), fr("12,5 %")), (Some((46387., Date)), Some((46387., Date)), Some((46387., Date)), Some((5., Currency(0, '€', false))), Some((0.125, Percent(1)))));
     assert_eq!((fr("1.5"), fr("3 4"), fr("12/31/2026")), (None, None, None));
     let de = |t: &str| number_with(t, today, false, &DE_DE);
     assert_eq!((de("1.234,5"), de("31.12.2026"), de("31.12."), de("31. Dezember 2026"), de("3. März 2026")), (Some((1234.5, Thousands(2))), Some((46387., Date)), Some((46387. - 365., DayMonth)), Some((46387., Date)), Some((46084., Date))));
@@ -115,13 +136,13 @@ fn numbers_typed_in_new_locales() {
     let pt = |t: &str| number_with(t, today, false, &PT_PT);
     assert_eq!((pt("31 de dezembro de 2026"), pt("1 234,5")), (Some((46387., Date)), Some((1234.5, Thousands(2)))));
     let br = |t: &str| number_with(t, today, false, &PT_BR);
-    assert_eq!((br("R$ 1.234,50"), br("-R$ 3"), br("1.234,5")), (Some((1234.5, Currency(2, '¤'))), Some((-3., Currency(0, '¤'))), Some((1234.5, Thousands(2)))));
+    assert_eq!((br("R$ 1.234,50"), br("-R$ 3"), br("1.234,5")), (Some((1234.5, Currency(2, '¤', true))), Some((-3., Currency(0, '¤', true))), Some((1234.5, Thousands(2)))));
     let ca = |t: &str| number_with(t, today, false, &CA_ES);
     assert_eq!((ca("31 de desembre de 2026"), ca("1.234,5")), (Some((46387., Date)), Some((1234.5, Thousands(2)))));
     let mx = |t: &str| number_with(t, today, false, &ES_MX);
-    assert_eq!((mx("1,234.5"), mx("31/12/2026"), mx("$5")), (Some((1234.5, Thousands(2))), Some((46387., Date)), Some((5., Currency(0, '$')))));
+    assert_eq!((mx("1,234.5"), mx("31/12/2026"), mx("$5")), (Some((1234.5, Thousands(2))), Some((46387., Date)), Some((5., Currency(0, '$', true)))));
     let au = |t: &str| number_with(t, today, false, &EN_AU);
-    assert_eq!((au("31/12/2026"), au("$1,200")), (Some((46387., Date)), Some((1200., Currency(0, '$')))));
+    assert_eq!((au("31/12/2026"), au("$1,200")), (Some((46387., Date)), Some((1200., Currency(0, '$', true)))));
 }
 
 /// Typed in French and German, shown in their way, saved as English, reopened elsewhere.

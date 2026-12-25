@@ -167,11 +167,17 @@ impl Editor {
                 x.set_attr(&a("after"), &tw(v.clamp(0., 1500.)));
             }
             if let Some(v) = d.line_spacing {
-                let (line, rule) = match v {
+                x.remove_attr("added");
+                let (line, rule) = match v.as_multiple() {
                     LineRule::Multiple(m) => (((m.clamp(0.5, 10.) * 240.).round() as i32).to_string(), "auto"),
                     LineRule::Exact(p) => (tw(p.clamp(1., 1500.)), "exact"),
                     LineRule::AtLeast(p) => (tw(p.clamp(1., 1500.)), "atLeast"),
+                    LineRule::Added(_) => ("240".into(), "auto"),
                 };
+                if let LineRule::Added(v) = v {
+                    x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                    x.set_attr("ro:added", &format!("{}/{line}", tw(v.clamp(0., 1500.))));
+                }
                 x.set_attr(&a("line"), &line);
                 x.set_attr(&a("lineRule"), rule);
             }

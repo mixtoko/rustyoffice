@@ -252,8 +252,9 @@ impl Launcher {
             let disabled = matches!(b, Button::New(k) if !k.token().creates);
             self.label(o, s, 58., y + 21., 15., if disabled { t.muted } else { t.text }, false);
             if !shortcut.is_empty() {
-                let w = self.width(shortcut, 12.5);
-                self.label(o, shortcut, PANEL - 24. - w, y + 21., 12.5, t.muted, false);
+                let shortcut = crate::lang::shortcut(shortcut);
+                let w = self.width(&shortcut, 12.5);
+                self.label(o, &shortcut, PANEL - 24. - w, y + 21., 12.5, t.muted, false);
             }
             self.areas.push((c, b));
             y += 44.;
