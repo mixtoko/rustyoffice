@@ -3,7 +3,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::structure::{fix, fix_tree, Op};
 use ooxml::form_controls::{has_controls, well_formed};
-use ooxml::parts::{edit, rels_path};
+use ooxml::parts::{add_types, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::{Error, Package};
 use std::collections::{HashMap, HashSet};
@@ -51,8 +51,8 @@ impl Room {
 pub(crate) fn free_name(q: &Package, part: &str) -> String {
     free_name_after(q, part, &mut HashMap::new())
 }
-/// The same without looking again at the numbers that were taken, by the name without its own.
-fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String, usize>) -> String {
+/// The same without looking again at the numbers that were taken or given, by the name without its own.
+pub(crate) fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String, usize>) -> String {
     let (dir, name) = part.rsplit_once('/').unwrap_or(("", part));
     let (stem, ext) = name.split_once('.').unwrap_or((name, "xml"));
     let stem = stem.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -61,7 +61,10 @@ fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String, usize>) -
     while q.exists(&name(*k)) {
         *k += 1;
     }
-    name(*k)
+    let free = name(*k);
+    // Whoever asks may put them all at the end: the same one is not given twice.
+    *k += 1;
+    free
 }
 /// A part has one name, whatever its letters are.
 fn key(part: &str) -> String {
@@ -87,26 +90,6 @@ fn content_types(q: &mut Package) -> HashMap<String, String> {
         }
     }
     v
-}
-/// Says what many parts hold at once: the list is read and written a single time.
-fn add_types(q: &mut Package, new: &[(String, String)]) -> Result<(), Error> {
-    if new.is_empty() {
-        return Ok(());
-    }
-    let names: HashSet<String> = new.iter().map(|n| n.0.to_ascii_lowercase()).collect();
-    edit(q, "[Content_Types].xml", |a| {
-        // A damaged file may say it already of a part that nothing points to.
-        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| names.contains(&n.trim_start_matches('/').to_ascii_lowercase()))));
-        let pre = a.root.prefix().to_string();
-        let tag = if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") };
-        for (part, content) in new {
-            let mut e = a.new(&tag);
-            e.set_attr("PartName", &format!("/{part}"));
-            e.set_attr("ContentType", content);
-            a.root.children.push(Child::E(e));
-        }
-        Ok(())
-    })
 }
 /// Slicers and timelines are of the original: their boxes do not go to the copy.
 fn without_slicers(root: &mut Elem) -> bool {
@@ -657,6 +640,8 @@ mod many_tests {
             time("chart", &mut || assert!(e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 2, c1: 0 }, 0).is_ok()));
             time("copy", &mut || assert!(e.copy_sheet(&mut l, 0).is_ok()));
             time("save", &mut || drop(e.bytes(&l).unwrap()));
+            let some: Vec<_> = (0..n / 4).map(crate::objects_many::Item::Object).collect();
+            time("duplicate", &mut || assert!(e.duplicate_items(&mut l, 0, &some, (9., 9.)).is_ok()));
             println!("{line}");
         }
     }

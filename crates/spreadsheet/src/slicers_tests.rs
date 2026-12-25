@@ -345,3 +345,48 @@ fn settings_are_kept_and_undone() {
         assert!(["columnCount", "showCaption", "style="].iter().all(|x| !look.contains(x)), "{look}");
     }
 }
+
+/// Those of a list go as in it, in the slicers of tables and of pivot tables, unless the file says
+/// otherwise, and the chart of a pivot table has what is chosen with all its names.
+#[test]
+fn buttons_in_the_order_of_a_list() {
+    let (mut l, mut e) = workbook(&["Mes;Zona;Uds", "abr;S;4", "feb;N;2", "mar;S;3", "ene;N;1", "feb;S;5"]);
+    let r = Range::read("A1:C6").unwrap();
+    let mut d = Definition::fresh(0, r);
+    (d.rows, d.columns, d.values) = (vec![1, 0], vec![], vec![Data::new(2, Function::Sum)]);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    let g = l.sheets[0].objects.len();
+    e.insert_pivot_chart(&mut l, 0, 0, 0).unwrap();
+    e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] }).unwrap();
+    e.create_table(&mut l, 0, r, true, None).unwrap();
+    e.insert_slicers(&mut l, &Of::Table { sheet: 0, table: 0, columns: vec![0] }).unwrap();
+    assert_eq!((buttons(&l, g + 1), buttons(&l, g + 2)), (vec!["ENE".to_string(), "FEB".into(), "MAR".into(), "ABR".into()], vec!["ENE".to_string(), "FEB".into(), "MAR".into(), "ABR".into()]));
+    let points = |l: &Workbook| {
+        let c = l.drawn_chart(l.sheets[0].chart(g).unwrap(), 0);
+        let s = c.series().next().unwrap();
+        (s.levels.clone(), s.categories.clone())
+    };
+    assert_eq!(points(&l), (vec![["N", "", "S", "", ""].map(String::from).to_vec()], ["ene", "feb", "feb", "mar", "abr"].map(String::from).to_vec()));
+    e.choose_slicer(&mut l, 0, g + 1, 1, false).unwrap();
+    let chosen = (vec![["N", "S"].map(String::from).to_vec()], ["feb", "feb"].map(String::from).to_vec());
+    assert_eq!((points(&l), buttons(&l, g + 1)), (chosen.clone(), vec!["ene".to_string(), "FEB".into(), "mar".into(), "abr".into()]));
+    let (l2, _, mut q) = reread(&l, &mut e);
+    assert_eq!((points(&l2), buttons(&l2, g + 1), buttons(&l2, g + 2)), (chosen, buttons(&l, g + 1), buttons(&l, g + 2)));
+    // Without the lists, as the file asks.
+    let caches: Vec<String> = q.names().filter(|n| n.starts_with("xl/slicercaches/slicercache")).map(String::from).collect();
+    assert_eq!(caches.len(), 2);
+    for n in &caches {
+        let x = part(&mut q, n).replacen("<tabular ", "<tabular customListSort=\"0\" ", 1).replacen("<x15:tableSlicerCache ", "<x15:tableSlicerCache customListSort=\"0\" ", 1);
+        assert!(x.contains("customListSort"), "{x}");
+        q.set(n, x.into_bytes());
+    }
+    let b = q.write().unwrap();
+    let mut l3 = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e3 = Editor::new(b, false).unwrap();
+    for _ in 0..2 {
+        assert_eq!((buttons(&l3, g + 1), buttons(&l3, g + 2)), (vec!["abr".to_string(), "ene".into(), "FEB".into(), "mar".into()], vec!["ABR".to_string(), "ENE".into(), "FEB".into(), "MAR".into()]));
+        e3.refresh_pivot(&mut l3, 0, 0).unwrap();
+    }
+    let (_, _, mut q) = reread(&l3, &mut e3);
+    assert!(caches.iter().all(|n| part(&mut q, n).contains("customListSort=\"0\"")));
+}

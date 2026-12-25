@@ -1083,7 +1083,12 @@ Quitar el esquema	Rimuovi struttura
 Quitar la tabla dinámica	Elimina tabella pivot
 Subtotales…	Subtotali…
 Tabla dinámica…	Tabella pivot…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Trascina i campi nei riquadri, o selezionane uno e premi da 1 a 4. Fai clic su un campo in un riquadro per sceglierne gli elementi.
+Añadir a Filas	Aggiungi a Righe
+Añadir a Columnas	Aggiungi a Colonne
+Añadir a Valores	Aggiungi a Valori
+Añadir a Filtros	Aggiungi a Filtri
+Quitar de la tabla	Rimuovi dalla tabella
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Fai doppio clic su un campo per aggiungerlo o toglierlo, trascinalo in un riquadro, oppure selezionalo e premi il numero del riquadro. Fai clic su un campo di un riquadro per scegliere i suoi elementi.
 Cambiar la tabla dinámica	Modifica tabella pivot
 Campos	Campi
 Dónde:	Dove:

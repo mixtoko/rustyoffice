@@ -4,7 +4,7 @@
 use super::dialog::ChartPlace;
 use super::*;
 use render::Face;
-use render::charts::{titles, TitleAt, Which};
+use render::charts::{titles_under, TitleAt, Which};
 
 /// How wide a note is, without its margins.
 const NOTE: f32 = 200.;
@@ -163,6 +163,13 @@ impl App {
             _ => None,
         }
     }
+    /// What the field buttons of a pivot chart leave between its top and its title.
+    fn title_room(&self, place: ChartPlace, g: &ooxml::chart::Chart) -> f32 {
+        match (place, self.tabs.get(self.current).map(|p| &p.view)) {
+            (ChartPlace::Sheet { object, member: None, .. }, Some(View::Sheet(v))) => v.buttons_room(g, object),
+            _ => 0.,
+        }
+    }
     /// A double click on a title of a chart, in the window: `true` if it is being written, or cannot be.
     pub(super) fn write_title_at(&mut self, place: ChartPlace, (x, y): (f32, f32)) -> bool {
         if !self.can_edit() {
@@ -172,7 +179,8 @@ impl App {
         // The one of the sheet is drawn with what its cells say.
         let Some(g) = self.chart_of(place) else { return false };
         let drawn = self.sheet_view().map(|v| v.workbook.drawn_chart(&g, v.idx)).unwrap_or_else(|| g.clone());
-        let found = titles(&drawn, (b[2], b[3]), unit, &mut self.fonts).into_iter().find(|t| {
+        let room = self.title_room(place, &g);
+        let found = titles_under(&drawn, (b[2], b[3]), unit, room, &mut self.fonts).into_iter().find(|t| {
             let [p, q, w, h] = t.area;
             inside([b[0] + p - 4., b[1] + q - 4., w + 8., h + 8.], x, y)
         });
@@ -423,6 +431,7 @@ impl App {
         let chart = place.and_then(|p| self.chart_on_screen(p));
         let corner = note.and_then(|c| self.sheet_view().map(|v| v.note_corner(c)));
         let g = place.filter(|_| chart.is_some()).and_then(|p| self.chart_of(p));
+        let room = place.zip(g.as_ref()).map_or(0., |(p, g)| self.title_room(p, g));
         let Some(p) = &mut self.in_place else { return };
         p.seen = None;
         let (face, size, color, back) = match (&mut p.what, chart) {
@@ -431,7 +440,7 @@ impl App {
                     // Another zoom.
                     *of = (b[2], b[3]);
                     let drawn = g.map(|g| if let Some(View::Sheet(v)) = self.tabs.get(self.current).map(|p| &p.view) { v.workbook.drawn_chart(&g, v.idx) } else { g });
-                    if let Some(new) = drawn.and_then(|g| titles(&g, *of, unit, &mut self.fonts).into_iter().find(|x| x.which == at.which)) {
+                    if let Some(new) = drawn.and_then(|g| titles_under(&g, *of, unit, room, &mut self.fonts).into_iter().find(|x| x.which == at.which)) {
                         *at = new;
                     }
                 }

@@ -55,6 +55,8 @@ pub struct Slicer {
     pub source: Source,
     pub descending: bool,
     pub cross: Cross,
+    /// The file says that its texts go by their letters, also those of a list.
+    pub by_letters: bool,
     /// It is a timeline.
     pub time: Option<crate::timelines::Time>,
     /// Name of its cache, and parts of the slicer and of the cache.
@@ -120,6 +122,14 @@ impl Slicer {
     }
     /// The entries of a field of a pivot table, in the order they are shown.
     pub(crate) fn of_items(&self, items: &[(Item, bool)], hidden: Option<&std::collections::BTreeSet<String>>) -> Vec<Entry> {
+        let mut own = vec![];
+        let items = if self.by_letters {
+            own.extend_from_slice(items);
+            own.light_sort_by(|a, b| a.0.compare(&b.0));
+            &own[..]
+        } else {
+            items
+        };
         let mut v: Vec<Entry> = items
             .iter()
             .take(MAX_ITEMS)
@@ -158,7 +168,7 @@ impl Workbook {
             Source::Table { table, column } => match self.slicer_table(*table, *column) {
                 Some((i, k, col)) => {
                     let h = &self.sheets[i];
-                    let (mut v, missing) = self.table_entries(h, &h.tables[k], col);
+                    let (mut v, missing) = self.table_entries(h, &h.tables[k], col, s.by_letters);
                     s.order(&mut v);
                     (Arc::new(v), missing)
                 }
@@ -166,7 +176,7 @@ impl Workbook {
             },
         }
     }
-    fn table_entries(&self, h: &crate::Sheet, t: &Table, col: u32) -> (Vec<Entry>, bool) {
+    fn table_entries(&self, h: &crate::Sheet, t: &Table, col: u32, by_letters: bool) -> (Vec<Entry>, bool) {
         let Some((a, b)) = t.data() else { return Default::default() };
         let none = Filter::new(t.range);
         let g = t.filter.as_ref().unwrap_or(&none);
@@ -199,6 +209,11 @@ impl Workbook {
             if let Some(k) = k.filter(|k| !v[*k].1.data) {
                 v[k].1.data = others.passes(f);
             }
+        }
+        let texts: Vec<Option<&str>> = v.iter().map(|x| (x.0 .0 == 1).then_some(x.1.key.as_str())).collect();
+        if let Some(p) = crate::fill::places(&texts).filter(|_| !by_letters) {
+            // The place in its list is as a number for the texts, that have none.
+            v.iter_mut().zip(p).filter(|x| x.0 .0 .0 == 1).for_each(|(x, p)| x.0 .1 = p.map_or(i128::MAX, i128::from));
         }
         v.light_sort_by(|x, y| x.0.cmp(&y.0).then_with(|| x.1.key.cmp(&y.1.key)));
         (v.into_iter().map(|x| x.1).collect(), missing)
@@ -340,6 +355,7 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
 fn source(q: &mut Package, s: &mut Slicer, c: &Node, pivots: &HashMap<(u32, String), String>) {
     let view = |s: &mut Slicer, n: &Node| {
         s.descending = n.attr("sortOrder") == Some("descending");
+        s.by_letters = !yes(n.attr("customListSort"), true);
         s.cross = match n.attr("crossFilter") {
             Some("none") => Cross::None,
             Some("showItemsWithNoData") => Cross::InPlace,
@@ -364,14 +380,20 @@ fn source(q: &mut Package, s: &mut Slicer, c: &Node, pivots: &HashMap<(u32, Stri
     let Some(first) = parts.first() else { return };
     let field = c.attr("sourceName").unwrap_or_default().to_string();
     let shared = q.relationships(first).into_values().find(|r| r.kind == "pivotCacheDefinition").map(|r| shared_items(q, &r.target, &field, s.time.is_none())).unwrap_or_default();
-    let mut v: Vec<(Item, bool, bool)> = tabular
+    let v: Vec<(Item, bool, bool)> = tabular
         .and_then(|t| t.child("items"))
         .into_iter()
         .flat_map(|x| x.all_items("i"))
         .take(MAX_ITEMS)
         .filter_map(|i| Some((shared.get(i.num::<usize>("x")?)?.clone(), yes(i.attr("s"), false), !yes(i.attr("nd"), false))))
         .collect();
-    v.light_sort_by(|a, b| a.0.compare(&b.0));
+    // One that has them by their letters stays so, whatever the lists say.
+    let mut seen: Vec<Item> = v.iter().filter(|x| x.2).map(|x| x.0.clone()).collect();
+    if s.descending {
+        seen.reverse();
+    }
+    let order = crate::pivot::in_order(&v.iter().map(|x| x.0.clone()).collect::<Vec<_>>(), !s.by_letters && !crate::pivot::is_sorted(&seen, false));
+    let v: Vec<(Item, bool, bool)> = order.into_iter().map(|i| v[i].clone()).collect();
     let mut v: Vec<Entry> = v.into_iter().map(|(x, selected, data)| Entry { text: x.text(), key: x.key(), selected, data }).collect();
     if let Some(t) = &s.time {
         // Its cache only says from when to when: the dates are those of the pivot table.
