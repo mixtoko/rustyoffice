@@ -1304,6 +1304,10 @@ impl App {
             return;
         }
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        // They are not known yet, and later their names may be the same.
+        if !v.is_editing() {
+            return self.ribbon.looks = None;
+        }
         let looks = v.style_letters(names.len()).into_iter().map(|c| c.map(|c| Letters { font: c.font, size: c.size, bold: c.bold, italic: c.italic, color: c.color })).collect();
         self.ribbon.looks = Some((id, names.to_vec(), looks));
     }
