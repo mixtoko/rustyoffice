@@ -215,7 +215,8 @@ impl People {
             return None;
         }
         let mut found = vec![];
-        for n in self.known.keys().chain(&self.gone) {
+        // One longer than the comment is not in it, and it may be as long as the file.
+        for n in self.known.keys().chain(&self.gone).filter(|n| n.len() <= raw.len()) {
             let short = n.chars().nth(1).is_none();
             let in_text = n.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
             let quoted = in_text.contains(['"', '\'']).then(|| in_text.replace('"', "&quot;").replace('\'', "&apos;"));
@@ -1013,6 +1014,16 @@ mod tests {
         let o = rewritten(&sheet(&"an ".repeat(each), n), Root::Sheet, &mut who).unwrap().unwrap();
         let changed = o.matches("Author1 Author1").count() / (each / 2);
         assert!(who.failed && changed > 0 && changed <= MOST_LOOKS / (each * EACH_LOOK) && changed < n, "{changed}");
+    }
+    /// A name as long as the file is not gone through again for each comment.
+    #[test]
+    fn a_huge_name_costs_once() {
+        let x = format!("<worksheet {X}><scenarios><scenario user=\"{}\"/>{}</scenarios></worksheet>", "a".repeat(20 << 20), "<scenario comment=\"de Ana\"/>".repeat(3000));
+        let mut who = People::new(true);
+        let t = testdir::CpuTimer::start();
+        let o = rewritten(&x, Root::Sheet, &mut who).unwrap().unwrap();
+        assert!(!who.failed && o.len() < 1 << 20 && o.matches("de Ana").count() == 3000);
+        assert!(t.elapsed().as_secs_f64() < 3.0, "{:?}", t.elapsed());
     }
     /// The columns of a library are of the user, and the document may show them.
     #[test]
