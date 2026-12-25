@@ -82,6 +82,8 @@ pub struct SheetView {
     /// By sheet, object and, in a group, its place in it from 1.
     charts: HashMap<(usize, usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
     letters: shapes::Letters,
+    /// What is drawn is for the window, where the misspelled words are underlined.
+    marking: bool,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
     /// Conditional formatting already computed for the current sheet.
@@ -226,7 +228,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -912,8 +914,12 @@ impl SheetView {
                 continue;
             }
             let k0 = o.len();
+            self.marking = !paper && !ob.is_art();
+            let seen = self.spell.seen_in_shapes.borrow().len();
             self.object(i, &ob.content, [x, y, w, hh], z, f, o);
+            self.marking = false;
             if h.rtl {
+                self.spell.seen_in_shapes.borrow_mut()[seen..].iter_mut().flat_map(|s| &mut s.0).for_each(|p| p.0 = 2. * x + w - p.0);
                 mirror::commands(&mut o[k0..], [x, y, w, hh]);
             }
             if !paper {
@@ -1407,14 +1413,14 @@ impl SheetView {
             }
             Content::Chart(g) => self.chart(i, 0, g, b, z, f, o),
             Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}
-            Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
+            Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, self.marking.then(|| (&self.spell, InShape { sheet: self.idx, object: i, ..Default::default() })), &self.workbook.styles.theme, f, o),
             Content::Group(v) => {
                 let here = self.writing.as_ref().filter(|w| w.object == i).map(|w| w.member);
                 for (k, (b, c)) in v.placed(b).enumerate() {
                     match &*c {
                         Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
                         // Its own shape, and not the one of the group with that place.
-                        Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
+                        Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, self.marking.then(|| (&self.spell, InShape { sheet: self.idx, object: i, member: k, ..Default::default() })), &self.workbook.styles.theme, f, o),
                         Content::Chart(g) => self.chart(i, k + 1, g, b, z, f, o),
                         c => self.object(i, c, b, z, f, o),
                     }

@@ -198,3 +198,20 @@ fn many_lines_in_a_row() {
     let (few, many) = (time(400), time(4000));
     assert!(many < few * 40 + std::time::Duration::from_millis(400), "{few:?} {many:?}");
 }
+/// Some programs write the lines as any other shape.
+#[test]
+fn a_line_that_is_not_a_connector() {
+    let (mut l, mut e) = boxes(false);
+    e.insert_shape(&mut l, 0, [20., 20., 90., 40.], &Shape::new("line")).unwrap();
+    let x = drawing(&mut e, &l).replace("cxnSp", "sp").replace("nvCxnSpPr", "nvSpPr").replace("cNvCxnSpPr", "cNvSpPr");
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    q.set("xl/drawings/drawing1.xml", x.into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.set_line_ends(&mut l, 0, 2, [(30., 30.), (300., 200.)], [None; 2]).unwrap();
+    assert!(near(ends(&reread(&mut e, &l), 2)[1], (300., 200.)) && !drawing(&mut e, &l).contains("cxnSp"));
+    e.set_line_ends(&mut l, 0, 2, [(200., 130.), (400., 330.)], [join(0, 3), join(1, 1)]).unwrap();
+    e.move_object(&mut l, 0, 0, [100., 200., 100., 60.]).unwrap();
+    let r = reread(&mut e, &l);
+    assert!(near(ends(&r, 2)[0], (200., 230.)) && e.line_joins(&r, 0, 2) == [join(0, 3), join(1, 1)]);
+}

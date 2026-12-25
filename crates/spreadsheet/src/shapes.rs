@@ -91,7 +91,7 @@ impl Shape {
         !self.line
     }
     pub fn new(preset: &str) -> Shape {
-        let line = matches!(preset, "line" | "straightConnector1");
+        let line = ooxml::shapes::is_line(preset);
         Shape {
             outline: Outline::Preset(preset.into(), vec![]),
             text: String::new(),

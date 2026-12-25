@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 /// A piece of the text of a shape: the place of the shape among the objects of its sheet and, in a
 /// group, in it; and from where to where.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct InShape {
     pub sheet: usize,
     pub object: usize,

@@ -4,6 +4,11 @@ use render::geometry::{self, GeomPath};
 use render::{Figure, Paint};
 use ooxml::theme::Theme as OfficeTheme;
 use presentation::loose::LooseText;
+use super::spelling::SheetMisspellings;
+use super::writing::own_words;
+use crate::ui::text_moves;
+use crate::word_view::spelling::wavy;
+use ooxml::text_edit::BodyPos;
 use spreadsheet::shapes::{Outline, Shape, Warp, Written};
 
 pub(super) const PT: f32 = 96. / 72.;
@@ -58,7 +63,9 @@ fn bent(s: &Shape, k: &Warp, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut 
     }
 }
 
-pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
+/// `spell`: to underline the words that are not in the dictionary, of a shape in that place.
+#[allow(clippy::too_many_arguments)]
+pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, spell: Checked, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
     let [x, y, w, h] = whole;
     let (cx, cy) = (w / 2., h / 2.);
     let (sin, cos) = s.rotation.to_radians().sin_cos();
@@ -100,7 +107,7 @@ pub fn draw(s: &Shape, whole: Rect, z: f32, letters: &mut Letters, theme: &Offic
     if let Some(w) = s.warp.as_ref().filter(|w| render::fontwork::is_warp(&w.preset)) {
         return bent(s, w, whole, z, f, o);
     }
-    letters.draw(s, whole, z, theme, f, o);
+    letters.draw(s, whole, z, spell, theme, f, o);
 }
 
 /// The text of a shape, to lay it out; `outline` is its `outline_node`.
@@ -131,30 +138,83 @@ struct Key {
     across: bool,
     fill: Option<u32>,
 }
+/// Who checks the words of a shape, and where it is.
+pub type Checked<'a> = Option<(&'a SheetMisspellings, InShape)>;
+/// A word that is not in the dictionary: where it is, and the corners of its lines, in points.
+struct Wrong {
+    a: BodyPos,
+    b: BodyPos,
+    word: String,
+    boxes: Vec<[(f32, f32); 4]>,
+}
+struct Kept {
+    /// So that nothing else takes its place in memory.
+    _text: Arc<Written>,
+    key: Key,
+    drawn: Vec<Command>,
+    /// With the version of the checker that said so; nothing if it has not been checked.
+    wrong: Option<(u64, Vec<Wrong>)>,
+}
 /// The texts of the shapes already laid out, in points from the corner of their shape.
 #[derive(Default)]
 pub struct Letters {
-    kept: HashMap<usize, (Arc<Written>, Key, Vec<Command>)>,
+    kept: HashMap<usize, Kept>,
+}
+/// The words of a text that are not in the dictionary. It is laid out again only if there is one.
+fn wrong_words(spell: &SheetMisspellings, s: &Shape, w: &Written, size: (f32, f32), theme: &OfficeTheme, f: &mut Fonts) -> (u64, Vec<Wrong>) {
+    let mut v = vec![];
+    for (p, said) in ooxml::text_edit::said(&w.body).enumerate() {
+        let Some(m) = spell.marks(&said.text) else { continue };
+        v.extend(own_words(&m, &said).filter_map(|(a, b)| Some(Wrong { a: BodyPos { p, i: a }, b: BodyPos { p, i: b }, word: said.text.get(a..b)?.to_string(), boxes: vec![] })));
+    }
+    // What had no time, or no dictionary yet, is looked at again.
+    let mut version = if spell.unfinished() { u64::MAX } else { spell.version() };
+    if !v.is_empty() {
+        if spell.is_late() {
+            return (u64::MAX, vec![]);
+        }
+        let laid = loose(s, w, s.outline_node().as_deref(), theme).laid(size, f);
+        for x in &mut v {
+            x.boxes = text_moves::marks(&laid.view, x.a, x.b).into_iter().map(|[x, y, w, h]| [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| laid.turned(p))).collect();
+        }
+        if spell.unfinished() {
+            version = u64::MAX;
+        }
+    }
+    (version, v)
+}
+/// Whether a point is in a box that may be turned.
+pub fn in_corners(c: &[(f32, f32); 4], (x, y): (f32, f32)) -> bool {
+    let part = |to: (f32, f32)| {
+        let (ux, uy) = (to.0 - c[0].0, to.1 - c[0].1);
+        ((x - c[0].0) * ux + (y - c[0].1) * uy) / (ux * ux + uy * uy).max(0.01)
+    };
+    (0. ..=1.).contains(&part(c[1])) && (0. ..=1.).contains(&part(c[3]))
 }
 impl Letters {
     pub fn clear(&mut self) {
         self.kept.clear();
     }
-    fn draw(&mut self, s: &Shape, [x, y, w, h]: Rect, z: f32, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
+    #[allow(clippy::too_many_arguments)]
+    fn draw(&mut self, s: &Shape, [x, y, w, h]: Rect, z: f32, spell: Checked, theme: &OfficeTheme, f: &mut Fonts, o: &mut Vec<Command>) {
         let Some(written) = s.text_written() else { return };
         let k = z * PT;
         // The same at any zoom, and wherever it is scrolled to.
         let round = |v: f32| (v / k * 64.).round() / 64.;
         let key = Key { size: (round(w), round(h)), rotation: s.rotation, over: s.flip.1, across: s.flip.0, fill: s.fill };
         let at = Arc::as_ptr(&written) as usize;
-        if self.kept.get(&at).is_none_or(|x| x.1 != key) {
+        if self.kept.get(&at).is_none_or(|x| x.key != key) {
             let v = loose(s, &written, s.outline_node().as_deref(), theme).draw(key.size, f);
             if self.kept.len() >= MAX_KEPT {
                 self.kept.clear();
             }
-            self.kept.insert(at, (written.clone(), key, v));
+            self.kept.insert(at, Kept { _text: written.clone(), key, drawn: v, wrong: None });
         }
-        let Some((_, _, v)) = self.kept.get(&at) else { return };
+        let Some(kept) = self.kept.get_mut(&at) else { return };
+        if let Some((spell, _)) = spell.filter(|x| kept.wrong.as_ref().is_none_or(|w| w.0 != x.0.version())) {
+            kept.wrong = Some(wrong_words(spell, s, &written, kept.key.size, theme, f));
+        }
+        let v = &kept.drawn;
         let cut = written.body.child("bodyPr").and_then(|b| b.attr("vertOverflow")).is_some_and(|v| v == "clip" || v == "ellipsis");
         if cut {
             // The clip cannot be turned: it is the box around.
@@ -168,6 +228,23 @@ impl Letters {
             render::translate(&mut c, x, y);
             c
         }));
+        if let Some((spell, at)) = spell {
+            for m in kept.wrong.iter().flat_map(|w| &w.1) {
+                for b in &m.boxes {
+                    let c = b.map(|p| (x + p.0 * k, y + p.1 * k));
+                    let (across, down) = ((c[1].0 - c[0].0, c[1].1 - c[0].1), (c[3].0 - c[0].0, c[3].1 - c[0].1));
+                    let (long, tall) = (across.0.hypot(across.1), down.0.hypot(down.1));
+                    if let Command::Polygon { mut points, color } = wavy(0., long, tall * 0.92, 1.) {
+                        for p in &mut points {
+                            let (a, d) = (p.0 / long.max(0.01), p.1 / tall.max(0.01));
+                            *p = (c[0].0 + across.0 * a + down.0 * d, c[0].1 + across.1 * a + down.1 * d);
+                        }
+                        o.push(Command::Polygon { points, color });
+                    }
+                    spell.seen_in_shapes.borrow_mut().push((c, InShape { a: m.a, b: m.b, ..at }, m.word.clone()));
+                }
+            }
+        }
         if cut {
             o.push(Command::EndClip);
         }
@@ -200,7 +277,7 @@ mod tests {
         let mut b = |rotation: f32| {
             let s = Shape { text: "Fontwork".into(), fill: None, border: None, rotation, warp: Some(Warp::new("textPlain")), ..Shape::new("rect") };
             let mut o = vec![];
-            draw(&s, [100., 100., 200., 40.], 1., &mut Letters::default(), &OfficeTheme::default(), &mut f, &mut o);
+            draw(&s, [100., 100., 200., 40.], 1., &mut Letters::default(), None, &OfficeTheme::default(), &mut f, &mut o);
             assert!(!o.iter().any(|q| matches!(q, Command::Text { .. })));
             let (mut a, mut z) = ((f32::MAX, f32::MAX), (0f32, 0f32));
             for q in &o {
@@ -222,7 +299,7 @@ mod tests {
         let mut f = Fonts::default();
         let mut text = |s: &Shape| {
             let mut o = vec![];
-            draw(s, [100., 100., 200., 40.], 1., &mut Letters::default(), &OfficeTheme::default(), &mut f, &mut o);
+            draw(s, [100., 100., 200., 40.], 1., &mut Letters::default(), None, &OfficeTheme::default(), &mut f, &mut o);
             o.iter().find_map(|q| if let Command::Text { x, y, rotation, .. } = q { Some((*x, *y, *rotation)) } else { None }).unwrap()
         };
         let mut s = Shape { text: "Turned".into(), ..Shape::new("rect") };

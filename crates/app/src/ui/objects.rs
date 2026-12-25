@@ -6,7 +6,7 @@ use super::data_tools::{Group, Tool};
 use super::dialog::form::{Form, Item as Field, Values};
 use super::*;
 use crate::clip::{self, Render};
-use crate::sheet_view::picked::{Grip, TURNS};
+use crate::sheet_view::picked::{end_of, Grip, TURNS};
 use ::spreadsheet::objects_copy::Copied;
 use ::spreadsheet::objects_many::{Hold, Item, Order};
 
@@ -188,7 +188,7 @@ impl App {
     }
     fn dragged(&self, grip: Grip, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
         let mut d = (x - self.pressed.0, y - self.pressed.1);
-        if grip == TURNS {
+        if grip == TURNS || end_of(grip).is_some() {
             return vec![];
         }
         if d.0.abs() < 4. && d.1.abs() < 4. {
@@ -218,6 +218,8 @@ impl App {
             self.dnd = Drag::No;
             if let Some(v) = self.sheet_view() {
                 v.picked.ghosts.clear();
+                v.picked.line = None;
+                v.picked.sites.clear();
             }
         }
         dragging
@@ -233,6 +235,10 @@ impl App {
                 };
             }
             return (true, Cursor::Hand);
+        }
+        if let Some(end) = end_of(grip) {
+            self.drag_end(end, x, y);
+            return (true, Cursor::Crosshair);
         }
         let to = self.dragged(grip, x, y);
         let mut lean = 0.;
@@ -257,6 +263,9 @@ impl App {
             }
             return;
         }
+        if let Some(end) = end_of(grip) {
+            return self.release_end(end, x, y);
+        }
         let to = self.dragged(grip, x, y);
         let copy = copies && self.mods.ctrl;
         let Some(v) = self.sheet_view() else { return };
@@ -278,6 +287,49 @@ impl App {
             return self.copy_beside((b[0] - from[0], b[1] - from[1]));
         }
         self.place_picks(to);
+    }
+    /// Where the end of a line that is held goes with the mouse there; with Shift, in steps of 45 degrees.
+    fn end_to(&self, end: usize, x: f32, y: f32) -> Option<(usize, (f64, f64))> {
+        let Some(View::Sheet(v)) = self.view() else { return None };
+        if (x - self.pressed.0).abs().max((y - self.pressed.1).abs()) < 4. {
+            return None;
+        }
+        let (k, mut p) = (v.lone_line()?, v.sheet_point(x, y)?);
+        if self.mods.shift {
+            let from = v.sheet()?.line_ends(k)?[1 - end];
+            let d = super::impress::transform::straight((0., 0.), ((p.0 - from.0) as f32, (p.1 - from.1) as f32), true);
+            p = (from.0 + f64::from(d.0), from.1 + f64::from(d.1));
+        }
+        Some((k, (p.0.max(0.), p.1.max(0.))))
+    }
+    fn drag_end(&mut self, end: usize, x: f32, y: f32) {
+        let to = self.end_to(end, x, y);
+        self.show_sites(to.map(|t| t.1).as_slice(), to.map(|t| t.0));
+        if let Some(v) = self.sheet_view() {
+            let ends = to.and_then(|(k, p)| {
+                let h = v.sheet()?;
+                // The other one, if it is glued, is on its site: which one it is, the drawing says when it is let go.
+                let ::spreadsheet::Content::Shape(s) = &h.objects.get(k)?.content else { return None };
+                let mut joins = [None; 2];
+                joins[1 - end] = s.joins[1 - end].and_then(|_| h.join_near(h.line_ends(k)?[1 - end], 2., Some(k))).map(|n| n.join);
+                h.drop_end(k, end, p, joins, v.sticks())
+            });
+            v.picked.line = ends.map(|e| (e.0[0], e.0[1]));
+        }
+    }
+    fn release_end(&mut self, end: usize, x: f32, y: f32) {
+        let to = self.end_to(end, x, y);
+        if let Some(v) = self.sheet_view() {
+            v.picked.line = None;
+            v.picked.sites.clear();
+        }
+        let Some((k, p)) = to else { return };
+        self.edit(|e, v| {
+            let joins = e.line_joins(&v.workbook, v.idx, k);
+            let to = v.sheet().and_then(|h| h.drop_end(k, end, p, joins, v.sticks()));
+            to.map_or(Ok(()), |(ends, joins)| e.set_line_ends(&mut v.workbook, v.idx, k, ends, joins))
+        });
+        self.choose_items(vec![Item::Object(k)]);
     }
     pub(super) fn marquee_drag(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let b = self.marquee(x, y);
@@ -693,6 +745,9 @@ impl App {
 fn grip_cursor(g: Grip, lean: f32) -> Cursor {
     if g == TURNS {
         return Cursor::Hand;
+    }
+    if end_of(g).is_some() {
+        return Cursor::Crosshair;
     }
     // The way it goes on the screen, to the nearest eighth of a turn.
     let way = f32::from(g.1).atan2(f32::from(g.0)) + lean.to_radians();

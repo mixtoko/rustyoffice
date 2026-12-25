@@ -139,6 +139,12 @@ impl App {
         self.edit(|e, v| e.replace_in_shapes(&mut v.workbook, x.sheet, &[(*x, fresh.to_string())], false, &[]));
         Ok(())
     }
+    /// Whether there is one of the words underlined in the shapes at that point.
+    pub(super) fn over_wrong_word(&self, x: f32, y: f32) -> bool {
+        let Some(View::Sheet(v)) = self.view() else { return false };
+        let x = self.sheet_x(x, y);
+        inside(v.body(), x, y) && v.object_at(x, y).is_some_and(|k| v.wrong_word_at(x, y).is_some_and(|w| w.0.object == k))
+    }
     pub(super) fn shape_word_at(&mut self, x: f32, y: f32) -> Option<(spelling::Place, String, String)> {
         let v = self.sheet_view()?;
         let (at, word) = v.wrong_word_at(x, y)?;

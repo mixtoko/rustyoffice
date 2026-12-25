@@ -2595,7 +2595,7 @@ impl App {
         if note != self.comment.as_ref().map(|c| c.0.clone()) {
             self.comment = note.map(|n| (n, self.mouse.0, y));
         }
-        let pen = self.pen_moves(x, y);
+        let pen = self.pen_moves(x, y) | self.hover_sites(x, y);
         (before != now || changes || pen, c)
     }
     fn link_at(&self, x: f32, y: f32) -> Option<String> {
@@ -2954,7 +2954,7 @@ impl App {
             }
             a if self.bar_context(a, x, y) => {}
             None if inside(self.content, x, y) => {
-                if !self.object_menu(x, y) && !self.word_menu(x, y) {
+                if !(self.over_wrong_word(x, y) && self.word_menu(x, y)) && !self.object_menu(x, y) && !self.word_menu(x, y) {
                     self.content_menu(x, y)
                 }
             }

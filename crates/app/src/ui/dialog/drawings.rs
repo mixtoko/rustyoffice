@@ -6,7 +6,7 @@ use ::spreadsheet::sparklines::{Class, Group};
 use ::spreadsheet::{Content as Object, Range};
 
 /// Shapes offered, with their name in Excel.
-pub(in super::super) const SHAPES: [(&str, &str); 16] = [
+pub(in super::super) const SHAPES: [(&str, &str); 18] = [
     ("Cuadro de texto", "text"),
     ("Rectángulo", "rect"),
     ("Rectángulo redondeado", "roundRect"),
@@ -23,6 +23,8 @@ pub(in super::super) const SHAPES: [(&str, &str); 16] = [
     ("Llave", "rightBrace"),
     ("Línea", "line"),
     ("Flecha recta", "straightConnector1"),
+    ("Conector estándar", "bentConnector3"),
+    ("Conector curvo", "curvedConnector3"),
 ];
 fn shape_at(app: &mut App, k: usize) -> Option<Shape> {
     let h = app.sheet_view()?.sheet()?;
@@ -38,7 +40,7 @@ pub(in super::super) fn new_shape(k: usize) -> Shape {
     if preset == "text" {
         (s.fill, s.border, s.across, s.down) = (Some(0xFFFFFF), Some(0xA0A0A0), Place::Start, Place::Start);
     }
-    s.heads.1 = preset == "straightConnector1";
+    s.heads.1 = s.line && preset != "line";
     if preset == "rightBrace" {
         s.fill = None;
     }

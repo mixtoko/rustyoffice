@@ -431,6 +431,9 @@ impl SheetView {
     }
     /// The word that is not in the dictionary at a point of the window, and where it is.
     pub fn wrong_word_at(&self, x: f32, y: f32) -> Option<(InShape, String)> {
+        if self.writing.is_none() {
+            return self.spell.in_shape_at((x, y));
+        }
         let p = self.writing_box(Some((x, y))).and_then(|b| self.in_writing(b, (x, y)))?;
         let w = self.writing.as_ref()?;
         let (a, b) = w.wrong_at(p)?;
@@ -479,7 +482,7 @@ impl SheetView {
         }
         let Some(w) = &self.writing else { return false };
         let Some((_, laid)) = &w.laid else { return false };
-        shapes::draw(&w.shape, b, z, &mut self.letters, &self.workbook.styles.theme, f, o);
+        shapes::draw(&w.shape, b, z, &mut self.letters, None, &self.workbook.styles.theme, f, o);
         let k = z * PT;
         o.extend(laid.commands.iter().map(|c| {
             let mut c = c.clone();

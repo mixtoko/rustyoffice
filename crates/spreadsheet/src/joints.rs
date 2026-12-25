@@ -355,7 +355,7 @@ fn try_lay(t: &mut Tree, h: &mut Sheet, k: usize, g: &Xf, from: P, way: Option<(
     let new = anchor_for(h, &to, &o.anchor);
     let at = bbox(h, &new);
     {
-        let x = e.elems_mut().find(|x| x.is("cxnSp"))?;
+        let x = e.elems_mut().find(|x| x.is("cxnSp") || x.is("sp"))?;
         let f = frame_of(t, x)?;
         match (to.turn.rem_euclid(360.) * 60_000.).round() as i64 % 21_600_000 {
             0 => f.remove_attr("rot"),
@@ -402,6 +402,23 @@ fn glue(t: &mut Tree, h: &mut Sheet, k: usize, joins: [Option<(u32, u32)>; 2]) {
 }
 fn try_glue(t: &mut Tree, h: &mut Sheet, k: usize, joins: [Option<(u32, u32)>; 2]) -> Option<()> {
     let n = h.objects.get(k)?.n;
+    // A line may have been written as any other shape, which cannot be glued.
+    if let Some(x) = anchor(t, n)?.elems_mut().find(|x| x.is("sp")) {
+        if joins == [None; 2] {
+            return Some(());
+        }
+        let pre = prefix(x);
+        x.name = format!("{pre}cxnSp").into();
+        x.remove("txBody");
+        x.remove_attr("textlink");
+        let nv = x.child_mut("nvSpPr")?;
+        nv.name = format!("{pre}nvCxnSpPr").into();
+        if let Some(c) = nv.child_mut("cNvSpPr") {
+            c.name = format!("{pre}cNvCxnSpPr").into();
+            c.remove_attr("txBox");
+            c.children.clear();
+        }
+    }
     let ends: Vec<Child> = ["stCxn", "endCxn"].iter().zip(joins).filter_map(|(k, j)| Some(Child::E(t.from_text(&format!("<a:{k} xmlns:a=\"{DML}/main\" id=\"{}\" idx=\"{}\"/>", j?.0, j?.1))))).collect();
     let nv = anchor(t, n)?.elems_mut().find(|x| x.is("cxnSp"))?.child_mut("nvCxnSpPr")?;
     let pre = prefix(nv);
