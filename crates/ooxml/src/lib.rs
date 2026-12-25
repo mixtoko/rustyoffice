@@ -481,7 +481,7 @@ impl Package {
     /// All its rows have been read, here or in another package with the same file: from now on a part
     /// with rows may be read whole, up to these bytes.
     pub fn rows_known(&mut self, bytes: u64) {
-        self.max_rows = bytes;
+        self.max_rows = self.max_rows.max(bytes);
     }
 
     /// Checksum and size of a part, without decompressing it: to tell whether two are the same.
@@ -517,6 +517,16 @@ impl Package {
         })
     }
 
+    /// A part as it is in the file, whatever it has been changed to.
+    pub fn original(&mut self, n: &str) -> Result<Vec<u8>, Error> {
+        let k = normal(n);
+        let changed = self.changes.remove(&k);
+        let b = self.part(n);
+        if let Some(c) = changed {
+            self.changes.insert(k, c);
+        }
+        b
+    }
     /// What it has been changed to, if it has.
     pub fn changed(&self, n: &str) -> Option<Arc<Vec<u8>>> {
         self.changes.get(&normal(n))?.1.clone()
