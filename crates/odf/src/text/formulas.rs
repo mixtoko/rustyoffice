@@ -66,7 +66,7 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>) -> Option<Ins> {
     }
     // A chart is read later, perhaps twice, and a file has a limit of what can be read of it.
     let head = q.head(&path, 64 << 10).ok()?;
-    if [&b"<office:chart"[..], b"style:family=\"chart\""].iter().any(|k| memchr::memmem::find(&head, k).is_some()) {
+    if crate::chart::begins(&head) {
         return None;
     }
     let b = q.part(&path).ok()?;

@@ -258,6 +258,10 @@ impl Budget {
     }
 }
 
+/// Whether what a `content.xml` begins with is that of a chart.
+pub(crate) fn begins(head: &[u8]) -> bool {
+    [&b"<office:chart"[..], b"style:family=\"chart\""].iter().any(|k| memchr::memmem::find(head, k).is_some())
+}
 /// The `content.xml` that an `xlink:href` points to, inside the package.
 pub(crate) fn content_path(href: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
     let h = href.trim().trim_start_matches("./").trim_end_matches('/');

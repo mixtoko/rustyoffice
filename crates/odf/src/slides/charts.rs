@@ -8,7 +8,7 @@ use ooxml::xml::Node;
 use std::fmt::Write;
 
 /// The element as XML; only local names are looked at, so no namespaces are declared.
-fn xml(e: &El, o: &mut String) {
+pub(super) fn xml(e: &El, o: &mut String) {
     let _ = write!(o, "<{}", e.n);
     for (k, v) in &e.a {
         let _ = write!(o, " {k}=\"{}\"", xml_escape(v));

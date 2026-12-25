@@ -1,5 +1,6 @@
 //! Orders on the objects of slides and drawings: format with numbers, crop, paragraphs, stacking,
 //! copies, format painter, table cells, click actions and comments. Each group is in a module.
+use super::object_pane::{object, ObjectCmd};
 use super::*;
 use super::curve_edit::CurveCmd;
 use super::deck::DeckCmd;
@@ -51,6 +52,8 @@ pub(in crate::ui) enum OpO {
     Deck(super::deck::DeckCmd),
     /// Curves, their points and combining shapes (`curve_edit`).
     Curve(super::curve_edit::CurveCmd),
+    /// The list of objects, and what is done with them from it (`object_pane`).
+    Object(super::object_pane::ObjectCmd),
 }
 pub(in crate::ui) fn obj(o: OpO) -> Action {
     Action::Impress(Op::Extra(OpX::Obj(o)))
@@ -101,6 +104,7 @@ impl App {
             OpO::Beside(front) => self.pick_beside(front),
             OpO::Snap(c) => self.snap_cmd(c),
             OpO::Glue(add) => self.glue_points(add),
+            OpO::Object(c) => self.object_pane_cmd(c),
         }
         None
     }
@@ -158,6 +162,7 @@ impl App {
             o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
             o.push(crate::ui::save_picture::entry());
             o.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
+            o.push(op("Recortar a una forma…", "", object(ObjectCmd::ChangeShape)));
             o.push(App::image_map_choice());
             o.push(App::recolor_choice());
         }
@@ -177,6 +182,13 @@ impl App {
         if f.look.crop.is_none() {
             o.extend(super::stroke::draw_style::items(f.line, f.measure.is_some()));
         }
+        if f.look.crop.is_none() && !f.line {
+            o.push(op("Cambiar la forma…", "", object(ObjectCmd::ChangeShape)));
+        }
+        if v.sel.len() > 1 {
+            o.push(op("Unir los textos en un cuadro", "", object(ObjectCmd::JoinTexts)));
+        }
+        o.push(op("Convertir en imagen", "", object(ObjectCmd::ToPicture)));
         if v.sel.len() > 1 {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
         } else if f.look.crop.is_none() {
@@ -222,6 +234,10 @@ impl App {
             Key::F3 if some && !text && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
             Key::F3 if !text && !m.shift && !m.ctrl && !m.alt && v.chosen_group().is_some() => OpO::EnterGroup,
             Key::F3 if m.ctrl && !m.shift && !m.alt && v.in_group() => OpO::LeaveGroup,
+            Key::Esc if v.extra.objects.dropper.is_some() => {
+                v.extra.objects.dropper = None;
+                return Some(None);
+            }
             Key::Esc if v.extra.beside.is_some() => {
                 v.extra.beside = None;
                 return Some(None);

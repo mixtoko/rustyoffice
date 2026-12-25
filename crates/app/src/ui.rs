@@ -698,6 +698,8 @@ pub struct App {
     /// Buttons of the format bar that do not fit in the window, and if they are pressed.
     hidden: Vec<(Action, bool)>,
     picker: picker::State,
+    /// The list of objects of the slides is in view.
+    object_pane: bool,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
@@ -984,6 +986,7 @@ impl App {
             menu: None,
             hidden: vec![],
             picker: Default::default(),
+            object_pane: false,
             brush: None,
             filter: None,
             equation: None,

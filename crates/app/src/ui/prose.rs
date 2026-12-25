@@ -13,6 +13,7 @@ use std::fmt::Write as _;
 /// Past these, what is pasted is only text.
 const MAX_PARAGRAPHS: usize = 2_000;
 const MAX_RUNS: usize = 10_000;
+const MAX_EQUATIONS: usize = 200;
 
 /// A paragraph of a page: its list, its side and its letters.
 pub(super) struct Paragraph {
@@ -39,8 +40,9 @@ fn css(g: &GlyphInfo, own: &OwnLook) -> String {
     o
 }
 
-/// Part of a text as a web page. `lines` has what each paragraph says, and `own` what each says of its look.
-pub(crate) fn page(t: &TextView, lines: &[String], own: &[(bool, Vec<OwnLook>)], from: BodyPos, until: BodyPos) -> String {
+/// Part of a text as a web page. `lines` has what each paragraph says, `own` what each says of its look and
+/// `equations` those it has, in order.
+pub(crate) fn page(t: &TextView, lines: &[String], own: &[(bool, Vec<OwnLook>)], equations: &[(BodyPos, String)], from: BodyPos, until: BodyPos) -> String {
     let mut o = String::from("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->");
     let mut open: Vec<&str> = vec![];
     let up_to = |o: &mut String, open: &mut Vec<&str>, n: usize| {
@@ -49,6 +51,7 @@ pub(crate) fn page(t: &TextView, lines: &[String], own: &[(bool, Vec<OwnLook>)],
         }
     };
     let mut points = t.checkpoints.iter().peekable();
+    let maths = |p: usize, i: usize| equations.binary_search_by(|e| (e.0.p, e.0.i).cmp(&(p, i))).ok().map(|k| equations[k].1.clone());
     for (p, line) in lines.iter().enumerate().take(until.p + 1).skip(from.p) {
         let (level, bullet) = t.paragraphs.get(p).map_or((0, 0), |x| (x.level.min(8), x.bullet));
         let tag = if bullet == 0 { "p" } else { "li" };
@@ -94,7 +97,7 @@ pub(crate) fn page(t: &TextView, lines: &[String], own: &[(bool, Vec<OwnLook>)],
             }
             let tags: Vec<&str> = [(g.bold, "b"), (g.italic, "i"), (g.underline, "u"), (g.strike, "s"), (g.rise > 0, "sup"), (g.rise < 0, "sub")].iter().filter(|t| t.0).map(|t| t.1).collect();
             tags.iter().for_each(|t| o += &format!("<{t}>"));
-            o += &if h.is_equation() { escape(h.said()) } else { between(a, b) };
+            o += &if h.is_equation() { maths(p, h.begin).unwrap_or_else(|| escape(h.said())) } else { between(a, b) };
             tags.iter().rev().for_each(|t| o += &format!("</{t}>"));
             if !css.is_empty() {
                 o += "</span>";
@@ -142,7 +145,21 @@ fn same_text(v: &[Paragraph], text: &str) -> bool {
     let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     let all = bare(text);
     let (mut rest, mut signs) = (all.as_str(), 0);
+    // Of an equation each program says what it can, or nothing: so much may be other letters.
+    let mut free = 0;
     for x in v {
+        if free > 0 || x.chunks.iter().any(|r| r.equation.is_some()) {
+            for r in &x.chunks {
+                let p = bare(&r.text);
+                if r.equation.is_some() {
+                    free = (free + p.len() * 8 + 64).min(4096);
+                } else if !p.is_empty() {
+                    let Some(r) = rest.char_indices().map(|c| c.0).take_while(|k| *k <= free).find_map(|k| rest[k..].strip_prefix(p.as_str())) else { return false };
+                    (rest, free) = (r, 0);
+                }
+            }
+            continue;
+        }
         let p: String = x.chunks.iter().map(|r| bare(&r.text)).collect();
         if let Some(r) = rest.strip_prefix(p.as_str()).filter(|_| !p.is_empty()) {
             rest = r;
@@ -156,7 +173,7 @@ fn same_text(v: &[Paragraph], text: &str) -> bool {
         (rest, signs) = (r, signs + 1);
     }
     // A tab of the text itself is not in the page.
-    rest.is_empty() && text.trim_end().matches('\t').count() <= signs
+    rest.len() <= free && text.trim_end().matches('\t').count() <= signs
 }
 
 /// The cells of a column of a spreadsheet, as paragraphs. Their background stays there, and with it the
@@ -197,7 +214,7 @@ pub(super) fn read_prose(text: &str, c: &mut dyn Source) -> Option<Vec<Paragraph
             HtmlBlock::Table(_) => return None,
         }
     }
-    let plain = v.iter().all(|p| p.list.is_none() && p.align.is_none() && p.chunks.iter().all(|r| r.link.is_none() && !r.text.contains('\n') && formats(r).is_empty()));
+    let plain = v.iter().all(|p| p.list.is_none() && p.align.is_none() && p.chunks.iter().all(|r| r.link.is_none() && !r.text.contains('\n') && r.equation.is_none() && formats(r).is_empty()));
     let fits = v.len() <= MAX_PARAGRAPHS && v.iter().map(|p| p.chunks.len()).sum::<usize>() <= MAX_RUNS;
     (!plain && fits && same_text(&v, text)).then_some(v)
 }
@@ -216,6 +233,24 @@ pub(super) fn to_write(v: &[Paragraph], here: (usize, u8), whole: bool, title: b
         }
         NewParagraph { pieces: x.chunks.iter().map(|r| (r.text.clone(), formats(r), r.link.clone())).collect(), changes }
     }).collect()
+}
+
+/// The equations of those paragraphs, that go after `from`: where, how much they say, what they are and
+/// their look. Past many, they are what they say.
+pub(super) fn equations(v: &[Paragraph], from: BodyPos) -> Vec<(BodyPos, usize, document::equations::Row, Vec<TextFormat>)> {
+    let mut o = vec![];
+    for (k, x) in v.iter().enumerate() {
+        let mut at = BodyPos { p: from.p + k, i: if k == 0 { from.i } else { 0 } };
+        for r in &x.chunks {
+            // As it is written: without what a text has no place for.
+            let long = r.text.chars().filter(|c| matches!(c, '\t' | '\n' | '\r') || !c.is_control()).map(char::len_utf8).sum::<usize>();
+            if let Some(e) = r.equation.as_ref().filter(|_| o.len() < MAX_EQUATIONS) {
+                o.push((at, long, e.root.clone(), formats(r)));
+            }
+            at.i += long;
+        }
+    }
+    o
 }
 
 impl App {

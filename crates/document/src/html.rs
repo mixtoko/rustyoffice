@@ -31,14 +31,18 @@ pub struct HtmlRun {
     pub font: Option<String>,
     /// In points.
     pub size: Option<f32>,
+    /// The equation (`math`) that these letters say.
+    pub equation: Option<Box<equations::Equation>>,
 }
 impl HtmlRun {
     /// All but its text is the same.
     fn alike(&self, o: &HtmlRun) -> bool {
         let look = |r: &HtmlRun| (r.bold, r.italic, r.underline, r.strike, r.overline, r.raised, r.code, r.color, r.highlight, r.size);
-        look(self) == look(o) && self.link == o.link && self.font == o.font
+        self.equation.is_none() && o.equation.is_none() && look(self) == look(o) && self.link == o.link && self.font == o.font
     }
 }
+/// Longest `math` that is read.
+const MAX_MATH: usize = 1 << 20;
 /// Between two paragraphs of a cell.
 pub const PARAGRAPH: char = '\u{2029}';
 /// The list an item belongs to.
@@ -102,7 +106,7 @@ struct Style {
 impl Style {
     fn run(&self, text: String) -> HtmlRun {
         let e = self.clone();
-        HtmlRun { text, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code, color: e.color, highlight: e.highlight, font: e.font, size: e.size }
+        HtmlRun { text, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code, color: e.color, highlight: e.highlight, font: e.font, size: e.size, equation: None }
     }
     /// The font, the size and what is behind the letters, of a tag that is not a block.
     fn dress_letters(&mut self, tag: &str, st: &str) {
@@ -285,6 +289,8 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
     };
     let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None };
     let mut r = html;
+    // How much was left after the end of a `math` that could not be read: those inside it cannot either.
+    let mut tried = usize::MAX;
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
             r = c.find("-->").map_or("", |f| &c[f + 3..]);
@@ -309,6 +315,18 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
                 rest.find('>').map_or("", |g| &rest[g + 1..])
             });
             continue;
+        }
+        // Its text says little without its places: what it says in one line is taken instead.
+        if name == "math" && !closes && r.len() <= tried {
+            let end = r.find("</math>");
+            let whole = end.filter(|k| *k <= MAX_MATH);
+            let read = whole.and_then(|k| equations::mathml::read_xml(format!("<{tag}>{}</math>", &r[..k]).as_bytes()));
+            if let Some((e, k)) = read.filter(|e| !e.root.is_empty()).zip(whole) {
+                r = &r[k + 7..];
+                l.equation(e);
+                continue;
+            }
+            tried = end.map_or(0, |k| r.len() - k);
         }
         l.on_tag(&name, tag, closes);
     }
@@ -361,6 +379,21 @@ struct Reader {
     side: Option<crate::Align>,
 }
 impl Reader {
+    fn equation(&mut self, e: equations::Equation) {
+        let said = e.said();
+        if self.hidden.is_some() {
+            return;
+        }
+        let style = self.stack.last().cloned().unwrap_or_default();
+        let target = self.cell.as_mut().unwrap_or(&mut self.current);
+        if std::mem::take(&mut self.next_paragraph) {
+            if let Some(u) = target.last_mut() {
+                u.text.truncate(u.text.trim_end().len());
+                u.text.push(PARAGRAPH);
+            }
+        }
+        target.push(HtmlRun { equation: Some(Box::new(e)), ..style.run(said) });
+    }
     fn text(&mut self, s: &str) {
         if s.is_empty() || self.hidden.is_some() {
             return;
@@ -624,6 +657,18 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_equation_that_never_ends_is_not_read_again_and_again() {
+        let clock = testdir::CpuTimer::start();
+        for (one, times) in [("<math/>", 200_000), ("<math>", 200_000), ("<math><mi>x</mi><mi>x</mi><mi>x</mi>", 40_000)] {
+            assert_eq!(read(&format!("<p>a {}</math> b</p>", one.repeat(times))).len(), 1);
+        }
+        assert!(clock.elapsed().as_secs() < 3, "{:?}", clock.elapsed());
+        // Those that come after a broken one are read.
+        let v = read("<p><math><mi>a</math> <math><mi>b</mi></math></p>");
+        let HtmlBlock::Paragraph { chunks, .. } = &v[0] else { panic!("{v:?}") };
+        assert_eq!(chunks.iter().filter(|r| r.equation.is_some()).count(), 1, "{v:?}");
+    }
     #[test]
     fn reads_format_headings_lists_and_tables() {
         let h = "<html><head><style>p{}</style></head><body><!--StartFragment--><h1>Título</h1><p>Hola <b>negrita</b> y <span style=\"font-style: italic\">cursiva</span> &amp; <a href=\"https://x.es\">enlace</a><a href=\"javascript:x\">malo</a></p>\

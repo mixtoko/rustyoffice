@@ -12,7 +12,7 @@ pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`); what a shape
 /// of LibreOffice was made of (`native`).
-pub const KEYS: [&str; 27] = [FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
+pub const KEYS: [&str; 28] = [super::equations::KEY, FIGURES, ROUNDED, CURVED, WARPED, TEMPLATE, LEANS, MEASURED, CAPTION, TIPS, FRAME, TINT, TILE, RIM, "layer", "hatch", "measure", "glue", "joins", "sides", "ends", PLAIN, DISPLAY, SKEWS, STUBS, SPACING, RUNS, super::native::KEY];
 /// A curved connector that LibreOffice draws as PowerPoint does, and not in its own way.
 pub(super) const ROUNDED: &str = "rounded";
 /// What ODF says of a fontwork and its warp does not (`fontwork::told`).
@@ -86,7 +86,11 @@ pub fn cell_hatch(pr: &Node) -> Option<String> {
 /// The carried attributes of a shape, from its non-visual properties (`p:nvSpPr`...).
 pub fn read_shape(nv: &Node) -> Vec<(String, String)> {
     let Some(e) = nv.child("nvPr").and_then(|n| n.child("extLst")).and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("odf")) else { return vec![] };
-    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(if *k == super::native::KEY { super::native::MAX } else { 1000 }).collect()))).collect()
+    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(match *k {
+        super::native::KEY => super::native::MAX,
+        super::equations::KEY => super::equations::MAX,
+        _ => 1000,
+    }).collect()))).collect()
 }
 
 /// Value of a carried attribute.

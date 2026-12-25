@@ -64,6 +64,7 @@ fn prepare(s: &mut Shape, origin: (Emu, Emu)) {
             *r = Run::Text(std::mem::take(text), look.clone());
         }
     }
+    s.text.iter_mut().for_each(|t| super::equations::plain(&mut t.paragraphs));
     if let Kind::Group(v) = &mut s.kind {
         v.iter_mut().for_each(|x| prepare(x, origin));
     }
