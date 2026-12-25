@@ -50,11 +50,13 @@ impl Total {
 }
 
 /// Which cells of a range are added.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub(super) enum Which {
     All,
     /// For SUBTOTAL: neither other subtotals nor the rows that a filter hides, or any hidden row.
     Subtotal { hidden: bool },
+    /// For SUMIF: those that go with the ones that meet this criterion, from a cell of a sheet on.
+    If(String, (usize, u32, u32)),
 }
 /// Sheet, first row and columns of a total that grows, and what it adds.
 type RunningKey = (usize, u32, u32, u32, Which);
@@ -157,7 +159,12 @@ impl Totals {
         let columns = |a: u32, b: u32| a <= r.c1 && b >= r.c0;
         let mut x = self.running.borrow_mut();
         if !x.is_empty() {
-            x.retain(|k, x| !(k.0 == h && columns(k.2, k.3) && k.1 <= r.f1) || x.cut(r.f0.max(k.1)));
+            x.retain(|k, x| {
+                let looked = !(k.0 == h && columns(k.2, k.3) && k.1 <= r.f1) || x.cut(r.f0.max(k.1));
+                let Which::If(_, s) = &k.4 else { return looked };
+                let added = s.0 == h && columns(s.2, s.2.saturating_add(k.3 - k.2)) && s.1 <= r.f1;
+                looked && (!added || x.cut(k.1.saturating_add(r.f0.saturating_sub(s.1))))
+            });
         }
         let within = |k: &Start, next: u32| k.0 == h && columns(k.2, k.3) && k.1 <= r.f1 && r.f0 < next;
         let mut x = self.positions.borrow_mut();
@@ -196,6 +203,15 @@ impl<'a> Ctx<'a> {
     }
     /// The total of a range that may start where others did and end further down.
     pub(super) fn total(&self, c: &Cache, h: &Sheet, g: Range, which: Which) -> Result<Total, u8> {
+        self.total_if(c, h, g, which, None)
+    }
+    /// The same of the cells that go with those that meet a criterion, which empty ones do not.
+    pub(super) fn conditional_total(&self, c: &Cache, (h, g): (&Sheet, Range), criteria: &Criterion, (h2, s): (&Sheet, Range)) -> Result<Total, u8> {
+        let which = Which::If(format!("{}{:?}", criteria.op, criteria.val), (self.index_of(h2), s.f0, s.c0));
+        self.total_if(c, h, g, which, Some((criteria, h2, s)))
+    }
+    fn total_if(&self, c: &Cache, h: &Sheet, g: Range, which: Which, test: Option<(&Criterion, &Sheet, Range)>) -> Result<Total, u8> {
+        let hidden = if let Which::Subtotal { hidden } = which { Some(hidden) } else { None };
         let k = (self.index_of(h), g.f0, g.c0, g.c1, which);
         let short = g.f1 - g.f0 < SHORT;
         let kept = if short { None } else { c.totals.running.borrow_mut().remove(&k) };
@@ -211,7 +227,18 @@ impl<'a> Ctx<'a> {
                 x.marks.push((y, t));
                 mark = y;
             }
-            if let Which::Subtotal { hidden } = which {
+            if let Some((criteria, h2, s)) = test {
+                if criteria.matches(&value(self.workbook, h, c)) {
+                    t.filled += 1;
+                    match cell_value(self.workbook, h2, s.f0.saturating_add(y - g.f0), s.c0.saturating_add(c.col as u32 - g.c0)) {
+                        Num(y) => t.add(y),
+                        Error(e) if t.error.is_none() => t.error = Some(e),
+                        _ => {}
+                    }
+                }
+                continue;
+            }
+            if let Some(hidden) = hidden {
                 if h.height.size(y) == 0. && (hidden || h.filtered(y)) || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
                     continue;
                 }

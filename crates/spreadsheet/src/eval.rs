@@ -1062,6 +1062,9 @@ impl<'a> Ctx<'a> {
                 if let Some(n) = self.count_ordered(h, g, &c) {
                     return Ok(Num(n as f64));
                 }
+                if let Some(cache) = self.cache.filter(|_| !c.matches(&Empty)) {
+                    return Ok(Num(self.conditional_total(cache, (h, g), &c, (h, g))?.filled as f64));
+                }
                 let (mut on, mut views) = (0u64, 0u64);
                 for (_, x) in h.in_range(g) {
                     if !self.spend(1) {
@@ -1076,8 +1079,14 @@ impl<'a> Ctx<'a> {
             return Ok(Num(self.matching(even_pages)?.len() as f64));
         }
         if let [r, c] = even_pages {
-            if let Some(x) = self.fast_conditional(n, what, r, &self.criterion(&self.eval(c))?) {
+            let c = self.criterion(&self.eval(c))?;
+            if let Some(x) = self.fast_conditional(n, what, r, &c) {
                 return x;
+            }
+            if let Some(cache) = self.cache.filter(|_| !c.matches(&Empty)) {
+                let place = self.range(r).ok_or(VALUE)??;
+                let t = self.conditional_total(cache, place, &c, self.range(what.unwrap_or(r)).ok_or(VALUE)??)?;
+                return t.error.map_or_else(|| t.result(n), Err);
             }
         }
         let (h, g) = self.range(what.unwrap_or(&even_pages[0])).ok_or(VALUE)??;

@@ -52,7 +52,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Faster
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each
-  row. With 30,000 rows, changing a cell took from 2 to 43 seconds; it takes less than a tenth of one. Sorting rows with running totals is six times faster.
+  row. With 30,000 rows, changing a cell took from 2 to 43 seconds and the last 10,000 to 23,000 were left without a result, for being too much work. It takes
+  about a tenth of a second and all have theirs. Sorting rows with running totals is six times faster.
 - **RustyWriter: Ctrl+F with everything selected** took half a minute or more in a document of 5,000 pages, and is immediate. So is opening the dialog of captions
   in a long document, and bringing indexes and references up to date takes a third less.
 - **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for

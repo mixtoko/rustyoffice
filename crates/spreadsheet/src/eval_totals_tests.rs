@@ -68,7 +68,7 @@ fn totals_are_those_of_all_the_cells() {
                     format!("PERCENTRANK.EXC(B$1:B{to},0.123)"),
                 ];
                 let mut conditions = vec![];
-                for c in ["0.3", "\"4\"", "\"dos\"", "TRUE", "\"nada\"", "\"=0.7\""] {
+                for c in ["0.3", "\"4\"", "\"dos\"", "TRUE", "\"nada\"", "\"=0.7\"", "\">0.4\"", "\"<=0.4\"", "\"<>0.3\"", "\"<>\"", "\"d*\"", "\"??o\"", "\">b\""] {
                     conditions.push(format!("COUNTIF(A$1:A{to},{c})"));
                     conditions.extend(["SUMIF", "AVERAGEIF"].map(|n| format!("{n}(A$1:A{to},{c},B$1:B{to})")));
                     conditions.push(format!("MAXIFS(B$1:B{to},A$1:A{to},{c})"));
@@ -98,7 +98,7 @@ fn totals_are_those_of_all_the_cells() {
 fn thousands_of_totals_of_a_column() {
     const N: usize = 30_000;
     let (l, h) = (Workbook::default(), sheet(N, &[]));
-    for f in ["COUNTIF(A$1:A#,A@)", "SUMIF(A$1:A#,A@,B$1:B#)", "MAX(B$1:B#)", "COUNTA(A$1:A#)", "SUBTOTAL(9,B$1:B#)", "SUM(OFFSET(B$1,0,0,#,1))", "RANK(B@,B$1:B$30000)", "LARGE(B$1:B$30000,@)", "PERCENTRANK(B$1:B$30000,B@)", "MEDIAN(B$1:B$30000)-B@", "B@/STDEV(B$1:B$30000)"] {
+    for f in ["COUNTIF(A$1:A#,A@)", "SUMIF(A$1:A#,A@,B$1:B#)", "SUMIF(A$1:A#,\">0.5\",B$1:B#)", "COUNTIF(A$1:A#,\"d*\")", "MAX(B$1:B#)", "COUNTA(A$1:A#)", "SUBTOTAL(9,B$1:B#)", "SUM(OFFSET(B$1,0,0,#,1))", "RANK(B@,B$1:B$30000)", "LARGE(B$1:B$30000,@)", "PERCENTRANK(B$1:B$30000,B@)", "MEDIAN(B$1:B$30000)-B@", "B@/STDEV(B$1:B$30000)"] {
         for upwards in [false, true] {
             let (cache, t) = (Cache::default(), CpuTimer::start());
             // One of every four is enough to tell.
