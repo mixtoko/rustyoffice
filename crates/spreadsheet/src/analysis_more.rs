@@ -1,6 +1,6 @@
 //! More analyses: sampling, exponential smoothing, the z test and the chi-square test of
 //! independence.
-use super::{n, t, Report, Sums};
+use super::{label, n, t, Report, Sums};
 use crate::edit::R;
 use crate::eval::{erfc, normal_inv, Value};
 use crate::sheet_extras::Random;
@@ -55,6 +55,36 @@ pub(super) fn smoothing(names: &[String], cols: &[Vec<f64>], alpha: f64) -> R<Re
     };
     let v: Vec<Vec<f64>> = cols.iter().map(smooth).collect();
     let mut o = Report(vec![names.iter().map(t).collect()]);
+    let longest = v.iter().map(Vec::len).max().unwrap_or(0);
+    o.0.extend((0..longest).map(|f| v.iter().map(|c| c.get(f).map_or(Value::Empty, |x| n(*x))).collect()));
+    Ok(o)
+}
+
+/// Discrete Fourier transform of each column, of any length. The inverse is of a real column and,
+/// if there is another, an imaginary one.
+pub(super) fn fourier(names: &[String], cols: &[Vec<f64>], inverse: bool) -> R<Report> {
+    if inverse && cols.len() > 2 {
+        return Err("Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria".into());
+    }
+    let mut o = Report::default();
+    let mut v: Vec<Vec<f64>> = vec![];
+    let parts = ["Parte real", "Parte imaginaria", "Amplitud"];
+    if !inverse {
+        o.0.push(names.iter().flat_map(|x| [t(x), Value::Empty, Value::Empty]).collect());
+    }
+    o.0.push(cols.iter().take(if inverse { 1 } else { cols.len() }).flat_map(|_| parts.map(|p| t(label(p)))).collect());
+    for c in if inverse { &cols[..1] } else { cols } {
+        let (mut re, mut im) = (c.clone(), if inverse && cols.len() > 1 { cols[1].clone() } else { vec![0.; c.len()] });
+        if re.len() > 1 {
+            crate::eval::transform(&mut re, &mut im, inverse);
+        }
+        if inverse {
+            let k = re.len().max(1) as f64;
+            re.iter_mut().chain(&mut im).for_each(|x| *x /= k);
+        }
+        let size = re.iter().zip(&im).map(|(a, b)| a.hypot(*b)).collect();
+        v.extend([re, im, size]);
+    }
     let longest = v.iter().map(Vec::len).max().unwrap_or(0);
     o.0.extend((0..longest).map(|f| v.iter().map(|c| c.get(f).map_or(Value::Empty, |x| n(*x))).collect()));
     Ok(o)
@@ -141,6 +171,15 @@ mod tests {
         }
         assert_eq!(sample(4, None, 4, 1).unwrap(), [0, 1, 2, 3]);
         assert!(sample(4, None, 5, 1).is_err() && sample(4, Some(0), 1, 1).is_err());
+    }
+    #[test]
+    fn there_and_back() {
+        let v = vec![1., 2., 4., 0., -3.];
+        let o = fourier(&["a".into()], &[v.clone()], false).unwrap();
+        let col = |o: &Report, from: usize, c: usize| o.0[from..].iter().map(|r| if let Value::Num(x) = r[c] { x } else { panic!() }).collect::<Vec<f64>>();
+        assert!((col(&o, 2, 0)[0] - 4.).abs() < 1e-9 && col(&o, 2, 1)[0].abs() < 1e-9);
+        let back = fourier(&["a".into(), "b".into()], &[col(&o, 2, 0), col(&o, 2, 1)], true).unwrap();
+        assert!(col(&back, 1, 0).iter().zip(&v).all(|(a, b)| (a - b).abs() < 1e-9));
     }
     #[test]
     fn smoothing_and_tests() {

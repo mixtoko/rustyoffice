@@ -32,6 +32,7 @@ mod engineering;
 mod finance;
 #[path = "eval_matrix.rs"]
 mod algebra;
+pub(crate) use algebra::transform;
 #[path = "eval_words.rs"]
 mod words;
 #[path = "eval_ets.rs"]
@@ -740,6 +741,10 @@ impl<'a> Ctx<'a> {
     pub fn compute(&self, e: &Expr) -> Option<Value> {
         let v = self.compute_any(e);
         if self.count.endless.get() { Some(Error(NUM)) } else { v }
+    }
+    /// It gives several values, or has to be worked out as if it did.
+    pub(crate) fn gives_array(&self, e: &Expr) -> bool {
+        self.returns_array(e)
     }
     fn compute_any(&self, e: &Expr) -> Option<Value> {
         let v = if self.is_array.get() && self.returns_array(e) { self.matrix(e).map_or_else(Error, |m| m.value_at(0, 0)) } else { self.eval(e) };

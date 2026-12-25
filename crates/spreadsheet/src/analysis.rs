@@ -35,6 +35,8 @@ pub enum Analysis {
     /// With the variances of the two groups, if known.
     ZTest { difference: f64, variances: [Option<f64>; 2] },
     Independence,
+    /// Of each column or, the inverse, of one with the real part and another with the imaginary one.
+    Fourier(bool),
 }
 /// Cells read at most.
 const MAX: u64 = 10_000_000;
@@ -140,6 +142,13 @@ fn n(x: f64) -> Value {
     if x.is_finite() { Value::Num(x) } else { Value::Error(1) }
 }
 impl Report {
+    /// It has titles besides the data.
+    fn fits(&self) -> R<()> {
+        if self.0.len() > crate::MAX_ROWS as usize || self.0.iter().any(|r| r.len() > crate::MAX_COLS as usize) {
+            return Err("El resultado tiene más filas o columnas que una hoja".into());
+        }
+        Ok(())
+    }
     /// Our own words, in the locale's language.
     fn text(&mut self, v: &[&'static str]) {
         self.0.push(v.iter().map(|s| if s.is_empty() { Value::Empty } else { t(label(s)) }).collect());
@@ -464,7 +473,7 @@ impl Editor {
             .collect();
         // What is not a number is missing.
         let mut cols: Vec<Vec<f64>> = (r.c0..=r.c1).map(|c| (top..=r.f1).map(|f| l.number_at(sheet, f, c).unwrap_or(f64::NAN)).collect()).collect();
-        let whole_rows = matches!(what, Analysis::Regression { .. } | Analysis::AnovaTwo | Analysis::Independence | Analysis::TTest { kind: Tails::Paired, .. });
+        let whole_rows = matches!(what, Analysis::Regression { .. } | Analysis::AnovaTwo | Analysis::Independence | Analysis::Fourier(true) | Analysis::TTest { kind: Tails::Paired, .. });
         if whole_rows {
             let good: Vec<bool> = (0..cols[0].len()).map(|f| cols.iter().all(|c| c[f].is_finite())).collect();
             cols.iter_mut().for_each(|c| {
@@ -501,6 +510,7 @@ impl Editor {
             }
             Analysis::Smoothing(alpha) => ("Suavizado", more::smoothing(&names, &cols, *alpha)?),
             Analysis::ZTest { difference, variances } => ("Prueba z", more::z_test(&names, &cols[0], &cols[1], *difference, *variances)?),
+            Analysis::Fourier(inverse) => ("Fourier", more::fourier(&names, &cols, *inverse)?),
             Analysis::Independence => ("Ji cuadrado", more::independence(&names, &cols)?),
             Analysis::Sample { .. } => return Err("No existe esa hoja".into()),
             Analysis::Histogram(bins) => {
@@ -510,6 +520,8 @@ impl Editor {
                 ("Histograma", histogram(&cols.concat(), *bins)?)
             }
         };
+        // It has titles besides the data.
+        o.fits()?;
         let rows = o.0.len() as u32;
         let v = o.0.into_iter().enumerate().flat_map(|(f, row)| row.into_iter().enumerate().filter(|x| !matches!(x.1, Value::Empty)).map(move |(c, x)| (f as u32, c as u32, Some(Content::from_value(x)), None))).collect();
         let widths = [190., 130., 130., 130., 110., 110., 110.];
@@ -545,6 +557,26 @@ mod tests {
         assert!((a - b).abs() <= 1e-6 * b.abs().max(1e-3), "{a} is not {b}");
     }
 
+    #[test]
+    fn it_has_to_fit_with_its_titles() {
+        let rows = |n: u32| Report((0..n).map(|_| vec![]).collect());
+        assert!(rows(crate::MAX_ROWS).fits().is_ok() && rows(crate::MAX_ROWS + 1).fits().is_err());
+    }
+    #[test]
+    #[ignore = "a million rows"]
+    fn fourier_of_a_whole_column() {
+        let (mut l, mut e) = workbook(&["1"]);
+        for n in [crate::MAX_ROWS - 1, crate::MAX_ROWS - 2] {
+            for k in (0..n).step_by(100_000) {
+                e.write(&mut l, 0, (k..n.min(k + 100_000)).map(|f| (f, 0, "1".to_string())).collect()).unwrap();
+            }
+            let v = e.version();
+            let r = e.analyze(&mut l, 0, Range { f0: 0, c0: 0, f1: n - 1, c1: 0 }, false, &Analysis::Fourier(false));
+            assert_eq!(r.is_ok(), n < crate::MAX_ROWS - 1, "{r:?}");
+            assert_eq!(e.version() == v, r.is_err());
+            e.remove_rows(&mut l, 0, n - 1, 1).unwrap();
+        }
+    }
     #[test]
     fn distributions() {
         near(t_two_tails(2.228138852, 10.), 0.05);

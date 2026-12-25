@@ -67,7 +67,8 @@ const fn heading(n: u8) -> Action {
 /// Excel's, in sheets: each only where the language leaves its key free, so that none takes
 /// a key from LibreOffice's.
 pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
-const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla")];
+const FLASH: Action = calc_more::order(calc_more::More::FlashFill);
+const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+E", FLASH, "Relleno rápido")];
 
 /// Spanish as this program has always had it, plus what was missing.
 const SPANISH: &[Entry] = &[

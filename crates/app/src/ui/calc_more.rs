@@ -31,6 +31,11 @@ pub(in super::super) enum More {
     /// The list of names to insert, and the one with that position.
     Names,
     Name(u16),
+    // See `calc_audit`.
+    FlashFill,
+    Special,
+    Steps,
+    Watch(super::calc_audit::Look),
 }
 pub(super) const fn order(a: More) -> Action {
     Action::Dialog(Act::Calc(CalcAct::More(a)))
@@ -78,6 +83,13 @@ impl App {
             let (x, y) = self.name_place();
             return self.open_menu(x, y, v);
         }
+        match a {
+            More::FlashFill => return self.flash_fill(),
+            More::Special => return self.open_special(),
+            More::Steps => return self.open_steps(),
+            More::Watch(l) => return self.watch_op(l),
+            _ => {}
+        }
         if a == More::CellsMenu {
             let (x, y) = self.menu_pos;
             let v = self.more_cells_menu();
@@ -88,7 +100,7 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         match a {
-            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) => {}
+            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) | More::FlashFill | More::Special | More::Steps | More::Watch(_) => {}
             More::Invalid => self.select_invalid(),
             More::Show(w) => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -225,7 +237,7 @@ impl App {
         let o = |s: &'static str, a: More| op(s, "", order(a));
         let mut v = vec![o("Borrar parte del contenido…", More::Clear), o("Convertir fórmulas en valores", More::ToValues), rule()];
         v.extend(letters::CASES.iter().map(|c| o(c.0, More::Case(c.1))));
-        v.extend([rule(), o("Números al azar…", More::Random), o("Desordenar las filas", More::Shuffle), o("Crear nombres con los títulos…", More::Titles), o("Insertar un nombre…", More::Names), o("Seleccionar los datos no válidos", More::Invalid)]);
+        v.extend([rule(), o("Números al azar…", More::Random), o("Relleno rápido", More::FlashFill), o("Desordenar las filas", More::Shuffle), o("Crear nombres con los títulos…", More::Titles), o("Insertar un nombre…", More::Names), o("Ir a celdas especiales…", More::Special), o("Seleccionar los datos no válidos", More::Invalid)]);
         if matches!(self.view(), Some(View::Sheet(v)) if v.sheet().is_some_and(|h| !h.comments.is_empty())) {
             v.extend([rule(), o("Mostrar todos los comentarios", More::Notes(Some(true))), o("Ocultar todos los comentarios", More::Notes(Some(false))), o("Eliminar todos los comentarios", More::Notes(None))]);
         }
