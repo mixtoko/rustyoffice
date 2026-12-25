@@ -48,7 +48,7 @@ impl WordView {
     }
     /// The pages laid out are of the text without pages.
     pub(super) fn laid_as_web(&self) -> bool {
-        self.seen.web && self.editor().is_some_and(|e| e.doc.is_web())
+        self.seen.web && self.preview.is_none() && self.editor().is_some_and(|e| e.doc.is_web())
     }
     /// Over the page of a row, in logical pixels.
     pub(super) fn gaps(&self, row: usize) -> f64 {
@@ -67,6 +67,10 @@ impl WordView {
         self.shift(0., 0.);
     }
     fn see(&mut self, f: &mut Fonts, codes: bool, web: Option<f32>) {
+        // The preview of a mail merge has its own pages, always as they are printed.
+        if self.preview.is_some() {
+            return;
+        }
         let Some(e) = &mut self.editing else { return };
         let now = e.ed.doc.screen.as_ref().map_or((false, None), |s| (s.codes.is_some(), s.width));
         if now == (codes, web) {

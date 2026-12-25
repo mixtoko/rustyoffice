@@ -28,3 +28,6 @@ impl App {
 #[cfg(test)]
 #[path = "screen_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "screen_outputs_tests.rs"]
+mod outputs_tests;
