@@ -741,6 +741,7 @@ los encabezados, pies y notas no se editan aquí	les capçaleres, els peus i les
 sin cambios	sense canvis
 sin resultados	no hi ha resultats
 el documento no se puede leer para exportarlo	el document no es pot llegir per a exportar-lo
+{} y 1 carácter elegidos, de {}	{} i 1 caràcter seleccionats, de {}
 {} y {} caracteres elegidos, de {}	{} i {} caràcters seleccionats, de {}
 {}, {} caracteres	{}, {} caràcters
 palabra	paraula
@@ -5354,5 +5355,8 @@ Posición en la página	Posició a la pàgina
 Permitir superposición con otras tablas	Permet la superposició amb altres taules
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	En aquesta pàgina no comença cap paràgraf al qual es pugui ancorar la taula
 Diseño de página	Disseny de pàgina
+Está aquí	És aquí
 {} por {}	{} per {}
 {} por {} y {}	{} per {} i {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal

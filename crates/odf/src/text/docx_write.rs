@@ -1815,8 +1815,13 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         o.push_str("<w:noProof/>");
     }
     b(&mut o, "vanish", c.hidden);
-    if let Some(x) = &c.color {
-        let _ = write!(o, "<w:color w:val=\"{x}\"/>");
+    match c.color.as_deref() {
+        // As Word does: LibreOffice does not draw faded letters whose colour is automatic.
+        None | Some("auto") if c.opacity.is_some() => o.push_str("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>"),
+        Some(x) => {
+            let _ = write!(o, "<w:color w:val=\"{x}\"/>");
+        }
+        None => {}
     }
     if let Some(x) = c.char_spacing {
         let _ = write!(o, "<w:spacing w:val=\"{}\"/>", tw(x));

@@ -151,6 +151,89 @@ fn the_print_settings_change_the_paper() {
     assert!((at(&mut b, 13, 0)[1] - at(&mut b, 2, 0)[1] - at(&mut b, 2, 0)[3]).abs() < 0.1);
 }
 
+/// Each page has what the printed one has; the last ones, also the empty cells that fit after that.
+#[test]
+fn the_pages_are_those_of_the_paper() {
+    use ::spreadsheet::pages::{PageLook, PageSize};
+    let usual = PageSize { fit: None, scale: 1., rows: None, cols: None };
+    let look = PageLook::default();
+    let across = PageLook { across: true, ..Default::default() };
+    let sizes = [
+        ("usual", usual, look.clone()),
+        ("half", PageSize { scale: 0.5, ..usual }, look.clone()),
+        ("large", PageSize { scale: 1.7, ..usual }, look.clone()),
+        ("one wide", PageSize { fit: Some((1, 0)), ..usual }, look.clone()),
+        ("two by three", PageSize { fit: Some((2, 3)), ..usual }, across.clone()),
+        ("one", PageSize { fit: Some((1, 1)), ..usual }, look.clone()),
+        ("titles", PageSize { rows: Some((0, 2)), cols: Some((0, 1)), ..usual }, across),
+        ("titles in one wide", PageSize { fit: Some((1, 0)), rows: Some((0, 2)), ..usual }, look),
+    ];
+    let (rows, cols) = (141, 14);
+    for more in ["", "breaks", "object"] {
+        let mut b = pages(0);
+        b.app.edit(|e, v| e.write(&mut v.workbook, 0, (0..rows).flat_map(|f| (0..cols).map(move |c| (f, c, format!("{}", f + c)))).collect())).unwrap();
+        for (name, size, look) in &sizes {
+            b.app.edit(|e, v| e.set_pages(&mut v.workbook, 0, *size, look.clone())).unwrap();
+            if more == "object" && *name == "usual" {
+                b.app.edit(|e, v| e.insert_shape(&mut v.workbook, 0, [1100., 3300., 80., 60.], &Shape::new("rect"))).unwrap();
+            }
+            let v = view(&mut b);
+            if more == "breaks" {
+                std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).print.breaks = (vec![7, 60], vec![3]);
+                let names = v.names();
+                v.after_edit(&names);
+            }
+            b.paint();
+            let v = view(&mut b);
+            let seen = v.page_ranges();
+            let paper = crate::sheet_view::pages::SheetPages::new(v.workbook.clone(), true, &[0], "x", &Default::default(), None).ranges();
+            assert_eq!(seen.len(), paper.len(), "{more} {name}");
+            let end = paper.iter().fold((0, 0), |k, r| (r.f1.max(k.0), r.c1.max(k.1)));
+            for (s, p) in seen.iter().zip(&paper) {
+                assert_eq!((s.f0, s.c0), (p.f0, p.c0), "{more} {name}");
+                assert!(if p.f1 == end.0 { s.f1 >= p.f1 } else { s.f1 == p.f1 }, "{more} {name}: {s:?} {p:?}");
+                assert!(if p.c1 == end.1 { s.c1 >= p.c1 } else { s.c1 == p.c1 }, "{more} {name}: {s:?} {p:?}");
+            }
+            // Something is left over at least one way, but for a break right there.
+            let last = seen.last().unwrap();
+            assert!((last.f1, last.c1) != end, "{more} {name}");
+        }
+    }
+}
+
+#[test]
+fn writing_after_the_end_moves_nothing() {
+    let mut b = pages(0);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, (0..141).flat_map(|f| (0..6).map(move |c| (f, c, format!("{}", f + c)))).collect())).unwrap();
+    b.paint();
+    let total = view(&mut b).page_numbers()[1];
+    let (last, wide) = { let r = *view(&mut b).page_ranges().last().unwrap(); (r.f1, r.c1) };
+    assert!(last > 141 && wide > 6, "{last} {wide}");
+    let write = |b: &mut Bench, f: u32, c: u32| {
+        view(b).go_to_cell(f + 6, c);
+        b.paint();
+        view(b).go_to_cell(f, c);
+        b.paint();
+        let before = (at(b, f, c), at(b, f - 1, 0), view(b).looks()[0].origin);
+        b.app.key(Key::Char('5'), Mods::default(), Some("5"));
+        b.key(Key::Enter, false);
+        b.paint();
+        assert_eq!(before, (at(b, f, c), at(b, f - 1, 0), view(b).looks()[0].origin), "{f} {c}");
+    };
+    // The rest of the page, down and across: there it stays.
+    for f in 141..=last {
+        write(&mut b, f, 0);
+    }
+    write(&mut b, 100, 6);
+    write(&mut b, 100, wide);
+    assert_eq!(view(&mut b).page_numbers(), [1, total]);
+    // One more is a page more, and where it was.
+    write(&mut b, last + 1, 0);
+    assert_eq!(view(&mut b).page_numbers()[1], total + 1);
+    write(&mut b, 100, wide + 1);
+    assert!(view(&mut b).page_numbers()[1] > total + 1);
+}
+
 #[test]
 fn from_right_to_left_and_other_sheets() {
     let mut b = pages(120);
@@ -173,10 +256,36 @@ fn from_right_to_left_and_other_sheets() {
     b.paint();
     assert!(view(&mut b).is_paged());
     assert_eq!(view(&mut b).looks()[0].origin, origin);
-    // What is frozen is not for pages.
+    // What is frozen is not for pages, and it is said.
+    let told = |b: &mut Bench| b.app.tabs[0].note.take().is_some();
+    let frozen = |b: &mut Bench| view(b).sheet().unwrap().frozen;
+    told(&mut b);
     b.app.make(Action::Freeze);
     b.paint();
-    assert!(!view(&mut b).is_paged());
+    assert!(!view(&mut b).is_paged() && told(&mut b));
+    let was = frozen(&mut b);
+    assert_ne!(was, (0, 0));
+    // By pages it is kept, and asking for it again goes back to it.
+    toggle(&mut b);
+    assert!(view(&mut b).is_paged() && told(&mut b));
+    b.app.make(Action::Freeze);
+    b.paint();
+    assert!(!view(&mut b).is_paged() && told(&mut b));
+    assert_eq!(frozen(&mut b), was);
+    for _ in 0..2 {
+        toggle(&mut b);
+        told(&mut b);
+        b.app.cells_op(super::calc_cells::CellsOp::FreezeFirst(true));
+        b.paint();
+        assert!(!view(&mut b).is_paged() && told(&mut b));
+        assert_eq!(frozen(&mut b), (1, 0));
+    }
+    // Out of the pages it is taken away as always, and nothing is said when there is nothing to say.
+    b.app.make(Action::Freeze);
+    assert_eq!(frozen(&mut b), (0, 0));
+    told(&mut b);
+    toggle(&mut b);
+    assert!(view(&mut b).is_paged() && !told(&mut b));
 }
 
 #[test]
@@ -214,6 +323,20 @@ fn the_pages_say_the_number_they_have_on_paper() {
     let after = count(&mut b);
     assert!(after > before);
     assert_eq!(view(&mut b).page_numbers(), [1, after]);
+    // Rows put in and taken out, and undone.
+    let mut seen = vec![after];
+    for n in [150, -300] {
+        b.app.edit(|e, v| e.insert(&mut v.workbook, 0, ::spreadsheet::edit::Axis2::Rows, 20, n)).unwrap();
+        b.paint();
+        seen.push(count(&mut b));
+        assert_eq!(view(&mut b).page_numbers(), [1, *seen.last().unwrap()], "{n}");
+    }
+    assert!(seen[1] > seen[0] && seen[2] < seen[0], "{seen:?}");
+    for n in [seen[1], seen[0]] {
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(view(&mut b).page_numbers(), [1, n]);
+    }
 }
 
 #[test]
@@ -346,7 +469,7 @@ fn many_rows_by_pages() {
     let mut b = Bench::new();
     b.app.new_workbook();
     b.wait();
-    for from in (0..600_000u32).step_by(10_000) {
+    for from in (0..1_000_000u32).step_by(10_000) {
         let row = |i: u32| [i.to_string(), (i % 97).to_string(), format!("palabra {i}"), (i % 13).to_string()];
         b.app.edit(|e, v| e.write(&mut v.workbook, 0, (from..from + 10_000).flat_map(|f| row(f).into_iter().enumerate().map(move |(c, t)| (f, c as u32, t))).collect())).unwrap();
     }
@@ -357,7 +480,7 @@ fn many_rows_by_pages() {
         eprintln!("{what}: {:.2?}", t.elapsed());
     };
     for by in ["cells", "pages"] {
-        for row in [10, 300_000, 599_998] {
+        for row in [10, 500_000, 999_990] {
             view(&mut b).go_to_cell(row, 1);
             b.paint();
             for _ in 0..3 {
@@ -372,6 +495,16 @@ fn many_rows_by_pages() {
         if by == "cells" {
             timed(&mut b, "entering", &mut toggle);
         }
+    }
+    // What is most done: one more at the end.
+    view(&mut b).go_to_cell(1_000_000, 1);
+    b.paint();
+    for _ in 0..4 {
+        timed(&mut b, "pages, a row more", &mut |b| {
+            b.app.key(Key::Char('5'), Mods::default(), Some("5"));
+            b.key(Key::Enter, false);
+            b.paint();
+        });
     }
     timed(&mut b, "another height", &mut |b| {
         b.app.edit(|e, v| e.heights_of(&mut v.workbook, 0, &[(5, 5)], ::spreadsheet::cells::Size::Pixels(50.)));

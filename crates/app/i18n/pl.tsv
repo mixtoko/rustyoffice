@@ -725,6 +725,7 @@ los encabezados, pies y notas no se editan aquí	główki, stopki i przypisy nie
 sin cambios	bez zmian
 sin resultados	brak wyników
 el documento no se puede leer para exportarlo	nie można odczytać dokumentu, aby go wyeksportować
+{} y 1 carácter elegidos, de {}	Zaznaczono: {}, znaki: 1, z {}
 {} y {} caracteres elegidos, de {}	Zaznaczono: {}, znaki: {}, z {}
 {}, {} caracteres	{}, znaki: {}
 palabra	słowo
@@ -5290,5 +5291,8 @@ Posición en la página	Położenie na stronie
 Permitir superposición con otras tablas	Zezwalaj na nakładanie się na inne tabele
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Na tej stronie nie zaczyna się żaden akapit, w którym można zakotwiczyć tabelę
 Diseño de página	Układ strony
+Está aquí	Jest tutaj
 {} por {}	{} według {}
 {} por {} y {}	{} według {} i {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: przywrócono widok normalny
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Układ strony nie obsługuje zablokowanych okienek ani podzielonego okna: wrócą w widoku normalnym

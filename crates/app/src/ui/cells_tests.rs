@@ -253,6 +253,11 @@ fn formulas_brush_and_shortcuts() {
     assert_eq!(selected(&mut b), ["A1:A2"]);
     b.app.cells_op(CellsOp::FreezeFirst(true));
     assert_eq!(view(&mut b).sheet().unwrap().frozen, (1, 0));
+    // With something else frozen it changes to that, and again it is taken away.
+    for place in [(0, 1), (0, 0)] {
+        b.app.cells_op(CellsOp::FreezeFirst(false));
+        assert_eq!(view(&mut b).sheet().unwrap().frozen, place);
+    }
 }
 
 #[test]

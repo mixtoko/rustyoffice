@@ -82,6 +82,17 @@ impl Editor {
             Ok(())
         })
     }
+    /// The layer that all these shapes are in, `None` for the default one. Nothing if they are in several.
+    pub fn layer_of(&mut self, i: usize, ids: &[u32]) -> Option<Option<String>> {
+        let x = self.xml(i).ok()?;
+        let of = |f: &Elem| {
+            let nv = f.elems().find(|e| e.local().starts_with("nv"))?.child("nvPr")?.child("extLst")?;
+            nv.elems().find_map(|e| e.child("odf")).and_then(|o| o.attr("layer"))
+        };
+        let mut v = scoped(&x.0)?.elems().filter(|e| ids.contains(&e.id)).map(of);
+        let first = v.next()?;
+        v.all(|l| l == first).then_some(first)
+    }
     /// Name, title and description of a shape.
     pub fn labels(&mut self, i: usize, id: u32) -> Option<[String; 3]> {
         let x = self.xml(i).ok()?;

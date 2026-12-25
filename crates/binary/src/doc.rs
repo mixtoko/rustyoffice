@@ -365,7 +365,8 @@ impl<'a> Doc<'a> {
                 self.styles.push(None);
                 continue;
             }
-            let kind = (u16_(st, 2) & 0xF) as u8;
+            // The first one is Normal, of paragraph, whatever a damaged file says: all the text goes with it.
+            let kind = if self.styles.is_empty() { 1 } else { (u16_(st, 2) & 0xF) as u8 };
             let b = u16_(st, 2) >> 4;
             let cupx = (u16_(st, 4) & 0xF) as usize;
             let next = u16_(st, 4) >> 4;

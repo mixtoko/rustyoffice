@@ -741,6 +741,7 @@ los encabezados, pies y notas no se editan aquí	les en-têtes, pieds de page et
 sin cambios	aucune modification
 sin resultados	aucun résultat
 el documento no se puede leer para exportarlo	le document ne peut pas être lu pour l'exporter
+{} y 1 carácter elegidos, de {}	{} et 1 caractère sélectionnés, sur {}
 {} y {} caracteres elegidos, de {}	{} et {} caractères sélectionnés, sur {}
 {}, {} caracteres	{}, {} caractères
 palabra	mot
@@ -5354,5 +5355,8 @@ Posición en la página	Position sur la page
 Permitir superposición con otras tablas	Autoriser le chevauchement avec d'autres tableaux
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Aucun paragraphe auquel ancrer le tableau ne commence sur cette page
 Diseño de página	Mise en page
+Está aquí	Est ici
 {} por {}	{} par {}
 {} por {} y {}	{} par {} et {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : retour à l'affichage normal
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : ils reviendront avec l'affichage normal

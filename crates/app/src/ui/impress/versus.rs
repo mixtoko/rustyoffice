@@ -232,6 +232,9 @@ impl Content for Versus {
         }
         v
     }
+    fn mark(&self, id: u8) -> Option<Act> {
+        (id == LIST).then_some(Act::Toggle(BRING))
+    }
     fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
         match a {
             Act::Choose(LIST, k) => {

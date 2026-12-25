@@ -7,7 +7,7 @@ use document::Align;
 pub(super) struct CopiedDoc {
     tab: u64,
     text: String,
-    clip: Clip,
+    clip: Arc<Clip>,
 }
 pub(super) const LINE_SPACINGS: [f32; 5] = [1., 1.15, 1.5, 2., 3.];
 
@@ -197,14 +197,26 @@ impl App {
             let _ = self.load_word();
             let id = self.tabs.get(self.current)?.id;
             let Some(View::Word(v)) = self.view() else { return None };
-            let s = v.copy();
+            let mut s = v.copy();
             let r = v.crop();
+            // An equation is not among the letters of the page: alone, it is what it says.
+            if s.trim().is_empty() {
+                s = v.selection_excerpt().and_then(|x| x.only_equations()).unwrap_or(s);
+            }
             if s.is_empty() {
-                return None;
+                // Nor is a picture: alone, it goes as when it is chosen.
+                if let Some(id) = v.lone_object() {
+                    self.choose_objects(&[id]);
+                    return self.copy_writer_object(a == Action::Cut).flatten();
+                }
+                if !r.as_ref().is_some_and(document::edit::Editor::only_whole) {
+                    return None;
+                }
             }
             self.copy_html();
+            let r = r.map(Arc::new);
             // Not cut if it could not be pasted.
-            let whole = r.as_ref().is_none_or(|r| self.copy_text_with_drawings(r));
+            let whole = r.as_ref().is_none_or(|r| self.copy_whole_text(r));
             if let Some(r) = &r {
                 self.writer_editor(|e| e.keep_for(r));
             }
