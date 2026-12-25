@@ -235,6 +235,8 @@ pub(in crate::ui) const SHOW_SETUP: Icon = "z 1 1.5 11 8 i 11.5 11.5 2.6 m 11.5 
 pub(in crate::ui) const HIDE_SLIDE: Icon = "r 1.5 3 13 10 a 2 14.5 14 1.5";
 pub(in crate::ui) const TRANSITION: Icon = "z 1 2.5 9 11 y 6 2.5 9 11 a 8.3 8 12.8 8 a 11 6 12.8 8 11 10";
 pub(in crate::ui) const STAR: Icon = "q 8 1 10 5.8 15.2 6.2 11.2 9.6 12.5 14.7 8 11.9 3.5 14.7 4.8 9.6 .8 6.2 6 5.8";
+/// A star and the sign of playing: an effect seen where it is.
+pub(in crate::ui) const STAR_PLAY: Icon = "q 5.8 .7 7.2 4.2 10.9 4.5 8.1 6.9 9 10.6 5.8 8.6 2.5 10.6 3.5 6.9 .6 4.5 4.3 4.2 p 9.5 8.5 9.5 15.5 15.2 12";
 pub(in crate::ui) const BACKGROUND: Icon = "z 1 2.5 14 11 k 2.3 3.8 11.4 8.4 m 2.3 12 13 4";
 pub(in crate::ui) const DESIGN: Icon = "z 1 2.5 14 11 g 1 2.5 4 11 m 7 6 13 6 m 7 9 11 9";
 pub(in crate::ui) const MOVE_SLIDE: Icon = "z 5 1.5 10 5 y 5 9.5 10 5 a 2 13.5 2 3 a .5 5 2 3 3.5 5";

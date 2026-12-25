@@ -15,6 +15,8 @@ use std::time::{Duration, Instant};
 mod effects;
 #[path = "show_play.rs"]
 mod play;
+#[path = "show_glance.rs"]
+pub(super) mod glance;
 #[path = "show_sound.rs"]
 pub(crate) mod sound;
 #[path = "show_media.rs"]
@@ -266,9 +268,9 @@ impl App {
         None
     }
     pub(super) fn paint_notes(&mut self, _o: &mut [Command], _t: &Theme) {}
-    /// There is a transition halfway in this window: painting has to go on.
+    /// There is a transition halfway in this window, or an effect in its slide: painting has to go on.
     pub(super) fn animating(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && !p.with_console())
+        self.glance.is_some() || self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && !p.with_console())
     }
     /// The same, for the show's own window on another screen.
     pub(super) fn separate_animating(&self) -> bool {

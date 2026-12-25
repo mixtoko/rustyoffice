@@ -74,6 +74,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **The styles and the colors of a chart are chosen in the ribbon**, each one drawn with the colors of the document, in the three applications: eight looks for its background, its
+  grid and its letters, and eleven palettes for its series, slices or branches. Each one is one step to undo, and the data stay as they were.
+- **RustyImpress: an animation effect is seen in the slide itself**, without starting the show: one from the Animation Pane, those of the chosen shapes from the ribbon and the
+  menu, or all those of the slide one after another. A key or a click stops it. It makes no sound.
 - **RustyCalc: tables of a web page (HTML) and of XML files.** Data > From HTML or XML, from a file or from an `https` address, lists the tables of the page, or the elements that repeat in the XML, shows the
   first rows of each and brings the one chosen to the active cell or to a new sheet, with its numbers and dates; codes keep their leading zeros. Data > Update All reads
   the files again, in one step to undo, and asks before writing over other cells. Nothing is read when a workbook is opened, and it shows the whole path of each file
@@ -122,6 +126,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
 - RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.

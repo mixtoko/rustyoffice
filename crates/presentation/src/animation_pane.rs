@@ -46,6 +46,8 @@ pub struct PaneEffect {
     pub options: Options,
     /// Relationship id of its sound, and its name.
     pub sound: Option<(String, String)>,
+    /// Its place in the slide, as in [`crate::animation::Animation`].
+    pub node: u32,
 }
 
 /// One effect while the sequences are rebuilt.
@@ -195,6 +197,7 @@ pub fn list(root: &Elem) -> Vec<PaneEffect> {
                 build_level: None,
                 options: options::read(ef),
                 sound: c.and_then(|c| c.child("subTnLst")).and_then(sound_target),
+                node: ef.id,
             });
             if out.len() >= MAX_EFFECTS {
                 return out;

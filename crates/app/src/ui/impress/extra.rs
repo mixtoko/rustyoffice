@@ -5,6 +5,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum OpX {
     AnimationPane,
+    /// Plays the effects of the shapes picked over the slide, without the show.
+    SeeEffects,
     /// Chooses among all the effects for the shapes picked.
     AddEffect,
     /// The next line drawn with the mouse is the path of the shape picked.
@@ -34,6 +36,7 @@ pub(in crate::ui) enum OpX {
 pub(super) fn help(o: OpX) -> &'static str {
     match o {
         OpX::AnimationPane => "Efectos de la diapositiva en orden",
+        OpX::SeeEffects => "Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla",
         OpX::MenuShow => "Presentar, ensayar los tiempos y configurar la presentación",
         OpX::Obj(o) => super::objects::help(o),
         _ => "",
@@ -54,6 +57,7 @@ impl App {
         }
         let o = match k {
             "panel-animacion" => OpX::AnimationPane,
+            "ver-efectos" => OpX::SeeEffects,
             "menu-presentacion" => OpX::MenuShow,
             "configurar-presentacion" => OpX::ShowSettings,
             "personalizadas" => OpX::CustomShows,
@@ -102,6 +106,7 @@ impl App {
     pub(super) fn op_extra(&mut self, o: OpX) -> Option<WindowCommand> {
         match o {
             OpX::AnimationPane => self.open_animation_pane(),
+            OpX::SeeEffects => self.glance_at_picked(),
             OpX::AddEffect => self.open_add_effect(),
             OpX::DrawPath => self.draw_path(None),
             OpX::ByParagraphs(on) => {
