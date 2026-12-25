@@ -35,18 +35,22 @@ impl SheetView {
             Some((r, _)) if selection && (r.f0, r.c0) != (r.f1, r.c1) => Range { f1: r.f1.min(r.f0.max(used.f1)), c1: r.c1.min(r.c0.max(used.c1)), ..r },
             _ => used,
         };
-        let w = (h.width.pos(r.c1 + 1) - h.width.pos(r.c0)).max(1.) as f32;
-        let t = (h.height.pos(r.f1 + 1) - h.height.pos(r.f0)).max(1.) as f32;
+        let (across, down) = ((h.width.pos(r.c0), h.width.pos(r.c1 + 1)), (h.height.pos(r.f0), h.height.pos(r.f1 + 1)));
+        // By pages, with the margins of the first one.
+        let (across, down) = match self.pages() {
+            Some(p) => ((p.cols.start(across.0), p.cols.page_end(across.1)), (p.rows.start(down.0), p.rows.page_end(down.1))),
+            None => (across, down),
+        };
+        let (w, t) = ((across.1 - across.0).max(1.) as f32, (down.1 - down.0).max(1.) as f32);
         // The headers grow with the zoom too: a few rounds settle it.
         for _ in 0..4 {
             let g = self.geo(&h);
-            let across = (self.area[2] - g.header.0) / w;
-            let down = (self.area[3] - g.header.1) / t;
-            self.set_zoom(if width { across } else { across.min(down) });
+            let (kx, ky) = ((self.area[2] - g.header.0) / w, (self.area[3] - g.header.1) / t);
+            self.set_zoom(if width { kx } else { kx.min(ky) });
         }
         let frozen = self.geo(&h).frozen;
-        self.scroll_to(false, h.width.pos(r.c0) - h.width.pos(frozen.1));
-        self.scroll_to(true, h.height.pos(r.f0) - h.height.pos(frozen.0));
+        self.scroll_to(false, across.0 - h.width.pos(frozen.1));
+        self.scroll_to(true, down.0 - h.height.pos(frozen.0));
     }
 }
 

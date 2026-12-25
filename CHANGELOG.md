@@ -47,6 +47,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   XLSX and are saved in ODS too, where LibreOffice does not see them.
 - RustyWriter: web view (View menu), the text without pages and as wide as the window. What is printed, exported or asks for a page number still goes by pages.
 - RustyWriter: Alt+F9 shows the codes of all the fields in place of what they show, as Word does. The code of one field is changed with Shift+F9, which was Alt+F9.
+- **RustyCalc: page layout** (View menu): the sheet on the pages it is printed on, with their margins, headers and footers, and edited there. The cells keep their size and the paper follows the print scale.
+  It is kept in the file, and in the custom views, as Excel does. A file that Excel left in that view opens in it.
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed

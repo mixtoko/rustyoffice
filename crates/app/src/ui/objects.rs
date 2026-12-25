@@ -194,6 +194,9 @@ impl App {
     }
     fn dragged(&self, grip: Grip, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
         let mut d = (x - self.pressed.0, y - self.pressed.1);
+        if let Some(View::Sheet(v)) = self.view() {
+            d = v.moved(self.pressed, (x, y));
+        }
         if grip == TURNS || end_of(grip).is_some() {
             return vec![];
         }
