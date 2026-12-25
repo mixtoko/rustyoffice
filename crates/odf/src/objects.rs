@@ -327,12 +327,16 @@ pub(crate) fn to_folder(o: &Object, n: usize) -> Written {
     Written { raw: true, parts: vec![(name.clone(), o.data.to_vec())], manifest, name }
 }
 type Parts = Vec<(String, Vec<u8>)>;
-/// Whether what a formula says can be read by anybody. The old ones begin with a `DOCTYPE`.
+/// Longest part that is looked at whole.
+const MAX_LOOKED: usize = 16 << 20;
+/// Whether what a part says can be read by anybody. Old formulas begin with a `DOCTYPE`.
 fn closes_all(b: &[u8]) -> bool {
-    let s = String::from_utf8_lossy(b);
-    let s = match s.split_once("<!DOCTYPE") {
-        Some((a, r)) => std::borrow::Cow::Owned(format!("{a}{}", r.split_once('>').map_or("", |r| r.1))),
-        None => s,
+    let Ok(s) = std::str::from_utf8(b) else { return false };
+    let s: std::borrow::Cow<str> = match s.split_once("<!DOCTYPE") {
+        Some((a, r)) => format!("{a}{}", r.split_once('>').map_or("", |r| r.1)).into(),
+        // To look at a very big one takes too much memory.
+        None if b.len() > MAX_LOOKED => return true,
+        None => s.into(),
     };
     ooxml::tree::Tree::read(s.as_bytes()).is_ok_and(|t| t.is_well_formed())
 }
@@ -345,10 +349,6 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
         return None;
     }
     let content = q.part("content.xml").unwrap_or_default();
-    // A formula that does not even close what it opens would spoil the file: it stays as it was.
-    if mime.trim().ends_with(".formula") && !closes_all(&content) {
-        return None;
-    }
     let v = version(&content);
     let mut out = format!("<manifest:file-entry manifest:full-path=\"{folder}/\"{v} manifest:media-type=\"{}\"/>", ooxml::tree::escape(mime.trim()));
     let mut parts: Parts = vec![];
@@ -366,7 +366,8 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
             }
             let Ok(b) = q.part(&p) else { continue };
             size += b.len();
-            if size > 4 * MAX_BYTES {
+            // One that does not even close what it opens would spoil the file: the object stays as it was.
+            if size > 4 * MAX_BYTES || p.ends_with(".xml") && !closes_all(&b) {
                 return None;
             }
             parts.push((path.clone(), b));
