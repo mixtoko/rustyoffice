@@ -33,7 +33,7 @@ fn each(k: Kind, f: &mut dyn FnMut(&'static str, Result<Action, &'static str>, &
                             match *m {
                                 Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => said(Ok(a), ""),
                                 Mini::List(_, s, v) => entries(v, &mut |r| said(r, s)),
-                                Mini::Gap => {}
+                                Mini::Gap | Mini::Measure(..) => {}
                             }
                         }
                     }
@@ -105,10 +105,17 @@ fn nothing_lost() {
 }
 
 fn writer() -> App {
+    of(crate::component::Component::Writer)
+}
+fn of(c: crate::component::Component) -> App {
     in_test(true);
     let mut a = App::fresh(std::sync::Arc::new(|_| {}), false);
-    a.suite.component = crate::component::Component::Writer;
-    a.new_document();
+    a.suite.component = c;
+    match c {
+        crate::component::Component::Impress => a.new_presentation(),
+        crate::component::Component::Calc => a.new_workbook(),
+        _ => a.new_document(),
+    }
     look(&mut a, 1280, 720);
     a
 }
@@ -272,4 +279,124 @@ fn asked_once() {
     a.warning = false;
     look(&mut a, 1280, 720);
     assert!(a.has_ribbon() && a.notice_height(1280.) == 0.);
+}
+/// Each entry of the menus that are here in parts is in one of them, or has its own button.
+#[test]
+fn parts_have_everything() {
+    use crate::component::Component;
+    use parts::{part, Part};
+    for (c, k) in [(Component::Writer, Kind::Writer), (Component::Calc, Kind::Calc)] {
+        let mut a = of(c);
+        let mut there = vec![];
+        each(k, &mut |_, r, _| match r {
+            Ok(a) => there.push(a),
+            Err(p) => there.extend(menus::rows_in(k, p).into_iter().flatten().filter_map(|f| match f.row {
+                Row::Do(_, a) | Row::Own(_, a) | Row::Always(_, _, a) => Some(a),
+                _ => None,
+            })),
+        });
+        for t in places::tabs(k) {
+            for i in t.groups.iter().flat_map(|g| g.items) {
+                if let Item::Both(_, _, _, v) | Item::SmallBoth(_, _, _, v) = i {
+                    there.extend(v.iter().filter_map(|e| if let Entry::Named(_, a) = e { Some(*a) } else { None }));
+                }
+            }
+        }
+        for p in [Part::Margins, Part::Turned, Part::Paper, Part::Columns, Part::Fit] {
+            a.make(part(p));
+            if let Some(bar::List::Options(v)) = a.menu.take().map(|m| m.what) {
+                there.extend(v.iter().filter_map(|c| c.order));
+            }
+        }
+        // In a workbook only the page has parts.
+        for m in parts::IN_PARTS.into_iter().take(if k == Kind::Calc { 1 } else { 9 }) {
+            for c in a.entries_of(m).into_iter().filter(|c| c.order.is_some()) {
+                let o = match c.order.unwrap() {
+                    Action::Writer(writer::Extra::Columns(n)) => Action::WriterLayout(writer_layout::Am::Columns(n as u8)),
+                    o => o,
+                };
+                assert!(there.contains(&o), "{k:?}: «{}» of {m:?} is in no button of the ribbon", c.text);
+            }
+        }
+    }
+}
+#[test]
+fn parts_do() {
+    use crate::component::Component;
+    use parts::{part, Part, Side};
+    let mut a = writer();
+    a.make(part(Part::Set(Side::Left, 720)));
+    a.make(part(Part::Set(Side::After, 240)));
+    assert_eq!((a.measure_text(Side::After), a.measure_text(Side::Before)), ("12 pt".into(), "0 pt".into()));
+    a.make(part(Part::Measure(Side::After)));
+    let Some(bar::List::Options(v)) = a.menu.take().map(|m| m.what) else { panic!() };
+    assert_eq!(v.iter().filter(|c| c.text.starts_with("✓ ")).map(|c| c.order).collect::<Vec<_>>(), [Some(part(Part::Set(Side::After, 240)))]);
+    // The designs and the size of the slides, at once.
+    let mut a = of(Component::Impress);
+    let before = a.slides().unwrap().sizes();
+    a.make(part(Part::SlideSize(1)));
+    assert!(a.dialog.is_none());
+    let after = a.slides().unwrap().sizes();
+    assert!(before != after && (after.0 / after.1 - 4. / 3.).abs() < 0.01, "{after:?}");
+    a.make(part(Part::Design(2)));
+    assert!(a.tabs[a.current].note.is_none(), "{:?}", a.tabs[a.current].note);
+    assert!(a.appearance().is_some_and(|e| e.can.0));
+    // The functions of a kind, in the assistant.
+    let mut a = of(Component::Calc);
+    a.make(part(Part::Functions(9)));
+    assert!(a.dialog.is_some());
+}
+/// What each transition and each effect does is drawn.
+#[test]
+fn effects_drawn() {
+    let mut a = writer();
+    let paint = Paint { main: 0, accent: 1, pale: 2, paper: 3, given: None };
+    for i in icons::TRANSITIONS.iter().chain(&icons::SHAPE_EFFECTS).chain(&icons::EMPHASIS) {
+        let mut o = vec![];
+        a.draw_icon(&mut o, i, (8., 8.), 16., &paint);
+        assert!(!o.is_empty());
+    }
+    assert_eq!(icons::TRANSITIONS.len(), presentation::transition::KINDS.len());
+    assert_eq!(icons::SHAPE_EFFECTS.len(), presentation::animation::EFFECTS.len());
+    assert_eq!(icons::EMPHASIS.len(), presentation::animation::EMPHASIS.len());
+}
+/// The styles are shown with their letters.
+#[test]
+fn styles_look_like_themselves() {
+    let mut a = writer();
+    a.key(Key::Char('a'), Mods::default(), Some("a"));
+    a.make(ribbon(Op::Tab(0)));
+    look(&mut a, 1280, 720);
+    let l = a.ribbon.looks.clone().expect("the styles are in view");
+    assert!(l.2.len() >= 4 && l.2.iter().all(|l| l.is_some()));
+    assert!(l.2[1].as_ref().unwrap().size > l.2[0].as_ref().unwrap().size, "a title is bigger than the text");
+}
+/// What is kept of the last frame is what would be drawn, whatever happens in between.
+#[test]
+fn kept_as_drawn() {
+    let mut a = writer();
+    let shot = |a: &mut App, e: f32| {
+        let mut v = vec![0; 1280 * 720];
+        a.paint(&mut v, 1280, 720, e);
+        v
+    };
+    let steps: [&dyn Fn(&mut App); 7] = [
+        &|a| _ = a.move_to(40., 90.),
+        &|a| drop(a.make(Action::Bold)),
+        &|a| drop(a.key(Key::Char('a'), Mods::default(), Some("a"))),
+        &|a| drop(a.make(ribbon(Op::Tab(3)))),
+        &|a| drop(a.make(parts::part(parts::Part::Margins))),
+        &|a| a.menu = None,
+        &|a| a.dark = !a.dark,
+    ];
+    for (i, f) in steps.iter().enumerate() {
+        f(&mut a);
+        for e in [1., 1.5] {
+            shot(&mut a, e);
+            let kept = shot(&mut a, e);
+            assert!(a.ribbon.kept.is_some());
+            a.ribbon.kept = None;
+            assert!(kept == shot(&mut a, e), "step {i}, scale {e}");
+        }
+    }
 }

@@ -666,6 +666,10 @@ impl App {
 
 /// Effect index that removes the animation.
 pub(super) const REMOVE: u8 = 255;
+/// The effects a shape may come in with, by their number and name.
+pub(in crate::ui) fn entrance_names() -> impl Iterator<Item = (u8, String)> {
+    EFFECTS.iter().enumerate().map(|(k, (n, _))| (k as u8, format!("{}: {}", crate::lang::tr("Entrada"), crate::lang::tr(n))))
+}
 
 /// The page as a picture, of the kind that the name says: a vector one, or one of that many pixels.
 pub(in crate::ui) fn save_page(p: &Page, (w, h): (usize, usize), path: &Path, painter: &mut Painter) -> Result<(), String> {

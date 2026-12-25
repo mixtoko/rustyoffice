@@ -54,7 +54,11 @@ pub(crate) fn text(s: &str, x: f32, y: f32, w: f32, size: f32, seq: usize) {
     }
 }
 pub(crate) fn cut(s: &str, seq: usize) {
-    // What the document or the user wrote may be cut; what we wrote may not.
+    // What the document or the user wrote may be cut; what we wrote may not. «lambda» is a Greek
+    // letter to us, and to the function wizard an argument that the engine names.
+    if s == "lambda" {
+        return;
+    }
     if lang::in_language(Lang::De, s) != s || lang::in_language(Lang::En, s) != s {
         note(|n| n.cut.push((lang::tr(s).to_string(), seq)));
     }
