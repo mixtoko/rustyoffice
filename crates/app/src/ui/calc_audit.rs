@@ -195,12 +195,13 @@ impl App {
         if self.has_watch_panel() && self.content[2] > PANEL_WIDTH + 200. {
             self.content[2] -= PANEL_WIDTH;
         }
+        self.reserve_objects();
     }
     pub(super) fn watch_wheel(&mut self, dy: f64) -> bool {
         let c = self.content;
         let r = [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, c[3] + 200.];
         if !self.has_watch_panel() || !inside(r, self.mouse.0, self.mouse.1) {
-            return false;
+            return self.objects_wheel(dy);
         }
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
         let from = &mut self.calc.watching.from;
@@ -210,7 +211,7 @@ impl App {
     pub(super) fn paint_watch(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let c = self.content;
         if !self.has_watch_panel() || c[0] + c[2] + SCROLLBAR_WIDTH >= aw - 1. {
-            return;
+            return self.paint_objects(o, aw, ah, t);
         }
         let c = [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, (ah - FOOTER_HEIGHT - c[1]).max(1.)];
         let look = |l: Look| order(More::Watch(l));

@@ -140,8 +140,11 @@ impl App {
             DrawCmd::LayersDialog => self.open_layers_dialog(),
             DrawCmd::ExportSelection(svg) => return self.ask_export_selection(svg),
             DrawCmd::Rulers => {
-                let d = self.slides()?.drawing.as_mut()?;
-                d.hide_rulers = !d.hide_rulers;
+                let v = self.slides()?;
+                match v.drawing.as_mut() {
+                    Some(d) => d.hide_rulers = !d.hide_rulers,
+                    None => v.extra.rulers = !v.extra.rulers,
+                }
             }
             DrawCmd::ImageDialog => self.open_image_dialog(),
             DrawCmd::NamesDialog => self.open_names_dialog(),

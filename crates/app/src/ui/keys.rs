@@ -9,6 +9,7 @@ use super::writer::Extra;
 use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
 use super::habits::{habit, Habit};
+use super::impress::object_pane::ObjectCmd;
 use super::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpX};
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
@@ -305,6 +306,7 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+Alt+Inicio", object(OpO::Deck(DeckCmd::MoveTo(true))), "Mover la diapositiva al principio"),
     Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
     Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
+    Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),

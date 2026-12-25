@@ -16,6 +16,7 @@ mod transition_options;
 mod sections;
 mod sorter;
 pub(super) mod deck;
+pub(super) mod object_pane;
 pub(super) mod pdf_form;
 mod shape_search;
 pub(super) mod redact;
@@ -1073,6 +1074,8 @@ impl App {
                     op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))),
                     op("Delante de un objeto…", "", obj(OpO::Beside(true))),
                     op("Detrás de un objeto…", "", obj(OpO::Beside(false))),
+                    op("Invertir el orden", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::draw_cmds::DrawCmd::Reverse)))),
+                    op("Panel de objetos", "Alt+F10", object_pane::object(object_pane::ObjectCmd::Pane)),
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
                     op("Recortar imagen", "", obj(OpO::Crop)),
@@ -1091,6 +1094,9 @@ impl App {
                     op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
                     op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
+                    op("Cambiar la forma…", "", object_pane::object(object_pane::ObjectCmd::ChangeShape)),
+                    op("Unir los textos en un cuadro", "", object_pane::object(object_pane::ObjectCmd::JoinTexts)),
+                    op("Convertir en imagen", "", object_pane::object(object_pane::ObjectCmd::ToPicture)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ];

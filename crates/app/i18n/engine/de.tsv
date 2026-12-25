@@ -1253,3 +1253,7 @@ no se encuentra el encabezado	die Kopfzeile wurde nicht gefunden
 no se puede leer el encabezado	die Kopfzeile kann nicht gelesen werden
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Wählen Sie für die Inverse eine Spalte mit dem Realteil und gegebenenfalls eine weitere mit dem Imaginärteil
 El resultado tiene más filas o columnas que una hoja	Das Ergebnis hat mehr Zeilen oder Spalten als ein Blatt
+Imagen con texto	Bild mit Beschriftung
+Objeto con texto	Inhalt mit Überschrift
+Elige antes una forma o una imagen	Zuerst eine Form oder ein Bild auswählen
+hacen falta dos cuadros de texto o más	es werden mindestens zwei Textfelder benötigt

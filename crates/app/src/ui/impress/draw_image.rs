@@ -168,9 +168,13 @@ impl App {
 
 /// Writes a page as a PNG in which what has nothing is transparent.
 pub(super) fn save_clear(p: &Page, (w, h): (usize, usize), painter: &mut Painter, to: &Path) -> Result<(), String> {
+    write(to, &clear_pixels(p, (w, h), painter), w, h, image::ExtendedColorType::Rgba8, 100)
+}
+/// The red, green, blue and opacity of each pixel of a page.
+pub(in crate::ui) fn clear_pixels(p: &Page, (w, h): (usize, usize), painter: &mut Painter) -> Vec<u8> {
     let mut over = |color: u32| Map::from_page(p, w, h, color, painter);
     let (light, dark) = (over(0xFFFFFF), over(0));
-    write(to, &clear(&light.px, &dark.px), w, h, image::ExtendedColorType::Rgba8, 100)
+    clear(&light.px, &dark.px)
 }
 /// Colour and opacity of each pixel, from the same drawing over white and over black.
 fn clear(white: &[u32], black: &[u32]) -> Vec<u8> {

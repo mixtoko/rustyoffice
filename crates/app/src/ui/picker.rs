@@ -571,7 +571,8 @@ impl App {
         let recent = self.recent_colors();
         let own = if recent.is_empty() { 0. } else { 28. };
         let spectrum_h = SPECTRUM.1 as f32 * SPECTRUM.2;
-        let (w, h) = (234., 26. + 10. + 4. * 22. + own + 6. + spectrum_h + 10. + FIELD_H + 8.);
+        let drops = p.target == Target::Command && matches!(self.view(), Some(View::Slides(v)) if !v.sel.is_empty());
+        let (w, h) = (234., 26. + 10. + 4. * 22. + own + 6. + spectrum_h + 10. + FIELD_H + 8. + if drops { 30. } else { 0. });
         let x = p.at[0].min(aw - w - 4.).max(2.);
         let y = (p.at[1] + p.at[3] + 1.).min(ah - h - 2.).max(2.);
         self.picker_frame(o, [x, y, w, h], t);
@@ -614,6 +615,9 @@ impl App {
         let bw = self.width("Aplicar", SIZE, false) + 20.;
         self.picker_field(o, p, [x + 42., yy, (w - 54. - bw).max(40.), FIELD_H], t);
         self.button(o, "Aplicar", x + w - bw - 6., yy, FIELD_H, Action::Picker(Op::Accept), t);
+        if drops {
+            self.button(o, "Cuentagotas", x + 5., yy + 32., 26., super::impress::object_pane::object(super::impress::object_pane::ObjectCmd::Dropper(fill)), t);
+        }
     }
 }
 fn color_action(target: Target, fill: bool, c: Option<u32>) -> Action {

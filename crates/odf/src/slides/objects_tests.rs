@@ -12,7 +12,7 @@ const LOOK: ooxml::picture::Look = ooxml::picture::Look { bright: -0.1, contrast
 pub fn sample() -> Vec<u8> {
     let mut e = Editor::blank();
     let mut f = render::Fonts::default();
-    let empty = e.layouts().len() - 1;
+    let empty = e.layouts().iter().position(|n| n == "En blanco").unwrap();
     for i in 0..3 {
         e.new_slide(Some(i), empty).unwrap();
     }

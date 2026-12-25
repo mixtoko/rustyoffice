@@ -90,7 +90,7 @@ fn slides_come_with_their_design() {
     assert_eq!(e.import_slides(&mut o, &[2, 0], 1, true).unwrap(), [1, 2]);
     assert_eq!((e.num(), masters(&mut e, Class::Master).len(), masters(&mut e, Class::Theme).len()), (3, 2, 2));
     assert_eq!(e.notes(1), "a note");
-    assert_eq!(e.layouts().len(), 12);
+    assert_eq!(e.layouts().len(), 20);
     let (p, v) = e.draw(1, &mut Fonts::default()).unwrap();
     assert!(v.len() >= 3 && !p.commands.is_empty());
     // The link follows the slide that came too.
@@ -105,7 +105,7 @@ fn slides_come_with_their_design() {
     assert_eq!(masters(&mut e, Class::Master).len(), 2);
     // One step each; without them, the file has nothing of theirs.
     assert!(e.undo(false) && e.undo(false));
-    assert_eq!((e.num(), masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 1, 6));
+    assert_eq!((e.num(), masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 1, 10));
     let names = sound(&e.bytes().unwrap());
     assert_eq!(names.iter().filter(|n| n.to_lowercase().contains("slidemasters/slidemaster") && !n.contains("_rels")).count(), 1);
     assert!(e.undo(true));
@@ -146,7 +146,7 @@ fn slides_of_two_designs_travel_together() {
     e.ensure_masters();
     let m = e.copy_master(MASTER).unwrap();
     e.set_background(m, Background::Color(0x112233)).unwrap();
-    let k = e.layouts().len() - 5;
+    let k = e.layouts().len() - 9;
     e.new_slide(Some(0), k).unwrap();
     let mut c = Editor::new(e.slides_bytes(&[0, 1]).unwrap()).unwrap();
     assert_eq!((c.num(), masters(&mut c, Class::Master).len()), (2, 2));
@@ -156,7 +156,7 @@ fn masters_are_added_named_and_deleted() {
     let mut e = Editor::blank();
     e.ensure_masters();
     let m = e.copy_master(MASTER).unwrap();
-    assert_eq!((masters(&mut e, Class::Master).len(), masters(&mut e, Class::Layout).len()), (2, 12));
+    assert_eq!((masters(&mut e, Class::Master).len(), masters(&mut e, Class::Layout).len()), (2, 20));
     e.rename_master(m, " Mine ").unwrap();
     assert_eq!(masters(&mut e, Class::Master)[1], "Mine");
     assert!(e.undo(false));
@@ -166,7 +166,7 @@ fn masters_are_added_named_and_deleted() {
     e.set_background(m, Background::Color(0x112233)).unwrap();
     assert!(!e.has_background(MASTER) || e.background_color(MASTER) != Some(0x112233));
     // A slide with a layout of the new master: it cannot be deleted.
-    let k = e.layouts().len() - 5;
+    let k = e.layouts().len() - 9;
     let i = e.new_slide(Some(0), k).unwrap();
     assert!(e.delete_master(m).is_err());
     let b = e.bytes().unwrap();
@@ -175,7 +175,7 @@ fn masters_are_added_named_and_deleted() {
     assert_eq!(masters(&mut r, Class::Master)[1], "Mine");
     e.delete_slide(i).unwrap();
     e.delete_master(m).unwrap();
-    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 10));
     sound(&e.bytes().unwrap());
     assert!(e.delete_master(MASTER).is_err(), "one has to stay");
     // Layouts too.
@@ -184,7 +184,7 @@ fn masters_are_added_named_and_deleted() {
     assert!(e.layouts().contains(&"Own layout".to_string()));
     sound(&e.bytes().unwrap());
     e.delete_master(l).unwrap();
-    assert_eq!(e.layouts().len(), 6);
+    assert_eq!(e.layouts().len(), 10);
     // And one from nothing.
     let n = e.new_master(false).unwrap();
     assert_eq!(e.masters()[n - MASTER].class, Class::Master);
@@ -209,7 +209,7 @@ fn a_design_takes_the_place_of_the_one_there_is() {
     let mut o = Editor::from_package(crate::designs::designed(2, "Calibri")).unwrap();
     e.apply_design(&mut o, None).unwrap();
     assert_eq!(e.done.len(), steps + 1);
-    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 10));
     assert_eq!((0..4).map(|i| e.layout_of(i).map(|k| e.layouts()[k].clone())).collect::<Vec<_>>(), names);
     let theme = crate::designs::DESIGNS[2].colors;
     assert_eq!(e.colors_and_fonts(0).unwrap(), (theme, "Calibri".into(), "Calibri".into()));
@@ -227,7 +227,7 @@ fn a_design_takes_the_place_of_the_one_there_is() {
     assert_ne!(e.colors_and_fonts(0), e.colors_and_fonts(2));
     sound(&e.bytes().unwrap());
     assert!(e.undo(false) && e.undo(false));
-    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 10));
     assert_ne!(e.colors_and_fonts(0).unwrap().0, theme);
     sound(&e.bytes().unwrap());
 }

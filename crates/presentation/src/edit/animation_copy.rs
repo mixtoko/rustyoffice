@@ -15,7 +15,7 @@ impl Editor {
         let mut v: Vec<(PaneEffect, Option<String>)> = vec![];
         for x in pane::list(root).into_iter().filter(|x| x.shape == Some(id)) {
             let Some(e) = x.effect.filter(|e| !matches!(e, Effect::Media(_))) else { continue };
-            let path = matches!(e, Effect::Path(_)).then(|| paths.next()).flatten();
+            let path = matches!(e, Effect::Path(_) | Effect::MotionPath(..)).then(|| paths.next()).flatten();
             // A text that comes by paragraphs is one effect, not one for each.
             if x.para.is_some() && v.iter().any(|(y, _)| y.para.is_some() && y.effect == x.effect && y.output == x.output) {
                 continue;
@@ -31,7 +31,7 @@ impl Editor {
         }
         self.make(None, |ed| {
             let t = &mut ed.touch(i)?.0;
-            crate::animation::remove(&mut t.root, ids);
+            crate::animation::remove(t, ids);
             for id in ids {
                 for (x, path) in &from.0 {
                     let Some(effect) = x.effect else { continue };
@@ -66,7 +66,7 @@ mod tests {
         let mut e = Editor::from_package(crate::template::drawing()).unwrap();
         let ids: Vec<u32> = (0..3).map(|k| e.insert_shape(0, 0, [20. + 100. * k as f32, 20., 80., 60.]).unwrap()).collect();
         assert!(e.copy_animation(0, ids[0]).is_none());
-        let fade = Effect::ALL_COPIED[0];
+        let fade = Effect::Fade;
         e.set_effect(0, &ids[..1], Some((fade, false))).unwrap();
         e.add_drawn_path(0, ids[0], &[(0.1, 0.1), (0.4, 0.3), (0.6, 0.1), (0.8, 0.5)]).unwrap();
         e.set_animation_timing(0, 0, 250, Some(1500)).unwrap();

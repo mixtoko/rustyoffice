@@ -186,11 +186,14 @@ impl SlidesView {
         self.extra.snaps.marks = on.into_iter().filter(|(vertical, at)| self.edge_near(*vertical, *at) == Some(*at)).collect();
         q
     }
+    pub(in crate::ui) fn shows_rulers(&self) -> bool {
+        self.drawing.as_ref().map_or(self.extra.rulers, |d| !d.hide_rulers)
+    }
     /// Starts moving the guide under the mouse, or a new one from a ruler.
     pub(in crate::ui) fn guide_grab(&self, x: f32, y: f32) -> Option<Gesture> {
         let [lx, ly, ..] = self.position.canvas;
         let at = self.to_slide(x, y);
-        if self.drawing.as_ref().is_some_and(|d| !d.hide_rulers) {
+        if self.shows_rulers() {
             let (left, top) = (x < lx + RULER, y < ly + RULER);
             if left != top {
                 return Some(Gesture::Guide { k: None, vertical: left, at: if left { at.0 } else { at.1 } });
@@ -276,7 +279,7 @@ impl SlidesView {
                 line(o, *vertical, *at, 0xD9622B);
             }
         }
-        if self.drawing.as_ref().is_some_and(|d| !d.hide_rulers) {
+        if self.shows_rulers() {
             self.rulers(o, f, t);
         }
     }

@@ -294,6 +294,10 @@ impl App {
             self.drop_empty_box();
         }
         let (v, _) = self.slides_view()?;
+        if v.extra.objects.dropper.is_some() {
+            self.drop_color((sx, sy));
+            return None;
+        }
         if v.extra.beside.is_some() {
             self.put_beside((sx, sy));
             return None;
