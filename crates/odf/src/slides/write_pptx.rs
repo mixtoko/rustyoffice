@@ -1112,7 +1112,7 @@ fn box_of(x: &mut Xml, t: &Body, placeholder: bool, bodypr: &str) {
         }
         Some(Wrap::Shrink(..)) => x.raw("<a:normAutofit/>"),
         Some(Wrap::Shape) => x.raw("<a:spAutoFit/>"),
-        Some(Wrap::Nothing) if !placeholder => x.raw("<a:noAutofit/>"),
+        Some(Wrap::Nothing) if !placeholder || t.never_shrinks => x.raw("<a:noAutofit/>"),
         _ => {}
     }
     let _ = write!(x.0, "</{bodypr}><a:lstStyle/>");

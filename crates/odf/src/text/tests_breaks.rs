@@ -500,3 +500,17 @@ fn the_note_of_a_change_is_kept() {
         assert!(x.contains("</dc:date></office:change-info>"), "{x}");
     }
 }
+
+/// LibreOffice puts the tab of an index a hair away from that of its style: they were two of them after saving.
+#[test]
+fn the_tab_of_an_index_is_only_one() {
+    let tab = |at: &str| format!("<style:paragraph-properties><style:tab-stops><style:tab-stop style:position=\"{at}\" style:type=\"right\" style:leader-style=\"dotted\" style:leader-text=\".\"/></style:tab-stops></style:paragraph-properties>");
+    let common = format!("<style:style style:name=\"Contents_20_1\" style:display-name=\"Contents 1\" style:family=\"paragraph\">{}</style:style>", tab("17cm"));
+    let own = format!("<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Contents_20_1\">{}</style:style>", tab("16.999cm"));
+    let mut b = odt(&common, &own, "<text:p text:style-name=\"P1\">One<text:tab/>1</text:p>", "");
+    for turn in 0..3 {
+        b = saved(&b);
+        let x = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        assert_eq!(x.matches("<style:tab-stop ").count(), 1, "{turn}: {x}");
+    }
+}

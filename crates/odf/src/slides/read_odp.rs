@@ -1634,8 +1634,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     "text:author-name" => {
                         // A fixed one names whoever it says, who may not be the document's author.
-                        let t = x.text();
-                        let other = x.attr("text:fixed") == Some("true") && !t.trim().is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t.trim());
+                        // LibreOffice puts one more space before a name of one word each time it saves it.
+                        let t = x.text().trim().to_string();
+                        let other = x.attr("text:fixed") == Some("true") && !t.is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t);
                         if other {
                             set(o, t, con(letter));
                         } else {
@@ -1800,11 +1801,15 @@ pub(super) fn emu(v: f64) -> Emu {
 fn inherit_fit(f: &mut Shape, m: &Master) {
     let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
     let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
-    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
-        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
-        if let Some(w @ Wrap::Shrink(..)) = same.and_then(|s| s.text.as_ref()?.fitting) {
-            t.fitting = Some(w);
-        }
+    if !matches!(t.fitting, None | Some(Wrap::Nothing)) {
+        return;
+    }
+    let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+    match same.and_then(|s| s.text.as_ref()?.fitting) {
+        Some(w @ Wrap::Shrink(..)) if !t.never_shrinks => t.fitting = Some(w),
+        Some(Wrap::Shrink(..)) => t.fitting = Some(Wrap::Nothing),
+        // There is nothing to say it does not do.
+        _ => t.never_shrinks = false,
     }
 }
 

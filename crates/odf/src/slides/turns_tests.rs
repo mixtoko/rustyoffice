@@ -165,3 +165,21 @@ fn a_new_footer_is_as_in_its_master() {
     let o = super::from_pptx(&e.bytes().unwrap()).unwrap().bytes;
     assert_eq!(look(&mut presentation::edit::Editor::new(super::to_pptx(&o).unwrap().bytes).unwrap()), (1, 11., 0x595959));
 }
+
+/// Of the frames of a master LibreOffice only keeps their style: that is what has to say that the text is made to fit.
+#[test]
+fn a_master_that_makes_its_text_fit_says_it_in_its_style() {
+    let fits = r#"<style:style style:name="Home-outline1" style:family="presentation"><style:graphic-properties draw:auto-grow-height="false" draw:fit-to-size="false" style:shrink-to-fit="true"/></style:style>"#;
+    let never = r#"<style:style style:name="pr1" style:family="presentation" style:parent-style-name="Home-outline1"><style:graphic-properties draw:auto-grow-height="false" draw:fit-to-size="false" style:shrink-to-fit="false"/></style:style>"#;
+    let master = frame("outline", "Home-outline1", BELOW, "<text:p>Outline</text:p>");
+    let page = |k: &str, style: &str| format!(r#"<draw:page draw:name="{k}" draw:master-page-name="Home">{}</draw:page>"#, frame("outline", style, BELOW, &format!("<text:p>Text {k}</text:p>")));
+    let b = deck(fits, "", &master, &(page("One", "Home-outline1") + &page("Two", "pr1")));
+    let b = relayout(&b, &|n, x| if n == "content.xml" { x.replace("<office:body>", &format!("<office:automatic-styles>{never}</office:automatic-styles><office:body>")) } else { x });
+    let of = |x: &str, name: &str| x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().to_string();
+    for x in turns(&b) {
+        assert!(x.split("style:display-name=\"Home-outline1\"").nth(1).unwrap().split("</style:style>").next().unwrap().contains("style:shrink-to-fit=\"true\""), "{x}");
+        let style = |k: &str| of(&x, x.split(&format!("Text {k}<")).next().unwrap().rsplit("presentation:style-name=\"").next().unwrap().split('"').next().unwrap());
+        assert!(!style("One").contains("style:shrink-to-fit=\"false\""), "{}", style("One"));
+        assert!(style("Two").contains("style:shrink-to-fit=\"false\""), "{}", style("Two"));
+    }
+}
