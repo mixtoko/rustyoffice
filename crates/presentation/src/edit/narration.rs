@@ -109,6 +109,7 @@ impl Editor {
                 transition::set_advance(a, Some(r.ms.clamp(1, MAX_TIME)));
                 Ok(())
             })?;
+            e.play_recorded()?;
             let Some(v) = &r.voice else { return Ok(()) };
             let id = e.insert_media(i, v.wav.clone(), "wav", "audio/wav", &ooxml::word("Narración"), v.icon.clone(), (ICON, ICON))?;
             let (w, h) = e.size_of(i);

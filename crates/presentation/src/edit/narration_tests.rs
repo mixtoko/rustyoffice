@@ -32,6 +32,9 @@ fn it_is_kept_as_powerpoint_does() {
     let x = slide(&mut f);
     assert!(x.contains("<p:audio isNarration=\"1\">") && x.contains("p15:isNarration") && x.contains("p14:showEvtLst"), "{x}");
     assert!(x.find("<p:timing").unwrap() < x.rfind("<p:extLst").unwrap(), "{x}");
+    let mut q = Package::from_bytes(f.bytes().unwrap()).unwrap();
+    let props = String::from_utf8(q.part("ppt/presProps.xml").unwrap()).unwrap();
+    assert!(props.contains("showNarration=\"1\"") && !props.contains("useTimings"), "{props}");
     // Again, without a voice: nothing is left of the one before. One step each.
     f.set_recorded(0, &Recorded { ms: 2000, clicks: vec![], voice: None }).unwrap();
     assert_eq!((f.media(0).len(), f.advance(0), f.recorded_clicks(0), f.effects(0).len()), (0, Some(2000), vec![], 2));

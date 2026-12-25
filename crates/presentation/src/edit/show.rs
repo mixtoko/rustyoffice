@@ -173,6 +173,15 @@ impl Editor {
             Ok(())
         })
     }
+    /// What has just been recorded is for being played: with its times and its voice. It is said in the file also
+    /// when it was already so, because PowerPoint takes a file that says nothing for one without narration.
+    pub(super) fn play_recorded(&mut self) -> R<()> {
+        let s = Stored { use_timings: true, silent: false, ..self.stored() };
+        self.make(None, |ed| {
+            ed.state.show = Some(Arc::new(s));
+            Ok(())
+        })
+    }
     /// On saving: the custom shows only name slides that are still there, and changed settings
     /// are written. `pres` and `pres_rels` are the copies being written.
     pub(super) fn write_show(&mut self, pres: &mut Tree, pres_rels: &mut Tree, new_ct: &mut Vec<(String, String)>, written: &mut Vec<String>) -> R<()> {
