@@ -58,6 +58,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Undoing leaves the cursor, what was selected and what was seen as they were.** In a text, an order about the page, the section or the cover went to the beginning
   or lost the selection; in a sheet it went to the cells or the sheet that changed, and the chosen objects were let go; in slides and drawings the place
   was guessed from the text.
+- RustyCalc: undoing Split Window left the first rows and columns out of view, and redoing it took the cursor to A1.
+- RustyCalc: a chart whose file says no number format for its axes got one when the format of its cells was changed and undone.
 - **Speaker notes and the text fields of the dialogs have undo and redo while they are typed**, by steps, as in the rest of the program.
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
