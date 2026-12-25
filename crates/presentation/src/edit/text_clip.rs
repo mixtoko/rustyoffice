@@ -51,49 +51,23 @@ fn relate(e: &mut Elem, c: &TextClip, here: &mut Tree, many: &mut ManyRels, dir:
     }
 }
 
-/// A paragraph that comes from another program.
-#[derive(Clone, Debug, Default)]
-pub struct NewParagraph {
-    /// Its letters: what each piece says, its look and the web page it leads to.
-    pub pieces: Vec<(String, Vec<TextFormat>, Option<String>)>,
-    /// Each change with the level and the list that it has then.
-    pub changes: Vec<(ParaFormat, (usize, u8))>,
-}
-
 impl Editor {
     /// Writes them over a range, as one change however many there are.
     pub fn write_paragraphs(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, v: &[NewParagraph], format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
-        let clean = |s: &str| s.replace(['\n', '\r', '\u{b}', '\u{2029}'], " ").chars().filter(|c| *c == '\t' || !c.is_control()).collect::<String>();
-        let lines: Vec<Vec<String>> = v.iter().map(|p| p.pieces.iter().map(|x| clean(&x.0)).collect()).collect();
-        let text = lines.iter().map(|l| l.concat()).collect::<Vec<_>>().join("\n");
         self.text_with(i, shape, body, false, |a, rels, t, p| {
-            let (from, until) = (from.min(until), from.max(until));
-            let end = if from != until { text_edit::replace(a, t, from, until, &text, format, p) } else { text_edit::write(a, t, from, &text, format, p) };
             let r = prefix(&mut a.root, RNS, "r");
             let mut many = ManyRels::of(rels, dir_of(&part));
-            let mut found = vec![];
-            for (k, (line, para)) in lines.iter().zip(v).enumerate() {
-                let mut at = if k == 0 { from.i } else { 0 };
-                for (s, (_, looks, link)) in line.iter().zip(&para.pieces) {
-                    let (a, b) = (at, at + s.len());
-                    at = b;
-                    let mut looks = looks.clone();
-                    if let Some(l) = link.as_ref().filter(|l| a < b && ooxml::is_safe_link(l)) {
-                        let id = many.add(rels, dir_of(&part), &ooxml::Relationship { kind: "hyperlink".into(), target: l.clone(), external: true });
-                        looks.push(TextFormat::Link(Some((format!("{r}:id"), id, String::new(), None))));
-                    }
-                    found.push((BodyPos { p: from.p + k, i: a }, BodyPos { p: from.p + k, i: b }, looks));
-                }
-            }
-            text_edit::format_pieces(a, t, &found, p);
-            for (k, para) in v.iter().enumerate() {
-                for (f, now) in &para.changes {
-                    text_edit::paragraphs_with(a, t, from.p + k, from.p + k, f.clone(), &[*now], p);
-                }
-            }
-            end
+            let mut link = |l: &str| {
+                let id = many.add(rels, dir_of(&part), &ooxml::Relationship { kind: "hyperlink".into(), target: l.into(), external: true });
+                Some(TextFormat::Link(Some((format!("{r}:id"), id, String::new(), None))))
+            };
+            text_edit::write_paragraphs(a, t, from, until, v, &mut link, format, p)
         })
+    }
+    /// What each paragraph of a text says itself, and not what its place gives it.
+    pub fn own_looks(&mut self, i: usize, body: u32) -> Vec<(bool, Vec<text_edit::OwnLook>)> {
+        self.xml(i).ok().and_then(|x| x.0.root.find(body)).map(text_edit::own_looks).unwrap_or_default()
     }
     pub fn copy_text(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> R<TextClip> {
         let rels = self.rels(i)?;

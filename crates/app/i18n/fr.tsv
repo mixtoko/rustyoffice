@@ -1518,7 +1518,6 @@ Este fondo en todas las páginas	Cet arrière-plan sur toutes les pages
 Sin fondo propio	Pas d'arrière-plan propre
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Cela se fait sur les diapos : fermez d'abord le mode masque
 No se ha puesto el fondo: {}	L'arrière-plan n'a pas été défini : {}
-esta diapositiva no tiene un color de fondo propio	cette diapo n'a pas de couleur d'arrière-plan propre
 la presentación no tiene patrón	la présentation n'a pas de masque
 esto no tiene fondo	cet élément n'a pas d'arrière-plan
 no existe ese diseño	cette mise en page n'existe pas
@@ -4149,7 +4148,7 @@ tecla::Inicio	Début
 tecla::Fin	Fin
 tecla::Retroceso	Retour arrière
 tecla::Espacio	Espace
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée, à l’endroit du curseur ; Échap annule.
 Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	la police {} du PDF n’a pas « {} » : cette ligne est écrite avec {}, qui lui ressemble
@@ -4167,7 +4166,7 @@ Copiar la dirección del enlace	Copier l'adresse du lien
 Insertar leyenda…	Insérer une légende…
 Color de fondo de la celda…	Couleur de fond de la cellule…
 Sombreado: otro color…	Ombrage : autre couleur…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Faites-le glisser à sa place, puis cliquez en dehors pour commencer à l’utiliser
+Pulsa fuera de él para empezar a usarlo	Cliquez en dehors pour commencer à l’utiliser
 Barra de desplazamiento	Barre de défilement
 Botón de opción	Case d’option
 Casilla de verificación	Case à cocher
@@ -5089,3 +5088,9 @@ Perspectiva (°)	Perspective (°)
 Con la tabla de datos se dibuja plano.	Avec la table de données, il est dessiné à plat.
 {} de {}: el resto no se puede cambiar	{} sur {} : le reste ne peut pas être modifié
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les données des graphiques sont dans de nouvelles feuilles, de « {} » à « {} »
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Faites glisser sur la feuille pour le dessiner. Un clic le place à sa taille habituelle ; Entrée, sur la cellule ; Échap annule.
+Más bordes…	Plus de bordures…
+Al incluirlas, también cuentan a partir de ahora.	Si vous les incluez, elles comptent aussi à partir de maintenant.
+Dejar fuera	Laisser de côté
+Hay una fila más debajo de los datos de la tabla dinámica	Il y a une ligne de plus sous les données du tableau croisé dynamique
+Hay {} filas más debajo de los datos de la tabla dinámica	Il y a {} lignes de plus sous les données du tableau croisé dynamique

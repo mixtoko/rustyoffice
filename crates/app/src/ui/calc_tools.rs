@@ -44,6 +44,8 @@ pub(super) struct CalcState {
     pub drop_place: bool,
     /// The mouse chooses objects, not cells.
     pub arrow: bool,
+    /// The shape or the control that the next drag draws.
+    pub drawing: Option<super::draw_over::Drawing>,
     /// Several objects copied, and how many times that was done.
     pub several: Option<super::objects::Several>,
     /// What was copied from the text of a shape.
@@ -161,7 +163,7 @@ impl App {
         }
         let key = (p.id, c.sheet, c.pos.1, c.pos.0, e.version());
         if self.calc.index.as_ref().is_none_or(|x| x.0 != key) {
-            let x = ColumnIndex::build(&v.workbook, c.sheet, c.pos.1, c.pos.0);
+            let x = ColumnIndex::beside(&v.workbook, c.sheet, c.pos.1, c.pos.0);
             self.calc.index = Some((key, x));
         }
         let Some(full) = self.calc.index.as_ref().and_then(|x| x.1.complete(t)).and_then(|m| autoinput::extend(t, m)) else { return };

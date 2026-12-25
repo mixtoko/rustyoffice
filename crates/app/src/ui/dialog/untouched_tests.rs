@@ -70,8 +70,8 @@ fn changed(b: &mut Bench, f: impl FnOnce(&mut Bench)) -> (String, String) {
 fn accepting_as_it_is_changes_nothing() {
     type Go = fn(&mut App);
     let go: [(&str, &str, Go); 9] = [
-        ("format", "A1", |a| a.open_format()),
-        ("format", "B1", |a| a.open_format()),
+        ("format", "A1", |a| a.open_format(0)),
+        ("format", "B1", |a| a.open_format(0)),
         ("validation", "A1", |a| a.open_validation()),
         ("validation", "C1", |a| a.open_validation()),
         ("validation", "D1", |a| a.open_validation()),

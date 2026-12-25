@@ -132,6 +132,8 @@ pub struct SheetView {
     entry: Option<entry::Entry>,
     /// The cells that were selected when one of them began to be typed, if there were several.
     pub typed_over: Vec<Range>,
+    /// The cell being written in: its own text is not seen under it, nor past it.
+    pub under_field: Option<(usize, u32, u32)>,
     /// Columns widened by the program to fit a number: they can be widened again.
     grown: std::collections::HashSet<(usize, u32)>,
 }
@@ -226,7 +228,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -1012,6 +1014,9 @@ impl SheetView {
 
     #[allow(clippy::too_many_arguments)]
     fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, mut lim: (f32, f32), button: f32, z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
+        if !self.paper && self.under_field == Some((self.idx, fi, c.col as u32)) {
+            return;
+        }
         let l = &self.workbook;
         let est = l.styles.style(c.style);
         let fu = l.styles.font(est);
@@ -1457,21 +1462,36 @@ impl SheetView {
     /// Cell under the mouse. `None` on an axis means the header.
     pub fn place(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
         let h = self.sheet()?;
-        let g = self.geo(&h);
+        let (px, py) = self.point_of(&h, x, y);
+        Some((py.map(|p| h.height.index(p, MAX_ROWS)), px.map(|p| h.width.index(p, MAX_COLS))))
+    }
+    /// The same in pixels of the sheet, across and down; what is over the headers has none.
+    fn point_of(&self, h: &Sheet, x: f32, y: f32) -> (Option<f64>, Option<f64>) {
+        let g = self.geo(h);
         let s = &self.est[self.idx];
         let z = g.z as f64;
-        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, max: u32, begin: f64| {
+        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, begin: f64| {
             if p < header {
                 return None;
             }
             let q = p - header;
-            let v = if q < fixed { begin + q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z };
-            Some(e.index(v, max))
+            Some(if q < fixed { begin + q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z })
         };
-        Some((
-            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, MAX_ROWS, g.begin.1),
-            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, MAX_COLS, g.begin.0),
-        ))
+        (
+            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, g.begin.0),
+            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, g.begin.1),
+        )
+    }
+    /// Where a point of the window is in the sheet, in its pixels. Over the headers, where it begins.
+    pub fn sheet_point(&self, x: f32, y: f32) -> Option<(f64, f64)> {
+        let h = self.sheet()?;
+        let g = self.geo(&h);
+        let p = self.point_of(&h, x.max(self.area[0] + g.header.0), y.max(self.area[1] + g.header.1));
+        p.0.zip(p.1)
+    }
+    /// Whether there are cells under a point, not headers nor the bars of a split window.
+    pub fn over_cells(&self, x: f32, y: f32) -> bool {
+        inside(self.body(), x, y) && self.split_at(x, y).is_none() && self.place(x, y).is_some_and(|p| p.0.is_some() && p.1.is_some())
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {
         self.selected = None;

@@ -1129,6 +1129,27 @@ mod tests {
         d.values = vec![Data::new(2, Function::Sum)];
         d
     }
+    /// What is written under the source counts if it is asked for; a line of totals is not data.
+    #[test]
+    fn rows_added_under_the_source() {
+        let (mut l, mut e) = workbook(SALES);
+        e.create_pivot(&mut l, &def(), Target::NewSheet).unwrap();
+        let (r, d) = (def().origin, def());
+        assert_eq!(d.rows_below(&l), 0);
+        let below = |k: u32, v: [&str; 3]| v.iter().enumerate().map(|(c, t)| (r.f1 + k, r.c0 + c as u32, t.to_string())).collect::<Vec<_>>();
+        e.write(&mut l, 0, below(1, ["Total", "", "=SUM(C2:C5)"])).unwrap();
+        assert_eq!(d.rows_below(&l), 0);
+        e.write(&mut l, 0, below(1, ["Oeste", "Kiwis", "1000"])).unwrap();
+        e.write(&mut l, 0, below(2, ["Oeste", "Peras", "1"])).unwrap();
+        e.write(&mut l, 0, below(4, ["Nota", "", ""])).unwrap();
+        assert_eq!(d.rows_below(&l), 2);
+        let mut more = e.read_pivot(&l, 1, 0).unwrap();
+        more.origin.f1 += 2;
+        e.change_pivot(&mut l, 1, 0, &more).unwrap();
+        assert_eq!((ve(&l, 1, "A4"), ve(&l, 1, "B4")), ("Oeste".into(), "1001".into()));
+        let (l2, mut e2) = reread(&mut e, &l);
+        assert_eq!(e2.read_pivot(&l2, 1, 0).unwrap().origin, more.origin);
+    }
     #[test]
     fn create_save_and_refresh() {
         let (mut l, mut e) = workbook(SALES);

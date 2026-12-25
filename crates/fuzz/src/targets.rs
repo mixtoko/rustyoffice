@@ -1443,7 +1443,8 @@ fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook,
             let looks = [ParaFormat::Level(1), ParaFormat::Bullet(1), ParaFormat::Align(3)];
             spreadsheet::shape_text::set_paragraphs(&mut t, &mut x, 0, end.p, &looks, &now, &pre);
             let to = BodyPos { p: 0, i: 1 };
-            text::write_pieces(&mut t, &mut x, BodyPos::default(), to, "b\nñc", &[(0, vec![TextFormat::Italic(true)]), (3, vec![])], &pre);
+            let new = |s: &str| text::NewParagraph { pieces: vec![(s.into(), vec![TextFormat::Italic(true)], None), ("c".into(), vec![], Some("https://example.org".into()))], changes: vec![(ParaFormat::Bullet(1), (0, 0)), (ParaFormat::Align(1), (0, 1))] };
+            text::write_paragraphs(&mut t, &mut x, BodyPos::default(), to, &[new("b"), new("ñ\nñ")], &mut |_| None, &[], &pre);
             assert!(e.put_text(l, i, k, member, &x).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
         }
     }

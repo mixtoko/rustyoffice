@@ -64,7 +64,7 @@ fn numbers(v: &[Item]) -> Vec<usize> {
     v.iter().filter_map(|x| x.object()).collect()
 }
 /// What an area over the cells says of one of its objects, not of what floats over the window.
-fn of_an_object(a: Option<Action>) -> bool {
+pub(super) fn of_an_object(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Data(data::DataAction::Tool(Tool::Control(_) | Tool::Slicer(..) | Tool::ClearSlicer(_) | Tool::Period(..) | Tool::TimeLevels(_) | Tool::ScrollSlicer(..) | Tool::PivotField(..)))))
 }
 

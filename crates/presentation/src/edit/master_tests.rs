@@ -104,6 +104,17 @@ fn slide_and_master_background() {
     assert_eq!(color(&p.pages[0]), 0x203040);
     assert!(part(&b, "[Content_Types].xml").contains("/ppt/media/fondo1.png") || part(&b, "[Content_Types].xml").contains("Extension=\"png\""));
     assert!(e.set_background(MASTER + 7, Background::Color(0)).is_err(), "a theme has no background");
+    // That picture behind all of them, as one step.
+    e.background_on_all(1).unwrap();
+    assert!(!e.has_background(0) && !e.has_background(1) && e.has_background(MASTER));
+    let b = e.bytes().unwrap();
+    let p = reread(b.clone());
+    assert!(p.warnings.is_empty() && p.pages.iter().all(|g| g.commands.iter().any(|o| matches!(o, Command::Image { .. }))), "{:?}", p.warnings);
+    assert!(part(&b, "ppt/slideMasters/_rels/slideMaster1.xml.rels").contains("fondo1.png"));
+    assert!(e.undo(false) && e.has_background(1) && !e.has_background(0));
+    // One without a background of its own shows that of the master, and so do all then.
+    e.background_on_all(0).unwrap();
+    assert!(!e.has_background(1) && color(&e.page(1, f).unwrap()) == 0x203040);
 }
 
 #[test]

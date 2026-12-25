@@ -245,6 +245,74 @@ impl Editor {
             Ok(())
         })
     }
+    /// What is behind a slide, whatever it is (a picture, a gradient, a colour of the theme), behind all of
+    /// them: it goes to their masters, and no slide nor layout has one of its own. As one step.
+    pub fn background_on_all(&mut self, i: usize) -> R<()> {
+        let layout = self.master_of(i).ok_or("la presentación no tiene patrón")?;
+        let whose = |e: &Self, k: usize| e.state.infos.get(k.wrapping_sub(MASTER)).map(|x| MASTER + x.master);
+        let own = whose(self, layout).ok_or("la presentación no tiene patrón")?;
+        let mut from = own;
+        for k in [i, layout] {
+            if self.has_background(k) {
+                from = k;
+                break;
+            }
+        }
+        let mut masters: Vec<usize> = vec![own];
+        for j in 0..self.num() {
+            let of = self.master_of(j).and_then(|k| whose(self, k));
+            masters.extend(of.filter(|m| !masters.contains(m)));
+        }
+        let layouts = (0..self.state.infos.len()).filter(|j| self.state.infos[*j].class == Class::Layout).map(|j| MASTER + j).filter(|j| whose(self, *j).is_some_and(|m| masters.contains(&m)));
+        let covering: Vec<usize> = layouts.chain(0..self.num()).collect();
+        self.group(|e| {
+            for m in masters {
+                if m != from {
+                    e.copy_background(from, m)?;
+                }
+            }
+            for k in covering {
+                if e.has_background(k) {
+                    e.set_background(k, Background::Inherited)?;
+                }
+            }
+            Ok(())
+        })
+    }
+    /// Gives `to` the background of `from`, with the pictures it has.
+    fn copy_background(&mut self, from: usize, to: usize) -> R<()> {
+        let rels = self.rels(from)?;
+        let root = &self.xml(from)?.0.root;
+        let Some(bg) = root.child("cSld").and_then(|c| c.child("bg")).cloned() else { return self.set_background(to, Background::Inherited) };
+        let names: Vec<(String, String)> = root.list().into_iter().filter(|a| a.0.starts_with("xmlns")).map(|a| (a.0.to_string(), ooxml::xml::unescape(a.1.as_bytes()).into_owned())).collect();
+        let prefix_rels = root.namespace(RNS).unwrap_or_default();
+        self.load(to)?;
+        let part = self.d(to).ok_or("no existe esa diapositiva")?.part.clone();
+        self.make(None, |e| {
+            let x = e.touch(to)?;
+            let mut bg = x.0.copy(&bg);
+            let prefixes = reference_prefixes(&bg, &prefix_rels);
+            bg.walk_mut(&mut |k| {
+                k.remove("extLst");
+                for (n, v) in references(k, &prefixes) {
+                    match rels.get(&v) {
+                        Some(r) => k.set_attr(&n, &add_rel(&mut x.1, dir_of(&part), &r.kind, &r.target, r.external)),
+                        None => k.remove_attr(&n),
+                    }
+                }
+            });
+            // Its names mean there what they meant here.
+            for (n, uri) in &names {
+                if x.0.root.list().into_iter().all(|a| a.0 != n || a.1 != uri) {
+                    bg.set_attr(n, uri);
+                }
+            }
+            let c = x.0.root.child_mut("cSld").ok_or("diapositiva dañada")?;
+            c.remove("bg");
+            insert(c, bg, CSLD_ORDER);
+            Ok(())
+        })
+    }
     /// Whether a slide, layout or master has a background of its own.
     pub fn has_background(&mut self, i: usize) -> bool {
         self.xml(i).is_ok_and(|x| x.0.root.child("cSld").is_some_and(|c| c.child("bg").is_some()))

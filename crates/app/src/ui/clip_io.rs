@@ -162,7 +162,7 @@ impl App {
                 return;
             }
         }
-        if self.paste_letters(text.as_deref(), c) || self.paste_prose(text.as_deref(), c) || self.paste_pieces(text.as_deref(), c) {
+        if self.paste_letters(text.as_deref(), c) || self.paste_prose(text.as_deref(), c) || self.paste_in_shape_with_look(text.as_deref(), c) {
             return;
         }
         match text {

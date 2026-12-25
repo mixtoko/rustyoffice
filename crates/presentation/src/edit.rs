@@ -2,7 +2,7 @@
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
-pub use crate::text_edit::{number_kind, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
+pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -82,7 +82,7 @@ mod arrange;
 pub use arrange::{Look, Series};
 mod links;
 mod text_clip;
-pub use text_clip::{NewParagraph, TextClip};
+pub use text_clip::TextClip;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;

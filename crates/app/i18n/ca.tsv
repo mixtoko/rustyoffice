@@ -1518,7 +1518,6 @@ Este fondo en todas las páginas	Aquest fons a totes les pàgines
 Sin fondo propio	Sense fons propi
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Això es fa a les diapositives: primer tanqueu la visualització mestra
 No se ha puesto el fondo: {}	No s'ha posat el fons: {}
-esta diapositiva no tiene un color de fondo propio	aquesta diapositiva no té un color de fons propi
 la presentación no tiene patrón	la presentació no té mestre
 esto no tiene fondo	això no té fons
 no existe ese diseño	aquest disseny no existeix
@@ -4149,7 +4148,7 @@ tecla::Inicio	Inici
 tecla::Fin	Fi
 tecla::Retroceso	Retrocés
 tecla::Espacio	Espai
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, on hi ha el cursor; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	el tipus de lletra {} del PDF no té «{}»: aquesta línia s’escriu amb {}, que s’hi assembla
@@ -4167,7 +4166,7 @@ Copiar la dirección del enlace	Copia l'adreça de l'enllaç
 Insertar leyenda…	Insereix una llegenda…
 Color de fondo de la celda…	Color de fons de la cel·la…
 Sombreado: otro color…	Ombrejat: un altre color…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrossega'l al seu lloc i fes clic fora per començar a fer-lo servir
+Pulsa fuera de él para empezar a usarlo	Fes clic fora per començar a fer-lo servir
 Barra de desplazamiento	Barra de desplaçament
 Botón de opción	Botó d'opció
 Casilla de verificación	Casella de selecció
@@ -5089,3 +5088,9 @@ Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Amb la taula de dades es dibuixa pla.
 {} de {}: el resto no se puede cambiar	{} de {}: la resta no es pot canviar
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les dades dels gràfics són en fulls nous, de «{}» a «{}»
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrossega al full per dibuixar-ho. Un clic ho posa amb la mida normal; Retorn, a la cel·la; Esc ho deixa.
+Más bordes…	Més vores…
+Al incluirlas, también cuentan a partir de ahora.	Si s'inclouen, també compten a partir d'ara.
+Dejar fuera	Deixar fora
+Hay una fila más debajo de los datos de la tabla dinámica	Hi ha una fila més sota les dades de la taula dinàmica
+Hay {} filas más debajo de los datos de la tabla dinámica	Hi ha {} files més sota les dades de la taula dinàmica

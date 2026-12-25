@@ -24,8 +24,20 @@ impl ColumnIndex {
     /// Texts (not formulas) of column `col` of sheet `sheet` within [`RADIUS`] rows of `row`,
     /// leaving that row out.
     pub fn build(l: &Workbook, sheet: usize, col: u32, row: u32) -> ColumnIndex {
-        let Some(h) = l.sheets.get(sheet) else { return ColumnIndex::default() };
         let r = Range { f0: row.saturating_sub(RADIUS), f1: row.saturating_add(RADIUS).min(MAX_ROWS - 1), c0: col, c1: col };
+        ColumnIndex::within(l, sheet, r, row)
+    }
+    /// Only those of the block of rows it is in: past an empty row there is something else, such as
+    /// the title of the sheet.
+    pub fn beside(l: &Workbook, sheet: usize, col: u32, row: u32) -> ColumnIndex {
+        let Some(h) = l.sheets.get(sheet) else { return ColumnIndex::default() };
+        let used = |f: &u32| h.row(*f).iter().any(|c| c.kind != Kind::Blank || c.formula);
+        let up = (row.saturating_sub(RADIUS)..row).rev().take_while(used).last().unwrap_or(row);
+        let down = (row + 1..=row.saturating_add(RADIUS).min(MAX_ROWS - 1)).take_while(used).last().unwrap_or(row);
+        ColumnIndex::within(l, sheet, Range { f0: up, f1: down, c0: col, c1: col }, row)
+    }
+    fn within(l: &Workbook, sheet: usize, r: Range, row: u32) -> ColumnIndex {
+        let Some(h) = l.sheets.get(sheet) else { return ColumnIndex::default() };
         let mut entries: Vec<(String, String)> = vec![];
         for (f, c) in h.in_range(r) {
             if f == row || c.formula || !matches!(c.kind, Kind::SharedStr | Kind::Inline) {
@@ -118,6 +130,16 @@ mod tests {
         assert_eq!((x.complete("l"), x.complete("lu")), (None, Some("Luis")));
         // The row being typed is not its own suggestion.
         assert_eq!(ColumnIndex::build(&l, 0, 0, 2).complete("p"), None);
+    }
+
+    /// The title over the table, with an empty row between, is not one of its texts.
+    #[test]
+    fn stops_at_an_empty_row() {
+        let l = book(&[(0, 0, "Horario semanal"), (2, 1, "Lunes"), (3, 0, "Hoy"), (4, 1, "x"), (7, 0, "Hora de salida")]);
+        let x = |f: u32| ColumnIndex::beside(&l, 0, 0, f);
+        assert_eq!((x(2).complete("ho"), x(5).complete("ho"), x(1).complete("hor")), (Some("Hoy"), Some("Hoy"), Some("Horario semanal")));
+        assert!(x(9).is_empty() && x(MAX_ROWS - 1).is_empty());
+        assert_eq!(ColumnIndex::build(&l, 0, 0, 2).len(), 3);
     }
 
     #[test]
