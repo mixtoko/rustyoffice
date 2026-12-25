@@ -55,6 +55,11 @@ pub(crate) fn keeps(f: &Row) -> bool {
 
 impl LaidTable {
     /// The cells of a row, with the row at the top.
+    /// The row `i` as the pages have it, if it is of a table that is seen as such.
+    pub(crate) fn on_page(&self, i: usize, y: f32) -> Option<crate::PageTable> {
+        let w = self.borders.last().copied().unwrap_or(0.);
+        (self.p != 0).then(|| crate::PageTable { bbox: [self.x, y, w, self.rows[i].height], borders: self.borders.clone(), p: self.p, rtl: self.rtl, cells: self.page_cells(i) })
+    }
     pub fn page_cells(&self, i: usize) -> Vec<crate::PageCell> {
         let f = &self.rows[i];
         let above = i.checked_sub(1).map_or(&[][..], |k| &self.rows[k].cells);

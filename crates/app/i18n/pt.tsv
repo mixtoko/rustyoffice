@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Apresentações e esquemas
 Haga clic para añadir un gráfico	Clique para adicionar um gráfico
 Haga clic para añadir una tabla	Clique para adicionar uma tabela
 Haga clic para añadir audio o vídeo	Clique para adicionar áudio ou vídeo
+1 tabla actualizada	1 tabela atualizada
+{} tablas actualizadas	{} tabelas atualizadas
+Actualizar los datos traídos	Atualizar os dados importados
+Después se preguntará por {} más.	Depois será perguntado por mais {}.
+El archivo es muy grande: solo se ha traído una parte	O ficheiro é muito grande: só foi importada uma parte
+El archivo es muy grande: solo se ve una parte.	O ficheiro é muito grande: só se vê uma parte.
+En la celda {}	Na célula {}
+En una hoja nueva	Numa folha nova
+Este libro va a leer estos archivos:	Este livro vai ler estes ficheiros:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Guardar no livro o caminho do ficheiro, para poder atualizar os dados
+Leer y actualizar	Ler e atualizar
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Os dados estão na folha, mas não poderão ser atualizados: o ficheiro está noutro computador da rede
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Os dados externos deste livro são de um tipo que o RustyCalc não sabe atualizar: conservam-se como estão
+Los datos que se traen no caben sin escribir encima de otros.	Os dados importados não cabem sem escrever por cima de outros.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Os dados importados para {} ocupam agora mais, e ao lado há outras células escritas.
+No es un archivo HTML ni XML	Não é um ficheiro HTML nem XML
+No hay datos traídos de un archivo HTML o XML	Não há dados importados de um ficheiro HTML ou XML
+Páginas web y XML	Páginas web e XML
+Traer	Importar
+Traer datos de {}	Importar dados de {}
+Traer datos de HTML o XML	Importar dados de HTML ou XML
+Traer datos de HTML o XML…	Importar dados de HTML ou XML…
+Ya se está leyendo otro archivo	Já está a ser lido outro ficheiro
+{}: {} filas y {} columnas	{}: {} linhas e {} colunas
+¿Sobrescribir las celdas que hay al lado?	Substituir as células que estão ao lado?
+¿Sobrescribir las celdas que ya están escritas?	Substituir as células que já estão escritas?
+Se tarda demasiado en leer todos los archivos	Demora demasiado ler todos os ficheiros
+La ruta es demasiado larga para enseñarla entera	O caminho é demasiado longo para ser mostrado inteiro
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem estar em menus ou num friso com separadores e botões.
 Se cambia cuando quieras en el menú Ver.	Pode mudar quando quiser no menu Ver.
 Usar la cinta	Usar o friso
@@ -5568,6 +5596,30 @@ Se pone en la celda	Colocada na célula
 Grosor del borde	Espessura do contorno
 Imagen vinculada	Imagem ligada
 Imagen vinculada a celdas…	Imagem ligada a células…
+Acepta solo si lo reconoces y te fías del libro.	Aceite apenas se o reconhecer e confiar no livro.
+Se van a descargar estas direcciones de internet:	Vão ser transferidos estes endereços da Internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Guardar no livro o endereço, para poder atualizar os dados
+Traer datos de una dirección web	Importar dados de um endereço web
+Traer datos de una dirección web…	Importar dados de um endereço web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	É transferido uma só vez, agora. Depois, apenas quando o pedir e aceitar.
+Solo se leen direcciones que empiezan por https://	Só são lidos endereços que começam por https://
+La dirección no es válida	O endereço não é válido
+El servidor tarda demasiado	O servidor demora demasiado
+Descargando…	A transferir…
+Dirección:	Endereço:
+Son demasiados datos de una vez	São demasiados dados de uma só vez
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os dados ainda estão a ser lidos. Se cancelar, a folha fica como está.
+Lo copiado no se puede pegar aquí	O que foi copiado não pode ser colado aqui
+Personalizar las barras…	Personalizar as barras…
+Personalizar las barras	Personalizar as barras
+Barra de acceso rápido	Barra de acesso rápido
+No caben más órdenes en la barra	Não cabem mais comandos na barra
+Programa	Programa
+Órdenes	Comandos
+Añadir a la barra de acceso rápido	Adicionar à barra de acesso rápido
+Más órdenes…	Mais comandos…
+Personalizar la barra de acceso rápido	Personalizar a barra de acesso rápido
+Quitar de la barra de acceso rápido	Remover da barra de acesso rápido
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Aviso
@@ -5598,3 +5650,24 @@ La galería tiene como mucho {} carpetas	A galeria tem no máximo {} pastas
 Quitar de la galería	Remover da galeria
 Elegir una carpeta para la galería	Escolher uma pasta para a galeria
 Ordenador	Computador
+Guía fonética…	Guia fonético…
+Guía fonética	Guia fonético
+Guía de «{}»	Guia de «{}»
+Quitar la guía	Remover o guia
+Repartida de lado a lado	Distribuído de lado a lado
+Repartida, con aire en los extremos	Distribuído, com espaço nas pontas
+Una para cada letra, separadas por espacios	Um para cada letra, separados por espaços
+Cinta	Friso
+Con ✓, lo que se ve.	Com ✓, o que se vê.
+Grupo nuevo	Novo grupo
+No caben más grupos	Não cabem mais grupos
+No caben más órdenes	Não cabem mais comandos
+Pestaña nueva	Novo separador
+Tiene que quedar alguna pestaña	Tem de ficar algum separador
+Atajo de teclado…	Atalho de teclado…
+No es un archivo de barras de RustyOffice	Não é um ficheiro de barras do RustyOffice
+Importar…	Importar…
+Al aceptar cambia: {}	Ao aceitar muda: {}
+De otra versión, se guarda sin usarse: {}	De outra versão, guarda-se sem se usar: {}
+El archivo no cambia nada	O ficheiro não muda nada
+Líneas que no caben y se quedan fuera: {}	Linhas que não cabem e ficam de fora: {}

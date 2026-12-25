@@ -40,14 +40,26 @@ struct Change {
 
 impl App {
     pub(super) fn open_change_keys(&mut self) {
-        let kind = self.menus_kind();
+        self.open_change_keys_at(None);
+    }
+    /// The same, with an order already chosen and ready for its keys.
+    pub(in crate::ui) fn open_keys_of(&mut self, k: Kind, a: Action) {
+        self.open_change_keys_at(Some((k, a)));
+    }
+    fn open_change_keys_at(&mut self, order: Option<(Kind, Action)>) {
+        let kind = order.map_or(self.menus_kind(), |o| o.0);
         let kind = if matches!(kind, Kind::Empty | Kind::Viewer) { Kind::of(self.suite.component).unwrap_or(Kind::Writer) } else { kind };
         let waiting = Rc::new(Waiting::default());
         *self.own_keys.dialog.borrow_mut() = Rc::downgrade(&waiting);
         let own = List::clone(&self.own_keys());
         let mut c = Change { waiting, own, libre: self.libreoffice_keys(), app: 0, items: vec![], found: Default::default(), at: Cell::new(0), key: 0 };
         c.of(APPS.iter().position(|a| a.0 == kind).unwrap_or(0));
-        self.open_free_dialog(Box::new(c), vec![(SEARCH, String::new())], SEARCH);
+        let at = order.and_then(|(_, a)| c.items.iter().position(|i| i.0.order == Some(a)));
+        c.at.set(at.unwrap_or(0));
+        self.open_free_dialog(Box::new(c), vec![(SEARCH, String::new())], if at.is_some() { PRESS } else { SEARCH });
+        if let (Some(d), Some(at)) = (&mut self.dialog, at) {
+            d.list_from(ORDERS, at.saturating_sub(5));
+        }
     }
     /// Keys for the dialog: the combination it waits for, and the list while its name is typed.
     pub(super) fn change_key(&mut self, k: Key, m: Mods) -> bool {

@@ -1,5 +1,6 @@
 //! Form fields: Word's content controls and its old fields, and their equivalents in the ODT of
 //! LibreOffice (`loext:content-control` and `field:fieldmark`).
+use std::borrow::Cow;
 use super::dom::E;
 use super::model::{Form, FormKind};
 use super::dom::xml_escape;
@@ -247,23 +248,23 @@ pub fn odt(f: &Form) -> (String, &'static str) {
 /// Closes what is open in the right order, whatever the order in which it is asked for: what is
 /// written always has to be well formed.
 #[derive(Default)]
-pub struct Open(Vec<&'static str>);
+pub struct Open(Vec<Cow<'static, str>>);
 impl Open {
-    pub fn add(&mut self, end: &'static str) {
-        self.0.push(end);
+    pub fn add(&mut self, end: impl Into<Cow<'static, str>>) {
+        self.0.push(end.into());
     }
     pub fn close(&mut self, o: &mut String, end: &str) {
         if let Some(k) = self.0.iter().rposition(|e| *e == end) {
-            self.0.drain(k..).rev().for_each(|e| o.push_str(e));
+            self.0.drain(k..).rev().for_each(|e| o.push_str(&e));
         }
     }
     pub fn close_all(&mut self, o: &mut String) {
-        self.0.drain(..).rev().for_each(|e| o.push_str(e));
+        self.0.drain(..).rev().for_each(|e| o.push_str(&e));
     }
     /// The one that ends a field: a link is not.
     pub fn close_form(&mut self, o: &mut String, link: &str) {
-        if let Some(e) = self.0.iter().rev().find(|e| **e != link).copied() {
-            self.close(o, e);
+        if let Some(e) = self.0.iter().rev().find(|e| **e != link).cloned() {
+            self.close(o, &e);
         }
     }
 }

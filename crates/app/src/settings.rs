@@ -239,6 +239,9 @@ pub fn keep_in_memory() {
     // In the tests nothing is saved either way, and in memory they would see each other's (`change`).
     IN_MEMORY.store(!cfg!(test), Ordering::Relaxed);
 }
+pub fn in_memory() -> bool {
+    IN_MEMORY.load(Ordering::Relaxed)
+}
 /// Changes the settings starting from what is on disk, and saves them.
 pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
     if IN_MEMORY.load(Ordering::Relaxed) {

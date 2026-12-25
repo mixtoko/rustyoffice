@@ -238,7 +238,7 @@ pub fn outside(ins: &[Ins], of: ChangeKind) -> bool {
             }
             Ins::FormStart(_) => bare = !open.contains(&true),
             Ins::FormEnd => return std::mem::take(&mut bare),
-            Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::CommentStart(_) | Ins::CommentEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd | Ins::LinkStart(_) | Ins::LinkEnd | Ins::DeletedBreak(_) => {}
+            Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::CommentStart(_) | Ins::CommentEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd | Ins::LinkStart(_) | Ins::LinkEnd | Ins::RubyStart(_) | Ins::RubyEnd | Ins::DeletedBreak(_) => {}
             _ => {
                 bare = false;
                 return !open.contains(&true);

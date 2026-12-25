@@ -1282,6 +1282,15 @@ Otro campo de la tabla dinámica ya se llama así	Outro campo da táboa dinámic
 Otro elemento del campo ya se llama así	Outro elemento do campo xa se chama así
 La última línea centrada de un párrafo justificado no se guarda en RTF.	A última liña centrada dun parágrafo xustificado non se garda en RTF.
 la tabla no puede ir ahí	a táboa non pode ir aí
+El XML no tiene datos que traer	O XML non ten datos que traer
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML trae declaracións propias (DOCTYPE): por seguridade non se le
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O ficheiro ten unha codificación que RustyCalc non sabe ler: gárdao antes en UTF-8
+El archivo ya no tiene esa tabla	O ficheiro xa non ten esa táboa
+El archivo ya no tiene esos elementos	O ficheiro xa non ten eses elementos
+La página no tiene ninguna tabla	A páxina non ten ningunha táboa
+La tabla está vacía	A táboa está baleira
+El libro ha cambiado mientras se leía	O libro cambiou mentres se lía
+La ruta del archivo es demasiado larga	A ruta do ficheiro é demasiado longa
 no hay nada que fragmentar: las formas no se tocan	non hai nada que fragmentar: as formas non se tocan
 no hay nada que fragmentar: las formas tienen que ser cerradas	non hai nada que fragmentar: as formas teñen que ser pechadas
 elige dos formas	escolle dúas formas
@@ -1291,3 +1300,14 @@ solo se pueden inclinar formas, no imágenes ni tablas	só se poden inclinar for
 Escribe las celdas que se verán, como A1:D8	Escribe as celas que se verán, como A1:D8
 Son demasiadas celdas para una imagen	Son demasiadas celas para unha imaxe
 las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	as imaxes vinculadas a celas gárdanse como imaxes, que xa non cambian con elas
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os datos traídos doutros ficheiros gárdanse en ODS sen dicir de onde veñen: non se poderán actualizar.
+ahí no hay ninguna guía fonética	aí non hai ningunha guía fonética
+ahí no se puede poner una guía fonética	aí non se pode pór unha guía fonética
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	cunha guía para cada letra fan falta tantas como letras, separadas por espazos: {} para {}
+el tamaño de la guía va de 1 a 200 puntos	o tamaño da guía vai de 1 a 200 puntos
+es demasiado texto para una guía fonética	é demasiado texto para unha guía fonética
+escribe la guía fonética	escribe a guía fonética
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	a guía fonética ten que ir sobre un texto seguido, sen unha parte dunha ligazón, dun campo ou dun cambio
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecciona unha palabra ou unhas letras dun parágrafo para pórlles unha guía fonética
+una guía fonética solo va sobre texto	unha guía fonética só vai sobre texto
+Las guías fonéticas que van debajo del texto se ponen encima.	As guías fonéticas que van debaixo do texto póñense enriba.

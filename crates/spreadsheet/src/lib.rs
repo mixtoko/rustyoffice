@@ -46,6 +46,10 @@ pub mod rich;
 pub mod records;
 pub mod calculation;
 pub mod books;
+pub mod brought;
+pub mod brought_edit;
+#[cfg(test)]
+mod brought_tests;
 #[cfg(test)]
 mod modern_charts_tests;
 #[cfg(test)]

@@ -18,6 +18,8 @@ const MARK: &[u8] = b"RO-WRITER\0";
 type Name = [u8; 16];
 /// A millimetre, in points.
 pub(super) const MM: f32 = 72. / 25.4;
+/// Most drawings that are copied as shapes when they were chosen as text.
+const MAX_PICTURES: usize = 200;
 /// How far the line around a drawing is seen out of its box.
 const EDGE: f32 = 3.;
 
@@ -152,6 +154,24 @@ impl App {
             self.make(Action::WriterLayout(super::writer_layout::Am::DeleteObject));
         }
         Some(Some(WindowCommand::Copy(String::new())))
+    }
+    /// Several pictures or shapes chosen as text, with nothing written: as shapes too for the slides and the
+    /// sheets, those of each page under those of the one before.
+    pub(super) fn offer_pictures(&mut self, ids: &[u32]) {
+        let Some(View::Word(v)) = self.view() else { return };
+        let near = v.cursor().map_or(0, |c| c.0);
+        let all: Vec<ObjectView> = ids.iter().take(MAX_PICTURES + 1).filter_map(|id| v.find_object(*id, near)).collect();
+        if all.is_empty() || all.len() != ids.len() || all.len() > MAX_PICTURES {
+            return;
+        }
+        let first = all.iter().map(|o| o.page_idx).min().unwrap_or(0);
+        let boxes: Vec<_> = all.iter().map(|o| {
+            let down: f32 = v.pages[first..o.page_idx].iter().map(|p| p.height).sum();
+            (o.id, [o.bbox[0], o.bbox[1] + down, o.bbox[2], o.bbox[3]])
+        }).collect();
+        if let (Some(b), Some(others)) = (self.shapes_for_others(&boxes).filter(|b| b.len() <= MAX_COPY / 2), self.outgoing.clone()) {
+            self.outgoing = Some(Arc::new(clip::Both(Arc::new(clip::Ready(clip::SHAPES, Arc::new(b))), others)));
+        }
     }
     /// `None` if they cannot be shapes there.
     fn shapes_for_others(&mut self, chosen: &[(u32, [f32; 4])]) -> Option<Vec<u8>> {

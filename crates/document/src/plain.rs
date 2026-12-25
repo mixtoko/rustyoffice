@@ -130,12 +130,13 @@ struct Run {
     /// 1 superscript, -1 subscript.
     position: i8,
     link: Option<String>,
+    ruby: Option<std::sync::Arc<crate::ruby::HtmlRuby>>,
     /// On reading, the picture it is, from 1; 0 is text.
     picture: usize,
 }
 impl Run {
     fn same_format(&self, o: &Run) -> bool {
-        self.picture + o.picture == 0 && (self.bold, self.italic, self.underline, self.strike, self.code, self.raw, self.position) == (o.bold, o.italic, o.underline, o.strike, o.code, o.raw, o.position) && self.link == o.link
+        self.picture + o.picture == 0 && (self.bold, self.italic, self.underline, self.strike, self.code, self.raw, self.position) == (o.bold, o.italic, o.underline, o.strike, o.code, o.raw, o.position) && self.link == o.link && crate::ruby::HtmlRuby::same(&self.ruby, &o.ruby)
     }
 }
 /// Adds a run, joining it to the last one if they look the same.
@@ -284,10 +285,18 @@ impl Docx {
         let (w, h, n, alt) = (emu(p.size.0), emu(p.size.1), i + 1, escape(&p.alt));
         let _ = write!(self.body, "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/><wp:docPr id=\"{n}\" name=\"Image {n}\" descr=\"{alt}\"/><a:graphic xmlns:a=\"{DML}/main\"><a:graphicData uri=\"{DML}/picture\"><pic:pic xmlns:pic=\"{DML}/picture\"><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Image {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdP{n}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>");
     }
-    fn runs(&mut self, v: &[Run], bold: bool) {
+    /// `size` is that of the text, in points.
+    fn runs(&mut self, v: &[Run], bold: bool, size: f32) {
+        let mut last: Option<&crate::ruby::HtmlRuby> = None;
+        let mut ends = "";
         for r in v {
+            let over = crate::ruby::known(&r.ruby);
+            let goes_on = matches!((last, over), (Some(a), Some(b)) if a.id == b.id);
+            if !goes_on && last.is_some() {
+                self.body.push_str(ends);
+            }
             let link = r.link.as_ref().filter(|l| !r.raw && is_safe_link(l));
-            if let Some(l) = link {
+            if let Some(l) = link.filter(|_| !goes_on) {
                 match l.strip_prefix('#') {
                     Some(a) => {
                         let _ = write!(self.body, "<w:hyperlink w:anchor=\"{}\">", escape(a));
@@ -301,6 +310,13 @@ impl Docx {
                     }
                 }
             }
+            if let Some(r) = over.filter(|_| !goes_on) {
+                self.body.push_str("<w:r>");
+                self.body.push_str(&r.word(size).0);
+                // It goes in its link.
+                ends = if link.is_some() { "</w:rubyBase></w:ruby></w:r></w:hyperlink>" } else { "</w:rubyBase></w:ruby></w:r>" };
+            }
+            last = over.map(|r| &**r);
             let o = &mut self.body;
             o.push_str("<w:r>");
             let mut p = String::new();
@@ -334,9 +350,12 @@ impl Docx {
             }
             let o = &mut self.body;
             o.push_str("</w:r>");
-            if link.is_some() {
+            if link.is_some() && over.is_none() {
                 o.push_str("</w:hyperlink>");
             }
+        }
+        if last.is_some() {
+            self.body.push_str(ends);
         }
     }
     fn para(&mut self, p: &Para) {
@@ -380,7 +399,7 @@ impl Docx {
         if !x.is_empty() {
             let _ = write!(self.body, "<w:pPr>{x}</w:pPr>");
         }
-        self.runs(&p.runs, false);
+        self.runs(&p.runs, false, match p.kind { Kind::Heading(1) => 18., Kind::Heading(2) => 15., Kind::Heading(3) => 13., _ => 11. });
         self.body.push_str("</w:p>");
     }
     fn table(&mut self, rows: &[Vec<Cell>], quote: u8, float: Option<crate::html::HtmlFloat>) {
@@ -473,7 +492,7 @@ impl Docx {
                 }
                 self.body.push_str("</w:pPr>");
                 if let Some(c) = c {
-                    self.runs(&c.runs, c.header);
+                    self.runs(&c.runs, c.header, 11.);
                 }
                 self.body.push_str("</w:p></w:tc>");
             }
@@ -673,7 +692,7 @@ impl Reader<'_> {
                 }
             };
             let heading = matches!(kind, Kind::Heading(_));
-            self.lost.format |= c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
+            self.lost.format |= c.ruby.is_some() && self.f == Format::Markdown || c.overline.is_some() || c.caps || c.small_caps || c.fx != Default::default() || c.background.is_some() || c.hidden || c.color != own && c.link.is_none() && !raw;
             push(
                 &mut v,
                 Run {
@@ -686,6 +705,8 @@ impl Reader<'_> {
                     raw,
                     position: c.position,
                     link: c.link.as_ref().map(|l| l.to_string()),
+                    // Its size is said when it is not half of the text.
+                    ruby: c.ruby.as_ref().map(|r| crate::ruby::HtmlRuby { size: Some(r.prop.size).filter(|s| (s - c.size / 2.).abs() > 0.3), ..(&**r).into() }.into()),
                     picture: 0,
                 },
             );
@@ -901,7 +922,7 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
 fn text(v: &[Node], lost: &mut Lost) -> String {
     let mut o = String::new();
     let plain = |r: &[Run], lost: &mut Lost| -> String {
-        lost.format |= r.iter().any(|r| r.bold || r.italic || r.underline || r.strike || r.position != 0 || r.link.is_some());
+        lost.format |= r.iter().any(|r| r.bold || r.italic || r.underline || r.strike || r.position != 0 || r.link.is_some() || r.ruby.is_some());
         r.iter().map(|r| r.text.as_str()).collect()
     };
     for n in v {

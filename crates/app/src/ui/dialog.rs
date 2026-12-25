@@ -36,6 +36,7 @@ pub(super) mod mailings;
 pub(super) mod names;
 mod new_table;
 pub(super) mod books;
+pub(super) mod brought;
 mod pages;
 mod header_footer;
 mod sort_text;
@@ -208,6 +209,8 @@ pub(super) enum Control {
     TableStyle(u8, u8),
     /// How the cells of a table look, row by row.
     TableSample(Vec<Vec<CellLook>>),
+    /// The first cells of a table, in that size.
+    Cells(Vec<Vec<String>>, (f32, f32)),
     /// A slicer style, by its name, and its columns of buttons; of a timeline if there are none.
     SlicerStyle(Option<String>, u32),
     /// Sample of some letters with all their format.
@@ -707,7 +710,11 @@ impl App {
         if d.tab == tab {
             d.with_content(|q, d| q.receive(self, d, x));
         }
+        let close = std::mem::take(&mut d.close);
         self.dialog = Some(d);
+        if close {
+            self.close_dialog();
+        }
     }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
@@ -1110,6 +1117,7 @@ impl App {
             Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
             Control::Picture { size, .. } => size.1,
+            Control::Cells(_, size) => size.1,
             Control::Board(b) => b.borrow().size.1,
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
@@ -1288,6 +1296,7 @@ impl App {
             Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
             Control::Picture { size, .. } => size.0 + 8.,
+            Control::Cells(_, size) => size.0 + 8.,
             Control::Slides(g) => g.size.0 + 8.,
             Control::Board(b) => b.borrow().size.0 + 8.,
             Control::Column(a, _) => *a,
@@ -1451,6 +1460,7 @@ impl App {
     }
     /// Lists and boxes to type in give way, from the last one, when their row is wider than the window.
     fn narrow(&mut self, row: &mut [Control], most: f32) {
+        let last = row.len().saturating_sub(1);
         for i in (0..row.len()).rev() {
             let over = self.row_width(row) - most;
             if over <= 0.5 {
@@ -1468,7 +1478,8 @@ impl App {
                     let to = *a - over;
                     v.iter_mut().for_each(|r| self.narrow(r, to));
                     let need = v.iter().map(|r| self.row_width(r)).fold(0., f32::max);
-                    *a = need.max(to).min(*a);
+                    // And what is between it and the next one.
+                    *a = (need + if i < last { 8. } else { 0. }).max(to).min(*a);
                 }
                 _ => {}
             }
@@ -1882,6 +1893,10 @@ impl App {
             Control::TableSample(v) => {
                 paint_looks(o, &v, [xx, yy, 260., 9. * 22. + 4.], t);
                 268.
+            }
+            Control::Cells(v, (w, h)) => {
+                self.paint_cells(o, &v, [xx, yy, w, h], t);
+                w + 8.
             }
             Control::SlicerStyle(style, columns) => {
                 if let Some(s) = self.sheet_view().map(|v| v.workbook.styles.clone()) {

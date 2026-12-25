@@ -71,6 +71,8 @@ pub(super) enum Target {
     PageBorders(Box<document::Borders>),
     Watermark,
     DropCap,
+    /// Whether there was one.
+    Ruby(bool),
     LineNumbering,
     /// Where the word is, and the synonyms offered.
     Thesaurus(document::edit::Selection, Vec<String>),
@@ -621,7 +623,7 @@ impl App {
             Target::Contents(..) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),
-            Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
+            Target::DropCap | Target::Ruby(_) | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
             _ => self.accept_object(&d),
         };
         if let Err(e) = r {

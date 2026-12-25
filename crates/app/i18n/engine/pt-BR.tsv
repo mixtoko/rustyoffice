@@ -665,3 +665,23 @@ Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
 Escribe las celdas que se verán, como A1:D8	Digite as células a mostrar, como A1:D8
 Son demasiadas celdas para una imagen	São células demais para uma imagem
 las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	as imagens vinculadas a células são salvas como imagens, que não mudam mais com elas
+El XML no tiene datos que traer	O XML não tem dados para importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O arquivo tem uma codificação que o RustyCalc não sabe ler: salve-o antes em UTF-8
+El archivo ya no tiene esa tabla	O arquivo não tem mais essa tabela
+El archivo ya no tiene esos elementos	O arquivo não tem mais esses elementos
+La página no tiene ninguna tabla	A página não tem nenhuma tabela
+La tabla está vacía	A tabela está vazia
+El libro ha cambiado mientras se leía	A pasta de trabalho mudou durante a leitura
+La ruta del archivo es demasiado larga	O caminho do arquivo é longo demais
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os dados importados de outros arquivos são salvos em ODS sem dizer de onde vêm: não poderão ser atualizados.
+ahí no hay ninguna guía fonética	não há nenhum guia fonético aí
+ahí no se puede poner una guía fonética	não é possível colocar um guia fonético aí
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	com um guia para cada letra são necessários tantos quantas as letras, separados por espaços: {} para {}
+el tamaño de la guía va de 1 a 200 puntos	o tamanho do guia vai de 1 a 200 pontos
+es demasiado texto para una guía fonética	é texto demais para um guia fonético
+escribe la guía fonética	digite o guia fonético
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	o guia fonético tem de ficar sobre um texto contínuo, sem uma parte de um link, de um campo ou de uma alteração
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecione uma palavra ou algumas letras de um parágrafo para colocar nelas um guia fonético
+una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
+Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam abaixo do texto são colocados acima.

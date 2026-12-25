@@ -1395,6 +1395,15 @@ impl Editor {
         *l = n;
         Ok(())
     }
+    /// Whether something of the sheet says its place in a way that is not followed: a control, or a
+    /// query of another program with its columns or the order of its rows written down.
+    fn has_fixed(&mut self, i: usize, columns: bool) -> bool {
+        self.package.relationships(&self.parts[i]).into_values().any(|r| match r.kind.as_str() {
+            "control" => true,
+            "queryTable" => self.package.xml(&r.target).map_or(true, |q| q.child("queryTableRefresh").is_some_and(|x| columns || x.child("sortState").is_some())),
+            _ => false,
+        })
+    }
     /// Deletes the visible rows of a span. With a filter on, the hidden ones stay.
     pub fn remove_rows(&mut self, l: &mut Workbook, i: usize, f0: u32, n: u32) -> R<()> {
         let h = l.sheets[i].clone();
@@ -1436,7 +1445,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
+        if self.has_fixed(i, false) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         self.can_come_back(l, i, &Op::Gone(gone.clone()))?;
@@ -1520,7 +1529,7 @@ impl Editor {
                 return another("Rompería una tabla");
             }
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
+        if self.has_fixed(i, !rows) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         self.can_come_back(l, i, &op)?;
@@ -1618,7 +1627,7 @@ impl Editor {
         if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
-        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "queryTable")) {
+        if self.has_fixed(i, false) {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);

@@ -94,7 +94,6 @@ impl App {
             return None;
         }
         if k == Key::ContextMenu || k == Key::F10 && m.shift && !m.ctrl && !m.alt {
-            self.access.pane = None;
             return Some(self.keyboard_context_menu());
         }
         if k == Key::F6 && !m.alt {
@@ -177,7 +176,9 @@ impl App {
     }
     /// Shift+F10 or the Menu key: the context menu there, with its first entry ready.
     fn keyboard_context_menu(&mut self) -> Option<WindowCommand> {
-        let (x, y) = self.keyboard_point();
+        // On the button that the keyboard is on, if it is in a bar.
+        let button = self.access.pane.take().and_then(|(p, a)| self.pane_items(p).into_iter().find(|x| x.1 == a)).map(|x| centre(x.0));
+        let (x, y) = button.unwrap_or_else(|| self.keyboard_point());
         self.right_click(x, y);
         if let Some(m) = &mut self.menu {
             if let bar::List::Options(o) = &m.what {
