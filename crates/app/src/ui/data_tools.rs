@@ -262,11 +262,7 @@ impl App {
                     v.show_breaks(!v.overlay.breaks);
                 }
             }
-            Tool::PageView => {
-                if let Some(v) = self.sheet_view() {
-                    v.set_paged(!v.is_paged());
-                }
-            }
+            Tool::PageView => self.toggle_pages(),
             Tool::RemoveBreaks => {
                 self.edit(|e, v| e.remove_breaks(&mut v.workbook, i));
             }
