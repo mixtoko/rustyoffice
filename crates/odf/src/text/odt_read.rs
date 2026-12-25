@@ -656,6 +656,8 @@ impl<'a> Reader<'a> {
         c.font = a("style:font-name").map(|f| self.font(f)).or_else(|| a("fo:font-family").map(|f| f.trim_matches(['\'', '"']).to_string()));
         c.font_east_asia = a("style:font-name-asian").map(|f| self.font(f));
         c.font_complex = a("style:font-name-complex").map(|f| self.font(f));
+        super::letter_features::from_name(&mut c);
+        super::letter_features::from_odf(t, &self.telling, &mut c);
         c.size = a("fo:font-size").and_then(|s| size(s, base));
         c.bold = a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
         c.italic = a("fo:font-style").map(|s| s == "italic" || s == "oblique");
@@ -801,7 +803,11 @@ impl<'a> Reader<'a> {
         r.align = a("fo:text-align").map(|v| match v {
             "center" => Align::Center,
             "end" | "right" => Align::Right,
-            "justify" => Align::Just,
+            "justify" => match a("fo:text-align-last") {
+                Some("justify") => Align::JustAll,
+                Some("center") => Align::JustCenter,
+                _ => Align::Just,
+            },
             _ => Align::Left,
         });
         r.left = a("fo:margin-left").and_then(length);
@@ -855,6 +861,7 @@ impl<'a> Reader<'a> {
         r.keep_lines = a("fo:keep-together").map(|v| v == "always");
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
+        r.grid = a("style:snap-to-layout-grid").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         // Said next to a column break, LibreOffice takes neither from a DOCX.
         if a("fo:break-before") == Some("column") && self.inherited(parent, |e| e.attr("fo:break-before").map(|v| v == "page")) != Some(true) {
@@ -990,6 +997,10 @@ impl<'a> Reader<'a> {
             p.gutter = x.attr("loext:margin-gutter").and_then(length).unwrap_or(0.).clamp(0., mg[3]);
             mg[3] -= p.gutter;
             p.rtl = right_to_left(x);
+            if matches!(x.attr("style:layout-grid-mode"), Some("line" | "both")) {
+                let v = |k: &str| x.attr(k).and_then(length).unwrap_or(0.);
+                p.grid = Some(v("style:layout-grid-base-height") + v("style:layout-grid-ruby-height")).filter(|v| GRID.contains(v)).unwrap_or(0.);
+            }
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);

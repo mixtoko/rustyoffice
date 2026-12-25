@@ -22,6 +22,7 @@ mod header_back;
 mod index_source;
 mod page_layout;
 mod linked;
+mod letter_features;
 mod looks;
 mod marks;
 mod master;
@@ -50,6 +51,8 @@ mod part_columns_tests;
 mod fidelity_tests;
 #[cfg(test)]
 mod kept_tests;
+#[cfg(test)]
+mod letters_tests;
 #[cfg(test)]
 mod tests_typography;
 #[cfg(test)]
@@ -95,6 +98,7 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();
     let mut doc = docx_read::read(ooxml)?;
     doc.fit_odf();
+    letter_features::into_names(&mut doc);
     doc.ends_before();
     if doc.changed_breaks(true) {
         doc.warn(changes::BREAKS);

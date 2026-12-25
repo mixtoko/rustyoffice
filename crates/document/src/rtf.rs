@@ -249,7 +249,8 @@ impl Rtf<'_> {
         self.o.push_str(match p.prop.align {
             Align::Center => "\\qc",
             Align::Right => "\\qr",
-            Align::Justified => "\\qj",
+            Align::Justified | Align::JustifiedCenter => "\\qj",
+            Align::JustifiedAll => "\\qd",
             Align::Left => "\\ql",
         });
         let mark = p.mark.as_ref().filter(|_| p.prop.num.is_some());

@@ -81,7 +81,7 @@ fn restyle(c: &letters::Change) -> Option<Restyle> {
         Strike(n) => Restyle::Strike(n > 0),
         Color(c) => Restyle::Color(c),
         Position(p) => Restyle::Position(p),
-        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) => return None,
+        Fill(_) | Caps(_) | Spacing(_) | Raise(_) | Hidden(_) | Overline(_) | Language(_) | Stretch(_) | Outline(_) | Shadow(_) | Relief(_) | Features(..) | Opacity(..) | Turn(..) => return None,
     })
 }
 
@@ -312,6 +312,7 @@ impl App {
             raise: None,
             hidden: None,
             fx: None,
+            features: None,
         lang: None,
         })
     }

@@ -10,8 +10,8 @@ const TABS: u8 = 100;
 pub(in super::super) const NAME: u8 = 101;
 const BASED: u8 = 102;
 const NEXT: u8 = 103;
-/// The first page of the paragraph; before it are the general one and that of the letters.
-const PARA: usize = 2;
+/// The first page of the paragraph; before it are the general one and the two of the letters.
+const PARA: usize = 3;
 
 struct Style {
     id: String,
@@ -74,7 +74,7 @@ impl Content for Style {
         640.
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
-        let mut options = vec!["General", "Letra"];
+        let mut options = vec!["General", "Letra", "Letra avanzada"];
         if self.para.is_some() {
             options.extend(&PAGES[..4]);
         }
@@ -93,7 +93,7 @@ impl Content for Style {
                 }
                 v.push(vec![Control::Muted("Lo que se cambia aquí cambia en todo el texto que lleva el estilo.".into())]);
             }
-            (1, _) => v.extend(self.letters.rows(d)),
+            (1 | 2, _) => v.extend(self.letters.rows(d).into_iter().skip(1)),
             // Without its own tabs.
             (_, Some(p)) => v.extend(p.rows(d).into_iter().skip(1)),
             _ => {}
@@ -104,13 +104,14 @@ impl Content for Style {
         match a {
             Act::Choose(TABS, i) => {
                 self.page = i as usize;
+                self.letters.show(app, d, self.page == 2);
                 if let Some(p) = &mut self.para {
                     p.page = self.page.saturating_sub(PARA);
                 }
             }
             Act::Choose(BASED, i) => self.based = i as usize,
             Act::Choose(NEXT, i) => self.next = i as usize,
-            _ if self.page == 1 => self.letters.touch(app, d, a),
+            _ if self.page < PARA => self.letters.touch(app, d, a),
             _ => {
                 if let Some(p) = &mut self.para {
                     p.touch(app, d, a);
@@ -127,7 +128,9 @@ impl Content for Style {
         // The visible name stays as it was if it was only translated here.
         let name = if name == self.shown { self.was[0].clone() } else { name };
         let letters = self.letters.changes(d).inspect_err(|_| {
-            (self.page, d.focus) = (1, FONT);
+            if self.page != 2 {
+                (self.page, d.focus) = (1, FONT);
+            }
         })?;
         let letters: Vec<CharFormat> = letters.iter().map(for_document).collect();
         let change = match &mut self.para {

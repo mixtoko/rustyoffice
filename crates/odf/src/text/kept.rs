@@ -93,7 +93,6 @@ pub static PARAGRAPH: &[Row] = &[
     ("style:punctuation-wrap", 8, "hanging"),
     ("style:line-break", 9, "strict"),
     ("style:text-autospace", 10, "ideograph-alpha"),
-    ("style:snap-to-layout-grid", 11, "true"),
     ("loext:word-spacing", 12, "100%"),
     ("loext:word-spacing-minimum", 12, "100%"),
     ("loext:word-spacing-maximum", 12, "100%"),
@@ -329,6 +328,9 @@ fn all_same(a: &Attrs, b: &Attrs) -> bool {
 /// The attributes that some style of the document has with a value that says something.
 pub fn telling(tables: &[&'static [Row]], v: &mut Vec<&'static str>, e: &E) {
     for (n, x) in &e.a {
+        if n == "loext:opacity" && super::letter_features::automatic(e) {
+            continue;
+        }
         for t in tables {
             if let Some(r) = row(t, n).filter(|r| !r.2.is_empty() && !same(r.2, x) && !v.contains(&r.0)) {
                 v.push(r.0);

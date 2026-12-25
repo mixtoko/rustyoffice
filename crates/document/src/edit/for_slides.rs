@@ -235,7 +235,8 @@ impl Editor {
                 Align::Left => "l",
                 Align::Center => "ctr",
                 Align::Right => "r",
-                Align::Justified => "just",
+                Align::Justified | Align::JustifiedCenter => "just",
+                Align::JustifiedAll => "dist",
             };
             let _ = write!(o, "<a:p><a:pPr marL=\"{}\" marR=\"{}\" indent=\"{}\" algn=\"{algn}\"{}>", emu(q.left.clamp(0., 4000.)), emu(q.right.clamp(0., 4000.)), emu(q.first_line.clamp(-4000., 4000.)), if q.rtl { " rtl=\"1\"" } else { "" });
             match q.line_spacing.as_multiple() {

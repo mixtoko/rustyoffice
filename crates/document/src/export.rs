@@ -278,7 +278,7 @@ fn align(p: &Paragraph) -> &'static str {
     match p.prop.align {
         Align::Center => " style=\"text-align:center\"",
         Align::Right => " style=\"text-align:right\"",
-        Align::Justified => " style=\"text-align:justify\"",
+        Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => " style=\"text-align:justify\"",
         Align::Left => "",
     }
 }

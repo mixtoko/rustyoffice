@@ -201,7 +201,7 @@ pub fn set_in_odf(b: Vec<u8>, p: &Properties) -> Result<Vec<u8>, String> {
 
 // ---------- Editing XML text in place ----------
 
-fn xml_escape(s: &str) -> String {
+pub(crate) fn xml_escape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {

@@ -2,6 +2,7 @@
 //!
 //! In RTF a paragraph and its text say all their properties, whatever their style is: they are
 //! worked out here from the defaults, the style and what is their own.
+use ooxml::font_features as ff;
 use ooxml::light_sort::LightSort as _;
 use super::model::*;
 use std::collections::HashMap;
@@ -323,7 +324,12 @@ impl<'a> RtfWriter<'a> {
         let mut o = String::new();
         // A character style only says what is its own.
         let alone = std::mem::take(&mut self.alone);
-        let font = self.fonts.get(c.font.as_deref().unwrap_or(self.d.default_rp.font.as_deref().unwrap_or("Times New Roman")));
+        let font = c.font.as_deref().unwrap_or(self.d.default_rp.font.as_deref().unwrap_or("Times New Roman"));
+        // What it is asked for goes in its name, as LibreOffice has it.
+        let font = match c.features.as_deref().map(ff::plain).filter(|f| !f.is_empty()) {
+            Some(f) => self.fonts.get(&ff::join(font, &f)),
+            None => self.fonts.get(font),
+        };
         let half = |t: f32| ((t * 2.).round() as i64).clamp(2, 3276);
         let size = c.size.unwrap_or(10.);
         let complex = c.font_complex.is_some() || c.size_complex.is_some_and(|s| Some(s) != c.size) || c.bold_complex.is_some_and(|b| Some(b) != c.bold) || c.italic_complex.is_some_and(|b| Some(b) != c.italic);
@@ -340,7 +346,7 @@ impl<'a> RtfWriter<'a> {
         if let Some(f) = c.font_east_asia.as_deref().filter(|f| Some(*f) != c.font.as_deref()) {
             let _ = write!(o, "\\dbch\\af{}\\loch", self.fonts.get(f));
         }
-        if !alone || c.font.is_some() {
+        if !alone || c.font.is_some() || c.features.is_some() {
             let _ = write!(o, "\\f{font}");
         }
         if !alone || c.size.is_some() {
@@ -428,6 +434,14 @@ impl<'a> RtfWriter<'a> {
         if let Some(v) = c.scale.filter(|v| *v != 100 || b.scale.is_some_and(|x| x != 100)) {
             let _ = write!(o, "\\charscalex{v}");
         }
+        if let Some((d, fit)) = c.turn.filter(|t| t.0 != 0) {
+            let _ = write!(o, "\\horzvert{}{}", !fit as u8, if d == 270 { "\\roturn270" } else { "" });
+        }
+        // RTF has no word for it: who does not know this one goes past it.
+        if let Some(v) = c.opacity.filter(|v| *v < 100) {
+            let _ = write!(o, "\\rofaint{}", 100 - v);
+            self.warn("La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.");
+        }
         if let Some(v) = c.kern.filter(|v| *v || b.kern == Some(true)) {
             let _ = write!(o, "\\kerning{}", 2 * v as u8);
         }
@@ -466,14 +480,15 @@ impl<'a> RtfWriter<'a> {
             // The ones of RTF are of the page, and those of the model, of the paragraph.
             Some(Align::Right) if p.rtl == Some(true) => "\\ql",
             Some(Align::Right) => "\\qr",
-            Some(Align::Just) => "\\qj",
+            Some(Align::Just | Align::JustCenter) => "\\qj",
+            Some(Align::JustAll) => "\\qd",
             _ if p.rtl == Some(true) => "\\qr",
             _ => "\\ql",
         });
         if let Some((n, l)) = list {
             let _ = write!(o, "\\ls{n}\\ilvl{l}");
         }
-        for (k, v) in [("keepn", p.keep_next), ("keep", p.keep_lines), ("pagebb", p.page_break_before.filter(|_| self.depth == 0)), ("contextualspace", p.contextual), ("noline", p.line_numbers.map(|v| !v))] {
+        for (k, v) in [("keepn", p.keep_next), ("keep", p.keep_lines), ("pagebb", p.page_break_before.filter(|_| self.depth == 0)), ("contextualspace", p.contextual), ("noline", p.line_numbers.map(|v| !v)), ("nosnaplinegrid", p.grid.map(|v| !v))] {
             if v == Some(true) {
                 let _ = write!(o, "\\{k}");
             }
@@ -1136,6 +1151,9 @@ impl<'a> RtfWriter<'a> {
         if p.horizontal {
             o.push_str("\\lndscpsxn");
         }
+        if p.grid > 0. {
+            let _ = write!(o, "\\sectlinegrid{}\\sectspecifyl", tw(p.grid));
+        }
         let equal = p.col_widths.len() < 2;
         if p.columns > 1 || !equal {
             let n = if equal { p.columns as usize } else { p.col_widths.len() };
@@ -1185,7 +1203,9 @@ impl<'a> RtfWriter<'a> {
         let lang = d.default_rp.lang.as_deref().and_then(language).unwrap_or(1033);
         let mut o = format!("{{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang{lang}\\uc1\n{{\\fonttbl");
         for (i, f) in self.fonts.v.iter().enumerate() {
-            let _ = write!(o, "{{\\f{i}\\fnil {};}}", name(f));
+            // Who does not know what is after the name has the name on its own.
+            let other = ff::split(f).1.map(|_| format!("{{\\*\\falt {}}}", name(ff::split(f).0))).unwrap_or_default();
+            let _ = write!(o, "{{\\f{i}\\fnil {}{other};}}", name(f));
         }
         o.push_str("}\n{\\colortbl;");
         for c in &self.colors.v {

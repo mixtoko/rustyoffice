@@ -429,6 +429,9 @@ fn ppr2(o: &mut String, p: &ParaProps) {
         }
         o.push_str("</w:tabs>");
     }
+    if p.grid == Some(false) {
+        o.push_str("<w:snapToGrid w:val=\"0\"/>");
+    }
     if p.before.is_some() || p.after.is_some() || p.line.is_some() {
         o.push_str("<w:spacing");
         if let Some(a) = p.before {
@@ -472,7 +475,10 @@ fn ppr2(o: &mut String, p: &ParaProps) {
             1 => "center",
             2 => "right",
             3 => "both",
-            4 | 5 | 7 | 8 | 9 => "distribute",
+            4 | 9 => "distribute",
+            5 => "mediumKashida",
+            7 => "highKashida",
+            8 => "lowKashida",
             _ => "left",
         };
         let _ = write!(o, "<w:jc w:val=\"{j}\"/>");
@@ -522,6 +528,9 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
     }
     if let Some(v) = ["top", "center", "both", "bottom"].get(s.vertical as usize).filter(|_| s.vertical > 0) {
         let _ = write!(o, "<w:vAlign w:val=\"{v}\"/>");
+    }
+    if s.on_grid && s.grid > 0 {
+        let _ = write!(o, "<w:docGrid w:type=\"lines\" w:linePitch=\"{}\"/>", s.grid);
     }
     o.push_str("</w:sectPr>");
     o

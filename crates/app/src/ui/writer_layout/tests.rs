@@ -307,7 +307,7 @@ fn shapes_are_drawn_on_the_page() {
 
 #[test]
 fn a_style_takes_all_the_format_of_paragraphs_and_letters() {
-    use crate::ui::dialog::{paragraph as p, style, Act, LETTERS_UNDERLINE};
+    use crate::ui::dialog::{paragraph as p, style, Act, LETTERS_FIGURES, LETTERS_UNDERLINE};
     let mut b = bench();
     typed(&mut b, "Hola");
     b.app.edit_word(|e, s| e.new_style(s, "Aviso", false).map(|r| r.0));
@@ -316,18 +316,19 @@ fn a_style_takes_all_the_format_of_paragraphs_and_letters() {
     b.app.writer_layout_cmd(Am::Modify(i as u16));
     b.paint();
     // Every page paints, and what is touched in one is there in the end.
-    for page in 0..6 {
+    for page in 0..7 {
         b.app.dialog_action(Act::Choose(100, page));
         b.paint();
         match page {
             0 => b.app.dialog.as_mut().unwrap().set(style::NAME, "Aviso grande"),
             1 => b.app.dialog_action(Act::Choose(LETTERS_UNDERLINE, 2)),
-            3 => b.app.dialog_action(Act::Toggle(p::KEEP_NEXT)),
-            4 => {
+            2 => b.app.dialog_action(Act::Choose(LETTERS_FIGURES, 2)),
+            4 => b.app.dialog_action(Act::Toggle(p::KEEP_NEXT)),
+            5 => {
                 b.app.dialog.as_mut().unwrap().set(p::STOP, "5");
                 b.app.dialog_action(Act::Button(p::ADD));
             }
-            5 => {
+            6 => {
                 b.app.dialog_action(Act::Button(p::ALL));
                 b.app.dialog_action(Act::Toggle(p::BETWEEN));
                 b.app.dialog_action(Act::Toggle(p::BOX_SHADOW));

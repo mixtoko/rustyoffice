@@ -36,7 +36,7 @@ impl Engine<'_> {
         let hw = hyphen.width * a.size;
         let b = points.iter().rev().map(|p| *p as usize).find(|&b| b < text.len() && text.is_char_boundary(b) && f.x_of(b) * a.size + hw <= room)?;
         let part = |m: &mut Self, s: &str, from: usize| {
-            let f = m.f.shape_kern(&a.face, s, crate::paragraph::kerned(&a.prop));
+            let f = crate::letters::shaped(m.f, &a.face, &a.prop, s, false);
             let f = spaced(&f, &a.prop, a.size);
             Atom { width: f.width * a.size, kind: Kind::Text(f), source: SourcePos { begin: a.source.begin + from as u32, ..a.source }, ..a.clone() }
         };

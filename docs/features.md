@@ -7,6 +7,9 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Pages with headers, footers, footnotes, tables, images, columns and comments.
 - Editing of text, styles (styles panel with F11: apply, create, modify with everything the paragraph and character dialogs have, update from the selection, delete), character and paragraph formatting (paragraph dialog with indents, spacing, outline level, text flow, tab stops with leaders, borders with their gap on each side, a line between paragraphs and a shadow, shading and drop cap) and lists.
 - Character dialog and x² menu: superscript and subscript (or raised by points), small capitals and capitals, spacing between letters, single, double, thick, dotted, dashed or wavy underline and overline with their own colour, single or double strikethrough, hidden text, outline, shadow, relief, width of the letters and the language of the text. Change case (Shift+F3 cycles) and a format brush (double-click to use it several times).
+- Its Advanced page: ligatures, old-style and tabular figures, the small capitals of the font itself, stylistic sets and other features of the font; transparency; and letters turned 90 or 270 degrees.
+- A grid of lines for the page, and paragraphs that do not follow it.
+- Justified paragraphs whose last line is left as it is, spread from margin to margin or centred.
 - Lists to choose from a library of bullets and numbers or made to measure level by level (with the font, bold, colour and alignment of the number, and what follows it; also 001, 0001 and 00001), and numbered headings (1, 1.1, 1.1.1, "Chapter 1"...) tied to the heading styles, kept in DOCX and ODT.
 - Rulers (View > Rulers, Ctrl+Shift+R), in the unit of Preferences: drag margins, indents and tab stops; click to add a tab stop, drag it off to remove it, double-click for the exact measures.
 - Formatting marks (Ctrl+F10): paragraph ends, spaces, tabs, line and page breaks, on screen only.
