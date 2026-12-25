@@ -42,6 +42,7 @@ pub(super) fn quick_format(i: usize) -> &'static str {
         (4, r) => local_builtin(44, r).unwrap_or(sheet::FORMATS[4].1),
         (6, _) => cv.short_date,
         (7, _) => cv.long_date,
+        (8, _) if cv.twelve_hours() => "h:mm AM/PM",
         _ => sheet::FORMATS[i].1,
     }
 }

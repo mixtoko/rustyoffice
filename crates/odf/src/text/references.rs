@@ -546,9 +546,9 @@ pub fn odf_index_around(x: &Index, name: &str, marked: bool, style: &dyn Fn(&str
 /// What an index is called if it has no name.
 pub fn index_name(k: &IndexKind) -> &'static str {
     match k {
-        IndexKind::Alphabetical => "Índice alfabético",
-        IndexKind::Bibliography => "Bibliografía",
-        _ => "Índice",
+        IndexKind::Alphabetical => ooxml::word("Índice alfabético"),
+        IndexKind::Bibliography => ooxml::word("Bibliografía"),
+        _ => ooxml::word("Índice"),
     }
 }
 pub fn index_title(name: &str, body: &str) -> String {

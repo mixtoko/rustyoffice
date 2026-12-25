@@ -718,14 +718,17 @@ fn local_names(l: Language) -> &'static LocalNames {
     T[k].get_or_init(|| {
         let i = index();
         let mut names: Vec<&'static str> = i.every.iter().map(|f| f.english).collect();
+        // The third, where there is one: its name in Excel, understood when it is typed.
+        let mut others = vec![];
         for l in unpacked(source).lines().filter(|l| !l.starts_with('#')) {
-            if let Some((en, local)) = l.split_once('|') {
-                if let Some(k) = i.english.get(en) {
-                    names[*k] = local;
-                }
+            let mut p = l.split('|');
+            if let (Some(k), Some(local)) = (p.next().and_then(|en| i.english.get(en)), p.next()) {
+                names[*k] = local;
+                others.extend(p.next().map(|n| (strip_accents(n), *k)));
             }
         }
-        let by_name = names.iter().enumerate().map(|(k, n)| (strip_accents(n), k)).collect();
+        let mut by_name: HashMap<String, usize> = others.into_iter().collect();
+        by_name.extend(names.iter().enumerate().map(|(k, n)| (strip_accents(n), k)));
         LocalNames { names, by_name }
     })
 }

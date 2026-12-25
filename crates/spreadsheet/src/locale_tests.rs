@@ -39,17 +39,17 @@ fn english_input() {
     let n = |t: &str| number_with(t, 46000., false, &EN_US);
     assert_eq!((n("1.5"), n("1,234.5"), n("-3.25")), (Some((1.5, Number)), Some((1234.5, Thousands(2))), Some((-3.25, Number))));
     assert_eq!((n("50%"), n("12.5 %")), (Some((0.5, Percent(0))), Some((0.125, Percent(1)))));
-    assert_eq!((n("$1,200"), n("-$3.50"), n("$-3"), n("5 €")), (Some((1200., Currency(0, '$'))), Some((-3.5, Currency(2, '$'))), Some((-3., Currency(0, '$'))), Some((5., Currency(0, '€')))));
+    assert_eq!((n("$1,200"), n("-$3.50"), n("$-3"), n("5 €")), (Some((1200., Currency(0, '$', true))), Some((-3.5, Currency(2, '$', true))), Some((-3., Currency(0, '$', true))), Some((5., Currency(0, '€', false)))));
     assert_eq!((n("12/31/2026"), n("2026-12-31"), n("Dec 31, 2026"), n("31 December 2026"), n("31-Dec-2026")), (Some((46387., Date)), Some((46387., Date)), Some((46387., Date)), Some((46387., Date)), Some((46387., Date))));
     // Month first: 3/4 is the 4th of March.
     assert_eq!((n("3/4"), n("Jan 2025"), n("Mar 4")), (Some((45720., DayMonth)), Some((45658., MonthYear)), Some((45720., DayMonth))));
-    assert_eq!((n("2:30 PM"), n("12:00 AM"), n("12/31/2026 6:00 PM")), (Some((0.6041666666666666, Hour(false))), Some((0., Hour(false))), Some((46387.75, DateTime))));
+    assert_eq!((n("2:30 PM"), n("12:00 AM"), n("12/31/2026 6:00 PM")), (Some((0.6041666666666666, Hour12(false))), Some((0., Hour12(false))), Some((46387.75, DateTime))));
     // What is Spanish there is text here.
     for t in ["1,5", "1.234,5", "31/12/2026", "13:00 PM", "1,2,3"] {
         assert_eq!(n(t), None, "{t}");
     }
     let g = |t: &str| number_with(t, 46000., false, &EN_GB);
-    assert_eq!((g("31/12/2026"), g("£1,200.50"), g("12/31/2026")), (Some((46387., Date)), Some((1200.5, Currency(2, '£'))), None));
+    assert_eq!((g("31/12/2026"), g("£1,200.50"), g("12/31/2026")), (Some((46387., Date)), Some((1200.5, Currency(2, '£', true))), None));
     let e = |t: &str| number_with(t, 46000., false, &ES_ES);
     assert_eq!((e("1,5"), e("31/12/2026"), e("1.5"), e("12/31/2026")), (Some((1.5, Number)), Some((46387., Date)), None, None));
 }

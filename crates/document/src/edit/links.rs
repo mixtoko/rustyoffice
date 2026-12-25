@@ -497,7 +497,11 @@ impl Editor {
         let (instr, res) = match c {
             NewField::Page => ("PAGE".to_string(), page.to_string()),
             NewField::Pages => ("NUMPAGES".to_string(), total.to_string()),
-            NewField::Date => ("DATE \\@ \"dd/MM/yyyy\"".to_string(), now().get(..10).map(|f| format!("{}/{}/{}", &f[8..10], &f[5..7], &f[..4])).unwrap_or_default()),
+            NewField::Date => {
+                let language = self.language_here(sel.1);
+                let picture = crate::fields::default_picture(&language, false);
+                (format!("DATE \\@ \"{picture}\""), crate::fields::now_as(&picture, &language))
+            }
         };
         self.insert_field_xml(sel, &instr, &res)
     }
@@ -512,6 +516,10 @@ impl Editor {
             at.i <= end
         });
         here.into_iter().chain(p.chunks.first()).find_map(|t| crate::lang::name(t.prop.lang)).map(|l| l.to_string())
+    }
+    /// [`Editor::language_at`], or that of an empty paragraph, or the one new text is marked with.
+    pub(super) fn language_here(&self, at: TextPos) -> String {
+        self.language_at(at).or_else(|| crate::lang::name(self.paragraph(at.p)?.end.lang).map(|l| l.to_string())).unwrap_or_else(|| ooxml::text_language().to_string())
     }
     /// The date of today in one of Word's pictures: as text, or as a field that is updated.
     pub fn insert_date(&mut self, sel: Selection, picture: &str, language: &str, updated: bool) -> R<Selection> {

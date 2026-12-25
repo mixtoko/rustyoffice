@@ -755,7 +755,7 @@ impl DocReader<'_> {
     }
 
     fn image(&mut self, id: &str) -> Drawing {
-        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub("Imagen no encontrada".into()) };
+        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub(ooxml::word("Imagen no encontrada").into()) };
         if r.external {
             self.warn("imagen externa no descargada");
             return Drawing::Stub(ooxml::word("Imagen externa").into());
@@ -1014,7 +1014,7 @@ impl DocReader<'_> {
                 Drawing::Chart(g.into())
             }
             None => {
-                let s = if n.find("relIds").is_some() { "SmartArt" } else { "Objeto no compatible" };
+                let s = if n.find("relIds").is_some() { "SmartArt" } else { ooxml::word("Objeto no compatible") };
                 self.warn(&format!("{s}: no visible"));
                 Drawing::Stub(s.into())
             }

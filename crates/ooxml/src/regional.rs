@@ -337,6 +337,10 @@ impl Conventions {
             _ => self.months[i % 12],
         }
     }
+    /// Whether people write the time with AM and PM there.
+    pub fn twelve_hours(&self) -> bool {
+        matches!(self.regional, Regional::EnUs | Regional::EnCa | Regional::EnAu | Regional::EnIn)
+    }
     /// Whether a thousands separator goes after the digit with `right` digits to its right.
     pub fn separates(&self, right: usize) -> bool {
         separates(right, self.indian)
@@ -494,6 +498,9 @@ pub fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
         }),
         Regional::DeDe => Some(match id {
             14 => "dd.mm.yyyy",
+            15 => "dd. mmm yy",
+            16 => "dd. mmm",
+            17 => "mmm yy",
             22 => "dd.mm.yyyy hh:mm",
             _ => return None,
         }),
@@ -562,7 +569,7 @@ pub fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
 }
 /// Ids whose drawing depends on the locale.
 pub(crate) fn depends(id: u32) -> bool {
-    matches!(id, 5..=8 | 14..=16 | 22 | 37..=44)
+    matches!(id, 5..=8 | 14..=17 | 22 | 37..=44)
 }
 
 #[cfg(test)]

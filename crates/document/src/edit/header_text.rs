@@ -8,7 +8,7 @@ pub const PAGES: char = '\u{E001}';
 pub const DATE: char = '\u{E002}';
 pub const TIME: char = '\u{E003}';
 pub const FILE: char = '\u{E004}';
-const FIELDS: [(char, &str); 5] = [(PAGE, "PAGE"), (PAGES, "NUMPAGES"), (DATE, "DATE \\@ \"dd/MM/yyyy\""), (TIME, "TIME"), (FILE, "FILENAME")];
+const FIELDS: [(char, &str); 5] = [(PAGE, "PAGE"), (PAGES, "NUMPAGES"), (DATE, "DATE"), (TIME, "TIME"), (FILE, "FILENAME")];
 
 const MAX_LINES: usize = 50;
 const MAX_ZONE: usize = 4000;
@@ -167,6 +167,21 @@ impl Editor {
             }
             looks.push((style, q.prop.tabs.clone(), letters));
         }
+        // The date and the time go on being written as they were.
+        let mut pictures = [None, None];
+        for b in self.story_blocks(p, footer, if had { pages } else { Pages::Usual }).into_iter().flatten() {
+            let Block::Paragraph(q) = b else { continue };
+            for x in &q.chunks {
+                if let RunContent::Field(f) = &x.content {
+                    if let crate::fields::LiveField::Date { picture: Some(s), time } = &f.kind {
+                        pictures[*time as usize].get_or_insert_with(|| s.replace(['"', '\\'], ""));
+                    }
+                }
+            }
+        }
+        let language = self.language_here(sel.1);
+        let [date, time] = pictures;
+        let pictures = [date.unwrap_or_else(|| crate::fields::default_picture(&language, false)), time.unwrap_or_else(|| crate::fields::default_picture(&language, true))];
         let mut body = String::new();
         for i in 0..count {
             let line = zones.each_ref().map(|z| z.get(i).copied().unwrap_or("").trim_end_matches('\r'));
@@ -201,7 +216,7 @@ impl Editor {
                 if !single && z > 0 && used[z] {
                     body += &format!("<w:r>{letters}<w:tab/></w:r>");
                 }
-                runs_of(s, &letters, &mut body);
+                runs_of(s, &letters, &pictures, &mut body);
             }
             body += "</w:p>";
         }
@@ -244,8 +259,8 @@ impl Editor {
     }
 }
 
-/// The runs of a line of a zone.
-fn runs_of(s: &str, letters: &str, o: &mut String) {
+/// The runs of a line of a zone. `pictures`, how the date and the time are written.
+fn runs_of(s: &str, letters: &str, pictures: &[String; 2], o: &mut String) {
     let mut text = String::new();
     let flush = |text: &mut String, o: &mut String| {
         if !text.is_empty() {
@@ -258,7 +273,12 @@ fn runs_of(s: &str, letters: &str, o: &mut String) {
             flush(&mut text, o);
             let mark = |k: &str| format!("<w:r>{letters}<w:fldChar w:fldCharType=\"{k}\"/></w:r>");
             *o += &mark("begin");
-            *o += &format!("<w:r>{letters}<w:instrText xml:space=\"preserve\"> {} </w:instrText></w:r>", ooxml::tree::escape(instr));
+            let picture = match c {
+                DATE => format!(" \\@ \"{}\"", pictures[0]),
+                TIME => format!(" \\@ \"{}\"", pictures[1]),
+                _ => String::new(),
+            };
+            *o += &format!("<w:r>{letters}<w:instrText xml:space=\"preserve\"> {instr}{} </w:instrText></w:r>", ooxml::tree::escape(&picture));
             *o += &format!("{}<w:r>{letters}<w:t>1</w:t></w:r>{}", mark("separate"), mark("end"));
         } else if !c.is_control() {
             text.push(c);
@@ -314,6 +334,33 @@ mod tests {
         e.set_header_everywhere(s, true, &text(["x", "c", ""])).unwrap();
         assert_eq!(of(&e), vec!["c".to_string(); 3]);
         assert_eq!(e.tree.root.to_node().child("body").map(|b| format!("{b:?}").matches("footerReference").count()), Some(2));
+    }
+
+    /// The date is written as in the language of the text, and one there already is stays as it was.
+    #[test]
+    fn dates_as_their_language_writes_them() {
+        for (l, written) in [("de-DE", "DATE \\@ \"dd.MM.yyyy\""), ("en-US", "DATE \\@ \"M/d/yyyy\""), ("en-GB", "DATE \\@ \"dd/MM/yyyy\"")] {
+            let mut q = crate::blank::template();
+            q.set("word/document.xml", format!("<w:document xmlns:w=\"{W}\"><w:body><w:p><w:r><w:rPr><w:lang w:val=\"{l}\"/></w:rPr><w:t>a</w:t></w:r></w:p><w:sectPr/></w:body></w:document>").into_bytes());
+            let mut e = Editor::new(q.write().unwrap()).unwrap();
+            let s = e.start();
+            e.set_header_text((s, s), false, &text([&DATE.to_string(), "", ""])).unwrap();
+            e.insert_field_of_kind((s, s), super::super::FieldKind::Date, 1, 1).unwrap();
+            let all = |e: &mut Editor| {
+                let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+                let names: Vec<String> = q.names().map(|n| n.to_string()).filter(|n| n.starts_with("word/")).collect();
+                names.iter().map(|n| String::from_utf8_lossy(&q.part(n).unwrap()).replace("&quot;", "\"")).collect::<String>()
+            };
+            assert_eq!(all(&mut e).matches(written).count(), 2, "{l}");
+        }
+        let mut e = editor();
+        let s = e.start();
+        e.put_header((s, s), false, Pages::Usual, "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>DATE \\@ \"d MMMM yyyy\"</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>").unwrap();
+        let mut h = e.header_text(s.p, false);
+        h.zones[0].push('!');
+        e.set_header_text((s, s), false, &h).unwrap();
+        let Some(Block::Paragraph(p)) = e.story_blocks(s.p, false, Pages::Usual).and_then(|v| v.first()) else { panic!() };
+        assert!(p.chunks.iter().any(|c| matches!(&c.content, RunContent::Field(f) if matches!(&f.kind, crate::fields::LiveField::Date { picture: Some(x), .. } if x == "d MMMM yyyy"))));
     }
 
     /// Editing it again keeps the letters it had.
