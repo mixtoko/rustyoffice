@@ -101,6 +101,10 @@ impl Writing {
     pub fn says(&self, p: usize) -> String {
         self.tree.root.elems().filter(|e| e.is("p")).nth(p).map(text::logical).unwrap_or_default()
     }
+    /// All of it, without its look.
+    pub fn plain(&self) -> String {
+        self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect::<Vec<_>>().join("\n")
+    }
     pub fn chosen_text(&self) -> String {
         let (a, b) = self.range();
         text::text_between(&self.tree.root, a, b)

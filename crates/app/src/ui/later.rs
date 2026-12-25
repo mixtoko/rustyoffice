@@ -1,5 +1,6 @@
 //! What a tab has to write, taken in a moment to be made into a file by another thread: whoever is
 //! typing goes on, and what changes meanwhile is not in it.
+use super::in_place::OverSheet;
 use super::*;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -29,14 +30,18 @@ impl Tab {
                 _ => false,
             }
     }
-    /// The document as it is now. What is being typed goes in it and stays open. If it cannot be
-    /// taken, it is made here.
-    pub(super) fn later(&mut self, to: For) -> Result<Work, String> {
-        self.later_in(to, None, true)
+    /// The document as it is now, to be recovered. What is being typed goes in it and stays open, with what is
+    /// written `over` its sheet. If it cannot be taken, it is made here.
+    pub(super) fn later(&mut self, over: Option<OverSheet>) -> Result<Work, String> {
+        self.make_later(For::Copy, None, true, Some(over))
     }
     /// The same to be written in a folder: the links to other workbooks start from it. If the tracked
     /// changes could not be read again, it is made `without` them or it says so.
     pub(super) fn later_in(&mut self, to: For, folder: Option<&Path>, without: bool) -> Result<Work, String> {
+        self.make_later(to, folder, without, None)
+    }
+    /// `copy`: it is to be recovered, with what is written over its sheet.
+    fn make_later(&mut self, to: For, folder: Option<&Path>, without: bool, copy: Option<Option<OverSheet>>) -> Result<Work, String> {
         let folder = folder.and_then(|d| std::path::absolute(d).ok());
         match (&mut self.view, &mut self.editor) {
             (View::Sheet(v), Some(e)) => {
@@ -44,15 +49,27 @@ impl Tab {
                     let mut l = v.workbook.clone();
                     l.active = v.idx;
                     // A copy takes what is being written in a shape too.
-                    let open = v.writing.as_ref().filter(|w| w.changed()).map(|w| (w.sheet, w.object, w.member, w.body().clone(), w.links.clone()));
+                    let open = v.writing.as_ref().filter(|w| w.changed()).map(|w| (w.sheet, w.object, w.member, w.body().clone(), w.links.clone(), w.plain()));
                     return Ok(guarded(move || {
-                        if let Some((i, k, member, body, links)) = open {
-                            let _ = e.put_text(&mut l, i, k, member, &body, &links);
+                        // What cannot be put in it goes by its side, to be seen when it is recovered.
+                        let mut left = None;
+                        if let Some((i, k, member, body, links, said)) = open {
+                            if e.put_text(&mut l, i, k, member, &body, &links).is_err() {
+                                left = Some(said);
+                            }
+                        }
+                        let over = copy.as_ref().and_then(|c| c.as_ref());
+                        if let Some(o) = over.filter(|o| o.put(&mut e, &mut l).is_err()) {
+                            left = Some(super::unaccepted::join(left, &o.text));
                         }
                         if let Some(d) = folder {
                             e.place_books(&mut l, &d);
                         }
-                        if without { e.into_bytes_or_without(&mut l) } else { e.into_bytes(&l).map(|b| (b, false)) }
+                        let made = if without { e.into_bytes_or_without(&mut l) } else { e.into_bytes(&l).map(|b| (b, false)) };
+                        match left.filter(|_| copy.is_some()) {
+                            Some(t) => made.map(|(b, without)| (super::unaccepted::put(b, &t), without)),
+                            None => made,
+                        }
                     }));
                 }
             }

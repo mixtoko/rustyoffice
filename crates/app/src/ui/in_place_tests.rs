@@ -188,3 +188,126 @@ fn a_text_in_pieces() {
     assert_eq!(cut("wwwwwwwwww", 3.).concat(), "wwwwwwwwww");
     assert!(cut("wwwwwwwwww", 3.).len() > 2);
 }
+
+fn says(b: &Bench) -> (String, usize) {
+    b.app.in_place.as_ref().map(|p| (p.field.text.clone(), p.field.cur)).unwrap()
+}
+/// A note in view that is being written.
+fn note(text: &str) -> Bench {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.app.edit(|e, v| {
+        e.set_comment(&mut v.workbook, 0, (3, 2), Some(text.into()))?;
+        e.show_comment(&mut v.workbook, 0, (3, 2), true)
+    })
+    .unwrap();
+    b.paint();
+    assert!(b.app.write_note(0, (3, 2), None));
+    b.paint();
+    b
+}
+
+/// Several keys can come before it is drawn again.
+#[test]
+fn keys_in_a_row_without_drawing() {
+    for k in [Key::End, Key::Home, Key::Up, Key::Down] {
+        let mut b = note("ñññ\nñññ");
+        all(&mut b);
+        b.app.key(Key::Backspace, Mods::default(), None);
+        b.app.key(k, Mods::default(), None);
+        assert_eq!(says(&b), (String::new(), 0));
+        let mut b = note("ñññ\nñññ");
+        b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+        b.app.key(Key::Home, Mods::default(), None);
+        types(&mut b, "a");
+        b.app.key(k, Mods::default(), None);
+        types(&mut b, "z");
+        b.app.key(Key::Down, Mods::default(), None);
+        b.app.key(Key::Up, Mods { shift: true, ..Default::default() }, None);
+        let (x, y) = (b.app.in_place.as_ref().unwrap().seen.as_ref().unwrap().area[0] + 30., b.app.in_place.as_ref().unwrap().seen.as_ref().unwrap().area[1] + 30.);
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.key(Key::Delete, Mods::default(), None);
+        b.app.move_to(x + 40., y);
+        b.app.release(x, y);
+        b.paint();
+    }
+    let mut b = note("ñññ\nñññ");
+    b.app.key(Key::Home, Mods { ctrl: true, ..Default::default() }, None);
+    b.app.in_place.as_mut().unwrap().field.set(0, false);
+    types(&mut b, "a");
+    b.app.key(Key::Down, Mods::default(), None);
+    types(&mut b, "z");
+    let t = says(&b).0;
+    assert!(t.starts_with("añññ\n") && t.contains('z'), "{t}");
+}
+#[test]
+fn undone_and_redone_by_steps() {
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    let mut b = note("one");
+    let z = |b: &mut Bench| b.app.key(Key::Char('z'), ctrl, None);
+    let y = |b: &mut Bench| b.app.key(Key::Char('y'), ctrl, None);
+    b.app.key(Key::End, Mods::default(), None);
+    types(&mut b, " two");
+    b.app.key(Key::Enter, Mods::default(), None);
+    types(&mut b, "three");
+    b.app.paste(" pasted");
+    all(&mut b);
+    b.app.key(Key::Delete, Mods::default(), None);
+    let steps = ["", "one two\nthree pasted", "one two\nthree", "one two\n", "one two", "one"];
+    for (k, s) in steps.iter().enumerate() {
+        assert_eq!(says(&b).0, *s, "{k}");
+        if k < 5 {
+            z(&mut b);
+        }
+    }
+    // There is nothing else: it goes on being written, and the note as it was.
+    z(&mut b);
+    assert_eq!(says(&b).0, "one");
+    for s in steps.iter().rev().skip(1) {
+        y(&mut b);
+        assert_eq!(says(&b).0, *s);
+    }
+    // From the menu it is the same, and another change leaves nothing to do again.
+    b.app.make(Action::Undo);
+    assert_eq!(says(&b).0, "one two\nthree pasted");
+    b.app.make(Action::Redo);
+    assert_eq!(says(&b).0, "");
+    b.app.make(Action::Undo);
+    types(&mut b, "!");
+    y(&mut b);
+    assert_eq!(says(&b).0, "one two\nthree pasted!");
+    b.app.key(Key::Esc, Mods::default(), None);
+    let now = |b: &mut Bench| b.app.sheet_view().unwrap().workbook.sheets[0].comments.get(&(3, 2)).cloned();
+    assert_eq!(now(&mut b).as_deref(), Some("one two\nthree pasted!"));
+    z(&mut b);
+    assert_eq!(now(&mut b).as_deref(), Some("one"));
+}
+#[test]
+fn the_titles_of_a_protected_sheet_are_not_written() {
+    let (mut b, place) = sheet(false);
+    b.app.edit(|e, v| e.protect_sheet(&mut v.workbook, 0, "", Default::default())).unwrap();
+    b.app.tabs[0].note = None;
+    b.paint();
+    let at = middle(&mut b, place, Which::Chart);
+    double(&mut b, at);
+    assert!(b.app.in_place.is_none() && b.app.dialog.is_none());
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("La hoja está protegida"));
+}
+/// It has changed, or it is not there: what was written cannot be put, and it is said.
+#[test]
+fn what_cannot_be_put_is_said() {
+    let mut b = note("one");
+    types(&mut b, " two");
+    b.app.edit(|e, v| e.set_comment(&mut v.workbook, 0, (3, 2), Some("other".into()))).unwrap();
+    b.app.tabs[0].note = None;
+    b.app.key(Key::Esc, Mods::default(), None);
+    assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("one two")), "{:?}", b.app.tabs[0].note);
+    let (mut b, place) = sheet(false);
+    let at = middle(&mut b, place, Which::Chart);
+    double(&mut b, at);
+    types(&mut b, "New");
+    b.app.edit(|e, v| e.remove_items(&mut v.workbook, 0, &[::spreadsheet::objects_many::Item::Object(0)])).unwrap();
+    b.app.tabs[0].note = None;
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains("New")), "{:?}", b.app.tabs[0].note);
+}

@@ -2243,6 +2243,10 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        if matches!(a, Action::Undo | Action::Redo) && self.undo_in_place(a == Action::Redo) {
+            self.menu = None;
+            return None;
+        }
         self.leave_in_place();
         // What is only of the text does not wait for the file being written.
         if !matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::Tab(_) | Action::Sheet(_)) {

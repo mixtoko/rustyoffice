@@ -12,6 +12,8 @@ const NOTE: f32 = 200.;
 const EDGE: f32 = 8.;
 /// Longer lines than this are not cut in pieces to be seen.
 const MOST_WRAPPED: usize = 20_000;
+/// Most steps that can be undone in it.
+const MOST_STEPS: usize = 200;
 
 enum What {
     Title {
@@ -25,7 +27,11 @@ enum What {
 }
 struct Seen {
     area: Rect,
+    /// The pieces of `text`, which may not be any more the one of the field.
     lines: Vec<(usize, usize)>,
+    text: String,
+    /// How wide a line can be, in ems.
+    width: f32,
     face: Arc<Face>,
     size: f32,
     step: f32,
@@ -39,6 +45,68 @@ pub(super) struct InPlace {
     /// Where the cursor goes as soon as it is known where the letters are.
     click: Option<(f32, f32)>,
     seen: Option<Seen>,
+    /// The field as it was before each step, and before each one undone.
+    back: Vec<TextField>,
+    again: Vec<TextField>,
+    /// The last one known: its text changes from more than one place.
+    last: TextField,
+    /// What is typed goes with the last step.
+    typing: bool,
+}
+impl InPlace {
+    /// Another step if the text has changed. `typed`: letters in a row are only one.
+    fn step(&mut self, typed: bool) {
+        if self.field.text != self.last.text {
+            if !(typed && self.typing) {
+                self.back.push(self.last.clone());
+                let more = self.back.len().saturating_sub(MOST_STEPS);
+                self.back.drain(..more);
+            }
+            self.again.clear();
+            self.typing = typed;
+        } else if self.field.cur != self.last.cur {
+            self.typing = false;
+        }
+        self.last = self.field.clone();
+    }
+    fn undo(&mut self, again: bool) {
+        self.step(false);
+        let (from, to) = if again { (&mut self.again, &mut self.back) } else { (&mut self.back, &mut self.again) };
+        let Some(was) = from.pop() else { return };
+        to.push(std::mem::replace(&mut self.field, was));
+        self.field.set(self.field.cur, false);
+        (self.last, self.typing) = (self.field.clone(), false);
+    }
+    /// What it will say, if it is something else.
+    fn written(&self) -> Option<&str> {
+        let s = self.field.text.trim_end();
+        (s != self.before.trim_end()).then_some(s)
+    }
+}
+/// What is being written over a sheet, for a copy of its workbook.
+pub(super) struct OverSheet {
+    what: Over,
+    pub text: String,
+}
+enum Over {
+    Title(usize, ::spreadsheet::ChartAt, Which),
+    Note(usize, (u32, u32)),
+}
+impl OverSheet {
+    pub(super) fn put(&self, e: &mut ::spreadsheet::edit::Editor, l: &mut Workbook) -> Result<(), String> {
+        if e.is_csv() {
+            return Err(String::new());
+        }
+        match self.what {
+            Over::Title(sheet, at, which) => {
+                let g = l.sheets.get(sheet).and_then(|h| h.chart(at)).ok_or_else(String::new)?;
+                let mut g = l.refreshed_chart(g, sheet);
+                which.set(&mut g, &self.text);
+                e.set_chart(l, sheet, at, &g)
+            }
+            Over::Note(sheet, cell) => e.set_comment(l, sheet, cell, (!self.text.trim().is_empty()).then(|| self.text.clone())),
+        }
+    }
 }
 
 /// The pieces of a text that fit in a width, in ems.
@@ -95,7 +163,7 @@ impl App {
             _ => None,
         }
     }
-    /// A double click on a title of a chart, in the window: `true` if it is being written.
+    /// A double click on a title of a chart, in the window: `true` if it is being written, or cannot be.
     pub(super) fn write_title_at(&mut self, place: ChartPlace, (x, y): (f32, f32)) -> bool {
         if !self.can_edit() {
             return false;
@@ -109,6 +177,12 @@ impl App {
             inside([b[0] + p - 4., b[1] + q - 4., w + 8., h + 8.], x, y)
         });
         let Some(at) = found else { return false };
+        if let (ChartPlace::Sheet { .. }, Some(h)) = (place, self.sheet_view().and_then(|v| v.sheet())) {
+            if h.forbids(::spreadsheet::protection::Permission::Objects) {
+                self.warn("La hoja está protegida");
+                return true;
+            }
+        }
         let back = if let ooxml::chart::AxisLine::Color(c) = g.area.fill { c } else { 0xFFFFFF };
         let before = at.which.text(&g).to_string();
         self.write_in_place(What::Title { place, of: (b[2], b[3]), at, back }, before, Some((x, y)))
@@ -131,30 +205,59 @@ impl App {
         self.leave_in_place();
         self.focus = None;
         self.dnd = Drag::No;
-        self.in_place = Some(InPlace { tab, what, field: TextField::new(&before), before, click, seen: None });
+        self.in_place = Some(InPlace { tab, what, field: TextField::new(&before), last: TextField::new(&before), before, click, seen: None, back: vec![], again: vec![], typing: false });
         true
     }
     /// What was written stays, as one step.
     pub(super) fn leave_in_place(&mut self) {
         let Some(p) = self.in_place.take() else { return };
-        if p.field.text.trim_end() == p.before.trim_end() || self.this_tab() != Some(p.tab) {
-            return;
-        }
-        let s = p.field.text.trim_end().to_string();
-        match p.what {
-            What::Title { place, at, .. } => {
-                // The file may have been read again meanwhile.
-                let Some(mut g) = self.chart_of(place).filter(|g| at.which.text(g) == p.before) else { return };
-                at.which.set(&mut g, &s);
-                self.put_chart(place, &g, None);
-            }
+        let Some(s) = p.written().map(str::to_string) else { return };
+        // Closed, there is nowhere to put it.
+        let Some(tab) = self.tabs.iter().position(|t| t.id == p.tab) else { return };
+        let current = std::mem::replace(&mut self.current, tab);
+        let same = match p.what {
+            What::Title { place, at, .. } => match self.chart_of(place).filter(|g| at.which.text(g) == p.before) {
+                Some(mut g) => {
+                    at.which.set(&mut g, &s);
+                    // If it cannot be, it is said there why.
+                    self.put_chart(place, &g, None);
+                    true
+                }
+                None => false,
+            },
             What::Note(sheet, cell) => {
                 let same = self.sheet_view().and_then(|v| v.workbook.sheets.get(sheet)).and_then(|h| h.comments.get(&cell)) == Some(&p.before);
                 if same {
-                    self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, cell, (!s.trim().is_empty()).then_some(s)));
+                    self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, cell, (!s.trim().is_empty()).then(|| s.clone())));
                 }
+                same
             }
+        };
+        if !same {
+            // The file may have been read again meanwhile.
+            self.warn(&trf!("Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»", s));
         }
+        self.current = current;
+    }
+    /// What is being written over a tab, if it says something else.
+    pub(super) fn written_in_place(&self, tab: u64) -> Option<&str> {
+        self.in_place.as_ref().filter(|p| p.tab == tab)?.written()
+    }
+    /// The same, when it is over a sheet.
+    pub(super) fn written_over_sheet(&self, tab: u64) -> Option<OverSheet> {
+        let text = self.written_in_place(tab)?.to_string();
+        let what = match self.in_place.as_ref()?.what {
+            What::Title { place: ChartPlace::Sheet { sheet, object, member }, at: TitleAt { which, .. }, .. } => Over::Title(sheet, ::spreadsheet::ChartAt { object, member }, which),
+            What::Note(sheet, cell) => Over::Note(sheet, cell),
+            _ => return None,
+        };
+        Some(OverSheet { what, text })
+    }
+    /// Undoes or does again a step of what is being written: `false` if nothing is.
+    pub(super) fn undo_in_place(&mut self, again: bool) -> bool {
+        let Some(p) = self.in_place.as_mut() else { return false };
+        p.undo(again);
+        true
     }
     /// The cell whose note is being written, not to draw it twice.
     pub(super) fn note_in_place(&self) -> Option<(u32, u32)> {
@@ -164,6 +267,17 @@ impl App {
     // ---------- Keys and mouse ----------
 
     pub(super) fn in_place_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
+        self.in_place_lines();
+        let p = self.in_place.as_mut()?;
+        p.step(false);
+        let one = p.field.cur == p.field.anchor && text.is_some_and(|t| t.chars().count() == 1);
+        let r = self.in_place_does(k, m, text);
+        if let Some(p) = &mut self.in_place {
+            p.step(one && matches!(k, Key::Char(_)) && !m.ctrl);
+        }
+        r
+    }
+    fn in_place_does(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
         let p = self.in_place.as_mut()?;
         let lines = match &p.what {
             What::Title { at, .. } => at.which == Which::Chart && m.shift,
@@ -181,13 +295,14 @@ impl App {
                 }
                 return Some((!s.is_empty()).then_some(WindowCommand::Copy(s)));
             }
-            Key::Char('z') if m.ctrl && !m.alt && p.field.text != p.before => p.field = TextField::new(&p.before),
+            Key::Char('z') if m.ctrl && !m.alt => p.undo(m.shift),
+            Key::Char('y') if m.ctrl && !m.alt && !m.shift => p.undo(true),
             Key::Up | Key::Down if plain => self.in_place_line(if k == Key::Up { -1 } else { 1 }, m.shift),
             Key::Home | Key::End if plain => {
                 let i = p.field.cur;
                 let (a, b) = p.seen.as_ref().and_then(|s| s.lines.iter().rev().find(|l| l.0 <= i)).copied().unwrap_or((0, p.field.text.len()));
                 // At the end of a line that goes on, the cursor would be seen in the next one.
-                let last = p.field.text[a..b].char_indices().next_back().filter(|_| p.field.text[b..].starts_with(|c| c != '\n')).map_or(b, |c| a + c.0);
+                let last = p.field.text.get(a..b).unwrap_or("").char_indices().next_back().filter(|_| p.field.text.get(b..).is_some_and(|t| t.starts_with(|c| c != '\n'))).map_or(b, |c| a + c.0);
                 p.field.set(if k == Key::Home { a } else { last }, m.shift);
             }
             _ => {
@@ -206,8 +321,18 @@ impl App {
         let s = s.replace("\r\n", "\n").replace('\r', "\n");
         let several = !matches!(&p.what, What::Title { at, .. } if at.which != Which::Chart);
         let s: String = s.trim_end_matches('\n').chars().map(|c| if c == '\n' && !several || c == '\t' { ' ' } else { c }).filter(|c| *c == '\n' || !c.is_control()).collect();
+        p.step(false);
         p.field.insert(&s);
+        p.step(false);
         true
+    }
+    /// The lines of what it says now: several keys, or a click, can come before it is drawn again.
+    fn in_place_lines(&mut self) {
+        let Some(p) = &mut self.in_place else { return };
+        let Some(s) = p.seen.as_mut().filter(|s| s.text != p.field.text) else { return };
+        s.text.clone_from(&p.field.text);
+        let (fonts, face) = (&mut self.fonts, s.face.clone());
+        s.lines = wrapped(&s.text, s.width, &mut |l| fonts.shape_line(&face, l, None));
     }
     fn in_place_line(&mut self, d: i32, extend: bool) {
         let Some((i, s)) = self.in_place.as_ref().and_then(|p| Some((p.field.cur, p.seen.as_ref()?))) else { return };
@@ -226,7 +351,7 @@ impl App {
         let p = self.in_place.as_ref()?;
         let s = p.seen.as_ref()?;
         let (a, b) = *s.lines.get(l)?;
-        let shape = self.fonts.shape_line(&s.face, &p.field.text[a..b], None);
+        let shape = self.fonts.shape_line(&s.face, p.field.text.get(a..b)?, None);
         let (x, w) = (s.area[0] + EDGE, s.area[2] - 2. * EDGE);
         let left = if s.centred { (w - shape.width * s.size) / 2. } else if shape.rtl { w - shape.width * s.size } else { 0. };
         Some((x + left.max(0.), shape))
@@ -241,6 +366,7 @@ impl App {
         Some((x + shape.x_of(i - from) * size, l))
     }
     fn in_place_go(&mut self, x: f32, y: f32, extend: bool) {
+        self.in_place_lines();
         let Some(s) = self.in_place.as_ref().and_then(|p| p.seen.as_ref()) else { return };
         let l = (((y - s.area[1] - EDGE / 2.) / s.step).max(0.) as usize).min(s.lines.len().saturating_sub(1));
         let (from, size) = (s.lines.get(l).map_or(0, |l| l.0), s.size);
@@ -334,7 +460,7 @@ impl App {
         // Whole in the view if it fits.
         let inside_of = |p: f32, w: f32, (a, b): (f32, f32)| p.min(a + b - w).max(a);
         let area = if note.is_some() { area } else { [inside_of(area[0], area[2], (body[0], body[2])), area[1], area[2], area[3]] };
-        p.seen = Some(Seen { area, lines, face: face.clone(), size, step, centred: note.is_none() });
+        p.seen = Some(Seen { area, lines, text: text.clone(), width: width / size, face: face.clone(), size, step, centred: note.is_none() });
         let (a, b) = p.field.range();
         let click = p.click.take();
         if let Some((x, y)) = click {
