@@ -273,8 +273,8 @@ const HOME_CALC: &[Set] = &[
         keep: 3,
         corner: None,
         items: &[
-            BigList(ic::CONDITION, "Formato condicional", &[on(opens(Open::Conditional)), on(opens(Open::NewConditional))]),
-            Big(ic::TABLE, "", dt(Dt::Autoformat)),
+            Big(ic::CONDITION, "Formato condicional", part(Part::Rules)),
+            Big(ic::TABLE, "Formato de tabla…", dt(Dt::Table(0))),
             Big(ic::CELL_STYLE, "", Action::StylesMenu),
         ],
     },
@@ -290,7 +290,7 @@ const HOME_CALC: &[Set] = &[
                 ic::CELLS_SIZE,
                 "Formato",
                 &[
-                    on(opens(Open::Format)), Bar,
+                    on(opens(Open::Format)), Named("Formato automático…", dt(Dt::Autoformat)), Bar,
                     Inside("Formato/Filas"), Bar,
                     Inside("Formato/Columnas"), Bar,
                     on(Action::RenameSheet(0)), on(crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), on(opens(Open::MoveSheet(0))), on(opens(Open::SheetColor(0))), on(Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), on(opens(Open::ShowSheets)),
@@ -304,7 +304,7 @@ const HOME_CALC: &[Set] = &[
         keep: 2,
         corner: None,
         items: &[
-            Small(ic::SUM, "", Action::Sum),
+            SmallBoth(ic::SUM, "Suma", Action::Sum, SUMS),
             SmallList(ic::FILL_DOWN, "cinta::Rellenar", &[Inside("Hoja/Rellenar celdas")]),
             SmallList(ic::ERASER, "cinta::Borrar", &[on(Action::Backspace), on(more(More::Clear)), on(Action::ClearFormat)]),
             BigList(ic::FUNNEL, "Ordenar y filtrar", &[on(Action::Sort(false)), on(Action::Sort(true)), on(opens(Open::Sort)), Bar, on(Action::Filter), on(opens(Open::Standard(u32::MAX))), on(dt(Dt::Menu(Group::Filter)))]),
@@ -700,10 +700,14 @@ const LAYOUT_CALC: &[Set] = &[
     set("Organizar", ic::ARRANGE, 4, &[BigList(ic::ARRANGE, "Organizar", &[Inside("Formato/Organizar")])]),
     set("Párrafo", ic::JUSTIFY, 1, &[Big(ic::JUSTIFY, "Párrafo…", obj(OpO::Paragraph))]),
 ];
+const SUMS: &[Entry] = &[
+    Named("Suma", part(Part::Total(0))), Named("Promedio", part(Part::Total(1))), Named("Contar números", part(Part::Total(2))), Named("Máximo", part(Part::Total(3))), Named("Mínimo", part(Part::Total(4))),
+    Bar, on(opens(Open::FunctionWizard)),
+];
 const FORMULAS: &[Set] = &[
     set("Biblioteca de funciones", ic::FX, 7, &[
         Big(ic::FX, "Asistente de funciones", opens(Open::FunctionWizard)),
-        Big(ic::SUM, "", Action::Sum),
+        Both(ic::SUM, "", Action::Sum, SUMS),
         Big(ic::RECENT, "Usadas recientemente", part(Part::Functions(1))),
         Small(ic::MONEY, "Financieras", part(Part::Functions(9))),
         Small(ic::LOGIC, "Lógicas", part(Part::Functions(7))),

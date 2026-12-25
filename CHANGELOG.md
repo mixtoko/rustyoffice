@@ -13,6 +13,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **More of the shortcuts that people bring from Microsoft Office**, only where a language leaves them free: Ctrl+Alt+1, 2 and 3 for headings, Ctrl+Alt+M for a comment,
   Ctrl+Shift+E to track changes, Ctrl+Shift+G to count words, Ctrl+Alt+V to paste without format, Shift+F2, Shift+F3 and Ctrl+9 in sheets, Ctrl+G to group in slides. F4
   does the last command again where it has nothing else to do.
+- **RustyCalc: the ribbon has the rules of conditional formatting in view**, from Greater Than to the icon sets: each opens the dialog with its rule half made and the
+  cursor where the value goes. The rules of the selection, or of the sheet, are cleared from there too. AutoSum has a list with the average, the count, the highest
+  and the lowest, and Format Table makes a table, with its filters and its tab. New data bars are blue; they were red.
+- RustyCalc: showing a custom view closes the dialog, that was over what it showed.
+- RustyCalc: Text to Columns takes several spaces together as one when the texts are lined up with them.
+- RustyWriter: typing inside a very long table no longer costs more with the tab of its design in view.
 - RustyCalc: a table made with the whole sheet or whole columns selected takes only what has something. It said that it did not fit.
 - **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
   filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
