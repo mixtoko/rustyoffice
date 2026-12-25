@@ -465,9 +465,13 @@ impl L<'_, '_> {
 
     fn font(&self, r: &E, k: &str, theme: &str) -> Option<String> {
         if let Some(t) = r.attr(theme) {
-            return if t.starts_with("major") { self.theme_fonts.0.clone() } else { self.theme_fonts.1.clone() };
+            let known = if t.starts_with("major") { &self.theme_fonts.0 } else { &self.theme_fonts.1 };
+            // A document without a theme: the name written beside it.
+            if known.is_some() {
+                return known.clone();
+            }
         }
-        r.attr(k).map(String::from)
+        r.attr(k).filter(|f| !f.is_empty()).map(String::from)
     }
     fn rp_of(&self, r: &E) -> (Option<String>, PropC) {
         let mut c = PropC::default();
