@@ -374,7 +374,7 @@ impl Editor {
         if let Some(x) = self.xml(i).ok().and_then(|x| x.0.root.find(id)) {
             x.walk(&mut |t| {
                 if t.is("txBody") {
-                    v.insert(t.id, text_edit::text_between(t, BodyPos::default(), BodyPos { p: text_edit::para_count(t), i: 0 }));
+                    v.insert(t.id, crate::equation::told(t, BodyPos::default(), BodyPos { p: text_edit::para_count(t), i: 0 }));
                 }
             });
         }

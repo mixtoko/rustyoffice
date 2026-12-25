@@ -3208,6 +3208,10 @@ impl App {
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
         }
+        if self.asks_for_equation(k, m) {
+            self.open_equation(false);
+            return None;
+        }
         if self.writer.dialog.is_some() {
             return self.writer_dialog_key(k, m, text);
         }

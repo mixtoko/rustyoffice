@@ -51,6 +51,7 @@ mod redact;
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
+mod equations;
 mod expand;
 use crate::NotesPage;
 pub use insert::{AlbumPicture, TextField};
@@ -124,6 +125,8 @@ struct Slide {
     notes: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
+    /// Its shapes with equations as they came, if it has any.
+    equations: Option<equations::Originals>,
     /// Its own size, when it is not that of the document (`page_size`).
     size: Option<(f32, f32)>,
     /// The section it is in.
@@ -314,6 +317,8 @@ pub struct Editor {
     stand_in: stand_in::StandIns,
     /// Height of each row of the tables as last drawn, by slide and frame.
     drawn_rows: std::collections::HashMap<(u32, u32), Vec<f32>>,
+    /// What is saved in the place of the shapes with equations for who does not know them.
+    equation_pictures: equations::Pictures,
 }
 
 fn key(n: &str) -> String {
@@ -476,6 +481,10 @@ fn sites_mut(e: &mut Elem) -> Vec<&mut Elem> {
     vec![e]
 }
 fn text_of(e: &Elem, o: &mut String) {
+    if let Some(m) = ooxml::math_run::of_elem(e) {
+        o.push_str(&crate::equation::said(&crate::equation::read(&m.to_node())));
+        return;
+    }
     if e.is("t") {
         o.push_str(&e.text());
     }
@@ -512,7 +521,7 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, equations: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
         sections::read(&pres, &mut slides);
         if slides.len() > MAX_SLIDES {
@@ -577,6 +586,7 @@ impl Editor {
             comments_read: Default::default(),
             stand_in: Default::default(),
             drawn_rows: Default::default(),
+            equation_pictures: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
@@ -664,7 +674,10 @@ impl Editor {
         }
         let r = self.q.part(&rels_path(&part)).ok().and_then(|b| Tree::read(&b).ok()).unwrap_or_else(empty_rels);
         let mut n = (**self.d(i).expect("existe")).clone();
-        n.changed |= i < MASTER && mend::put_in_order(&mut a.root);
+        if i < MASTER {
+            n.changed |= mend::put_in_order(&mut a.root);
+            n.equations = equations::straighten(&mut a.root);
+        }
         n.x = Some(Box::new((a, r)));
         *self.d_mut(i) = Arc::new(n);
         Ok(())
@@ -1083,7 +1096,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, section: None, size: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, equations: None, section: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -1177,6 +1190,7 @@ impl Editor {
             xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
             fresh.size = d.size;
+            fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
@@ -1475,6 +1489,10 @@ impl Editor {
                         }
                     });
                 }
+                // In a master it stays in its pair: only those of the slides are put in one on saving.
+                if i >= MASTER && ooxml::math_run::inside(&c) {
+                    c = ooxml::math_run::wrapped(&mut x.0, c, None);
+                }
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
                 t.children.insert(at.min(t.children.len()), Child::E(c));
@@ -1696,7 +1714,7 @@ impl Editor {
     }
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {
-        self.xml(i).ok().and_then(|x| x.0.root.find(body)).map_or(String::new(), |t| text_edit::text_between(t, from, until))
+        self.xml(i).ok().and_then(|x| x.0.root.find(body)).map_or(String::new(), |t| crate::equation::told(t, from, until))
     }
     /// Text of each paragraph of a body, if it is still there.
     pub fn lines_of(&mut self, i: usize, body: u32) -> Option<Vec<String>> {
@@ -1780,6 +1798,7 @@ impl Editor {
             comments_read: self.comments_read.clone(),
             stand_in: Default::default(),
             drawn_rows: Default::default(),
+            equation_pictures: self.equation_pictures.clone(),
         })
     }
     /// The whole presentation, checked before it is accepted.
@@ -1874,7 +1893,7 @@ impl Editor {
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
         let document = self.sizes();
-        for d in self.state.slides.clone() {
+        for (i, d) in self.state.slides.clone().into_iter().enumerate() {
             // `set_attr` would confuse `id` with `r:id`.
             let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\">{}</{pp}:sldId>", d.sid, d.rid, self.size_ext(&d, &pp, document)));
             list.children.push(Child::E(s));
@@ -1902,6 +1921,7 @@ impl Editor {
                 }
             }
             if d.changed || d.fresh || d.notes.is_some() || d.comments.is_some() || gone {
+                self.write_equations(i, &d, &mut xml, &mut rels, &mut new_ct, &mut written)?;
                 put(&mut self.q, &mut written, &d.part, xml.write());
                 put(&mut self.q, &mut written, &rels_path(&d.part), rels.write());
             }

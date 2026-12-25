@@ -1,5 +1,6 @@
 //! Panel to write an equation in LibreOffice Math syntax, with a live preview and a palette.
 use super::*;
+use ooxml::text_edit::BodyPos;
 use document::equations::{layout, syntax, Drawn, Equation};
 
 const WIDTH: f32 = 600.;
@@ -31,14 +32,23 @@ const BACKGROUND: u8 = u8::MAX;
 pub(super) struct EquationPanel {
     tab: u64,
     pub field: TextField,
-    /// The equation being changed, or none to insert one.
-    id: Option<u32>,
+    /// The equation being changed, or where the new one goes.
+    of: Of,
     original: String,
     block: bool,
     /// Last text read, so that it is not read again on every frame.
     read_back: Option<(String, Equation)>,
 }
 
+/// Where an equation is, or is going to be.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Of {
+    New,
+    /// In a text document, its number.
+    Text(u32),
+    /// In a slide: the shape, its text and the place.
+    Slide(usize, u32, u32, BodyPos),
+}
 impl EquationPanel {
     /// What is typed in it, for the recovery copy of a tab.
     pub fn unaccepted(&self, tab: u64) -> Option<&str> {
@@ -50,6 +60,9 @@ impl App {
     /// Opens the panel for the selected equation, or for a new one. With `existing_only`
     /// (a double click) it only opens on an equation, and says whether it did.
     pub(super) fn open_equation(&mut self, existing_only: bool) -> bool {
+        if self.slides().is_some() {
+            return self.open_slide_equation(existing_only);
+        }
         if let Err(e) = self.prepare_word() {
             if !existing_only {
                 self.notify(e);
@@ -61,29 +74,36 @@ impl App {
         if existing_only && any.is_none() {
             return false;
         }
-        let (id, text, block) = match any {
-            Some((id, e)) => (Some(id), syntax::write(&e.root), e.block),
-            None => (None, String::new(), false),
-        };
+        match any {
+            Some((id, e)) => self.ask_equation(Of::Text(id), Some(&e)),
+            None => self.ask_equation(Of::New, None),
+        }
+        true
+    }
+    /// Shows the panel with an equation, or empty.
+    pub(super) fn ask_equation(&mut self, of: Of, e: Option<&Equation>) {
+        let (text, block) = e.map_or_else(Default::default, |e| (syntax::write(&e.root), e.block));
         let mut field = TextField::new(&text);
         field.all();
-        self.equation = Some(EquationPanel { tab: self.tabs[self.current].id, field, id, original: text, block, read_back: None });
+        self.equation = Some(EquationPanel { tab: self.tabs[self.current].id, field, of, original: text, block, read_back: None });
         self.focus = Some(FieldId::Equation);
-        true
     }
     pub(super) fn close_equation(&mut self, accept: bool) {
         self.focus = None;
         let Some(p) = self.equation.take().filter(|p| accept && self.tabs.get(self.current).is_some_and(|x| x.id == p.tab)) else { return };
         let t = p.field.text.trim();
         // Untouched, the equation stays exactly as it was.
-        if p.id.is_some() && t == p.original.trim() {
+        if p.of != Of::New && t == p.original.trim() {
             return;
         }
         let row = syntax::read(t);
-        match p.id {
-            Some(id) => self.edit_word(|e, s| e.change_equation(s, id, &row)),
-            None if !row.is_empty() => self.edit_word(|e, s| e.insert_equation(s, &row)),
-            None => {}
+        if self.slides().is_some() {
+            return self.put_slide_equation(p.of, &row);
+        }
+        match p.of {
+            Of::Text(id) => self.edit_word(|e, s| e.change_equation(s, id, &row)),
+            Of::New if !row.is_empty() => self.edit_word(|e, s| e.insert_equation(s, &row)),
+            _ => {}
         }
     }
     pub(super) fn equation_piece(&mut self, i: u8) {
@@ -96,6 +116,11 @@ impl App {
             (c.cur, c.anchor) = (begin + k, begin + k);
         }
         self.focus = Some(FieldId::Equation);
+    }
+    /// Alt+=, which in some keyboards is typed with Shift over the 0. In a sheet it adds up.
+    pub(super) fn asks_for_equation(&mut self, k: Key, m: Mods) -> bool {
+        let keys = m.alt && !m.ctrl && (k == Key::Char('=') || k == Key::Char('0') && m.shift);
+        keys && self.can_edit() && (matches!(self.view(), Some(View::Word(_))) || self.slides().is_some())
     }
     pub(super) fn equation_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         match k {
@@ -132,7 +157,7 @@ impl App {
             let e = Equation::fresh(syntax::read(&p.field.text), p.block);
             p.read_back = Some((p.field.text.clone(), e));
         }
-        let (field, fresh, e) = (p.field.clone(), p.id.is_none(), p.read_back.as_ref().map(|l| l.1.clone()).unwrap_or_else(|| Equation::fresh(vec![], false)));
+        let (field, fresh, e) = (p.field.clone(), p.of == Of::New, p.read_back.as_ref().map(|l| l.1.clone()).unwrap_or_else(|| Equation::fresh(vec![], false)));
         let width = WIDTH.min(aw - 8.);
         let (x, y) = (((aw - width) / 2.).max(2.), ((ah - HEIGHT) / 3.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::EquationPiece(BACKGROUND)));

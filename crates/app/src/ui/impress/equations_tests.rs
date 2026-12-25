@@ -1,0 +1,123 @@
+use super::*;
+use crate::ui::tests::Bench;
+use document::equations::syntax;
+
+const ALT: Mods = Mods { ctrl: false, shift: false, alt: true };
+fn write(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+}
+/// The equations of the slide, in order: where each is on the screen, and what it says.
+fn equations(b: &mut Bench) -> Vec<((f32, f32), String)> {
+    b.paint();
+    let v = b.app.slides().unwrap();
+    let i = v.current;
+    let mut o = vec![];
+    for f in v.shapes().to_vec() {
+        for t in f.text.iter().chain(f.cells.iter().map(|c| &c.text)) {
+            for k in t.checkpoints.iter().filter(|k| k.is_equation()) {
+                let e = v.editor.as_mut().unwrap().equation_at(i, t.body, BodyPos { p: k.para, i: k.begin }).unwrap();
+                o.push((v.to_screen(Some(&f), (k.x + k.shape.width * k.size / 2., k.y + k.h / 2.)), syntax::write(&e.root)));
+            }
+        }
+    }
+    o
+}
+fn says(b: &mut Bench) -> Vec<String> {
+    equations(b).into_iter().map(|e| e.1).collect()
+}
+fn accept(b: &mut Bench, s: &str) {
+    assert!(b.app.equation.is_some());
+    b.app.field(FieldId::Equation).unwrap().all();
+    b.app.paste(s);
+    b.paint();
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.equation.is_none());
+}
+fn twice(b: &mut Bench, p: (f32, f32)) {
+    b.app.press(p.0, p.1, Mods::default(), 1);
+    b.app.release(p.0, p.1);
+    b.app.press(p.0, p.1, Mods::default(), 2);
+    b.app.release(p.0, p.1);
+}
+
+#[test]
+fn a_new_one_goes_in_a_box_and_opens_with_two_clicks() {
+    for drawing in [false, true] {
+        let mut b = Bench::new();
+        if drawing {
+            b.app.new_drawing();
+        } else {
+            b.app.new_presentation();
+        }
+        b.paint();
+        let shapes = b.app.slides().unwrap().shapes().len();
+        b.app.key(Key::Char('='), ALT, None);
+        accept(&mut b, "{a} over {b}");
+        let v = equations(&mut b);
+        assert_eq!((v.len(), v[0].1.as_str(), b.app.slides().unwrap().sel.len()), (1, "a over b", 1));
+        // Chosen, the menu opens it, and so do two clicks on it.
+        b.app.make(Action::Equation);
+        assert_eq!(b.app.equation.as_ref().unwrap().field.text, "a over b");
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.app.slides().unwrap().sel.clear();
+        twice(&mut b, v[0].0);
+        assert_eq!(b.app.equation.as_ref().map(|p| p.field.text.clone()).as_deref(), Some("a over b"));
+        accept(&mut b, "sqrt{2}");
+        assert_eq!(says(&mut b), ["sqrt{2}"]);
+        b.app.make(Action::Undo);
+        assert_eq!(says(&mut b), ["a over b"]);
+        // Left as it was, there is nothing else to undo.
+        b.app.slides().unwrap().leave_text();
+        twice(&mut b, v[0].0);
+        b.app.key(Key::Enter, Mods::default(), None);
+        b.app.make(Action::Undo);
+        assert!(says(&mut b).is_empty() && b.app.slides().unwrap().shapes().len() == shapes);
+    }
+}
+#[test]
+fn among_letters_it_is_one_of_them() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    b.app.impress_op(Op::TextBox);
+    b.paint();
+    write(&mut b, "Sea ");
+    // With Shift over the 0, as in the keyboards that have it there.
+    b.app.key(Key::Char('0'), Mods { shift: true, ..ALT }, None);
+    accept(&mut b, "x^2");
+    write(&mut b, " fin");
+    assert_eq!(says(&mut b), ["x^2"]);
+    b.press_key(Key::Char('a'), true, false);
+    let said = b.app.slides().unwrap().selected_text().unwrap();
+    assert!(said.starts_with("Sea x") && said.ends_with(" fin") && !said.contains('\u{1}'), "{said}");
+    let (id, body) = b.app.slides().unwrap().text.as_ref().map(|t| (t.shape, t.body)).unwrap();
+    // What a screen reader gets, and where the cursor is in it.
+    b.press_key(Key::End, false, false);
+    let s = b.app.slides().unwrap().access_slide().shape.unwrap();
+    assert_eq!((s.id, s.lines[0].0.as_str(), s.sel.unwrap().1), (id, said.as_str(), (0, said.len())));
+    // It takes a size and a colour as the letters do, and is deleted as one.
+    let lines = |b: &mut Bench| b.app.slides().unwrap().editor.as_mut().unwrap().lines_of(0, body).unwrap();
+    assert_eq!(lines(&mut b), ["Sea \u{1} fin"]);
+    for _ in 0..4 {
+        b.press_key(Key::Left, false, false);
+    }
+    b.press_key(Key::Backspace, false, false);
+    assert_eq!(lines(&mut b), ["Sea  fin"]);
+    b.app.make(Action::Undo);
+    assert_eq!(says(&mut b), ["x^2"]);
+}
+#[test]
+fn not_in_a_master() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    b.app.make(Action::Impress(Op::Mode(2)));
+    b.paint();
+    b.app.make(Action::Equation);
+    if b.app.equation.is_some() {
+        accept(&mut b, "x");
+        assert!(says(&mut b).is_empty() && b.app.tabs[b.app.current].note.is_some());
+    }
+}

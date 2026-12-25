@@ -25,6 +25,7 @@ mod look;
 pub use look::{sample, FillLook, Gradient, LineLook, Spread, Stops, MAX_STOPS};
 mod dates;
 mod effects;
+pub mod equation;
 mod shadow;
 pub use shadow::{Look, Shadow, Shine};
 pub use layers::LayerState;
@@ -306,14 +307,28 @@ pub struct ParaInfo {
     pub tabs: Vec<(f32, u8)>,
 }
 impl Checkpoint {
+    /// Whether it is an equation, which is a single letter.
+    pub fn is_equation(&self) -> bool {
+        self.log.starts_with(ooxml::math_run::MARK)
+    }
+    /// What it says to who reads it.
+    pub fn said(&self) -> &str {
+        if self.is_equation() { &self.shape.text } else { &self.log }
+    }
     /// Distance from the start of the run to a logical byte.
     pub fn x_of(&self, b: usize) -> f32 {
+        if self.is_equation() {
+            return if b > self.begin { self.shape.width * self.size } else { 0. };
+        }
         let n = self.log.get(..b.saturating_sub(self.begin).min(self.log.len())).map_or(self.log.chars().count(), |s| s.chars().count());
         let d = self.shape.text.char_indices().nth(n).map_or(self.shape.text.len(), |c| c.0);
         self.shape.x_of(d) * self.size
     }
     /// Logical byte closest to a distance from the start.
     pub fn byte_at(&self, x: f32) -> usize {
+        if self.is_equation() {
+            return if x > self.shape.width * self.size / 2. { self.end } else { self.begin };
+        }
         let d = self.shape.byte_at(x / self.size.max(0.01));
         let n = self.shape.text.get(..d).map_or(0, |s| s.chars().count());
         self.begin + self.log.char_indices().nth(n).map_or(self.log.len(), |c| c.0)
@@ -927,8 +942,8 @@ impl Slide<'_, '_> {
             _ => site_,
         };
         let Some(g) = bbox else { return };
-        // A box with an equation has it twice, and what is drawn is its picture: written there, it
-        // would be over the picture here and nowhere in PowerPoint.
+        // It has the text twice, and only one of them is seen. Those of an equation do not come here:
+        // they are taken out of their pair when the slide is read (`edit::equations`).
         if s.is("AlternateContent") {
             text = None;
         }
@@ -990,12 +1005,14 @@ impl Slide<'_, '_> {
                     let valid = |n: &&Node| !n.children.is_empty();
                     // In place of a chart of Office 2016 there is only a picture, or a text.
                     let m = &mut *self.m;
-                    let modern = |c: &&Node| {
+                    let mut modern = |c: &&Node| {
                         let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
                         let r = g.and_then(|g| rels.get(g.rel("id")?)).filter(|r| !r.external);
                         r.is_some_and(|r| m.known_charts.shows(&r.target, || m.q.part(&r.target).ok()))
                     };
-                    if let Some(c) = s.child("Choice").filter(modern).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
+                    // One with an equation that can be read, and not its picture.
+                    let known = |c: &&Node| modern(c) || c.attr("Requires") == Some("a14") && ooxml::math_run::inside_node(c);
+                    if let Some(c) = s.child("Choice").filter(known).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
                     }
                 }
@@ -1226,7 +1243,7 @@ impl Slide<'_, '_> {
             d.links.push(PageLink { turn: 0., bbox, target });
         }
         let real = s.child("txBody");
-        let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.find("m").is_some()));
+        let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.children.iter().any(|r| ooxml::math_run::of_node(r).is_some())));
         // When editing, every shape accepts text even if it has none.
         let editable = self.m.edit && (s.is("sp") || s.is("cxnSp") && !measure::is_measure(s));
         let fake = (editable && real.is_none()).then(|| Node::read(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());

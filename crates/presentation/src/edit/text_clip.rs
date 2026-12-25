@@ -75,13 +75,14 @@ impl Editor {
         let prefix_rels = x.root.namespace(RNS).unwrap_or_default();
         let tx = x.root.find(body).ok_or("el texto ya no está")?;
         let (paragraphs, prefix) = text_edit::chosen(tx, from, until);
-        Ok(TextClip { paragraphs, rels, prefix, prefix_rels, text: text_edit::text_between(tx, from, until) })
+        Ok(TextClip { paragraphs, rels, prefix, prefix_rels, text: crate::equation::told(tx, from, until) })
     }
     /// Pastes them over a range. What they do not say themselves is as in the place they go to.
     pub fn paste_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, c: &TextClip) -> R<(u32, BodyPos)> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.text_with(i, shape, body, false, |a, here, t, p| {
-            if p != c.prefix {
+            // A master has no equations.
+            if p != c.prefix || i >= MASTER && c.paragraphs.iter().any(|p| p.elems().any(|r| ooxml::math_run::of_elem(r).is_some())) {
                 return text_edit::replace(a, t, from, until, &c.text, &[], p);
             }
             let rp = prefix(&mut a.root, RNS, "r");
