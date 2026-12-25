@@ -460,9 +460,9 @@ const SMALL_DIAGRAM: Item = Small(ic::DIAGRAM, "", Action::Shared(Cmd::Diagram))
 const OBJECT_LIST: Item = SmallList(ic::OBJECT, "Objeto", &[Inside("Insertar/Objeto")]);
 const SIGNATURE_LINE: Item = Small(ic::SIGN, "", Action::Shared(Cmd::Signature(true)));
 const LANGUAGE: Set = set("Idioma", ic::GLOBE, 3, &[BigList(ic::GLOBE, "Idioma", &[Inside("Herramientas/Idioma")])]);
-const ACCESSIBLE: Set = set("Accesibilidad", ic::PERSON, 3, &[Big(ic::PERSON, "Comprobar la accesibilidad", wl(Am::Check(CheckOp::Toggle)))]);
+const ACCESSIBLE: Set = set("Accesibilidad", ic::PERSON, 3, &[Big(ic::PERSON, "Accesibilidad", wl(Am::Check(CheckOp::Toggle)))]);
 const CORRECT: Item = Small(ic::FLASH, "Autocorrección", spell(Oo::Autocorrect));
-const CORRECT_SETUP: Item = Small(ic::FLASH_SETUP, "Opciones de autocorrección…", spell(Oo::AutocorrectOptions));
+const CORRECT_SETUP: Item = Small(ic::FLASH_SETUP, "Opciones", spell(Oo::AutocorrectOptions));
 const TYPING: Item = Small(ic::WAVY, "", spell(Oo::Activate));
 /// Pictures, wherever they are.
 const RECOLORS: Item = Small(ic::RECOLOR, "", Action::Shared(Cmd::Recolor));
@@ -491,7 +491,7 @@ const INSERT_IN_WRITER: &[Set] = &[
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
 const DESIGN_WRITER: &[Set] = &[
-    set("Formato del documento", ic::COLORS, 5, &[Big(ic::COLORS, "", wt(Wt::Colors)), Big(ic::STYLES, "Panel de estilos", wl(Am::Styles)), Gallery(Action::StylesMenu, 4)]),
+    set("Formato del documento", ic::COLORS, 5, &[Big(ic::COLORS, "", wt(Wt::Colors)), Big(ic::STYLES, "Panel de estilos", wl(Am::Styles)), Styles]),
     set(
         "Fondo de página",
         ic::WATERMARK,
@@ -769,13 +769,13 @@ const DESIGN_IMPRESS: &[Set] = &[
     set("Patrones", ic::MASTER, 4, &[Big(ic::MASTER, "", im(Im::Mode(2)))]),
 ];
 const TRANSITIONS: &[Set] = &[
-    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "Vista previa", Action::PresentHere)]),
-    set("Transición a esta diapositiva", ic::TRANSITION, 7, &[Gallery(im(Im::TransitionMenu), 6)]),
+    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
+    set("Transición a esta diapositiva", ic::TRANSITION, 7, &[Gallery(im(Im::TransitionMenu), 5)]),
     set("Intervalos", ic::CLOCK, 5, &[Big(ic::GEAR, "Opciones de la transición", show(OpX::TransitionOptions)), Big(ic::SORTER, "Aplicar a todas", im(Im::TransitionAll))]),
 ];
 const ANIMATIONS: &[Set] = &[
-    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "Vista previa", Action::PresentHere)]),
-    set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 6)]),
+    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
+    set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 5)]),
     set("Animación avanzada", ic::LIST, 5, &[Big(ic::STAR, "Más efectos…", show(OpX::AddEffect)), Small(ic::LIST, "Panel de animación…", show(OpX::AnimationPane)), Small(ic::FREEHAND, "Dibujar trayectoria", show(OpX::DrawPath))]),
 ];
 const SHOWING: &[Set] = &[

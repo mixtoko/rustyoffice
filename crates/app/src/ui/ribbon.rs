@@ -11,6 +11,8 @@ use ooxml::light_sort::LightSort;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 
 pub(super) mod icons;
+mod tips;
+pub mod offer;
 #[cfg(test)]
 mod tests;
 use icons::{Icon, Paint};
@@ -33,6 +35,8 @@ pub(super) enum Op {
     Close,
     /// What else can be done with the chosen object: the menu of the right button.
     ObjectMenu,
+    /// Leaves the shortcuts of LibreOffice in Spanish.
+    OtherKeys,
     /// A paragraph style of a text not got ready to be changed yet.
     Style(u8),
 }
@@ -148,6 +152,9 @@ thread_local! {
 pub(super) fn in_test(ribbon: bool) {
     IN_TEST.set(if ribbon { 3 } else { 1 });
 }
+fn known(ribbon: bool, folded: bool) -> u8 {
+    1 | ribbon as u8 * 2 | folded as u8 * 4
+}
 fn how() -> u8 {
     #[cfg(test)]
     return IN_TEST.get();
@@ -155,7 +162,7 @@ fn how() -> u8 {
     match HOW.load(Relaxed) {
         0 => {
             let a = crate::settings::current();
-            let v = 1 | (a.value(KEY) == Some("cinta")) as u8 * 2 | (a.value(FOLDED) == Some("si")) as u8 * 4;
+            let v = known(a.value(KEY) == Some("cinta"), a.value(FOLDED) == Some("si"));
             HOW.store(v, Relaxed);
             v
         }
@@ -257,6 +264,10 @@ pub(super) struct State {
     ask: bool,
     /// Something other than writing happened since.
     stale: bool,
+    /// Alt is down and nothing else was done with it.
+    alt: bool,
+    /// The letters of the keyboard are in view.
+    letters: Option<tips::Letters>,
     /// The orders of the menus that no tab places: menu and row.
     rest: Option<(Kind, Vec<(u8, u8)>)>,
 }
@@ -404,7 +415,11 @@ impl App {
                 if let Err(e) = r {
                     self.notify(e);
                 }
+                if ribbon {
+                    self.offer_keys();
+                }
             }
+            Op::OtherKeys => self.other_keys(),
             Op::Tab(i) => {
                 let k = self.menus_kind();
                 let same = self.ribbon_tab() == i;
@@ -426,7 +441,7 @@ impl App {
                 let (x, y) = self.areas.iter().find(|z| z.1 == ribbon(o)).map_or(self.menu_pos, |z| (z.0[0], z.0[1] + z.0[3] + 1.));
                 self.open_menu(x, y, v);
             }
-            Op::Group(g) => self.ribbon.fly = if self.ribbon.fly == Some(Fly::Group(g)) { None } else { Some(Fly::Group(g)) },
+            Op::Group(g) => self.ribbon.fly = if self.ribbon.fly == Some(Fly::Group(g)) { self.is_folded().then_some(Fly::Tab) } else { Some(Fly::Group(g)) },
             Op::Fold => {
                 let fold = how() & 4 == 0;
                 set_how(4, fold);
@@ -453,8 +468,14 @@ impl App {
         }
         None
     }
-    /// A double click on a tab folds the ribbon.
+    /// What a button opens is under it. A double click on a tab folds the ribbon.
     pub(super) fn ribbon_press(&mut self, a: Option<Action>, times: u32) -> bool {
+        let (x, y) = self.mouse;
+        if a.is_some() && self.has_ribbon() && self.menu.is_none() && (y < TAB_HEIGHT + BAR_HEIGHT + self.format_height() || self.ribbon.fly.is_some()) {
+            if let Some(z) = self.areas.iter().rev().find(|z| Some(z.1) == a && inside(z.0, x, y)) {
+                self.menu_pos = (z.0[0], z.0[1] + z.0[3] + 1.);
+            }
+        }
         if times != 2 || !matches!(a, Some(Action::Ribbon(Op::Tab(_)))) {
             return false;
         }
@@ -462,15 +483,22 @@ impl App {
         true
     }
     /// The keys that are for the ribbon.
-    pub(super) fn ribbon_key(&mut self, k: Key, m: Mods) -> bool {
+    pub(super) fn ribbon_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
         if !self.has_ribbon() || self.modal() {
-            return false;
+            return None;
         }
         if k == Key::F1 && m.ctrl && !m.shift && !m.alt {
             self.ribbon_op(Op::Fold);
-            return true;
+            return Some(None);
         }
-        k == Key::Esc && self.ribbon.fly.take().is_some()
+        if let Some(r) = self.tips_key(k, m) {
+            return Some(r);
+        }
+        // What the keyboard is in takes Esc first, and closes with it.
+        (k == Key::Esc && self.ribbon.fly.take().is_some()).then(|| {
+            self.access.pane = None;
+            None
+        })
     }
 
     // ---------- What the lists have ----------
@@ -984,6 +1012,9 @@ impl App {
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
             }
             self.raw_label(o, s, x + GAP, y + h / 2., SIZE, color, false);
+            if there[i].is_some() {
+                access::pressed(c, there[i] == Some(current));
+            }
             if there[i] == Some(current) && shown {
                 o.push(Command::Rect { x: x + GAP - 3., y: y + h - 5., w: c[2] - 2. * GAP + 6., h: 2.5, color: t.accent });
             }
@@ -1147,7 +1178,7 @@ impl App {
                 o.extend(render::frame(c[0], c[1], c[2], c[3], if current { 1.5 } else { 1. / self.e }, if current { t.accent } else { t.line }));
                 let said = pick.as_ref().map(|c| menus::named_text(&c.text));
                 if let Some(s) = said.as_deref().or(style.map(|s| s.as_str())) {
-                    self.middle_clipped(o, s, c[0] + 7., middle, c[2] - 12., SIZE, t.text);
+                    self.middle_clipped(o, s, c[0] + 7., middle, c[2] - 12., if pick.is_some() { LABEL } else { SIZE }, t.text);
                 }
             }
             Look::BigList | Look::Arrow => {}
@@ -1202,7 +1233,7 @@ impl App {
     /// What flies over the document: the groups of a folded ribbon, or those of a group that is
     /// only a button.
     pub(super) fn paint_fly(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some(f) = self.ribbon.fly else { return };
+        let Some(f) = self.ribbon.fly else { return self.paint_tips(o, aw, t) };
         let y = TAB_HEIGHT + BAR_HEIGHT;
         // The tabs and the groups still answer.
         let bars: Vec<(Rect, Action)> = self.areas.iter().filter(|z| z.0[1] + z.0[3] <= y + self.format_height()).copied().collect();
@@ -1213,11 +1244,13 @@ impl App {
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         };
+        // Under a group of a folded ribbon, the others are still there.
+        if self.is_folded() {
+            shadow(o, [0., y, aw, HEIGHT]);
+            self.paint_groups(o, aw, t);
+        }
         match f {
-            Fly::Tab => {
-                shadow(o, [0., y, aw, HEIGHT]);
-                self.paint_groups(o, aw, t);
-            }
+            Fly::Tab => {}
             Fly::Group(g) => {
                 let button = |a: &App, g| a.areas.iter().find(|z| z.1 == ribbon(Op::Group(g))).map(|z| z.0);
                 let Some(c) = button(self, g).or_else(|| button(self, OVER)) else {
@@ -1254,6 +1287,7 @@ impl App {
                 self.ribbon.group = Some((l, w));
             }
         }
+        self.paint_tips(o, aw, t);
     }
     /// The name of a button that only shows an icon, for a screen reader.
     pub(super) fn ribbon_name(&self, a: Action, r: Rect) -> Option<&'static str> {
@@ -1290,12 +1324,13 @@ fn plain(a: Action, name: &'static str) -> Button {
 }
 /// Room for some of what a menu has, in two rows, and the button that opens all of it.
 fn lay_gallery(v: &mut Vec<Button>, x: f32, n: u16, menu: Action, look: fn(u16) -> Look, name: &'static str) -> f32 {
-    const W: f32 = 104.;
+    // The names of the effects are longer.
+    let wide = if menu == Action::StylesMenu { 104. } else { 134. };
     for i in 0..n * 2 {
-        let c = [x + (i % n) as f32 * (W + 3.), TOP + 3. + (i / n) as f32 * 35., W, 31.];
+        let c = [x + (i % n) as f32 * (wide + 3.), TOP + 3. + (i / n) as f32 * 35., wide, 31.];
         v.push(Button { c, look: look(i), ..plain(if menu == Action::StylesMenu { Action::Style(i) } else { menu }, "") });
     }
-    let end = x + n as f32 * (W + 3.);
+    let end = x + n as f32 * (wide + 3.);
     v.push(Button { c: [end, TOP + 3., 16., 66.], look: Look::Arrow, arrow: Some((end + 8., TOP + 36.)), ..plain(menu, name) });
     end + 17.
 }

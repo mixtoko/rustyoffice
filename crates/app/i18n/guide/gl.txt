@@ -171,6 +171,9 @@ Apúntao: se se esquece, o ficheiro non se pode abrir.
 * Revisar a ortografía | corrector, dicionario, idioma
 Se falta o idioma, descárgao.
 * Atopar unha orde ou cambiar o seu atallo | comandos, personalizar o teclado
+* Cambiar os menús por unha cinta con lapelas | cinta de opcións, barra, interface
+Coa cinta, Ctrl+F1 ou un dobre clic nunha lapela prégaa.
+Alt amosa a letra de cada lapela e de cada botón.
 * Quitar os datos persoais | autor, privacidade, metadatos
 Marca {}.
 Quítanse o autor e os nomes e datas de comentarios e cambios.

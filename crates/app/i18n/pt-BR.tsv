@@ -1877,3 +1877,9 @@ una presentación admite hasta {} diapositivas desde un esquema	uma apresentaç�
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para “{}”
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem ficar em menus ou em uma faixa com guias e botões.
+Se cambia cuando quieras en el menú Ver.	Mude quando quiser no menu Exibir.
+Usar la cinta	Usar a faixa
+¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
+Cambiarlos	Mudar

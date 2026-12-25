@@ -43,9 +43,9 @@ pub fn read_settings(text: &str) {
 pub fn show_at_start(on: bool) {
     AT_START.store(on, Relaxed);
 }
-/// Whether a window starting now shows the banner.
+/// Whether a window starting now shows the banner. Not with another question: one at a time.
 pub fn banner_at_start() -> bool {
-    decide(DONATE_URL, AT_START.load(Relaxed))
+    decide(DONATE_URL, AT_START.load(Relaxed) && !crate::ui::offer::pending())
 }
 fn decide(url: &'static str, wants: bool) -> bool {
     wants && link(url).is_some()
@@ -84,16 +84,25 @@ pub enum Piece {
     Close,
 }
 
+/// What a banner says: its text, its button and its link.
+pub struct Band {
+    pub lines: [&'static str; 2],
+    pub main: &'static str,
+    pub link: &'static str,
+}
+pub const DONATIONS: Band = Band { lines: [BANNER_LINE_1, BANNER_LINE_2], main: LABEL, link: DONT_SHOW_AGAIN };
+
 const SIZE: f32 = 13.;
 const LINK_SIZE: f32 = 12.5;
 const MARGIN: f32 = 16.;
 
 /// Text on one line, on two, or two with the buttons underneath, depending on `w`.
-fn rows(f: &mut Fonts, w: f32) -> u8 {
+fn rows(f: &mut Fonts, band: &Band, w: f32) -> u8 {
     let c = f.find("Carlito", false, false);
-    let single = f.width(&c, tr(BANNER_LINE_1)) + f.width(&c, " ") + f.width(&c, tr(BANNER_LINE_2));
-    let two = f.width(&c, tr(BANNER_LINE_1)).max(f.width(&c, tr(BANNER_LINE_2)));
-    let b = buttons(f) + 2. * MARGIN + 16.;
+    let [one, other] = band.lines.map(|s| f.width(&c, tr(s)));
+    let single = one + f.width(&c, " ") + other;
+    let two = one.max(other);
+    let b = buttons(f, band) + 2. * MARGIN + 16.;
     if single * SIZE + b <= w {
         1
     } else if two * SIZE + b <= w {
@@ -102,14 +111,14 @@ fn rows(f: &mut Fonts, w: f32) -> u8 {
         3
     }
 }
-/// Donate button, link and ✕, with their gaps.
-fn buttons(f: &mut Fonts) -> f32 {
+/// Button, link and ✕, with their gaps.
+fn buttons(f: &mut Fonts, band: &Band) -> f32 {
     let c = f.find("Carlito", false, false);
-    f.width(&c, tr(LABEL)) * SIZE + 24. + 14. + f.width(&c, tr(DONT_SHOW_AGAIN)) * LINK_SIZE + 10. + 24.
+    f.width(&c, tr(band.main)) * SIZE + 24. + 14. + f.width(&c, tr(band.link)) * LINK_SIZE + 10. + 24.
 }
 /// Height of the banner for a width.
-pub fn height(f: &mut Fonts, w: f32) -> f32 {
-    match rows(f, w) {
+pub fn height(f: &mut Fonts, band: &Band, w: f32) -> f32 {
+    match rows(f, band, w) {
         1 => 36.,
         2 => 50.,
         _ => 82.,
@@ -131,9 +140,9 @@ fn label(o: &mut Vec<Command>, f: &mut Fonts, s: &str, x: f32, y: f32, size: f32
 }
 /// Draws the banner in `[x, y, w, height(w)]` and says where each piece is.
 #[allow(clippy::too_many_arguments)]
-pub fn paint(o: &mut Vec<Command>, f: &mut Fonts, x: f32, y: f32, w: f32, mouse: (f32, f32), t: &Theme) -> Vec<(Rect, Piece)> {
-    let n = rows(f, w);
-    let h = height(f, w);
+pub fn paint(o: &mut Vec<Command>, f: &mut Fonts, band: &Band, x: f32, y: f32, w: f32, mouse: (f32, f32), t: &Theme) -> Vec<(Rect, Piece)> {
+    let n = rows(f, band, w);
+    let h = height(f, band, w);
     o.push(Command::Rect { x, y, w, h, color: t.active_header });
     o.push(Command::Rect { x, y: y + h - 1., w, h: 1., color: t.line });
     let mut areas = vec![];
@@ -147,34 +156,34 @@ pub fn paint(o: &mut Vec<Command>, f: &mut Fonts, x: f32, y: f32, w: f32, mouse:
         o.push(Command::Line { x0: cx - r, y0: cy - r * s, x1: cx + r, y1: cy + r * s, thickness: 1.4, color: t.text, dash: render::Dash::Solid });
     }
     areas.push((q, Piece::Close));
-    let max_text_width = if n == 3 { w - 2. * MARGIN - 32. } else { w - 2. * MARGIN - buttons(f) - 16. };
+    let max_text_width = if n == 3 { w - 2. * MARGIN - 32. } else { w - 2. * MARGIN - buttons(f, band) - 16. };
     let x0 = x + MARGIN;
     match n {
         1 => {
-            label(o, f, &format!("{} {}", tr(BANNER_LINE_1), tr(BANNER_LINE_2)), x0, y + h / 2., SIZE, t.text, max_text_width);
+            label(o, f, &format!("{} {}", tr(band.lines[0]), tr(band.lines[1])), x0, y + h / 2., SIZE, t.text, max_text_width);
         }
         _ => {
-            label(o, f, tr(BANNER_LINE_1), x0, y + 16., SIZE, t.text, max_text_width);
-            label(o, f, tr(BANNER_LINE_2), x0, y + 34., SIZE, t.text, max_text_width);
+            label(o, f, tr(band.lines[0]), x0, y + 16., SIZE, t.text, max_text_width);
+            label(o, f, tr(band.lines[1]), x0, y + 34., SIZE, t.text, max_text_width);
         }
     }
-    // Donate button and link: on the right, or on their own row underneath.
-    let (mut bx, by) = if n == 3 { (x0, y + 50.) } else { (q[0] - 10. - (buttons(f) - 24. - 10.), y + (h - 26.) / 2.) };
+    // Button and link: on the right, or on their own row underneath.
+    let (mut bx, by) = if n == 3 { (x0, y + 50.) } else { (q[0] - 10. - (buttons(f, band) - 24. - 10.), y + (h - 26.) / 2.) };
     let c = f.find("Carlito", false, false);
-    let wd = f.width(&c, tr(LABEL)) * SIZE + 24.;
+    let wd = f.width(&c, tr(band.main)) * SIZE + 24.;
     let d = [bx, by, wd, 26.];
     let over = inside(d, mouse.0, mouse.1);
     o.push(Command::Rect { x: d[0], y: d[1], w: d[2], h: d[3], color: t.accent });
     if over {
         o.extend(render::frame(d[0], d[1], d[2], d[3], 1., t.text));
     }
-    label(o, f, tr(LABEL), bx + 12., by + 13., SIZE, 0xFFFFFF, wd);
+    label(o, f, tr(band.main), bx + 12., by + 13., SIZE, 0xFFFFFF, wd);
     areas.push((d, Piece::Donate));
     bx += wd + 14.;
-    let wn = f.width(&c, tr(DONT_SHOW_AGAIN)) * LINK_SIZE;
+    let wn = f.width(&c, tr(band.link)) * LINK_SIZE;
     let e = [bx - 4., by, wn + 8., 26.];
     let color = if inside(e, mouse.0, mouse.1) { t.accent } else { t.muted };
-    label(o, f, tr(DONT_SHOW_AGAIN), bx, by + 13., LINK_SIZE, color, wn + 1.);
+    label(o, f, tr(band.link), bx, by + 13., LINK_SIZE, color, wn + 1.);
     o.push(Command::Rect { x: bx, y: by + 20., w: wn, h: 1., color });
     areas.push((e, Piece::DontShow));
     areas
@@ -227,24 +236,26 @@ mod tests {
     #[test]
     fn banner_fits_any_width() {
         let mut f = Fonts::default();
-        let mut heights = vec![];
-        for w in [300., 520., 760., 1180., 1800.] {
-            let mut o = vec![];
-            let z = paint(&mut o, &mut f, 0., 100., w, (-1., -1.), &crate::LIGHT);
-            let h = height(&mut f, w);
-            heights.push(h);
-            assert_eq!(z.iter().map(|z| z.1).collect::<Vec<_>>(), [Piece::Close, Piece::Donate, Piece::DontShow]);
-            for (c, p) in &z {
-                assert!(c[0] >= 0. && c[0] + c[2] <= w + 0.5 && c[1] >= 100. && c[1] + c[3] <= 100. + h, "{p:?} out of the banner at {w}: {c:?}");
-            }
-            // Pieces do not overlap.
-            for (i, a) in z.iter().enumerate() {
-                for b in &z[i + 1..] {
-                    assert!(a.0[0] + a.0[2] <= b.0[0] || b.0[0] + b.0[2] <= a.0[0] || a.0[1] + a.0[3] <= b.0[1] || b.0[1] + b.0[3] <= a.0[1], "{:?} {:?} at {w}", a.1, b.1);
+        for band in [&DONATIONS, &crate::ui::offer::BAND] {
+            let mut heights = vec![];
+            for w in [300., 520., 760., 1180., 1800.] {
+                let mut o = vec![];
+                let z = paint(&mut o, &mut f, band, 0., 100., w, (-1., -1.), &crate::LIGHT);
+                let h = height(&mut f, band, w);
+                heights.push(h);
+                assert_eq!(z.iter().map(|z| z.1).collect::<Vec<_>>(), [Piece::Close, Piece::Donate, Piece::DontShow]);
+                for (c, p) in &z {
+                    assert!(c[0] >= 0. && c[0] + c[2] <= w + 0.5 && c[1] >= 100. && c[1] + c[3] <= 100. + h, "{p:?} out of the banner at {w}: {c:?}");
+                }
+                // Pieces do not overlap.
+                for (i, a) in z.iter().enumerate() {
+                    for b in &z[i + 1..] {
+                        assert!(a.0[0] + a.0[2] <= b.0[0] || b.0[0] + b.0[2] <= a.0[0] || a.0[1] + a.0[3] <= b.0[1] || b.0[1] + b.0[3] <= a.0[1], "{:?} {:?} at {w}", a.1, b.1);
+                    }
                 }
             }
+            assert!(heights.windows(2).all(|a| a[0] >= a[1]), "wider is never taller: {heights:?}");
+            assert_eq!(heights.last(), Some(&36.));
         }
-        assert!(heights.windows(2).all(|a| a[0] >= a[1]), "wider is never taller: {heights:?}");
-        assert_eq!(heights.last(), Some(&36.));
     }
 }

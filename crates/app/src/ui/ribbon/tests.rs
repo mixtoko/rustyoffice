@@ -189,3 +189,87 @@ fn chosen() {
     look(&mut a, 1280, 720);
     assert!(zone(&a, ribbon(Op::Tab(0))).is_some());
 }
+#[test]
+fn letters_of_the_keyboard() {
+    let mut a = writer();
+    let press = |a: &mut App, k: Key| {
+        a.key(k, Mods::default(), None);
+        look(a, 1280, 720);
+    };
+    // Alt alone shows them; with another key, or to change to another window, it does not.
+    let alt = Mods { alt: true, ..Default::default() };
+    a.modifiers(alt);
+    a.key(Key::Left, alt, None);
+    a.modifiers(Mods::default());
+    assert!(!a.letters_shown());
+    a.modifiers(alt);
+    a.alt_forgotten();
+    a.modifiers(Mods::default());
+    assert!(!a.letters_shown());
+    a.modifiers(alt);
+    assert!(a.modifiers(Mods::default()));
+    look(&mut a, 1280, 720);
+    // «Inicio» and «Insertar» need two.
+    press(&mut a, Key::Char('i'));
+    press(&mut a, Key::Char('s'));
+    assert_eq!(places::tabs(Kind::Writer)[a.ribbon_tab() as usize].name, "Insertar");
+    // Now those of its buttons; Esc goes back to those of the tabs, and out.
+    assert!(a.letters_shown());
+    press(&mut a, Key::Esc);
+    assert!(a.letters_shown());
+    press(&mut a, Key::Esc);
+    assert!(!a.letters_shown());
+    // The arrows go from tab to tab, down to the buttons and back up.
+    press(&mut a, Key::F10);
+    press(&mut a, Key::Left);
+    assert_eq!(a.access.pane, Some((access::Pane::Top, ribbon(Op::Tab(0)))));
+    press(&mut a, Key::Enter);
+    press(&mut a, Key::Down);
+    assert_eq!(a.access.pane.map(|p| p.0), Some(access::Pane::Format));
+    press(&mut a, Key::Down);
+    press(&mut a, Key::Up);
+    press(&mut a, Key::Up);
+    assert_eq!(a.access.pane, Some((access::Pane::Top, ribbon(Op::Tab(0)))));
+    press(&mut a, Key::Esc);
+    assert!(a.access.pane.is_none());
+}
+/// No button that can be pressed is without a letter, in any tab.
+#[test]
+fn every_button_has_a_letter() {
+    let mut a = writer();
+    for t in 0..places::tabs(Kind::Writer).len() as u8 {
+        if places::tabs(Kind::Writer)[t as usize].when != When::Always {
+            continue;
+        }
+        a.make(ribbon(Op::Tab(t)));
+        look(&mut a, 1280, 720);
+        let l = a.ribbon.laid.take().unwrap();
+        let top = TAB_HEIGHT + BAR_HEIGHT;
+        let can: Vec<Rect> = l.buttons.iter().filter(|b| !b.name.is_empty()).map(|b| [b.c[0], b.c[1] + top, b.c[2], b.c[3]]).collect();
+        a.ribbon.laid = Some(l);
+        let tips = a.tips(true);
+        for c in can {
+            if a.areas.iter().any(|z| z.0 == c && z.1 != Action::MenuOff) {
+                assert!(tips.iter().any(|t| t.0 == c), "tab {t}: {c:?}");
+            }
+        }
+    }
+}
+#[test]
+fn asked_once() {
+    use crate::support::Piece;
+    use crate::ui::help::Ay;
+    let mut a = writer();
+    in_test(false);
+    (a.offer, a.warning) = (Some(false), true);
+    look(&mut a, 1280, 720);
+    let height = a.notice_height(1280.);
+    assert!(height > 0. && a.offer == Some(true));
+    // One thing at a time: the other banner is for another day.
+    assert_eq!(a.areas.iter().filter(|z| matches!(z.1, Action::Help(Ay::Warning(_)))).count(), 3);
+    a.make(Action::Help(Ay::Warning(Piece::Donate)));
+    assert!(on() && a.offer.is_none());
+    a.warning = false;
+    look(&mut a, 1280, 720);
+    assert!(a.has_ribbon() && a.notice_height(1280.) == 0.);
+}

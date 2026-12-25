@@ -121,6 +121,7 @@ mod calc_changes;
 pub(crate) use calc_changes::change_said;
 mod calc_tables;
 mod ribbon;
+pub use ribbon::offer;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
@@ -798,6 +799,8 @@ pub struct App {
     pub suite: suite::Suite,
     /// Donate banner of this session, and the donate link (`None`: no donate entries).
     warning: bool,
+    /// Asking whether the ribbon is wanted; `true` once it is in view.
+    offer: Option<bool>,
     /// Where the bars above the document end: the banner goes there, above the ruler.
     bars_end: f32,
     donate: Option<&'static str>,
@@ -1063,6 +1066,7 @@ impl App {
             e: 1.,
             writer: writer::Writer::default(),
             suite: Default::default(),
+            offer: ribbon::offer::take().then_some(false),
             warning: crate::support::banner_at_start(),
             bars_end: 0.,
             donate: crate::support::link(crate::support::DONATE_URL),
@@ -2759,6 +2763,7 @@ impl App {
     pub fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
         self.calc.press_ctrl = m.ctrl;
         self.ring = None;
+        self.alt_forgotten();
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
@@ -3258,6 +3263,7 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
+        self.ribbon_alt_used();
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {
             keys::Own::Not => (k, m, text),
@@ -3269,8 +3275,8 @@ impl App {
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
-        if self.ribbon_key(k, m) {
-            return None;
+        if let Some(r) = self.ribbon_key(k, m) {
+            return r;
         }
         if let Some(r) = self.access_key(k, m) {
             return r;
