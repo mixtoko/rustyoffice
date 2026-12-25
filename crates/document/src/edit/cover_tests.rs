@@ -117,3 +117,16 @@ fn without_the_cover_the_first_page_has_its_header() {
         assert!(e.has_cover() && e.doc.sections[0].title_page, "one step");
     }
 }
+/// Without a theme it goes in the letters of the document, which is what is kept in ODT.
+#[test]
+fn the_letters_are_those_of_the_theme_if_there_is_one() {
+    let mut e = editor_with(&p("Texto"));
+    let sel = (e.start(), e.start());
+    e.put_cover(sel, 0, &all()).unwrap();
+    let themed = e.q.relationships(&e.part).values().any(|r| r.kind == "theme");
+    assert_eq!(reread(&mut e, "word/document.xml").1.contains("asciiTheme"), themed);
+    e.undo(false);
+    e.set_colors_and_fonts(sel, "Own", ooxml::theme::Theme::default().colors, "Georgia", "Verdana").unwrap();
+    e.put_cover(sel, 0, &all()).unwrap();
+    assert!(reread(&mut e, "word/document.xml").1.contains("w:ascii=\"Georgia\" w:hAnsi=\"Georgia\" w:asciiTheme=\"majorHAnsi\""));
+}
