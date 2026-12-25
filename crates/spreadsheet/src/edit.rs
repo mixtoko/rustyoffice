@@ -61,8 +61,12 @@ pub(crate) struct State {
 impl State {
     /// Bytes that `o`, the next one kept, does not have.
     fn weight_without(&self, o: Option<&State>) -> usize {
-        let other = |i: usize, h: &Arc<Sheet>| !o.and_then(|o| o.workbook.sheets.get(i)).is_some_and(|x| Arc::ptr_eq(x, h));
-        let sheets: usize = self.workbook.sheets.iter().enumerate().filter(|(i, h)| other(*i, h)).map(|(_, h)| h.weight()).sum();
+        let sheet = |(i, h): (usize, &Arc<Sheet>)| match o.and_then(|o| o.workbook.sheets.get(i)) {
+            Some(x) if Arc::ptr_eq(x, h) => 0,
+            Some(x) => h.weight_without(x),
+            None => h.weight(),
+        };
+        let sheets: usize = self.workbook.sheets.iter().enumerate().map(sheet).sum();
         // What is noted of each cell written since the file was opened.
         let noted: usize = self.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
         // The changes that were recorded: their list is another one after each step.

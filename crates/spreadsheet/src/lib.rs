@@ -800,6 +800,16 @@ impl Sheet {
     pub(crate) fn weight(&self) -> usize {
         self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
     }
+    /// Those that `o` does not have too.
+    pub(crate) fn weight_without(&self, o: &Sheet) -> usize {
+        let shared = [
+            (self.cells.is(&o.cells), self.cells.len() * std::mem::size_of::<Cell>()),
+            (self.rows.is(&o.rows), self.rows.len() * std::mem::size_of::<Row>()),
+            (self.texts.is(&o.texts), self.texts.len()),
+            (self.formulas.is(&o.formulas), self.formulas.len() * 40),
+        ];
+        self.weight() - shared.iter().filter(|x| x.0).map(|x| x.1).sum::<usize>()
+    }
     /// The bytes it may take in a file, at most.
     pub(crate) fn longest(&self) -> u64 {
         let formulas: usize = self.formulas.iter().map(|x| if let Formula::Own(t) = &x.2 { t.len() } else { 0 }).sum();

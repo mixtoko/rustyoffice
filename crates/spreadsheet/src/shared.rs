@@ -64,6 +64,10 @@ impl<T: Clone + Default> Shared<T> {
             Shared::Common(x) => Arc::unwrap_or_clone(x),
         }
     }
+    /// Both are the same one, and it takes its bytes once.
+    pub fn is(&self, o: &Self) -> bool {
+        matches!((self, o), (Shared::Common(a), Shared::Common(b)) if Arc::ptr_eq(a, b))
+    }
     /// The copies made from now on share it.
     fn share(&mut self) {
         if let Shared::Own(x) = self {

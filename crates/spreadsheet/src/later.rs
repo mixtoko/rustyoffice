@@ -429,6 +429,14 @@ mod tests {
         assert!(e.insert(&mut l, 0, Axis2::Rows, 0, 600_000).is_err());
         let r = open(&e.bytes(&l).unwrap()).0;
         crate::in_place::check(&l, &r, false);
+        // Undo only keeps what is not shared: many of them fit.
+        for _ in 0..20 {
+            e.insert(&mut l, 0, Axis2::Rows, 3, 1).unwrap();
+        }
+        e.forget_old_steps(l.sheets[0].weight() + (60 << 20));
+        for _ in 0..20 {
+            e.undo(&mut l, false).unwrap();
+        }
         e.undo(&mut l, false).unwrap();
         e.undo(&mut l, true).unwrap();
         e.undo(&mut l, false).unwrap();
