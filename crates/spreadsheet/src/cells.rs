@@ -508,7 +508,7 @@ impl Editor {
                 (all.into_iter().filter(|f| !h.filtered(*f)).map(|f| (f, t)).collect(), whole.then_some(t))
             }
             Size::Optimal => {
-                let default = h.height.default as f32;
+                let default = h.usual_height();
                 let all = known().into_iter().filter(|f| v.iter().any(|x| (x.0..=x.1).contains(f)));
                 (all.filter(|f| h.height.size(*f) > 0.).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
             }
@@ -518,7 +518,9 @@ impl Editor {
             let h = Arc::make_mut(&mut l.sheets[i]);
             if let Some(t) = default {
                 h.height = crate::Axis::new(t as f64, h.height.list().filter(|x| x.2 == 0.).collect());
-                s.k[i].default_height = true;
+                // Also those that were hidden all at once.
+                h.listed_height = None;
+                (s.k[i].default_height, s.k[i].rest) = (true, true);
             }
             for x in runs_of(heights.iter().copied()) {
                 h.height.set(x.0, x.1, x.2);
@@ -593,12 +595,19 @@ impl Editor {
         crate::protection::allowed(&h, if rows { FormatRows } else { FormatColumns })?;
         let max = if rows { MAX_ROWS } else { MAX_COLS };
         let axis = if rows { &h.height } else { &h.width };
+        // To the end of the sheet, the rows go all at once; not from so far that those before would be too many to say.
+        let near = |a: u32| rows && !self.is_csv() && a <= h.used.0.saturating_add(100_000);
+        let rest = v.iter().find(|(a, b)| *b == MAX_ROWS - 1 && near(*a) && (!show || h.rest_is_hidden())).map(|x| x.0);
+        let zeros: Vec<(u32, u32)> = if rows { h.hidden_rows() } else { axis.list().filter(|t| t.2 == 0.).map(|t| (t.0, t.1 - 1)).collect() };
         let mut spans: Vec<Run> = vec![];
         for (a, b) in v {
+            if rest == Some(*a) && *b == MAX_ROWS - 1 {
+                continue;
+            }
             if show {
-                for (x, y, t) in axis.list() {
-                    let (x, y) = (x.max(*a), y.min(b.saturating_add(1)));
-                    if t == 0. && x < y {
+                for (x, y) in &zeros {
+                    let (x, y) = ((*x).max(*a), (y + 1).min(b.saturating_add(1)));
+                    if x < y {
                         // What a filter hides is not brought back here.
                         if rows && h.filter.is_some() {
                             spans.extend(runs_of((x..y).filter(|f| !h.filtered(*f)).map(|f| (f, 0.))));
@@ -616,13 +625,16 @@ impl Editor {
         if spans.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>() > MAX_CELLS {
             return Err("Son demasiadas filas de una vez".into());
         }
-        if spans.is_empty() {
+        if spans.is_empty() && rest.is_none() {
             return Ok(());
         }
         let focus = if rows { Range { f0: first.0, c0: 0, f1: end.1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 } };
         drop(h);
         self.whole(l, (i, focus), |s, l| {
             spans.iter().for_each(|x| s.show(l, i, rows, x.0, x.1, show));
+            if let Some(from) = rest {
+                s.rest(l, i, from, show);
+            }
             if rows {
                 s.count_shown(l);
             }
