@@ -377,3 +377,28 @@ fn a_style_for_the_first_page_stays_apart() {
     // Only one colour is seen here, so they are not told apart if each one has its own.
     assert!(masters(&doc(r##" fo:background-color="#ffeedd""##, &header("one"), &header("two"), ["5cm", "2cm"])).iter().all(|m| m.1.is_empty()));
 }
+
+/// Word has only a colour behind a paragraph: that of the middle, with the gradient beside it.
+#[test]
+fn the_gradient_of_a_paragraph_round_trips() {
+    let styles = r##"<draw:gradient draw:name="G" draw:style="linear" draw:start-color="#ff0000" draw:end-color="#0000ff" draw:angle="0deg" draw:border="0%"/><draw:gradient draw:name="R" draw:style="radial" draw:start-color="#ff0000" draw:end-color="#00ff00" draw:cx="25%" draw:cy="50%" draw:border="0%"/><style:style style:name="Base" style:family="paragraph"><loext:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G"/><style:paragraph-properties fo:margin-top="1pt"/></style:style>"##;
+    let autos = r##"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Base"><loext:graphic-properties draw:fill="solid" draw:fill-color="#ffff00"/><style:paragraph-properties fo:background-color="#ffff00"/></style:style><style:style style:name="P2" style:family="paragraph"><loext:graphic-properties draw:fill="gradient" draw:fill-gradient-name="R"/><style:paragraph-properties fo:margin-top="1pt"/></style:style>"##;
+    let first = odt(styles, autos, r#"<text:p text:style-name="Base">a</text:p><text:p text:style-name="P1">b</text:p><text:p text:style-name="P2">c</text:p>"#, "");
+    let docx = to_docx(&first).unwrap().bytes;
+    let again = from_docx(&docx).unwrap().bytes;
+    well_formed(&again);
+    for b in [docx.clone(), to_docx(&again).unwrap().bytes] {
+        let d = open(&b);
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| v.push((p.prop.background, p.prop.gradient.as_ref().map(|g| g.word()))));
+        let s = |s: &str| Some(s.to_string());
+        assert_eq!(v, [(Some(0x800080), s("linear 90 0:FF0000 1:0000FF")), (Some(0xFFFF00), None), (Some(0x808000), s("round 0.25,0.5 0:00FF00 1:FF0000"))]);
+    }
+    // Another colour takes its place.
+    let mut e = Editor::new(docx).unwrap();
+    let s = (e.start(), e.start());
+    let d = document::edit::ParaChange { background: Some(Some(0x00FF00)), ..Default::default() };
+    e.paragraph_format(s, &d, None).unwrap();
+    let last = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    assert!(last.contains("fo:background-color=\"#00FF00\"") && last.contains("draw:fill=\"solid\" draw:fill-color=\"#00FF00\""), "{last}");
+}

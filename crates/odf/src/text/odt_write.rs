@@ -159,6 +159,8 @@ struct OdtWriter<'a> {
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
+    /// Some style has a gradient behind its paragraphs.
+    shaded: bool,
     /// The styles by their kind and by their name as an ODT writes it.
     encoded: std::cell::OnceCell<HashMap<(String, String), String>>,
     /// Whether some style says how the last line of its paragraphs is.
@@ -277,6 +279,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         object: None,
         drawings: Default::default(),
         frame_style: false,
+        shaded: d.styles.iter().any(|s| s.pp.gradient.is_some()),
         encoded: Default::default(),
         last_lines: Default::default(),
         variables: Default::default(),
@@ -657,6 +660,16 @@ impl OdtWriter<'_> {
         (a, c)
     }
 
+    /// The gradient behind a paragraph, which LibreOffice has beside its other properties.
+    fn shade(&mut self, p: &PropP) -> String {
+        match (&p.gradient, &p.background) {
+            (Some(g), Some(_)) => format!("<loext:graphic-properties{}/>", crate::slides::write_odp::in_text::shade(g, &mut self.drawings.definitions)),
+            // That of its style is no longer seen.
+            (None, Some(f)) if self.shaded => format!("<loext:graphic-properties draw:fill=\"solid\" draw:fill-color=\"#{f}\"/>"),
+            _ => String::new(),
+        }
+    }
+
     fn common(&mut self) -> String {
         let d = self.d;
         let mut o = String::new();
@@ -717,7 +730,9 @@ impl OdtWriter<'_> {
             }
             o.push('>');
             if s.kind == StyleKind::Paragraph {
-                let (a, h) = self.para_props(&self.indents.style(d, s), None);
+                let pp = self.indents.style(d, s);
+                let (a, h) = self.para_props(&pp, None);
+                o.push_str(&self.shade(&pp));
                 if !a.is_empty() || !h.is_empty() {
                     let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
                 }
@@ -1135,7 +1150,8 @@ impl OdtWriter<'_> {
             return style;
         }
         let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
-        self.pool().set("paragraph", "P", Some(&style), "", &format!("<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"))
+        let fill = self.shade(&pp);
+        self.pool().set("paragraph", "P", Some(&style), "", &format!("{fill}<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"))
     }
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
         let ends_followed = std::mem::take(&mut self.followed);
@@ -1163,7 +1179,7 @@ impl OdtWriter<'_> {
             if off {
                 mp.push_str(" style:list-style-name=\"\"");
             }
-            let mut c = String::new();
+            let mut c = self.shade(pp);
             if !a.is_empty() || !h.is_empty() {
                 let _ = write!(c, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
             }

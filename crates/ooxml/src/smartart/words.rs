@@ -2,6 +2,7 @@
 //! edits, and in the finished drawing, which is what everybody shows. Both change together, or neither.
 use super::{arranged, laid, only_shapes, Budget};
 use crate::text_edit::{pre, replace_found, said, BodyPos, TextFormat};
+use crate::parts::rels_path;
 use crate::tree::{Elem, Tree};
 use crate::xml::Node;
 use crate::{Package, Relationships};
@@ -38,6 +39,11 @@ struct Shown {
     of: u32,
     said: Vec<String>,
     from: Vec<Option<Source>>,
+}
+impl Shown {
+    fn agrees(&self) -> bool {
+        self.said.iter().zip(&self.from).all(|(t, f)| t.trim().is_empty() || f.is_some())
+    }
 }
 /// The parts of a SmartArt, open to be changed.
 struct Open {
@@ -120,12 +126,78 @@ fn open(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f32)) -> 
 /// [`super::shapes`] gives them, those that can.
 pub fn agree(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f32)) -> Vec<usize> {
     let Some(o) = open(q, ids, rels, size) else { return vec![] };
-    o.shapes.iter().filter(|s| s.said.iter().zip(&s.from).all(|(t, f)| t.trim().is_empty() || f.is_some())).map(|s| s.member).collect()
+    o.shapes.iter().filter(|s| s.agrees()).map(|s| s.member).collect()
+}
+
+/// What a shape says, to look for something in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Text {
+    /// Which one it is, counted as [`super::shapes`] gives them.
+    pub member: usize,
+    pub said: Vec<String>,
+    /// It is in the data too, and so it can be changed.
+    pub changes: bool,
+}
+pub fn texts(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f32)) -> Vec<Text> {
+    let Some(o) = open(q, ids, rels, size) else { return vec![] };
+    o.shapes.into_iter().map(|s| Text { member: s.member, changes: s.agrees(), said: s.said }).collect()
+}
+
+/// Its parts with something else written in them, still not in the file.
+pub struct Changed {
+    data: Tree,
+    /// Those it had.
+    pub data_part: String,
+    pub drawing: Option<(String, Vec<u8>)>,
+}
+impl Changed {
+    /// Its data, with the relationship that its drawing has now.
+    fn data(&mut self, drawing: Option<&str>) -> Vec<u8> {
+        if let Some(id) = drawing {
+            self.data.root.walk_mut(&mut |e| if e.is("dataModelExt") { e.set_attr("relId", id) });
+        }
+        self.data.write()
+    }
+    /// Puts it in the file in parts of its own, so that undoing finds the ones before. `add` gets each part, the last piece of
+    /// the type of its relationship (or all of it) and its content type, and gives its relationship; `free` tells the names
+    /// that can be used. Returns the relationship of the data and the two parts.
+    pub fn apart<E>(mut self, q: &mut Package, free: &mut dyn FnMut(&Package, &str) -> bool, add: &mut dyn FnMut(&mut Package, &str, Vec<u8>, &str, &str) -> Result<String, E>) -> Result<(String, Vec<String>), E> {
+        let mut named = |q: &Package, like: &str| {
+            let base = like.strip_suffix(".xml").unwrap_or(like).trim_end_matches(|c: char| c.is_ascii_digit());
+            (1..).map(|n| format!("{base}{n}.xml")).find(|p| free(q, p)).unwrap_or_default()
+        };
+        let mut parts = vec![];
+        let mut id = None;
+        if let Some((old, b)) = self.drawing.take() {
+            let part = named(q, &old);
+            // Its pictures are where they were.
+            let rels = q.part(&rels_path(&old)).ok();
+            id = Some(add(q, &part, b, "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing", "application/vnd.ms-office.drawingml.diagramDrawing+xml")?);
+            if let Some(b) = rels {
+                q.set(&rels_path(&part), b);
+            }
+            parts.push(part);
+        }
+        let part = named(q, &self.data_part);
+        let b = self.data(id.as_deref());
+        let id = add(q, &part, b, "diagramData", "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml")?;
+        parts.push(part);
+        Ok((id, parts))
+    }
 }
 
 /// Writes over pieces of its texts and gives them a look; with `keep`, only the look. `None`, and
 /// nothing changes, if some of them is not in its data.
 pub fn replace(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f32), found: &[Found<'_>], keep: bool, look: &[TextFormat]) -> Option<()> {
+    let c = changed(q, ids, rels, size, found, keep, look)?;
+    q.set(&c.data_part, c.data.write());
+    if let Some((part, b)) = c.drawing {
+        q.set(&part, b);
+    }
+    Some(())
+}
+/// The same without putting it in the file.
+pub fn changed(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f32), found: &[Found<'_>], keep: bool, look: &[TextFormat]) -> Option<Changed> {
     let mut o = open(q, ids, rels, size)?;
     // For each element, what changes in it.
     type Places<'a> = HashMap<u32, Vec<(BodyPos, BodyPos, &'a str)>>;
@@ -170,8 +242,6 @@ pub fn replace(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f3
     if let Some((_, t)) = &mut o.drawing {
         change(t, in_drawing, Some("txBody"))?;
     }
-    for (part, t) in std::iter::once(o.data).chain(o.drawing) {
-        q.set(&part, t.write());
-    }
-    Some(())
+    let (data_part, data) = o.data;
+    Some(Changed { data, data_part, drawing: o.drawing.map(|(p, t)| (p, t.write())) })
 }

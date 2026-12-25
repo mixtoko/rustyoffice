@@ -4,6 +4,10 @@ use super::dom::{self, E, H};
 use super::indents::{Indents, To};
 use super::model::*;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+/// Gradients of a document that are looked at.
+const MAX_SHADES: usize = 10_000;
 
 mod page_fill;
 mod shapes;
@@ -238,6 +242,8 @@ struct Reader<'a> {
     in_cell: usize,
     /// Where to look for list and page styles: automatic and common ones of styles.xml.
     roots_s: Vec<&'a E>,
+    /// The gradients of the document, once some paragraph asks for one.
+    shades: std::cell::OnceCell<HashMap<&'a str, Arc<ooxml::shade::Gradient>>>,
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
@@ -363,6 +369,7 @@ impl<'a> Reader<'a> {
             size_cache: HashMap::new(),
             cells: 0,
             in_cell: 0,
+            shades: Default::default(),
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
@@ -510,7 +517,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_rp.kept.without(super::kept::NO_BREAKS);
             }
             if let Some(p) = d.child("style:paragraph-properties") {
-                self.doc.default_pp = self.para_props_of(p, None, self.doc.default_rp.size);
+                self.doc.default_pp = self.para_props_of(p, None, self.doc.default_rp.size, None);
                 self.doc.default_pp.kept.without(super::kept::LADDER);
                 self.doc.default_pp.breaks = self.breaks_of(d);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
@@ -559,7 +566,7 @@ impl<'a> Reader<'a> {
             if pc.size.is_some() {
                 pc.size = Some(size);
             }
-            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"), Some(size))).unwrap_or_default();
+            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"), Some(size), self.shade_of(e))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
             pp.breaks = self.breaks_of(e);
             if kind == StyleKind::Paragraph {
@@ -741,6 +748,28 @@ impl<'a> Reader<'a> {
         }
         self.default_style_el.and_then(|d| d.child("style:paragraph-properties")).and_then(f)
     }
+    /// The gradient behind the paragraphs of a style, which LibreOffice has beside their other properties.
+    fn shade_of(&self, style: &E) -> Option<Arc<ooxml::shade::Gradient>> {
+        let p = style.child("loext:graphic-properties").filter(|p| p.attr("draw:fill") == Some("gradient"))?;
+        let all = self.shades.get_or_init(|| {
+            let each = self.roots_s.iter().flat_map(|r| r.elems()).filter(|e| e.is("draw:gradient"));
+            each.take(MAX_SHADES).filter_map(|e| Some((e.attr("draw:name")?, Arc::new(crate::slides::read_odp::in_text::shade(&shapes::copy(e))?)))).collect()
+        });
+        all.get(p.attr("draw:fill-gradient-name")?).cloned()
+    }
+    /// The one of the nearest style that says what is behind its paragraphs.
+    fn inherited_shade(&self, parent: Option<&str>) -> Option<Arc<ooxml::shade::Gradient>> {
+        let mut at = parent.and_then(|n| self.style_el("paragraph", n));
+        for _ in 0..40 {
+            let e = at?;
+            let says = e.child("loext:graphic-properties").is_some_and(|p| p.attr("draw:fill").is_some()) || e.child("style:paragraph-properties").is_some_and(|p| p.attr("fo:background-color").is_some());
+            if says {
+                return self.shade_of(e);
+            }
+            at = e.attr("style:parent-style-name").and_then(|n| self.style_el("paragraph", n));
+        }
+        None
+    }
     /// Borders, and the padding of a background without them, wherever each one is said.
     fn paragraph_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
         self.own_borders(p, parent, r);
@@ -762,6 +791,9 @@ impl<'a> Reader<'a> {
             r.borders = odt_padding(p, color.as_deref(), borders_of(p));
             if let (Some(b), Some(c)) = (&r.borders, color) {
                 if is_unseen(b, &c) {
+                    if r.background.is_none() {
+                        r.gradient = self.inherited_shade(parent);
+                    }
                     r.background = Some(c);
                 }
             }
@@ -797,7 +829,7 @@ impl<'a> Reader<'a> {
     }
 
     /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
-    fn para_props_of(&self, p: &E, parent: Option<&str>, letters: Option<f32>) -> PropP {
+    fn para_props_of(&self, p: &E, parent: Option<&str>, letters: Option<f32>, shade: Option<Arc<ooxml::shade::Gradient>>) -> PropP {
         let a = |k: &str| p.attr(k);
         let mut r = PropP::default();
         r.align = a("fo:text-align").map(|v| match v {
@@ -812,7 +844,8 @@ impl<'a> Reader<'a> {
         });
         r.left = a("fo:margin-left").and_then(length);
         r.right = a("fo:margin-right").and_then(length);
-        r.background = a("fo:background-color").and_then(hex);
+        r.background = shade.as_ref().map(|g| format!("{:06X}", g.mean())).or_else(|| a("fo:background-color").and_then(hex));
+        r.gradient = shade;
         self.paragraph_borders(p, parent, &mut r);
         r.first_line = a("fo:text-indent").and_then(length);
         r.before = a("fo:margin-top").and_then(length);
@@ -1482,7 +1515,7 @@ impl<'a> Reader<'a> {
             let parent = a.attr("style:parent-style-name").map(String::from);
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let letters = a.child("style:text-properties").and_then(|t| t.attr("fo:font-size")).and_then(|s| self::size(s, size)).unwrap_or(size);
-            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref(), Some(letters))).unwrap_or_default();
+            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref(), Some(letters), self.shade_of(a))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
             pp.breaks = self.breaks_of(a);
             let mut pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();

@@ -2037,19 +2037,20 @@ mod tile_tests {
                 },
                 _ => None,
             }).map(|(w, h, px)| {
-                let at = |x: usize, y: usize| (px[y * w + x] >> 24) as i32;
+                // How light it is, and how dark.
+                let at = |x: usize, y: usize| (px[y * w + x] >> 24) as i32 * if px[y * w + x] & 255 > 127 { 1 } else { -1 };
                 [at(w / 2, 4), at(w - 5, h / 2), at(w / 2, h - 5), at(4, h / 2), at(w / 2, h / 2)]
             }).collect::<Vec<_>>()
         };
         let v = sides("", "<a:bevelT/>");
         // The light comes from above.
-        assert!(v.len() == 2 && v[0][0] > v[0][2] + 50 && v[1][2] > v[1][0] + 50 && v.iter().all(|s| s[4] == 0), "{v:?}");
+        assert!(v.len() == 1 && v[0][0] > 50 && v[0][2] < -50 && v[0][4] == 0, "{v:?}");
         let v = sides("<a:scene3d><a:camera prst=\"orthographicFront\"/><a:lightRig rig=\"threePt\" dir=\"r\"/></a:scene3d>", "<a:bevelT w=\"76200\"/>");
-        assert!(v[0][1] > v[0][3] + 50 && v[1][3] > v[1][1] + 50, "{v:?}");
+        assert!(v[0][1] > 50 && v[0][3] < -50, "{v:?}");
         for none in ["", "<a:bevelT w=\"0\" h=\"0\"/>", "<a:bevelT w=\"-5\"/>", "<a:bevelB/>"] {
             assert!(sides("", none).is_empty(), "{none}");
         }
-        assert_eq!(sides("", "<a:bevelT w=\"99999999999999\" h=\"NaN\"/>").len(), 2);
+        assert_eq!(sides("", "<a:bevelT w=\"99999999999999\" h=\"NaN\"/>").len(), 1);
     }
     #[test]
     fn effects_go_under_and_in_the_place_of_the_shape() {
