@@ -307,7 +307,10 @@ impl CustomDialog {
     }
     fn save(&mut self, app: &mut App, d: &mut Dialog) {
         match app.save_show_settings(&self.s) {
-            Ok(()) => d.returns = Some(Box::new(self.s.custom.clone())),
+            Ok(()) => {
+                d.returns = Some(Box::new(self.s.custom.clone()));
+                d.kept();
+            }
             Err(e) => d.note = Some(e),
         }
     }
@@ -340,11 +343,19 @@ impl Content for CustomDialog {
     fn button(&self) -> Option<&'static str> {
         None
     }
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        if !matches!(d.focus, NAME | SLIDES) || !d.typed_in(&[NAME, SLIDES]) || d.text(NAME).trim().is_empty() {
+            return None;
+        }
+        let same = self.s.custom.get(self.sel).is_some_and(|c| c.name == d.text(NAME).trim());
+        Some(if same { SAVE } else { NEW })
+    }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(LIST, k) if (k as usize) < self.s.custom.len() => {
                 self.sel = k as usize;
                 self.fields(d);
+                d.kept();
             }
             Act::Button(NEW) => match self.typed(d) {
                 Ok(c) => {

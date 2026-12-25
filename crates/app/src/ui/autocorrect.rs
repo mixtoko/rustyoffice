@@ -390,6 +390,13 @@ impl Content for AutocorrectDialog {
         f.push(vec![Control::Button { id: SET, text: "Añadir o cambiar".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }, Control::Button { id: RESTORE, text: "Restaurar la tabla".into() }]);
         f
     }
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        match d.focus {
+            FROM_FIELD | TO_FIELD if d.typed_in(&[FROM_FIELD, TO_FIELD]) => Some(SET),
+            EXCEPTION if d.typed_in(&[EXCEPTION]) && !d.text(EXCEPTION).trim().is_empty() => Some(ADD),
+            _ => None,
+        }
+    }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(TABS, i) => self.page = i as usize % 3,
@@ -409,6 +416,7 @@ impl Content for AutocorrectDialog {
                 if let Some((a, b)) = self.table().and_then(|t| t.list().get(i as usize).map(|(a, b)| (a.to_string(), b.to_string()))) {
                     d.set(FROM_FIELD, &a);
                     d.set(TO_FIELD, &b);
+                    d.kept();
                 }
             }
             Act::Choose(i @ (DOUBLE | SINGLE), q) => {
@@ -428,6 +436,7 @@ impl Content for AutocorrectDialog {
                 self.exception = i as usize;
                 if let Some(w) = self.exceptions().get(i as usize) {
                     d.set(EXCEPTION, w);
+                    d.kept();
                 }
             }
             Act::Button(ADD) => {
@@ -437,6 +446,7 @@ impl Content for AutocorrectDialog {
                         self.changed.insert(k);
                         self.exception = self.exceptions().iter().position(|x| *x == w).unwrap_or(0);
                         d.set(EXCEPTION, "");
+                        d.kept();
                     }
                     Some(Err(e)) => d.note = Some(e),
                     None => {}
@@ -463,6 +473,7 @@ impl Content for AutocorrectDialog {
                         Ok(()) => {
                             self.changed.insert(k);
                             self.selected = t.list().iter().position(|x| x.0 == de.trim()).unwrap_or(0);
+                            d.kept();
                         }
                         Err(e) => d.note = Some(e),
                     }
@@ -711,6 +722,29 @@ mod tests {
         assert!(b.app.spell.autocorrect && !b.app.spell.auto.rules.sentence_case);
         typed(&mut b, "hola xq si ");
         assert_eq!(word_text(&mut b), "hola porque si ");
+    }
+
+    #[test]
+    fn enter_adds_the_replacement_that_is_written() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.open_autocorrect_options();
+        b.app.dialog_action(Act::Toggle(ACTIVE));
+        b.app.dialog_action(Act::Choose(TABS, 1));
+        b.paint();
+        for (id, s) in [(FROM_FIELD, "xq"), (TO_FIELD, "porque")] {
+            b.app.dialog.as_mut().unwrap().focus = id;
+            for c in s.chars() {
+                b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+            }
+        }
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_some());
+        b.paint();
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+        typed(&mut b, "hola xq si ");
+        assert_eq!(word_text(&mut b), "Hola porque si ");
     }
 
     /// «Sehr geehrte Frau Müller,» and the letter goes on in lower case.

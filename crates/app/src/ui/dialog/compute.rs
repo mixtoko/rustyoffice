@@ -1,7 +1,7 @@
 //! Dialogs of the tools that compute something: consolidate, scenarios, multiple operations,
 //! solver, statistical analyses, and the look of a table.
 use super::data::data_range;
-use super::form::{range, range_text, Form, Item, Values};
+use super::form::{nothing_in, range, range_text, Form, Item, Values};
 use super::*;
 use ::spreadsheet::analysis::{Analysis, Tails};
 use ::spreadsheet::autoformat::Look;
@@ -141,6 +141,13 @@ impl App {
         f.button = None;
         f.width = 520.;
         f.cells = &[(7, Points::Several("; ")), (8, Points::Range)];
+        f.idle = |items, id| matches!(id, 2..=4) && nothing_in(items, 1);
+        f.enter = |d| match d.focus {
+            1 => Some(2),
+            5..=7 if d.typed_in(&[5, 6, 7]) => Some(9),
+            8 if d.typed_in(&[8]) => Some(4),
+            _ => None,
+        };
         f.press = Box::new(move |app, d, items, id| {
             let k = items.iter().find_map(|x| if let Item::List(1, _, _, k) = x { Some(*k) } else { None }).unwrap_or(0);
             let here = |app: &mut App| app.sheet_view().and_then(|v| v.workbook.sheets.get(i).cloned());
@@ -150,6 +157,7 @@ impl App {
                         d.set(5, &s.name);
                         d.set(6, &s.comment);
                         d.set(7, &cells(&s));
+                        d.kept();
                     }
                     return Ok(());
                 }
@@ -160,6 +168,7 @@ impl App {
                     let results = if t.is_empty() { None } else { Some(range(app, &t)?.1) };
                     let n = app.dialog_edit(|e, v| e.scenario_summary(&mut v.workbook, i, results))?;
                     app.go_to_new_sheet(n);
+                    d.kept();
                 }
                 _ => {
                     let (name, comment, t) = (d.text(5).to_string(), d.text(6).to_string(), d.text(7).to_string());
@@ -169,6 +178,7 @@ impl App {
                     }
                     let r: Vec<Range> = r.into_iter().map(|r| r.1).collect();
                     app.dialog_edit(|e, v| e.save_scenario(&mut v.workbook, i, &name, &comment, &r))?;
+                    d.kept();
                 }
             }
             if let Some(h) = here(app) {

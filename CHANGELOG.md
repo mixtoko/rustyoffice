@@ -15,6 +15,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the bevel of a shape is seen, as a light and a dark edge. It was only kept.
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
+### Fixed
+- Enter in the dialogs with a list and a name (scenarios and names in RustyCalc, custom shows in RustyImpress, the replacements of AutoCorrect) keeps what was
+  written and stays open. It closed them and what was written was lost.
+
 ### Added
 - RustyWriter: the window split in two views of the same document (View menu), one over the other, that scroll on their own; what is written in one is seen in the
   other. And a reading view: whole pages without bars, turned with the arrows, one or two at a time.

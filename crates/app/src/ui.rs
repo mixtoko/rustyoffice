@@ -2845,6 +2845,9 @@ impl App {
                 }
             }
             let c = self.menu_choice(from, a);
+            if let (2, Action::Dialog(dialog::Act::Choose(..))) = (times, a) {
+                self.dialog_enter();
+            }
             if let Action::Sheet(i) = a {
                 self.hold_sheet_tab(i, x, y);
             }

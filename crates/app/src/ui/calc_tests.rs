@@ -153,6 +153,25 @@ fn manage_names() {
 }
 
 #[test]
+fn enter_keeps_the_name_that_is_written() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.key(Key::F3, Mods { ctrl: true, ..Default::default() }, None);
+    b.paint();
+    write(&mut b, "Tasa");
+    b.key(Key::Enter, false);
+    b.paint();
+    assert!(workbook(&b).name("Tasa", 0).is_some() && b.app.dialog.is_some());
+    // Another name is one more, and does not take the place of the first.
+    write(&mut b, "2");
+    b.key(Key::Enter, false);
+    b.paint();
+    assert!(workbook(&b).name("Tasa", 0).is_some() && workbook(&b).name("Tasa2", 0).is_some());
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+}
+
+#[test]
 fn standard_filter() {
     let mut b = Bench::new();
     b.action(Action::New);
