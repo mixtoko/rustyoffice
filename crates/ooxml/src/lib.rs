@@ -120,12 +120,24 @@ struct Fuel {
     tags: u64,
 }
 /// Bytes that each tag brings with it, those of a cell, one with another, and its tags.
-const TAG: u64 = 64;
+const TAG: u64 = 48;
 const TAGS: u64 = 6;
 const CELL: u64 = 192;
 impl Default for Fuel {
     fn default() -> Self {
         Fuel { bytes: MAX_TOTAL, cells: MAX_CELLS * CELL, tags: MAX_CELLS * TAGS }
+    }
+}
+impl Fuel {
+    /// Counts what has been read; `false` if it is too much.
+    fn take(&mut self, b: &[u8]) -> bool {
+        let tags = (memchr::memchr_iter(b'<', b).count() as u64).min(self.tags);
+        self.tags -= tags;
+        let brought = (tags * TAG).min(b.len() as u64).min(self.cells);
+        self.cells -= brought;
+        let left = self.bytes.checked_sub(b.len() as u64 - brought);
+        self.bytes = left.unwrap_or(0);
+        left.is_some()
     }
 }
 struct Fueled<'a, R> {
@@ -137,12 +149,7 @@ impl<R: Read> Read for Fueled<'_, R> {
         let n = self.r.read(b)?;
         #[cfg(test)]
         READ.set(READ.get() + n as u64);
-        let tags = (memchr::memchr_iter(b'<', &b[..n]).count() as u64).min(self.fuel.tags);
-        self.fuel.tags -= tags;
-        let brought = (tags * TAG).min(n as u64).min(self.fuel.cells);
-        self.fuel.cells -= brought;
-        self.fuel.bytes = self.fuel.bytes.checked_sub(n as u64 - brought).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
-        Ok(n)
+        if self.fuel.take(&b[..n]) { Ok(n) } else { Err(std::io::Error::other(TOO_LARGE_MARK)) }
     }
 }
 /// Parts with the rows of a workbook, by their name in the index.

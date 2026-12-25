@@ -8,6 +8,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Diagrams in the four programs** (Insert > Diagram): a list, a process, a cycle, an org chart or a pyramid from a list of texts with levels, seen while it is typed. They
   are shapes in a group with the colours of the document and glued connectors, which other programs open too, and they open again as a list to be changed.
   In slides and drawings, "Convert to Diagram" makes one from the text of a box.
+- **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
+  touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Equation puts a new one in the text that is
+  being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.
+- **RustyImpress: videos play inside their slide during a show**, with their crop, their turn and what is over them, instead of opening another program.
+  A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
+  a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
+  Linux, Media Foundation on Windows and AVFoundation on macOS): a broken file cannot stop the show, and without them the player of the system opens as before.
+  One that takes long to open, or that stops, says so on the slide.
+- The Flatpak package has permission to play sounds: those of a slide show were not heard.
 - **RustyWriter: cover pages** (Insert > Cover Page): five designs with the colours of the document, shown while they are chosen, and written and removed like any other
   text. Also a blank page.
 - **RustyWriter: the colours and the fonts of a whole document are changed at once** (Format > Colors and Fonts), as in the design of a presentation.
@@ -128,6 +137,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - Connectors glued inside of a group are no longer far from it when an ODS is opened.
+- **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
+  when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video
+  that was opened in another program is kept for some hours.
 - RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
   ODT from a Word file was moved here.
 - RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
@@ -227,6 +239,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Faster
 - RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
+  A big CSV is saved, also by itself, without stopping whoever types, and deleting all the cells and undoing it takes a quarter of the memory.
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each

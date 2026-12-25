@@ -170,7 +170,9 @@ impl App {
         self.choose_items(vec![item]);
         if self.enter_shape_text(Some((x, y))) {
             // What is dragged from here is chosen in the text.
-            self.dnd = Drag::ShapeText;
+            if !self.sheet_equation_click(x, y) {
+                self.dnd = Drag::ShapeText;
+            }
         } else if self.on_shape() {
             self.edit_shape();
         } else if self.chosen_slicer().is_some() {

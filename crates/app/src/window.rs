@@ -315,6 +315,7 @@ impl Screen for App {
     fn flush(&mut self) {
         self.password_exit();
         self.shared_exit();
+        self.forget_show();
         self.tabs.clear()
     }
     fn has_text_selection(&mut self) -> bool {
@@ -827,9 +828,8 @@ impl<P: Screen> Frame<P> {
     /// The time it had asked for has come.
     fn wake(&mut self) {
         self.set_cursor();
-        if let Some((w, _)) = &self.window {
-            w.request_redraw();
-        }
+        // Also the show on its own screen: a slide may go on by itself.
+        self.redraw();
     }
     /// Whether the event is for this window, or for that of its slide show.
     fn has_window(&self, id: WindowId) -> bool {

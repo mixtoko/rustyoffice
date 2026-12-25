@@ -348,7 +348,7 @@ fn many_effects_on_one_shape_do_not_hang() {
         let plays: Vec<Playing> = (0..20_000).map(|k| Playing { since: if different { k as f32 } else { 0. }, ..one.clone() }).collect();
         let anim = b.app.show.as_ref().unwrap().anim.as_ref().unwrap();
         let t = testdir::CpuTimer::start();
-        let s = Scene::build(anim, 0, plays, W, H, &mut Painter::default());
+        let s = Scene::build(anim, 0, plays, vec![], W, H, &mut Painter::default());
         at(&s, 250.);
         assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
     }
@@ -369,7 +369,7 @@ fn many_effects_on_many_shapes_do_not_hang() {
     let plays: Vec<Playing> = plays.iter().flat_map(|p| (0..270).map(move |k| Playing { since: k as f32, ..p.clone() })).collect();
     let anim = b.app.show.as_ref().unwrap().anim.as_ref().unwrap();
     let t = testdir::CpuTimer::start();
-    let s = Scene::build(anim, 0, plays, W, H, &mut Painter::default());
+    let s = Scene::build(anim, 0, plays, vec![], W, H, &mut Painter::default());
     at(&s, 250.);
     println!("{:?}", t.elapsed());
     assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());

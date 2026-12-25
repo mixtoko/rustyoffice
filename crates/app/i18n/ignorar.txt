@@ -291,3 +291,60 @@ External
 PartName
 Target
 TargetMode
+addOutput:
+AVPlayer
+AVPlayerItem
+AVPlayerItemVideoOutput
+AVURLAsset
+AVVideoComposition
+fileURLWithPath:
+hasNewPixelBufferForItemTime:
+initWithAsset:
+initWithPixelBufferAttributes:
+initWithPlayerItem:
+MFCreateAttributes
+MFCreateFile
+MFStartup
+NSAutoreleasePool
+NSMutableDictionary
+NSNumber
+numberWithUnsignedInt:
+removeOutput:
+setMuted:
+setVideoComposition:
+setVolume:
+SysAllocString
+tracksWithMediaType:
+valueForKey:
+videoCompositionWithPropertiesOfAsset:
+AVURLAssetReferenceRestrictionsKey
+NSDictionary
+numberWithUnsignedInteger:
+a list of other files
+broken while it played
+NSThread
+a name that is no text
+a picture without a size
+no address or no player
+no asset
+no item or no player
+no library: a function is not there
+no mode for the loop
+no options
+no way to forbid other files
+nothing here decodes its picture
+GStreamer cannot play this file, or lacks a plugin for it
+no library: GStreamer does not start
+no library: GStreamer is not installed
+COM does not start
+Media Foundation does not start
+an engine without files
+it fails and does not say why
+no SysAllocString
+no attributes
+no factory of bitmaps
+no library: Media Foundation is not installed
+no library: no Media Engine
+the attributes are not taken
+the engine does not take the file
+the file cannot be read

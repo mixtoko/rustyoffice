@@ -127,7 +127,7 @@ fn alone(name: &str, parts: Vec<Vec<u8>>, crc: u32, size: u64) -> Option<Vec<u8>
 }
 
 /// A part that is compressed as it is made: the text of a sheet with a million rows takes many times what
-/// the sheet does.
+/// the sheet does. What could not be read again is not made.
 pub struct Packer {
     level: Compression,
     waiting: Vec<u8>,
@@ -135,7 +135,13 @@ pub struct Packer {
     /// The checksum of all of it, and its size.
     crc: flate2::Crc,
     size: u64,
+    /// What reading it would leave.
+    fuel: crate::Fuel,
 }
+/// So that it can be read, whatever comes at once and with what other parts have.
+const MARGIN: u64 = 32 << 20;
+/// What there is of each part is counted by pieces shorter than those that are read.
+const LOOK: usize = 4 << 10;
 /// What a [`Packer`] has made.
 pub enum Packed {
     /// A short text, as it is.
@@ -150,7 +156,7 @@ impl Default for Packer {
 }
 impl Packer {
     pub fn new(level: u32) -> Packer {
-        Packer { level: Compression::new(level), waiting: vec![], done: vec![], crc: flate2::Crc::new(), size: 0 }
+        Packer { level: Compression::new(level), waiting: vec![], done: vec![], crc: flate2::Crc::new(), size: 0, fuel: Default::default() }
     }
     /// How long the text is until now.
     pub fn len(&self) -> u64 {
@@ -191,6 +197,10 @@ impl Packer {
         self.done.append(&mut o.done);
         self.crc.combine(&o.crc);
         self.size += o.size;
+        let (a, b, all) = (&mut self.fuel, &o.fuel, crate::Fuel::default());
+        for (x, y, z) in [(&mut a.bytes, b.bytes, all.bytes), (&mut a.cells, b.cells, all.cells), (&mut a.tags, b.tags, all.tags)] {
+            *x = x.saturating_sub(z - y);
+        }
         self.push(&o.waiting)
     }
     fn pack(&mut self, last: bool) -> Result<(), Error> {
@@ -199,8 +209,9 @@ impl Packer {
         self.done.extend(parts);
         self.crc.update(&self.waiting);
         self.size += self.waiting.len() as u64;
+        let fits = self.waiting.chunks(LOOK).all(|b| self.fuel.take(b));
         self.waiting.clear();
-        Ok(())
+        if fits && self.fuel.bytes > MARGIN { Ok(()) } else { Err(Error::Write("El libro tendría demasiadas celdas: repártelas en varios archivos".into())) }
     }
     pub fn finish(mut self, name: &str) -> Result<Packed, Error> {
         if self.done.is_empty() && self.waiting.len() < LARGE {
@@ -286,6 +297,26 @@ mod tests {
         a.push(b"</a>").unwrap();
         let Packed::Zip(z) = a.finish("a.xml").unwrap() else { panic!("it is long") };
         assert!(read(&z, "a.xml") == [b"<a>", &text[..], &text[..], b"</a>"].concat());
+    }
+    /// What could not be read again is not written, also when it is put together with another.
+    #[test]
+    fn too_long_to_be_read() {
+        let long = [b"<c>".to_vec(), vec![b'a'; 1000], b"</c>".to_vec()].concat().repeat(1000);
+        let filled = |n: usize| {
+            let mut p = Packer::new(1);
+            p.fuel.bytes = MARGIN + (PIECE * n) as u64;
+            for _ in 0..12 {
+                p.push(&long)?;
+            }
+            Ok::<_, Error>(p)
+        };
+        assert!(filled(13).and_then(|p| p.finish("a")).is_ok());
+        assert!(matches!(filled(4).and_then(|p| p.finish("a")), Err(Error::Write(_))));
+        let (mut a, mut b) = (filled(20).unwrap(), Packer::new(1));
+        b.pack(false).unwrap();
+        b.fuel.bytes -= 12 << 20;
+        b.done.push(vec![]);
+        assert!(a.append(b).and_then(|()| a.finish("a")).is_err());
     }
     /// The sizes that do not fit in the headers.
     #[test]

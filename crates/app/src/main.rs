@@ -31,6 +31,7 @@ mod pdf_open;
 mod master;
 mod templates;
 mod platform;
+mod player;
 mod recent;
 mod recovery;
 mod regional;
@@ -847,7 +848,12 @@ fn listen(p: instance::Paper, em: EventSender) {
 pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
+    let mut own = std::env::args_os().skip(1);
+    if own.next().is_some_and(|s| s == player::OPTION) {
+        player::main(&own.collect::<Vec<_>>());
+    }
     let _ = presentation::TRANSLATE.set(lang::tr);
+    sheet_view::equations::paint_for_others();
     regional::apply();
     let mut a = std::env::args_os();
     let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();
@@ -879,6 +885,7 @@ pub fn main() {
         },
         _ => open(&program, a, start),
     };
+    ui::wait_for_the_last();
     platform::at_exit();
     if let Err(e) = r {
         eprintln!("{}: {}", Component::Office.id(), lang::message(&e));

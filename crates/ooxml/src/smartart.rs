@@ -344,6 +344,10 @@ fn near(m: &([f32; 4], Node)) -> bool {
 fn chosen(n: &Node) -> &[Node] {
     let chart = |c: &&Node| c.children.iter().any(|f| f.is("graphicFrame") && f.path(&["graphic", "graphicData", "chart"]).is_some());
     let valid = |c: &&Node| !c.children.is_empty();
+    // One with equations is itself, and not its picture.
+    if let Some(s) = crate::math_run::in_pair_node(n) {
+        return std::slice::from_ref(s);
+    }
     n.child("Choice").filter(chart).or(n.child("Fallback").filter(valid)).or(n.child("Choice")).map_or(&[], |c| &c.children)
 }
 fn placed(group: &Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {

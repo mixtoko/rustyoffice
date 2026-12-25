@@ -55,9 +55,9 @@ impl Places {
         let mut good = |e: &Entry| Some(Range { f0: e.3[0], c0: e.3[1], f1: e.3[2], c1: e.3[3] }).filter(|x| intersect(*x, r).is_some() && ok(*x));
         for &(k, count) in &self.classes {
             let (h, w) = shifts(k);
-            // One that starts in the tile before may reach here.
-            let (f0, f1) = ((r.f0 >> h).saturating_sub(1), r.f1 >> h);
-            let (c0, c1) = ((r.c0 >> w).saturating_sub(1), r.c1 >> w);
+            // One that starts in the tile before may reach here, unless it is of one line.
+            let (f0, f1) = ((r.f0 >> h).saturating_sub((h > 0) as u32), r.f1 >> h);
+            let (c0, c1) = ((r.c0 >> w).saturating_sub((w > 0) as u32), r.c1 >> w);
             let found = if f1 - f0 >= count {
                 self.set.range((k, f0, 0, [0; 4])..=(k, f1, u32::MAX, END)).find_map(&mut good)
             } else {
@@ -123,5 +123,13 @@ mod tests {
         }
         all.iter().for_each(|r| p.remove(*r));
         assert!(p.set.is_empty() && p.classes.is_empty());
+    }
+    /// The sums of a column up to each row are not looked at for the cells of the column beside it.
+    #[test]
+    fn the_column_beside_costs_nothing() {
+        let p: Places = (0..20_000).map(|f| Range { f0: 0, c0: 0, f1: f, c1: 0 }).collect();
+        let t = testdir::CpuTimer::start();
+        assert!((0..20_000).all(|f| !p.touch(Range::single(f, 1))));
+        assert!(t.elapsed().as_secs_f64() < 1., "{:?}", t.elapsed());
     }
 }

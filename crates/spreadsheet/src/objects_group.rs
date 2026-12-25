@@ -105,7 +105,7 @@ impl Editor {
                     let bad = "este grupo no se puede separar";
                     let o = h.objects[k].clone();
                     let e = anchor(t, o.n).ok_or(bad)?;
-                    let mut g = e.child("grpSp").cloned().ok_or(bad)?;
+                    let mut g = crate::equations::held(e, |x| x.is("grpSp")).cloned().ok_or(bad)?;
                     let root = e.clone();
                     // What is declared outside goes with each one.
                     g.elems_mut().for_each(|x| x.declare_from(&root, &[]));

@@ -8,10 +8,6 @@ use document::equations::{omml, Equation, Row};
 use ooxml::math_run::{self, MARK, SPACE_A14};
 use std::sync::Mutex;
 
-/// Pixels per point of the picture, and the most on a side.
-const DETAIL: f32 = 3.;
-const MAX_SIDE: f32 = 2000.;
-
 /// The shapes as they came, by the number of what is in their place.
 pub(super) type Originals = Arc<std::collections::HashMap<u32, Elem>>;
 
@@ -118,11 +114,57 @@ fn omath(a: &mut Tree, old: Option<&Elem>, f: &Row, near: Option<&Elem>, pa: &st
     root
 }
 
+/// Puts an equation in the place of a range of a text; `p` is the prefix of its paragraphs. Returns what is after it.
+pub fn insert_in(a: &mut Tree, t: &mut Elem, from: BodyPos, until: BodyPos, f: &Row, format: &[TextFormat], p: &str) -> BodyPos {
+    let at = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
+    let alone = text_edit::len(t, at.p) == 0;
+    text_edit::write_object(a, t, at, p, |a, mut near| {
+        format.iter().for_each(|f| text_edit::apply(a, &mut near, f, p));
+        let mut m = omath(a, None, f, Some(&near), p);
+        if alone {
+            let mut all = a.from_text(&format!("<m:oMathPara xmlns:m=\"{}\"/>", omml::SPACE_M));
+            m.remove_attr("xmlns:m");
+            all.children.push(Child::E(m));
+            m = all;
+        }
+        let mut e = a.from_text(&format!("<a14:m xmlns:a14=\"{SPACE_A14}\"/>"));
+        e.children.push(Child::E(m));
+        e
+    })
+}
+/// Changes the equation at a position of a text. Returns what is after it.
+pub fn change_in(a: &mut Tree, t: &mut Elem, at: BodyPos, f: &Row, p: &str) -> BodyPos {
+    let after = BodyPos { p: at.p, i: at.i + MARK.len_utf8() };
+    let Some(id) = find(t, at).map(|m| m.id) else { return at };
+    let Some(m) = t.find_mut(id) else { return at };
+    let near = math_run::letters_elem(m).cloned();
+    let holder = match m.child("oMathPara").is_some() {
+        true => m.child_mut("oMathPara"),
+        false => Some(m),
+    };
+    let Some(h) = holder else { return at };
+    let is = |c: &Child| matches!(c, Child::E(e) if e.is("oMath"));
+    let Some(k) = h.children.iter().position(is) else { return at };
+    // Several, one under another, are a single one from here on.
+    let single = h.children.iter().filter(|c| is(c)).count() == 1;
+    let Child::E(first) = &h.children[k] else { return at };
+    let mut n = omath(a, Some(first).filter(|_| single), f, near.as_ref(), p);
+    if !single {
+        n.name = first.name.clone();
+    }
+    h.children.retain(|c| !is(c));
+    h.children.insert(k.min(h.children.len()), Child::E(n));
+    after
+}
+/// The equation at a position of a text.
+pub fn equation_in(t: &Elem, at: BodyPos) -> Option<Equation> {
+    find(t, at).map(|m| crate::equation::read(&m.to_node()))
+}
+
 impl Editor {
     /// The equation at a position of a text.
     pub fn equation_at(&mut self, i: usize, body: u32, at: BodyPos) -> Option<Equation> {
-        let m = find(self.xml(i).ok()?.0.root.find(body)?, at)?;
-        Some(crate::equation::read(&m.to_node()))
+        equation_in(self.xml(i).ok()?.0.root.find(body)?, at)
     }
     /// Whether there can be some there: in the slides, and not in their masters.
     pub fn takes_equations(&self, i: usize) -> bool {
@@ -136,23 +178,7 @@ impl Editor {
         if i >= MASTER {
             return Err("las ecuaciones van en las diapositivas, no en su patrón".into());
         }
-        self.text(i, shape, body, false, |a, t, p| {
-            let at = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
-            let alone = text_edit::len(t, at.p) == 0;
-            text_edit::write_object(a, t, at, p, |a, mut near| {
-                format.iter().for_each(|f| text_edit::apply(a, &mut near, f, p));
-                let mut m = omath(a, None, f, Some(&near), p);
-                if alone {
-                    let mut all = a.from_text(&format!("<m:oMathPara xmlns:m=\"{}\"/>", omml::SPACE_M));
-                    m.remove_attr("xmlns:m");
-                    all.children.push(Child::E(m));
-                    m = all;
-                }
-                let mut e = a.from_text(&format!("<a14:m xmlns:a14=\"{SPACE_A14}\"/>"));
-                e.children.push(Child::E(m));
-                e
-            })
-        })
+        self.text(i, shape, body, false, |a, t, p| insert_in(a, t, from, until, f, format, p))
     }
     /// The same for several places of a text, in order, where there is what each of them says. `end`, that
     /// comes after them, is given back where it is then.
@@ -178,28 +204,7 @@ impl Editor {
         if old.root == *f {
             return Ok((body, after));
         }
-        self.text(i, shape, body, false, |a, t, p| {
-            let Some(id) = find(t, at).map(|m| m.id) else { return at };
-            let Some(m) = t.find_mut(id) else { return at };
-            let near = math_run::letters_elem(m).cloned();
-            let holder = match m.child("oMathPara").is_some() {
-                true => m.child_mut("oMathPara"),
-                false => Some(m),
-            };
-            let Some(h) = holder else { return at };
-            let is = |c: &Child| matches!(c, Child::E(e) if e.is("oMath"));
-            let Some(k) = h.children.iter().position(is) else { return at };
-            // Several, one under another, are a single one from here on.
-            let single = h.children.iter().filter(|c| is(c)).count() == 1;
-            let Child::E(first) = &h.children[k] else { return at };
-            let mut n = omath(a, Some(first).filter(|_| single), f, near.as_ref(), p);
-            if !single {
-                n.name = first.name.clone();
-            }
-            h.children.retain(|c| !is(c));
-            h.children.insert(k.min(h.children.len()), Child::E(n));
-            after
-        })
+        self.text(i, shape, body, false, |a, t, p| change_in(a, t, at, f, p))
     }
     /// A text box with an equation of its own, in the middle of the slide, as big as it is.
     pub fn insert_equation_box(&mut self, i: usize, f: &Row, fonts: &mut Fonts) -> R<(u32, u32, BodyPos)> {
@@ -339,15 +344,7 @@ fn picture(page: &Page, v: &ShapeView, painter: &mut render::Painter) -> Option<
     if !(w >= 1. && h >= 1.) {
         return None;
     }
-    let k = DETAIL.min(MAX_SIDE / w.max(h));
-    let (pw, ph) = (((w * k).round() as usize).max(1), ((h * k).round() as usize).max(1));
-    let mut over = |color: u32| {
-        let mut px = vec![color; pw * ph];
-        painter.paint(&mut render::Canvas::new(&mut px, pw, ph), &cmds, k, -l * k, -t * k);
-        px
-    };
-    let (light, dark) = (over(0xFFFFFF), over(0));
-    let png = render::image_write::fast_png(&render::clear::pixels(&light, &dark), pw as u32, ph as u32)?;
+    let png = render::clear::png(&cmds, [l, t, w, h], painter)?;
     Some(([l, t, w, h], png))
 }
 /// What is in the place of a shape for who does not know its equations: a box filled with its picture, which

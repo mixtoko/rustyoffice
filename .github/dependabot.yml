@@ -11,6 +11,10 @@ updates:
     groups:
       cargo:
         patterns: ['*']
+    ignore:
+      # winit and softbuffer still use 0.13: with 0.14 here, the program would carry both.
+      - dependency-name: x11rb
+        versions: ['>=0.14']
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop

@@ -81,7 +81,7 @@ impl Editor {
                     for (k, members) in &mut by_object {
                         let o = h.objects.get(*k).filter(|o| !o.art).ok_or(BAD)?;
                         let n = o.n;
-                        let at = anchor(t, n).and_then(|e| e.elems().find(|e| is_drawn(e))).ok_or(BAD)?;
+                        let at = anchor(t, n).and_then(|e| crate::equations::held(e, is_drawn)).ok_or(BAD)?;
                         let ids = places(at, size_of(h, o));
                         // Out of the tree while it is changed, which needs the tree for what is new.
                         for (m, found) in members {
