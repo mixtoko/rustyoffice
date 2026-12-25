@@ -152,6 +152,10 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 **How do I…?** Press F1 in any app, or [read the guide here](docs/guide.md).
 
+**Menus or ribbon.** The commands are in menus and toolbars, or in a ribbon with tabs laid out as people who come from Microsoft Office know them: *View > Interface*.
+
+![RustyWriter with the ribbon in place of the menus](docs/images/writer-ribbon.png)
+
 | Dark theme | |
 |---|---|
 | ![RustyWriter in the dark theme](docs/images/writer-dark.png) | ![RustyCalc in the dark theme](docs/images/calc-dark.png) |

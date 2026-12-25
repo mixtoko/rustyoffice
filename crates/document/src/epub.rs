@@ -495,7 +495,10 @@ impl Writer<'_> {
         let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
         let header = rows.iter().take_while(|f| f.header).count();
         let header = if header < rows.len() { header } else { 0 };
-        out.push_str("<table>\n");
+        match &t.float {
+            Some(f) => out.push_str(&format!("<table style=\"{}\">\n", f.css(t.grid.iter().sum()))),
+            None => out.push_str("<table>\n"),
+        }
         for (r, f) in rows.iter().enumerate() {
             if r == 0 && header > 0 {
                 out.push_str("<thead>\n");

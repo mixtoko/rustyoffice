@@ -478,12 +478,12 @@ impl crate::window::Screen for Launcher {
         crate::ui::access::begin(aw, ah, e);
         let mut o = vec![];
         // The banner takes the bottom: the rest is laid out as in a shorter window.
-        let warning = if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. };
+        let warning = if self.warning && self.donate.is_some() { support::height(&mut self.fonts, &support::DONATIONS, aw) } else { 0. };
         let ah = ah - warning;
         self.panel(&mut o, ah, t);
         self.list(&mut o, aw, ah, t);
         if warning > 0. {
-            let z = support::paint(&mut o, &mut self.fonts, 0., ah, aw, self.mouse, t);
+            let z = support::paint(&mut o, &mut self.fonts, &support::DONATIONS, 0., ah, aw, self.mouse, t);
             self.areas.extend(z.into_iter().map(|(c, p)| (c, Button::Warning(p))));
         }
         if let Some(n) = self.note.clone() {

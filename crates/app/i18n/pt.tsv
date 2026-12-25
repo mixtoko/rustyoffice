@@ -3444,14 +3444,14 @@ Gráfico dinámico	Gráfico dinâmico
 Más órdenes de celdas	Mais comandos de células
 1 celda no cumple su validación: está seleccionada	1 célula não cumpre a sua validação: está selecionada
 1 fórmula convertida en valor	1 fórmula convertida em valor
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as folhas: gráficos, imagens, tabelas ou fórmulas que usam outras folhas desse livro (vem o resultado)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	As tabelas e o que usa outras folhas desse livro não vieram (das fórmulas, o resultado)
 Borrar parte del contenido…	Apagar parte do conteúdo…
 Con decimales	Com decimais
 Con la columna de la derecha	Com a coluna da direita
 Con la columna de la izquierda	Com a coluna da esquerda
 Con la fila de abajo	Com a linha de baixo
 Con la fila de arriba	Com a linha de cima
-Con sus fórmulas y formatos, detrás de la hoja actual.	Com as suas fórmulas e formatos, depois da folha atual.
+Con todo lo que tienen, detrás de la hoja actual.	Com tudo o que têm, depois da folha atual.
 Convertir fórmulas en valores	Converter fórmulas em valores
 Crear nombres con los títulos	Criar nomes a partir dos títulos
 Crear nombres con los títulos…	Criar nomes a partir dos títulos…
@@ -5362,6 +5362,130 @@ Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltou-se à vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltarão a ver-se na vista normal
+# Ribbon
+cinta::Inicio	Base
+cinta::Diseño	Estrutura
+cinta::Disposición	Esquema
+cinta::Edición	Edição
+cinta::Rellenar	Preencher
+cinta::Borrar	Limpar
+cinta::Girar	Rodar
+cinta::Más	Mais
+Animaciones	Animações
+Buscar y seleccionar	Localizar e selecionar
+Correspondencia	Correio
+Disposición de página	Esquema de página
+Estilo de relleno	Estilo de preenchimento
+Estilos de forma	Estilos de forma
+Mayúsculas y minúsculas	Maiúsculas e minúsculas
+Nueva diapositiva	Novo diapositivo
+Ordenar y filtrar	Ordenar e filtrar
+Portapapeles	Área de transferência
+Presentación con diapositivas	Apresentação de diapositivos
+Referencias	Referências
+Transiciones	Transições
+Cinta de opciones	Friso
+Interfaz	Interface
+Menús	Menus
+Contraer la cinta	Recolher o friso
+Mostrar siempre la cinta	Mostrar sempre o friso
+cinta::Diapositiva	Diapositivo
+cinta::Índice	Índice
+cinta::Filtros	Filtros
+cinta::Campo	Campo
+cinta::Mostrar	Mostrar
+Acerca de…	Acerca de…
+Actualizar todo	Atualizar tudo
+Al guardar como CSV…	Ao guardar como CSV…
+Ancho y alto	Largura e altura
+Animación avanzada	Animação avançada
+Auditoría de fórmulas	Auditoria de fórmulas
+Autocorrección	Correção automática
+Biblioteca de funciones	Biblioteca de funções
+Bordes de página…	Limites de página…
+Cambiar de ventana	Mudar de janela
+Cambiar los atajos	Alterar atalhos
+Cambios	Alterações
+Campos y filtros	Campos e filtros
+Clasificador	Organizador
+Color de las celdas	Cor das células
+Color de página	Cor da página
+Columna a la derecha	Coluna à direita
+Columna a la izquierda	Coluna à esquerda
+Comparar	Comparar
+Configurar	Configurar
+Configurar la segmentación	Definições da segmentação
+Configurar presentación	Configurar apresentação
+Configurar página	Configurar página
+Controles	Controlos
+Convertir en texto	Converter em texto
+Cotas	Cotas
+Crear con los títulos…	Criar a partir dos títulos…
+Curvas y puntos	Curvas e pontos
+De un archivo…	De um ficheiro…
+Disposición de tabla	Esquema da tabela
+Encabezados	Cabeçalhos
+Escala de tiempo	Linha cronológica
+Estadísticas	Estatísticas
+Estilos de tabla	Estilos de tabela
+Fila debajo	Linha abaixo
+Fila encima	Linha acima
+Filas y columnas	Linhas e colunas
+Fondo de página	Fundo da página
+Formato del documento	Formatação do documento
+Formulario	Formulário
+Girar la página de la selección	Rodar a página da seleção
+Herramientas de datos	Ferramentas de dados
+Ilustraciones	Ilustrações
+Impresión de la hoja	Impressão da folha
+Iniciar presentación	Iniciar apresentação
+Inmovilizar	Fixar
+Insertar formas	Inserir formas
+Insertar varias…	Inserir várias…
+Leyendas y referencias	Legendas e referências
+Marcador y referencia	Marcador e referência
+Multimedia	Multimédia
+Más herramientas	Mais ferramentas
+Más opciones	Mais opções
+Nombres definidos	Nomes definidos
+Números de línea	Números de linha
+Obtener datos	Obter dados
+Ocultar diapositiva	Ocultar diapositivo
+Opciones de la hoja	Opções da folha
+Opciones de la transición	Opções da transição
+Panel de estilos	Painel de estilos
+Patrones	Modelos globais
+Personalizar	Personalizar
+Pie y número	Rodapé e número
+Presentaciones a medida	Apresentações personalizadas
+Propiedades	Propriedades
+Proteger	Proteger
+Proteger hoja	Proteger folha
+Proteger libro	Proteger livro
+Rechazar	Rejeitar
+Rellenar con una imagen	Preencher com uma imagem
+Reproducción	Reprodução
+Reutilizar	Reutilizar
+Revisión	Revisão
+Saltos	Quebras
+Segmentación	Segmentação
+Segmentación de datos	Segmentação de dados
+Seguimiento	Registo
+Separar celdas	Separar células
+Símbolos	Símbolos
+Tamaño y márgenes	Tamanho e margens
+Tamaño y propiedades	Tamanho e propriedades
+Temas	Temas
+Tipo de gráfico	Tipo de gráfico
+Transición a esta diapositiva	Transição para este diapositivo
+Ver lo elegido	Ver a seleção
+Vistas	Vistas
+Vistas de patrón	Vistas de modelo global
+Vistas de presentación	Vistas da apresentação
+Vistas del libro	Vistas do livro
+Vínculos	Ligações
+Área de impresión	Área de impressão
+Índices, referencias y citas	Índices, referências e citações
 Diapositivas traídas de {}: {}	Diapositivos trazidos de {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse ficheiro não tem um esquema: cada Título 1 é um diapositivo ou, num ficheiro de texto, cada linha sem avanço
 El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: o formato muda-se na vista Normal
@@ -5371,3 +5495,11 @@ Presentaciones y esquemas	Apresentações e esquemas
 Haga clic para añadir un gráfico	Clique para adicionar um gráfico
 Haga clic para añadir una tabla	Clique para adicionar uma tabela
 Haga clic para añadir audio o vídeo	Clique para adicionar áudio ou vídeo
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem estar em menus ou num friso com separadores e botões.
+Se cambia cuando quieras en el menú Ver.	Pode mudar quando quiser no menu Ver.
+Usar la cinta	Usar o friso
+Seguir con los menús	Continuar com os menus
+¿Cambiar también los atajos de teclado?	Alterar também os atalhos de teclado?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar um friso são Ctrl+G ou Ctrl+S para guardar, Ctrl+N para o negrito e Ctrl+K para o itálico.
+Cambiarlos	Alterá-los
+Dejar los que hay	Deixar como estão

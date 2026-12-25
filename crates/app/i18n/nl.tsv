@@ -3380,14 +3380,14 @@ Gráfico dinámico	Draaidiagram
 Más órdenes de celdas	Meer celopdrachten
 1 celda no cumple su validación: está seleccionada	1 cel voldoet niet aan de geldigheidsregel: deze is geselecteerd
 1 fórmula convertida en valor	1 formule omgezet in waarde
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Niet alles is met de werkbladen meegekomen: diagrammen, afbeeldingen, tabellen of formules die andere werkbladen van die werkmap gebruiken (hun resultaat wel)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Tabellen en alles wat andere werkbladen van die werkmap gebruikt, zijn niet meegekomen (van de formules het resultaat)
 Borrar parte del contenido…	Deel van de inhoud wissen…
 Con decimales	Met decimalen
 Con la columna de la derecha	Uit de rechterkolom
 Con la columna de la izquierda	Uit de linkerkolom
 Con la fila de abajo	Uit de onderste rij
 Con la fila de arriba	Uit de bovenste rij
-Con sus fórmulas y formatos, detrás de la hoja actual.	Met hun formules en opmaak, na het huidige werkblad.
+Con todo lo que tienen, detrás de la hoja actual.	Met alles wat erin staat, achter het huidige werkblad.
 Convertir fórmulas en valores	Formules omzetten in waarden
 Crear nombres con los títulos	Namen maken op basis van koppen
 Crear nombres con los títulos…	Namen maken op basis van koppen…
@@ -5298,6 +5298,130 @@ Ej.: {}	Bijv. {}
 Ir a «{}»	Ga naar ‘{}’
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: terug naar de normale weergave
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: ze komen terug in de normale weergave
+# Ribbon
+cinta::Inicio	Start
+cinta::Diseño	Ontwerpen
+cinta::Disposición	Indeling
+cinta::Edición	Bewerken
+cinta::Rellenar	Doorvoeren
+cinta::Borrar	Wissen
+cinta::Girar	Draaien
+cinta::Más	Meer
+Animaciones	Animaties
+Buscar y seleccionar	Zoeken en selecteren
+Correspondencia	Verzendlijsten
+Disposición de página	Pagina-indeling
+Estilo de relleno	Vulstijl
+Estilos de forma	Vormstijlen
+Mayúsculas y minúsculas	Hoofdletters en kleine letters
+Nueva diapositiva	Nieuwe dia
+Ordenar y filtrar	Sorteren en filteren
+Portapapeles	Klembord
+Presentación con diapositivas	Diavoorstelling
+Referencias	Verwijzingen
+Transiciones	Overgangen
+Cinta de opciones	Lint
+Interfaz	Interface
+Menús	Menu's
+Contraer la cinta	Lint verkleinen
+Mostrar siempre la cinta	Lint altijd weergeven
+cinta::Diapositiva	Dia
+cinta::Índice	Inhoudsopgave
+cinta::Filtros	Filters
+cinta::Campo	Veld
+cinta::Mostrar	Weergeven
+Acerca de…	Info…
+Actualizar todo	Alles bijwerken
+Al guardar como CSV…	Bij opslaan als CSV…
+Ancho y alto	Breedte en hoogte
+Animación avanzada	Geavanceerde animatie
+Auditoría de fórmulas	Formules controleren
+Autocorrección	Autocorrectie
+Biblioteca de funciones	Functiebibliotheek
+Bordes de página…	Paginaranden…
+Cambiar de ventana	Van venster wisselen
+Cambiar los atajos	Sneltoetsen wijzigen
+Cambios	Wijzigingen
+Campos y filtros	Velden en filters
+Clasificador	Sorteerder
+Color de las celdas	Celkleur
+Color de página	Paginakleur
+Columna a la derecha	Kolom rechts
+Columna a la izquierda	Kolom links
+Comparar	Vergelijken
+Configurar	Instellen
+Configurar la segmentación	Slicerinstellingen
+Configurar presentación	Diavoorstelling instellen
+Configurar página	Pagina-instelling
+Controles	Besturingselementen
+Convertir en texto	Omzetten in tekst
+Cotas	Maatlijnen
+Crear con los títulos…	Maken van titels…
+Curvas y puntos	Krommen en punten
+De un archivo…	Uit een bestand…
+Disposición de tabla	Tabelindeling
+Encabezados	Koppen
+Escala de tiempo	Tijdlijn
+Estadísticas	Statistieken
+Estilos de tabla	Tabelstijlen
+Fila debajo	Rij eronder
+Fila encima	Rij erboven
+Filas y columnas	Rijen en kolommen
+Fondo de página	Pagina-achtergrond
+Formato del documento	Documentopmaak
+Formulario	Formulier
+Girar la página de la selección	Pagina van selectie draaien
+Herramientas de datos	Hulpmiddelen voor gegevens
+Ilustraciones	Illustraties
+Impresión de la hoja	Werkblad afdrukken
+Iniciar presentación	Diavoorstelling starten
+Inmovilizar	Vastzetten
+Insertar formas	Vormen invoegen
+Insertar varias…	Meerdere invoegen…
+Leyendas y referencias	Bijschriften en verwijzingen
+Marcador y referencia	Bladwijzer en verwijzing
+Multimedia	Media
+Más herramientas	Meer hulpmiddelen
+Más opciones	Meer opties
+Nombres definidos	Gedefinieerde namen
+Números de línea	Regelnummers
+Obtener datos	Gegevens ophalen
+Ocultar diapositiva	Dia verbergen
+Opciones de la hoja	Werkbladopties
+Opciones de la transición	Overgangsopties
+Panel de estilos	Deelvenster Stijlen
+Patrones	Modellen
+Personalizar	Aanpassen
+Pie y número	Voettekst en nummer
+Presentaciones a medida	Aangepaste voorstellingen
+Propiedades	Eigenschappen
+Proteger	Beveiligen
+Proteger hoja	Blad beveiligen
+Proteger libro	Werkmap beveiligen
+Rechazar	Weigeren
+Rellenar con una imagen	Vullen met afbeelding
+Reproducción	Afspelen
+Reutilizar	Hergebruiken
+Revisión	Controle
+Saltos	Eindemarkeringen
+Segmentación	Slicer
+Segmentación de datos	Slicer
+Seguimiento	Bijhouden
+Separar celdas	Cellen scheiden
+Símbolos	Symbolen
+Tamaño y márgenes	Formaat en marges
+Tamaño y propiedades	Formaat en eigenschappen
+Temas	Thema's
+Tipo de gráfico	Grafiektype
+Transición a esta diapositiva	Overgang naar deze dia
+Ver lo elegido	Selectie tonen
+Vistas	Weergaven
+Vistas de patrón	Modelweergaven
+Vistas de presentación	Presentatieweergaven
+Vistas del libro	Werkmapweergaven
+Vínculos	Koppelingen
+Área de impresión	Afdrukbereik
+Índices, referencias y citas	Lijsten, verwijzingen en citaten
 Diapositivas traídas de {}: {}	Dia's overgenomen uit {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Dat bestand heeft geen overzicht: elke Kop 1 is een dia of, in een tekstbestand, elke regel zonder inspringing
 El esquema es solo texto: el formato se cambia en la vista Normal	Het overzicht is alleen tekst: de opmaak wijzigt u in de weergave Normaal
@@ -5307,3 +5431,11 @@ Presentaciones y esquemas	Presentaties en overzichten
 Haga clic para añadir un gráfico	Klik om een diagram toe te voegen
 Haga clic para añadir una tabla	Klik om een tabel toe te voegen
 Haga clic para añadir audio o vídeo	Klik om audio of video toe te voegen
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Opdrachten kunnen in menu's staan of in een lint met tabbladen en knoppen.
+Se cambia cuando quieras en el menú Ver.	U kunt dit altijd wijzigen in het menu Beeld.
+Usar la cinta	Lint gebruiken
+Seguir con los menús	Menu's houden
+¿Cambiar también los atajos de teclado?	Ook de sneltoetsen wijzigen?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Nu zijn het die van LibreOffice. Bij een lint horen meestal Ctrl+G of Ctrl+S om op te slaan, Ctrl+N voor vet en Ctrl+K voor cursief.
+Cambiarlos	Wijzigen
+Dejar los que hay	Behouden

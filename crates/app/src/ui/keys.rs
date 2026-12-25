@@ -283,6 +283,8 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+Alt+K", Action::Dialog(Act::Open(Open::Link)), "Hipervínculo"),
     Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
     Entry(Sheet, "Mayús+F11", Action::NewSheet, "Insertar hoja"),
+    // As in Excel.
+    Entry(Sheet, "Alt+F1", Action::Chart(0), "Insertar gráfico"),
     Entry(Sheet, "Ctrl+AvPág", ELSEWHERE, "Hoja siguiente"),
     Entry(Sheet, "Fin", habit(Habit::LastColumn(false)), "Última columna con datos"),
     Entry(Sheet, "Mayús+Fin", habit(Habit::LastColumn(true)), "Seleccionar hasta la última columna con datos"),

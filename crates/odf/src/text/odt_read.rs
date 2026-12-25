@@ -2180,7 +2180,10 @@ impl<'a> Reader<'a> {
         if t.attr("ro:float").is_some() || !["fo:border", "fo:background-color", "fo:padding"].iter().all(|k| bare(k)) {
             return None;
         }
-        super::floating_tables::Float::from_anchor(&self.anchor_of(f)?)
+        let never_over = self.graphic(f).iter().find_map(|s| s.child("style:graphic-properties")?.attr("loext:allow-overlap")) == Some("false");
+        let mut r = super::floating_tables::Float::from_anchor(&self.anchor_of(f)?)?;
+        r.never_over = never_over;
+        Some(r)
     }
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");

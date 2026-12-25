@@ -557,6 +557,17 @@ impl App {
         v.gesture = Gesture::Nothing;
         true
     }
+    /// Whether a tool is the one held, or the grid is on.
+    pub(in crate::ui) fn tool_held(&self, d: OpD) -> Option<bool> {
+        let Some(View::Slides(v)) = self.view() else { return None };
+        let now = v.drawing.as_ref()?;
+        match d {
+            OpD::Herr(k) => Some(TOOLS.get(k as usize) == Some(&now.herr) && !(now.measure && now.herr == Herr::Line)),
+            OpD::Tool(draw_cmds::DrawCmd::MeasureTool) => Some(now.measure && now.herr == Herr::Line),
+            OpD::Grid => Some(v.grid()),
+            _ => None,
+        }
+    }
     /// Double click on a tool of the bar: it stays for several shapes. `false` if it was not one.
     pub(in crate::ui) fn lock_tool(&mut self, a: Action) -> bool {
         if !matches!(a, Action::Impress(Op::Drawing(OpD::Herr(1..) | OpD::Tool(draw_cmds::DrawCmd::MeasureTool)))) {

@@ -3444,14 +3444,14 @@ Gráfico dinámico	PivotChart
 Más órdenes de celdas	Weitere Zellbefehle
 1 celda no cumple su validación: está seleccionada	1 Zelle erfüllt ihre Gültigkeit nicht: Sie ist ausgewählt
 1 fórmula convertida en valor	1 Formel in einen Wert umgewandelt
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Etwas ist nicht mit den Tabellen gekommen: Diagramme, Bilder, Tabellenbereiche oder Formeln, die andere Tabellen dieser Mappe verwenden (ihr Ergebnis ist da)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Tabellenbereiche und alles, was andere Tabellen dieser Mappe verwendet, sind nicht mitgekommen (von den Formeln das Ergebnis)
 Borrar parte del contenido…	Teil des Inhalts löschen…
 Con decimales	Mit Dezimalstellen
 Con la columna de la derecha	Aus der rechten Spalte
 Con la columna de la izquierda	Aus der linken Spalte
 Con la fila de abajo	Aus der unteren Zeile
 Con la fila de arriba	Aus der oberen Zeile
-Con sus fórmulas y formatos, detrás de la hoja actual.	Mit ihren Formeln und Formaten, hinter der aktuellen Tabelle.
+Con todo lo que tienen, detrás de la hoja actual.	Mit allem, was sie enthalten, hinter der aktuellen Tabelle.
 Convertir fórmulas en valores	Formeln in Werte umwandeln
 Crear nombres con los títulos	Namen aus Beschriftungen erstellen
 Crear nombres con los títulos…	Namen aus Beschriftungen erstellen…
@@ -5362,6 +5362,130 @@ Ej.: {}	Z. B. {}
 Ir a «{}»	Gehe zu „{}“
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: zurück zur normalen Ansicht
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: in der normalen Ansicht sind sie wieder da
+# Ribbon
+cinta::Inicio	Start
+cinta::Diseño	Entwurf
+cinta::Disposición	Layout
+cinta::Edición	Bearbeiten
+cinta::Rellenar	Ausfüllen
+cinta::Borrar	Löschen
+cinta::Girar	Drehen
+cinta::Más	Mehr
+Animaciones	Animationen
+Buscar y seleccionar	Suchen und Auswählen
+Correspondencia	Sendungen
+Disposición de página	Seitenlayout
+Estilo de relleno	Füllungsstil
+Estilos de forma	Formenarten
+Mayúsculas y minúsculas	Groß-/Kleinschreibung
+Nueva diapositiva	Neue Folie
+Ordenar y filtrar	Sortieren und Filtern
+Portapapeles	Zwischenablage
+Presentación con diapositivas	Bildschirmpräsentation
+Referencias	Referenzen
+Transiciones	Übergänge
+Cinta de opciones	Menüband
+Interfaz	Oberfläche
+Menús	Menüs
+Contraer la cinta	Menüband minimieren
+Mostrar siempre la cinta	Menüband immer anzeigen
+cinta::Diapositiva	Folie
+cinta::Índice	Inhaltsverzeichnis
+cinta::Filtros	Filter
+cinta::Campo	Feld
+cinta::Mostrar	Anzeigen
+Acerca de…	Info…
+Actualizar todo	Alles aktualisieren
+Al guardar como CSV…	Beim Speichern als CSV…
+Ancho y alto	Breite und Höhe
+Animación avanzada	Erweiterte Animation
+Auditoría de fórmulas	Formelüberwachung
+Autocorrección	Autokorrektur
+Biblioteca de funciones	Funktionsbibliothek
+Bordes de página…	Seitenränder…
+Cambiar de ventana	Fenster wechseln
+Cambiar los atajos	Tastenkürzel ändern
+Cambios	Änderungen
+Campos y filtros	Felder und Filter
+Clasificador	Sortierung
+Color de las celdas	Zellfarbe
+Color de página	Seitenfarbe
+Columna a la derecha	Spalte rechts
+Columna a la izquierda	Spalte links
+Comparar	Vergleichen
+Configurar	Einrichten
+Configurar la segmentación	Datenschnitteinstellungen
+Configurar presentación	Bildschirmpräsentation einrichten
+Configurar página	Seite einrichten
+Controles	Steuerelemente
+Convertir en texto	In Text umwandeln
+Cotas	Bemaßung
+Crear con los títulos…	Aus Überschriften erstellen…
+Curvas y puntos	Kurven und Punkte
+De un archivo…	Aus einer Datei…
+Disposición de tabla	Tabellenlayout
+Encabezados	Überschriften
+Escala de tiempo	Zeitachse
+Estadísticas	Statistik
+Estilos de tabla	Tabellenformatvorlagen
+Fila debajo	Zeile unterhalb
+Fila encima	Zeile oberhalb
+Filas y columnas	Zeilen und Spalten
+Fondo de página	Seitenhintergrund
+Formato del documento	Dokumentformatierung
+Formulario	Formular
+Girar la página de la selección	Seite der Auswahl drehen
+Herramientas de datos	Datentools
+Ilustraciones	Illustrationen
+Impresión de la hoja	Blattdruck
+Iniciar presentación	Präsentation starten
+Inmovilizar	Fixieren
+Insertar formas	Formen einfügen
+Insertar varias…	Mehrere einfügen…
+Leyendas y referencias	Beschriftungen und Verweise
+Marcador y referencia	Textmarke und Verweis
+Multimedia	Medien
+Más herramientas	Weitere Tools
+Más opciones	Weitere Optionen
+Nombres definidos	Definierte Namen
+Números de línea	Zeilennummern
+Obtener datos	Daten abrufen
+Ocultar diapositiva	Folie ausblenden
+Opciones de la hoja	Blattoptionen
+Opciones de la transición	Übergangsoptionen
+Panel de estilos	Formatvorlagenbereich
+Patrones	Master
+Personalizar	Anpassen
+Pie y número	Fußzeile und Nummer
+Presentaciones a medida	Eigene Präsentationen
+Propiedades	Eigenschaften
+Proteger	Schützen
+Proteger hoja	Blatt schützen
+Proteger libro	Arbeitsmappe schützen
+Rechazar	Ablehnen
+Rellenar con una imagen	Mit Bild füllen
+Reproducción	Wiedergabe
+Reutilizar	Wiederverwenden
+Revisión	Rechtschreibung
+Saltos	Umbrüche
+Segmentación	Datenschnitt
+Segmentación de datos	Datenschnitt
+Seguimiento	Nachverfolgung
+Separar celdas	Zellen trennen
+Símbolos	Symbole
+Tamaño y márgenes	Größe und Ränder
+Tamaño y propiedades	Größe und Eigenschaften
+Temas	Designs
+Tipo de gráfico	Diagrammtyp
+Transición a esta diapositiva	Übergang zu dieser Folie
+Ver lo elegido	Auswahl zeigen
+Vistas	Ansichten
+Vistas de patrón	Masteransichten
+Vistas de presentación	Präsentationsansichten
+Vistas del libro	Arbeitsmappenansichten
+Vínculos	Links
+Área de impresión	Druckbereich
+Índices, referencias y citas	Verzeichnisse, Verweise und Zitate
 Diapositivas traídas de {}: {}	Aus {} übernommene Folien: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Diese Datei hat keine Gliederung: Jede Überschrift 1 ist eine Folie oder, in einer Textdatei, jede Zeile ohne Einzug
 El esquema es solo texto: el formato se cambia en la vista Normal	Die Gliederung ist reiner Text: Die Formatierung wird in der Ansicht Normal geändert
@@ -5371,3 +5495,11 @@ Presentaciones y esquemas	Präsentationen und Gliederungen
 Haga clic para añadir un gráfico	Diagramm durch Klicken hinzufügen
 Haga clic para añadir una tabla	Tabelle durch Klicken hinzufügen
 Haga clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Die Befehle können in Menüs oder in einem Menüband mit Registerkarten und Schaltflächen stehen.
+Se cambia cuando quieras en el menú Ver.	Das lässt sich jederzeit im Menü Ansicht ändern.
+Usar la cinta	Menüband verwenden
+Seguir con los menús	Menüs behalten
+¿Cambiar también los atajos de teclado?	Auch die Tastenkürzel ändern?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Jetzt gelten die von LibreOffice. Zu einem Menüband gehören meist Strg+G oder Strg+S zum Speichern, Strg+N für fett und Strg+K für kursiv.
+Cambiarlos	Ändern
+Dejar los que hay	Beibehalten

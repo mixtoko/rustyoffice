@@ -171,6 +171,9 @@ Apunta-la: si s'oblida, el fitxer no es pot obrir.
 * Revisar l'ortografia | corrector, diccionari, idioma
 Si falta l'idioma, baixa'l.
 * Trobar una ordre o canviar-ne la drecera | personalitzar el teclat
+* Canviar els menús per una cinta amb pestanyes | cinta d'opcions, barra, interfície
+Amb la cinta, Ctrl+F1 o un doble clic en una pestanya la plega.
+Alt mostra la lletra de cada pestanya i de cada botó.
 * Treure les dades personals | autor, privadesa, metadades
 Marca {}.
 Es treuen l'autor i els noms i les dates de comentaris i canvis.

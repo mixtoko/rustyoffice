@@ -171,6 +171,9 @@ Zapisz je: bez niego pliku nie da się otworzyć.
 * Sprawdź pisownię | ortografia, słownik, język
 Jeśli brakuje języka, pobierz go.
 * Znajdź polecenie lub zmień jego skrót | dostosuj klawiaturę
+* Zamień menu na wstążkę z kartami | wstążka, pasek, interfejs
+Ctrl+F1 lub dwukrotne kliknięcie karty zwija wstążkę.
+Alt pokazuje literę każdej karty i każdego przycisku.
 * Usuń dane osobowe | autor, prywatność, metadane
 Zaznacz {}.
 Znikają autor oraz nazwiska i daty komentarzy i zmian.
