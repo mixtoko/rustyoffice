@@ -28,7 +28,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
 - RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
 - **The title of a chart and those of its axes are written where they are**, in the four programs, with a double click on them. Elsewhere in the chart it opens its
-  dialog, as before. A cell note that is always in view is written inside it too, and in a sheet from right to left it is by its cell.
+  dialog, as before. A cell note that is always in view is written inside it too, and in a sheet from right to left it is by its cell. What is being written is undone by
+  steps, and goes in the recovery copy.
 - RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
 - **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
   data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
@@ -91,6 +92,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
+  to the nearest side, and LibreOffice finds it where it was too.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - The recent files that are no longer in their place are marked in the list, as in the launcher.
