@@ -327,7 +327,7 @@ impl App {
                     q += c.content.len() as u32;
                     q >= p.i
                 });
-                here.map(|c| c.prop.lang)
+                Some(here.map_or(x.end.lang, |c| c.prop.lang))
             })?
         });
         let mark = |on: bool, s: String| format!("{}{s}", if on { "✓ " } else { "     " });

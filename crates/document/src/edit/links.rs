@@ -505,7 +505,7 @@ impl Editor {
         };
         self.insert_field_xml(sel, &instr, &res)
     }
-    /// The language of the text at a place, if it has its own.
+    /// The language of the text at a place, or of what is typed in an empty paragraph, if it has its own.
     pub fn language_at(&self, at: TextPos) -> Option<String> {
         let p = self.paragraph(at.p)?;
         let mut end = 0;
@@ -515,7 +515,8 @@ impl Editor {
             }
             at.i <= end
         });
-        here.into_iter().chain(p.chunks.first()).find_map(|t| crate::lang::name(t.prop.lang)).map(|l| l.to_string())
+        let empty = p.chunks.is_empty().then_some(p.end.lang);
+        here.into_iter().chain(p.chunks.first()).map(|t| t.prop.lang).chain(empty).find_map(crate::lang::name).map(|l| l.to_string())
     }
     /// [`Editor::language_at`], or that of an empty paragraph, or the one new text is marked with.
     pub(super) fn language_here(&self, at: TextPos) -> String {

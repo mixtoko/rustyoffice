@@ -174,6 +174,14 @@ fn language_of_a_text() {
     };
     b.app.make(order.unwrap());
     assert_eq!(document::lang::name(lang(&mut b)).as_deref(), Some("en-GB"));
+    // An empty paragraph after it says the one it will be written in.
+    b.app.menu = None;
+    b.app.key(Key::End, Mods::default(), None);
+    write(&mut b, "\n");
+    let v = vw(&mut b);
+    let (at, e) = (v.cursor_pos().unwrap(), v.editor().unwrap());
+    assert!(e.paragraph(at.p).unwrap().chunks.is_empty());
+    assert_eq!(e.language_at(at).as_deref(), Some("en-GB"));
 }
 
 #[test]
