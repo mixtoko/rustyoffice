@@ -16,6 +16,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyImpress: videos and sounds inside a group play in the show, in their place, turned and sized as the group shows them. They were only pictures.
+- **RustyImpress: a video with subtitles, or one in WMV, AVI, MKV, OGG and other formats, can be pasted into another presentation**, with its group if it is in one. It
+  could not be pasted, or was left out of what was. The subtitles go with the video, also out of the file when it is deleted, and the video is no longer pasted twice.
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.

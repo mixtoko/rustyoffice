@@ -491,6 +491,65 @@ fn a_process_is_waited_for_without_the_lock() {
     assert_eq!(unsafe { libc::kill(pid, 0) }, -1, "neither alive nor waiting to be buried");
 }
 
+/// The poster has the four corners of the film: whatever is done to them, one is where the other was.
+#[test]
+fn inside_a_group_turned_flipped_and_cropped() {
+    const CORNERS: [u32; 4] = [RED, BLUE, 0x20A0A0, 0xE0D020];
+    let corner = |i: usize, w: usize, h: usize| CORNERS[(i % w * 2 / w) + 2 * (i / w * 2 / h)];
+    for way in 0..6 {
+        let mut group = 0;
+        let (mut b, f) = show(|e, film| {
+            let px: Vec<u8> = (0..160 * 90).map(|i| corner(i, 160, 90)).flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]).collect();
+            e.delete_shapes(0, &[film]).unwrap();
+            let png = render::image_write::png(&px, 160, 90, image::ExtendedColorType::Rgb8).unwrap();
+            let film = e.insert_media(0, FILM.to_vec(), "mp4", "video/mp4", "film.mp4", png, (160., 90.)).unwrap();
+            e.set_boxes(0, &[(film, AT)]).unwrap();
+            if way >= 4 {
+                e.set_crop(0, film, [0.25, 0., 0., 0.25], AT).unwrap();
+            }
+            let s = e.insert_shape(0, 0, [500., 100., 40., 90.]).unwrap();
+            group = e.group_shapes(0, &[(film, AT), (s, [500., 100., 40., 90.])]).unwrap();
+            let all = [300., 100., 240., 90.];
+            match way {
+                0 => e.rotate_shapes(0, &[(group, all, 90.)]).unwrap(),
+                1 => e.flip_shapes(0, &[group], true).unwrap(),
+                2 => e.flip_shapes(0, &[group], false).unwrap(),
+                3 => {
+                    e.flip_shapes(0, &[group], true).unwrap();
+                    e.rotate_shapes(0, &[(group, all, 30.)]).unwrap();
+                }
+                4 => {}
+                _ => {
+                    e.flip_shapes(0, &[group], true).unwrap();
+                    e.rotate_shapes(0, &[(group, all, 90.)]).unwrap();
+                }
+            }
+        });
+        let before = paint(&mut b);
+        let (c, x, y, w, h) = b.app.clips_shown().remove(0);
+        assert_eq!((w.round(), h.round()), (160., 90.), "{way}");
+        assert_eq!(click(&mut b, x, y), None);
+        away(&mut b);
+        let mut v = Said::Frame { w: 160, h: 90, at: 0 }.write().to_vec();
+        (0..160 * 90).for_each(|i| v.extend(corner(i, 160, 90).to_le_bytes()));
+        fake(&f, 0).says(&[ready(), v].concat());
+        let px = paint(&mut b);
+        // A point in the middle of each part of it.
+        let (sin, cos) = c.turn.to_radians().sin_cos();
+        let mut seen = vec![];
+        for (u, v) in [(-0.45, -0.4), (0.45, -0.4), (-0.45, 0.4), (0.45, 0.4)] {
+            let (dx, dy) = (u * w, v * h);
+            let p = ((x + dx * cos - dy * sin) as usize, (y + dx * sin + dy * cos) as usize);
+            assert!(CORNERS.contains(&at(&px, p.0, p.1)), "{way} {p:?} {:x}", at(&px, p.0, p.1));
+            assert_eq!(at(&px, p.0, p.1), at(&before, p.0, p.1), "{way} {p:?}");
+            seen.push(at(&px, p.0, p.1));
+        }
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), 4, "{way}");
+        assert_eq!(b.app.show_view().unwrap().editor.as_mut().unwrap().media(0).len(), 1);
+    }
+}
 #[test]
 fn inside_a_group_that_comes_in_with_a_click() {
     let (mut b, f) = show(|e, film| {
