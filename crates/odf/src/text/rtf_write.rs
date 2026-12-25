@@ -842,6 +842,7 @@ impl<'a> RtfWriter<'a> {
     fn told(&mut self, m: &Mark) -> String {
         let mut o = String::new();
         let mut one = |a: &str, author: &str, b: &str, date: &str| {
+            let date = super::model::date_and_note(date).0;
             let _ = write!(o, "{a}{}", self.authors.get(author));
             if let Some(w) = dttm(date) {
                 let _ = write!(o, "{b}{}", w as i32);

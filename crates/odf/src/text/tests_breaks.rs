@@ -359,6 +359,13 @@ fn the_links_of_an_index_keep_their_style() {
     let link = "<text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\">one</text:a>";
     let s = part(&saved(&file("", &format!("<text:p>{link}</text:p>"))));
     assert!(s.contains("xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\""), "{s}");
+    // And there is one, however many times it is saved.
+    let mut b = file("", &format!("<text:p>{link}</text:p>"));
+    for turn in 0..4 {
+        b = saved(&b);
+        let styles = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("styles.xml").unwrap().to_vec()).unwrap();
+        assert_eq!(styles.matches("style:display-name=\"Index Link\"").count(), 1, "{turn}: {styles}");
+    }
 }
 
 /// LibreOffice says both things of what was inserted and deleted later. It was lost.
@@ -468,5 +475,42 @@ fn a_deleted_break_and_changes_of_format() {
                 }
             }
         }
+    }
+}
+
+/// LibreOffice lets one write why something was changed.
+#[test]
+fn the_note_of_a_change_is_kept() {
+    let note = "</dc:date><text:p>Too long &amp; dull</text:p><text:p>See &lt;page 2&gt;</text:p></office:change-info>";
+    let regions = (inserted(1, "Eva") + &deleted(2, "Eva", "<text:p>old</text:p>")).replace("</dc:date></office:change-info>", note) + &inserted(3, "Eva");
+    let mut b = file(&regions, r#"<text:p>A <text:change-start text:change-id="c1"/>very new<text:change-end text:change-id="c1"/><text:change text:change-id="c2"/> thing <text:change-start text:change-id="c3"/>here<text:change-end text:change-id="c3"/></text:p>"#);
+    for turn in 0..3 {
+        let mut e = open(&b);
+        // What is typed inside of it by somebody else leaves the note on both sides.
+        if turn == 1 {
+            e.doc.track_changes = true;
+            let at = e.start();
+            let at = TextPos { i: 5, ..at };
+            e.write((at, at), "X", &[]).unwrap();
+        }
+        b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        let x = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+        well_formed(&b);
+        assert_eq!(x.matches(note).count(), if turn == 0 { 2 } else { 3 }, "{turn}: {x}");
+        assert!(x.contains("</dc:date></office:change-info>"), "{x}");
+    }
+}
+
+/// LibreOffice puts the tab of an index a hair away from that of its style: they were two of them after saving.
+#[test]
+fn the_tab_of_an_index_is_only_one() {
+    let tab = |at: &str| format!("<style:paragraph-properties><style:tab-stops><style:tab-stop style:position=\"{at}\" style:type=\"right\" style:leader-style=\"dotted\" style:leader-text=\".\"/></style:tab-stops></style:paragraph-properties>");
+    let common = format!("<style:style style:name=\"Contents_20_1\" style:display-name=\"Contents 1\" style:family=\"paragraph\">{}</style:style>", tab("17cm"));
+    let own = format!("<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Contents_20_1\">{}</style:style>", tab("16.999cm"));
+    let mut b = odt(&common, &own, "<text:p text:style-name=\"P1\">One<text:tab/>1</text:p>", "");
+    for turn in 0..3 {
+        b = saved(&b);
+        let x = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        assert_eq!(x.matches("<style:tab-stop ").count(), 1, "{turn}: {x}");
     }
 }

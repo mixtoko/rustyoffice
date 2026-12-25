@@ -111,6 +111,20 @@ fn shapes_of_libreoffice() {
     assert_eq!((v[3].text.as_str(), v[3].fill), ("Caja", None));
 }
 
+/// The style of some letters says their font by its name and the default one of the file by its family: the nearest counts.
+#[test]
+fn the_letters_of_a_shape_keep_the_font_of_their_style() {
+    let content = r##"<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3"><office:font-face-decls><style:font-face style:name="F1" svg:font-family="'Courier Prime'"/></office:font-face-decls><office:automatic-styles><style:style style:name="gr1" style:family="graphic" style:parent-style-name="Default"/><style:style style:name="T1" style:family="text"><style:text-properties style:font-name="F1"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="H"><table:shapes><draw:custom-shape draw:style-name="gr1" svg:width="1cm" svg:height="1cm" svg:x="2cm" svg:y="3cm"><text:p><text:span text:style-name="T1">Go</text:span></text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 Z N"/></draw:custom-shape></table:shapes><table:table-column/><table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"##;
+    let default = r#"<style:default-style style:family="graphic"><style:text-properties fo:font-family="&apos;Liberation Serif&apos;"/></style:default-style><style:style style:name="Default" style:family="graphic"/>"#;
+    let mut z = ooxml::Package::from_bytes(crate::sheets::from_xlsx(&spreadsheet::blank::template("H").write().unwrap()).unwrap().bytes).unwrap();
+    let styles = String::from_utf8(z.part("styles.xml").unwrap()).unwrap().replacen("<office:styles>", &format!("<office:styles>{default}"), 1);
+    z.set("styles.xml", styles.into_bytes());
+    z.set("content.xml", content.into());
+    let mut x = ooxml::Package::from_bytes(to_xlsx(&z.write().unwrap()).unwrap().bytes).unwrap();
+    let d = String::from_utf8(x.part("xl/drawings/drawing1.xml").unwrap()).unwrap();
+    assert!(d.contains("<a:latin typeface=\"Courier Prime\"/>"), "{d}");
+}
+
 /// What a shape does not say is in the default style of the file, not in what we would choose.
 #[test]
 fn a_shape_of_libreoffice_keeps_its_letter_and_its_space() {

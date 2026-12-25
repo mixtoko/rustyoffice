@@ -12,6 +12,12 @@ const GRIPS: [Grip; 8] = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), 
 /// What is held to turn a shape or a picture, above its frame and turned with it, and how far.
 pub const TURNS: Grip = (0, -2);
 const AWAY: f32 = 20.;
+/// The ends of a line, that it has instead of a frame.
+pub const ENDS: [Grip; 2] = [(2, 0), (3, 0)];
+/// Which end of a line is held.
+pub fn end_of(g: Grip) -> Option<usize> {
+    ENDS.iter().position(|e| *e == g)
+}
 
 /// What there is besides `SheetView::selected` and the control being arranged.
 #[derive(Default)]
@@ -25,11 +31,24 @@ pub struct Picked {
     pub ghosts: Vec<([f64; 4], f32)>,
     /// The ends of a line that is being drawn, in pixels of the sheet.
     pub line: Option<((f64, f64), (f64, f64))>,
+    /// Where it can be glued, near the mouse.
+    pub sites: Vec<(f64, f64)>,
+    /// The ends of the line that is chosen in each part of the window, and that part.
+    ends: Vec<([(f32, f32); 2], Rect)>,
 }
 
 impl SheetView {
     fn things(&self) -> (usize, usize) {
         (self.idx, self.workbook.sheets.get(self.idx).map_or(0, |h| h.objects.len() * 100_000 + h.controls.len()))
+    }
+    /// The line that is chosen, alone.
+    pub fn lone_line(&self) -> Option<usize> {
+        let [Item::Object(k)] = self.picks()[..] else { return None };
+        matches!(&self.workbook.sheets.get(self.idx)?.objects.get(k)?.content, Content::Shape(s) if s.line).then_some(k)
+    }
+    /// How near of something, in pixels of the sheet, is on it for who draws a line.
+    pub fn sticks(&self) -> f64 {
+        10. / f64::from(self.zoom())
     }
     /// The one that was chosen last.
     pub fn main_pick(&self) -> Option<Item> {
@@ -124,7 +143,7 @@ impl SheetView {
         (v.len() > 1 && v.iter().all(|k| h.objects.get(*k).is_some_and(|o| o.content.turns_with_others()))).then_some(v)
     }
     fn turns(&self) -> bool {
-        self.turnable().is_some() || self.turnable_together().is_some()
+        self.lone_line().is_none() && self.turnable().is_some() || self.turnable_together().is_some()
     }
     /// The angle that leaves the handle that turns towards a point: whole degrees, or every 15.
     pub fn angle_to(&self, x: f32, y: f32, coarse: bool) -> Option<f32> {
@@ -134,10 +153,14 @@ impl SheetView {
     }
     /// The handle of what is chosen that is under a point.
     pub fn grip_at(&self, x: f32, y: f32) -> Option<Grip> {
-        if self.picked.frames.is_empty() || !inside(self.body(), x, y) {
+        if !inside(self.body(), x, y) {
             return None;
         }
         let near = HANDLE_SIZE / 2. + 2.;
+        if !self.picked.ends.is_empty() {
+            let on = |p: (f32, f32)| (x - p.0).abs() <= near && (y - p.1).abs() <= near;
+            return self.picked.ends.iter().filter(|e| inside(e.1, x, y)).find_map(|(e, _)| (0..2).rev().find(|k| on(e[*k]))).map(|k| ENDS[k]);
+        }
         let turn = self.lean();
         if self.turns() {
             let far = |b: &Rect| (turning(*b, turn).0 - x).hypot(turning(*b, turn).1 - y);
@@ -256,6 +279,7 @@ impl SheetView {
     }
     pub(super) fn forget_frames(&mut self) {
         self.picked.frames.clear();
+        self.picked.ends.clear();
     }
     /// The frames of what is chosen and where it would go. `xd` and `yd` say where a pixel of the
     /// sheet is on the screen.
@@ -274,6 +298,17 @@ impl SheetView {
         if let Some((a, b)) = self.picked.line {
             o.push(Command::Line { x0: xd(a.0), y0: yd(a.1), x1: xd(b.0), y1: yd(b.1), thickness: 1.5, color: t.accent, dash: render::Dash::Solid });
         }
+        for (x, y) in self.picked.sites.iter().map(|p| (xd(p.0), yd(p.1))) {
+            o.push(Command::Rect { x: x - 3., y: y - 3., w: 6., h: 6., color: 0xD9622B });
+        }
+        if let Some(ends) = self.lone_line().and_then(|k| h.line_ends(k)) {
+            let ends = ends.map(|p| (xd(p.0), yd(p.1)));
+            for (x, y) in ends {
+                handle(o, x, y, t.accent);
+            }
+            self.picked.ends.push((ends, [x0, y0, x1 - x0, y1 - y0]));
+            return;
+        }
         let v = self.picks();
         let boxes: Vec<([f64; 4], f32)> = v.iter().filter_map(|i| Some((h.item_box(*i)?, self.leans(*i)))).collect();
         let wider = |[x, y, w, h]: Rect| [x - 1., y - 1., w + 2., h + 2.];
@@ -286,9 +321,7 @@ impl SheetView {
         let Some(b) = around(boxes.into_iter().map(|b| b.0)).map(on).filter(|b| seen(&around_turned(*b, turn))) else { return };
         outline(o, wider(b), turn, 2., t.accent);
         for (_, (x, y)) in handles(b, turn) {
-            let (x, y) = (x - HANDLE_SIZE / 2., y - HANDLE_SIZE / 2.);
-            o.push(Command::Rect { x: x - 1., y: y - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
-            o.push(Command::Rect { x, y, w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
+            handle(o, x, y, t.accent);
         }
         if self.turns() {
             let (x, y) = turning(b, turn);
@@ -300,6 +333,11 @@ impl SheetView {
         }
         self.picked.frames.push((b, [x0, y0, x1 - x0, y1 - y0]));
     }
+}
+fn handle(o: &mut Vec<Command>, x: f32, y: f32, color: u32) {
+    let (x, y) = (x - HANDLE_SIZE / 2., y - HANDLE_SIZE / 2.);
+    o.push(Command::Rect { x: x - 1., y: y - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
+    o.push(Command::Rect { x, y, w: HANDLE_SIZE, h: HANDLE_SIZE, color });
 }
 fn turning([x, y, w, h]: Rect, turn: f32) -> (f32, f32) {
     turned((x + w / 2., y - AWAY), (x + w / 2., y + h / 2.), turn)

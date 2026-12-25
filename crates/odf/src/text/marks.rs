@@ -65,7 +65,9 @@ pub fn add_tabs(own: &mut Option<Vec<Tab>>, style: &[Tab]) {
 /// The other way round: those of the style that are not in the paragraph are taken away.
 pub fn clear_tabs(own: &mut Option<Vec<Tab>>, style: &[Tab]) {
     let Some(v) = own else { return };
-    let gone: Vec<Tab> = style.iter().filter(|x| !v.iter().any(|y| (x.pos - y.pos).abs() < 0.03)).map(|x| Tab { pos: x.pos, kind: TabKind::Clear, fill: None, sign: None }).collect();
+    // As they are written: 16.999 and 17 cm, as LibreOffice says the one of an index and that of its style, are two.
+    let twips = |x: &Tab| (x.pos * 20.).round();
+    let gone: Vec<Tab> = style.iter().filter(|x| !v.iter().any(|y| twips(x) == twips(y))).map(|x| Tab { pos: x.pos, kind: TabKind::Clear, fill: None, sign: None }).collect();
     if !gone.is_empty() {
         v.extend(gone);
         v.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));

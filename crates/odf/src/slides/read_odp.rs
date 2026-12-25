@@ -166,6 +166,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -373,9 +374,19 @@ const NO_POINT: u32 = u32::MAX;
 /// Plus the identifier of one of the shape's own points.
 const OWN_POINT: u32 = 1 << 31;
 
+/// The connection that a glue point says, until its shape is known (`resolve_links`).
+pub(crate) fn connection(point: Option<&str>) -> u32 {
+    match point.and_then(|v| v.trim().parse::<u32>().ok()) {
+        Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+        // One of its own: which one, once the shape is known.
+        Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
+        _ => NO_POINT,
+    }
+}
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
-/// those that point to a shape that is not on the page.
-fn resolve_links(shapes: &mut [Shape]) {
+/// those that point to a shape that is not on the page. One glued to a point that the file does not
+/// describe, as those that the shapes of LibreOffice have, gets one of its own where it is.
+pub(crate) fn resolve_links(shapes: &mut [Shape]) {
     type Site = (Rect, Vec<(u32, f64, f64)>, f64);
     fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
@@ -387,7 +398,7 @@ fn resolve_links(shapes: &mut [Shape]) {
             }
         }
     }
-    fn continues(v: &mut [Shape], m: &HashMap<u32, Site>) {
+    fn continues(v: &mut [Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
@@ -402,14 +413,17 @@ fn resolve_links(shapes: &mut [Shape]) {
                 continue;
             };
             let (a, b) = f.bbox.ends();
-            let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
+            let mut fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
-                let (c, glue, _) = m.get(&id)?;
+                let (c, glue, _) = m.get_mut(&id)?;
                 if let Some(k) = (idx & OWN_POINT != 0 && idx != NO_POINT).then(|| super::glue::by_id(glue, idx - OWN_POINT)).flatten() {
                     return Some((id, k));
                 }
                 if idx < OWN_POINT {
                     return Some((id, idx));
+                }
+                if let Some(k) = (idx != NO_POINT).then(|| super::glue::put(glue, c.part_of(p)?)).flatten() {
+                    return Some((id, k));
                 }
                 let d = |k: u32| c.connection(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
                 Some((id, (0..4).min_by(|x, y| d(*x).total_cmp(&d(*y))).unwrap_or(0)))
@@ -430,7 +444,18 @@ fn resolve_links(shapes: &mut [Shape]) {
     }
     let mut m = HashMap::new();
     bboxes(shapes, &mut m);
-    continues(shapes, &m);
+    continues(shapes, &mut m);
+    fn put(v: &mut [Shape], m: &HashMap<u32, Site>) {
+        for f in v {
+            if let Some(s) = f.id.and_then(|i| m.get(&i)).filter(|s| s.1.len() > f.glue.len()) {
+                f.glue = s.1.clone();
+            }
+            if let Kind::Group(h) = &mut f.kind {
+                put(h, m);
+            }
+        }
+    }
+    put(shapes, &m);
 }
 
 /// LibreOffice calls unnamed slides `pageN`.
@@ -1270,13 +1295,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     // side is chosen later (`NO_POINT`).
                     let side = |shape: &str, point: &str| {
                         let id = self.id(e.attr(shape)?);
-                        let idx = match e.attr(point).and_then(|v| v.trim().parse::<u32>().ok()) {
-                            Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
-                            // One of its own: which one, once the shape is known.
-                            Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
-                            _ => NO_POINT,
-                        };
-                        Some((id, idx))
+                        Some((id, connection(e.attr(point))))
                     };
                     let en = Link { begin: side("draw:start-shape", "draw:start-glue-point"), end: side("draw:end-shape", "draw:end-glue-point") };
                     if en.begin.is_some() || en.end.is_some() {
@@ -1544,9 +1563,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.end = letter.clone();
         let mut space = true;
         self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
-        // The place of a footer has no words, only a letter.
-        if let [Run::Text(s, l)] = p.runs.as_slice() {
-            if s.is_empty() {
+        // The place of a footer has no words, only a letter; there may be a space around it.
+        if p.runs.iter().all(|r| matches!(r, Run::Text(s, _) if s.trim().is_empty())) {
+            if let Some(l) = p.runs.iter().find_map(|r| if let Run::Text(s, l) = r { s.is_empty().then_some(l) } else { None }) {
                 p.end = l.clone();
             }
         }
@@ -1634,8 +1653,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     "text:author-name" => {
                         // A fixed one names whoever it says, who may not be the document's author.
-                        let t = x.text();
-                        let other = x.attr("text:fixed") == Some("true") && !t.trim().is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t.trim());
+                        // LibreOffice puts one more space before a name of one word each time it saves it.
+                        let t = x.text().trim().to_string();
+                        let other = x.attr("text:fixed") == Some("true") && !t.is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t);
                         if other {
                             set(o, t, con(letter));
                         } else {
@@ -1800,11 +1820,15 @@ pub(super) fn emu(v: f64) -> Emu {
 fn inherit_fit(f: &mut Shape, m: &Master) {
     let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
     let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
-    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
-        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
-        if let Some(w @ Wrap::Shrink(..)) = same.and_then(|s| s.text.as_ref()?.fitting) {
-            t.fitting = Some(w);
-        }
+    if !matches!(t.fitting, None | Some(Wrap::Nothing)) {
+        return;
+    }
+    let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+    match same.and_then(|s| s.text.as_ref()?.fitting) {
+        Some(w @ Wrap::Shrink(..)) if !t.never_shrinks => t.fitting = Some(w),
+        Some(Wrap::Shrink(..)) => t.fitting = Some(Wrap::Nothing),
+        // There is nothing to say it does not do.
+        _ => t.never_shrinks = false,
     }
 }
 

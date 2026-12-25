@@ -174,7 +174,7 @@ impl App {
         matches!(self.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().filter(|h| !h.hidden).count() > 1)
     }
     /// Whether the search is only in what was selected; none if there is nothing to choose.
-    fn selection_to_search(&self) -> Option<bool> {
+    pub(super) fn selection_to_search(&self) -> Option<bool> {
         match self.view() {
             Some(View::Word(v)) if v.slides.is_none() => (v.within().is_some() || v.selects_paragraphs()).then_some(v.within().is_some()),
             Some(View::Sheet(v)) => {
@@ -182,14 +182,17 @@ impl App {
                 // Merged cells are one.
                 let one = |r: &::spreadsheet::Range| (r.f0, r.c0) == (r.f1, r.c1) || v.workbook.sheets.get(v.idx).is_some_and(|h| h.merged.contains(r));
                 let many = r.len() > 1 || r.first().is_some_and(|r| !one(r));
-                (v.only.is_some() || many).then_some(v.only.is_some())
+                (v.only.is_some() || many || !v.chosen_with_words().is_empty()).then_some(v.only.is_some())
             }
             _ => None,
         }
     }
-    /// The search opened over several selected paragraphs or cells is only in them: going to the
-    /// first result selects another thing.
+    /// The search opened over several selected paragraphs, cells or shapes is only in them: going to
+    /// the first result selects another thing. With one shape it is offered.
     pub(super) fn search_what_is_selected(&mut self) {
+        if matches!(self.view(), Some(View::Sheet(v)) if v.chosen_with_words().len() == 1) {
+            return;
+        }
         if self.selection_to_search() == Some(false) {
             self.only_selected();
         }
@@ -205,7 +208,11 @@ impl App {
             View::Sheet(v) => {
                 v.only = match v.only.take() {
                     Some(_) => None,
-                    None => Some(crate::sheet_view::Only { sheet: v.idx, ranges: v.selections(), moves }),
+                    None => {
+                        let objects = v.chosen_with_words();
+                        let ranges = if objects.is_empty() { v.selections() } else { vec![] };
+                        Some(crate::sheet_view::Only { sheet: v.idx, ranges, objects, moves })
+                    }
                 }
             }
             _ => {}

@@ -10,6 +10,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
   Linux): a broken file cannot stop the show, and without them the player of the system opens as before.
 - The Flatpak package has permission to play sounds: those of a slide show were not heard.
+- **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
+  from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
+  curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
+- **RustyCalc: links in the text of a shape** (Ctrl+Alt+K, or the right button): to a web page, a mail or a cell, followed with Ctrl+click and kept when they
+  are copied, pasted from another program and saved in both formats. The link that a whole shape, picture or group has in an XLSX is followed in the same way.
+- RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
+- RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
+- **The title of a chart and those of its axes are written where they are**, in the four programs, with a double click on them. Elsewhere in the chart it opens its
+  dialog, as before. A cell note that is always in view is written inside it too, and in a sheet from right to left it is by its cell. What is being written is undone by
+  steps, and goes in the recovery copy.
 - **On a system in a language that the interface does not have (Swedish, Danish, Czech, Greek, Russian, Turkish…)**, RustyCalc follows the numbers, dates and
   currency of the country with the names in English, instead of those of the United States. It can be chosen in Preferences as English (Europe).
 - RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,
@@ -97,6 +107,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
+  shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
+  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept, and an index no longer adds a style and a tab with each save. In a
+  sheet, merged cells keep the format of their column and shapes their font, and a picture that does not follow the cells does not shrink and move with each row put in.
+- ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
+  to the nearest side, and LibreOffice finds it where it was too.
+- RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
+- Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
   follow the country where the file is opened, in both programs, as they do in Excel files.
 - Reviewing the spelling without a dictionary of the language said that there was nothing left to review: it now says that it is missing and leads to where it is
@@ -166,6 +184,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
+- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 
 ### Faster
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
@@ -177,9 +196,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   in a long document, and bringing indexes and references up to date takes a third less.
 - **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
   redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
-
-### Fixed: RustyCalc
-- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 - RustyCalc: a sheet with more than sixty charts in view is painted again without drawing them all each time.
 
 ## [0.9.0-alpha] - 2026-12-24
