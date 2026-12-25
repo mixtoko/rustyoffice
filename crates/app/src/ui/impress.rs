@@ -16,6 +16,7 @@ mod transition_options;
 mod sections;
 mod sorter;
 pub(super) mod deck;
+pub(super) mod previews;
 pub(super) mod object_pane;
 pub(super) mod pdf_form;
 mod shape_search;

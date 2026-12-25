@@ -281,3 +281,59 @@ fn pages_of_another_pdf() {
     b.wait_for(|e| matches!(e, Event::Pages(..)));
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.text(RANGE).is_empty()) && b.app.tabs[b.app.current].note.is_some());
 }
+/// The slides are seen in small, drawn as they come into view; the arrows go along them and the space marks.
+#[test]
+fn slides_to_choose_are_seen() {
+    let d = testdir::TempDir::new("deck-previews");
+    let mut e = Editor::blank();
+    for k in 1..60 {
+        e.new_slide(Some(k - 1), 1).unwrap();
+    }
+    let path = d.join("other.pptx");
+    std::fs::write(&path, e.bytes().unwrap()).unwrap();
+    let mut b = bench();
+    b.app.open_import(&path);
+    b.app.dialog.as_mut().unwrap().focus = LIST;
+    let pictures = |b: &mut Bench| {
+        let t = b.app.theme();
+        let mut o = vec![];
+        b.app.paint_dialog(&mut o, 1100., 800., t);
+        let v: Vec<_> = o.iter().filter_map(|c| if let Command::Image { data, .. } = c { Some(data.clone()) } else { None }).collect();
+        (v, o.iter().filter(|c| matches!(c, Command::Clip { .. })).count())
+    };
+    assert_eq!(pictures(&mut b).0.len(), 0, "the window does not wait for them");
+    let all = |b: &mut Bench| {
+        for _ in 0..40 {
+            if pictures(b).0.len() >= 9 {
+                break;
+            }
+            b.wait_for(|e| matches!(e, Event::Painted));
+        }
+        pictures(b).0
+    };
+    let first = all(&mut b);
+    assert!(first.len() == 9, "{}: only those in view", first.len());
+    assert!(first.iter().all(|p| p.starts_with(b"\x89PNG")));
+    let key = |b: &mut Bench, k: Key| {
+        b.app.dialog_key(k, Mods::default(), (k == Key::Char(' ')).then_some(" "));
+        pictures(b);
+        b.app.dialog.as_ref().unwrap().choice(LIST)
+    };
+    let all_of_them = b.app.dialog.as_ref().unwrap().text(RANGE).to_string();
+    let mut at = vec![];
+    for k in [Key::Right, Key::Down, Key::Left, Key::End, Key::Up, Key::Home] {
+        at.push(key(&mut b, k));
+    }
+    assert_eq!(at, [1, 4, 3, 59, 56, 0]);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(RANGE), all_of_them, "going along them changes nothing");
+    key(&mut b, Key::Right);
+    key(&mut b, Key::Char(' '));
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(RANGE), "1, 3-60");
+    // Far away there are others, and the first ones are still there.
+    key(&mut b, Key::End);
+    all(&mut b);
+    b.app.dialog.as_mut().unwrap().set(RANGE, "60");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    assert_eq!(count(&mut b).0, 2);
+}
