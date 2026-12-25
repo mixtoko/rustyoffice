@@ -26,6 +26,21 @@ impl BuildHasher for FastBuildHasher {
 }
 pub type FastMap<K, V> = std::collections::HashMap<K, V, FastBuildHasher>;
 
+/// From one to seven bytes as a number, the first one the lowest. Most words are no longer than that:
+/// they are read in two goes, not one by one.
+#[inline]
+fn few(b: &[u8]) -> u64 {
+    let n = b.len();
+    if let (Some(first), Some(last)) = (b.first_chunk::<4>(), b.last_chunk::<4>()) {
+        // Of the last four, those that are not among the first.
+        let more = u32::from_le_bytes(*last) as u64 >> (8 * (8 - n));
+        u32::from_le_bytes(*first) as u64 | more << 32
+    } else {
+        let at = |i: usize| (b[i] as u64) << (8 * i);
+        at(0) | at(n / 2) | at(n - 1)
+    }
+}
+
 impl Hasher for FastHasher {
     #[inline]
     fn finish(&self) -> u64 {
@@ -39,11 +54,7 @@ impl Hasher for FastHasher {
             self.write_u64(u64::from_le_bytes(*x));
         }
         if !rest.is_empty() {
-            let mut last = [0; 8];
-            for (d, x) in last.iter_mut().zip(rest) {
-                *d = *x;
-            }
-            self.write_u64(u64::from_le_bytes(last) ^ (rest.len() as u64) << 56);
+            self.write_u64(few(rest) ^ (rest.len() as u64) << 56);
         }
     }
     #[inline]
@@ -72,6 +83,16 @@ impl Hasher for FastHasher {
 mod tests {
     use super::*;
     use std::hash::Hash;
+
+    #[test]
+    fn a_few_bytes_are_read_as_they_are() {
+        for n in 1..8 {
+            let b: Vec<u8> = (0..n).map(|i| 0x81 + 13 * i as u8).collect();
+            let mut all = [0; 8];
+            all[..n].copy_from_slice(&b);
+            assert_eq!(few(&b), u64::from_le_bytes(all), "{n}");
+        }
+    }
 
     /// Words made so that all have the same number with nothing else in it.
     fn made_alike(n: usize) -> Vec<String> {
