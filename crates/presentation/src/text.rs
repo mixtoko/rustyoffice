@@ -516,6 +516,8 @@ impl Slide<'_, '_> {
             Some("buChar" | "buBlip") => 1,
             _ => 0,
         };
+        // The first that says it, as with the colour: `buFontTx` is that of the text.
+        let own_font = all_items.iter().find_map(|d| d.children.iter().find(|x| x.name.starts_with("buFont"))).filter(|f| f.is("buFont")).and_then(|f| f.attr("typeface"));
         let mut text = None;
         match bullet.map(|v| (&*v.name, v)) {
             Some(("buAutoNum", v)) if with_text => {
@@ -529,7 +531,7 @@ impl Slide<'_, '_> {
                 }
                 if with_text && k != "buNone" {
                     let c = v.attr("char").unwrap_or("•");
-                    text = Some(shown_sign(c, child("buFont").and_then(|f| f.attr("typeface"))));
+                    text = Some(shown_sign(c, own_font));
                 }
             }
             None => {}
@@ -553,7 +555,7 @@ impl Slide<'_, '_> {
                 _ => {}
             }
             // The bullet of an ordinary font is drawn with it: Carlito's is huge.
-            if let Some(n) = child("buFont").and_then(|f| f.attr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
+            if let Some(n) = own_font.filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
                 l.face = self.m.face(n, false, false);
             }
             // «1.» has its full stop on the left if it goes from right to left.

@@ -171,6 +171,9 @@ Aponte-a: sem ela, o ficheiro não se pode abrir.
 * Verificar a ortografia | corretor, dicionário, idioma
 Se faltar o idioma, transfira-o.
 * Encontrar um comando ou mudar o seu atalho | personalizar o teclado
+* Trocar os menus por um friso com separadores | friso, barra, interface
+Com o friso, Ctrl+F1 ou um duplo clique num separador recolhe-o.
+Alt mostra a letra de cada separador e de cada botão.
 * Remover os dados pessoais | autor, privacidade, metadados
 Marque {}.
 São retirados o autor e os nomes e datas de comentários e alterações.

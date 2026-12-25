@@ -91,6 +91,22 @@ pub struct TableFloat {
     /// It may be over another one.
     pub overlap: bool,
 }
+impl TableFloat {
+    /// How a web page has it, which only knows of two sides: not in the middle. `wide`: the table.
+    pub(crate) fn side(&self, wide: f32) -> Option<crate::html::HtmlFloat> {
+        // The middle of the paper or of its text, in what most of them measure.
+        let middle = if self.h.0 == RelativeTo::Page { 297. } else { 225. };
+        let right = match self.h.1 {
+            Place::Aligned(k) if k == 0.5 => return None,
+            Place::Aligned(k) => k > 0.5,
+            Place::Offset(x) => x + wide / 2. > middle,
+        };
+        Some(crate::html::HtmlFloat { right, distance: self.distance, width: (wide > 0.).then_some((wide, false)) })
+    }
+    pub(crate) fn css(&self, wide: f32) -> String {
+        self.side(wide).map_or("margin-left:auto;margin-right:auto".into(), |f| f.css())
+    }
+}
 /// What a `w:tblPr` says of it. `shift`: what the table goes further left, for the margin of its cells.
 pub fn table_float(p: &Node, shift: f32) -> Option<TableFloat> {
     let x = p.child("tblpPr")?;

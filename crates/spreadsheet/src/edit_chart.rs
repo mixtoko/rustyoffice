@@ -321,7 +321,7 @@ impl Editor {
                 let old = [&g.x, &g.y, &g.y2];
                 let mut new = l.axis_formats_seen(g, i, &mut seen);
                 for (x, old) in new.iter_mut().zip(old) {
-                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get(&(p.1, p.2)).is_some_and(|b| b & STYLE != 0));
+                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get((p.1, p.2)).is_some_and(|b| b & STYLE != 0));
                     // Without code in the file, or with one that is no longer that of the cell.
                     *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
                 }

@@ -331,6 +331,7 @@ pub struct Row {
     pub borders: [Option<Border>; 6],
     /// Margins of its cells: top, left, bottom, right.
     pub pads: [Option<u16>; 4],
+    pub placed: crate::placed::Placed,
 }
 
 impl Row {
@@ -414,7 +415,7 @@ impl Row {
                     self.cells[k].background = if u16_(x, 8) == 1 { colorref(x) } else { colorref(x.get(4..).unwrap_or(&[])) };
                 }
             }
-            _ => {}
+            _ => self.placed.sprm(s, d),
         }
     }
 }

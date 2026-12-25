@@ -30,9 +30,9 @@ impl Stale {
         let cols = k.cols.iter().map(|c| Range { f0: 0, f1: MAX_ROWS - 1, c0: c.0, c1: c.1 });
         // A filter or the height of the rows that say nothing hide any of them.
         let any = (k.filter || k.outline || k.default_height || k.rest || k.all).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
-        let cells = k.cells.keys().map(|&(f, c)| Range { f0: f, f1: f, c0: c, c1: c });
+        let cells = k.cells.bounds();
         let was = self.sheets.get(part).copied();
-        let sum = cells.chain(cols).chain(rows).chain(any).chain(was).reduce(|a, b| Range { f0: a.f0.min(b.f0), f1: a.f1.max(b.f1), c0: a.c0.min(b.c0), c1: a.c1.max(b.c1) });
+        let sum = cells.into_iter().chain(cols).chain(rows).chain(any).chain(was).reduce(|a, b| Range { f0: a.f0.min(b.f0), f1: a.f1.max(b.f1), c0: a.c0.min(b.c0), c1: a.c1.max(b.c1) });
         if let Some(r) = sum {
             self.sheets.insert(part.into(), r);
         }

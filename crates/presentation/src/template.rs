@@ -90,6 +90,10 @@ fn master(drawing: bool) -> String {
 const LAYOUTS: [(&str, &str); 10] = [("Diapositiva de título", "title"), ("Título y objetos", "obj"), ("Encabezado de sección", "secHead"), ("Dos objetos", "twoObj"), ("Solo el título", "titleOnly"), ("En blanco", "blank"),
     ("Comparación", "twoTxTwoObj"), ("Objeto con texto", "objTx"), ("Imagen con texto", "picTx"), ("Cuatro objetos", "fourObj")];
 const BLANK: usize = 5;
+/// Whether it is the name of a layout of the presentations made here.
+pub fn is_layout(name: &str) -> bool {
+    LAYOUTS.iter().any(|l| l.0 == name)
+}
 
 /// A text of a layout with no bullets at any level.
 fn plain(shape: &str, size: u32, bold: bool) -> String {

@@ -1225,7 +1225,8 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, of: &Paragraph, def: Option<&Char>
                 x.raw(&t.pptx());
             }
             let begin = if *start > 1 { format!(" startAt=\"{start}\"") } else { String::new() };
-            let _ = write!(x.0, "<a:buAutoNum type=\"{}\"{begin}/>", super::dom::xml_escape(kind));
+            // A number is in the letters of its text, and not in the font of the bullets of its level.
+            let _ = write!(x.0, "<a:buFontTx/><a:buAutoNum type=\"{}\"{begin}/>", super::dom::xml_escape(kind));
         }
         None => {}
     }

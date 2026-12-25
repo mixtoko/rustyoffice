@@ -308,6 +308,7 @@ impl App {
     /// The modifiers changed: what is being dragged is copied or moved according to the last ones.
     /// Whether something is being dragged that may look different.
     pub fn modifiers(&mut self, m: Mods) -> bool {
+        let letters = self.ribbon_alt(m);
         if matches!(self.dnd, Drag::Fill(_) | Drag::Cells { .. }) {
             self.calc.press_ctrl = m.ctrl;
         }
@@ -323,7 +324,7 @@ impl App {
             let (x, y) = self.mouse;
             self.draw_over_drag(self.sheet_x(x, y), y);
         }
-        matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout | Drag::Draw)
+        letters || matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout | Drag::Draw)
     }
 
     // ---------- Menu and keys ----------
