@@ -212,6 +212,23 @@ impl Anim {
         }
         Page { width: self.page.width, height: self.page.height, commands, ..Default::default() }
     }
+    /// Puts an object where the effects of `id` (itself, or a group it is in) have left it.
+    pub(super) fn moved(&self, o: &mut presentation::morph::Object, id: u32, click: usize) {
+        let l = self.look((id, None), click, false);
+        if l.plain() {
+            return;
+        }
+        o.cmds = self.placed(&o.cmds, &l);
+        let (now, rest) = (&l.state, &l.rest);
+        let (kw, kh) = (now.w / rest.w, now.h / rest.h);
+        let c = (o.bbox[0] + o.bbox[2] / 2. - rest.x * self.page.width, o.bbox[1] + o.bbox[3] / 2. - rest.y * self.page.height);
+        let (sin, cos) = now.rot.to_radians().sin_cos();
+        let (x, y) = (c.0 * kw, c.1 * kh);
+        let (w, h) = (o.bbox[2] * kw, o.bbox[3] * kh);
+        let to = (now.x * self.page.width + x * cos - y * sin, now.y * self.page.height + x * sin + y * cos);
+        o.bbox = [to.0 - w / 2., to.1 - h / 2., w, h];
+        o.rotation += now.rot;
+    }
     /// The orders of a part where its look puts them.
     fn placed(&self, cmds: &[Command], l: &Look) -> Vec<Command> {
         let m = placement(&l.state, &l.rest, 1., (0., 0.), 1., (self.page.width, self.page.height)).m;

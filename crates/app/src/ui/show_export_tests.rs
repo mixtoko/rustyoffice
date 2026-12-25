@@ -162,3 +162,28 @@ fn memory_of_200_slides() {
         }
     }
 }
+
+/// Morph is seen on its way in the GIF too, from how the clicks left the slide before.
+#[test]
+fn a_gif_of_a_morph() {
+    use presentation::transition::By;
+    let d = testdir::TempDir::new("film-morph");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 6).unwrap();
+    e.delete_slide(0).unwrap();
+    let id = e.insert_shape(0, 0, [60., 180., 180., 180.]).unwrap();
+    e.set_color(0, &[id], false, Some(0xE02020)).unwrap();
+    e.set_effect(0, &[id], Some((Effect::Appear, false))).unwrap();
+    e.duplicate(0).unwrap();
+    let other = e.draw(1, &mut Fonts::default()).unwrap().1.last().unwrap().id;
+    e.set_effect(1, &[other], None).unwrap();
+    e.set_boxes(1, &[(other, [720., 180., 180., 180.])]).unwrap();
+    e.set_transition(1, Transition { kind: Kind::Morph(By::Object), dir: Direction::Left, ms: 1000 }).unwrap();
+    let v = made(&e, &film(GIF, vec![0, 1]), &d);
+    // How far to the right the square begins in each frame.
+    let at: Vec<Option<u32>> = v.iter().map(|f| (0..160).find(|x| { let p = f.0.get_pixel(*x, 45).0; p[0] > 180 && p[1] < 90 })).collect();
+    let on: Vec<u32> = at.iter().flatten().copied().collect();
+    assert!(at[0].is_none() && on[0].abs_diff(10) < 2 && on.last().unwrap().abs_diff(120) < 2, "{at:?}");
+    assert!(on.windows(2).all(|w| w[0] <= w[1]) && on.iter().filter(|x| (20..110).contains(*x)).count() >= 4, "{at:?}");
+}

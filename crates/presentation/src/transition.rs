@@ -39,7 +39,29 @@ pub enum Kind {
     News,
     /// A different one each time.
     Random,
+    /// What is on both slides goes to its new place (PowerPoint's `morph`).
+    Morph(By),
 }
+/// What moves on its own in `Kind::Morph`: objects, or also each word or each letter of their texts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum By {
+    #[default]
+    Object,
+    Word,
+    Letter,
+}
+impl By {
+    /// Each one, how the file says it and its name.
+    pub const ALL: [(By, &str, &str); 3] = [(By::Object, "byObject", "Objetos"), (By::Word, "byWord", "Palabras"), (By::Letter, "byChar", "Caracteres")];
+    pub fn read(s: Option<&str>) -> By {
+        By::ALL.iter().find(|b| Some(b.1) == s).map_or(By::Object, |b| b.0)
+    }
+    pub fn written(self) -> &'static str {
+        By::ALL[self as usize].1
+    }
+}
+/// Namespace of `Kind::Morph`.
+const MORPH: &str = "http://schemas.microsoft.com/office/powerpoint/2015/09/main";
 /// Which way what comes in moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Direction {
@@ -56,8 +78,9 @@ pub struct Transition {
     /// Duration in milliseconds.
     pub ms: u32,
 }
-pub const KINDS: [(Kind, &str); 22] = [
+pub const KINDS: [(Kind, &str); 23] = [
     (Kind::Nothing, "Sin transición"),
+    (Kind::Morph(By::Object), "Transformación"),
     (Kind::Fade, "Desvanecer"),
     (Kind::Black, "Desvanecer a través del negro"),
     (Kind::Push, "Empujar"),
@@ -145,6 +168,7 @@ pub fn read(sld: &Node) -> Transition {
         "strips" => Kind::Strips,
         "newsflash" => Kind::News,
         "random" => Kind::Random,
+        "morph" => Kind::Morph(By::read(e.attr("option"))),
         "fade" if matches!(e.attr("thruBlk"), Some("1" | "true")) => Kind::Black,
         // The others are shown as the closest one we have.
         _ => Kind::Fade,
@@ -355,7 +379,8 @@ fn set_without_advance(a: &mut Tree, t: Transition) {
         })),
         Kind::News => ("newsflash", None),
         Kind::Random => ("random", None),
-        Kind::Fade | Kind::Black | Kind::Nothing => ("fade", None),
+        // Who does not know it sees a fade.
+        Kind::Fade | Kind::Black | Kind::Nothing | Kind::Morph(_) => ("fade", None),
     };
     let mut c = a.new(&n(k));
     if let Some(d) = d {
@@ -371,6 +396,15 @@ fn set_without_advance(a: &mut Tree, t: Transition) {
         _ => {}
     }
     e.children.push(Child::E(c));
+    if let Kind::Morph(by) = t.kind {
+        let (mut old, mut new) = (String::new(), String::new());
+        e.write(&mut old);
+        e.children = vec![Child::E(a.from_text(&format!("<p159:morph xmlns:p159=\"{MORPH}\" option=\"{}\"/>", by.written())))];
+        e.set_attr("p14:dur", &t.ms.to_string());
+        e.write(&mut new);
+        let e = a.from_text(&format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"{MORPH}\" Requires=\"p159\">{}</mc:Choice><mc:Fallback>{old}</mc:Fallback></mc:AlternateContent>", new.replacen(" p14:dur=", " xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=", 1)));
+        return put(a, e);
+    }
     // A length of its own goes in PowerPoint's extension, with the nearest speed for the others.
     let e = if matches!(t.ms, 500 | 750 | 1000) {
         e
@@ -382,6 +416,9 @@ fn set_without_advance(a: &mut Tree, t: Transition) {
         e.write(&mut new);
         a.from_text(&format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\">{new}</mc:Choice><mc:Fallback>{old}</mc:Fallback></mc:AlternateContent>"))
     };
+    put(a, e);
+}
+fn put(a: &mut Tree, e: Elem) {
     let at = a.root.children.iter().position(|h| matches!(h, Child::E(e) if e.is("timing") || e.is("extLst"))).unwrap_or(a.root.children.len());
     a.root.children.insert(at, Child::E(e));
 }
@@ -481,5 +518,26 @@ mod tests {
         }
         set_sound(&mut a, None);
         assert_eq!(sound(&a.root.to_node()), None);
+    }
+    /// Morph as PowerPoint writes it: read, kept as it is, changed and written again.
+    #[test]
+    fn morph_with_its_fade() {
+        let x = "<p:sld xmlns:p='p' xmlns:mc='m'><p:cSld/><mc:AlternateContent><mc:Choice xmlns:p159='http://schemas.microsoft.com/office/powerpoint/2015/09/main' Requires='p159'><p:transition spd='slow' xmlns:p14='q' p14:dur='2000' advTm='3000'><p159:morph option='byWord'/></p:transition></mc:Choice><mc:Fallback><p:transition spd='slow' advTm='3000'><p:fade/></p:transition></mc:Fallback></mc:AlternateContent></p:sld>";
+        let mut a = Tree::read(x.as_bytes()).unwrap();
+        let t = read(&a.root.to_node());
+        assert_eq!(t, Transition { kind: Kind::Morph(By::Word), dir: Direction::Left, ms: 2000 });
+        set(&mut a, t);
+        assert_eq!(String::from_utf8(a.write()).unwrap(), x);
+        // Only the length.
+        set(&mut a, Transition { ms: 900, ..t });
+        assert_eq!(read(&a.root.to_node()).ms, 900);
+        for (by, name, _) in By::ALL {
+            set(&mut a, Transition { kind: Kind::Morph(by), ..t });
+            let s = String::from_utf8(a.write()).unwrap();
+            assert_eq!((s.matches("transition ").count(), s.matches("advTm").count(), s.matches("p159:morph").count()), (2, 2, 1), "{s}");
+            assert!(s.contains(&format!("option=\"{name}\"")) && s.contains("Requires=\"p159\"") && s.contains("<p:fade/>"), "{s}");
+            let n = Node::read(s.as_bytes()).unwrap();
+            assert_eq!((read(&n), advance(&n)), (Transition { kind: Kind::Morph(by), ..t }, Some(3000)));
+        }
     }
 }

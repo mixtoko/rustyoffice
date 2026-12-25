@@ -5298,6 +5298,8 @@ Ej.: {}	Adib.: {}
 Ir a «{}»	Joan hona: «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalera itzuli da
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalean ikusiko dira berriro
+Transformación	Eraldaketa
+Qué se mueve	Zer mugitzen den
 # Ribbon
 cinta::Inicio	Hasiera
 cinta::Diseño	Diseinua

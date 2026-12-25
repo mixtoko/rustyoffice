@@ -1242,7 +1242,7 @@ impl App {
             Op::Transition(k) => {
                 self.with_slides(|v, _| {
                     let kind = kind_of(k);
-                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: 700 })
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: transition_options::length(kind) })
                 });
             }
             Op::TransitionAll => {

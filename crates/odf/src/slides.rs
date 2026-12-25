@@ -528,6 +528,9 @@ pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: O
 /// Model transition to SMIL: type, subtype and whether it is reversed.
 pub(crate) fn smil_from_transition(t: &Transition) -> (&'static str, &'static str, bool) {
     let attr = |k: &str| t.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
+    if t.name == "morph" {
+        return ("fade", "crossfade", false);
+    }
     let f = TRANSITIONS
         .iter()
         .find(|f| f.0 == t.name && !f.1.is_empty() && (attr(f.1) == Some(f.2) || f.2 == "1" && attr(f.1) == Some("true")))
