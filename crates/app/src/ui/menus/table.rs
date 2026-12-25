@@ -560,6 +560,7 @@ const DATA_CALC: &[Row] = &[
     // What the pivot table at the cursor can do.
     Sub("Tabla dinámica", &[
         Own("Tabla dinámica…", data(Da::Pivot)), Do("Actualizar", data(Da::Refresh)), Do("Quitar la tabla dinámica", data(Da::RemovePivot)), Line,
+        Do("Diseño de la tabla dinámica…", data(Da::DDesign)),
         Do("Mostrar u ocultar el detalle", data(Da::Collapse)), Do("Ver las filas de este valor", data(Da::Behind)), Do("Ordenar el campo…", data(Da::DOrder)), Do("Agrupar el campo…", data(Da::DGroups(true))), Do("Desagrupar el campo", data(Da::DGroups(false))), Do("Campo calculado…", data(Da::DFormula(true))), Line,
         Own("Gráfico dinámico", dt(Dt::Table(3))), Own("Tipo de gráfico dinámico", dt(Dt::Table(4))),
     ], &[Menu(Action::Dialog(Act::DataMenu))]),

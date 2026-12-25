@@ -148,6 +148,7 @@ pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
 mod own_styles;
+pub mod pivot_look;
 pub mod slicer_styles;
 pub mod timelines;
 pub use tables_edit::Settings as TableSettings;

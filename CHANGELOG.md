@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+- **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without
+  them, labels repeated in each row and a blank line after each item. They are read, changed and saved in XLSX and ODS (Data > Pivot Table > Pivot table design). A
+  table in another form was made tabular as soon as it was changed.
+- RustyCalc: the style of a pivot table is chosen among the 84 of Excel and those the workbook brings, or a new one is made from a colour, with banded rows and columns.
+
 ## [0.10.0-alpha] - 2026-12-25
 
 ### Fixed first

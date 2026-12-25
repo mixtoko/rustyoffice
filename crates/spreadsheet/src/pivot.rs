@@ -98,6 +98,7 @@ pub struct Definition {
     pub captions: Captions,
     /// With several values and nothing in columns, the row over them that says so.
     pub values_row: bool,
+    pub style: crate::pivot_look::PivotStyle,
 }
 impl Definition {
     /// Rows written just under the source since it was made, which it does not count: with something
@@ -117,7 +118,7 @@ impl Definition {
         (r.f1 + 1..crate::MAX_ROWS).take_while(full).count() as u32
     }
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
-        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true }
+        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, style: Default::default() }
     }
     /// Fields in rows, columns or filters: they need their list of items.
     pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
@@ -774,9 +775,9 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
         put(y0, if col_axis { 0 } else { lab as u32 }, Value::Txt(title(0)), STRONG);
     }
     let compact = |f: Option<&usize>| f.is_some_and(|f| d.form_of(*f).shape == Shape::Compact);
-    let caption = |own: &Option<String>, usual: &'static str| own.clone().unwrap_or_else(|| crate::labels::label(usual).into());
+    let caption = |own: &Option<String>, usual: &'static str| own.clone().unwrap_or_else(|| usual.into());
     if compact(d.columns.first()) {
-        put(y0, lab as u32, Value::Txt(caption(&d.captions.columns, "Etiquetas de columna")), STRONG);
+        put(y0, lab as u32, Value::Txt(caption(&d.captions.columns, crate::labels::label("Etiquetas de columna"))), STRONG);
     } else if col_axis && above > 0 {
         for j in 0..col_levels {
             let t = if j < cn { names[d.columns[j]].clone() } else { crate::labels::label("Valores").into() };
@@ -786,7 +787,7 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     let names_row = y0 + header;
     // The first name of each column: those in compact form share one for all.
     for (j, field) in d.rows.iter().enumerate().filter(|(j, _)| places[*j].1 == 0) {
-        let t = if j == 0 && compact(Some(field)) { caption(&d.captions.rows, "Etiquetas de fila") } else { names[*field].clone() };
+        let t = if j == 0 && compact(Some(field)) { caption(&d.captions.rows, crate::labels::label("Etiquetas de fila")) } else { names[*field].clone() };
         put(names_row, places[j].0, Value::Txt(t), STRONG);
     }
     let fmt_item = |field: usize, rk: u32| {
@@ -851,7 +852,7 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
                     }
                 }
                 Some(Node::General) => {
-                    let t = if kn > 1 { format!("Total {}", title(*k)) } else { caption(&d.captions.total, "Total general") };
+                    let t = if kn > 1 { format!("Total {}", title(*k)) } else { caption(&d.captions.total, crate::labels::label("Total general")) };
                     put(y0 + 1, col, Value::Txt(t), STRONG);
                 }
                 Some(Node::Head { .. } | Node::Blank { .. }) | None => {}
@@ -930,7 +931,7 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
                 let it = item_of(d.rows[*level], row_paths[*de][*level]);
                 put(row, places[*level].0, Value::Txt(format!("{} Total", it.text())), Mark { indent: indents.then_some(places[*level].1), ..STRONG });
             }
-            Some(Node::General) => put(row, 0, Value::Txt(caption(&d.captions.total, "Total general")), STRONG),
+            Some(Node::General) => put(row, 0, Value::Txt(caption(&d.captions.total, crate::labels::label("Total general"))), STRONG),
             Some(Node::Blank { level, de }) => {
                 // As LibreOffice does.
                 labels(&row_paths[*de][..*level], false, false);

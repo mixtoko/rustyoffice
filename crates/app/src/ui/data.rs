@@ -29,6 +29,8 @@ pub(super) enum DataAction {
     DOrder,
     /// Makes a calculated field or changes its formula, or takes it away.
     DFormula(bool),
+    /// The layout and the style of a pivot table.
+    DDesign,
     // Outline.
     Group(bool),
     Ungroup(bool),
@@ -116,6 +118,7 @@ impl App {
             DataAction::DOrder => self.pivot_order(),
             DataAction::DFormula(true) => self.pivot_formula(),
             DataAction::DFormula(false) => self.drop_formula(),
+            DataAction::DDesign => self.open_pivot_design(),
             DataAction::Group(f) => self.group(f, true),
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
@@ -153,7 +156,7 @@ impl App {
         let in_pivot = self.pivot_here().is_some();
         v.push(op(if in_pivot { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Action::Data(DataAction::Pivot)));
         if in_pivot {
-            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
+            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Diseño de la tabla dinámica…", "", Action::Data(DataAction::DDesign)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
         }
         v.extend([
             rule(),
@@ -180,7 +183,7 @@ impl App {
         if self.pivot_here().is_none() {
             return vec![];
         }
-        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
+        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Diseño de la tabla dinámica…", "", Action::Data(DataAction::DDesign)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
     }
     pub(super) fn close_data(&mut self) {
         self.stop_pointing();

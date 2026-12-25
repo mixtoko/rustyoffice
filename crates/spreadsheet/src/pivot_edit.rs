@@ -21,7 +21,7 @@ const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const KIND: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 /// Children of `pivotTableDefinition`.
-const ORDER: &[&str] = &["location", "pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "pivotTableStyleInfo", "filters", "rowHierarchiesUsage", "colHierarchiesUsage", "extLst"];
+pub(crate) const ORDER: &[&str] = &["location", "pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "pivotTableStyleInfo", "filters", "rowHierarchiesUsage", "colHierarchiesUsage", "extLst"];
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -271,6 +271,12 @@ impl Editor {
             let sheet = s.parts[i].clone();
             add_part(&mut s.package, &sheet, &part, x.into_bytes(), "pivotTable", &format!("{KIND}.pivotTable+xml")).map_err(err)?;
             relate(&mut s.package, &part, &cache, "pivotCacheDefinition")?;
+            let style = s.pivot_style_made(l, &d.style)?;
+            edit(&mut s.package, &part, |a| {
+                crate::pivot_look::put(a, &style);
+                Ok(())
+            })
+            .map_err(err)?;
             s.tell_lines(&part, d, &calc, None)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.pivots.push(location);
@@ -366,11 +372,17 @@ impl Editor {
     fn paint_pivot(&mut self, l: &mut Workbook, i: usize, k: usize) {
         let (part, at) = (l.sheets[i].pivot_parts[k].clone(), l.sheets[i].pivots[k]);
         let Ok(t) = self.package.xml(&part) else { return };
-        let look = crate::pivot_styles::PivotLook::read(&t, at, &l.styles);
         let layout = crate::pivot_layout::read(&mut self.package, &part, &t, at, None);
         let h = Arc::make_mut(&mut l.sheets[i]);
-        h.pivot_looks[k] = look.map(Arc::new);
         h.pivot_layouts.extend(layout.map(Arc::new));
+        self.look_again(l, i, k);
+    }
+    /// The same with only its style.
+    pub(crate) fn look_again(&mut self, l: &mut Workbook, i: usize, k: usize) {
+        let (part, at) = (l.sheets[i].pivot_parts[k].clone(), l.sheets[i].pivots[k]);
+        let Ok(t) = self.package.xml(&part) else { return };
+        let look = crate::pivot_styles::PivotLook::read(&t, at, &l.styles);
+        Arc::make_mut(&mut l.sheets[i]).pivot_looks[k] = look.map(Arc::new);
     }
     /// Leaves in the file what each row and column of a table is of. `items` are those of its
     /// cache, if they are not the ones computed.
@@ -468,7 +480,9 @@ impl Editor {
                 };
                 s.package.set(&g.cache, xml_cache(l, d, &calc, &rid)?.into_bytes());
             }
+            let style = s.pivot_style_made(l, &d.style)?;
             edit(&mut s.package, &g.part, |a| {
+                crate::pivot_look::put(a, &style);
                 let pre = a.root.prefix().to_string();
                 let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
                 if let Some(c) = counted.as_ref().filter(|_| g.def.as_ref().is_ok_and(same)) {
@@ -962,7 +976,6 @@ fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], titles: &
     }
     o.push_str("/>");
     o.push_str(&xml_fields(d, names, titles, calc, None));
-    o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/>");
     o.push_str(&crate::pivot::filters_xml(d));
     if !d.values_row {
         o.push_str(crate::pivot::NO_VALUES_ROW);
@@ -1119,6 +1132,7 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition
     d.total_rows = !matches!(t.attr("rowGrandTotals"), Some("0" | "false"));
     d.total_columns = !matches!(t.attr("colGrandTotals"), Some("0" | "false"));
     crate::pivot::read_forms(&mut d, t, &table_fields);
+    d.style = crate::pivot_look::PivotStyle::read(t);
     for (i, p) in table_fields.iter().enumerate() {
         let on_axis = d.rows.contains(&i) || d.columns.contains(&i);
         let Some(list) = p.child("items") else { continue };

@@ -5232,3 +5232,17 @@ Escribe el código del campo	Geben Sie die Feldfunktion ein
 Este campo solo se puede ver: {}	Dieses Feld kann nur angezeigt werden: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Setzen Sie den Cursor in ein Feld: ein Datum, eine Seitenzahl, einen Verweis…
 Entrada sin número	Eintrag ohne Nummer
+Diseño de la tabla dinámica…	Entwurf der Pivot-Tabelle…
+Diseño de la tabla dinámica	Entwurf der Pivot-Tabelle
+Compacta	Kurzformat
+De esquema	Gliederungsformat
+Tabular	Tabellenformat
+Sin subtotales	Keine Teilergebnisse
+Debajo del detalle	Unter den Details
+Encima del detalle	Über den Details
+Encabezados de fila	Zeilenüberschriften
+Encabezados de columna	Spaltenüberschriften
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Diese Pivot-Tabelle kann hier nicht neu erstellt werden: Nur ihre Formatvorlage wird geändert.
+Línea en blanco después de cada elemento	Leerzeile nach jedem Element
+Repetir las etiquetas en cada fila	Beschriftungen in jeder Zeile wiederholen
+Todos los campos	Alle Felder
