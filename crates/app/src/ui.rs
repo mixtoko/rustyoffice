@@ -1221,6 +1221,10 @@ impl App {
         self.fonts.forget_closed();
         self.painter.clear_images();
         self.summary = None;
+        if self.tabs.is_empty() {
+            self.fonts.forget_texts();
+            self.painter.forget_all();
+        }
         crate::platform::release_memory();
         self.sheet_name = None;
         self.current = if i < self.current { self.current - 1 } else { self.current };

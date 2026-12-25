@@ -428,6 +428,10 @@ impl Painter {
     pub fn clear_images(&mut self) {
         self.images = HashMap::new();
     }
+    /// Nothing is open: as it was made.
+    pub fn forget_all(&mut self) {
+        *self = Painter::default();
+    }
 }
 
 #[cfg(test)]
