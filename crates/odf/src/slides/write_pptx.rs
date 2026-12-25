@@ -116,7 +116,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let x = master(master_def, &list, &mut ctx, p);
         s.part(&format!("ppt/slideMasters/slideMaster{k}.xml"), Some(&format!("{CT}.slideMaster+xml")), &x)?;
         s.part(&format!("ppt/slideMasters/_rels/slideMaster{k}.xml.rels"), None, &ctx.rels.xml())?;
-        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(master_def))?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(master_def, p))?;
         let r = pres_rels.set("slideMaster", &format!("slideMasters/slideMaster{k}.xml"), false);
         let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"{r}\"/>", 2_147_483_648u64 + i as u64 * 20);
     }
@@ -130,7 +130,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let mut r = Rels::default();
         r.set("theme", &format!("../theme/theme{k}.xml"), false);
         s.part("ppt/notesMasters/_rels/notesMaster1.xml.rels", None, &r.xml())?;
-        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default())))?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default()), p))?;
         let r = pres_rels.set("notesMaster", "notesMasters/notesMaster1.xml", false);
         notes_ids = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"{r}\"/></p:notesMasterIdLst>");
     }
@@ -1010,15 +1010,22 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }
-                Some(_) if role == Role::Normal && waiting_letters(f).is_some() => {
-                    x.raw("<p:txBody><a:bodyPr/><a:lstStyle/><a:p>");
+                Some(t) if role == Role::Normal && waiting_letters(f).is_some() => {
+                    x.raw("<p:txBody>");
+                    box_of(x, t, true, "a:bodyPr");
+                    x.raw("<a:p>");
                     if let Some(p) = waiting_letters(f) {
                         rpr(x, "a:endParaRPr", &p.end, None);
                     }
                     x.raw("</a:p></p:txBody>");
                 }
-                _ if f.placeholder.is_some() && role != Role::Layout => {
-                    x.raw("<p:txBody><a:bodyPr/><a:lstStyle/>");
+                t if f.placeholder.is_some() && role != Role::Layout => {
+                    x.raw("<p:txBody>");
+                    // What is typed there later has the box that it says now.
+                    match t {
+                        Some(t) if role == Role::Normal => box_of(x, t, true, "a:bodyPr"),
+                        _ => x.raw("<a:bodyPr/><a:lstStyle/>"),
+                    }
                     // In the master, the text of the fields shows on every slide.
                     match f.placeholder.map(|m| m.class) {
                         Some(Class::Number) if role == Role::Master => {
@@ -1054,6 +1061,17 @@ fn body(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool) {
 }
 
 fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &str) {
+    box_of(x, t, placeholder, bodypr);
+    if t.paragraphs.is_empty() {
+        empty_paragraph(x);
+    }
+    for p in &t.paragraphs {
+        paragraph(x, p, ctx);
+    }
+}
+
+/// How the box of a text is, without its paragraphs.
+fn box_of(x: &mut Xml, t: &Body, placeholder: bool, bodypr: &str) {
     let mut a = String::new();
     if let Some([l, tt, r, b]) = t.margins {
         let _ = write!(a, " lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"", l.max(0), tt.max(0), r.max(0), b.max(0));
@@ -1094,16 +1112,10 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
         }
         Some(Wrap::Shrink(..)) => x.raw("<a:normAutofit/>"),
         Some(Wrap::Shape) => x.raw("<a:spAutoFit/>"),
-        Some(Wrap::Nothing) if !placeholder => x.raw("<a:noAutofit/>"),
+        Some(Wrap::Nothing) if !placeholder || t.never_shrinks => x.raw("<a:noAutofit/>"),
         _ => {}
     }
     let _ = write!(x.0, "</{bodypr}><a:lstStyle/>");
-    if t.paragraphs.is_empty() {
-        empty_paragraph(x);
-    }
-    for p in &t.paragraphs {
-        paragraph(x, p, ctx);
-    }
 }
 
 fn space(x: &mut Xml, k: &str, e: &Space) {
@@ -1454,7 +1466,8 @@ fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
     x.raw("</a:tbl>");
 }
 
-fn theme(master_def: &Master) -> String {
+fn theme(master_def: &Master, p: &Pres) -> String {
+    let defaults = p.new_shapes.map_or("<a:objectDefaults/>".into(), |n| n.to_pptx());
     let major = super::dom::xml_escape(master_def.title.end.font.as_deref().unwrap_or("Calibri Light"));
     let minor = super::dom::xml_escape(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref()).unwrap_or("Calibri"));
     let own = master_def.colors.unwrap_or(THEME.map(|t| t.2));
@@ -1462,7 +1475,7 @@ fn theme(master_def: &Master) -> String {
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
         ln(6350),
         ln(12700),
         ln(19050)

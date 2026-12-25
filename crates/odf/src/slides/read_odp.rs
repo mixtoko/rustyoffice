@@ -166,6 +166,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -1562,9 +1563,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.end = letter.clone();
         let mut space = true;
         self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
-        // The place of a footer has no words, only a letter.
-        if let [Run::Text(s, l)] = p.runs.as_slice() {
-            if s.is_empty() {
+        // The place of a footer has no words, only a letter; there may be a space around it.
+        if p.runs.iter().all(|r| matches!(r, Run::Text(s, _) if s.trim().is_empty())) {
+            if let Some(l) = p.runs.iter().find_map(|r| if let Run::Text(s, l) = r { s.is_empty().then_some(l) } else { None }) {
                 p.end = l.clone();
             }
         }
@@ -1652,8 +1653,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     "text:author-name" => {
                         // A fixed one names whoever it says, who may not be the document's author.
-                        let t = x.text();
-                        let other = x.attr("text:fixed") == Some("true") && !t.trim().is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t.trim());
+                        // LibreOffice puts one more space before a name of one word each time it saves it.
+                        let t = x.text().trim().to_string();
+                        let other = x.attr("text:fixed") == Some("true") && !t.is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t);
                         if other {
                             set(o, t, con(letter));
                         } else {
@@ -1818,11 +1820,15 @@ pub(super) fn emu(v: f64) -> Emu {
 fn inherit_fit(f: &mut Shape, m: &Master) {
     let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
     let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
-    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
-        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
-        if let Some(w @ Wrap::Shrink(..)) = same.and_then(|s| s.text.as_ref()?.fitting) {
-            t.fitting = Some(w);
-        }
+    if !matches!(t.fitting, None | Some(Wrap::Nothing)) {
+        return;
+    }
+    let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+    match same.and_then(|s| s.text.as_ref()?.fitting) {
+        Some(w @ Wrap::Shrink(..)) if !t.never_shrinks => t.fitting = Some(w),
+        Some(Wrap::Shrink(..)) => t.fitting = Some(Wrap::Nothing),
+        // There is nothing to say it does not do.
+        _ => t.never_shrinks = false,
     }
 }
 

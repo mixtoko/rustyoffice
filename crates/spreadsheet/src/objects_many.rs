@@ -137,6 +137,19 @@ pub(crate) fn frame_of<'a>(t: &mut Tree, x: &'a mut Elem) -> Option<&'a mut Elem
     }
     Some(f)
 }
+/// The box `seen` with the place and the size that something not turned says it has, when they are nearly those
+/// its cells give. LibreOffice has the columns a little wider: with what the cells measure here, what does not
+/// follow them was smaller and more to the left for it every time.
+fn own_box(x: &Elem, seen: [f64; 4]) -> [f64; 4] {
+    let frame = x.child(if x.is("grpSp") { "grpSpPr" } else { "spPr" }).and_then(|s| s.child("xfrm"));
+    let Some(f) = frame.filter(|f| f.attr("rot").is_none_or(|r| r.trim() == "0")) else { return seen };
+    let part = |k: &str, names: [&str; 2], seen: [f64; 2]| {
+        let v = names.map(|n| f.child(k).and_then(|e| e.attr(n)?.trim().parse::<f64>().ok()).map_or(f64::NAN, |v| v / EMU));
+        if v.iter().zip(seen).all(|(a, b)| *a >= 0. && (a - b).abs() <= 2. + a.max(b) * 0.15) { v } else { seen }
+    };
+    let ([x, y], [w, t]) = (part("off", ["x", "y"], [seen[0], seen[1]]), part("ext", ["cx", "cy"], [seen[2], seen[3]]));
+    [x, y, w, t]
+}
 /// Puts that box in a frame: it is always that of before turning it.
 pub(crate) fn set_frame(f: &mut Elem, [x, y, w, t]: [f64; 4]) -> Option<()> {
     let off = f.child_mut("off")?;
@@ -451,7 +464,8 @@ impl Editor {
                     continue;
                 }
             }
-            let [x, y, w, al] = bbox(h, &o.anchor);
+            let seen = bbox(h, &o.anchor);
+            let [x, y, w, al] = anchor(&mut t, o.n).and_then(|e| e.elems().find(|e| is_drawn(e))).map_or(seen, |e| own_box(e, seen));
             let (mut size, mut at) = (t.new(&format!("{pre}ext")), t.new(&format!("{pre}pos")));
             set_size(&mut size, w, al);
             at.set_attr("x", &emu(x).to_string());

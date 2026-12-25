@@ -35,7 +35,7 @@ fn pt(v: f32) -> String {
     let s = format!("{v:.2}");
     format!("{}pt", s.trim_end_matches('0').trim_end_matches('.'))
 }
-fn hex(c: u32) -> String {
+pub(super) fn hex(c: u32) -> String {
     format!("#{:06x}", c & 0xFFFFFF)
 }
 
@@ -52,6 +52,7 @@ struct Auto {
 }
 impl Auto {
     fn set(&mut self, family: &str, letter: &str, body: String) -> String {
+        let body = if family == "graphic" { super::new_shapes::complete(body) } else { body };
         if let Some(n) = self.mapping.get(&(family.to_string(), body.clone())) {
             return n.clone();
         }
@@ -560,15 +561,16 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             let of = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).and_then(|f| f.text.as_ref()).and_then(|t| t.margins);
             paddings(of(c).or_else(|| of(Class::Body)).unwrap_or(USUAL_PADDING))
         };
-        let _ = write!(common, "<style:style style:name=\"{n}-title\" style:display-name=\"{shown}-title\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"{}/>{}</style:style>", allowed(anchor(Class::Title)), padding(Class::Title), level_props(&master_def.title, &mut ctx, true));
-        let _ = write!(common, "<style:style style:name=\"{n}-subtitle\" style:display-name=\"{shown}-subtitle\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"{}/>{}</style:style>", allowed(anchor(Class::Subtitle).or(anchor(Class::Body))), padding(Class::Subtitle), level_props(&master_def.subtitle, &mut ctx, true));
+        let fits = |c: Class| if shrinks(master_def, c) { FITS } else { "" };
+        let _ = write!(common, "<style:style style:name=\"{n}-title\" style:display-name=\"{shown}-title\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"{}{}/>{}</style:style>", allowed(anchor(Class::Title)), fits(Class::Title), padding(Class::Title), level_props(&master_def.title, &mut ctx, true));
+        let _ = write!(common, "<style:style style:name=\"{n}-subtitle\" style:display-name=\"{shown}-subtitle\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"{}{}/>{}</style:style>", allowed(anchor(Class::Subtitle).or(anchor(Class::Body))), fits(Class::Subtitle), padding(Class::Subtitle), level_props(&master_def.subtitle, &mut ctx, true));
         let mut list = String::new();
         for (k, nv) in master_def.body.iter().enumerate().take(9) {
             list += &list_level(k, nv, nv.bullet.as_ref(), &mut ctx);
         }
         for (k, nv) in master_def.body.iter().enumerate().take(9) {
             let parent = if k == 0 { String::new() } else { format!(" style:parent-style-name=\"{n}-outline{k}\"") };
-            let graphic = if k == 0 { format!("<style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:auto-grow-height=\"false\" draw:fit-to-size=\"false\" draw:textarea-vertical-align=\"{}\"{}><text:list-style style:name=\"{n}-outline1\">{list}</text:list-style></style:graphic-properties>", allowed(anchor(Class::Body)), padding(Class::Body)) } else { String::new() };
+            let graphic = if k == 0 { format!("<style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:auto-grow-height=\"false\"{} draw:textarea-vertical-align=\"{}\"{}><text:list-style style:name=\"{n}-outline1\">{list}</text:list-style></style:graphic-properties>", if shrinks(master_def, Class::Body) { FITS } else { " draw:fit-to-size=\"false\"" }, allowed(anchor(Class::Body)), padding(Class::Body)) } else { String::new() };
             let without_margin = Level { margin_left: None, indent: None, bullet: None, ..nv.clone() };
             let _ = write!(common, "<style:style style:name=\"{n}-outline{0}\" style:display-name=\"{shown}-outline{0}\" style:family=\"presentation\"{parent}>{graphic}{1}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
         }
@@ -580,7 +582,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let handouts = match p.notes_master.as_ref().map(|m| (m, super::notes_master::declared(m).1)).filter(|x| !drawing && (!x.1.is_empty() || x.0.number)) {
         Some((m, quotes)) => {
             let style = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(Some(m)));
-            format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, "draw:style-name=\"standard\"", cm))
+            let bare = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\">".into());
+            format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, &format!("draw:style-name=\"{bare}\""), cm))
         }
         None => String::new(),
     };
@@ -597,8 +600,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 {auto_layouts}<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
-<style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>\
+<style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties{} fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
+        super::new_shapes::to_odf(p.new_shapes),
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
@@ -1190,6 +1194,18 @@ fn odf_class(c: Class) -> &'static str {
     }
 }
 
+/// Its text gets smaller until it fits.
+const FITS: &str = " draw:fit-to-size=\"false\" style:shrink-to-fit=\"true\"";
+/// Whether a master makes smaller what does not fit in its title, its subtitle or its outline. Its styles say it:
+/// of the frames of a master LibreOffice only keeps their style.
+fn shrinks(m: &Master, c: Class) -> bool {
+    let kind = |c: Class| match c {
+        Class::CenteredTitle => Class::Title,
+        Class::Object => Class::Body,
+        c => c,
+    };
+    m.shapes.iter().any(|f| f.placeholder.is_some_and(|p| kind(p.class) == kind(c)) && f.text.as_ref().is_some_and(|t| matches!(t.fitting, Some(Wrap::Shrink(..)))))
+}
 fn pres_style(c: Class, ctx: &Ctx) -> String {
     let n = &ctx.master_name;
     match c {
@@ -1381,6 +1397,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
         g += &(body_attrs(&t, true) + &margins(&t));
+        // One with text that does not fit as its master says so itself.
+        if !ctx.in_master && !matches!(t.fitting, Some(Wrap::Shrink(..))) && !(f.empty && t.fitting.is_none()) && ctx.p.masters.get(ctx.master).is_some_and(|x| shrinks(x, m.class)) {
+            g += " draw:fit-to-size=\"false\" style:shrink-to-fit=\"false\"";
+        }
         let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
         let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };

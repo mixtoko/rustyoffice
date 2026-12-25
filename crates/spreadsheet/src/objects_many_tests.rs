@@ -614,3 +614,28 @@ fn turning_many_is_quick() {
     println!("all {:?}", t.elapsed());
     assert!(t.elapsed().as_millis() < 6_000, "{:?}", t.elapsed());
 }
+/// LibreOffice has the columns a little wider than here: what does not follow the cells was smaller and more to
+/// the left with each row put here.
+#[test]
+fn what_does_not_follow_the_cells_keeps_its_box_when_rows_come() {
+    let (mut l, mut e) = workbook(&["1"]);
+    e.insert_shape(&mut l, 0, [500., 40., 110., 50.], &named("x")).unwrap();
+    for (says, name) in [("absolute", "absoluteAnchor"), ("oneCell", "oneCellAnchor")] {
+        let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let d = String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+        let head = d.split("<xdr:twoCellAnchor").nth(1).unwrap().split('>').next().unwrap();
+        let wider = |k: &str, v: f64, x: String| x.replace(&format!("{k}=\"{}\"", v * 9525.), &format!("{k}=\"{}\"", v * 10_000.));
+        let d = wider("cx", 110., d.replace(&format!("<xdr:twoCellAnchor{head}>"), &format!("<xdr:twoCellAnchor editAs=\"{says}\">"))).replace("<a:off x=\"0\" y=\"0\"/>", "<a:off x=\"5000000\" y=\"381000\"/>");
+        assert!(d.contains("x=\"5000000\"") && d.contains("cx=\"1100000\""), "{d}");
+        p.set("xl/drawings/drawing1.xml", d.into_bytes());
+        let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(p).unwrap();
+        for _ in 0..3 {
+            e.insert(&mut l, 0, Axis2::Rows, 3, 1).unwrap();
+        }
+        let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let d = String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+        assert!(d.contains(name) && d.contains("<xdr:ext cx=\"1100000\""), "{d}");
+        assert!(says != "absolute" || d.contains("<xdr:pos x=\"5000000\""), "{d}");
+    }
+}
