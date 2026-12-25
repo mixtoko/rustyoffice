@@ -749,6 +749,16 @@ impl Drawing {
         self.paragraphs(&mut |q| has |= q.id == p);
         has
     }
+    /// The text it carries that has a paragraph.
+    pub(crate) fn text_of(&self, p: u32) -> Option<&[Block]> {
+        match self {
+            Drawing::Rect { blocks, .. } => self.holds(p).then_some(blocks),
+            Drawing::Group(v) => v.iter().find_map(|x| x.1.text_of(p)),
+            Drawing::Figure { inside: Some(d), .. } | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => d.text_of(p),
+            Drawing::Art(a) => a.inside.as_ref()?.text_of(p),
+            _ => None,
+        }
+    }
     /// Whether that paragraph, written in it, is seen turned.
     fn turns(&self, p: u32) -> bool {
         match self {

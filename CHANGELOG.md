@@ -9,6 +9,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Formatting takes it, and it goes to HTML and EPUB; RTF, which has none, takes the colour of its middle.
 - **RustyImpress: the slides of another file are seen before importing them**, in small and as they come into view, with a click or the space to mark each one, and the
   arrows to go along them. There was only a list of titles.
+- RustyWriter: the tables with text around them of a DOC and an RTF are read in their place, also on opposite sides of the page, and an RTF is saved with it. A web page
+  has them at the left or the right, and one that is opened or pasted with its tables there brings them so.
+- RustyWriter: cutting a whole table takes it away, as in Word; it left an empty one behind. The properties of a table inside a text box say whether the text goes round it.
 - **RustyCalc: the sheets inserted from another file come with all they have**: pictures, shapes, charts, notes, validations, conditional formats, sparklines, what is
   printed and how, from XLSX, ODS and XLS, and with the colours they had. Only the cells and their formats came. A chart of a sheet that is not brought keeps the
   values it had. Tables and pivot tables come as cells.
@@ -53,6 +56,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- RustyCalc: Alt+F1 inserts a column chart of the table the cursor is in, as in Excel.
 - **RustyImpress: an outline written somewhere else becomes slides.** Pasted in the Outline view, each line goes to its slide, with the levels its tabs, spaces, bullets or
   Markdown headings give it. Slide > Import Slides also takes a text file or a document. A paste went to a text box on the slide behind, where it was not seen.
 - RustyImpress: in the Outline view text can be chosen, with the mouse, Shift or Ctrl+A, also through several slides, to copy, cut, delete, type over or change its
@@ -89,6 +93,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   of the paragraph. In a text made with LibreOffice, a multiple spacing on a grid adds what it adds there: some 5 points less in each line.
 - ODP: the part of a video or a sound that plays, its fades, its bookmarks and its subtitles are kept when a PPTX is saved as ODP, and are there again in a PPTX. LibreOffice
   plays the whole of it, as it has nothing for them. They were lost.
+- RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
+  also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
+- RustyImpress: the layouts of a design from somebody else keep their names in other languages. Those that were also a word of the interface were translated, and the rest were not.
+- RustyCalc: a month or a day cut short that is alone in its cell, such as «Feb» over a column, is not underlined as a mistake.
 - RustyCalc: duplicating a sheet of a damaged file does not take all the memory. The parts of a drawing that point at each other were copied again and again, and now once
   each, shared as in the original. What does not fit is said, and nothing changes.
 - **RustyCalc: columns can be inserted and deleted inside a list with a filter**, also in a table and with an advanced filter. Each condition follows its column; the one of a

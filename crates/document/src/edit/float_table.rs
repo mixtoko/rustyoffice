@@ -7,10 +7,13 @@ use crate::{Place, Table};
 
 const GAPS: [&str; 4] = ["topFromText", "rightFromText", "bottomFromText", "leftFromText"];
 
-/// The innermost table that has a paragraph.
+/// The innermost table that has a paragraph, also in the text of a shape.
 fn table_of(b: &[Block], p: u32) -> Option<&Table> {
     b.iter().find_map(|b| {
-        let Block::Table(t) = b else { return None };
+        let t = match b {
+            Block::Table(t) => t,
+            Block::Paragraph(q) => return q.chunks.iter().find_map(|r| if let RunContent::Object(o) = &r.content { table_of(o.drawing.text_of(p)?, p) } else { None }),
+        };
         let mut here = false;
         paragraphs(std::slice::from_ref(b), &mut |q| here |= q.id == p);
         here.then(|| t.rows.iter().flat_map(|r| &r.cells).find_map(|c| table_of(&c.blocks, p)).unwrap_or(t))
@@ -27,6 +30,15 @@ impl Editor {
     /// Where the table of a paragraph goes, if the text goes round it.
     pub fn table_float(&self, p: u32) -> Option<TableFloat> {
         table_of(self.place_of_text(p)?.0, p)?.float.as_deref().copied()
+    }
+    /// Deletes what has been copied to take it to another place. A whole table goes with its cells,
+    /// where deleting would only empty them.
+    pub fn cut(&mut self, s: Selection) -> R<Selection> {
+        let whole = !self.doc.track_changes && self.ranges_of(s).is_none() && self.cell_block(s.0.p, s.1.p).is_some();
+        if whole && self.select_cells(s.1.p, TablePart::Table).is_ok_and(|t| self.normalized(t) == self.normalized(s)) {
+            return self.remove_table(s.1);
+        }
+        self.delete_onwards(s)
     }
     /// The tables that a paragraph is in, the outermost first.
     pub fn tables_around(&self, p: u32) -> Vec<u32> {
@@ -139,7 +151,7 @@ impl Editor {
         let next = self.root(parent).find(parent).and_then(|x| x.children[i + 1..].iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).find(|x| !(x.is("tbl") && is_float(x))).map(|x| x.id));
         let to = to.filter(|q| Some(*q) != next);
         if let Some(q) = to {
-            if t.find(q).is_some() || !self.same_text(p, q) {
+            if t.find(q).is_some() || !self.same_text(p, q) || self.box_of(p) != self.box_of(q) {
                 return Err("la tabla no puede ir ahí".into());
             }
         }
@@ -351,6 +363,72 @@ mod tests {
             e.undo(false).unwrap();
             e.doc.track_changes = false;
             e.undo(false).unwrap();
+        }
+    }
+
+    #[test]
+    fn cut_and_pasted_elsewhere() {
+        let float = "<w:tblpPr w:leftFromText=\"141\" w:horzAnchor=\"margin\" w:tblpX=\"2000\" w:tblpY=\"400\"/><w:tblOverlap w:val=\"never\"/>";
+        let mut e = with(&format!("{}{}{}{}", p("a"), table(float, "t"), p("b"), p("c")));
+        let t = id(&e, "t1");
+        let place = e.table_float(t);
+        let whole = e.select_cells(t, TablePart::Table).unwrap();
+        let clip = e.copy(whole).unwrap();
+        // Deleting only empties it.
+        e.delete_onwards(whole).unwrap();
+        assert_eq!(order(&e), ["a", "()", "b", "c"]);
+        e.undo(false).unwrap();
+        e.cut(whole).unwrap();
+        assert_eq!(order(&e), ["a", "b", "c"]);
+        e.paste(at(id(&e, "c")), &clip).unwrap();
+        assert_eq!(order(&e), ["a", "b", "(t1)", "c"]);
+        assert_eq!(e.table_float(id(&e, "t1")), place);
+        e.undo(false).unwrap();
+        e.undo(false).unwrap();
+        assert_eq!(order(&e), ["a", "(t1)", "b", "c"]);
+    }
+
+    #[test]
+    fn as_a_page_says_it() {
+        let mut e = with(&p("a"));
+        let a = id(&e, "a");
+        e.paste_html(at(a), "<table align=right hspace=8 width=200><tr><td>t</td><td>u</td></tr></table><p>round it</p>").unwrap();
+        let f = e.table_float(id(&e, "t")).unwrap();
+        assert_eq!((f.h, f.v.0, f.distance), ((RelativeTo::Text, Place::Aligned(1.)), RelativeTo::Text, [0., 6., 0., 6.]));
+        assert_eq!(e.table_props(id(&e, "t")).unwrap().width, Some(150.));
+        let h = crate::export::html(&e.doc, "x");
+        assert!(h.contains("border-collapse:collapse;float:right;margin:0pt 6pt 0pt 6pt;width:150pt\""), "{h}");
+        // An RTF says it in each row.
+        let end = e.ids.iter().copied().find(|p| e.logical(*p).contains("round")).unwrap();
+        let r = e.excerpt((e.start(), at(end).1)).rtf();
+        assert!(r.contains("\\tphcol\\tposxr\\tpvpara\\tposy"), "{r}");
+    }
+
+    /// In a header and in a text box it has the same properties, and it hangs from what is there.
+    #[test]
+    fn in_a_header_and_in_a_box() {
+        let mut e = with(&format!("{}{}", p("a"), p("b")));
+        let a = at(id(&e, "a"));
+        e.set_header_text(a, false, &header_text::HeaderText { zones: ["head".into(), String::new(), String::new()], more: false }).unwrap();
+        e.insert_shape(at(id(&e, "b")), &NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: None, text: "box".into(), width: 200., height: 100., x: None, y: 0. }).unwrap();
+        for name in ["head", "box"] {
+            let p = e.ids.iter().copied().find(|p| e.logical(*p).trim() == name).unwrap_or_else(|| panic!("no {name}"));
+            let s = e.insert_table(at(p), 1, 2).unwrap();
+            let s = e.write(s, "cell", &[]).unwrap();
+            let t = s.1.p;
+            let was = e.table_props(t).unwrap();
+            e.set_table_props(s, &TableProps { width: Some(80.), share: None, float: Some(NEAR), ..was }).unwrap();
+            assert_eq!(e.table_float(t), Some(NEAR), "{name}");
+            // Never out of there.
+            assert!(e.move_table(s, t, Some(a.0.p), &NEAR).is_err());
+            e.move_table(s, t, None, &TableFloat { overlap: false, ..NEAR }).unwrap();
+            assert!(!e.table_float(t).unwrap().overlap);
+            let again = Editor::new(e.bytes().unwrap()).unwrap();
+            let q = again.ids.iter().copied().find(|p| again.logical(*p) == "cell").unwrap();
+            assert_eq!(again.table_float(q).map(|f| f.h), Some(NEAR.h), "{name}");
+            for _ in 0..4 {
+                e.undo(false).unwrap();
+            }
         }
     }
 }

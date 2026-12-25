@@ -385,7 +385,8 @@ fn table_html(t: &Table, w: &mut Whole, o: &mut String) {
         Some(s)
     }).collect()).collect();
     let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
-    o.push_str("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">\n");
+    let place = t.float.as_ref().map_or(String::new(), |f| format!(";{}", f.css(t.grid.iter().sum())));
+    o.push_str(&format!("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse{place}\">\n"));
     for (r, f) in rows.iter().enumerate() {
         o.push_str("<tr>");
         for (i, c) in f.cells.iter().enumerate() {

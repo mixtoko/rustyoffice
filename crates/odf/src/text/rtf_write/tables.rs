@@ -63,6 +63,11 @@ impl RtfWriter<'_> {
     fn row(&mut self, t: &Table, r: &Row, cells: &[(&Cell, &Cell, usize)]) -> String {
         let mut o = String::from("\\trowd");
         let fill = cells.iter().find_map(|c| c.1.fill).unwrap_or([0., 0., 5.4, 5.4]);
+        if let Some(f) = &t.float {
+            // The same in all the rows, or each one would be another table.
+            let margin = t.rows.iter().flat_map(|r| &r.cells).find_map(|c| c.fill).map_or(5.4, |m| m[2]);
+            o += &f.rtf(margin.max(0.));
+        }
         let left = tw(t.indent.unwrap_or(0.));
         if t.rtl {
             o.push_str("\\rtlrow");

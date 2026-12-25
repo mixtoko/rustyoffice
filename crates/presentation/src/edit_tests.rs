@@ -179,6 +179,28 @@ fn text_with_format_and_bullets() {
     assert!(o.iter().any(|o| matches!(o, Command::Text { .. })));
 }
 
+/// The template has its bullets in Arial: the numbers go in the letters of the text.
+#[test]
+fn numbers_are_in_the_letters_of_the_text() {
+    let mut e = Editor::blank();
+    let (f, c) = subtitle(&mut e, 0);
+    e.write(0, f, c, P0, P0, "uno", &[]).unwrap();
+    let faces = |e: &mut Editor| {
+        let p = e.page(0, &mut Fonts::default()).unwrap();
+        let face = |s: &str| p.texts.iter().find(|t| t.shape.text.trim() == s).map(|t| t.shape.faces[0].family.clone());
+        (face("1."), face("uno"))
+    };
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Number("arabicPeriod", 1), &[(0, 0)]).unwrap();
+    let (n, t) = faces(&mut e);
+    assert!(n.is_some() && n == t, "{n:?} {t:?}");
+    let s = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert!(s.contains("<a:buFontTx/><a:buAutoNum"), "{s}");
+    // Back to a bullet, only its own font is left.
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Bullet(1), &[(0, 0)]).unwrap();
+    let s = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+    assert!(!s.contains("buFontTx") && s.contains("<a:buFont typeface=\"Arial\"/><a:buChar"), "{s}");
+}
+
 /// Copied letters keep their format, level, bullets and links, on another slide too.
 #[test]
 fn copied_text_goes_with_its_format() {
