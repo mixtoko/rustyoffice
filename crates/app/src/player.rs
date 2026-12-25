@@ -11,9 +11,19 @@ use std::time::{Duration, Instant};
 #[cfg(all(unix, not(target_os = "macos")))]
 #[path = "player/gstreamer.rs"]
 mod system;
-#[cfg(any(windows, target_os = "macos"))]
-#[path = "player/none.rs"]
+#[cfg(windows)]
+#[path = "player/media_foundation.rs"]
 mod system;
+#[cfg(target_os = "macos")]
+#[path = "player/av_foundation.rs"]
+mod system;
+// Those of the other systems, only to check their types: see `platform`.
+#[cfg(all(clip_check, not(windows)))]
+#[path = "player/media_foundation.rs"]
+mod media_foundation;
+#[cfg(all(clip_check, not(target_os = "macos")))]
+#[path = "player/av_foundation.rs"]
+mod av_foundation;
 
 /// The option that starts it. It is not in the help: nobody else has a use for it.
 pub const OPTION: &str = "--media-player";
@@ -221,6 +231,24 @@ fn scaled((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
     (w.clamp(2, 8192), h.clamp(2, 8192).min((MAX_PIXELS as u32 / w.clamp(2, 8192)).max(2)))
 }
 
+/// The size asked for, if the picture is of the same shape; if not, one of its shape that has as much
+/// detail: the show stretches it, and the systems that keep the shape do not add black sides.
+#[cfg_attr(not(any(windows, target_os = "macos", clip_check, test)), allow(dead_code))]
+fn alike((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
+    let Some((ow, oh)) = own.filter(|o| o.0 > 0 && o.1 > 0) else { return (w, h) };
+    let (kw, kh) = (w as f64 / ow as f64, h as f64 / oh as f64);
+    // A pixel more or less is only the rounding.
+    if (kw * oh as f64 - h as f64).abs() < 1.5 || (kh * ow as f64 - w as f64).abs() < 1.5 {
+        return (w, h);
+    }
+    let k = kw.max(kh).min((MAX_PIXELS as f64 / (ow as f64 * oh as f64)).sqrt());
+    (((ow as f64 * k) as u32).clamp(2, 8192), ((oh as f64 * k) as u32).clamp(2, 8192))
+}
+/// From seconds, if it is a time.
+#[cfg_attr(not(any(windows, target_os = "macos", clip_check, test)), allow(dead_code))]
+fn milliseconds(s: f64) -> Option<u64> {
+    (s.is_finite() && s >= 0.).then(|| (s * 1000.).min(1e15) as u64)
+}
 /// A list of videos somewhere else (HLS, DASH, ASX…) is a text: a file that says it is a video and is
 /// one would read other files, or call the network.
 fn is_list(start: &[u8]) -> bool {
@@ -340,9 +368,6 @@ pub fn main(a: &[std::ffi::OsString]) -> ! {
 /// Whether there is somebody to play for: a window, or a capture that asks for it. And whether it has to be quiet.
 pub fn wanted(window: bool) -> Option<bool> {
     let silent = std::env::var_os(SILENT).is_some();
-    if cfg!(any(windows, target_os = "macos")) {
-        return None;
-    }
     (window || silent).then_some(silent)
 }
 /// The command that plays a file.

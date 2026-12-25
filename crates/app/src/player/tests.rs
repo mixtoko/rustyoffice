@@ -176,7 +176,6 @@ fn orders_are_followed() {
 
 /// Without a window nothing plays, unless it is asked to be quiet: and then it is.
 #[test]
-#[cfg(all(unix, not(target_os = "macos")))]
 fn who_plays_and_who_is_quiet() {
     let silent = std::env::var_os(SILENT).is_some();
     assert_eq!((wanted(true), wanted(false)), (Some(silent), silent.then_some(true)));
@@ -197,11 +196,61 @@ fn what_the_process_is_given() {
 }
 
 #[test]
+fn a_frame_keeps_the_shape_of_its_video() {
+    let own = Some((1920, 1080));
+    assert_eq!((alike((853, 480), own), alike((1280, 720), own), alike((300, 200), None)), ((853, 480), (1280, 720), (300, 200)));
+    // Stretched by the slide: as much detail as the longest side asks for.
+    assert_eq!((alike((800, 100), own), alike((100, 450), own)), ((800, 450), (800, 450)));
+    let (w, h) = alike((8192, 2), Some((10, 5000)));
+    assert!(w as usize * h as usize <= MAX_PIXELS && w >= 2, "{w} {h}");
+    assert_eq!([1.5, f64::NAN, f64::INFINITY, -1.].map(milliseconds), [Some(1500), None, None, None]);
+}
+#[test]
 fn a_list_is_no_video() {
     for s in [&b"#EXTM3U\n#EXT-X-VERSION:3"[..], b"\xEF\xBB\xBF\n <?xml version=\"1.0\"?><MPD>", b"[Reference]\nRef1=http://x", b"\xFF\xFE<\0a\0s\0x\0"] {
         assert!(is_list(s), "{s:?}");
     }
     for s in [&b"\0\0\0\x18ftypmp42"[..], b"\x1A\x45\xDF\xA3", b"RIFF\x10\0\0\0AVI LIST", b"OggS", b"ID3", b"\0\0\x01\xBA", b"G@\0\x10", b""] {
         assert!(!is_list(s), "{s:?}");
+    }
+}
+/// The library of this system, if it has one, with a video of a few kilobytes: red, 64 by 36, a second long.
+#[test]
+fn the_system_plays() {
+    let d = testdir::TempDir::new("film");
+    let f = d.join("red.mp4");
+    std::fs::write(&f, include_bytes!("sample.mp4")).unwrap();
+    let mut o = options(f.to_str().unwrap());
+    (o.silent, o.size) = (true, (128, 72));
+    // The Mac one has to be there; the others may lack a decoder.
+    let Some(mut e) = system::System::open(&o) else {
+        assert!(cfg!(not(target_os = "macos")));
+        return eprintln!("no library for videos here");
+    };
+    assert_eq!(e.picture(), Some((64, 36)));
+    assert!(e.length().is_some_and(|n| n.abs_diff(1000) < 150), "{:?}", e.length());
+    e.size(128, 72);
+    e.play(true);
+    let (begun, mut px, mut seen) = (Instant::now(), vec![], 0);
+    loop {
+        assert!(begun.elapsed().as_secs() < 60, "it never ends: {seen}");
+        match e.next(Duration::from_millis(40), &mut px) {
+            Next::Frame(w, h) => {
+                assert_eq!((w, h, px.len()), (128, 72, 128 * 72 * 4));
+                let p = &px[(36 * 128 + 64) * 4..][..3];
+                assert!(p[2] > 200 && p[0] < 60 && p[1] < 60, "blue, green and red: {p:?}");
+                seen += 1;
+            }
+            Next::Nothing => {}
+            Next::Ended => break,
+            Next::Broken => panic!("broken"),
+        }
+    }
+    assert!(seen > 0);
+    // Again from the middle.
+    e.seek(500);
+    let begun = Instant::now();
+    while !matches!(e.next(Duration::from_millis(40), &mut px), Next::Frame(..)) {
+        assert!(begun.elapsed().as_secs() < 60, "nothing after the jump");
     }
 }
