@@ -188,7 +188,10 @@ impl App {
                     o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 2., color: 0xFFFFFF, dash: render::Dash::Solid });
                 }
             }
-            self.clipped(o, &g.names[k], px, py + ch + 14., cw, 12.5, t.text);
+            // Not one that would be out of the grid: whatever reads the screen would find it on what is below.
+            if py + ch + NAME / 2. < y + height {
+                self.clipped(o, &g.names[k], px, py + ch + 14., cw, 12.5, t.text);
+            }
             if let Some(q) = cut(q, c) {
                 self.areas.push((q, Action::Dialog(Act::Choose(g.id, k as u16))));
             }

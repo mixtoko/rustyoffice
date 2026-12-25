@@ -92,7 +92,8 @@ fn the_menu_of_a_master() {
         let c = v.position.canvas;
         let (x, y) = (c[0] + c[2] * at.0, c[1] + c[3] * at.1);
         b.app.right_click(x, y);
-        let v: Vec<String> = b.app.menu.as_ref().expect("a menu").v.iter().filter(|o| o.order.is_some()).map(|o| o.text.clone()).collect();
+        let Some(super::bar::List::Options(o)) = b.app.menu.as_ref().map(|m| &m.what) else { panic!("a menu") };
+        let v: Vec<String> = o.iter().filter(|o| o.order.is_some()).map(|o| o.text.clone()).collect();
         b.app.menu = None;
         v
     };
