@@ -33,6 +33,22 @@ impl App {
             self.show_in_shape(&x);
         }
     }
+    /// The SmartArts that have some of those texts, each with its shapes that can be changed.
+    fn arts_that_change(&mut self, shapes: &[InShape]) -> BTreeMap<(usize, usize), Vec<usize>> {
+        let mut arts = BTreeMap::new();
+        let is_art = |v: &crate::sheet_view::SheetView, x: &InShape| v.workbook.sheets.get(x.sheet).and_then(|h| h.objects.get(x.object)).is_some_and(|o| o.is_art());
+        // Only then is the file looked at.
+        if !self.sheet_view().is_some_and(|v| shapes.iter().any(|x| is_art(v, x))) || !self.can_edit() {
+            return arts;
+        }
+        let Some((View::Sheet(v), Some(e))) = self.tabs.get_mut(self.current).map(|p| (&p.view, &mut p.editor)) else { return arts };
+        for x in shapes {
+            if is_art(v, x) {
+                arts.entry((x.sheet, x.object)).or_insert_with(|| e.art_that_changes(&v.workbook, x.sheet, x.object));
+            }
+        }
+        arts
+    }
     /// Changes the result it is at, or all of them.
     pub(super) fn sheet_replace(&mut self, a: &str, look: &search::Format, all: bool) {
         if !self.leave_shape_text() {
@@ -54,6 +70,8 @@ impl App {
             None => (vec![], vec![]),
         };
         let total = positions.len() + shapes.len();
+        let arts = self.arts_that_change(&shapes);
+        let Some(v) = self.sheet_view() else { return };
         let item = |i: usize, f: u32, c: u32| -> Option<super::rich_text::Replaced> {
             let h = v.workbook.sheets.get(i)?;
             if only_look {
@@ -78,8 +96,7 @@ impl App {
         }
         let in_shapes = !shapes.is_empty();
         for (x, s) in with_new_text(v, shapes, &master, a, only_look) {
-            // Those of a SmartArt are only found.
-            if v.workbook.sheets.get(x.sheet).and_then(|h| h.objects.get(x.object)).is_some_and(|o| o.is_art()) {
+            if arts.get(&(x.sheet, x.object)).is_some_and(|v| !v.contains(&x.member)) {
                 continue;
             }
             // Those of a protected sheet stay as they are; one alone says why.
