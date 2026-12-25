@@ -3456,6 +3456,8 @@ pub(crate) mod sweep;
 #[path = "ui/habits_tests.rs"]
 mod habits_tests;
 #[cfg(test)]
+mod long_session_tests;
+#[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]
 mod data_tests;

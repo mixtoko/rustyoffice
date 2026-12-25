@@ -288,6 +288,11 @@ impl App {
             }
         }
     }
+    /// Whether the timer is running.
+    #[cfg(test)]
+    pub(super) fn is_copy_due(&self) -> bool {
+        self.common.recovery.armed
+    }
     fn arm(&mut self, wait: Duration) {
         // In the fuzzer the timer goes off when it is told to.
         if cfg!(all(feature = "typing", not(test))) {
