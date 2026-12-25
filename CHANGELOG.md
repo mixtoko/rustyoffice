@@ -5,6 +5,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
+  filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
+- **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
+  takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
+- RustyCalc: a conditional format compared with a date shows the date when it is opened again, not its number.
+- RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
+- RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.
+- RustyCalc: screen readers call the box of the cell styles by its name; it was that of the paragraphs.
 - RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
 - RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
 - RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
