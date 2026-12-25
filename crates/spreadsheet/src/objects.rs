@@ -364,7 +364,7 @@ impl Editor {
             return Err(bad());
         }
         let last = l.sheets.len() - 1;
-        let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| self.is_valid_name(l, None, x).is_ok());
+        let free = self.free_name_of(l, (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }));
         let n = self.add_named_sheet(l, last, free)?;
         let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
         self.change(l, n, cells, whole)?;
