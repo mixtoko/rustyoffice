@@ -236,7 +236,6 @@ impl App {
         }
         true
     }
-    /// Enter or Tab in the cell being typed: keeps it and goes to the next one.
     /// Where Enter goes, if it moves at all.
     pub(super) fn enter_step(&self, shift: bool) -> Option<(bool, bool)> {
         let e = self.enter_goes.get().unwrap_or_else(|| {
@@ -253,6 +252,7 @@ impl App {
             }
         }
     }
+    /// Enter or Tab in the cell being typed: keeps it and goes to the next one.
     fn confirm_entry(&mut self, down: bool, back: bool) {
         if self.confirm_cell(0, 0) && (down || back || !self.tab_in_cells()) {
             if let Some(v) = self.sheet_view() {
