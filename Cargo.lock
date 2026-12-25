@@ -2459,6 +2459,7 @@ dependencies = [
  "pixels",
  "swash",
  "testdir",
+ "yeslogic-fontconfig-sys",
  "zune-core",
  "zune-jpeg",
 ]
