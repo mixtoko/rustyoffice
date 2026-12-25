@@ -34,6 +34,7 @@ mod header_footer;
 mod color_filter;
 mod shape_letters;
 mod connectors;
+mod notes;
 mod shapes;
 mod data_bars;
 mod sparklines;
