@@ -197,10 +197,21 @@ impl App {
             let _ = self.load_word();
             let id = self.tabs.get(self.current)?.id;
             let Some(View::Word(v)) = self.view() else { return None };
-            let s = v.copy();
+            let mut s = v.copy();
             let r = v.crop();
+            // An equation is not among the letters of the page: alone, it is what it says.
+            if s.trim().is_empty() {
+                s = v.selection_excerpt().and_then(|x| x.only_equations()).unwrap_or(s);
+            }
             if s.is_empty() {
-                return None;
+                // Nor is a picture: alone, it goes as when it is chosen.
+                if let Some(id) = v.lone_object() {
+                    self.choose_objects(&[id]);
+                    return self.copy_writer_object(a == Action::Cut).flatten();
+                }
+                if !r.as_ref().is_some_and(document::edit::Editor::has_drawings) {
+                    return None;
+                }
             }
             self.copy_html();
             let r = r.map(Arc::new);

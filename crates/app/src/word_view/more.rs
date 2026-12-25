@@ -222,6 +222,12 @@ impl WordView {
         self.set_sel(s);
     }
 
+    /// The drawing in the line of the text that is all there is in the selection.
+    pub fn lone_object(&self) -> Option<u32> {
+        let (a, b) = self.selection().ok().filter(|_| !self.has_ranges())?;
+        let one = a.p == b.p && a.i.abs_diff(b.i) == 1;
+        self.editor().filter(|_| one)?.object_at(document::edit::TextPos { i: a.i.min(b.i), ..a })
+    }
     /// The selection as blocks, to give it as HTML when another program asks for it.
     pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
