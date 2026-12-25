@@ -12,6 +12,7 @@ pub mod parts;
 pub mod format;
 pub mod format_local;
 pub mod chart;
+pub mod shade;
 pub mod shapes;
 pub mod smartart;
 pub mod stand_in;

@@ -5,6 +5,7 @@
 //! Tab positions count from the page margin, as in Word.
 use ooxml::light_sort::LightSort as _;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 pub use super::deletions::DeletedBreak;
 pub use super::kept::Kept;
 pub use super::typography::{DropCap, LineNumbering};
@@ -185,6 +186,8 @@ pub struct PropP {
     pub contextual: Option<bool>,
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
+    /// The gradient whose mean is `background`: they go together.
+    pub gradient: Option<Arc<ooxml::shade::Gradient>>,
     pub borders: Option<Borders>,
     /// Between paragraphs with the same borders.
     pub between: Option<Option<Border>>,
@@ -211,11 +214,17 @@ impl PropP {
         if o.drop_cap.is_some() {
             self.cap.clone_from(&o.cap);
         }
+        if o.background.is_some() {
+            self.gradient.clone_from(&o.gradient);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropP, said: &[&PropP]) {
+        if self.background.is_none() && said.iter().all(|s| s.background.is_none()) {
+            self.gradient.clone_from(&o.gradient);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
         m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }

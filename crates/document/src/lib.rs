@@ -281,7 +281,9 @@ pub struct PropP {
     /// Between paragraphs with the same borders, that share a box.
     pub border_between: Option<Side>,
     pub border_shadow: bool,
+    /// With a gradient, the mean of its colours.
     pub background: Option<Color>,
+    pub gradient: Option<Arc<ooxml::shade::Gradient>>,
     pub num: Option<(i64, usize)>,
     /// Outline level (0 is that of the main headings), for the table of contents.
     pub outline: Option<u8>,
@@ -318,6 +320,7 @@ impl Default for PropP {
             border_between: None,
             border_shadow: false,
             background: None,
+            gradient: None,
             num: None,
             outline: None,
             drop_cap: None,

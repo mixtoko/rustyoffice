@@ -6,6 +6,7 @@ use super::model::*;
 use super::odt_read::extension;
 use ooxml::{Package, Relationships};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 mod shapes;
 mod table_styles;
@@ -2225,7 +2226,10 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:contextualSpacing" => r.contextual = Some(active(x)),
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
-            "w:shd" => r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase()),
+            "w:shd" => {
+                r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                r.gradient = x.attr("ro:gradient").filter(|_| r.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+            }
             "w:pBdr" => {
                 let b = table_borders(x);
                 r.borders = Some([b[0].clone(), b[1].clone(), b[2].clone(), b[3].clone()]);
