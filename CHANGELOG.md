@@ -138,6 +138,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: a formula copied or sorted to where one end of its range is out of the sheet says `#REF!`, as in Excel, and so do those that use it. It was left as
+  `SUM(#REF!:B1)`, which was shown instead of a result; the files that have it are read right too. Turning cells on their side (Paste Special) moves both ends
+  of a range of another sheet.
 - RustyCalc: a validation of whole columns or of a whole sheet goes to ODS and comes back whole. It stopped 65,536 rows after the data, and with all the cells of a
   sheet the file grew to tens of megabytes and lost rows.
 - **Files with many or big charts open much sooner**, above all ODS, and with less memory. All the charts of a file are read, and not only the first 500: what counts is

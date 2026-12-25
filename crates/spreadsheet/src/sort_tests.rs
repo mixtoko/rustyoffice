@@ -304,3 +304,19 @@ fn links_over_the_same_cells_do_not_multiply() {
     assert!((3000..=65_530).contains(&l.sheets[0].links.len()), "{}", l.sheets[0].links.len());
     assert_eq!(links(&again(&l, &mut e).0), links(&l));
 }
+/// A total that goes up with the rows it adds has no rows left, and says so to those that use it.
+#[test]
+fn a_total_sorted_with_its_rows() {
+    let (mut l, mut e) = crate::pivot::tests::workbook(&["a;1", "b;2", "t;=SUM(B1:B2)", "", ";=MAX(B1:B3)"]);
+    let see = |l: &Workbook, a: &str| crate::cell_ref(a).map(|p| l.visible(&l.sheets[0], p.0, p.1)).unwrap();
+    e.sort_by(&mut l, 0, Range::read("A1:B3").unwrap(), &[(1, true)], false).unwrap();
+    assert_eq!(l.sheets[0].formula(0, 1).as_deref(), Some("SUM(#REF!)"));
+    assert_eq!((see(&l, "A1"), see(&l, "B1"), see(&l, "B5")), ("t".into(), "#¡REF!".into(), "#¡REF!".into()));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((see(&l, "B3"), see(&l, "B5")), ("3".into(), "3".into()));
+    // As older versions wrote it.
+    for f in ["SUM(#REF!:B1)", "SUM(B1:#REF!)", "SUM(Hoja1!#REF!:B1)", "SUM(Hoja1!A1:#REF!)", "SUM(#REF!:#REF!)", "SUM(#ref!:$B$1)+1"] {
+        e.write(&mut l, 0, vec![(6, 0, format!("={f}"))]).unwrap();
+        assert_eq!(see(&l, "A7"), "#¡REF!", "{f}");
+    }
+}

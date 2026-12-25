@@ -99,20 +99,31 @@ fn transpose_formula(t: &str, o: Range, begin: (u32, u32), de: (u32, u32), a: (u
         };
         let func = v.get(i + 1) == Some(&Token::Op("(".into()));
         // Those on another sheet are not transposed.
-        let another = i > 0 && matches!(&v[i - 1], Token::Ident(p) if p.ends_with('!'));
+        let sheet = |i: usize| matches!(&v[i], Token::Ident(p) if p.ends_with('!'));
+        let another = i > 0 && sheet(i - 1) || i > 2 && v[i - 1] == Token::Op(":") && sheet(i - 3);
         let Some((c, cf, f, ff)) = ref_a1(t).filter(|_| !func) else {
             s.push_str(t);
             continue;
         };
-        let (nf, nc) = if !cf && !ff && !another && o.contains(f, c) {
-            (begin.0 as i64 + (c - o.c0) as i64, begin.1 as i64 + (f - o.f0) as i64)
-        } else {
-            (if ff { f as i64 } else { f as i64 + df }, if cf { c as i64 } else { c as i64 + dc })
+        let to = |c: u32, cf: bool, f: u32, ff: bool| {
+            let (nf, nc) = if !cf && !ff && !another && o.contains(f, c) {
+                (begin.0 as i64 + (c - o.c0) as i64, begin.1 as i64 + (f - o.f0) as i64)
+            } else {
+                (if ff { f as i64 } else { f as i64 + df }, if cf { c as i64 } else { c as i64 + dc })
+            };
+            ((0..MAX_ROWS as i64).contains(&nf) && (0..MAX_COLS as i64).contains(&nc)).then_some((nf, nc))
         };
-        if !(0..MAX_ROWS as i64).contains(&nf) || !(0..MAX_COLS as i64).contains(&nc) {
+        // A range that loses one end is lost whole.
+        let other = match (v.get(i + 1), v.get(i + 2)) {
+            (Some(Token::Op(":")), Some(Token::Ident(t))) if v.get(i + 3) != Some(&Token::Op("(")) => ref_a1(t),
+            _ => None,
+        };
+        let there = to(c, cf, f, ff).filter(|_| other.is_none_or(|(c, cf, f, ff)| to(c, cf, f, ff).is_some()));
+        let Some((nf, nc)) = there else {
             s.push_str("#REF!");
+            skip = if other.is_some() { i + 3 } else { skip };
             continue;
-        }
+        };
         s.push_str(&format!("{}{}{}{}", if cf { "$" } else { "" }, crate::letters(nc as u32), if ff { "$" } else { "" }, nf + 1));
     }
     s
@@ -418,6 +429,16 @@ mod tests {
     use super::*;
     use crate::edit::Editor;
     use crate::Restyle;
+
+    #[test]
+    fn formulas_turn_with_their_block() {
+        let o = Range::read("A1:C3").unwrap();
+        let t = |f: &str, a: (u32, u32)| transpose_formula(f, o, (4, 0), (0, 2), a);
+        assert_eq!(t("SUM(A1:B1)+E1", (6, 0)), "SUM(A5:A6)+C7");
+        // Those of another sheet only move, both ends, and with one out all of the range is.
+        assert_eq!(t("SUM(Hoja2!C1:D2)", (6, 1)), "SUM(Hoja2!B7:C8)");
+        assert_eq!(t("SUM(Hoja2!A1:D2,E9)", (6, 0)), "SUM(Hoja2!#REF!,C15)");
+    }
 
     fn workbook() -> (Workbook, Editor) {
         let mut q = crate::blank::template("Hoja1");
