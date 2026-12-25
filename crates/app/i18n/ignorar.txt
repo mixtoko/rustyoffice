@@ -348,3 +348,5 @@ no library: no Media Engine
 the attributes are not taken
 the engine does not take the file
 the file cannot be read
+Etiquetas de fila
+Etiquetas de columna

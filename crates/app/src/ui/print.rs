@@ -1274,7 +1274,7 @@ impl App {
         let Some(d) = self.imp.dialog.as_mut() else { return false };
         let f = d.row();
         if let Some(c) = Dialog::field_of(f).and_then(|k| d.field(k)) {
-            c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(300).collect::<String>());
+            c.put(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(300).collect::<String>());
             if f == Row::Pages {
                 d.scope = Scope::PageRange;
                 d.redo();
@@ -1809,7 +1809,7 @@ impl App {
                     if k >= KEYS {
                         // Dots, one per character, and not among the fields a click finds text in.
                         let at = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
-                        let dots = TextField { text: "•".repeat(field.text.chars().count()), cur: at(field.cur), anchor: at(field.anchor) };
+                        let dots = TextField::at("•".repeat(field.text.chars().count()), at(field.cur), at(field.anchor));
                         if focus {
                             self.compose.secret = true;
                             self.paint_field(o, &dots, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, 13., t.text, t);

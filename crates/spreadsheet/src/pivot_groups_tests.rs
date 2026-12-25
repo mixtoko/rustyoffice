@@ -40,7 +40,7 @@ fn by_years_and_months() {
     let mut d = def("A1:C7");
     d.group_dates(&l, 0, &units(&[Unit::Months, Unit::Years, Unit::Quarters]), None, None, 1.).unwrap();
     assert_eq!((&d.rows, d.extra.iter().map(|x| x.name.as_str()).collect::<Vec<_>>()), (&vec![4, 3, 0], vec!["Trimestres", "Años"]));
-    d.subtotals = false;
+    d.form.subtotal = false;
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
     let all = ["Años|Trimestres|Fecha|Suma de Importe", "2024|T1|ene|60", "|T4|nov|10", "||dic|20", "2025|T1|ene|30", "||mar|40", "|T2|abr|50", "Total general|||210"];
     assert_eq!(shown(&l, 0), all);
@@ -147,7 +147,7 @@ fn with_a_timeline_and_slicers() {
     // Grouping keeps the span.
     let mut d = e.read_pivot(&l, 0, 0).unwrap();
     d.group_dates(&l, 0, &units(&[Unit::Months, Unit::Years]), None, None, 1.).unwrap();
-    d.subtotals = false;
+    d.form.subtotal = false;
     e.change_pivot(&mut l, 0, 0, &d).unwrap();
     assert_eq!(shown(&l, 0)[1..], ["2025|ene|30", "|mar|40", "Total general||70"]);
     let time = |l: &Workbook| l.slicer(0, 0).unwrap().time.clone().unwrap().span;

@@ -48,7 +48,7 @@ fn from_libreoffice_to_the_engine() {
     e.refresh_pivot(&mut l, 1, months).unwrap();
     assert_eq!(seen(&l)[1..12], before[1..12]);
     let d = e.read_pivot(&l, 1, averages).unwrap();
-    assert_eq!((d.total_rows, d.total_columns, d.subtotals), (false, true, false));
+    assert_eq!((d.total_rows, d.total_columns, d.form.subtotal), (false, true, false));
     e.refresh_pivot(&mut l, 1, averages).unwrap();
     // Figs and North in 2024, as LibreOffice computed it.
     let h = &l.sheets[1];
@@ -383,4 +383,50 @@ fn styles_through_ods() {
     // The cells of a file of another program already have the look it gives them.
     let other = to_xlsx(ODS).unwrap().bytes;
     assert!(part(&other, "xl/pivotTables/pivotTable1.xml").contains("<pivotTableStyleInfo showRowHeaders=\"1\""));
+}
+
+/// The forms of a table, each with what goes with it, come back from an ODS; and what LibreOffice
+/// says of its compact form is understood.
+#[test]
+fn forms_through_ods() {
+    use spreadsheet::pivot::{Captions, Form, Shape};
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Region;Fruit;Month;Sales", "North;Pears;Jan;10", "South;Pears;Feb;20", "North;Kiwis;Jan;5"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:D4").unwrap());
+    (d.rows, d.values) = (vec![0, 1, 2], vec![Data::new(3, Function::Sum)]);
+    d.values_row = false;
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let seen = |l: &spreadsheet::Workbook| (0..20).flat_map(|f| (6..12).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>();
+    for shape in Shape::ALL {
+        for k in 0..16 {
+            d.form = Form { shape, subtotal: k & 1 > 0, top: k & 2 > 0 || shape == Shape::Tabular, repeat: k & 4 > 0, blank: k & 8 > 0 };
+            d.captions = Captions { rows: Some("The \"rows\"".into()), columns: Some("Months".into()), total: Some("All".into()) };
+            // Only the last one is by itself in its column.
+            d.forms = if k % 5 == 0 { [(1, Form { shape: Shape::Outline, top: true, ..d.form })].into() } else { Default::default() };
+            d.forms.retain(|_, f| *f != d.form);
+            d.values.truncate(1);
+            if k % 3 == 0 {
+                d.values.push(Data::new(3, Function::Count));
+            }
+            d.columns = if k % 7 == 0 { vec![2] } else { vec![] };
+            d.rows = if k % 7 == 0 { vec![0, 1] } else { vec![0, 1, 2] };
+            // Only said where it is seen.
+            d.values_row = d.values.len() < 2 || !d.columns.is_empty();
+            e.change_pivot(&mut l, 0, 0, &Definition { values_row: false, ..d.clone() }).unwrap();
+            let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
+            let o = from_xlsx(&ready).unwrap();
+            assert_eq!(tables(&o.bytes).contains("loext:layout-mode=\"compact-layout\""), shape == Shape::Compact);
+            let back = to_xlsx(&o.bytes).unwrap().bytes;
+            let mut l2 = workbook(&back);
+            let mut e2 = Editor::new(back, false).unwrap();
+            assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+            let was = seen(&l);
+            assert_eq!(seen(&l2), was);
+            e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+            assert_eq!(seen(&l2), was, "{:?}", d.form);
+        }
+    }
 }

@@ -1778,3 +1778,40 @@ Guardar la vista	Salvar a exibição
 Las hojas protegidas se quedan como estaban	As planilhas protegidas ficam como estavam
 Vista de lectura	Modo de leitura
 Se está leyendo: para cambiar el documento, sal de la vista de lectura	Está no modo de leitura: para alterar o documento, saia dele
+Ancho (píxeles)	Largura (pixels)
+Fotogramas por segundo	Quadros por segundo
+Segundos por diapositiva y por clic	Segundos por slide e por clique
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Uma imagem de cada slide e outra depois de cada clique que o altera.
+En una ventana, sin ocupar toda la pantalla	Em uma janela, sem ocupar toda a tela
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Os slides são os mesmos; só muda o design dos mestres
+También cambia el diseño de los patrones.	Também muda o design dos mestres.
+diseño	layout
+esa presentación no tiene diapositivas	essa apresentação não tem slides
+objetos o aspecto	objetos ou aparência
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Diferenças: {}. Slides iguais: {}
+Exportando la diapositiva {} de {}…	Exportando o slide {} de {}…
+En una ventana	Em uma janela
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	a apresentação é longa demais para um GIF: escolha menos slides ou um tamanho menor
+En una ventana (F11)	Em uma janela (F11)
+Pantalla completa (F11)	Tela cheia (F11)
+Si los reemplazas, se pierde lo que tienen.	Se você os substituir, o conteúdo deles será perdido.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Já existe um arquivo com um desses nomes ao lado de {}. Substituí-lo?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Já existem {} arquivos com esses nomes ao lado de {}. Substituí-los?
+Diseño de la tabla dinámica…	Design da tabela dinâmica…
+Diseño de la tabla dinámica	Design da tabela dinâmica
+Compacta	Compacta
+De esquema	Estrutura de tópicos
+Tabular	Tabular
+Sin subtotales	Sem subtotais
+Debajo del detalle	Abaixo dos detalhes
+Encima del detalle	Acima dos detalhes
+Encabezados de fila	Cabeçalhos de linha
+Encabezados de columna	Cabeçalhos de coluna
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Esta tabela dinâmica não pode ser refeita aqui: só o estilo é alterado.
+Línea en blanco después de cada elemento	Linha em branco após cada item
+Repetir las etiquetas en cada fila	Repetir os rótulos em cada linha
+Todos los campos	Todos os campos
+Gráficos recomendados…	Gráficos recomendados…
+Gráficos recomendados	Gráficos recomendados
+Columnas apiladas	Colunas empilhadas
+Columnas y líneas, con dos ejes	Colunas e linhas, com dois eixos

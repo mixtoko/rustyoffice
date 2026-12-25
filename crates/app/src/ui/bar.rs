@@ -508,7 +508,7 @@ impl App {
                 if self.is_current_drawing() {
                     v.extend(super::impress::drawing_file_menu());
                 } else if self.is_presentation() {
-                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
+                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar como GIF o imágenes…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::Film))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
@@ -536,7 +536,7 @@ impl App {
             }
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
-            Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
+            Action::ChartMenu => [op("Gráficos recomendados…", "", Action::Data(super::data::DataAction::Advised)), rule()].into_iter().chain(::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8)))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),

@@ -8,9 +8,10 @@ use ooxml::Package;
 fn from_odt_to_docx() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../odf/tests/fixtures");
     let mut own = 0;
-    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "odt")) {
-        let name = f.display().to_string();
-        let from = || Package::from_bytes(odf::text::to_docx(&std::fs::read(&f).unwrap()).unwrap().bytes).unwrap();
+    let files = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "odt"));
+    let all: Vec<_> = files.map(|f| (f.display().to_string(), std::fs::read(&f).unwrap())).chain([("a letter".to_string(), letter())]).collect();
+    for (name, bytes) in all {
+        let from = || Package::from_bytes(odf::text::to_docx(&bytes).unwrap().bytes).unwrap();
         let mut said = |what: &str, mut to: Editor| {
             let b = to.bytes().unwrap();
             interop::strict::check(&format!("{name}, {what}"), &b);
@@ -41,8 +42,8 @@ fn letter() -> Vec<u8> {
     format!(
         "<?xml version=\"1.0\"?><office:document {SPACES} office:version=\"1.3\" office:mimetype=\"application/vnd.oasis.opendocument.text\"><office:styles><style:style style:name=\"Propio\" style:family=\"paragraph\"><style:text-properties style:text-blinking=\"true\"/></style:style></office:styles>\
          <office:automatic-styles><style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Propio\"><style:paragraph-properties fo:border=\"2pt dash-dot #112233\" loext:word-spacing=\"120%\"/></style:style>\
-         <style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-rotation-angle=\"90\" fo:font-weight=\"300\"/></style:style>\
-         <text:list-style style:name=\"L1\"><text:list-level-style-number text:level=\"1\" style:num-suffix=\".\" style:num-format=\"1\"><style:text-properties style:text-rotation-angle=\"90\"/></text:list-level-style-number></text:list-style>\
+         <style:style style:name=\"T1\" style:family=\"text\"><style:text-properties style:text-blinking=\"true\" fo:font-weight=\"300\"/></style:style>\
+         <text:list-style style:name=\"L1\"><text:list-level-style-number text:level=\"1\" style:num-suffix=\".\" style:num-format=\"1\"><style:text-properties style:text-emphasize=\"disc below\"/></text:list-level-style-number></text:list-style>\
          <style:page-layout style:name=\"pm1\" style:page-usage=\"mirrored\"><style:page-layout-properties fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" fo:margin=\"2cm\"/><style:header-style><style:header-footer-properties fo:min-height=\"1cm\" fo:border=\"2pt dash-dot #112233\"/></style:header-style></style:page-layout></office:automatic-styles>\
          <office:master-styles><style:master-page style:name=\"Standard\" style:page-layout-name=\"pm1\"><style:header>{}</style:header></style:master-page></office:master-styles>\
          <office:body><office:text><text:tracked-changes><text:changed-region text:id=\"c1\"><text:insertion><office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-12-24T10:00:00</dc:date></office:change-info></text:insertion></text:changed-region></text:tracked-changes>\

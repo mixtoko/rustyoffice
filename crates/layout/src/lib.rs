@@ -5,6 +5,7 @@ mod depth;
 mod bidi_line;
 mod formula;
 mod hyphenation;
+mod letters;
 mod pages;
 mod paragraph;
 pub use paragraph::{letter_space, look_of, wave};
@@ -579,6 +580,8 @@ mod tests_comments;
 mod tests_relayout;
 #[cfg(test)]
 mod layout_object_tests;
+#[cfg(test)]
+mod tests_letters;
 #[cfg(test)]
 mod tests_typography;
 #[cfg(test)]

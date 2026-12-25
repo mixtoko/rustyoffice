@@ -139,7 +139,7 @@ impl App {
                 let c = self.common_field()?;
                 let s = c.selected().to_string();
                 if k == Key::Char('x') {
-                    c.insert("");
+                    c.put("");
                 }
                 (!s.is_empty()).then_some(WindowCommand::Copy(s))
             }

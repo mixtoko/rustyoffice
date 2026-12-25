@@ -17,6 +17,8 @@ pub(in crate::ui) struct ShowExtra {
     pub pending: Option<bool>,
     /// After the last slide, the first one again (until Esc).
     pub looping: bool,
+    /// It is seen in the window, and not on the whole screen.
+    pub window: bool,
     /// Black screen before that.
     pub pause: Duration,
     /// Slides do not go on by their timings.
@@ -92,6 +94,7 @@ impl App {
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
         p.extra.kiosk = s.kiosk.map(|ms| Duration::from_millis(ms.max(1000).into()));
+        p.extra.window = s.window;
         (p.extra.no_click, p.extra.pointer) = (!s.by_click, s.pointer);
         (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
@@ -214,7 +217,7 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
-        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()).or_else(|| self.ask_form_copy()) {
+        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()).or_else(|| self.ask_film()).or_else(|| self.ask_form_copy()) {
             return Some(o);
         }
         let p = self.show.as_mut()?;
@@ -229,7 +232,7 @@ impl App {
             };
         }
         match p.extra.pending.take()? {
-            true => Some(WindowCommand::Fullscreen(true)),
+            true => Some(self.show_place()),
             false => self.end_show(),
         }
     }

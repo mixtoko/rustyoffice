@@ -13,6 +13,7 @@ mod dnd;
 mod clipboard;
 mod clip;
 mod text_field;
+mod typed_past;
 mod component;
 mod embedded;
 mod encrypted;
@@ -278,7 +279,8 @@ fn help() -> &'static str {
 /// and `a:x,y,x2,y2` drags (`A:` with Shift, `C:` with Ctrl, `L:` with Alt, `M:` with Shift and Alt); `l:x,y` is an Alt click. `o:templates`, `o:preferences` or
 /// `o:save-template` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `z:dy` or `z:dx,dy` turns the wheel where the mouse is, in pixels (down is positive; `z:^` with Ctrl, `z:+` with Shift).
-/// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
+/// `n:NAME` clicks what a screen reader calls so (`N:`, the last one); `n:?` says what there is to
+/// click, and `o:File > ?` the orders of all the menus (a menu that exists, by its Spanish name);
 /// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
 /// several with `;`), `P:FILE`
 /// saves the window as it is now, `h:FILE` leaves in the clipboard a web page as a browser would
@@ -331,6 +333,10 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             ("o", _) => {
                 let o = app.order(v);
                 if let Some(names) = app.unknown_order() {
+                    if v.ends_with('?') {
+                        names.iter().for_each(|n| say!("order: {n}"));
+                        continue;
+                    }
                     miss(format!("there is no such order here{}", nearest(v, names.into_iter())));
                 }
                 o
@@ -338,6 +344,13 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
             ("n" | "N", _) => {
                 // By the name a screen reader says; `N` is the last one with it.
                 let t = app.access_tree();
+                if v == "?" {
+                    for (_, n) in t.nodes.iter().filter(|n| n.1.bounds().is_some()) {
+                        let b = n.bounds().unwrap_or_default();
+                        say!("control: {:?}\t{}\t{}\t{:.0},{:.0},{:.0},{:.0}", n.role(), n.label().unwrap_or_default(), n.value().unwrap_or_default(), b.x0, b.y0, b.x1, b.y1);
+                    }
+                    continue;
+                }
                 let named = |n: &&(accesskit::NodeId, accesskit::Node)| n.1.label().or(n.1.value()).is_some_and(|l| l.trim_start_matches(['✓', ' ']) == v || l.rsplit_once(": ").is_some_and(|x| x.1 == v));
                 let mut found = t.nodes.iter().filter(named).filter_map(|n| n.1.bounds());
                 match if k.trim() == "N" { found.last() } else { found.next() } {
@@ -714,7 +727,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
                 asked = a.handle_event(ev).or(asked);
             }
             // What a dialog asks of the window: a file, or where to leave one.
-            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_))));
+            asked = asked.or_else(|| a.show_command().filter(|o| !matches!(o, ui::WindowCommand::Fullscreen(_) | ui::WindowCommand::WindowShow)));
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };

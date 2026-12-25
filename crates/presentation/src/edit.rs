@@ -42,6 +42,8 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+mod versions;
+pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
 pub use media::{MediaClip, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
@@ -83,6 +85,8 @@ pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
 mod pictures_kept;
+mod places;
+pub use places::Place;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
@@ -218,6 +222,9 @@ struct Step {
     erased: bool,
     /// Bytes of what only it keeps: known when there is another step after it.
     weight: usize,
+    /// Where the user was before it, and after it.
+    from: Option<Box<Place>>,
+    to: Option<Box<Place>>,
 }
 /// Master layout for new slides.
 #[derive(Clone, Debug)]
@@ -271,6 +278,7 @@ pub struct Editor {
     /// In the middle of `at_once`: nothing is kept of how things were on the way.
     whole: bool,
     undone: Vec<Step>,
+    places: places::Places,
     next: u64,
     base: u64,
     /// Goes up with the file name or the author.
@@ -566,6 +574,7 @@ impl Editor {
             group_from: None,
             whole: false,
             undone: vec![],
+            places: Default::default(),
             next: 1,
             base: 0,
             names_version: 0,
@@ -841,11 +850,11 @@ impl Editor {
         let key = opened.and_then(|(i, c)| Some((self.d(i)?.sid as u64, c)));
         self.undone.clear();
         if let Some(u) = self.done.last_mut().filter(|u| key.is_some() && u.opened == key) {
-            u.id = self.next;
+            (u.id, u.to) = (self.next, None);
             self.next += 1;
             return;
         }
-        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, erased: false, weight: 0 });
+        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, erased: false, weight: 0, from: self.places.here(), to: None });
         self.next += 1;
         self.forget_old_steps(MAX_WEIGHT);
     }
@@ -1010,7 +1019,8 @@ impl Editor {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();
         let state = std::mem::replace(&mut self.state, p.before);
-        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, erased: false, weight: 0 };
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, erased: false, weight: 0, from: p.from, to: p.to };
+        self.places.went(if redo { &other.to } else { &other.from });
         self.sync_doc();
         self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
@@ -1809,6 +1819,7 @@ impl Editor {
             group_from: None,
             whole: self.whole,
             undone: vec![],
+            places: Default::default(),
             next: self.next,
             base: self.base,
             names_version: self.names_version,

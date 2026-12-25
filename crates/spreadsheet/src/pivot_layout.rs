@@ -10,6 +10,8 @@ use std::io::Read;
 
 /// More than this is not read: opening the workbook cannot wait for it.
 const MAX_CACHE: u64 = 2 << 20;
+/// In place of the items of a field that is not seen, before the value.
+pub(crate) const SKIPPED: u32 = 1_048_832;
 const MAX_LINES: usize = 100_000;
 
 /// A row or a column of the data.
@@ -48,11 +50,13 @@ fn item(n: &Node) -> Value {
     }
 }
 
-/// Only for compact tables; the others are understood by their cells. `fields_out`, if given,
+/// Only for the tables that are not in plain tabular form, which are understood by their cells. `fields_out`, if given,
 /// gets the names of the fields of its cache, whatever the table.
 pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range, mut fields_out: Option<&mut Vec<String>>) -> Option<Layout> {
     let no = |n: &Node, a: &str| matches!(n.attr(a), Some("0" | "false"));
-    let compact = !(no(t, "compact") && no(t, "compactData"));
+    let fields: Vec<&Node> = t.child("pivotFields").map(|x| x.all_items("pivotField").collect()).unwrap_or_default();
+    let plain = |f: &Node| no(f, "outline") && f.child("extLst").is_none() && !matches!(f.attr("insertBlankRow"), Some("1" | "true"));
+    let compact = !(no(t, "compact") && no(t, "compactData")) || t.child("rowFields").iter().flat_map(|x| x.all_items("field")).filter_map(|f| fields.get(f.num::<usize>("x")?)).any(|f| !plain(f));
     if !compact && fields_out.is_none() {
         return None;
     }
@@ -109,7 +113,7 @@ pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range, mut fiel
             path.truncate(l.num::<usize>("r").unwrap_or(0));
             path.extend(l.all_items("x").take(65).map(|x| x.num::<u32>("v").unwrap_or(0)));
             let total = l.attr("t") == Some("grand");
-            let items = if total { vec![] } else { path.iter().enumerate().filter(|(k, _)| Some(*k) != position).map(|x| *x.1).collect() };
+            let items = if total { vec![] } else { path.iter().enumerate().filter(|(k, x)| Some(*k) != position && **x != SKIPPED).map(|x| *x.1).collect() };
             a.lines.push(Line { items, value: l.num("i").unwrap_or(0) });
         }
         Some(a)

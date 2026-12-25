@@ -34,7 +34,7 @@ impl Bench {
         self.app.release(b.0, b.1);
         self.paint();
     }
-    fn go_to(&mut self, a1: &str) {
+    pub(super) fn go_to(&mut self, a1: &str) {
         let (x, y) = self.center(a1);
         self.click(x, y);
     }
@@ -637,6 +637,23 @@ fn filter_is_in_the_data_menu() {
     let mut v = vec![];
     b.app.data_options(&mut v);
     assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
+}
+/// Undoing goes where the order was given, not to the cells or the sheet that change.
+#[test]
+fn undoing_goes_back_to_the_cell_there_was() {
+    let mut b = Bench::with_data();
+    let now = |b: &Bench| (b.sheet().idx, b.sheet().selection().unwrap());
+    b.go_to("B3");
+    let was = now(&b);
+    for a in [Action::Columns(1), Action::Rows(-1), Action::NewSheet, Action::Bold] {
+        b.action(a);
+        b.action(Action::Undo);
+        assert_eq!(now(&b), was, "{a:?}");
+    }
+    b.enter("x");
+    b.go_to("D9");
+    b.action(Action::Undo);
+    assert_eq!(now(&b), was);
 }
 #[test]
 fn undoing_gives_a_widened_column_its_width_back() {

@@ -168,6 +168,13 @@ impl Default for LineNumbers {
     }
 }
 
+/// The height of the grid of `w:docGrid`, if lines follow it: Word writes its height always.
+pub fn grid(n: &Node) -> f32 {
+    let on = matches!(n.attr("type"), Some("lines" | "linesAndChars" | "snapToChars"));
+    let v = n.num::<f32>("linePitch").unwrap_or(0.) / 20.;
+    if on && (1. ..=1584.).contains(&v) { v } else { 0. }
+}
+
 /// `w:lnNumType`. Without `countBy`, Word shows no numbers.
 pub fn line_numbers(n: &Node) -> Option<LineNumbers> {
     let count_by = n.num::<u32>("countBy").filter(|c| *c > 0)?.min(100);

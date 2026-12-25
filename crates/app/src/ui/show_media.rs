@@ -95,11 +95,9 @@ impl Media {
 }
 
 /// Clips of slide `k` that the show leaves out. One that nothing would start stays, to be clicked.
-pub(super) fn hidden(v: &mut SlidesView, k: usize, triggers: &[(u32, Steps)]) -> HashSet<u32> {
-    let clips: Vec<u32> = v.clips(k).iter().map(|c| c.shape).collect();
-    let Some(e) = v.editor.as_mut().filter(|_| !clips.is_empty()) else { return HashSet::new() };
+pub(super) fn hidden(e: &mut Editor, clips: &[u32], k: usize, triggers: &[(u32, Steps)]) -> HashSet<u32> {
     let started = |id: u32| triggers.iter().any(|(t, v)| *t != id && v.iter().flatten().any(|a| a.id == id && matches!(a.effect, Effect::Media(_))));
-    clips.into_iter().filter(|c| {
+    clips.iter().copied().filter(|c| {
         let p = e.media_play(k, *c);
         p.hide && (p.start != MediaStart::OnIt || started(*c))
     }).collect()

@@ -672,6 +672,14 @@ fn pivot_values() -> Vec<Vec<u8>> {
     let made = d.set_calculated(&l, None, "IVA", "=Uds*2", cv).and_then(|k| d.set_calculated(&l, None, "Con IVA", "=Uds/IVA+IF(IVA>1,1,0)", cv).map(|n| [k, n]));
     d.values.extend(made.into_iter().flatten().map(|k| Data::new(k, Function::Sum)));
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 12, 5));
+    // And another in compact form, one of its fields in outline.
+    d = pivot::Definition::fresh(0, d.origin);
+    (d.rows, d.values) = (vec![0, 1], vec![Data::new(2, Function::Sum), Data::new(2, Function::Count)]);
+    d.form = pivot::Form { shape: pivot::Shape::Compact, repeat: true, blank: true, ..d.form };
+    d.set_form(1, pivot::Form { shape: pivot::Shape::Outline, top: false, ..d.form });
+    d.captions.rows = Some("Filas".into());
+    d.style.paint = Some(("Propio".into(), 0x336699));
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 20, 5));
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     // The same value thousands of times.
@@ -1281,7 +1289,9 @@ pub fn docx() -> Vec<Vec<u8>> {
     body += &p;
     body += "<w:p><w:pPr><w:sectPr><w:lnNumType w:countBy=\"2\" w:start=\"5\" w:restart=\"newPage\" w:distance=\"360\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:cols w:num=\"2\" w:space=\"720\"/></w:sectPr></w:pPr></w:p>";
     body += "<w:p><w:r><w:t>Segunda sección.</w:t></w:r></w:p>";
-    body += "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId2\"/><w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:pgNumType w:fmt=\"upperRoman\" w:start=\"4\"/></w:sectPr>";
+    // Letters with features of the font, transparent and turned; the last line of a justified one.
+    body += "<w:p xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:pPr><w:snapToGrid w:val=\"0\"/><w:jc w:val=\"distribute\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Redondos:onum&amp;-liga\"/><w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"FF0000\"><w14:alpha w14:val=\"60000\"/></w14:srgbClr></w14:solidFill></w14:textFill><w14:ligatures w14:val=\"all\"/><w14:numForm w14:val=\"oldStyle\"/><w14:stylisticSets><w14:styleSet w14:id=\"3\"/></w14:stylisticSets></w:rPr><w:t xml:space=\"preserve\">Oficina 12 </w:t></w:r><w:r><w:rPr><w:u w:val=\"single\"/><w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/></w:rPr><w:t>girado</w:t></w:r></w:p>";
+    body += "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId2\"/><w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:pgNumType w:fmt=\"upperRoman\" w:start=\"4\"/><w:docGrid w:type=\"lines\" w:linePitch=\"360\"/></w:sectPr>";
     let styles = format!(
         "{X}<w:styles {w}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Cuadros\" w:hAnsi=\"Redondos\"/><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>\
 <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>\

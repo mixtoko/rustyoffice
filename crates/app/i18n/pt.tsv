@@ -5246,3 +5246,105 @@ Botones de la barra…	Botões da barra…
 Todos los botones	Todos os botões
 Vista web	Vista Web
 Códigos de los campos	Códigos dos campos
+Justificada, también la última línea	Justificado, também a última linha
+Justificada, la última línea centrada	Justificado, última linha centrada
+Letra avanzada	Letra avançada
+Las habituales	As habituais
+También las opcionales	Também as opcionais
+También las históricas	Também as históricas
+Las de la fuente	As da fonte
+Alineadas	Alinhados
+De estilo antiguo	De estilo antigo
+El de la fuente	A da fonte
+Igual en todas	Igual em todos
+90° hacia arriba	90° para cima
+270° hacia abajo	270° para baixo
+Los conjuntos de estilo son números del 1 al 20	Os conjuntos de estilo são números de 1 a 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	As funções da fonte têm quatro letras, como «frac» ou «zero=1»
+La transparencia va del 0 al 100 %	A transparência vai de 0 a 100 %
+Esta fuente no tiene funciones que elegir.	Esta fonte não tem funções para escolher.
+Esta fuente tiene: {}	Esta fonte tem: {}
+Ajustar a la línea	Ajustar à linha
+Funciones de la fuente	Funções da fonte
+Ligaduras	Ligaduras
+Cifras	Algarismos
+Versalitas de la propia fuente	Versaletes da própria fonte
+Formas según el contexto	Formas conforme o contexto
+Conjuntos de estilo	Conjuntos de estilo
+Avanzado	Avançado
+Otras	Outras
+Proporcional	Proporcional
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Grelha de linhas a cada (pt; vazio: sem ela)
+La altura de la cuadrícula va de 1 a 1584 puntos	A altura da grelha vai de 1 a 1584 pontos
+Ajustar las líneas a la cuadrícula de la página	Ajustar as linhas à grelha da página
+Exportar como GIF o imágenes…	Exportar como GIF ou imagens…
+Ancho (píxeles)	Largura (píxeis)
+Con las transiciones	Com as transições
+Espera a que termine la exportación anterior	Aguarde que a exportação anterior termine
+Exportadas {} imágenes junto a {}	Exportadas {} imagens junto a {}
+Exportar como GIF o imágenes	Exportar como GIF ou imagens
+Fotogramas por segundo	Fotogramas por segundo
+GIF animado	GIF animado
+JPG de cada paso	JPG de cada passo
+PNG de cada paso	PNG de cada passo
+Repetir sin fin	Repetir sem fim
+Segundos por diapositiva y por clic	Segundos por diapositivo e por clique
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Uma imagem de cada diapositivo e outra depois de cada clique que o altera.
+hay algo en la presentación que no se puede dibujar	há algo na apresentação que não pode ser desenhado
+En una ventana, sin ocupar toda la pantalla	Numa janela, sem ocupar todo o ecrã
+Aquí	Aqui
+Añadida	Adicionado
+Cambiada: {}	Alterado: {}
+Cambios traídos: {}	Alterações trazidas: {}
+Comparar presentaciones	Comparar apresentações
+Desmarcar todas	Desmarcar todas
+En la otra	Na outra
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Os diapositivos são os mesmos; só muda o design dos modelos globais
+Las dos presentaciones son iguales	As duas apresentações são iguais
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	As apresentações já estão comparadas, mas há outra coisa aberta: volte a pedir
+Marca antes lo que quieras traer	Marque primeiro o que quer trazer
+Marcar todas	Marcar todas
+Movida	Movido
+Movida y cambiada: {}	Movido e alterado: {}
+No está	Não está
+Quitada	Removido
+Quitarla también aquí	Removê-lo também aqui
+También cambia el diseño de los patrones.	Também muda o design dos modelos globais.
+Traer este cambio	Trazer esta alteração
+Traer lo marcado	Trazer o que está marcado
+diseño	esquema
+esa presentación no tiene diapositivas	essa apresentação não tem diapositivos
+mostrada u oculta	mostrado ou oculto
+objetos o aspecto	objetos ou aspeto
+transición o animación	transição ou animação
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Diferenças: {}. Diapositivos iguais: {}
+Exportando la diapositiva {} de {}…	A exportar o diapositivo {} de {}…
+Comparar con otra presentación…	Comparar com outra apresentação…
+En una ventana	Numa janela
+Exportación cancelada	Exportação cancelada
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	a apresentação é demasiado longa para um GIF: escolha menos diapositivos ou um tamanho menor
+no se ha podido leer la presentación	não foi possível ler a apresentação
+En una ventana (F11)	Numa janela (F11)
+Pantalla completa (F11)	Ecrã inteiro (F11)
+Comparar con otra presentación	Comparar com outra apresentação
+Si los reemplazas, se pierde lo que tienen.	Se os substituir, perde-se o que têm.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Já existe um ficheiro com um desses nomes junto a {}. Substituí-lo?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Já existem {} ficheiros com esses nomes junto a {}. Substituí-los?
+Diseño de la tabla dinámica…	Estrutura da tabela dinâmica…
+Diseño de la tabla dinámica	Estrutura da tabela dinâmica
+Compacta	Compacta
+De esquema	Destaque
+Tabular	Tabular
+Sin subtotales	Sem subtotais
+Debajo del detalle	Abaixo dos detalhes
+Encima del detalle	Acima dos detalhes
+Encabezados de fila	Cabeçalhos de linha
+Encabezados de columna	Cabeçalhos de coluna
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Esta tabela dinâmica não pode ser refeita aqui: só o estilo é alterado.
+Línea en blanco después de cada elemento	Linha em branco após cada item
+Repetir las etiquetas en cada fila	Repetir os rótulos em cada linha
+Todos los campos	Todos os campos
+Gráficos recomendados…	Gráficos recomendados…
+Gráficos recomendados	Gráficos recomendados
+Columnas apiladas	Colunas empilhadas
+Columnas y líneas, con dos ejes	Colunas e linhas, com dois eixos

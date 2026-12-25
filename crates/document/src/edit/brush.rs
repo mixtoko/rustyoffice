@@ -1,5 +1,6 @@
 //! Copying the format of one place to others.
 use super::*;
+use ooxml::font_features as ff;
 
 /// Format picked at one place, to paint others with it.
 #[derive(Clone, Debug)]
@@ -39,6 +40,15 @@ fn look(c: &PropC) -> Vec<CharFormat> {
     v.extend([CharFormat::Outline(fx.outline), CharFormat::Shadow(fx.shadow)].into_iter().filter(|x| matches!(x, CharFormat::Outline(true) | CharFormat::Shadow(true))));
     if fx.relief != 0 {
         v.push(CharFormat::Relief(fx.relief));
+    }
+    if fx.opacity < 100 {
+        v.push(CharFormat::Opacity(fx.opacity, c.color));
+    }
+    if fx.turn != 0 {
+        v.push(CharFormat::Turn(fx.turn, fx.fit));
+    }
+    if let Some(f) = &c.features {
+        v.extend(ff::GROUPS.map(|g| (g, ff::of(f, g))).into_iter().filter(|x| !x.1.is_empty()).map(|x| CharFormat::Features(x.0, x.1)));
     }
     v
 }

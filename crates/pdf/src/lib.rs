@@ -480,6 +480,13 @@ impl State<'_> {
                 }
                 Command::Polygon { .. } => {}
                 Command::Text { x, y, size, color, shape, rotation } => {
+                    let faint = shape.look.opacity < 100;
+                    if faint {
+                        for k in [shape.look.opacity as u32, 100] {
+                            overlays.insert(k, k as f32 / 100.);
+                        }
+                        let _ = writeln!(s, "/V{} gs", shape.look.opacity);
+                    }
                     if let Some((d, under)) = shape.look.under(*color) {
                         // Drawn twice and read once.
                         fill(&mut s, &mut col, under);
@@ -504,6 +511,9 @@ impl State<'_> {
                             s.push_str("h ");
                         }
                         s.push_str("S\n");
+                    }
+                    if faint {
+                        s.push_str("/V100 gs\n");
                     }
                 }
                 Command::Image { x, y, w, h: a, data, clip } if *w > 0. && *a > 0. => {

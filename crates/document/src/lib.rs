@@ -8,6 +8,7 @@ mod carried;
 pub mod merge;
 pub mod mailings;
 pub mod lang;
+mod letters;
 mod reader;
 pub mod edit;
 pub mod compare;
@@ -73,10 +74,16 @@ pub struct LetterFx {
     pub shadow: bool,
     /// 1 raised (`w:emboss`), -1 sunken (`w:imprint`).
     pub relief: i8,
+    /// How little is seen through them, in per cent: 100, nothing.
+    pub opacity: u8,
+    /// Degrees they are turned, anticlockwise: 0, 90 or 270.
+    pub turn: u16,
+    /// Those turned are fitted to the height of the line, as other programs may do.
+    pub fit: bool,
 }
 impl Default for LetterFx {
     fn default() -> Self {
-        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0 }
+        LetterFx { stretch: 100, outline: false, shadow: false, relief: 0, opacity: 100, turn: 0, fit: false }
     }
 }
 /// Widths of letters Word takes, in per cent.
@@ -126,6 +133,9 @@ pub struct PropC {
     pub cs_size: Option<f32>,
     pub cs_bold: Option<bool>,
     pub cs_italic: Option<bool>,
+    /// What the font is asked for (old-style figures, its own small capitals...), as
+    /// `ooxml::font_features` has it. None if it is nothing.
+    pub features: Option<Arc<str>>,
 }
 impl PropC {
     /// The properties of complex-script text: those of this run with its `cs` font, size,
@@ -206,6 +216,7 @@ impl Default for PropC {
             cs_size: None,
             cs_bold: None,
             cs_italic: None,
+            features: None,
         }
     }
 }
@@ -216,6 +227,26 @@ pub enum Align {
     Center,
     Right,
     Justified,
+    /// Justified, the last line too.
+    JustifiedAll,
+    /// Justified, with the last line in the centre.
+    JustifiedCenter,
+}
+impl Align {
+    /// Whether its lines reach both sides, whatever the last one does.
+    pub fn is_justified(self) -> bool {
+        matches!(self, Align::Justified | Align::JustifiedAll | Align::JustifiedCenter)
+    }
+    /// The `w:jc` of Word that comes nearest.
+    pub fn word(self) -> &'static str {
+        match self {
+            Align::Left => "left",
+            Align::Center => "center",
+            Align::Right => "right",
+            Align::Justified | Align::JustifiedCenter => "both",
+            Align::JustifiedAll => "distribute",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LineRule {
@@ -293,6 +324,8 @@ pub struct PropP {
     pub no_hyphenation: bool,
     /// `w:suppressLineNumbers`: its lines are not numbered.
     pub no_line_numbers: bool,
+    /// Its lines do not follow the grid of the page (`w:snapToGrid`).
+    pub no_grid: bool,
     /// `w:bidi`: a right-to-left paragraph. Its indents and alignment stay logical: `left` is
     /// the start (the right side) and `Align::Left` aligns to the start.
     pub rtl: bool,
@@ -324,6 +357,7 @@ impl Default for PropP {
             frame: None,
             no_hyphenation: false,
             no_line_numbers: false,
+            no_grid: false,
             rtl: false,
         }
     }
@@ -857,6 +891,8 @@ pub struct Section {
     /// Widths and gaps of unequal columns; empty if they are equal.
     pub column_widths: Vec<(f32, f32)>,
     pub line_numbers: Option<typography::LineNumbers>,
+    /// Lines are as high as a whole number of these points (`w:docGrid`); 0, as their letters ask.
+    pub grid: f32,
     pub blocks: Vec<Block>,
 }
 impl Section {
@@ -897,6 +933,7 @@ impl Default for Section {
             rtl: false,
             column_widths: vec![],
             line_numbers: None,
+            grid: 0.,
             blocks: vec![],
         }
     }

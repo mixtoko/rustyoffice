@@ -1,4 +1,5 @@
 //! From a paragraph to lines.
+use crate::letters::shaped;
 use crate::pages::Engine;
 use crate::{author_color, caps, DrawList, PageLink, Balloon, SourcePos, PageText, After};
 use render::{Face, Shape, Command, Dash};
@@ -12,6 +13,8 @@ pub(crate) enum Kind {
     Tab,
     Object(Arc<Object>),
     Equation(Arc<equations::Drawn>),
+    /// Text turned a quarter.
+    Turned(Arc<crate::letters::Turned>),
     LineBreak,
     PageBreak,
     ColumnBreak,
@@ -118,7 +121,7 @@ pub(crate) fn spaced(f: &Arc<Shape>, c: &PropC, size: f32) -> Arc<Shape> {
 }
 /// How letters with those effects are drawn.
 pub fn look_of(c: LetterFx) -> render::LetterLook {
-    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, shadow: c.shadow, relief: c.relief }
+    render::LetterLook { stretch: c.stretch as f32 / 100., outline: c.outline, shadow: c.shadow, relief: c.relief, opacity: c.opacity }
 }
 
 /// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
@@ -147,6 +150,9 @@ impl Engine<'_> {
     }
 
     pub(crate) fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+        if prop.fx.turn != 0 {
+            return self.turned_text(s, prop, source, v);
+        }
         if s.contains('\u{AD}') {
             return self.soft_hyphens(s, prop, source, v);
         }
@@ -218,7 +224,7 @@ impl Engine<'_> {
 
     #[allow(clippy::too_many_arguments)]
     fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8, v: &mut Vec<Atom>) {
-        let f = self.f.shape_dir(face, t, kerned(prop), level % 2 == 1);
+        let f = shaped(self.f, face, prop, t, level % 2 == 1);
         let f = spaced(&f, prop, size);
         v.push(Atom {
             width: f.width * size,
@@ -471,6 +477,7 @@ impl Engine<'_> {
         match &a.kind {
             Kind::Object(o) if o.anchor.is_none() => ((o.height + o.room()[0] + o.room()[2] + a.prop.raise).max(0.), (-a.prop.raise).max(0.)),
             Kind::Equation(e) => (e.height, e.depth),
+            Kind::Turned(t) => (t.over, t.length - t.over),
             Kind::Object(_) | Kind::Anchor => (0., 0.),
             _ => {
                 let t = a.prop.size;
@@ -487,7 +494,12 @@ impl Engine<'_> {
 
     pub(crate) fn empty_height(&mut self, p: &Paragraph) -> f32 {
         let c = self.face_of(&p.end);
-        line_height(&p.prop.line_spacing, (c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size).0
+        self.on_grid(&p.prop, (c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size).0
+    }
+
+    /// The height of a line and where its letters stand.
+    fn on_grid(&self, p: &PropP, asc: f32, desc: f32) -> (f32, f32) {
+        if self.grid > 0. && !p.no_grid { snapped(self.grid, &p.line_spacing, asc, desc) } else { line_height(&p.line_spacing, asc, desc) }
     }
 
     /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
@@ -568,7 +580,7 @@ impl Engine<'_> {
                 continue;
             }
             if x + a.width > right + 0.05 && !hanging && a.width > 0. {
-                if shrunk == 0 && pr.align == Align::Justified && self.doc.shrink_spaces {
+                if shrunk == 0 && pr.align.is_justified() && self.doc.shrink_spaces {
                     let c = cut.unwrap_or(j);
                     if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right)) {
                         shrunk = end;
@@ -608,7 +620,7 @@ impl Engine<'_> {
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
-                            let f = self.f.shape_dir(&base.face, s, kerned(&base.prop), base.level % 2 == 1);
+                            let f = shaped(self.f, &base.face, &base.prop, s, base.level % 2 == 1);
                             let f = spaced(&f, &base.prop, base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
@@ -665,10 +677,12 @@ impl Engine<'_> {
             extra = excess / n.max(1) as f32;
         }
         if leaders.is_empty() && excess > 0. {
+            let ends = last || forced_end && (!manual_break || self.doc.no_expand_break);
             match pr.align {
                 Align::Center => moves = excess / 2.,
                 Align::Right => moves = excess,
-                Align::Justified if !last && (!forced_end || manual_break && !self.doc.no_expand_break) => {
+                Align::JustifiedCenter if ends => moves = excess / 2.,
+                Align::Justified | Align::JustifiedAll | Align::JustifiedCenter if !ends || pr.align == Align::JustifiedAll => {
                     let n = at[after_tab.max(i) - i..useful.max(after_tab.max(i) - i)].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
                     if n > 0 {
                         extra = excess / n as f32;
@@ -697,9 +711,9 @@ impl Engine<'_> {
                 let extra = (c.height() * p.end.size * (m - 1.)).max(0.);
                 (asc + desc + extra, asc)
             }
-            _ => line_height(&pr.line_spacing, asc, desc),
+            _ => self.on_grid(pr, asc, desc),
         };
-        let lead = if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) || matches!(pr.line_spacing, LineRule::Added(_)) { (height - asc - desc).max(0.) } else { 0. };
+        let lead = if self.grid > 0. && !pr.no_grid { 0. } else if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) || matches!(pr.line_spacing, LineRule::Added(_)) { (height - asc - desc).max(0.) } else { 0. };
         let mut l = Line { height, brk, base, lead, ..Default::default() };
         let mut shift = moves;
         let mut changed = false;
@@ -782,6 +796,11 @@ impl Engine<'_> {
                         l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + e.width, y1: y, thickness: (a.prop.size / 20.).max(0.5), color, dash: Dash::Solid });
                     }
                     empty(&mut l, w, After::Nothing);
+                }
+                Kind::Turned(t) => {
+                    l.d.put(t.d.clone(), x, base - t.over);
+                    changed |= a.prop.change.is_some() && self.doc.show_changes;
+                    continue;
                 }
                 Kind::Object(o) => {
                     l.floats.push((o.clone(), a.prop.clone(), a.source));
@@ -874,6 +893,9 @@ impl Engine<'_> {
                         self.balloons(&mut l.d.balloons, d, x, height);
                     }
                 }
+            }
+            if a.prop.fx.opacity < 100 {
+                crate::letters::faded(&mut l.d.cmds[first..], a.prop.fx.opacity);
             }
             if a.prop.screen_only && l.d.cmds.len() > first {
                 l.d.cmds.insert(first, Command::ScreenOnly(true));
@@ -1032,6 +1054,18 @@ fn auto(background: Option<Color>) -> Color {
 }
 
 /// Line height and baseline position.
+/// The same where the page has a grid: whole rows of it, with the letters in the middle of them.
+fn snapped(grid: f32, i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
+    let n = asc + desc;
+    let rows = ((n / grid - 0.001).ceil().max(1.) * grid).max(n);
+    let (h, room) = match i {
+        LineRule::Exact(v) => (*v, *v),
+        LineRule::Multiple(m) => (rows * m.max(1.), rows),
+        LineRule::AtLeast(v) => (rows.max(*v), rows.max(*v)),
+        LineRule::Added(v) => (rows + v, rows),
+    };
+    (h, (room - n) / 2. + asc)
+}
 fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     let n = asc + desc;
     match i {

@@ -308,7 +308,10 @@ impl App {
             DataAction::DOption(k) => match k {
                 0 => p.def.total_rows = !p.def.total_rows,
                 1 => p.def.total_columns = !p.def.total_columns,
-                2 => p.def.subtotals = !p.def.subtotals,
+                2 => {
+                    let on = !p.def.form.subtotal;
+                    p.def.each_form(|f| f.subtotal = on);
+                }
                 3 => p.add_sheet = true,
                 _ => {
                     p.add_sheet = false;
@@ -608,6 +611,7 @@ impl App {
             }
             Key::Char('g') if p.items.is_none() => self.pivot_groups(true),
             Key::Char('o') if p.items.is_none() => self.pivot_order(),
+            Key::Char('d') if p.items.is_none() => self.open_pivot_design(),
             Key::Char('f') if p.items.is_none() => self.pivot_formula(),
             Key::Char('e') if p.items.is_none() => {
                 let c = p.selected;
@@ -734,7 +738,7 @@ impl App {
         if narrow {
             (ox, oy) = (left, oy + ROW_H);
         }
-        self.panel_checkbox(o, ox, oy, "Subtotales", def.subtotals, Action::Data(DataAction::DOption(2)), t);
+        self.panel_checkbox(o, ox, oy, "Subtotales", def.form.subtotal, Action::Data(DataAction::DOption(2)), t);
         oy += ROW_H + 6.;
         if changes.is_none() {
             let mut ox = left;
@@ -765,6 +769,9 @@ impl App {
             }
             self.framed_button(o, "Campo calculado…", ox, by + 28., 25., Action::Data(DataAction::DFormula(true)), t);
             }
+        }
+        if items.is_none() {
+            self.framed_button(o, "Diseño…", x + 12., y + height - 40., 25., Action::Data(DataAction::DDesign), t);
         }
         self.foot_buttons(o, x + width - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
         // The dragged field follows the mouse.

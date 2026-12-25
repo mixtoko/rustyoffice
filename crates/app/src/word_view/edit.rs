@@ -29,7 +29,7 @@ pub(super) fn look_of(p: &document::Paragraph, c: &PropC) -> Appearance {
             (Align::Left, false) | (Align::Right, true) => 0,
             (Align::Center, _) => 1,
             (Align::Right, false) | (Align::Left, true) => 2,
-            (Align::Justified, _) => 3,
+            (_, _) => 3,
         },
         rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
         // The headings of LibreOffice are in a list whose marker is nothing.
@@ -84,6 +84,8 @@ mod equation;
 mod inside;
 mod linked;
 
+/// Of how many steps it is kept what was seen.
+const MOST_SEEN: usize = 500;
 /// What is needed to edit. It exists once the cursor is placed.
 pub(super) struct EditState {
     pub(super) ed: Editor,
@@ -92,6 +94,8 @@ pub(super) struct EditState {
     pending: Vec<CharFormat>,
     /// Column kept when moving up and down.
     column: Option<f32>,
+    /// What was seen when each undo step was begun, by its number, and where the cursor took the view then.
+    seen_from: std::collections::BTreeMap<u64, (f64, f64)>,
     checkpoints: layout::Checkpoints,
     /// Layout in another thread and changes for the navigator.
     background: writer_layout::Background,
@@ -144,6 +148,18 @@ fn sign(e: &mut Editor, name: &str) {
     }
 }
 
+impl EditState {
+    /// After a change that was begun with that step to come, and with the view at `y`.
+    fn note_seen(&mut self, mark: u64, y: f64) {
+        // Several steps made one have the number of any of them.
+        let Some(k) = self.ed.last_step().filter(|k| *k >= mark) else { return };
+        self.seen_from.insert(k, (y, y));
+        if self.seen_from.len() > MOST_SEEN {
+            self.seen_from.pop_first();
+        }
+    }
+}
+
 impl WordView {
     /// It can be edited. The pages are the same, and now each text knows where it comes from.
     pub fn set_editor(&mut self, ed: Editor, f: &mut Fonts) {
@@ -188,7 +204,7 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, seen_from: Default::default(), checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
         if self.sel.is_none() && at_start {
             // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
@@ -469,6 +485,12 @@ impl WordView {
         } else if x > ax + aw - 8. {
             self.shift((x - ax - aw + 40.) as f64, 0.);
         }
+        let y = self.y;
+        if let Some(e) = &mut self.editing {
+            if let Some(f) = e.ed.last_step().and_then(|k| e.seen_from.get_mut(&k)) {
+                f.1 = y;
+            }
+        }
     }
 
     // ---------- Changes ----------
@@ -484,9 +506,11 @@ impl WordView {
         let op = self.in_hollow(op);
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
+        let mark = e.ed.step_mark();
         e.ed.lend_ranges(s, &more);
         let r = op(&mut e.ed, s);
-        e.ed.drop_ranges();
+        e.ed.drop_ranges(r.as_ref().ok().copied());
+        e.note_seen(mark, self.y);
         let r = r?;
         self.redo(f, r);
         if r == s {
@@ -668,8 +692,20 @@ impl WordView {
         Ok(())
     }
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
-        let Some(s) = self.editing.as_mut().and_then(|e| e.ed.undo(redo)) else { return false };
+        // Before the text is shorter and the view comes up with it.
+        let y = self.y;
+        let Some(e) = &mut self.editing else { return false };
+        let from = e.ed.last_step().filter(|_| !redo).and_then(|k| e.seen_from.get(&k).copied());
+        let Some(s) = e.ed.undo(redo) else { return false };
+        // A format for the letters to come was for where the cursor was.
+        (e.column, e.pending) = (None, vec![]);
         self.redo(f, s);
+        // To what was seen then, unless who scrolled since sees the cursor where it is.
+        self.reveal_cursor();
+        if let Some((from, _)) = from.filter(|f| self.y != y || f.1 == y) {
+            self.scroll_to(true, from);
+            self.reveal_cursor();
+        }
         // It may have brought or taken away some.
         self.refresh_styles();
         true
@@ -787,7 +823,10 @@ impl WordView {
                 CharFormat::Shadow(b) => c.fx.shadow = *b,
                 CharFormat::Relief(n) => c.fx.relief = *n,
                 CharFormat::Size(t) => c.size = *t,
-                CharFormat::Font(s) => c.font = s.as_str().into(),
+                CharFormat::Font(s) => c.name_font(s),
+                CharFormat::Features(g, f) => c.ask(*g, f),
+                CharFormat::Opacity(v, _) => c.fx.opacity = *v,
+                CharFormat::Turn(d, fit) => (c.fx.turn, c.fx.fit) = (*d, *fit),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
                 CharFormat::Language(l) => c.lang = if l.is_empty() { document::lang::UNSPECIFIED } else { document::lang::number(l) },

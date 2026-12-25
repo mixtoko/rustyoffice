@@ -170,7 +170,7 @@ fn the_line_above_the_letters() {
     let over = |v: &str| format!("<w:r><w:rPr><ro:overline xmlns:ro=\"urn:rustyoffice:odf\" {v}/></w:rPr><w:t>x</w:t></w:r><w:r><w:t>-</w:t></w:r>");
     let mut b = back(&docx(&format!("<w:p>{}{}</w:p>", over("w:val=\"double\" w:color=\"FF0000\""), over("w:val=\"wavyDouble\"")), &[]));
     assert!(b.rtf.contains("\\oldb\\olc") && b.rtf.contains("\\ololdbwave"), "{}", b.rtf);
-    b.has("document", &["<ro:overline w:val=\"double\" w:color=\"FF0000\"/>", "<ro:overline w:val=\"wavyDouble\"/>", "mc:Ignorable=\"ro\""]);
+    b.has("document", &["<ro:overline w:val=\"double\" w:color=\"FF0000\"/>", "<ro:overline w:val=\"wavyDouble\"/>", "mc:Ignorable=\"ro w14\""]);
     assert_eq!(b.part("document").matches("<ro:overline").count(), 2);
     // What is copied, which is written in another place.
     let mut e = document::edit::Editor::new(b.q.write().unwrap()).unwrap();
@@ -179,4 +179,24 @@ fn the_line_above_the_letters() {
     let mut q = ooxml::Package::from_bytes(binary::rtf::to_docx(rtf.as_bytes()).unwrap().bytes).unwrap();
     assert!(String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap().contains("<ro:overline w:val=\"double\" w:color=\"FF0000\"/>"));
     e.bytes().unwrap();
+}
+
+#[test]
+fn letters_with_features_transparent_and_turned() {
+    let new = "xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"";
+    let r = |x: &str, t: &str| format!("<w:r><w:rPr>{x}</w:rPr><w:t>{t}</w:t></w:r>");
+    let body = format!(
+        "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr>{}{}{}</w:p>",
+        r(&format!("<w:rFonts w:ascii=\"Carlito\" w:hAnsi=\"Carlito\"/><w14:numForm {new} w14:val=\"oldStyle\"/>"), "12"),
+        r(&format!("<w:color w:val=\"FF0000\"/><w14:textFill {new}><w14:solidFill><w14:srgbClr w14:val=\"FF0000\"><w14:alpha w14:val=\"60000\"/></w14:srgbClr></w14:solidFill></w14:textFill>"), "clara"),
+        r("<w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/>", "girada"),
+    );
+    let mut b = back(&docx(&body, &[]));
+    b.has("document", &["w:val=\"distribute\"", "w:ascii=\"Carlito\"", "w14:val=\"oldStyle\"", "<w14:srgbClr w14:val=\"FF0000\"><w14:alpha w14:val=\"60000\"/>", "<w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/>"]);
+}
+
+#[test]
+fn the_grid_of_the_page() {
+    let body = "<w:p><w:pPr><w:snapToGrid w:val=\"0\"/><w:spacing w:after=\"100\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:docGrid w:type=\"lines\" w:linePitch=\"360\"/></w:sectPr>";
+    back(&docx(body, &[])).has("document", &["<w:snapToGrid w:val=\"0\"/><w:spacing ", "<w:docGrid w:type=\"lines\" w:linePitch=\"360\"/>"]);
 }

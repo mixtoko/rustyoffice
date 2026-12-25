@@ -5246,3 +5246,105 @@ Botones de la barra…	Schaltflächen der Symbolleiste…
 Todos los botones	Alle Schaltflächen
 Vista web	Weblayout
 Códigos de los campos	Feldfunktionen
+Justificada, también la última línea	Blocksatz, auch die letzte Zeile
+Justificada, la última línea centrada	Blocksatz, letzte Zeile zentriert
+Letra avanzada	Schrift, erweitert
+Las habituales	Die üblichen
+También las opcionales	Auch die optionalen
+También las históricas	Auch die historischen
+Las de la fuente	Wie in der Schrift
+Alineadas	Versalziffern
+De estilo antiguo	Mediävalziffern
+El de la fuente	Wie in der Schrift
+Igual en todas	Bei allen gleich
+90° hacia arriba	90° nach oben
+270° hacia abajo	270° nach unten
+Los conjuntos de estilo son números del 1 al 20	Formatsätze sind Zahlen von 1 bis 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Schriftfunktionen haben vier Buchstaben, etwa „frac“ oder „zero=1“
+La transparencia va del 0 al 100 %	Die Transparenz geht von 0 bis 100 %
+Esta fuente no tiene funciones que elegir.	Diese Schrift hat keine wählbaren Funktionen.
+Esta fuente tiene: {}	Diese Schrift hat: {}
+Ajustar a la línea	An Zeile anpassen
+Funciones de la fuente	Schriftfunktionen
+Ligaduras	Ligaturen
+Cifras	Ziffern
+Versalitas de la propia fuente	Kapitälchen der Schrift selbst
+Formas según el contexto	Kontextabhängige Formen
+Conjuntos de estilo	Formatsätze
+Avanzado	Erweitert
+Otras	Andere
+Proporcional	Proportional
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Zeilenraster alle (pt; leer: keins)
+La altura de la cuadrícula va de 1 a 1584 puntos	Die Rasterhöhe geht von 1 bis 1584 Punkt
+Ajustar las líneas a la cuadrícula de la página	Zeilen am Seitenraster ausrichten
+Exportar como GIF o imágenes…	Als GIF oder Bilder exportieren…
+Ancho (píxeles)	Breite (Pixel)
+Con las transiciones	Mit den Übergängen
+Espera a que termine la exportación anterior	Warten Sie, bis der vorherige Export fertig ist
+Exportadas {} imágenes junto a {}	{} Bilder neben {} exportiert
+Exportar como GIF o imágenes	Als GIF oder Bilder exportieren
+Fotogramas por segundo	Bilder pro Sekunde
+GIF animado	Animiertes GIF
+JPG de cada paso	JPG von jedem Schritt
+PNG de cada paso	PNG von jedem Schritt
+Repetir sin fin	Endlos wiederholen
+Segundos por diapositiva y por clic	Sekunden pro Folie und pro Klick
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Ein Bild von jeder Folie und ein weiteres nach jedem Klick, der sie ändert.
+hay algo en la presentación que no se puede dibujar	etwas in der Präsentation kann nicht gezeichnet werden
+En una ventana, sin ocupar toda la pantalla	In einem Fenster, ohne den ganzen Bildschirm zu füllen
+Aquí	Hier
+Añadida	Hinzugefügt
+Cambiada: {}	Geändert: {}
+Cambios traídos: {}	Übernommene Änderungen: {}
+Comparar presentaciones	Präsentationen vergleichen
+Desmarcar todas	Alle Markierungen aufheben
+En la otra	In der anderen
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Die Folien sind gleich; nur das Design der Master ist anders
+Las dos presentaciones son iguales	Die beiden Präsentationen sind gleich
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	Die Präsentationen sind verglichen, aber etwas anderes ist offen: bitte erneut anfordern
+Marca antes lo que quieras traer	Markieren Sie zuerst, was übernommen werden soll
+Marcar todas	Alle markieren
+Movida	Verschoben
+Movida y cambiada: {}	Verschoben und geändert: {}
+No está	Nicht vorhanden
+Quitada	Entfernt
+Quitarla también aquí	Auch hier entfernen
+También cambia el diseño de los patrones.	Auch das Design der Master ist anders.
+Traer este cambio	Diese Änderung übernehmen
+Traer lo marcado	Markiertes übernehmen
+diseño	Layout
+esa presentación no tiene diapositivas	diese Präsentation hat keine Folien
+mostrada u oculta	ein- oder ausgeblendet
+objetos o aspecto	Objekte oder Aussehen
+transición o animación	Übergang oder Animation
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Unterschiede: {}. Gleiche Folien: {}
+Exportando la diapositiva {} de {}…	Folie {} von {} wird exportiert…
+Comparar con otra presentación…	Mit einer anderen Präsentation vergleichen…
+En una ventana	In einem Fenster
+Exportación cancelada	Export abgebrochen
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	die Präsentation ist zu lang für ein GIF: Wählen Sie weniger Folien oder eine kleinere Größe
+no se ha podido leer la presentación	die Präsentation konnte nicht gelesen werden
+En una ventana (F11)	In einem Fenster (F11)
+Pantalla completa (F11)	Vollbild (F11)
+Comparar con otra presentación	Mit einer anderen Präsentation vergleichen
+Si los reemplazas, se pierde lo que tienen.	Beim Ersetzen geht ihr Inhalt verloren.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Neben {} gibt es schon eine Datei mit einem dieser Namen. Ersetzen?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Es gibt schon {} Dateien mit diesen Namen neben {}. Ersetzen?
+Diseño de la tabla dinámica…	Entwurf der Pivot-Tabelle…
+Diseño de la tabla dinámica	Entwurf der Pivot-Tabelle
+Compacta	Kurzformat
+De esquema	Gliederungsformat
+Tabular	Tabellenformat
+Sin subtotales	Keine Teilergebnisse
+Debajo del detalle	Unter den Details
+Encima del detalle	Über den Details
+Encabezados de fila	Zeilenüberschriften
+Encabezados de columna	Spaltenüberschriften
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Diese Pivot-Tabelle kann hier nicht neu erstellt werden: Nur ihre Formatvorlage wird geändert.
+Línea en blanco después de cada elemento	Leerzeile nach jedem Element
+Repetir las etiquetas en cada fila	Beschriftungen in jeder Zeile wiederholen
+Todos los campos	Alle Felder
+Gráficos recomendados…	Empfohlene Diagramme…
+Gráficos recomendados	Empfohlene Diagramme
+Columnas apiladas	Gestapelte Säulen
+Columnas y líneas, con dos ejes	Säulen und Linien mit zwei Achsen

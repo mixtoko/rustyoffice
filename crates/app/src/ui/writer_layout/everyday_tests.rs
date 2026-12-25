@@ -543,6 +543,33 @@ fn an_opened_document_has_its_cursor_at_the_start() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// Undoing a page break shows what was seen before it, not the line of the cursor at an edge.
+#[test]
+fn undoing_a_page_break_shows_the_same() {
+    let mut b = bench("");
+    for _ in 0..60 {
+        write(&mut b, "line");
+        b.key(Key::Enter, false);
+    }
+    for _ in 0..14 {
+        b.key(Key::Up, false);
+    }
+    // Far from the edge and near it: the line may still be seen after the break.
+    for up in [0, 8, 8] {
+        for _ in 0..up {
+            b.key(Key::Up, false);
+        }
+        b.paint();
+        let was = vw(&mut b).bar(true).0;
+        b.app.make(Action::PageBreak);
+        b.paint();
+        assert!(up > 0 || vw(&mut b).bar(true).0 > was);
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(vw(&mut b).bar(true).0, was, "{up}");
+    }
+}
+
 #[test]
 fn page_down_leaves_a_page_with_little_text() {
     let mut b = bench("uno");

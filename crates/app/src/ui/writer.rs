@@ -580,7 +580,7 @@ impl App {
                 let c = d.fields.get_mut(d.focus)?;
                 let s = c.1.selected().to_string();
                 if k == Key::Char('x') {
-                    c.1.insert("");
+                    c.1.put("");
                 }
                 return (!s.is_empty()).then_some(WindowCommand::Copy(s));
             }

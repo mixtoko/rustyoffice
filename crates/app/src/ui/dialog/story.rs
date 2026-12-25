@@ -170,7 +170,7 @@ impl Content for Story {
             Act::Button(b) if b >= INSERT => {
                 let Some(s) = FIELDS.get((b - INSERT) as usize).and_then(|f| shown(f.0)) else { return };
                 let z = self.zone.get();
-                d.fields.entry(z).or_default().insert(&s);
+                d.fields.entry(z).or_default().put(&s);
                 d.focus = z;
             }
             _ => {}

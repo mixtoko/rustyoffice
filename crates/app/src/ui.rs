@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod numbered;
 mod help;
 mod guide;
 mod bar;
@@ -43,6 +44,8 @@ mod data;
 mod data_tools;
 mod trace;
 mod pivot;
+mod pivot_design;
+mod advised_charts;
 mod group;
 mod habits;
 mod import;
@@ -224,6 +227,10 @@ pub enum Event {
     Signatures(u64, signing::Message),
     /// The form of a PDF, read or filled in (`ui::impress::pdf_form`).
     PdfForm(u64, impress::pdf_form::Message),
+    /// The show of a tab as a GIF or as pictures.
+    Filmed(u64, impress::film_dialog::Message),
+    /// Another presentation was compared with the one of a tab.
+    Versus(Box<impress::versus::Message>),
     /// A file to take pages from has been read: its name and what it has.
     Pages(u64, String, Box<Result<(::presentation::edit::Editor, Vec<String>), String>>),
 }
@@ -248,6 +255,8 @@ pub enum WindowCommand {
     Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
+    /// The slide show is seen in the window.
+    WindowShow,
     /// The same to edit: it has nothing to do with the slide show.
     WholeScreen(bool),
     /// Mail merge dialog.
@@ -394,6 +403,8 @@ pub struct Tab {
     cell: Option<sheet::CellEdit>,
     /// The conversion in progress is our own, not LibreOffice's.
     pdf: bool,
+    /// It is the show, as a GIF or as pictures: the slide it is at, of how many.
+    filming: Option<(usize, usize)>,
     /// And it is a print job: ending now would cut it short.
     printing: bool,
     /// Its form (a PDF) is being saved, or could not be and has something typed.
@@ -1116,6 +1127,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            filming: None,
             printing: false,
             filling: Default::default(),
             props: None,
@@ -1161,6 +1173,7 @@ impl App {
         }
         let id = self.program.number();
         // Whatever is being converted belongs to the previous version.
+        p.filming = None;
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
         // Those of a protected file come with its decryption (`password_read`): kept until then.
@@ -1368,6 +1381,7 @@ impl App {
                         self.following = After::Nothing;
                         (self.wants_pdf, self.pdf_saves) = (false, None);
                         self.forget_export();
+                        self.forget_pictures(id);
                         None
                     }
                 }
@@ -1403,6 +1417,8 @@ impl App {
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             // Painting looks at it.
             Event::Film => {}
+            Event::Filmed(id, m) => self.filmed(id, m),
+            Event::Versus(m) => self.versus_done(*m),
             Event::Saved => self.receive_saved(),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
@@ -3174,25 +3190,25 @@ impl App {
             return;
         }
         if let Some(c) = self.common_field() {
-            c.insert(&line());
+            c.put(&line());
         } else if let Some(p) = &mut self.equation {
-            p.field.insert(&line());
+            p.field.put(&line());
         } else if self.dialog.is_some() {
             self.paste_dialog(s);
         } else if self.data.opened() {
             self.paste_data(&line());
         } else if let Some(p) = &mut self.filter {
-            p.field.insert(&line());
+            p.field.put(&line());
             p.from = 0;
         } else if let Some((_, c)) = &mut self.sheet_name {
-            c.insert(&line());
+            c.put(&line());
         } else if self.writes_in_shape() {
             self.paste_in_shape(s, values);
         } else if self.is_editing() {
             self.type_in_cell(&s.replace('\r', ""));
         } else if let Some(c) = self.focus.filter(|_| self.query.is_some()) {
             if let Some(c) = self.field(c) {
-                c.insert(&line());
+                c.put(&line());
             }
             if c == FieldId::Search {
                 self.find_again();
@@ -3327,10 +3343,6 @@ impl App {
             }
             return None;
         }
-        // Ctrl+Z right after an AutoCorrect change in a text field undoes just that.
-        if m.ctrl && !m.shift && k == Key::Char('z') && self.undo_field_autocorrect() {
-            return None;
-        }
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
         }
@@ -3429,7 +3441,7 @@ impl App {
                         return if k == Key::Char('c') { self.make(Action::Copy) } else { None };
                     }
                     if k == Key::Char('x') {
-                        c.insert("");
+                        c.put("");
                         self.find_again();
                     }
                     return Some(WindowCommand::Copy(s));

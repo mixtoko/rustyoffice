@@ -161,6 +161,8 @@ struct OdtWriter<'a> {
     frame_style: bool,
     /// The styles by their kind and by their name as an ODT writes it.
     encoded: std::cell::OnceCell<HashMap<(String, String), String>>,
+    /// Whether some style says how the last line of its paragraphs is.
+    last_lines: std::cell::OnceCell<bool>,
     /// The variables of the text, and their type.
     variables: std::collections::BTreeMap<String, String>,
     /// The names of its tables.
@@ -276,6 +278,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         drawings: Default::default(),
         frame_style: false,
         encoded: Default::default(),
+        last_lines: Default::default(),
         variables: Default::default(),
         tables: Default::default(),
         picture_style: false,
@@ -644,6 +647,10 @@ impl OdtWriter<'_> {
     }
     fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
         let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
+        // The style under it may say something else of its last line.
+        if p.align == Some(Align::Just) && *self.last_lines.get_or_init(|| self.d.styles.iter().any(|s| matches!(s.pp.align, Some(Align::JustAll | Align::JustCenter)))) {
+            a.push_str(" fo:text-align-last=\"start\"");
+        }
         p.kept.put(super::kept::PARAGRAPH, &mut a);
         let c = paragraph_children(p);
         let c = self.with_names(c, CAP_STYLE, StyleKind::Character);
@@ -831,6 +838,10 @@ impl OdtWriter<'_> {
         }
         if p.rtl {
             pages.push_str(" style:writing-mode=\"rl-tb\"");
+        }
+        if p.grid > 0. {
+            let rows = ((p.height - m[0] - m[2]) / p.grid).floor().max(1.);
+            let _ = write!(pages, " style:layout-grid-mode=\"line\" style:layout-grid-standard-mode=\"true\" style:layout-grid-base-height=\"{}\" style:layout-grid-ruby-height=\"0pt\" style:layout-grid-lines=\"{rows}\" style:layout-grid-snap-to=\"true\" style:layout-grid-print=\"false\" style:layout-grid-display=\"false\"", pt(p.grid));
         }
         if let Some(f) = p.page_num_format.as_deref() {
             pages.push_str(&super::looks::odf_number_attr(f));
@@ -2319,6 +2330,7 @@ pub(super) fn letter_attrs(c: &PropC) -> String {
     if let Some(v) = c.shadow {
         let _ = write!(o, " fo:text-shadow=\"{}\"", if v { "1pt 1pt" } else { "none" });
     }
+    super::letter_features::to_odf(&mut o, c);
     o
 }
 /// Those of `style:paragraph-properties`.
@@ -2330,10 +2342,12 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
             Align::Center => "center",
             Align::Right => "end",
             Align::Just => "justify",
+            Align::JustAll => "justify\" fo:text-align-last=\"justify",
+            Align::JustCenter => "justify\" fo:text-align-last=\"center",
         };
         let _ = write!(o, " fo:text-align=\"{v}\"");
         // LibreOffice looks at the paragraph for how much the spaces may shrink.
-        if a == Align::Just && !no_shrink {
+        if matches!(a, Align::Just | Align::JustAll | Align::JustCenter) && !no_shrink {
             o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
         }
     }
@@ -2366,6 +2380,9 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
     if let Some(v) = p.widow_control {
         let n = if v { 2 } else { 0 };
         let _ = write!(o, " fo:widows=\"{n}\" fo:orphans=\"{n}\"");
+    }
+    if let Some(v) = p.grid {
+        let _ = write!(o, " style:snap-to-layout-grid=\"{v}\"");
     }
     if let Some(v) = p.contextual {
         let _ = write!(o, " style:contextual-spacing=\"{v}\"");

@@ -5182,3 +5182,105 @@ Botones de la barra…	Knoppen van de werkbalk…
 Todos los botones	Alle knoppen
 Vista web	Webweergave
 Códigos de los campos	Veldcodes
+Justificada, también la última línea	Uitgevuld, ook de laatste regel
+Justificada, la última línea centrada	Uitgevuld, laatste regel gecentreerd
+Letra avanzada	Lettertype, geavanceerd
+Las habituales	De gebruikelijke
+También las opcionales	Ook de optionele
+También las históricas	Ook de historische
+Las de la fuente	Zoals in het lettertype
+Alineadas	Kapitaalhoogte
+De estilo antiguo	Oude stijl
+El de la fuente	Zoals in het lettertype
+Igual en todas	Bij alle gelijk
+90° hacia arriba	90° omhoog
+270° hacia abajo	270° omlaag
+Los conjuntos de estilo son números del 1 al 20	Stilistische sets zijn getallen van 1 tot 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Lettertypefuncties hebben vier letters, zoals “frac” of “zero=1”
+La transparencia va del 0 al 100 %	De transparantie loopt van 0 tot 100%
+Esta fuente no tiene funciones que elegir.	Dit lettertype heeft geen functies om te kiezen.
+Esta fuente tiene: {}	Dit lettertype heeft: {}
+Ajustar a la línea	Aan regel aanpassen
+Funciones de la fuente	Lettertypefuncties
+Ligaduras	Ligaturen
+Cifras	Cijfers
+Versalitas de la propia fuente	Kleinkapitalen van het lettertype zelf
+Formas según el contexto	Contextuele vormen
+Conjuntos de estilo	Stilistische sets
+Avanzado	Geavanceerd
+Otras	Andere
+Proporcional	Proportioneel
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Regelraster om de (pt; leeg: geen)
+La altura de la cuadrícula va de 1 a 1584 puntos	De hoogte van het raster loopt van 1 tot 1584 punten
+Ajustar las líneas a la cuadrícula de la página	Regels op het paginaraster uitlijnen
+Exportar como GIF o imágenes…	Exporteren als GIF of afbeeldingen…
+Ancho (píxeles)	Breedte (pixels)
+Con las transiciones	Met de overgangen
+Espera a que termine la exportación anterior	Wacht tot de vorige export klaar is
+Exportadas {} imágenes junto a {}	{} afbeeldingen geëxporteerd naast {}
+Exportar como GIF o imágenes	Exporteren als GIF of afbeeldingen
+Fotogramas por segundo	Beelden per seconde
+GIF animado	Geanimeerde GIF
+JPG de cada paso	JPG van elke stap
+PNG de cada paso	PNG van elke stap
+Repetir sin fin	Eindeloos herhalen
+Segundos por diapositiva y por clic	Seconden per dia en per klik
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Eén afbeelding van elke dia en nog een na elke klik die de dia verandert.
+hay algo en la presentación que no se puede dibujar	iets in de presentatie kan niet worden getekend
+En una ventana, sin ocupar toda la pantalla	In een venster, zonder het hele scherm te vullen
+Aquí	Hier
+Añadida	Toegevoegd
+Cambiada: {}	Gewijzigd: {}
+Cambios traídos: {}	Overgenomen wijzigingen: {}
+Comparar presentaciones	Presentaties vergelijken
+Desmarcar todas	Alles uitvinken
+En la otra	In de andere
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	De dia's zijn hetzelfde; alleen het ontwerp van de modellen verschilt
+Las dos presentaciones son iguales	De twee presentaties zijn gelijk
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	De presentaties zijn vergeleken, maar er staat iets anders open: vraag het opnieuw
+Marca antes lo que quieras traer	Vink eerst aan wat u wilt overnemen
+Marcar todas	Alles aanvinken
+Movida	Verplaatst
+Movida y cambiada: {}	Verplaatst en gewijzigd: {}
+No está	Niet aanwezig
+Quitada	Verwijderd
+Quitarla también aquí	Hier ook verwijderen
+También cambia el diseño de los patrones.	Ook het ontwerp van de modellen verschilt.
+Traer este cambio	Deze wijziging overnemen
+Traer lo marcado	Aangevinkte overnemen
+diseño	indeling
+esa presentación no tiene diapositivas	die presentatie heeft geen dia's
+mostrada u oculta	getoond of verborgen
+objetos o aspecto	objecten of uiterlijk
+transición o animación	overgang of animatie
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Verschillen: {}. Gelijke dia's: {}
+Exportando la diapositiva {} de {}…	Dia {} van {} exporteren…
+Comparar con otra presentación…	Vergelijken met een andere presentatie…
+En una ventana	In een venster
+Exportación cancelada	Export geannuleerd
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	de presentatie is te lang voor een GIF: kies minder dia's of een kleiner formaat
+no se ha podido leer la presentación	de presentatie kon niet worden gelezen
+En una ventana (F11)	In een venster (F11)
+Pantalla completa (F11)	Volledig scherm (F11)
+Comparar con otra presentación	Vergelijken met een andere presentatie
+Si los reemplazas, se pierde lo que tienen.	Als je ze vervangt, gaat de inhoud verloren.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Er is al een bestand met een van die namen naast {}. Vervangen?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Er zijn al {} bestanden met die namen naast {}. Vervangen?
+Diseño de la tabla dinámica…	Ontwerp van de draaitabel…
+Diseño de la tabla dinámica	Ontwerp van de draaitabel
+Compacta	Compact
+De esquema	Overzicht
+Tabular	Tabelvorm
+Sin subtotales	Geen subtotalen
+Debajo del detalle	Onder de details
+Encima del detalle	Boven de details
+Encabezados de fila	Rijkoppen
+Encabezados de columna	Kolomkoppen
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Deze draaitabel kan hier niet opnieuw worden gemaakt: alleen de stijl verandert.
+Línea en blanco después de cada elemento	Lege regel na elk item
+Repetir las etiquetas en cada fila	Labels in elke rij herhalen
+Todos los campos	Alle velden
+Gráficos recomendados…	Aanbevolen grafieken…
+Gráficos recomendados	Aanbevolen grafieken
+Columnas apiladas	Gestapelde kolommen
+Columnas y líneas, con dos ejes	Kolommen en lijnen, met twee assen

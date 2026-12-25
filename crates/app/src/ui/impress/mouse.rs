@@ -622,11 +622,16 @@ impl App {
                 Key::Enter => c.insert("\n"),
                 Key::Tab => c.insert("\t"),
                 _ => {
-                    c.key(k, m, text);
+                    c.plain_key(k, m, text);
                     if !m.ctrl && !m.alt {
+                        // What was typed is a step, and its correction another.
+                        v.sync_notes();
                         self.autocorrect_notes(text.unwrap_or(""));
                     }
                 }
+            }
+            if let Some(v) = self.slides() {
+                v.sync_notes();
             }
             return true;
         }

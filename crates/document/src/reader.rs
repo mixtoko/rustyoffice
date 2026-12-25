@@ -1490,6 +1490,7 @@ impl DocReader<'_> {
         }
         s.title_page = n.child("titlePg").is_some_and(|t| t.active());
         s.line_numbers = n.child("lnNumType").and_then(crate::typography::line_numbers);
+        s.grid = n.child("docGrid").map_or(0., crate::typography::grid);
         if let Some(p) = n.child("pgNumType") {
             s.page_num_start = p.num("start");
             if let Some(f) = p.attr("fmt") {

@@ -4,6 +4,7 @@ use document::edit::forms::{FormKind, FormValue};
 use document::edit::*;
 use document::*;
 
+use ooxml::font_features::Group;
 type R = Result<(), String>;
 type Feature = (&'static str, &'static [(&'static str, usize)], &'static [&'static str], fn(&mut Editor) -> R);
 
@@ -92,6 +93,33 @@ const FEATURES: &[Feature] = &[
         // Control characters can come in a paste; XML does not allow them.
         let s = line(e, "Uno<dos>&\"tres\" 'x' ]]> 👩‍👩‍👧 שלום\tfin")?;
         e.paste_text(s, "pegado\u{1}\u{b}\u{c}\u{1f}\u{fffe}\u{0}aquí\r\notra   línea").map(drop)
+    }),
+    ("letters-beyond", &[("Carlito:", 1), ("loext:opacity=\"60%\"", 1), ("style:text-rotation-angle=\"90\"", 1), ("style:text-rotation-angle=\"270\"", 1)], &["1234", "transparentes", "arriba", "abajo"], |e| {
+        let mut s = line(e, "")?;
+        for (t, f) in [
+            ("1234 fi", vec![CharFormat::Font("Carlito".into()), CharFormat::Features(Group::Figures, "onum".into()), CharFormat::Features(Group::Other, "smcp".into())]),
+            ("transparentes", vec![CharFormat::Color(Some(0xCC0000)), CharFormat::Opacity(60, None), CharFormat::Underline(true)]),
+            ("arriba", vec![CharFormat::Turn(90, false)]),
+            ("abajo", vec![CharFormat::Turn(270, true)]),
+        ] {
+            s = e.write(s, t, &f)?;
+            s = e.write(s, " ", &[CharFormat::Clear])?;
+        }
+        Ok(())
+    }),
+    ("line-grid", &[("style:layout-grid-mode=\"line\"", 1), ("style:snap-to-layout-grid=\"false\"", 1)], &["rejilla"], |e| {
+        let s = line(e, "En la rejilla")?;
+        let was = PageSetup::from_section(&e.doc.sections[0]);
+        e.page_format(s, &PageSetup { grid: 20., ..was })?;
+        let s = line(e, "Fuera de ella")?;
+        e.paragraph_format(s, &ParaChange { no_grid: Some(true), ..Default::default() }, None).map(drop)
+    }),
+    ("last-line", &[("fo:text-align-last=\"justify\"", 1), ("fo:text-align-last=\"center\"", 1)], &["hasta el final", "en el centro"], |e| {
+        for (t, a) in [("hasta el final", Align::JustifiedAll), ("en el centro", Align::JustifiedCenter)] {
+            let s = line(e, &format!("{}{t}", "Un párrafo de más de una línea, con palabras de sobra para llenarla de lado a lado, ".repeat(2)))?;
+            e.paragraphs_with(s, &ParaFormat::Align(a))?;
+        }
+        Ok(())
     }),
     ("paragraph", &[("fo:text-align=\"center\"", 1), ("fo:break-before=\"page\"", 1), ("fo:keep-with-next=\"always\"", 1), ("style:tab-stop ", 1)], &["centrado", "marco"], |e| {
         let s = line(e, "centrado")?;
@@ -384,7 +412,7 @@ const FEATURES: &[Feature] = &[
     }),
     ("page", &[("fo:page-width=\"1", 1), ("style:num-format=\"i\"", 1), ("#deeaf6", 1)], &["Papel"], |e| {
         let s = line(e, "Papel")?;
-        let d = PageSetup { width: 420., height: 595., margin: [50., 40., 50., 60.], gutter: 0., header_dist: 20., footer_dist: 20., page_num_format: "lowerRoman".into(), page_num_start: Some(4), vertical: Vertical::Top };
+        let d = PageSetup { grid: 0., width: 420., height: 595., margin: [50., 40., 50., 60.], gutter: 0., header_dist: 20., footer_dist: 20., page_num_format: "lowerRoman".into(), page_num_start: Some(4), vertical: Vertical::Top };
         e.page_format(s, &d)?;
         e.page_borders(s, Some(Side { thickness: 2., color: 0x0000AA, style: BorderStyle::Double, space: 10. }))?;
         e.page_color(s, Some(0xDEEAF6))?;

@@ -193,6 +193,9 @@ fn stamp(d: &Doc, p: &Page) -> String {
             None => o.push_str(" -"),
         }
     }
+    if p.grid > 0. {
+        let _ = write!(o, " g {:.2}pt", p.grid);
+    }
     let _ = write!(o, "; {:.2}pt", d.note_gap.unwrap_or(13.4));
     if let Some(l) = d.note_line {
         let _ = write!(o, " {:.1}% {:.2}pt {:x} {}", l.width * 100., l.thickness, l.color, l.side);

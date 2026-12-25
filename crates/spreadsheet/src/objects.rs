@@ -10,7 +10,7 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const EMU: f64 = 9525.;
 /// Size of a new chart, in pixels.
-const SIZE: (f64, f64) = (480., 290.);
+pub(crate) const SIZE: (f64, f64) = (480., 290.);
 
 /// As `ooxml::chart::preset` numbers them.
 pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas", "Superficie"];
@@ -82,6 +82,10 @@ fn picture_type(ext: &str) -> R<&'static str> {
         _ => return Err("Esa imagen no es PNG, JPEG, GIF ni BMP".into()),
     })
 }
+/// Those ranges without what goes past the cells in use.
+pub(crate) fn within(h: &Sheet, v: &[Range]) -> Vec<Range> {
+    v.iter().map(|r| Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..*r }).collect()
+}
 /// The top left corner of a cell.
 fn corner((f, c): (u32, u32)) -> Point {
     Point { col: c.min(MAX_COLS - 1), dx: 0., row: f.min(MAX_ROWS - 1), dy: 0. }
@@ -124,17 +128,22 @@ impl Editor {
     }
     /// The same from several ranges: columns that are not together, or rows.
     pub fn insert_chart_of(&mut self, l: &mut Workbook, i: usize, v: &[Range], kind: usize) -> R<usize> {
+        let r = self.chart_data(l, i, v)?;
+        let h = l.sheets[i].clone();
+        let v = within(&h, v);
+        let g = if let [r] = v[..] { crate::edit_chart::chart(l, &h, r, kind, None) } else { crate::edit_chart::chart_of_many(l, &h, &v, kind) }?;
+        self.add_chart(l, i, r, &g)
+    }
+    /// The box around the data of a chart, if the sheet takes one.
+    pub(crate) fn chart_data(&self, l: &Workbook, i: usize, v: &[Range]) -> R<Range> {
         if self.is_csv() {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
         }
-        let h = l.sheets[i].clone();
+        let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
         if h.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
-        let v: Vec<Range> = v.iter().map(|r| Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..*r }).collect();
-        let r = v.iter().copied().reduce(|a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) }).ok_or("No hay números que dibujar en lo seleccionado")?;
-        let g = if let [r] = v[..] { crate::edit_chart::chart(l, &h, r, kind, None) } else { crate::edit_chart::chart_of_many(l, &h, &v, kind) }?;
-        self.add_chart(l, i, r, &g)
+        Ok(within(h, v).into_iter().reduce(|a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) }).ok_or("No hay números que dibujar en lo seleccionado")?)
     }
     /// Puts a chart beside the data it is of.
     pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {

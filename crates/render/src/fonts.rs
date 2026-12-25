@@ -388,6 +388,13 @@ pub struct Fonts {
     pub substituted: BTreeSet<(String, String)>,
     pub(crate) charts: crate::charts::Cache,
     pub(crate) fontwork: crate::fontwork::Cache,
+    /// The texts that ask something of their font.
+    pub(crate) featured: Option<Box<crate::featured::Cache>>,
+}
+/// What says that pairs of letters do not come closer.
+fn no_kern(kern: bool) -> &'static [([u8; 4], u16)] {
+    const NO: &[([u8; 4], u16)] = &[([b'k', b'e', b'r', b'n'], 0)];
+    if kern { &[] } else { NO }
 }
 
 impl Default for Fonts {
@@ -410,6 +417,7 @@ impl Default for Fonts {
             substituted: BTreeSet::new(),
             charts: Default::default(),
             fontwork: Default::default(),
+            featured: None,
         }
     }
 }
@@ -780,6 +788,7 @@ impl Fonts {
     /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
     /// kept here (one reference each) and by `own`.
     pub fn forget_closed(&mut self) {
+        self.featured = None;
         // The names of the last document laid out keep its fonts.
         if self.of_document.as_ref().is_some_and(|d| d.is_closed()) {
             self.of_document = None;
@@ -873,7 +882,7 @@ impl Fonts {
                 return Shape { text: text.into(), faces: vec![face.clone()], glyphs, width: x, rtl: false, look: Default::default() };
             }
         }
-        self.shape_runs(face, text, text, kern, false)
+        self.shape_runs(face, text, text, no_kern(kern), false)
     }
 
     /// `text` at an odd embedding level: right to left as a whole, mirrored brackets, glyphs in
@@ -886,9 +895,8 @@ impl Fonts {
         if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
             return f.clone();
         }
-        // Mirrored characters (rule L4); a pair whose halves differ in length is left alone.
-        let mirrored: String = text.chars().map(|c| crate::bidi::mirror(c).filter(|m| m.len_utf8() == c.len_utf8()).unwrap_or(c)).collect();
-        let f = Arc::new(self.shape_runs(face, text, &mirrored, kern, true));
+        let mirrored = crate::bidi::mirrored(text);
+        let f = Arc::new(self.shape_runs(face, text, &mirrored, no_kern(kern), true));
         if text.len() <= 64 {
             self.keep_shape(key, face, text, &f);
         }
@@ -936,7 +944,7 @@ impl Fonts {
     /// Shapes `text` by runs of one font and script. `shaped` is the text given to the shaper
     /// (the same, or with mirrored brackets): same length, character by character. With
     /// `rtl`, every run goes right to left and the glyphs end in visual order.
-    fn shape_runs(&mut self, face: &Arc<Face>, text: &str, shaped: &str, kern: bool, rtl_all: bool) -> Shape {
+    pub(crate) fn shape_runs(&mut self, face: &Arc<Face>, text: &str, shaped: &str, features: &[([u8; 4], u16)], rtl_all: bool) -> Shape {
         let mut faces = vec![face.clone()];
         // Runs with the same font and script.
         let mut runs: Vec<(usize, usize, usize, Script)> = vec![];
@@ -994,7 +1002,7 @@ impl Fonts {
                 .direction(if rtl { Direction::RightToLeft } else { Direction::LeftToRight })
                 .size(1.)
                 .variations(f.variations())
-                .features((!kern).then_some(("kern", 0)))
+                .features(features)
                 .build();
             sh.add_str(shaped.get(a..b).unwrap_or(&text[a..b]));
             let begin = glyphs.len();

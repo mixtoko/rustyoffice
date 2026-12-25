@@ -30,7 +30,7 @@ mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FONT as LIST_FONT, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{FIGURES as LETTERS_FIGURES, LIGATURES as LETTERS_LIGATURES, OWN_CAPS as LETTERS_OWN_CAPS, SEEN_THROUGH as LETTERS_SEEN_THROUGH, SETS as LETTERS_SETS, TURN as LETTERS_TURN, SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 pub(super) mod mailings;
 pub(super) mod names;
 mod new_table;
@@ -211,6 +211,8 @@ pub(super) enum Control {
     Chart(Box<ooxml::chart::Chart>, f32, f32, f32),
     /// Cells to type in.
     Grid(Box<grid::Grid>),
+    /// A picture in a frame, no larger than that, or what is said in its place.
+    Picture { png: Option<std::sync::Arc<Vec<u8>>>, size: (f32, f32), none: &'static str },
     /// A picture to draw over.
     Board(std::rc::Rc<std::cell::RefCell<super::shared::image_map::Board>>),
     /// Rows inside a column of that width, next to the rest.
@@ -980,10 +982,10 @@ impl App {
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
             let s = if d.what.levels(d.focus) { s.replace('\t', ooxml::diagram::STEP) } else { s.to_string() };
             let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
-            d.fields.entry(d.focus).or_default().insert(&s);
+            d.fields.entry(d.focus).or_default().put(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
-            d.fields.entry(d.focus).or_default().insert(&s);
+            d.fields.entry(d.focus).or_default().put(&s);
         }
     }
     pub(super) fn dialog_wheel(&mut self, dy: f64) {
@@ -1029,6 +1031,7 @@ impl App {
             Control::Folded { starts, .. } => starts.len() as f32 * 28. + 2.,
             Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
+            Control::Picture { size, .. } => size.1,
             Control::Board(b) => b.borrow().size.1,
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
@@ -1205,6 +1208,7 @@ impl App {
             Control::SlicerStyle(..) => 198.,
             Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
+            Control::Picture { size, .. } => size.0 + 8.,
             Control::Board(b) => b.borrow().size.0 + 8.,
             Control::Column(a, _) => *a,
         }
@@ -1584,7 +1588,7 @@ impl App {
                 // not copied: it is a password.
                 let hidden = d.fields.get(&id).map_or_else(TextField::default, |field| {
                     let points = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
-                    TextField { text: "•".repeat(field.text.chars().count()), cur: points(field.cur), anchor: points(field.anchor) }
+                    TextField::at("•".repeat(field.text.chars().count()), points(field.cur), points(field.anchor))
                 });
                 let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
                 if focus {
@@ -1748,6 +1752,21 @@ impl App {
             Control::Board(b) => {
                 let w = b.borrow().size.0;
                 self.paint_board(o, &b, (xx, yy), t);
+                w + 8.
+            }
+            Control::Picture { png, size: (w, h), none } => {
+                let own = png.as_ref().and_then(|b| b.get(16..24)).map(|b| [0, 4].map(|k| u32::from_be_bytes([b[k], b[k + 1], b[k + 2], b[k + 3]]) as f32));
+                if let (Some(data), Some([a, b])) = (png, own.filter(|s| s[0] > 0. && s[1] > 0.)) {
+                    let k = (w / a).min(h / b);
+                    let (pw, ph) = (a * k, b * k);
+                    let (px, py) = (xx + (w - pw) / 2., yy + (h - ph) / 2.);
+                    o.push(Command::Image { x: px, y: py, w: pw, h: ph, data, clip: [0.; 4] });
+                    o.extend(render::frame(px, py, pw, ph, 1., t.line));
+                } else {
+                    o.extend(render::frame(xx, yy, w, h, 1., t.line));
+                    let long = self.width(none, SIZE, false);
+                    self.label(o, none, xx + (w - long) / 2., yy + h / 2., SIZE, t.muted, false);
+                }
                 w + 8.
             }
             Control::Figure { prst, side } => {

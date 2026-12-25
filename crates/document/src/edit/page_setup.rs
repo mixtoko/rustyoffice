@@ -35,13 +35,15 @@ pub struct PageSetup {
     /// `None` goes on from the section before.
     pub page_num_start: Option<i64>,
     pub vertical: Vertical,
+    /// The height of its grid of lines; 0, without it.
+    pub grid: f32,
 }
 impl PageSetup {
     pub fn from_section(s: &Section) -> PageSetup {
         let mut margin = s.margin;
         let bound = &mut margin[if s.gutter_top { 0 } else { 3 }];
         *bound = (*bound - s.gutter).max(0.);
-        PageSetup { width: s.width, height: s.height, margin, gutter: s.gutter, header_dist: s.header_dist, footer_dist: s.footer_dist, page_num_format: s.page_num_format.clone(), page_num_start: s.page_num_start, vertical: s.vertical }
+        PageSetup { width: s.width, height: s.height, margin, gutter: s.gutter, header_dist: s.header_dist, footer_dist: s.footer_dist, page_num_format: s.page_num_format.clone(), page_num_start: s.page_num_start, vertical: s.vertical, grid: s.grid }
     }
 }
 
@@ -49,6 +51,9 @@ impl PageSetup {
     /// Whether the pages may be so. What is as it was may, whatever it is.
     fn check(&self, was: Option<&PageSetup>) -> R<()> {
         let d = self;
+        if d.grid != 0. && !(1. ..=1584.).contains(&d.grid) && was.is_none_or(|w| w.grid != d.grid) {
+            return Err("la altura de la cuadrícula va de 1 a 1584 puntos".into());
+        }
         let paper = |p: &PageSetup| (p.width, p.height);
         let sides = |p: &PageSetup| (p.margin, p.header_dist, p.footer_dist, p.gutter);
         if was.is_some_and(|w| paper(w) == paper(d) && sides(w) == sides(d)) {
@@ -97,6 +102,7 @@ impl PageSetup {
         if to.vertical != was.vertical {
             o.vertical = to.vertical;
         }
+        o.grid = pick(o.grid, to.grid, was.grid);
         o
     }
 }
@@ -242,6 +248,22 @@ impl Editor {
             if let Some(v) = v {
                 let x = e.e("vAlign", &[("val", v)]);
                 insert(s, x, SECTPR_ORDER);
+            }
+        }
+        let now = s.child("docGrid").map_or(0., |g| crate::typography::grid(&g.to_node()));
+        if tw(now) != tw(d.grid) {
+            if s.child("docGrid").is_none() {
+                let x = e.e("docGrid", &[]);
+                insert(s, x, SECTPR_ORDER);
+            }
+            let x = s.child_mut("docGrid").ok_or("sección no válida")?;
+            if d.grid == 0. {
+                x.remove_attr("type");
+            } else {
+                if now == 0. {
+                    x.set_attr(&format!("{p}:type"), "lines");
+                }
+                x.set_attr(&format!("{p}:linePitch"), &tw(d.grid));
             }
         }
         Ok(())
