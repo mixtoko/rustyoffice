@@ -1947,7 +1947,9 @@ impl Ods {
                             // The border of a merged range is that of its first cell, all around.
                             let first = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1);
                             let own = if st.attr.style.is_empty() { None } else { Some(self.xf(&st.attr.style)) };
-                            if first.is_some() || own.is_some() {
+                            // What it takes from its column it says too, as the cells that are seen do.
+                            let whole = many || st.whole;
+                            if first.is_some() || own.is_some() || !whole {
                                 // By runs of columns with the same format, not one by one.
                                 let mut c = col;
                                 while c < col + n {
@@ -1957,6 +1959,13 @@ impl Ods {
                                     let x = first.map_or(own, |f| self.covered_xf(f, own));
                                     if x != below {
                                         st.gap(c, end - c, x);
+                                    } else if x != 0 && !whole {
+                                        let k = (end - c).min(MAX_INHERITED.0.saturating_sub(inherited));
+                                        if k > 0 && self.inherited + k as u64 <= MAX_INHERITED.1 {
+                                            inherited += k;
+                                            self.inherited += k as u64;
+                                            st.gap(c, k, x);
+                                        }
                                     }
                                     c = end;
                                 }
@@ -2702,18 +2711,24 @@ impl Ods {
                 let inside = |n: &Node| n.attr(k).map(String::from);
                 return inside(level).or_else(|| level.children.iter().take(PARTS).find_map(|c| inside(c).or_else(|| c.children.iter().take(PARTS).find_map(inside))));
             }
+            // The font goes by its name in one style and by its family in another: the nearest one says it.
+            let said = |x: &Node| {
+                let e = x.children.iter().take(PARTS).find(|e| e.is(element))?;
+                let font = || e.attr("font-name").filter(|_| k == "font-family").map(|n| self.fonts.get(n).map_or(n, |f| f));
+                e.attr(k).or_else(font).map(String::from)
+            };
             let mut n = self.style(family, name);
             if element.is_empty() {
                 return n?.attr("parent-style-name").filter(|p| self.common.contains_key(&format!("{family}/{p}"))).map(String::from);
             }
             for _ in 0..20 {
                 let Some(x) = n else { break };
-                if let Some(v) = x.children.iter().take(PARTS).find(|e| e.is(element)).and_then(|e| e.attr(k)) {
-                    return Some(v.to_string());
+                if let Some(v) = said(x) {
+                    return Some(v);
                 }
                 n = x.attr("parent-style-name").and_then(|p| self.style(family, p));
             }
-            self.shape_default.as_ref().filter(|_| family == "graphic")?.children.iter().take(PARTS).find(|e| e.is(element))?.attr(k).map(String::from)
+            self.shape_default.as_ref().filter(|_| family == "graphic").and_then(said)
         };
         let Some(r) = super::shapes::xlsx(m, &find) else {
             return self.warning("Algún dibujo de LibreOffice no se ve.");

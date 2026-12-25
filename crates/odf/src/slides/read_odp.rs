@@ -1544,9 +1544,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.end = letter.clone();
         let mut space = true;
         self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
-        // The place of a footer has no words, only a letter.
-        if let [Run::Text(s, l)] = p.runs.as_slice() {
-            if s.is_empty() {
+        // The place of a footer has no words, only a letter; there may be a space around it.
+        if p.runs.iter().all(|r| matches!(r, Run::Text(s, _) if s.trim().is_empty())) {
+            if let Some(l) = p.runs.iter().find_map(|r| if let Run::Text(s, l) = r { s.is_empty().then_some(l) } else { None }) {
                 p.end = l.clone();
             }
         }
