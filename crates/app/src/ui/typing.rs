@@ -150,7 +150,10 @@ impl Typist {
             // A CSV does not say what is a number: `2.5` typed as text is read as one, and shown
             // with the comma of the language. And one with many digits is written whole, though
             // the cell shows it rounded.
-            let round = |s: &str| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or(s.trim_end().to_string(), |x| format!("{x:.8e}"));
+            // The room that the format of an amount leaves before it is not read back: ` 7.00 €`.
+            let amount = |s: &str| s.contains(|c: char| c.is_ascii_digit()) && s.contains(['€', '$', '£', '¥']) && s.chars().all(|c| c.is_ascii_digit() || " \u{a0}\u{202f}.,'-()€$£¥".contains(c));
+            let text = |s: &str| if amount(s) { s.trim() } else { s.trim_end() }.to_string();
+            let round = |s: &str| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or_else(|| text(s), |x| format!("{x:.8e}"));
             let plain = |v: Vec<String>| v.iter().map(|s| s.replace(',', ".").split('\t').map(round).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>();
             // The cell shows as many figures as fit in it: `0.00041132` for 10/12/2026 divided.
             let shown = |a: &str, b: &str| {
