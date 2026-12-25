@@ -1010,6 +1010,13 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }
+                Some(_) if role == Role::Normal && waiting_letters(f).is_some() => {
+                    x.raw("<p:txBody><a:bodyPr/><a:lstStyle/><a:p>");
+                    if let Some(p) = waiting_letters(f) {
+                        rpr(x, "a:endParaRPr", &p.end, None);
+                    }
+                    x.raw("</a:p></p:txBody>");
+                }
                 _ if f.placeholder.is_some() && role != Role::Layout => {
                     x.raw("<p:txBody><a:bodyPr/><a:lstStyle/>");
                     // In the master, the text of the fields shows on every slide.
