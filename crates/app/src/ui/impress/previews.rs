@@ -135,10 +135,6 @@ impl Previews {
         let h = (w / self.shape).min(w * 0.8).floor();
         ((h * self.shape).min(w).floor(), h)
     }
-    #[cfg(test)]
-    pub fn drawn(&self) -> usize {
-        held(&self.shared.state).done.values().flatten().count()
-    }
 }
 
 /// The slides of a grid: those marked have a tick.

@@ -92,9 +92,9 @@ impl Editor {
                 lost |= s.bring_sheet(l, to, *i, other, &trip, &mut styles)?;
             }
             s.dump(l)?;
-            let (mut formats, mut pictures) = Default::default();
+            let (mut formats, mut pictures, mut room) = Default::default();
             for (k, i) in which.iter().enumerate() {
-                lost |= s.bring_shell(l, (after + 1 + k, *i), other, &trip, &styles, &mut formats, &mut pictures)?;
+                lost |= s.bring_shell(l, (after + 1 + k, *i), other, &trip, &styles, &mut formats, &mut pictures, &mut room)?;
             }
             s.bring_print_names(l, after + 1, other, &trip)?;
             s.reread(l)?;

@@ -6,12 +6,12 @@ use super::more::Mode;
 use super::*;
 use presentation::edit::{OutlineSlide, MAX_OUTLINE_LEVEL};
 
+pub(in crate::ui) mod parts;
+
 const TITLE_SIZE: f32 = 17.;
 const BODY_SIZE: f32 = 14.;
 const LEFT: f32 = 64.;
 const INDENT: f32 = 26.;
-/// Layout of a new slide: title and content.
-const NEW_LAYOUT: usize = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::ui) struct Line {
@@ -31,6 +31,8 @@ pub(in crate::ui) struct OutlineView {
     no_body: Vec<bool>,
     /// Line and character of the cursor.
     pub cur: (usize, usize),
+    /// The other end of what is chosen.
+    anchor: Option<(usize, usize)>,
     scroll: f32,
     /// Top of each line as drawn, and the area.
     tops: Vec<(usize, f32, f32)>,
@@ -106,6 +108,7 @@ impl SlidesView {
         // A body line being edited that is now empty is no paragraph of the file: it stays shown.
         let before = o.lines.get(o.cur.0).filter(|l| !l.title).map(|l| (l.slide, l.level));
         o.lines.clear();
+        o.anchor = None;
         (o.no_title, o.no_body) = (vec![], vec![]);
         for k in 0..e.num() {
             let s = e.outline(k);
@@ -197,6 +200,17 @@ impl SlidesView {
                 }
                 let empty = ln.title && ln.text.is_empty() && o.no_title.get(ln.slide).copied().unwrap_or(false);
                 let starts = &rows[k].1;
+                if let Some((from, to, on)) = o.chosen_of(k) {
+                    for r in 0..starts.len() {
+                        let (a, e) = super::wrap::row(&ln.text, starts, r);
+                        let (from, to) = (from.clamp(a, e), to.clamp(a, e));
+                        let left = f.shape_text(face, &ln.text[a..from]).width * size;
+                        let wide = f.shape_text(face, &ln.text[from..to]).width * size + if on && r + 1 == starts.len() { 6. } else { 0. };
+                        if wide > 0. {
+                            cmds.push(Command::Overlay { x: x0 + left, y: base + r as f32 * row_step(size) - size * 0.95, w: wide, h: size * 1.25, color: t.accent, alpha: 0.3 });
+                        }
+                    }
+                }
                 if empty {
                     let shape = f.shape_text(face, crate::lang::tr("(sin título)"));
                     cmds.push(Command::Text { x: x0, y: base, size, color: t.muted, shape, rotation: 0. });
@@ -236,14 +250,22 @@ impl App {
     fn outline_view(&mut self) -> Option<&mut SlidesView> {
         self.slides().filter(|v| v.extra.mode == Mode::Outline)
     }
-    /// Click in the outline: the cursor goes there.
     /// The right button: the cursor goes there, and its level can be changed.
     pub(super) fn outline_context(&mut self, x: f32, y: f32) {
-        self.outline_click(x, y);
+        let inside = self.outline_view().and_then(|v| v.extra.outline.range());
+        let kept = self.outline_view().map(|v| (v.extra.outline.anchor, v.extra.outline.cur));
+        self.outline_click(x, y, false, 1);
+        // On what is chosen, it stays so.
+        if let (Some((a, b)), Some(kept), Some(v)) = (inside, kept, self.outline_view()) {
+            if (a..=b).contains(&v.extra.outline.cur) {
+                (v.extra.outline.anchor, v.extra.outline.cur) = kept;
+            }
+        }
         self.menu_pos = (x, y);
         self.open_menu(x, y, App::outline_menu());
     }
-    pub(super) fn outline_click(&mut self, x: f32, y: f32) -> Option<()> {
+    /// Click in the outline: the cursor goes there, choosing up to it (`choose`), a word or a line.
+    pub(super) fn outline_click(&mut self, x: f32, y: f32, choose: bool, times: u32) -> Option<()> {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
         if v.extra.mode != Mode::Outline {
@@ -262,8 +284,14 @@ impl App {
         let r = if y < top + first { 0 } else { 1 + ((y - top - first) / row_step(size)).floor().max(0.) as usize };
         let (a, e) = super::wrap::row(&ln.text, &starts, r.min(starts.len() - 1));
         let i = a + f.shape_text(&face, &ln.text[a..e]).byte_at((x - x0) / size).min(e - a);
-        o.cur = (k, chars(&ln.text[..i]));
-        let s = ln.slide;
+        let to = (k, chars(&ln.text[..i]));
+        let (s, n) = (ln.slide, chars(&ln.text));
+        o.go(to, choose);
+        match times {
+            2 => o.choose_word(),
+            3.. => (o.anchor, o.cur) = (Some((k, 0)), (k, n)),
+            _ => {}
+        }
         v.current = s.min(v.num().saturating_sub(1));
         Some(())
     }
@@ -280,6 +308,10 @@ impl App {
             return Some(false);
         }
         let before = v.editor.as_ref().map(|e| e.versions());
+        // Without letters chosen there is no other end.
+        if v.extra.outline.range().is_none() {
+            v.extra.outline.anchor = None;
+        }
         let r = match self.outline_edit(k, m, text) {
             Ok(r) => r,
             Err(e) => {
@@ -311,28 +343,55 @@ impl App {
         let ln = o.lines[li].clone();
         let n = chars(&ln.text);
         let nl = o.lines.len();
+        let chosen = o.range();
+        let page = o.tops.len().saturating_sub(2).max(1);
+        let on = |o: &OutlineView, k: usize| (k, c.min(chars(&o.lines[k].text)));
+        let to = match k {
+            Key::Esc if chosen.is_some() => Some((li, c)),
+            Key::Left | Key::Right if chosen.is_some() && !m.shift => chosen.map(|r| if k == Key::Left { r.0 } else { r.1 }),
+            Key::Left if c > 0 => Some(if m.ctrl { o.word_beside(true) } else { (li, c - 1) }),
+            Key::Left if li > 0 => Some((li - 1, chars(&o.lines[li - 1].text))),
+            Key::Right if c < n => Some(if m.ctrl { o.word_beside(false) } else { (li, c + 1) }),
+            Key::Right if li + 1 < nl => Some((li + 1, 0)),
+            Key::Up if li > 0 => Some(on(o, li - 1)),
+            Key::Down if li + 1 < nl => Some(on(o, li + 1)),
+            Key::PageUp => Some(on(o, li.saturating_sub(page))),
+            Key::PageDown => Some(on(o, (li + page).min(nl - 1))),
+            Key::Home => Some(if m.ctrl { (0, 0) } else { (li, 0) }),
+            Key::End => Some(if m.ctrl { (nl - 1, chars(&o.lines[nl - 1].text)) } else { (li, n) }),
+            Key::Left | Key::Right | Key::Up | Key::Down => Some((li, c)),
+            _ => None,
+        };
+        if let Some(to) = to {
+            o.go(to, m.shift && k != Key::Esc);
+            return Ok(true);
+        }
         match k {
             Key::Esc => {
                 v.extra.mode = Mode::Normal;
                 return Ok(true);
             }
-            Key::Left if c > 0 => o.cur.1 -= 1,
-            Key::Left if li > 0 => o.cur = (li - 1, chars(&o.lines[li - 1].text)),
-            Key::Right if c < n => o.cur.1 += 1,
-            Key::Right if li + 1 < nl => o.cur = (li + 1, 0),
-            Key::Up if li > 0 => o.cur = (li - 1, c.min(chars(&o.lines[li - 1].text))),
-            Key::Down if li + 1 < nl => o.cur = (li + 1, c.min(chars(&o.lines[li + 1].text))),
-            Key::Home => o.cur = if m.ctrl { (0, 0) } else { (li, 0) },
-            Key::End => o.cur = if m.ctrl { (nl - 1, chars(&o.lines[nl - 1].text)) } else { (li, n) },
-            Key::Left | Key::Right | Key::Up | Key::Down => {}
+            Key::Tab if chosen.is_some_and(|(a, b)| a.0 < b.0) => return v.outline_shift(m.shift).map(|_| true),
             Key::Tab if m.shift => return self.outline_promote().map(|_| true),
             Key::Tab => return self.outline_demote().map(|_| true),
-            Key::Enter => return self.outline_enter().map(|_| true),
+            Key::Enter => {
+                self.outline_drop()?;
+                return self.outline_enter().map(|_| true);
+            }
+            Key::Backspace | Key::Delete if chosen.is_some() => return self.outline_drop(),
+            Key::Backspace | Key::Delete if m.ctrl && if k == Key::Backspace { c > 0 } else { c < n } => {
+                let to = o.word_beside(k == Key::Backspace);
+                o.go(to, true);
+                return self.outline_drop();
+            }
             Key::Backspace | Key::Delete => return self.outline_delete(k == Key::Backspace).map(|_| true),
             Key::Char(_) if !m.ctrl && !m.alt => {
                 let s: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
                 if s.is_empty() {
                     return Ok(false);
+                }
+                if chosen.is_some() {
+                    return self.outline_over(&s);
                 }
                 if !v.outline_writable(li) {
                     return Err("esta diapositiva no tiene sitio para este texto".into());
@@ -376,7 +435,7 @@ impl App {
             // One undo step.
             let k = e.group(|e| {
                 e.set_outline(s, &before, false)?;
-                let k = e.new_slide(Some(s), NEW_LAYOUT)?;
+                let k = e.new_slide(Some(s), e.content_layout())?;
                 if !rest.is_empty() {
                     let mut x = e.outline(k);
                     x.title = x.title.map(|_| rest.clone());
@@ -494,7 +553,7 @@ impl App {
         }
         let k = e.group(|e| {
             e.set_outline(s, &top, false)?;
-            let k = e.new_slide(Some(s), NEW_LAYOUT)?;
+            let k = e.new_slide(Some(s), e.content_layout())?;
             let mut x = e.outline(k);
             x.title = x.title.map(|_| ln.text.clone());
             if let Some(b) = x.body.as_mut() {

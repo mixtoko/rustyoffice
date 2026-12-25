@@ -195,7 +195,10 @@ impl Map {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
         let mut px = vec![background; w * h];
         let mut l = Canvas::new(&mut px, w, h);
-        let k = (w as f32 / page_idx.width.max(1.)).min(h as f32 / page_idx.height.max(1.));
+        let (kw, kh) = (w as f32 / page_idx.width.max(1.), h as f32 / page_idx.height.max(1.));
+        let k = kw.min(kh);
+        // A size rounded to whole pixels leaves no edge of the background.
+        let k = if w as f32 - page_idx.width * k < 1. && h as f32 - page_idx.height * k < 1. { kw.max(kh) } else { k };
         let (x, y) = (((w as f32 - page_idx.width * k) / 2.).round(), ((h as f32 - page_idx.height * k) / 2.).round());
         l.push_clip(x, y, page_idx.width * k, page_idx.height * k);
         painter.paint(&mut l, &page_idx.commands, k, x, y);
@@ -1242,6 +1245,9 @@ impl App {
     }
     /// Common commands (format, copy, undo…) in a presentation.
     pub(super) fn slides_cmd(&mut self, a: Action) -> Option<WindowCommand> {
+        if let Some(r) = self.outline_cmd(a) {
+            return r;
+        }
         let notes = self.slides().is_some_and(|v| v.notes_field.is_some());
         if notes {
             if self.format_notes(a) {
@@ -1433,6 +1439,9 @@ impl App {
         self.copied_text.as_ref().is_some_and(|c| clean(&c.text) == clean(s))
     }
     pub(super) fn paste_slides(&mut self, s: &str, plain: bool) {
+        if self.in_outline() {
+            return self.outline_paste(s);
+        }
         let s = s.replace("\r\n", "\n");
         let Some(v) = self.slides() else { return };
         if let Some(c) = &mut v.notes_field {
