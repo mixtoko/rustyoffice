@@ -52,6 +52,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
+  language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
 - RustyImpress: videos and sounds inside a group play in the show, in their place, turned and sized as the group shows them. They were only pictures.
 - **RustyImpress: a video with subtitles, or one in WMV, AVI, MKV, OGG and other formats, can be pasted into another presentation**, with its group if it is in one. It
   could not be pasted, or was left out of what was. The subtitles go with the video, also out of the file when it is deleted, and the video is no longer pasted twice.

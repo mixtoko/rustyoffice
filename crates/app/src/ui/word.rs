@@ -7,7 +7,7 @@ use document::Align;
 pub(super) struct CopiedDoc {
     tab: u64,
     text: String,
-    clip: Clip,
+    clip: Arc<Clip>,
 }
 pub(super) const LINE_SPACINGS: [f32; 5] = [1., 1.15, 1.5, 2., 3.];
 
@@ -203,8 +203,9 @@ impl App {
                 return None;
             }
             self.copy_html();
+            let r = r.map(Arc::new);
             // Not cut if it could not be pasted.
-            let whole = r.as_ref().is_none_or(|r| self.copy_text_with_drawings(r));
+            let whole = r.as_ref().is_none_or(|r| self.copy_whole_text(r));
             if let Some(r) = &r {
                 self.writer_editor(|e| e.keep_for(r));
             }
