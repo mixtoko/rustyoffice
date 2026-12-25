@@ -5498,9 +5498,7 @@ Haga clic para añadir una tabla	Click to add a table
 Haga clic para añadir audio o vídeo	Click to add audio or video
 1 tabla actualizada	1 table refreshed
 {} tablas actualizadas	{} tables refreshed
-Acepta solo si reconoces las rutas y te fías del libro.	Accept only if you recognise the paths and trust the workbook.
 Actualizar los datos traídos	Refresh Imported Data
-Actualizar todo	Refresh All
 Después se preguntará por {} más.	You will then be asked about {} more.
 El archivo es muy grande: solo se ha traído una parte	The file is very large: only part of it was imported
 El archivo es muy grande: solo se ve una parte.	The file is very large: only part of it is shown.
@@ -5547,3 +5545,14 @@ Inclinar…	Slant…
 La parte de arriba hacia la derecha (°)	The top to the right (°)
 El lado derecho hacia abajo (°)	The right side down (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
+Acepta solo si lo reconoces y te fías del libro.	Accept only if you recognise it and trust the workbook.
+Se van a descargar estas direcciones de internet:	These internet addresses are going to be downloaded:
+Guardar en el libro la dirección, para poder actualizar los datos	Keep the address in the workbook, so the data can be refreshed
+Traer datos de una dirección web	Import Data from a Web Address
+Traer datos de una dirección web…	From a Web Address…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	It is downloaded only once, now. Later, only when you ask for it and accept it.
+Solo se leen direcciones que empiezan por https://	Only addresses that start with https:// are read
+La dirección no es válida	The address is not valid
+El servidor tarda demasiado	The server takes too long
+Descargando…	Downloading…
+Dirección:	Address:

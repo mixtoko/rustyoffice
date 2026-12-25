@@ -1317,3 +1317,4 @@ elige dos formas	sélectionnez deux formes
 tienen que ser dos formas cerradas o dos líneas	il faut deux formes fermées ou deux lignes
 ese ángulo no vale	cet angle n'est pas valide
 solo se pueden inclinar formas, no imágenes ni tablas	seules les formes peuvent être inclinées, pas les images ni les tableaux
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Les données importées d’autres fichiers sont enregistrées en ODS sans leur provenance : elles ne pourront pas être actualisées.

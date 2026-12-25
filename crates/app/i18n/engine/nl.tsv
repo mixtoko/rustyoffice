@@ -1297,3 +1297,4 @@ elige dos formas	selecteer twee vormen
 tienen que ser dos formas cerradas o dos líneas	het moeten twee gesloten vormen of twee lijnen zijn
 ese ángulo no vale	die hoek is niet geldig
 solo se pueden inclinar formas, no imágenes ni tablas	alleen vormen kunnen worden schuingezet, geen afbeeldingen of tabellen
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Gegevens uit andere bestanden worden in ODS opgeslagen zonder hun herkomst: ze kunnen niet worden bijgewerkt.

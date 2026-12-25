@@ -1,5 +1,6 @@
-//! Data > From HTML or XML, and reading again what was brought. A file is read because the user has
-//! just chosen it, or has seen its whole path and accepted it: never because a workbook names it.
+//! Data > From HTML or XML, from a file or from an address, and reading again what was brought. A file
+//! is read because the user has just chosen it, or has seen its whole path and accepted it: never because
+//! a workbook names it. An address is asked about every time, also the ones typed here.
 use super::*;
 use crate::file_link::{self, Refusal};
 use ::spreadsheet::books::{shown_target, target_of};
@@ -7,12 +8,14 @@ use ::spreadsheet::brought::{self, Brought, Choices, Which};
 use ::spreadsheet::brought_edit::Link;
 use ::spreadsheet::edit::Editor;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
 const LIST: u8 = 1;
 const WHERE: u8 = 2;
 const KEEP: u8 = 3;
 const OVERWRITE: u8 = 4;
+const ADDRESS: u8 = 5;
 /// Lines of paths asked about at once: all of them have to be seen, and whole.
 const MAX_LINES: usize = 12;
 /// The lines that a path may take, with wide letters and folders that do not fill them.
@@ -23,11 +26,30 @@ fn lines_of(shown: &str) -> usize {
 const MAX_TIME: std::time::Duration = std::time::Duration::from_secs(60);
 const SAMPLE: (f32, f32) = (408., 11. * 22. + 4.);
 
+/// Where data comes from.
+#[derive(Clone)]
+pub enum Source {
+    File(PathBuf),
+    /// An address, as `address` leaves it.
+    Web(String),
+}
+impl Source {
+    /// The name of the file, or that of the server.
+    fn name(&self) -> String {
+        match self {
+            Source::File(p) => p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            Source::Web(u) => host(u).to_string(),
+        }
+    }
+}
+/// Address, most bytes and what stops it.
+pub(in super::super) type Fetch = fn(&str, u64, &AtomicBool) -> Result<Vec<u8>, String>;
+
 type Got = Vec<(Link, Result<Brought, String>)>;
 /// What another thread has read.
 pub enum Read {
     /// A file that was chosen, and what it has.
-    File(PathBuf, Arc<Vec<u8>>, Result<Choices, String>),
+    File(Source, Arc<Vec<u8>>, Result<Choices, String>),
     /// The cells of what was chosen in it.
     Cells(Result<Brought, String>),
     Again(Got),
@@ -42,6 +64,8 @@ pub(in super::super) struct Bringing {
     /// Targets that can be read in each tab without asking again. The ones that were chosen in the
     /// file dialog have the path that was chosen; the others are checked each time.
     accepted: HashMap<(u64, String), Option<PathBuf>>,
+    /// Instead of the network, in the tests.
+    pub(in super::super) fetch: Option<Fetch>,
     /// Read again, waiting for whether they go over other cells.
     waiting: Option<(u64, Got)>,
 }
@@ -60,6 +84,58 @@ fn bytes_of(p: &Path) -> Result<Vec<u8>, String> {
     std::fs::File::open(p).and_then(|f| f.take(brought::MAX_FILE + 1).read_to_end(&mut v)).map_err(|e| e.to_string())?;
     if v.len() as u64 > brought::MAX_FILE { Err(said("El archivo es demasiado grande")) } else { Ok(v) }
 }
+fn is_web(target: &str) -> bool {
+    target.get(..6).is_some_and(|t| t.eq_ignore_ascii_case("https:"))
+}
+fn host(url: &str) -> &str {
+    let r = url.strip_prefix("https://").unwrap_or(url);
+    &r[..r.find(['/', '?']).unwrap_or(r.len())]
+}
+/// An address that can be asked for, whole: only `https`, with nothing in it that makes another
+/// server be read where the one that is asked is not.
+fn address(typed: &str) -> Result<String, String> {
+    let t = typed.trim();
+    let t = t.split('#').next().unwrap_or_default();
+    let rest = match t.split_once("://") {
+        Some((s, r)) if s.eq_ignore_ascii_case("https") => r,
+        Some(_) => return Err(said("Solo se leen direcciones que empiezan por https://")),
+        None => t,
+    };
+    let bad = || said("La dirección no es válida");
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let (name, port) = rest[..end].split_once(':').map_or((&rest[..end], None), |(n, p)| (n, Some(p)));
+    let good_name = !name.is_empty() && !name.starts_with(['-', '.']) && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.'));
+    if !good_name || port.is_some_and(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
+        return Err(bad());
+    }
+    let mut url = format!("https://{}", rest[..end].to_ascii_lowercase());
+    for c in rest[end..].chars() {
+        match c {
+            c if c.is_control() || matches!(c, '\\' | '"' | '<' | '>') => return Err(bad()),
+            '!'..='~' => url.push(c),
+            c => c.encode_utf8(&mut [0; 4]).bytes().for_each(|b| url += &format!("%{b:02X}")),
+        }
+    }
+    Ok(url)
+}
+/// Downloads it. A slow server does not hold it for longer than `MAX_TIME`.
+fn download(f: Fetch, url: &str) -> Result<Vec<u8>, String> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let (done, wait) = std::sync::mpsc::channel::<()>();
+    let s = stop.clone();
+    std::thread::spawn(move || {
+        if wait.recv_timeout(MAX_TIME) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            s.store(true, Relaxed);
+        }
+    });
+    let r = f(url, brought::MAX_FILE, &stop);
+    drop(done);
+    match r {
+        Err(_) if stop.load(Relaxed) => Err(said("El servidor tarda demasiado")),
+        Ok(b) if b.len() as u64 > brought::MAX_FILE => Err(said("El archivo es demasiado grande")),
+        r => r,
+    }
+}
 /// Whatever a strange file does, the program goes on.
 fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err("no se ha podido leer".into())).map_err(|e| said(&e))
@@ -71,7 +147,7 @@ fn checked(target: &str) -> Result<PathBuf, String> {
 
 /// Which table of the file, and where it goes.
 struct Choose {
-    path: PathBuf,
+    from: Source,
     bytes: Arc<Vec<u8>>,
     c: Choices,
     at: usize,
@@ -87,7 +163,7 @@ struct Choose {
 }
 impl Content for Choose {
     fn title(&self) -> String {
-        trf!("Traer datos de {}", self.path.file_name().unwrap_or_default().to_string_lossy())
+        trf!("Traer datos de {}", self.from.name())
     }
     fn width(&self) -> f32 {
         740.
@@ -114,7 +190,11 @@ impl Content for Choose {
         if !self.csv {
             let here = trf!("En la celda {}", format!("{}{}", ::spreadsheet::letters(self.cell.2), self.cell.1 + 1));
             v.push(vec![Control::Label("Dónde:".into()), Control::Dropdown { id: WHERE, width: 260., options: vec![here, said("En una hoja nueva")], selected: self.apart as usize }]);
-            v.push(vec![Control::Checkbox { id: KEEP, text: "Guardar en el libro la ruta del archivo, para poder actualizar los datos".into(), on: self.keep }]);
+            let text = match self.from {
+                Source::File(_) => "Guardar en el libro la ruta del archivo, para poder actualizar los datos",
+                Source::Web(_) => "Guardar en el libro la dirección, para poder actualizar los datos",
+            };
+            v.push(vec![Control::Checkbox { id: KEEP, text: text.into(), on: self.keep }]);
         }
         if self.working {
             v.push(vec![Control::Muted("Leyendo…".into())]);
@@ -175,10 +255,17 @@ impl Choose {
             return;
         }
         let which = self.c.list[self.at].which.clone();
-        let target = target_of(&self.path).filter(|_| self.keep && !self.csv);
+        let target = match &self.from {
+            Source::File(p) => target_of(p),
+            Source::Web(u) => Some(u.clone()),
+        };
+        let target = target.filter(|_| self.keep && !self.csv);
         let from = target.as_deref().map(|t| (t, &which));
         let title = Some(&self.c.list[self.at].name).filter(|n| !n.is_empty() && !matches!(which, Which::Rows(_))).cloned();
-        let title = title.unwrap_or_else(|| self.path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+        let title = title.unwrap_or_else(|| match &self.from {
+            Source::File(p) => p.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+            Source::Web(u) => host(u).to_string(),
+        });
         let done = app.dialog_edit(|e, v| {
             if self.apart {
                 e.put_brought_apart(&mut v.workbook, i, &title, &b, from)
@@ -195,7 +282,9 @@ impl Choose {
                     v.choose(r);
                 }
                 if let Some(t) = target {
-                    app.brought.accepted.insert((d.tab, t), Some(self.path.clone()));
+                    if let Source::File(p) = &self.from {
+                        app.brought.accepted.insert((d.tab, t), Some(p.clone()));
+                    }
                 } else if self.keep && !self.csv {
                     app.notify("Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red");
                 }
@@ -208,6 +297,45 @@ impl Choose {
                 self.cells = Some(b);
                 d.note = Some(e);
             }
+        }
+    }
+}
+
+/// Asks for the address of a page or an XML.
+struct Address {
+    working: bool,
+}
+impl Content for Address {
+    fn title(&self) -> String {
+        "Traer datos de una dirección web".into()
+    }
+    fn width(&self) -> f32 {
+        560.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Descargar")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![
+            vec![Control::Label("Dirección:".into())],
+            vec![Control::TextField { id: ADDRESS, width: 520. }],
+            vec![Control::Muted(if self.working { "Descargando…" } else { "Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes." }.into())],
+        ]
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if self.working {
+            return Err(String::new());
+        }
+        let url = address(d.text(ADDRESS))?;
+        let f = app.brought.fetch.unwrap_or(crate::outside::download);
+        app.read_source(d.tab, Source::Web(url), f)?;
+        self.working = true;
+        Err(String::new())
+    }
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        if let Ok(e) = x.downcast::<String>() {
+            self.working = false;
+            d.note = Some(*e);
         }
     }
 }
@@ -229,12 +357,18 @@ impl Content for Accept {
         Some("Leer y actualizar")
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut v = vec![vec![Control::Muted("Este libro va a leer estos archivos:".into())]];
-        v.extend(self.list.iter().map(|x| vec![Control::Text(x.1.clone())]));
+        let mut v = vec![];
+        for (web, says) in [(false, "Este libro va a leer estos archivos:"), (true, "Se van a descargar estas direcciones de internet:")] {
+            let mut some = self.list.iter().filter(|x| is_web(&x.0) == web).peekable();
+            if some.peek().is_some() {
+                v.push(vec![Control::Muted(says.into())]);
+                v.extend(some.map(|x| vec![Control::Text(x.1.clone())]));
+            }
+        }
         if self.more > 0 {
             v.push(vec![Control::Muted(trf!("Después se preguntará por {} más.", self.more))]);
         }
-        v.push(vec![Control::Muted("Acepta solo si reconoces las rutas y te fías del libro.".into())]);
+        v.push(vec![Control::Muted("Acepta solo si lo reconoces y te fías del libro.".into())]);
         v
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
@@ -276,6 +410,16 @@ impl App {
         }
         Some(WindowCommand::Files(self.tabs.get(self.current)?.id, FilesFor::Data))
     }
+    /// Data > From a web address.
+    pub(in super::super) fn request_address(&mut self) {
+        if !self.confirm_cell(0, 0) || self.sheet_view().is_none() {
+            return;
+        }
+        if !self.can_edit() {
+            return self.notify(conditional::note(self));
+        }
+        self.open_dialog(Box::new(Address { working: false }), vec![(ADDRESS, "https://".into())], ADDRESS);
+    }
     /// Does a job in another thread, one at a time.
     fn read_apart(&mut self, tab: u64, job: impl FnOnce() -> Read + Send + 'static) -> Result<(), String> {
         if self.brought.busy.is_some() {
@@ -293,20 +437,26 @@ impl App {
     }
     /// The file that was chosen.
     pub(in super::super) fn read_data(&mut self, id: u64, path: PathBuf) {
+        if let Err(e) = self.read_source(id, Source::File(path), crate::outside::download) {
+            self.notify(e);
+        }
+    }
+    fn read_source(&mut self, id: u64, from: Source, fetch: Fetch) -> Result<(), String> {
         let job = move || {
             let r = guarded(|| {
-                let b = bytes_of(&path)?;
+                let b = match &from {
+                    Source::File(p) => bytes_of(p)?,
+                    Source::Web(u) => download(fetch, u)?,
+                };
                 let c = brought::choices(&b)?;
                 Ok((b, c))
             });
             let (b, c) = r.map_or_else(|e| (vec![], Err(e)), |(b, c)| (b, Ok(c)));
-            Read::File(path, Arc::new(b), c)
+            Read::File(from, Arc::new(b), c)
         };
-        if let Err(e) = self.read_apart(id, job) {
-            self.notify(e);
-        }
+        self.read_apart(id, job)
     }
-    fn choose_data(&mut self, path: PathBuf, bytes: Arc<Vec<u8>>, c: Choices) {
+    fn choose_data(&mut self, from: Source, bytes: Arc<Vec<u8>>, c: Choices) {
         let csv = self.tabs.get(self.current).and_then(|t| t.editor.as_ref()).is_some_and(|e| e.is_csv());
         let Some((i, _, (f, col))) = self.active() else { return };
         let names = c.list.iter().enumerate().map(|(n, x)| match &x.which {
@@ -322,14 +472,15 @@ impl App {
         let at = c.best.min(c.list.len().saturating_sub(1));
         // Over what is written, a new sheet is what is wanted more often.
         let apart = !csv && self.sheet_view().and_then(|v| v.sheet().map(|h| h.num_cells() > 0)).unwrap_or(false);
-        self.open_dialog(Box::new(Choose { path, bytes, c, at, cell: (i, f, col), names, apart, keep: true, csv, working: false, cells: None }), vec![], LIST);
+        self.open_dialog(Box::new(Choose { from, bytes, c, at, cell: (i, f, col), names, apart, keep: true, csv, working: false, cells: None }), vec![], LIST);
     }
 
     fn brought_links(&mut self) -> (Vec<Link>, usize) {
         let Some(Tab { view: View::Sheet(v), editor: Some(e), .. }) = self.tabs.get_mut(self.current) else { return (vec![], 0) };
         e.brought(&v.workbook)
     }
-    /// The targets of those that nobody has accepted in this tab. Those too long to be seen whole are not even asked about.
+    /// The targets of those that nobody has accepted in this tab. Those too long to be seen whole are not even
+    /// asked about, and addresses are asked about each time.
     fn not_accepted(&self, links: &[Link]) -> Vec<String> {
         let tab = self.current_tab();
         let mut seen = HashSet::new();
@@ -364,6 +515,9 @@ impl App {
         let tab = self.current_tab();
         // Only what has been accepted, whatever the workbook says.
         let from: Vec<_> = links.into_iter().map(|k| (self.brought.accepted.get(&(tab, k.target.clone())).cloned(), k)).collect();
+        // An address is accepted only for this time.
+        self.brought.accepted.retain(|(_, t), _| !is_web(t));
+        let fetch = self.brought.fetch.unwrap_or(crate::outside::download);
         let job = move || {
             let mut files: HashMap<String, Result<Arc<Vec<u8>>, String>> = HashMap::new();
             let mut left = ::spreadsheet::edit::MAX_CELLS as usize;
@@ -373,7 +527,14 @@ impl App {
                 if since.elapsed() > MAX_TIME {
                     return (k, Err(said("Se tarda demasiado en leer todos los archivos")));
                 }
-                let b = files.entry(k.target.clone()).or_insert_with(|| guarded(|| bytes_of(&chosen.map_or_else(|| checked(&k.target), Ok)?).map(Arc::new))).clone();
+                let b = files.entry(k.target.clone()).or_insert_with(|| guarded(|| {
+                    if is_web(&k.target) {
+                        // As it was seen, or not at all.
+                        let url = address(&k.target).ok().filter(|u| *u == k.target).ok_or("La dirección no es válida")?;
+                        return download(fetch, &url).map(Arc::new);
+                    }
+                    bytes_of(&chosen.map_or_else(|| checked(&k.target), Ok)?).map(Arc::new)
+                })).clone();
                 let r = b.and_then(|b| guarded(|| brought::extract(&b, &k.which))).and_then(|b| {
                     let (f, c) = b.size();
                     left = left.checked_sub(f * c).ok_or_else(|| said("Son demasiadas celdas de una vez"))?;
@@ -392,14 +553,18 @@ impl App {
         self.brought.busy = None;
         let Some(i) = self.tabs.iter().position(|p| p.id == tab) else { return };
         match *r {
-            Read::File(path, b, Ok(c)) => {
+            // Its dialog was closed while it was coming.
+            Read::File(Source::Web(_), ..) if self.dialog.is_none() => {}
+            Read::File(from, b, Ok(c)) => {
                 self.choose(i);
                 if self.sheet_view().is_some() {
-                    self.choose_data(path, b, c);
+                    self.choose_data(from, b, c);
                 }
             }
-            Read::File(path, _, Err(e)) => {
-                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            // Its dialog is still there, with the address as it was typed.
+            Read::File(Source::Web(_), _, Err(e)) if self.dialog.as_ref().is_some_and(|d| d.tab == tab) => self.give_dialog(tab, Box::new(e)),
+            Read::File(from, _, Err(e)) => {
+                let name = from.name();
                 self.tabs[i].note = Some(trf!("No se ha podido leer «{}»: {}", name, e));
             }
             Read::Cells(r) => {

@@ -5433,9 +5433,7 @@ Haga clic para añadir una tabla	Prema para engadir unha táboa
 Haga clic para añadir audio o vídeo	Prema para engadir son ou vídeo
 1 tabla actualizada	1 táboa actualizada
 {} tablas actualizadas	{} táboas actualizadas
-Acepta solo si reconoces las rutas y te fías del libro.	Acepta só se recoñeces as rutas e te fías do libro.
 Actualizar los datos traídos	Actualizar os datos traídos
-Actualizar todo	Actualizar todo
 Después se preguntará por {} más.	Despois preguntarase por {} máis.
 El archivo es muy grande: solo se ha traído una parte	O ficheiro é moi grande: só se trouxo unha parte
 El archivo es muy grande: solo se ve una parte.	O ficheiro é moi grande: só se ve unha parte.
@@ -5482,3 +5480,14 @@ Inclinar…	Inclinar…
 La parte de arriba hacia la derecha (°)	A parte de arriba cara á dereita (°)
 El lado derecho hacia abajo (°)	O lado dereito cara abaixo (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Tamén co rato: arrastra con Ctrl o tirador do centro dun lado
+Acepta solo si lo reconoces y te fías del libro.	Acepta só se o recoñeces e te fías do libro.
+Se van a descargar estas direcciones de internet:	Vanse descargar estes enderezos de internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Gardar no libro o enderezo, para poder actualizar os datos
+Traer datos de una dirección web	Traer datos dun enderezo web
+Traer datos de una dirección web…	Traer datos dun enderezo web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Descárgase unha soa vez, agora. Despois só cando o pidas e o aceptes.
+Solo se leen direcciones que empiezan por https://	Só se len enderezos que comezan por https://
+La dirección no es válida	O enderezo non é válido
+El servidor tarda demasiado	O servidor tarda demasiado
+Descargando…	Descargando…
+Dirección:	Enderezo:

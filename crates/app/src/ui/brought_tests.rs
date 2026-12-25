@@ -132,6 +132,74 @@ fn to_a_new_sheet_and_over_others() {
     assert!(b.app.dialog.is_none());
     assert_eq!(see(&mut b, 0, 1, 0), "1");
 }
+/// What the network would answer.
+fn answer(url: &str, _: u64, _: &std::sync::atomic::AtomicBool) -> Result<Vec<u8>, String> {
+    match url {
+        "https://example.org/a%C3%B1o?x=1" => Ok(PAGE.into()),
+        "https://example.org/roto" => Err("404".into()),
+        u => panic!("asks for {u}"),
+    }
+}
+#[test]
+fn from_an_address() {
+    let dir = testdir::TempDir::new("brought-ui-web");
+    let mut b = Bench::new();
+    b.app.brought.fetch = Some(answer);
+    b.action(Action::New);
+    act(&mut b, Action::Data(DataAction::FromWeb));
+    let say = |b: &mut Bench, t: &str| {
+        b.app.dialog.as_mut().unwrap().set(5, t);
+        act(b, Action::Dialog(Act::Accept));
+    };
+    // Nothing is asked for with these.
+    for bad in ["http://example.org/a", "ftp://example.org/a", "file:///etc/hosts", "https://", "https://a@example.org/", "https://ex\u{430}mple.org/", "https://example.org\\@b/", "https://example.org:x/", "https://-o/x", "https://[::1]/"] {
+        say(&mut b, bad);
+        assert!(b.app.brought.busy.is_none() && b.app.dialog.as_ref().unwrap().note.is_some(), "{bad}");
+    }
+    say(&mut b, "example.org/roto");
+    done(&mut b);
+    assert_eq!(b.app.dialog.as_ref().unwrap().note.as_deref(), Some("404"));
+    say(&mut b, " https://Example.org/a\u{f1}o?x=1#b ");
+    done(&mut b);
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert!(b.app.dialog.is_none());
+    assert_eq!(see(&mut b, 0, 1, 0), "007");
+    // Closed while it was coming, nothing appears later.
+    act(&mut b, Action::Data(DataAction::FromWeb));
+    say(&mut b, "https://example.org/a\u{f1}o?x=1");
+    b.key(Key::Esc, false);
+    done(&mut b);
+    assert!(b.app.dialog.is_none());
+    // Each time it asks, also in the same session; and never by opening it.
+    for _ in 0..2 {
+        refresh(&mut b);
+        assert!(b.app.dialog.is_some() && b.app.brought.busy.is_none());
+        act(&mut b, Action::Dialog(Act::Accept));
+        done(&mut b);
+        assert_eq!(note(&b), "1 tabla actualizada");
+    }
+    let id = b.app.tabs[b.app.current].id;
+    let book = dir.join("w.xlsx");
+    b.app.save_to(id, book.clone());
+    let good = std::fs::read(&book).unwrap();
+    // One that is not what it seems is not asked for.
+    for (t, ok) in [("https://example.org/a%C3%B1o?x=1", true), ("https://good.org@example.org/a", false), ("HTTPS://example.org/a", false), ("https://example.org/ a", false)] {
+        let mut q = ooxml::Package::from_bytes(good.clone()).unwrap();
+        let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();
+        q.set("xl/connections.xml", x.replace("https://example.org/a%C3%B1o?x=1", t).into_bytes());
+        std::fs::write(&book, q.write().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.brought.fetch = Some(answer);
+        b.app.open(book.clone());
+        b.wait();
+        assert!(b.app.brought.busy.is_none());
+        refresh(&mut b);
+        act(&mut b, Action::Dialog(Act::Accept));
+        done(&mut b);
+        assert_eq!(note(&b) == "1 tabla actualizada", ok, "{t}: {}", note(&b));
+    }
+}
 /// A workbook made to read what it should not.
 #[test]
 fn what_a_workbook_cannot_read() {

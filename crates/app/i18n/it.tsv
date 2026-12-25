@@ -5497,9 +5497,7 @@ Haga clic para añadir una tabla	Fai clic per aggiungere una tabella
 Haga clic para añadir audio o vídeo	Fai clic per aggiungere audio o video
 1 tabla actualizada	1 tabella aggiornata
 {} tablas actualizadas	{} tabelle aggiornate
-Acepta solo si reconoces las rutas y te fías del libro.	Accetta solo se riconosci i percorsi e ti fidi della cartella di lavoro.
 Actualizar los datos traídos	Aggiorna i dati importati
-Actualizar todo	Aggiorna tutto
 Después se preguntará por {} más.	Poi verrà chiesto di altri {}.
 El archivo es muy grande: solo se ha traído una parte	Il file è molto grande: ne è stata importata solo una parte
 El archivo es muy grande: solo se ve una parte.	Il file è molto grande: se ne vede solo una parte.
@@ -5546,3 +5544,14 @@ Inclinar…	Inclina…
 La parte de arriba hacia la derecha (°)	La parte superiore verso destra (°)
 El lado derecho hacia abajo (°)	Il lato destro verso il basso (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Anche con il mouse: trascina con Ctrl la maniglia al centro di un lato
+Acepta solo si lo reconoces y te fías del libro.	Accetta solo se lo riconosci e ti fidi della cartella di lavoro.
+Se van a descargar estas direcciones de internet:	Verranno scaricati questi indirizzi internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Salva nella cartella di lavoro l’indirizzo, per poter aggiornare i dati
+Traer datos de una dirección web	Importa dati da un indirizzo web
+Traer datos de una dirección web…	Importa dati da un indirizzo web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Si scarica una sola volta, ora. Poi solo quando lo chiedi e lo accetti.
+Solo se leen direcciones que empiezan por https://	Si leggono solo indirizzi che iniziano con https://
+La dirección no es válida	L’indirizzo non è valido
+El servidor tarda demasiado	Il server impiega troppo tempo
+Descargando…	Scaricamento…
+Dirección:	Indirizzo:

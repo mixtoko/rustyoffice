@@ -5433,9 +5433,7 @@ Haga clic para añadir una tabla	Kliknij, aby dodać tabelę
 Haga clic para añadir audio o vídeo	Kliknij, aby dodać dźwięk lub wideo
 1 tabla actualizada	Zaktualizowano 1 tabelę
 {} tablas actualizadas	Zaktualizowane tabele: {}
-Acepta solo si reconoces las rutas y te fías del libro.	Zaakceptuj tylko wtedy, gdy rozpoznajesz ścieżki i ufasz skoroszytowi.
 Actualizar los datos traídos	Odśwież zaimportowane dane
-Actualizar todo	Odśwież wszystko
 Después se preguntará por {} más.	Następnie pojawi się pytanie o kolejne: {}.
 El archivo es muy grande: solo se ha traído una parte	Plik jest bardzo duży: zaimportowano tylko część
 El archivo es muy grande: solo se ve una parte.	Plik jest bardzo duży: widać tylko część.
@@ -5482,3 +5480,14 @@ Inclinar…	Pochyl…
 La parte de arriba hacia la derecha (°)	Góra w prawo (°)
 El lado derecho hacia abajo (°)	Prawy bok w dół (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Także myszą: przeciągnij z Ctrl uchwyt pośrodku boku
+Acepta solo si lo reconoces y te fías del libro.	Zaakceptuj tylko wtedy, gdy to rozpoznajesz i ufasz skoroszytowi.
+Se van a descargar estas direcciones de internet:	Zostaną pobrane te adresy internetowe:
+Guardar en el libro la dirección, para poder actualizar los datos	Zapisz adres w skoroszycie, aby móc odświeżać dane
+Traer datos de una dirección web	Importuj dane z adresu internetowego
+Traer datos de una dirección web…	Importuj dane z adresu internetowego…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Pobierane tylko raz, teraz. Później tylko na twoje żądanie i za twoją zgodą.
+Solo se leen direcciones que empiezan por https://	Odczytywane są tylko adresy zaczynające się od https://
+La dirección no es válida	Adres jest nieprawidłowy
+El servidor tarda demasiado	Serwer odpowiada zbyt długo
+Descargando…	Pobieranie…
+Dirección:	Adres:

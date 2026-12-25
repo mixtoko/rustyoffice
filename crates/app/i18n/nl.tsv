@@ -5433,9 +5433,7 @@ Haga clic para añadir una tabla	Klik om een tabel toe te voegen
 Haga clic para añadir audio o vídeo	Klik om audio of video toe te voegen
 1 tabla actualizada	1 tabel bijgewerkt
 {} tablas actualizadas	{} tabellen bijgewerkt
-Acepta solo si reconoces las rutas y te fías del libro.	Accepteer dit alleen als je de paden herkent en de werkmap vertrouwt.
 Actualizar los datos traídos	Geïmporteerde gegevens bijwerken
-Actualizar todo	Alles bijwerken
 Después se preguntará por {} más.	Daarna wordt naar nog {} gevraagd.
 El archivo es muy grande: solo se ha traído una parte	Het bestand is erg groot: slechts een deel is geïmporteerd
 El archivo es muy grande: solo se ve una parte.	Het bestand is erg groot: slechts een deel wordt getoond.
@@ -5482,3 +5480,14 @@ Inclinar…	Schuinzetten…
 La parte de arriba hacia la derecha (°)	De bovenkant naar rechts (°)
 El lado derecho hacia abajo (°)	De rechterkant naar beneden (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Ook met de muis: sleep de greep in het midden van een zijde met Ctrl
+Acepta solo si lo reconoces y te fías del libro.	Accepteer dit alleen als je het herkent en de werkmap vertrouwt.
+Se van a descargar estas direcciones de internet:	Deze internetadressen worden gedownload:
+Guardar en el libro la dirección, para poder actualizar los datos	Het adres in de werkmap bewaren, om de gegevens te kunnen bijwerken
+Traer datos de una dirección web	Gegevens van een webadres importeren
+Traer datos de una dirección web…	Gegevens van een webadres importeren…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Wordt één keer gedownload, nu. Later alleen als je erom vraagt en het accepteert.
+Solo se leen direcciones que empiezan por https://	Alleen adressen die met https:// beginnen worden gelezen
+La dirección no es válida	Het adres is niet geldig
+El servidor tarda demasiado	De server doet er te lang over
+Descargando…	Downloaden…
+Dirección:	Adres:

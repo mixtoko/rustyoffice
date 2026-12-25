@@ -1297,3 +1297,4 @@ elige dos formas	zaznacz dwa kształty
 tienen que ser dos formas cerradas o dos líneas	muszą to być dwa zamknięte kształty albo dwie linie
 ese ángulo no vale	ten kąt jest nieprawidłowy
 solo se pueden inclinar formas, no imágenes ni tablas	można pochylać tylko kształty, nie obrazy ani tabele
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Dane zaimportowane z innych plików są zapisywane w ODS bez informacji o pochodzeniu: nie będzie można ich odświeżyć.

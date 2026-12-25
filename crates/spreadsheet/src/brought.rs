@@ -430,23 +430,23 @@ impl<'a> Elements<'a> {
         }
         let targets: Vec<u32> = v.iter().map(|p| *p as u32).collect();
         let samples = self.collect(&targets, (SAMPLE.0 - 1, SAMPLE.1, SAMPLE.2 * 4 + 4)).map_err(wrong)?;
-        let list: Vec<Choice> = v
+        let (records, list): (Vec<bool>, Vec<Choice>) = v
             .iter()
             .zip(samples)
-            .map(|(p, s)| Choice {
+            .map(|(p, s)| (record(*p), Choice {
                 which: Which::Rows(self.path(*p as u32)),
                 name: self.path(*p as u32),
                 rows: self.places[*p].count + 1,
                 columns: self.columns(*p as u32, MAX_XML_COLUMNS).0.len(),
                 sample: s.rows.iter().map(|r| r.iter().map(|x| x.as_ref().map(|x| short(&x.text)).unwrap_or_default()).collect()).collect(),
-            })
-            .filter(|c| c.columns > 0)
-            .collect();
+            }))
+            .filter(|c| c.1.columns > 0)
+            .unzip();
         if list.is_empty() {
             return Err("El XML no tiene datos que traer".into());
         }
-        // The one with the most data; of several alike, the one nearest to the root.
-        let best = (0..list.len()).rev().max_by_key(|i| list[*i].rows.saturating_mul(list[*i].columns)).unwrap_or(0);
+        // The one with the most data, that is not only the frame of others; of several alike, the one nearest to the root.
+        let best = (0..list.len()).rev().max_by_key(|i| (records[*i], list[*i].rows.saturating_mul(list[*i].columns))).unwrap_or(0);
         Ok(Choices { list, best, cut })
     }
     fn rows(&self, path: &str) -> Result<Brought, String> {

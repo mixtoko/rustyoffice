@@ -5497,9 +5497,7 @@ Haga clic para añadir una tabla	Cliquez pour ajouter un tableau
 Haga clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo
 1 tabla actualizada	1 tableau actualisé
 {} tablas actualizadas	{} tableaux actualisés
-Acepta solo si reconoces las rutas y te fías del libro.	N’acceptez que si vous reconnaissez les chemins et faites confiance au classeur.
 Actualizar los datos traídos	Actualiser les données importées
-Actualizar todo	Actualiser tout
 Después se preguntará por {} más.	La question sera ensuite posée pour {} de plus.
 El archivo es muy grande: solo se ha traído una parte	Le fichier est très volumineux : seule une partie a été importée
 El archivo es muy grande: solo se ve una parte.	Le fichier est très volumineux : seule une partie est affichée.
@@ -5546,3 +5544,14 @@ Inclinar…	Incliner…
 La parte de arriba hacia la derecha (°)	Le haut vers la droite (°)
 El lado derecho hacia abajo (°)	Le côté droit vers le bas (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Aussi à la souris : faites glisser avec Ctrl la poignée du milieu d'un côté
+Acepta solo si lo reconoces y te fías del libro.	N’acceptez que si vous le reconnaissez et faites confiance au classeur.
+Se van a descargar estas direcciones de internet:	Ces adresses Internet vont être téléchargées :
+Guardar en el libro la dirección, para poder actualizar los datos	Enregistrer l’adresse dans le classeur, pour pouvoir actualiser les données
+Traer datos de una dirección web	Importer des données d’une adresse web
+Traer datos de una dirección web…	Importer des données d’une adresse web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Téléchargé une seule fois, maintenant. Ensuite, seulement quand vous le demandez et l’acceptez.
+Solo se leen direcciones que empiezan por https://	Seules les adresses commençant par https:// sont lues
+La dirección no es válida	L’adresse n’est pas valide
+El servidor tarda demasiado	Le serveur met trop de temps
+Descargando…	Téléchargement…
+Dirección:	Adresse :

@@ -95,6 +95,9 @@ fn the_rows_of_an_xml() {
     // One record, and names that only an attribute tells apart.
     let one = choices(b"<a><b id='1'><id>2</id></b></a>").unwrap();
     assert_eq!(one.list[one.best].sample, [["@id", "id"], ["1", "2"]]);
+    // The sales, and not the days with several of them in each cell.
+    let c = choices(b"<s><d at='1'><v n='1'><p>1</p></v><v n='2'><p>2</p></v></d><d at='2'><v n='3'><p>3</p></v></d></s>").unwrap();
+    assert_eq!(c.list[c.best].name, "/s/d/v");
     let feed = b"<rss><channel><title>x</title><item><title>a</title><link>l</link></item><item><title>b</title><link>m</link></item></channel></rss>";
     let c = choices(feed).unwrap();
     assert_eq!(c.list[c.best].name, "/rss/channel/item");

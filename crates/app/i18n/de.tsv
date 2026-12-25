@@ -5497,9 +5497,7 @@ Haga clic para añadir una tabla	Tabelle durch Klicken hinzufügen
 Haga clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen
 1 tabla actualizada	1 Tabelle aktualisiert
 {} tablas actualizadas	{} Tabellen aktualisiert
-Acepta solo si reconoces las rutas y te fías del libro.	Nur zustimmen, wenn du die Pfade kennst und der Arbeitsmappe vertraust.
 Actualizar los datos traídos	Importierte Daten aktualisieren
-Actualizar todo	Alle aktualisieren
 Después se preguntará por {} más.	Danach wird nach {} weiteren gefragt.
 El archivo es muy grande: solo se ha traído una parte	Die Datei ist sehr groß: Nur ein Teil wurde importiert
 El archivo es muy grande: solo se ve una parte.	Die Datei ist sehr groß: Nur ein Teil wird angezeigt.
@@ -5546,3 +5544,14 @@ Inclinar…	Schrägstellen…
 La parte de arriba hacia la derecha (°)	Die Oberseite nach rechts (°)
 El lado derecho hacia abajo (°)	Die rechte Seite nach unten (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Auch mit der Maus: Ziehen Sie den Griff in der Mitte einer Seite mit Strg
+Acepta solo si lo reconoces y te fías del libro.	Nur zustimmen, wenn du es kennst und der Arbeitsmappe vertraust.
+Se van a descargar estas direcciones de internet:	Diese Internetadressen werden heruntergeladen:
+Guardar en el libro la dirección, para poder actualizar los datos	Adresse in der Arbeitsmappe speichern, um die Daten aktualisieren zu können
+Traer datos de una dirección web	Daten von einer Webadresse importieren
+Traer datos de una dirección web…	Daten von einer Webadresse importieren…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Wird nur einmal heruntergeladen, jetzt. Später nur, wenn du es verlangst und zustimmst.
+Solo se leen direcciones que empiezan por https://	Es werden nur Adressen gelesen, die mit https:// beginnen
+La dirección no es válida	Die Adresse ist ungültig
+El servidor tarda demasiado	Der Server braucht zu lange
+Descargando…	Wird heruntergeladen…
+Dirección:	Adresse:

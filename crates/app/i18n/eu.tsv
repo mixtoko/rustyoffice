@@ -5433,9 +5433,7 @@ Haga clic para añadir una tabla	Egin klik taula gehitzeko
 Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko
 1 tabla actualizada	Taula 1 eguneratu da
 {} tablas actualizadas	{} taula eguneratu dira
-Acepta solo si reconoces las rutas y te fías del libro.	Onartu bideak ezagutzen badituzu eta liburuaz fidatzen bazara soilik.
 Actualizar los datos traídos	Eguneratu ekarritako datuak
-Actualizar todo	Eguneratu dena
 Después se preguntará por {} más.	Ondoren beste {} galdetuko dira.
 El archivo es muy grande: solo se ha traído una parte	Fitxategia oso handia da: zati bat bakarrik ekarri da
 El archivo es muy grande: solo se ve una parte.	Fitxategia oso handia da: zati bat bakarrik ikusten da.
@@ -5482,3 +5480,14 @@ Inclinar…	Okertu…
 La parte de arriba hacia la derecha (°)	Goiko aldea eskuinera (°)
 El lado derecho hacia abajo (°)	Eskuineko aldea behera (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Saguarekin ere bai: arrastatu alde baten erdiko heldulekua Ktrl sakatuta
+Acepta solo si lo reconoces y te fías del libro.	Onartu ezagutzen baduzu eta liburuaz fidatzen bazara soilik.
+Se van a descargar estas direcciones de internet:	Interneteko helbide hauek deskargatuko dira:
+Guardar en el libro la dirección, para poder actualizar los datos	Gorde liburuan helbidea, datuak eguneratu ahal izateko
+Traer datos de una dirección web	Ekarri datuak web-helbide batetik
+Traer datos de una dirección web…	Ekarri datuak web-helbide batetik…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Behin bakarrik deskargatzen da, orain. Gero, eskatu eta onartzen duzunean soilik.
+Solo se leen direcciones que empiezan por https://	https:// hasiera duten helbideak bakarrik irakurtzen dira
+La dirección no es válida	Helbidea ez da baliozkoa
+El servidor tarda demasiado	Zerbitzariak gehiegi behar du
+Descargando…	Deskargatzen…
+Dirección:	Helbidea:

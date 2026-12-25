@@ -1297,3 +1297,4 @@ elige dos formas	hautatu bi forma
 tienen que ser dos formas cerradas o dos líneas	bi forma itxi edo bi marra izan behar dute
 ese ángulo no vale	angelu horrek ez du balio
 solo se pueden inclinar formas, no imágenes ni tablas	formak bakarrik okertu daitezke, ez irudiak edo taulak
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Beste fitxategietatik ekarritako datuak nondik datozen esan gabe gordetzen dira ODSn: ezin izango dira eguneratu.
