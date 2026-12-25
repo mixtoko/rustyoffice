@@ -154,65 +154,6 @@ impl<R: Read> Read for Fueled<'_, R> {
         if self.fuel.take(&b[..n]) { Ok(n) } else { Err(std::io::Error::other(TOO_LARGE_MARK)) }
     }
 }
-/// Parts that take more than this in the file are decompressed in another thread while they are read.
-const AHEAD: u64 = if cfg!(test) { 100 } else { 4 << 20 };
-/// Reads from `r` in another thread, a few pieces ahead of `f` and no more.
-fn ahead<T>(mut r: impl Read + Send, f: impl FnOnce(&mut Pieces) -> T) -> T {
-    const PIECE: usize = 128 << 10;
-    std::thread::scope(|s| {
-        let (send, full) = std::sync::mpsc::sync_channel::<std::io::Result<Vec<u8>>>(4);
-        let (back, empty) = std::sync::mpsc::channel::<Vec<u8>>();
-        s.spawn(move || loop {
-            let mut b = empty.try_recv().unwrap_or_default();
-            // Whole pieces: each call to the decompressor has its cost.
-            b.resize(PIECE, 0);
-            let mut n = 0;
-            let end = loop {
-                match r.read(&mut b[n..]) {
-                    Ok(0) => break Some(None),
-                    Ok(k) => n += k,
-                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                    Err(e) => break Some(Some(e)),
-                }
-                if n == PIECE {
-                    break None;
-                }
-            };
-            b.truncate(n);
-            // What was read before something went wrong counts too.
-            if n > 0 && send.send(Ok(b)).is_err() {
-                return;
-            }
-            if let Some(e) = end {
-                if let Some(e) = e {
-                    drop(send.send(Err(e)));
-                }
-                return;
-            }
-        });
-        f(&mut Pieces { full, back, now: vec![], at: 0 })
-    })
-}
-/// What arrives from the other thread. Once it is let go, that one ends.
-struct Pieces {
-    full: std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>>,
-    back: std::sync::mpsc::Sender<Vec<u8>>,
-    now: Vec<u8>,
-    at: usize,
-}
-impl Read for Pieces {
-    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
-        if self.at == self.now.len() {
-            let Ok(next) = self.full.recv() else { return Ok(0) };
-            drop(self.back.send(std::mem::replace(&mut self.now, next?)));
-            self.at = 0;
-        }
-        let n = b.len().min(self.now.len() - self.at);
-        b[..n].copy_from_slice(&self.now[self.at..self.at + n]);
-        self.at += n;
-        Ok(n)
-    }
-}
 /// Parts with the rows of a workbook, by their name in the index.
 fn has_rows(k: &str) -> bool {
     k == "content.xml" || k == "xl/sharedstrings.xml" || k.starts_with("xl/worksheets/") && !k.starts_with("xl/worksheets/_rels/")
@@ -531,11 +472,7 @@ impl Package {
         let Some(i) = self.index.get(&k).copied().filter(|_| has_rows(&k) && !self.changes.contains_key(&k)) else { return self.with_part(n, f) };
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
-        let fuel = &mut self.fuel;
-        if e.compressed_size() < AHEAD || std::thread::available_parallelism().is_ok_and(|n| n.get() == 1) {
-            return f(&mut Fueled { r: e, fuel });
-        }
-        ahead(e, |r| f(&mut Fueled { r, fuel }))
+        f(&mut Fueled { r: e, fuel: &mut self.fuel })
     }
     /// Its rows are going to be read from the beginning again.
     pub fn rows_again(&mut self) {
@@ -1111,37 +1048,5 @@ mod tests {
             assert!(!is_file_link(t), "{t:?}");
         }
         assert!(!is_safe_link("file:///etc/passwd") && !is_safe_link("javascript:x") && !is_safe_link("-x"));
-    }
-}
-
-#[cfg(test)]
-mod ahead_tests {
-    use super::*;
-    /// Fails after some bytes.
-    struct Broken(usize);
-    impl Read for Broken {
-        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
-            if self.0 == 0 {
-                return Err(std::io::Error::other("broken"));
-            }
-            let n = b.len().min(self.0).min(1000);
-            b[..n].fill(7);
-            self.0 -= n;
-            Ok(n)
-        }
-    }
-    #[test]
-    fn the_same_as_without_a_thread() {
-        let text: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
-        for n in [0, 1, 131_072, 131_073, 3_000_000] {
-            let mut v = vec![];
-            ahead(&text[..n], |r| r.read_to_end(&mut v)).unwrap();
-            assert!(v == text[..n], "{n}");
-        }
-        let mut v = vec![];
-        assert!(ahead(Broken(300_000), |r| r.read_to_end(&mut v)).is_err());
-        assert_eq!(v.len(), 300_000);
-        // Who stops before the end does not wait for it.
-        assert_eq!(ahead(std::io::repeat(1), |r| r.read(&mut [0; 10])).unwrap(), 10);
     }
 }
