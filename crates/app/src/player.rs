@@ -221,10 +221,21 @@ fn scaled((w, h): (u32, u32), own: Option<(u32, u32)>) -> (u32, u32) {
     (w.clamp(2, 8192), h.clamp(2, 8192).min((MAX_PIXELS as u32 / w.clamp(2, 8192)).max(2)))
 }
 
+/// A list of videos somewhere else (HLS, DASH, ASX…) is a text: a file that says it is a video and is
+/// one would read other files, or call the network.
+fn is_list(start: &[u8]) -> bool {
+    let start = start.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(start).trim_ascii_start();
+    [&b"#"[..], b"<", b"[", b"v=0", b"\xFF\xFE", b"\xFE\xFF", b"http", b"file:", b"RTSP"].iter().any(|x| start.starts_with(x))
+}
+fn list_in(f: &Path) -> bool {
+    let mut b = vec![];
+    std::fs::File::open(f).and_then(|f| f.take(4096).read_to_end(&mut b)).is_ok() && is_list(&b)
+}
+
 /// Plays until the orders or what listens to it end.
 fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -> std::io::Result<()> {
     let mut tell = |s: Said, px: &[u8]| out.write_all(&s.write()).and_then(|_| out.write_all(px)).and_then(|_| out.flush());
-    let Some(mut e) = E::open(o) else { return tell(Said::Unknown, &[]) };
+    let Some(mut e) = (!list_in(&o.file)).then(|| E::open(o)).flatten() else { return tell(Said::Unknown, &[]) };
     let own = e.picture();
     let mut wish = scaled(o.size, own);
     e.size(wish.0, wish.1);
@@ -329,6 +340,9 @@ pub fn main(a: &[std::ffi::OsString]) -> ! {
 /// Whether there is somebody to play for: a window, or a capture that asks for it. And whether it has to be quiet.
 pub fn wanted(window: bool) -> Option<bool> {
     let silent = std::env::var_os(SILENT).is_some();
+    if cfg!(any(windows, target_os = "macos")) {
+        return None;
+    }
     (window || silent).then_some(silent)
 }
 /// The command that plays a file.

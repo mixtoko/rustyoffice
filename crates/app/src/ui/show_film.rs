@@ -81,6 +81,15 @@ fn listen(mut r: impl Read, heard: &Shared, wake: &dyn Fn()) {
         }
     }
 }
+/// Ends a process and waits for it. Without the lock: it may take long to die, and the window asks
+/// for it when a film goes.
+fn finish(child: &Mutex<Option<Child>>) {
+    let c = lock(child).take();
+    if let Some(mut c) = c {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
 /// A process that plays, which ends when this goes.
 struct Link {
     heard: Shared,
@@ -93,7 +102,12 @@ impl Link {
         let (input, output) = (c.stdin.take(), c.stdout.take());
         let (orders, waiting) = channel::<Order>();
         let l = Link { heard: Shared::default(), orders, child: Arc::new(Mutex::new(Some(c))) };
-        let (Some(mut input), Some(output)) = (input, output) else { return Ok(l) };
+        l.attend(input, output, waiting, wake).inspect_err(|_| finish(&l.child))?;
+        Ok(l)
+    }
+    /// The threads that talk to it. If one cannot start, nobody will wait for the process.
+    fn attend(&self, input: Option<std::process::ChildStdin>, output: Option<std::process::ChildStdout>, waiting: std::sync::mpsc::Receiver<Order>, wake: EventSender) -> std::io::Result<()> {
+        let (Some(mut input), Some(output)) = (input, output) else { return Err(std::io::ErrorKind::BrokenPipe.into()) };
         // In a thread: one that does not listen would stop the show. It ends with the orders.
         std::thread::Builder::new().name("film-out".into()).spawn(move || {
             for x in waiting {
@@ -102,15 +116,12 @@ impl Link {
                 }
             }
         })?;
-        let (heard, child) = (l.heard.clone(), l.child.clone());
+        let (heard, child) = (self.heard.clone(), self.child.clone());
         std::thread::Builder::new().name("film".into()).spawn(move || {
             listen(output, &heard, &|| wake(Event::Film));
-            if let Some(mut c) = lock(&child).take() {
-                let _ = c.kill();
-                let _ = c.wait();
-            }
+            finish(&child);
         })?;
-        Ok(l)
+        Ok(())
     }
     fn say(&self, o: Order) {
         let _ = self.orders.send(o);
@@ -690,7 +701,7 @@ impl App {
         };
         p.films.pointer = Some(Pointer { console, x, y, at: Instant::now() });
         if p.films.held.is_some() {
-            self.film_drag(x, y);
+            self.film_drag(x);
             return (true, true);
         }
         let before = was.is_some_and(|q| q.at.elapsed() < CURSOR_IDLE && self.film_at(q.x, q.y).is_some());
@@ -702,7 +713,7 @@ impl App {
         let Some(q) = self.show.as_ref().and_then(|p| p.films.pointer).filter(|q| !q.console) else { return false };
         self.film_bar(false).is_some_and(|b| b.1.at(q.x, q.y).is_some())
     }
-    fn film_drag(&mut self, x: f32, y: f32) {
+    fn film_drag(&mut self, x: f32) {
         let Some(q) = self.show.as_ref().and_then(|p| p.films.pointer) else { return };
         let Some((id, bar, _)) = self.film_bar(q.console) else { return };
         let along = |r: Option<Rect>| r.map(|r| ((x - r[0]) / r[2]).clamp(0., 1.));
@@ -713,7 +724,6 @@ impl App {
             Act::Volume(_) => along(bar.volume).map(|v| Act::Volume(bar.level(v))),
             _ => None,
         };
-        let _ = y;
         if let Some(n) = new.filter(|n| n != act) {
             *act = n;
             p.films.act(id, n);

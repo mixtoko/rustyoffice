@@ -176,6 +176,7 @@ fn orders_are_followed() {
 
 /// Without a window nothing plays, unless it is asked to be quiet: and then it is.
 #[test]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn who_plays_and_who_is_quiet() {
     let silent = std::env::var_os(SILENT).is_some();
     assert_eq!((wanted(true), wanted(false)), (Some(silent), silent.then_some(true)));
@@ -191,4 +192,16 @@ fn what_the_process_is_given() {
     assert_eq!((env("DISPLAY"), env("WAYLAND_DISPLAY")), (Some(None), Some(None)));
     let ranks = env("GST_PLUGIN_FEATURE_RANK").flatten().unwrap();
     assert!(ranks.contains("hlsdemux2:NONE") && ranks.contains("dashdemux:NONE"), "{ranks}");
+    // The versions that do not know that are not used.
+    assert_eq!([(1, 16), (1, 18), (1, 28), (2, 0), (0, 10)].map(|v| system::recent(v.0, v.1)), [false, true, true, true, false]);
+}
+
+#[test]
+fn a_list_is_no_video() {
+    for s in [&b"#EXTM3U\n#EXT-X-VERSION:3"[..], b"\xEF\xBB\xBF\n <?xml version=\"1.0\"?><MPD>", b"[Reference]\nRef1=http://x", b"\xFF\xFE<\0a\0s\0x\0"] {
+        assert!(is_list(s), "{s:?}");
+    }
+    for s in [&b"\0\0\0\x18ftypmp42"[..], b"\x1A\x45\xDF\xA3", b"RIFF\x10\0\0\0AVI LIST", b"OggS", b"ID3", b"\0\0\x01\xBA", b"G@\0\x10", b""] {
+        assert!(!is_list(s), "{s:?}");
+    }
 }

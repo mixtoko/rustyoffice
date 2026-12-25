@@ -42,6 +42,7 @@ library! {
         g_object_get: fn(Ptr, *const c_char; ...);
     }
     c"libgstreamer-1.0.so.0" {
+        gst_version: fn(*mut u32, *mut u32, *mut u32, *mut u32) -> ();
         gst_init_check: fn(*mut c_int, *mut *mut *mut c_char, *mut Ptr) -> c_int;
         gst_element_factory_make: fn(*const c_char, *const c_char) -> Ptr;
         gst_parse_bin_from_description: fn(*const c_char, c_int, *mut Ptr) -> Ptr;
@@ -159,6 +160,11 @@ pub fn environment(c: &mut std::process::Command) {
     }
     v.push(off);
     c.env(RANKS, v);
+}
+
+/// Before 1.18 it takes no notice of `environment`: lists would be followed.
+pub fn recent(major: u32, minor: u32) -> bool {
+    (major, minor) >= (1, 18)
 }
 
 fn nanoseconds(d: Duration) -> u64 {
@@ -286,6 +292,13 @@ impl System {
 impl Engine for System {
     fn open(o: &Options) -> Option<System> {
         let g = Gst::load()?;
+        let mut v = [0u32; 4];
+        let [major, minor, micro, nano] = &mut v;
+        // SAFETY: four numbers to write in; it can be called before anything else.
+        unsafe { (g.gst_version)(major, minor, micro, nano) };
+        if !recent(v[0], v[1]) {
+            return None;
+        }
         // SAFETY: null arguments are allowed.
         if unsafe { (g.gst_init_check)(null_mut(), null_mut(), null_mut()) } == 0 {
             return None;

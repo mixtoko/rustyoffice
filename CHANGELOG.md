@@ -9,6 +9,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
   a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
   Linux): a broken file cannot stop the show, and without them the player of the system opens as before.
+- The Flatpak package has permission to play sounds: those of a slide show were not heard.
 - **On a system in a language that the interface does not have (Swedish, Danish, Czech, Greek, Russian, Turkish…)**, RustyCalc follows the numbers, dates and
   currency of the country with the names in English, instead of those of the United States. It can be chosen in Preferences as English (Europe).
 - RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,

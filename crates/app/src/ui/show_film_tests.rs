@@ -442,3 +442,17 @@ fn a_few_at_once_and_those_that_are_clicked() {
     click(&mut b, 380., 145.);
     assert_eq!((lock(&f).len(), alive(&b)), (MAX_FILMS + 1, MAX_FILMS));
 }
+/// A process that takes long to die does not stop the window, and all of them are waited for.
+#[cfg(unix)]
+#[test]
+fn a_process_is_waited_for_without_the_lock() {
+    let c = std::process::Command::new("sleep").arg("60").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let pid = c.id() as i32;
+    let l = Link { heard: Default::default(), orders: channel().0, child: Arc::new(Mutex::new(Some(c))) };
+    // Without its pipes nobody can attend it.
+    assert!(l.attend(None, None, channel().1, Arc::new(|_| ())).is_err());
+    finish(&l.child);
+    assert!(lock(&l.child).is_none());
+    // SAFETY: a signal that only asks whether the process is there.
+    assert_eq!(unsafe { libc::kill(pid, 0) }, -1, "neither alive nor waiting to be buried");
+}
