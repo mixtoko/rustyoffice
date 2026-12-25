@@ -16,6 +16,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
   something cannot be cleaned or looked at, it is said. A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document
   says in its text, its pictures and its own properties is not touched.
+- **A page of a text or of a sheet as a picture** (PNG, JPG or SVG): File > Export Page as Image, Save As with that extension, or `--convert`.
+- **Where Enter goes in a sheet** is chosen in Tools > Preferences: down, right, up, left or nowhere; with Shift, the other way.
+- Mail merge: the texts of a condition can have other fields inside, written «Name».
 - **Your templates have a menu** (right button in New from Template): a new document from it, edit the template itself, or start the new ones with it.
 - **RustyWriter and RustyImpress: the charts of Office 2016 (waterfall, funnel, histogram, Pareto, box and whisker, treemap and sunburst) are made and
   changed with the same dialog as in RustyCalc**, and pasted from one program to another as they are. Programs that do not know them see a usual chart with the same data.
@@ -55,6 +58,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- The recent files that are no longer in their place are marked in the list, as in the launcher.
+- The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
 - ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.

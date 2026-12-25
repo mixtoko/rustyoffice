@@ -3953,7 +3953,6 @@ Se guarda como	Gárdase como
 Si el campo	Se o campo
 Solo cambiar su valor	Só cambiar o seu valor
 Texto si no	Texto se non
-Texto si se cumple	Texto se se cumpre
 Valor (nada: vacío)	Valor (nada: baleiro)
 es distinto de	é distinto de
 Nueva ventana	Nova xanela
@@ -5019,3 +5018,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	le
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos seus autores: o propio ficheiro pide quitalos ao gardar
 Texto si se cumple (con «Campo» dentro si hace falta)	Texto se se cumpre (con «Campo» dentro se fai falta)
 {} de {}: el resto no se puede cambiar	{} de {}: o resto non se pode cambiar
+Exportar página como imagen…	Exportar páxina como imaxe…
+Exportada la página {} de {} a {}	Exportada a páxina {} de {} a {}
+no hay ninguna página	non hai ningunha páxina
+Intro en una hoja	Intro nunha folla
+Baja una celda	Baixa unha cela
+Va a la derecha	Vai á dereita
+Sube una celda	Sobe unha cela
+Va a la izquierda	Vai á esquerda
+Se queda en la celda	Queda na cela

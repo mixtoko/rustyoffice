@@ -39,7 +39,7 @@ mod undo;
 pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
 pub(super) mod designs;
-mod more;
+pub(super) mod more;
 mod master;
 mod footer;
 pub(super) mod paint;

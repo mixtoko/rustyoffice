@@ -172,7 +172,7 @@ impl Editor {
 
     /// Everything in the body a cross-reference can point at, in order.
     pub fn reference_targets(&self) -> Vec<RefTarget> {
-        let shown = self.shown();
+        let (shown, above) = (self.shown(), OnceCell::new());
         let notes: HashMap<(bool, &str), &Note> = self.doc.notes.iter().map(|n| ((n.final_, n.id.as_str()), n)).collect();
         let mut v = vec![];
         for x in self.body_elems() {
@@ -187,7 +187,7 @@ impl Editor {
             } else if let Some(level) = p.prop.outline.filter(|_| !text.is_empty()) {
                 v.push(RefTarget { kind: RefKind::Heading, p: p.id, level, text, number: number.unwrap_or_default(), note: 0 });
             } else if let Some(n) = number {
-                v.push(RefTarget { kind: RefKind::Numbered, p: p.id, level: 0, text, number: n, note: 0 });
+                v.push(RefTarget { kind: RefKind::Numbered, p: p.id, level: 0, text, number: self.full_number(p.id, None, above.get_or_init(|| self.items_above())).unwrap_or(n), note: 0 });
             }
             if !p.chunks.iter().any(|c| matches!(c.content, RunContent::Note(_))) {
                 continue;

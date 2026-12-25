@@ -4017,7 +4017,6 @@ Se guarda como	Gespeichert als
 Si el campo	Wenn das Feld
 Solo cambiar su valor	Nur den Wert ändern
 Texto si no	Text andernfalls
-Texto si se cumple	Text, wenn erfüllt
 Valor (nada: vacío)	Wert (nichts: leer)
 es distinto de	ist nicht gleich
 Nueva ventana	Neues Fenster
@@ -5083,3 +5082,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	si
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	die Namen der Autoren: die Datei selbst verlangt, sie beim Speichern zu entfernen
 Texto si se cumple (con «Campo» dentro si hace falta)	Text, wenn zutreffend (bei Bedarf mit «Feld» darin)
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
+Exportar página como imagen…	Seite als Bild exportieren…
+Exportada la página {} de {} a {}	Seite {} von {} nach {} exportiert
+no hay ninguna página	es gibt keine Seite
+Intro en una hoja	Eingabetaste in Tabellen
+Baja una celda	Eine Zelle nach unten
+Va a la derecha	Nach rechts
+Sube una celda	Eine Zelle nach oben
+Va a la izquierda	Nach links
+Se queda en la celda	Bleibt in der Zelle

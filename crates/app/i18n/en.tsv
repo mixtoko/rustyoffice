@@ -4017,7 +4017,6 @@ Se guarda como	Kept as
 Si el campo	If the field
 Solo cambiar su valor	Only change its value
 Texto si no	Otherwise, text
-Texto si se cumple	Text if so
 Valor (nada: vacío)	Value (nothing: empty)
 es distinto de	is not equal to
 Nueva ventana	New Window
@@ -5084,3 +5083,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	it
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	the names of its authors: the file itself asks to remove them when saving
 Texto si se cumple (con «Campo» dentro si hace falta)	Text if true (with «Field» inside if needed)
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
+Exportar página como imagen…	Export Page as Image…
+Exportada la página {} de {} a {}	Page {} of {} exported to {}
+no hay ninguna página	there is no page
+Intro en una hoja	Enter in a sheet
+Baja una celda	Moves down one cell
+Va a la derecha	Moves right
+Sube una celda	Moves up one cell
+Va a la izquierda	Moves left
+Se queda en la celda	Stays in the cell

@@ -237,6 +237,22 @@ impl App {
         true
     }
     /// Enter or Tab in the cell being typed: keeps it and goes to the next one.
+    /// Where Enter goes, if it moves at all.
+    pub(super) fn enter_step(&self, shift: bool) -> Option<(bool, bool)> {
+        let e = self.enter_goes.get().unwrap_or_else(|| {
+            let e = crate::settings::EnterGoes::of(&crate::settings::current());
+            self.enter_goes.set(Some(e));
+            e
+        });
+        e.step(shift)
+    }
+    fn confirm_enter(&mut self, down: bool, back: bool) {
+        if self.confirm_cell(0, 0) {
+            if let Some(v) = self.sheet_view() {
+                v.advance(down, back);
+            }
+        }
+    }
     fn confirm_entry(&mut self, down: bool, back: bool) {
         if self.confirm_cell(0, 0) && (down || back || !self.tab_in_cells()) {
             if let Some(v) = self.sheet_view() {
@@ -298,7 +314,12 @@ impl App {
             Key::Enter if m.alt || m.ctrl => c.field.insert("\n"),
             Key::Enter => {
                 self.autocorrect_cell("\n");
-                self.confirm_entry(true, m.shift);
+                match self.enter_step(m.shift) {
+                    Some((down, back)) => self.confirm_enter(down, back),
+                    None => {
+                        self.confirm_cell(0, 0);
+                    }
+                }
             }
             Key::Tab => {
                 self.autocorrect_cell("\n");

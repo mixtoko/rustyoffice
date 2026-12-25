@@ -3953,7 +3953,6 @@ Se guarda como	Bewaard als
 Si el campo	Als het veld
 Solo cambiar su valor	Alleen de waarde wijzigen
 Texto si no	Tekst anders
-Texto si se cumple	Tekst indien waar
 Valor (nada: vacío)	Waarde (niets: leeg)
 es distinto de	is niet gelijk aan
 Nueva ventana	Nieuw venster
@@ -5019,3 +5018,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	he
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
 {} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd
+Exportar página como imagen…	Pagina als afbeelding exporteren…
+Exportada la página {} de {} a {}	Pagina {} van {} geëxporteerd naar {}
+no hay ninguna página	er is geen pagina
+Intro en una hoja	Enter in een werkblad
+Baja una celda	Gaat een cel omlaag
+Va a la derecha	Gaat naar rechts
+Sube una celda	Gaat een cel omhoog
+Va a la izquierda	Gaat naar links
+Se queda en la celda	Blijft in de cel

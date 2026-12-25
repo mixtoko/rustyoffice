@@ -3953,7 +3953,6 @@ Se guarda como	Zapisywane jako
 Si el campo	Jeśli pole
 Solo cambiar su valor	Tylko zmień wartość
 Texto si no	Tekst w przeciwnym razie
-Texto si se cumple	Tekst, jeśli spełniony
 Valor (nada: vacío)	Wartość (nic: puste)
 es distinto de	jest różne od
 Nueva ventana	Nowe okno
@@ -5019,3 +5018,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	za
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	nazwiska autorów: sam plik wymaga ich usunięcia przy zapisie
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst, gdy spełniony (w razie potrzeby z «Pole» w środku)
 {} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić
+Exportar página como imagen…	Eksportuj stronę jako obraz…
+Exportada la página {} de {} a {}	Wyeksportowano stronę {} z {} do {}
+no hay ninguna página	nie ma żadnej strony
+Intro en una hoja	Enter w arkuszu
+Baja una celda	Komórkę w dół
+Va a la derecha	W prawo
+Sube una celda	Komórkę w górę
+Va a la izquierda	W lewo
+Se queda en la celda	Zostaje w komórce

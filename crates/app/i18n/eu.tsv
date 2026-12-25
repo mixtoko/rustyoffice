@@ -3953,7 +3953,6 @@ Se guarda como	Honela gordetzen da
 Si el campo	Eremu hau bada
 Solo cambiar su valor	Aldatu balioa soilik
 Texto si no	Testua bestela
-Texto si se cumple	Testua betetzen bada
 Valor (nada: vacío)	Balioa (ezer ez: hutsik)
 es distinto de	desberdina da:
 Nueva ventana	Leiho berria
@@ -5019,3 +5018,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	ba
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	egileen izenak: fitxategiak berak eskatzen du gordetzean kentzeko
 Texto si se cumple (con «Campo» dentro si hace falta)	Testua betetzen bada (barruan «Eremua» behar bada)
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Exportar página como imagen…	Esportatu orria irudi gisa…
+Exportada la página {} de {} a {}	{}. orria, guztira {}, hona esportatuta: {}
+no hay ninguna página	ez dago orririk
+Intro en una hoja	Sartu tekla orri batean
+Baja una celda	Gelaxka bat behera
+Va a la derecha	Eskuinera doa
+Sube una celda	Gelaxka bat gora
+Va a la izquierda	Ezkerrera doa
+Se queda en la celda	Gelaxkan geratzen da

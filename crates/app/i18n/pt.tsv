@@ -4017,7 +4017,6 @@ Se guarda como	Guardado como
 Si el campo	Se o campo
 Solo cambiar su valor	Alterar só o valor
 Texto si no	Texto caso contrário
-Texto si se cumple	Texto se for verdade
 Valor (nada: vacío)	Valor (nada: vazio)
 es distinto de	é diferente de
 Nueva ventana	Nova janela
@@ -5083,3 +5082,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	co
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos seus autores: o próprio ficheiro pede para os remover ao guardar
 Texto si se cumple (con «Campo» dentro si hace falta)	Texto se for verdade (com «Campo» dentro se for preciso)
 {} de {}: el resto no se puede cambiar	{} de {}: o resto não pode ser alterado
+Exportar página como imagen…	Exportar página como imagem…
+Exportada la página {} de {} a {}	Página {} de {} exportada para {}
+no hay ninguna página	não há nenhuma página
+Intro en una hoja	Enter numa folha
+Baja una celda	Desce uma célula
+Va a la derecha	Vai para a direita
+Sube una celda	Sobe uma célula
+Va a la izquierda	Vai para a esquerda
+Se queda en la celda	Fica na célula

@@ -4017,7 +4017,6 @@ Se guarda como	Enregistré comme
 Si el campo	Si le champ
 Solo cambiar su valor	Changer seulement sa valeur
 Texto si no	Texte sinon
-Texto si se cumple	Texte si c'est vrai
 Valor (nada: vacío)	Valeur (rien : vide)
 es distinto de	est différent de
 Nueva ventana	Nouvelle fenêtre
@@ -5083,3 +5082,12 @@ lleva dentro objetos en los que no se ha podido mirar si hay datos personales	il
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	les noms de ses auteurs : le fichier lui-même demande de les retirer à l'enregistrement
 Texto si se cumple (con «Campo» dentro si hace falta)	Texte si vrai (avec «Champ» dedans si besoin)
 {} de {}: el resto no se puede cambiar	{} sur {} : le reste ne peut pas être modifié
+Exportar página como imagen…	Exporter la page comme image…
+Exportada la página {} de {} a {}	Page {} sur {} exportée vers {}
+no hay ninguna página	il n'y a aucune page
+Intro en una hoja	Entrée dans une feuille
+Baja una celda	Descend d'une cellule
+Va a la derecha	Va à droite
+Sube una celda	Monte d'une cellule
+Va a la izquierda	Va à gauche
+Se queda en la celda	Reste dans la cellule

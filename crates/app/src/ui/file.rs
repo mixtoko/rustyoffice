@@ -486,8 +486,12 @@ impl App {
         if ext == "pdf" {
             return self.export_pdf(path);
         }
-        if matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg") {
-            return self.export_image(path);
+        if as_image(p, &ext) {
+            if matches!(p.view, View::Slides(_)) {
+                return self.export_image(path);
+            }
+            self.export_page_image(path);
+            return None;
         }
         let asked = path;
         let path = named(p, &asked);
@@ -525,7 +529,7 @@ impl App {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
-        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg");
+        let image = as_image(p, &ext);
         if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
             let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
@@ -1031,11 +1035,20 @@ fn in_rtf(docx: Vec<u8>, props: &Option<Box<(ooxml::properties::Properties, bool
     r.warnings.extend(warnings);
     Ok(r)
 }
+/// A page of it is exported as a picture with that extension.
+fn as_image(p: &Tab, ext: &str) -> bool {
+    let has_pages = match &p.view {
+        View::Slides(_) | View::Sheet(_) => true,
+        View::Word(v) => v.slides.is_none(),
+        _ => false,
+    };
+    has_pages && matches!(ext, "png" | "svg" | "jpg" | "jpeg")
+}
 /// The name that a document is saved with if that one is asked for: with an extension that says a format it can have.
 fn named(p: &Tab, asked: &Path) -> PathBuf {
     let ext = asked.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let (custom, valid) = own_formats(p);
-    if matches!(ext.as_str(), "pdf") || matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg") {
+    if ext == "pdf" || as_image(p, &ext) {
         return asked.to_path_buf();
     }
     if !ext.is_empty() && !crate::formats::legacy(asked) && (ext == custom || valid.contains(&ext.as_str())) {

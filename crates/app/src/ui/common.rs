@@ -27,6 +27,8 @@ pub(crate) enum Op {
     /// The lists of the user that the fill handle continues.
     PrefsLists,
     MenuUnits,
+    MenuEnter,
+    PrefEnter(u8),
     PrefUnits(u8),
     MenuMinutes,
     Minutes(u8),
@@ -91,8 +93,8 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(_) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuFormat => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsBackup | Op::PrefsPrivate | Op::PrefFormat(_) | Op::PrefsKeys | Op::PrefsLists | Op::PrefUnits(_) | Op::PrefEnter(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits | Op::MenuEnter | Op::MenuFormat => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
             Op::EditOwn(i) => self.edit_own_template(i),

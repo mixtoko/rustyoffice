@@ -32,6 +32,7 @@ pub(super) struct Pref {
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
     pub(super) units: settings::Units,
+    enter: settings::EnterGoes,
     font: String,
     size: f32,
     check: bool,
@@ -78,6 +79,15 @@ fn unit_text(u: settings::Units) -> &'static str {
         settings::Units::Points => "Puntos (pt)",
     }
 }
+fn enter_text(e: settings::EnterGoes) -> &'static str {
+    match e {
+        settings::EnterGoes::Down => "Baja una celda",
+        settings::EnterGoes::Right => "Va a la derecha",
+        settings::EnterGoes::Up => "Sube una celda",
+        settings::EnterGoes::Left => "Va a la izquierda",
+        settings::EnterGoes::Nowhere => "Se queda en la celda",
+    }
+}
 /// What new documents are saved as.
 fn format_text(odf: bool) -> &'static str {
     if odf { "OpenDocument (ODT, ODS, ODP)" } else { "Microsoft Office (DOCX, XLSX, PPTX)" }
@@ -110,6 +120,7 @@ impl App {
             lang,
             langs,
             units: a.units(),
+            enter: settings::EnterGoes::of(&a),
             font: a.font(),
             size: a.size(),
             check,
@@ -140,6 +151,7 @@ impl App {
                 return self.open_picker(kind, picker::Target::Preference, c, &text);
             }
             Op::MenuUnits => settings::Units::ALL.iter().enumerate().map(|(i, u)| op(mark(*u == p.units, crate::lang::tr(unit_text(*u)).to_string()), "", Action::Common(Op::PrefUnits(i as u8)))).collect(),
+            Op::MenuEnter => settings::EnterGoes::ALL.iter().enumerate().map(|(i, e)| op(mark(*e == p.enter, crate::lang::tr(enter_text(*e)).to_string()), "", Action::Common(Op::PrefEnter(i as u8)))).collect(),
             Op::MenuFormat => [false, true].map(|x| op(mark(x == p.odf, format_text(x).into()), "", Action::Common(Op::PrefFormat(x as u8)))).into(),
             Op::MenuRegional => std::iter::once(None)
                 .chain(Regional::ALL.map(Some))
@@ -175,6 +187,7 @@ impl App {
             Op::PrefsContrast => p.contrast = !p.contrast,
             Op::PrefsKeys => p.libre_keys = !p.libre_keys,
             Op::PrefUnits(i) => p.units = settings::Units::ALL[i as usize % 4],
+            Op::PrefEnter(i) => p.enter = settings::EnterGoes::ALL[i as usize % 5],
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
             Op::Regional(i) => {
@@ -238,6 +251,11 @@ impl App {
                 Some(l) => a.set(crate::lang::KEY, l.code()),
                 None => a.remove(crate::lang::KEY),
             }
+            if p.enter == settings::EnterGoes::Down {
+                a.remove(settings::EnterGoes::KEY);
+            } else {
+                a.set(settings::EnterGoes::KEY, p.enter.name());
+            }
             if p.contrast {
                 a.set(super::tools::contrast::KEY, "alto");
             } else {
@@ -258,6 +276,7 @@ impl App {
         impress::units::forget();
         measures::forget();
         self.libre_keys.set(Some(p.libre_keys));
+        self.enter_goes.set(Some(p.enter));
         super::tools::contrast::set(p.contrast);
         // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).
         if p.ui_lang != p.ui_lang_before && std::env::var_os("RUSTYOFFICE_LANG").is_none() {
@@ -313,9 +332,9 @@ impl App {
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, libre_keys, backup, private, odf) = (p.contrast, p.libre_keys, p.backup, p.private, p.odf);
         const ROW_H: f32 = 36.;
-        let ui_lang = p.ui_lang;
+        let (ui_lang, enter) = (p.ui_lang, p.enter);
         // The label column fits the longest label (German ones run long).
-        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar"];
+        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Formato de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar", "Intro en una hoja"];
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
         // The other languages only have those of LibreOffice.
         let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
@@ -327,8 +346,8 @@ impl App {
         let narrow = right + col > aw - 8.;
         let above = if narrow { 22. } else { 0. };
         let col = if narrow { 0. } else { col };
-        const TAGGED: [f32; 10] = [0., 1.4, 5.6, 7.4, 10.2, 11.2, 12.2, 13.2, 14.2, 15.2];
-        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 17.2 } else { 16.2 } * ROW_H + 66. + above * TAGGED.len() as f32);
+        const TAGGED: [f32; 11] = [0., 1.4, 5.6, 7.4, 10.2, 11.2, 12.2, 13.2, 14.2, 15.2, 16.2];
+        let (w, h) = ((right + col).min(aw - 8.), 56. + if choose_keys { 18.2 } else { 17.2 } * ROW_H + 66. + above * TAGGED.len() as f32);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         // In a low window the rows scroll, between the title and the buttons.
@@ -384,8 +403,10 @@ impl App {
         self.dropdown(o, &regional_text(regional), xc, row(14.2), 300., Action::Common(Op::MenuRegional), t);
         tag(self, o, "Listas para rellenar", 15.2);
         self.dialog_button(o, "Editar las listas…", xc, row(15.2) - 1., false, Action::Common(Op::PrefsLists), t);
+        tag(self, o, "Intro en una hoja", 16.2);
+        self.dropdown(o, enter_text(enter), xc, row(16.2), 220., Action::Common(Op::MenuEnter), t);
         if choose_keys {
-            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(16.2), libre_keys, Action::Common(Op::PrefsKeys), t);
+            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(17.2), libre_keys, Action::Common(Op::PrefsKeys), t);
         }
         if most > 0. {
             o.push(Command::EndClip);
@@ -469,5 +490,28 @@ mod tests {
         b.action(Action::Common(Op::PrefsContrast));
         b.action(Action::Common(Op::PrefsAccept));
         assert_eq!((b.app.theme().background, b.app.theme().text), (0x000000, 0xFFFFFF));
+    }
+    #[test]
+    fn where_enter_goes_in_a_sheet() {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        for (i, typed, idle) in [(0, (6, 5), (4, 5)), (1, (5, 6), (5, 4)), (2, (4, 5), (6, 5)), (3, (5, 4), (5, 6)), (4, (5, 5), (5, 5))] {
+            b.app.make(Action::Common(Op::Preferences));
+            b.paint();
+            b.app.pref().unwrap().scroll = 1e4;
+            b.paint();
+            b.action(Action::Common(Op::MenuEnter));
+            b.action(Action::Common(Op::PrefEnter(i)));
+            b.action(Action::Common(Op::PrefsAccept));
+            let at = |b: &mut Bench| b.app.sheet_view().unwrap().selection().map(|s| (s.0.f0, s.0.c0));
+            b.app.sheet_view().unwrap().go_to_cell(5, 5);
+            b.app.key(Key::Char('7'), Mods::default(), Some("7"));
+            b.key(Key::Enter, false);
+            assert_eq!(at(&mut b), Some(typed), "{i}");
+            b.app.sheet_view().unwrap().go_to_cell(5, 5);
+            // Without typing, and with Shift: the other way.
+            b.app.key(Key::Enter, Mods { shift: true, ..Default::default() }, None);
+            assert_eq!(at(&mut b), Some(idle), "{i}");
+        }
     }
 }

@@ -218,6 +218,7 @@ const SAVE_TEMPLATE: Row = Do("Guardar como plantilla…", Action::Common(Common
 const PASSWORD: Row = Do("Guardar con contraseña…", Action::Password(password::Op::SaveAs));
 const PDF: Row = Do("Exportar a PDF…", Action::ExportPdf);
 const SIGNED_PDF: Row = Do("Exportar como PDF firmado…", Action::Signing(signing::Op::ExportSigned));
+const PAGE_IMAGE: Row = Do("Exportar página como imagen…", file(Fi::PageImage));
 const MAIL: Row = Do("Enviar por correo…", Action::Shared(Cmd::Mail));
 const PRINT: Row = Do("Imprimir…", Action::Print);
 const PROPERTIES: Row = Do("Propiedades…", Action::Herr(Hr::Properties));
@@ -229,7 +230,7 @@ const MASTER_CHAPTERS: Action = Action::Shared(Cmd::Master(crate::ui::shared::ma
 const FILE_WRITER: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Do("Crear un documento maestro…", MASTER_NEW), Own("Capítulos del documento maestro…", MASTER_CHAPTERS), Line,
+    PDF, SIGNED_PDF, PAGE_IMAGE, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Do("Crear un documento maestro…", MASTER_NEW), Own("Capítulos del documento maestro…", MASTER_CHAPTERS), Line,
     Always("Comparar documento…", "", wr(Wr::Compare(Task::Compare))), Always("Combinar documento…", "", wr(Wr::Compare(Task::Combine))), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -238,7 +239,7 @@ const FILE_CALC: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
     Always("Importar CSV…", "", data(Da::ImportCsv)), Always("Opciones al guardar como CSV…", "", data(Da::CsvOutput)), Line,
-    PDF, SIGNED_PDF, MAIL, Line,
+    PDF, SIGNED_PDF, PAGE_IMAGE, MAIL, Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];

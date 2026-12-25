@@ -11,6 +11,7 @@ pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod image_map;
 mod mail;
+mod page_image;
 pub(super) mod master;
 mod qr;
 mod recolor;
@@ -57,6 +58,8 @@ pub(super) enum Cmd {
 pub enum Message {
     /// The preview inside a recent file: picture, width and height.
     Preview(PathBuf, Option<(Vec<u8>, u32, u32)>),
+    /// The recent files that are not in their place.
+    Gone(Vec<PathBuf>),
     /// How opening the mail program went, for a tab, with the copy made for it.
     Mail(u64, PathBuf, Result<(), String>),
     /// A copy with lighter pictures, by the number it was asked with.
@@ -159,6 +162,7 @@ impl App {
     }
     pub(super) fn shared_event(&mut self, m: Message) {
         match m {
+            Message::Gone(v) => self.recent_gone(v),
             Message::Preview(path, t) => self.preview_ready(path, t),
             Message::Mail(id, f, r) => self.mail_done(id, f, r),
             Message::Lighter(n, r) => self.lighter_done(n, r),
