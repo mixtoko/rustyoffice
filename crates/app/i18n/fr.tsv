@@ -5714,3 +5714,9 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Enregistrement
 Queda sitio para {} de voz	Il reste de la place pour {} de voix
 no cabe más en la presentación	la présentation ne peut pas en contenir davantage
 no se ha podido guardar la grabación	l’enregistrement n’a pas pu être gardé
+no hay diapositivas	il n’y a pas de diapositives
+«{}» no es un número de diapositiva	« {} » n’est pas un numéro de diapositive
+las diapositivas empiezan en 1	les diapositives commencent à 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	saisissez des diapositives entre 1 et {}, par exemple 1-3, 5
+no hay diapositivas impares entre las elegidas	il n’y a pas de diapositives impaires parmi celles choisies
+no hay diapositivas pares entre las elegidas	il n’y a pas de diapositives paires parmi celles choisies

@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
+- RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
+- RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
+- RustyWriter: after inserting the caption of a picture, the cursor is at its end and what is typed goes there. The picture stayed chosen, and the first letter replaced it.
 - The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
 - RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their

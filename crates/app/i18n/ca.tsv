@@ -5714,3 +5714,9 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desa
 Queda sitio para {} de voz	Queda lloc per a {} de veu
 no cabe más en la presentación	no n’hi cap més a la presentació
 no se ha podido guardar la grabación	no s’ha pogut desar la gravació
+no hay diapositivas	no hi ha diapositives
+«{}» no es un número de diapositiva	«{}» no és un número de diapositiva
+las diapositivas empiezan en 1	les diapositives comencen per l’1
+escribe diapositivas entre 1 y {}, como 1-3, 5	escriviu diapositives entre 1 i {}, com ara 1-3, 5
+no hay diapositivas impares entre las elegidas	no hi ha diapositives senars entre les triades
+no hay diapositivas pares entre las elegidas	no hi ha diapositives parelles entre les triades

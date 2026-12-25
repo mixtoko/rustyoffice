@@ -5714,3 +5714,9 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung a
 Queda sitio para {} de voz	Noch Platz für {} Ton
 no cabe más en la presentación	mehr passt nicht in die Präsentation
 no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
+no hay diapositivas	es gibt keine Folien
+«{}» no es un número de diapositiva	„{}“ ist keine Foliennummer
+las diapositivas empiezan en 1	Folien beginnen bei 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	geben Sie Folien zwischen 1 und {} ein, z. B. 1-3, 5
+no hay diapositivas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Folien
+no hay diapositivas pares entre las elegidas	unter den gewählten gibt es keine geraden Folien

@@ -374,6 +374,51 @@ mod tests {
         assert_eq!(leave(&mut b), "note");
     }
 
+    /// Among the other changes, each at its turn and in its slide, whatever is chosen meanwhile.
+    #[test]
+    fn notes_are_undone_in_their_turn() {
+        let mut b = five();
+        thumb(&mut b, 0);
+        let notes = |b: &mut Bench, s: &str| {
+            let n = b.app.slides().unwrap().position.notes;
+            b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+            b.app.release(n[0] + 40., n[1] + 20.);
+            write(b, s);
+        };
+        let state = |b: &mut Bench| {
+            let v = b.app.slides().unwrap();
+            let e = v.editor.as_mut().unwrap();
+            (v.current, e.notes(0), e.notes(2), e.draw(0, &mut Fonts::default()).unwrap().1.len(), e.num())
+        };
+        let mut seen = vec![state(&mut b)];
+        notes(&mut b, "first");
+        seen.push(state(&mut b));
+        // From the notes straight to other things: a shape, another slide and its notes, a new slide.
+        b.app.make(Action::Impress(Op::Shape(0)));
+        b.paint();
+        seen.push(state(&mut b));
+        thumb(&mut b, 2);
+        notes(&mut b, "third");
+        seen.push(state(&mut b));
+        b.app.key(Key::Char('m'), CTRL, None);
+        b.paint();
+        seen.push(state(&mut b));
+        thumb(&mut b, 0);
+        let content = |s: &(usize, String, String, usize, usize)| (s.1.clone(), s.2.clone(), s.3, s.4);
+        for k in (0..4).rev() {
+            b.app.make(Action::Undo);
+            b.paint();
+            let now = state(&mut b);
+            assert_eq!(content(&now), content(&seen[k]), "undo {k}");
+            assert_eq!(now.0, if k == 3 || k == 2 { 2 } else { 0 }, "undo {k} is seen");
+        }
+        for k in 1..5 {
+            b.app.make(Action::Redo);
+            b.paint();
+            assert_eq!(content(&state(&mut b)), content(&seen[k]), "redo {k}");
+        }
+    }
+
     #[test]
     fn undo_shows_the_slide_it_changes() {
         let mut b = five();

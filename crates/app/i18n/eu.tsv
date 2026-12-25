@@ -5650,3 +5650,9 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Grabazioa gord
 Queda sitio para {} de voz	{} ahotserako lekua geratzen da
 no cabe más en la presentación	ez da gehiago sartzen aurkezpenean
 no se ha podido guardar la grabación	ezin izan da grabazioa gorde
+no hay diapositivas	ez dago diapositibarik
+«{}» no es un número de diapositiva	«{}» ez da diapositiba-zenbaki bat
+las diapositivas empiezan en 1	diapositibak 1etik hasten dira
+escribe diapositivas entre 1 y {}, como 1-3, 5	idatzi 1 eta {} arteko diapositibak, adibidez 1-3, 5
+no hay diapositivas impares entre las elegidas	ez dago diapositiba bakoitirik aukeratutakoen artean
+no hay diapositivas pares entre las elegidas	ez dago diapositiba bikoitirik aukeratutakoen artean

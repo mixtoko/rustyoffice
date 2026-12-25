@@ -586,6 +586,7 @@ impl App {
             let line: usize = c.text.split('\n').take(h.from.p).map(|l| l.len() + 1).sum();
             c.set(line + h.from.i, false);
             c.set(line + h.until.i, true);
+            v.extra.notes_seen = (c.clone(), None);
             v.notes_field = Some(c);
             return;
         }
