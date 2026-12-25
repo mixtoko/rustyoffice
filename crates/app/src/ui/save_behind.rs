@@ -47,6 +47,15 @@ pub(super) struct Saving {
     alone: bool,
 }
 
+/// Puts it in the disk, if the file is still the one it `was`.
+fn written(to: &Path, b: &[u8], was: Option<Stamp>, keep: super::file::Keep, wanted: Wanted, lost: Vec<String>) -> Result<Written, String> {
+    if stamp(to) != was {
+        return Err("Otro programa ha cambiado el archivo".into());
+    }
+    super::file::write_over(to, b, keep)?;
+    Ok(Written { stamp: stamp(to), wanted, lost })
+}
+
 impl App {
     /// Saves the current tab in its own file in another thread, if it is big and nothing waits for
     /// it, over the file that `was` there: if it is another one by then, it is left alone. `false`: it
@@ -61,7 +70,8 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return false };
         let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let plain = matches!(ext.as_str(), "csv" | "tsv" | "tab" | "rtf") || crate::formats::plain(&p.path).is_some();
+        let csv = matches!(ext.as_str(), "csv" | "tsv" | "tab");
+        let plain = ext == "rtf" || crate::formats::plain(&p.path).is_some();
         if plain || !p.is_big() || !p.is_modified() || p.path.as_os_str().is_empty() || crate::embedded::is_child(&p.path) || self.has_pending_password(p.id) {
             return false;
         }
@@ -76,7 +86,13 @@ impl App {
         // An error here is told by the usual way.
         let Ok(key) = crate::encrypted::for_save(None, p.password.as_ref(), &path) else { return false };
         let to = if crate::formats::translated(&path) || crate::formats::target_kind(&path, &path).is_some() { For::Copy } else { For::Others };
-        let Ok(work) = p.later_in(to, path.parent(), alone) else { return false };
+        let lost = match (&p.view, &p.editor) {
+            // One that was recovered has to look at the file first.
+            (_, Some(e)) if csv && !e.was_csv() => return false,
+            (View::Sheet(v), Some(e)) if csv => e.csv_losses(&v.workbook).iter().filter(|x| !p.told.has(&path, x)).map(|t| crate::lang::tr(t).to_string()).collect(),
+            _ => vec![],
+        };
+        let Some(work) = (if csv { p.csv_later() } else { p.later_in(to, path.parent(), alone).ok() }) else { return false };
         // What comes next is another step to undo, as after any saving.
         match (&mut p.view, &mut p.editor) {
             (View::Word(v), _) => v.close_group(),
@@ -88,6 +104,9 @@ impl App {
         let keep = super::file::Keep::now(!(key.is_some() && p.password.is_none()), alone);
         let write = move || -> Result<Written, String> {
             let (ooxml, without) = work()?;
+            if csv {
+                return written(&to, &ooxml, was, keep, wanted, lost);
+            }
             let (b, mut lost) = super::tools::properties::for_saving(&to, &to, props.as_ref(), ooxml)?;
             if without {
                 lost.push(::spreadsheet::changes::LEFT_OUT.into());
@@ -95,11 +114,7 @@ impl App {
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(seal.as_ref(), b)?;
-            if stamp(&to) != was {
-                return Err("Otro programa ha cambiado el archivo".into());
-            }
-            super::file::write_over(&to, &b, keep)?;
-            Ok(Written { stamp: stamp(&to), wanted, lost })
+            written(&to, &b, was, keep, wanted, lost)
         };
         let (tx, result) = channel();
         let h = std::thread::Builder::new().name("guardar".into()).stack_size(16 << 20).spawn(move || {

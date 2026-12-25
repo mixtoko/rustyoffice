@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
+  touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Equation puts a new one in the text that is
+  being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.
 - **RustyImpress: videos play inside their slide during a show**, with their crop, their turn and what is over them, instead of opening another program.
   A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
   a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
@@ -135,6 +138,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
+  when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video
+  that was opened in another program is kept for some hours.
 - RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
   ODT from a Word file was moved here.
 - RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
@@ -234,6 +240,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Faster
 - RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
+  A big CSV is saved, also by itself, without stopping whoever types, and deleting all the cells and undoing it takes a quarter of the memory.
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each

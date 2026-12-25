@@ -315,6 +315,7 @@ impl Screen for App {
     fn flush(&mut self) {
         self.password_exit();
         self.shared_exit();
+        self.forget_show();
         self.tabs.clear()
     }
     fn has_text_selection(&mut self) -> bool {
