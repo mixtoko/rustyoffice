@@ -210,7 +210,7 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
                 for x in f.text.iter_mut().flat_map(|t| &mut t.paragraphs).filter(|x| x.level == 0) {
                     x.overlay(&more);
                     for r in &mut x.runs {
-                        let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c)) = r;
+                        let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c) | Run::Equation(_, c)) = r;
                         c.overlay(&more.end);
                     }
                 }
@@ -753,12 +753,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 "AlternateContent" => {
                     // In place of a chart of Office 2016 there is only a picture, or a text.
-                    let modern = |c: &&Node| {
+                    let mut modern = |c: &Node| {
                         let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
                         let r = g.and_then(|g| part.rels.get(g.rel("id")?)).filter(|r| !r.external);
                         r.is_some_and(|r| self.known_charts.shows(&r.target, || self.z.read(&r.target)))
                     };
-                    if let Some(x) = s.child("Choice").filter(modern).or(s.child("Fallback")).or(s.child("Choice")) {
+                    if let Some(x) = s.child("Choice").filter(|c| modern(c) || ooxml::math_run::inside_node(c)).or(s.child("Fallback")).or(s.child("Choice")) {
                         self.tree(x, part, c, o, step, depth + 1, from_master);
                     }
                 }
@@ -1247,7 +1247,17 @@ impl<'z, 'b> Reader<'z, 'b> {
                             None => Run::Text(t, l),
                         });
                     }
-                    _ => {}
+                    _ => {
+                        let Some((e, look, side)) = super::equations::from_pptx(r) else { continue };
+                        let own = self.letter(look, c, None);
+                        // Its font is that of equations.
+                        let mut l = Char { size: own.size, color: own.color, ..Default::default() };
+                        l.overlay(&base);
+                        if side.is_some() && p.children.iter().all(|x| matches!(&*x.name, "pPr" | "endParaRPr") || std::ptr::eq(x, r)) {
+                            para.align = side;
+                        }
+                        para.runs.push(Run::Equation(Box::new(e), l));
+                    }
                 }
             }
             cu.paragraphs.push(para);

@@ -11,6 +11,7 @@ use crate::ui::data_tools::{Group, Tool as Dt};
 use crate::ui::objects::Ask;
 use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
+use crate::ui::impress::object_pane::ObjectCmd;
 use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SectionCmd, SnapCmd};
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
@@ -53,6 +54,9 @@ const fn ob(a: Ask) -> Action {
 }
 const fn dt(t: Dt) -> Action {
     Action::Data(Da::Tool(t))
+}
+const fn thing(c: ObjectCmd) -> Action {
+    obj(OpO::Object(c))
 }
 const fn im(o: Im) -> Action {
     Action::Impress(o)
@@ -340,18 +344,19 @@ const VIEW_CALC: &[Row] = &[
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
     Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
-    Always("Notas", "", Action::Notes), GRID, Rest, Line,
-    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT,
+    Always("Notas", "", Action::Notes), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
+    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const VIEW_DRAW: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Patrón", im(Im::Mode(2))), Line,
-    Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
-    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT,
+    Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
+    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const GRID: Row = Always("Rejilla y guías…", "", obj(OpO::Snap(SnapCmd::Menu)));
 const ZOOM_IN: Row = Do("Acercar", Action::Zoom(1));
 const ZOOM_OUT: Row = Do("Alejar", Action::Zoom(-1));
 const ZOOM_FIT: Row = Do("Ajustar a la ventana", Action::Zoom(0));
+const ZOOM_CHOSEN: Row = Do("Ver de cerca lo elegido", dr(DrawCmd::ZoomSelection));
 const VIEW_VIEWER: &[Row] = &[DARK, Line, FULL, ZOOM];
 const VIEW_EMPTY: &[Row] = &[DARK];
 
@@ -482,7 +487,8 @@ const PLACE: Row = Do("Posición, tamaño y efectos…", obj(OpO::Format(0)));
 const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect));
 const ORDER: Row = Sub("Organizar", &[
     Do("Traer al frente", im(Im::ToFront(true))), Do("Adelante un puesto", obj(OpO::Step(true))), Do("Atrás un puesto", obj(OpO::Step(false))), Do("Enviar al fondo", im(Im::ToFront(false))), Line,
-    Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))),
+    Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))), Do("Invertir el orden", dr(DrawCmd::Reverse)), Line,
+    Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)),
 ], ARRANGE);
 const ALIGN_SHAPES: Row = Do("Alinear y distribuir…", od(OpD::AlignMenu));
 const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false)))], ARRANGE);

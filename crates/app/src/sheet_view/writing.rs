@@ -111,14 +111,12 @@ impl Writing {
         let (a, b) = self.range();
         presentation::equation::told(&self.tree.root, a, b)
     }
-    /// The same for the other programs, with its look. With equations there is only what it says.
+    /// The same for the other programs, with its look.
     pub fn chosen_page(&self) -> Option<String> {
         let (a, b) = self.range();
         let lines: Vec<String> = self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect();
-        if lines.iter().any(|l| l.contains(ooxml::math_run::MARK)) {
-            return None;
-        }
-        Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), a, b))
+        let maths: Vec<(BodyPos, String)> = presentation::equation::all_of(&self.tree.root).into_iter().map(|(at, e)| (at, document::equations::mathml::write_inside(&e))).collect();
+        Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), &maths, a, b))
     }
     pub fn chosen(&self) -> (Vec<Elem>, String) {
         let (a, b) = self.range();

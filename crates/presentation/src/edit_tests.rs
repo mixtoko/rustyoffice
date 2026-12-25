@@ -31,7 +31,7 @@ const P0: BodyPos = BodyPos { p: 0, i: 0 };
 fn new_saves_and_reads() {
     let mut e = Editor::blank();
     assert_eq!(e.num(), 1);
-    assert_eq!(e.layouts().len(), 6);
+    assert_eq!(e.layouts().len(), 10);
     assert!(!e.is_modified());
     // Empty placeholders show their sample text, which is not saved.
     let (page_idx, v) = e.draw(0, &mut Fonts::default()).unwrap();

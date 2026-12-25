@@ -237,7 +237,7 @@ fn paragraphs(v: &[Paragraph], k: f64, lang: Option<Lang>) -> String {
             _ => "left",
         });
         if let Some(m) = mark {
-            let first = p.runs.iter().map(|(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c))| c).next().unwrap_or(&p.end);
+            let first = p.runs.iter().map(|(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c) | Run::Equation(_, c))| c).next().unwrap_or(&p.end);
             let look = Char { underline: None, strike: None, base: None, fill: None, ..first.clone() };
             let _ = write!(o, "<w:r>{}<w:t xml:space=\"preserve\">{}</w:t><w:tab/></w:r>", rpr(&look, k, lang), super::dom::xml_escape(&m));
         }
@@ -246,6 +246,7 @@ fn paragraphs(v: &[Paragraph], k: f64, lang: Option<Lang>) -> String {
                 Run::Break(c) => {
                     let _ = write!(o, "<w:r>{}<w:br/></w:r>", rpr(c, k, lang));
                 }
+                Run::Equation(e, _) => o += &equations::omml::write(e),
                 Run::Text(s, c) | Run::Field(_, s, c) => {
                     let _ = write!(o, "<w:r>{}", rpr(c, k, lang));
                     for (i, line) in s.split(['\n', '\u{b}']).enumerate() {
