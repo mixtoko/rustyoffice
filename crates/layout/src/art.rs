@@ -107,7 +107,7 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
     }
 }
 /// What is seen from `from` to `from + h` of the gradient behind a paragraph whose box is `w` × `whole`.
-pub(crate) fn shade(g: &ooxml::shade::Gradient, [x, y, w, h]: [f32; 4], from: f32, whole: f32) -> Command {
+pub fn shade(g: &ooxml::shade::Gradient, [x, y, w, h]: [f32; 4], from: f32, whole: f32) -> Command {
     use ooxml::shade::Kind;
     let stops = g.stops.iter().map(|s| (s.0, s.1, 1.)).collect();
     let fill = match g.kind {

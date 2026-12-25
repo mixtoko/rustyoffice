@@ -566,6 +566,40 @@ mod tests {
             assert_eq!(all(&o).len(), 4);
         }
     }
+    #[test]
+    fn a_gradient_is_put_and_taken_away() {
+        use ooxml::shade::Gradient;
+        const G: &str = "linear 90 0:FF0000 1:0000FF";
+        let e = &mut open(&doc(&[p(&r("one")), p(&r("two")), p(&r("three"))].concat(), PNG));
+        let own = e.bytes().unwrap();
+        let line = |e: &Editor, i: usize| {
+            let Block::Paragraph(p) = &e.doc.sections[0].blocks[i] else { panic!() };
+            (TextPos { p: p.id, i: 0 }, TextPos { p: p.id, i: 3 })
+        };
+        let put = |g: Option<&str>| paragraph::ParaChange { gradient: Some(g.and_then(Gradient::from_word).map(Arc::new)), ..Default::default() };
+        let g = Some(G.to_string());
+        e.paragraph_format(line(e, 0), &put(Some(G)), None).unwrap();
+        assert_eq!(gradients(e), [g.clone(), None, None]);
+        assert_eq!(e.paragraph(e.start().p).unwrap().prop.background, Some(0x800080), "what Word sees");
+        // The brush takes it to another paragraph, whole or in part.
+        let b = e.pick_format(line(e, 0)).unwrap();
+        let whole = (line(e, 2).0, TextPos { i: 5, ..line(e, 2).0 });
+        e.brush(whole, &b).unwrap();
+        assert_eq!(gradients(e), [g.clone(), None, g.clone()]);
+        testdir::package::check("gradients", &e.bytes().unwrap());
+        assert_eq!(gradients(&open(&e.bytes().unwrap())), [g.clone(), None, g.clone()]);
+        // Outside.
+        let page = crate::export::html(&e.doc, "x");
+        assert_eq!(page.matches("background-color:#800080;background-image:linear-gradient(180deg, #FF0000 0%, #0000FF 100%)").count(), 2, "{page}");
+        assert!(crate::rtf::rtf(&e.doc).contains("\\red128\\green0\\blue128"));
+        // Without it, the colour that was below stays.
+        e.paragraph_format(line(e, 0), &put(None), None).unwrap();
+        assert_eq!((gradients(e), e.paragraph(e.start().p).unwrap().prop.background), (vec![None, None, g], Some(0x800080)));
+        for _ in 0..3 {
+            e.undo(false).unwrap();
+        }
+        assert_eq!(testdir::package::parts(&e.bytes().unwrap()).unwrap(), testdir::package::parts(&own).unwrap());
+    }
     /// The gradient behind each paragraph, as it is written.
     fn gradients(e: &Editor) -> Vec<Option<String>> {
         e.doc.sections[0].blocks.iter().filter_map(|b| if let Block::Paragraph(p) = b { Some(p.prop.gradient.as_ref().map(|g| g.word())) } else { None }).collect()

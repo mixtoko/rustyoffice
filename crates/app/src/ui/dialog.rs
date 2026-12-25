@@ -253,6 +253,7 @@ pub(super) struct Preview {
     pub strike: bool,
     pub color: Option<u32>,
     pub fill: Option<u32>,
+    pub gradient: Option<std::sync::Arc<ooxml::shade::Gradient>>,
     /// 0 left, 1 centre, 2 right.
     pub align: u8,
     /// Degrees the text is turned, and its indent in pixels.
@@ -1872,6 +1873,7 @@ impl App {
     }
     pub(super) fn paint_preview(&mut self, o: &mut Vec<Command>, c: Rect, m: &Preview, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: m.fill.unwrap_or(0xFFFFFF) });
+        o.extend(m.gradient.as_ref().map(|g| layout::shade(g, c, 0., c[3])));
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         let (x0, y0, x1, y1) = (c[0] + 10., c[1] + 8., c[0] + c[2] - 10., c[1] + c[3] - 8.);
         let (xm, ym) = ((x0 + x1) / 2., (y0 + y1) / 2.);
