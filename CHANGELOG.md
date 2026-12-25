@@ -35,7 +35,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: two clicks on a field of a pivot table put it in the rows or in the values, or take it away; the right button says where to, each box shows its number, and the
   dialog itself says what is missing to accept it.
 - RustyCalc: Recommended Charts proposes lines only for dates, months and numbers in order: many names are bars, and a list of sales is added up first.
-- RustyCalc: many charts chosen together are duplicated at once: 500 of them, a quarter of a second instead of 15.
+- RustyCalc: many charts chosen together are duplicated at once: 500 of them, half a second instead of 15.
 - The charts of pivot tables that LibreOffice writes in ODS are read with their names. They had numbers instead, and all their data as the name of the series.
 - In a chart with groups of categories, names that do not fit stand up over those of their groups. They went through them.
 - **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without
