@@ -593,7 +593,12 @@ const SLIDE_IMPRESS: &[Row] = &[
 ];
 const SHOW_IMPRESS: &[Row] = &[
     Do("Desde el principio", Action::Present), Do("Desde la diapositiva actual", Action::PresentHere), Do("En una ventana", show(OpX::InWindow)), Line,
-    Do("Ensayar los tiempos", show(OpX::Rehearse)), Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
+    Do("Ensayar los tiempos", show(OpX::Rehearse)),
+    Sub("Grabar", &[
+        Do("Grabar desde el principio", show(OpX::Record(false))), Do("Grabar desde la diapositiva actual", show(OpX::Record(true))), Line,
+        Do("Borrar la grabación de esta diapositiva", show(OpX::ClearRecorded(false))), Do("Borrar la grabación de todas las diapositivas", show(OpX::ClearRecorded(true))),
+    ], &[Menu(show(OpX::MenuShow))]), Line,
+    Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[
     Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Always("Insertar páginas de un archivo…", "", deck(DeckCmd::Pages)), Line,

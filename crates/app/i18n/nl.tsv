@@ -5546,6 +5546,28 @@ Añadir a la barra de acceso rápido	Toevoegen aan werkbalk Snelle toegang
 Más órdenes…	Meer opdrachten…
 Personalizar la barra de acceso rápido	Werkbalk Snelle toegang aanpassen
 Quitar de la barra de acceso rápido	Verwijderen van werkbalk Snelle toegang
+el micrófono ha dejado de responder	de microfoon reageert niet meer
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	het systeem staat het gebruik van de microfoon niet toe: wijzig dit in de privacy-instellingen
+falta un programa para grabar: parec, pw-record o arecord	er ontbreekt een programma om op te nemen: parec, pw-record of arecord
+no hay ningún micrófono	er is geen microfoon
+Con la narración grabada	Met de opgenomen gesproken tekst
+Borrar la grabación de esta diapositiva	Opname van deze dia wissen
+Borrar la grabación de todas las diapositivas	Opname van alle dia's wissen
+Grabar desde el principio	Opnemen vanaf het begin
+Grabar desde la diapositiva actual	Opnemen vanaf huidige dia
+Grabar	Opnemen
+Abriendo el micrófono…	Microfoon wordt geopend…
+Con micrófono (M)	Met microfoon (M)
+Sin micrófono (M)	Zonder microfoon (M)
+Grabación borrada de {} diapositivas	Opname gewist van {} dia's
+Grabación guardada en {} diapositivas	Opname bewaard op {} dia's
+Grabar (R)	Opnemen (R)
+No hay nada grabado	Er is niets opgenomen
+Pausa (R)	Pauze (R)
+Repetir la diapositiva (T)	Dia opnieuw (T)
+Seguir grabando (R)	Verder opnemen (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Geen stem: {}. Alleen de tijden kunnen worden opgenomen.
+Narración	Gesproken tekst
 Galería…	Galerij…
 Galería	Galerij
 Aviso	Waarschuwing
@@ -5597,3 +5619,10 @@ Al aceptar cambia: {}	OK wijzigt: {}
 De otra versión, se guarda sin usarse: {}	Uit een andere versie, ongebruikt bewaard: {}
 El archivo no cambia nada	Het bestand verandert niets
 Líneas que no caben y se quedan fuera: {}	Regels die niet passen en wegvallen: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	de microfoon gaat niet open: misschien staat het systeem het niet toe, en dat wijzig je in de privacyinstellingen
+la versión snap de RustyOffice no puede usar el micrófono	de snapversie van RustyOffice kan de microfoon niet gebruiken
+otro programa está usando el micrófono	een ander programma gebruikt de microfoon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Opname bewaard op {} dia's, maar niet op deze: {} ({})
+Queda sitio para {} de voz	Nog ruimte voor {} spraak
+no cabe más en la presentación	er past niet meer in de presentatie
+no se ha podido guardar la grabación	de opname kon niet worden bewaard

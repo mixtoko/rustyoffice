@@ -1938,6 +1938,28 @@ Descargando…	Baixando…
 Dirección:	Endereço:
 Son demasiados datos de una vez	São dados demais de uma só vez
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os dados ainda estão sendo lidos. Se cancelar, a planilha fica como está.
+el micrófono ha dejado de responder	o microfone parou de responder
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	o sistema não permite usar o microfone: mude isso nas configurações de privacidade
+falta un programa para grabar: parec, pw-record o arecord	falta um programa para gravar: parec, pw-record ou arecord
+no hay ningún micrófono	não há nenhum microfone
+Con la narración grabada	Com a narração gravada
+Borrar la grabación de esta diapositiva	Apagar a gravação deste slide
+Borrar la grabación de todas las diapositivas	Apagar a gravação de todos os slides
+Grabar desde el principio	Gravar do começo
+Grabar desde la diapositiva actual	Gravar do slide atual
+Grabar	Gravar
+Abriendo el micrófono…	Abrindo o microfone…
+Con micrófono (M)	Com microfone (M)
+Sin micrófono (M)	Sem microfone (M)
+Grabación borrada de {} diapositivas	Gravação apagada de {} slides
+Grabación guardada en {} diapositivas	Gravação salva em {} slides
+Grabar (R)	Gravar (R)
+No hay nada grabado	Não há nada gravado
+Pausa (R)	Pausar (R)
+Repetir la diapositiva (T)	Repetir o slide (T)
+Seguir grabando (R)	Continuar gravando (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sem voz: {}. É possível gravar só os tempos.
+Narración	Narração
 Administrar fuentes	Gerenciar fontes
 Diseño de gráfico	Layout do gráfico
 Finalizar y combinar	Concluir e mesclar
@@ -1962,3 +1984,10 @@ Una para cada letra, separadas por espacios	Um para cada letra, separados por es
 Cinta	Faixa de opções
 Pestaña nueva	Nova aba
 Tiene que quedar alguna pestaña	É preciso que reste alguma aba
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não permita, e isso se muda nas configurações de privacidade dele
+la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
+otro programa está usando el micrófono	outro programa está usando o microfone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação salva em {} slides, mas não nestes: {} ({})
+Queda sitio para {} de voz	Resta espaço para {} de voz
+no cabe más en la presentación	não cabe mais na apresentação
+no se ha podido guardar la grabación	não foi possível salvar a gravação

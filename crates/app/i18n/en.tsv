@@ -5611,6 +5611,29 @@ Añadir a la barra de acceso rápido	Add to Quick Access Toolbar
 Más órdenes…	More Commands…
 Personalizar la barra de acceso rápido	Customize Quick Access Toolbar
 Quitar de la barra de acceso rápido	Remove from Quick Access Toolbar
+# Recording a show
+el micrófono ha dejado de responder	the microphone stopped responding
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	the system does not allow using the microphone: change it in its privacy settings
+falta un programa para grabar: parec, pw-record o arecord	a program to record is missing: parec, pw-record or arecord
+no hay ningún micrófono	there is no microphone
+Con la narración grabada	Play narrations
+Borrar la grabación de esta diapositiva	Clear Recording on Current Slide
+Borrar la grabación de todas las diapositivas	Clear Recordings on All Slides
+Grabar desde el principio	Record from Beginning
+Grabar desde la diapositiva actual	Record from Current Slide
+Grabar	Record
+Abriendo el micrófono…	Opening the microphone…
+Con micrófono (M)	Microphone on (M)
+Sin micrófono (M)	Microphone off (M)
+Grabación borrada de {} diapositivas	Recording cleared on {} slides
+Grabación guardada en {} diapositivas	Recording kept on {} slides
+Grabar (R)	Record (R)
+No hay nada grabado	Nothing is recorded
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Retake slide (T)
+Seguir grabando (R)	Go on recording (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	No voice: {}. The timings alone can be recorded.
+Narración	Narration
 Galería…	Gallery…
 Galería	Gallery
 Aviso	Warning sign
@@ -5662,3 +5685,10 @@ Al aceptar cambia: {}	OK will change: {}
 De otra versión, se guarda sin usarse: {}	From another version, kept but not used: {}
 El archivo no cambia nada	The file changes nothing
 Líneas que no caben y se quedan fuera: {}	Lines that do not fit and are left out: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	the microphone does not open: the system may not allow it, which is changed in its privacy settings
+la versión snap de RustyOffice no puede usar el micrófono	the snap version of RustyOffice cannot use the microphone
+otro programa está usando el micrófono	another program is using the microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Recording kept on {} slides, but not on these: {} ({})
+Queda sitio para {} de voz	Room left for {} of voice
+no cabe más en la presentación	no more fits in the presentation
+no se ha podido guardar la grabación	the recording could not be kept

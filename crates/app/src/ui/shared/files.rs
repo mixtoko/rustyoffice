@@ -172,6 +172,7 @@ impl App {
     }
     /// Closes every tab, asking about those with changes.
     pub(in crate::ui) fn close_all(&mut self) -> Option<WindowCommand> {
+        self.keep_recorded();
         while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {

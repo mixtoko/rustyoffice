@@ -5546,6 +5546,28 @@ Añadir a la barra de acceso rápido	Gehitu sarbide bizkorreko barran
 Más órdenes…	Agindu gehiago…
 Personalizar la barra de acceso rápido	Pertsonalizatu sarbide bizkorreko barra
 Quitar de la barra de acceso rápido	Kendu sarbide bizkorreko barratik
+el micrófono ha dejado de responder	mikrofonoak erantzuteari utzi dio
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	sistemak ez du mikrofonoa erabiltzen uzten: pribatutasun-ezarpenetan aldatzen da
+falta un programa para grabar: parec, pw-record o arecord	grabatzeko programa bat falta da: parec, pw-record edo arecord
+no hay ningún micrófono	ez dago mikrofonorik
+Con la narración grabada	Grabatutako narrazioarekin
+Borrar la grabación de esta diapositiva	Ezabatu diapositiba honen grabazioa
+Borrar la grabación de todas las diapositivas	Ezabatu diapositiba guztien grabazioa
+Grabar desde el principio	Grabatu hasieratik
+Grabar desde la diapositiva actual	Grabatu uneko diapositibatik
+Grabar	Grabatu
+Abriendo el micrófono…	Mikrofonoa irekitzen…
+Con micrófono (M)	Mikrofonoarekin (M)
+Sin micrófono (M)	Mikrofonorik gabe (M)
+Grabación borrada de {} diapositivas	Grabazioa ezabatuta {} diapositibatan
+Grabación guardada en {} diapositivas	Grabazioa gordeta {} diapositibatan
+Grabar (R)	Grabatu (R)
+No hay nada grabado	Ez dago ezer grabatuta
+Pausa (R)	Pausatu (R)
+Repetir la diapositiva (T)	Errepikatu diapositiba (T)
+Seguir grabando (R)	Jarraitu grabatzen (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Ahotsik gabe: {}. Denborak bakarrik graba daitezke.
+Narración	Narrazioa
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Abisua
@@ -5597,3 +5619,10 @@ Al aceptar cambia: {}	Onartzean aldatuko da: {}
 De otra versión, se guarda sin usarse: {}	Beste bertsio batekoa, erabili gabe gordetzen da: {}
 El archivo no cambia nada	Fitxategiak ez du ezer aldatzen
 Líneas que no caben y se quedan fuera: {}	Sartzen ez diren eta kanpoan geratzen diren lerroak: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	mikrofonoa ez da irekitzen: agian sistemak ez du uzten erabiltzen, eta hori bere pribatutasun-ezarpenetan aldatzen da
+la versión snap de RustyOffice no puede usar el micrófono	RustyOfficeren snap bertsioak ezin du mikrofonoa erabili
+otro programa está usando el micrófono	beste programa bat mikrofonoa erabiltzen ari da
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Grabazioa gordeta {} diapositibatan, baina ez hauetan: {} ({})
+Queda sitio para {} de voz	{} ahotserako lekua geratzen da
+no cabe más en la presentación	ez da gehiago sartzen aurkezpenean
+no se ha podido guardar la grabación	ezin izan da grabazioa gorde

@@ -795,6 +795,8 @@ pub struct Transition {
     pub auto_ms: Option<u32>,
     /// A click does not go on to the next slide.
     pub no_click: bool,
+    /// When each click came while the slide was recorded, in milliseconds.
+    pub clicks: Vec<u32>,
     /// The sound the slide comes in with, among the media, and its name.
     pub sound: Option<(usize, String)>,
 }

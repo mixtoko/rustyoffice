@@ -236,6 +236,7 @@ pub(in crate::ui) const PLAY_HERE: Icon = "z 1 1.5 11 8.5 q 7.5 6.5 7.5 15 14.7 
 pub(in crate::ui) const PLAY_WINDOW: Icon = "z 1 2 14 12 f 1 2 14 2.3 q 6 6 6 12.3 11.3 9.1";
 pub(in crate::ui) const CUSTOM_SHOW: Icon = "r 1 1.5 10 7 y 4 5 10.5 8.5 q 7.7 7 7.7 11.7 12 9.3";
 pub(in crate::ui) const CLOCK: Icon = "o 8 8.5 6 a 8 4.8 8 8.5 11 10 m 6 1 10 1";
+pub(in crate::ui) const MICROPHONE: Icon = "y 5.5 1 5 9 m 3 7 3 9.5 5 12 11 12 13 9.5 13 7 m 8 12 8 15 m 5 15 11 15";
 pub(in crate::ui) const SHOW_SETUP: Icon = "z 1 1.5 11 8 i 11.5 11.5 2.6 m 11.5 7.8 11.5 8.8 m 11.5 14.2 11.5 15.2 m 7.8 11.5 8.8 11.5 m 14.2 11.5 15.2 11.5";
 pub(in crate::ui) const HIDE_SLIDE: Icon = "r 1.5 3 13 10 a 2 14.5 14 1.5";
 pub(in crate::ui) const TRANSITION: Icon = "z 1 2.5 9 11 y 6 2.5 9 11 a 8.3 8 12.8 8 a 11 6 12.8 8 11 10";

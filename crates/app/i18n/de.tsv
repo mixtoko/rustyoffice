@@ -5610,6 +5610,28 @@ Añadir a la barra de acceso rápido	Zur Schnellzugriffsleiste hinzufügen
 Más órdenes…	Weitere Befehle…
 Personalizar la barra de acceso rápido	Schnellzugriffsleiste anpassen
 Quitar de la barra de acceso rápido	Aus der Schnellzugriffsleiste entfernen
+el micrófono ha dejado de responder	das Mikrofon antwortet nicht mehr
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	das System erlaubt den Zugriff auf das Mikrofon nicht: Das lässt sich in den Datenschutzeinstellungen ändern
+falta un programa para grabar: parec, pw-record o arecord	es fehlt ein Programm zum Aufnehmen: parec, pw-record oder arecord
+no hay ningún micrófono	es ist kein Mikrofon vorhanden
+Con la narración grabada	Mit der aufgezeichneten Kommentierung
+Borrar la grabación de esta diapositiva	Aufzeichnung dieser Folie löschen
+Borrar la grabación de todas las diapositivas	Aufzeichnung aller Folien löschen
+Grabar desde el principio	Von Anfang an aufzeichnen
+Grabar desde la diapositiva actual	Ab aktueller Folie aufzeichnen
+Grabar	Aufzeichnen
+Abriendo el micrófono…	Mikrofon wird geöffnet…
+Con micrófono (M)	Mit Mikrofon (M)
+Sin micrófono (M)	Ohne Mikrofon (M)
+Grabación borrada de {} diapositivas	Aufzeichnung auf {} Folien gelöscht
+Grabación guardada en {} diapositivas	Aufzeichnung auf {} Folien gespeichert
+Grabar (R)	Aufzeichnen (R)
+No hay nada grabado	Es ist nichts aufgezeichnet
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Folie wiederholen (T)
+Seguir grabando (R)	Weiter aufzeichnen (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Keine Stimme: {}. Es lassen sich nur die Zeiten aufzeichnen.
+Narración	Kommentar
 Galería…	Galerie…
 Galería	Galerie
 Aviso	Warnung
@@ -5661,3 +5683,10 @@ Al aceptar cambia: {}	OK ändert: {}
 De otra versión, se guarda sin usarse: {}	Aus einer anderen Version, wird unbenutzt behalten: {}
 El archivo no cambia nada	Die Datei ändert nichts
 Líneas que no caben y se quedan fuera: {}	Zeilen, die nicht hineinpassen und wegfallen: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
+la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
+otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
+Queda sitio para {} de voz	Noch Platz für {} Ton
+no cabe más en la presentación	mehr passt nicht in die Präsentation
+no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden

@@ -5610,6 +5610,28 @@ Añadir a la barra de acceso rápido	Adicionar à barra de acesso rápido
 Más órdenes…	Mais comandos…
 Personalizar la barra de acceso rápido	Personalizar a barra de acesso rápido
 Quitar de la barra de acceso rápido	Remover da barra de acesso rápido
+el micrófono ha dejado de responder	o microfone deixou de responder
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	o sistema não deixa usar o microfone: altera-se nas definições de privacidade
+falta un programa para grabar: parec, pw-record o arecord	falta um programa para gravar: parec, pw-record ou arecord
+no hay ningún micrófono	não há nenhum microfone
+Con la narración grabada	Com a narração gravada
+Borrar la grabación de esta diapositiva	Apagar a gravação deste diapositivo
+Borrar la grabación de todas las diapositivas	Apagar a gravação de todos os diapositivos
+Grabar desde el principio	Gravar desde o início
+Grabar desde la diapositiva actual	Gravar desde o diapositivo atual
+Grabar	Gravar
+Abriendo el micrófono…	A abrir o microfone…
+Con micrófono (M)	Com microfone (M)
+Sin micrófono (M)	Sem microfone (M)
+Grabación borrada de {} diapositivas	Gravação apagada de {} diapositivos
+Grabación guardada en {} diapositivas	Gravação guardada em {} diapositivos
+Grabar (R)	Gravar (R)
+No hay nada grabado	Não há nada gravado
+Pausa (R)	Pausa (R)
+Repetir la diapositiva (T)	Repetir o diapositivo (T)
+Seguir grabando (R)	Continuar a gravar (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sem voz: {}. Podem gravar-se só os tempos.
+Narración	Narração
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Aviso
@@ -5661,3 +5683,10 @@ Al aceptar cambia: {}	Ao aceitar muda: {}
 De otra versión, se guarda sin usarse: {}	De outra versão, guarda-se sem se usar: {}
 El archivo no cambia nada	O ficheiro não muda nada
 Líneas que no caben y se quedan fuera: {}	Linhas que não cabem e ficam de fora: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o microfone não abre: talvez o sistema não o permita, e isso muda-se nas suas definições de privacidade
+la versión snap de RustyOffice no puede usar el micrófono	a versão snap do RustyOffice não pode usar o microfone
+otro programa está usando el micrófono	outro programa está a usar o microfone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação guardada em {} diapositivos, mas não nestes: {} ({})
+Queda sitio para {} de voz	Resta espaço para {} de voz
+no cabe más en la presentación	não cabe mais na apresentação
+no se ha podido guardar la grabación	não foi possível guardar a gravação
