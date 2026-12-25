@@ -207,10 +207,6 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
         }
     };
     while i < b.len() {
-        if f >= MAX_ROWS {
-            cut = true;
-            break;
-        }
         // Most figures of a file are only digits with some decimals: read where they are.
         if let Some((v, look, len)) = plain_figure(&b[i..], mark, sep).filter(|_| c < MAX_COLS && cells.len() < MOST_CELLS) {
             if f < 1000 {
@@ -218,7 +214,6 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
             }
             let style = look_style(&mut looks, look);
             cells.push(Cell { datum: v.to_bits(), col: c as u16, style, kind: Kind::Num, formula: false });
-            h.used = (f + 1, h.used.1.max(c + 1));
             i += len;
             // Kept apart from the figure: `plain_figure` only stops at a carriage return that ends the line.
             i += (b.get(i) == Some(&b'\r')) as usize;
@@ -262,7 +257,6 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                     None => (Kind::Inline, (begin as u64) << 24 | n as u64, 0),
                 };
                 cells.push(Cell { datum, col: c as u16, style, kind, formula: false });
-                h.used = (f + 1, h.used.1.max(c + 1));
             }
         }
         match b.get(i) {
@@ -271,6 +265,10 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
                 c = 0;
                 i += 1;
                 end(&mut rows, cells.len());
+                if f >= MAX_ROWS {
+                    cut |= i < b.len();
+                    break;
+                }
                 rows.push(Row::new(f, cells.len() as u32, None));
             }
             Some(_) => {
@@ -284,6 +282,10 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
     cells.shrink_to_fit();
     rows.shrink_to_fit();
     texts.shrink_to_fit();
+    // The cells of a row are in order.
+    for r in rows.iter().filter(|r| r.len() > 0) {
+        h.used = (r.num + 1, h.used.1.max(cells[r.range()].last().map_or(0, |c| c.col as u32 + 1)));
+    }
     (h.rows, h.cells, h.texts) = (rows.into(), cells.into(), texts.into());
     h.share();
     let widths = crate::reader::column_widths(&h, &long).into_iter().enumerate().map(|(i, w)| (i as u32, i as u32 + 1, w));

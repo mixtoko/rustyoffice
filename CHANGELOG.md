@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: commands over whole columns of a million rows take tenths of a second**: formats, filling, pasting and clearing. Text to columns takes less than one, and
+  sorting ten columns under three. They go now over any number of cells, and undoing them is immediate. A million copied formulas are computed at once, in several threads: filling a column with them takes a fifth of what it did.
 - **RustyCalc: changing a pivot table made in Excel no longer loses what it had**: the names given to fields and items, the order given to the items, the subtotals with a
   function of their own, the formats of its parts and the name of its source. If something cannot be kept, it says so. A name is changed by typing over its cell.
 - RustyCalc: the values of a pivot table can go in the rows, at any place among the fields: they are one more field to drag in the panel. They went to the columns.
@@ -63,6 +65,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- XLSX: a workbook with a large sheet, saved again after changing which sheet is in front, had two sheets selected or none. Excel takes two as a group, and what is typed
+  in one goes to both.
 - RustyCalc: undoing Split Window left the first rows and columns out of view, and redoing it took the cursor to A1.
 - RustyCalc: a chart whose file says no number format for its axes got one when the format of its cells was changed and undone.
 - Three damaged files that were saved badly or slowly: an ODF object with a part that nobody can read inside a PPTX no longer spoils the ODP or ODT that it is saved

@@ -164,15 +164,27 @@ fn ahead<T>(mut r: impl Read + Send, f: impl FnOnce(&mut Pieces) -> T) -> T {
         let (back, empty) = std::sync::mpsc::channel::<Vec<u8>>();
         s.spawn(move || loop {
             let mut b = empty.try_recv().unwrap_or_default();
-            b.clear();
-            let n = r.by_ref().take(PIECE as u64).read_to_end(&mut b);
+            // Whole pieces: each call to the decompressor has its cost.
+            b.resize(PIECE, 0);
+            let mut n = 0;
+            let end = loop {
+                match r.read(&mut b[n..]) {
+                    Ok(0) => break Some(None),
+                    Ok(k) => n += k,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(e) => break Some(Some(e)),
+                }
+                if n == PIECE {
+                    break None;
+                }
+            };
+            b.truncate(n);
             // What was read before something went wrong counts too.
-            let end = !matches!(n, Ok(n) if n > 0);
-            if !b.is_empty() && send.send(Ok(b)).is_err() {
+            if n > 0 && send.send(Ok(b)).is_err() {
                 return;
             }
-            if end {
-                if let Err(e) = n {
+            if let Some(e) = end {
+                if let Some(e) = e {
                     drop(send.send(Err(e)));
                 }
                 return;

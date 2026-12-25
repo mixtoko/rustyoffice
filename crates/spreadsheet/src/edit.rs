@@ -58,6 +58,7 @@ pub(crate) struct State {
     late: crate::calculation::Late,
     /// The cells of a workbook made from a CSV were not in its part yet.
     fresh: bool,
+    unselected: bool,
 }
 impl State {
     /// Bytes that `o`, the next one kept, does not have.
@@ -170,6 +171,8 @@ pub struct Editor {
     pub(crate) parts: Vec<String>,
     pub(crate) workbook_part: String,
     pub(crate) k: Vec<Changes>,
+    /// Some part may not say, as the workbook does, which sheet is in front.
+    pub(crate) unselected: bool,
     styles: Option<Sheets>,
     pub(crate) graph: Option<Graph>,
     /// To compare both ways of doing the same.
@@ -363,7 +366,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -463,7 +466,7 @@ impl Editor {
         }
     }
     fn state(&self, l: &Workbook) -> State {
-        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone(), fresh: self.fresh }
+        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone(), fresh: self.fresh, unselected: self.unselected }
     }
     fn set_state(&mut self, l: &mut Workbook, e: State) {
         // Whether changes are recorded is not one of them.
@@ -482,6 +485,7 @@ impl Editor {
         self.styles = e.styles;
         self.late = e.late;
         self.fresh = e.fresh;
+        self.unselected = e.unselected;
         self.unknown.clear();
         self.copied = None;
         // The tables may have been written to parts that are now what they were.
@@ -2025,6 +2029,7 @@ impl Editor {
             parts: self.parts.clone(),
             workbook_part: self.workbook_part.clone(),
             k: self.k.clone(),
+            unselected: self.unselected,
             styles: self.styles.clone(),
             compute: self.compute,
             tables_dirty: self.tables_dirty,
@@ -2125,7 +2130,9 @@ impl Editor {
         if self.compute {
             crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
         }
-        self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
+        let mend = self.unselected || l.warnings.iter().any(|a| a == crate::DAMAGED);
+        // The parts written apart go back to what they said of it: they are looked at again the next time.
+        self.unselected = self.open_on(l.active, mend)? && !apart.is_empty();
         self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);

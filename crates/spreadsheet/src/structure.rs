@@ -1781,6 +1781,8 @@ impl Editor {
             }
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
+            // The workbook says now another one, that does not know it.
+            s.unselected = true;
             s.drop_caches(l, &caches)?;
             s.reread(l)?;
             // And those of its tables on other sheets.
