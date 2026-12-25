@@ -267,7 +267,7 @@ fn mime_of(b: &[u8]) -> Option<String> {
     let n = Node::read(b).ok()?;
     let k = n.child("body")?.children.first()?.name.to_string();
     let k = match k.as_str() {
-        "text" | "spreadsheet" | "presentation" => k.as_str(),
+        "text" | "spreadsheet" | "presentation" | "chart" => k.as_str(),
         "drawing" => "graphics",
         _ => return None,
     };

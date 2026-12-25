@@ -58,7 +58,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None, of_text: false };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: crate::chart::Budget::of_office(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None, of_text: false };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {

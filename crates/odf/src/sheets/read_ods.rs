@@ -36,7 +36,7 @@ const MAX_FORMATTED_ROWS: u64 = 200_000;
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
 /// Pictures, charts and objects of a sheet, but for one more.
-pub(super) const MAX_FLOATING: usize = 500;
+pub(super) const MAX_FLOATING: usize = 5_000;
 /// `style:rotation-align="none"` in `alignment`.
 const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
@@ -2602,7 +2602,7 @@ impl Ods {
         }
         let content = if let Some(o) = m.child("object").or(m.child("object-ole")) {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
-                self.warning("Hay demasiados gráficos: faltan algunos.");
+                self.warning(crate::chart::TOO_MANY);
                 return;
             }
             self.charts.push(match (o.child("document"), href(&o.name)) {
@@ -3057,7 +3057,7 @@ impl Ods {
                     continue;
                 }
             };
-            if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+            if let Some(mut part) = node.as_ref().and_then(|n| budget.to_ooxml(n, crate::chart::Data::Sheets(""))) {
                 // The part is read again: the two of a big one do not have to be in memory.
                 drop(node);
                 if let Some(w) = was {
@@ -3068,9 +3068,10 @@ impl Ods {
                 done.extend(path.map(|p| (p, i)));
                 continue;
             }
-            // The size of a chart with something else is that of its content, already in memory.
+            // One that is not read, also a chart, goes as it is: saving does not lose it.
             let chart = node.as_ref().is_some_and(crate::chart::is_chart);
-            if let (false, Some(p), Some(q)) = (chart, &path, q.as_mut()) {
+            drop(node);
+            if let (Some(p), Some(q)) = (&path, q.as_mut()) {
                 if let Some(object) = objects.at(p, &mut |n| q.part(n).ok()) {
                     let seen = picture.and_then(|p| {
                         let n = seen.len();
@@ -3078,6 +3079,11 @@ impl Ods {
                         seen.entry(p.clone()).or_insert_with(read).clone()
                     });
                     self.charts[i] = Chart::Object(Box::new(super::objects::Inside { object, seen, picture: String::new() }));
+                    if budget.missed() {
+                        self.warning(crate::chart::TOO_MANY);
+                    } else if chart {
+                        self.warning("Algún gráfico es de un tipo que no se puede mostrar.");
+                    }
                     continue;
                 }
             }
@@ -3086,7 +3092,7 @@ impl Ods {
             if let Some(p) = shown {
                 self.charts[i] = Chart::Image(self.media_target(p));
             }
-            self.warning(if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
+            self.warning(if budget.missed() { crate::chart::TOO_MANY } else if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
         }
     }
 
@@ -3322,8 +3328,9 @@ impl Ods {
                             true => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
                             false => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
                         };
-                        if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
-                            set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
+                        if let (true, Chart::Done(x, _)) = (new, &mut self.charts[i]) {
+                            // It is there only once: without it there is room for the next ones.
+                            set(&mut z, &format!("xl/charts/{part}.xml"), std::mem::take(x).as_bytes(), true)?;
                             kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
                         }
                         dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{kind}\" Target=\"../charts/{part}.xml\"/>"));

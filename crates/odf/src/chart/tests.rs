@@ -445,6 +445,52 @@ fn nothing_else_is_kept_of_a_chart() {
         assert!(given(&p.replacen(a, b, 1), Data::Own).styles.is_empty(), "{a}");
     }
 }
+/// Without room for more points, those that are in the cells of a sheet are read from there, and a
+/// chart with data of its own is not read: half of one is worse.
+#[test]
+fn what_limits_the_charts_is_what_they_take() {
+    let body = format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes(""));
+    let (cells, own) = (there(&part(&body), SHEET), there(&part(&body), Data::Own));
+    let read = |p: &Part| engine(&Node::read(p.xml.as_bytes()).unwrap(), &Theme::default());
+    let whole = read(&to_ooxml(&cells, SHEET).unwrap());
+    let mut all = Budget { room: 10_000, ..Default::default() };
+    let mut without = 0;
+    for _ in 0..50 {
+        let g = read(&all.to_ooxml(&cells, SHEET).unwrap());
+        for (a, b) in whole.series().zip(g.series()) {
+            assert_eq!((&a.refs, &a.name, a.color), (&b.refs, &b.name, b.color));
+        }
+        without += g.series().all(|s| s.values.is_empty()) as usize;
+        assert!(!all.missed());
+    }
+    assert!((40..50).contains(&without), "{without}");
+    assert!(all.to_ooxml(&own, Data::Own).is_none() && all.missed() && !all.missed());
+    // One that does not fit halfway.
+    let mut little = Budget { room: 300, ..Default::default() };
+    assert!(little.to_ooxml(&own, Data::Own).is_none() && little.missed());
+    // More cells than those that are read to draw it: there is nowhere to take them from.
+    let long = from_ooxml(&part(&body.replace("$5", "$30000")), &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    let long = Node::read(long.as_bytes()).unwrap();
+    assert!(Budget::default().to_ooxml(&long, SHEET).is_some() && all.to_ooxml(&long, SHEET).is_none() && all.missed());
+    // Nor is it endless without its points.
+    let mut last = Budget { room: 0, without: 5_000, ..Default::default() };
+    assert!((0..50).filter(|_| last.to_ooxml(&cells, SHEET).is_some()).count() < 5);
+}
+/// A chart whose cells did not fit goes back as it was too.
+#[test]
+fn without_its_points_it_is_the_same_chart() {
+    let object = from_ooxml(&part(&format!("<c:plotArea><c:scatterChart>{}{AX}</c:scatterChart>{}</c:plotArea>", ser(0, "").replace("cat>", "xVal>").replace("val>", "yVal>"), axes(""))), &Theme::default(), SHEET, (283., 170.)).unwrap().xml;
+    let object = object.replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    let mut p = read::within(&Node::read(object.as_bytes()).unwrap(), Data::Sheets(""), &mut 0).unwrap().xml;
+    assert!(!p.contains("<c:v>20</c:v>") && p.contains("<c:v>Ventas</c:v>"), "{p}");
+    whole::keep(&mut p, &whole::Original { content: object, styles: String::new() }, Data::Sheets(""));
+    assert!(given(&p, SHEET).xml.contains("4.2cm"));
+    let full = p.replacen("<c:formatCode>General</c:formatCode><c:ptCount val=\"0\"/>", "<c:formatCode>General</c:formatCode><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>20</c:v></c:pt>", 9);
+    assert_ne!(full, p);
+    let o = given(&full, SHEET).xml;
+    assert!(o.contains("4.2cm") && o.contains("office:value=\"20\""), "{o}");
+}
+
 /// Many frames with the same object, whose styles are huge, neither take long nor lose their charts.
 #[test]
 fn huge_styles_do_not_use_up_what_is_read() {
@@ -452,7 +498,7 @@ fn huge_styles_do_not_use_up_what_is_read() {
     let mut q = Package::new(&[("O/content.xml", &object), ("O/styles.xml", &" ".repeat(8 << 20))]);
     let mut budget = Budget::default();
     let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
-    for i in 0..MAX_CHARTS {
+    for i in 0..500 {
         let (n, was) = budget.object(&mut q, "./O").unwrap_or_else(|| panic!("{i}"));
         assert!(is_chart(&n) && was.is_none());
     }
@@ -729,4 +775,27 @@ fn both_axes_of_dates() {
     let area = n.find("plotArea").unwrap();
     let v: Vec<&Node> = area.children.iter().filter(|a| a.is("dateAx") || a.is("catAx")).collect();
     assert!(v.len() == 2 && v.iter().all(|a| a.is("dateAx") && a.child("baseTimeUnit").and_then(|u| u.attr("val")) == Some("months")), "{v:?}");
+}
+/// One longer than what is read is said, and goes on being the object that it was.
+#[test]
+fn a_chart_that_is_not_read_is_said_in_texts_and_slides() {
+    let long = sample_object().replacen("<chart:plot-area ", &format!("<!--{}--><chart:plot-area ", " ".repeat(17 << 20)), 1);
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let frame = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\" text:anchor-type=\"as-char\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>";
+    let file = |kind: &str, body: &str| {
+        let content = format!("<office:document-content {ns}><office:body>{body}</office:body></office:document-content>");
+        Package::new(&[("mimetype", &format!("application/vnd.oasis.opendocument.{kind}")), ("content.xml", &content), ("Object 1/content.xml", &long)]).write().unwrap()
+    };
+    let same = |b: &[u8]| {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.ends_with("/content.xml")).map(String::from).collect();
+        assert!(names.iter().any(|n| q.part(n).unwrap()[..] == *long.as_bytes()), "{names:?}");
+    };
+    let c = crate::text::to_docx(&file("text", &format!("<office:text><text:p>{frame}</text:p></office:text>"))).unwrap();
+    assert!(c.warnings.iter().any(|w| w == TOO_MANY), "{:?}", c.warnings);
+    assert_eq!(c.warnings.len(), 1);
+    same(&crate::text::from_docx(&c.bytes).unwrap().bytes);
+    let c = crate::slides::to_pptx(&file("presentation", &format!("<office:presentation><draw:page>{frame}</draw:page></office:presentation>"))).unwrap();
+    assert!(c.warnings.iter().any(|w| w == TOO_MANY), "{:?}", c.warnings);
+    same(&crate::slides::from_pptx(&c.bytes).unwrap().bytes);
 }
