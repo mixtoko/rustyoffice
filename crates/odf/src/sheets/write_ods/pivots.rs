@@ -31,11 +31,34 @@ fn item_name(n: &Node) -> String {
     }
 }
 
+/// Where each item of the cache would be in order: numbers, texts and the others.
+fn ranks(v: &[Node]) -> Vec<usize> {
+    let key = |n: &Node| {
+        let v = n.attr("v").unwrap_or("");
+        let class = match &*n.name {
+            "n" | "d" => 0u8,
+            "s" => 1,
+            "b" => 2,
+            "e" => 3,
+            _ => 4,
+        };
+        (class, if &*n.name == "n" { v.parse::<f64>().unwrap_or(0.) } else { 0. }, v.to_lowercase())
+    };
+    let keys: Vec<_> = v.iter().map(key).collect();
+    let mut order: Vec<usize> = (0..v.len()).collect();
+    ooxml::light_sort::sort_positions(&mut order, &mut |a, b| keys[a].0.cmp(&keys[b].0).then(keys[a].1.total_cmp(&keys[b].1)).then_with(|| keys[a].2.cmp(&keys[b].2)));
+    let mut out = vec![0; v.len()];
+    order.into_iter().enumerate().for_each(|(k, i)| out[i] = k);
+    out
+}
+
 /// A field of the cache.
 struct Field {
     name: String,
     /// Names of its items (those of the groups, if it has them).
     items: Vec<String>,
+    /// The place each one would have in order; nothing if they already are.
+    ranks: Vec<usize>,
     /// `data-pilot-groups`, if it groups.
     groups: String,
     calculated: bool,
@@ -143,10 +166,11 @@ fn fields(cache: &Node, named: &dyn Fn(usize, &Node) -> Option<String>) -> Vec<F
         .iter()
         .enumerate()
         .map(|(i, f)| {
-            let mut x = Field { name: f.attr("name").unwrap_or("").into(), items: vec![], groups: String::new(), calculated: f.attr("formula").is_some() };
+            let mut x = Field { name: f.attr("name").unwrap_or("").into(), items: vec![], ranks: vec![], groups: String::new(), calculated: f.attr("formula").is_some() };
             let group = f.child("fieldGroup").filter(|g| g.child("groupItems").is_some());
             let Some(g) = group else {
                 x.items = shared(i);
+                x.ranks = f.child("sharedItems").map(|s| ranks(&s.children[..x.items.len().min(s.children.len())])).unwrap_or_default();
                 return x;
             };
             x.items = g.child("groupItems").map(|s| s.children.iter().take(MAX_ITEMS).map(item_name).map(|n| if n == "(blank)" { String::new() } else { n }).collect()).unwrap_or_default();
@@ -405,8 +429,16 @@ impl Xlsx {
         }
         let _ = write!(o, "<table:source-cell-range table:cell-range-address=\"{}\"/>", escaped(&source));
         let mut written = HashSet::new();
+        // The names of the values take the form of the table.
+        let form = if !off(&t, "compactData") {
+            "table:layout-mode=\"tabular-layout\" loext:layout-mode=\"compact-layout\""
+        } else if on(&t, "outlineData") {
+            "table:layout-mode=\"outline-subtotals-top\""
+        } else {
+            "table:layout-mode=\"tabular-layout\""
+        };
         let layout = |o: &mut String, orientation: &str| {
-            let _ = write!(o, "<table:data-pilot-field table:source-field-name=\"\" table:is-data-layout-field=\"true\" table:orientation=\"{orientation}\" table:used-hierarchy=\"-1\" table:function=\"auto\"><table:data-pilot-level table:show-empty=\"false\"/></table:data-pilot-field>");
+            let _ = write!(o, "<table:data-pilot-field table:source-field-name=\"\" table:is-data-layout-field=\"true\" table:orientation=\"{orientation}\" table:used-hierarchy=\"-1\" table:function=\"auto\"><table:data-pilot-level table:show-empty=\"false\"><table:data-pilot-layout-info table:add-empty-lines=\"false\" {form}/></table:data-pilot-level></table:data-pilot-field>");
         };
         let mut layout_done = false;
         for (list, orientation) in [(&rows, "row"), (&cols, "column")] {
@@ -437,7 +469,7 @@ impl Xlsx {
         }
         // Fields out of the axes keep their groups and hidden items.
         for (i, x) in table_fields.iter().enumerate() {
-            if !written.contains(&i) && !calculated(i) && (!fields[i].groups.is_empty() || x.child("items").is_some_and(|l| l.children.iter().any(|e| on(e, "h")))) {
+            if !written.contains(&i) && !calculated(i) && (!fields[i].groups.is_empty() || x.attr("name").is_some_and(|n| n != fields[i].name) || x.child("items").is_some_and(|l| l.children.iter().any(|e| on(e, "h") || e.attr("n").is_some()))) {
                 self.pivot_field(&mut o, "hidden", &fields, i, Some(x), &values, None, "");
             }
         }
@@ -508,8 +540,9 @@ impl Xlsx {
         // Only those with something to say, unless their order is by hand.
         let members: Vec<(&Node, &str)> = list.iter().filter(|e| e.attr("t").is_none_or(|t| t == "data")).filter_map(|e| Some((*e, f.items.get(e.num::<usize>("x")?)?.as_str()))).collect();
         let sort = x.attr("sortType").unwrap_or("manual");
-        let positions: Vec<usize> = members.iter().filter_map(|m| m.0.num("x")).collect();
-        let by_hand = sort == "manual" && positions.windows(2).any(|w| w[0] > w[1]);
+        let positions: Vec<usize> = members.iter().filter_map(|m| m.0.num::<usize>("x")).map(|i| f.ranks.get(i).copied().unwrap_or(i)).collect();
+        // Up, but not by their names: Excel has its own lists, as the months.
+        let by_hand = (sort == "manual" || sort == "ascending" && x.child("autoSortScope").is_none()) && positions.windows(2).any(|w| w[0] > w[1]);
         let mut m = String::new();
         for (e, name) in members {
             let (hidden, folded, shown) = (on(e, "h"), off(e, "sd"), e.attr("n").filter(|n| *n != name));

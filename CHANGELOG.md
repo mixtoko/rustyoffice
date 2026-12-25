@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: changing a pivot table made in Excel no longer loses what it had**: the names given to fields and items, the order given to the items, the subtotals with a
+  function of their own, the formats of its parts and the name of its source. If something cannot be kept, it says so. A name is changed by typing over its cell.
+- RustyCalc: the values of a pivot table can go in the rows, at any place among the fields: they are one more field to drag in the panel. They went to the columns.
+- RustyCalc: Insert > Recommended Charts proposes charts for what is selected, or for the pivot table under the cursor, each one seen before it is inserted. For a list that
+  repeats its names, the first ones add it up, with their pivot table in a new sheet.
+- RustyCalc: copying a sheet with many charts no longer takes the square of how many there are: 4,000 of them, 2 seconds instead of 29.
 - **RustyWriter: a table with text around it is seen where Word puts it** (against the text, the margin or the page), with the text round it, also what comes before it
   on the page. It goes on in the next page if it is taller than the room left. It was drawn in its place of the text, which moved the whole page. The tables of an ODT
   that LibreOffice saves inside a frame are read as such tables, and in Word they are tables again and not boxes.

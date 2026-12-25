@@ -146,7 +146,7 @@ impl Content for PivotDesign {
             }
             return Ok(());
         };
-        app.dialog_edit(|e, v| {
+        let lost = app.dialog_edit(|e, v| {
             // With the same form only the style is written: the data is not looked at again.
             if let Some(d) = &self.def {
                 if e.read_pivot(&v.workbook, h, k)? != *d {
@@ -154,10 +154,12 @@ impl Content for PivotDesign {
                 }
             }
             if e.pivot_style(&v.workbook, h, k)? == style {
-                return Ok(());
+                return Ok(vec![]);
             }
-            e.style_pivot(&mut v.workbook, h, k, &style)
-        })
+            e.style_pivot(&mut v.workbook, h, k, &style).map(|_| vec![])
+        })?;
+        app.say_unkept(&lost);
+        Ok(())
     }
 }
 
@@ -184,7 +186,7 @@ impl App {
             _ => return,
         };
         let Some(v) = self.sheet_view() else { return };
-        let names = def.as_ref().map(|d| din::fields(&v.workbook, d)).unwrap_or_default();
+        let names = def.as_ref().map(|d| din::shown_fields(&v.workbook, d)).unwrap_or_default();
         let fields = def.iter().flat_map(|d| d.rows.iter().chain(&d.columns)).filter_map(|f| Some((*f, names.get(*f)?.clone()))).collect();
         let mut styles: Vec<(String, Option<String>)> = vec![(tr("Ninguno").into(), None)];
         styles.extend(v.workbook.own_pivot_styles().into_iter().map(|n| (n.clone(), Some(n))));
