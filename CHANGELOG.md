@@ -17,6 +17,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
   Table Properties says whether the text goes round it, where it is from the page, the margins or the text, the space on each side and whether it may be over other
   tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
+- RustyWriter: the tables with text around them of a DOC and an RTF are read in their place, also on opposite sides of the page, and an RTF is saved with it. A web page
+  has them at the left or the right, and one that is opened or pasted with its tables there brings them so.
+- RustyWriter: cutting a whole table takes it away, as in Word; it left an empty one behind. The properties of a table inside a text box say whether the text goes round it.
 - RustyWriter: the end of a paragraph after a column break has its line at the top of the next column, as in Word and LibreOffice. The text there began a line too high.
 - **RustyCalc: inserting and deleting rows and columns in a sheet with a million rows is done at once**: 0.02 seconds a row and 0.1 a column, where it took 0.7, with a
   third of the memory. With two million formulas, a quarter of a second. Any number of rows can be deleted together, and as many inserted as fit: it was 100,000.
