@@ -13,7 +13,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc understands the names that Excel gives to functions in each language, as well as those of LibreOffice, times with AM and PM, dates with their
   weekday and prices in another currency.
 - **RustyWriter: a new text box grows with what is written in it**, as in LibreOffice, and any other one does it with "Fit height to text" in its size
-  dialog, kept in DOCX and ODT. When something does not fit in one of a fixed height, a red corner and a note in the status bar say so: it just was not seen.
+  dialog, kept in DOCX and ODT. When something does not fit in one of a fixed height, a red corner and a note beside the menus say so: it just was not seen.
 - RustyWriter: the paragraph dialog has the line spacing of OpenDocument that adds the same to each line.
 - **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
   changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
