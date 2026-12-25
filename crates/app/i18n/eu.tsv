@@ -5211,3 +5211,56 @@ Proporcional	Proportzionala
 Cuadrícula de líneas cada (pt; vacío: sin ella)	Lerro-sareta (pt; hutsik: saretarik gabe)
 La altura de la cuadrícula va de 1 a 1584 puntos	Saretaren altuera 1 eta 1584 puntu artekoa da
 Ajustar las líneas a la cuadrícula de la página	Doitu lerroak orriaren saretara
+Exportar como GIF o imágenes…	Esportatu GIF edo irudi gisa…
+Ancho (píxeles)	Zabalera (pixelak)
+Con las transiciones	Trantsizioekin
+Espera a que termine la exportación anterior	Itxaron aurreko esportazioa amaitu arte
+Exportadas {} imágenes junto a {}	{} irudi esportatu dira {} fitxategiaren ondoan
+Exportar como GIF o imágenes	Esportatu GIF edo irudi gisa
+Fotogramas por segundo	Fotogramak segundoko
+GIF animado	GIF animatua
+JPG de cada paso	Urrats bakoitzaren JPGa
+PNG de cada paso	Urrats bakoitzaren PNGa
+Repetir sin fin	Errepikatu amaigabe
+Segundos por diapositiva y por clic	Segundoak diapositibako eta klikeko
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Diapositiba bakoitzaren irudi bat eta beste bat hura aldatzen duen klik bakoitzaren ondoren.
+hay algo en la presentación que no se puede dibujar	aurkezpenean marraztu ezin den zerbait dago
+En una ventana, sin ocupar toda la pantalla	Leiho batean, pantaila osoa bete gabe
+Aquí	Hemen
+Añadida	Gehituta
+Cambiada: {}	Aldatuta: {}
+Cambios traídos: {}	Ekarritako aldaketak: {}
+Comparar presentaciones	Konparatu aurkezpenak
+Desmarcar todas	Kendu marka guztiak
+En la otra	Bestean
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Diapositibak berdinak dira; maisuen diseinua bakarrik aldatzen da
+Las dos presentaciones son iguales	Bi aurkezpenak berdinak dira
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	Aurkezpenak konparatu dira, baina beste zerbait irekita dago: eskatu berriro
+Marca antes lo que quieras traer	Markatu lehenik ekarri nahi duzuna
+Marcar todas	Markatu guztiak
+Movida	Lekuz aldatuta
+Movida y cambiada: {}	Lekuz aldatuta eta aldatuta: {}
+No está	Ez dago
+Quitada	Kenduta
+Quitarla también aquí	Kendu hemen ere
+También cambia el diseño de los patrones.	Maisuen diseinua ere aldatzen da.
+Traer este cambio	Ekarri aldaketa hau
+Traer lo marcado	Ekarri markatutakoa
+diseño	diseinua
+esa presentación no tiene diapositivas	aurkezpen horrek ez du diapositibarik
+mostrada u oculta	erakutsita edo ezkutatuta
+objetos o aspecto	objektuak edo itxura
+transición o animación	trantsizioa edo animazioa
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Desberdintasunak: {}. Diapositiba berdinak: {}
+Exportando la diapositiva {} de {}…	{}. diapositiba esportatzen, guztira {}…
+Comparar con otra presentación…	Konparatu beste aurkezpen batekin…
+En una ventana	Leiho batean
+Exportación cancelada	Esportazioa bertan behera utzita
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	aurkezpena luzeegia da GIF baterako: aukeratu diapositiba gutxiago edo tamaina txikiagoa
+no se ha podido leer la presentación	ezin izan da aurkezpena irakurri
+En una ventana (F11)	Leiho batean (F11)
+Pantalla completa (F11)	Pantaila osoa (F11)
+Comparar con otra presentación	Konparatu beste aurkezpen batekin
+Si los reemplazas, se pierde lo que tienen.	Ordezten badituzu, dutena galduko da.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Badago izen horietako bat duen fitxategi bat {} fitxategiaren ondoan. Ordeztu?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Badaude izen horiek dituzten {} fitxategi {} fitxategiaren ondoan. Ordeztu?

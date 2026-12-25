@@ -28,6 +28,8 @@ pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
+pub(super) mod film_dialog;
+pub(super) mod versus;
 mod outline;
 mod notes_page;
 pub(super) mod page_sizes;
@@ -87,6 +89,7 @@ pub(super) use sections::SectionCmd;
 pub(super) use place_shape::TEXT_BOX;
 pub(super) use stroke::draw_shapes::frame as gallery_frame;
 pub(super) use stroke::draw_snap::SnapCmd;
+pub(super) use stroke::draw_image;
 pub(super) use stroke::{view_items, DrawCmd};
 
 /// Commands specific to presentations.

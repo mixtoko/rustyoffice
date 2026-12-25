@@ -508,7 +508,7 @@ impl App {
                 if self.is_current_drawing() {
                     v.extend(super::impress::drawing_file_menu());
                 } else if self.is_presentation() {
-                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
+                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar como GIF o imágenes…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::Film))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }

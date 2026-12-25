@@ -90,6 +90,10 @@ pub(in crate::ui) struct Extra {
     pub fresh: Option<(usize, u32, Option<u64>)>,
     /// A picture to export, chosen in its dialog.
     pub export: Option<super::stroke::draw_image::Job>,
+    /// The same, of the show.
+    pub film: Option<super::film_dialog::Chosen>,
+    /// Another presentation that is being compared with this one.
+    pub comparing: Option<super::versus::Comparing>,
     /// Shapes the next picture chosen will fill.
     pub fill_picture: Vec<u32>,
     /// The dialog of the area wants that picture: still to be asked for, or waiting.

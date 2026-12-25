@@ -42,6 +42,8 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+mod versions;
+pub use versions::{Changes, Comparison, Difference};
 pub(crate) mod sections;
 pub use media::{MediaClip, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};

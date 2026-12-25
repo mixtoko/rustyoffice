@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod numbered;
 mod help;
 mod guide;
 mod bar;
@@ -224,6 +225,10 @@ pub enum Event {
     Signatures(u64, signing::Message),
     /// The form of a PDF, read or filled in (`ui::impress::pdf_form`).
     PdfForm(u64, impress::pdf_form::Message),
+    /// The show of a tab as a GIF or as pictures.
+    Filmed(u64, impress::film_dialog::Message),
+    /// Another presentation was compared with the one of a tab.
+    Versus(Box<impress::versus::Message>),
     /// A file to take pages from has been read: its name and what it has.
     Pages(u64, String, Box<Result<(::presentation::edit::Editor, Vec<String>), String>>),
 }
@@ -248,6 +253,8 @@ pub enum WindowCommand {
     Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
+    /// The slide show is seen in the window.
+    WindowShow,
     /// The same to edit: it has nothing to do with the slide show.
     WholeScreen(bool),
     /// Mail merge dialog.
@@ -394,6 +401,8 @@ pub struct Tab {
     cell: Option<sheet::CellEdit>,
     /// The conversion in progress is our own, not LibreOffice's.
     pdf: bool,
+    /// It is the show, as a GIF or as pictures: the slide it is at, of how many.
+    filming: Option<(usize, usize)>,
     /// And it is a print job: ending now would cut it short.
     printing: bool,
     /// Its form (a PDF) is being saved, or could not be and has something typed.
@@ -1116,6 +1125,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            filming: None,
             printing: false,
             filling: Default::default(),
             props: None,
@@ -1161,6 +1171,7 @@ impl App {
         }
         let id = self.program.number();
         // Whatever is being converted belongs to the previous version.
+        p.filming = None;
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
         // Those of a protected file come with its decryption (`password_read`): kept until then.
@@ -1368,6 +1379,7 @@ impl App {
                         self.following = After::Nothing;
                         (self.wants_pdf, self.pdf_saves) = (false, None);
                         self.forget_export();
+                        self.forget_pictures(id);
                         None
                     }
                 }
@@ -1403,6 +1415,8 @@ impl App {
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             // Painting looks at it.
             Event::Film => {}
+            Event::Filmed(id, m) => self.filmed(id, m),
+            Event::Versus(m) => self.versus_done(*m),
             Event::Saved => self.receive_saved(),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),

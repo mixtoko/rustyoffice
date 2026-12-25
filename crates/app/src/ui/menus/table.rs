@@ -250,7 +250,8 @@ const FILE_CALC: &[Row] = &[
 const FILE_IMPRESS: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
+    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
+    Always("Comparar con otra presentación…", "", deck(DeckCmd::Versus)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
@@ -580,7 +581,7 @@ const SLIDE_IMPRESS: &[Row] = &[
     Always("Transición", "", im(Im::TransitionMenu)), Always("Animación", "", im(Im::AnimationMenu)),
 ];
 const SHOW_IMPRESS: &[Row] = &[
-    Do("Desde el principio", Action::Present), Do("Desde la diapositiva actual", Action::PresentHere), Line,
+    Do("Desde el principio", Action::Present), Do("Desde la diapositiva actual", Action::PresentHere), Do("En una ventana", show(OpX::InWindow)), Line,
     Do("Ensayar los tiempos", show(OpX::Rehearse)), Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[

@@ -1059,7 +1059,7 @@ mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
 #[path = "draw_image.rs"]
-pub(super) mod draw_image;
+pub(in crate::ui) mod draw_image;
 #[path = "draw_names.rs"]
 pub(super) mod draw_names;
 #[path = "draw_area.rs"]

@@ -287,7 +287,7 @@ impl App {
     }
     fn autocorrect_shape(&mut self, written: &str) {
         let Some((cur, para)) = self.writing().filter(|w| w.cur == w.anchor).map(|w| (w.cur, w.says(w.cur.p))) else { return };
-        let Some(x) = para.get(..cur.i).and_then(|before| self.correction(written, before)) else { return };
+        let Some(x) = para.get(..cur.i).and_then(|before| self.correction(written, before, false)) else { return };
         let format = super::autocorrect::format_of(&x);
         self.on_writing(|w| w.correct(x.from, x.until, &x.text, &format));
     }

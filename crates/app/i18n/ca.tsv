@@ -5275,3 +5275,56 @@ Proporcional	Proporcional
 Cuadrícula de líneas cada (pt; vacío: sin ella)	Quadrícula de línies cada (pt; buit: sense)
 La altura de la cuadrícula va de 1 a 1584 puntos	L'altura de la quadrícula va d'1 a 1584 punts
 Ajustar las líneas a la cuadrícula de la página	Ajusta les línies a la quadrícula de la pàgina
+Exportar como GIF o imágenes…	Exporta com a GIF o imatges…
+Ancho (píxeles)	Amplada (píxels)
+Con las transiciones	Amb les transicions
+Espera a que termine la exportación anterior	Espera que acabi l'exportació anterior
+Exportadas {} imágenes junto a {}	S'han exportat {} imatges al costat de {}
+Exportar como GIF o imágenes	Exporta com a GIF o imatges
+Fotogramas por segundo	Fotogrames per segon
+GIF animado	GIF animat
+JPG de cada paso	JPG de cada pas
+PNG de cada paso	PNG de cada pas
+Repetir sin fin	Repeteix sense fi
+Segundos por diapositiva y por clic	Segons per diapositiva i per clic
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Una imatge de cada diapositiva i una altra després de cada clic que la canvia.
+hay algo en la presentación que no se puede dibujar	hi ha alguna cosa a la presentació que no es pot dibuixar
+En una ventana, sin ocupar toda la pantalla	En una finestra, sense ocupar tota la pantalla
+Aquí	Aquí
+Añadida	Afegida
+Cambiada: {}	Canviada: {}
+Cambios traídos: {}	Canvis portats: {}
+Comparar presentaciones	Compara presentacions
+Desmarcar todas	Desmarca-les totes
+En la otra	A l'altra
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Les diapositives són les mateixes; només canvia el disseny dels patrons
+Las dos presentaciones son iguales	Les dues presentacions són iguals
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	Les presentacions ja estan comparades, però hi ha una altra cosa oberta: torna-ho a demanar
+Marca antes lo que quieras traer	Marca abans el que vulguis portar
+Marcar todas	Marca-les totes
+Movida	Moguda
+Movida y cambiada: {}	Moguda i canviada: {}
+No está	No hi és
+Quitada	Treta
+Quitarla también aquí	Treu-la també aquí
+También cambia el diseño de los patrones.	També canvia el disseny dels patrons.
+Traer este cambio	Porta aquest canvi
+Traer lo marcado	Porta el que està marcat
+diseño	disseny
+esa presentación no tiene diapositivas	aquesta presentació no té diapositives
+mostrada u oculta	mostrada o amagada
+objetos o aspecto	objectes o aspecte
+transición o animación	transició o animació
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Diferències: {}. Diapositives iguals: {}
+Exportando la diapositiva {} de {}…	S'està exportant la diapositiva {} de {}…
+Comparar con otra presentación…	Compara amb una altra presentació…
+En una ventana	En una finestra
+Exportación cancelada	Exportació cancel·lada
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	la presentació és massa llarga per a un GIF: tria menys diapositives o una mida més petita
+no se ha podido leer la presentación	no s'ha pogut llegir la presentació
+En una ventana (F11)	En una finestra (F11)
+Pantalla completa (F11)	Pantalla completa (F11)
+Comparar con otra presentación	Compara amb una altra presentació
+Si los reemplazas, se pierde lo que tienen.	Si els reemplaces, es perd el que tenen.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Ja hi ha un fitxer amb un d'aquests noms al costat de {}. El vols reemplaçar?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Ja hi ha {} fitxers amb aquests noms al costat de {}. Els vols reemplaçar?

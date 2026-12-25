@@ -4,6 +4,7 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
 use super::objects::trim;
 use super::*;
+use crate::ui::numbered::{self, Numbered};
 
 const WHAT: u8 = 10;
 const FORMAT: u8 = 11;
@@ -122,9 +123,7 @@ impl App {
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         let Some(j) = v.extra.export.take().filter(|j| !j.ask) else { return false };
-        // The extension written rules: it may have been changed in the file chooser.
-        let written = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let ext = if written == "jpeg" { "jpg".to_string() } else { written };
+        let ext = written(path);
         let mut one = |p: &Page, to: &Path| -> Result<(), String> {
             if ext == "svg" {
                 return ooxml::save_atomic(to, super::svg::from_page(p).as_bytes()).map_err(|e| e.to_string());
@@ -149,10 +148,9 @@ impl App {
                 }
             }
             What::All => {
-                let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                 (0..v.num()).try_fold(0, |n, i| {
                     let Some(p) = v.page(i, fonts) else { return Ok(n) };
-                    one(&p, &path.with_file_name(format!("{stem}-{}.{}", i + 1, ext))).map(|_| n + 1)
+                    one(&p, &numbered::name(path, i, 0, &ext)).map(|_| n + 1)
                 })
             }
         };
@@ -163,6 +161,31 @@ impl App {
             Err(e) => self.notify(trf!("No se ha exportado: {}", e)),
         }
         true
+    }
+}
+
+/// The extension written rules: it may have been changed in the file chooser.
+fn written(path: &Path) -> String {
+    let e = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if e == "jpeg" { "jpg".into() } else { e }
+}
+impl SlidesView {
+    /// The pictures of an export of all the pages, by either of its two ways.
+    pub(in crate::ui) fn all_as_pictures(&self, asked: &Path) -> Option<Numbered> {
+        let ext = Some(written(asked)).filter(|e| FORMATS.contains(&e.as_str()))?;
+        let pages = (0..self.num()).collect();
+        match &self.extra.export {
+            Some(j) if !j.ask => (j.what == What::All).then(|| Numbered { path: asked.into(), ext, pages, clicks: false }),
+            _ => self.extra.png_all.then(|| Numbered { path: super::master::unnumbered(asked), ext: "png".into(), pages, clicks: false }),
+        }
+    }
+}
+impl App {
+    /// The file chooser was closed: the next picture is not one of those.
+    pub(in crate::ui) fn forget_pictures(&mut self, id: u64) {
+        if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == id).map(|p| &mut p.view) {
+            (v.extra.export, v.extra.png_all) = (None, false);
+        }
     }
 }
 

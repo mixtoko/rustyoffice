@@ -5276,3 +5276,56 @@ Proporcional	Proportional
 Cuadrícula de líneas cada (pt; vacío: sin ella)	Line grid every (pt; empty: none)
 La altura de la cuadrícula va de 1 a 1584 puntos	The height of the grid goes from 1 to 1584 points
 Ajustar las líneas a la cuadrícula de la página	Snap lines to the grid of the page
+Exportar como GIF o imágenes…	Export as GIF or Images…
+Ancho (píxeles)	Width (pixels)
+Con las transiciones	With the transitions
+Espera a que termine la exportación anterior	Wait for the previous export to finish
+Exportadas {} imágenes junto a {}	{} images exported next to {}
+Exportar como GIF o imágenes	Export as GIF or Images
+Fotogramas por segundo	Frames per second
+GIF animado	Animated GIF
+JPG de cada paso	JPG of each step
+PNG de cada paso	PNG of each step
+Repetir sin fin	Repeat forever
+Segundos por diapositiva y por clic	Seconds per slide and per click
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	One image of each slide and another after each click that changes it.
+hay algo en la presentación que no se puede dibujar	there is something in the presentation that cannot be drawn
+En una ventana, sin ocupar toda la pantalla	In a window, without filling the screen
+Aquí	Here
+Añadida	Added
+Cambiada: {}	Changed: {}
+Cambios traídos: {}	Changes brought here: {}
+Comparar presentaciones	Compare Presentations
+Desmarcar todas	Unmark All
+En la otra	In the other one
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	The slides are the same; only the design of the masters is different
+Las dos presentaciones son iguales	The two presentations are the same
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	The presentations have been compared, but something else is open: ask for it again
+Marca antes lo que quieras traer	First mark what you want to bring here
+Marcar todas	Mark All
+Movida	Moved
+Movida y cambiada: {}	Moved and changed: {}
+No está	Not there
+Quitada	Removed
+Quitarla también aquí	Remove it here too
+También cambia el diseño de los patrones.	The design of the masters is different too.
+Traer este cambio	Bring this change here
+Traer lo marcado	Bring What Is Marked
+diseño	layout
+esa presentación no tiene diapositivas	that presentation has no slides
+mostrada u oculta	shown or hidden
+objetos o aspecto	objects or look
+transición o animación	transition or animation
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Differences: {}. Slides that are the same: {}
+Exportando la diapositiva {} de {}…	Exporting slide {} of {}…
+Comparar con otra presentación…	Compare with Another Presentation…
+En una ventana	In a Window
+Exportación cancelada	Export cancelled
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	the presentation is too long for a GIF: choose fewer slides or a smaller size
+no se ha podido leer la presentación	the presentation could not be read
+En una ventana (F11)	In a Window (F11)
+Pantalla completa (F11)	Full Screen (F11)
+Comparar con otra presentación	Compare with Another Presentation
+Si los reemplazas, se pierde lo que tienen.	If you replace them, what they have is lost.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	There is already a file with one of those names next to {}. Replace it?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	There are already {} files with those names next to {}. Replace them?

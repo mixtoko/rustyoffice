@@ -5211,3 +5211,56 @@ Proporcional	Proporcional
 Cuadrícula de líneas cada (pt; vacío: sin ella)	Grella de liñas cada (pt; baleiro: sen ela)
 La altura de la cuadrícula va de 1 a 1584 puntos	A altura da grella vai de 1 a 1584 puntos
 Ajustar las líneas a la cuadrícula de la página	Axustar as liñas á grella da páxina
+Exportar como GIF o imágenes…	Exportar como GIF ou imaxes…
+Ancho (píxeles)	Largura (píxeles)
+Con las transiciones	Coas transicións
+Espera a que termine la exportación anterior	Agarda a que remate a exportación anterior
+Exportadas {} imágenes junto a {}	Exportadas {} imaxes xunto a {}
+Exportar como GIF o imágenes	Exportar como GIF ou imaxes
+Fotogramas por segundo	Fotogramas por segundo
+GIF animado	GIF animado
+JPG de cada paso	JPG de cada paso
+PNG de cada paso	PNG de cada paso
+Repetir sin fin	Repetir sen fin
+Segundos por diapositiva y por clic	Segundos por diapositiva e por clic
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Unha imaxe de cada diapositiva e outra despois de cada clic que a cambia.
+hay algo en la presentación que no se puede dibujar	hai algo na presentación que non se pode debuxar
+En una ventana, sin ocupar toda la pantalla	Nunha xanela, sen ocupar toda a pantalla
+Aquí	Aquí
+Añadida	Engadida
+Cambiada: {}	Cambiada: {}
+Cambios traídos: {}	Cambios traídos: {}
+Comparar presentaciones	Comparar presentacións
+Desmarcar todas	Desmarcar todas
+En la otra	Na outra
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	As diapositivas son as mesmas; só cambia o deseño dos patróns
+Las dos presentaciones son iguales	As dúas presentacións son iguais
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	As presentacións xa están comparadas, pero hai outra cousa aberta: volve pedilo
+Marca antes lo que quieras traer	Marca antes o que queiras traer
+Marcar todas	Marcar todas
+Movida	Movida
+Movida y cambiada: {}	Movida e cambiada: {}
+No está	Non está
+Quitada	Quitada
+Quitarla también aquí	Quitala tamén aquí
+También cambia el diseño de los patrones.	Tamén cambia o deseño dos patróns.
+Traer este cambio	Traer este cambio
+Traer lo marcado	Traer o marcado
+diseño	deseño
+esa presentación no tiene diapositivas	esa presentación non ten diapositivas
+mostrada u oculta	amosada ou oculta
+objetos o aspecto	obxectos ou aspecto
+transición o animación	transición ou animación
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Diferenzas: {}. Diapositivas iguais: {}
+Exportando la diapositiva {} de {}…	Exportando a diapositiva {} de {}…
+Comparar con otra presentación…	Comparar con outra presentación…
+En una ventana	Nunha xanela
+Exportación cancelada	Exportación cancelada
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	a presentación é longa de máis para un GIF: escolle menos diapositivas ou un tamaño menor
+no se ha podido leer la presentación	non se puido ler a presentación
+En una ventana (F11)	Nunha xanela (F11)
+Pantalla completa (F11)	Pantalla completa (F11)
+Comparar con otra presentación	Comparar con outra presentación
+Si los reemplazas, se pierde lo que tienen.	Se os substitúes, pérdese o que teñen.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Xa hai un ficheiro cun deses nomes xunto a {}. Substituílo?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Xa hai {} ficheiros con eses nomes xunto a {}. Substituílos?

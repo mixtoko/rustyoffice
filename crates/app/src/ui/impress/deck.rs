@@ -24,6 +24,8 @@ const NAMES: u8 = 15;
 pub(in crate::ui) enum DeckCmd {
     /// Asks for a presentation to take slides from.
     Import,
+    /// Asks for a presentation to compare this one with.
+    Versus,
     /// Asks for a drawing or PDF to take pages from.
     Pages,
     /// Asks for the pictures of an album.
@@ -65,6 +67,8 @@ pub(super) fn slide_menu() -> [bar::Choice; 5] {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FilesFor {
     Slides,
+    /// Another version of the presentation.
+    Versus,
     /// Pages of another drawing or of a PDF.
     Pages,
     /// The design of another presentation.
@@ -116,7 +120,7 @@ fn write_range(v: &[usize]) -> String {
     }
     o.join(", ")
 }
-fn file_name(p: &Path) -> String {
+pub(super) fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
@@ -145,7 +149,7 @@ struct Rename {
 }
 
 /// A file whose slides or pages are brought, with what was lost reading it.
-fn read_import(path: &Path) -> Result<(Editor, Vec<String>), String> {
+pub(super) fn read_import(path: &Path) -> Result<(Editor, Vec<String>), String> {
     catch_unwind(AssertUnwindSafe(|| crate::formats::read(path).and_then(|x| Ok((Editor::new(x.0)?, x.1))))).unwrap_or_else(|_| Err("no se ha podido leer".into()))
 }
 
@@ -158,6 +162,7 @@ impl App {
         let id = self.tabs.get(self.current)?.id;
         match c {
             DeckCmd::Import => return Some(WindowCommand::Files(id, FilesFor::Slides)),
+            DeckCmd::Versus => return Some(WindowCommand::Files(id, FilesFor::Versus)),
             DeckCmd::Pages => return Some(WindowCommand::Files(id, FilesFor::Pages)),
             DeckCmd::Album => return Some(WindowCommand::Files(id, FilesFor::Album)),
             DeckCmd::Summary => {
@@ -331,6 +336,7 @@ impl App {
             FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles | FilesFor::Object => {}
             FilesFor::Slides => self.open_import(&files[0]),
+            FilesFor::Versus => self.start_versus(id, files.into_iter().next().unwrap_or_default()),
             FilesFor::Pages => self.read_pages(id, files.into_iter().next().unwrap_or_default()),
             FilesFor::Design => self.design_from(&files[0]),
             FilesFor::Album => {
@@ -427,15 +433,15 @@ impl App {
         Some(r.is_some())
     }
     /// Whether some font did not come with the slides just brought.
-    fn fonts_left(&mut self) -> bool {
+    pub(super) fn fonts_left(&mut self) -> bool {
         self.slides().and_then(|v| v.editor.as_mut()).is_some_and(|e| e.take_fonts_left())
     }
 }
 /// What is said of the fonts that may not go from one presentation to another.
-const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
+pub(super) const FONTS_LEFT: &str = "Alguna fuente de esas diapositivas no permite ir incrustada en otro documento: no se ha traído";
 impl SlidesView {
     /// Goes to slides just made, and picks them.
-    fn show_new(&mut self, made: Vec<usize>) {
+    pub(super) fn show_new(&mut self, made: Vec<usize>) {
         self.exit_master();
         self.sel.clear();
         self.current = made.first().copied().unwrap_or(0);

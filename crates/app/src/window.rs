@@ -619,7 +619,11 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     let d = crate::outside::FileDialog::new();
                     let r = match what {
-                        crate::ui::FilesFor::Slides | crate::ui::FilesFor::Design => d.set_title(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Importar diapositivas" } else { "Diseños de diapositiva" })).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Slides | crate::ui::FilesFor::Design | crate::ui::FilesFor::Versus => d.set_title(crate::lang::tr(match what {
+                            crate::ui::FilesFor::Slides => "Importar diapositivas",
+                            crate::ui::FilesFor::Versus => "Comparar con otra presentación",
+                            _ => "Diseños de diapositiva",
+                        })).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Pages => d.set_title(crate::lang::tr("Insertar páginas de un archivo")).add_filter(crate::lang::tr("Dibujos y PDF"), &["odg", "otg", "fodg", "pdf"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {
@@ -670,6 +674,18 @@ impl<P: Screen> Frame<P> {
                     if !b {
                         w.set_cursor_visible(true);
                     }
+                }
+            }
+            Some(WindowCommand::WindowShow) => {
+                if self.separate.take().is_some() {
+                    self.app.separate_show(false);
+                    self.hidden = false;
+                }
+                if let Some((w, _)) = &self.window {
+                    if self.awake.is_none() {
+                        self.awake = crate::platform::awake::keep(w);
+                    }
+                    w.set_fullscreen(None);
                 }
             }
             Some(WindowCommand::WholeScreen(b)) => {
