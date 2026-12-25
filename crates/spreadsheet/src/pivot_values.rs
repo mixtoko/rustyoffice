@@ -61,7 +61,7 @@ pub struct Top {
 
 /// Titles of the values: two cannot have the same one, nor that of a field.
 pub fn titles(l: &Workbook, d: &Definition) -> Vec<String> {
-    let mut used: std::collections::HashSet<String> = fields(l, d).iter().map(|n| n.to_lowercase()).collect();
+    let mut used: std::collections::HashSet<String> = fields(l, d).into_iter().chain(d.names.values().cloned()).map(|n| n.to_lowercase()).collect();
     let names = fields(l, d);
     let mut o = vec![];
     // The number each repeated title goes for: they may be many.

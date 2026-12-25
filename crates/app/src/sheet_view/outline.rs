@@ -22,13 +22,13 @@ pub(super) fn margin(h: &Sheet, z: f32) -> (f32, f32) {
 
 impl SheetView {
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn paint_outline(&mut self, h: &Sheet, g: &Geo, vf: [&Spans; 2], vc: [&Spans; 2], x_of: &dyn Fn(bool, f64) -> f32, y_of: &dyn Fn(bool, f64) -> f32, f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
+    pub(super) fn paint_outline(&mut self, h: &Sheet, g: &Geo, v_rows: &[Band], v_cols: &[Band], f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
         self.outline_buttons.clear();
         let (mf, mc) = g.margin;
         if mf == 0. && mc == 0. {
             return;
         }
-        let [ax, ay, aw, ah] = self.area;
+        let [ax, ay, ..] = self.area;
         let (cw, ch) = g.header;
         let b = step(g.z);
         let px = 1. / self.e;
@@ -55,21 +55,13 @@ impl SheetView {
                 let c = if rows { [ax + k, ay + mc + (ch - mc - b) / 2. + 1., b - 3., b - 3.] } else { [ax + mf + (cw - mf - b) / 2. + 1., ay + k, b - 3., b - 3.] };
                 button(o, c, &n.to_string(), OutlineButton::Level(rows, n), &mut buttons);
             }
-            for k in [0, 1] {
-                let fixed_layout = k == 0;
-                let v = if rows { vf[k] } else { vc[k] };
-                let (Some(first_line), Some(last)) = (v.first(), v.last()) else { continue };
+            for k in if rows { v_rows } else { v_cols } {
+                let (Some(first_line), Some(last)) = (k.spans.first(), k.spans.last()) else { continue };
                 // The band of the margin for this zone.
-                let area = if rows {
-                    let (y, hh) = if fixed_layout { (ay + ch, g.fixed.1) } else { (ay + ch + g.fixed.1, ah - ch - g.fixed.1) };
-                    [ax, y, mf, hh]
-                } else {
-                    let (x, w) = if fixed_layout { (ax + cw, g.fixed.0) } else { (ax + cw + g.fixed.0, aw - cw - g.fixed.0) };
-                    [x, ay, w, mc]
-                };
+                let area = if rows { [ax, k.pane.0, mf, k.pane.1] } else { [k.pane.0, ay, k.pane.1, mc] };
                 o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
                 let axis = if rows { &h.height } else { &h.width };
-                let to_screen = |p: f64| if rows { y_of(fixed_layout, p) } else { x_of(fixed_layout, p) };
+                let to_screen = |p: f64| k.to(p);
                 // A summary just past the visible part still gets its button.
                 let (from, until) = (first_line.0.saturating_sub(1), last.0 + 1);
                 for n in 1..=max {

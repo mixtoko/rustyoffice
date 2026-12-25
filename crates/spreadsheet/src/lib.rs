@@ -72,6 +72,7 @@ pub mod merging;
 pub mod goal;
 mod painted;
 mod pivot_edit;
+mod pivot_kept;
 mod pivot_details;
 mod pivot_layout;
 mod pivot_styles;
@@ -325,6 +326,11 @@ impl Axis {
     pub(crate) fn clear(&mut self, a: u32, b: u32) {
         let v = self.list().flat_map(|(x, y, t)| [(x, y.min(a), t), (x.max(b + 1), y, t)]).filter(|t| t.0 < t.1).collect();
         *self = Axis::new(self.default, v);
+    }
+    /// A number that says whether its sizes are the same.
+    pub fn stamp(&self) -> u64 {
+        let one = |k: u64, x: u64| (k ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29);
+        self.runs.iter().fold(self.default.to_bits(), |k, t| one(one(k, (t.0 as u64) << 32 | t.1 as u64), t.2.to_bits() as u64))
     }
     pub fn pos(&self, i: u32) -> f64 {
         let k = self.runs.partition_point(|t| t.0 <= i);
@@ -591,6 +597,8 @@ pub struct Sheet {
     /// Column A on the right (`sheetView rightToLeft`).
     pub rtl: bool,
     pub zoom: f32,
+    /// Seen by pages, as it is printed (`sheetView view="pageLayout"`).
+    pub page_layout: bool,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
     /// Height the hidden rows had.
@@ -668,6 +676,7 @@ impl Default for Sheet {
             show_formulas: false,
             rtl: false,
             zoom: 1.,
+            page_layout: false,
             tab_color: None,
             filter: None,
             previous_heights: Default::default(),

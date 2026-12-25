@@ -19,6 +19,7 @@ pub(super) struct PivotPanel {
     from: usize,
     /// Field whose items are being chosen, with its items and whether they are shown.
     items: Option<(usize, Vec<(Item, bool)>)>,
+    /// The field that is being dragged, or `VALUES`.
     pub grabbed: Option<usize>,
     add_sheet: bool,
     pub cell: TextField,
@@ -26,6 +27,8 @@ pub(super) struct PivotPanel {
     /// Rows of the list on the left, which depend on the window.
     shown: usize,
 }
+/// The names of the values, that go in the rows or in the columns as one more field.
+pub(super) const VALUES: usize = usize::MAX;
 const WIDTH: f32 = 660.;
 const HEIGHT: f32 = 504.;
 const LIST: usize = 13;
@@ -81,6 +84,53 @@ impl PivotPanel {
             self.from = self.selected + 1 - self.shown;
         }
     }
+    /// Leaves what is dragged in a box: before the field `at`, or after all of them. The names of the
+    /// values are `VALUES`.
+    pub fn drop_at(&mut self, c: usize, k: u8, at: Option<usize>) {
+        let to = |d: &Definition, k: u8| at.and_then(|at| d.axis(k == 2).iter().position(|x| x.unwrap_or(VALUES) == at));
+        if c == VALUES {
+            if matches!(k, 1 | 2) && at != Some(VALUES) {
+                // Its place counts without itself.
+                let place = to(&self.def, k);
+                let own = self.def.axis(k == 2).iter().position(Option::is_none);
+                self.def.place_values(k == 2, place.map_or(usize::MAX, |p| p - own.is_some_and(|o| o < p) as usize));
+            }
+            return;
+        }
+        if at == Some(c) {
+            return;
+        }
+        self.set(c, k);
+        let d = &mut self.def;
+        // A formula is always a value.
+        if k == 3 || d.calculated(c).is_some() {
+            return;
+        }
+        if at == Some(VALUES) && matches!(k, 1 | 2) {
+            // Before the values, that were the last thing there or not.
+            let n = if k == 2 { d.rows.len() } else { d.columns.len() };
+            let p = d.position.unwrap_or(n - 1).min(n - 1);
+            let list = if k == 2 { &mut d.rows } else { &mut d.columns };
+            list.pop();
+            list.insert(p, c);
+            d.place_values(k == 2, p + 1);
+            return;
+        }
+        let list = match k {
+            0 => &mut d.filters,
+            1 => &mut d.columns,
+            2 => &mut d.rows,
+            _ => return,
+        };
+        // The values stay between the same fields.
+        if let Some(p) = at.and_then(|at| list.iter().position(|x| *x == at)).filter(|_| list.last() == Some(&c)) {
+            list.pop();
+            list.insert(p, c);
+            if k != 0 && d.on_rows == (k == 2) {
+                d.position = d.position.map(|x| x + (p < x) as usize);
+            }
+        }
+    }
     /// Moves a field into a box.
     pub fn set(&mut self, c: usize, k: u8) {
         let d = &mut self.def;
@@ -96,6 +146,7 @@ impl PivotPanel {
         if used(d, &c) || with.iter().any(|c| used(d, c)) {
             with.clear();
         }
+        d.leave_axis(c);
         d.rows.retain(|x| *x != c);
         d.columns.retain(|x| *x != c);
         d.filters.retain(|x| *x != c);
@@ -113,20 +164,31 @@ impl PivotPanel {
     }
     fn bbox(&self, k: u8) -> Vec<String> {
         let d = &self.def;
-        let n = |c: &usize| self.names.get(*c).cloned().unwrap_or_default();
+        let n = |c: usize| self.name(c).to_string();
         match k {
-            0 => d.filters.iter().map(n).collect(),
-            1 => d.columns.iter().map(n).collect(),
-            2 => d.rows.iter().map(n).collect(),
+            0 => d.filters.iter().map(|c| n(*c)).collect(),
+            1 | 2 => d.axis(k == 2).iter().map(|c| c.map_or_else(|| crate::lang::trc("menú", BOXES[3]).to_string(), n)).collect(),
             _ => d.values.iter().map(|v| self.value_label(v)).collect(),
         }
+    }
+    /// The name of a field in the table.
+    fn name(&self, c: usize) -> &str {
+        self.def.names.get(&c).or(self.names.get(c)).map_or("", |n| n)
     }
     fn remove(&mut self, k: u8, i: usize) {
         let d = &mut self.def;
         match k {
             0 if i < d.filters.len() => drop(d.filters.remove(i)),
-            1 if i < d.columns.len() => drop(d.columns.remove(i)),
-            2 if i < d.rows.len() => drop(d.rows.remove(i)),
+            1 | 2 => match d.axis(k == 2).get(i) {
+                Some(Some(c)) => {
+                    let c = *c;
+                    d.leave_axis(c);
+                    if k == 2 { &mut d.rows } else { &mut d.columns }.retain(|x| *x != c);
+                }
+                // The names of the values have to be somewhere: they go to the other one.
+                Some(None) => d.place_values(k == 1, usize::MAX),
+                None => {}
+            },
             3 => d.remove_value(i),
             _ => {}
         }
@@ -176,7 +238,8 @@ impl App {
             None => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
                 let origin = if (r.f0, r.c0) == (r.f1, r.c1) { super::sheet::whole_block(&h, f, c) } else { Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r } };
-                if origin.f1 <= origin.f0 {
+                // Chosen beyond the data, nothing is left.
+                if origin.f1 <= origin.f0 || origin.c1 < origin.c0 {
                     return self.notify("Pon el cursor en una tabla con títulos y datos, o elígela entera");
                 }
                 Definition::fresh(sheet, origin)
@@ -215,7 +278,7 @@ impl App {
         let Some((h, k)) = self.pivot_here() else { return };
         let grown = if more { self.pivot_growth(h, k) } else { None };
         let done = self.edit(|e, v| match &grown {
-            Some((d, _)) => e.change_pivot(&mut v.workbook, h, k, d),
+            Some((d, _)) => e.change_pivot(&mut v.workbook, h, k, d).map(|_| ()),
             None => e.refresh_pivot(&mut v.workbook, h, k),
         });
         if done.is_some() {
@@ -276,6 +339,7 @@ impl App {
                     p.grabbed = Some(i);
                 }
             }
+            DataAction::DValues => p.grabbed = Some(VALUES),
             DataAction::DBox(k) => {
                 if p.items.is_none() && p.selected < p.names.len() {
                     let c = p.selected;
@@ -389,11 +453,19 @@ impl App {
             self.notify(m);
         }
     }
+    /// Says what a change of a table could not keep.
+    pub(super) fn say_unkept(&mut self, lost: &[&'static str]) {
+        if let Some(m) = lost.first() {
+            self.notify(*m);
+        }
+    }
     /// Leaves a definition in the panel, or in the table under the cursor.
     fn set_pivot(&mut self, d: Definition) -> Result<(), String> {
         if !matches!(self.data.panel, Some(Panel::Pivot(_))) {
             let (h, k) = self.pivot_here().ok_or("Pon el cursor en una tabla dinámica")?;
-            return self.dialog_edit(|e, v| e.change_pivot(&mut v.workbook, h, k, &d));
+            let lost = self.dialog_edit(|e, v| e.change_pivot(&mut v.workbook, h, k, &d))?;
+            self.say_unkept(&lost);
+            return Ok(());
         }
         let v = self.sheet_view().ok_or("No hay ninguna hoja")?;
         let (names, numbers) = names_of(&v.workbook, &d);
@@ -557,7 +629,13 @@ impl App {
             }
         };
         let r = match changes {
-            Some((h, k)) => self.edit(|e, v| e.change_pivot(&mut v.workbook, h, k, &d).map(|_| (h, v.workbook.sheets[h].pivots().get(k).copied().unwrap_or(Range::single(0, 0))))),
+            Some((h, k)) => self.edit(|e, v| {
+                let lost = e.change_pivot(&mut v.workbook, h, k, &d)?;
+                Ok((h, v.workbook.sheets[h].pivots().get(k).copied().unwrap_or(Range::single(0, 0)), lost))
+            }).map(|(h, r, lost)| {
+                self.say_unkept(&lost);
+                (h, r)
+            }),
             None => self.edit(|e, v| e.create_pivot(&mut v.workbook, &d, target)),
         };
         let Some((h, r)) = r else { return };
@@ -612,6 +690,8 @@ impl App {
             Key::Char('g') if p.items.is_none() => self.pivot_groups(true),
             Key::Char('o') if p.items.is_none() => self.pivot_order(),
             Key::Char('d') if p.items.is_none() => self.open_pivot_design(),
+            // The names of the values, to the rows or to the columns.
+            Key::Char('v') if p.items.is_none() && p.def.values.len() > 1 => p.def.place_values(!p.def.on_rows, usize::MAX),
             Key::Char('f') if p.items.is_none() => self.pivot_formula(),
             Key::Char('e') if p.items.is_none() => {
                 let c = p.selected;
@@ -633,9 +713,10 @@ impl App {
         p.from = p.from.min(p.len().saturating_sub(p.shown));
         let rows = p.shown;
         let title = if p.changes.is_some() { "Cambiar la tabla dinámica" } else { "Tabla dinámica" };
-        let (names, def, items, selected, from, changes, fresh, cell, focus) = (p.names.clone(), p.def.clone(), p.items.clone(), p.selected, p.from, p.changes, p.add_sheet, p.cell.clone(), p.focus);
+        let shown_names: Vec<String> = (0..p.names.len()).map(|c| p.name(c).to_string()).collect();
+        let (names, def, items, selected, from, changes, fresh, cell, focus) = (shown_names, p.def.clone(), p.items.clone(), p.selected, p.from, p.changes, p.add_sheet, p.cell.clone(), p.focus);
         let bboxes: Vec<Vec<String>> = (0..4).map(|k| p.bbox(k)).collect();
-        let grabbed = p.grabbed.and_then(|c| names.get(c).cloned());
+        let grabbed = p.grabbed.map(|c| if c == VALUES { crate::lang::trc("menú", BOXES[3]).to_string() } else { p.name(c).to_string() });
         let (x, y) = self.panel_frame(o, aw, ah, width, height, title, t);
         let origin = trf!("Datos: {}", def.origin.a1());
         let w = self.width(&origin, 13., false);
@@ -669,7 +750,7 @@ impl App {
                 Some((_, v)) => {
                     let (it, on) = &v[i];
                     self.paint_check(o, [lx + 4., yy + 4., 14., 14.], *on, t);
-                    self.clipped(o, &it.text(), lx + 24., yy + 11., lw - 28., SIZE, t.text);
+                    self.clipped(o, &def.item_text(items.as_ref().map_or(0, |x| x.0), it), lx + 24., yy + 11., lw - 28., SIZE, t.text);
                 }
                 None => {
                     let in_use = def.rows.contains(&i) || def.columns.contains(&i) || def.filters.contains(&i) || def.values.iter().any(|v| v.field == i);
@@ -688,6 +769,7 @@ impl App {
         let cx = lx + lw + 18.;
         let (cw, ch) = ((x + width - 20. - cx) / 2., 150. - short / 2.);
         let fit = ((ch - 22.) / ROW_H) as usize;
+        let axes = [def.axis(false), def.axis(true)];
         for k in 0..4u8 {
             let bx = cx + (k % 2) as f32 * (cw + 8.);
             let by = ly + (k / 2) as f32 * (ch + 10.);
@@ -698,11 +780,11 @@ impl App {
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
             self.areas.push((c, Action::Data(DataAction::DBox(k))));
             for (i, s) in bboxes[k as usize].iter().enumerate().take(fit) {
+                let the_values = matches!(k, 1 | 2) && axes[k as usize - 1].get(i) == Some(&None);
                 let yy = c[1] + 2. + i as f32 * ROW_H;
                 let field = match k {
                     0 => def.filters.get(i),
-                    1 => def.columns.get(i),
-                    2 => def.rows.get(i),
+                    1 | 2 => axes[k as usize - 1].get(i).and_then(Option::as_ref),
                     _ => def.values.get(i).map(|v| &v.field),
                 };
                 let filtered = field.is_some_and(|c| def.hidden.contains_key(c) || k != 0 && def.top.contains_key(c)) && k < 3;
@@ -711,14 +793,19 @@ impl App {
                     o.push(Command::Rect { x: e[0], y: e[1], w: e[2], h: e[3], color: t.over });
                 }
                 let s = if k == 3 { format!("{s} ▾") } else if filtered { format!("{s}  (filtrado)") } else { s.clone() };
-                self.clipped(o, &s, bx + 8., yy + 11., cw - 34., SIZE, t.text);
-                let a = if k == 3 { DataAction::DFunction(i as u16) } else { DataAction::DItem(field.map(|c| *c as u16)) };
+                self.clipped(o, &s, bx + 8., yy + 11., cw - 34., SIZE, if the_values { t.muted } else { t.text });
+                let a = if the_values { DataAction::DValues } else if k == 3 { DataAction::DFunction(i as u16) } else { DataAction::DItem(field.map(|c| *c as u16)) };
                 self.areas.push((e, Action::Data(a)));
                 let q = [bx + cw - 22., yy + 2., 18., 18.];
                 if inside(q, self.mouse.0, self.mouse.1) {
                     o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
                 }
-                Self::cross(o, q[0] + 9., q[1] + 9., 4., t.muted);
+                if the_values {
+                    // It cannot be taken away, but it goes to the other box.
+                    self.label(o, if k == 1 { "↓" } else { "↑" }, q[0] + 5., q[1] + 9., SIZE, t.muted, false);
+                } else {
+                    Self::cross(o, q[0] + 9., q[1] + 9., 4., t.muted);
+                }
                 self.areas.push((q, Action::Data(DataAction::DRemove(k, i as u16))));
             }
             if bboxes[k as usize].len() > fit {

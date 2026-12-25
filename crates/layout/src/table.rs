@@ -42,6 +42,12 @@ pub(crate) struct LaidTable {
     pub rtl: bool,
 }
 
+impl LaidRow {
+    /// The notes its text refers to.
+    pub fn notes(&self) -> Vec<usize> {
+        self.cells.iter().flat_map(|c| &c.pieces).flat_map(|p| p.notes.iter().copied()).collect()
+    }
+}
 /// Whether a row stays with the next one: every cell begins with a paragraph that does.
 pub(crate) fn keeps(f: &Row) -> bool {
     !f.cells.is_empty() && f.cells.iter().all(|c| c.union == UnionV::Continue || matches!(c.blocks.first(), Some(Block::Paragraph(p)) if p.prop.keep_next))

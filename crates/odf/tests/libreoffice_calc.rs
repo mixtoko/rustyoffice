@@ -372,6 +372,46 @@ fn forms_of_a_pivot_table() {
     }
 }
 
+/// The values in the rows or in the columns, at any place, and the names given to fields and items.
+#[test]
+#[ignore]
+fn values_and_names_of_a_pivot_table() {
+    use spreadsheet::pivot::{Data, Definition, Form, Function, Shape};
+    let lo = Lo::new("values");
+    for (shape, on_rows, at) in [(Shape::Tabular, true, 9), (Shape::Tabular, true, 0), (Shape::Tabular, true, 1), (Shape::Compact, true, 9), (Shape::Outline, true, 1), (Shape::Tabular, false, 0)] {
+        let x = edited(|e, l| {
+            e.write(l, 0, ["Mes", "a", "b", "a", "a", "b"].iter().enumerate().map(|(f, t)| (f as u32, 2, t.to_string())).collect()).unwrap();
+            let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+            (d.rows, d.values, d.form) = (vec![0, 2], vec![Data::new(1, Function::Sum), Data::new(1, Function::Max)], Form { shape, top: shape != Shape::Tabular, ..Form::default() });
+            if !on_rows {
+                (d.rows, d.columns) = (vec![0], vec![2]);
+            }
+            d.place_values(on_rows, at);
+            d.names.insert(2, "The month".into());
+            d.item_names.insert(2, [("a".to_string(), "First".to_string())].into());
+            e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+        });
+        let was = book(&x);
+        let d = Editor::new(x.clone(), false).unwrap().read_pivot(&was, 0, 0).unwrap();
+        let grid = |l: &Workbook| (0..24).map(|f| (4..12).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
+        for (how, back) in lo.trips_bytes(&x) {
+            let l = book(&back);
+            let n = Editor::new(back, false).unwrap().read_pivot(&l, 0, 0).unwrap();
+            // It makes the table again when it reads the XLSX: each thing is where we put it. It says
+            // the value in the subtotals also when it is over them.
+            if shape != Shape::Outline && on_rows && at > 0 {
+                let plain = |v: Vec<String>| v.iter().map(|x| x.replace("The month", "Mes").replace("First", "a").replace("Datos", "Valores")).collect::<Vec<_>>();
+                assert_eq!(plain(grid(&l)), plain(grid(&was)), "{how} {shape:?} {at}");
+            }
+            assert_eq!((n.on_rows, n.position, &n.rows, &n.columns), (d.on_rows, d.position, &d.rows, &d.columns), "{how}");
+            // It does not read them from an XLSX.
+            if how == "our ods, its ods" {
+                assert_eq!((&n.names, &n.item_names), (&d.names, &d.item_names), "{how}");
+            }
+        }
+    }
+}
+
 /// Every kind of line and of underline is still a line after LibreOffice has written it.
 #[test]
 #[ignore]

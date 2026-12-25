@@ -190,7 +190,6 @@ imagen externa no descargada	externes Bild nicht heruntergeladen
 objeto incrustado no visible	eingebettetes Objekt nicht angezeigt
 forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
-tabla flotante colocada en el texto	schwebende Tabelle im Text platziert
 no se pudo leer una cabecera o un pie	eine Kopf- oder Fußzeile konnte nicht gelesen werden
 las macros no se ejecutan; se conservan al guardar en este formato	Makros werden nicht ausgeführt; beim Speichern in diesem Format bleiben sie erhalten
 número no válido: {}	ungültige Zahl: {}
@@ -1298,4 +1297,7 @@ la altura de la cuadrícula va de 1 a 1584 puntos	die Rasterhöhe geht von 1 bis
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Die Transparenz der Buchstaben lesen aus einer RTF-Datei nur die Programme von RustyOffice.
 la presentación ha cambiado: compárala otra vez	die Präsentation hat sich geändert: bitte erneut vergleichen
 No existe esa tabla dinámica	Diese Pivot-Tabelle existiert nicht
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Einige Formate der Pivot-Tabelle gehörten zu Feldern, die nicht mehr an ihrem Platz sind, und wurden entfernt
+Otro campo de la tabla dinámica ya se llama así	Ein anderes Feld der Pivot-Tabelle heißt bereits so
+Otro elemento del campo ya se llama así	Ein anderes Element des Feldes heißt bereits so
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Die zentrierte letzte Zeile eines Absatzes im Blocksatz wird in RTF nicht gespeichert.

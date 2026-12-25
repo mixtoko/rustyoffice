@@ -186,7 +186,6 @@ imagen externa no descargada	kanpoko irudia ez da deskargatu
 objeto incrustado no visible	objektu kapsulatua ez da ikusten
 forma antigua no visible	forma zaharra ez da ikusten
 control de cambios mostrado como aceptado	aldaketen jarraipena onartuta bezala erakusten da
-tabla flotante colocada en el texto	taula flotatzailea testuan kokatu da
 no se pudo leer una cabecera o un pie	ezin izan da goiburu edo oin bat irakurri
 las macros no se ejecutan; se conservan al guardar en este formato	makroak ez dira exekutatzen; formatu honetan gordetzean mantentzen dira
 número no válido: {}	zenbaki baliogabea: {}
@@ -1278,4 +1277,7 @@ la altura de la cuadrícula va de 1 a 1584 puntos	saretaren altuera 1 eta 1584 p
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Letren gardentasuna RustyOfficeren programek bakarrik irakurtzen dute RTF batetik.
 la presentación ha cambiado: compárala otra vez	aurkezpena aldatu da: konparatu berriro
 No existe esa tabla dinámica	Taula dinamiko hori ez da existitzen
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Taula dinamikoaren formatu batzuk jada bere lekuan ez dauden eremuenak ziren, eta kendu egin dira
+Otro campo de la tabla dinámica ya se llama así	Taula dinamikoaren beste eremu batek badu izen hori
+Otro elemento del campo ya se llama así	Eremuaren beste elementu batek badu izen hori
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Paragrafo justifikatu baten azken lerro zentratua ez da RTFn gordetzen.

@@ -655,6 +655,45 @@ fn undoing_goes_back_to_the_cell_there_was() {
     b.action(Action::Undo);
     assert_eq!(now(&b), was);
 }
+/// Each workbook has its own places, and those of a sheet are found though others came and went.
+#[test]
+fn the_places_of_undo_are_of_their_workbook_and_sheet() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.go_to("B3");
+    b.enter("one");
+    b.action(Action::New);
+    b.go_to("C5");
+    b.enter("two");
+    b.go_to("F9");
+    let now = |b: &Bench| (b.sheet().workbook.sheets[b.sheet().idx].name.clone(), b.sheet().selection().unwrap().0);
+    let cell = |f, c| ::spreadsheet::Range::single(f, c);
+    b.app.choose(0);
+    b.go_to("E7");
+    b.app.choose(1);
+    b.action(Action::Undo);
+    assert_eq!(now(&b).1, cell(4, 2));
+    b.app.choose(0);
+    assert_eq!(now(&b).1, cell(6, 4), "the other workbook does not move");
+    b.action(Action::Undo);
+    assert_eq!((now(&b).1, b.value("B3").as_str()), (cell(2, 1), ""));
+    // Of three sheets, something in the last one; then the first ones go or change places.
+    b.action(Action::NewSheet);
+    b.action(Action::NewSheet);
+    b.go_to("D4");
+    b.enter("x");
+    let was = (now(&b).0, cell(3, 3));
+    b.action(Action::Sheet(0));
+    let first = now(&b).0;
+    b.go_to("B2");
+    b.app.make(Action::RemoveSheet(0));
+    b.app.edit(|e, v| e.move_sheet(&mut v.workbook, 1, 0)).unwrap();
+    b.action(Action::Undo);
+    b.action(Action::Undo);
+    assert_eq!(now(&b), (first, cell(1, 1)));
+    b.action(Action::Undo);
+    assert_eq!(now(&b), was);
+}
 #[test]
 fn undoing_gives_a_widened_column_its_width_back() {
     let mut b = Bench::new();

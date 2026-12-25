@@ -241,7 +241,7 @@ pub(super) struct Dialog {
     /// To open and to lift the restrictions, each typed twice. Wiped when the dialog closes.
     keys: [TextField; 4],
     // Document data.
-    font: Option<imposition::Pages>,
+    pub(super) font: Option<imposition::Pages>,
     sheets: Vec<(String, usize)>,
     notes: Arc<Vec<presentation::Notes>>,
     notes_page: presentation::NotesPage,

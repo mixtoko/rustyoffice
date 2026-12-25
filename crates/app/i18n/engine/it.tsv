@@ -190,7 +190,6 @@ imagen externa no descargada	immagine esterna non scaricata
 objeto incrustado no visible	oggetto incorporato non mostrato
 forma antigua no visible	vecchia forma non mostrata
 control de cambios mostrado como aceptado	modifiche registrate mostrate come accettate
-tabla flotante colocada en el texto	tabella mobile inserita nel testo
 no se pudo leer una cabecera o un pie	un'intestazione o un piè di pagina non è stato letto
 las macros no se ejecutan; se conservan al guardar en este formato	le macro non vengono eseguite; si conservano salvando in questo formato
 número no válido: {}	numero non valido: {}
@@ -1298,4 +1297,7 @@ la altura de la cuadrícula va de 1 a 1584 puntos	l'altezza della griglia va da 
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Solo i programmi di RustyOffice leggono la trasparenza delle lettere da un RTF.
 la presentación ha cambiado: compárala otra vez	la presentazione è cambiata: confrontala di nuovo
 No existe esa tabla dinámica	Quella tabella pivot non esiste
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Alcuni formati della tabella pivot riguardavano campi che non sono più al loro posto e sono stati rimossi
+Otro campo de la tabla dinámica ya se llama así	Un altro campo della tabella pivot ha già questo nome
+Otro elemento del campo ya se llama así	Un altro elemento del campo ha già questo nome
 La última línea centrada de un párrafo justificado no se guarda en RTF.	L’ultima riga centrata di un paragrafo giustificato non viene salvata in RTF.

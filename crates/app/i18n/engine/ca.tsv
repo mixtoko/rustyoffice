@@ -190,7 +190,6 @@ imagen externa no descargada	imatge externa no descarregada
 objeto incrustado no visible	objecte incrustat que no es veu
 forma antigua no visible	forma antiga que no es veu
 control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
-tabla flotante colocada en el texto	taula flotant posada al text
 no se pudo leer una cabecera o un pie	no s'ha pogut llegir una capçalera o un peu de pàgina
 las macros no se ejecutan; se conservan al guardar en este formato	les macros no s'executen; es conserven en desar en aquest format
 número no válido: {}	número no vàlid: {}
@@ -1298,4 +1297,7 @@ la altura de la cuadrícula va de 1 a 1584 puntos	l'altura de la quadrícula va 
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	La transparència de les lletres només la lligen d’un RTF els programes de RustyOffice.
 la presentación ha cambiado: compárala otra vez	la presentació ha canviat: torna-la a comparar
 No existe esa tabla dinámica	Aquesta taula dinàmica no existeix
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Alguns formats de la taula dinàmica eren de camps que ja no són on eren, i s’han tret
+Otro campo de la tabla dinámica ya se llama así	Un altre camp de la taula dinàmica ja es diu així
+Otro elemento del campo ya se llama así	Un altre element del camp ja es diu així
 La última línea centrada de un párrafo justificado no se guarda en RTF.	L’última línia centrada d’un paràgraf justificat no es desa en RTF.

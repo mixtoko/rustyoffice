@@ -28,12 +28,18 @@ pub struct Overlay {
     pub dragged: Option<(bool, u32, u32)>,
     /// Arrows by sheet.
     pub arrows: Vec<(usize, Arrow)>,
+    /// Those of the sheet in view, if it is seen by pages, and whether it has changed since.
+    pub(super) pages: Option<Arc<page_view::Pages>>,
+    pub(super) stale: bool,
+    /// The name of the file, for the headers and footers.
+    pub file: String,
 }
 impl Overlay {
     /// The sheet has changed or is another one.
     pub fn invalidate(&mut self) {
         self.layout = None;
         self.dragged = None;
+        self.stale = true;
     }
 }
 
@@ -50,6 +56,9 @@ impl SheetView {
         }
     }
     pub fn show_breaks(&mut self, on: bool) {
+        if on {
+            self.set_paged(false);
+        }
         self.overlay.breaks = on;
         self.overlay.invalidate();
     }

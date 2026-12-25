@@ -396,10 +396,19 @@ impl Ods {
         let (mut rows, mut cols, mut pages) = (vec![], vec![], vec![]);
         let mut values: Vec<(usize, &Node)> = vec![];
         let mut layout: Option<(bool, usize)> = None;
+        // The form of the names of the values: as its attributes say it.
+        let (mut layout_compact, mut layout_form) = (false, "compactData=\"0\"");
         let mut grouped: Vec<(usize, &Node)> = vec![];
         for f in n.all_items("data-pilot-field").take(MAX_FIELDS) {
             let orientation = f.attr("orientation").unwrap_or("hidden");
             if yes(f, "is-data-layout-field") {
+                layout_compact = compact_form(f);
+                let mode = f.child("data-pilot-level").and_then(|l| l.child("data-pilot-layout-info")).and_then(|x| x.attr("layout-mode"));
+                layout_form = match (layout_compact, mode) {
+                    (true, _) => "compactData=\"1\"",
+                    (_, Some(m)) if m.starts_with("outline") => "compactData=\"0\" outlineData=\"1\"",
+                    _ => layout_form,
+                };
                 layout = match orientation {
                     "row" => Some((true, rows.len())),
                     "column" => Some((false, cols.len())),
@@ -561,7 +570,7 @@ impl Ods {
         });
         let grand = n.attr("grand-total").unwrap_or("both");
         let mut o = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"{}\" cacheId=\"\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" compactData=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\"",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"{}\" cacheId=\"\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" {layout_form} outline=\"1\" multipleFieldFilters=\"0\"",
             escaped(n.attr("name").unwrap_or("Pivot"))
         );
         if !yes(n, "show-drill-down-buttons") {
@@ -580,7 +589,7 @@ impl Ods {
             let _ = write!(o, " grandTotalCaption=\"{}\"", escaped(t));
         }
         o += &super::super::tables_kept::pivot_words(n);
-        let above = |i: &usize| *i != usize::MAX && fields[*i].axis.is_some_and(compact_form);
+        let above = |i: &usize| if *i == usize::MAX { layout_compact } else { fields[*i].axis.is_some_and(compact_form) };
         let label_columns = rows.len() - rows.iter().rev().skip(1).filter(|i| above(i)).count();
         // The names of the values can be in the first row.
         let first = !(cols == [usize::MAX] && n.attr("values-row") == Some("false")) as usize;

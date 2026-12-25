@@ -24,6 +24,8 @@ pub mod timelines;
 mod split;
 mod multi;
 mod mirror;
+mod page_view;
+pub use page_view::Margin;
 
 /// Something over the cells: its box on the screen, which one it is, and the part of the sheet that
 /// shows it, frozen or not. Out of that part it is not seen.
@@ -60,6 +62,26 @@ struct State {
     /// Scroll of the left and top panes of a split window, in sheet pixels.
     sx: f64,
     sy: f64,
+    /// Seen by pages: `x` and `y` go along them, with their margins.
+    paged: bool,
+    /// The cell to go to, and whether the cursor has to be seen, once the pages are known.
+    to: Option<(u32, u32)>,
+    reveal: bool,
+}
+impl State {
+    fn new(h: &Sheet) -> State {
+        State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0., paged: h.page_layout, to: None, reveal: false }
+    }
+    /// Scrolls to where that cell is the first one in view.
+    fn place(&mut self, h: &Sheet, origin: (u32, u32)) {
+        if self.paged {
+            self.to = Some(origin);
+            return;
+        }
+        self.to = None;
+        self.x = (h.width.pos(origin.1) - h.width.pos(h.frozen.1)).max(0.);
+        self.y = (h.height.pos(origin.0) - h.height.pos(h.frozen.0)).max(0.);
+    }
 }
 pub struct SheetView {
     pub workbook: Workbook,
@@ -162,6 +184,22 @@ mod looks;
 pub use outline::OutlineButton;
 type CondFormats = HashMap<(u32, u32), Option<spreadsheet::conditional::Effect>>;
 type Spans = Vec<(u32, f64, f64)>;
+/// Rows or columns that go together on the screen: a pane of the window, or a page.
+struct Band {
+    spans: Spans,
+    /// What there is of the sheet at `at` on the screen.
+    from: f64,
+    at: f64,
+    z: f64,
+    e: f32,
+    /// Where they are seen: from where, and how long.
+    pane: (f32, f32),
+}
+impl Band {
+    fn to(&self, p: f64) -> f32 {
+        (((self.at + (p - self.from) * self.z) * self.e as f64).round() / self.e as f64) as f32
+    }
+}
 
 /// Visible rows or columns: index, position and size in sheet pixels.
 fn visible(e: &Axis, from: f64, len: f64, cap: u32) -> Spans {
@@ -234,7 +272,7 @@ const OTHER_LETTERS: f32 = 1.08;
 
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
-        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
+        let est = workbook.sheets.iter().map(|h| State::new(h)).collect();
         let mut idx = workbook.active.min(workbook.sheets.len().saturating_sub(1));
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
@@ -258,9 +296,9 @@ impl SheetView {
             (x, y) = (0., 0.);
         }
         let s = &mut self.est[i];
-        s.x = x.max(0.);
-        s.y = y.max(0.);
         s.zoom = h.zoom.clamp(0.25, 4.);
+        s.paged = h.page_layout;
+        s.place(h, if (x, y) == (0., 0.) { h.frozen } else { (f, c) });
         let first = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
         // What is typed goes where one was, unless that is not shown.
         let away = (f > h.used.0 || c > h.used.1) && h.origin != h.frozen;
@@ -272,9 +310,10 @@ impl SheetView {
     /// Tells the workbook where one is, for saving it.
     pub fn tell_place(&mut self) {
         self.workbook.active = self.idx;
-        let places = self.workbook.sheets.iter().zip(&self.est).map(|(h, s)| spreadsheet::place::Place {
+        let places = self.est.iter().take(self.workbook.sheets.len()).enumerate().map(|(i, s)| spreadsheet::place::Place {
             cursor: s.cur,
-            origin: (h.height.index(s.y + h.height.pos(h.frozen.0), spreadsheet::MAX_ROWS), h.width.index(s.x + h.width.pos(h.frozen.1), spreadsheet::MAX_COLS)),
+            origin: self.origin(i),
+            paged: s.paged,
         });
         self.workbook.places = places.collect();
     }
@@ -286,6 +325,7 @@ impl SheetView {
             return;
         }
         self.graph = None;
+        self.settle();
         self.workbook = l;
         self.overlay = Default::default();
         self.edited = false;
@@ -327,8 +367,7 @@ impl SheetView {
             self.group.clear();
         }
         if now.len() != before.len() {
-            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
-            self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| new(h))).collect();
+            self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| State::new(h))).collect();
             let i = before.get(self.idx).and_then(|n| now.iter().position(|x| x == n)).unwrap_or(self.idx);
             self.idx = i.min(now.len().saturating_sub(1));
         }
@@ -342,6 +381,15 @@ impl SheetView {
         let Some(h) = self.sheet() else { return [0.; 4] };
         let (g, s) = (self.geo(&h), &self.est[self.idx]);
         let z = g.z as f64;
+        if let Some(p) = self.pages() {
+            let axis = |e: &Axis, v: &page_view::Strips, a: u32, b: u32, begin: f32, d: f64| {
+                let from = v.laid(e.pos(a));
+                ((begin as f64 + (from - d) * z) as f32, ((v.laid_end(e.pos(b + 1)) - from).max(0.) * z) as f32)
+            };
+            let (x, w) = axis(&h.width, &p.cols, r.c0, r.c1, self.area[0] + g.header.0, s.x);
+            let (y, a) = axis(&h.height, &p.rows, r.f0, r.f1, self.area[1] + g.header.1, s.y);
+            return [x, y, w, a];
+        }
         let axis = |e: &Axis, a: u32, b: u32, begin: f32, frozen: u32, fixed: f32, d: f64| {
             let p = e.pos(a);
             let x = if a < frozen { begin as f64 + p * z } else { (begin + fixed) as f64 + (p - e.pos(frozen) - d) * z };
@@ -433,7 +481,13 @@ impl SheetView {
         let frozen = self.geo(h).frozen;
         for (vertical, a, len, begin) in [(false, c[0], c[2], h.width.pos(frozen.1)), (true, c[1], c[3], h.height.pos(frozen.0))] {
             let (pos, vis, _) = self.bar(vertical);
-            let a = a - begin;
+            let (a, len) = match self.pages() {
+                Some(p) => {
+                    let v = if vertical { &p.rows } else { &p.cols };
+                    (v.laid(a), (v.laid_end(a + len) - v.laid(a)).max(0.))
+                }
+                None => (a - begin, len),
+            };
             // What starts in the frozen part is always seen.
             if a >= 0. && (a < pos || a + len > pos + vis) {
                 self.scroll_to(vertical, (a + len + 24. - vis).min(a - 12.).max(0.));
@@ -500,6 +554,9 @@ impl SheetView {
     pub fn go_to_sheet(&mut self, i: usize) {
         if i < self.workbook.sheets.len() {
             self.leave_group(i);
+            if i != self.idx {
+                self.settle();
+            }
             self.idx = i;
             self.selected = None;
             self.overlay.invalidate();
@@ -532,13 +589,16 @@ impl SheetView {
 
     fn geo(&self, h: &Sheet) -> Geo {
         let z = self.zoom();
-        let digits = (h.height.index(self.est[self.idx].y + self.area[3] as f64 / z as f64 + h.height.pos(h.frozen.0), MAX_ROWS) + 1).to_string().len().max(3);
+        let paged = self.is_paged();
+        let end = self.est[self.idx].y + self.area[3] as f64 / z as f64;
+        let end = self.pages().map_or(end + h.height.pos(h.frozen.0), |p| p.rows.sheet(end));
+        let digits = (h.height.index(end, MAX_ROWS) + 1).to_string().len().max(3);
         let margin = outline::margin(h, z);
         let mut header = ((digits as f32 * 7.5 + 12.) * z.max(0.7) + margin.0, 20. * z.max(0.7) + margin.1);
         if !h.headers {
             header = margin;
         }
-        let mut frozen = h.frozen;
+        let mut frozen = if paged { (0, 0) } else { h.frozen };
         let mut fixed = ((h.width.pos(frozen.1) * z as f64) as f32, (h.height.pos(frozen.0) * z as f64) as f32);
         // Frozen panes that fill the window would make the rest impossible to see.
         if fixed.0 > (self.area[2] - header.0) * 0.8 {
@@ -548,7 +608,9 @@ impl SheetView {
             (frozen.0, fixed.1) = (0, 0.);
         }
         let mut g = Geo { header, frozen, fixed, z, margin, begin: (0., 0.), cap: frozen };
-        self.split_geo(h, &mut g);
+        if !paged {
+            self.split_geo(h, &mut g);
+        }
         g
     }
 
@@ -563,6 +625,12 @@ impl SheetView {
             (&h.width, s.x, g.frozen.1, h.used.1, MAX_COLS, self.area[2] - g.header.0 - g.fixed.0)
         };
         let vis = (len / g.z).max(1.) as f64;
+        if let Some(p) = self.pages() {
+            let v = if vertical { &p.rows } else { &p.cols };
+            let last = h.objects.iter().map(|o| ends(o.anchor, &h, vertical, 1.).1).fold(axis.pos(in_use.min(cap)), f64::max);
+            let total = (v.page_end(last) + vis * 0.6).max(pos + vis).min(v.end().max(vis));
+            return (pos, vis, total.max(vis));
+        }
         let begin = axis.pos(fixed_layout);
         let mut end = axis.pos(in_use.min(cap));
         for o in &h.objects {
@@ -592,7 +660,10 @@ impl SheetView {
             if d > 0. {
                 let end = self.sheet().map_or(0., |h| {
                     let (axis, frozen, cap) = if vertical { (&h.height, h.frozen.0, MAX_ROWS) } else { (&h.width, h.frozen.1, MAX_COLS) };
-                    axis.pos(cap) - axis.pos(frozen)
+                    match self.pages() {
+                        Some(p) => if vertical { p.rows.end() } else { p.cols.end() },
+                        None => axis.pos(cap) - axis.pos(frozen),
+                    }
                 });
                 let p = (p + d / z).min(end - self.bar(vertical).1).max(p);
                 if let Some(s) = self.est.get_mut(self.idx) {
@@ -625,6 +696,12 @@ impl SheetView {
             self.effects.clear();
         }
         let Some(h) = self.sheet() else { return };
+        if self.is_paged() {
+            self.lay_pages(&h, f);
+            self.paint_pages(&h, l, p, f, t);
+            self.partial |= self.spell.is_missing();
+            return;
+        }
         let g = self.geo(&h);
         let z = g.z as f64;
         let s = self.est[self.idx].clone();
@@ -667,10 +744,12 @@ impl SheetView {
             let y = oy + g.fixed.1;
             o.push(Command::Rect { x: ax, y: y - 1. / e, w: aw, h: 1. / e, color: 0x9AA0A6 });
         }
+        let rows = [Band { spans: ff, from: g.begin.1, at: oy as f64, z, e, pane: (oy, g.fixed.1) }, Band { spans: mf, from: pf + s.y, at: oy as f64 + g.fixed.1 as f64, z, e, pane: (oy + g.fixed.1, rest.1) }];
+        let cols = [Band { spans: fc, from: g.begin.0, at: ox as f64, z, e, pane: (ox, g.fixed.0) }, Band { spans: mc, from: pc + s.x, at: ox as f64 + g.fixed.0 as f64, z, e, pane: (ox + g.fixed.0, rest.0) }];
         if h.headers {
-            self.headers(&g, &s, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+            self.headers(&g, &s, &rows, &cols, f, &mut o, t);
         }
-        self.paint_outline(&h, &g, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        self.paint_outline(&h, &g, &rows, &cols, f, &mut o, t);
         o.push(Command::EndClip);
         self.partial |= self.spell.is_missing();
         if h.rtl {
@@ -681,7 +760,7 @@ impl SheetView {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn headers(&self, g: &Geo, s: &State, vf: [&Spans; 2], vc: [&Spans; 2], x_of: &dyn Fn(bool, f64) -> f32, y_of: &dyn Fn(bool, f64) -> f32, f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
+    fn headers(&self, g: &Geo, s: &State, rows: &[Band], cols: &[Band], f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
         let [ax, ay, aw, ah] = self.area;
         let (cw, ch) = g.header;
         let px = 1. / self.e;
@@ -708,19 +787,18 @@ impl SheetView {
                 Command::Rect { x, y: y + h - px, w, h: px, color: t.line }
             });
         };
-        for k in [0, 1] {
-            let fixed_layout = k == 0;
-            let (x, w) = if fixed_layout { (ax + cw, g.fixed.0) } else { (ax + cw + g.fixed.0, aw - cw - g.fixed.0) };
-            o.push(Command::Clip { x, y: ay, w, h: ch });
-            for (c, p, q) in vc[k] {
-                let (a, b) = (x_of(fixed_layout, *p), x_of(fixed_layout, p + q));
+        for k in cols {
+            o.push(Command::Clip { x: k.pane.0, y: ay, w: k.pane.1, h: ch });
+            for (c, p, q) in &k.spans {
+                let (a, b) = (k.to(*p), k.to(p + q));
                 single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), within(&chosen.1, *c), true);
             }
             o.push(Command::EndClip);
-            let (y, h) = if fixed_layout { (ay + ch, g.fixed.1) } else { (ay + ch + g.fixed.1, ah - ch - g.fixed.1) };
-            o.push(Command::Clip { x: ax, y, w: cw, h });
-            for (n, p, q) in vf[k] {
-                let (a, b) = (y_of(fixed_layout, *p), y_of(fixed_layout, p + q));
+        }
+        for k in rows {
+            o.push(Command::Clip { x: ax, y: k.pane.0, w: cw, h: k.pane.1 });
+            for (n, p, q) in &k.spans {
+                let (a, b) = (k.to(*p), k.to(p + q));
                 single(o, [ax + g.margin.0, a, cw - g.margin.0, b - a], (n + 1).to_string(), within(&chosen.0, *n), false);
             }
             o.push(Command::EndClip);
@@ -1489,6 +1567,10 @@ impl SheetView {
         let g = self.geo(h);
         let s = &self.est[self.idx];
         let z = g.z as f64;
+        if let Some(v) = self.pages() {
+            let axis = |p: f32, header: f32, v: &page_view::Strips, d: f64| (p >= header).then(|| v.sheet(d + (p - header) as f64 / z));
+            return (axis(x - self.area[0], g.header.0, &v.cols, s.x), axis(y - self.area[1], g.header.1, &v.rows, s.y));
+        }
         let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, begin: f64| {
             if p < header {
                 return None;
@@ -1510,7 +1592,7 @@ impl SheetView {
     }
     /// Whether there are cells under a point, not headers nor the bars of a split window.
     pub fn over_cells(&self, x: f32, y: f32) -> bool {
-        inside(self.body(), x, y) && self.split_at(x, y).is_none() && self.place(x, y).is_some_and(|p| p.0.is_some() && p.1.is_some())
+        inside(self.body(), x, y) && self.split_at(x, y).is_none() && self.margin_at(x, y).is_none() && self.place(x, y).is_some_and(|p| p.0.is_some() && p.1.is_some())
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {
         self.selected = None;
@@ -1613,12 +1695,19 @@ impl SheetView {
         let g = self.geo(&h);
         let (f, c) = self.est[self.idx].cur;
         let z = g.z as f64;
-        let show = |e: &Axis, i: u32, frozen: u32, d: f64, vis: f64| {
+        let pages = self.pages().and(self.overlay.pages.clone());
+        if self.is_paged() && pages.is_none() {
+            self.est[self.idx].reveal = true;
+            return;
+        }
+        let show = |e: &Axis, i: u32, frozen: u32, d: f64, vis: f64, v: Option<&page_view::Strips>| {
             if i < frozen {
                 return d;
             }
-            let a = e.pos(i) - e.pos(frozen);
-            let b = a + e.size(i);
+            let (a, b) = match v {
+                Some(v) => (v.start(e.pos(i)), v.laid_end(e.pos(i) + e.size(i))),
+                None => (e.pos(i) - e.pos(frozen), e.pos(i) - e.pos(frozen) + e.size(i)),
+            };
             if a < d {
                 if jump && b <= vis { 0. } else { a }
             } else if b > d + vis {
@@ -1629,10 +1718,10 @@ impl SheetView {
         };
         let s = &mut self.est[self.idx];
         if f < MAX_ROWS - 1 || s.anchor.0 != 0 {
-            s.y = show(&h.height, f, g.frozen.0, s.y, ((self.area[3] - g.header.1 - g.fixed.1 - 14.) as f64 / z).max(1.));
+            s.y = show(&h.height, f, g.frozen.0, s.y, ((self.area[3] - g.header.1 - g.fixed.1 - 14.) as f64 / z).max(1.), pages.as_ref().map(|p| &p.rows));
         }
         if c < MAX_COLS - 1 || s.anchor.1 != 0 {
-            s.x = show(&h.width, c, g.frozen.1, s.x, ((self.area[2] - g.header.0 - g.fixed.0 - 14.) as f64 / z).max(1.));
+            s.x = show(&h.width, c, g.frozen.1, s.x, ((self.area[2] - g.header.0 - g.fixed.0 - 14.) as f64 / z).max(1.), pages.as_ref().map(|p| &p.cols));
         }
     }
     pub fn move_to(&mut self, df: i64, dc: i64, extend: bool, brk: bool) {
@@ -1694,7 +1783,8 @@ impl SheetView {
         let Some(h) = self.sheet() else { return };
         let (_, vis, _) = self.bar(true);
         let (f, c) = self.est[self.idx].cur;
-        let p = (h.height.pos(f) + d as f64 * vis * 0.9).max(0.);
+        let (p, d_y) = (h.height.pos(f), d as f64 * vis * 0.9);
+        let p = self.pages().map_or((p + d_y).max(0.), |v| v.rows.sheet(v.rows.laid(p) + d_y));
         self.shift(0., d as f64 * vis * 0.9 * self.zoom() as f64);
         self.set_cursor(h.height.index(p, MAX_ROWS), c, extend);
     }
@@ -1703,7 +1793,8 @@ impl SheetView {
         let Some(h) = self.sheet() else { return };
         let d = self.bar(false).1 * if forward { 0.9 } else { -0.9 };
         let (f, c) = self.est[self.idx].cur;
-        let p = (h.width.pos(c) + d).max(0.);
+        let p = h.width.pos(c);
+        let p = self.pages().map_or((p + d).max(0.), |v| v.cols.sheet(v.cols.laid(p) + d));
         self.shift(d * self.zoom() as f64, 0.);
         self.set_cursor(f, h.width.index(p, MAX_COLS), false);
     }

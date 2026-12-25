@@ -191,7 +191,6 @@ imagen externa no descargada	external picture not downloaded
 objeto incrustado no visible	embedded object not shown
 forma antigua no visible	old shape not shown
 control de cambios mostrado como aceptado	tracked changes shown as accepted
-tabla flotante colocada en el texto	floating table placed in the text
 no se pudo leer una cabecera o un pie	a header or footer could not be read
 las macros no se ejecutan; se conservan al guardar en este formato	macros do not run; they are kept when saving in this format
 número no válido: {}	invalid number: {}
@@ -1299,4 +1298,7 @@ la altura de la cuadrícula va de 1 a 1584 puntos	the height of the grid goes fr
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Only the programs of RustyOffice read the transparency of letters from an RTF.
 la presentación ha cambiado: compárala otra vez	the presentation has changed: compare it again
 No existe esa tabla dinámica	That pivot table does not exist
+Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Some formats of the pivot table were for fields that are no longer where they were, and have been removed
+Otro campo de la tabla dinámica ya se llama así	Another field of the pivot table already has that name
+Otro elemento del campo ya se llama así	Another item of the field already has that name
 La última línea centrada de un párrafo justificado no se guarda en RTF.	The centred last line of a justified paragraph is not saved in RTF.
