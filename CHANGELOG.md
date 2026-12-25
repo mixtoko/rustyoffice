@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyCalc: hiding the rows from one down to the end of the sheet hides them all, as in Excel, and the file does not grow; it was only some way below the data.
+  Rows put in a sheet like that, one of Excel too, are seen: they came out hidden, and the ones that were shown again were one pixel tall.
 - Replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Office shows it too. RustyCalc only found it; RustyWriter and
   RustyImpress did not see it.
 - The gradient behind a paragraph of an ODT is seen, printed and saved again, also through a DOCX, where Word sees the colour of its middle. It was lost.
@@ -26,6 +28,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- RustyWriter: web view (View menu), the text without pages and as wide as the window. What is printed, exported or asks for a page number still goes by pages.
+- RustyWriter: Alt+F9 shows the codes of all the fields in place of what they show, as Word does. The code of one field is changed with Shift+F9, which was Alt+F9.
 - **RustyImpress: present in a window** (Slide Show > In a Window), without taking the whole screen: the window can be resized and other programs used beside it, and F11
   changes to the full screen and back in the middle of the show. It can be the way a presentation is always shown (Slide Show Settings), kept in PPTX and ODP.
 - **RustyImpress: export as an animated GIF, or as a picture of each step** (File > Export as GIF or Images): the slides, the size, the seconds of each one and the frames per
@@ -46,6 +50,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- Enter in the dialogs with a list and a name (scenarios and names in RustyCalc, custom shows in RustyImpress, the replacements of AutoCorrect) keeps what was
+  written and stays open. It closed them and what was written was lost.
 - **Undoing leaves the cursor, what was selected and what was seen as they were.** In a text, an order about the page, the section or the cover went to the beginning
   or lost the selection; in a sheet it went to the cells or the sheet that changed, and the chosen objects were let go; in slides and drawings the place
   was guessed from the text.

@@ -318,6 +318,7 @@ impl App {
                 data.push(trf!("Cambios registrados, con su autor y lo que había antes: {}", n));
             }
         }
+        self.as_printed();
         let stats = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => {
                 let pages = if v.pages.len() == 1 { crate::lang::tr("1 página").to_string() } else { trf!("{} páginas", v.pages.len()) };

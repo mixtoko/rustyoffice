@@ -397,7 +397,7 @@ impl WordView {
         Ok(self.editing.as_ref().map_or(s, |e| e.ed.spread(s)))
     }
     /// Where the selection was begun and where the cursor is.
-    fn ends(&self) -> Result<Selection, String> {
+    pub(super) fn ends(&self) -> Result<Selection, String> {
         const M: &str = "Pon el cursor en el texto del documento";
         let (a, b) = self.sel.ok_or(M)?;
         if a == b {
@@ -625,6 +625,7 @@ impl WordView {
     /// As it is printed and exported, without a shape seen straight. The next time it is painted
     /// it is so again.
     pub fn as_printed(&mut self, f: &mut Fonts) {
+        self.on_paper(f);
         if self.editing.as_ref().is_some_and(|e| e.ed.doc.straight != 0) {
             self.see_straight(f, 0);
             if let Some(e) = &mut self.editing {
@@ -979,6 +980,18 @@ impl WordView {
                 return e.ed.story_neighbor(s.p, 1).map_or(s, |p| TextPos { p, i: 0 });
             }
             TextPos { p: s.p, i: document::edit::skip(&t, s.i as usize, d, ctrl) as u32 }
+        };
+        // Over the code of a field, and past the paragraphs that one stands for.
+        let falls = |s: TextPos, d: i32| -> TextPos {
+            let mut s = falls(s, d);
+            if e.ed.doc.screen.is_none() {
+                return s;
+            }
+            while e.ed.doc.is_hidden(s.p) {
+                let Some(p) = e.ed.story_neighbor(s.p, d) else { break };
+                s = TextPos { p, i: if d < 0 { e.ed.len(p) } else { 0 } };
+            }
+            TextPos { i: e.ed.doc.past_code(s.p, s.i, d > 0), ..s }
         };
         let mut new_col = None;
         let pos = match k {

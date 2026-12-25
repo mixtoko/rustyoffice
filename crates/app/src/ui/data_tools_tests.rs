@@ -318,6 +318,84 @@ fn custom_views_from_their_dialog() {
     assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "there are no more");
 }
 
+fn typed(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+}
+fn enter(b: &mut Bench) {
+    b.key(Key::Enter, false);
+    b.paint();
+}
+
+/// Enter keeps the view whose name is written, shows the one of the list and, with neither, closes.
+#[test]
+fn enter_and_double_click_in_the_custom_views() {
+    let mut b = Bench::table();
+    write(&mut b, &[(0, 0, "Mes"), (1, 0, "ene"), (2, 0, "feb"), (30, 3, "9")]);
+    let views = |b: &mut Bench| b.app.tabs[b.app.current].editor.as_mut().unwrap().custom_views().into_iter().map(|v| v.name).collect::<Vec<_>>();
+    let hidden = |b: &mut Bench| sheet(b).height.size(2) == 0.;
+    let button = |b: &Bench, id: u8| b.app.areas.iter().any(|z| z.1 == Action::Dialog(Act::Button(id)));
+    tool(&mut b, Tool::CustomViews);
+    // Nothing to show or to remove yet.
+    assert!(!button(&b, 2) && !button(&b, 3) && button(&b, 6));
+    typed(&mut b, "Todo");
+    enter(&mut b);
+    assert_eq!(views(&mut b), ["Todo"]);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.focus == 4 && d.text(4).is_empty()));
+    assert!(button(&b, 2) && button(&b, 3));
+    // Without a name there is nothing to keep.
+    enter(&mut b);
+    assert!(b.app.dialog.is_none());
+    b.app.edit(|e, v| e.show_rows(&mut v.workbook, 0, true, &[(2, 3)], false)).unwrap();
+    tool(&mut b, Tool::CustomViews);
+    typed(&mut b, "Breve");
+    enter(&mut b);
+    // On the list, Enter shows it and the dialog stays.
+    dialog(&mut b, Act::Choose(1, 0));
+    enter(&mut b);
+    assert!(!hidden(&mut b) && b.app.dialog.as_ref().is_some_and(|d| d.focus == 1));
+    // A double click, too.
+    let at = b.app.areas.iter().find(|z| z.1 == Action::Dialog(Act::Choose(1, 1))).unwrap().0;
+    for times in [1, 2] {
+        assert!(!hidden(&mut b));
+        b.app.press(at[0] + 9., at[1] + 9., Mods::default(), times);
+        b.app.release(at[0] + 9., at[1] + 9.);
+        b.paint();
+    }
+    assert!(hidden(&mut b));
+    // The arrows from the name bring the one of the list: Enter shows it, and does not save over it.
+    b.app.dialog = None;
+    tool(&mut b, Tool::CustomViews);
+    typed(&mut b, "x");
+    b.key(Key::Down, false);
+    b.key(Key::Up, false);
+    b.paint();
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(4), "Todo");
+    enter(&mut b);
+    assert!(!hidden(&mut b));
+    assert_eq!(views(&mut b), ["Todo", "Breve"]);
+}
+
+#[test]
+fn enter_keeps_the_scenario_that_is_written() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "2")]);
+    choose(&mut b, "A21");
+    tool(&mut b, Tool::Scenarios);
+    typed(&mut b, "Bajo");
+    enter(&mut b);
+    assert_eq!(sheet(&mut b).scenarios.len(), 1);
+    write(&mut b, &[(20, 0, "7")]);
+    dialog(&mut b, Act::Choose(1, 0));
+    enter(&mut b);
+    assert_eq!(number(&mut b, 20, 0), 2.);
+    // As it was chosen, there is nothing to keep.
+    b.app.dialog.as_mut().unwrap().focus = 5;
+    enter(&mut b);
+    assert!(b.app.dialog.is_none());
+}
+
 #[test]
 fn consolidate_analysis_and_look() {
     let mut b = Bench::table();

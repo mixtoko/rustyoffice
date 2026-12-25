@@ -182,6 +182,30 @@ mod tests {
         assert_eq!(hidden(&l), seen);
         assert!(l.sheets[1].filter.as_ref().is_some_and(|g| g.active()));
     }
+    /// «Only the table is seen», with nothing of a million rows in the file.
+    #[test]
+    fn hidden_down_to_the_end() {
+        let b = spreadsheet::blank::template("H").write().unwrap();
+        let mut l = workbook(&b);
+        let mut e = Editor::new(b, false).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "a".into()), (9, 2, "3".into())]).unwrap();
+        e.save_view(&mut l, "B", true, 0, &[look()]).unwrap();
+        e.show_rows(&mut l, 0, true, &[(12, spreadsheet::MAX_ROWS - 1)], false).unwrap();
+        e.show_rows(&mut l, 0, false, &[(4, spreadsheet::MAX_COLS - 1)], false).unwrap();
+        e.save_view(&mut l, "A", true, 0, &[look()]).unwrap();
+        for k in [0, 1, 0, 1] {
+            let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+            assert!(o.bytes.len() < 60_000, "{}", o.bytes.len());
+            let x = to_xlsx(&o.bytes).unwrap().bytes;
+            (l, e) = (workbook(&x), Editor::new(x, false).unwrap());
+            let seen = |l: &spreadsheet::Workbook| [11, 12, 5000, 900_000, spreadsheet::MAX_ROWS - 1].map(|f| l.sheets[0].height.size(f) > 0.).into_iter().chain([3, 4, 1000, spreadsheet::MAX_COLS - 1].map(|c| l.sheets[0].width.size(c) > 0.)).collect::<Vec<_>>();
+            let only = [true, false, false, false, false, true, false, false, false];
+            // As it was saved, and with the other one.
+            assert_eq!(seen(&l), if k == 0 { only } else { [true; 9] }, "{k}");
+            e.show_view(&mut l, k).unwrap();
+            assert_eq!(seen(&l), if k == 1 { only } else { [true; 9] }, "{k}");
+        }
+    }
     #[test]
     fn nothing_strange_is_taken() {
         let read = |t: &str| {

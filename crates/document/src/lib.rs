@@ -1003,8 +1003,62 @@ pub struct Document {
     /// While it is edited, the paragraph with the cursor in a turned shape, which is then seen
     /// straight; 0, none.
     pub straight: u32,
+    /// How it is seen when it is not as on paper; `None`, as it is printed.
+    pub screen: Option<Arc<Screen>>,
     /// The fonts it carries, and what to use for those that are missing.
     pub fonts: Option<Arc<ooxml::font_table::FontTable>>,
+}
+/// What is seen of a document on the screen in another way than on paper.
+#[derive(Clone, Debug, Default)]
+pub struct Screen {
+    /// The codes of its fields, if they are seen.
+    pub codes: Option<Codes>,
+    /// The width of the text without pages, in points.
+    pub width: Option<f32>,
+    /// The look of each section with that width, without its text.
+    pub(crate) sections: Vec<Section>,
+}
+/// The code of a field, seen in place of this part of `Paragraph::logical`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Code {
+    pub from: u32,
+    pub until: u32,
+    pub text: Arc<str>,
+}
+#[derive(Clone, Debug, Default)]
+pub struct Codes {
+    /// By their paragraph, in order.
+    pub(crate) of: std::collections::HashMap<u32, Vec<Code>>,
+    /// Paragraphs that are all inside what a field shows.
+    pub(crate) hidden: std::collections::HashSet<u32>,
+    /// Those with some part of a field that goes on in others.
+    pub(crate) spanning: std::collections::HashSet<u32>,
+}
+impl Document {
+    /// The page of a section, as it is seen now.
+    pub fn shape(&self, section: usize) -> &Section {
+        self.screen.as_ref().and_then(|s| s.sections.get(section)).unwrap_or(&self.sections[section])
+    }
+    pub fn is_web(&self) -> bool {
+        self.screen.as_ref().is_some_and(|s| s.width.is_some())
+    }
+    /// The codes seen in a paragraph.
+    pub fn codes(&self, p: u32) -> &[Code] {
+        self.screen.as_ref().and_then(|s| s.codes.as_ref()?.of.get(&p)).map_or(&[], |v| v)
+    }
+    /// A place in a paragraph, or the edge of the code that is seen over it: its end going on.
+    pub fn past_code(&self, p: u32, i: u32, on: bool) -> u32 {
+        self.codes(p).iter().find(|c| c.from < i && i < c.until).map_or(i, |c| if on { c.until } else { c.from })
+    }
+    /// A paragraph that is all inside what a field shows, when its code is seen instead.
+    pub fn is_hidden(&self, p: u32) -> bool {
+        self.screen.as_ref().and_then(|s| s.codes.as_ref()).is_some_and(|c| c.hidden.contains(&p))
+    }
+    /// It is not shown at all: it is deleted and changes are not seen, or it is part of what a field
+    /// shows and codes are.
+    pub fn is_unseen(&self, b: &Block) -> bool {
+        !self.show_changes && b.is_deleted() || matches!(b, Block::Paragraph(p) if self.is_hidden(p.id))
+    }
 }
 /// The letters of the text of a document, and those of its headings by their style. What is copied says only
 /// what is not as these.

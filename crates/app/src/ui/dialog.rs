@@ -183,6 +183,8 @@ pub(super) enum Control {
     /// One of several colours, or none: a square for each.
     Swatches { id: u8, colors: Vec<Option<u32>>, selected: usize },
     Button { id: u8, text: String },
+    /// A button with nothing to do now: grey, and out of the keyboard's way.
+    Idle(String),
     Tabs { id: u8, options: Vec<&'static str>, selected: usize },
     /// The tabs that take several rows, for lack of room: the first of each.
     Folded { id: u8, options: Vec<&'static str>, selected: usize, starts: Vec<usize> },
@@ -295,6 +297,11 @@ pub(super) trait Content {
     /// Label of the only button, when there is no accept button.
     fn close_button(&self) -> &'static str {
         "Cerrar"
+    }
+    /// The button that Enter presses with the keyboard where it is, instead of accepting; also a
+    /// double click on a list. After it the keyboard stays where it was.
+    fn enter(&self, _d: &Dialog) -> Option<u8> {
+        None
     }
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
@@ -524,6 +531,14 @@ impl Dialog {
         if !self.written.contains(&id) && self.access_controls().0.iter().all(|c| c.id != id || c.kind == Ctl::Text) {
             self.written.push(id);
         }
+    }
+    /// Whether something was typed in one of these fields and is not kept yet.
+    pub fn typed_in(&self, ids: &[u8]) -> bool {
+        self.written.iter().any(|i| ids.contains(i))
+    }
+    /// What was typed is where it goes, or gave way to something else.
+    pub fn kept(&mut self) {
+        self.written.clear();
     }
     /// What is typed in this one and in those it was opened over, for a tab.
     pub fn unaccepted<'a>(&'a self, tab: u64, v: &mut Vec<&'a str>) {
@@ -813,12 +828,25 @@ impl App {
         self.dialog = Some(d);
     }
     pub(super) fn dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        if list_step(k).is_some() && self.dialog.as_ref().is_some_and(|d| d.dialog_text_focus().is_some() && d.only_list().is_some()) {
+            return self.dialog_key_in(k, m, text);
+        }
         self.noting_typed(|a| a.dialog_key_in(k, m, text))
+    }
+    /// Presses the button that Enter stands for here, if there is one.
+    pub(super) fn dialog_enter(&mut self) -> bool {
+        let Some((id, at)) = self.dialog.as_ref().and_then(|d| Some((d.what.enter(d)?, d.focus))) else { return false };
+        self.dialog_action(Act::Button(id));
+        if let Some(d) = self.dialog.as_mut().filter(|d| d.focus == id) {
+            d.focus = at;
+        }
+        true
     }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         self.noting_typed(|a| a.paste_dialog_in(s));
     }
     /// Notes that the field in focus was typed in, if it was.
+    /// Not for the keys that go along the list from the text: what they put in it was not typed.
     fn noting_typed<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> T {
         let was = self.dialog.as_ref().and_then(Dialog::focused_text);
         let r = f(self);
@@ -834,6 +862,9 @@ impl App {
     }
     fn dialog_key_in(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.dialog.as_ref().is_some_and(|d| d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines)) && self.lines_key(k, m) {
+            return None;
+        }
+        if k == Key::Enter && !m.ctrl && self.dialog_enter() {
             return None;
         }
         let d = self.dialog.as_mut()?;
@@ -1166,7 +1197,7 @@ impl App {
             Control::Checkbox { text, .. } => text.split('\n').map(|l| self.width(l, SIZE, false)).fold(0., f32::max) + 36.,
             Control::Color { .. } => 72.,
             Control::Swatches { colors, .. } => colors.len() as f32 * swatch(colors.len()) + 4.,
-            Control::Button { text, .. } => self.width(text, SIZE, false) + 28.,
+            Control::Button { text, .. } | Control::Idle(text) => self.width(text, SIZE, false) + 28.,
             Control::Tabs { options, .. } | Control::Folded { options, .. } => options.iter().map(|s| self.width(s, SIZE, false) + 22.).sum(),
             Control::Preview(m) => m.width + 8.,
             Control::Figure { side, .. } => side + 8.,
@@ -1691,6 +1722,12 @@ impl App {
                 self.button(o, &text, xx, yy, ch, Action::Dialog(Act::Button(id)), t);
                 d.order.push((id, Kind::Button, 0, 0));
                 d.bboxes.insert(id, c);
+                bw + 8.
+            }
+            Control::Idle(text) => {
+                let bw = self.width(&text, SIZE, false) + 20.;
+                o.extend(render::frame(xx, yy, bw, ch, 1., t.line));
+                self.label(o, &text, xx + 10., yy + ch / 2., SIZE, t.muted, false);
                 bw + 8.
             }
             Control::Tabs { id, options, selected } => self.paint_pages(o, d, (id, options, selected, vec![0]), [xx, yy], [x, w], t),
