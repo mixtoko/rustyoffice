@@ -140,6 +140,29 @@ fn cropped_turned_and_on_a_bigger_screen() {
     assert_eq!(px[201 * W * 2 + 601] & 0xFFFFFF, RED);
     assert_eq!(told(&f, 0), [Order::Size(320, 180)]);
 }
+/// One colour takes the place of the picture, in the same pixels and with its line.
+#[test]
+fn the_hole_is_where_the_picture_was() {
+    let (x, y, w, h) = (10.3, 20.6, 50.5, 30.2);
+    let data = Arc::new(render::image_write::png(&[90; 12], 2, 2, image::ExtendedColorType::Rgb8).unwrap());
+    let corners = vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)];
+    let line = render::Stroke { thickness: 3., color: 0xFF0000, alpha: 1., dash: render::Dash::Solid, cap: Default::default(), join: Default::default() };
+    let fig = |stroke, alpha| Command::Figure(render::Figure { contours: vec![(corners.clone(), true)], fill: Some(Paint::Image { data: data.clone(), clip: [0.5, 0., 0., 0.], m: [w, 0., 0., h, x, y], alpha, look: Default::default() }), stroke }.into());
+    let paint = |c: &[Command]| {
+        let mut px = vec![0xFFFFFF; 80 * 60];
+        Painter::default().paint(&mut Canvas::new(&mut px, 80, 60), c, 1., 0., 0.);
+        px
+    };
+    for c in [Command::Image { x, y, w, h, data: data.clone(), clip: [0.5, 0., 0., 0.] }, fig(None, 1.), fig(Some(line), 1.), fig(Some(line), 0.5)] {
+        let (dark, m) = with_flat(std::slice::from_ref(&c), [x, y, w, h], false);
+        assert!((m[0] - 101.).abs() < 0.01 && (m[4] + 40.2).abs() < 0.01, "{m:?}");
+        // Where the picture is seen, and only there, it is another colour.
+        for (a, b) in paint(&[c]).iter().zip(paint(&dark)) {
+            assert_eq!(a & 0xFFFFFF == 0xFFFFFF, b & 0xFFFFFF == 0xFFFFFF, "{a:x} {b:x}");
+            assert_eq!(a & 0xFFFFFF == 0xFF0000, b & 0xFFFFFF == 0xFF0000);
+        }
+    }
+}
 #[test]
 fn drawn_over_with_the_pen_and_under_a_black_screen() {
     let (mut b, _f) = playing(|_, _| {});

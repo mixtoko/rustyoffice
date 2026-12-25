@@ -95,7 +95,7 @@ impl Link {
         let l = Link { heard: Shared::default(), orders, child: Arc::new(Mutex::new(Some(c))) };
         let (Some(mut input), Some(output)) = (input, output) else { return Ok(l) };
         // In a thread: one that does not listen would stop the show. It ends with the orders.
-        std::thread::Builder::new().name("film orders".into()).spawn(move || {
+        std::thread::Builder::new().name("film-out".into()).spawn(move || {
             for x in waiting {
                 if input.write_all(x.line().as_bytes()).is_err() {
                     break;
@@ -367,19 +367,13 @@ impl Films {
     }
 }
 
-/// The two pictures that tell where a frame shows.
-fn flat(white: bool) -> Arc<Vec<u8>> {
-    static BOTH: std::sync::OnceLock<[Arc<Vec<u8>>; 2]> = std::sync::OnceLock::new();
-    let v = BOTH.get_or_init(|| [0u8, 255].map(|c| Arc::new(render::image_write::png(&[c; 32 * 32 * 3], 32, 32, image::ExtendedColorType::Rgb8).unwrap_or_default())));
-    v[white as usize].clone()
-}
 /// Where the whole picture goes, from where the part that is seen does: x = m0·u + m2·v + m4…
 fn whole(m: [f32; 6], [l, t, r, b]: [f32; 4]) -> [f32; 6] {
     let (w, h) = ((1. - l - r).max(0.01), (1. - t - b).max(0.01));
     let (a, c) = ([m[0] / w, m[1] / w], [m[2] / h, m[3] / h]);
     [a[0], a[1], c[0], c[1], m[4] - a[0] * l - c[0] * t, m[5] - a[1] * l - c[1] * t]
 }
-/// The orders of the shape of a clip with its picture in one colour, and where the whole picture goes.
+/// The orders of the shape of a clip with one colour, black or white, for its picture, and where the whole picture goes.
 fn with_flat(cmds: &[Command], bbox: [f32; 4], white: bool) -> (Vec<Command>, [f32; 6]) {
     let mut o = cmds.to_vec();
     let [x, y, w, h] = bbox;
@@ -394,21 +388,38 @@ fn with_flat(cmds: &[Command], bbox: [f32; 4], white: bool) -> (Vec<Command>, [f
     };
     let near = |s: (f32, f32)| (s.0 - w).abs() <= w * 0.02 && (s.1 - h).abs() <= h * 0.02;
     let at = o.iter().rposition(|c| size(c).is_some_and(near)).or_else(|| o.iter().rposition(|c| size(c).is_some()));
+    let color = if white { 0xFFFFFF } else { 0 };
+    // One upright in its box is drawn as a picture alone, with its line after it.
+    if let Some((i, Command::Figure(g))) = at.map(|i| (i, o[i].clone())) {
+        if let (true, Some(Paint::Image { clip, m, alpha, .. })) = (g.is_upright_picture(), &g.fill) {
+            if *alpha >= 1. {
+                let ([w, _, _, h, x, y], m) = (*m, whole(*m, *clip));
+                o[i] = Command::Rect { x, y, w, h, color };
+                if g.stroke.is_some() {
+                    o.insert(i + 1, Command::Figure(render::Figure { fill: None, ..*g }.into()));
+                }
+                return (o, m);
+            }
+        }
+    }
     let m = match at.map(|i| &mut o[i]) {
-        Some(Command::Image { x, y, w, h, data, clip }) => {
-            *data = flat(white);
-            whole([*w, 0., 0., *h, *x, *y], *clip)
+        Some(c @ Command::Image { .. }) => {
+            let Command::Image { x, y, w, h, clip, .. } = *c else { return (o, [w, 0., 0., h, x, y]) };
+            // It goes to the same pixels, and is much faster than a picture.
+            *c = Command::Rect { x, y, w, h, color };
+            whole([w, 0., 0., h, x, y], clip)
         }
         Some(Command::Figure(g)) => match &mut g.fill {
-            Some(Paint::Image { data, clip, m, look, .. }) => {
-                (*data, *look) = (flat(white), Default::default());
-                whole(*m, *clip)
+            Some(Paint::Image { clip, m, alpha, .. }) => {
+                let (m, alpha) = (whole(*m, *clip), *alpha);
+                g.fill = Some(Paint::Solid(color, alpha));
+                m
             }
             _ => [w, 0., 0., h, x, y],
         },
         // The poster cannot be drawn: the frame takes its place.
         _ => {
-            o.push(Command::Image { x, y, w, h, data: flat(white), clip: [0.; 4] });
+            o.push(Command::Rect { x, y, w, h, color });
             [w, 0., 0., h, x, y]
         }
     };
