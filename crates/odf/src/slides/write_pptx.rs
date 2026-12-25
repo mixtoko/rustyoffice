@@ -112,6 +112,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         rels.set("theme", &format!("../theme/theme{k}.xml"), false);
         let mut ctx = Ctx::new(rels, &media);
         ctx.charts = &p.charts;
+        ctx.equations = &p.equations;
         ctx.slides = p.slides.len();
         let x = master(master_def, &list, &mut ctx, p);
         s.part(&format!("ppt/slideMasters/slideMaster{k}.xml"), Some(&format!("{CT}.slideMaster+xml")), &x)?;
@@ -147,6 +148,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let d = pick_layout(l);
         let mut ctx = Ctx::new(Rels::default(), &media);
         ctx.charts = &p.charts;
+        ctx.equations = &p.equations;
         ctx.slides = p.slides.len();
         ctx.theme.colors = p.masters.get(master_def).and_then(|m| m.colors).unwrap_or(THEME.map(|t| t.2));
         ctx.rels.set("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", master_def * LAYOUTS.len() + d + 1), false);
@@ -240,6 +242,9 @@ struct Ctx<'m> {
     rels: Rels,
     media: &'m [String],
     charts: &'m [super::model::ChartPart],
+    /// Pictures of the equations, and those that have been written in the shape: how, and what is seen without it.
+    equations: &'m super::equations::Pictures,
+    written: Vec<(String, String)>,
     id: u32,
     /// Model id of the slide's shapes (`Shape::id`) to their id in the file.
     ids: HashMap<u32, u32>,
@@ -259,7 +264,7 @@ struct Ctx<'m> {
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, charts: &[], id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
+        Ctx { rels, media, charts: &[], equations: super::equations::none(), written: vec![], id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -362,11 +367,12 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
                 x.0.replace_range(begin + i..begin + i + "<a:lstStyle/>".len(), &own.0);
             }
             // Its levels, to be chosen there: nothing else says how they are.
-            if m.class == Class::Body {
+            if matches!(m.class, Class::Body | Class::Title | Class::CenteredTitle) {
+                let text = if m.class == Class::Body { ooxml::body_levels() } else { ooxml::title_line() };
                 let mut empty = Xml(String::new(), x.1, None);
                 empty_paragraph(&mut empty);
                 if let Some(i) = x.0[begin..].rfind(&empty.0) {
-                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(ooxml::body_levels()));
+                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(text));
                 }
             }
         } else {
@@ -827,6 +833,26 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
 }
 
 fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
+    if !super::equations::has(f) {
+        return as_it_is(x, f, ctx, role);
+    }
+    let begin = x.0.len();
+    ctx.written.clear();
+    as_it_is(x, f, ctx, role);
+    let s = x.0.split_off(begin);
+    let written = std::mem::take(&mut ctx.written);
+    let picture = super::equations::stand_in(f, ctx.equations).map(|(m, place)| {
+        let id = s.split_once(" id=\"").and_then(|x| x.1.split_once('"')).map_or("0", |x| x.0);
+        let said = f.text.iter().flat_map(|t| &t.paragraphs).map(|p| p.text()).collect::<String>();
+        let mut o = Xml::default();
+        let _ = write!(o.0, "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{}\" descr=\"{}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"{}\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>", super::dom::xml_escape(&f.name), super::dom::xml_escape(said.trim()), ctx.image(m));
+        xfrm(&mut o, &place, "a:xfrm");
+        o.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>");
+        o.0
+    });
+    super::equations::pair(x, &s, &written, picture);
+}
+fn as_it_is(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let id = ctx.id_of(f);
     let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let description = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::xml_escape(d))).unwrap_or_default();
@@ -1352,6 +1378,23 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
                         x.raw("</a:t></a:r>");
                     }
                 }
+            }
+            Run::Equation(e, l) => {
+                let one = |s: equations::Style| {
+                    use equations::Char::*;
+                    let mut r = Xml(String::new(), x.1, None);
+                    let own = Char { size: l.size, color: l.color, lang: l.lang, font: Some("Cambria Math".into()), bold: matches!(s.letter, Bold | BoldItalic).then_some(true), italic: Some(!s.normal && !matches!(s.letter, Upright | Bold)), ..Default::default() };
+                    rpr(&mut r, "a:rPr", &own, None);
+                    r.0
+                };
+                let m = super::equations::to_pptx(e, p.align, &one);
+                let mut said = Xml("<a:r>".into(), x.1, None);
+                rpr(&mut said, "a:rPr", l, None);
+                said.raw("<a:t>");
+                said.text(&super::equations::said(e));
+                said.raw("</a:t></a:r>");
+                x.raw(&m);
+                ctx.written.push((m, said.0));
             }
             Run::Break(l) => {
                 x.raw("<a:br>");

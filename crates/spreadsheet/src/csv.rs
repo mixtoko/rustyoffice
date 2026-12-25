@@ -280,7 +280,7 @@ fn read_noting(s: String, name: String, tabs: bool) -> (Workbook, u8, u8, Vec<Lo
     let widths = crate::reader::column_widths(&h, &long).into_iter().enumerate().map(|(i, w)| (i as u32, i as u32 + 1, w));
     h.width = Axis::new(64., widths.collect());
     if cut {
-        h.warnings.push(CUT.into());
+        h.cut();
     }
     let mut e = Styles::basic(Default::default());
     let format = e.add_format("General");
@@ -897,7 +897,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
         }
     }
     if cut {
-        Arc::make_mut(&mut l.sheets[0]).warnings.push(CUT.into());
+        Arc::make_mut(&mut l.sheets[0]).cut();
     }
     // Saved again as a CSV, it goes on as it was.
     e.read_from(Origin::read_with(s, code, old_mac, o));
@@ -938,6 +938,13 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
     Ok(())
 }
 const CUT: &str = "el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos";
+impl Sheet {
+    /// What did not fit is only in the file: saving over it what was read would lose it.
+    fn cut(&mut self) {
+        self.warnings.push(CUT.into());
+        self.truncated = true;
+    }
+}
 
 /// Options to write a sheet as CSV.
 #[derive(Clone, PartialEq, Debug)]

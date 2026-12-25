@@ -28,6 +28,9 @@ fontfile={path="crates/fontfile"}
 signatures={path="crates/signatures"}
 testdir={path="crates/testdir"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
+[patch.crates-io]
+# Ours does not wake the program up when it is idle.
+blocking={path="crates/blocking"}
 [profile.release]
 lto="fat"
 codegen-units=1

@@ -119,6 +119,7 @@ fn summary(m: &Pres) -> Vec<String> {
             Kind::Geom { prst, .. } => format!("geom:{prst}"),
             Kind::Custom(v) => format!("caminos:{}:{}", v.len(), v[0].cmds.iter().map(|c| match c { Cmd::M(..) => 'M', Cmd::L(..) => 'L', Cmd::C(..) | Cmd::Q(..) => 'C', Cmd::Z => 'Z' }).collect::<String>()),
             Kind::Chart(_) => "chart".into(),
+        Kind::Formula(_) => "formula".into(),
             Kind::Image { .. } => "imagen".into(),
             Kind::Table(_) => "tabla".into(),
             Kind::Group(h) => format!("grupo:{}", h.len()),

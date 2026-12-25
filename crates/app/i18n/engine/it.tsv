@@ -256,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Le tabelle di Excel vengono
 Las tablas de datos de Excel se guardan como valores.	Le tabelle di dati di Excel vengono salvate come valori.
 Algún formato condicional no se pudo guardar en ODS.	Una formattazione condizionale non è stata salvata in ODS.
 Las formas de Excel no se guardan en ODS.	Le forme di Excel non vengono salvate in ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Non è stato possibile leggere alcune note: non sono nell'ODS.
 Algún gráfico no se pudo guardar en ODS.	Non è stato possibile salvare un grafico in ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un disegno non ha pagine nascoste: vengono mostrate tutte
@@ -1254,4 +1255,8 @@ no se puede leer el encabezado	l'intestazione non può essere letta
 las ecuaciones van en las diapositivas, no en su patrón	le equazioni vanno nelle diapositive, non nel loro schema
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Per l'inversa scegli una colonna con la parte reale e, se c'è, un'altra con quella immaginaria
 El resultado tiene más filas o columnas que una hoja	Il risultato ha più righe o colonne di un foglio
+Imagen con texto	Immagine con didascalia
+Objeto con texto	Contenuto con didascalia
+Elige antes una forma o una imagen	Seleziona prima una forma o un’immagine
+hacen falta dos cuadros de texto o más	servono due o più caselle di testo
 El libro tendría demasiadas celdas: repártelas en varios archivos	La cartella di lavoro avrebbe troppe celle: distribuiscile in più file

@@ -251,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als g
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
 Las formas de Excel no se guardan en ODS.	Excel-vormen worden niet in ODS opgeslagen.
+Algunas notas no se han podido leer: no están en el ODS.	Sommige opmerkingen konden niet worden gelezen: ze staan niet in de ODS.
 Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden opgeslagen.
 un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
 las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen
@@ -1234,4 +1235,8 @@ no se puede leer el encabezado	de koptekst kan niet worden gelezen
 las ecuaciones van en las diapositivas, no en su patrón	vergelijkingen horen op de dia's, niet op het model ervan
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Kies voor de inverse een kolom met het reële deel en, als die er is, een met het imaginaire deel
 El resultado tiene más filas o columnas que una hoja	Het resultaat heeft meer rijen of kolommen dan een blad
+Imagen con texto	Afbeelding met bijschrift
+Objeto con texto	Inhoud met bijschrift
+Elige antes una forma o una imagen	Selecteer eerst een vorm of een afbeelding
+hacen falta dos cuadros de texto o más	er zijn twee of meer tekstvakken nodig
 El libro tendría demasiadas celdas: repártelas en varios archivos	De werkmap zou te veel cellen hebben: verdeel ze over meerdere bestanden

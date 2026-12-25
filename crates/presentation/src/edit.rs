@@ -18,6 +18,8 @@ pub mod accessibility;
 #[cfg(test)]
 mod at_once_tests;
 mod animations;
+mod animation_copy;
+pub use animation_copy::AnimationCopy;
 pub mod mend;
 pub mod empty;
 mod access;
@@ -82,6 +84,8 @@ mod pictures_kept;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
+mod pane;
+pub use pane::{Object, ObjectKind};
 mod links;
 mod text_clip;
 pub use text_clip::TextClip;

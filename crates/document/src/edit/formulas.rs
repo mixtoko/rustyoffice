@@ -20,7 +20,7 @@ impl Editor {
         None
     }
     /// A new `m:oMath` with `f` as content. From `old`, the pieces that say the same are kept.
-    fn omath(&mut self, old: Option<&Elem>, f: &Row, half_points: Option<u16>) -> Elem {
+    pub(super) fn omath(&mut self, old: Option<&Elem>, f: &Row, half_points: Option<u16>) -> Elem {
         let pre = old.map_or("m", |v| v.prefix()).to_string();
         let mut root = match old {
             Some(v) => v.childless(),

@@ -36,6 +36,7 @@ struct Odp<'a, 'b> {
     zip: RefCell<&'a mut Zip<'b>>,
     charts: RefCell<crate::chart::Budget>,
     objects_inside: RefCell<crate::objects::Objects>,
+    formulas: RefCell<super::equations::Formulas>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
@@ -92,7 +93,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -1090,7 +1091,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
                 let document = inside.is_some_and(|h| self.objects_inside.borrow_mut().is_document(h, &mut |p| self.zip.borrow_mut().read(p)));
                 let chart = if document { None } else { super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut()) };
-                let has_object = chart.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
+                let formula = if document || chart.is_some() { None } else { self.formulas.borrow_mut().of_frame(e, &mut self.zip.borrow_mut()) };
+                let has_object = chart.is_none() && formula.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
                 let object = inside.filter(|_| has_object).and_then(|h| {
                     let mut z = self.zip.borrow_mut();
                     self.objects_inside.borrow_mut().at(h, &mut |p| z.read(p))
@@ -1112,6 +1114,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.extras.push((super::extras::TEMPLATE.into(), n.into()));
                     }
                     f.kind = Kind::Table(t);
+                } else if let Some(r) = formula {
+                    super::equations::into_shape(&mut f, &r);
                 } else if let Some(c) = chart {
                     f.kind = Kind::Chart(p.charts.len());
                     p.charts.push(c);
@@ -1606,6 +1610,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                     "text:span" => {
                         let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
                         l.overlay(letter);
+                        if let Some(e) = super::equations::of_span(x) {
+                            o.push(Run::Equation(Box::new(e), con(&l)));
+                            *space = false;
+                            continue;
+                        }
                         self.runs(x, &l, link, o, space, depth + 1, style_scope);
                     }
                     "text:a" => {
@@ -1841,7 +1850,7 @@ fn with_run(body: Option<Box<Body>>, run: impl FnOnce(Char) -> Run) -> Box<Body>
     }
     let p = &mut b.paragraphs[0];
     let letter = match p.runs.first() {
-        Some(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c)) => c.clone(),
+        Some(r) => r.letter().clone(),
         None => p.end.clone(),
     };
     p.runs = vec![run(letter)];

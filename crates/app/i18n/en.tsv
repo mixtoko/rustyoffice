@@ -4991,6 +4991,7 @@ Unidad base	Base unit
 Van aparte las últimas de la tabla.	The last ones of the table go apart.
 Otros	Other
 Haga clic para cambiar el estilo del texto	Click to change the style of the text
+Haga clic para cambiar el estilo del título	Click to change the style of the title
 Segundo nivel	Second level
 Tercer nivel	Third level
 Cuarto nivel	Fourth level
@@ -5159,3 +5160,26 @@ Relleno rápido	Flash Fill
 Análisis de Fourier	Fourier analysis
 Inversa de Fourier	Inverse Fourier
 Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	That has changed in the meantime, and what you were writing has not been put there: “{}”
+Cambiar la forma…	Change Shape…
+Cambiar la forma	Change Shape
+Convertir en imagen	Convert to Picture
+Panel de objetos	Selection Pane
+Unir los textos en un cuadro	Join Texts into One Box
+Copiar la animación	Copy Animation
+Pegar la animación	Paste Animation
+Animación copiada: elige otros objetos y pégala en ellos	Animation copied: select other objects and paste it on them
+Copia antes la animación de otro objeto	Copy the animation of another object first
+Ese objeto no tiene animación	That object has no animation
+Aquí no hay objetos	There are no objects here
+Objetos	Objects
+Ocultar todo	Hide All
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Click the color you want on the page; Esc to cancel
+Sin nombre	No Name
+Recortar a una forma…	Crop to Shape…
+Cuentagotas	Eyedropper
+Comparación	Comparison
+Cuatro objetos	Four Objects
+Imagen con texto	Picture with Caption
+Objeto con texto	Content with Caption
+panel::Adelante	Forward
+panel::Atrás	Backward

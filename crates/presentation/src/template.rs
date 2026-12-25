@@ -34,6 +34,11 @@ pub(crate) fn tree(name: &str, shapes: &str) -> String {
     let n = if name.is_empty() { String::new() } else { format!(" name=\"{name}\"") };
     format!("<p:cSld{n}><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>{shapes}</p:spTree></p:cSld>")
 }
+const NOTHING: &str = "<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>";
+/// The text of the placeholders of a master or of a layout, that only says what they are for.
+fn told(shape: String, text: &str) -> String {
+    shape.replace(NOTHING, text)
+}
 /// Date, footer and number: small and grey, at the left, centred and at the right.
 fn footers() -> String {
     let y = HEIGHT - 365_125 - 270_000;
@@ -64,7 +69,7 @@ fn master(drawing: bool) -> String {
     let n = |sz: u32, b: &str| format!("<a:defRPr sz=\"{sz}\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"{b}\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr>");
     let level = |i: u32, marl: u32, sz: u32| format!("<a:lvl{i}pPr marL=\"{marl}\" indent=\"-228600\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>{}</a:lvl{i}pPr>", n(sz, "+mn-lt"));
     let body: String = [(1, 228_600, 2800), (2, 685_800, 2400), (3, 1_143_000, 2000), (4, 1_600_200, 1800), (5, 2_057_400, 1800)].map(|(i, m, s)| level(i, m, s)).concat();
-    let shapes = ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", "")
+    let shapes = told(ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", ""), &ooxml::title_line())
         + &ph(3, "Texto", "body", Some(1), Some((838_200, 1_825_625, 10_515_600, 4_351_338)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\"", "").replace("<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>", &ooxml::body_levels())
         + &footers();
     // The letters get smaller when the text does not fit, as in PowerPoint and LibreOffice.
@@ -82,11 +87,25 @@ fn master(drawing: bool) -> String {
 }
 
 /// Name, type and placeholders of each layout.
-const LAYOUTS: [(&str, &str); 6] = [("Diapositiva de título", "title"), ("Título y objetos", "obj"), ("Encabezado de sección", "secHead"), ("Dos objetos", "twoObj"), ("Solo el título", "titleOnly"), ("En blanco", "blank")];
+const LAYOUTS: [(&str, &str); 10] = [("Diapositiva de título", "title"), ("Título y objetos", "obj"), ("Encabezado de sección", "secHead"), ("Dos objetos", "twoObj"), ("Solo el título", "titleOnly"), ("En blanco", "blank"),
+    ("Comparación", "twoTxTwoObj"), ("Objeto con texto", "objTx"), ("Imagen con texto", "picTx"), ("Cuatro objetos", "fourObj")];
+const BLANK: usize = 5;
+
+/// A text of a layout with no bullets at any level.
+fn plain(shape: &str, size: u32, bold: bool) -> String {
+    let b = if bold { " b=\"1\"" } else { "" };
+    let levels: String = (1..10).map(|n| format!("<a:lvl{n}pPr marL=\"{}\" indent=\"0\"><a:buNone/><a:defRPr sz=\"{}\"{b}/></a:lvl{n}pPr>", (n - 1) * 457_200, (size - 200 * (n - 1).min(2)).max(1000))).collect();
+    shape.replace("<a:lstStyle/>", &format!("<a:lstStyle>{levels}</a:lstStyle>"))
+}
 
 fn layout(i: usize, drawing: bool) -> String {
     let (name, kind) = LAYOUTS[i];
     let center = " anchor=\"ctr\"";
+    // With its words, LibreOffice takes from each one how a new slide with it is.
+    let ph = |id, name, kind: &str, idx, position, more, text| {
+        let line = if kind.ends_with("itle") && kind != "subTitle" { ooxml::title_line() } else { ooxml::body_levels() };
+        told(ph(id, name, kind, idx, position, more, text), &line)
+    };
     let shapes = match kind {
         "title" => {
             // The other levels of a subtitle are centred and without a bullet too.
@@ -100,11 +119,29 @@ fn layout(i: usize, drawing: bool) -> String {
                 + &ph(3, "Texto", "body", Some(1), Some((831_850, 4_589_463, 10_515_600, 1_500_187)), "", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\"><a:buNone/><a:defRPr sz=\"2400\"><a:solidFill><a:schemeClr val=\"tx1\"><a:tint val=\"75000\"/></a:schemeClr></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>")
         }
         "twoObj" => ph(2, "Título", "title", None, None, "", "") + &ph(3, "Contenido izquierdo", "obj", Some(1), Some((838_200, 1_825_625, 5_181_600, 4_351_338)), "", "") + &ph(4, "Contenido derecho", "obj", Some(2), Some((6_172_200, 1_825_625, 5_181_600, 4_351_338)), "", ""),
+        "twoTxTwoObj" => {
+            let head = |id, name, idx, x| plain(&ph(id, name, "body", Some(idx), Some((x, 1_681_163, 5_157_787, 823_912)), " anchor=\"b\"", ""), 2400, true);
+            ph(2, "Título", "title", None, None, "", "")
+                + &head(3, "Texto izquierdo", 1, 839_788)
+                + &ph(4, "Contenido izquierdo", "obj", Some(2), Some((839_788, 2_505_075, 5_157_787, 3_684_588)), "", "")
+                + &head(5, "Texto derecho", 3, 6_172_200)
+                + &ph(6, "Contenido derecho", "obj", Some(4), Some((6_172_200, 2_505_075, 5_183_188, 3_684_588)), "", "")
+        }
+        "objTx" | "picTx" => {
+            let (name, what) = if kind == "picTx" { ("Imagen", "pic") } else { ("Contenido", "obj") };
+            ph(2, "Título", "title", None, Some((839_788, 457_200, 3_932_237, 1_600_200)), " anchor=\"b\"", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr><a:defRPr sz=\"3200\"/></a:lvl1pPr></a:lstStyle>")
+                + &ph(3, name, what, Some(1), Some((5_183_188, 987_425, 6_172_200, 4_873_625)), "", "")
+                + &plain(&ph(4, "Texto", "body", Some(2), Some((839_788, 2_057_400, 3_932_237, 3_811_588)), "", ""), 1600, false)
+        }
+        "fourObj" => {
+            let one = |k: u32, x, y| ph(3 + k, "Contenido", "obj", Some(1 + k), Some((x, y, 5_181_600, 2_100_000)), "", "");
+            ph(2, "Título", "title", None, None, "", "") + &one(0, 838_200, 1_825_625) + &one(1, 6_172_200, 1_825_625) + &one(2, 838_200, 4_076_963) + &one(3, 6_172_200, 4_076_963)
+        }
         "titleOnly" => ph(2, "Título", "title", None, None, center, ""),
         _ => String::new(),
     };
     let footers = if drawing { String::new() } else { footers() };
-    let footers = footers.replace("id=\"4\"", "id=\"7\"").replace("id=\"5\"", "id=\"8\"").replace("id=\"6\"", "id=\"9\"");
+    let footers = footers.replace("id=\"4\"", "id=\"17\"").replace("id=\"5\"", "id=\"18\"").replace("id=\"6\"", "id=\"19\"");
     format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(ooxml::word(name), &(shapes + &footers)))
 }
 
@@ -153,7 +190,7 @@ pub fn drawing() -> Package {
 
 fn build(width: i64, height: i64, drawing: bool) -> Package {
     // Index in `LAYOUTS` of each layout written.
-    let layouts: Vec<usize> = if drawing { vec![LAYOUTS.len() - 1] } else { (0..LAYOUTS.len()).collect() };
+    let layouts: Vec<usize> = if drawing { vec![BLANK] } else { (0..LAYOUTS.len()).collect() };
     let mut kinds = String::from("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"bmp\" ContentType=\"image/bmp\"/>");
     let ov = |p: &str, t: &str| format!("<Override PartName=\"/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.{t}\"/>");
     kinds += &ov("ppt/presentation.xml", "presentationml.presentation.main+xml");

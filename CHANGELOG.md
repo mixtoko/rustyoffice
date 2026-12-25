@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
+  those that are under others.
+- RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into
+  a picture, copy an animation to other objects, and an eyedropper that takes a colour from the slide.
+- RustyImpress: rulers, zoom to what is selected, reverse the order of the objects, and four more layouts in new presentations (Comparison, Content with
+  Caption, Picture with Caption and Four Objects).
 - **RustyCalc: Flash Fill** (Sheet > Fill Cells, Ctrl+Alt+E): with one or two examples typed next to the data, the rest of the column is filled the same way. When
   the examples can be understood in more than one way it fills nothing, and goes to the cell that would settle it.
 - RustyCalc: Edit > Go to Special Cells selects the empty ones, those with formulas, errors, comments, validation or conditional formatting, the visible ones, those not
@@ -14,6 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw have equations**: those of PowerPoint are read, drawn with their size and their colour and written as they came, in a paragraph
   or on their own, and not as a picture. Insert > Equation, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
   the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
+  Those of LibreOffice, in ODP and ODG, are the same, also when a file goes from one format to the other, and they are copied between RustyWriter and the slides.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
@@ -111,6 +118,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
+- **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
+- In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
+- RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.
+- ODS: a picture or a shape that begins in a hidden row or column is no longer some millimetres lower or further, here nor in LibreOffice.
+- Closing everything after a long session gives back more memory: what the system's font library keeps was scattered among it (90 to 57 MB after 5,000 changes in
+  200 slides), and something of each font looked for was never let go.
+- With a screen reader in use, the program woke up twice a second with nothing to do.
+- **RustyCalc: a CSV with more rows or columns than a sheet takes lost the rest when it was edited and saved**, or converted, and only the notice on opening it said
+  that it was cut. Now it is seen but not edited, as any other file that cannot be read whole, and converting it says why it is not done.
 - RustyCalc: sheets of hundreds of thousands of rows are saved, up to the 1,048,576 that fit, in XLSX and ODS, and those of other programs are opened. Before, those that took
   more than 512 MB inside the file were not. If a workbook has too many cells it is said on opening it, or when more are pasted, with what to do.
 - **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
@@ -122,6 +139,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and a picture that does not follow the cells does not shrink and move with each row put in.
 - ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
   to the nearest side, and LibreOffice finds it where it was too.
+- Windows: shortcuts with Ctrl+Alt work on the keyboards that write another character with that letter and AltGr, which keeps writing it.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now

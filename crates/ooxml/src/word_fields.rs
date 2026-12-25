@@ -128,6 +128,35 @@ pub fn tc_instruction(text: &str, level: u8, name: Option<&str>) -> String {
     format!("TC {}{} \\l {level}", quoted(text), name.map_or(String::new(), |n| format!(" \\f {}", quoted(n))))
 }
 
+/// `\\* ROMAN` and the like, for the format of a page number.
+pub fn number_switch(instr: &str) -> Option<&'static str> {
+    let w = words(instr);
+    w.windows(2).filter(|p| p[0] == "\\*").find_map(|p| match p[1].as_str() {
+        "ROMAN" => Some("upperRoman"),
+        "roman" => Some("lowerRoman"),
+        "ALPHABETIC" => Some("upperLetter"),
+        "alphabetic" => Some("lowerLetter"),
+        x if x.eq_ignore_ascii_case("arabic") => Some("decimal"),
+        x if x.eq_ignore_ascii_case("ordinal") => Some("ordinal"),
+        x if x.eq_ignore_ascii_case("cardtext") => Some("cardinalText"),
+        x if x.eq_ignore_ascii_case("ordtext") => Some("ordinalText"),
+        _ => None,
+    })
+}
+/// `PAGE` or `NUMPAGES` with a format of its own.
+pub fn page_instruction(name: &str, format: &str) -> String {
+    let s = match format {
+        "upperRoman" => "ROMAN",
+        "lowerRoman" => "roman",
+        "upperLetter" => "ALPHABETIC",
+        "lowerLetter" => "alphabetic",
+        "ordinal" => "Ordinal",
+        "cardinalText" => "CardText",
+        "ordinalText" => "OrdText",
+        _ => "Arabic",
+    };
+    format!(" {name} \\* {s} ")
+}
 /// Words of some field instructions: quotes group and `\"` is a quote.
 pub fn words(s: &str) -> Vec<String> {
     words_up_to(s, 40)

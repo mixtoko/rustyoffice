@@ -1,5 +1,5 @@
 //! The equations in the text of a shape (`a14:m`): what they say and how they are laid out in a line.
-use document::equations::{self, omml, Drawn, Elem, Equation, Row};
+use document::equations::{self, omml, Drawn, Equation, Row};
 use ooxml::math_run;
 use ooxml::text_edit::{self, BodyPos};
 use ooxml::tree::Elem as XmlElem;
@@ -28,16 +28,9 @@ impl Placed {
     }
 }
 
-/// The equation of an `a14:m`. Several, one under another, are the lines of a single one.
+/// The equation of an `a14:m`.
 pub fn read(m: &Node) -> Equation {
-    let display = m.child("oMathPara");
-    let mut all: Vec<Equation> = display.unwrap_or(m).all_items("oMath").map(omml::read).collect();
-    let mut e = match all.len() {
-        0 | 1 => all.pop().unwrap_or_else(|| Equation::fresh(vec![], false)),
-        _ => Equation::fresh(vec![Elem::Equations(all.into_iter().map(|e| e.root).collect())], false),
-    };
-    (e.block, e.half_points) = (display.is_some(), None);
-    e
+    omml::read_all(m)
 }
 /// What it says, in one line.
 pub fn said(e: &Equation) -> String {
@@ -125,6 +118,20 @@ pub fn told_paragraph(p: &Node, places: [usize; 2]) -> (String, [usize; 2]) {
         }
     }
     (o, now)
+}
+/// The equations of a text with their places, in order.
+pub fn all_of(tx: &XmlElem) -> Vec<(BodyPos, Equation)> {
+    let mut o = vec![];
+    for (p, e) in tx.elems().filter(|e| e.is("p")).enumerate() {
+        let mut i = 0;
+        for r in e.elems() {
+            if let Some(m) = math_run::of_elem(r) {
+                o.push((BodyPos { p, i }, read(&m.to_node())));
+            }
+            i += text_edit::child_len(r);
+        }
+    }
+    o
 }
 /// The text between two places, for who reads it.
 pub fn told(tx: &XmlElem, from: BodyPos, until: BodyPos) -> String {

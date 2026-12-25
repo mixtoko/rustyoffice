@@ -256,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enr
 Las tablas de datos de Excel se guardan como valores.	Les tables de données Excel sont enregistrées comme des valeurs.
 Algún formato condicional no se pudo guardar en ODS.	Une mise en forme conditionnelle n'a pas pu être enregistrée en ODS.
 Las formas de Excel no se guardan en ODS.	Les formes Excel ne sont pas enregistrées en ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Certaines notes n'ont pas pu être lues : elles ne sont pas dans l'ODS.
 Algún gráfico no se pudo guardar en ODS.	Un diagramme n'a pas pu être enregistré en ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un dessin n'a pas de pages masquées : toutes s'affichent
@@ -1254,4 +1255,8 @@ no se puede leer el encabezado	l'en-tête ne peut pas être lu
 las ecuaciones van en las diapositivas, no en su patrón	les équations vont sur les diapositives, pas sur leur masque
 Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Pour l'inverse, choisissez une colonne avec la partie réelle et, s'il y en a une, une autre avec la partie imaginaire
 El resultado tiene más filas o columnas que una hoja	Le résultat a plus de lignes ou de colonnes qu’une feuille
+Imagen con texto	Image avec légende
+Objeto con texto	Contenu avec légende
+Elige antes una forma o una imagen	Sélectionnez d’abord une forme ou une image
+hacen falta dos cuadros de texto o más	il faut au moins deux zones de texte
 El libro tendría demasiadas celdas: repártelas en varios archivos	Le classeur aurait trop de cellules : répartissez-les dans plusieurs fichiers

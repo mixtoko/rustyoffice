@@ -83,7 +83,7 @@ impl OdfField {
         let own = match e.n.as_str() {
             "text:date" | "text:time" => is("text:fixed", "true") || e.attr("text:date-adjust").or(e.attr("text:time-adjust")).is_some(),
             "text:page-number" => e.attr("text:page-adjust").is_some_and(|a| a != "0") || e.attr("text:select-page").is_some_and(|p| p != "current"),
-            "text:page-count" => e.attr("style:num-format").is_some_and(|f| !matches!(f, "" | "1")),
+            "text:page-count" => e.attr("style:num-format").is_some_and(|f| !matches!(f, "" | "1" | "I" | "i" | "A" | "a")),
             "text:author-name" => is("text:fixed", "true"),
             "text:file-name" => !is("text:display", "name-and-extension") && !e.text().is_empty(),
             "text:chapter" => !is("text:display", "name"),
