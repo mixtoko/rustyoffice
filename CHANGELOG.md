@@ -19,6 +19,28 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
+### Changed
+- **PDF: a chart line with thousands of points is one stroke, and not one for each point.** The file is up to nine times smaller and is made and opened several
+  times faster, with better corners. What falls on the same spot of the paper is not written again.
+- RustyCalc: replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Excel shows it too. It was only found.
+- ODS: the link of a whole shape, picture or group is read and saved, as LibreOffice does with shapes and pictures. The link of a shape in a cell was taken as that
+  of the cell.
+- ODT: a line glued to other shapes is saved as a connector that says to which ones, and at which point, and a DOCX keeps it when it comes back.
+- ODT: a connector with an elbow or a curve bends where the file says. It always did halfway.
+- RustyImpress and RustyDraw: the bevel of a shape is seen, as a light and a dark edge. It was only kept.
+- ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
+
+### Added
+- **RustyWriter: what a font can do when it is asked** (Format > Character > Advanced): ligatures, lining or old-style figures, proportional or tabular ones, its own small
+  capitals, stylistic sets and any other feature by its name. They are read and written as Word has them, and as LibreOffice does, with the name of the font, in ODT and RTF.
+- RustyWriter: lines on the grid of the page (Format > Page), which many documents from Asia have.
+- RustyWriter: transparent letters, and letters turned 90 or 270 degrees, also in DOCX and ODT.
+- RustyWriter: the last line of a justified paragraph can reach both margins too, or be centred, as in LibreOffice. It is kept in DOCX, ODT and RTF.
+- RustyWriter: the window split in two views of the same document (View menu), one over the other, that scroll on their own; what is written in one is seen in the
+  other. And a reading view: whole pages without bars, turned with the arrows, one or two at a time.
+- RustyCalc: custom views (View menu) keep with a name the hidden rows and columns, the filters, what is frozen, the zoom and the place. They are those of Excel in
+  XLSX and are saved in ODS too, where LibreOffice does not see them.
+- The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ## [0.10.0-alpha] - 2026-12-25
 

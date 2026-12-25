@@ -48,6 +48,7 @@ pub mod diagram;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
+pub mod font_features;
 pub mod font_table;
 pub mod groups;
 pub mod link;

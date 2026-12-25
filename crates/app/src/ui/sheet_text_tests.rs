@@ -654,3 +654,38 @@ fn an_equation_says_what_it_is() {
     let before = view(&mut b).writing.as_ref().unwrap().plain();
     assert_eq!(before, "Area x^2 end");
 }
+#[test]
+fn replaces_in_a_smartart() {
+    let t = testdir::TempDir::new("smartart-replace");
+    let p = t.join("art.xlsx");
+    std::fs::write(&p, include_bytes!("../../tests/fixtures/smartart.xlsx")).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p);
+    b.wait();
+    b.paint();
+    // How many times the data of the SmartArt and its drawing say something.
+    let said = |b: &mut Bench, t: &str| {
+        let mut q = ooxml::Package::from_bytes(bytes(b)).unwrap();
+        ["data1", "drawing1"].map(|n| String::from_utf8(q.part(&format!("xl/diagrams/{n}.xml")).unwrap()).unwrap().to_lowercase().matches(t).count())
+    };
+    looks_for(&mut b, "plan");
+    assert_eq!(b.app.match_count().0, 4);
+    b.app.make(Action::ReplaceField);
+    types(&mut b, "idea");
+    // The one of the shape, and then one of the SmartArt.
+    b.app.make(Action::Replace(false));
+    b.paint();
+    b.app.make(Action::Replace(false));
+    b.paint();
+    assert_eq!((b.app.match_count().0, said(&mut b, "idea<")), (2, [1, 1]));
+    b.app.make(Action::Replace(true));
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("2 cambios"));
+    assert_eq!((said(&mut b, "idea<"), said(&mut b, "plan<")), ([3, 3], [0, 0]));
+    b.app.make(Action::CloseSearch);
+    for _ in 0..2 {
+        b.app.make(Action::Undo);
+    }
+    assert_eq!((said(&mut b, "idea<"), said(&mut b, "plan<")), ([0, 0], [3, 3]));
+    b.app.make(Action::Redo);
+    assert_eq!(said(&mut b, "idea<"), [1, 1]);
+}

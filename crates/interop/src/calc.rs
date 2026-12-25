@@ -201,6 +201,17 @@ const FEATURES: &[Feature] = &[
         put(e, l, i, &[("B2", "7")])?;
         e.save_scenario(l, i, "Alto", "", &[r("B2:B3")])
     }),
+    ("custom-views", &[("table:visibility=\"filter\"", 2)], &["Norte", "Uva"], |e, l, i| {
+        use spreadsheet::{filter::Criterion, views::Look};
+        put(e, l, i, SALES)?;
+        let looks: Vec<Look> = l.sheets.iter().map(|_| Look { zoom: 1.2, origin: (0, 0), selected: r("B2:C3") }).collect();
+        e.save_view(l, "Todo & <más>", true, i, &looks)?;
+        e.filter_by(l, i, 0, Some(Criterion::Values(["norte".to_string()].into())), Some(r("A1:C5")))?;
+        e.show_rows(l, i, true, &[(7, 9)], false)?;
+        e.show_rows(l, i, false, &[(4, 5)], false)?;
+        e.freeze(l, i, 1, 0)?;
+        e.save_view(l, "Norte", true, i, &looks)
+    }),
     ("names", &[("<table:named-range ", 1), ("<table:named-expression ", 1)], &["Nombres"], |e, l, i| {
         put(e, l, i, &[("A1", "Nombres"), ("A2", "4")])?;
         let n = l.sheets[i].name.clone();

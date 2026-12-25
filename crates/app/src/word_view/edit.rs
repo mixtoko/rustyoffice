@@ -29,7 +29,7 @@ pub(super) fn look_of(p: &document::Paragraph, c: &PropC) -> Appearance {
             (Align::Left, false) | (Align::Right, true) => 0,
             (Align::Center, _) => 1,
             (Align::Right, false) | (Align::Left, true) => 2,
-            (Align::Justified, _) => 3,
+            (_, _) => 3,
         },
         rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
         // The headings of LibreOffice are in a list whose marker is nothing.
@@ -200,7 +200,7 @@ impl WordView {
     }
     /// With the cursor nowhere yet, it goes to the first line that is seen whole: menus and keys
     /// need a place in the document, as if it had been clicked.
-    fn start_here(&mut self) {
+    pub(super) fn start_here(&mut self) {
         let here = self.page_at(self.y);
         let Some(e) = self.editing.as_ref().map(|e| &e.ed) else { return };
         let own = |i: usize| {
@@ -541,6 +541,10 @@ impl WordView {
             let (from, n) = (near.saturating_sub(self.pages_seen()), 2 * self.pages_seen() + 1);
             self.look(f, from, n);
             let mut right = vec![from..from + n];
+            if let Some(from) = self.other_page() {
+                self.look(f, from, n);
+                right.push(from..from + n);
+            }
             // What is on the screen, and the ends of what is chosen: they may be far (everything is chosen,
             // or something far away is undone).
             for end in [None, Some(s.0), Some(s.1)] {
@@ -782,7 +786,10 @@ impl WordView {
                 CharFormat::Shadow(b) => c.fx.shadow = *b,
                 CharFormat::Relief(n) => c.fx.relief = *n,
                 CharFormat::Size(t) => c.size = *t,
-                CharFormat::Font(s) => c.font = s.as_str().into(),
+                CharFormat::Font(s) => c.name_font(s),
+                CharFormat::Features(g, f) => c.ask(*g, f),
+                CharFormat::Opacity(v, _) => c.fx.opacity = *v,
+                CharFormat::Turn(d, fit) => (c.fx.turn, c.fx.fit) = (*d, *fit),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
                 CharFormat::Language(l) => c.lang = if l.is_empty() { document::lang::UNSPECIFIED } else { document::lang::number(l) },

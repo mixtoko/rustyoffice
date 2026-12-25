@@ -5221,3 +5221,46 @@ Comparar con otra presentación	Konparatu beste aurkezpen batekin
 Si los reemplazas, se pierde lo que tienen.	Ordezten badituzu, dutena galduko da.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Badago izen horietako bat duen fitxategi bat {} fitxategiaren ondoan. Ordeztu?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Badaude izen horiek dituzten {} fitxategi {} fitxategiaren ondoan. Ordeztu?
+Vista de lectura	Irakurtzeko ikuspegia
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Irakurtzeko ikuspegian zaude: dokumentua aldatzeko, irten hortik
+Páginas {} y {} de {}	{} eta {} orrialdeak, guztira {}
+Salir de la lectura	Irten irakurketatik
+Vistas personalizadas…	Ikuspegi pertsonalizatuak…
+Vistas personalizadas	Ikuspegi pertsonalizatuak
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Ikuspegi batek liburua orain nola ikusten den gordetzen du fitxategian: zooma, kokalekua, izoztutakoa eta irekitako orria.
+Filas y columnas ocultas, y filtros	Ezkutuko errenkadak eta zutabeak, eta iragazkiak
+Guardar la vista	Gorde ikuspegia
+Las hojas protegidas se quedan como estaban	Babestutako orriak zeuden bezala geratzen dira
+Botones de la barra…	Barrako botoiak…
+Todos los botones	Botoi guztiak
+Justificada, también la última línea	Justifikatua, azken lerroa ere bai
+Justificada, la última línea centrada	Justifikatua, azken lerroa erdian
+Letra avanzada	Letra aurreratua
+Las habituales	Ohikoak
+También las opcionales	Aukerakoak ere bai
+También las históricas	Historikoak ere bai
+Las de la fuente	Letra-tiporenak
+Alineadas	Lerrokatuak
+De estilo antiguo	Estilo zaharrekoak
+El de la fuente	Letra-tiporena
+Igual en todas	Berdina guztietan
+90° hacia arriba	90° gorantz
+270° hacia abajo	270° beherantz
+Los conjuntos de estilo son números del 1 al 20	Estilo-multzoak 1etik 20ra bitarteko zenbakiak dira
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Letra-tipoaren eginbideek lau letra dituzte, hala nola «frac» edo «zero=1»
+La transparencia va del 0 al 100 %	Gardentasuna % 0tik % 100era doa
+Esta fuente no tiene funciones que elegir.	Letra-tipo honek ez du aukeratzeko eginbiderik.
+Esta fuente tiene: {}	Letra-tipo honek ditu: {}
+Ajustar a la línea	Doitu lerrora
+Funciones de la fuente	Letra-tipoaren eginbideak
+Ligaduras	Lotura-letrak
+Cifras	Zifrak
+Versalitas de la propia fuente	Letra-tipoaren beraren maiuskula txikiak
+Formas según el contexto	Testuinguruaren araberako formak
+Conjuntos de estilo	Estilo-multzoak
+Avanzado	Aurreratua
+Otras	Beste batzuk
+Proporcional	Proportzionala
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Lerro-sareta (pt; hutsik: saretarik gabe)
+La altura de la cuadrícula va de 1 a 1584 puntos	Saretaren altuera 1 eta 1584 puntu artekoa da
+Ajustar las líneas a la cuadrícula de la página	Doitu lerroak orriaren saretara

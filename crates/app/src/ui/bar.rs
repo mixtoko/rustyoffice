@@ -1,4 +1,5 @@
 //! Format bar, menus, questions and text fields.
+use super::shared::buttons::Bar;
 use super::*;
 use render::{Face, Dash};
 
@@ -346,7 +347,8 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
+        let bar = if matches!(self.view(), Some(View::Sheet(_))) { Bar::Sheet } else { Bar::Text };
+        let out = self.fit_bar(bar, &widths, &what, aw, |_| false);
         for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             match b {
                 Separator => {
@@ -407,10 +409,11 @@ impl App {
         }
     }
     /// Which buttons of a bar do not fit, from the end: they are kept for its "»" menu, which takes
-    /// 30 points. Those that `stay` go last.
-    pub(super) fn fit_bar(&mut self, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32, stay: impl Fn(Action) -> bool) -> Vec<bool> {
-        let mut used: f32 = widths.iter().sum();
-        let mut out = vec![false; widths.len()];
+    /// 30 points. Those that `stay` go last. The ones that were taken out of it are not there either.
+    pub(super) fn fit_bar(&mut self, bar: Bar, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32, stay: impl Fn(Action) -> bool) -> Vec<bool> {
+        let mut out = self.shared.buttons.without(bar, what);
+        let mut used: f32 = widths.iter().zip(&out).filter(|x| !x.1).map(|x| x.0).sum();
+        let gone = out.clone();
         self.hidden.clear();
         if used <= aw - 12. {
             return out;
@@ -427,7 +430,7 @@ impl App {
                 used -= widths[i];
             }
         }
-        self.hidden = (0..widths.len()).filter(|i| out[*i]).filter_map(|i| what[i]).collect();
+        self.hidden = (0..widths.len()).filter(|i| out[*i] && !gone[*i]).filter_map(|i| what[i]).collect();
         out
     }
     /// The "»" of a bar, if something did not fit.

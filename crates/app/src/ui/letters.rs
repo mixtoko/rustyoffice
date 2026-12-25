@@ -7,6 +7,7 @@
 use super::*;
 use document::edit::{CharFormat, LetterCase};
 use document::Underline;
+use ooxml::font_features::{self as ff, Group};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Op {
@@ -50,6 +51,8 @@ pub(super) struct Letters {
     pub hidden: Option<bool>,
     /// Width, outline, shadow and relief; `None` where there are none.
     pub fx: Option<document::LetterFx>,
+    /// What the font is asked for, as `ooxml::font_features`; `None` where nothing can be.
+    pub features: Option<String>,
     /// Language, by its Windows number; `None` where it is not chosen by letters.
     pub lang: Option<u16>,
 }
@@ -76,6 +79,10 @@ pub(super) enum Change {
     Outline(bool),
     Shadow(bool),
     Relief(i8),
+    Features(Group, String),
+    /// How little is seen through them, and their colour.
+    Opacity(u8, Option<u32>),
+    Turn(u16, bool),
 }
 
 impl Letters {
@@ -107,6 +114,17 @@ impl Letters {
             add(a.outline != b.outline, Change::Outline(b.outline));
             add(a.shadow != b.shadow, Change::Shadow(b.shadow));
             add(a.relief != b.relief, Change::Relief(b.relief));
+            add(a.opacity != b.opacity, Change::Opacity(b.opacity, to.color));
+            add((a.turn, a.fit) != (b.turn, b.fit), Change::Turn(b.turn, b.fit));
+        }
+        if let (Some(a), Some(b)) = (&self.features, &to.features) {
+            for g in ff::GROUPS {
+                let (was, now) = (ff::of(a, g), ff::of(b, g));
+                if was != now {
+                    // As always, also where the style says otherwise.
+                    v.push(Change::Features(g, if now.is_empty() { ff::usual(g, &was) } else { now }));
+                }
+            }
         }
         v
     }
@@ -130,6 +148,7 @@ pub(super) fn of_document(c: &document::PropC) -> Letters {
         raise: Some(c.raise),
         hidden: Some(c.hidden),
         fx: Some(c.fx),
+        features: Some(c.features.as_deref().map(ff::plain).unwrap_or_default()),
         lang: Some(c.lang),
     }
 }
@@ -155,6 +174,9 @@ pub(super) fn for_document(c: &Change) -> CharFormat {
         Change::Outline(b) => CharFormat::Outline(b),
         Change::Shadow(b) => CharFormat::Shadow(b),
         Change::Relief(n) => CharFormat::Relief(n),
+        Change::Features(g, f) => CharFormat::Features(g, f),
+        Change::Opacity(v, c) => CharFormat::Opacity(v, c),
+        Change::Turn(d, fit) => CharFormat::Turn(d, fit),
         Change::Language(document::lang::NO_PROOFING) => CharFormat::Language("zxx".into()),
         Change::Language(l) => CharFormat::Language(document::lang::name(l).map_or_else(String::new, |n| n.to_string())),
     }
@@ -280,6 +302,9 @@ impl App {
             }
             _ => parts.push((word, 1.)),
         }
+        if l.features.as_deref().is_some_and(|f| !f.is_empty()) {
+            parts.extend([(" 0123 ".into(), 1.), ("fi".into(), 1.)]);
+        }
         let gap = l.spacing / l.size.max(1.) * full;
         let base = c[1] + c[3] / 2. + around.x_height * full * 0.6;
         let color = l.color.unwrap_or(0);
@@ -289,8 +314,14 @@ impl App {
         let mut w = 0.;
         let mut v = vec![];
         for (s, k) in &parts {
-            for ch in s.chars() {
-                let shape = self.fonts.shape_text(&face, ch.encode_utf8(&mut [0; 4]));
+            // With ligatures and the like, the letters count together.
+            let asked: Option<Arc<str>> = l.features.as_deref().filter(|f| !f.is_empty()).map(Into::into);
+            let pieces: Vec<String> = if asked.is_some() { vec![s.clone()] } else { s.chars().map(String::from).collect() };
+            for piece in pieces {
+                let shape = match &asked {
+                    Some(f) => self.fonts.shape_with(&face, &piece, true, false, f),
+                    None => self.fonts.shape_text(&face, &piece),
+                };
                 let shape = if look == Default::default() { shape } else { Arc::new(shape.dressed(look, 0.)) };
                 let size = full * small * k;
                 let a = shape.width * size + gap;
@@ -394,9 +425,54 @@ mod tests {
             b.app.dialog = None;
         }
         b.paint();
-        assert_eq!(chunks(&b)[0].1.fx, document::LetterFx { stretch: 150, outline: true, shadow: true, relief: -1 });
+        assert_eq!(chunks(&b)[0].1.fx, document::LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, ..Default::default() });
         b.app.make(Action::Undo);
         assert_eq!(chunks(&b)[0].1.fx, Default::default());
+    }
+    #[test]
+    fn what_the_font_is_asked_for_transparency_and_turn_from_the_dialog() {
+        use dialog::Act;
+        let mut b = writer("agua 12");
+        b.key(Key::Char('a'), true);
+        for (sets, clear, fine) in [("21", "0", false), ("1", "101", false), ("1, 3", "40 %", true)] {
+            b.app.make(Action::Letters(Op::Dialog));
+            b.app.make(Action::Dialog(Act::Choose(89, 1)));
+            b.paint();
+            b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_LIGATURES, 1)));
+            b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_FIGURES, 2)));
+            b.app.make(Action::Dialog(Act::Toggle(dialog::LETTERS_OWN_CAPS)));
+            b.app.make(Action::Dialog(Act::Choose(dialog::LETTERS_TURN, 1)));
+            b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SETS, sets);
+            b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SEEN_THROUGH, clear);
+            b.paint();
+            b.app.make(Action::Dialog(Act::Accept));
+            assert_eq!(b.app.dialog.is_none(), fine, "{sets} {clear}");
+            b.app.dialog = None;
+        }
+        b.paint();
+        let c = chunks(&b)[0].1.clone();
+        assert_eq!((c.features.as_deref(), c.fx.opacity, c.fx.turn), (Some("liga=0&clig=0&onum&ss01&ss03&smcp"), 60, 90));
+        // Opened again, nothing changes; and each thing goes back to as always.
+        b.app.make(Action::Letters(Op::Dialog));
+        b.app.make(Action::Dialog(Act::Choose(89, 1)));
+        b.app.make(Action::Dialog(Act::Accept));
+        assert_eq!(chunks(&b)[0].1, c);
+        b.app.make(Action::Letters(Op::Dialog));
+        b.app.make(Action::Dialog(Act::Choose(89, 1)));
+        for id in [dialog::LETTERS_LIGATURES, dialog::LETTERS_FIGURES, dialog::LETTERS_TURN] {
+            b.app.make(Action::Dialog(Act::Choose(id, 0)));
+        }
+        b.app.make(Action::Dialog(Act::Toggle(dialog::LETTERS_OWN_CAPS)));
+        b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SETS, "");
+        b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SEEN_THROUGH, "0");
+        b.app.make(Action::Dialog(Act::Accept));
+        let c = chunks(&b)[0].1.clone();
+        assert_eq!((c.features, c.fx), (None, Default::default()));
+        b.app.make(Action::Undo);
+        b.app.make(Action::Undo);
+        assert_eq!((chunks(&b)[0].1.features.as_deref(), chunks(&b)[0].1.fx.opacity), (None, 100));
+        b.app.make(Action::Redo);
+        assert_eq!(chunks(&b)[0].1.fx.opacity, 60);
     }
     #[test]
     fn positions_and_capitals() {

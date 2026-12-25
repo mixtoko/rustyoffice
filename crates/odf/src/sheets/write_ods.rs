@@ -260,6 +260,7 @@ struct Xlsx {
     /// To give other names to the scenarios.
     table_names: crate::names::Names,
     validations: String,
+    custom_views: super::custom_views::Written,
     nval: usize,
     names: String,
     bases: String,
@@ -411,6 +412,14 @@ pub(super) fn link_target(to: &str) -> String {
         Some(l) => format!("#{}", formulas::address_to_odf(l).map(|x| x.trim_start_matches('$').replace(":.", ":")).unwrap_or_else(|| l.to_string())),
         None => to.to_string(),
     }
+}
+/// A shape inside of the link it has, if it leads somewhere. `who`: its `cNvPr`.
+fn leading(who: Option<&Node>, rels: &ooxml::Relationships, xml: String) -> String {
+    let link = who.and_then(|w| w.child("hlinkClick")).filter(|h| h.attr("action").is_none_or(|a| a.trim().is_empty()));
+    let to = link.and_then(|h| Some((h, rels.get(h.rel("id")?)?))).filter(|h| h.1.kind == "hyperlink" && (h.1.external || h.1.target.starts_with('#')));
+    let Some((h, to)) = to else { return xml };
+    let tip = h.attr("tooltip").filter(|t| !t.is_empty()).map_or(String::new(), |t| format!(" office:title=\"{}\"", escaped(t)));
+    format!("<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>{xml}</draw:a>", escaped(&link_target(&to.target)))
 }
 pub(super) fn odf_text(o: &mut String, t: &str) {
     let mut spaces = 0;
@@ -711,6 +720,7 @@ impl Xlsx {
         self.books = super::books::Targets::read(q, &w, &rels);
         self.structured = super::tables_kept::Formulas::read(q);
         self.changes = super::changes::Written::read(q);
+        self.custom_views.workbook(&w);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         // An XLS says two ranges between parentheses.
@@ -743,6 +753,12 @@ impl Xlsx {
                     continue;
                 }
                 _ if slicers && f == "#N/A" => continue,
+                _ if super::custom_views::is_own_name(n) => {
+                    if let Some(i) = local {
+                        self.custom_views.name(i, n, f);
+                    }
+                    continue;
+                }
                 // The charts say it themselves here.
                 _ if ooxml::chart::modern::is_own_name(n) => {
                     self.chart_names.insert(n.to_lowercase(), f.trim_start_matches('=').to_string());
@@ -1761,6 +1777,9 @@ impl Xlsx {
             t.push_str(&super::sparklines::odf(e, name, &|c| self.color(c)));
         }
         t.push_str("</table:table>");
+        if self.custom_views.sheet(index, name, &w) {
+            self.warning("En las vistas personalizadas, los filtros por color no se guardan en ODS.");
+        }
         if let Some(e) = w.child("scenarios") {
             let tables = super::scenarios::odf(e, name, &mut self.table_names);
             if !tables.is_empty() && !self.auto.contains("\"ta_scenario\"") {
@@ -2807,7 +2826,9 @@ impl Xlsx {
             };
             let own_place = own_place;
             let put = |frames: &mut BTreeMap<(u32, u32), String>, c: (u32, u32), xml: &str| {
-                let name = xml.find(' ').filter(|_| !own_place.is_empty()).unwrap_or(0);
+                // Of the shape, that may be inside of a link.
+                let inside = if xml.starts_with("<draw:a ") { xml.find('>').map_or(0, |i| i + 1) } else { 0 };
+                let name = xml[inside..].find(' ').filter(|_| !own_place.is_empty()).map_or(0, |i| inside + i);
                 let (tag, rest) = xml.split_at(name);
                 let to = frames.entry(c).or_default();
                 [tag, if name > 0 { &own_place } else { "" }, rest].iter().for_each(|x| to.push_str(x));
@@ -2945,6 +2966,7 @@ impl Xlsx {
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
                     let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued, rels }, &mut self.gradients);
                     self.auto.push_str(&styles);
+                    let xml = leading(shape.find("cNvPr"), rels, xml);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
                         (None, Some(c)) => put(frames, c, &xml),
@@ -2967,6 +2989,7 @@ impl Xlsx {
                     cm(h),
                     super::shapes::spot((x, y), (w, h), turn)
                 );
+                let frame = leading(who, rels, frame);
                 match (&mut together, cell) {
                     (Some(g), _) => g.push_str(&frame),
                     (None, Some(c)) => put(frames, c, &frame),
@@ -2979,6 +3002,7 @@ impl Xlsx {
                 let description = who("descr").map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name));
+                let g = leading(a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr")), rels, g);
                 match cell {
                     Some(c) => put(frames, c, &g),
                     None => o.push_str(&g),
@@ -3197,7 +3221,7 @@ impl Xlsx {
             self.views,
             escaped(&self.active),
             if self.breaks { "<config:config-item config:name=\"ShowPageBreakPreview\" config:type=\"boolean\">true</config:config-item>" } else { "" }.to_string() + &self.hides,
-            if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }
+            if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }.to_string() + &self.custom_views.settings()
         );
         let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>");
         for (n, _) in &self.images {

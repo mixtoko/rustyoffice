@@ -17,7 +17,7 @@ fn they_are_put_taken_away_and_kept() {
     e.write((e.start(), e.start()), "one two", &[]).unwrap();
     let p = e.start().p;
     let at = |a, b| (TextPos { p, i: a }, TextPos { p, i: b });
-    let all = LetterFx { stretch: 150, outline: true, shadow: true, relief: -1 };
+    let all = LetterFx { stretch: 150, outline: true, shadow: true, relief: -1, ..Default::default() };
     e.format_value(at(0, 3), &[CharFormat::Relief(1)]).unwrap();
     e.format_value(at(0, 3), &[CharFormat::Stretch(150), CharFormat::Outline(true), CharFormat::Shadow(true), CharFormat::Relief(-1)]).unwrap();
     let want = vec![("one".to_string(), all), (" two".to_string(), LetterFx::default())];

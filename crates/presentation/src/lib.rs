@@ -499,6 +499,8 @@ pub(crate) struct Engine<'a> {
     pub text_scale: (f32, f32),
     /// Where the next text goes in its box, if LibreOffice says it.
     block: Option<text::Block>,
+    /// Its lines are as tall as its letters say, whatever their font is: ODF has it for each shape.
+    pub even_lines: bool,
     /// The text being set looks for the size at which it fits.
     pub finds_size: bool,
     pub font_lines: bool,
@@ -530,7 +532,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), known_charts: Default::default(), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: (1., 0.), block: None, even_lines: false, finds_size: false, font_lines: c.font_lines, greatest_gap: c.greatest_gap, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), known: std::mem::take(&mut c.known), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false, effects: std::mem::take(&mut c.effects).again() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts, c.effects, c.known) = (self.parts, self.images, self.charts, self.own_fonts, self.effects, self.known);
@@ -1317,6 +1319,7 @@ impl Slide<'_, '_> {
                 None => (warp, [g.x, g.y, g.w, g.h]),
             };
             self.m.block = text::Block::of(s);
+            self.m.even_lines = layers::odf_ext(s).is_some_and(|e| e.attr("even").is_some());
             let height = match &warp {
                 Some(w) => {
                     // Its text is laid out flat as well, for the cursor, but not drawn.
@@ -1337,7 +1340,7 @@ impl Slide<'_, '_> {
                 q.of_text(begin, self.background, rotation, &mut d);
             }
             if fill.is_none() && stroke.is_none() && d.cmds.len() > begin {
-                effects.inner(begin, &mut self.m.effects, &mut d.cmds);
+                effects::Effects { bevel: None, ..effects }.inner(begin, &mut self.m.effects, &mut d.cmds);
                 effects.glow(begin, &mut self.m.effects, &mut d);
             }
             // Blurred letters can be told: not in what is going to be redacted.
@@ -1370,6 +1373,7 @@ impl Slide<'_, '_> {
                 }
             }
             self.rels = before;
+            self.m.even_lines = false;
         }
         if d.cmds.len() > body && !turned {
             effects.reflect(body, g.rotation, &mut self.m.effects, &mut d.cmds);
@@ -2019,6 +2023,33 @@ mod tile_tests {
             assert!(p.commands.iter().any(|c| matches!(c, Command::Text { .. })));
             assert_eq!(pictures(&e.page(0, &mut f).unwrap()), 1, "only that once");
         }
+    }
+    /// The edge of a bevel is lighter on the side of the light and darker on the other, also when the shape turns.
+    #[test]
+    fn a_bevel_has_a_light_side_and_a_dark_one() {
+        let sides = |more: &str, solid: &str| {
+            let geo = format!("<a:prstGeom prst=\"rect\"/><a:solidFill><a:srgbClr val=\"808080\"/></a:solidFill>{more}<a:sp3d>{solid}</a:sp3d>");
+            let c = drawn(&figure(91, 0, &geo, "<a:p/>")).0;
+            c.iter().filter_map(|c| match c {
+                Command::Figure(f) => match &f.fill {
+                    Some(Paint::Image { data, .. }) => Some(crate::effects::tests::image_of::read(data)),
+                    _ => None,
+                },
+                _ => None,
+            }).map(|(w, h, px)| {
+                let at = |x: usize, y: usize| (px[y * w + x] >> 24) as i32;
+                [at(w / 2, 4), at(w - 5, h / 2), at(w / 2, h - 5), at(4, h / 2), at(w / 2, h / 2)]
+            }).collect::<Vec<_>>()
+        };
+        let v = sides("", "<a:bevelT/>");
+        // The light comes from above.
+        assert!(v.len() == 2 && v[0][0] > v[0][2] + 50 && v[1][2] > v[1][0] + 50 && v.iter().all(|s| s[4] == 0), "{v:?}");
+        let v = sides("<a:scene3d><a:camera prst=\"orthographicFront\"/><a:lightRig rig=\"threePt\" dir=\"r\"/></a:scene3d>", "<a:bevelT w=\"76200\"/>");
+        assert!(v[0][1] > v[0][3] + 50 && v[1][3] > v[1][1] + 50, "{v:?}");
+        for none in ["", "<a:bevelT w=\"0\" h=\"0\"/>", "<a:bevelT w=\"-5\"/>", "<a:bevelB/>"] {
+            assert!(sides("", none).is_empty(), "{none}");
+        }
+        assert_eq!(sides("", "<a:bevelT w=\"99999999999999\" h=\"NaN\"/>").len(), 2);
     }
     #[test]
     fn effects_go_under_and_in_the_place_of_the_shape() {

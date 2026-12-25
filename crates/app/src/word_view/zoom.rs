@@ -78,6 +78,9 @@ impl WordView {
     }
     /// The window has another size: what was fitted is fitted again.
     pub(super) fn refit(&mut self) {
+        if self.is_reading() {
+            return self.fit_reading();
+        }
         if let Some(f) = self.fit {
             self.set_fit(f);
         }

@@ -48,14 +48,15 @@ pub(in super::super) const BETWEEN: u8 = 48;
 pub(in super::super) const BOX_SHADOW: u8 = 49;
 pub(in super::super) const CAP: u8 = 46;
 pub(in super::super) const DIRECTION: u8 = 47;
+pub(in super::super) const ON_GRID: u8 = 50;
 const DIRECTIONS: [&str; 2] = ["De izquierda a derecha", "De derecha a izquierda"];
 /// The alignment shown at place `i`: right to left, left and right are the end and the start.
 fn shown_align(i: usize, rtl: bool) -> usize {
-    if rtl && i % 2 == 0 { 2 - i } else { i }
+    if rtl && i < 3 && i % 2 == 0 { 2 - i } else { i }
 }
 
 pub(super) const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
-const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
+const ALIGNMENTS: [(&str, Align); 6] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified), ("Justificada, también la última línea", Align::JustifiedAll), ("Justificada, la última línea centrada", Align::JustifiedCenter)];
 const SPECIALS: [&str; 3] = ["Ninguna", "Primera línea", "Francesa"];
 const RULES: [&str; 8] = ["Sencillo", "1,15 líneas", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos", "Añadido a cada línea"];
 const KINDS: [(&str, Align, bool); 4] = [("Izquierda", Align::Left, false), ("Centro", Align::Center, false), ("Derecha", Align::Right, false), ("Decimal", Align::Left, true)];
@@ -91,6 +92,8 @@ pub(super) struct Form {
     /// How far from the text each side was, or would be.
     gaps: [f32; 4],
     units: Units,
+    /// There is a grid to follow, or not to.
+    pub grid: bool,
 }
 
 impl App {
@@ -105,7 +108,8 @@ impl App {
             _ => None,
         };
         let Some((p, cap)) = found else { return self.notify("Pon el cursor en el texto del documento") };
-        let (f, fields) = Form::of(p, cap, page);
+        let (mut f, fields) = Form::of(p, cap, page);
+        f.grid |= matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.sections.iter().any(|s| s.grid > 0.)));
         self.open_dialog(Box::new(f), fields, match page {
             0 => LEFT,
             2 => STOP,
@@ -142,7 +146,7 @@ impl Form {
         ];
         fields.extend(GAPS.iter().zip(gaps).map(|(id, v)| (*id, points(v))));
         let special = if p.first_line > 0. { 1 } else if p.first_line < 0. { 2 } else { 0 };
-        let mut f = Form { before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, gaps, units };
+        let mut f = Form { grid: p.no_grid, before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, gaps, units };
         f.show_stop();
         (f, fields)
     }
@@ -310,7 +314,7 @@ impl Content for Form {
                 let (start, end) = if p.rtl { ("Sangría derecha", "Izquierda") } else { ("Sangría izquierda", "Derecha") };
                 v.extend([
                     vec![tag("Dirección del texto"), list(DIRECTION, 200., names(&DIRECTIONS), p.rtl as usize)],
-                    vec![tag("Alineación"), list(ALIGN, 150., names(&ALIGNMENTS.map(|a| a.0)), shown_align(ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0), p.rtl))],
+                    vec![tag("Alineación"), list(ALIGN, 260., names(&ALIGNMENTS.map(|a| a.0)), shown_align(ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0), p.rtl))],
                     vec![tag("Nivel de esquema"), list(OUTLINE, 150., levels, p.outline.map_or(0, |n| n as usize + 1))],
                     vec![tag(start), field(LEFT), unit(), text(end), field(RIGHT), unit()],
                     first,
@@ -318,6 +322,9 @@ impl Content for Form {
                     line,
                     vec![check(CONTEXTUAL, "Sin espacio entre párrafos del mismo estilo", p.contextual)],
                 ]);
+                if self.grid {
+                    v.push(vec![check(ON_GRID, "Ajustar las líneas a la cuadrícula de la página", !p.no_grid)]);
+                }
             }
             1 => v.extend([
                 vec![check(WIDOWS, "Control de viudas y huérfanas", p.widow_control)],
@@ -379,7 +386,7 @@ impl Content for Form {
         let p = &mut self.now;
         match a {
             Act::Choose(PAGE, i) => self.page = (i as usize).min(PAGES.len() - 1),
-            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[shown_align(i as usize % 4, p.rtl)].1,
+            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[shown_align(i as usize % ALIGNMENTS.len(), p.rtl)].1,
             Act::Choose(DIRECTION, i) => p.rtl = i == 1,
             Act::Choose(OUTLINE, i) => p.outline = (1..=9).contains(&i).then(|| i as u8 - 1),
             Act::Choose(SPECIAL, i) => {
@@ -403,6 +410,7 @@ impl Content for Form {
                 self.rule = i;
             }
             Act::Toggle(CONTEXTUAL) => p.contextual = !p.contextual,
+            Act::Toggle(ON_GRID) => p.no_grid = !p.no_grid,
             Act::Toggle(WIDOWS) => p.widow_control = !p.widow_control,
             Act::Toggle(KEEP_NEXT) => p.keep_next = !p.keep_next,
             Act::Toggle(KEEP_LINES) => p.keep_lines = !p.keep_lines,

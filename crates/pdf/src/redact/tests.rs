@@ -755,7 +755,7 @@ fn a_text_over_another_is_not_after_it() {
 #[test]
 fn dressed_letters_go_with_their_shade() {
     let mut p = pen();
-    let look = render::LetterLook { stretch: 1.5, outline: true, shadow: true, relief: 0 };
+    let look = render::LetterLook { stretch: 1.5, outline: true, shadow: true, relief: 0, ..Default::default() };
     let mut line = |w: &str| {
         let Command::Text { x, y, size, color, shape, rotation } = p.text(20., 120., &format!("Vive {w} ahora")) else { unreachable!() };
         Command::Text { x, y, size, color, rotation, shape: Arc::new(shape.dressed(look, 0.)) }

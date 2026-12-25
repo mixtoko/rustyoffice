@@ -263,7 +263,7 @@ pub(crate) struct PageTags {
     /// Element of each MCID.
     parents: Vec<u32>,
     /// What is open in the content stream.
-    open: Option<Tag>,
+    pub open: Option<Tag>,
     page: usize,
 }
 
