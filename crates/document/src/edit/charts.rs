@@ -114,7 +114,7 @@ impl Editor {
     pub fn paste_chart(&mut self, sel: Selection, xml: &[u8], book: &[u8], size: (f32, f32), description: Option<&str>) -> R<Selection> {
         self.q.refresh();
         let theme = self.theme();
-        let (xml, g, book) = carry::received(xml, book, &theme).ok_or("el gráfico copiado no se entiende")?;
+        let (xml, g, book) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme).ok_or("el gráfico copiado no se entiende")?;
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.place_chart(&from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free))?;
         self.chart_in_line(sel, &parts::data_of(&g, &rel), size, description)

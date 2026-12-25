@@ -191,7 +191,9 @@ impl Editor {
     /// From now on it is looked for only in these selections. Says if there is anything in them.
     pub fn look_within(&mut self, v: &[Selection]) -> bool {
         let places = self.stretches_of(v);
-        let texts = places.keys().map(|p| (*p, self.logical(*p))).collect();
+        // All of them at once: one by one, each is looked for from the start of the document.
+        let shown = self.shown();
+        let texts = places.keys().map(|p| (*p, shown.get(p).map_or_else(|| self.logical(*p), |q| q.logical()))).collect();
         self.within = places.values().any(|v| !v.is_empty()).then_some(Within { places, texts, moved: vec![] });
         self.within.is_some()
     }

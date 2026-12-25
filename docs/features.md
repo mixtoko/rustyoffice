@@ -124,11 +124,11 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Pages with a thumbnail panel (add, duplicate, delete, reorder); Page > Page… for name, size (A0 to A6, Letter, Legal, 16:9 or custom) and orientation, of one page or of all: each page can have its own size, kept in ODG, on paper, in PDF and in pictures.
 - Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move and can carry a label, with the middle leg placed by hand or with a number, freehand lines (closed when they end where they began), dimension lines (to the scale of the drawing, in its unit or another, with their distance, decimals and place of the text), text boxes and images.
 - Curves, polygons, point editing and combining shapes, as in RustyImpress; own glue points on any shape for the connectors (right click).
-- A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
+- A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars, with the mouse or the keyboard.
 - Fills: plain colour, gradients of up to ten colours (linear, mirrored, radial and rectangular), hatches, 30 patterns, pictures (stretched, filling, or tiled with their size and place) and transparency.
 - Area and Line dialogs: colours of the gradient with their places and transparency, its centre, pattern, hatch and angle, a picture as fill and how it is placed, exact width, transparency, dashes, corners, ends, and arrowheads with their size.
 - Layers: show or hide, print or not, lock, add, rename, delete, choose the one new shapes go to, and move shapes between them (kept in ODG).
-- Rulers in the unit of Preferences, position and size of the selection in the status bar, a grid with the spacing you choose, snap to other shapes and to the page with guide lines; fixed guides, dragged from the rulers.
+- Rulers in the unit of Preferences, position and size of the selection in the status bar, a grid with the spacing you choose, snap to other shapes and to the page with guide lines; fixed guides, dragged from the rulers, or those of a leaflet folded in three.
 - Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping with groups edited from inside, align and distribute, snap to grid (also 15° rotation steps). Several shapes resize and rotate together from one frame.
 - Yellow handles to adjust any preset shape; Shift for squares and straight lines, Alt to draw or size from the centre, Ctrl+drag to leave a copy, and a double click on a tool to draw several shapes.
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.

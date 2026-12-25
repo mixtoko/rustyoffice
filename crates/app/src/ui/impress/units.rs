@@ -38,6 +38,14 @@ pub(super) fn label(s: &str) -> String {
 impl SlidesView {
     /// Where the chosen shapes are and what they measure, also while they are being changed.
     pub(in crate::ui) fn place_status(&self) -> String {
+        // A guide, where it would be left.
+        if let Gesture::Guide { vertical, at, .. } = self.gesture {
+            let axis = if vertical { "X" } else { "Y" };
+            return match self.editor.as_ref().map(|e| e.scale()).filter(|s| s.paper != s.real) {
+                Some(s) => format!("     {axis} {} {}", trim(s.value(at) as f32), s.unit.name()),
+                None => format!("     {axis} {} {}", cm(at), measures::name()),
+            };
+        }
         let b = match self.gesture {
             Gesture::Create { from, until } => [from.0.min(until.0), from.1.min(until.1), (from.0 - until.0).abs(), (from.1 - until.1).abs()],
             Gesture::Size { bbox, .. } | Gesture::SizeAll { bbox, .. } => bbox,
