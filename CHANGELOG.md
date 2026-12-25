@@ -50,6 +50,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or lost the selection; in a sheet it went to the cells or the sheet that changed, and the chosen objects were let go; in slides and drawings the place
   was guessed from the text.
 - **Speaker notes and the text fields of the dialogs have undo and redo while they are typed**, by steps, as in the rest of the program.
+- Three damaged files that were saved badly or slowly: an ODF object with a part that nobody can read inside a PPTX no longer spoils the ODP or ODT that it is saved
+  as, a list of content types inside itself no longer leaves in it parts that are gone, and changing a chart with hundreds of long series takes about half the memory and the time.
+- The gradient behind the paragraphs of a style comes with it from another document.
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
