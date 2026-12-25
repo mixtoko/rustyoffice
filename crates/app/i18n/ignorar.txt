@@ -292,6 +292,13 @@ PartName
 Target
 TargetMode
 addOutput:
+AVCaptureDevice
+AudioQueueAllocateBuffer
+AudioQueueDispose
+AudioQueueEnqueueBuffer
+AudioQueueNewInput
+AudioQueueStart
+authorizationStatusForMediaType:
 AVPlayer
 AVPlayerItem
 AVPlayerItemVideoOutput
@@ -404,3 +411,70 @@ that is no answer
 the service does not answer
 the service has gone
 the service says
+it closed
+no aac
+no file
+no h264
+no input
+no library
+no mp4
+no output
+no vp8
+no webm
+orders that are not known
+AVAssetWriter
+AVAssetWriterInput
+AVAssetWriterInputPixelBufferAdaptor
+AVEncoderBitRateKey
+AVFormatIDKey
+AVMediaTypeAudio
+AVMediaTypeVideo
+AVNumberOfChannelsKey
+AVSampleRateKey
+AVVideoAverageBitRateKey
+AVVideoCodecKey
+AVVideoCompressionPropertiesKey
+AVVideoHeightKey
+AVVideoWidthKey
+a frame of another size
+a function is not there
+addInput:
+appendSampleBuffer:
+canAddInput:
+it does not say why
+it is not converted
+no WAV
+no format for the sound
+no memory for a frame
+no memory for the sound
+setExpectsMediaDataInRealTime:
+startSessionAtSourceTime:
+the encoder does not take this size
+the file cannot be written
+aacparse ! 
+h264parse ! 
+no file in the pipeline
+no memory
+nothing to hear
+MFCreateMediaType
+MFCreateMemoryBuffer
+MFCreateSample
+MFCreateSinkWriterFromURL
+MFCreateSourceReaderFromURL
+a buffer
+a sample
+a type
+it does not begin
+it does not end
+it does not write
+it is not read
+no decoder
+no encoder
+no sample
+no samples
+no sound
+no type
+samples of another kind
+the encoder does not take it
+no GIF
+no video

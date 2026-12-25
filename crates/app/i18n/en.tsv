@@ -5611,6 +5611,29 @@ Añadir a la barra de acceso rápido	Add to Quick Access Toolbar
 Más órdenes…	More Commands…
 Personalizar la barra de acceso rápido	Customize Quick Access Toolbar
 Quitar de la barra de acceso rápido	Remove from Quick Access Toolbar
+# Recording a show
+el micrófono ha dejado de responder	the microphone stopped responding
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	the system does not allow using the microphone: change it in its privacy settings
+falta un programa para grabar: parec, pw-record o arecord	a program to record is missing: parec, pw-record or arecord
+no hay ningún micrófono	there is no microphone
+Con la narración grabada	Play narrations
+Borrar la grabación de esta diapositiva	Clear Recording on Current Slide
+Borrar la grabación de todas las diapositivas	Clear Recordings on All Slides
+Grabar desde el principio	Record from Beginning
+Grabar desde la diapositiva actual	Record from Current Slide
+Grabar	Record
+Abriendo el micrófono…	Opening the microphone…
+Con micrófono (M)	Microphone on (M)
+Sin micrófono (M)	Microphone off (M)
+Grabación borrada de {} diapositivas	Recording cleared on {} slides
+Grabación guardada en {} diapositivas	Recording kept on {} slides
+Grabar (R)	Record (R)
+No hay nada grabado	Nothing is recorded
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Retake slide (T)
+Seguir grabando (R)	Go on recording (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	No voice: {}. The timings alone can be recorded.
+Narración	Narration
 Galería…	Gallery…
 Galería	Gallery
 Aviso	Warning sign
@@ -5658,6 +5681,30 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	There is no voi
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	There is no voice to read with: add one in Settings, Time and language, Speech
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	There is no voice to read with: add one in System Settings, Accessibility, Spoken Content
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	There is no voice to read with: install speech-dispatcher and a voice, such as espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	the microphone does not open: the system may not allow it, which is changed in its privacy settings
+la versión snap de RustyOffice no puede usar el micrófono	the snap version of RustyOffice cannot use the microphone
+otro programa está usando el micrófono	another program is using the microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Recording kept on {} slides, but not on these: {} ({})
+Queda sitio para {} de voz	Room left for {} of voice
+no cabe más en la presentación	no more fits in the presentation
+no se ha podido guardar la grabación	the recording could not be kept
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows has no Media Foundation: it is installed with the Media Feature Pack
+no se puede cargar AVFoundation	AVFoundation cannot be loaded
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer lacks the AAC sound encoder: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer lacks the H.264 video encoder: x264enc (“ugly” plugins) or openh264enc (“bad”)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer lacks what writes MP4 files: mp4mux (“good” plugins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer lacks what writes WebM files: webmmux (“good” plugins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer lacks the WebM encoders: vp8enc and opusenc
+el codificador del sistema ha fallado: {}	the system’s encoder has failed: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	the video would last more than four hours: choose fewer slides
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	the video takes more than 8 GB: choose fewer slides or a smaller size
+falta GStreamer, que es lo que escribe los vídeos	GStreamer is missing, which is what writes the videos
+Exportar como vídeo…	Export as Video…
+Exportar como vídeo	Export as Video
+Exportado el vídeo {}	Video {} exported
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exported, without the voice of {} slides: it could not be read
+Vídeo MP4	MP4 video
+Vídeo WebM	WebM video
 Guía fonética…	Phonetic Guide…
 Guía fonética	Phonetic guide
 Guía de «{}»	Guide for “{}”
@@ -5672,3 +5719,23 @@ No caben más grupos	No more groups fit
 No caben más órdenes	No more commands fit
 Pestaña nueva	New Tab
 Tiene que quedar alguna pestaña	At least one tab must remain
+Atajo de teclado…	Keyboard Shortcut…
+No es un archivo de barras de RustyOffice	This is not a RustyOffice toolbar file
+Importar…	Import…
+Al aceptar cambia: {}	OK will change: {}
+De otra versión, se guarda sin usarse: {}	From another version, kept but not used: {}
+El archivo no cambia nada	The file changes nothing
+Líneas que no caben y se quedan fuera: {}	Lines that do not fit and are left out: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	the microphone does not open: the system may not allow it, which is changed in its privacy settings
+la versión snap de RustyOffice no puede usar el micrófono	the snap version of RustyOffice cannot use the microphone
+otro programa está usando el micrófono	another program is using the microphone
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Recording kept on {} slides, but not on these: {} ({})
+Queda sitio para {} de voz	Room left for {} of voice
+no cabe más en la presentación	no more fits in the presentation
+no se ha podido guardar la grabación	the recording could not be kept
+no hay diapositivas	there are no slides
+«{}» no es un número de diapositiva	“{}” is not a slide number
+las diapositivas empiezan en 1	slides start at 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	enter slides between 1 and {}, like 1-3, 5
+no hay diapositivas impares entre las elegidas	there are no odd slides among the chosen ones
+no hay diapositivas pares entre las elegidas	there are no even slides among the chosen ones

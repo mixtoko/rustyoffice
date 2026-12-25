@@ -247,7 +247,7 @@ const SLIDES: &[Feature] = &[
     }),
     ("hidden", &[("presentation:visibility=\"hidden\"", 1)], &[], |e, i| e.hide(i, true)),
     ("show", &[("<presentation:settings", 1), ("<presentation:show ", 1), ("presentation:endless=\"true\"", 1)], &[], |e, i| {
-        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: Some(60_000), window: false, by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
+        e.set_show_settings(&ShowSettings { looping: true, pause: 30, use_timings: false, narration: false, kiosk: Some(60_000), window: false, by_click: false, pointer: Pointer::Always, range: ShowRange::Custom(0), custom: vec![CustomShow { name: "Corta & <1>".into(), slides: vec![i, 0] }] })
     }),
     ("master", &[("<style:master-page ", 2)], &[], |e, i| {
         e.ensure_masters();

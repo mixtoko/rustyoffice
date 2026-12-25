@@ -114,6 +114,7 @@ pub fn info_plist(version: &str) -> String {
     key(&mut s, "CFBundleVersion", &numeric(version));
     key(&mut s, "LSApplicationCategoryType", "public.app-category.productivity");
     key(&mut s, "LSMinimumSystemVersion", "11.0");
+    key(&mut s, "NSMicrophoneUsageDescription", "To record your voice with a slide show, when you press Record.");
     key(&mut s, "NSHumanReadableCopyright", "Mozilla Public License 2.0");
     s += "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key>\n\t<true/>\n";
     s += "\t<key>CFBundleDocumentTypes</key>\n\t<array>\n";

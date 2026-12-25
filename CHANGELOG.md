@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
+- RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
+- RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
+- RustyWriter: after inserting the caption of a picture, the cursor is at its end and what is typed goes there. The picture stayed chosen, and the first letter replaced it.
+- The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
 - RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
   letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
@@ -74,6 +79,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
   Windows and macOS. The word being said is highlighted and the page follows it, and a small bar pauses, goes to the next paragraph or the one before, and changes the speed and
   the voice. Each paragraph is read in its language, tables go cell by cell, and a note is read after the sentence that cites it. The text does not leave the computer.
+- **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
+  the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
+  if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
+- **RustyImpress: a slide show is recorded with your voice** (Slide Show > Record): how long each slide lasts, when each click comes and what the microphone hears, with
+  pause, one slide again, and a way to take away what was recorded. The microphone is open only while it records, and it is seen that it does. Without one, the times
+  are recorded alone. It is saved in PPTX as PowerPoint does, and in ODP, and plays with the show; Slide Show Settings says whether the voice is heard.
+  Up to two hours of voice, or what fits in the file, and it says when little is left. Closing the program halfway keeps what was recorded.
+- **A shortcut for any command, with the right button on it** (Keyboard Shortcut…), also for those that only the ribbon has. And the bars and the shortcuts go to a file, to
+  have them in another computer (Export and Import in Tools > Customize Toolbars): what a file brings is seen in the dialog, and changes nothing until it is accepted.
 - **The quick access bar has the commands you want** (Tools > Customize Toolbars, or the right button on a command of a menu, of the ribbon or of that bar): any
   command of the menus or the ribbon, in any order and with separators, for each program. With the menus it appears, beside the tabs of the documents, once something is put
   in it. The arrow at its end has the usual commands, those that do not fit, and the way back to how it was. Shift+F10 opens the menu of the button that has the keyboard.

@@ -244,6 +244,9 @@ impl App {
             op("Añadir a la barra de acceso rápido", "", bars(Op::Add(i as u16)))
         }
     }
+    fn keys_entry(&self, k: Kind, i: usize) -> Choice {
+        op("Atajo de teclado…", "", bars(Op::Keys(i as u16))).only_if(self.has_keys_of(k, catalog(k)[i].order))
+    }
     /// The same for an order of the format bar; `None` if it cannot go there.
     pub(in crate::ui) fn quick_entry_of(&self, a: Action) -> Option<Choice> {
         by_order(self.menus_kind(), a).map(|i| self.quick_entry(i))
@@ -257,19 +260,21 @@ impl App {
         let mut v = vec![];
         if self.menu.is_some() {
             let Some(i) = self.menu_order_at(x, y).and_then(|a| by_order(k, a)) else { return false };
-            v.push(self.quick_entry(i));
+            v.extend([self.quick_entry(i), self.keys_entry(k, i)]);
         } else if let Some(p) = self.my_bars.places.iter().find(|p| inside(p.0, x, y)) {
             // By its place: it may be off now, and so without its order.
             let i = p.3.and_then(|n| match self.quick_now() {
                 Some(m) => m.quick(k).get(n).copied().flatten(),
                 None => FACTORY.get(n).and_then(|a| by_order(k, *a)),
             });
-            v.extend(i.map(|i| self.quick_entry(i)));
+            v.extend(i.into_iter().flat_map(|i| [self.quick_entry(i), self.keys_entry(k, i)]));
         } else if let Some(a) = self.ribbon_order_at(x, y) {
-            v.extend(a.and_then(|a| by_order(k, a)).map(|i| self.quick_entry(i)));
+            v.extend(a.and_then(|a| by_order(k, a)).into_iter().flat_map(|i| [self.quick_entry(i), self.keys_entry(k, i)]));
         } else {
             return false;
         }
+        // Those that open a menu have no shortcut.
+        v.retain(|c| !c.off);
         if !v.is_empty() {
             v.push(rule());
         }

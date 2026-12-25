@@ -5546,6 +5546,28 @@ Añadir a la barra de acceso rápido	Toevoegen aan werkbalk Snelle toegang
 Más órdenes…	Meer opdrachten…
 Personalizar la barra de acceso rápido	Werkbalk Snelle toegang aanpassen
 Quitar de la barra de acceso rápido	Verwijderen van werkbalk Snelle toegang
+el micrófono ha dejado de responder	de microfoon reageert niet meer
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	het systeem staat het gebruik van de microfoon niet toe: wijzig dit in de privacy-instellingen
+falta un programa para grabar: parec, pw-record o arecord	er ontbreekt een programma om op te nemen: parec, pw-record of arecord
+no hay ningún micrófono	er is geen microfoon
+Con la narración grabada	Met de opgenomen gesproken tekst
+Borrar la grabación de esta diapositiva	Opname van deze dia wissen
+Borrar la grabación de todas las diapositivas	Opname van alle dia's wissen
+Grabar desde el principio	Opnemen vanaf het begin
+Grabar desde la diapositiva actual	Opnemen vanaf huidige dia
+Grabar	Opnemen
+Abriendo el micrófono…	Microfoon wordt geopend…
+Con micrófono (M)	Met microfoon (M)
+Sin micrófono (M)	Zonder microfoon (M)
+Grabación borrada de {} diapositivas	Opname gewist van {} dia's
+Grabación guardada en {} diapositivas	Opname bewaard op {} dia's
+Grabar (R)	Opnemen (R)
+No hay nada grabado	Er is niets opgenomen
+Pausa (R)	Pauze (R)
+Repetir la diapositiva (T)	Dia opnieuw (T)
+Seguir grabando (R)	Verder opnemen (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Geen stem: {}. Alleen de tijden kunnen worden opgenomen.
+Narración	Gesproken tekst
 Galería…	Galerij…
 Galería	Galerij
 Aviso	Waarschuwing
@@ -5593,6 +5615,30 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	Er is geen stem
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Er is geen stem om voor te lezen: voeg er een toe in Instellingen, Tijd en taal, Spraak
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Er is geen stem om voor te lezen: voeg er een toe in Systeeminstellingen, Toegankelijkheid, Gesproken materiaal
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Er is geen stem om voor te lezen: installeer speech-dispatcher en een stem, zoals espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	de microfoon gaat niet open: misschien staat het systeem het niet toe, en dat wijzig je in de privacyinstellingen
+la versión snap de RustyOffice no puede usar el micrófono	de snapversie van RustyOffice kan de microfoon niet gebruiken
+otro programa está usando el micrófono	een ander programma gebruikt de microfoon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Opname bewaard op {} dia's, maar niet op deze: {} ({})
+Queda sitio para {} de voz	Nog ruimte voor {} spraak
+no cabe más en la presentación	er past niet meer in de presentatie
+no se ha podido guardar la grabación	de opname kon niet worden bewaard
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows heeft geen Media Foundation: het wordt geïnstalleerd met het Media Feature Pack
+no se puede cargar AVFoundation	AVFoundation kan niet worden geladen
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer mist de AAC-geluidscodeerder: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer mist de H.264-videocodeerder: x264enc (‘ugly’-plug-ins) of openh264enc (‘bad’)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer mist wat MP4-bestanden schrijft: mp4mux (‘good’-plug-ins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer mist wat WebM-bestanden schrijft: webmmux (‘good’-plug-ins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer mist de WebM-codeerders: vp8enc en opusenc
+el codificador del sistema ha fallado: {}	de codeerder van het systeem is mislukt: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	de video zou langer dan vier uur duren: kies minder dia's
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	de video neemt meer dan 8 GB in: kies minder dia's of een kleiner formaat
+falta GStreamer, que es lo que escribe los vídeos	GStreamer ontbreekt, dat de video's schrijft
+Exportar como vídeo…	Exporteren als video…
+Exportar como vídeo	Exporteren als video
+Exportado el vídeo {}	Video {} geëxporteerd
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} geëxporteerd, zonder de stem van {} dia's: die kon niet worden gelezen
+Vídeo MP4	MP4-video
+Vídeo WebM	WebM-video
 Guía fonética…	Fonetische aanduiding…
 Guía fonética	Fonetische aanduiding
 Guía de «{}»	Aanduiding voor ‘{}’
@@ -5607,3 +5653,23 @@ No caben más grupos	Er passen geen groepen meer bij
 No caben más órdenes	Er passen geen opdrachten meer bij
 Pestaña nueva	Nieuw tabblad
 Tiene que quedar alguna pestaña	Er moet minstens één tabblad overblijven
+Atajo de teclado…	Sneltoets…
+No es un archivo de barras de RustyOffice	Dit is geen balkenbestand van RustyOffice
+Importar…	Importeren…
+Al aceptar cambia: {}	OK wijzigt: {}
+De otra versión, se guarda sin usarse: {}	Uit een andere versie, ongebruikt bewaard: {}
+El archivo no cambia nada	Het bestand verandert niets
+Líneas que no caben y se quedan fuera: {}	Regels die niet passen en wegvallen: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	de microfoon gaat niet open: misschien staat het systeem het niet toe, en dat wijzig je in de privacyinstellingen
+la versión snap de RustyOffice no puede usar el micrófono	de snapversie van RustyOffice kan de microfoon niet gebruiken
+otro programa está usando el micrófono	een ander programma gebruikt de microfoon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Opname bewaard op {} dia's, maar niet op deze: {} ({})
+Queda sitio para {} de voz	Nog ruimte voor {} spraak
+no cabe más en la presentación	er past niet meer in de presentatie
+no se ha podido guardar la grabación	de opname kon niet worden bewaard
+no hay diapositivas	er zijn geen dia’s
+«{}» no es un número de diapositiva	‘{}’ is geen dianummer
+las diapositivas empiezan en 1	dia’s beginnen bij 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	typ dia’s tussen 1 en {}, zoals 1-3, 5
+no hay diapositivas impares entre las elegidas	er zijn geen oneven dia’s bij de gekozen dia’s
+no hay diapositivas pares entre las elegidas	er zijn geen even dia’s bij de gekozen dia’s

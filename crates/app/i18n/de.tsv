@@ -5610,6 +5610,28 @@ Añadir a la barra de acceso rápido	Zur Schnellzugriffsleiste hinzufügen
 Más órdenes…	Weitere Befehle…
 Personalizar la barra de acceso rápido	Schnellzugriffsleiste anpassen
 Quitar de la barra de acceso rápido	Aus der Schnellzugriffsleiste entfernen
+el micrófono ha dejado de responder	das Mikrofon antwortet nicht mehr
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	das System erlaubt den Zugriff auf das Mikrofon nicht: Das lässt sich in den Datenschutzeinstellungen ändern
+falta un programa para grabar: parec, pw-record o arecord	es fehlt ein Programm zum Aufnehmen: parec, pw-record oder arecord
+no hay ningún micrófono	es ist kein Mikrofon vorhanden
+Con la narración grabada	Mit der aufgezeichneten Kommentierung
+Borrar la grabación de esta diapositiva	Aufzeichnung dieser Folie löschen
+Borrar la grabación de todas las diapositivas	Aufzeichnung aller Folien löschen
+Grabar desde el principio	Von Anfang an aufzeichnen
+Grabar desde la diapositiva actual	Ab aktueller Folie aufzeichnen
+Grabar	Aufzeichnen
+Abriendo el micrófono…	Mikrofon wird geöffnet…
+Con micrófono (M)	Mit Mikrofon (M)
+Sin micrófono (M)	Ohne Mikrofon (M)
+Grabación borrada de {} diapositivas	Aufzeichnung auf {} Folien gelöscht
+Grabación guardada en {} diapositivas	Aufzeichnung auf {} Folien gespeichert
+Grabar (R)	Aufzeichnen (R)
+No hay nada grabado	Es ist nichts aufgezeichnet
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Folie wiederholen (T)
+Seguir grabando (R)	Weiter aufzeichnen (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Keine Stimme: {}. Es lassen sich nur die Zeiten aufzeichnen.
+Narración	Kommentar
 Galería…	Galerie…
 Galería	Galerie
 Aviso	Warnung
@@ -5657,6 +5679,30 @@ No hay ninguna voz en este idioma ({}): se lee con la de siempre	Für diese Spra
 No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Es gibt keine Stimme zum Vorlesen: Fügen Sie unter Einstellungen, Zeit und Sprache, Spracherkennung eine hinzu
 No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Es gibt keine Stimme zum Vorlesen: Fügen Sie unter Systemeinstellungen, Bedienungshilfen, Gesprochene Inhalte eine hinzu
 No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Es gibt keine Stimme zum Vorlesen: Installieren Sie speech-dispatcher und eine Stimme wie espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
+la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
+otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
+Queda sitio para {} de voz	Noch Platz für {} Ton
+no cabe más en la presentación	mehr passt nicht in die Präsentation
+no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows hat kein Media Foundation: Es wird mit dem Media Feature Pack installiert
+no se puede cargar AVFoundation	AVFoundation kann nicht geladen werden
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer fehlt der AAC-Tonkodierer: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer fehlt der H.264-Videokodierer: x264enc („ugly“-Plugins) oder openh264enc („bad“)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer fehlt, was MP4-Dateien schreibt: mp4mux („good“-Plugins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer fehlt, was WebM-Dateien schreibt: webmmux („good“-Plugins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer fehlen die WebM-Kodierer: vp8enc und opusenc
+el codificador del sistema ha fallado: {}	der Kodierer des Systems ist fehlgeschlagen: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	das Video würde länger als vier Stunden dauern: Wählen Sie weniger Folien
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	das Video belegt mehr als 8 GB: Wählen Sie weniger Folien oder eine kleinere Größe
+falta GStreamer, que es lo que escribe los vídeos	GStreamer fehlt, das die Videos schreibt
+Exportar como vídeo…	Als Video exportieren…
+Exportar como vídeo	Als Video exportieren
+Exportado el vídeo {}	Video {} exportiert
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exportiert, ohne den Ton von {} Folien: Er konnte nicht gelesen werden
+Vídeo MP4	MP4-Video
+Vídeo WebM	WebM-Video
 Guía fonética…	Phonetische Leitzeichen…
 Guía fonética	Phonetische Leitzeichen
 Guía de «{}»	Leitzeichen für „{}“
@@ -5671,3 +5717,23 @@ No caben más grupos	Mehr Gruppen sind nicht möglich
 No caben más órdenes	Mehr Befehle sind nicht möglich
 Pestaña nueva	Neue Registerkarte
 Tiene que quedar alguna pestaña	Mindestens eine Registerkarte muss bleiben
+Atajo de teclado…	Tastenkombination…
+No es un archivo de barras de RustyOffice	Das ist keine RustyOffice-Leistendatei
+Importar…	Importieren…
+Al aceptar cambia: {}	OK ändert: {}
+De otra versión, se guarda sin usarse: {}	Aus einer anderen Version, wird unbenutzt behalten: {}
+El archivo no cambia nada	Die Datei ändert nichts
+Líneas que no caben y se quedan fuera: {}	Zeilen, die nicht hineinpassen und wegfallen: {}
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
+la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
+otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
+Queda sitio para {} de voz	Noch Platz für {} Ton
+no cabe más en la presentación	mehr passt nicht in die Präsentation
+no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
+no hay diapositivas	es gibt keine Folien
+«{}» no es un número de diapositiva	„{}“ ist keine Foliennummer
+las diapositivas empiezan en 1	Folien beginnen bei 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	geben Sie Folien zwischen 1 und {} ein, z. B. 1-3, 5
+no hay diapositivas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Folien
+no hay diapositivas pares entre las elegidas	unter den gewählten gibt es keine geraden Folien

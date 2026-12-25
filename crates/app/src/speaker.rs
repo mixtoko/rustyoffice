@@ -322,7 +322,7 @@ pub fn wanted(window: bool) -> bool {
     window || std::env::var_os(SILENT).is_some()
 }
 pub fn command() -> std::process::Command {
-    let mut c = crate::player::itself();
+    let mut c = crate::player::own_command();
     c.arg(OPTION);
     c
 }

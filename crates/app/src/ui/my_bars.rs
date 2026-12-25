@@ -48,6 +48,8 @@ pub(super) enum Op {
     Remove(u16),
     /// The quick access bar as it was.
     Factory,
+    /// The shortcut of the order in this place of the catalog.
+    Keys(u16),
 }
 pub(super) const fn bars(o: Op) -> Action {
     Action::MyBars(o)
@@ -132,6 +134,8 @@ pub(super) struct State {
     places: Vec<(Rect, Action, &'static str, Option<usize>)>,
     /// The orders put in the format bar, and their names.
     added: Vec<(Rect, Action, &'static str)>,
+    /// The dialog asks where to write what it has.
+    save_as: bool,
     /// The width of the window then.
     wide: f32,
     /// How the orders whose menu has to be asked are, and what they were asked for.
@@ -159,6 +163,9 @@ impl App {
         all
     }
     fn set_bars(&mut self, mut all: All) {
+        if let Some(v) = all.keys.take() {
+            self.keys_from_lines(&v);
+        }
         for b in &mut all.of {
             b.bar_without.take_if(|v| v.is_empty());
         }
@@ -179,6 +186,10 @@ impl App {
         match o {
             Op::Open(w) => self.open_my_bars(w),
             Op::Menu => self.quick_menu(),
+            Op::Keys(i) => {
+                self.menu = None;
+                self.open_keys_of(k, catalog(k).get(i as usize)?.order);
+            }
             Op::Add(_) | Op::Remove(_) | Op::Factory => {
                 self.menu = None;
                 let mut all = self.bars_now();
@@ -202,6 +213,20 @@ impl App {
         }
         None
     }
+}
+impl App {
+    /// The dialog wants its bars in a file: asks for its name. What is written is in `shared.files.object`.
+    pub(super) fn bars_file(&mut self) -> Option<WindowCommand> {
+        if !std::mem::take(&mut self.my_bars.save_as) {
+            return None;
+        }
+        let id = self.tabs.get(self.current)?.id;
+        Some(WindowCommand::SaveAs { id, name: "rustyoffice.rustybars".into(), folder: None, pdf: false, purpose: SavePurpose::Picture })
+    }
+}
+/// The orders that only the ribbon has: the name, the tab and the order.
+pub(super) fn only_in_ribbon(k: Kind) -> impl Iterator<Item = (&'static str, &'static str, Action)> {
+    catalog(k).iter().filter(|x| x.row.is_none()).map(|x| (if x.name.is_empty() { access::tooltip(x.order) } else { x.name }, x.menu, x.order))
 }
 /// The quick access bar from the factory, as it is written.
 fn factory_quick(k: Kind) -> Vec<String> {

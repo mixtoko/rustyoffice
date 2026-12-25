@@ -33,6 +33,8 @@ mod master;
 mod templates;
 mod platform;
 mod player;
+mod recorder;
+mod movie;
 mod recent;
 mod recovery;
 mod regional;
@@ -868,6 +870,7 @@ pub fn main() {
     match own.next() {
         Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),
         Some(s) if s == speaker::OPTION => speaker::main(),
+        Some(s) if s == movie::OPTION => movie::main(&own.collect::<Vec<_>>()),
         _ => {}
     }
     let _ = presentation::TRANSLATE.set(lang::tr);

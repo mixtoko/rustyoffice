@@ -202,6 +202,9 @@ impl App {
         if std::mem::take(&mut self.dialog_picture) {
             return Some(WindowCommand::Image(self.tabs.get(self.current)?.id));
         }
+        if let Some(o) = self.bars_file() {
+            return Some(o);
+        }
         std::mem::take(&mut self.books.asking).then_some(())?;
         Some(WindowCommand::Files(self.tabs.get(self.current)?.id, FilesFor::Link))
     }
