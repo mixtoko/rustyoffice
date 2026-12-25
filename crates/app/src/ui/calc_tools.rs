@@ -99,7 +99,6 @@ impl App {
         let split = matches!(self.view(), Some(View::Sheet(v)) if v.is_split());
         bar::op(if split { "Quitar la división" } else { "Dividir ventana" }, "", Action::Dialog(Act::Calc(CalcAct::Split)))
     }
-    /// Splits the window at the cell cursor, or removes the split.
     /// What is frozen or split is not seen by pages. Whether they were in view.
     pub(super) fn leave_pages(&mut self) -> bool {
         let paged = self.sheet_view().is_some_and(|v| v.is_paged());
@@ -129,6 +128,7 @@ impl App {
         }
         true
     }
+    /// Splits the window at the cell cursor, or removes the split.
     fn split_window(&mut self) {
         let left = self.leave_pages();
         let Some((sheet, ..)) = self.active() else { return };
