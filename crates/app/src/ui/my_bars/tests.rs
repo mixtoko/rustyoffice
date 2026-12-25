@@ -569,7 +569,9 @@ fn a_hostile_file() {
     (0..400).for_each(|i| t.push_str(&format!("tab=T{i}\nribbon-without=X{i}\ngroup=propio::T{i}/G\n")));
     (0..400).for_each(|_| t.push_str("order=Print\nquick=Bold\nbar=+Print\n"));
     let (all, left_out) = All::parse_counting(&t);
-    assert!(left_out > 1500, "{left_out}");
+    // Of 400 of each: tabs, groups, and the orders of the two bars. Those of the groups that did not fit are kept, as not known.
+    assert_eq!(left_out, (400 - file::MOST_TABS) + (400 - file::MOST_GROUPS) + 2 * (400 - file::MOST));
+    assert!(all.unknown() >= 400);
     let b = &all.of[0];
     assert!(b.tabs.len() <= file::MOST_TABS && b.groups.len() <= file::MOST_GROUPS && b.quick.as_ref().unwrap().len() <= file::MOST);
     // The orders after a group that is not there are not of another.
