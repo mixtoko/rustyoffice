@@ -289,9 +289,18 @@ impl WordView {
     pub fn held_bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.held_bytes()
     }
+    /// The first paragraph styles to choose, without making a list of all.
+    pub fn first_styles(&self, n: usize) -> Vec<String> {
+        self.listed().take(n).map(shown).collect()
+    }
     /// The paragraph styles to choose, as they are shown.
     pub fn styles(&self) -> Vec<String> {
         self.listed().map(shown).collect()
+    }
+    /// The letters of the first `n` of those styles.
+    pub fn style_letters(&mut self, n: usize) -> Vec<Option<document::PropC>> {
+        let ids: Vec<String> = self.listed().take(n).map(|s| s.id.clone()).collect();
+        self.editing.as_mut().map_or(vec![], |e| e.ed.style_letters(&ids))
     }
     pub fn style(&self, i: usize) -> Option<String> {
         Some(self.listed().nth(i)?.id.clone())

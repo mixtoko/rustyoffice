@@ -11,7 +11,9 @@ use ooxml::light_sort::LightSort;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 
 pub(super) mod icons;
+mod kept;
 mod tips;
+pub(super) mod parts;
 pub mod offer;
 #[cfg(test)]
 mod tests;
@@ -39,6 +41,10 @@ pub(super) enum Op {
     OtherKeys,
     /// A paragraph style of a text not got ready to be changed yet.
     Style(u8),
+    /// What the menus have together and is here apart.
+    Part(parts::Part),
+    /// Of the chosen chart, without its dialog.
+    Chart(dialog::OfChart),
 }
 pub(super) struct Tab {
     pub name: &'static str,
@@ -84,7 +90,7 @@ pub(super) enum Item {
     Two(&'static [Mini], &'static [Mini]),
     /// The paragraph styles.
     Styles,
-    /// What a menu has, in view: the menu, and how many columns when there is room.
+    /// What a menu has, in view, or the designs: the menu, and how many when there is room.
     Gallery(Action, u8),
 }
 #[derive(Clone, Copy)]
@@ -94,6 +100,8 @@ pub(super) enum Mini {
     Letter(Action),
     /// A box that shows what there is, with its list.
     Combo(f32, Action),
+    /// The same for a measure, with its icon.
+    Measure(Icon, parts::Side),
     List(Icon, &'static str, &'static [Entry]),
     Gap,
 }
@@ -209,6 +217,8 @@ enum Look {
     Style(u16),
     /// An entry of a gallery, by its place in the menu.
     Pick(u16),
+    /// One of the designs of a presentation.
+    Design(u16),
 }
 #[derive(Clone)]
 struct Button {
@@ -253,9 +263,14 @@ pub(super) struct State {
     laid: Option<Laid>,
     /// Group in view, laid out whole, while it flies.
     group: Option<(Laid, f32)>,
+    /// Which of the commands of this frame are the groups, and how they were left in the last.
+    drawn: Option<(usize, usize)>,
+    kept: Option<kept::Kept>,
     /// The state of the buttons that ask a menu for it, and what it was asked for.
     states: Vec<(Action, Can)>,
     asked: Option<Asked>,
+    /// The letters of the paragraph styles in view: of which document, and which they are.
+    looks: Option<(u64, Vec<String>, Vec<Option<Letters>>)>,
     /// What each gallery has now.
     galleries: Vec<(Action, Vec<Choice>)>,
     /// Which tabs of those that come and go are there.
@@ -270,6 +285,15 @@ pub(super) struct State {
     letters: Option<tips::Letters>,
     /// The orders of the menus that no tab places: menu and row.
     rest: Option<(Kind, Vec<(u8, u8)>)>,
+}
+/// How a paragraph style looks.
+#[derive(Clone)]
+struct Letters {
+    font: std::sync::Arc<str>,
+    size: f32,
+    bold: bool,
+    italic: bool,
+    color: Option<u32>,
 }
 #[derive(Clone, Copy, PartialEq)]
 struct Asked(Kind, u64, [u32; 6]);
@@ -291,7 +315,7 @@ fn two_lines(s: &str) -> (String, Option<String>) {
 }
 /// It opens something under it.
 fn drops(a: Action) -> bool {
-    menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..)))
+    menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
 }
 
 impl App {
@@ -405,7 +429,10 @@ impl App {
     /// Something was done, which may change the state of any button.
     pub(super) fn ribbon_noted(&mut self, a: Action) {
         self.ribbon.stale = true;
-        self.ribbon.acted = !matches!(a, Action::Ribbon(_));
+        self.ribbon.acted = !matches!(a, Action::Ribbon(o) if !matches!(o, Op::Part(_) | Op::Chart(_)));
+        if matches!(a, Action::Undo | Action::Redo | Action::Dialog(_) | Action::WriterLayout(_)) {
+            self.ribbon.looks = None;
+        }
     }
     pub(super) fn ribbon_op(&mut self, o: Op) -> Option<WindowCommand> {
         match o {
@@ -454,6 +481,8 @@ impl App {
             }
             Op::Close => self.ribbon.fly = None,
             Op::ObjectMenu => self.whole_object_menu(),
+            Op::Part(p) => return self.part_op(p),
+            Op::Chart(o) => self.of_chart(o),
             Op::Style(i) => {
                 // Now it is known which styles there are.
                 let name = self.style_names_here().into_iter().nth(i as usize)?;
@@ -654,13 +683,13 @@ impl App {
                 }
                 Item::Styles => {
                     x = self.lay_pile(&mut v, &mut pile, x, level);
-                    x = lay_gallery(&mut v, x, [4, 3, 2][level as usize], Action::StylesMenu, Look::Style, crate::lang::tr("Estilo del párrafo"));
+                    x = lay_styles(&mut v, x, [4, 3, 2][level as usize]);
                     continue;
                 }
                 Item::Gallery(a, n) => {
                     x = self.lay_pile(&mut v, &mut pile, x, level);
                     let name = self.ribbon_order(k, "", a).0;
-                    x = lay_gallery(&mut v, x, (n as u16).saturating_sub(level as u16).max(2), a, Look::Pick, name);
+                    x = lay_gallery(&mut v, x, (n as u16).saturating_sub(level as u16 * 3).max(2), a, name);
                     continue;
                 }
             };
@@ -767,6 +796,7 @@ impl App {
             Mini::Gap => {
                 return x + 6.;
             }
+            Mini::Measure(icon, s) => Button { look: Look::Combo, icon, ..plain(parts::part(parts::Part::Measure(s)), s.name()) },
             Mini::List(icon, name, _) => Button { look: Look::Icon, icon, ..plain(list, menus::named(name)) },
             Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => {
                 let (name, row) = self.ribbon_order(k, "", a);
@@ -779,6 +809,11 @@ impl App {
             }
         };
         let w = match (*m, b.look) {
+            (Mini::Measure(..), _) => {
+                let w = [94., 88., 82.][level as usize];
+                b.arrow = Some((x + w - 9., y + H / 2.));
+                w
+            }
             (Mini::Combo(w, a), _) => {
                 let w = if a == Action::MenuSize { w } else { [w, w * 0.8, w * 0.66][level as usize] };
                 b.arrow = Some((x + w - 9., y + H / 2.));
@@ -928,7 +963,11 @@ impl App {
         self.ribbon.states.clear();
         self.ribbon.galleries.clear();
         for b in l.buttons.iter().filter(|b| b.look == Look::Pick(0)) {
-            let v = self.entries_of(b.a).into_iter().filter(|c| c.order.is_some()).collect();
+            let mut v: Vec<Choice> = self.entries_of(b.a).into_iter().filter(|c| c.order.and_then(effect_icon).is_some()).collect();
+            if v.is_empty() && b.a == Action::Impress(impress::Op::AnimationMenu) {
+                // Without anything chosen, what there would be.
+                v = impress::entrance_names().map(|(k, n)| op(n, "", Action::Impress(impress::Op::Effect(k, false))).only_if(false)).collect();
+            }
             self.ribbon.galleries.push((b.a, v));
         }
         let mut pools: Vec<(&'static [Source], Vec<Choice>)> = vec![];
@@ -1078,9 +1117,11 @@ impl App {
             return;
         }
         let y = TAB_HEIGHT + BAR_HEIGHT;
+        let from = o.len();
         o.push(Command::Rect { x: 0., y: y - 1., w: aw, h: HEIGHT + 1., color: t.bar });
         o.push(Command::Rect { x: 0., y: y + HEIGHT - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
         self.paint_groups(o, aw, t);
+        self.ribbon.drawn = Some((from, o.len()));
     }
     fn paint_groups(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         // Nothing to do it on until the document is here.
@@ -1106,6 +1147,9 @@ impl App {
         }
         let mut now = self.appearance();
         let styles = if l.buttons.iter().any(|b| matches!(b.look, Look::Style(_))) { self.style_names_here() } else { vec![] };
+        if !styles.is_empty() {
+            self.ask_looks(&styles);
+        }
         for b in &l.buttons {
             self.paint_button(o, b, (ox, oy), &mut now, &styles, t);
         }
@@ -1163,22 +1207,33 @@ impl App {
             Look::Corner => self.draw_icon(o, b.icon, (c[0] + 8., middle), 10., &Paint { main: t.muted, accent: t.muted, ..paint }),
             Look::Letter => self.paint_sign(o, b, c, color),
             Look::Combo => {
+                let icon = if b.icon.is_empty() { 0. } else { 17. };
                 o.push(Command::Rect { x: c[0], y: c[1] + 1., w: c[2], h: c[3] - 2., color: if over { t.over } else { t.field } });
                 o.extend(render::frame(c[0], c[1] + 1., c[2], c[3] - 2., 1. / self.e, t.line));
                 let s = match (b.a, e) {
                     (Action::FontsMenu, Some(e)) => e.font.clone(),
                     (Action::MenuSize, Some(e)) if e.size > 0. => crate::regional::decimal(format!("{}", (e.size * 10.).round() / 10.)),
+                    (Action::Ribbon(Op::Part(parts::Part::Measure(s))), _) => self.measure_text(s),
                     (Action::FormatMenu, Some(e)) => crate::lang::tr(&e.format).to_string(),
                     _ => String::new(),
                 };
-                self.raw_clipped(o, &s, c[0] + 6., middle, c[2] - 20., SIZE, color);
+                if !b.icon.is_empty() {
+                    self.draw_icon(o, b.icon, (c[0] + 12., middle), 14., &paint);
+                }
+                self.raw_clipped(o, &s, c[0] + 6. + icon, middle, c[2] - 20. - icon, SIZE, color);
             }
-            Look::Style(_) | Look::Pick(_) => {
+            Look::Style(_) | Look::Pick(_) | Look::Design(_) => {
                 let current = on == Some(true);
-                o.extend(render::frame(c[0], c[1], c[2], c[3], if current { 1.5 } else { 1. / self.e }, if current { t.accent } else { t.line }));
-                let said = pick.as_ref().map(|c| menus::named_text(&c.text));
-                if let Some(s) = said.as_deref().or(style.map(|s| s.as_str())) {
-                    self.middle_clipped(o, s, c[0] + 7., middle, c[2] - 12., if pick.is_some() { LABEL } else { SIZE }, t.text);
+                if let Look::Design(i) = b.look {
+                    self.paint_design_slide(o, i as usize, c);
+                }
+                let edge = if current || over && matches!(b.look, Look::Design(_)) { t.accent } else { t.line };
+                o.extend(render::frame(c[0], c[1], c[2], c[3], if current { 1.5 } else { 1. / self.e }, edge));
+                if let (Look::Style(i), Some(s)) = (b.look, style) {
+                    self.paint_style(o, s, i as usize, c, t);
+                }
+                if let Some(p) = &pick {
+                    self.paint_effect(o, p, c, t);
                 }
             }
             Look::BigList | Look::Arrow => {}
@@ -1210,6 +1265,52 @@ impl App {
             o.push(Command::Rect { x: x - 5., y: y + 7.5, w: 10., h: 1.3, color });
         }
     }
+    /// The name of a paragraph style, with its letters.
+    fn paint_style(&mut self, o: &mut Vec<Command>, s: &str, i: usize, c: Rect, t: &Theme) {
+        let Some(l) = self.ribbon.looks.as_ref().and_then(|l| l.2.get(i)?.clone()) else {
+            return self.middle_clipped(o, s, c[0] + 7., c[1] + c[3] / 2., c[2] - 12., SIZE, t.text);
+        };
+        let face = self.fonts.find(&l.font, l.bold, l.italic);
+        let shape = self.fonts.shape_text(&face, s);
+        // As big as they are, but for what the box takes.
+        let size = l.size.clamp(11., 19.).min((c[2] - 10.) / shape.width.max(0.1));
+        if size < 10. {
+            return self.middle_clipped(o, s, c[0] + 7., c[1] + c[3] / 2., c[2] - 12., SIZE, t.text);
+        }
+        let color = l.color.filter(|k| light(*k).abs_diff(light(t.bar)) > 90).unwrap_or(t.text);
+        o.push(Command::Text { x: c[0] + 5., y: c[1] + c[3] / 2. + size * 0.32, size, color, shape, rotation: 0. });
+    }
+    /// A transition or an effect: what it does, drawn, and its name.
+    fn paint_effect(&mut self, o: &mut Vec<Command>, p: &Choice, c: Rect, t: &Theme) {
+        let Some((icon, leaves)) = p.order.and_then(effect_icon) else { return };
+        let off = bar::half(t.line, t.muted);
+        let (main, accent) = if p.off { (off, off) } else { (t.text, if leaves { t.muted } else { t.accent }) };
+        self.draw_icon(o, icon, (c[0] + c[2] / 2., c[1] + 19.), 26., &Paint { main, accent, pale: t.muted, paper: t.field, given: None });
+        let said = match p.order {
+            Some(Action::Impress(impress::Op::Transition(2))) => menus::named("cinta::Desvanecer a negro").into(),
+            _ => menus::named_text(&p.text),
+        };
+        let (one, two) = two_lines(&said);
+        let first = c[1] + if two.is_some() { 42. } else { 49. };
+        for (i, s) in std::iter::once(one).chain(two).enumerate() {
+            let w = self.raw_width(&s, SMALL, false).min(c[2] - 4.);
+            self.raw_clipped(o, &s, c[0] + (c[2] - w) / 2., first + i as f32 * 14., c[2] - 4. + 0.1, SMALL, if p.off { off } else { t.text });
+        }
+    }
+    /// How the styles of the row look, if it is not known.
+    fn ask_looks(&mut self, names: &[String]) {
+        let id = self.tabs.get(self.current).map_or(0, |p| p.id);
+        if self.ribbon.looks.as_ref().is_some_and(|l| l.0 == id && l.1 == names) {
+            return;
+        }
+        let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        // They are not known yet, and later their names may be the same.
+        if !v.is_editing() {
+            return self.ribbon.looks = None;
+        }
+        let looks = v.style_letters(names.len()).into_iter().map(|c| c.map(|c| Letters { font: c.font, size: c.size, bold: c.bold, italic: c.italic, color: c.color })).collect();
+        self.ribbon.looks = Some((id, names.to_vec(), looks));
+    }
     /// The same order for the sheet in view.
     fn order_here(&self, a: Action) -> Action {
         match self.view() {
@@ -1226,9 +1327,7 @@ impl App {
         if !v.is_editing() {
             return USUAL.map(|s| crate::lang::style_name(s, false)).into();
         }
-        let mut v = v.styles();
-        v.truncate(8);
-        v
+        v.first_styles(8)
     }
     /// What flies over the document: the groups of a folded ribbon, or those of a group that is
     /// only a button.
@@ -1322,17 +1421,42 @@ enum Line {
 fn plain(a: Action, name: &'static str) -> Button {
     Button { c: [0.; 4], look: Look::Big, icon: "", text: [None, None], arrow: None, a, name, row: None }
 }
-/// Room for some of what a menu has, in two rows, and the button that opens all of it.
-fn lay_gallery(v: &mut Vec<Button>, x: f32, n: u16, menu: Action, look: fn(u16) -> Look, name: &'static str) -> f32 {
-    // The names of the effects are longer.
-    let wide = if menu == Action::StylesMenu { 104. } else { 134. };
+/// The first paragraph styles, in two rows, and the button that opens all of them.
+fn lay_styles(v: &mut Vec<Button>, x: f32, n: u16) -> f32 {
+    const WIDE: f32 = 104.;
     for i in 0..n * 2 {
-        let c = [x + (i % n) as f32 * (wide + 3.), TOP + 3. + (i / n) as f32 * 35., wide, 31.];
-        v.push(Button { c, look: look(i), ..plain(if menu == Action::StylesMenu { Action::Style(i) } else { menu }, "") });
+        let c = [x + (i % n) as f32 * (WIDE + 3.), TOP + 3. + (i / n) as f32 * 35., WIDE, 31.];
+        v.push(Button { c, look: Look::Style(i), ..plain(Action::Style(i), "") });
     }
-    let end = x + n as f32 * (wide + 3.);
-    v.push(Button { c: [end, TOP + 3., 16., 66.], look: Look::Arrow, arrow: Some((end + 8., TOP + 36.)), ..plain(menu, name) });
-    end + 17.
+    lay_more(v, x + n as f32 * (WIDE + 3.), Action::StylesMenu, crate::lang::tr("Estilo del párrafo"))
+}
+/// Room for some of what a menu has, each with its drawing.
+fn lay_gallery(v: &mut Vec<Button>, x: f32, n: u16, menu: Action, name: &'static str) -> f32 {
+    let designs = menu == places::DESIGNS;
+    let (wide, high) = if designs { (103., 58.) } else { (82., BIG - 4.) };
+    for i in 0..n {
+        let c = [x + i as f32 * (wide + 3.), TOP + (BIG - high) / 2., wide, high];
+        v.push(if designs { Button { c, look: Look::Design(i), ..plain(parts::part(parts::Part::Design(i as u8)), impress::design_name(i as usize)) } } else { Button { c, look: Look::Pick(i), ..plain(menu, "") } });
+    }
+    lay_more(v, x + n as f32 * (wide + 3.), menu, name)
+}
+fn lay_more(v: &mut Vec<Button>, x: f32, menu: Action, name: &'static str) -> f32 {
+    v.push(Button { c: [x, TOP + 3., 16., 66.], look: Look::Arrow, arrow: Some((x + 8., TOP + 36.)), ..plain(menu, name) });
+    x + 17.
+}
+/// How light a colour is, from 0 to 255.
+fn light(c: u32) -> u32 {
+    ((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114) / 1000
+}
+/// The drawing of a transition or of an effect, and whether it is to go out.
+fn effect_icon(a: Action) -> Option<(Icon, bool)> {
+    let Action::Impress(o) = a else { return None };
+    match o {
+        impress::Op::Transition(k) => Some((icons::TRANSITIONS.get(k as usize)?, false)),
+        impress::Op::Effect(k, leaves) => Some((icons::SHAPE_EFFECTS.get(k as usize)?, leaves)),
+        impress::Op::Master(impress::OpP::Emphasis(k)) => Some((icons::EMPHASIS.get(k as usize)?, false)),
+        _ => None,
+    }
 }
 /// What a button of a sign says.
 fn sign(a: Action) -> &'static str {
@@ -1354,7 +1478,7 @@ fn tab_name(t: &Tab) -> &'static str {
 
 /// The rows of the menus, by menu and place, whose orders no tab has. The file menu is a tab.
 fn without_place(k: Kind) -> Vec<(u8, u8)> {
-    let (mut orders, mut subs): (Vec<Action>, Vec<(u8, u8)>) = (QUICK.map(|q| q.1).into(), vec![]);
+    let (mut orders, mut subs): (Vec<Action>, Vec<(u8, u8)>) = (QUICK.map(|q| q.1).into_iter().chain(parts::IN_PARTS).collect(), vec![]);
     // Menus whose other rows, or all, are somewhere.
     let (mut rests, mut all): (Vec<&str>, Vec<&str>) = (vec![], vec![]);
     // It says which buttons the format bar has, which is not there.
@@ -1385,7 +1509,7 @@ fn without_place(k: Kind) -> Vec<(u8, u8)> {
                         match *m {
                             Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => orders.push(a),
                             Mini::List(_, _, v) => list(v, &mut orders),
-                            Mini::Gap => {}
+                            Mini::Gap | Mini::Measure(..) => {}
                         }
                     }
                 }

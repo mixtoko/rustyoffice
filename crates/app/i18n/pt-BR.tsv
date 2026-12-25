@@ -1838,7 +1838,7 @@ Cinta de opciones	Faixa de Opções
 Contraer la cinta	Recolher a faixa de opções
 Mostrar siempre la cinta	Mostrar sempre a faixa de opções
 cinta::Diapositiva	Slide
-cinta::Índice	Sumário
+cinta::Índice	Índice remissivo
 Acerca de…	Sobre…
 Al guardar como CSV…	Ao salvar como CSV…
 Autocorrección	Autocorreção
@@ -1889,3 +1889,16 @@ Usar la cinta	Usar a faixa
 ¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
 Cambiarlos	Mudar
+Administrar fuentes	Gerenciar fontes
+Diseño de gráfico	Layout do gráfico
+Finalizar y combinar	Concluir e mesclar
+Iniciar combinación	Iniciar mala direta
+Insertar campo combinado	Inserir campo de mesclagem
+Registro anterior	Registro anterior
+Registro siguiente	Próximo registro
+Sangría y espaciado	Recuo e espaçamento
+Series y letra	Séries e fonte
+Tabla de contenido	Sumário
+Tabla de ilustraciones	Lista de ilustrações
+Tamaño de diapositiva	Tamanho do slide
+cinta::Desvanecer a negro	Esmaecer em preto

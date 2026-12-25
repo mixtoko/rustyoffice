@@ -5390,7 +5390,7 @@ Menús	Menu
 Contraer la cinta	Riduci la barra multifunzione
 Mostrar siempre la cinta	Mostra sempre la barra multifunzione
 cinta::Diapositiva	Diapositiva
-cinta::Índice	Sommario
+cinta::Índice	Indice analitico
 cinta::Filtros	Filtri
 cinta::Campo	Campo
 cinta::Mostrar	Mostra
@@ -5503,6 +5503,41 @@ Seguir con los menús	Mantieni i menu
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ora sono quelle di LibreOffice. Con una barra multifunzione di solito si usano Ctrl+G o Ctrl+S per salvare, Ctrl+N per il grassetto e Ctrl+K per il corsivo.
 Cambiarlos	Cambiale
 Dejar los que hay	Lasciale
+Título del gráfico…	Titolo del grafico…
+Títulos de los ejes…	Titoli degli assi…
+Valores en los puntos	Valori sui punti
+Administrar fuentes	Gestisci fonti
+Agregar elemento	Aggiungi elemento
+Ajustar a la página	Adatta alla pagina
+Ajustar área de impresión	Adatta alla stampa
+Cambiar entre filas y columnas	Scambia righe e colonne
+Cambiar tipo de gráfico	Cambia tipo di grafico
+Citas y bibliografía	Citazioni e bibliografia
+Colores de las series	Colori delle serie
+Datos y tipo	Dati e tipo
+Diseño de gráfico	Layout del grafico
+Finalizar	Fine
+Finalizar y combinar	Finalizza e unisci
+Iniciar combinación	Inizia stampa unione
+Insertar campo combinado	Inserisci campo unione
+Insertar cita	Inserisci citazione
+Insertar índice	Inserisci indice
+Marcar entrada	Segna voce
+Más comprobaciones	Altri controlli
+Más funciones	Altre funzioni
+Registro anterior	Record precedente
+Registro siguiente	Record successivo
+Sangría y espaciado	Rientro e spaziatura
+Seleccionar datos	Seleziona dati
+Seleccionar destinatarios	Seleziona destinatari
+Series y letra	Serie e carattere
+Tabla de contenido	Sommario
+Tabla de ilustraciones	Indice delle figure
+Tamaño de diapositiva	Dimensioni diapositiva
+Variantes	Varianti
+Personalizar…	Personalizza…
+cinta::Desvanecer a negro	Dissolvenza in nero
+cinta::Columnas	Colonne
 Combinar formas	Combina forme
 Fragmentar	Frammenta
 Elige dos formas	Seleziona due forme
