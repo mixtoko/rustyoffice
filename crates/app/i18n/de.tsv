@@ -5244,6 +5244,8 @@ Guardar la vista	Ansicht speichern
 Las hojas protegidas se quedan como estaban	Geschützte Blätter bleiben, wie sie waren
 Botones de la barra…	Schaltflächen der Symbolleiste…
 Todos los botones	Alle Schaltflächen
+Vista web	Weblayout
+Códigos de los campos	Feldfunktionen
 Justificada, también la última línea	Blocksatz, auch die letzte Zeile
 Justificada, la última línea centrada	Blocksatz, letzte Zeile zentriert
 Letra avanzada	Schrift, erweitert
@@ -5291,7 +5293,7 @@ Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Ein B
 hay algo en la presentación que no se puede dibujar	etwas in der Präsentation kann nicht gezeichnet werden
 En una ventana, sin ocupar toda la pantalla	In einem Fenster, ohne den ganzen Bildschirm zu füllen
 Aquí	Hier
-Añadida	Hinzugefügt
+Solo está en la otra	Nur in der anderen
 Cambiada: {}	Geändert: {}
 Cambios traídos: {}	Übernommene Änderungen: {}
 Comparar presentaciones	Präsentationen vergleichen
@@ -5305,8 +5307,8 @@ Marcar todas	Alle markieren
 Movida	Verschoben
 Movida y cambiada: {}	Verschoben und geändert: {}
 No está	Nicht vorhanden
-Quitada	Entfernt
-Quitarla también aquí	Auch hier entfernen
+Solo está aquí	Nur hier
+Quitarla de aquí	Hier entfernen
 También cambia el diseño de los patrones.	Auch das Design der Master ist anders.
 Traer este cambio	Diese Änderung übernehmen
 Traer lo marcado	Markiertes übernehmen

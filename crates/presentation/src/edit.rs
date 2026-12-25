@@ -1194,7 +1194,7 @@ impl Editor {
         let mut r = rels.clone();
         let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
-        let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "slide", "tags", "vmlDrawing"];
+        let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "track", "slide", "tags", "vmlDrawing"];
         let mut changes = vec![];
         for (id, x) in list_rels(&r, dir) {
             if !x.external && !shared.contains(&x.kind.as_str()) && self.q.exists(&x.target) {
@@ -1477,7 +1477,7 @@ impl Editor {
             if !asked.contains(&*ooxml::tree::escape(id)) {
                 continue;
             }
-            if !x.external && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
+            if !x.external && !["image", "hyperlink", "media", "video", "audio", "track", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
                 copies.push((id.clone(), self.copy_part(&x.target)?));
             }
         }

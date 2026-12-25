@@ -9,7 +9,7 @@ const KINDS: &[&str] = &["docx {} docx", "docx {} docx", "docx {} odt", "xlsx {}
 const SHEET_ACTIONS: &[&str] = &[
     "rows", "rows", "rows-below", "no-rows", "no-rows", "columns", "columns-right", "no-columns", "sort", "sort-down", "sort-table", "sort-selected", "merge", "merge-first", "merge-all", "subtotals", "subtotals", "sum", "sheet",
 ];
-const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table"];
+const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table", "web", "codes", "date", "date"];
 const PASTED: &[&str] = &["a\tb|1\t2", "7", "x|y|z", "1\t2\t3", "Total\t=1+1|ñ\t", "\t\t|\t5", "\"a b\"\tc|d"];
 const LANGUAGES: &[&str] = &["es", "en", "es", "en", "fr", "de", "it", "pt", "ca", "gl", "eu", "pl"];
 

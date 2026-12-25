@@ -174,6 +174,8 @@ struct ReadState<'a> {
     pictures: &'a std::cell::RefCell<Pictures>,
     /// The pivot tables already read, by their part.
     pivots: &'a std::cell::RefCell<std::collections::HashMap<String, PivotPart>>,
+    /// Some formula of the sheet has no result in the file.
+    bare: std::cell::Cell<bool>,
     /// Cells that still fit in the workbook.
     left: &'a std::cell::Cell<u64>,
 }
@@ -217,6 +219,7 @@ impl ReadState<'_> {
         h.rows.shrink_to_fit();
         h.formulas.shrink_to_fit();
         h.texts.shrink_to_fit();
+        h.share();
         r
     }
 
@@ -451,6 +454,7 @@ impl ReadState<'_> {
                                 } else if !has_v || value.is_empty() && txt_kind != b"str" {
                                     match &formula {
                                         Some(fo) => {
+                                            self.bare.set(true);
                                             h.no_value.insert((n, c));
                                             let x = match fo {
                                                 Formula::Own(x) => x.to_string(),
@@ -652,6 +656,7 @@ impl ReadState<'_> {
             let mut default_width = 64f64;
             let mut cf_order = 0;
             let mut inside = false;
+            let mut shell = None;
             loop {
                 match l.next()? {
                     Ev::End => break,
@@ -659,7 +664,9 @@ impl ReadState<'_> {
                     Ev::Open => {
                         let name = l.name().to_vec();
                         if name == b"sheetData" {
+                            let start = shell.is_none().then(|| crate::later::Shell::begin(&l)).flatten();
                             self.cells(&mut l, h, &mut heights, &mut autos)?;
+                            shell = start.and_then(|s| s.rows_end(&mut l));
                             continue;
                         }
                         if !matches!(
@@ -863,12 +870,14 @@ impl ReadState<'_> {
                 self.merged_heights(h, &mut heights, &autos);
             }
             h.height = Axis::new(h.height.default, heights);
+            h.shell = shell.and_then(|s| s.end(&mut l, self.bare.get())).map(Arc::new);
             Ok(())
         };
         match head {
             Some(b) => read(&mut b.as_bytes())?,
             None => p.with_rows(part, read)?,
         }
+        h.shell = h.shell.take().and_then(|s| s.of(p, part));
         conditional::sort(&mut h.conditional);
         if let Some(id) = logos {
             h.print.logos = Arc::new(crate::logos::read(p, &mut self.logos.borrow_mut(), &self.rels, &id));
@@ -1368,7 +1377,7 @@ impl Workbook {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), bare: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {
@@ -1458,12 +1467,8 @@ pub(crate) mod tests {
     use super::*;
     use std::io::Write;
 
-    pub(crate) fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static N: AtomicU32 = AtomicU32::new(0);
-        let tmp = testdir::TempDir::new("xlsx-reader");
-        let p = tmp.join(format!("{}.xlsx", N.fetch_add(1, Ordering::Relaxed)));
-        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+    pub(crate) fn package(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Vec<u8> {
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
         let t = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         let mut put = |n: &str, s: &str| {
             z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
@@ -1476,10 +1481,10 @@ pub(crate) mod tests {
         for (n, s) in extra {
             put(n, s);
         }
-        z.finish().unwrap();
-        let l = Workbook::open(&p, &mut |_| {}).unwrap();
-        std::fs::remove_file(p).unwrap();
-        l
+        z.finish().unwrap().into_inner()
+    }
+    pub(crate) fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
+        Workbook::from_package(&mut Package::from_bytes(package(sheet, extra, wb)).unwrap(), &mut |_| {}).unwrap()
     }
     const STYLES: &str = "<styleSheet><numFmts><numFmt numFmtId='170' formatCode='0.0'/></numFmts><fonts><font/><font><b/><sz val='20'/></font></fonts><fills><fill/><fill><patternFill patternType='solid'><fgColor rgb='FFFF0000'/></patternFill></fill></fills><cellXfs><xf/><xf numFmtId='14' fillId='1'/><xf numFmtId='170' fontId='1'/></cellXfs><dxfs><dxf><fill><patternFill><bgColor rgb='FF00FF00'/></patternFill></fill></dxf></dxfs></styleSheet>";
 

@@ -202,15 +202,45 @@ fn valid(p: (f32, f32)) -> bool {
     p.0.is_finite() && p.1.is_finite() && p.0.abs() < 1e6 && p.1.abs() < 1e6
 }
 
+/// How a group shows what is in it: somewhere else, at another size, turned.
+pub(super) struct Within {
+    g: Xf,
+    from: (f32, f32),
+    scale: (f32, f32),
+}
+impl Within {
+    pub(super) fn of(group: &Elem) -> Within {
+        let g = xf_of(group).unwrap_or_default();
+        let xf = xfrm_of(group);
+        let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
+        let (w, h) = (num(ce, "cx") / EMU, num(ce, "cy") / EMU);
+        Within { g, from: (num(co, "x") / EMU, num(co, "y") / EMU), scale: (if w > 0. { g.w / w } else { 1. }, if h > 0. { g.h / h } else { 1. }) }
+    }
+    /// Where something of the group is seen, from where it says it is.
+    pub(super) fn shows(&self, c: Xf) -> Xf {
+        let (g, (sx, sy)) = (&self.g, self.scale);
+        let (cx, cy) = c.center();
+        let center = g.center();
+        let mut p = ((cx - self.from.0) * sx + g.x, (cy - self.from.1) * sy + g.y);
+        let (mut fh, mut fv, mut rot) = (c.fh, c.fv, c.rot);
+        if g.fh {
+            p.0 = 2. * center.0 - p.0;
+            fh = !fh;
+            rot = 360. - rot;
+        }
+        if g.fv {
+            p.1 = 2. * center.1 - p.1;
+            fv = !fv;
+            rot = 360. - rot;
+        }
+        let p = rotate_point(p, center, g.rot);
+        let (w, h) = (c.w * sx, c.h * sy);
+        Xf { x: p.0 - w / 2., y: p.1 - h / 2., w, h, rot: (rot + g.rot).rem_euclid(360.), fh, fv }
+    }
+}
 /// The shapes of a group, with the place where the group shows them.
 pub(super) fn carry_out(x: &mut Tree, group: Elem, pa: &str) -> Vec<Elem> {
-    let g = xf_of(&group).unwrap_or_default();
-    let xf = xfrm_of(&group);
-    let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
-    let (chx, chy, chw, chh) = (num(co, "x") / EMU, num(co, "y") / EMU, num(ce, "cx") / EMU, num(ce, "cy") / EMU);
-    let sx = if chw > 0. { g.w / chw } else { 1. };
-    let sy = if chh > 0. { g.h / chh } else { 1. };
-    let center = g.center();
+    let within = Within::of(&group);
     let mut loose = vec![];
     for h in group.children {
         let Child::E(mut f) = h else { continue };
@@ -219,23 +249,7 @@ pub(super) fn carry_out(x: &mut Tree, group: Elem, pa: &str) -> Vec<Elem> {
         }
         for s in sites_mut(&mut f) {
             let Some(c) = xf_of(s) else { continue };
-            let (cx, cy) = c.center();
-            let mut p = ((cx - chx) * sx + g.x, (cy - chy) * sy + g.y);
-            let (mut fh, mut fv, mut rot) = (c.fh, c.fv, c.rot);
-            if g.fh {
-                p.0 = 2. * center.0 - p.0;
-                fh = !fh;
-                rot = 360. - rot;
-            }
-            if g.fv {
-                p.1 = 2. * center.1 - p.1;
-                fv = !fv;
-                rot = 360. - rot;
-            }
-            let p = rotate_point(p, center, g.rot);
-            let (w, h) = (c.w * sx, c.h * sy);
-            let n = Xf { x: p.0 - w / 2., y: p.1 - h / 2., w, h, rot: (rot + g.rot).rem_euclid(360.), fh, fv };
-            set_xf(x, s, n, pa);
+            set_xf(x, s, within.shows(c), pa);
         }
         loose.push(f);
     }

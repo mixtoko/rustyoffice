@@ -140,3 +140,38 @@ fn a_table_keeps_its_own_filter() {
     e.show_view(&mut l, 0).unwrap();
     assert_eq!(rows(&l, 0), before);
 }
+/// «Only the table is seen»: all the rows below it are hidden, and all the columns after it.
+#[test]
+fn hidden_down_to_the_end_and_back() {
+    let (mut l, mut e) = book();
+    let end = MAX_ROWS - 1;
+    let hidden = |l: &Workbook| (l.sheets[0].hidden_rows(), super::hidden(&l.sheets[0], false));
+    let all = (vec![(20, end)], vec![(2, MAX_COLS - 1)]);
+    e.save_view(&mut l, "B", true, 0, &[LOOK]).unwrap();
+    e.show_rows(&mut l, 0, true, &[(20, end)], false).unwrap();
+    e.show_rows(&mut l, 0, false, &[(2, MAX_COLS - 1)], false).unwrap();
+    e.save_view(&mut l, "A", true, 0, &[LOOK]).unwrap();
+    e.show_rows(&mut l, 0, true, &[(0, end)], true).unwrap();
+    e.show_rows(&mut l, 0, true, &[(10, end)], false).unwrap();
+    e.save_view(&mut l, "C", true, 0, &[LOOK]).unwrap();
+    for (k, v) in [(0, (vec![], vec![])), (1, all.clone()), (2, (vec![(10, end)], all.1.clone())), (1, all.clone()), (0, (vec![], vec![])), (2, (vec![(10, end)], all.1.clone()))] {
+        e.show_view(&mut l, k).unwrap();
+        assert_eq!(hidden(&l), v, "{k}");
+        let b = e.bytes(&l).unwrap();
+        assert!(b.len() < 60_000);
+        (l, e) = reopen(&mut e, &l);
+        assert_eq!(hidden(&l), v, "{k}, opened again");
+        assert_eq!(l.sheets[0].height.size(3), 20.);
+    }
+    // With a filter too, of which the view that shows all knows nothing.
+    e.show_view(&mut l, 1).unwrap();
+    filter(&mut e, &mut l, "Sur");
+    e.save_view(&mut l, "D", true, 0, &[LOOK]).unwrap();
+    let seen = hidden(&l);
+    for k in [0, 3, 1, 3] {
+        e.show_view(&mut l, k).unwrap();
+    }
+    assert!(hidden(&l) == seen && seen.0.len() > 5 && l.sheets[0].filtered(2));
+    (l, _) = reopen(&mut e, &l);
+    assert_eq!(hidden(&l), seen);
+}

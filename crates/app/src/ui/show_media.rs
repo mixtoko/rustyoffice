@@ -128,7 +128,7 @@ impl App {
         let p = self.show.as_ref();
         let anim = p.and_then(|p| p.anim.as_ref()).filter(|a| a.k == k);
         let click = p.map_or(0, |p| p.click);
-        clips.iter().filter(|c| anim.is_none_or(|a| !a.hidden.contains(&c.shape) && animation::visible(&a.steps, c.shape, click))).map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()
+        clips.iter().filter(|c| anim.is_none_or(|a| !a.hidden.contains(&c.shape) && a.shows(c.shape, click))).map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()
     }
     /// The play marks over the clips in the show.
     pub(super) fn media_overlay(&mut self, o: &mut Vec<Command>) {

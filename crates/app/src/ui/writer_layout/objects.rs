@@ -290,6 +290,7 @@ impl App {
         let chosen = self.writer_layout.object.as_ref().filter(|o| o.tab == p.id).map(|o| o.ov.id);
         if let View::Word(v) = &mut p.view {
             v.straighten(&mut self.fonts, chosen);
+            v.as_on_screen(&mut self.fonts, self.content[2]);
         }
     }
     /// The pages of the document as they are printed and exported.

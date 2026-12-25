@@ -202,6 +202,16 @@ pub(crate) fn stretches(op: &Op, a: u32, b: u32) -> Vec<(u32, u32)> {
     v
 }
 
+/// No row that `op` moves or takes is named in a formula: only its numbers are looked at, and one that
+/// is not of a row does no harm.
+pub(crate) fn names_none(f: &str, op: &Op) -> bool {
+    let Op::Shift { axis: Axis2::Rows, en, .. } = op else { return false };
+    let mut n = 0u32;
+    f.bytes().all(|b| {
+        n = if b.is_ascii_digit() { n.saturating_mul(10).saturating_add((b - b'0') as u32) } else { 0 };
+        n <= *en
+    })
+}
 /// Fixes a formula. `custom` says whether it is on the sheet that changes. `None` if nothing changes.
 pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String> {
     if !f.contains('!') && (!custom || matches!(op, Op::Rename(_))) {
@@ -522,7 +532,7 @@ pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
     // Only what goes breaks a reference to one cell.
     let grows = matches!(op, Op::Shift { n, .. } if *n > 0) || matches!(op, Op::Rows(_));
     let resized = |t: &str, own: bool| {
-        if grows && !t.contains(':') || !own && !t.contains('!') {
+        if !t.contains(':') && (grows || names_none(t, op)) || !own && !t.contains('!') {
             return false;
         }
         let (mut found, mut pairs) = (false, 0);
@@ -545,10 +555,11 @@ pub(crate) fn looks_at_places(l: &Workbook, i: usize, op: &Op) -> Vec<Pos> {
     for (j, h) in l.sheets.iter().enumerate() {
         // All the cells of a shared one have the same functions.
         let bases: std::collections::HashSet<u32> = h.bases.iter().filter(|b| looks(&b.1 .2)).map(|b| *b.0).collect();
-        v.extend(h.formulas.iter().filter(|x| match &x.2 {
+        let one = |x: &&(u32, u16, crate::Formula)| match &x.2 {
             crate::Formula::Own(t) => looks(t) || depends(t, j == i),
             crate::Formula::Shared(k) => bases.contains(k) || h.formula(x.0, x.1 as u32).is_some_and(|t| depends(&t, j == i)),
-        }).map(|x| (j, x.0, x.1 as u32)));
+        };
+        v.extend(crate::in_place::in_threads(&h.formulas, &|v| v.iter().filter(one).map(|x| (j, x.0, x.1 as u32)).collect()));
     }
     v
 }
@@ -1442,7 +1453,7 @@ impl Editor {
         let h = l.sheets[i].clone();
         let rows = axis == Axis2::Rows;
         let k = n.unsigned_abs() as u32;
-        if n == 0 || k > 100_000 {
+        if n == 0 || n.unsigned_abs() > if rows { MAX_ROWS } else { MAX_COLS } as u64 {
             return Err("Son demasiadas de una vez".into());
         }
         use crate::protection::Permission::*;
@@ -1496,17 +1507,19 @@ impl Editor {
         self.whole(l, (i, focus), |s, l| {
             // What changes its result: whoever used what was removed and whoever looks at positions.
             let mut what: BTreeSet<Pos> = BTreeSet::new();
-            let g = s.take_graph(l);
+            // Before the arrays that are cut are folded.
+            let mut g = (n < 0 || h.arrays.wide().next().is_some()).then(|| s.take_graph(l));
             let mut start: Vec<Pos> = s.fold_arrays(l, i, &short);
             what.extend(start.iter().copied());
-            if n < 0 {
-                start.extend(h.in_range(focus).map(|(f, c)| (i, f, c.col as u32)));
-            }
             for p in looks_at_places(l, i, &op) {
                 start.push(p);
                 what.insert(p);
             }
-            what.extend(g.affected(l, &start));
+            let mut start: Vec<_> = start.into_iter().map(|p| (p.0, Range::single(p.1, p.2))).collect();
+            start.extend((n < 0).then_some((i, focus)));
+            if !start.is_empty() {
+                what.extend(g.get_or_insert_with(|| s.take_graph(l)).reach(l, &start, true));
+            }
             let run = |s: &mut Editor, l: &mut Workbook| {
                 s.track_op(l, i, &op)?;
                 s.perform(l, i, &op)
@@ -1524,6 +1537,9 @@ impl Editor {
                 .collect();
             s.recompute(l, &what, &mut vec![]);
             s.show_new_titles(l, i, &h, &op);
+            if rows && n > 0 {
+                s.see_inserted(l, i, en, k);
+            }
             // Without its titles the list of a filter begins in another row.
             if rows && n < 0 && h.has_filtered(0, MAX_ROWS - 1) {
                 s.count_shown(l);
@@ -1568,6 +1584,7 @@ impl Editor {
             return another("La hoja tiene controles u objetos incrustados");
         }
         let folded = self.fold_arrays(l, i, &cut);
+        let new: Vec<u32> = if h.rest_is_hidden() { pos.iter().zip(0..).map(|(p, n)| p + n).collect() } else { vec![] };
         let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
         let mut start: Vec<Pos> = folded;
@@ -1579,6 +1596,7 @@ impl Editor {
         }
         self.track_op(l, i, &op)?;
         self.perform(l, i, &op)?;
+        new.into_iter().for_each(|f| self.see_inserted(l, i, f, 1));
         let what: Vec<Pos> = what
             .into_iter()
             .filter_map(|(j, f, c)| if j == i { move_range(Range::single(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })
@@ -1832,6 +1850,17 @@ mod tests {
         assert_eq!(r("Otra!A1", gone()), None);
         assert_eq!(row("SUM(Otra!$A$5:$A$9,A5:A9)", 1, 1), "SUM(Otra!$A$5:$A$9,A6:A10)");
         assert_eq!(fix("A1+SUM(A1:A2)+SUM(A1:A3)", true, "x", &Op::Move { de: Range { f0: 0, c0: 0, f1: 1, c1: 0 }, df: 5, dc: 1, areas: false }).unwrap(), "B6+SUM(B6:B7)+SUM(A1:A3)");
+    }
+    #[test]
+    fn formulas_that_name_no_row_of_those() {
+        for (en, n) in [(0, 1), (4, 1), (4, -3), (9, -1), (10, 5), (99, 2)] {
+            let op = Op::Shift { axis: Axis2::Rows, en, n };
+            for f in ["1+2", "A4", "A5", "A1:B10", "A$10*3", "SUM(A:B)", "SUM(3:9)", "x_9+T[a]", "'Hoja 1'!A9+Otra!A99", "\"100\"&A2", "A1:INDEX(A:A,4)", "A99999999999", "Hoja1:Hoja3!A2"] {
+                assert!(!names_none(f, &op) || fix(f, true, "Hoja 1", &op).is_none_or(|t| t == f), "{f} {en} {n}");
+            }
+            assert!(names_none("A1*SUM(B:B)", &op) == (en > 0) && !names_none("A200", &op));
+        }
+        assert!(!names_none("A1", &Op::Shift { axis: Axis2::Columns, en: 5, n: 1 }));
     }
     #[test]
     fn rows_at_once_like_one_by_one() {

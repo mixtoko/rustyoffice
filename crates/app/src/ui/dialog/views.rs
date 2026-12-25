@@ -1,5 +1,5 @@
 //! The custom views of a workbook: how it is seen, with a name.
-use super::form::{Form, Item};
+use super::form::{nothing_in, Form, Item};
 use super::*;
 
 const LIST: u8 = 1;
@@ -52,6 +52,14 @@ impl App {
         let mut f = Form::new("Vistas personalizadas", items, Box::new(|_, _| Ok(())));
         f.button = None;
         f.width = 520.;
+        f.idle = |items, id| matches!(id, SHOW | REMOVE) && nothing_in(items, LIST);
+        f.enter = |d| match d.focus {
+            NAME if d.text(NAME).trim().is_empty() => None,
+            // The arrows bring one of the list to the field: that one is to be seen.
+            NAME => Some(if d.typed_in(&[NAME]) { SAVE } else { SHOW }),
+            LIST => Some(SHOW),
+            _ => None,
+        };
         f.press = Box::new(move |app, d, items, id| {
             let mut k = items.iter().find_map(|x| if let Item::List(LIST, _, _, k) = x { Some(*k) } else { None }).unwrap_or(0);
             let hidden = items.iter().any(|x| matches!(x, Item::Check(HIDDEN, _, true)));
@@ -59,6 +67,7 @@ impl App {
                 LIST => {
                     if let Some(n) = app.view_names().get(k) {
                         d.set(NAME, n);
+                        d.kept();
                     }
                     return Ok(());
                 }
@@ -71,6 +80,8 @@ impl App {
                         e.save_view(&mut v.workbook, &name, hidden, v.idx, &looks)
                     })?;
                     k = app.view_names().iter().position(|n| n.to_lowercase() == name.to_lowercase()).unwrap_or(0);
+                    d.set(NAME, "");
+                    d.kept();
                 }
                 _ => return Ok(()),
             }

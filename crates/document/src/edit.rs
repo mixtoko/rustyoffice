@@ -93,6 +93,7 @@ mod table_tools;
 mod cell_text;
 mod user_fields;
 mod field_code;
+mod screen;
 pub use field_code::FieldCode;
 mod frames;
 mod find_format;
@@ -2156,6 +2157,21 @@ impl Editor {
         Ok(())
     }
     fn reread(&mut self) -> R<()> {
+        if self.doc.screen.is_none() {
+            return self.read_changed();
+        }
+        let p = &self.pending;
+        let only = match (p.all, &p.paragraphs[..], p.split.is_empty() && p.join.is_empty()) {
+            (false, [(_, n)], true) => Some(n.id),
+            _ => None,
+        };
+        let screen = self.doc.screen.clone();
+        self.read_changed()?;
+        self.doc.screen = screen;
+        self.refresh_screen(only);
+        Ok(())
+    }
+    fn read_changed(&mut self) -> R<()> {
         self.q.refresh();
         let p = std::mem::take(&mut self.pending);
         if !p.all && p.paragraphs.is_empty() && p.split.is_empty() && p.join.is_empty() {
