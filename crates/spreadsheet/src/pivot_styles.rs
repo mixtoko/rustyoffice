@@ -213,6 +213,11 @@ impl PivotLook {
         }
     }
 
+    /// Whether that row is a subtotal or an empty one, if the table says of each what it is.
+    pub(crate) fn is_subtotal(&self, f: u32) -> bool {
+        let whole = self.rows.len() as u64 + self.data.0 as u64 == self.range.f1 as u64 + 1;
+        whole && f.checked_sub(self.data.0).and_then(|i| self.rows.get(i as usize)).is_some_and(|l| matches!(l, Line::Subtotal(_) | Line::Blank))
+    }
     pub(crate) fn last_row(&self) -> u32 {
         self.range.f1
     }

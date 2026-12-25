@@ -40,6 +40,7 @@ mod chart_names;
 mod chart_place;
 pub use chart_place::ChartAt;
 pub mod edit_chart;
+pub mod chart_advice;
 pub mod rich;
 pub mod records;
 pub mod calculation;

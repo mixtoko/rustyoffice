@@ -5233,7 +5233,7 @@ Escribe el código del campo	Type the code of the field
 Este campo solo se puede ver: {}	This field can only be viewed: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Put the cursor in a field: a date, a page number, a reference…
 Entrada sin número	Item Without Number
-Diseño de la tabla dinámica…	Pivot table design…
+Diseño de la tabla dinámica…	Pivot Table Design…
 Diseño de la tabla dinámica	Pivot table design
 Compacta	Compact
 De esquema	Outline
@@ -5247,3 +5247,7 @@ Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	This p
 Línea en blanco después de cada elemento	Blank line after each item
 Repetir las etiquetas en cada fila	Repeat the labels in each row
 Todos los campos	All fields
+Gráficos recomendados…	Recommended Charts…
+Gráficos recomendados	Recommended charts
+Columnas apiladas	Stacked columns
+Columnas y líneas, con dos ejes	Columns and lines, with two axes

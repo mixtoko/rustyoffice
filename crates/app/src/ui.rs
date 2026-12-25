@@ -44,6 +44,7 @@ mod data_tools;
 mod trace;
 mod pivot;
 mod pivot_design;
+mod advised_charts;
 mod group;
 mod habits;
 mod import;

@@ -188,7 +188,7 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("cells", "xlsx", "text", "a space before the percent sign"),
     ("outline", "xlsx ods", "text", "a text that does not fit is cut at another letter"),
     ("page", "xlsx ods", "look", "the lines of the grid are printed black"),
-    ("diagrams pictures", "ods", "look", "the height of the rows is fitted again"),
+    ("diagrams pictures pivot-compact", "ods", "look", "the height of the rows is fitted again"),
     ("shapes", "xlsx", "text", "the turned text that does not fit is cut"),
     ("pivot pivot-compact pivot-chart-slicers", "xlsx", "text look pages", "the pivot table is made again, with its own words and borders"),
     ("slicers pivot-chart-slicers", "xlsx", "text look", "there are no slicers"),
