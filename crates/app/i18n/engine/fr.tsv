@@ -1288,7 +1288,6 @@ Son demasiados datos para una previsión	Il y a trop de données pour une prévi
 aquí no hay ningún campo	il n’y a pas de champ ici
 escribe el código del campo	saisissez le code du champ
 el cursor no está en una lista	le curseur n’est pas dans une liste
-la presentación ha cambiado: compárala otra vez	la présentation a changé : comparez-la à nouveau
 En las vistas personalizadas, los filtros por color no se guardan en ODS.	Dans les affichages personnalisés, les filtres par couleur ne sont pas enregistrés en ODS.
 Escribe un nombre para la vista	Saisissez un nom pour l'affichage
 Ese nombre no vale para una vista	Ce nom n'est pas valable pour un affichage
@@ -1297,3 +1296,5 @@ No existe esa vista	Cet affichage n'existe pas
 Ya hay demasiadas vistas	Il y a déjà trop d'affichages
 la altura de la cuadrícula va de 1 a 1584 puntos	la hauteur de la grille va de 1 à 1584 points
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Seuls les programmes de RustyOffice lisent la transparence des lettres dans un RTF.
+la presentación ha cambiado: compárala otra vez	la présentation a changé : comparez-la à nouveau
+No existe esa tabla dinámica	Cette table dynamique n’existe pas

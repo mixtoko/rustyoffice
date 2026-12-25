@@ -118,7 +118,7 @@ impl App {
         let (Some(p), Some((_, s))) = (&mut self.equation, PIECES.get(i as usize)) else { return };
         let c = &mut p.field;
         let begin = c.range().0;
-        c.insert(s);
+        c.put(s);
         let inside = s.find("{}").map(|k| k + 1).or_else(|| s.starts_with("left").then(|| s.find(' ').map_or(s.len(), |k| k + 1)));
         if let Some(k) = inside {
             (c.cur, c.anchor) = (begin + k, begin + k);

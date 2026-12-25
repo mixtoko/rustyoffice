@@ -5233,6 +5233,49 @@ Escribe el código del campo	Type the code of the field
 Este campo solo se puede ver: {}	This field can only be viewed: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Put the cursor in a field: a date, a page number, a reference…
 Entrada sin número	Item Without Number
+Vista de lectura	Reading View
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	This is the reading view: leave it to change the document
+Páginas {} y {} de {}	Pages {} and {} of {}
+Salir de la lectura	Leave Reading View
+Vistas personalizadas…	Custom Views…
+Vistas personalizadas	Custom Views
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	A view keeps in the file how the workbook looks now: the zoom, the position, what is frozen and the open sheet.
+Filas y columnas ocultas, y filtros	Hidden rows and columns, and filters
+Guardar la vista	Save the View
+Las hojas protegidas se quedan como estaban	Protected sheets stay as they were
+Botones de la barra…	Toolbar Buttons…
+Todos los botones	All Buttons
+Justificada, también la última línea	Justified, last line too
+Justificada, la última línea centrada	Justified, last line centred
+Letra avanzada	Advanced font
+Las habituales	The usual ones
+También las opcionales	Optional ones too
+También las históricas	Historical ones too
+Las de la fuente	As in the font
+Alineadas	Lining
+De estilo antiguo	Old-style
+El de la fuente	As in the font
+Igual en todas	The same in all
+90° hacia arriba	90° upwards
+270° hacia abajo	270° downwards
+Los conjuntos de estilo son números del 1 al 20	Stylistic sets are numbers from 1 to 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Font features have four letters, such as “frac” or “zero=1”
+La transparencia va del 0 al 100 %	Transparency goes from 0 to 100%
+Esta fuente no tiene funciones que elegir.	This font has no features to choose from.
+Esta fuente tiene: {}	This font has: {}
+Ajustar a la línea	Fit to line
+Funciones de la fuente	Font features
+Ligaduras	Ligatures
+Cifras	Figures
+Versalitas de la propia fuente	Small capitals of the font itself
+Formas según el contexto	Contextual forms
+Conjuntos de estilo	Stylistic sets
+Avanzado	Advanced
+Otras	Others
+Proporcional	Proportional
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Line grid every (pt; empty: none)
+La altura de la cuadrícula va de 1 a 1584 puntos	The height of the grid goes from 1 to 1584 points
+Ajustar las líneas a la cuadrícula de la página	Snap lines to the grid of the page
 Exportar como GIF o imágenes…	Export as GIF or Images…
 Ancho (píxeles)	Width (pixels)
 Con las transiciones	With the transitions
@@ -5286,46 +5329,21 @@ Comparar con otra presentación	Compare with Another Presentation
 Si los reemplazas, se pierde lo que tienen.	If you replace them, what they have is lost.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	There is already a file with one of those names next to {}. Replace it?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	There are already {} files with those names next to {}. Replace them?
-Vista de lectura	Reading View
-Se está leyendo: para cambiar el documento, sal de la vista de lectura	This is the reading view: leave it to change the document
-Páginas {} y {} de {}	Pages {} and {} of {}
-Salir de la lectura	Leave Reading View
-Vistas personalizadas…	Custom Views…
-Vistas personalizadas	Custom Views
-Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	A view keeps in the file how the workbook looks now: the zoom, the position, what is frozen and the open sheet.
-Filas y columnas ocultas, y filtros	Hidden rows and columns, and filters
-Guardar la vista	Save the View
-Las hojas protegidas se quedan como estaban	Protected sheets stay as they were
-Botones de la barra…	Toolbar Buttons…
-Todos los botones	All Buttons
-Justificada, también la última línea	Justified, last line too
-Justificada, la última línea centrada	Justified, last line centred
-Letra avanzada	Advanced font
-Las habituales	The usual ones
-También las opcionales	Optional ones too
-También las históricas	Historical ones too
-Las de la fuente	As in the font
-Alineadas	Lining
-De estilo antiguo	Old-style
-El de la fuente	As in the font
-Igual en todas	The same in all
-90° hacia arriba	90° upwards
-270° hacia abajo	270° downwards
-Los conjuntos de estilo son números del 1 al 20	Stylistic sets are numbers from 1 to 20
-Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Font features have four letters, such as “frac” or “zero=1”
-La transparencia va del 0 al 100 %	Transparency goes from 0 to 100%
-Esta fuente no tiene funciones que elegir.	This font has no features to choose from.
-Esta fuente tiene: {}	This font has: {}
-Ajustar a la línea	Fit to line
-Funciones de la fuente	Font features
-Ligaduras	Ligatures
-Cifras	Figures
-Versalitas de la propia fuente	Small capitals of the font itself
-Formas según el contexto	Contextual forms
-Conjuntos de estilo	Stylistic sets
-Avanzado	Advanced
-Otras	Others
-Proporcional	Proportional
-Cuadrícula de líneas cada (pt; vacío: sin ella)	Line grid every (pt; empty: none)
-La altura de la cuadrícula va de 1 a 1584 puntos	The height of the grid goes from 1 to 1584 points
-Ajustar las líneas a la cuadrícula de la página	Snap lines to the grid of the page
+Diseño de la tabla dinámica…	Pivot Table Design…
+Diseño de la tabla dinámica	Pivot table design
+Compacta	Compact
+De esquema	Outline
+Tabular	Tabular
+Sin subtotales	No subtotals
+Debajo del detalle	Below the detail
+Encima del detalle	Above the detail
+Encabezados de fila	Row headers
+Encabezados de columna	Column headers
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	This pivot table cannot be rebuilt here: only its style is changed.
+Línea en blanco después de cada elemento	Blank line after each item
+Repetir las etiquetas en cada fila	Repeat the labels in each row
+Todos los campos	All fields
+Gráficos recomendados…	Recommended Charts…
+Gráficos recomendados	Recommended charts
+Columnas apiladas	Stacked columns
+Columnas y líneas, con dos ejes	Columns and lines, with two axes

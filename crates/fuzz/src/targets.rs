@@ -1536,7 +1536,8 @@ fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
     }
 }
 
-/// Refreshes the pivot tables, changes the groups of their fields and undoes it.
+/// Refreshes the pivot tables, changes their forms, their style and the groups of their fields, and
+/// undoes it.
 fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
         for k in 0..l.sheets[i].pivots().len().min(3) {
@@ -1551,6 +1552,17 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
             n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
             let _ = e.change_pivot(&mut l, i, k, &n);
             whole_book(e, &l, good);
+            for (j, shape) in spreadsheet::pivot::Shape::ALL.into_iter().enumerate() {
+                let mut n = d.clone();
+                n.each_form(|f| (f.shape, f.top, f.repeat, f.blank) = (shape, !f.top, !f.repeat, !f.blank));
+                if let Some(f) = d.rows.first().filter(|_| j == 1) {
+                    n.set_form(*f, spreadsheet::pivot::Form { subtotal: false, ..d.form });
+                }
+                n.style.paint = (j == 0).then(|| ("Propio".into(), 0x336699));
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            let _ = e.style_pivot(&mut l, i, k, &Default::default());
             let mut n = d.clone();
             let names = spreadsheet::pivot::fields(&l, &d);
             let quoted = |k: usize| names.get(k).map_or("1".into(), |n| format!("'{}'", n.replace('\'', "''")));

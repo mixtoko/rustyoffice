@@ -5232,6 +5232,49 @@ Escribe el código del campo	Geben Sie die Feldfunktion ein
 Este campo solo se puede ver: {}	Dieses Feld kann nur angezeigt werden: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Setzen Sie den Cursor in ein Feld: ein Datum, eine Seitenzahl, einen Verweis…
 Entrada sin número	Eintrag ohne Nummer
+Vista de lectura	Leseansicht
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Dies ist die Leseansicht: Verlassen Sie sie, um das Dokument zu ändern
+Páginas {} y {} de {}	Seiten {} und {} von {}
+Salir de la lectura	Leseansicht verlassen
+Vistas personalizadas…	Benutzerdefinierte Ansichten…
+Vistas personalizadas	Benutzerdefinierte Ansichten
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Eine Ansicht speichert in der Datei, wie die Mappe jetzt aussieht: Zoom, Position, fixierte Bereiche und das geöffnete Blatt.
+Filas y columnas ocultas, y filtros	Ausgeblendete Zeilen und Spalten sowie Filter
+Guardar la vista	Ansicht speichern
+Las hojas protegidas se quedan como estaban	Geschützte Blätter bleiben, wie sie waren
+Botones de la barra…	Schaltflächen der Symbolleiste…
+Todos los botones	Alle Schaltflächen
+Justificada, también la última línea	Blocksatz, auch die letzte Zeile
+Justificada, la última línea centrada	Blocksatz, letzte Zeile zentriert
+Letra avanzada	Schrift, erweitert
+Las habituales	Die üblichen
+También las opcionales	Auch die optionalen
+También las históricas	Auch die historischen
+Las de la fuente	Wie in der Schrift
+Alineadas	Versalziffern
+De estilo antiguo	Mediävalziffern
+El de la fuente	Wie in der Schrift
+Igual en todas	Bei allen gleich
+90° hacia arriba	90° nach oben
+270° hacia abajo	270° nach unten
+Los conjuntos de estilo son números del 1 al 20	Formatsätze sind Zahlen von 1 bis 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Schriftfunktionen haben vier Buchstaben, etwa „frac“ oder „zero=1“
+La transparencia va del 0 al 100 %	Die Transparenz geht von 0 bis 100 %
+Esta fuente no tiene funciones que elegir.	Diese Schrift hat keine wählbaren Funktionen.
+Esta fuente tiene: {}	Diese Schrift hat: {}
+Ajustar a la línea	An Zeile anpassen
+Funciones de la fuente	Schriftfunktionen
+Ligaduras	Ligaturen
+Cifras	Ziffern
+Versalitas de la propia fuente	Kapitälchen der Schrift selbst
+Formas según el contexto	Kontextabhängige Formen
+Conjuntos de estilo	Formatsätze
+Avanzado	Erweitert
+Otras	Andere
+Proporcional	Proportional
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Zeilenraster alle (pt; leer: keins)
+La altura de la cuadrícula va de 1 a 1584 puntos	Die Rasterhöhe geht von 1 bis 1584 Punkt
+Ajustar las líneas a la cuadrícula de la página	Zeilen am Seitenraster ausrichten
 Exportar como GIF o imágenes…	Als GIF oder Bilder exportieren…
 Ancho (píxeles)	Breite (Pixel)
 Con las transiciones	Mit den Übergängen
@@ -5285,46 +5328,21 @@ Comparar con otra presentación	Mit einer anderen Präsentation vergleichen
 Si los reemplazas, se pierde lo que tienen.	Beim Ersetzen geht ihr Inhalt verloren.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Neben {} gibt es schon eine Datei mit einem dieser Namen. Ersetzen?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Es gibt schon {} Dateien mit diesen Namen neben {}. Ersetzen?
-Vista de lectura	Leseansicht
-Se está leyendo: para cambiar el documento, sal de la vista de lectura	Dies ist die Leseansicht: Verlassen Sie sie, um das Dokument zu ändern
-Páginas {} y {} de {}	Seiten {} und {} von {}
-Salir de la lectura	Leseansicht verlassen
-Vistas personalizadas…	Benutzerdefinierte Ansichten…
-Vistas personalizadas	Benutzerdefinierte Ansichten
-Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Eine Ansicht speichert in der Datei, wie die Mappe jetzt aussieht: Zoom, Position, fixierte Bereiche und das geöffnete Blatt.
-Filas y columnas ocultas, y filtros	Ausgeblendete Zeilen und Spalten sowie Filter
-Guardar la vista	Ansicht speichern
-Las hojas protegidas se quedan como estaban	Geschützte Blätter bleiben, wie sie waren
-Botones de la barra…	Schaltflächen der Symbolleiste…
-Todos los botones	Alle Schaltflächen
-Justificada, también la última línea	Blocksatz, auch die letzte Zeile
-Justificada, la última línea centrada	Blocksatz, letzte Zeile zentriert
-Letra avanzada	Schrift, erweitert
-Las habituales	Die üblichen
-También las opcionales	Auch die optionalen
-También las históricas	Auch die historischen
-Las de la fuente	Wie in der Schrift
-Alineadas	Versalziffern
-De estilo antiguo	Mediävalziffern
-El de la fuente	Wie in der Schrift
-Igual en todas	Bei allen gleich
-90° hacia arriba	90° nach oben
-270° hacia abajo	270° nach unten
-Los conjuntos de estilo son números del 1 al 20	Formatsätze sind Zahlen von 1 bis 20
-Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Schriftfunktionen haben vier Buchstaben, etwa „frac“ oder „zero=1“
-La transparencia va del 0 al 100 %	Die Transparenz geht von 0 bis 100 %
-Esta fuente no tiene funciones que elegir.	Diese Schrift hat keine wählbaren Funktionen.
-Esta fuente tiene: {}	Diese Schrift hat: {}
-Ajustar a la línea	An Zeile anpassen
-Funciones de la fuente	Schriftfunktionen
-Ligaduras	Ligaturen
-Cifras	Ziffern
-Versalitas de la propia fuente	Kapitälchen der Schrift selbst
-Formas según el contexto	Kontextabhängige Formen
-Conjuntos de estilo	Formatsätze
-Avanzado	Erweitert
-Otras	Andere
-Proporcional	Proportional
-Cuadrícula de líneas cada (pt; vacío: sin ella)	Zeilenraster alle (pt; leer: keins)
-La altura de la cuadrícula va de 1 a 1584 puntos	Die Rasterhöhe geht von 1 bis 1584 Punkt
-Ajustar las líneas a la cuadrícula de la página	Zeilen am Seitenraster ausrichten
+Diseño de la tabla dinámica…	Entwurf der Pivot-Tabelle…
+Diseño de la tabla dinámica	Entwurf der Pivot-Tabelle
+Compacta	Kurzformat
+De esquema	Gliederungsformat
+Tabular	Tabellenformat
+Sin subtotales	Keine Teilergebnisse
+Debajo del detalle	Unter den Details
+Encima del detalle	Über den Details
+Encabezados de fila	Zeilenüberschriften
+Encabezados de columna	Spaltenüberschriften
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Diese Pivot-Tabelle kann hier nicht neu erstellt werden: Nur ihre Formatvorlage wird geändert.
+Línea en blanco después de cada elemento	Leerzeile nach jedem Element
+Repetir las etiquetas en cada fila	Beschriftungen in jeder Zeile wiederholen
+Todos los campos	Alle Felder
+Gráficos recomendados…	Empfohlene Diagramme…
+Gráficos recomendados	Empfohlene Diagramme
+Columnas apiladas	Gestapelte Säulen
+Columnas y líneas, con dos ejes	Säulen und Linien mit zwei Achsen

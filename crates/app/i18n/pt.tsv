@@ -5232,6 +5232,49 @@ Escribe el código del campo	Escreva o código do campo
 Este campo solo se puede ver: {}	Este campo só se pode ver: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Coloque o cursor num campo: uma data, um número de página, uma referência…
 Entrada sin número	Entrada sem número
+Vista de lectura	Vista de leitura
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Está na vista de leitura: para alterar o documento, saia dela
+Páginas {} y {} de {}	Páginas {} e {} de {}
+Salir de la lectura	Sair da leitura
+Vistas personalizadas…	Vistas personalizadas…
+Vistas personalizadas	Vistas personalizadas
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Uma vista guarda no ficheiro o aspeto atual do livro: o zoom, a posição, o que está fixado e a folha aberta.
+Filas y columnas ocultas, y filtros	Linhas e colunas ocultas, e filtros
+Guardar la vista	Guardar a vista
+Las hojas protegidas se quedan como estaban	As folhas protegidas ficam como estavam
+Botones de la barra…	Botões da barra…
+Todos los botones	Todos os botões
+Justificada, también la última línea	Justificado, também a última linha
+Justificada, la última línea centrada	Justificado, última linha centrada
+Letra avanzada	Letra avançada
+Las habituales	As habituais
+También las opcionales	Também as opcionais
+También las históricas	Também as históricas
+Las de la fuente	As da fonte
+Alineadas	Alinhados
+De estilo antiguo	De estilo antigo
+El de la fuente	A da fonte
+Igual en todas	Igual em todos
+90° hacia arriba	90° para cima
+270° hacia abajo	270° para baixo
+Los conjuntos de estilo son números del 1 al 20	Os conjuntos de estilo são números de 1 a 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	As funções da fonte têm quatro letras, como «frac» ou «zero=1»
+La transparencia va del 0 al 100 %	A transparência vai de 0 a 100 %
+Esta fuente no tiene funciones que elegir.	Esta fonte não tem funções para escolher.
+Esta fuente tiene: {}	Esta fonte tem: {}
+Ajustar a la línea	Ajustar à linha
+Funciones de la fuente	Funções da fonte
+Ligaduras	Ligaduras
+Cifras	Algarismos
+Versalitas de la propia fuente	Versaletes da própria fonte
+Formas según el contexto	Formas conforme o contexto
+Conjuntos de estilo	Conjuntos de estilo
+Avanzado	Avançado
+Otras	Outras
+Proporcional	Proporcional
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Grelha de linhas a cada (pt; vazio: sem ela)
+La altura de la cuadrícula va de 1 a 1584 puntos	A altura da grelha vai de 1 a 1584 pontos
+Ajustar las líneas a la cuadrícula de la página	Ajustar as linhas à grelha da página
 Exportar como GIF o imágenes…	Exportar como GIF ou imagens…
 Ancho (píxeles)	Largura (píxeis)
 Con las transiciones	Com as transições
@@ -5285,46 +5328,21 @@ Comparar con otra presentación	Comparar com outra apresentação
 Si los reemplazas, se pierde lo que tienen.	Se os substituir, perde-se o que têm.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Já existe um ficheiro com um desses nomes junto a {}. Substituí-lo?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Já existem {} ficheiros com esses nomes junto a {}. Substituí-los?
-Vista de lectura	Vista de leitura
-Se está leyendo: para cambiar el documento, sal de la vista de lectura	Está na vista de leitura: para alterar o documento, saia dela
-Páginas {} y {} de {}	Páginas {} e {} de {}
-Salir de la lectura	Sair da leitura
-Vistas personalizadas…	Vistas personalizadas…
-Vistas personalizadas	Vistas personalizadas
-Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Uma vista guarda no ficheiro o aspeto atual do livro: o zoom, a posição, o que está fixado e a folha aberta.
-Filas y columnas ocultas, y filtros	Linhas e colunas ocultas, e filtros
-Guardar la vista	Guardar a vista
-Las hojas protegidas se quedan como estaban	As folhas protegidas ficam como estavam
-Botones de la barra…	Botões da barra…
-Todos los botones	Todos os botões
-Justificada, también la última línea	Justificado, também a última linha
-Justificada, la última línea centrada	Justificado, última linha centrada
-Letra avanzada	Letra avançada
-Las habituales	As habituais
-También las opcionales	Também as opcionais
-También las históricas	Também as históricas
-Las de la fuente	As da fonte
-Alineadas	Alinhados
-De estilo antiguo	De estilo antigo
-El de la fuente	A da fonte
-Igual en todas	Igual em todos
-90° hacia arriba	90° para cima
-270° hacia abajo	270° para baixo
-Los conjuntos de estilo son números del 1 al 20	Os conjuntos de estilo são números de 1 a 20
-Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	As funções da fonte têm quatro letras, como «frac» ou «zero=1»
-La transparencia va del 0 al 100 %	A transparência vai de 0 a 100 %
-Esta fuente no tiene funciones que elegir.	Esta fonte não tem funções para escolher.
-Esta fuente tiene: {}	Esta fonte tem: {}
-Ajustar a la línea	Ajustar à linha
-Funciones de la fuente	Funções da fonte
-Ligaduras	Ligaduras
-Cifras	Algarismos
-Versalitas de la propia fuente	Versaletes da própria fonte
-Formas según el contexto	Formas conforme o contexto
-Conjuntos de estilo	Conjuntos de estilo
-Avanzado	Avançado
-Otras	Outras
-Proporcional	Proporcional
-Cuadrícula de líneas cada (pt; vacío: sin ella)	Grelha de linhas a cada (pt; vazio: sem ela)
-La altura de la cuadrícula va de 1 a 1584 puntos	A altura da grelha vai de 1 a 1584 pontos
-Ajustar las líneas a la cuadrícula de la página	Ajustar as linhas à grelha da página
+Diseño de la tabla dinámica…	Estrutura da tabela dinâmica…
+Diseño de la tabla dinámica	Estrutura da tabela dinâmica
+Compacta	Compacta
+De esquema	Destaque
+Tabular	Tabular
+Sin subtotales	Sem subtotais
+Debajo del detalle	Abaixo dos detalhes
+Encima del detalle	Acima dos detalhes
+Encabezados de fila	Cabeçalhos de linha
+Encabezados de columna	Cabeçalhos de coluna
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Esta tabela dinâmica não pode ser refeita aqui: só o estilo é alterado.
+Línea en blanco después de cada elemento	Linha em branco após cada item
+Repetir las etiquetas en cada fila	Repetir os rótulos em cada linha
+Todos los campos	Todos os campos
+Gráficos recomendados…	Gráficos recomendados…
+Gráficos recomendados	Gráficos recomendados
+Columnas apiladas	Colunas empilhadas
+Columnas y líneas, con dos ejes	Colunas e linhas, com dois eixos

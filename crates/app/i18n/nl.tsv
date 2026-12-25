@@ -5168,6 +5168,49 @@ Escribe el código del campo	Typ de code van het veld
 Este campo solo se puede ver: {}	Dit veld kan alleen worden bekeken: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Zet de cursor in een veld: een datum, een paginanummer, een verwijzing…
 Entrada sin número	Item zonder nummer
+Vista de lectura	Leesweergave
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Dit is de leesweergave: verlaat die om het document te wijzigen
+Páginas {} y {} de {}	Pagina's {} en {} van {}
+Salir de la lectura	Leesweergave verlaten
+Vistas personalizadas…	Aangepaste weergaven…
+Vistas personalizadas	Aangepaste weergaven
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Een weergave bewaart in het bestand hoe de werkmap er nu uitziet: de zoom, de plaats, wat geblokkeerd is en het geopende blad.
+Filas y columnas ocultas, y filtros	Verborgen rijen en kolommen, en filters
+Guardar la vista	Weergave opslaan
+Las hojas protegidas se quedan como estaban	Beveiligde bladen blijven zoals ze waren
+Botones de la barra…	Knoppen van de werkbalk…
+Todos los botones	Alle knoppen
+Justificada, también la última línea	Uitgevuld, ook de laatste regel
+Justificada, la última línea centrada	Uitgevuld, laatste regel gecentreerd
+Letra avanzada	Lettertype, geavanceerd
+Las habituales	De gebruikelijke
+También las opcionales	Ook de optionele
+También las históricas	Ook de historische
+Las de la fuente	Zoals in het lettertype
+Alineadas	Kapitaalhoogte
+De estilo antiguo	Oude stijl
+El de la fuente	Zoals in het lettertype
+Igual en todas	Bij alle gelijk
+90° hacia arriba	90° omhoog
+270° hacia abajo	270° omlaag
+Los conjuntos de estilo son números del 1 al 20	Stilistische sets zijn getallen van 1 tot 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Lettertypefuncties hebben vier letters, zoals “frac” of “zero=1”
+La transparencia va del 0 al 100 %	De transparantie loopt van 0 tot 100%
+Esta fuente no tiene funciones que elegir.	Dit lettertype heeft geen functies om te kiezen.
+Esta fuente tiene: {}	Dit lettertype heeft: {}
+Ajustar a la línea	Aan regel aanpassen
+Funciones de la fuente	Lettertypefuncties
+Ligaduras	Ligaturen
+Cifras	Cijfers
+Versalitas de la propia fuente	Kleinkapitalen van het lettertype zelf
+Formas según el contexto	Contextuele vormen
+Conjuntos de estilo	Stilistische sets
+Avanzado	Geavanceerd
+Otras	Andere
+Proporcional	Proportioneel
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Regelraster om de (pt; leeg: geen)
+La altura de la cuadrícula va de 1 a 1584 puntos	De hoogte van het raster loopt van 1 tot 1584 punten
+Ajustar las líneas a la cuadrícula de la página	Regels op het paginaraster uitlijnen
 Exportar como GIF o imágenes…	Exporteren als GIF of afbeeldingen…
 Ancho (píxeles)	Breedte (pixels)
 Con las transiciones	Met de overgangen
@@ -5221,46 +5264,21 @@ Comparar con otra presentación	Vergelijken met een andere presentatie
 Si los reemplazas, se pierde lo que tienen.	Als je ze vervangt, gaat de inhoud verloren.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Er is al een bestand met een van die namen naast {}. Vervangen?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Er zijn al {} bestanden met die namen naast {}. Vervangen?
-Vista de lectura	Leesweergave
-Se está leyendo: para cambiar el documento, sal de la vista de lectura	Dit is de leesweergave: verlaat die om het document te wijzigen
-Páginas {} y {} de {}	Pagina's {} en {} van {}
-Salir de la lectura	Leesweergave verlaten
-Vistas personalizadas…	Aangepaste weergaven…
-Vistas personalizadas	Aangepaste weergaven
-Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Een weergave bewaart in het bestand hoe de werkmap er nu uitziet: de zoom, de plaats, wat geblokkeerd is en het geopende blad.
-Filas y columnas ocultas, y filtros	Verborgen rijen en kolommen, en filters
-Guardar la vista	Weergave opslaan
-Las hojas protegidas se quedan como estaban	Beveiligde bladen blijven zoals ze waren
-Botones de la barra…	Knoppen van de werkbalk…
-Todos los botones	Alle knoppen
-Justificada, también la última línea	Uitgevuld, ook de laatste regel
-Justificada, la última línea centrada	Uitgevuld, laatste regel gecentreerd
-Letra avanzada	Lettertype, geavanceerd
-Las habituales	De gebruikelijke
-También las opcionales	Ook de optionele
-También las históricas	Ook de historische
-Las de la fuente	Zoals in het lettertype
-Alineadas	Kapitaalhoogte
-De estilo antiguo	Oude stijl
-El de la fuente	Zoals in het lettertype
-Igual en todas	Bij alle gelijk
-90° hacia arriba	90° omhoog
-270° hacia abajo	270° omlaag
-Los conjuntos de estilo son números del 1 al 20	Stilistische sets zijn getallen van 1 tot 20
-Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Lettertypefuncties hebben vier letters, zoals “frac” of “zero=1”
-La transparencia va del 0 al 100 %	De transparantie loopt van 0 tot 100%
-Esta fuente no tiene funciones que elegir.	Dit lettertype heeft geen functies om te kiezen.
-Esta fuente tiene: {}	Dit lettertype heeft: {}
-Ajustar a la línea	Aan regel aanpassen
-Funciones de la fuente	Lettertypefuncties
-Ligaduras	Ligaturen
-Cifras	Cijfers
-Versalitas de la propia fuente	Kleinkapitalen van het lettertype zelf
-Formas según el contexto	Contextuele vormen
-Conjuntos de estilo	Stilistische sets
-Avanzado	Geavanceerd
-Otras	Andere
-Proporcional	Proportioneel
-Cuadrícula de líneas cada (pt; vacío: sin ella)	Regelraster om de (pt; leeg: geen)
-La altura de la cuadrícula va de 1 a 1584 puntos	De hoogte van het raster loopt van 1 tot 1584 punten
-Ajustar las líneas a la cuadrícula de la página	Regels op het paginaraster uitlijnen
+Diseño de la tabla dinámica…	Ontwerp van de draaitabel…
+Diseño de la tabla dinámica	Ontwerp van de draaitabel
+Compacta	Compact
+De esquema	Overzicht
+Tabular	Tabelvorm
+Sin subtotales	Geen subtotalen
+Debajo del detalle	Onder de details
+Encima del detalle	Boven de details
+Encabezados de fila	Rijkoppen
+Encabezados de columna	Kolomkoppen
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Deze draaitabel kan hier niet opnieuw worden gemaakt: alleen de stijl verandert.
+Línea en blanco después de cada elemento	Lege regel na elk item
+Repetir las etiquetas en cada fila	Labels in elke rij herhalen
+Todos los campos	Alle velden
+Gráficos recomendados…	Aanbevolen grafieken…
+Gráficos recomendados	Aanbevolen grafieken
+Columnas apiladas	Gestapelde kolommen
+Columnas y líneas, con dos ejes	Kolommen en lijnen, met twee assen

@@ -22,6 +22,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
 ### Changed
+- **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without
+  them, labels repeated in each row and a blank line after each item. They are read, changed and saved in XLSX and ODS (Data > Pivot Table > Pivot Table Design). A
+  table in another form was made tabular as soon as it was changed.
+- RustyCalc: the style of a pivot table is chosen among the 84 of Excel and those the workbook brings, or a new one is made from a colour, with banded rows and columns.
+- RustyCalc: Insert > Recommended Charts proposes up to four charts for what is selected, or for the pivot table under the cursor, each one seen before it is inserted.
+- RustyCalc: a chart of a pivot table no longer draws its subtotals, headings and empty rows as if they were more data.
 - **PDF: a chart line with thousands of points is one stroke, and not one for each point.** The file is up to nine times smaller and is made and opened several
   times faster, with better corners. What falls on the same spot of the paper is not written again.
 - RustyCalc: replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Excel shows it too. It was only found.
@@ -33,6 +39,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: present in a window** (Slide Show > In a Window), without taking the whole screen: the window can be resized and other programs used beside it, and F11
+  changes to the full screen and back in the middle of the show. It can be the way a presentation is always shown (Slide Show Settings), kept in PPTX and ODP.
+- **RustyImpress: export as an animated GIF, or as a picture of each step** (File > Export as GIF or Images): the slides, the size, the seconds of each one and the frames per
+  second are chosen, with the animations and the transitions. The pictures, PNG or JPG, are one of each slide and one more after each click that changes it. It is made
+  in the background and can be stopped.
+- **RustyImpress: compare with another presentation** (File > Compare with Another Presentation): the slides that were added, removed, moved or changed, with what
+  changed in each and how it looks in both. The ones that are chosen are brought here, in one step to undo; links, custom shows and sections go on with the new slide.
+- RustyImpress and RustyDraw: a web or e-mail address typed in a text becomes a link, as in RustyWriter. Ctrl+Z takes only the link away.
 - **RustyWriter: what a font can do when it is asked** (Format > Character > Advanced): ligatures, lining or old-style figures, proportional or tabular ones, its own small
   capitals, stylistic sets and any other feature by its name. They are read and written as Word has them, and as LibreOffice does, with the name of the font, in ODT and RTF.
 - RustyWriter: lines on the grid of the page (Format > Page), which many documents from Asia have.
@@ -43,6 +57,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: custom views (View menu) keep with a name the hidden rows and columns, the filters, what is frozen, the zoom and the place. They are those of Excel in
   XLSX and are saved in ODS too, where LibreOffice does not see them.
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
+
+### Fixed
+- **Undoing leaves the cursor, what was selected and what was seen as they were.** In a text, an order about the page, the section or the cover went to the beginning
+  or lost the selection; in a sheet it went to the cells or the sheet that changed, and the chosen objects were let go; in slides and drawings the place
+  was guessed from the text.
+- **Speaker notes and the text fields of the dialogs have undo and redo while they are typed**, by steps, as in the rest of the program.
+- RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
+- **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
+  `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
 
 ## [0.10.0-alpha] - 2026-12-25
 

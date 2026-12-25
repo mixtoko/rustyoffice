@@ -107,6 +107,16 @@ impl Editor {
         h.pivot_buttons.retain(|x| x.0 != part);
         h.pivot_buttons.push((part, name.to_string(), v));
     }
+    /// The range of a pivot table that its charts plot, and which of its columns.
+    pub(crate) fn pivot_plotted(&mut self, l: &Workbook, i: usize, k: usize) -> R<(Range, Vec<u32>)> {
+        let at = *l.sheets.get(i).and_then(|h| h.pivots.get(k)).ok_or("No se encuentra la tabla dinámica")?;
+        let d = self.read_pivot(l, i, k)?;
+        if d.values.is_empty() {
+            return Err("La tabla dinámica no tiene ningún valor que dibujar".into());
+        }
+        let data = self.pivot_data(l, i, k, &d)?;
+        Ok(plotted(&l.sheets[i], at, &d, data))
+    }
     /// A chart of pivot table `k` of sheet `i`, beside it. Returns its number.
     pub fn insert_pivot_chart(&mut self, l: &mut Workbook, i: usize, k: usize, kind: usize) -> R<usize> {
         let at = *l.sheets.get(i).and_then(|h| h.pivots.get(k)).ok_or("No se encuentra la tabla dinámica")?;
@@ -245,6 +255,44 @@ mod tests {
         (d.columns, d.values) = (vec![1], vec![Data::new(3, Function::Sum)]);
         e.change_pivot(&mut l, 0, j, &d).unwrap();
         assert_eq!(series(&l, o).iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["2025", "2026"]);
+    }
+
+    /// In every form, its headings, subtotals and empty rows are not points; a folded item is.
+    #[test]
+    fn only_the_data_is_drawn() {
+        use crate::pivot::{Form, Shape};
+        let mut q = crate::blank::template("Datos");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let rows = [["Año", "Mes", "Ventas"], ["Uno", "ene", "1"], ["Uno", "feb", "2"], ["Dos", "ene", "3"], ["Dos", "mar", "4"]];
+        e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        let mut d = Definition::fresh(0, Range::read("A1:C5").unwrap());
+        (d.rows, d.values) = (vec![0, 1], vec![Data::new(2, Function::Sum)]);
+        let (j, _) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 0, 5)).unwrap();
+        let o = e.insert_pivot_chart(&mut l, 0, j, 0).unwrap();
+        let points = |l: &Workbook| {
+            let g = l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0);
+            let s = g.series().next().unwrap();
+            s.values.iter().flatten().map(|v| *v as i64).collect::<Vec<_>>()
+        };
+        for shape in Shape::ALL {
+            for k in 0..8 {
+                d.form = Form { shape, subtotal: k & 1 > 0, top: k & 2 > 0, repeat: false, blank: k & 4 > 0 };
+                d.collapsed.clear();
+                e.change_pivot(&mut l, 0, j, &d).unwrap();
+                assert_eq!(points(&l), [3, 4, 1, 2], "{:?}", d.form);
+                d.collapsed.insert(0, ["dos".to_string()].into());
+                e.change_pivot(&mut l, 0, j, &d).unwrap();
+                let folded = points(&l);
+                let read = Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap(), &mut |_| {}).unwrap();
+                assert_eq!((points(&read), folded), (vec![7, 1, 2], vec![7, 1, 2]), "{:?}", d.form);
+            }
+        }
+        d.collapsed.clear();
+        e.change_pivot(&mut l, 0, j, &d).unwrap();
+        // The proposals see the same.
+        let v = e.advised_pivot_charts(&l, 0, j).unwrap();
+        assert!(v.iter().all(|a| a.chart.series().next().unwrap().values.len() == 4));
     }
 
     #[test]

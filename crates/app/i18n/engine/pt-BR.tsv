@@ -650,10 +650,11 @@ Las fechas tienen que ir a pasos iguales, sin que falten muchas	As datas precisa
 Son demasiados datos para una previsión	São dados demais para uma previsão
 escribe el código del campo	digite o código do campo
 el cursor no está en una lista	o cursor não está em uma lista
-la presentación ha cambiado: compárala otra vez	a apresentação mudou: compare-a de novo
 En las vistas personalizadas, los filtros por color no se guardan en ODS.	Nas exibições personalizadas, os filtros por cor não são salvos em ODS.
 Escribe un nombre para la vista	Digite um nome para a exibição
 Ese nombre no vale para una vista	Esse nome não é válido para uma exibição
 Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Há linhas ou colunas ocultas soltas demais para guardá-las em uma exibição
 No existe esa vista	Essa exibição não existe
 Ya hay demasiadas vistas	Já há exibições demais
+la presentación ha cambiado: compárala otra vez	a apresentação mudou: compare-a de novo
+No existe esa tabla dinámica	Essa tabela dinâmica não existe

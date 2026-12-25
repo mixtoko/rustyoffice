@@ -5232,6 +5232,49 @@ Escribe el código del campo	Escriu el codi del camp
 Este campo solo se puede ver: {}	Aquest camp només es pot veure: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Posa el cursor en un camp: una data, un número de pàgina, una referència…
 Entrada sin número	Entrada sense número
+Vista de lectura	Vista de lectura
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Esteu en la vista de lectura: per canviar el document, sortiu-ne
+Páginas {} y {} de {}	Pàgines {} i {} de {}
+Salir de la lectura	Surt de la lectura
+Vistas personalizadas…	Vistes personalitzades…
+Vistas personalizadas	Vistes personalitzades
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Una vista desa al fitxer com es veu el llibre ara: el zoom, la posició, el que està immobilitzat i el full obert.
+Filas y columnas ocultas, y filtros	Files i columnes amagades, i filtres
+Guardar la vista	Desa la vista
+Las hojas protegidas se quedan como estaban	Els fulls protegits es queden com estaven
+Botones de la barra…	Botons de la barra…
+Todos los botones	Tots els botons
+Justificada, también la última línea	Justificada, també l'última línia
+Justificada, la última línea centrada	Justificada, l'última línia centrada
+Letra avanzada	Lletra avançada
+Las habituales	Les habituals
+También las opcionales	També les opcionals
+También las históricas	També les històriques
+Las de la fuente	Les de la lletra
+Alineadas	Alineades
+De estilo antiguo	D'estil antic
+El de la fuente	El de la lletra
+Igual en todas	Igual en totes
+90° hacia arriba	90° cap amunt
+270° hacia abajo	270° cap avall
+Los conjuntos de estilo son números del 1 al 20	Els conjunts d'estil són números de l'1 al 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Les funcions de la lletra tenen quatre lletres, com ara «frac» o «zero=1»
+La transparencia va del 0 al 100 %	La transparència va del 0 al 100 %
+Esta fuente no tiene funciones que elegir.	Aquesta lletra no té funcions per triar.
+Esta fuente tiene: {}	Aquesta lletra té: {}
+Ajustar a la línea	Ajusta a la línia
+Funciones de la fuente	Funcions de la lletra
+Ligaduras	Lligadures
+Cifras	Xifres
+Versalitas de la propia fuente	Versaletes de la mateixa lletra
+Formas según el contexto	Formes segons el context
+Conjuntos de estilo	Conjunts d'estil
+Avanzado	Avançat
+Otras	Altres
+Proporcional	Proporcional
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Quadrícula de línies cada (pt; buit: sense)
+La altura de la cuadrícula va de 1 a 1584 puntos	L'altura de la quadrícula va d'1 a 1584 punts
+Ajustar las líneas a la cuadrícula de la página	Ajusta les línies a la quadrícula de la pàgina
 Exportar como GIF o imágenes…	Exporta com a GIF o imatges…
 Ancho (píxeles)	Amplada (píxels)
 Con las transiciones	Amb les transicions
@@ -5285,46 +5328,21 @@ Comparar con otra presentación	Compara amb una altra presentació
 Si los reemplazas, se pierde lo que tienen.	Si els reemplaces, es perd el que tenen.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Ja hi ha un fitxer amb un d'aquests noms al costat de {}. El vols reemplaçar?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Ja hi ha {} fitxers amb aquests noms al costat de {}. Els vols reemplaçar?
-Vista de lectura	Vista de lectura
-Se está leyendo: para cambiar el documento, sal de la vista de lectura	Esteu en la vista de lectura: per canviar el document, sortiu-ne
-Páginas {} y {} de {}	Pàgines {} i {} de {}
-Salir de la lectura	Surt de la lectura
-Vistas personalizadas…	Vistes personalitzades…
-Vistas personalizadas	Vistes personalitzades
-Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Una vista desa al fitxer com es veu el llibre ara: el zoom, la posició, el que està immobilitzat i el full obert.
-Filas y columnas ocultas, y filtros	Files i columnes amagades, i filtres
-Guardar la vista	Desa la vista
-Las hojas protegidas se quedan como estaban	Els fulls protegits es queden com estaven
-Botones de la barra…	Botons de la barra…
-Todos los botones	Tots els botons
-Justificada, también la última línea	Justificada, també l'última línia
-Justificada, la última línea centrada	Justificada, l'última línia centrada
-Letra avanzada	Lletra avançada
-Las habituales	Les habituals
-También las opcionales	També les opcionals
-También las históricas	També les històriques
-Las de la fuente	Les de la lletra
-Alineadas	Alineades
-De estilo antiguo	D'estil antic
-El de la fuente	El de la lletra
-Igual en todas	Igual en totes
-90° hacia arriba	90° cap amunt
-270° hacia abajo	270° cap avall
-Los conjuntos de estilo son números del 1 al 20	Els conjunts d'estil són números de l'1 al 20
-Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Les funcions de la lletra tenen quatre lletres, com ara «frac» o «zero=1»
-La transparencia va del 0 al 100 %	La transparència va del 0 al 100 %
-Esta fuente no tiene funciones que elegir.	Aquesta lletra no té funcions per triar.
-Esta fuente tiene: {}	Aquesta lletra té: {}
-Ajustar a la línea	Ajusta a la línia
-Funciones de la fuente	Funcions de la lletra
-Ligaduras	Lligadures
-Cifras	Xifres
-Versalitas de la propia fuente	Versaletes de la mateixa lletra
-Formas según el contexto	Formes segons el context
-Conjuntos de estilo	Conjunts d'estil
-Avanzado	Avançat
-Otras	Altres
-Proporcional	Proporcional
-Cuadrícula de líneas cada (pt; vacío: sin ella)	Quadrícula de línies cada (pt; buit: sense)
-La altura de la cuadrícula va de 1 a 1584 puntos	L'altura de la quadrícula va d'1 a 1584 punts
-Ajustar las líneas a la cuadrícula de la página	Ajusta les línies a la quadrícula de la pàgina
+Diseño de la tabla dinámica…	Disseny de la taula dinàmica…
+Diseño de la tabla dinámica	Disseny de la taula dinàmica
+Compacta	Compacta
+De esquema	D’esquema
+Tabular	Tabular
+Sin subtotales	Sense subtotals
+Debajo del detalle	Sota el detall
+Encima del detalle	Sobre el detall
+Encabezados de fila	Capçaleres de fila
+Encabezados de columna	Capçaleres de columna
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Aquesta taula dinàmica no es pot refer aquí: només se’n canvia l’estil.
+Línea en blanco después de cada elemento	Línia en blanc després de cada element
+Repetir las etiquetas en cada fila	Repeteix les etiquetes a cada fila
+Todos los campos	Tots els camps
+Gráficos recomendados…	Diagrames recomanats…
+Gráficos recomendados	Diagrames recomanats
+Columnas apiladas	Columnes apilades
+Columnas y líneas, con dos ejes	Columnes i línies, amb dos eixos

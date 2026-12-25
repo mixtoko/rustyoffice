@@ -5232,6 +5232,49 @@ Escribe el código del campo	Saisissez le code du champ
 Este campo solo se puede ver: {}	Ce champ ne peut être que consulté : {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Placez le curseur dans un champ : une date, un numéro de page, une référence…
 Entrada sin número	Élément sans numéro
+Vista de lectura	Mode lecture
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Vous êtes en mode lecture : quittez-le pour modifier le document
+Páginas {} y {} de {}	Pages {} et {} sur {}
+Salir de la lectura	Quitter la lecture
+Vistas personalizadas…	Affichages personnalisés…
+Vistas personalizadas	Affichages personnalisés
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Un affichage garde dans le fichier l'aspect actuel du classeur : le zoom, la position, les volets figés et la feuille ouverte.
+Filas y columnas ocultas, y filtros	Lignes et colonnes masquées, et filtres
+Guardar la vista	Enregistrer l'affichage
+Las hojas protegidas se quedan como estaban	Les feuilles protégées restent telles quelles
+Botones de la barra…	Boutons de la barre…
+Todos los botones	Tous les boutons
+Justificada, también la última línea	Justifié, dernière ligne comprise
+Justificada, la última línea centrada	Justifié, dernière ligne centrée
+Letra avanzada	Police, options avancées
+Las habituales	Les habituelles
+También las opcionales	Facultatives aussi
+También las históricas	Historiques aussi
+Las de la fuente	Celles de la police
+Alineadas	Alignées
+De estilo antiguo	Elzéviriennes
+El de la fuente	Celle de la police
+Igual en todas	Identique pour toutes
+90° hacia arriba	90° vers le haut
+270° hacia abajo	270° vers le bas
+Los conjuntos de estilo son números del 1 al 20	Les jeux stylistiques sont des nombres de 1 à 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Les fonctions de la police ont quatre lettres, comme « frac » ou « zero=1 »
+La transparencia va del 0 al 100 %	La transparence va de 0 à 100 %
+Esta fuente no tiene funciones que elegir.	Cette police n'a pas de fonctions à choisir.
+Esta fuente tiene: {}	Cette police a : {}
+Ajustar a la línea	Ajuster à la ligne
+Funciones de la fuente	Fonctions de la police
+Ligaduras	Ligatures
+Cifras	Chiffres
+Versalitas de la propia fuente	Petites capitales de la police elle-même
+Formas según el contexto	Formes contextuelles
+Conjuntos de estilo	Jeux stylistiques
+Avanzado	Avancé
+Otras	Autres
+Proporcional	Proportionnelle
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Grille de lignes tous les (pt ; vide : aucune)
+La altura de la cuadrícula va de 1 a 1584 puntos	La hauteur de la grille va de 1 à 1584 points
+Ajustar las líneas a la cuadrícula de la página	Aligner les lignes sur la grille de la page
 Exportar como GIF o imágenes…	Exporter en GIF ou en images…
 Ancho (píxeles)	Largeur (pixels)
 Con las transiciones	Avec les transitions
@@ -5285,46 +5328,21 @@ Comparar con otra presentación	Comparer avec une autre présentation
 Si los reemplazas, se pierde lo que tienen.	Si vous les remplacez, leur contenu est perdu.
 Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Il y a déjà un fichier avec un de ces noms à côté de {}. Le remplacer ?
 Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Il y a déjà {} fichiers avec ces noms à côté de {}. Les remplacer ?
-Vista de lectura	Mode lecture
-Se está leyendo: para cambiar el documento, sal de la vista de lectura	Vous êtes en mode lecture : quittez-le pour modifier le document
-Páginas {} y {} de {}	Pages {} et {} sur {}
-Salir de la lectura	Quitter la lecture
-Vistas personalizadas…	Affichages personnalisés…
-Vistas personalizadas	Affichages personnalisés
-Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Un affichage garde dans le fichier l'aspect actuel du classeur : le zoom, la position, les volets figés et la feuille ouverte.
-Filas y columnas ocultas, y filtros	Lignes et colonnes masquées, et filtres
-Guardar la vista	Enregistrer l'affichage
-Las hojas protegidas se quedan como estaban	Les feuilles protégées restent telles quelles
-Botones de la barra…	Boutons de la barre…
-Todos los botones	Tous les boutons
-Justificada, también la última línea	Justifié, dernière ligne comprise
-Justificada, la última línea centrada	Justifié, dernière ligne centrée
-Letra avanzada	Police, options avancées
-Las habituales	Les habituelles
-También las opcionales	Facultatives aussi
-También las históricas	Historiques aussi
-Las de la fuente	Celles de la police
-Alineadas	Alignées
-De estilo antiguo	Elzéviriennes
-El de la fuente	Celle de la police
-Igual en todas	Identique pour toutes
-90° hacia arriba	90° vers le haut
-270° hacia abajo	270° vers le bas
-Los conjuntos de estilo son números del 1 al 20	Les jeux stylistiques sont des nombres de 1 à 20
-Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Les fonctions de la police ont quatre lettres, comme « frac » ou « zero=1 »
-La transparencia va del 0 al 100 %	La transparence va de 0 à 100 %
-Esta fuente no tiene funciones que elegir.	Cette police n'a pas de fonctions à choisir.
-Esta fuente tiene: {}	Cette police a : {}
-Ajustar a la línea	Ajuster à la ligne
-Funciones de la fuente	Fonctions de la police
-Ligaduras	Ligatures
-Cifras	Chiffres
-Versalitas de la propia fuente	Petites capitales de la police elle-même
-Formas según el contexto	Formes contextuelles
-Conjuntos de estilo	Jeux stylistiques
-Avanzado	Avancé
-Otras	Autres
-Proporcional	Proportionnelle
-Cuadrícula de líneas cada (pt; vacío: sin ella)	Grille de lignes tous les (pt ; vide : aucune)
-La altura de la cuadrícula va de 1 a 1584 puntos	La hauteur de la grille va de 1 à 1584 points
-Ajustar las líneas a la cuadrícula de la página	Aligner les lignes sur la grille de la page
+Diseño de la tabla dinámica…	Mise en forme de la table dynamique…
+Diseño de la tabla dinámica	Mise en forme de la table dynamique
+Compacta	Compactée
+De esquema	Plan
+Tabular	Tabulaire
+Sin subtotales	Aucun sous-total
+Debajo del detalle	Sous les détails
+Encima del detalle	Au-dessus des détails
+Encabezados de fila	En-têtes de lignes
+Encabezados de columna	En-têtes de colonnes
+Esta tabla dinámica no se puede rehacer aquí: solo se cambia su estilo.	Cette table dynamique ne peut pas être recréée ici : seul son style change.
+Línea en blanco después de cada elemento	Ligne vide après chaque élément
+Repetir las etiquetas en cada fila	Répéter les étiquettes sur chaque ligne
+Todos los campos	Tous les champs
+Gráficos recomendados…	Diagrammes recommandés…
+Gráficos recomendados	Diagrammes recommandés
+Columnas apiladas	Colonnes empilées
+Columnas y líneas, con dos ejes	Colonnes et lignes, avec deux axes

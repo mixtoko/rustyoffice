@@ -192,7 +192,7 @@ mod tests {
     fn nested_and_with_several_values() {
         let (mut l, mut e) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
-        (d.rows, d.values, d.subtotals) = (vec![0, 1], vec![Data::new(2, Function::Sum), Data::new(3, Function::Sum)], true);
+        (d.rows, d.values, d.form.subtotal) = (vec![0, 1], vec![Data::new(2, Function::Sum), Data::new(3, Function::Sum)], true);
         e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
         let q = |f: &str| Ctx::new(&l, &l.sheets[0], (0, 20), (0, 20)).compute(&crate::parse::compile(f).unwrap());
         assert_eq!(q("GETPIVOTDATA(\"Unidades\",A11)"), Some(Num(15.)));

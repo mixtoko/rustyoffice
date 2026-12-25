@@ -1268,7 +1268,6 @@ Son demasiados datos para una previsión	Datu gehiegi dira aurreikuspen baterako
 aquí no hay ningún campo	hemen ez dago eremurik
 escribe el código del campo	idatzi eremuaren kodea
 el cursor no está en una lista	kurtsorea ez dago zerrenda batean
-la presentación ha cambiado: compárala otra vez	aurkezpena aldatu da: konparatu berriro
 En las vistas personalizadas, los filtros por color no se guardan en ODS.	Ikuspegi pertsonalizatuetan, koloreen araberako iragazkiak ez dira ODSn gordetzen.
 Escribe un nombre para la vista	Idatzi izen bat ikuspegiarentzat
 Ese nombre no vale para una vista	Izen horrek ez du balio ikuspegi baterako
@@ -1277,3 +1276,5 @@ No existe esa vista	Ikuspegi hori ez dago
 Ya hay demasiadas vistas	Dagoeneko ikuspegi gehiegi daude
 la altura de la cuadrícula va de 1 a 1584 puntos	saretaren altuera 1 eta 1584 puntu artekoa da
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Letren gardentasuna RustyOfficeren programek bakarrik irakurtzen dute RTF batetik.
+la presentación ha cambiado: compárala otra vez	aurkezpena aldatu da: konparatu berriro
+No existe esa tabla dinámica	Taula dinamiko hori ez da existitzen

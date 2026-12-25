@@ -459,7 +459,7 @@ impl App {
     pub(super) fn paste_picker(&mut self, s: &str) -> bool {
         let Some(recent) = self.recent_fonts_if_open() else { return false };
         let Some(p) = &mut self.picker.open else { return false };
-        p.field.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(100).collect::<String>());
+        p.field.put(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(100).collect::<String>());
         (p.typed, p.wrong) = (true, false);
         p.fill_rows(&recent);
         true

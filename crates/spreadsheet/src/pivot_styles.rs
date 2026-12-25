@@ -213,6 +213,11 @@ impl PivotLook {
         }
     }
 
+    /// Whether that row is a subtotal or an empty one, if the table says of each what it is.
+    pub(crate) fn is_subtotal(&self, f: u32) -> bool {
+        let whole = self.rows.len() as u64 + self.data.0 as u64 == self.range.f1 as u64 + 1;
+        whole && f.checked_sub(self.data.0).and_then(|i| self.rows.get(i as usize)).is_some_and(|l| matches!(l, Line::Subtotal(_) | Line::Blank))
+    }
     pub(crate) fn last_row(&self) -> u32 {
         self.range.f1
     }
@@ -285,6 +290,40 @@ impl PivotLook {
         }
         Some(x)
     }
+}
+
+/// How a small table looks with that style, or with the parts of one that is not in the file yet.
+/// `rows` says what each row under the header is: `g` of an item, `p` plain, `s` subtotal, `b` empty
+/// and `t` the total; the last column is a total too.
+pub(crate) fn sample_look(s: &crate::pivot_look::PivotStyle, made: Option<Parts>, range: Range, rows: &str, styles: &Styles) -> Option<PivotLook> {
+    let parts = match made {
+        Some(p) => p,
+        None => {
+            let name = s.name.as_deref()?;
+            parts(name, &styles.theme).or_else(|| Some(styles.own_style(name)?.pivot.clone()))?
+        }
+    };
+    let rows = rows.chars().map(|c| match c {
+        'g' => Line::Group(0),
+        's' => Line::Subtotal(0),
+        'b' => Line::Blank,
+        't' => Line::Total,
+        _ => Line::Plain,
+    });
+    Some(PivotLook {
+        built_in: false,
+        parts,
+        range,
+        data: (range.f0 + 1, range.c0 + 1),
+        rows: rows.collect(),
+        cols: vec![Line::Total],
+        levels: 1,
+        pages: (0, 0),
+        row_headers: s.row_headers,
+        col_headers: s.col_headers,
+        row_stripes: s.row_stripes,
+        col_stripes: s.col_stripes,
+    })
 }
 
 #[cfg(test)]

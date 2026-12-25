@@ -16,8 +16,6 @@ pub(super) struct Auto {
     pub rules: Options,
     /// Replacement tables by language (`es`), read when first needed.
     tables: HashMap<String, Arc<Table>>,
-    /// Last correction in a text field (cell or notes): text before, cursor, text after.
-    undo: Option<(String, usize, String)>,
     /// Long words of each tab, for word completion.
     words: HashMap<u64, BTreeSet<String>>,
     /// Completion on offer: tab and the rest of the word.
@@ -58,17 +56,16 @@ fn save_table(language: &str, t: &Table) -> Result<(), String> {
     r.map_err(|e| trf!("no se ha podido guardar la tabla de reemplazo: {}", e))
 }
 
-/// Applies a change to a text field; returns what undoes it.
-fn in_field(c: &mut TextField, x: &Change, base: usize) -> Option<(String, usize, String)> {
+/// Applies a change to a text field.
+fn in_field(c: &mut TextField, x: &Change, base: usize) {
     let (a, b) = (base + x.from, base + x.until);
     if c.text.get(a..b).is_none() || c.cur != c.anchor {
-        return None;
+        return;
     }
-    let (before, cur) = (c.text.clone(), c.cur);
+    let cur = c.cur;
     c.text.replace_range(a..b, &x.text);
     let n = (cur as i64 + x.text.len() as i64 - (b - a) as i64).max(0) as usize;
     c.set(n, false);
-    Some((before, cur, c.text.clone()))
 }
 /// A separator or a quote was typed: the only keys that can correct anything.
 fn fires(written: &str) -> bool {
@@ -225,26 +222,7 @@ impl App {
         let base = c.text[..c.cur].rfind('\n').map_or(0, |i| i + 1);
         let line = &c.text[base..c.cur];
         if let Some(x) = ac::on_type(line, &r, &table, &lang, Place::Text, true) {
-            self.spell.auto.undo = in_field(c, &x, base);
-        }
-    }
-    /// Ctrl+Z right after a correction in a text field takes it back. Returns if it did.
-    pub(super) fn undo_field_autocorrect(&mut self) -> bool {
-        let Some((before, cur, after)) = self.spell.auto.undo.take() else { return false };
-        let c = match self.tabs.get_mut(self.current) {
-            Some(p) => match &mut p.view {
-                View::Slides(v) => v.notes_field.as_mut(),
-                _ => None,
-            },
-            None => None,
-        };
-        match c {
-            Some(c) if c.text == after => {
-                c.text = before;
-                c.set(cur, false);
-                true
-            }
-            _ => false,
+            in_field(c, &x, base);
         }
     }
     /// What is to be corrected in the text of a shape, before the cursor, after typing `written`: `\n`
@@ -691,7 +669,7 @@ mod tests {
         typed(&mut b, "z");
         assert_eq!(text(&mut b), "Hola que *tal* y – fin qeuz");
         b.key(Key::Esc, false);
-        // Speaker notes: a text field with its own undo of the last correction.
+        // Speaker notes: a text field.
         let n = b.app.slides().unwrap().position.notes;
         b.click(n[0] + 30., n[1] + 20.);
         typed(&mut b, "dijo qeu ");

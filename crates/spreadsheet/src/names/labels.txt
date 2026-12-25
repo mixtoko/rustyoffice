@@ -1,5 +1,7 @@
 Total general|Grand Total|Total général|Gesamtergebnis|Totale complessivo|Total geral|Total geral|Total general|Total xeral|Guztira orokorra|Eindtotaal|Suma końcowa
 Valores|Values|Valeurs|Werte|Valori|Valores|Valores|Valors|Valores|Balioak|Waarden|Wartości
+Etiquetas de fila|Row Labels|Étiquettes de lignes|Zeilenbeschriftungen|Etichette di riga|Rótulos de Linha|Rótulos de Linha|Etiquetes de fila|Etiquetas de fila|Errenkada-etiketak|Rijlabels|Etykiety wierszy
+Etiquetas de columna|Column Labels|Étiquettes de colonnes|Spaltenbeschriftungen|Etichette di colonna|Rótulos de Coluna|Rótulos de Coluna|Etiquetes de columna|Etiquetas de columna|Zutabe-etiketak|Kolomlabels|Etykiety kolumn
 T|Q|T|Q|T|T|T|T|T|H|K|K
 Todos los periodos|All Periods|Toutes les périodes|Alle Zeiträume|Tutti i periodi|Todos os períodos|Todos os períodos|Tots els períodes|Todos os períodos|Aldi guztiak|Alle perioden|Wszystkie okresy
 Años|Years|Années|Jahre|Anni|Anos|Anos|Anys|Anos|Urteak|Jaren|Lata
