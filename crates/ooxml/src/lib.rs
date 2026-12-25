@@ -111,18 +111,20 @@ impl<R: Read> Read for Limited<'_, R> {
 /// What may still be read of the parts that hold the rows of a workbook. Their size says nothing: a
 /// million rows take a gigabyte, that compressed is a few megabytes, and so does a file made to fill the
 /// memory. So what is counted is what is not cells: each tag brings with it the bytes that one takes in the
-/// longest cell, up to those that all the cells have, and there is a gigabyte more for all of them.
+/// longest cell, up to what all the cells there can be may take, and there is a gigabyte more for all of them.
 /// Whoever keeps cells or texts has to count them ([`MAX_CELLS`]).
 struct Fuel {
     bytes: u64,
+    cells: u64,
     tags: u64,
 }
-/// Bytes of a cell for each of its tags, and tags of each cell.
+/// Bytes that each tag brings with it, those of a cell, one with another, and its tags.
 const TAG: u64 = 64;
 const TAGS: u64 = 6;
+const CELL: u64 = 192;
 impl Default for Fuel {
     fn default() -> Self {
-        Fuel { bytes: MAX_TOTAL, tags: MAX_CELLS * TAGS }
+        Fuel { bytes: MAX_TOTAL, cells: MAX_CELLS * CELL, tags: MAX_CELLS * TAGS }
     }
 }
 struct Fueled<'a, R> {
@@ -136,8 +138,9 @@ impl<R: Read> Read for Fueled<'_, R> {
         READ.set(READ.get() + n as u64);
         let tags = (memchr::memchr_iter(b'<', &b[..n]).count() as u64).min(self.fuel.tags);
         self.fuel.tags -= tags;
-        let more = (n as u64).saturating_sub(tags * TAG);
-        self.fuel.bytes = self.fuel.bytes.checked_sub(more).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
+        let brought = (tags * TAG).min(n as u64).min(self.fuel.cells);
+        self.fuel.cells -= brought;
+        self.fuel.bytes = self.fuel.bytes.checked_sub(n as u64 - brought).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
         Ok(n)
     }
 }
@@ -983,7 +986,7 @@ mod tests {
     /// all the parts with rows.
     #[test]
     fn rows_bring_their_own_room() {
-        let mut fuel = Fuel { bytes: 1000, tags: 4000 };
+        let mut fuel = Fuel { bytes: 1000, cells: 1 << 20, tags: 4000 };
         let mut read = |b: &[u8]| std::io::copy(&mut Fueled { r: b, fuel: &mut fuel }, &mut std::io::sink()).is_ok();
         let cells = "<c r=\"ABC1048576\" s=\"12\"><v>12345.678901234567</v></c>".repeat(900);
         assert!(read(cells.as_bytes()));

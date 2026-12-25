@@ -13,8 +13,6 @@ const EMU: f64 = 9525.;
 const MAX_FILLED: u64 = 8 << 20;
 /// Text that is kept: of the list of all, and of the cells of each sheet.
 const MAX_TEXTS: usize = 1 << 30;
-/// Runs of the rich ones.
-const MAX_RUNS: usize = 8_000_000;
 
 fn large_range() -> Error {
     Error::Large
@@ -32,10 +30,10 @@ pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts
                     t.push_str(&x);
                 }
                 b"r" => {
-                    let n = l.passing_node()?;
-                    if v.len() >= MAX_RUNS {
+                    if !fonts.1.one_more() {
                         return Err(large_range());
                     }
+                    let n = l.passing_node()?;
                     let p = n.child("rPr");
                     if p.is_some() || !v.is_empty() {
                         // Without its own formatting the cell's one is used.
@@ -67,13 +65,11 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
         let mut l = Reader::new(r)?;
         let mut t = SharedStrings::default();
         let mut fonts = Default::default();
-        let mut runs = 0;
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"si" => {
                     let (s, v) = read_si(&mut l, e, &mut fonts)?;
-                    runs += v.len();
-                    if t.arena.len() + s.len() > MAX_TEXTS || t.end.len() as u64 >= ooxml::MAX_CELLS || runs > MAX_RUNS {
+                    if t.arena.len() + s.len() > MAX_TEXTS || t.end.len() as u64 >= ooxml::MAX_CELLS {
                         return Err(large_range());
                     }
                     t.arena.push_str(&s);
