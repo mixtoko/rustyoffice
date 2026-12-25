@@ -618,6 +618,8 @@ struct Floating {
     z: u32,
     /// What a connector needs to know of it.
     joint: Option<Box<super::connectors::Joint>>,
+    /// Where it leads: how its relationship is called, and what is read over it.
+    link: Option<Box<(String, String)>>,
 }
 enum Placed {
     /// Path in the XLSX.
@@ -2382,6 +2384,11 @@ impl Ods {
                         }
                         b"tab" => c.text.push('\t'),
                         b"line-break" => c.text.push('\n'),
+                        // Right in the cell it is of a shape, and not of the text.
+                        b"a" if depth == 2 => {
+                            c.frames.push(mixed_node(l)?);
+                            depth -= 1;
+                        }
                         b"a" => c.link = l.attr("xlink:href").map(|s| (s.into_owned(), l.attr("office:title").map(|t| t.into_owned()))),
                         b"annotation" => {
                             c.comment = Some(mixed_node(l)?);
@@ -2559,8 +2566,21 @@ impl Ods {
 
     /// Image or chart (`draw:frame`). `cell`: where it is anchored, if it sits in a cell.
     fn frame(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
+        let from = h.floating.len();
+        if m.is("a") {
+            for x in m.children.iter().filter(|x| !x.is("#")).take(500) {
+                self.frame(h, x, cell);
+            }
+            if let Some(to) = m.attr("href").filter(|_| h.floating.len() > from).and_then(super::shapes::link_from) {
+                let id = super::shapes::link_id(&to);
+                self.shape_links.insert(id.clone(), to);
+                let tip: String = m.attr("title").unwrap_or("").chars().take(255).collect();
+                // Of one inside of another, the nearest.
+                h.floating[from..].iter_mut().filter(|f| f.link.is_none()).for_each(|f| f.link = Some(Box::new((id.clone(), tip.clone()))));
+            }
+            return;
+        }
         if m.is("g") {
-            let from = h.floating.len();
             for x in m.children.iter().filter(|x| !x.is("#")).take(500) {
                 self.frame(h, x, cell);
             }
@@ -2575,7 +2595,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None, link: None });
             }
             return;
         }
@@ -2667,6 +2687,7 @@ impl Ods {
             content,
             z: m.num("z-index").unwrap_or(0),
             joint: super::connectors::read(m, None, None),
+            link: None,
         });
     }
     /// A control of a form, where it is seen.
@@ -2678,7 +2699,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None, link: None }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2770,6 +2791,7 @@ impl Ods {
             flip: Default::default(),
             clip: None,
             joint: super::connectors::read(m, Some(&r.xml), r.line),
+            link: None,
             content: if r.maths.is_empty() { Placed::Shape(r.xml) } else { Placed::Equation(Box::new(super::equations::Both::of(r.xml, &r.maths))) },
             z: m.num("z-index").unwrap_or(0),
         });
@@ -2905,7 +2927,14 @@ impl Ods {
         }
         let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) | Placed::Equation(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
-        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
+        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}", id + 1, escaped(&name));
+        let who = match m.link.as_deref() {
+            Some((to, tip)) => {
+                let tip = if tip.is_empty() { String::new() } else { format!(" tooltip=\"{}\"", escaped(tip)) };
+                who + &format!("><a:hlinkClick r:id=\"{to}\"{tip}/></xdr:cNvPr>")
+            }
+            None => who + "/>",
+        };
         if let Placed::Group(v) = &m.content {
             let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures, charts, true)).collect();
             let [x, y, w, h] = [m.x, m.y, m.w, m.h].map(e);
