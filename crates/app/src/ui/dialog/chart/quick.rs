@@ -1,6 +1,8 @@
 //! What the ribbon does to the chosen chart without showing its dialog: it is done in it, and
 //! accepted.
 use super::*;
+use crate::ui::ribbon::Dress;
+use ooxml::chart::looks;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum OfChart {
@@ -16,6 +18,12 @@ pub(in crate::ui) enum OfChart {
     Legend(u8),
     Labels,
     Gridlines,
+    /// The list of ready-made looks, and one of them.
+    Styles,
+    Style(u8),
+    /// The same for the colours of the data.
+    Palettes,
+    Palette(u8),
 }
 const fn of(o: OfChart) -> Action {
     Action::Ribbon(crate::ui::ribbon::Op::Chart(o))
@@ -64,12 +72,54 @@ impl App {
                 }
                 self.open_menu(x, y, v);
             }
+            OfChart::Styles | OfChart::Palettes => {
+                let Some(d) = self.chart_dress() else { return };
+                let styles = o == OfChart::Styles;
+                let (names, on) = if styles { (&looks::STYLES[..], d.style) } else { (&looks::PALETTES[..], d.palette) };
+                let v = names.iter().enumerate().map(|(i, s)| entry(on == Some(i), s, if styles { OfChart::Style(i as u8) } else { OfChart::Palette(i as u8) })).collect();
+                self.open_menu(x, y, v);
+            }
+            OfChart::Style(i) => self.dress_chart(|g| looks::style(i as usize, &g.colors).put(g)),
+            OfChart::Palette(i) => self.dress_chart(|g| looks::paint(g, &looks::palette(i as usize, &g.colors))),
             OfChart::Kind(i) => self.do_in_chart(&[Act::Choose(KIND, i as u16)]),
             OfChart::Swap if self.sheet_view().is_some() => self.do_in_chart(&[Act::Toggle(BY_ROWS)]),
             OfChart::Swap => self.do_in_chart(&[Act::Button(SWAP)]),
             OfChart::Legend(i) => self.do_in_chart(&[Act::Choose(LEGEND, i as u16)]),
             OfChart::Labels => self.do_in_chart(&[Act::Toggle(L_VALUE)]),
             OfChart::Gridlines => self.do_in_chart(&[Act::Choose(AXIS, 1), Act::Toggle(A_GRID)]),
+        }
+    }
+    /// What the chosen chart wears.
+    pub(in crate::ui) fn chart_dress(&mut self) -> Option<Dress> {
+        let of = |g: &Chart| Dress { accents: g.colors.clone(), style: (0..looks::STYLES.len()).find(|i| looks::style(*i, &g.colors).is_on(g)), palette: looks::palette_of(g) };
+        if let Some(v) = self.sheet_view() {
+            let h = v.sheet()?;
+            return Some(of(h.chart(h.only_chart(v.selected?)?)?));
+        }
+        let place = self.chart_place()?;
+        self.chart_of(place).as_ref().map(of)
+    }
+    /// Changes how the chosen chart looks, in one step.
+    fn dress_chart(&mut self, f: impl FnOnce(&mut Chart)) {
+        if !self.can_edit() {
+            return;
+        }
+        let place = match self.sheet_view() {
+            Some(v) => {
+                let Some(h) = v.sheet() else { return };
+                if h.forbids(::spreadsheet::protection::Permission::Objects) {
+                    return self.warn("La hoja está protegida");
+                }
+                let i = v.idx;
+                v.selected.and_then(|k| h.only_chart(k)).map(|at| Place::Sheet { sheet: i, object: at.object, member: at.member })
+            }
+            None => self.chart_place(),
+        };
+        let Some((place, was)) = place.and_then(|p| Some((p, self.chart_of(p)?))) else { return self.warn("Elige antes un gráfico pulsando en él") };
+        let mut g = was.clone();
+        f(&mut g);
+        if g != was {
+            self.put_chart(place, &g, None);
         }
     }
     fn do_in_chart(&mut self, acts: &[Act]) {

@@ -84,6 +84,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **The styles and the colors of a chart are chosen in the ribbon**, each one drawn with the colors of the document, in the three applications: eight looks for its background, its
+  grid and its letters, and eleven palettes for its series, slices or branches. Each one is one step to undo, and the data stay as they were.
+- **RustyImpress: an animation effect is seen in the slide itself**, without starting the show: one from the Animation Pane, those of the chosen shapes from the ribbon and the
+  menu, or all those of the slide one after another. A key or a click stops it. It makes no sound.
 - **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
   the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
   if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
@@ -149,6 +153,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
 - RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.

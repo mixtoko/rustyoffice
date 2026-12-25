@@ -5622,6 +5622,19 @@ Exportado el vídeo {}	{} bideoa esportatu da
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	{} bideoa esportatu da, {} diapositibaren ahotsik gabe: ezin izan da irakurri
 Vídeo MP4	MP4 bideoa
 Vídeo WebM	WebM bideoa
+no hay diapositivas	ez dago diapositibarik
+«{}» no es un número de diapositiva	«{}» ez da diapositiba-zenbaki bat
+las diapositivas empiezan en 1	diapositibak 1etik hasten dira
+escribe diapositivas entre 1 y {}, como 1-3, 5	idatzi 1 eta {} arteko diapositibak, adibidez 1-3, 5
+no hay diapositivas impares entre las elegidas	ez dago diapositiba bakoitirik aukeratutakoen artean
+no hay diapositivas pares entre las elegidas	ez dago diapositiba bikoitirik aukeratutakoen artean
+Ver este efecto	Ikusi efektu hau
+Ver los efectos aquí	Ikusi efektuak hemen
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ikusi hautatutako formaren efektuak, edo diapositibaren guztiak, aurkeztu gabe
+Colores del gráfico	Diagramaren koloreak
+Estilos de gráfico	Diagrama-estiloak
+Esos efectos no se pueden ver aquí: preséntala para verlos	Efektu horiek ezin dira hemen ikusi: aurkeztu diapositiba ikusteko
+La forma elegida no tiene efectos	Hautatutako formak ez du efekturik
 Guía fonética…	Gida fonetikoa…
 Guía fonética	Gida fonetikoa
 Guía de «{}»	«{}» testuaren gida
@@ -5662,3 +5675,10 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Ebaki letra hauen ondoren:
 Pon algún corte entre las letras	Jarri ebakiren bat letren artean
 Cortes sobre las primeras líneas	Ebakiak lehen lerroen gainean
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	mikrofonoa ez da irekitzen: agian sistemak ez du uzten erabiltzen, eta hori bere pribatutasun-ezarpenetan aldatzen da
+la versión snap de RustyOffice no puede usar el micrófono	RustyOfficeren snap bertsioak ezin du mikrofonoa erabili
+otro programa está usando el micrófono	beste programa bat mikrofonoa erabiltzen ari da
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Grabazioa gordeta {} diapositibatan, baina ez hauetan: {} ({})
+Queda sitio para {} de voz	{} ahotserako lekua geratzen da
+no cabe más en la presentación	ez da gehiago sartzen aurkezpenean
+no se ha podido guardar la grabación	ezin izan da grabazioa gorde

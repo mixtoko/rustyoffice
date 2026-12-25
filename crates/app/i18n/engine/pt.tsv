@@ -1318,6 +1318,23 @@ tienen que ser dos formas cerradas o dos líneas	têm de ser duas formas fechada
 ese ángulo no vale	esse ângulo não é válido
 solo se pueden inclinar formas, no imágenes ni tablas	só é possível inclinar formas, não imagens nem tabelas
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os dados importados de outros ficheiros são guardados em ODS sem dizer de onde vêm: não poderão ser atualizados.
+Sin cuadrícula	Sem grelha
+Cuadrícula completa	Grelha completa
+Área de datos gris	Área de dados cinzenta
+Fondo gris	Fundo cinzento
+Fondo del color principal	Fundo da cor principal
+Fondo de color intenso	Fundo de cor intensa
+Fondo oscuro	Fundo escuro
+Colores del documento	Cores do documento
+Colores alternos	Cores alternadas
+Colores alternos al revés	Cores alternadas ao contrário
+Colores al revés	Cores ao contrário
+Tonos del color 1	Tons da cor 1
+Tonos del color 2	Tons da cor 2
+Tonos del color 3	Tons da cor 3
+Tonos del color 4	Tons da cor 4
+Tonos del color 5	Tons da cor 5
+Tonos del color 6	Tons da cor 6
 ahí no hay ninguna guía fonética	não há nenhum guia fonético aí
 ahí no se puede poner una guía fonética	não é possível colocar um guia fonético aí
 con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	com um guia para cada letra são precisos tantos quantas as letras, separados por espaços: {} para {}

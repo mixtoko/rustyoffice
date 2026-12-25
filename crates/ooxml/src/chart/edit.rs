@@ -622,6 +622,11 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     }
     if old.grid != new.grid {
         m.put(e, "majorGridlines", new.grid.then(|| w::grid("majorGridlines", new.grid_color.unwrap_or(0xD9D9D9))).as_deref(), AXIS);
+    } else if let Some(g) = e.child_mut("majorGridlines").filter(|_| old.grid_color != new.grid_color) {
+        // Its width and its dashes stay.
+        let sp = have(m, g, "c:spPr", &["spPr"]);
+        let ln = have(m, sp, "a:ln", SHAPE);
+        paint(m, ln, Some(new.grid_color.unwrap_or(0xD9D9D9)), LINE);
     }
     if old.minor_grid != new.minor_grid {
         m.put(e, "minorGridlines", new.minor_grid.then(|| w::grid("minorGridlines", 0xF2F2F2)).as_deref(), AXIS);

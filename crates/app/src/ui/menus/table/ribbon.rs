@@ -625,12 +625,15 @@ const SHAPE_WRITER: &[Set] = &[
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),
     EVERYTHING,
 ];
-const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
+const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
 const fn chart(o: OfChart) -> Action {
     Action::Ribbon(crate::ui::ribbon::Op::Chart(o))
 }
 const CHART_LAYOUT: Set = set("Diseño de gráfico", ic::CHART_PARTS, 6, &[Big(ic::CHART_PARTS, "Agregar elemento", chart(OfChart::Elements)), Big(ic::CHART_AXES, "Ejes", chart(OfChart::Page(3)))]);
 const CHART_STYLE: Set = set("Series y letra", ic::CHART_COLORS, 5, &[Big(ic::CHART_COLORS, "Colores de las series", chart(OfChart::Page(4))), Big(ic::LETTER, "Letra", chart(OfChart::Page(5)))]);
+/// The styles and the palettes, drawn.
+const CHART_LOOKS: Set = set("Estilos de gráfico", ic::DESIGN, 7, &[Gallery(chart(OfChart::Styles), 8)]);
+const CHART_PALETTES: Set = set("Colores del gráfico", ic::CHART_COLORS, 5, &[Gallery(chart(OfChart::Palettes), 6)]);
 const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 7, &[Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap)), Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1))), Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds)), Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart))]);
 const EDIT_DIAGRAM: Set = set("Diagrama", ic::DIAGRAM, 6, &[Big(ic::DIAGRAM, "Editar diagrama…", Action::Shared(Cmd::Diagram))]);
 const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
@@ -781,7 +784,7 @@ const PICTURE_CALC: &[Set] = &[
     EVERYTHING,
 ];
 const SHAPE_CALC: &[Set] = &[set("Forma", ic::SHAPES, 6, &[Big(ic::AREA, "Editar la forma…", dt(Dt::EditShape)), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes)))]), SAID_CALC, PLACED_CALC, EVERYTHING];
-const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
+const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
 const SLICER_TAB: &[Set] = &[set("Segmentación", ic::SLICER, 6, &[Big(ic::SLICER, "Configurar la segmentación", dt(Dt::SlicerSettings))]), PLACED_CALC, EVERYTHING];
 const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING];
 
@@ -819,7 +822,7 @@ const TRANSITIONS: &[Set] = &[
     set("Intervalos", ic::CLOCK, 5, &[Big(ic::GEAR, "Opciones de la transición", show(OpX::TransitionOptions)), Big(ic::SORTER, "Aplicar a todas", im(Im::TransitionAll))]),
 ];
 const ANIMATIONS: &[Set] = &[
-    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
+    set("Vista previa", ic::PLAY_HERE, 4, &[Big(ic::STAR_PLAY, "Ver los efectos aquí", show(OpX::SeeEffects)), Big(ic::PLAY_HERE, "", Action::PresentHere)]),
     set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 11)]),
     set("Animación avanzada", ic::LIST, 5, &[Big(ic::STAR, "Más efectos…", show(OpX::AddEffect)), Small(ic::LIST, "Panel de animación…", show(OpX::AnimationPane)), Small(ic::FREEHAND, "Dibujar trayectoria", show(OpX::DrawPath))]),
 ];
@@ -891,7 +894,7 @@ const SHAPE_SLIDES: &[Set] = &[
     PLACED_SLIDES,
     EVERYTHING,
 ];
-const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
+const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
 const DIAGRAM_SLIDES: &[Set] = &[EDIT_DIAGRAM, PLACED_SLIDES, EVERYTHING];
 
 // ---------- Draw ----------

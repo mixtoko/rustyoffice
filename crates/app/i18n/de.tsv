@@ -5686,6 +5686,19 @@ Exportado el vídeo {}	Video {} exportiert
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exportiert, ohne den Ton von {} Folien: Er konnte nicht gelesen werden
 Vídeo MP4	MP4-Video
 Vídeo WebM	WebM-Video
+no hay diapositivas	es gibt keine Folien
+«{}» no es un número de diapositiva	„{}“ ist keine Foliennummer
+las diapositivas empiezan en 1	Folien beginnen bei 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	geben Sie Folien zwischen 1 und {} ein, z. B. 1-3, 5
+no hay diapositivas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Folien
+no hay diapositivas pares entre las elegidas	unter den gewählten gibt es keine geraden Folien
+Ver este efecto	Diesen Effekt ansehen
+Ver los efectos aquí	Effekte hier ansehen
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Die Effekte der gewählten Form oder alle der Folie ansehen, ohne sie vorzuführen
+Colores del gráfico	Diagrammfarben
+Estilos de gráfico	Diagrammstile
+Esos efectos no se pueden ver aquí: preséntala para verlos	Diese Effekte sind hier nicht zu sehen: Führen Sie die Folie vor, um sie zu sehen
+La forma elegida no tiene efectos	Die gewählte Form hat keine Effekte
 Guía fonética…	Phonetische Leitzeichen…
 Guía fonética	Phonetische Leitzeichen
 Guía de «{}»	Leitzeichen für „{}“
@@ -5726,3 +5739,10 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Trennen nach Buchstaben:
 Pon algún corte entre las letras	Setzen Sie einen Schnitt zwischen die Buchstaben
 Cortes sobre las primeras líneas	Schnitte über den ersten Zeilen
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
+la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
+otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
+Queda sitio para {} de voz	Noch Platz für {} Ton
+no cabe más en la presentación	mehr passt nicht in die Präsentation
+no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden

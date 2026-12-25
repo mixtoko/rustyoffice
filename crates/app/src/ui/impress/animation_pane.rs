@@ -2,7 +2,7 @@
 //! they play. Each one can be moved, removed, changed, started on click, with or after the
 //! previous one, delayed and lengthened, its text built paragraph by paragraph, or started by a
 //! click on a shape (a trigger); its options (repeats, words and letters, sound) are in a dialog of
-//! their own, and the preview plays the slide's effects full screen.
+//! their own. One effect is seen in the slide itself, and the preview plays them all full screen.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::effect_options::EffectOptions;
 use super::*;
@@ -28,6 +28,7 @@ const COLOR: u8 = 19;
 const ADD: u8 = 25;
 const OPTIONS: u8 = 26;
 const DRAW: u8 = 27;
+const SEE: u8 = 28;
 
 /// How a text can come in: as one object, or paragraph by paragraph down to a level.
 const BUILDS: [(&str, Option<u8>); 4] = [("Como un objeto", None), ("Por párrafos de 1.er nivel", Some(1)), ("Por párrafos de 2.º nivel", Some(2)), ("Por párrafos de 3.er nivel", Some(3))];
@@ -210,6 +211,7 @@ impl Content for AnimationPane {
             Control::Button { id: UP, text: "Subir".into() },
             Control::Button { id: DOWN, text: "Bajar".into() },
             Control::Button { id: REMOVE, text: "Quitar".into() },
+            Control::Button { id: SEE, text: "Ver este efecto".into() },
             Control::Button { id: PREVIEW, text: "Vista previa".into() },
         ];
         if !self.picked.is_empty() {
@@ -354,6 +356,15 @@ impl Content for AnimationPane {
             Act::Button(APPLY) => {
                 if let Err(e) = self.apply_timing(app, d) {
                     d.note = Some(e);
+                }
+            }
+            Act::Button(SEE) => {
+                if let Err(e) = self.apply_timing(app, d) {
+                    d.note = Some(e);
+                    return;
+                }
+                if let Some(x) = self.effects.get(self.sel) {
+                    app.glance_at(vec![x.node]);
                 }
             }
             Act::Button(PREVIEW) => {
