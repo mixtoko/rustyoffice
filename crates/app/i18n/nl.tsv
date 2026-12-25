@@ -3952,7 +3952,6 @@ Se guarda como	Bewaard als
 Si el campo	Als het veld
 Solo cambiar su valor	Alleen de waarde wijzigen
 Texto si no	Tekst anders
-Texto si se cumple	Tekst indien waar
 Valor (nada: vacío)	Waarde (niets: leeg)
 es distinto de	is niet gelijk aan
 Nueva ventana	Nieuw venster
@@ -5010,6 +5009,12 @@ Que los nuevos empiecen con ella	Nieuwe hiermee beginnen
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4-macrobladen horen niet in deze indeling, en Excel opent het bestand mogelijk niet: sla het op als .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4-macrobladen worden als gewone bladen opgeslagen
 Ajustar al papel	Aan papier aanpassen
+Quitar los datos personales al guardar	Persoonsgegevens verwijderen bij opslaan
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Auteur en namen in opmerkingen en wijzigingen; niet de tekst of foto's
+parte de los datos personales no se ha podido quitar: el archivo los lleva	een deel van de persoonsgegevens kon niet worden verwijderd: het bestand bevat ze
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	het bevat objecten waarin niet kon worden nagegaan of er persoonsgegevens zijn
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
+Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
 En 3D	In 3D
 Prismas	Balken
 Cilindros	Cilinders
@@ -5023,6 +5028,15 @@ Inclinación (°)	Kanteling (°)
 Perspectiva (°)	Perspectief (°)
 Con la tabla de datos se dibuja plano.	Met de gegevenstabel wordt het plat getekend.
 {} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd
+Exportar página como imagen…	Pagina als afbeelding exporteren…
+Exportada la página {} de {} a {}	Pagina {} van {} geëxporteerd naar {}
+no hay ninguna página	er is geen pagina
+Intro en una hoja	Enter in een werkblad
+Baja una celda	Gaat een cel omlaag
+Va a la derecha	Gaat naar rechts
+Sube una celda	Gaat een cel omhoog
+Va a la izquierda	Gaat naar links
+Se queda en la celda	Blijft in de cel
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	De gegevens van de grafieken staan op nieuwe bladen, van ‘{}’ tot ‘{}’
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Sleep op het blad om te tekenen. Een klik plaatst het op de gewone grootte; Enter plaatst het op de cel; Esc annuleert.
 Más bordes…	Meer randen…

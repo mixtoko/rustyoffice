@@ -171,3 +171,7 @@ Write it down: without it the file cannot be opened.
 * Check the spelling | spell checker, dictionary, language
 If the language is missing, download it.
 * Find a command or change its shortcut | customise the keyboard
+* Remove personal data | author, privacy, metadata
+Tick {}.
+The author goes, and the names and dates of comments and changes.
+What stays: custom properties, names typed inside Excel notes, the comments of a PDF and the .bak copy.

@@ -171,3 +171,7 @@ Annotala: senza, il file non si può aprire.
 * Controllare l'ortografia | correttore, dizionario, lingua
 Se manca la lingua, scaricala.
 * Trovare un comando o cambiare la sua scorciatoia | personalizza la tastiera
+* Rimuovere i dati personali | autore, privacy, metadati
+Seleziona {}.
+Vengono tolti l'autore e i nomi e le date di commenti e modifiche.
+Restano le proprietà personalizzate, i nomi scritti dentro le note di Excel, i commenti di un PDF e la copia .bak.

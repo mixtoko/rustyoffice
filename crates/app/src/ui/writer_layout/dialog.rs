@@ -92,7 +92,7 @@ pub(super) enum Target {
     /// What there is with a name, and the line whose values are shown.
     Named(Vec<super::named_ui::Kept>, usize),
     /// Where the condition being changed is, and what each field that can be looked at is.
-    Condition(Option<document::edit::Selection>, Vec<Vec<ooxml::condition::Part>>),
+    Condition(Option<document::edit::Selection>, Vec<Vec<ooxml::condition::Part>>, Vec<(String, ooxml::condition::Part)>),
     /// The widths there were, and how they were written.
     Columns(Vec<f32>, String),
     /// Footnotes and endnotes as they were.

@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
+  changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
+  something cannot be cleaned or looked at, it is said. A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document
+  says in its text, its pictures and its own properties is not touched.
+- **A page of a text or of a sheet as a picture** (PNG, JPG or SVG): File > Export Page as Image, Save As with that extension, or `--convert`.
+- **Where Enter goes in a sheet** is chosen in Tools > Preferences: down, right, up, left or nowhere; with Shift, the other way.
+- Mail merge: the texts of a condition can have other fields inside, written «Name».
 - **RustyImpress: the path of a motion effect is seen over the slide** when its shape is chosen, with its start and its end, and the Animation menu makes the text
   of a box appear paragraph by paragraph or all at once. The animation pane says how each text begins, to tell the boxes apart.
 - **RustyDraw and RustyImpress: the gallery of shapes works with the keyboard**: the arrows go through it, and Enter chooses a shape and, once more, puts it in the
@@ -75,6 +82,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- The recent files that are no longer in their place are marked in the list, as in the launcher.
+- The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
 - **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
   usual colours, take the colours of the design by their name, so that they change with it, also in PowerPoint and LibreOffice.
 - RustyImpress: in the designs with shapes at the edges, the date, the footer and the slide number are no longer over them.

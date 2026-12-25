@@ -171,3 +171,7 @@ Schrijf het op: zonder wachtwoord gaat het bestand niet open.
 * De spelling controleren | spellingcontrole, woordenboek, taal
 Ontbreekt de taal, download haar dan.
 * Een opdracht vinden of de sneltoets ervan wijzigen | toetsenbord aanpassen
+* Persoonsgegevens verwijderen | auteur, privacy, metagegevens
+Vink {} aan.
+De auteur verdwijnt, en ook de namen en datums van opmerkingen en wijzigingen.
+Wat blijft: aangepaste eigenschappen, namen die in Excel-notities zijn getypt, de opmerkingen van een PDF en de .bak-kopie.

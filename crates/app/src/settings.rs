@@ -159,6 +159,10 @@ impl Settings {
     pub fn backup(&self) -> bool {
         self.value("copia_al_guardar") == Some("si")
     }
+    /// What is saved goes without names of people nor the like: see `ooxml::private`.
+    pub fn private(&self) -> bool {
+        self.value(PRIVATE) == Some("si")
+    }
     pub fn opendocument(&self) -> bool {
         self.value("formato") == Some("odf")
     }
@@ -256,6 +260,54 @@ pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
 /// What was in the file is kept beside it when it is saved.
 pub fn backup() -> bool {
     current().backup()
+}
+/// Where Enter goes in a sheet: `(down, back)` as `advance` takes it, by its name in the settings.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum EnterGoes {
+    #[default]
+    Down,
+    Right,
+    Up,
+    Left,
+    Nowhere,
+}
+impl EnterGoes {
+    pub const ALL: [EnterGoes; 5] = [EnterGoes::Down, EnterGoes::Right, EnterGoes::Up, EnterGoes::Left, EnterGoes::Nowhere];
+    pub const KEY: &str = "intro_en_hojas";
+    pub fn name(self) -> &'static str {
+        match self {
+            EnterGoes::Down => "abajo",
+            EnterGoes::Right => "derecha",
+            EnterGoes::Up => "arriba",
+            EnterGoes::Left => "izquierda",
+            EnterGoes::Nowhere => "nada",
+        }
+    }
+    pub fn of(a: &Settings) -> EnterGoes {
+        let v = a.value(Self::KEY);
+        Self::ALL.into_iter().find(|e| v == Some(e.name())).unwrap_or_default()
+    }
+    /// With Shift, the other way.
+    pub fn step(self, shift: bool) -> Option<(bool, bool)> {
+        let (down, back) = match self {
+            EnterGoes::Down => (true, false),
+            EnterGoes::Right => (false, false),
+            EnterGoes::Up => (true, true),
+            EnterGoes::Left => (false, true),
+            EnterGoes::Nowhere => return None,
+        };
+        Some((down, back != shift))
+    }
+}
+pub const PRIVATE: &str = "quitar_datos_personales";
+#[cfg(test)]
+thread_local!(pub static PRIVATE_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+pub fn private() -> bool {
+    #[cfg(test)]
+    if PRIVATE_HERE.get() {
+        return true;
+    }
+    current().private()
 }
 /// New documents are saved in the formats of OpenDocument.
 pub fn opendocument() -> bool {

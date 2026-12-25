@@ -171,3 +171,7 @@ Aufschreiben: Ohne Passwort lässt sich die Datei nicht öffnen.
 * Die Rechtschreibung prüfen | Wörterbuch, Sprache
 Fehlt die Sprache, herunterladen.
 * Einen Befehl finden oder sein Tastenkürzel ändern | Tastatur anpassen
+* Persönliche Daten entfernen | Autor, Datenschutz, Metadaten
+{} ankreuzen.
+Der Autor sowie Namen und Daten von Kommentaren und Änderungen werden entfernt.
+Es bleiben die benutzerdefinierten Eigenschaften, in Excel-Notizen geschriebene Namen, die Kommentare einer PDF und die .bak-Kopie.

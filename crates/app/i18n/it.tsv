@@ -4016,7 +4016,6 @@ Se guarda como	Conservato come
 Si el campo	Se il campo
 Solo cambiar su valor	Cambia solo il valore
 Texto si no	Testo altrimenti
-Texto si se cumple	Testo se è vero
 Valor (nada: vacío)	Valore (niente: vuoto)
 es distinto de	è diverso da
 Nueva ventana	Nuova finestra
@@ -5074,6 +5073,12 @@ Que los nuevos empiecen con ella	I nuovi iniziano con questo
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	i fogli macro di Excel 4 non sono di questo formato, ed Excel potrebbe non aprire il file: salvalo come .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	i fogli macro di Excel 4 vengono salvati come fogli normali
 Ajustar al papel	Adatta alla carta
+Quitar los datos personales al guardar	Rimuovi i dati personali al salvataggio
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autore e nomi di commenti e modifiche; non il testo scritto né le foto
+parte de los datos personales no se ha podido quitar: el archivo los lleva	non è stato possibile rimuovere una parte dei dati personali: il file la contiene
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contiene oggetti in cui non è stato possibile verificare se ci sono dati personali
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	i nomi degli autori: il file stesso chiede di rimuoverli al salvataggio
+Texto si se cumple (con «Campo» dentro si hace falta)	Testo se vero (con «Campo» dentro, se serve)
 En 3D	In 3D
 Prismas	Prismi
 Cilindros	Cilindri
@@ -5087,6 +5092,15 @@ Inclinación (°)	Inclinazione (°)
 Perspectiva (°)	Prospettiva (°)
 Con la tabla de datos se dibuja plano.	Con la tabella dati viene disegnato piatto.
 {} de {}: el resto no se puede cambiar	{} di {}: il resto non si può modificare
+Exportar página como imagen…	Esporta pagina come immagine…
+Exportada la página {} de {} a {}	Pagina {} di {} esportata in {}
+no hay ninguna página	non c'è nessuna pagina
+Intro en una hoja	Invio in un foglio
+Baja una celda	Scende di una cella
+Va a la derecha	Va a destra
+Sube una celda	Sale di una cella
+Va a la izquierda	Va a sinistra
+Se queda en la celda	Resta nella cella
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	I dati dei grafici sono in fogli nuovi, da «{}» a «{}»
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Trascina sul foglio per disegnarlo. Un clic lo inserisce con le dimensioni consuete; Invio, sulla cella; Esc annulla.
 Más bordes…	Altri bordi…

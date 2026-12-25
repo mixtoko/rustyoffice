@@ -23,6 +23,8 @@ struct Row {
     path: PathBuf,
     pinned: bool,
     when: String,
+    /// It is no longer in its place, as far as is known.
+    gone: bool,
 }
 enum Preview {
     Waiting,
@@ -61,9 +63,14 @@ impl App {
     fn open_recent_with(&mut self, pinned: Vec<PathBuf>, list: Vec<recent::Recent>, own: impl Fn(&Path) -> bool) {
         // Only by extension: looking inside each file would delay the panel.
         let date = |p: &Path| list.iter().find(|r| r.path == p).map(|r| recent::local_date(r.when_text)).unwrap_or_default();
-        let mut rows: Vec<Row> = pinned.iter().filter(|p| own(p)).map(|p| Row { path: p.clone(), pinned: true, when: date(p) }).collect();
-        rows.extend(list.iter().filter(|r| own(&r.path) && !pinned.contains(&r.path)).map(|r| Row { path: r.path.clone(), pinned: false, when: recent::local_date(r.when_text) }));
+        let mut rows: Vec<Row> = pinned.iter().filter(|p| own(p)).map(|p| Row { path: p.clone(), pinned: true, when: date(p), gone: false }).collect();
+        rows.extend(list.iter().filter(|r| own(&r.path) && !pinned.contains(&r.path)).map(|r| Row { path: r.path.clone(), pinned: false, when: recent::local_date(r.when_text), gone: false }));
         self.menu = None;
+        let (all, em): (Vec<PathBuf>, _) = (rows.iter().map(|r| r.path.clone()).collect(), self.sender.clone());
+        if !all.is_empty() {
+            // In another thread: a folder of the network may take long.
+            std::thread::spawn(move || em(Event::Shared(Message::Gone(all.into_iter().filter(|p| !p.exists()).collect()))));
+        }
         self.shared.recent = Some(Panel { rows, at: 0, from: 0, shown: ROWS, preview: None });
         self.preview_recent();
     }
@@ -83,6 +90,11 @@ impl App {
             let t = catch_unwind(AssertUnwindSafe(|| thumbnail(&path))).unwrap_or(None);
             em(Event::Shared(Message::Preview(path, t)));
         });
+    }
+    pub(super) fn recent_gone(&mut self, gone: Vec<PathBuf>) {
+        if let Some(p) = &mut self.shared.recent {
+            p.rows.iter_mut().for_each(|r| r.gone = gone.contains(&r.path));
+        }
     }
     pub(super) fn preview_ready(&mut self, path: PathBuf, t: Option<(Vec<u8>, u32, u32)>) {
         if let Some(x) = self.shared.recent.as_mut().and_then(|p| p.preview.as_mut()).filter(|x| x.0 == path) {
@@ -182,8 +194,9 @@ impl App {
             }
             self.areas.push((c, own(Op::Open(i as u8))));
             let name = r.path.file_name().map_or_else(|| r.path.display().to_string(), |n| n.to_string_lossy().into_owned());
-            self.raw_clipped(o, &name, x + 46., yy + 13., list - 180., SIZE, t.text);
+            self.raw_clipped(o, &name, x + 46., yy + 13., list - 180., SIZE, if r.gone { t.muted } else { t.text });
             let folder = crate::ui::suite::short(&recent::folder(&r.path), 60);
+            let folder = if r.gone { trf!("No está · {}", folder) } else { folder };
             self.raw_clipped(o, &folder, x + 46., yy + 29., list - 76., 12., t.muted);
             let dw = self.raw_width(&r.when, 12., false);
             self.raw_label(o, &r.when, c[0] + c[2] - dw - 34., yy + 13., 12., t.muted, false);
@@ -264,6 +277,11 @@ mod tests {
         let names: Vec<_> = p.rows.iter().map(|r| (r.path.file_name().unwrap().to_string_lossy().rsplit('-').next().unwrap().to_string(), r.pinned)).collect();
         assert_eq!(names, [("z.docx".into(), true), ("b.docx".into(), true), ("a.docx".into(), false), ("c.docx".into(), false)]);
         assert_eq!(p.at, 1);
+        // Those that are not in their place are told apart.
+        let last = b.app.shared.recent.as_ref().unwrap().rows[3].path.clone();
+        b.app.recent_gone(vec![last]);
+        assert_eq!(b.app.shared.recent.as_ref().unwrap().rows.iter().map(|r| r.gone).collect::<Vec<_>>(), [false, false, false, true]);
+        b.paint();
         b.key(Key::Delete, false);
         assert_eq!(b.app.shared.recent.as_ref().unwrap().rows.len(), 3);
         b.key(Key::Down, false);

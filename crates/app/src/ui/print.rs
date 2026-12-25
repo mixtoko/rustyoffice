@@ -945,7 +945,7 @@ impl App {
             }
             View::Word(v) => {
                 let notes = Arc::default();
-                author = v.document().map(|d| d.field_data.author.clone()).unwrap_or_default();
+                author = v.document().map(|d| d.field_data.author.clone()).filter(|_| !crate::settings::private()).unwrap_or_default();
                 (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone()) as imposition::Pages), notes, v.current_page(), v.selected_pages(), None)
             }
             View::Sheet(v) => {

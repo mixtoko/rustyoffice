@@ -4016,7 +4016,6 @@ Se guarda como	Es desa com a
 Si el campo	Si el camp
 Solo cambiar su valor	Només canviar-ne el valor
 Texto si no	Text si no
-Texto si se cumple	Text si es compleix
 Valor (nada: vacío)	Valor (res: buit)
 es distinto de	és diferent de
 Nueva ventana	Finestra nova
@@ -5074,6 +5073,12 @@ Que los nuevos empiecen con ella	Que els nous comencin amb ella
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	els fulls de macros d'Excel 4 no són d'aquest format, i pot ser que Excel no obri el fitxer: desa'l com a .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	els fulls de macros d'Excel 4 es desen com a fulls normals
 Ajustar al papel	Ajusta al paper
+Quitar los datos personales al guardar	Treu les dades personals en desar
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor i noms de comentaris i canvis; no el que diu el text ni les fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	no s'ha pogut treure una part de les dades personals: el fitxer les porta
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	porta objectes a dins en què no s'ha pogut mirar si hi ha dades personals
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	els noms dels seus autors: el mateix fitxer demana treure'ls en desar
+Texto si se cumple (con «Campo» dentro si hace falta)	Text si es compleix (amb «Camp» a dins si cal)
 En 3D	En 3D
 Prismas	Prismes
 Cilindros	Cilindres
@@ -5087,6 +5092,15 @@ Inclinación (°)	Inclinació (°)
 Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Amb la taula de dades es dibuixa pla.
 {} de {}: el resto no se puede cambiar	{} de {}: la resta no es pot canviar
+Exportar página como imagen…	Exporta la pàgina com a imatge…
+Exportada la página {} de {} a {}	S'ha exportat la pàgina {} de {} a {}
+no hay ninguna página	no hi ha cap pàgina
+Intro en una hoja	Retorn en un full
+Baja una celda	Baixa una cel·la
+Va a la derecha	Va a la dreta
+Sube una celda	Puja una cel·la
+Va a la izquierda	Va a l'esquerra
+Se queda en la celda	Es queda a la cel·la
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les dades dels gràfics són en fulls nous, de «{}» a «{}»
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrossega al full per dibuixar-ho. Un clic ho posa amb la mida normal; Retorn, a la cel·la; Esc ho deixa.
 Más bordes…	Més vores…

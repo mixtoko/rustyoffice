@@ -27,6 +27,8 @@ fn numbers_of_items_in_context() {
     e.paragraphs_with(all(0, 3), &ParaFormat::List(Some(true))).unwrap();
     e.paragraphs_with(all(2, 3), &ParaFormat::Level(1)).unwrap();
     let b = e.reference_targets().into_iter().find(|t| t.text == "sub b").unwrap();
+    // In the list to choose from too.
+    assert_eq!(b.number, "2.b");
     for k in 0..5 {
         e.insert_cross_reference(at(v[k], 0), &b, RefShow::Number, true, &|_| None).unwrap();
     }

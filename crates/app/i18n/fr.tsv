@@ -4016,7 +4016,6 @@ Se guarda como	Enregistré comme
 Si el campo	Si le champ
 Solo cambiar su valor	Changer seulement sa valeur
 Texto si no	Texte sinon
-Texto si se cumple	Texte si c'est vrai
 Valor (nada: vacío)	Valeur (rien : vide)
 es distinto de	est différent de
 Nueva ventana	Nouvelle fenêtre
@@ -5074,6 +5073,12 @@ Que los nuevos empiecen con ella	Commencer les nouveaux avec lui
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	les feuilles de macros Excel 4 ne sont pas de ce format, et Excel peut ne pas ouvrir le fichier : enregistrez-le en .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	les feuilles de macros Excel 4 sont enregistrées comme des feuilles normales
 Ajustar al papel	Ajuster au papier
+Quitar los datos personales al guardar	Retirer les données personnelles à l'enregistrement
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Auteur et noms des commentaires et modifications ; ni le texte ni les photos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	une partie des données personnelles n'a pas pu être retirée : le fichier la contient
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	il contient des objets dans lesquels la présence de données personnelles n'a pas pu être vérifiée
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	les noms de ses auteurs : le fichier lui-même demande de les retirer à l'enregistrement
+Texto si se cumple (con «Campo» dentro si hace falta)	Texte si vrai (avec «Champ» dedans si besoin)
 En 3D	En 3D
 Prismas	Prismes
 Cilindros	Cylindres
@@ -5087,6 +5092,15 @@ Inclinación (°)	Inclinaison (°)
 Perspectiva (°)	Perspective (°)
 Con la tabla de datos se dibuja plano.	Avec la table de données, il est dessiné à plat.
 {} de {}: el resto no se puede cambiar	{} sur {} : le reste ne peut pas être modifié
+Exportar página como imagen…	Exporter la page comme image…
+Exportada la página {} de {} a {}	Page {} sur {} exportée vers {}
+no hay ninguna página	il n'y a aucune page
+Intro en una hoja	Entrée dans une feuille
+Baja una celda	Descend d'une cellule
+Va a la derecha	Va à droite
+Sube una celda	Monte d'une cellule
+Va a la izquierda	Va à gauche
+Se queda en la celda	Reste dans la cellule
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les données des graphiques sont dans de nouvelles feuilles, de « {} » à « {} »
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Faites glisser sur la feuille pour le dessiner. Un clic le place à sa taille habituelle ; Entrée, sur la cellule ; Échap annule.
 Más bordes…	Plus de bordures…

@@ -4016,7 +4016,6 @@ Se guarda como	Guardado como
 Si el campo	Se o campo
 Solo cambiar su valor	Alterar só o valor
 Texto si no	Texto caso contrário
-Texto si se cumple	Texto se for verdade
 Valor (nada: vacío)	Valor (nada: vazio)
 es distinto de	é diferente de
 Nueva ventana	Nova janela
@@ -5074,6 +5073,12 @@ Que los nuevos empiecen con ella	Os novos começam com ele
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as folhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o ficheiro: guarde-o como .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	as folhas de macros do Excel 4 são guardadas como folhas normais
 Ajustar al papel	Ajustar ao papel
+Quitar los datos personales al guardar	Remover os dados pessoais ao guardar
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor e nomes de comentários e alterações; não o texto escrito nem as fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	não foi possível remover parte dos dados pessoais: o ficheiro contém-nos
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contém objetos em que não foi possível verificar se há dados pessoais
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos seus autores: o próprio ficheiro pede para os remover ao guardar
+Texto si se cumple (con «Campo» dentro si hace falta)	Texto se for verdade (com «Campo» dentro se for preciso)
 En 3D	Em 3D
 Prismas	Prismas
 Cilindros	Cilindros
@@ -5087,6 +5092,15 @@ Inclinación (°)	Inclinação (°)
 Perspectiva (°)	Perspetiva (°)
 Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o resto não pode ser alterado
+Exportar página como imagen…	Exportar página como imagem…
+Exportada la página {} de {} a {}	Página {} de {} exportada para {}
+no hay ninguna página	não há nenhuma página
+Intro en una hoja	Enter numa folha
+Baja una celda	Desce uma célula
+Va a la derecha	Vai para a direita
+Sube una celda	Sobe uma célula
+Va a la izquierda	Vai para a esquerda
+Se queda en la celda	Fica na célula
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em folhas novas, de «{}» a «{}»
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na folha para o desenhar. Um clique coloca-o com o tamanho normal; Enter, na célula; Esc cancela.
 Más bordes…	Mais contornos…

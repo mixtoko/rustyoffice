@@ -112,6 +112,7 @@ mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
+pub(crate) use tools::properties::outgoing_or_none;
 pub(crate) use mail_merge::dialog as merge_dialog;
 pub(crate) use mail_merge::chosen as merge_file;
 pub(crate) use compare::dialog as compare_dialog;
@@ -720,6 +721,8 @@ pub struct App {
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
     libre_keys: std::cell::Cell<Option<bool>>,
+    /// Where Enter goes in a sheet, once it has been read.
+    enter_goes: std::cell::Cell<Option<crate::settings::EnterGoes>>,
     /// The user's own, and the dialog that waits for one.
     own_keys: keys::State,
     compose: compose::State,
@@ -995,6 +998,7 @@ impl App {
             help_box: None,
             help_keys: "",
             libre_keys: Default::default(),
+            enter_goes: Default::default(),
             own_keys: Default::default(),
             compose: Default::default(),
             internal: None,
@@ -3344,13 +3348,19 @@ impl App {
     }
     fn view_key(&mut self, k: Key, m: Mods) {
         let mut other_sheet = false;
+        let enter = if k == Key::Enter { self.enter_step(m.shift) } else { None };
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if !v.workbook.sheets.is_empty() => match k {
                 Key::Left => v.move_to(0, -1, m.shift, m.ctrl),
                 Key::Right => v.move_to(0, 1, m.shift, m.ctrl),
                 Key::Up => v.move_to(-1, 0, m.shift, m.ctrl),
                 Key::Down => v.move_to(1, 0, m.shift, m.ctrl),
-                Key::Enter | Key::Tab => v.advance(k == Key::Enter, m.shift),
+                Key::Enter => {
+                    if let Some((down, back)) = enter {
+                        v.advance(down, back);
+                    }
+                }
+                Key::Tab => v.advance(false, m.shift),
                 Key::PageUp | Key::PageDown if m.ctrl => {
                     let d = if k == Key::PageDown { 1 } else { -1 };
                     if m.shift { v.more_sheets(d) } else { v.adjacent_sheet(d) }

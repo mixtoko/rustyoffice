@@ -16,15 +16,61 @@ const OPS: [(&str, Op); 6] = [("es igual a", Op::Equal), ("es distinto de", Op::
 /// What has a name in the document: where it is, its name and its value.
 pub(super) type Kept = (Named, String, String);
 
-fn plain(v: &[Part]) -> Option<String> {
-    match v {
-        [] => Some(String::new()),
-        [Part::Text(t)] => Some(t.clone()),
-        _ => None,
+/// Fields that can go inside a text, each one by the name it is written with between «».
+type Inside = Vec<(String, Part)>;
+
+/// A text with its fields as they are written: «Name». One that is not in `known` is added, so that it stays as it is.
+fn written(v: &[Part], known: &mut Inside) -> String {
+    let mut o = String::new();
+    for p in v {
+        let base = match p {
+            Part::Text(t) => {
+                o.push_str(t);
+                continue;
+            }
+            Part::Field { instr, .. } => ooxml::word_fields::words(instr).get(1).cloned().unwrap_or_default().replace(['«', '»'], ""),
+            Part::If(_) => crate::lang::tr("Condición").to_string(),
+        };
+        let name = match known.iter().find(|k| k.1 == *p) {
+            Some(k) => k.0.clone(),
+            None => {
+                let mut name = base.clone();
+                let mut n = 1;
+                while known.iter().any(|k| k.0 == name) {
+                    n += 1;
+                    name = format!("{base} {n}");
+                }
+                known.push((name.clone(), p.clone()));
+                name
+            }
+        };
+        o.push_str(&document::merge::label(&name));
     }
+    o
 }
-fn part(t: String) -> Vec<Part> {
-    if t.is_empty() { vec![] } else { vec![Part::Text(t)] }
+/// What was written, with the fields between «» that there are; anything else is text.
+fn parts(t: &str, known: &Inside) -> Vec<Part> {
+    let (mut v, mut text, mut rest) = (vec![], String::new(), t);
+    while let Some(i) = rest.find('«') {
+        let from = i + '«'.len_utf8();
+        let field = rest[from..].find('»').and_then(|n| Some((known.iter().find(|k| k.0.to_lowercase() == rest[from..from + n].trim().to_lowercase())?, from + n + '»'.len_utf8())));
+        let end = field.as_ref().map_or(from, |f| f.1);
+        if let Some((k, _)) = field {
+            text.push_str(&rest[..i]);
+            if !text.is_empty() {
+                v.push(Part::Text(std::mem::take(&mut text)));
+            }
+            v.push(k.1.clone());
+        } else {
+            text.push_str(&rest[..end]);
+        }
+        rest = &rest[end..];
+    }
+    text.push_str(rest);
+    if !text.is_empty() {
+        v.push(Part::Text(text));
+    }
+    v
 }
 
 impl App {
@@ -121,7 +167,7 @@ impl App {
         let c = had.as_ref().map(|h| h.1.clone()).unwrap_or_default();
         let mut at = 0;
         if had.is_some() {
-            if name(&c.left).is_empty() || [&c.right, &c.yes, &c.no].iter().any(|v| plain(v).is_none()) {
+            if name(&c.left).is_empty() {
                 return self.notify("Este texto lleva otros campos dentro: aquí no se puede cambiar");
             }
             at = operands.iter().position(|o| same(&o.1, &c.left)).unwrap_or_else(|| {
@@ -133,23 +179,30 @@ impl App {
             return self.notify("Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario");
         }
         let op = OPS.iter().position(|o| o.1 == c.op).unwrap_or(0);
-        let t = |v: &[Part]| TextField::new(&plain(v).unwrap_or_default());
+        // Those it has already go first: they may say how they are written.
+        let mut known: Inside = vec![];
+        let [right, yes, no] = [&c.right, &c.yes, &c.no].map(|v| TextField::new(&written(v, &mut known)));
+        for (n, v) in &operands {
+            if let ([p], false) = (&v[..], known.iter().any(|k| k.0.to_lowercase() == n.to_lowercase())) {
+                known.push((n.clone(), p.clone()));
+            }
+        }
         let fields = vec![
             ("Si el campo", Value::Choose(at, operands.iter().map(|o| o.0.clone()).collect())),
             ("Condición", Value::Choose(op, OPS.iter().map(|o| o.0.to_string()).collect())),
-            ("Valor (nada: vacío)", Value::Text(t(&c.right))),
-            ("Texto si se cumple", Value::Text(t(&c.yes))),
-            ("Texto si no", Value::Text(t(&c.no))),
+            ("Valor (nada: vacío)", Value::Text(right)),
+            ("Texto si se cumple (con «Campo» dentro si hace falta)", Value::Text(yes)),
+            ("Texto si no", Value::Text(no)),
         ];
         let tab = self.layout_tab();
-        let mut d = Dialog::new("Texto según una condición", Target::Condition(had.map(|h| h.0), operands.into_iter().map(|o| o.1).collect()), fields, tab);
+        let mut d = Dialog::new("Texto según una condición", Target::Condition(had.map(|h| h.0), operands.into_iter().map(|o| o.1).collect(), known), fields, tab);
         d.focus = 2;
         self.open_layout_dialog(d);
     }
     pub(super) fn accept_condition(&mut self, d: &Dialog) -> Result<(), String> {
-        let Target::Condition(place, operands) = &d.para else { return Ok(()) };
+        let Target::Condition(place, operands, known) = &d.para else { return Ok(()) };
         let Some(left) = operands.get(d.selected(0)).cloned() else { return Ok(()) };
-        let c = Condition { left, op: OPS[d.selected(1).min(5)].1, right: part(d.text(2).trim().into()), yes: part(d.text(3)), no: part(d.text(4)) };
+        let c = Condition { left, op: OPS[d.selected(1).min(5)].1, right: parts(d.text(2).trim(), known), yes: parts(&d.text(3), known), no: parts(&d.text(4), known) };
         if c.yes.is_empty() && c.no.is_empty() {
             return Err(crate::lang::tr("Escribe el texto que tiene que salir").into());
         }
@@ -214,5 +267,22 @@ mod tests {
         assert_eq!(texts(&mut b), ["«Sexo» Don"]);
         b.app.make(Action::Undo);
         assert_eq!(texts(&mut b), ["«Sexo» Estimado"]);
+        // With another field inside; one that there is not is only text.
+        b.app.edit_word(|e, s| e.insert_merge_field((s.0, s.0), "Nombre"));
+        b.app.writer_layout_cmd(Am::Condition);
+        let place = b.app.writer_layout.dialog.as_ref().is_some_and(|d| matches!(d.para, Target::Condition(Some(_), ..)));
+        set(&mut b, 3, " Don «nombre» «x»");
+        set(&mut b, 4, " Doña «Nombre»");
+        accept(&mut b);
+        let c = |b: &mut super::super::super::tests::Bench| vw(b).editor_mut().unwrap().merge_fields().into_iter().filter_map(|f| f.field.condition).next().unwrap();
+        let had = c(&mut b);
+        let instr = |v: &[Part]| v.iter().filter(|p| matches!(p, Part::Field { .. })).count();
+        assert_eq!((instr(&had.yes), instr(&had.no), had.yes.last()), (1, 1, Some(&Part::Text(" «x»".into()))), "{place} {had:?}");
+        // Seen again as it was written, and accepted without touching it, the same.
+        b.app.edit_word(|e, _| e.merge_fields().into_iter().find(|f| f.field.condition.is_some()).map(|f| { let p = document::edit::TextPos { p: f.p, i: f.b }; (p, p) }).ok_or("none".to_string()));
+        b.app.writer_layout_cmd(Am::Condition);
+        assert_eq!(b.app.writer_layout.dialog.as_ref().unwrap().text(4), " Doña «Nombre»");
+        accept(&mut b);
+        assert_eq!(c(&mut b), had);
     }
 }

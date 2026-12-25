@@ -1700,6 +1700,10 @@ Si lo reemplazas, se pierde lo que tiene.	Se você o substituir, o conteúdo del
 Ya hay un archivo «{}»	Já existe um arquivo “{}”
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as planilhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o arquivo: salve-o como .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	as planilhas de macros do Excel 4 são salvas como planilhas normais
+Quitar los datos personales al guardar	Remover os dados pessoais ao salvar
+parte de los datos personales no se ha podido quitar: el archivo los lleva	não foi possível remover parte dos dados pessoais: o arquivo os contém
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contém objetos em que não foi possível verificar se há dados pessoais
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos autores: o próprio arquivo pede para removê-los ao salvar
 En 3D	Em 3D
 Prismas	Prismas
 Cilindros	Cilindros
@@ -1714,6 +1718,15 @@ Giro (°)	Rotação (°)
 Perspectiva (°)	Perspectiva (°)
 Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o restante não pode ser alterado
+Exportar página como imagen…	Exportar página como imagem…
+Exportada la página {} de {} a {}	Página {} de {} exportada para {}
+no hay ninguna página	não há nenhuma página
+Intro en una hoja	Enter em uma planilha
+Baja una celda	Desce uma célula
+Va a la derecha	Vai para a direita
+Sube una celda	Sobe uma célula
+Va a la izquierda	Vai para a esquerda
+Se queda en la celda	Fica na célula
 Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em planilhas novas, de “{}” a “{}”
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na planilha para desenhá-lo. Um clique o coloca no tamanho normal; Enter, na célula; Esc cancela.
 Más bordes…	Mais bordas…

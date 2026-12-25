@@ -171,3 +171,7 @@ Anote-a: sem ela, o arquivo não pode ser aberto.
 * Verificar a ortografia | corretor, dicionário, idioma
 Se faltar o idioma, baixe-o.
 * Encontrar um comando ou mudar o seu atalho | personalizar o teclado
+* Remover os dados pessoais | autor, privacidade, metadados
+Marque {}.
+São retirados o autor e os nomes e datas de comentários e alterações.
+Ficam as propriedades personalizadas, os nomes escritos dentro das notas do Excel, os comentários de um PDF e a cópia .bak.
