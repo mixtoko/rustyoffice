@@ -257,6 +257,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 - RustyWriter: changing the text of a shape and undoing it leaves the file as it was, with the copy of the shape that old programs read. It was lost for
   good. In a header that copy goes too when the text changes: it stayed with the old one.
+- **RustyWriter: after undoing a correction of AutoCorrect, what was typed next took the place of the word**: `1/2`, Ctrl+Z and going on lost the `1/2`, and so did
+  the signs that start a list or a line. In slides it went before the space.
+- **Undo**: what was erased with Backspace or Delete comes back on its own in RustyWriter, RustyImpress
+  and RustyDraw. Until now undoing it also took what had been typed just before.
+- AutoCorrect sees the last word of a line that ends with Enter in slides, drawings and the shapes of a sheet, as in RustyWriter: `--` before it stayed.
 - RustyWriter: an object with the text above and below it stays where it is dropped. Dragged a little, it went back to its place or away from it.
 
 ### Faster

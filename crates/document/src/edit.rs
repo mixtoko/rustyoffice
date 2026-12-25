@@ -231,6 +231,8 @@ struct Step {
     after: Selection,
     /// What is typed next is merged with this step.
     opened: bool,
+    /// Letters erased one by one: they are undone apart from those typed before and after.
+    erased: bool,
     /// Where it was looked for in what it replaced, before and after.
     within: Vec<find_format::Moved>,
     /// Bytes that `changes` takes.
@@ -2549,7 +2551,7 @@ impl Editor {
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, within, touched });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
@@ -3123,11 +3125,22 @@ impl Editor {
             return r;
         }
         let before = t.len() as u32;
-        let r = self.step((s, s), true, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
+        // A word, or what was being typed: undoing it brings back only that.
+        if word || !self.erasing() {
+            self.close_step();
+        }
+        let mark = self.step_mark();
+        let r = self.step((s, s), !word, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
+        if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+            u.erased = !word;
+        }
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
             return Ok((b, b));
         }
         Ok(r)
+    }
+    fn erasing(&self) -> bool {
+        self.done.last().is_some_and(|u| u.erased)
     }
     /// Types text in place of the selection. `\n` is a line break inside the paragraph.
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
@@ -3142,6 +3155,9 @@ impl Editor {
         }
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
+        if self.erasing() {
+            self.close_step();
+        }
         self.step(sel, typed, |e| {
             let (mut a, b) = e.reach(sel);
             if a.p == b.p {

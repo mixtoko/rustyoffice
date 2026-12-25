@@ -248,7 +248,12 @@ impl App {
                 }
             }
             Key::Backspace | Key::Delete if !m.alt => self.on_writing(|w| w.erase(k == Key::Backspace, m.ctrl)),
-            Key::Enter if !m.alt => self.on_writing(|w| w.split(m.shift)),
+            Key::Enter if !m.alt => {
+                if !m.shift {
+                    self.autocorrect_shape("\n");
+                }
+                self.on_writing(|w| w.split(m.shift))
+            }
             // As in a slide: in a list, or where a paragraph starts, it is another level of it.
             Key::Tab if !m.ctrl && !m.alt => {
                 let w = self.writing()?;

@@ -214,6 +214,8 @@ struct Step {
     before: State,
     /// Typing in this body: what is typed next is merged.
     opened: Option<(u64, u32)>,
+    /// Letters erased one by one: they are undone apart from those typed before and after.
+    erased: bool,
     /// Bytes of what only it keeps: known when there is another step after it.
     weight: usize,
 }
@@ -843,7 +845,7 @@ impl Editor {
             self.next += 1;
             return;
         }
-        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, weight: 0 });
+        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, erased: false, weight: 0 });
         self.next += 1;
         self.forget_old_steps(MAX_WEIGHT);
     }
@@ -1008,7 +1010,7 @@ impl Editor {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();
         let state = std::mem::replace(&mut self.state, p.before);
-        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, weight: 0 };
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, erased: false, weight: 0 };
         self.sync_doc();
         self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
@@ -1660,6 +1662,9 @@ impl Editor {
     }
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let typed = from == until && !s.contains('\n') && s.chars().count() <= 2;
+        if self.erasing() {
+            self.close_group();
+        }
         self.text(i, shape, body, typed, |a, t, p| {
             if from != until {
                 text_edit::replace(a, t, from, until, s, format, p)
@@ -1669,7 +1674,20 @@ impl Editor {
         })
     }
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
-        self.text(i, shape, body, true, |a, t, p| text_edit::delete(a, t, from, until, p))
+        // A word, or what was being typed: undoing it brings back only that.
+        let letter = from.p == until.p && until.i.abs_diff(from.i) <= char::MAX.len_utf8();
+        if !letter || !self.erasing() {
+            self.close_group();
+        }
+        let mark = self.next;
+        let r = self.text(i, shape, body, letter, |a, t, p| text_edit::delete(a, t, from, until, p));
+        if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+            u.erased = letter;
+        }
+        r
+    }
+    fn erasing(&self) -> bool {
+        self.done.last().is_some_and(|u| u.erased)
     }
     pub fn split(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |a, t, p| {
