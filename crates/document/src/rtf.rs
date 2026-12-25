@@ -258,7 +258,7 @@ impl Rtf<'_> {
             let _ = write!(self.o, "\\ls{n}\\ilvl{l}");
         }
         let _ = write!(self.o, "\\li{}\\ri{}\\fi{}\\sb{}\\sa{}", tw(p.prop.left), tw(p.prop.right), tw(p.prop.first_line), tw(p.prop.before), tw(p.prop.after));
-        match p.prop.line_spacing {
+        match p.prop.line_spacing.as_multiple() {
             LineRule::Multiple(m) if (m - 1.).abs() > 0.01 => {
                 let _ = write!(self.o, "\\sl{}\\slmult1", (m.clamp(0.1, 20.) * 240.).round() as i64);
             }
@@ -309,6 +309,9 @@ impl Rtf<'_> {
                 RunContent::ColumnBreak if !in_table => self.o.push_str("\\column "),
                 RunContent::PageNum => self.o.push_str("{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}"),
                 RunContent::PageCount => self.o.push_str("{\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 1}}"),
+                RunContent::Field(f) if f.page_instruction().is_some() => {
+                    let _ = write!(self.o, "{{\\field{{\\*\\fldinst{}}}{{\\fldrslt {}}}}}", f.page_instruction().unwrap_or_default().trim_end().replace("\\*", "\\\\*"), f.cached.trim().chars().filter(char::is_ascii_alphanumeric).collect::<String>());
+                }
                 RunContent::Field(f) => self.chunk(&t.prop, &f.value(self.d.map_or(&no_data, |d| &d.field_data), crate::lang::name(t.prop.lang).as_deref().unwrap_or("es-ES"))),
                 // Notes inside notes or too deep are left out.
                 RunContent::Note(i) if level == 0 => {

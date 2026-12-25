@@ -6,7 +6,7 @@ use super::data_tools::{Group, Tool};
 use super::dialog::form::{Form, Item as Field, Values};
 use super::*;
 use crate::clip::{self, Render};
-use crate::sheet_view::picked::{Grip, TURNS};
+use crate::sheet_view::picked::{end_of, Grip, TURNS};
 use ::spreadsheet::objects_copy::Copied;
 use ::spreadsheet::objects_many::{Hold, Item, Order};
 
@@ -35,6 +35,8 @@ pub(super) enum Then {
     Only,
     /// It is not chosen any more.
     Leave,
+    /// With Ctrl, the link that all of it has is followed, and what was chosen stays so. `had`: it was too.
+    Follow { had: bool },
 }
 /// Several copied at once, whole for the workbooks of this window.
 pub(super) struct Several {
@@ -64,7 +66,7 @@ fn numbers(v: &[Item]) -> Vec<usize> {
     v.iter().filter_map(|x| x.object()).collect()
 }
 /// What an area over the cells says of one of its objects, not of what floats over the window.
-fn of_an_object(a: Option<Action>) -> bool {
+pub(super) fn of_an_object(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Data(data::DataAction::Tool(Tool::Control(_) | Tool::Slicer(..) | Tool::ClearSlicer(_) | Tool::Period(..) | Tool::TimeLevels(_) | Tool::ScrollSlicer(..) | Tool::PivotField(..)))))
 }
 
@@ -138,7 +140,9 @@ impl App {
         }
         let (had, many) = (picks.contains(&item), m.ctrl || m.shift);
         let mut v = if had || many { picks } else { vec![] };
+        let follows = m.ctrl && !m.shift && !m.alt && !arrow && times == 1 && self.sheet_view().is_some_and(|v| v.item_at(sx, y) == Some(item) && v.object_link_at(sx, y).is_some());
         let then = match (many, had) {
+            _ if follows => Then::Follow { had },
             (true, true) => Then::Leave,
             (false, true) if v.len() > 1 => Then::Only,
             _ => Then::Nothing,
@@ -164,7 +168,12 @@ impl App {
             return true;
         }
         self.choose_items(vec![item]);
-        if self.on_shape() {
+        if self.enter_shape_text(Some((x, y))) {
+            // What is dragged from here is chosen in the text.
+            if !self.sheet_equation_click(x, y) {
+                self.dnd = Drag::ShapeText;
+            }
+        } else if self.on_shape() {
             self.edit_shape();
         } else if self.chosen_slicer().is_some() {
             self.open_slicer_settings();
@@ -185,7 +194,7 @@ impl App {
     }
     fn dragged(&self, grip: Grip, x: f32, y: f32) -> Vec<(Item, [f64; 4])> {
         let mut d = (x - self.pressed.0, y - self.pressed.1);
-        if grip == TURNS {
+        if grip == TURNS || end_of(grip).is_some() {
             return vec![];
         }
         if d.0.abs() < 4. && d.1.abs() < 4. {
@@ -200,11 +209,13 @@ impl App {
         let keep = !still && if corner { self.keeps(keep) } else { keep };
         if let Some(View::Sheet(v)) = self.view() { v.drag_from(grip, d, keep, self.mods.alt) } else { vec![] }
     }
-    /// How much what is chosen is turned with the mouse there.
-    fn turned_to(&self, x: f32, y: f32) -> Option<(usize, f32)> {
+    /// How much what is chosen is turned with the mouse there: one is left at that angle, and several
+    /// are turned that much.
+    fn turned_to(&self, x: f32, y: f32) -> Option<(Vec<usize>, f32)> {
         let Some(View::Sheet(v)) = self.view() else { return None };
         let moved = (x - self.pressed.0).abs().max((y - self.pressed.1).abs()) >= 4.;
-        Some((v.turnable()?.0, v.angle_to(x, y, self.mods.shift)?)).filter(|_| moved)
+        let which = v.turnable().map(|t| vec![t.0]).or_else(|| v.turnable_together())?;
+        Some((which, v.angle_to(x, y, self.mods.shift)?)).filter(|_| moved)
     }
     /// Esc with the mouse still down: everything stays where it was, and chosen.
     fn drop_drag(&mut self) -> bool {
@@ -213,6 +224,8 @@ impl App {
             self.dnd = Drag::No;
             if let Some(v) = self.sheet_view() {
                 v.picked.ghosts.clear();
+                v.picked.line = None;
+                v.picked.sites.clear();
             }
         }
         dragging
@@ -222,9 +235,16 @@ impl App {
             let to = self.turned_to(x, y);
             if let Some(v) = self.sheet_view() {
                 let side = if v.rtl() { -1. } else { 1. };
-                v.picked.ghosts = to.and_then(|t| Some((v.box_of(&v.picks())?, t.1 * side))).into_iter().collect();
+                v.picked.ghosts = match to {
+                    Some((k, turn)) if k.len() > 1 => v.sheet().and_then(|h| h.turned_together(&k, turn)).unwrap_or_default().iter().map(|s| (s.to, s.turn * side)).collect(),
+                    to => to.and_then(|t| Some((v.box_of(&v.picks())?, t.1 * side))).into_iter().collect(),
+                };
             }
             return (true, Cursor::Hand);
+        }
+        if let Some(end) = end_of(grip) {
+            self.drag_end(end, x, y);
+            return (true, Cursor::Crosshair);
         }
         let to = self.dragged(grip, x, y);
         let mut lean = 0.;
@@ -234,6 +254,22 @@ impl App {
         }
         (true, if grip == (0, 0) { Cursor::Hand } else { grip_cursor(grip, lean) })
     }
+    /// What was held with Ctrl by its link: moved, it is copied as any other. Returns where it leads if it was not.
+    pub(super) fn follow_release(&mut self, (item, had): (Item, bool), copies: bool, x: f32, y: f32) -> Option<std::sync::Arc<str>> {
+        if !self.dragged((0, 0), x, y).is_empty() {
+            self.objects_release((0, 0), (item, Then::Nothing), copies, x, y);
+            return None;
+        }
+        let v = self.sheet_view()?;
+        v.picked.ghosts.clear();
+        let to = v.object_link_at(x, y)?.target.clone();
+        if !had {
+            let mut picks = v.picks();
+            picks.retain(|i| *i != item);
+            self.choose_items(picks);
+        }
+        Some(to)
+    }
     pub(super) fn objects_release(&mut self, grip: Grip, (item, then): (Item, Then), copies: bool, x: f32, y: f32) {
         if grip == TURNS {
             let (to, picks) = (self.turned_to(x, y), self.picks());
@@ -241,10 +277,16 @@ impl App {
                 v.picked.ghosts.clear();
             }
             if let Some((k, turn)) = to {
-                self.edit(|e, v| e.turn_shape(&mut v.workbook, v.idx, k, turn));
+                self.edit(|e, v| match k[..] {
+                    [k] => e.turn_shape(&mut v.workbook, v.idx, k, turn),
+                    _ => e.turn_together(&mut v.workbook, v.idx, &k, turn),
+                });
                 self.choose_items(picks);
             }
             return;
+        }
+        if let Some(end) = end_of(grip) {
+            return self.release_end(end, x, y);
         }
         let to = self.dragged(grip, x, y);
         let copy = copies && self.mods.ctrl;
@@ -258,7 +300,7 @@ impl App {
                     picks.retain(|i| *i != item);
                     self.choose_items(picks);
                 }
-                Then::Nothing => {}
+                Then::Nothing | Then::Follow { .. } => {}
             }
             return;
         };
@@ -267,6 +309,49 @@ impl App {
             return self.copy_beside((b[0] - from[0], b[1] - from[1]));
         }
         self.place_picks(to);
+    }
+    /// Where the end of a line that is held goes with the mouse there; with Shift, in steps of 45 degrees.
+    fn end_to(&self, end: usize, x: f32, y: f32) -> Option<(usize, (f64, f64))> {
+        let Some(View::Sheet(v)) = self.view() else { return None };
+        if (x - self.pressed.0).abs().max((y - self.pressed.1).abs()) < 4. {
+            return None;
+        }
+        let (k, mut p) = (v.lone_line()?, v.sheet_point(x, y)?);
+        if self.mods.shift {
+            let from = v.sheet()?.line_ends(k)?[1 - end];
+            let d = super::impress::transform::straight((0., 0.), ((p.0 - from.0) as f32, (p.1 - from.1) as f32), true);
+            p = (from.0 + f64::from(d.0), from.1 + f64::from(d.1));
+        }
+        Some((k, (p.0.max(0.), p.1.max(0.))))
+    }
+    fn drag_end(&mut self, end: usize, x: f32, y: f32) {
+        let to = self.end_to(end, x, y);
+        self.show_sites(to.map(|t| t.1).as_slice(), to.map(|t| t.0));
+        if let Some(v) = self.sheet_view() {
+            let ends = to.and_then(|(k, p)| {
+                let h = v.sheet()?;
+                // The other one, if it is glued, is on its site: which one it is, the drawing says when it is let go.
+                let ::spreadsheet::Content::Shape(s) = &h.objects.get(k)?.content else { return None };
+                let mut joins = [None; 2];
+                joins[1 - end] = s.joins[1 - end].and_then(|_| h.join_near(h.line_ends(k)?[1 - end], 2., Some(k))).map(|n| n.join);
+                h.drop_end(k, end, p, joins, v.sticks())
+            });
+            v.picked.line = ends.map(|e| (e.0[0], e.0[1]));
+        }
+    }
+    fn release_end(&mut self, end: usize, x: f32, y: f32) {
+        let to = self.end_to(end, x, y);
+        if let Some(v) = self.sheet_view() {
+            v.picked.line = None;
+            v.picked.sites.clear();
+        }
+        let Some((k, p)) = to else { return };
+        self.edit(|e, v| {
+            let joins = e.line_joins(&v.workbook, v.idx, k);
+            let to = v.sheet().and_then(|h| h.drop_end(k, end, p, joins, v.sticks()));
+            to.map_or(Ok(()), |(ends, joins)| e.set_line_ends(&mut v.workbook, v.idx, k, ends, joins))
+        });
+        self.choose_items(vec![Item::Object(k)]);
     }
     pub(super) fn marquee_drag(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let b = self.marquee(x, y);
@@ -289,6 +374,9 @@ impl App {
     }
     /// The cursor over an object or a handle.
     pub(super) fn objects_cursor(v: &crate::sheet_view::SheetView, x: f32, y: f32) -> Option<Cursor> {
+        if v.over_writing(x, y) {
+            return Some(Cursor::Text);
+        }
         v.grip_at(x, y).map(|g| grip_cursor(g, v.lean())).or_else(|| v.object_at(x, y).map(|_| Cursor::Arrow))
     }
 
@@ -456,11 +544,17 @@ impl App {
     }
     /// What the menu of the right button over an object has besides what is its own.
     pub(super) fn arrange_entries(&mut self) -> Vec<bar::Choice> {
-        vec![
+        let mut v = vec![
             op(format!("{} ▸", crate::lang::tr("Organizar")), "", Action::Data(data::DataAction::Tool(Tool::Menu(Group::Arrange)))),
             op("Posición y tamaño…", "F4", ask(Ask::Place)),
             op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)),
-        ]
+        ];
+        // Only a group may be a diagram: for anything else the file is not read again just to show a menu.
+        let group = self.sheet_view().is_some_and(|v| matches!(v.picks()[..], [Item::Object(k)] if v.workbook.is_group(v.idx, k)));
+        if group && self.load_editing() {
+            v.splice(0..0, self.diagram_choice());
+        }
+        v
     }
     /// Exact place and size, in the unit of the preferences.
     fn open_place(&mut self, picks: Vec<Item>, b: [f64; 4]) {
@@ -480,11 +574,14 @@ impl App {
             items.push(Field::Choice(6, "Al cambiar las celdas", names, was.unwrap_or(3)));
         }
         let mut texts: Vec<(u8, String)> = (1..).zip(shown.clone()).collect();
-        let turn = self.sheet_view().and_then(|v| v.turnable());
+        // Of several, the one that they share; a number is for each one of them, as in Excel.
+        let turns: Option<Vec<f32>> = picks.iter().map(|i| h.objects.get(i.object()?)?.content.turn()).collect();
+        let turn = turns.filter(|v| !v.is_empty()).map(|v| v.iter().all(|t| *t == v[0]).then_some(v[0]));
         let angle = |v: f32| crate::regional::decimal(((v * 10.).round() / 10.).to_string());
-        if let Some((_, t)) = turn {
+        let said = turn.map(|t| t.map_or(String::new(), angle));
+        if let Some(t) = &said {
             items.insert(5, Field::Text(7, "Giro (°)", 90., ""));
-            texts.push((7, angle(t)));
+            texts.push((7, t.clone()));
         }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut to = b;
@@ -504,8 +601,8 @@ impl App {
             }
             let hold = HOLDS.get(v.choice(6)).map(|x| x.1).filter(|_| !k.is_empty() && was != Some(v.choice(6)));
             let place = if to == b { vec![] } else { app.sheet_view().map(|s| s.fit_items(&picks, to)).unwrap_or_default() };
-            let turn = match turn.filter(|t| v.text(7) != angle(t.1)) {
-                Some((k, _)) => Some((k, v.number(7)? as f32)),
+            let turn = match said.as_ref().filter(|t| v.text(7) != t.as_str()) {
+                Some(_) => Some((&k[..], v.number(7)? as f32)),
                 None => None,
             };
             if place.is_empty() && hold.is_none() && turn.is_none() {
@@ -585,7 +682,9 @@ impl App {
         let picks = self.picks();
         // A picture alone, as it is: its size, its name, its crop…
         let image = self.lone_picture(&picks);
-        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() && image.is_none() {
+        // Nor a group with charts, that go on reading the cells of this workbook.
+        let one = image.is_some() || self.lone_group_of_charts(&picks);
+        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() && !one {
             return None;
         }
         if cut && !self.can_edit() {
@@ -598,7 +697,7 @@ impl App {
         let View::Sheet(v) = &mut p.view else { return None };
         let (what, group) = match p.editor.as_mut() {
             Some(e) => {
-                let group = match picks[0].object().filter(|_| image.is_some()) {
+                let group = match picks[0].object().filter(|_| one) {
                     Some(k) => e.loose_shape(&v.workbook, v.idx, k),
                     None => e.loose_group(&v.workbook, v.idx, &picks),
                 };
@@ -637,6 +736,11 @@ impl App {
         }
         Some(Some(WindowCommand::Copy(String::new())))
     }
+    fn lone_group_of_charts(&mut self, picks: &[Item]) -> bool {
+        let [one] = picks else { return false };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return false };
+        one.object().is_some_and(|k| h.charts().any(|(at, _)| at.object == k && at.member.is_some()))
+    }
     /// The data of a picture, if it is all that is chosen.
     fn lone_picture(&mut self, picks: &[Item]) -> Option<Arc<Vec<u8>>> {
         let [one] = picks else { return None };
@@ -660,7 +764,7 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return true };
         let Some(s) = self.calc.several.take() else { return true };
         let here = self.tabs.get(self.current).is_some_and(|p| p.id == s.tab);
-        let name = crate::lang::tr("Datos del gráfico");
+        let (before, name) = (self.sheets(), crate::lang::tr("Datos del gráfico"));
         let new = self.edit(|e, v| {
             let to = v.workbook.sheets.get(sheet).map_or((0., 0.), |h| (h.width.pos(c), h.height.pos(f)));
             e.paste_items(&mut v.workbook, sheet, to, &s.what, here, name)
@@ -668,6 +772,7 @@ impl App {
         self.calc.several = Some(s);
         if let Some(new) = new {
             self.choose_items(new);
+            self.say_new_sheets(before);
         }
         true
     }
@@ -676,6 +781,9 @@ impl App {
 fn grip_cursor(g: Grip, lean: f32) -> Cursor {
     if g == TURNS {
         return Cursor::Hand;
+    }
+    if end_of(g).is_some() {
+        return Cursor::Crosshair;
     }
     // The way it goes on the screen, to the nearest eighth of a turn.
     let way = f32::from(g.1).atan2(f32::from(g.0)) + lean.to_radians();

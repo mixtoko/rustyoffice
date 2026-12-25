@@ -72,6 +72,12 @@ impl App {
         let f = &mut self.fonts;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
             View::Sheet(v) => {
+                // What is over the cells is seen before them.
+                if v.object_at(x, y).is_some() {
+                    let (at, word) = v.wrong_word_at(x, y)?;
+                    v.pick(vec![::spreadsheet::objects_many::Item::Object(at.object)]);
+                    return Some((Place::Shape(at), word, v.spell.code()));
+                }
                 let s = *v.spell.seen.borrow().iter().find(|s| crate::inside(s.bbox, x, y))?;
                 let h = v.sheet()?;
                 let w = v.workbook.raw(&h, h.cell(s.row, s.col)?).get(s.a as usize..s.b as usize)?.to_string();
@@ -158,6 +164,7 @@ impl App {
                 self.mark();
                 Ok(())
             }
+            Place::Shape(x) => self.change_in_shape(x, w, fresh),
             Place::Word { .. } => Ok(()),
         }
     }
@@ -172,6 +179,7 @@ impl App {
     /// Where F7 starts: the active cell, or the slide in view.
     pub(super) fn other_start(&mut self) -> (usize, usize, usize) {
         match self.tabs.get(self.current).map(|p| &p.view) {
+            Some(View::Sheet(v)) if v.is_writing() => v.writing_from().map_or((v.idx, 0, 0), |x| key(&Place::Shape(x))),
             Some(View::Sheet(v)) => v.selection().map_or((v.idx, 0, 0), |(_, (f, c))| (v.idx, (f as usize) << 16 | c as usize, 0)),
             Some(View::Slides(v)) => (v.current, 0, 0),
             _ => (0, 0, 0),
@@ -179,6 +187,10 @@ impl App {
     }
     /// Next unknown word from a place up to another; `Err` while a dictionary loads.
     pub(super) fn next_other(&mut self, from: (usize, usize, usize), until: Option<(usize, usize, usize)>) -> Result<Option<(Place, String, String)>, ()> {
+        // The text that is being written is looked at as it is now.
+        if !self.leave_shape_text() {
+            return Ok(None);
+        }
         let inside = |k: (usize, usize, usize)| k >= from && until.is_none_or(|h| k < h);
         let lang = self.chosen_lang().flatten();
         if self.spell.fields.lang != lang {
@@ -192,7 +204,7 @@ impl App {
                 let end = until.map_or(v.workbook.sheets.len(), |h| (h.0 + 1).min(v.workbook.sheets.len()));
                 for k in from.0..end {
                     let h = v.workbook.sheets[k].clone();
-                    let f0 = if k == from.0 { (from.1 >> 16) as u32 } else { 0 };
+                    let f0 = if k != from.0 { 0 } else if from.1 >= SHAPES { u32::MAX } else { (from.1 >> 16) as u32 };
                     for fi in f0..=h.used.0 {
                         for c in h.row(fi) {
                             if c.formula || !matches!(c.kind, Kind::SharedStr | Kind::Inline) {
@@ -218,6 +230,10 @@ impl App {
                                 return Ok(Some((Place::Cell { sheet: k, f: fi, c: c.col as u32, a: a as usize, b: b as usize }, w, fields.code())));
                             }
                         }
+                    }
+                    let first = if k == from.0 && from.1 >= SHAPES { (from.1 & !SHAPES) >> 16 } else { 0 };
+                    if let Some((x, w)) = wrong_in_shapes(&h, k, first, fields, &inside)? {
+                        return Ok(Some((Place::Shape(x), w, fields.code())));
                     }
                 }
                 Ok(None)
@@ -296,6 +312,10 @@ impl App {
                 }
                 Place::Notes { i, a, b }
             }
+            Place::Shape(x) => {
+                self.show_in_shape(&x);
+                place
+            }
             d => d,
         }
     }
@@ -304,8 +324,9 @@ impl App {
         match (place, self.tabs.get(self.current)) {
             (Place::Cell { sheet, f, c, .. }, Some(p)) => {
                 let View::Sheet(v) = &p.view else { return false };
-                p.cell.is_none() && v.idx == *sheet && v.selection().is_some_and(|s| s.1 == (*f, *c))
+                p.cell.is_none() && !v.is_writing() && v.idx == *sheet && v.selection().is_some_and(|s| s.1 == (*f, *c))
             }
+            (Place::Shape(x), Some(p)) => matches!(&p.view, View::Sheet(v) if v.shows_in_shape(x)),
             (Place::Slide { i, pos: Some((id, _, a, b)), .. }, Some(p)) => {
                 let View::Slides(v) = &p.view else { return false };
                 v.current == *i && v.text.as_ref().is_some_and(|t| t.shape == *id && t.anchor == *a && t.cur == *b)
@@ -317,6 +338,25 @@ impl App {
             _ => false,
         }
     }
+}
+
+/// The first unknown word of the shapes of a sheet, from an object on, that is in the place wanted.
+fn wrong_in_shapes(h: &::spreadsheet::Sheet, sheet: usize, first: usize, fields: &SheetMisspellings, wanted: &dyn Fn((usize, usize, usize)) -> bool) -> Result<Option<(InShape, String)>, ()> {
+    for (object, member, s) in ::spreadsheet::shape_words::with_words(h, first) {
+        let Some(t) = s.text_written() else { continue };
+        for (p, said) in ooxml::text_edit::said(&t.body).enumerate() {
+            let (m, full) = fields.check(&said.text).ok_or(())?;
+            if !full {
+                return Err(());
+            }
+            let at = |i| BodyPos { p, i };
+            let found = crate::sheet_view::writing::own_words(&m, &said).map(|(a, b)| InShape { sheet, object, member, a: at(a), b: at(b) }).find(|x| wanted(key(&Place::Shape(*x))));
+            if let Some(x) = found {
+                return Ok(Some((x, said.text[x.a.i..x.b.i].to_string())));
+            }
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(test)]

@@ -445,9 +445,15 @@ impl<'a> Interp<'a> {
                     if k == b"BI" {
                         self.inline_image(&mut l, res);
                     } else {
-                        self.op(&k, &ops, res, depth);
+                        self.op(k, &ops, res, depth);
                     }
                     ops.clear();
+                }
+                // Here there are no references (`N G R`) to look for after a number.
+                Tok::Obj(o) => {
+                    if ops.len() < 64 {
+                        ops.push(o);
+                    }
                 }
                 t => {
                     if let Some(o) = l.object_from(t, 1) {

@@ -68,10 +68,53 @@ fn every_page_of_every_kind() {
     let mut b = Bench::new();
     b.app.make(Action::NewDocument);
     b.paint();
-    every_page(&mut b, 0..preset::COUNT);
+    every_page(&mut b, 0..preset::COUNT + MODERN.len());
     assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
 }
-/// Those of Office 2016 are only in the sheets.
+/// Those of Office 2016 are made and changed in documents and slides with the same dialog.
+#[test]
+fn modern_ones_out_of_the_sheets() {
+    for slides in [false, true] {
+        let mut b = Bench::new();
+        b.app.make(if slides { Action::Impress(crate::ui::impress::Op::NewPresentation) } else { Action::NewDocument });
+        b.paint();
+        for k in 0..MODERN.len() {
+            act(&mut b, Act::Open(Open::NewChart));
+            act(&mut b, Act::Choose(KIND, (preset::COUNT + k) as u16));
+            act(&mut b, Act::Choose(TAB, 2));
+            write(&mut b, TITLE, "Uno");
+            act(&mut b, Act::Accept);
+            b.paint();
+            let (g, book) = doc_chart(&mut b).unwrap();
+            assert_eq!((g.modern.is_some(), preset::kind_of(&g), book.is_some(), g.title.as_deref()), (true, preset::COUNT + k, true, Some("Uno")));
+            if !b.app.chosen_chart() {
+                // Chosen as anybody would.
+                let Some(View::Word(v)) = b.app.view() else { panic!("{k}") };
+                let c = v.to_screen(0, v.pages[0].objects[0].bbox);
+                b.click(c[0] + c[2] / 2., c[1] + 40.);
+            }
+            act(&mut b, Act::Open(Open::Chart));
+            no_note(&b);
+            act(&mut b, Act::Choose(TAB, 1));
+            let at = g.series().next().unwrap().levels.len() + 1;
+            act(&mut b, Act::Grid(CELLS, GridOp::At(1, at as u16)));
+            types(&mut b, "88");
+            act(&mut b, Act::Accept);
+            let (n, book) = doc_chart(&mut b).unwrap();
+            assert_eq!((preset::kind_of(&n), n.series().next().unwrap().values[0]), (preset::COUNT + k, Some(88.)), "{k}");
+            assert_eq!(n.series().next().unwrap().levels, g.series().next().unwrap().levels);
+            let w = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(book.unwrap()).unwrap(), &mut |_| {}).unwrap();
+            assert_eq!(w.refreshed_chart(&n, 0).series().next().unwrap().values, n.series().next().unwrap().values);
+            // Accepted as it was, nothing is changed.
+            act(&mut b, Act::Open(Open::Chart));
+            act(&mut b, Act::Accept);
+            b.key(Key::Char('z'), true);
+            assert_eq!(doc_chart(&mut b).unwrap().0, g);
+            b.key(Key::Char('z'), true);
+            assert!(doc_chart(&mut b).is_none(), "{k}");
+        }
+    }
+}
 #[test]
 fn every_page_of_the_modern_ones() {
     let mut b = Bench::new();
@@ -159,7 +202,8 @@ fn all_the_kinds_are_within_reach() {
 fn every_page(b: &mut Bench, kinds: std::ops::Range<usize>) {
     for k in kinds {
         b.app.dialog = None;
-        act(b, Act::Open(if k < preset::COUNT { Open::NewChart } else { Open::Chart }));
+        let sheet = matches!(b.app.view(), Some(View::Sheet(_)));
+        act(b, Act::Open(if sheet { Open::Chart } else { Open::NewChart }));
         act(b, Act::Choose(KIND, k as u16));
         no_note(b);
         for t in 0..TABS.len() as u16 {
@@ -688,11 +732,27 @@ fn the_other_pies() {
     write(&mut b, RANGE, "A1:B6");
     act(&mut b, Act::Choose(TAB, 0));
     act(&mut b, Act::Choose(KIND, preset::PIE as u16));
-    act(&mut b, Act::Choose(PIE_AS, 1));
+    fn offers(v: &[Vec<Control>]) -> bool {
+        v.iter().flatten().any(|c| match c {
+            Control::Checkbox { id, .. } => *id == SOLID,
+            Control::Column(_, v) => offers(v),
+            _ => false,
+        })
+    }
+    let offered = |b: &Bench| offers(&dialog(b).what.rows(dialog(b)));
+    assert!(offered(&b));
+    act(&mut b, Act::Toggle(SOLID));
+    assert!(offered(&b));
     act(&mut b, Act::Accept);
     assert!(drawings(&mut b)[0].groups[0].is_cake());
     act(&mut b, Act::Open(Open::Chart));
-    act(&mut b, Act::Choose(PIE_AS, 3));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Accept);
+    assert!(!drawings(&mut b)[0].groups[0].is_cake());
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Choose(PIE_AS, 2));
+    assert!(!offered(&b));
     assert_eq!(dialog(&b).text(SPLIT_N), "2");
     write(&mut b, SPLIT_N, "3");
     write(&mut b, SPLIT_SIZE, "60");
@@ -700,4 +760,94 @@ fn the_other_pies() {
     act(&mut b, Act::Accept);
     let g = drawings(&mut b).remove(0);
     assert_eq!((g.groups[0].split.clone(), g.groups[0].is_cake()), (Some(Split { bar: true, apart: Apart::Last(3), size: 60, lines: true }), false));
+}
+
+/// A double click on a chart of a group that is chosen opens it, and only it is changed.
+#[test]
+fn inside_a_group() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.app.paste("mes\ta\nene\t1\nfeb\t2\n");
+    b.app.make(Action::Chart(0));
+    b.app.make(Action::Chart(1));
+    b.paint();
+    b.app.edit(|e, w| {
+        let l = &mut w.workbook;
+        e.place_items(l, 0, &[(::spreadsheet::objects_many::Item::Object(0), [100., 60., 220., 160.]), (::spreadsheet::objects_many::Item::Object(1), [340., 60., 220., 160.])]).unwrap();
+        e.group_items(l, 0, &[0, 1])
+    });
+    b.app.sheet_view().unwrap().reveal_object(0);
+    b.paint();
+    let titles = |b: &mut Bench| b.app.sheet_view().unwrap().sheet().unwrap().charts().map(|(_, g)| g.title.clone().unwrap_or_default()).collect::<Vec<_>>();
+    let before = titles(&mut b);
+    assert_eq!(before.len(), 2);
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    // With several charts, the group does not say which one.
+    act(&mut b, Act::Open(Open::Chart));
+    assert!(b.app.dialog.is_none());
+    for (k, x) in [0.2, 0.8].into_iter().enumerate() {
+        let (x, y) = (c[0] + c[2] * x, c[1] + c[3] / 2.);
+        b.click(x, y);
+        b.app.press(x, y, Mods::default(), 2);
+        b.app.release(x, y);
+        b.paint();
+        act(&mut b, Act::Choose(TAB, 2));
+        write(&mut b, TITLE, &format!("T{k}"));
+        act(&mut b, Act::Accept);
+    }
+    assert_eq!(titles(&mut b), ["T0", "T1"]);
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!(titles(&mut b), before);
+}
+
+/// With volume, from where it is seen and with other bodies; and undone in one step.
+#[test]
+fn with_volume() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t10\t3\nfeb\t20\t5\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    let flat = drawings(&mut b).remove(0);
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    write(&mut b, RANGE, "A1:C3");
+    act(&mut b, Act::Choose(TAB, 0));
+    act(&mut b, Act::Toggle(SOLID));
+    b.paint();
+    act(&mut b, Act::Choose(BODY, 1));
+    act(&mut b, Act::Toggle(DEEP));
+    act(&mut b, Act::Toggle(SQUARE));
+    write(&mut b, TILT, "35");
+    write(&mut b, ANGLE, "40");
+    write(&mut b, PERSPECTIVE, "20");
+    no_note(&b);
+    // Another kind keeps it all.
+    act(&mut b, Act::Choose(KIND, preset::BARS as u16));
+    for tab in 0..6 {
+        act(&mut b, Act::Choose(TAB, tab));
+        b.paint();
+    }
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    let q = &g.groups[0];
+    let s = q.solid.clone().unwrap();
+    assert_eq!((q.kind, q.tilt, q.angle), (ChartKind::Bars { horizontal: true }, Some(35.), 40.));
+    assert_eq!((s.body, s.deep, s.square, s.perspective), (Body::Cylinder, true, false, 40));
+    b.app.make(Action::Undo);
+    assert_eq!(drawings(&mut b).remove(0).groups[0].solid, flat.groups[0].solid);
+    b.app.make(Action::Redo);
+    // Flat again.
+    b.app.sheet_view().unwrap().reveal_object(0);
+    b.paint();
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    b.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+    act(&mut b, Act::Open(Open::Chart));
+    assert_eq!((dialog(&b).text(TILT).to_string(), dialog(&b).text(PERSPECTIVE).to_string()), ("35".into(), "20".into()));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Accept);
+    assert!(!drawings(&mut b)[0].is_solid());
 }

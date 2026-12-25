@@ -100,8 +100,13 @@ fn show_source(f: &str) -> String {
         None => format!("={}", to_spanish(f)),
     }
 }
-fn read_source(s: &str) -> Result<String, String> {
+/// `name` says what is a name of the book.
+fn read_source(s: &str, name: &dyn Fn(&str) -> bool) -> Result<String, String> {
     let t = s.trim();
+    // A range or a name alone is one also without the =, as in LibreOffice.
+    if is_range(t) || name(t) {
+        return to_english(t);
+    }
     if let Some(f) = t.strip_prefix('=') {
         return to_english(f);
     }
@@ -116,6 +121,13 @@ fn read_source(s: &str) -> Result<String, String> {
         return Err("La lista escrita no puede pasar de 255 caracteres: usa un rango".into());
     }
     Ok(s)
+}
+
+/// Two corners of a sheet, with its name or without it: `$A$1:$A$9`. An hour is not one.
+fn is_range(t: &str) -> bool {
+    let (sheet, cells) = t.rsplit_once('!').map_or(("x", t), |x| x);
+    let corner = |c: &str| c.contains(|x: char| x.is_ascii_alphabetic()) && ::spreadsheet::cell_ref(&c.replace('$', "")).is_some();
+    !sheet.is_empty() && !t.contains([';', '"']) && cells.split_once(':').is_some_and(|(a, b)| corner(a) && corner(b))
 }
 
 impl App {
@@ -134,8 +146,8 @@ impl App {
         let x = existing.clone().unwrap_or(Validation { blank: true, dropdown: true, ..Default::default() });
         let class = CLASSES.iter().position(|k| k.1 == x.class).unwrap_or(0);
         let op = OPERATORS.iter().position(|k| k.1 == x.operator).unwrap_or(0);
-        let (te, me) = x.input.clone().unwrap_or_default();
-        let (tr, mr) = x.error.clone().unwrap_or_default();
+        let (te, me) = x.input.clone().or_else(|| x.quiet[0].clone()).unwrap_or_default();
+        let (tr, mr) = x.error.clone().or_else(|| x.quiet[1].clone()).unwrap_or_default();
         let mut d = ValidationDialog {
             sheet,
             range,
@@ -172,6 +184,12 @@ impl Content for ValidationDialog {
     }
     fn width(&self) -> f32 {
         540.
+    }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            SOURCE | V1 | V2 => Points::Formula,
+            _ => Points::No,
+        }
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| Control::Label(s.into());
@@ -270,10 +288,12 @@ impl Content for ValidationDialog {
             let same = self.shown.iter().any(|f| f.0 == id && f.1 == d.text(id)) && !d.text(id).trim().is_empty();
             same.then(|| if id == V2 { x.f2.clone() } else { x.f1.clone() })
         };
+        let names = app.sheet_view().map(|v| v.workbook.names.clone());
+        let name = |t: &str| names.as_ref().is_some_and(|n| n.iter().any(|x| x.name.to_lowercase() == t.to_lowercase()));
         let mut v = Validation { class, blank: self.blank, dropdown: self.arrow, warning: ALERTS[self.warning].1, ..Default::default() };
         match class {
             Class::Any => {}
-            Class::List => v.f1 = kept(SOURCE).map_or_else(|| read_source(&t(SOURCE)), Ok)?,
+            Class::List => v.f1 = kept(SOURCE).map_or_else(|| read_source(&t(SOURCE), &name), Ok)?,
             Class::Own => {
                 if let Some(f) = kept(V1) {
                     v.f1 = f;
@@ -296,14 +316,14 @@ impl Content for ValidationDialog {
             }
         }
         let short = |s: String| s.chars().take(255).collect::<String>();
-        if self.input {
-            v.input = Some((short(t(INPUT_TITLE)), short(t(INPUT_MSG))));
-        }
-        if self.error && class != Class::Any {
-            v.error = Some((short(t(TITLE_ERROR)), short(t(MSG_ERROR))));
-        }
+        let input = (short(t(INPUT_TITLE)), short(t(INPUT_MSG)));
+        let error = (short(t(TITLE_ERROR)), short(t(MSG_ERROR)));
+        // What was typed is kept even if it is not to be shown.
+        let some = |x: (String, String)| Some(x).filter(|x| !x.0.is_empty() || !x.1.is_empty());
+        if self.input { v.input = Some(input) } else { v.quiet[0] = some(input) }
+        if self.error && class != Class::Any { v.error = Some(error) } else { v.quiet[1] = some(error) }
         let (sheet, r) = (self.sheet, self.range);
-        let remove = class == Class::Any && v.input.is_none();
+        let remove = class == Class::Any && v.input.is_none() && v.quiet[0].is_none();
         let others = if self.others { self.rest() } else { vec![] };
         // The same one in the same cells: whatever is not shown of it stays.
         if let Some(x) = &self.existing {
@@ -458,7 +478,7 @@ impl App {
         let Some(h) = v.sheet() else { return };
         let Some((_, (f, c))) = v.selection() else { return };
         let Some(x) = h.validation(f, c) else { return };
-        let ops = x.options(&v.workbook, &h);
+        let ops = x.options(&v.workbook, &h, (f, c));
         let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
         if ops.is_empty() {
             return self.warn("La lista de esta celda está vacía");
@@ -474,7 +494,7 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
-        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h)).filter(|o| !o.is_empty());
+        let list = h.validation(f, c).map(|x| x.options(&v.workbook, &h, (f, c))).filter(|o| !o.is_empty());
         // Without one, those of Alt+Down: what the column has.
         let list = list.unwrap_or_else(|| ::spreadsheet::autoinput::ColumnIndex::build(&v.workbook, sheet, c, f).texts().map(String::from).collect());
         let Some(s) = list.into_iter().nth(k as usize) else { return };
@@ -489,10 +509,15 @@ mod tests {
     use super::*;
     #[test]
     fn source_and_limits() {
+        let read_source = |s: &str| read_source(s, &|t| t == "Meses");
         assert_eq!(read_source("sí; no ;quizá").unwrap(), "\"sí,no,quizá\"");
         assert_eq!(show_source("\"sí,no,quizá\""), "sí;no;quizá");
         assert_eq!(read_source("=$A$1:$A$3").unwrap(), "$A$1:$A$3");
         assert!(read_source(" ; ").is_err());
+        // Without the = too, if it can be nothing else.
+        for (typed, read) in [("$G$2:$G$5", "$G$2:$G$5"), ("a1:b3", "A1:B3"), ("'Mis datos'!A1:A3", "'Mis datos'!A1:A3"), ("Meses", "Meses"), ("12:30", "\"12:30\""), ("A1", "\"A1\""), ("a:b", "\"a:b\""), ("A1:A2;no", "\"A1:A2,no\"")] {
+            assert_eq!(read_source(typed).unwrap(), read, "{typed}");
+        }
         assert_eq!(read_limit("1,5", false).unwrap(), "1.5");
         assert_eq!(read_limit("31/12/2025", false).unwrap(), "46022");
         assert_eq!(show("46022", Class::Date, false), "31/12/2025");

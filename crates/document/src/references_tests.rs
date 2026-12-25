@@ -18,6 +18,29 @@ fn count(s: &str, x: &str) -> usize {
     s.matches(x).count()
 }
 
+/// «b» alone says nothing outside its own item: it is «4.b» there, as in LibreOffice and Word.
+#[test]
+fn numbers_of_items_in_context() {
+    let mut e = editor_with(&["uno", "dos", "sub a", "sub b", "fuera"].map(p).concat());
+    let v: Vec<u32> = (0..5).map(|n| nth(&e, n)).collect();
+    let all = |a: usize, b: usize| (TextPos { p: v[a], i: 0 }, TextPos { p: v[b], i: 1 });
+    e.paragraphs_with(all(0, 3), &ParaFormat::List(Some(true))).unwrap();
+    e.paragraphs_with(all(2, 3), &ParaFormat::Level(1)).unwrap();
+    let b = e.reference_targets().into_iter().find(|t| t.text == "sub b").unwrap();
+    // In the list to choose from too.
+    assert_eq!(b.number, "2.b");
+    for k in 0..5 {
+        e.insert_cross_reference(at(v[k], 0), &b, RefShow::Number, true, &|_| None).unwrap();
+    }
+    e.insert_cross_reference(at(v[2], 0), &b, RefShow::FullNumber, true, &|_| None).unwrap();
+    assert_eq!(texts(&e), ["2.buno", "bdos", "2.bbsub a", "bsub b", "2.bfuera"]);
+    // In front, one more item: only those that name it change.
+    let s = e.write(at(v[0], 0), "cero\n", &[]);
+    assert!(s.is_ok());
+    let s = e.split(at(v[1], 0)).unwrap();
+    e.update_references(s, &|_| None).unwrap();
+    assert_eq!(texts(&e).last().unwrap(), "3.bfuera");
+}
 #[test]
 fn references_to_headings_follow_their_text_and_page() {
     let mut e = editor_with(&format!("{}{}", heading(0, "Datos previos"), p("Ver ")));

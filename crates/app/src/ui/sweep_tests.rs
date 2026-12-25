@@ -608,6 +608,24 @@ fn help_whole() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+/// The buttons behind a dialog do not answer to the mouse; those of the bar with a menu open do.
+#[test]
+fn nothing_answers_behind_a_dialog() {
+    let mut w = Walk::new(calc, (1100, 700), false);
+    let c = w.app.areas.iter().find(|a| super::access::tooltip(a.1).starts_with("Copiar formato")).unwrap().0;
+    w.app.move_to(c[0] + 5., c[1] + 5.);
+    w.paint(1.);
+    assert!(w.app.help_box.is_some());
+    let lit = w.px[(c[1] as usize + 3) * 1100 + c[0] as usize + 3];
+    w.app.make(Action::Data(super::data::DataAction::GoalSeek));
+    w.app.move_to(c[0] + 5., c[1] + 5.);
+    w.app.help_box = None;
+    w.paint(1.);
+    let behind = w.px[(c[1] as usize + 3) * 1100 + c[0] as usize + 3];
+    let beside = w.px[(c[1] as usize - 2) * 1100 + c[0] as usize + 3];
+    assert!(w.app.covered() && w.app.help_box.is_none() && lit != behind && behind == beside, "{lit:x} {behind:x} {beside:x}");
+    assert_eq!(w.app.mouse, (c[0] + 5., c[1] + 5.));
+}
 /// What opens over the window leaves nothing painted when it is closed with Escape.
 #[test]
 fn nothing_left_behind() {
@@ -642,3 +660,5 @@ fn nothing_left_behind() {
 mod orders_text;
 #[path = "by_key_tests.rs"]
 mod by_key;
+#[path = "costs_tests.rs"]
+mod costs;

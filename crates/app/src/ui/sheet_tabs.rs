@@ -10,7 +10,7 @@ impl App {
     pub(super) fn hold_sheet_tab(&mut self, i: usize, x: f32, y: f32) {
         let free = self.prompt.is_none() && self.dialog.is_none() && self.menu.is_none() && self.sheet_name.is_none();
         let here = matches!(self.view(), Some(View::Sheet(v)) if v.idx == i && v.workbook.sheets.len() > 1 || self.ctrl_pressed);
-        if free && here && self.tabs.get(self.current).is_some_and(|p| p.cell.is_none()) {
+        if free && here && self.tabs.get(self.current).is_some_and(|p| !p.is_open()) {
             self.pressed = (x, y);
             self.dnd = Drag::SheetTab(i);
         }

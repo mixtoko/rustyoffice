@@ -5,6 +5,7 @@ use super::form::{range, range_text, Form, Item, Values};
 use super::*;
 use ::spreadsheet::analysis::{Analysis, Tails};
 use ::spreadsheet::autoformat::Look;
+use ::spreadsheet::forecast_sheet::Forecast;
 use ::spreadsheet::consolidate::{Consolidation, FUNCTIONS};
 use ::spreadsheet::solver::{Goal, Limit, Method, Model, Relation, Side};
 use ::spreadsheet::{Range, TableStyleIntensity};
@@ -43,7 +44,7 @@ fn limits(app: &mut App, t: &str) -> Result<Vec<Limit>, String> {
     Ok(v)
 }
 
-const ANALYSES: [&str; 15] = [
+const ANALYSES: [&str; 17] = [
     "Correlación",
     "Covarianza",
     "Regresión lineal",
@@ -59,6 +60,8 @@ const ANALYSES: [&str; 15] = [
     "Prueba ji cuadrado de independencia",
     "Suavizado exponencial",
     "Muestra de las filas",
+    "Análisis de Fourier",
+    "Inversa de Fourier",
 ];
 
 impl App {
@@ -104,6 +107,7 @@ impl App {
             Ok(())
         };
         let mut f = Form::new("Consolidar", items, Box::new(apply));
+        f.cells = &[(1, Points::Several("\n")), (6, Points::Cell)];
         f.labels = 200.;
         self.open_form(f, vec![(1, if from.is_empty() { from } else { from + "\n" }), (6, to)]);
     }
@@ -136,6 +140,7 @@ impl App {
         let mut f = Form::new("Escenarios", items, Box::new(|_, _| Ok(())));
         f.button = None;
         f.width = 520.;
+        f.cells = &[(7, Points::Several("; ")), (8, Points::Range)];
         f.press = Box::new(move |app, d, items, id| {
             let k = items.iter().find_map(|x| if let Item::List(1, _, _, k) = x { Some(*k) } else { None }).unwrap_or(0);
             let here = |app: &mut App| app.sheet_view().and_then(|v| v.workbook.sheets.get(i).cloned());
@@ -208,6 +213,7 @@ impl App {
         };
         let mut f = Form::new("Operaciones múltiples", items, Box::new(apply));
         f.labels = 220.;
+        f.cells = &[(1, Points::Range), (2, Points::Cell), (3, Points::Cell)];
         f.width = 520.;
         f.press = Box::new(move |app, _, items, _| {
             app.dialog_edit(|e, v| e.remove_data_tables(&mut v.workbook, i, r))?;
@@ -215,7 +221,9 @@ impl App {
             Ok(())
         });
         let text = if (r.f0, r.c0) == (r.f1, r.c1) { String::new() } else { r.a1() };
-        self.open_form(f, vec![(1, text), (2, String::new()), (3, String::new())]);
+        // With the table already chosen, the next thing is where its values go.
+        let texts = if text.is_empty() { [1, 2, 3] } else { [2, 3, 1] };
+        self.open_form(f, texts.map(|i| (i, if i == 1 { text.clone() } else { String::new() })).into());
     }
 
     pub(in super::super) fn open_solver(&mut self) {
@@ -252,6 +260,7 @@ impl App {
         let mut form = Form::new("Solver", items, Box::new(apply));
         form.width = 520.;
         form.labels = 180.;
+        form.cells = &[(1, Points::Cell), (4, Points::Several("; ")), (5, Points::Argument), (6, Points::Several("; ")), (7, Points::Several("; "))];
         form.visible = |v, id| id != 3 || v.choice(2) == 2;
         let at = if formula { Range::single(f, c).a1() } else { String::new() };
         self.open_form(form, vec![(1, at), (3, String::new()), (4, String::new()), (5, String::new()), (6, String::new()), (7, String::new())]);
@@ -297,6 +306,7 @@ impl App {
                 12 => Analysis::Independence,
                 13 => Analysis::Smoothing(v.number(11)?),
                 14 => Analysis::Sample { every: if v.choice(12) == 1 { Some(whole(13)?) } else { None }, count: whole(13)?, seed: super::super::calc_more::seed() },
+                15 | 16 => Analysis::Fourier(v.choice(1) == 16),
                 _ => Analysis::Histogram(if v.text(8).is_empty() { None } else { Some(whole(8)?) }),
             };
             let titles = v.on(3);
@@ -305,6 +315,7 @@ impl App {
             Ok(())
         };
         let mut f = Form::new("Análisis estadístico", items, Box::new(apply));
+        f.cells = &[(2, Points::Range)];
         f.labels = 180.;
         f.visible = |v, id| match id {
             4 | 5 => v.choice(1) == 2,
@@ -317,6 +328,35 @@ impl App {
             _ => true,
         };
         self.open_form(f, vec![(2, r.a1()), (6, String::new()), (7, "3".into()), (8, String::new()), (9, String::new()), (10, String::new()), (11, ::spreadsheet::functions::to_local("0.3")), (13, "10".into())]);
+    }
+
+    pub(in super::super) fn open_forecast(&mut self) {
+        let Some((r, titles)) = self.data_here() else { return };
+        let items = vec![
+            Item::Text(1, "Fechas y valores", 200., "Dos columnas"),
+            Item::Check(2, "La primera fila tiene títulos", titles),
+            Item::Text(3, "Periodos que prever", 100., ""),
+            Item::Text(4, "Confianza (%)", 100., ""),
+            Item::Text(5, "Periodos por temporada", 100., "Vacío: los que convengan"),
+            Item::Note("Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas."),
+        ];
+        let apply = |app: &mut App, v: &Values| -> Result<(), String> {
+            let (j, r) = v.range(app, 1)?;
+            let whole = |id: u8| v.number(id).and_then(|x| if x.fract() == 0. && (0. ..1e6).contains(&x) { Ok(x as usize) } else { Err("Escribe un número entero".to_string()) });
+            let season = if v.text(5).is_empty() { None } else { Some(whole(5)?) };
+            // One step is no season: it is what the formula takes as finding it out.
+            let o = Forecast { titles: v.on(2), ahead: whole(3)?, confidence: v.number(4)? / 100., season: season.map(|k| if k == 1 { 0 } else { k }) };
+            let n = app.dialog_edit(|e, w| e.forecast_sheet(&mut w.workbook, j, r, &o))?;
+            app.go_to_new_sheet(n);
+            Ok(())
+        };
+        let mut f = Form::new("Hoja de previsión", items, Box::new(apply));
+        f.cells = &[(1, Points::Range)];
+        f.labels = 180.;
+        let rows = (r.f1 - r.f0 + 1).saturating_sub(titles as u32);
+        let sheet = self.active().map_or(0, |a| a.0);
+        let season = self.sheet_view().and_then(|v| v.workbook.season_of(sheet, r, titles)).map(|k| k.to_string()).unwrap_or_default();
+        self.open_form(f, vec![(1, r.a1()), (3, (rows / 4).clamp(3, 60).to_string()), (4, "95".into()), (5, season)]);
     }
 
     pub(in super::super) fn open_autoformat(&mut self) {
@@ -336,6 +376,8 @@ impl App {
             let look = Look { color: v.color(2).unwrap_or(0x808080), intensity, titles: v.on(3), total: v.on(4), bands: v.on(5), first_column: v.on(6) };
             app.dialog_edit(|e, w| e.autoformat(&mut w.workbook, j, r, &look))
         };
-        self.open_form(Form::new("Formato de tabla", items, Box::new(apply)), vec![(7, r.a1())]);
+        let mut f = Form::new("Formato de tabla", items, Box::new(apply));
+        f.cells = &[(7, Points::Range)];
+        self.open_form(f, vec![(7, r.a1())]);
     }
 }

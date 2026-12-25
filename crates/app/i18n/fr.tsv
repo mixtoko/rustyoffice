@@ -792,8 +792,6 @@ Seleccionar todo	Tout sélectionner
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si vous triez uniquement la sélection, ses lignes ne correspondront plus au reste.
 Solo la selección	Sélection active seulement
 Tachado	Barré
-Promedio: {}    Recuento: {}	Moyenne : {}    Nombre : {}
-Promedio: {}    Recuento: {}    Suma: {}	Moyenne : {}    Nombre : {}    Somme : {}
 Recuento: {}	Nombre : {}
 # Printing
 CUPS no contesta	CUPS ne répond pas
@@ -928,6 +926,8 @@ Neerlandés	Néerlandais
 No está en el diccionario:	Pas dans le dictionnaire :
 No hay diccionarios instalados	Aucun dictionnaire n'est installé
 No quedan palabras por revisar.	La vérification de l'orthographe est terminée.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Aucune règle de coupure des mots pour {} : téléchargez-les dans Outils > Langue
+No hay un diccionario de este idioma.	Aucun dictionnaire pour cette langue.
 Ortografía	Orthographe
 Ortografía…	Orthographe…
 Portugal	Portugal
@@ -1520,7 +1520,6 @@ Este fondo en todas las páginas	Cet arrière-plan sur toutes les pages
 Sin fondo propio	Pas d'arrière-plan propre
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Cela se fait sur les diapos : fermez d'abord le mode masque
 No se ha puesto el fondo: {}	L'arrière-plan n'a pas été défini : {}
-esta diapositiva no tiene un color de fondo propio	cette diapo n'a pas de couleur d'arrière-plan propre
 la presentación no tiene patrón	la présentation n'a pas de masque
 esto no tiene fondo	cet élément n'a pas d'arrière-plan
 no existe ese diseño	cette mise en page n'existe pas
@@ -2076,6 +2075,7 @@ Español (México)	Espagnol (Mexique)
 Inglés (Australia)	Anglais (Australie)
 Inglés (Canadá)	Anglais (Canada)
 Inglés (India)	Anglais (Inde)
+Inglés (Europa)	Anglais (Europe)
 Del sistema: {}	Système : {}
 # Screen reader names (accessibility)
 Quitar de la lista	Supprimer de la liste
@@ -4019,7 +4019,6 @@ Se guarda como	Enregistré comme
 Si el campo	Si le champ
 Solo cambiar su valor	Changer seulement sa valeur
 Texto si no	Texte sinon
-Texto si se cumple	Texte si c'est vrai
 Valor (nada: vacío)	Valeur (rien : vide)
 es distinto de	est différent de
 Nueva ventana	Nouvelle fenêtre
@@ -4151,7 +4150,7 @@ tecla::Inicio	Début
 tecla::Fin	Fin
 tecla::Retroceso	Retour arrière
 tecla::Espacio	Espace
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée, à l’endroit du curseur ; Échap annule.
 Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	la police {} du PDF n’a pas « {} » : cette ligne est écrite avec {}, qui lui ressemble
@@ -4169,7 +4168,7 @@ Copiar la dirección del enlace	Copier l'adresse du lien
 Insertar leyenda…	Insérer une légende…
 Color de fondo de la celda…	Couleur de fond de la cellule…
 Sombreado: otro color…	Ombrage : autre couleur…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Faites-le glisser à sa place, puis cliquez en dehors pour commencer à l’utiliser
+Pulsa fuera de él para empezar a usarlo	Cliquez en dehors pour commencer à l’utiliser
 Barra de desplazamiento	Barre de défilement
 Botón de opción	Case d’option
 Casilla de verificación	Case à cocher
@@ -4983,7 +4982,6 @@ Alto (%)	Hauteur (%)
 Es solo un adorno: el lector de pantalla se lo salta	Purement décoratif : le lecteur d’écran l’ignore
 Lo elegido no tiene texto	La sélection ne contient pas de texte
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Un objet est sélectionné : appuyez sur Échap pour mettre en forme les cellules
-Circular en 3D	Secteurs en 3D
 Con un segundo círculo	Avec un second secteur
 Con una barra al lado	Avec une barre à côté
 Porciones aparte	Parts séparées
@@ -4991,3 +4989,246 @@ Tamaño del segundo (%)	Taille du second (%)
 Unidad base	Unité de base
 Van aparte las últimas de la tabla.	Les dernières du tableau sont séparées.
 Otros	Autres
+Haga clic para cambiar el estilo del texto	Cliquez pour modifier le style du texte
+Haga clic para cambiar el estilo del título	Cliquez pour modifier le style du titre
+Segundo nivel	Deuxième niveau
+Tercer nivel	Troisième niveau
+Cuarto nivel	Quatrième niveau
+Quinto nivel	Cinquième niveau
+Más colores y degradados…	Plus de couleurs et dégradés…
+Fondo de la página	Arrière-plan de la page
+Ampliar la selección con las flechas	Étendre la sélection avec les flèches
+Ampliar selección	Étendre la sélection
+Bajar la diapositiva	Descendre la diapositive
+Subir la diapositiva	Monter la diapositive
+Mover la diapositiva al principio	Déplacer la diapositive au début
+Mover la diapositiva al final	Déplacer la diapositive à la fin
+Borrar hasta el final de la frase	Supprimer jusqu'à la fin de la phrase
+Borrar hasta el principio de la frase	Supprimer jusqu'au début de la phrase
+Cambiar un código por su carácter	Remplacer un code par son caractère
+Copiar la fórmula de arriba	Copier la formule du dessus
+Dejar elegida una sola celda	Sélectionner uniquement la cellule active
+Editar en la barra de fórmulas	Modifier dans la barre de formule
+El documento no tiene imágenes ni otros objetos	Le document ne contient ni image ni autre objet
+Elegir el objeto siguiente	Sélectionner l'objet suivant
+Tamaño del objeto	Taille de l'objet
+Espacio estrecho que no se parte	Espace fine insécable
+Espacio que no se parte	Espace insécable
+Permitir un salto de línea aquí	Autoriser un retour à la ligne ici
+Esta celda no es de una fórmula matricial	Cette cellule ne fait pas partie d'une formule matricielle
+Esta celda no usa otras	Cette cellule n'en utilise pas d'autres
+Ninguna fórmula usa esta celda	Aucune formule n'utilise cette cellule
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Cette page n'a pas d'en-tête : double-cliquez dans la marge du haut pour le créer
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Cette page n'a pas de pied de page : double-cliquez dans la marge du bas pour le créer
+Ir al encabezado	Aller à l'en-tête
+Ir al pie de página	Aller au pied de page
+Ir a la hoja…	Aller à la feuille…
+Ir a las celdas que usa la fórmula	Aller aux cellules utilisées par la formule
+Ir a las fórmulas que usan la celda	Aller aux formules qui utilisent la cellule
+Promedio: {}	Moyenne : {}
+Números: {}	Nombres : {}
+Mínimo: {}	Min. : {}
+Máximo: {}	Max. : {}
+Suma: {}	Somme : {}
+Recuento	Nombre
+Recuento de números	Nombre de nombres
+No hay ningún texto automático con el nombre que está antes del cursor	Aucun texte automatique ne porte le nom qui précède le curseur
+Poner el texto automático	Insérer le texte automatique
+Página anterior	Page précédente
+Página siguiente	Page suivante
+Repetir la búsqueda	Répéter la recherche
+Seleccionar hasta la última columna con datos	Sélectionner jusqu'à la dernière colonne avec des données
+Última columna con datos	Dernière colonne avec des données
+Seleccionar la fórmula matricial	Sélectionner la formule matricielle
+Una pantalla a la derecha	Un écran vers la droite
+Una pantalla a la izquierda	Un écran vers la gauche
+Volver a la celda elegida	Revenir à la cellule active
+tecla::Insertar	Inser
+Subir un nivel	Hausser d'un niveau
+Bajar un nivel	Abaisser d'un niveau
+Duplicar hoja	Dupliquer la feuille
+Elegir de la lista	Liste de sélection
+Estilos ▸	Styles ▸
+Ir al texto de la nota	Aller au texte de la note
+Volver a la llamada de la nota	Revenir à l'appel de note
+Organizar ▸	Organiser ▸
+Pegar solo ▸	Coller uniquement ▸
+Viñetas y numeración…	Puces et numérotation…
+Índice de tablas	Liste des tableaux
+Superficie	Surface
+Vista desde arriba	Vue de dessus
+Los colores van por la altura, con los del tema.	Les couleurs suivent la hauteur, avec celles du thème.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	les macros ne vont pas dans ce format : pour les garder, enregistrez-le dans le sien (.docm, .xlsm ou .pptm)
+Plantilla de Excel	Modèle Excel
+Plantilla de PowerPoint	Modèle PowerPoint
+Plantilla de Word	Modèle Word
+Plantilla de dibujo ODF	Modèle de dessin ODF
+Plantilla de hoja de cálculo ODF	Modèle de classeur ODF
+Plantilla de presentación ODF	Modèle de présentation ODF
+Plantilla de texto ODF	Modèle de texte ODF
+Presentación que se abre en pantalla completa	Présentation qui s'ouvre en plein écran
+Guardado como {}: aquí no se escriben archivos .{}	Enregistré sous {} : les fichiers .{} ne s'écrivent pas ici
+Si lo reemplazas, se pierde lo que tiene.	Si vous le remplacez, son contenu est perdu.
+Ya hay un archivo «{}»	Il y a déjà un fichier « {} »
+Modificar la plantilla	Modifier le modèle
+Nuevo documento con ella	Nouveau document à partir du modèle
+Que los nuevos empiecen con ella	Commencer les nouveaux avec lui
+✓ Los nuevos empiezan con ella	✓ Les nouveaux commencent avec lui
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	les feuilles de macros Excel 4 ne sont pas de ce format, et Excel peut ne pas ouvrir le fichier : enregistrez-le en .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	les feuilles de macros Excel 4 sont enregistrées comme des feuilles normales
+Ajustar al papel	Ajuster au papier
+Quitar los datos personales al guardar	Retirer les données personnelles à l'enregistrement
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Auteur et noms des commentaires et modifications ; ni le texte ni les photos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	une partie des données personnelles n'a pas pu être retirée : le fichier la contient
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	il contient des objets dans lesquels la présence de données personnelles n'a pas pu être vérifiée
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	les noms de ses auteurs : le fichier lui-même demande de les retirer à l'enregistrement
+Texto si se cumple (con «Campo» dentro si hace falta)	Texte si vrai (avec «Champ» dedans si besoin)
+En 3D	En 3D
+Prismas	Prismes
+Cilindros	Cylindres
+Conos	Cônes
+Conos hasta el máximo	Cônes jusqu’au maximum
+Pirámides	Pyramides
+Pirámides hasta el máximo	Pyramides jusqu’au maximum
+Series una detrás de otra	Séries l’une derrière l’autre
+Ejes en ángulo recto	Axes à angle droit
+Inclinación (°)	Inclinaison (°)
+Perspectiva (°)	Perspective (°)
+Con la tabla de datos se dibuja plano.	Avec la table de données, il est dessiné à plat.
+{} de {}: el resto no se puede cambiar	{} sur {} : le reste ne peut pas être modifié
+Exportar página como imagen…	Exporter la page comme image…
+Exportada la página {} de {} a {}	Page {} sur {} exportée vers {}
+no hay ninguna página	il n'y a aucune page
+Intro en una hoja	Entrée dans une feuille
+Baja una celda	Descend d'une cellule
+Va a la derecha	Va à droite
+Sube una celda	Monte d'une cellule
+Va a la izquierda	Va à gauche
+Se queda en la celda	Reste dans la cellule
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les données des graphiques sont dans de nouvelles feuilles, de « {} » à « {} »
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Faites glisser sur la feuille pour le dessiner. Un clic le place à sa taille habituelle ; Entrée, sur la cellule ; Échap annule.
+Más bordes…	Plus de bordures…
+Al incluirlas, también cuentan a partir de ahora.	Si vous les incluez, elles comptent aussi à partir de maintenant.
+Dejar fuera	Laisser de côté
+Hay una fila más debajo de los datos de la tabla dinámica	Il y a une ligne de plus sous les données du tableau croisé dynamique
+Hay {} filas más debajo de los datos de la tabla dinámica	Il y a {} lignes de plus sous les données du tableau croisé dynamique
+Hacer aparecer el texto de una vez	Faire apparaître le texte en une fois
+Hacer aparecer el texto párrafo a párrafo	Faire apparaître le texte paragraphe par paragraphe
+Capa: {}	Calque : {}
+Guías para un tríptico	Repères pour un dépliant à trois volets
+Ajustar el alto al texto	Ajuster la hauteur au texte
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Le texte ne tient pas dans la zone : agrandissez-la ou cochez « Ajuster la hauteur au texte » dans sa taille
+Añadido a cada línea	Ajouté à chaque ligne
+En francés, espacios de no separación ante : ; ! ? y en « »	En français, espaces insécables avant : ; ! ? et dans « »
+1 celda rellena. Con Ctrl+Z se quita	1 cellule remplie. Ctrl+Z l'annule
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cellules remplies. Ctrl+Z les annule
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cellules remplies ; {} restent vides, car il leur manque ce que demandent les exemples
+Aquí se ve su valor desde cualquier hoja	Leur valeur se voit ici depuis toute feuille
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Chaque ligne est la formule avec une partie de plus calculée. Choisissez-en une pour voir laquelle.
+Celdas vigiladas	Cellules surveillées
+Con comentario	Avec un commentaire
+Con datos escritos	Avec des données saisies
+Con errores	Avec des erreurs
+Con formato condicional	Avec un formatage conditionnel
+Con fórmulas	Avec des formules
+Con números	Avec des nombres
+Con texto	Avec du texte
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Avec une seule cellule choisie, la recherche porte sur toute la feuille ; avec plusieurs, seulement sur elles.
+Con validación de datos	Avec validation des données
+Elige una celda con una fórmula	Choisissez une cellule contenant une formule
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Saisissez d'abord un ou deux exemples dans la colonne, à côté des données
+Esta fórmula no se puede calcular paso a paso	Cette formule ne peut pas être calculée pas à pas
+Evaluar la fórmula	Évaluer la formule
+Evaluar la fórmula…	Évaluer la formule…
+Fórmula de {}	Formule de {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Il y en a trop : seules les premières sont sélectionnées, {} groupes de cellules
+Ir a celdas especiales	Atteindre des cellules spéciales
+Ir a celdas especiales…	Atteindre des cellules spéciales…
+La última con datos	La dernière avec des données
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Les exemples ne suivent pas de règle applicable aux autres lignes
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Les exemples peuvent se comprendre de plusieurs façons. Saisissez aussi {} et réessayez
+No hay ninguna celda así	Il n'y a aucune cellule de ce type
+No queda nada que rellenar en esta columna	Il ne reste rien à remplir dans cette colonne
+Se pueden vigilar hasta {} celdas	On peut surveiller jusqu'à {} cellules
+Sin proteger	Non protégées
+Vacías	Vides
+Vigilar las celdas elegidas	Surveiller les cellules choisies
+Visibles, sin las ocultas	Visibles, sans les masquées
+Ya no está	N'y est plus
+Relleno rápido	Remplissage instantané
+Análisis de Fourier	Analyse de Fourier
+Inversa de Fourier	Fourier inverse
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Cela a changé entre-temps, et ce que vous écriviez n’a pas été mis : « {} »
+Cambiar la forma…	Modifier la forme…
+Cambiar la forma	Modifier la forme
+Convertir en imagen	Convertir en image
+Panel de objetos	Volet de sélection
+Unir los textos en un cuadro	Réunir les textes dans une zone
+Copiar la animación	Copier l’animation
+Pegar la animación	Coller l’animation
+Animación copiada: elige otros objetos y pégala en ellos	Animation copiée : sélectionnez d’autres objets et collez-la
+Copia antes la animación de otro objeto	Copiez d’abord l’animation d’un autre objet
+Ese objeto no tiene animación	Cet objet n’a pas d’animation
+Aquí no hay objetos	Il n’y a pas d’objets ici
+Objetos	Objets
+Ocultar todo	Tout masquer
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Cliquez sur la couleur voulue dans la page ; Échap pour annuler
+Sin nombre	Sans nom
+Recortar a una forma…	Rogner à la forme…
+Cuentagotas	Pipette
+Comparación	Comparaison
+Cuatro objetos	Quatre objets
+Imagen con texto	Image avec légende
+Objeto con texto	Contenu avec légende
+panel::Adelante	Avancer
+panel::Atrás	Reculer
+Página en blanco	Page vierge
+Portada…	Page de garde…
+Portada	Page de garde
+Quitar la portada	Supprimer la page de garde
+Entre líneas	Entre deux lignes
+Titular	Gros titre
+Efectos de la imagen…	Effets de l’image…
+Efectos de la imagen	Effets de l’image
+Desenfocar	Flouter
+Enfocar	Accentuer la netteté
+Quitar ruido	Réduire le bruit
+Sepia	Sépia
+Negativo	Négatif
+Pocos colores	Peu de couleurs
+Mosaico	Mosaïque
+Lápiz	Crayon
+Intensidad (%)	Intensité (%)
+La intensidad va de 1 a 100	L’intensité va de 1 à 100
+Convertir en diagrama…	Convertir en diagramme…
+Diagrama…	Diagramme…
+Bajar de nivel	Abaisser d’un niveau
+Ciclo	Cycle
+Con tanto texto, la letra queda en {} puntos	Avec autant de texte, les lettres font {} points
+Diagrama	Diagramme
+Editar diagrama…	Modifier le diagramme…
+Organigrama	Organigramme
+Pirámide	Pyramide
+Subir de nivel	Hausser d’un niveau
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab et Maj+Tab changent le niveau ; Ctrl+Tab passe à la suite
+Textos, uno en cada línea	Textes, un par ligne
+elige un cuadro con texto	choisissez une zone avec du texte
+Abriendo el vídeo…	Ouverture de la vidéo…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	La vidéo ne peut pas être affichée ici : cliquez dessus pour l'ouvrir dans le lecteur du système
+Esquema automático	Plan automatique
+Hoja de previsión…	Feuille de prévision…
+Hoja de previsión	Feuille de prévision
+Confianza (%)	Confiance (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Crée une feuille avec les données, la prévision avec ses limites et un graphique. Avec 12 périodes par saison, les données mensuelles se répètent chaque année ; avec 0, il n’y a pas de saisons.
+Fechas y valores	Dates et valeurs
+Periodos por temporada	Périodes par saison
+Periodos que prever	Périodes à prévoir
+Ceros	Zéros
+Gráficos	Graphiques
+Imprimir también	Imprimer aussi
+Código del campo	Code de champ
+Código del campo…	Code de champ…
+Escribe el código del campo	Saisissez le code du champ
+Este campo solo se puede ver: {}	Ce champ ne peut être que consulté : {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Placez le curseur dans un champ : une date, un numéro de page, une référence…
+Entrada sin número	Élément sans numéro

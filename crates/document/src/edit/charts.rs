@@ -1,20 +1,68 @@
 //! Charts: new ones, and changing those there are. Each change goes to a new part and the drawing
 //! points to it, so undoing it is undoing the paragraph.
 use super::*;
-use ooxml::chart::{carry, parts, Chart};
+use ooxml::chart::{carry, modern, parts, Chart};
 use std::collections::HashSet;
 
 const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 /// Size of a new one, in points.
 const SIZE: (f32, f32) = (432., 252.);
 
-/// `c:chart` of a drawing.
+/// `c:chart` of a drawing, or that of a group with only one.
 fn chart_elem(d: &Elem) -> Option<&Elem> {
-    d.elems().find(|x| x.is("inline") || x.is("anchor"))?.child("graphic")?.child("graphicData")?.child("chart")
+    let x = data_elem(d)?;
+    if let Some(c) = x.child("chart") {
+        return Some(c);
+    }
+    let id = only_frame(x)?;
+    x.find(id)?.child("graphic")?.child("graphicData")?.child("chart")
+}
+fn data_elem(d: &Elem) -> Option<&Elem> {
+    d.elems().find(|x| x.is("inline") || x.is("anchor"))?.child("graphic")?.child("graphicData")
+}
+/// The frame of the only chart of a group.
+fn only_frame(x: &Elem) -> Option<u32> {
+    let mut found = vec![];
+    x.child("wgp")?.walk(&mut |f| if f.is("graphicFrame") && f.child("graphic").and_then(|g| g.child("graphicData")).is_some_and(|g| g.child("chart").is_some()) { found.push(f.id) });
+    if let [id] = found[..] { Some(id) } else { None }
+}
+
+/// Makes the chart of a drawing the one of that relationship.
+fn point_to(a: &mut Tree, d: &mut Elem, g: &Chart, rel: &str) -> Option<()> {
+    let x = d.elems_mut().find(|x| x.is("inline") || x.is("anchor"))?.child_mut("graphic")?.child_mut("graphicData")?;
+    let x = match only_frame(x) {
+        Some(id) => x.find_mut(id)?.child_mut("graphic")?.child_mut("graphicData")?,
+        None => x,
+    };
+    x.child("chart")?;
+    if (x.attr("uri").as_deref() == Some(modern::NAMESPACE)) != g.modern.is_some() {
+        *x = a.from_text(&parts::data_of(g, rel));
+    } else {
+        x.child_mut("chart")?.set_attr("r:id", rel);
+    }
+    Some(())
+}
+/// The drawings with a chart of Office 2016 that have nothing for the programs that do not know them.
+fn alone(root: &Elem) -> Vec<u32> {
+    let (mut all, mut chosen) = (vec![], HashSet::new());
+    root.walk(&mut |x| {
+        if x.is("drawing") && chart_elem(x).is_some_and(|c| c.name.starts_with("cx:") || c.attr("xmlns:cx").is_some()) {
+            all.push(x.id);
+        }
+    });
+    if !all.is_empty() {
+        root.walk(&mut |x| if x.is("AlternateContent") { x.walk(&mut |y| if y.is("drawing") { chosen.insert(y.id); }) });
+    }
+    all.retain(|i| !chosen.contains(i));
+    all
+}
+/// A relationship to a chart, also of Office 2016.
+fn is_ours(r: &ooxml::Relationship) -> bool {
+    matches!(r.kind.as_str(), "chart" | "chartEx")
 }
 
 impl Editor {
-    pub(super) fn theme(&mut self) -> ooxml::theme::Theme {
+    pub fn theme(&mut self) -> ooxml::theme::Theme {
         let rels = self.q.relationships(&self.part);
         self.q.theme(&rels)
     }
@@ -27,6 +75,10 @@ impl Editor {
     }
     pub fn is_chart(&self, id: u32) -> bool {
         self.root(id).find(id).filter(|e| e.is("drawing")).and_then(chart_elem).is_some()
+    }
+    /// If the drawing is a chart and nothing else, and not a group with one.
+    pub fn is_only_a_chart(&self, id: u32) -> bool {
+        self.root(id).find(id).filter(|e| e.is("drawing")).and_then(data_elem).is_some_and(|x| x.child("chart").is_some())
     }
     /// The chart of a drawing, and the workbook with its data.
     pub fn chart(&mut self, id: u32) -> Option<(Chart, Option<Vec<u8>>)> {
@@ -53,38 +105,53 @@ impl Editor {
         let b = self.q.part(&new.part).map_err(err)?;
         self.charts.push(new.part.clone());
         self.charts.extend(old.map(String::from));
-        ooxml::parts::add_part(&mut self.q, from, &new.part, b.to_vec(), "chart", &new.types[0].1).map_err(err)
+        ooxml::parts::add_part(&mut self.q, from, &new.part, b.to_vec(), new.kind, &new.types[0].1).map_err(err)
     }
     /// Puts a chart in the line, at the cursor.
     pub fn insert_chart(&mut self, sel: Selection, g: &Chart, book: Vec<u8>) -> R<Selection> {
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.put_chart(&from, None, g, Some(book))?;
-        self.chart_in_line(sel, &rel, SIZE, None)
+        self.chart_in_line(sel, &parts::data_of(g, &rel), SIZE, None)
     }
     /// The same with one that came from somewhere else, at the size (in points) it had there if
     /// it fits.
     pub fn paste_chart(&mut self, sel: Selection, xml: &[u8], book: &[u8], size: (f32, f32), description: Option<&str>) -> R<Selection> {
         self.q.refresh();
         let theme = self.theme();
-        let (xml, _, book) = carry::received(xml, book, &theme).ok_or("el gráfico copiado no se entiende")?;
+        let (xml, g, book) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme).ok_or("el gráfico copiado no se entiende")?;
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.place_chart(&from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free))?;
-        self.chart_in_line(sel, &rel, size, description)
+        self.chart_in_line(sel, &parts::data_of(&g, &rel), size, description)
     }
     /// The chart of a drawing to take it somewhere else: its part and its workbook.
     pub fn copy_chart(&mut self, id: u32) -> Option<(Vec<u8>, Vec<u8>)> {
-        let (g, book) = self.chart(id)?;
+        self.q.refresh();
         let part = self.chart_parts(id)?.1;
-        let xml = self.q.part(&part).ok()?;
-        match book {
+        self.chart_alone(&part)
+    }
+    pub(super) fn chart_alone(&mut self, part: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+        let xml = self.q.part(part).ok()?;
+        match parts::book_of(&mut self.q, part) {
             Some(b) => Some((xml, b)),
             None => {
                 let theme = self.theme();
+                let g = parts::chart_of(&mut self.q, part, &theme)?;
                 carry::detached(Some(&xml), &g, &theme).ok()
             }
         }
     }
-    fn chart_in_line(&mut self, sel: Selection, rel: &str, (w, h): (f32, f32), description: Option<&str>) -> R<Selection> {
+    /// Writes a chart that came from somewhere else for the part `from`. Returns the id of its
+    /// relationship. `None` if it is one of those that Word does not take in a group.
+    pub(super) fn put_carried(&mut self, from: &str, xml: &[u8], book: &[u8]) -> R<Option<String>> {
+        self.q.refresh();
+        let theme = self.theme();
+        let (xml, g, book) = carry::received(xml, book, &theme).ok_or("el gráfico copiado no se entiende")?;
+        if g.modern.is_some() {
+            return Ok(None);
+        }
+        self.place_chart(from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free)).map(Some)
+    }
+    fn chart_in_line(&mut self, sel: Selection, data: &str, (w, h): (f32, f32), description: Option<&str>) -> R<Selection> {
         let max = self.text_width(sel.1.p).max(72.);
         let k = (max / w.max(1.)).min(1.);
         let (cx, cy) = (objects::emu(w.max(1.) * k), objects::emu(h.max(1.) * k));
@@ -93,18 +160,47 @@ impl Editor {
         let called = ooxml::word("Gráfico");
         self.insert_drawing(
             sel,
-            &format!("<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{n}\" name=\"{called} {n}\"{descr}/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/chart\">{}</a:graphicData></a:graphic></wp:inline></w:drawing>", parts::reference(rel)),
+            &format!("<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{n}\" name=\"{called} {n}\"{descr}/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"{D}/main\">{data}</a:graphic></wp:inline></w:drawing>"),
         )
     }
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.
     pub fn set_chart(&mut self, sel: Selection, id: u32, g: &Chart, book: Option<Vec<u8>>) -> R<Selection> {
         let (from, old) = self.chart_parts(id).ok_or("no se encuentra el gráfico")?;
+        // Word does not put them there.
+        let grouped = self.root(id).find(id).and_then(data_elem).is_some_and(|x| x.child("wgp").is_some());
+        if g.modern.is_some() && grouped {
+            return Err("ese tipo de gráfico no puede ir dentro de un grupo".into());
+        }
         let rel = self.put_chart(&from, Some(&old), g, book)?;
-        self.with_drawing(sel, id, |_, d| {
-            let c = d.elems_mut().find(|x| x.is("inline") || x.is("anchor")).and_then(|m| m.child_mut("graphic")).and_then(|g| g.child_mut("graphicData")).and_then(|g| g.child_mut("chart"));
-            c.ok_or("no se encuentra el gráfico")?.set_attr("r:id", &rel);
-            Ok(())
-        })
+        self.with_drawing(sel, id, |e, d| point_to(&mut e.tree, d, g, &rel).ok_or_else(|| "no se encuentra el gráfico".to_string()))
+    }
+    /// A chart of Office 2016 is written for the programs that know them, with one that looks the same
+    /// for the rest. Those that have been changed, or are new, are on their own until the file is saved.
+    pub(super) fn dress_modern_charts(&mut self) {
+        let all = std::iter::once(&self.tree).chain(self.others.iter().filter(|p| p.dirty).map(|p| &p.tree));
+        let bare: Vec<u32> = all.flat_map(|t| alone(&t.root)).collect();
+        for id in bare {
+            // One that cannot be is left as it is.
+            let _ = self.dress(id);
+        }
+    }
+    fn dress(&mut self, id: u32) -> Option<()> {
+        let (from, part) = self.chart_parts(id)?;
+        let theme = self.theme();
+        let g = parts::chart_of(&mut self.q, &part, &theme)?;
+        let m = g.modern.as_ref()?;
+        let like = g.plain().into_owned();
+        let rel = self.put_chart(&from, None, &like, None).ok()?;
+        let shown = self.root(id).find(id)?.clone();
+        let mut plain = self.tree.copy(&shown);
+        point_to(&mut self.tree, &mut plain, &like, &rel)?;
+        let both = modern::choice(&mut self.tree, m, shown, plain);
+        let at = self.part_of_id(id);
+        *self.elem_mut(id)? = both;
+        if let Some(p) = at.and_then(|i| self.others.get_mut(i)) {
+            p.dirty = true;
+        }
+        Some(())
     }
     /// Takes out of the package, to write it, the charts that are no longer in the document.
     /// Returns what there was, to put it back: undoing may need them. In a damaged file they
@@ -125,7 +221,7 @@ impl Editor {
         let trees = std::iter::once((&self.part, &self.tree)).chain(self.others.iter().map(|p| (&p.name, &p.tree)));
         for (name, tree) in trees {
             let rels = self.q.relationships(name);
-            if !rels.values().any(|r| r.kind == "chart") {
+            if !rels.values().any(is_ours) {
                 continue;
             }
             let mut used = HashSet::new();
@@ -134,10 +230,10 @@ impl Editor {
                     used.extend(e.attr("id"));
                 }
             });
-            live.extend(rels.iter().filter(|(i, r)| r.kind == "chart" && used.contains(*i)).map(|r| r.1.target.to_lowercase()));
-            if rels.iter().any(|(i, r)| r.kind == "chart" && !used.contains(i)) {
+            live.extend(rels.iter().filter(|(i, r)| is_ours(r) && used.contains(*i)).map(|r| r.1.target.to_lowercase()));
+            if rels.iter().any(|(i, r)| is_ours(r) && !used.contains(i)) {
                 ooxml::parts::edit(&mut self.q, &ooxml::parts::rels_path(name), |a| {
-                    a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/chart")) && e.attr("Id").is_some_and(|i| !used.contains(&i))));
+                    a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/chart") || *t == *modern::RELATIONSHIP) && e.attr("Id").is_some_and(|i| !used.contains(&i))));
                     Ok(())
                 })
                 .map_err(err)?;
@@ -179,6 +275,72 @@ mod tests {
         v
     }
 
+    /// Those of Office 2016: made, changed, turned into another and back, moved, undone and saved, with
+    /// one that looks the same for the programs that do not know them.
+    #[test]
+    fn modern_ones_too() {
+        use ooxml::chart::modern::{self, Modern};
+        let part = |b: &[u8], n: &str| String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()).unwrap();
+        for k in 0..modern::COUNT {
+            let (mut e, s) = blank();
+            let (g, book) = sample(preset::COUNT + k);
+            e.insert_chart(s, &g, book.clone()).unwrap();
+            let b = e.bytes().unwrap();
+            testdir::package::check("modern chart", &b);
+            assert_eq!(names(&b), ["word/charts/_rels/chartEx1.xml.rels", "word/charts/chart1.xml", "word/charts/chartEx1.xml", "word/embeddings/Microsoft_Excel_Sheet1.xlsx"]);
+            let x = part(&b, "word/document.xml");
+            assert_eq!((x.matches("<mc:Choice").count(), x.matches("<mc:Fallback").count(), x.matches("<w:drawing").count()), (1, 1, 2), "{x}");
+            let ex = part(&b, "word/charts/chartEx1.xml");
+            assert!(ex.contains("externalData ") && ex.contains("r:id=\"rId1\""), "{ex}");
+            // As it is read again.
+            let mut f = Editor::new(b.clone()).unwrap();
+            let id = f.doc.sections[0].blocks.iter().find_map(|x| if let Block::Paragraph(p) = x { p.chunks.iter().find_map(|c| matches!(c.content, RunContent::Object(_)).then_some(p.id)) } else { None }).unwrap();
+            let id = f.object_at(TextPos { p: id, i: 6 }).unwrap();
+            let (h, had) = f.chart(id).unwrap();
+            assert_eq!((h.modern.as_ref(), had.as_ref()), (g.modern.as_ref(), Some(&book)), "{k}");
+            // Nothing is changed: the same bytes of the document.
+            assert_eq!(part(&f.bytes().unwrap(), "word/document.xml"), x);
+            // Other data and a title, with one step to come back.
+            let mut n = h.clone();
+            n.title = Some("Nuevo".into());
+            let mut t = data::table(&n);
+            t.rows[1][1] = data::Value::Number(77.);
+            let (other, sheet) = ooxml::chart::book::updated(had.as_deref(), &h, &data::table(&h), &t).unwrap();
+            data::apply(&mut n, &t, &sheet);
+            let s2 = f.set_chart((f.start(), f.start()), id, &n, Some(other.clone())).unwrap();
+            f.object_size(s2, id, 200., 100.).unwrap();
+            let b2 = f.bytes().unwrap();
+            testdir::package::check("modern chart", &b2);
+            assert_eq!(names(&b2).len(), 4, "{:?}", names(&b2));
+            let id2 = f.object_at(TextPos { p: f.paragraph_of(id).unwrap(), i: 6 }).unwrap();
+            assert_eq!(id2, id);
+            let (m, now) = f.chart(id).unwrap();
+            assert_eq!((m.title.as_deref(), m.series().next().unwrap().values[0], now), (Some("Nuevo"), Some(77.), Some(other)), "{k}");
+            // As one of the usual ones, and back: its workbook goes along.
+            let mut c = m.clone();
+            preset::set_kind(&mut c, preset::LINES);
+            f.set_chart(s2, id, &c, None).unwrap();
+            let b3 = f.bytes().unwrap();
+            testdir::package::check("modern chart", &b3);
+            assert!(!part(&b3, "word/document.xml").contains("AlternateContent") && !names(&b3).iter().any(|n| n.contains("chartEx")), "{:?}", names(&b3));
+            assert!(f.chart(id).unwrap().1.is_some());
+            preset::set_kind(&mut c, preset::COUNT + k);
+            f.set_chart(s2, id, &c, None).unwrap();
+            assert_eq!(f.chart(id).unwrap().0.modern.as_ref().map(modern::index_of), Some(k));
+            assert!(f.chart(id).unwrap().1.is_some());
+            f.bytes().unwrap();
+            for _ in 0..4 {
+                f.undo(false).unwrap();
+            }
+            assert_eq!(f.chart(id).unwrap().0, h);
+            assert_eq!(names(&f.bytes().unwrap()), names(&b));
+            for _ in 0..4 {
+                f.undo(true).unwrap();
+            }
+            testdir::package::check("modern chart", &f.bytes().unwrap());
+            assert!(!matches!(f.chart(id).unwrap().0.modern, None | Some(Modern::Waterfall { links: false, .. })));
+        }
+    }
     #[test]
     fn insert_change_undo_and_save() {
         let (mut e, s) = blank();

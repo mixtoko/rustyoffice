@@ -34,6 +34,12 @@ pub(in crate::ui) enum Tool {
     // Styles.
     UpdateStyle,
     LoadStyles,
+    // The whole document.
+    Cover,
+    RemoveCover,
+    BlankPage,
+    /// The colours and the letters of the theme.
+    Colors,
     // Review.
     DeleteComments,
     HideComments,
@@ -50,16 +56,23 @@ const LANGUAGES: [&str; 13] = ["es-ES", "en-US", "en-GB", "fr-FR", "de-DE", "it-
 const NOT_CHECKED: &str = "zxx";
 const NO_CURSOR: &str = "Pon el cursor en el texto del documento";
 
-/// Languages for a text: those with a dictionary and the usual ones.
+/// Languages for a text: that of who writes, those with a dictionary and the usual ones.
 pub(in crate::ui) fn languages(installed: &[String]) -> Vec<String> {
     let mut v: Vec<String> = vec![];
-    for l in installed.iter().map(|c| c.replace('_', "-")).chain(LANGUAGES.iter().map(|c| c.to_string())) {
+    for l in std::iter::once(crate::word_view::spelling::default_lang().to_string()).chain(installed.iter().map(|c| c.replace('_', "-"))).chain(LANGUAGES.iter().map(|c| c.to_string())) {
         if !v.contains(&l) {
             v.push(l);
         }
     }
     v.truncate(200);
     v
+}
+/// Taken back, the dashes are there and writing goes on after them.
+fn dashes_to_line(e: &mut document::edit::Editor, s: document::edit::Selection) -> Result<document::edit::Selection, String> {
+    let mark = e.step_mark();
+    let r = e.dashes_to_line(s)?;
+    e.step_leaves_cursor(mark, (s.1, s.1), r);
+    Ok(r)
 }
 /// The list that what is written at the start of a paragraph asks for: numbered or not.
 fn list_mark(t: &str) -> Option<bool> {
@@ -150,7 +163,7 @@ impl App {
         }
         if image {
             v.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
-            v.push(App::image_map_choice());
+            v.extend([App::recolor_choice(), App::filter_choice(), App::image_map_choice()]);
             v.extend([op("Reemplazar imagen…", "", tool(Tool::ReplacePicture)), op("Guardar imagen…", "", tool(Tool::SavePicture))]);
         }
         v
@@ -225,6 +238,10 @@ impl App {
                 self.writer_layout.replacing = Some((tab, self.refreshed_selection()?.id));
                 return Some(WindowCommand::Image(tab));
             }
+            Tool::Cover => self.open_cover(),
+            Tool::RemoveCover => self.edit_word(|e, s| e.remove_cover(s)),
+            Tool::BlankPage => self.edit_word(|e, s| e.blank_page(s)),
+            Tool::Colors => self.open_word_colors(),
             Tool::SavePicture => return self.ask_picture_name(),
             Tool::LoadStyles => return self.ask_styles(),
             Tool::UpdateStyle => {
@@ -327,7 +344,7 @@ impl App {
                     q += c.content.len() as u32;
                     q >= p.i
                 });
-                here.map(|c| c.prop.lang)
+                Some(here.map_or(x.end.lang, |c| c.prop.lang))
             })?
         });
         let mark = |on: bool, s: String| format!("{}{s}", if on { "✓ " } else { "     " });
@@ -338,7 +355,10 @@ impl App {
             let on = !off && name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(l));
             v.push(op(mark(on, crate::ui::spelling::lang_name(l)), "", tool(Tool::Language(i as u8 + 2))));
         }
-        self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
+        // From the button of the status bar, over it, also without the mouse.
+        let own = self.areas.iter().find(|z| z.1 == tool(Tool::LanguageMenu)).map(|z| z.0);
+        let (x, y) = own.filter(|c| c[1] > self.content[1]).map_or(self.menu_pos, |c| (c[0], c[1]));
+        self.open_menu(x, y, v);
     }
     fn flip(&mut self, upside_down: bool) {
         let Some(id) = self.refreshed_selection().map(|o| o.id) else { return };
@@ -405,14 +425,16 @@ impl App {
             return false;
         }
         self.in_word(|v, f| {
-            v.edit(f, |e, s| {
+            v.edit(f, |e, was| {
                 e.close_group();
+                let mark = e.step_mark();
                 let r = e.as_one(|e| {
-                    let s = e.delete((document::edit::TextPos { i: 0, ..s.1 }, s.1))?;
+                    let s = e.delete((document::edit::TextPos { i: 0, ..was.1 }, was.1))?;
                     e.paragraphs_with(s, &ParaFormat::List(Some(numbers)))
-                });
+                })?;
                 e.close_group();
-                r
+                e.step_leaves_cursor(mark, (was.1, was.1), r);
+                Ok(r)
             })
         })
         .is_some()
@@ -425,7 +447,7 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return false };
         let Some(s) = v.current_selection().filter(|s| s.0 == s.1) else { return false };
         let dashes = v.editor().and_then(|e| e.paragraph(s.1.p)).is_some_and(|p| p.logical() == "---" && s.1.i == 3 && p.prop.num.is_none());
-        dashes && self.in_word(|v, f| v.edit(f, |e, s| e.dashes_to_line(s))).is_some()
+        dashes && self.in_word(|v, f| v.edit(f, dashes_to_line)).is_some()
     }
     fn auto_lists(&self) -> bool {
         self.auto_rules(true).is_some_and(|r| r.lists)

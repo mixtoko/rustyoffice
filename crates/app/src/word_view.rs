@@ -12,6 +12,7 @@ mod ruler;
 pub mod spelling;
 mod find_format;
 mod forms;
+pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
@@ -261,6 +262,7 @@ impl WordView {
             let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| layout::turned_box(c.bbox, c.turn, 0xFFC400, 0.25)).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
             self.paint_forms(g, &mut overlays);
+            marks::spills(g, k, &mut overlays);
             if self.marks {
                 marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
             }
@@ -344,7 +346,8 @@ impl WordView {
         if d >= t.length() { t.shape.text.len() } else { t.shape.byte_at(d / t.size.max(0.1)) }
     }
     fn page_pos_at(&self, x: f32, y: f32) -> Option<Pos> {
-        self.pos_with(x, y, false, None)
+        // In the shape that is written in, its text, whatever is behind it.
+        self.pos_with(x, y, false, self.inside_written(x, y).filter(|p| *p != 0))
     }
     fn editable_pos(&self, x: f32, y: f32) -> Option<Pos> {
         self.pos_with(x, y, true, None)
@@ -376,7 +379,11 @@ impl WordView {
         self.exit_preview();
         self.touch_story(x, y, times);
         let slipped = self.slipped(times);
-        let Some(p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
+        let Some(mut p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
+        // On the number of a list, the cursor is seen where it writes.
+        if self.editing.is_some() && self.pages[p.page_idx].texts.get(p.txt).is_some_and(|t| t.source.p == 0) {
+            p = self.past_marker(p).unwrap_or(p);
+        }
         self.cursor_moved();
         self.sel = Some(match (extend, self.sel) {
             (true, Some((a, _))) => (a, p),
@@ -537,6 +544,13 @@ impl WordView {
     pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
         let (i, x, y) = self.in_page(x, y)?;
         self.pages[i].links.iter().rev().find(|e| e.holds(x, y)).map(|e| e.target.to_string())
+    }
+    /// Where the piece of text under a point starts: what counts as one character, such as the mark of
+    /// a note, is a piece.
+    pub fn piece_at(&self, x: f32, y: f32) -> Option<document::edit::TextPos> {
+        let (i, x, y) = self.in_page(x, y)?;
+        let t = self.pages[i].texts.iter().find(|t| !t.source.brk && t.source.p != 0 && t.holds(x, y))?;
+        Some(document::edit::TextPos { p: t.source.p, i: t.source.begin })
     }
     pub fn over_text(&self, x: f32, y: f32) -> bool {
         self.in_page(x, y).is_some_and(|(i, x, y)| self.pages[i].texts.iter().any(|t| t.holds(x, y)))

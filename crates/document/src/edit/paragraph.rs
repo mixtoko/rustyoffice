@@ -84,6 +84,19 @@ impl Editor {
             Ok((s, s))
         })
     }
+    /// The same for all the items selected: what each one says goes on under the item above.
+    pub fn without_number(&mut self, sel: Selection) -> R<Selection> {
+        let items: Vec<u32> = self.spans(self.normalized(sel)).into_iter().filter(|p| self.paragraph(*p).is_some_and(|q| q.prop.num.is_some_and(|n| n.0 > 0))).collect();
+        if items.is_empty() {
+            return Err("el cursor no está en una lista".into());
+        }
+        self.as_one(|e| {
+            for p in items {
+                e.leave_list(TextPos { p, i: 0 })?;
+            }
+            Ok(sel)
+        })
+    }
     /// What Backspace takes away at the start of an indented paragraph, before joining it to the
     /// one above: the indent of its first line, and then that of all of it.
     pub(super) fn indent_to_lose(&self, p: u32) -> Option<ParaChange> {
@@ -167,11 +180,17 @@ impl Editor {
                 x.set_attr(&a("after"), &tw(v.clamp(0., 1500.)));
             }
             if let Some(v) = d.line_spacing {
-                let (line, rule) = match v {
+                x.remove_attr("added");
+                let (line, rule) = match v.as_multiple() {
                     LineRule::Multiple(m) => (((m.clamp(0.5, 10.) * 240.).round() as i32).to_string(), "auto"),
                     LineRule::Exact(p) => (tw(p.clamp(1., 1500.)), "exact"),
                     LineRule::AtLeast(p) => (tw(p.clamp(1., 1500.)), "atLeast"),
+                    LineRule::Added(_) => ("240".into(), "auto"),
                 };
+                if let LineRule::Added(v) = v {
+                    x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+                    x.set_attr("ro:added", &format!("{}/{line}", tw(v.clamp(0., 1500.))));
+                }
                 x.set_attr(&a("line"), &line);
                 x.set_attr(&a("lineRule"), rule);
             }
@@ -454,6 +473,7 @@ impl Editor {
         if let Some(p) = self.done.last_mut() {
             p.changes.extend(u.changes);
             p.within.extend(u.within);
+            p.touched.extend(u.touched);
             p.weight += u.weight;
             p.after = u.after;
             p.opened = false;

@@ -61,7 +61,7 @@ pub(super) fn find(b: &[u8], kind: u8) -> Option<&[u8]> {
 }
 
 /// A chart as a record: the id of its relationship, its part and its workbook.
-fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
+pub(super) fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
     let mut b = id.as_bytes().to_vec();
     b.push(0);
     b.extend((xml.len() as u32).to_le_bytes());
@@ -69,7 +69,7 @@ fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
     b.extend_from_slice(book);
     record(o, 6, &b);
 }
-fn read_chart(b: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
+pub(super) fn read_chart(b: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
     let n = b.iter().position(|c| *c == 0)?;
     let r = &b[n + 1..];
     let len = u32::from_le_bytes(r.get(..4)?.try_into().ok()?) as usize;
@@ -101,6 +101,11 @@ impl ClippedChart {
         chart_record(&mut o, "rId1", &self.xml, &self.book);
         o
     }
+    /// If it is one that comes from a sheet or a document, with no place of its own in a slide.
+    pub fn without_place(b: &[u8]) -> bool {
+        let centred = || Tree::read(find(b, 1)?).ok()?.root.attr("centred");
+        ClippedChart::read(b).is_some() && centred().is_some()
+    }
     /// If that is all there is in some copied shapes.
     pub fn read(b: &[u8]) -> Option<ClippedChart> {
         if b.len() > MAX_TOTAL {
@@ -117,6 +122,23 @@ impl ClippedChart {
         let side = |k: &str| ext.attr(k).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| (v / 12700.).clamp(20., 4000.));
         let description = f.child("nvGraphicFramePr").and_then(|n| n.child("cNvPr")).and_then(|c| c.attr("descr")).filter(|d| !d.is_empty() && d.len() < 4096);
         Some(ClippedChart { xml: xml.to_vec(), book: book.to_vec(), size: (side("cx")?, side("cy")?), description })
+    }
+}
+/// Dresses the charts of Office 2016 of a shape that arrived, whose relationship is `id`.
+fn dress(t: &mut Tree, f: &mut Elem, id: &str, g: &ooxml::chart::Chart, plain: &str, attr: &str) {
+    if f.is("grpSp") {
+        f.elems_mut().for_each(|x| dress(t, x, id, g, plain, attr));
+    } else if f.child("graphic").and_then(|x| x.child("graphicData")?.child("chart")?.attr(attr)).as_deref() == Some(id) {
+        if let Some(mut n) = charts::dressed(t, f, g, id, Some(plain)) {
+            // With the prefix that the rest has here.
+            n.walk_mut(&mut |e| if e.is("chart") {
+                if let Some(v) = e.attr("r:id").filter(|_| attr != "r:id") {
+                    e.remove_attr("r:id");
+                    e.set_attr(attr, &v);
+                }
+            });
+            *f = n;
+        }
     }
 }
 /// Leaves the frame in the middle of a slide, whole in it. In points.
@@ -249,7 +271,9 @@ impl Editor {
         let a = root.namespace(A).unwrap_or_else(|| "a".into());
         let r = root.namespace(RNS).unwrap_or_else(|| "r".into());
         let mut x = format!("<clip xmlns:{p}=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:{a}=\"{A}\" xmlns:{r}=\"{RNS}\" prefixes=\"{p} {a} {r}\">");
-        for s in &c.shapes {
+        let mut shapes = c.shapes.clone();
+        shapes.iter_mut().for_each(charts::undressed);
+        for s in &shapes {
             s.write(&mut x);
         }
         x += "</clip>";
@@ -258,11 +282,11 @@ impl Editor {
         record(&mut o, 2, c.text.as_bytes());
         self.q.refresh();
         let mut charts = vec![];
-        for s in &c.shapes {
+        for s in &shapes {
             s.walk(&mut |e| if e.is("chart") { charts.extend(e.attr("id")) });
         }
         for (id, rel) in &c.rels {
-            if rel.kind == "chart" && !rel.external && charts.contains(id) {
+            if matches!(rel.kind.as_str(), "chart" | "chartEx") && !rel.external && charts.contains(id) {
                 if let Some((xml, book)) = self.copy_chart(i, &rel.target) {
                     chart_record(&mut o, id, &xml, &book);
                 }
@@ -328,9 +352,6 @@ impl Editor {
     /// Copied shapes (by `clip_bytes`) as a drawing with nothing else, with the colours and fonts
     /// they had. An error if any of them cannot go.
     pub fn clip_as_drawing(b: &[u8]) -> R<Vec<u8>> {
-        if find(b, 6).is_some() {
-            return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
-        }
         let mut q = template::drawing();
         let master = "ppt/slideMasters/slideMaster1.xml";
         if let Some(theme) = find(b, 4) {
@@ -442,12 +463,19 @@ impl Editor {
             self.added.push((part.clone(), ctype.to_string()));
             relationships.insert(id, ooxml::Relationship { kind, target: part, external: false });
         }
+        let mut modern = vec![];
         if !charts.is_empty() {
             let theme = self.chart_theme(i, &mut render::Fonts::default())?;
             for (id, xml, book) in charts.into_iter().take(MAX_CHARTS) {
-                let Some((xml, _, book)) = carry::received(xml, book, &theme) else { continue };
-                let target = self.put_carried(xml, book)?;
-                relationships.insert(id, ooxml::Relationship { kind: "chart".into(), target, external: false });
+                let Some((xml, g, book)) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme) else { continue };
+                let put = self.put_carried(xml, &g, book, &theme)?;
+                let kind = if g.modern.is_some() { "chartEx" } else { "chart" };
+                relationships.insert(id.clone(), ooxml::Relationship { kind: kind.into(), target: put.part, external: false });
+                if let Some(target) = put.plain {
+                    let other = (0..).map(|k| format!("{id}-{k}")).find(|x| !relationships.contains_key(x)).unwrap_or_default();
+                    relationships.insert(other.clone(), ooxml::Relationship { kind: "chart".into(), target, external: false });
+                    modern.push((id, g, other));
+                }
             }
         }
         let page = self.size_of(i);
@@ -468,9 +496,12 @@ impl Editor {
             ok
         };
         let all = t.root.elems().filter(|e| !e.is("extLst")).count();
-        let shapes: Vec<Elem> = t.root.elems().filter(|e| SHAPE_ELEMENTS.iter().any(|n| e.is(n)) && refers(e)).cloned().collect();
+        let mut shapes: Vec<Elem> = t.root.elems().filter(|e| SHAPE_ELEMENTS.iter().any(|n| e.is(n)) && refers(e)).cloned().collect();
         if shapes.is_empty() {
             return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
+        }
+        for (id, g, plain) in &modern {
+            shapes.iter_mut().for_each(|f| dress(&mut t, f, id, g, plain, &attr));
         }
         Ok((self.paste(i, &Clip { shapes, rels: relationships, text })?, all))
     }

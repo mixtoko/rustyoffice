@@ -11,6 +11,7 @@ use crate::ui::data_tools::{Group, Tool as Dt};
 use crate::ui::objects::Ask;
 use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
+use crate::ui::impress::object_pane::ObjectCmd;
 use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SectionCmd, SnapCmd};
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
@@ -53,6 +54,9 @@ const fn ob(a: Ask) -> Action {
 }
 const fn dt(t: Dt) -> Action {
     Action::Data(Da::Tool(t))
+}
+const fn thing(c: ObjectCmd) -> Action {
+    obj(OpO::Object(c))
 }
 const fn im(o: Im) -> Action {
     Action::Impress(o)
@@ -218,6 +222,7 @@ const SAVE_TEMPLATE: Row = Do("Guardar como plantilla…", Action::Common(Common
 const PASSWORD: Row = Do("Guardar con contraseña…", Action::Password(password::Op::SaveAs));
 const PDF: Row = Do("Exportar a PDF…", Action::ExportPdf);
 const SIGNED_PDF: Row = Do("Exportar como PDF firmado…", Action::Signing(signing::Op::ExportSigned));
+const PAGE_IMAGE: Row = Do("Exportar página como imagen…", file(Fi::PageImage));
 const MAIL: Row = Do("Enviar por correo…", Action::Shared(Cmd::Mail));
 const PRINT: Row = Do("Imprimir…", Action::Print);
 const PROPERTIES: Row = Do("Propiedades…", Action::Herr(Hr::Properties));
@@ -229,7 +234,7 @@ const MASTER_CHAPTERS: Action = Action::Shared(Cmd::Master(crate::ui::shared::ma
 const FILE_WRITER: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Do("Crear un documento maestro…", MASTER_NEW), Own("Capítulos del documento maestro…", MASTER_CHAPTERS), Line,
+    PDF, SIGNED_PDF, PAGE_IMAGE, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Do("Crear un documento maestro…", MASTER_NEW), Own("Capítulos del documento maestro…", MASTER_CHAPTERS), Line,
     Always("Comparar documento…", "", wr(Wr::Compare(Task::Compare))), Always("Combinar documento…", "", wr(Wr::Compare(Task::Combine))), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -238,7 +243,7 @@ const FILE_CALC: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
     Always("Importar CSV…", "", data(Da::ImportCsv)), Always("Opciones al guardar como CSV…", "", data(Da::CsvOutput)), Line,
-    PDF, SIGNED_PDF, MAIL, Line,
+    PDF, SIGNED_PDF, PAGE_IMAGE, MAIL, Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
@@ -301,7 +306,7 @@ const EDIT_CALC: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
     CUT, COPY, PASTE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
-    FIND, REPLACE, Line,
+    FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
     Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
@@ -339,18 +344,19 @@ const VIEW_CALC: &[Row] = &[
 const VIEW_IMPRESS: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Esquema", im(Im::Mode(3))), Do("Clasificador de diapositivas", im(Im::Mode(1))), Do("Página de notas", im(Im::Mode(4))), Line,
     Do("Patrón de diapositivas", im(Im::Mode(2))), Do("Patrón de notas…", deck(DeckCmd::NotesMaster)), Line,
-    Always("Notas", "", Action::Notes), GRID, Rest, Line,
-    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT,
+    Always("Notas", "", Action::Notes), Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Rest, Line,
+    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const VIEW_DRAW: &[Row] = &[
     Do("Normal", im(Im::Mode(0))), Do("Patrón", im(Im::Mode(2))), Line,
-    Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
-    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT,
+    Do("Panel de objetos", thing(ObjectCmd::Pane)), Do("Reglas", dr(DrawCmd::Rulers)), GRID, Line,
+    DARK, Line, FULL, ZOOM, ZOOM_IN, ZOOM_OUT, ZOOM_FIT, ZOOM_CHOSEN,
 ];
 const GRID: Row = Always("Rejilla y guías…", "", obj(OpO::Snap(SnapCmd::Menu)));
 const ZOOM_IN: Row = Do("Acercar", Action::Zoom(1));
 const ZOOM_OUT: Row = Do("Alejar", Action::Zoom(-1));
 const ZOOM_FIT: Row = Do("Ajustar a la ventana", Action::Zoom(0));
+const ZOOM_CHOSEN: Row = Do("Ver de cerca lo elegido", dr(DrawCmd::ZoomSelection));
 const VIEW_VIEWER: &[Row] = &[DARK, Line, FULL, ZOOM];
 const VIEW_EMPTY: &[Row] = &[DARK];
 
@@ -359,6 +365,8 @@ const VIEW_EMPTY: &[Row] = &[DARK];
 const IMAGE: Row = Always("Imagen…", "", Action::Image);
 const QR: Row = Always("Código QR…", "", Action::Shared(Cmd::Qr));
 const FONTWORK: Row = Always("Fontwork…", "", Action::Shared(Cmd::Fontwork));
+const DIAGRAM: Row = Always("Diagrama…", "", Action::Shared(Cmd::Diagram));
+const EQUATION: Row = Always("Ecuación…", "Alt+=", Action::Equation);
 const SIGNATURE: Row = Always("Espacio de firma…", "", Action::Shared(Cmd::Signature(true)));
 const CHARACTERS: Row = Always("Caracteres especiales…", "", Action::Herr(Hr::SpecialChars));
 
@@ -368,13 +376,13 @@ const OBJECT: Row = Sub("Objeto", &[
     Always("Desde un archivo…", "", object(crate::ui::embedded::Op::File)),
 ], &[]);
 const INSERT_WRITER: &[Row] = &[
-    Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Line,
-    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT, SIGNATURE, Line,
+    Do("Salto de página", Action::PageBreak), Do("Salto de columna", wr(Wr::ColumnBreak)), Do("Salto de sección", wr(Wr::SectionBreak)), Do("Página en blanco", wt(Wt::BlankPage)), Do("Portada…", wt(Wt::Cover)), Do("Quitar la portada", wt(Wt::RemoveCover)), Line,
+    Do("Imagen…", Action::Image), Do("Gráfico…", opens(Open::NewChart)), Do("Ecuación…", Action::Equation), Do("Forma…", wl(Am::ShapesMenu)), Do("Cuadro de texto", wl(Am::Draw(0))), DIAGRAM, FONTWORK, QR, Do("Línea horizontal", wt(Wt::Line)), Do("Documento…", wl(Am::InsertDocument)), OBJECT, SIGNATURE, Line,
     Do("Hipervínculo…", wr(Wr::Link)), Do("Marcador y referencia…", wr(Wr::Bookmarks)), Do("Comentario…", wr(Wr::Comment)), Do("Nota al pie", wr(Wr::Note(false))), Do("Nota al final", wr(Wr::Note(true))), Do("Leyenda…", wl(Am::Legend)), Do("Índices, referencias y citas…", wl(Am::ReferencesMenu)), Line,
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
 ];
 const INSERT_CALC: &[Row] = &[
-    IMAGE, Always("Gráfico", "", Action::ChartMenu), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), FONTWORK, QR, OBJECT, SIGNATURE, Line,
+    IMAGE, Always("Gráfico", "", Action::ChartMenu), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), Always("Ecuación…", "", Action::Equation), DIAGRAM, FONTWORK, QR, OBJECT, SIGNATURE, Line,
     Own("Tabla dinámica…", data(Da::Pivot)), Do("Segmentación de datos…", dt(Dt::Slicers)), Own("Escala de tiempo…", dt(Dt::Timelines)), Own("", dt(Dt::SlicerSettings)), Own("Tabla…", dt(Dt::Table(0))), Own("Diseño de tabla…", dt(Dt::Table(1))), Own("Convertir en rango", dt(Dt::Table(2))), Line,
     Always("Asistente de funciones…", "Ctrl+F2", opens(Open::FunctionWizard)), Always("Autosuma", "Alt+=", Action::Sum), Sub("Nombres", &[
         Do("Gestionar nombres…", opens(Open::Names)), Always("Insertar un nombre…", "", more(More::Names)), Always("Crear nombres con los títulos…", "", more(More::Titles)),
@@ -385,7 +393,7 @@ const INSERT_CALC: &[Row] = &[
 const PENS: [Row; 3] = [Always("Curva", "", curve(CurveCmd::Pen(0))), Always("Polígono", "", curve(CurveCmd::Pen(1))), Always("Polilínea", "", curve(CurveCmd::Pen(2)))];
 const MORE_SHAPES: Row = Always("Más formas…", "", deck(DeckCmd::Shapes));
 const INSERT_IMPRESS: &[Row] = &[
-    Do("Imagen…", Action::Image), Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), FONTWORK, QR, OBJECT, Line,
+    Do("Imagen…", Action::Image), Do("Audio o vídeo…", show(OpX::InsertMedia)), Do("Gráfico…", opens(Open::NewChart)), Do("Tabla…", Action::TableMenu), Do("Cuadro de texto", show(OpX::Place(crate::ui::impress::TEXT_BOX))), EQUATION, DIAGRAM, FONTWORK, QR, OBJECT, Line,
     Sub("Forma", &[
         Do("Línea", show(OpX::Place(5))), Do("Flecha", show(OpX::Place(4))), Do("Conector con flecha", show(OpX::Place(6))), Line,
         Do("Rectángulo", show(OpX::Place(0))), Do("Rectángulo redondeado", show(OpX::Place(1))), Do("Elipse", show(OpX::Place(2))), Do("Triángulo", show(OpX::Place(3))), Line,
@@ -396,7 +404,7 @@ const INSERT_IMPRESS: &[Row] = &[
     Do("Campo…", deck(DeckCmd::FieldMenu)), Do("Encabezado y pie de página…", master(OpP::Footer)),
 ];
 const INSERT_DRAW: &[Row] = &[
-    IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
+    IMAGE, Always("Gráfico…", "", opens(Open::NewChart)), Always("Tabla…", "", Action::TableMenu), Always("Cuadro de texto", "", od(OpD::Herr(TOOL_TEXT))), EQUATION, DIAGRAM, FONTWORK, QR, Always("Audio o vídeo…", "", show(OpX::InsertMedia)), OBJECT, Line,
     Sub("menú::Líneas", &[
         Always("Línea", "", od(OpD::Herr(1))), Always("Flecha", "", od(OpD::Herr(2))), Always("Línea de cota", "", dr(DrawCmd::MeasureTool)), Always("Línea a mano alzada", "", od(OpD::Herr(4))), Line,
         PENS[0], PENS[1], PENS[2],
@@ -441,19 +449,20 @@ const TEXT: Row = Sub("Texto", &[
 ], &[Menu(letter(Le::Menu))]);
 const PICTURE: Row = Always("Formato de imagen…", "", opens(Open::Picture));
 const RECOLOR: Row = Always("Reemplazar colores…", "", Action::Shared(Cmd::Recolor));
+const FILTER: Row = Always("Efectos de la imagen…", "", Action::Shared(Cmd::Filter));
 const IMAGE_MAP: Row = Always("Mapa de imagen…", "", Action::Shared(Cmd::ImageMap));
 const LETTERS: Row = Always("Carácter…", "", letter(Le::Dialog));
 
 const FORMAT_WRITER: &[Row] = &[
     TEXT, Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, TO_RIGHT, TO_LEFT], &[]), Always("Interlineado", "", Action::LineSpacingMenu),
     Sub("Listas", &[
-        BULLETS, NUMBERS, Always("Sin lista", "", Action::Keys(Do::RemoveList)), Line,
+        BULLETS, NUMBERS, Always("Entrada sin número", "", Action::Lists(Li::NoNumber)), Always("Sin lista", "", Action::Keys(Do::RemoveList)), Line,
         Always("Lista de varios niveles y otros estilos", "", Action::Lists(Li::Menu)), Always("Lista a medida…", "", Action::Lists(Li::Custom)), Line,
         MORE_INDENT, LESS_INDENT,
     ], &[]), Line,
     BRUSH, CLEAR, Line,
-    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, IMAGE_MAP, Line,
-    Always("Formato de página…", "", wl(Am::PageFormat)), Always("Configurar página…", "", Action::PageMenu), Always("Columnas…", "", wr(Wr::ColumnsMenu)), Always("Marca de agua…", "", wl(Am::Watermark)),
+    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Line,
+    Always("Formato de página…", "", wl(Am::PageFormat)), Always("Configurar página…", "", Action::PageMenu), Always("Columnas…", "", wr(Wr::ColumnsMenu)), Always("Marca de agua…", "", wl(Am::Watermark)), Always("Colores y fuentes…", "", wt(Wt::Colors)),
 ];
 const FORMAT_CALC: &[Row] = &[
     Sub("Texto", &[
@@ -461,13 +470,13 @@ const FORMAT_CALC: &[Row] = &[
         FONT, SIZE, BIGGER, SMALLER, TEXT_COLOR, Line,
         Always("minúsculas", "", more(More::Case(LetterCase::Lower))), Always("MAYÚSCULAS", "", more(More::Case(LetterCase::Upper))), Always("Tipo oración", "", more(More::Case(LetterCase::Sentence))), Always("Poner En Mayúsculas Cada Palabra", "", more(More::Case(LetterCase::Title))), Always("iNVERTIR mAYÚSCULAS y minúsculas", "", more(More::Case(LetterCase::Toggle))),
     ], &[]),
-    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
-    Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
+    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Always("Alinear abajo", "", Action::VAlign(2)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
+    Always("Párrafo…", "", obj(OpO::Paragraph)), Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
     BRUSH, CLEAR, Line,
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
-    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), PICTURE, OBJECTS, Line,
+    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, OBJECTS, Line,
     Always("Configurar página…", "", Action::PageMenu), Do("Formato de página…", opens(Open::SheetPaper)), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
 const OBJECTS: Row = Sub("Organizar", &[
@@ -480,7 +489,8 @@ const PLACE: Row = Do("Posición, tamaño y efectos…", obj(OpO::Format(0)));
 const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect));
 const ORDER: Row = Sub("Organizar", &[
     Do("Traer al frente", im(Im::ToFront(true))), Do("Adelante un puesto", obj(OpO::Step(true))), Do("Atrás un puesto", obj(OpO::Step(false))), Do("Enviar al fondo", im(Im::ToFront(false))), Line,
-    Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))),
+    Do("Delante de un objeto…", obj(OpO::Beside(true))), Do("Detrás de un objeto…", obj(OpO::Beside(false))), Do("Invertir el orden", dr(DrawCmd::Reverse)), Line,
+    Do("Cambiar la forma…", thing(ObjectCmd::ChangeShape)), Do("Unir los textos en un cuadro", thing(ObjectCmd::JoinTexts)), Do("Convertir en imagen", thing(ObjectCmd::ToPicture)), Do("Convertir en diagrama…", Action::Shared(Cmd::ToDiagram)),
 ], ARRANGE);
 const ALIGN_SHAPES: Row = Do("Alinear y distribuir…", od(OpD::AlignMenu));
 const TURN: Row = Sub("Girar y voltear", &[Do("Girar 90° a la derecha", im(Im::Rotate(90))), Do("Girar 90° a la izquierda", im(Im::Rotate(-90))), Line, Do("Voltear horizontalmente", od(OpD::Flip(true))), Do("Voltear verticalmente", od(OpD::Flip(false)))], ARRANGE);
@@ -496,7 +506,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
-    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
+    PLACE, PROTECT, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[
@@ -505,7 +515,7 @@ const FORMAT_DRAW: &[Row] = &[
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
     PLACE, PROTECT,
     Sub("Área", &[Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo de relleno…", "", dr(DrawCmd::FillMenu)), Always("Rellenar con una imagen…", "", dr(DrawCmd::PictureFill))], &[]),
-    Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, IMAGE_MAP, CLICK, Line,
+    Sub("Línea", &[Always("Línea…", "", dr(DrawCmd::LineDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Grosor de la línea", "", od(OpD::WidthMenu)), Always("Estilo de la línea", "", od(OpD::DashMenu)), Always("Puntas de flecha", "", od(OpD::ArrowheadsMenu)), Always("Línea de cota…", "", dr(DrawCmd::MeasureDialog))], &[]), CROP, PICTURE, RECOLOR, FILTER, IMAGE_MAP, CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
 ];
 
@@ -531,10 +541,10 @@ const SHEET_CALC: &[Row] = &[
     Sub("Filas", &[Always("Insertar filas encima", "", Action::Rows(1)), Always("Insertar filas debajo", "", Action::Rows(2)), Always("Eliminar filas", "", Action::Rows(-1))], &[]),
     Sub("menú::Columnas", &[Always("Insertar columnas a la izquierda", "", Action::Columns(1)), Always("Insertar columnas a la derecha", "", Action::Columns(2)), Always("Eliminar columnas", "", Action::Columns(-1))], &[]),
     Always("Saltos de página", "", dt(Dt::Menu(Group::Breaks))), Line,
-    Always("Insertar hoja", "Mayús+F11", Action::NewSheet), Do("Insertar hojas de un archivo…", more(More::FromFile)), Do("Eliminar hoja", Action::RemoveSheet(0)), Do("Cambiar nombre…", Action::RenameSheet(0)), Do("Mover o copiar…", opens(Open::MoveSheet(0))), Do("Color de pestaña…", opens(Open::SheetColor(0))), Do("Ocultar hoja", Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), Own("Mostrar hojas ocultas…", opens(Open::ShowSheets)), Own("Hoja de derecha a izquierda", cells(CellsOp::RightToLeft)), Line,
+    Always("Insertar hoja", "Mayús+F11", Action::NewSheet), Do("Insertar hojas de un archivo…", more(More::FromFile)), Do("Eliminar hoja", Action::RemoveSheet(0)), Do("Cambiar nombre…", Action::RenameSheet(0)), Always("Duplicar hoja", "", crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), Do("Mover o copiar…", opens(Open::MoveSheet(0))), Do("Color de pestaña…", opens(Open::SheetColor(0))), Do("Ocultar hoja", Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), Own("Mostrar hojas ocultas…", opens(Open::ShowSheets)), Own("Hoja de derecha a izquierda", cells(CellsOp::RightToLeft)), Line,
     Sub("Rellenar celdas", &[
         Do("Rellenar hacia abajo", cells(CellsOp::Fill(Side::Down))), Do("Rellenar hacia la derecha", cells(CellsOp::Fill(Side::Right))), Do("Rellenar hacia arriba", cells(CellsOp::Fill(Side::Up))), Do("Rellenar hacia la izquierda", cells(CellsOp::Fill(Side::Left))), Line,
-        Do("Rellenar serie…", cells(CellsOp::Series)), Always("Series con opciones…", "", opens(Open::Series)), Always("Números al azar…", "", more(More::Random)), Always("Desordenar las filas", "", more(More::Shuffle)),
+        Do("Rellenar serie…", cells(CellsOp::Series)), Always("Series con opciones…", "", opens(Open::Series)), Always("Relleno rápido", "Ctrl+Alt+E", more(More::FlashFill)), Always("Números al azar…", "", more(More::Random)), Always("Desordenar las filas", "", more(More::Shuffle)),
     ], &[Menu(cells(CellsOp::Menu))]), Rest, Line,
     Do("Volver a calcular", cells(CellsOp::Recalculate)), Do("Opciones de cálculo…", cells(CellsOp::Calculation)),
 ];
@@ -544,8 +554,9 @@ const DATA_CALC: &[Row] = &[
     Do("Validación de datos…", opens(Open::Validation)), Always("Seleccionar los datos no válidos", "", more(More::Invalid)), Do("Quitar duplicados…", opens(Open::Duplicates)), Do("Texto en columnas…", opens(Open::Columns)), Do("Formulario…", opens(Open::DataForm)), Do("Subtotales…", data(Da::Subtotals)), Line,
     Sub("Agrupar y esquema", &[
         Do("Agrupar filas", data(Da::Group(true))), Do("Agrupar columnas", data(Da::Group(false))), Do("Desagrupar filas", data(Da::Ungroup(true))), Do("Desagrupar columnas", data(Da::Ungroup(false))), Line,
-        Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Quitar el esquema", data(Da::RemoveOutline)),
+        Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Esquema automático", data(Da::AutoOutline)), Do("Quitar el esquema", data(Da::RemoveOutline)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]),
+    Always("Hoja de previsión…", "", dt(Dt::Forecast)),
     // What the pivot table at the cursor can do.
     Sub("Tabla dinámica", &[
         Own("Tabla dinámica…", data(Da::Pivot)), Do("Actualizar", data(Da::Refresh)), Do("Quitar la tabla dinámica", data(Da::RemovePivot)), Line,
@@ -557,6 +568,7 @@ const DATA_CALC: &[Row] = &[
 ];
 const SLIDE_IMPRESS: &[Row] = &[
     Always("Diapositiva nueva", "Ctrl+M", im(Im::NewSlideMenu)), Always("Duplicar", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar", "", im(Im::DeleteSlide)), Always("Mostrar u ocultar", "", im(Im::Hide)), Line,
+    Always("Importar diapositivas…", "", deck(DeckCmd::Import)), Always("Álbum de fotos…", "", deck(DeckCmd::Album)), Always("Diapositiva resumen", "", deck(DeckCmd::Summary)), Always("Expandir la diapositiva", "", deck(DeckCmd::Expand)), Line,
     Always("Subir un puesto", "Ctrl+Mayús+Arriba", deck(DeckCmd::MoveOne(true))), Always("Bajar un puesto", "Ctrl+Mayús+Abajo", deck(DeckCmd::MoveOne(false))), Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Always("Ir a la diapositiva…", "", deck(DeckCmd::GoTo)),
     Sub("menú::Sección", &[
         Always("Añadir una sección…", "", deck(DeckCmd::Section(SectionCmd::Add))), Always("Cambiar el nombre…", "", deck(DeckCmd::Section(SectionCmd::Rename))), Always("Subir la sección", "", deck(DeckCmd::Section(SectionCmd::Move(true)))), Always("Bajar la sección", "", deck(DeckCmd::Section(SectionCmd::Move(false)))), Line,

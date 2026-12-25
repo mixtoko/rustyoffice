@@ -106,6 +106,19 @@ pub(crate) fn paint_png(commands: &[Command], area: [f32; 4], ppi: f32) -> Optio
     clip::png_from_two_backgrounds(&black, &white, pw, ph).map(|b| clip::with_resolution(b, ppi * k))
 }
 
+/// A small picture of what is drawn, on white, for a preview of at most `room`: with twice its points and no more.
+pub(crate) fn paint_preview(commands: &[Command], area: [f32; 4], room: (f32, f32)) -> Option<Vec<u8>> {
+    let [x, y, w, h] = area;
+    if !(w > 0. && h > 0. && w.is_finite() && h.is_finite()) {
+        return None;
+    }
+    let k = 2. * (room.0 / w).min(room.1 / h);
+    let (pw, ph) = (((w * k).ceil() as usize).clamp(1, 4096), ((h * k).ceil() as usize).clamp(1, 4096));
+    let mut px = vec![0xFFFFFF; pw * ph];
+    Painter::default().paint(&mut Canvas::new(&mut px, pw, ph), commands, k, -x * k, -y * k);
+    clip::png_from_two_backgrounds(&px, &px, pw, ph)
+}
+
 /// The text looks like an address or a file, as programs that copy an image often add.
 fn just_a_link(t: &str) -> bool {
     let t = t.trim();
@@ -123,7 +136,7 @@ impl App {
     /// Nothing over the document and no field or cell being typed in: a paste goes to the
     /// grid, the slide or the page.
     fn pastes_on_document(&mut self) -> bool {
-        self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && self.common_field().is_none()
+        self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && !self.writes_in_shape() && self.common_field().is_none()
     }
     /// Pastes what is on the clipboard: the formats the place understands best, else the text.
     /// Whatever another program put there, a bug reading it never ends the program.
@@ -162,7 +175,7 @@ impl App {
                 return;
             }
         }
-        if self.paste_letters(text.as_deref(), c) {
+        if self.paste_letters(text.as_deref(), c) || self.paste_prose(text.as_deref(), c) || self.paste_in_shape_with_look(text.as_deref(), c) {
             return;
         }
         match text {
@@ -185,7 +198,9 @@ impl App {
             return true;
         }
         // Shapes of ours go as they look, not as the text in them (which "without format" gives).
-        let shapes = !self.values_only && c.has(clip::SHAPES);
+        // A table of a slide is one in a document too, and not a picture of it.
+        let table = |c: &mut dyn Source| text.is_some() && c.has(clip::HTML);
+        let shapes = !self.values_only && c.has(clip::SHAPES) && !(matches!(self.view(), Some(View::Word(_))) && table(c));
         if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
@@ -216,7 +231,7 @@ impl App {
         let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { v.editor() } else { None }).map(|e| e.room_in_line().map(|v| (v * 12700.) as i64)) else { return false };
         let Some(d) = clip::guarded(|| odf::slides::to_writer::for_writer(&q, room[0], room[1]).ok()) else { return false };
         let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
-        let g = NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, names: odf::slides::to_writer::NAME };
+        let g = NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, charts: d.charts, names: odf::slides::to_writer::NAME };
         self.edit_word(|e, s| e.insert_graphic(s, &g));
         true
     }

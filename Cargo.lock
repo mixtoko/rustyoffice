@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "accessibility"
-version = "0.9.0"
+version = "0.10.0"
 
 [[package]]
 name = "accesskit"
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accessibility",
  "accesskit",
@@ -453,7 +453,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "binary"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "document",
  "flate2",
@@ -520,14 +520,8 @@ dependencies = [
 [[package]]
 name = "blocking"
 version = "1.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a70e4329df6cb94385eed412ec92375c3cdd8a6e502493d1229b6414e4036dfa"
 dependencies = [
- "async-channel",
  "async-task",
- "futures-io",
- "futures-lite",
- "piper",
 ]
 
 [[package]]
@@ -885,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "document"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accessibility",
  "equations",
@@ -948,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "encryption"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -998,7 +992,7 @@ dependencies = [
 
 [[package]]
 name = "equations"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "image",
  "ooxml",
@@ -1122,7 +1116,7 @@ dependencies = [
 
 [[package]]
 name = "fontfile"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "swash",
 ]
@@ -1211,7 +1205,7 @@ dependencies = [
 
 [[package]]
 name = "fuzz"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "app",
  "binary",
@@ -1225,6 +1219,7 @@ dependencies = [
  "pdf_import",
  "presentation",
  "render",
+ "search",
  "signatures",
  "spreadsheet",
  "testdir",
@@ -1409,7 +1404,7 @@ dependencies = [
 
 [[package]]
 name = "interop"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "app",
  "binary",
@@ -1503,7 +1498,7 @@ dependencies = [
 
 [[package]]
 name = "layout"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "document",
  "fontfile",
@@ -1516,9 +1511,9 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libloading"
@@ -1992,7 +1987,7 @@ dependencies = [
 
 [[package]]
 name = "odf"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "document",
  "equations",
@@ -2003,6 +1998,7 @@ dependencies = [
  "ooxml",
  "presentation",
  "render",
+ "search",
  "spreadsheet",
  "testdir",
  "zip",
@@ -2016,7 +2012,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ooxml"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "flate2",
  "image",
@@ -2102,7 +2098,7 @@ dependencies = [
 
 [[package]]
 name = "pdf"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "document",
  "encryption",
@@ -2118,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "pdf_import"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "document",
  "encryption",
@@ -2226,19 +2222,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
-name = "piper"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c835479a4443ded371d6c535cbfd8d31ad92c5d23ae9770a61bc155e4992a3c1"
-dependencies = [
- "atomic-waker",
- "fastrand",
- "futures-io",
-]
-
-[[package]]
 name = "pixels"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "image",
 ]
@@ -2302,7 +2287,7 @@ dependencies = [
 
 [[package]]
 name = "presentation"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accessibility",
  "document",
@@ -2463,7 +2448,7 @@ dependencies = [
 
 [[package]]
 name = "render"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "flate2",
  "fontconfig",
@@ -2474,6 +2459,7 @@ dependencies = [
  "pixels",
  "swash",
  "testdir",
+ "yeslogic-fontconfig-sys",
  "zune-core",
  "zune-jpeg",
 ]
@@ -2574,9 +2560,10 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustyoffice"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "app",
+ "testdir",
 ]
 
 [[package]]
@@ -2587,7 +2574,7 @@ checksum = "e1cf6437eb19a8f4a6cc0f7dca544973b0b78843adbfeb3683d1a94a0024a294"
 
 [[package]]
 name = "search"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "testdir",
 ]
@@ -2713,7 +2700,7 @@ dependencies = [
 
 [[package]]
 name = "signatures"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "aes",
  "des",
@@ -2865,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "spellcheck"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ooxml",
  "sha2",
@@ -2876,7 +2863,7 @@ dependencies = [
 
 [[package]]
 name = "spreadsheet"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accessibility",
  "flate2",
@@ -2974,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "testdir"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "zip",
 ]
@@ -3718,7 +3705,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xml"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "memchr",
 ]

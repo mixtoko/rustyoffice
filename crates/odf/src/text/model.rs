@@ -123,6 +123,8 @@ pub enum LineRule {
     Prop(f32),
     Exact(f32),
     AtLeast(f32),
+    /// Added to each line, in points, and the multiple of the line that stands for it in Word.
+    Added(f32, f32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TabKind {
@@ -490,10 +492,17 @@ pub struct Chart {
     pub styles: String,
     /// Workbook with its data, which Word opens to edit them.
     pub book: Option<Vec<u8>>,
+    /// What it is, if it is one of Office 2016.
+    pub modern: Option<Box<crate::chart::ModernPart>>,
     pub width: f32,
     pub height: f32,
     pub anchor: Option<Anchor>,
     pub description: String,
+}
+impl From<crate::slides::model::ChartPart> for Chart {
+    fn from(c: crate::slides::model::ChartPart) -> Chart {
+        Chart { xml: c.xml, styles: c.styles, book: c.book, modern: c.modern, ..Default::default() }
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextBox {
@@ -503,6 +512,8 @@ pub struct TextBox {
     /// In a line of text, how far its bottom is over where the letters stand, in points.
     pub rise: f32,
     pub background: Option<String>,
+    /// A rectangle with its gradient, its picture or its hatch, if it is not just a colour.
+    pub fill: Option<Box<crate::slides::model::Shape>>,
     pub border: Option<Border>,
     /// Between its edge and its text: top, right, bottom and left.
     pub padding: [f32; 4],
@@ -528,6 +539,8 @@ pub struct BoxLink {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Figure {
     pub shape: crate::slides::model::Shape,
+    /// Those that a group has inside, by the number that its shape says.
+    pub charts: Vec<Chart>,
     pub texts: Vec<(u32, Vec<Block>)>,
     pub anchor: Option<Anchor>,
     /// Room around it when it goes in the line: top, right, bottom and left, in points.
@@ -643,6 +656,18 @@ pub enum Ins {
     FormatEnd,
     /// An equation (MathML in ODF, OMML in Word).
     Formula(Box<equations::Equation>),
+}
+
+/// Longest note of a tracked change that is kept.
+const NOTE: usize = 10_000;
+/// The date of a tracked change with the note somebody wrote about it, which goes wherever the date
+/// goes. No date nor XML has that sign.
+pub fn date_with_note(date: &str, note: &str) -> String {
+    if note.trim().is_empty() { date.into() } else { format!("{date}\u{1}{}", note.chars().take(NOTE).collect::<String>()) }
+}
+/// The two of them apart.
+pub fn date_and_note(date: &str) -> (&str, &str) {
+    date.split_once('\u{1}').unwrap_or((date, ""))
 }
 
 /// Who changed a format and what it was: the style of characters and what was set by hand. `None` if
@@ -1330,6 +1355,9 @@ pub fn pt(v: f32) -> String {
     format!("{}pt", if s == "-0" { "0" } else { s })
 }
 
+/// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
+/// the border, as ODF does and we write them.
+pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
 /// from Word and in one of its own.
 #[rustfmt::skip]

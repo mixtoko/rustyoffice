@@ -159,6 +159,52 @@ fn a_chart_keeps_what_only_libreoffice_has() {
     has(&part(&o, "META-INF/manifest.xml"), &["Chart 1/styles.xml"]);
 }
 
+/// A chart that is not read, for what it is or for what it takes, is in the file when it is saved.
+#[test]
+fn a_chart_that_is_not_read_is_saved_as_it_was() {
+    let good = crate::chart::sample_object();
+    let frame = |n: usize| format!("<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object {n}\"/></draw:frame>");
+    let body = format!("<table:table table:name=\"A\"><table:shapes>{}{}{}</table:shapes><table:table-row><table:table-cell/></table:table-row></table:table>", frame(1), frame(2), frame(3));
+    let mut q = Package::from_bytes(ods("", &body, "", "")).unwrap();
+    let class = &good[good.find(" chart:class=\"").unwrap()..];
+    let class = &class[..class[14..].find('"').unwrap() + 15];
+    let odd = good.replacen(class, " chart:class=\"chart:other\"", 1);
+    // Longer than what is read of one.
+    let long = good.replacen("<chart:plot-area ", &format!("<!--{}--><chart:plot-area ", " ".repeat(17 << 20)), 1);
+    for (n, x) in [(1, &odd), (2, &good), (3, &long)] {
+        q.set(&format!("Object {n}/content.xml"), x.clone().into_bytes());
+    }
+    let x = to_xlsx(&q.write().unwrap()).unwrap();
+    assert!(["Hay demasiados gráficos: faltan algunos.", "Algún gráfico es de un tipo que no se puede mostrar."].iter().all(|w| x.warnings.iter().any(|v| v == w)), "{:?}", x.warnings);
+    let mut o = x.bytes;
+    // Not only the first time.
+    for _ in 0..2 {
+        let b = from_xlsx(&o).unwrap().bytes;
+        assert!(part(&b, "Embedded 1/content.xml") == odd && part(&b, "Embedded 2/content.xml") == long);
+        has(&part(&b, "META-INF/manifest.xml"), &["\"Embedded 1/\"", "application/vnd.oasis.opendocument.chart"]);
+        has(&part(&b, "Chart 1/content.xml"), &["chart:series"]);
+        o = to_xlsx(&b).unwrap().bytes;
+    }
+}
+/// A thousand small charts are not many.
+#[test]
+fn all_the_charts_of_a_book_are_there() {
+    const N: usize = 1_200;
+    let frames: String = (0..N).map(|n| format!("<draw:frame svg:x=\"{n}cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object {n}\"/></draw:frame>")).collect();
+    let mut q = Package::from_bytes(ods("", &format!("<table:table table:name=\"A\"><table:shapes>{frames}</table:shapes><table:table-row><table:table-cell/></table:table-row></table:table>"), "", "")).unwrap();
+    let object = crate::chart::sample_object();
+    (0..N).for_each(|n| q.set(&format!("Object {n}/content.xml"), object.clone().into_bytes()));
+    let (b, t) = (q.write().unwrap(), testdir::CpuTimer::start());
+    let x = to_xlsx(&b).unwrap();
+    assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+    let o = from_xlsx(&x.bytes).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    let count = |b: &[u8], of: fn(&str) -> bool| Package::from_bytes(b.to_vec()).unwrap().names().filter(|n| of(n)).count();
+    assert_eq!(count(&x.bytes, |n| n.starts_with("xl/charts/chart")), N);
+    assert_eq!(count(&o.bytes, |n| n.starts_with("chart ") && n.ends_with("/content.xml")), N);
+}
+
 /// LibreOffice goes on counting pages while the page style is the same, and begins again with another one.
 #[test]
 fn pages_are_numbered_as_there() {
@@ -193,4 +239,73 @@ fn pages_are_numbered_as_there() {
     let o = with(s.replace("<pageSetup", "<pageSetup firstPageNumber=\"5\" useFirstPageNumber=\"1\""));
     assert_eq!(part(&o, "styles.xml").matches("<style:master-page ").count(), 2);
     assert_eq!(first(&to_xlsx(&o).unwrap().bytes, 2).as_deref(), Some("5"));
+}
+
+/// A note keeps the place and the size that somebody gave it, and goes with its cell when rows are inserted.
+#[test]
+fn notes_are_where_they_were_left() {
+    let rows = |note: &str| format!("<table:table table:name=\"A\"><table:table-column table:number-columns-repeated=\"9\"/><table:table-row><table:table-cell office:value-type=\"string\"><text:p>t</text:p></table:table-cell></table:table-row><table:table-row table:number-rows-repeated=\"4\"><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type=\"string\">{note}<text:p>v</text:p></table:table-cell></table:table-row></table:table>");
+    let note = |at: &str| rows(&format!("<office:annotation{at}><text:p>nota</text:p></office:annotation>"));
+    let at = " svg:width=\"6.313cm\" svg:height=\"3.127cm\" svg:x=\"9.871cm\" svg:y=\"1.239cm\"";
+    let (x, o) = round(&ods("", &note(at), "", ""));
+    let vml = part(&x, "xl/drawings/vmlDrawing1.vml");
+    has(&vml, &["<x:Anchor>4, ", "<x:Row>5</x:Row>", "margin-top:35.1"]);
+    has(&part(&o, "content.xml"), &[&format!("<office:annotation draw:style-name=\"note1\"{at}>"), "fo:min-height=\"2.927cm\""]);
+    // And again, without moving a hair.
+    has(&part(&round(&o).1, "content.xml"), &[&format!("<office:annotation draw:style-name=\"note1\"{at}>")]);
+    // The place of always, and measures that are not of a note.
+    for none in ["", " svg:width=\"6cm\" svg:height=\"3cm\"", " svg:width=\"6cm\" svg:height=\"-3cm\" svg:x=\"1cm\" svg:y=\"1cm\"", " svg:width=\"nancm\" svg:height=\"3cm\" svg:x=\"1e300cm\" svg:y=\"1cm\""] {
+        let (x, o) = round(&ods("", &note(none), "", ""));
+        assert!(!part(&x, "xl/drawings/vmlDrawing1.vml").contains("Anchor"));
+        has(&part(&o, "content.xml"), &["<office:annotation>"]);
+    }
+    // Ten rows more above it: its anchor goes down with the cell, what the style says does not.
+    let mut e = spreadsheet::edit::Editor::new(x.clone(), false).unwrap();
+    let mut l = super::tests::workbook(&x);
+    e.insert_formatted(&mut l, 0, spreadsheet::edit::Axis2::Rows, 1, 10).unwrap();
+    let c = part(&crate::sheets::from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes, "content.xml");
+    let a = c.split("<office:annotation ").nth(1).unwrap().split('>').next().unwrap();
+    let y: f64 = a.split("svg:y=\"").nth(1).unwrap().split("cm").next().unwrap().parse().unwrap();
+    assert!((5.5..6.6).contains(&y), "{a}");
+}
+
+/// Something that begins inside a hidden row or column has nothing to go down there: in ODS it was that
+/// much lower, and on coming back it began in another row.
+#[test]
+fn what_begins_in_a_hidden_row_stays() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
+    let point = |tag: &str, col: u32, row: u32| format!("<xdr:{tag}><xdr:col>{col}</xdr:col><xdr:colOff>90000</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>72000</xdr:rowOff></xdr:{tag}>");
+    let shape = |id: u32| format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{id}\" name=\"S\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"9\" cy=\"9\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp><xdr:clientData/>");
+    // Rows 3 and 4 and column C are hidden.
+    let one = |p: String, id: u32| format!("<xdr:oneCellAnchor>{p}<xdr:ext cx=\"1270000\" cy=\"635000\"/>{}</xdr:oneCellAnchor>", shape(id));
+    let drawing = format!(
+        "<xdr:wsDr xmlns:xdr=\"{D}/spreadsheetDrawing\" xmlns:a=\"{D}/main\">{}{}{}<xdr:twoCellAnchor>{}{}{}</xdr:twoCellAnchor></xdr:wsDr>",
+        one(point("from", 1, 2), 2), one(point("from", 1, 3), 3), one(point("from", 2, 5), 4), point("from", 1, 2), point("to", 4, 9), shape(5)
+    );
+    let rows: String = (1..12).map(|r| format!("<row r=\"{r}\"{}><c r=\"A{r}\"><v>1</v></c></row>", if r == 3 || r == 4 { " hidden=\"1\"" } else { "" })).collect();
+    let mut q = Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"r\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"r\"/></sheets></workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"r\" Type=\"{R}/worksheet\" Target=\"worksheets/s.xml\"/></Relationships>")),
+        ("xl/worksheets/s.xml", &format!("<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\"><sheetFormatPr defaultRowHeight=\"15\"/><cols><col min=\"3\" max=\"3\" width=\"10\" hidden=\"1\" customWidth=\"1\"/></cols><sheetData>{rows}</sheetData><drawing r:id=\"d\"/></worksheet>")),
+        ("xl/worksheets/_rels/s.xml.rels", &format!("<Relationships><Relationship Id=\"d\" Type=\"{R}/drawing\" Target=\"../drawings/d.xml\"/></Relationships>")),
+        ("xl/drawings/d.xml", &drawing),
+    ]);
+    let x = q.write().unwrap();
+    let places = |b: &[u8]| {
+        let w = super::tests::workbook(b);
+        let h = &w.sheets[0];
+        h.objects.iter().map(|o| spreadsheet::objects::bbox(h, &o.anchor).map(|v| (v * 10.).round() / 10.)).collect::<Vec<_>>()
+    };
+    let back = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+    assert_eq!(places(&x), places(&back));
+    // When they are shown again, each one is where it was.
+    let inside = |b: &[u8]| super::tests::workbook(b).sheets[0].objects.iter().map(|o| match o.anchor {
+        spreadsheet::Anchor::OneCell(p, ..) | spreadsheet::Anchor::TwoCell(p, _) => (p.row, p.col, p.dx.round(), p.dy.round()),
+        _ => (0, 0, 0., 0.),
+    }).collect::<Vec<_>>();
+    assert_eq!(inside(&x), inside(&back));
+    assert_eq!(inside(&x)[1], (3, 1, 9., 8.));
 }

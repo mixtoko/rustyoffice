@@ -103,7 +103,7 @@ Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um 
 3 flechas grises	3 setas cinza
 4 flechas grises	4 setas cinza
 5 flechas grises	5 setas cinza
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Digite quantos, de 1 a 1000 (ou até 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Digite quantos, de 1 a 1000 (ou até 100%)
 Escribe el texto que se busca	Digite o texto a procurar
 Escribe una fórmula que dé VERDADERO o FALSO	Digite uma fórmula que retorne VERDADEIRO ou FALSO
 Ese rango no vale: escríbelo como A1:B10	Esse intervalo não é válido: digite-o como A1:B10
@@ -214,7 +214,7 @@ Filtrar	Autofiltro
 La hoja está protegida: esta celda no se puede cambiar	A planilha está protegida: esta célula não pode ser alterada
 Movilizar filas y columnas	Liberar linhas e colunas
 Pegar sin formato	Colar texto sem formatação
-Porcentaje  12,50 %	Porcentagem  12,50 %
+Porcentaje  12,50 %	Porcentagem  12,50%
 Quitar el filtro	Remover autofiltro
 Selecciona solo las filas o columnas que quieras cambiar	Selecione somente as linhas ou colunas que deseja alterar
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se você ordenar somente a seleção, suas linhas deixarão de corresponder ao resto.
@@ -456,7 +456,6 @@ Este fondo en todas las páginas	Este plano de fundo em todas as páginas
 Sin fondo propio	Sem plano de fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
 No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
-esta diapositiva no tiene un color de fondo propio	este slide não tem uma cor de plano de fundo própria
 la presentación no tiene patrón	a apresentação não tem slide mestre
 esto no tiene fondo	isto não tem plano de fundo
 Granate	Bordô
@@ -660,7 +659,7 @@ Polaco	Polonês
 Descargar	Baixar
 Diccionarios de LibreOffice para descargar	Dicionários do LibreOffice para baixar
 Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi baixado para esse idioma: vem do sistema ou deste computador.
-Instalando {}… {} %	Instalando {}… {} %
+Instalando {}… {} %	Instalando {}… {}%
 Instalar desde un archivo .oxt…	Instalar de um arquivo .oxt…
 Ninguno: descarga uno de la lista de abajo.	Nenhum: baixe um da lista abaixo.
 Quitar el descargado	Remover o baixado
@@ -1282,7 +1281,7 @@ Buscar solo en lo elegido (Alt+X)	Pesquisar só na seleção (Alt+X)
 Elegir todos	Selecionar todos
 No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
 Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
-El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+El ancho va del 1 al 100 %	A largura vai de 1 a 100%
 Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
 Junto al párrafo siguiente	Manter com o próximo parágrafo
 Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
@@ -1627,7 +1626,6 @@ Alto (%)	Altura (%)
 Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de tela o ignora
 Lo elegido no tiene texto	O que está selecionado não tem texto
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: pressione Esc para formatar as células
-Circular en 3D	Pizza 3D
 Con un segundo círculo	Com uma segunda pizza
 Con una barra al lado	Com uma barra ao lado
 Porciones aparte	Fatias separadas
@@ -1635,3 +1633,141 @@ Tamaño del segundo (%)	Tamanho do segundo (%)
 Unidad base	Unidade base
 Van aparte las últimas de la tabla.	As últimas da tabela ficam separadas.
 Otros	Outros
+Fondo de la página	Plano de fundo da página
+Ampliar la selección con las flechas	Estender a seleção com as setas
+Ampliar selección	Estender seleção
+Bajar la diapositiva	Mover o slide para baixo
+Subir la diapositiva	Mover o slide para cima
+Mover la diapositiva al principio	Mover o slide para o início
+Mover la diapositiva al final	Mover o slide para o final
+Borrar hasta el final de la frase	Excluir até o fim da frase
+Borrar hasta el principio de la frase	Excluir até o início da frase
+Cambiar un código por su carácter	Trocar um código pelo seu caractere
+Copiar la fórmula de arriba	Copiar a fórmula de cima
+Dejar elegida una sola celda	Selecionar só a célula ativa
+Editar en la barra de fórmulas	Editar na barra de fórmulas
+El documento no tiene imágenes ni otros objetos	O documento não tem imagens nem outros objetos
+Elegir el objeto siguiente	Selecionar o próximo objeto
+Tamaño del objeto	Tamanho do objeto
+Espacio estrecho que no se parte	Espaço estreito inseparável
+Espacio que no se parte	Espaço inseparável
+Permitir un salto de línea aquí	Permitir uma quebra de linha aqui
+Esta celda no es de una fórmula matricial	Esta célula não faz parte de uma fórmula matricial
+Esta celda no usa otras	Esta célula não usa outras
+Ninguna fórmula usa esta celda	Nenhuma fórmula usa esta célula
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Esta página não tem cabeçalho: um clique duplo na margem superior o cria
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Esta página não tem rodapé: um clique duplo na margem inferior o cria
+Ir al encabezado	Ir para o cabeçalho
+Ir al pie de página	Ir para o rodapé
+Ir a la hoja…	Ir para a planilha…
+Ir a las celdas que usa la fórmula	Ir para as células que a fórmula usa
+Ir a las fórmulas que usan la celda	Ir para as fórmulas que usam a célula
+Promedio: {}	Média: {}
+Números: {}	Números: {}
+Mínimo: {}	Mín.: {}
+Máximo: {}	Máx.: {}
+Suma: {}	Soma: {}
+Recuento	Contagem
+Recuento de números	Contagem de números
+No hay ningún texto automático con el nombre que está antes del cursor	Não há nenhum texto automático com o nome antes do cursor
+Poner el texto automático	Inserir o texto automático
+Página anterior	Página anterior
+Página siguiente	Próxima página
+Repetir la búsqueda	Repetir a pesquisa
+Seleccionar hasta la última columna con datos	Selecionar até a última coluna com dados
+Última columna con datos	Última coluna com dados
+Seleccionar la fórmula matricial	Selecionar a fórmula matricial
+Una pantalla a la derecha	Uma tela para a direita
+Una pantalla a la izquierda	Uma tela para a esquerda
+Volver a la celda elegida	Voltar à célula ativa
+tecla::Insertar	Insert
+Subir un nivel	Subir um nível
+Bajar un nivel	Descer um nível
+Duplicar hoja	Duplicar planilha
+Elegir de la lista	Lista de seleção
+Estilos ▸	Estilos ▸
+Ir al texto de la nota	Ir para o texto da nota
+Volver a la llamada de la nota	Voltar à chamada da nota
+Organizar ▸	Organizar ▸
+Pegar solo ▸	Colar somente ▸
+Viñetas y numeración…	Marcadores e numeração…
+Índice de tablas	Índice de tabelas
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	as macros não vão neste formato: para mantê-las, salve-o no dele (.docm, .xlsm ou .pptm)
+Plantilla de hoja de cálculo ODF	Modelo de planilha ODF
+Presentación que se abre en pantalla completa	Apresentação que abre em tela cheia
+Guardado como {}: aquí no se escriben archivos .{}	Salvo como {}: aqui não se gravam arquivos .{}
+Si lo reemplazas, se pierde lo que tiene.	Se você o substituir, o conteúdo dele será perdido.
+Ya hay un archivo «{}»	Já existe um arquivo “{}”
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as planilhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o arquivo: salve-o como .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	as planilhas de macros do Excel 4 são salvas como planilhas normais
+Quitar los datos personales al guardar	Remover os dados pessoais ao salvar
+parte de los datos personales no se ha podido quitar: el archivo los lleva	não foi possível remover parte dos dados pessoais: o arquivo os contém
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contém objetos em que não foi possível verificar se há dados pessoais
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos autores: o próprio arquivo pede para removê-los ao salvar
+En 3D	Em 3D
+Prismas	Prismas
+Cilindros	Cilindros
+Conos	Cones
+Conos hasta el máximo	Cones até o máximo
+Pirámides	Pirâmides
+Pirámides hasta el máximo	Pirâmides até o máximo
+Series una detrás de otra	Séries umas atrás das outras
+Ejes en ángulo recto	Eixos em ângulo reto
+Inclinación (°)	Inclinação (°)
+Giro (°)	Rotação (°)
+Perspectiva (°)	Perspectiva (°)
+Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
+{} de {}: el resto no se puede cambiar	{} de {}: o restante não pode ser alterado
+Exportar página como imagen…	Exportar página como imagem…
+Exportada la página {} de {} a {}	Página {} de {} exportada para {}
+no hay ninguna página	não há nenhuma página
+Intro en una hoja	Enter em uma planilha
+Baja una celda	Desce uma célula
+Va a la derecha	Vai para a direita
+Sube una celda	Sobe uma célula
+Va a la izquierda	Vai para a esquerda
+Se queda en la celda	Fica na célula
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em planilhas novas, de “{}” a “{}”
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na planilha para desenhá-lo. Um clique o coloca no tamanho normal; Enter, na célula; Esc cancela.
+Más bordes…	Mais bordas…
+Al incluirlas, también cuentan a partir de ahora.	Ao incluí-las, elas também contam a partir de agora.
+Dejar fuera	Deixar de fora
+Hay una fila más debajo de los datos de la tabla dinámica	Há mais uma linha abaixo dos dados da tabela dinâmica
+Hay {} filas más debajo de los datos de la tabla dinámica	Há mais {} linhas abaixo dos dados da tabela dinâmica
+Hacer aparecer el texto de una vez	Fazer o texto aparecer de uma vez
+Hacer aparecer el texto párrafo a párrafo	Fazer o texto aparecer parágrafo a parágrafo
+Capa: {}	Camada: {}
+Guías para un tríptico	Guias para um folheto de três dobras
+Ajustar el alto al texto	Ajustar a altura ao texto
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto não cabe na caixa: aumente a altura ou marque “Ajustar a altura ao texto” no tamanho
+Añadido a cada línea	Adicionado a cada linha
+En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços não separáveis antes de : ; ! ? e dentro de « »
+1 celda rellena. Con Ctrl+Z se quita	1 célula preenchida. Ctrl+Z desfaz
+{} celdas rellenas. Con Ctrl+Z se quitan	{} células preenchidas. Ctrl+Z desfaz
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} células preenchidas; {} ficam vazias porque falta o que os exemplos pedem
+Aquí se ve su valor desde cualquier hoja	Aqui se vê o valor delas de qualquer planilha
+Con datos escritos	Com dados digitados
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Com uma só célula escolhida, procura-se em toda a planilha; com mais, só entre elas.
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Digite primeiro um ou dois exemplos na coluna, ao lado dos dados
+Evaluar la fórmula	Avaliar fórmula
+Evaluar la fórmula…	Avaliar fórmula…
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Há células demais: só as primeiras estão selecionadas, {} grupos de células
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Os exemplos podem ser entendidos de mais de uma forma. Digite também {} e tente de novo
+No queda nada que rellenar en esta columna	Não resta nada a preencher nesta coluna
+Se pueden vigilar hasta {} celdas	É possível vigiar até {} células
+Ya no está	Não está mais
+Relleno rápido	Preenchimento relâmpago
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Isso mudou nesse meio-tempo, e o que você escrevia não foi colocado: “{}”
+Unir los textos en un cuadro	Unir os textos em uma caixa
+Recortar a una forma…	Cortar para uma forma…
+Abriendo el vídeo…	Abrindo o vídeo…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	O vídeo não pode ser visto aqui: clique nele para abri-lo no reprodutor do sistema
+Esquema automático	Estrutura de tópicos automática
+Hoja de previsión…	Planilha de previsão…
+Hoja de previsión	Planilha de previsão
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Cria uma planilha com os dados, a previsão com seus limites e um gráfico. Com 12 períodos por temporada, os dados mensais se repetem todo ano; com 0 não há temporadas.
+Periodos por temporada	Períodos por temporada
+Escribe el código del campo	Digite o código do campo
+Este campo solo se puede ver: {}	Este campo só pode ser visto: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Coloque o cursor em um campo: uma data, um número de página, uma referência…
+Entrada sin número	Item sem número

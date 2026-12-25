@@ -38,6 +38,8 @@ pub struct ObjectInfo {
     pub look: ooxml::picture::Look,
     pub alt_text: String,
     pub name: String,
+    /// Whether it is as high as its text asks for, if it is a box that can be.
+    pub grows: Option<bool>,
 }
 /// The line and the fill of an object, as they are seen.
 #[derive(Clone, Debug, PartialEq)]
@@ -98,6 +100,17 @@ pub(super) fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
 }
 pub(super) fn sppr_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.elems_mut().find(|x| x.is("spPr") || x.is("grpSpPr"))
+}
+/// Whether the height of a shape may follow its text: a level box with a text of its own.
+fn can_grow(f: &Elem) -> bool {
+    let sp = f.child("spPr");
+    let level = |k: &str| sp.and_then(|s| s.child("xfrm")).and_then(|x| x.attr(k)).is_none_or(|v| matches!(v.trim(), "" | "0" | "false"));
+    let body = f.child("bodyPr");
+    f.is("wsp")
+        && f.child("txbx").is_some_and(|t| t.attr("id").is_none())
+        && sp.is_some_and(|s| s.child("custGeom").is_none() && s.child("prstGeom").and_then(|g| g.attr("prst")).is_none_or(|g| g == "rect"))
+        && ["rot", "flipH", "flipV"].iter().all(|k| level(k))
+        && body.is_some_and(|b| b.attr("vert").is_none_or(|v| v == "horz") && b.child("prstTxWarp").is_none_or(|w| w.attr("prst").as_deref() == Some("textNoShape")))
 }
 /// The width, height and turn of a drawing.
 type TurnedBox = (f32, f32, f32);
@@ -177,7 +190,9 @@ pub struct NewGraphic<'a> {
     pub size: (i64, i64),
     /// Data, extension and content type.
     pub pictures: Vec<(Vec<u8>, String, &'a str)>,
-    /// What the relationships of the pictures are called in it, before their number.
+    /// The part and the workbook of its charts.
+    pub charts: Vec<(Vec<u8>, Vec<u8>)>,
+    /// What the relationships of the pictures, and those of the charts, are called in it, before their number.
     pub names: &'a str,
 }
 
@@ -232,6 +247,22 @@ impl Editor {
             look: f.and_then(|f| f.child("blipFill")).and_then(|b| b.child("blip")).map(ooxml::picture::Look::of_elem).unwrap_or_default(),
             name: m.child("docPr").and_then(|d| d.attr("name")).unwrap_or_default(),
             alt_text: m.child("docPr").and_then(|d| d.attr("descr")).unwrap_or_default(),
+            grows: f.filter(|f| can_grow(f)).map(|f| f.child("bodyPr").is_some_and(|b| b.child("spAutoFit").is_some())),
+        })
+    }
+    /// Makes a text box as high as its text asks for, or as high as it says and no more.
+    pub fn object_grows(&mut self, sel: Selection, id: u32, grows: bool) -> R<Selection> {
+        self.with_drawing(sel, id, |e, d| {
+            let f = frame_mut(d).and_then(figure_mut).filter(|f| can_grow(f)).ok_or("ese objeto no se puede cambiar aquí")?;
+            let b = f.child_mut("bodyPr").ok_or("ese objeto no se puede cambiar aquí")?;
+            if b.child("spAutoFit").is_some() == grows {
+                return Ok(());
+            }
+            b.children.retain(|c| !matches!(c, Child::E(x) if ["noAutofit", "normAutofit", "spAutoFit"].iter().any(|k| x.is(k))));
+            let at = b.children.iter().position(|c| matches!(c, Child::E(x) if x.is("prstTxWarp"))).map_or(0, |k| k + 1);
+            let fit = e.xml(&format!("<a:{} xmlns:a=\"{A}\"/>", if grows { "spAutoFit" } else { "noAutofit" }));
+            b.children.insert(at, Child::E(fit));
+            Ok(())
         })
     }
 
@@ -311,13 +342,31 @@ impl Editor {
             Ok(())
         })
     }
+    /// How far down from the top of its paragraph an object is, if that is how its place is said.
+    pub fn hangs_down(&self, id: u32) -> Option<f32> {
+        let d = self.drawing(id)?;
+        let v = frame(&d)?.child("positionV").filter(|v| v.attr("relativeFrom").as_deref() == Some("paragraph"))?;
+        let v = v.child("posOffset")?.text().trim().parse::<f32>().ok()? / EMU;
+        v.is_finite().then_some(v)
+    }
     /// What the place across of what hangs from a paragraph is said from.
     pub(super) fn placed_from(&self, p: u32) -> &'static str {
-        if self.in_cell(p) { "column" } else { "page" }
+        if self.in_cell(p) || self.at_the_foot(p) { "column" } else { "page" }
     }
     /// Moves a floating object to another position: `x` from the edge of the page, or from that
-    /// of the text of its cell, and `y` from the start of paragraph `target`, which becomes its anchor.
+    /// of the text of its cell or its footnote, and `y` from the start of paragraph `target`, which becomes its anchor.
     pub fn move_object(&mut self, sel: Selection, id: u32, x: f32, target: u32, y: f32) -> R<Selection> {
+        self.move_object_to(sel, id, x, TextPos { p: target, i: 0 }, y)
+    }
+    /// Where the part of a paragraph that a position is in begins: after the last page or column break before it.
+    fn part_start(&self, s: TextPos) -> u32 {
+        let t = self.logical(s.p);
+        t.bytes().take(s.i as usize).rposition(|b| matches!(b, 0xB | 0xC)).map_or(0, |k| k as u32 + 1)
+    }
+    /// Like `move_object`, to hang from the part of the paragraph where `to` is: after a page break in
+    /// it, the object goes to the page that part is in.
+    pub fn move_object_to(&mut self, sel: Selection, id: u32, x: f32, to: TextPos, y: f32) -> R<Selection> {
+        let target = to.p;
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let current = {
             let root = self.root(id);
@@ -345,12 +394,14 @@ impl Editor {
             }
             Ok(())
         };
-        if target == current || target == 0 {
+        let old = runs(&self.fonts(current)).find(|(_, r)| r.id == id).map(|r| r.0);
+        let part = if target == 0 { 0 } else { self.part_start(to) };
+        if target == 0 || target == current && old.is_none_or(|i| self.part_start(TextPos { p: current, i }) == part) {
             return self.with_drawing(sel, id, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?));
         }
-        // To another paragraph: the drawing's run goes to the start of that one.
+        // To another paragraph: the drawing's run goes to the start of that one, or of that part of it.
         if self.doc.track_changes {
-            self.move_drawing_tracked(sel, id, current, TextPos { p: target, i: 0 }, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
+            self.move_drawing_tracked(sel, id, current, TextPos { p: target, i: part }, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
             return self.near(sel.1, None);
         }
         self.step(sel, false, |e| {
@@ -378,9 +429,18 @@ impl Editor {
                 }
             }
             e.set_paragraph(pa, ia, xa);
+            if part > 0 {
+                e.reread()?;
+            }
             let (pb, ib, mut xb) = e.place(target)?;
-            let k = after_ppr(&xb);
-            xb.children.insert(k, Child::E(run));
+            if part > 0 {
+                let i = if target == current && old.is_some_and(|i| i < part) { part - 1 } else { part };
+                let mut f = e.fonts(target);
+                e.put_new(&mut xb, &mut f, i, vec![run]);
+            } else {
+                let k = after_ppr(&xb);
+                xb.children.insert(k, Child::E(run));
+            }
             e.set_paragraph(pb, ib, xb);
             e.near(sel.1, None)
         })
@@ -665,7 +725,7 @@ impl Editor {
             let v: Vec<String> = t.split('\n').map(|l| format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{}</w:pPr>{}</w:p>", if f.kind == ShapeKind::TextBox { "" } else { "<w:jc w:val=\"center\"/>" }, if l.is_empty() { String::new() } else { format!("<w:r><w:rPr><w:color w:val=\"000000\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(l)) })).collect();
             format!("<wps:txbx><w:txbxContent>{}</w:txbxContent></wps:txbx>", v.join(""))
         };
-        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\"><a:noAutofit/></wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" });
+        let body = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\"><a:{}/></wps:bodyPr>", if f.kind == ShapeKind::TextBox { "t" } else { "ctr" }, if f.kind == ShapeKind::TextBox { "spAutoFit" } else { "noAutofit" });
         let (fitting, behind) = if f.kind == ShapeKind::TextBox { ("<wp:wrapSquare wrapText=\"bothSides\"/>", 0) } else { ("<wp:wrapNone/>", 0) };
         let name = match f.kind {
             ShapeKind::TextBox => ooxml::word("Cuadro de texto"),
@@ -700,6 +760,10 @@ impl Editor {
             let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
             let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data.clone(), "image", kind).map_err(err)?;
             graphic = graphic.replace(&format!("r:embed=\"{}{i}\"", g.names), &format!("r:embed=\"{rel}\""));
+        }
+        for (i, (xml, book)) in g.charts.iter().enumerate().rev() {
+            let rel = self.put_carried(&part, xml, book)?.ok_or("ese tipo de gráfico no puede ir dentro de un grupo")?;
+            graphic = graphic.replace(&format!("r:id=\"{}{i}\"", g.names), &format!("r:id=\"{rel}\""));
         }
         let n = self.max_docpr() + 1;
         let name = if g.name.is_empty() { format!("Dibujo {n}") } else { g.name.to_string() };
@@ -868,14 +932,7 @@ impl Editor {
         let mut recorded = false;
         let said = self.unrecorded;
         let r = self.with_drawing(sel, id, |e, d| {
-            let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas llevan texto")?;
-            if f.child("txbx").is_none() {
-                let pre = f.prefix().to_string();
-                let x = e.tree.from_text(&format!("<{pre}:txbx><w:txbxContent/></{pre}:txbx>"));
-                let k = f.children.iter().position(|h| matches!(h, Child::E(y) if y.is("bodyPr"))).unwrap_or(f.children.len());
-                f.children.insert(k, Child::E(x));
-            }
-            let c = f.child_mut("txbx").and_then(|x| x.child_mut("txbxContent")).ok_or("forma no válida")?;
+            let c = e.text_box(Self::own_shape(d)?)?;
             let ppr = c.elems().find(|x| x.is("p")).and_then(|p| p.child("pPr")).cloned();
             let rpr = c.elems().find(|x| x.is("p")).and_then(|p| p.elems().find(|r| r.is("r"))).and_then(|r| r.child("rPr")).cloned();
             // With what is not on the page, there is nothing to strike out.

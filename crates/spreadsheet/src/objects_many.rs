@@ -3,6 +3,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::edit::Axis2;
+use crate::equations::{held, held_mut};
 use crate::structure::Op;
 use crate::objects::{anchor, bbox, point};
 use crate::{Anchor, Content, Object, Point, Range, Sheet, Workbook};
@@ -137,6 +138,19 @@ pub(crate) fn frame_of<'a>(t: &mut Tree, x: &'a mut Elem) -> Option<&'a mut Elem
     }
     Some(f)
 }
+/// The box `seen` with the place and the size that something not turned says it has, when they are nearly those
+/// its cells give. LibreOffice has the columns a little wider: with what the cells measure here, what does not
+/// follow them was smaller and more to the left for it every time.
+fn own_box(x: &Elem, seen: [f64; 4]) -> [f64; 4] {
+    let frame = x.child(if x.is("grpSp") { "grpSpPr" } else { "spPr" }).and_then(|s| s.child("xfrm"));
+    let Some(f) = frame.filter(|f| f.attr("rot").is_none_or(|r| r.trim() == "0")) else { return seen };
+    let part = |k: &str, names: [&str; 2], seen: [f64; 2]| {
+        let v = names.map(|n| f.child(k).and_then(|e| e.attr(n)?.trim().parse::<f64>().ok()).map_or(f64::NAN, |v| v / EMU));
+        if v.iter().zip(seen).all(|(a, b)| a.is_finite() && *a >= 0. && (a - b).abs() <= 2. + a.max(b) * 0.15) { v } else { seen }
+    };
+    let ([x, y], [w, t]) = (part("off", ["x", "y"], [seen[0], seen[1]]), part("ext", ["cx", "cy"], [seen[2], seen[3]]));
+    [x, y, w, t]
+}
 /// Puts that box in a frame: it is always that of before turning it.
 pub(crate) fn set_frame(f: &mut Elem, [x, y, w, t]: [f64; 4]) -> Option<()> {
     let off = f.child_mut("off")?;
@@ -149,7 +163,7 @@ pub(crate) fn set_frame(f: &mut Elem, [x, y, w, t]: [f64; 4]) -> Option<()> {
 /// not there yet.
 pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: Option<&Elem>) {
     let pre = prefix(e);
-    let side = x.or(e.elems().find(|e| is_drawn(e))).is_some_and(lies);
+    let side = x.or(held(e, is_drawn)).is_some_and(lies);
     let [x, y, w, al] = if side { on_its_side(bbox(h, a)) } else { bbox(h, a) };
     let (p, q) = match a {
         Anchor::TwoCell(p, q) if !side => (*p, *q),
@@ -166,7 +180,7 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
     e.children.splice(0..0, ends.map(Child::E));
     // Over the edge of the sheet, its own box is what says how big it is.
     if side {
-        if let Some(f) = e.elems_mut().find(|e| is_drawn(e)).and_then(|d| frame_of(t, d)) {
+        if let Some(f) = held_mut(e, is_drawn).and_then(|d| frame_of(t, d)) {
             set_frame(f, bbox(h, a));
         }
     }
@@ -175,7 +189,9 @@ pub(crate) fn put_anchor(t: &mut Tree, e: &mut Elem, a: &Anchor, h: &Sheet, x: O
 pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f64; 4]) -> Option<()> {
     let old = bbox(h, &o.anchor);
     // What only moves is as big as it was, also a line without height.
-    let side = |now: f64, was: f64| if (now - was).abs() < 0.01 { was.max(0.) } else { now.clamp(1., 1e6) };
+    // A line may go straight across or down.
+    let least = if matches!(&o.content, Content::Shape(s) if s.line) && to[2].max(to[3]) >= 1. { 0. } else { 1. };
+    let side = |now: f64, was: f64| if (now - was).abs() < 0.01 { was.max(0.) } else { now.clamp(least, 1e6) };
     let to = [to[0].clamp(0., 1e8), to[1].clamp(0., 1e8), side(to[2], old[2]), side(to[3], old[3])];
     let new = Anchor::like(o.anchor.hold(), h, to);
     let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
@@ -183,7 +199,7 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
         let [x, y, w, al] = to;
         match e.local() {
             "twoCellAnchor" => {
-                let [x, y, w, al] = if e.elems().find(|e| is_drawn(e)).is_some_and(lies) { on_its_side(to) } else { to };
+                let [x, y, w, al] = if held(&e, is_drawn).is_some_and(lies) { on_its_side(to) } else { to };
                 set_corner(e.child_mut("from")?, &point(h, x, y))?;
                 set_corner(e.child_mut("to")?, &point(h, x + w, y + al))?;
             }
@@ -200,7 +216,7 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
             _ => return None,
         }
         // LibreOffice looks at the size of the shape itself unless it follows the cells.
-        if let Some(d) = e.elems_mut().find(|e| is_drawn(e)) {
+        if let Some(d) = held_mut(&mut e, is_drawn) {
             if let Some(f) = frame_of(t, d) {
                 set_frame(f, to);
             }
@@ -213,17 +229,87 @@ pub(crate) fn set_box(t: &mut Tree, n: usize, h: &Sheet, o: &mut Object, to: [f6
     Some(())
 }
 
+/// Where an object is left by a turn, how much it is turned then and over which sides.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stood {
+    pub object: usize,
+    pub to: [f64; 4],
+    pub turn: f32,
+    pub flip: (bool, bool),
+}
+impl Sheet {
+    /// Some objects turned all together around the centre of the box around them. `None` if one of
+    /// them cannot be. They do not go out of the sheet: all move together.
+    pub fn turned_together(&self, items: &[usize], degrees: f32) -> Option<Vec<Stood>> {
+        let v: Vec<(usize, &Object)> = items.iter().map(|k| Some((*k, self.objects.get(*k).filter(|o| o.content.turns_with_others())?))).collect::<Option<_>>()?;
+        let [x, y, w, t] = around(v.iter().map(|o| bbox(self, &o.1.anchor)))?;
+        let (cx, cy) = (x + w / 2., y + t / 2.);
+        let (sin, cos) = f64::from(degrees).to_radians().sin_cos();
+        let round = |v: f64| if (v - v.round()).abs() < 1e-6 { v.round() } else { v };
+        let mut out: Vec<Stood> = v
+            .iter()
+            .map(|(k, o)| {
+                let [x, y, w, t] = bbox(self, &o.anchor);
+                let (dx, dy) = (x + w / 2. - cx, y + t / 2. - cy);
+                let (mx, my) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+                let straight = |s: &crate::shapes::Shape| s.line && s.rotation == 0. && matches!(&s.outline, crate::shapes::Outline::Preset(p, _) if p == "line" || p == "straightConnector1");
+                let (turn, flip) = match &o.content {
+                    // One that goes straight is where its ends are.
+                    Content::Shape(s) if straight(s) => {
+                        let (a, b) = (if s.flip.0 { -w } else { w }, if s.flip.1 { -t } else { t });
+                        let (a, b) = (round(a * cos - b * sin), round(a * sin + b * cos));
+                        return Stood { object: *k, to: [mx - a.abs() / 2., my - b.abs() / 2., a.abs(), b.abs()], turn: 0., flip: (a < 0., b < 0.) };
+                    }
+                    Content::Shape(s) => (s.rotation, s.flip),
+                    Content::Image(p) => (p.turn, p.flip),
+                    Content::Group(g) => (g.turn.unwrap_or(0.), g.flip),
+                    _ => (0., (false, false)),
+                };
+                Stood { object: *k, to: [mx - w / 2., my - t / 2., w, t], turn: (turn + degrees).rem_euclid(360.), flip }
+            })
+            .collect();
+        for k in 0..2 {
+            let out_by = out.iter().map(|s| s.to[k]).fold(0., f64::min);
+            out.iter_mut().for_each(|s| s.to[k] -= out_by);
+        }
+        Some(out)
+    }
+}
+
 impl Editor {
+    /// Turns several all together, in one step.
+    pub fn turn_together(&mut self, l: &mut Workbook, i: usize, items: &[usize], degrees: f32) -> R<()> {
+        if !degrees.is_finite() {
+            return Err("Escribe un número".into());
+        }
+        let to = l.sheets.get(i).and_then(|h| h.turned_together(items, degrees)).ok_or("este objeto no se puede cambiar")?;
+        let to: Vec<_> = to.iter().map(|x| (x.object, x.turn, Some(x.flip), Some(x.to))).collect();
+        self.whole(l, (i, Range::single(0, 0)), |s, l| s.unrecorded(|s| s.stand_shapes(l, i, &to)))
+    }
     /// Changes the drawing of a sheet and its objects in one go.
     pub(crate) fn touch_drawing<T>(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(&mut Tree, &mut Sheet) -> R<T>) -> R<T> {
+        self.touch_drawn(l, i, true, f)
+    }
+    /// The same. `moves`: the glued lines follow what has another place. Without it, nothing has, and the objects
+    /// may not be yet what the drawing says.
+    pub(crate) fn touch_drawn<T>(&mut self, l: &mut Workbook, i: usize, moves: bool, f: impl FnOnce(&mut Tree, &mut Sheet) -> R<T>) -> R<T> {
         if l.sheets.get(i).ok_or("No existe esa hoja")?.forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
+            s.drawn += 1;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            edit(&mut s.package, &d, |a| Ok(f(a, h))).map_err(err)?
+            edit(&mut s.package, &d, |a| {
+                let lines = moves.then(|| crate::joints::joints(a, h));
+                let r = f(a, h);
+                if let (Ok(_), Some(lines)) = (&r, lines) {
+                    lines.follow(a, h);
+                }
+                Ok(r)
+            })
+            .map_err(err)?
         })
     }
     /// Puts each one in its box of the sheet, in pixels.
@@ -341,14 +427,14 @@ impl Editor {
         })
     }
     /// Places some and says how others follow the cells, in one step.
-    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>, turn: Option<(usize, f32)>) -> R<()> {
+    pub fn settle_items(&mut self, l: &mut Workbook, i: usize, to: &[(Item, [f64; 4])], held: &[usize], hold: Option<Hold>, turn: Option<(&[usize], f32)>) -> R<()> {
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.unrecorded(|s| {
                 if !to.is_empty() {
                     s.place_items(l, i, to)?;
                 }
-                if let Some((k, degrees)) = turn {
-                    s.turn_shape(l, i, k, degrees)?;
+                if let Some((items, degrees)) = turn {
+                    s.stand_shapes(l, i, &items.iter().map(|k| (*k, degrees, None, None)).collect::<Vec<_>>())?;
                 }
                 hold.map_or(Ok(()), |hold| s.hold_items(l, i, held, hold))
             })
@@ -379,7 +465,8 @@ impl Editor {
                     continue;
                 }
             }
-            let [x, y, w, al] = bbox(h, &o.anchor);
+            let seen = bbox(h, &o.anchor);
+            let [x, y, w, al] = anchor(&mut t, o.n).and_then(|e| held(e, is_drawn)).map_or(seen, |e| own_box(e, seen));
             let (mut size, mut at) = (t.new(&format!("{pre}ext")), t.new(&format!("{pre}pos")));
             set_size(&mut size, w, al);
             at.set_attr("x", &emu(x).to_string());

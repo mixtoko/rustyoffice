@@ -17,6 +17,7 @@ pub mod svg;
 pub mod tiles;
 pub mod charts;
 pub mod canvas;
+pub mod clear;
 pub mod image_read;
 pub mod image_write;
 mod jpeg_turn;
@@ -26,6 +27,7 @@ pub mod look;
 pub mod orientation;
 pub mod pattern;
 pub mod presets;
+pub mod filters;
 pub mod recolor;
 pub mod sprite;
 
@@ -34,9 +36,9 @@ pub use figure::{Figure, LineCap, LineJoin, Paint, Stroke};
 /// Windows and macOS: on Linux fontconfig has its own cache.
 #[cfg(not(all(unix, not(target_os = "macos"))))]
 pub use catalog::remember_in as remember_fonts_in;
-pub use fonts::{families, Face, Shape, Fonts};
+pub use fonts::{families, let_go_of_installed, Face, Shape, Fonts};
 pub use canvas::{image_size, Painter};
-pub use pixels::{blur, Canvas, Dash};
+pub use pixels::{blur, film, Canvas, Dash};
 pub use ooxml::theme::Color;
 use std::sync::Arc;
 

@@ -697,16 +697,7 @@ impl DocReader<'_> {
                     }
                 }
                 "AlternateContent" => {
-                    // Of a chart that is not known there is a picture.
-                    let drawn = |o: &&Node| {
-                        let chart = o.find("graphicData").and_then(|g| g.child("chart"));
-                        o.find("drawing").is_some()
-                            && chart.is_none_or(|c| {
-                                let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external);
-                                r.is_some_and(|r| self.known_charts.shows(&r.target, || self.q.part(&r.target).ok()))
-                            })
-                    };
-                    let o = x.child("Choice").filter(drawn).or(x.child("Fallback")).or(x.child("Choice"));
+                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some() && self.shows_charts(o)).or(x.child("Fallback")).or(x.child("Choice"));
                     if let Some(o) = o {
                         self.pieces(o, c, v);
                     }
@@ -764,7 +755,7 @@ impl DocReader<'_> {
     }
 
     fn image(&mut self, id: &str) -> Drawing {
-        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub("Imagen no encontrada".into()) };
+        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub(ooxml::word("Imagen no encontrada").into()) };
         if r.external {
             self.warn("imagen externa no descargada");
             return Drawing::Stub(ooxml::word("Imagen externa").into());
@@ -904,14 +895,17 @@ impl DocReader<'_> {
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)), style("lnRef").is_some());
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty() || linked.is_some()).then(|| Box::new(turned(bbox)));
-            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
+            let level = rotation == 0. && flip == (false, false) && letters.turn == 0. && !letters.across;
+            let grows = level && turn == 0 && geo == "rect" && inside.is_some() && fits_text(body);
+            let art = Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside, letters)));
+            return if grows { Drawing::Grows(Box::new(art)) } else { art };
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false, linked };
             return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && body.is_some_and(|b| b.child("spAutoFit").is_some());
+        let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && fits_text(body);
         let bbox = turned(Drawing::Rect {
             blocks,
             background,
@@ -924,6 +918,25 @@ impl DocReader<'_> {
         if grows { Drawing::Grows(Box::new(bbox)) } else { bbox }
     }
 
+    /// Whether the chart that is there, if any, can be drawn: of one that is not known there is a picture.
+    fn shows_charts(&mut self, o: &Node) -> bool {
+        let Some(c) = o.find("graphicData").and_then(|g| g.child("chart")) else { return true };
+        let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
+        r.is_some_and(|r| self.known_charts.shows(&r, || self.q.part(&r).ok()))
+    }
+    /// What a group has, with what is seen of each thing that is there in several ways.
+    fn members<'n>(&mut self, n: &'n Node) -> Vec<&'n Node> {
+        let mut v = vec![];
+        for s in &n.children {
+            if s.is("AlternateContent") {
+                let o = s.child("Choice").filter(|o| !o.children.is_empty() && self.shows_charts(o)).or(s.child("Fallback")).or(s.child("Choice"));
+                v.extend(o.iter().flat_map(|o| &o.children));
+            } else {
+                v.push(s);
+            }
+        }
+        v
+    }
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
         self.depth += 1;
         let mut v = vec![];
@@ -940,7 +953,7 @@ impl DocReader<'_> {
         if self.depth > MAX_NESTING {
             self.warn("contenido demasiado anidado, no visible");
         } else {
-            for s in &n.children {
+            for s in self.members(n) {
                 let xf = match &*s.name {
                     "wsp" | "pic" | "sp" => s.path(&["spPr", "xfrm"]),
                     "grpSp" | "wgp" => s.path(&["grpSpPr", "xfrm"]),
@@ -997,14 +1010,14 @@ impl DocReader<'_> {
             return d;
         }
         let r = n.find("chart").and_then(|c| c.rel("id")).and_then(|i| self.rels.get(i)).map(|r| r.target.clone());
-        match r.and_then(|r| self.q.xml(&r).ok()) {
+        match r.and_then(|r| self.q.chart(&r).ok()) {
             Some(x) => {
                 let g = ooxml::chart::read(&x, &self.e.theme);
                 g.warnings.iter().for_each(|a| self.warn(a));
                 Drawing::Chart(g.into())
             }
             None => {
-                let s = if n.find("relIds").is_some() { "SmartArt" } else { "Objeto no compatible" };
+                let s = if n.find("relIds").is_some() { "SmartArt" } else { ooxml::word("Objeto no compatible") };
                 self.warn(&format!("{s}: no visible"));
                 Drawing::Stub(s.into())
             }
@@ -1705,6 +1718,7 @@ fn read_comments(c: Option<Node>, ext: Option<Node>) -> (HashMap<String, usize>,
 
 fn field_kind(i: &str) -> FieldKind {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
+        "PAGE" | "NUMPAGES" | "SECTIONPAGES" if crate::fields::parse(i).is_some() => FieldKind::Live,
         "PAGE" => FieldKind::Page,
         "NUMPAGES" | "SECTIONPAGES" => FieldKind::Pages,
         _ if crate::fields::parse(i).is_some() => FieldKind::Live,
@@ -1893,7 +1907,7 @@ impl Document {
                 .and_then(|a| a.child("defaultTabStop"))
                 .and_then(|t| twips(t, "val"))
                 .filter(|t| *t >= 1.)
-                .unwrap_or(35.4),
+                .unwrap_or(36.),
             ..Default::default()
         };
         let mut areas = HashMap::new();
@@ -1963,11 +1977,16 @@ impl Document {
             d.warnings.insert(0, ooxml::CUT.into());
         }
         d.lists = l.n.into();
+        d.usual = Arc::new(l.e.usual());
         Ok(d)
     }
 }
 
 
+/// Whether a box is as high as its text asks for.
+fn fits_text(body: Option<&Node>) -> bool {
+    body.is_some_and(|b| b.child("spAutoFit").is_some())
+}
 /// Vertical alignment of the text inside a shape.
 fn box_vertical(body: Option<&Node>) -> Vertical {
     match body.and_then(|c| c.attr("anchor")) {

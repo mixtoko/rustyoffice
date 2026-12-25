@@ -1,7 +1,6 @@
 //! A small form: text and number fields, boxes to tick and lists to go through.
 use super::super::dialog::{self as shared, Control};
 use super::*;
-use document::edit::ShapeKind;
 
 pub(super) enum Value {
     Text(TextField),
@@ -63,7 +62,6 @@ pub(super) enum Target {
     Border(u32),
     Fill(u32),
     ShapeText(u32),
-    Shape(ShapeKind),
     Page(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
     StartList,
@@ -94,7 +92,8 @@ pub(super) enum Target {
     /// What there is with a name, and the line whose values are shown.
     Named(Vec<super::named_ui::Kept>, usize),
     /// Where the condition being changed is, and what each field that can be looked at is.
-    Condition(Option<document::edit::Selection>, Vec<Vec<ooxml::condition::Part>>),
+    FieldCode(document::edit::FieldCode),
+    Condition(Option<document::edit::Selection>, Vec<Vec<ooxml::condition::Part>>, Vec<(String, ooxml::condition::Part)>),
     /// The widths there were, and how they were written.
     Columns(Vec<f32>, String),
     /// Footnotes and endnotes as they were.
@@ -612,6 +611,7 @@ impl App {
             Target::Date(..) => self.accept_date(&d),
             Target::Named(..) => self.accept_named(&d),
             Target::Condition(..) => self.accept_condition(&d),
+            Target::FieldCode(..) => self.accept_field_code(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::InsertMany | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry(_) | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),

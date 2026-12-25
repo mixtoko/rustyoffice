@@ -44,10 +44,6 @@ const PREVIEW_ROWS: usize = 12;
 const SEPARATORS: [(u8, &str); 4] = [(b',', "Coma"), (b';', "Punto y coma"), (b'\t', "Tabulador"), (b' ', "Espacio")];
 
 impl PanelCsv {
-    /// A file is being opened, and it is not only the options to save.
-    pub fn imports(&self) -> bool {
-        !self.output
-    }
     pub fn scroll(&mut self, d: f64) {
         let (n, d) = match self.o.cuts {
             Some(_) => (self.lines.iter().map(|l| l.chars().count()).max().unwrap_or(0), d.signum() * 8.),
@@ -319,8 +315,9 @@ impl App {
             Ok(x) => {
                 let (l, e) = *x;
                 t.warnings = l.sheets.iter().flat_map(|h| h.warnings.iter().cloned()).collect();
+                // What does not fit in a sheet would be lost: it is only seen, as when it is opened without asking.
+                t.editor = Some(e).filter(|_| l.sheets.iter().all(|h| !h.truncated));
                 t.view = View::Sheet(Box::new(SheetView::fresh(l)));
-                t.editor = Some(e);
             }
             Err(e) => t.view = View::Error(e),
         }
@@ -339,7 +336,7 @@ impl App {
         }
         match k {
             Key::Esc if p.focus.is_some() => p.focus = None,
-            Key::Esc => self.data.panel = None,
+            Key::Esc => self.close_data(),
             Key::Enter => self.accept_csv(),
             Key::Tab => {
                 p.focus = match p.focus {

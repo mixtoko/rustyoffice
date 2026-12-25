@@ -44,12 +44,18 @@ pub(super) struct CalcState {
     pub drop_place: bool,
     /// The mouse chooses objects, not cells.
     pub arrow: bool,
+    /// The shape or the control that the next drag draws.
+    pub drawing: Option<super::draw_over::Drawing>,
     /// Several objects copied, and how many times that was done.
     pub several: Option<super::objects::Several>,
+    /// What was copied from the text of a shape.
+    pub text_copy: Option<super::sheet_text::TextCopy>,
     pub copies: u32,
     /// The list of tracked changes, and the last one gone to.
     pub changes: Option<super::calc_changes::Panel>,
     pub change_here: Option<u32>,
+    /// The cells watched from any sheet.
+    pub watching: super::calc_audit::Watching,
 }
 
 impl CalcState {
@@ -159,15 +165,17 @@ impl App {
         }
         let key = (p.id, c.sheet, c.pos.1, c.pos.0, e.version());
         if self.calc.index.as_ref().is_none_or(|x| x.0 != key) {
-            let x = ColumnIndex::build(&v.workbook, c.sheet, c.pos.1, c.pos.0);
+            let x = ColumnIndex::beside(&v.workbook, c.sheet, c.pos.1, c.pos.0);
             self.calc.index = Some((key, x));
         }
         let Some(full) = self.calc.index.as_ref().and_then(|x| x.1.complete(t)).and_then(|m| autoinput::extend(t, m)) else { return };
+        self.follow_letters();
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) else { return };
         let typed = c.field.text.len();
         c.field.text = full;
         c.field.anchor = typed;
         c.field.cur = c.field.text.len();
+        self.offered_in_cell();
     }
     /// An accepted proposal is the text of the column, with its capitals.
     pub(super) fn accept_autoinput(&mut self) {

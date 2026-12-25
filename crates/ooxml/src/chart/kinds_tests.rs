@@ -73,6 +73,33 @@ fn an_axis_of_dates_is_changed_and_goes_back() {
     assert!(s.contains("<c:catAx>") && s.contains("</c:catAx>") && !s.contains("dateAx") && !s.contains("TimeUnit"), "{s}");
     assert!(of(&texts).dates().is_none());
 }
+/// The hidden categories of the second pair count the days as the ones that are seen.
+#[test]
+fn the_second_axis_is_of_dates_too() {
+    let mut g = of(&columns(&[45_658., 45_660., 45_700.], "dd/mm/yyyy", "dateAx", "<c:auto val=\"1\"/>"));
+    let mut q = g.groups[0].clone();
+    (q.kind, q.secondary) = (Kind::Lines, true);
+    q.series.iter_mut().for_each(|s| (s.origin, s.line) = (None, true));
+    g.groups.push(q);
+    g.x.time.base = Some(Span::Days);
+    let one = columns(&[45_658., 45_660., 45_700.], "dd/mm/yyyy", "dateAx", "<c:auto val=\"1\"/>");
+    for b in [write::write(&g, None).into_bytes(), edit::update(&one, &g, &Default::default()).unwrap()] {
+        let s = String::from_utf8(b.clone()).unwrap();
+        assert!(s.matches("<c:dateAx>").count() == 2 && s.matches("</c:dateAx>").count() == 2 && !s.contains("catAx"), "{s}");
+        let mut r = of(&b);
+        assert_eq!(edit::update(&b, &r, &Default::default()).unwrap(), b);
+        // What the first one counts, the second one too.
+        (r.x.time.base, r.x.min) = (Some(Span::Months), Some(45_600.));
+        let new = edit::update(&b, &r, &Default::default()).unwrap();
+        let s = String::from_utf8(new.clone()).unwrap();
+        assert!(s.matches("<c:baseTimeUnit val=\"months\"/>").count() == 2 && s.matches("<c:min val=\"45600\"/>").count() == 2, "{s}");
+        let mut r = of(&new);
+        (r.x.time.how, r.x.min) = (How::Texts, None);
+        r.series_mut().for_each(|s| s.dates.clear());
+        let s = String::from_utf8(edit::update(&new, &r, &Default::default()).unwrap()).unwrap();
+        assert!(s.matches("<c:catAx>").count() == 2 && !s.contains("dateAx") && !s.contains("TimeUnit"), "{s}");
+    }
+}
 #[test]
 fn a_new_chart_with_dates() {
     let mut g = of(&columns(&[45_658., 45_660.], "dd/mm/yyyy", "dateAx", "<c:auto val=\"1\"/>"));
@@ -134,4 +161,69 @@ fn what_is_said_of_a_split() {
     for s in ["", ";;;;", "pos;-1;75;100;1", "pos;99999999999999999999;75;1;1", "val;NaN;75;1;1", "val;1;x;1;1"] {
         assert_eq!(Split::heard(s, false), None, "{s}");
     }
+}
+
+/// A surface is kept with everything it has, also when it is changed, and goes to another kind and back.
+#[test]
+fn surfaces_are_changed() {
+    let theme = Theme::default();
+    let g = preset::sample(preset::SURFACE, &["A", "B", "C"], &["a", "b", "c", "d"], &theme);
+    let x = write::write(&g, None);
+    let r = read(&Node::read(x.as_bytes()).unwrap(), &theme);
+    assert_eq!((preset::kind_of(&r), r.groups[0].tilt, r.groups[0].angle, r.warnings.len()), (preset::SURFACE, Some(15.), 20., 0));
+    assert!(x.contains("<c:surface3DChart><c:wireframe val=\"0\"/>") && x.contains("<c:serAx>") && x.matches("<c:axId").count() == 6, "{x}");
+    // As Excel writes it, with things that are not known here.
+    let theirs = x.replace("<c:bandFmts></c:bandFmts>", "<c:bandFmts><c:bandFmt><c:idx val=\"1\"/><c:spPr><a:solidFill><a:srgbClr val=\"102030\"/></a:solidFill><a:sp3d/></c:spPr></c:bandFmt></c:bandFmts>").replace("<c:serAx>", "<c:serAx><!--mine-->");
+    let r = read(&Node::read(theirs.as_bytes()).unwrap(), &theme);
+    assert_eq!(r.groups[0].bands, [(1, 0x102030)]);
+    let to = |from: &str, g: &Chart| String::from_utf8(edit::update(from.as_bytes(), g, &theme).unwrap()).unwrap();
+    assert_eq!(to(&theirs, &r), theirs);
+    let mut n = r.clone();
+    n.title = Some("T".into());
+    n.groups[0].series[1].values[2] = Some(9.);
+    n.groups[0].series[1].labels.value = true;
+    let s = to(&theirs, &n);
+    let m = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    assert!(s.contains("<a:sp3d/>") && s.contains("serAx") && !s.contains("dLbls"), "{s}");
+    assert_eq!((m.title.as_deref(), m.groups[0].series[1].values[2]), (Some("T"), Some(9.)));
+    // From above, only its lines, another kind and back.
+    n.groups[0].kind = Kind::Surface { wire: true };
+    (n.groups[0].tilt, n.groups[0].angle) = (Some(90.), 0.);
+    let s = to(&theirs, &n);
+    let m = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    assert!(s.contains("<c:surfaceChart><c:wireframe val=\"1\"/>") && s.contains("<c:rotX val=\"90\"/>") && s.contains("102030"), "{s}");
+    assert_eq!(m.groups[0].kind, Kind::Surface { wire: true });
+    let mut c = m.clone();
+    preset::set_kind(&mut c, preset::COLUMNS);
+    let s = to(&s, &c);
+    assert!(!s.contains("serAx") && !s.contains("view3D") && s.contains("barChart") && s.matches("<c:axId").count() == 4, "{s}");
+    let mut b = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    preset::set_kind(&mut b, preset::SURFACE);
+    let s = to(&s, &b);
+    let b = read(&Node::read(s.as_bytes()).unwrap(), &theme);
+    assert!(s.matches("<c:axId").count() == 6 && s.contains("serAx"), "{s}");
+    assert_eq!((preset::kind_of(&b), b.series().count()), (preset::SURFACE, 3));
+}
+
+/// The names of a chart are not made again without end for each of its series.
+#[test]
+fn long_names_and_many_series() {
+    let theme = Theme::default();
+    let (n, long) = (16_000, "x".repeat(100));
+    let points = |t: &str| (0..n).map(|i| format!("<cx:pt idx=\"{i}\">{t}</cx:pt>")).collect::<String>();
+    let level = format!("<cx:lvl ptCount=\"{n}\">{}</cx:lvl>", points(&long));
+    let data: String = (1..256).map(|k| format!("<cx:data id=\"{k}\"><cx:numDim type=\"size\"><cx:lvl ptCount=\"1\"><cx:pt idx=\"0\">1</cx:pt></cx:lvl></cx:numDim></cx:data>")).collect();
+    let series: String = (0..256).map(|k| format!("<cx:series layoutId=\"sunburst\"><cx:dataId val=\"{k}\"/></cx:series>")).collect();
+    let x = format!(
+        "<cx:chartSpace xmlns:cx=\"{}\"><cx:chartData><cx:data id=\"0\"><cx:strDim type=\"cat\">{}</cx:strDim><cx:numDim type=\"size\"><cx:lvl ptCount=\"{n}\">{}</cx:lvl></cx:numDim></cx:data>{data}</cx:chartData><cx:chart><cx:plotArea><cx:plotAreaRegion>{series}</cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>",
+        modern::NAMESPACE,
+        level.repeat(6),
+        points("1")
+    );
+    let mut g = read(&Node::read(x.as_bytes()).unwrap(), &theme);
+    let t = data::table(&g);
+    data::apply(&mut g, &t, data::SHEET);
+    let all: usize = g.series().flat_map(|s| s.levels.iter().chain([&s.categories])).flatten().map(|t| t.len()).sum();
+    assert!(g.series().count() == 256 && g.series().next().unwrap().levels.len() == 5 && all < 48 << 20, "{all}");
+    assert!(g.series().last().unwrap().refs[1].is_some());
 }

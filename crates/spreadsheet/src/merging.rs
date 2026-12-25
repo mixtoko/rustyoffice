@@ -1,6 +1,6 @@
 //! Merging cells with something in several of them: what stays in the merged one.
 use crate::edit::{Content, Editor, R};
-use crate::{Kind, Range, Sheet, Workbook};
+use crate::{Cell, Kind, Range, Sheet, Workbook};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Keep {
@@ -12,13 +12,21 @@ pub enum Keep {
 /// Longest text of a cell in Excel.
 const MAX_TEXT: usize = 32_767;
 
-/// Cells of the range that would lose what they have if it were merged now.
-pub fn at_stake(h: &Sheet, r: Range) -> usize {
+/// Cells of the range that would lose what they have if it were merged now. None if all say the same:
+/// one of them says it all.
+pub fn at_stake(l: &Workbook, h: &Sheet, r: Range) -> usize {
     if h.merged.iter().any(|m| crate::areas::inside(*m, r)) {
         // It unmerges.
         return 0;
     }
-    h.in_range(r).filter(|(_, c)| c.kind != Kind::Blank || c.formula).count().saturating_sub(1)
+    let full = || h.in_range(r).filter(|(_, c)| c.kind != Kind::Blank || c.formula).map(|x| x.1);
+    let Some(first) = full().next() else { return 0 };
+    // `raw` is only of the texts.
+    let same = |c: &Cell| if matches!(c.kind, Kind::SharedStr | Kind::Inline) { l.raw(h, c) == l.raw(h, first) } else { c.datum == first.datum };
+    if full().all(|c| !c.formula && c.kind == first.kind && same(c)) {
+        return 0;
+    }
+    full().count() - 1
 }
 
 impl Editor {
@@ -73,17 +81,30 @@ mod tests {
         let r = Range::read("A1:C1").unwrap();
         // Only one, not in the corner: it goes there with who uses it.
         let (mut l, mut e) = workbook(&[";5;", "=B1*2;;"]);
-        assert_eq!(at_stake(&l.sheets[0], r), 0);
+        assert_eq!(at_stake(&l, &l.sheets[0], r), 0);
         e.merge_keeping(&mut l, 0, r, Keep::First).unwrap();
         assert_eq!((see(&l, "A1"), see(&l, "A2"), l.sheets[0].merged.len()), ("5".into(), "10".into(), 1));
         e.undo(&mut l, false).unwrap();
         assert_eq!((see(&l, "A1"), see(&l, "B1"), l.sheets[0].merged.len()), ("".into(), "5".into(), 0));
         for (keep, text) in [(Keep::First, "lunes"), (Keep::Joined, "lunes 3")] {
             let (mut l, mut e) = workbook(&[";lunes;3"]);
-            assert_eq!(at_stake(&l.sheets[0], r), 1);
+            assert_eq!(at_stake(&l, &l.sheets[0], r), 1);
             assert!(e.merge(&mut l, 0, r).is_err());
             e.merge_keeping(&mut l, 0, r, keep).unwrap();
-            assert_eq!((see(&l, "A1"), see(&l, "C1"), at_stake(&l.sheets[0], r)), (text.into(), "".into(), 0));
+            assert_eq!((see(&l, "A1"), see(&l, "C1"), at_stake(&l, &l.sheets[0], r)), (text.into(), "".into(), 0));
+        }
+    }
+
+    #[test]
+    fn what_says_the_same_is_not_lost() {
+        let r = Range::read("A1:C1").unwrap();
+        for (line, stake) in [("Lengua;Lengua;Lengua", 0), ("3;3;", 0), ("3;4;", 1), ("3;3;3,5", 2), ("TRUE;FALSE;", 1), ("Lengua;lengua;", 1), ("3;=1+2;", 1), ("Lengua;;3", 1)] {
+            let (mut l, mut e) = workbook(&[line]);
+            assert_eq!(at_stake(&l, &l.sheets[0], r), stake, "{line}");
+            if stake == 0 {
+                e.merge_keeping(&mut l, 0, r, Keep::First).unwrap();
+                assert_eq!((l.sheets[0].merged.len(), l.sheets[0].in_range(r).filter(|x| x.1.kind != Kind::Blank).count()), (1, 1));
+            }
         }
     }
 }

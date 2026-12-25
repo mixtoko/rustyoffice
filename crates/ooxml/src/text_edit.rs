@@ -1,5 +1,6 @@
 //! Text of the shapes of slides and sheets: typing, deleting, splitting and formatting on top of the
 //! original XML. The work is done on a copy of the `txBody`, which is then put back in its place.
+use crate::math_run;
 use crate::odf_lines::{stamp, tall, OdfLines};
 use crate::tree::{insert, Tree, Elem, Child};
 
@@ -116,7 +117,7 @@ pub fn number_kind(s: &str) -> Option<&'static str> {
 pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)", "arabicParenR"), ("(1) (2) (3)", "arabicParenBoth"), ("a) b) c)", "alphaLcParenR"), ("A. B. C.", "alphaUcPeriod"), ("i. ii. iii.", "romanLcPeriod"), ("I. II. III.", "romanUcPeriod")];
 
 pub const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
-const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
+pub const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
 /// Attributes and children of the run properties that are format.
 pub const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
 pub const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
@@ -128,7 +129,7 @@ pub fn child_len(e: &Elem) -> usize {
     match e.local() {
         "r" | "fld" => e.child("t").map_or(0, |t| t.text().len()),
         "br" => 1,
-        _ => 0,
+        _ => math_run::of_elem(e).is_some() as usize,
     }
 }
 pub fn logical(p: &Elem) -> String {
@@ -137,7 +138,7 @@ pub fn logical(p: &Elem) -> String {
         match e.local() {
             "r" | "fld" => s.push_str(&e.child("t").map_or(String::new(), |t| t.text())),
             "br" => s.push('\n'),
-            _ => {}
+            _ => s.extend(math_run::of_elem(e).map(|_| math_run::MARK)),
         }
     }
     s
@@ -222,7 +223,7 @@ fn runs(p: &Elem) -> Vec<(usize, usize, usize)> {
     v
 }
 fn is_run(e: &Elem) -> bool {
-    matches!(e.local(), "r" | "br" | "fld")
+    matches!(e.local(), "r" | "br" | "fld") || math_run::of_elem(e).is_some()
 }
 fn elem(p: &Elem, k: usize) -> Option<&Elem> {
     match p.children.get(k) {
@@ -356,6 +357,25 @@ pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id)
     f.set_attr("type", kind);
     p.children.insert(k, Child::E(f));
     BodyPos { p: at.p, i: i + s.len() }
+}
+
+/// Puts at a place what is not letters: what `make` gives for the look of those next to it.
+pub fn write_object(a: &mut Tree, tx: &mut Elem, at: BodyPos, pre: &str, make: impl FnOnce(&mut Tree, Elem) -> Elem) -> BodyPos {
+    let Some(p) = para_mut(tx, at.p) else { return at };
+    let i = whole(&logical(p), at.i);
+    let k = isolate(a, p, i);
+    let near = p.children[..k].iter().rev().chain(&p.children[k..]).find_map(|h| match h {
+        Child::E(e) if e.is("r") || e.is("fld") => e.child("rPr"),
+        _ => None,
+    });
+    let look = match near {
+        Some(r) => a.copy(r),
+        None => end_rpr_of(a, p, pre),
+    };
+    let e = make(a, look);
+    let n = child_len(&e);
+    p.children.insert(k, Child::E(e));
+    BodyPos { p: at.p, i: i + n }
 }
 
 /// Deletes `a..b` from a paragraph. If it is left with no text, the format moves to the paragraph end.
@@ -576,6 +596,16 @@ fn lines_follow(p: &mut Elem) {
     }
     stamp_lines(ppr);
 }
+/// Changes to all the texts of a shape that is out of its tree, as those of the cells of a table.
+pub fn with_bodies(a: &mut Tree, shape: &mut Elem, f: &mut dyn FnMut(&mut Tree, &mut Elem, &str)) {
+    shape.walk_mut(&mut |tx| {
+        if tx.is("txBody") {
+            let pre = pre(tx);
+            f(a, tx, &pre);
+            tx.elems_mut().filter(|p| p.is("p")).for_each(lines_follow);
+        }
+    });
+}
 /// Nothing but the body changes: it stays where it was.
 fn with_body_at<T>(a: &mut Tree, path: &[usize], f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
     let mut tx = a.root.at_path(path)?.clone();
@@ -587,17 +617,78 @@ fn with_body_at<T>(a: &mut Tree, path: &[usize], f: impl FnOnce(&mut Tree, &mut 
     Some(r)
 }
 
+/// Line breaks in a paragraph, at some places of its text in order, without going over it for each one.
+fn break_lines(a: &mut Tree, p: &mut Elem, places: &[usize], pre: &str) {
+    let empty = !p.elems().any(is_run);
+    let end = if empty { Some(end_rpr_of(a, p, pre)) } else { None };
+    let (mut at, mut left) = (0, places);
+    let put = |a: &mut Tree, v: &mut Vec<Child>, look: Option<&Elem>| {
+        let mut b = a.new(&name(pre, "br"));
+        b.children.extend(look.map(|r| Child::E(a.copy(r))));
+        v.push(Child::E(b));
+    };
+    let old = std::mem::take(&mut p.children);
+    let mut look = end;
+    for h in old {
+        let Child::E(e) = h else {
+            p.children.push(h);
+            continue;
+        };
+        let (n, last) = (child_len(&e), e.is("endParaRPr"));
+        if n > 0 || last {
+            while left.first().is_some_and(|c| *c <= at) {
+                put(a, &mut p.children, look.as_ref().or(e.child("rPr")));
+                left = &left[1..];
+            }
+        }
+        if is_run(&e) {
+            look = e.child("rPr").cloned();
+        }
+        let inside = left.iter().take_while(|c| **c < at + n).count();
+        if inside > 0 && e.is("r") {
+            let t = e.child("t").map_or(String::new(), |t| t.text());
+            let mut done = 0;
+            for c in &left[..inside] {
+                let c = whole(&t, c - at);
+                if done < c {
+                    let mut r = a.copy(&e);
+                    set_t(&mut r, &t[done..c]);
+                    p.children.push(Child::E(r));
+                }
+                put(a, &mut p.children, look.as_ref());
+                done = c;
+            }
+            let mut r = e;
+            set_t(&mut r, &t[done..]);
+            p.children.push(Child::E(r));
+            left = &left[inside..];
+        } else {
+            p.children.push(Child::E(e));
+        }
+        at += n;
+    }
+    for _ in left {
+        put(a, &mut p.children, look.as_ref());
+    }
+}
+/// Writes at a place. A vertical tab is a line break.
 pub fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
-    let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n").replace('\u{b}', " ");
+    let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n");
     let mut pos = between(tx, pos);
     for (k, line) in s.split('\n').enumerate() {
         if k > 0 {
             pos = split(a, tx, pos, pre);
         }
-        let line: String = line.chars().filter(|c| *c == '\t' || !c.is_control()).collect();
+        let line: String = line.chars().filter(|c| matches!(c, '\t' | '\u{b}') || !c.is_control()).collect();
         let Some(p) = para_mut(tx, pos.p) else { break };
         let mut p2 = p.clone();
-        insert_at(a, &mut p2, pos.i, &line, format, pre);
+        if line.contains('\u{b}') {
+            insert_at(a, &mut p2, pos.i, &line.replace('\u{b}', ""), format, pre);
+            let places: Vec<usize> = line.match_indices('\u{b}').enumerate().map(|(k, x)| pos.i + x.0 - k).collect();
+            break_lines(a, &mut p2, &places, pre);
+        } else {
+            insert_at(a, &mut p2, pos.i, &line, format, pre);
+        }
         *para_mut(tx, pos.p).expect("párrafo") = p2;
         pos.i += line.len();
     }
@@ -647,6 +738,47 @@ pub fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &s
         });
     }
     end
+}
+/// Changes the pieces found in a text, given from the last to the first so that the places of the others
+/// stay valid, and gives them a look; with `keep`, only the look.
+pub fn replace_found<'a>(a: &mut Tree, tx: &mut Elem, found: impl IntoIterator<Item = (BodyPos, BodyPos, &'a str)>, keep: bool, format: &[TextFormat], pre: &str) {
+    for (from, until, by) in found {
+        let end = match (keep, from == until) {
+            (true, _) => until,
+            (_, true) => write(a, tx, from, by, &[], pre),
+            _ => replace(a, tx, from, until, by, &[], pre),
+        };
+        if from != end {
+            format.iter().for_each(|f| format_value(a, tx, from, end, f, pre));
+        }
+    }
+}
+/// What a paragraph says, and the parts of it that a program works out, as the number of the page.
+pub struct Said {
+    pub text: String,
+    pub worked_out: Vec<(usize, usize)>,
+}
+/// The paragraphs of a text that has been read, each with its `logical` text.
+pub fn said(tx: &xml::Node) -> impl Iterator<Item = Said> + '_ {
+    tx.all_items("p").map(said_of)
+}
+/// The same of one of them.
+pub fn said_of(p: &xml::Node) -> Said {
+    let mut s = Said { text: String::new(), worked_out: vec![] };
+    for e in &p.children {
+        if e.is("br") {
+            s.text.push('\n');
+        } else if math_run::of_node(e).is_some() {
+            s.text.push(math_run::MARK);
+        } else if e.is("r") || e.is("fld") {
+            let from = s.text.len();
+            s.text.push_str(e.child("t").map_or("", |t| &t.text));
+            if e.is("fld") {
+                s.worked_out.push((from, s.text.len()));
+            }
+        }
+    }
+    s
 }
 /// The paragraphs of a range with only what is chosen of each one, and the prefix of their names.
 pub fn chosen(tx: &Elem, from: BodyPos, until: BodyPos) -> (Vec<Elem>, String) {
@@ -832,6 +964,65 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
 pub fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
     format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
 }
+/// A paragraph that comes from another program.
+#[derive(Clone, Debug, Default)]
+pub struct NewParagraph {
+    /// Its letters: what each piece says, its look and the web page it leads to. A `\n` is a line break.
+    pub pieces: Vec<(String, Vec<TextFormat>, Option<String>)>,
+    /// Each change with the level and the list that it has then.
+    pub changes: Vec<(ParaFormat, (usize, u8))>,
+}
+/// Writes them over a range, going over the text once however many there are. `link` says how a link to a
+/// web page is there, if there can be one. Returns where they end.
+#[allow(clippy::too_many_arguments)]
+pub fn write_paragraphs(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: &[NewParagraph], link: &mut dyn FnMut(&str) -> Option<TextFormat>, format: &[TextFormat], pre: &str) -> BodyPos {
+    let clean = |s: &str| s.replace(['\r', '\u{2029}'], " ").replace('\n', "\u{b}").chars().filter(|c| matches!(c, '\t' | '\u{b}') || !c.is_control()).collect::<String>();
+    let lines: Vec<Vec<String>> = v.iter().map(|p| p.pieces.iter().map(|x| clean(&x.0)).collect()).collect();
+    let text = lines.iter().map(|l| l.concat()).collect::<Vec<_>>().join("\n");
+    let (from, until) = ordered(tx, from, until);
+    let end = if from != until { replace(a, tx, from, until, &text, format, pre) } else { write(a, tx, from, &text, format, pre) };
+    let mut found = vec![];
+    for (k, (line, para)) in lines.iter().zip(v).enumerate() {
+        let mut at = if k == 0 { from.i } else { 0 };
+        for (s, (_, looks, to)) in line.iter().zip(&para.pieces) {
+            let (a, b) = (at, at + s.len());
+            at = b;
+            let mut looks = looks.clone();
+            looks.extend(to.as_ref().filter(|l| a < b && crate::is_safe_link(l)).and_then(|l| link(l)));
+            found.push((BodyPos { p: from.p + k, i: a }, BodyPos { p: from.p + k, i: b }, looks));
+        }
+    }
+    format_pieces(a, tx, &found, pre);
+    for (k, para) in v.iter().enumerate() {
+        for (f, now) in &para.changes {
+            paragraphs_with(a, tx, from.p + k, from.p + k, f.clone(), &[*now], pre);
+        }
+    }
+    end
+}
+/// What a stretch of a paragraph says itself of its letters, and not what it inherits.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OwnLook {
+    pub begin: usize,
+    pub end: usize,
+    pub size: Option<f32>,
+    pub font: bool,
+    pub color: bool,
+    pub highlight: bool,
+}
+/// Of each paragraph, whether it says how it is aligned and what its letters say.
+pub fn own_looks(tx: &Elem) -> Vec<(bool, Vec<OwnLook>)> {
+    let of = |p: &Elem| {
+        let v = runs(p).into_iter().filter(|(_, a, b)| a < b).filter_map(|(k, begin, end)| {
+            let r = elem(p, k)?.child("rPr")?;
+            let font = r.child("latin").and_then(|l| l.attr("typeface")).is_some_and(|t| !t.starts_with('+'));
+            let size = r.attr("sz").and_then(|s| s.parse::<f32>().ok()).map(|s| s / 100.).filter(|s| (1. ..=409.).contains(s));
+            Some(OwnLook { begin, end, size, font, color: r.child("solidFill").is_some(), highlight: r.child("highlight").is_some() })
+        });
+        (p.child("pPr").is_some_and(|q| q.attr("algn").is_some()), v.collect())
+    };
+    tx.elems().filter(|e| e.is("p")).map(of).collect()
+}
 /// Changes the case of the letters between two places, each one with its format. Returns where
 /// they end now. `case` gives how a stretch of a text is then.
 pub fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: &dyn Fn(&str, usize, usize) -> String) -> BodyPos {
@@ -875,7 +1066,14 @@ pub fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, p
             isolate(a, &mut p2, i0);
             let inside: Vec<usize> = runs(&p2).into_iter().filter(|(_, s, e)| *s >= i0 && *e <= i1 && e > s).map(|t| t.0).collect();
             for k in inside {
-                let Some(x) = elem_mut(&mut p2, k).filter(|x| x.is("r") || x.is("fld")) else { continue };
+                let Some(x) = elem_mut(&mut p2, k) else { continue };
+                if math_run::of_elem(x).is_some() {
+                    math_run::dress(a, x, f);
+                    continue;
+                }
+                if !(x.is("r") || x.is("fld")) {
+                    continue;
+                }
                 if x.child("rPr").is_none() {
                     let r = a.new(&name(pre, "rPr"));
                     x.children.insert(0, Child::E(r));
@@ -898,6 +1096,95 @@ pub fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, p
             *p2.child_mut("endParaRPr").expect("fin") = r;
         }
         *para_mut(tx, pi).expect("párrafo") = p2;
+    }
+}
+
+/// Gives their looks to several pieces of a text, in order and one after another, going over each
+/// paragraph once: a page has thousands.
+pub fn format_pieces(a: &mut Tree, tx: &mut Elem, pieces: &[(BodyPos, BodyPos, Vec<TextFormat>)], pre: &str) {
+    let mut rest = pieces;
+    for (n, p) in tx.elems_mut().filter(|e| e.is("p")).enumerate() {
+        rest = &rest[rest.iter().take_while(|x| x.1.p < n).count()..];
+        let total = child_len_total(p);
+        let place = |b: BodyPos| if b.p < n { 0 } else if b.p > n { total } else { b.i.min(total) };
+        let here: Vec<_> = rest.iter().take_while(|x| x.0.p <= n).filter(|x| !x.2.is_empty()).map(|x| (place(x.0), place(x.1), &x.2[..])).filter(|x| x.0 < x.1 || total == 0).collect();
+        if !here.is_empty() {
+            format_in(a, p, &here, total, pre);
+        }
+    }
+}
+fn format_in(a: &mut Tree, p: &mut Elem, pieces: &[(usize, usize, &[TextFormat])], total: usize, pre: &str) {
+    let dress = |a: &mut Tree, e: &mut Elem, tag: &str, looks: &[TextFormat]| {
+        if let Some(r) = e.child_mut(tag) {
+            looks.iter().for_each(|f| apply(a, r, f, pre));
+        }
+    };
+    let (mut at, mut k) = (0, 0);
+    let old = std::mem::take(&mut p.children);
+    p.children.reserve(old.len() + 2 * pieces.len());
+    for h in old {
+        let mut e = match h {
+            Child::E(e) => e,
+            h => {
+                p.children.push(h);
+                continue;
+            }
+        };
+        let (from, end) = (at, at + child_len(&e));
+        at = end;
+        while pieces.get(k).is_some_and(|x| x.1 <= from) {
+            k += 1;
+        }
+        if let Some(x) = pieces.get(k).filter(|x| x.0 <= from && from < end && end <= x.1 && math_run::of_elem(&e).is_some()) {
+            math_run::dress(a, &mut e, &mut |a, r| x.2.iter().for_each(|f| apply(a, r, f, pre)));
+        }
+        if from == end || !(e.is("r") || e.is("fld")) || pieces.get(k).is_none_or(|x| x.0 >= end) {
+            p.children.push(Child::E(e));
+            continue;
+        }
+        if e.child("rPr").is_none() {
+            let r = a.new(&name(pre, "rPr"));
+            e.children.insert(0, Child::E(r));
+        }
+        // A field is all of it or nothing.
+        if e.is("fld") {
+            if let Some(x) = pieces.get(k).filter(|x| x.0 <= from && end <= x.1) {
+                dress(a, &mut e, "rPr", x.2);
+            }
+            p.children.push(Child::E(e));
+            continue;
+        }
+        let t = e.child("t").map_or(String::new(), |t| t.text());
+        let (mut done, mut j) = (0, k);
+        // Its text cut where a piece starts or ends: what is before each one, it, and what is left.
+        while done < t.len() {
+            let x = pieces.get(j).filter(|x| x.0 < end);
+            let start = x.map_or(t.len(), |x| whole(&t, x.0.saturating_sub(from))).max(done);
+            let stop = x.map_or(t.len(), |x| whole(&t, x.1.saturating_sub(from))).max(start);
+            for (a0, b0, looks) in [(done, start, &[][..]), (start, stop, x.map_or(&[][..], |x| x.2))] {
+                if a0 < b0 {
+                    let mut c = if a0 == 0 { e.clone() } else { a.copy(&e) };
+                    if b0 - a0 < t.len() {
+                        set_t(&mut c, &t[a0..b0]);
+                    }
+                    dress(a, &mut c, "rPr", looks);
+                    p.children.push(Child::E(c));
+                }
+            }
+            (done, j) = (stop, j + 1);
+        }
+    }
+    // The same for what is typed at the end.
+    if let Some(x) = pieces.last().filter(|x| x.1 == total) {
+        if p.child("endParaRPr").is_none() {
+            let mut e = a.new(&name(pre, "endParaRPr"));
+            e.set_attr("lang", &crate::text_language());
+            let k = end_of(p);
+            p.children.insert(k, Child::E(e));
+        }
+        // What is typed after a link is not in it.
+        let looks: Vec<TextFormat> = x.2.iter().filter(|f| !matches!(f, TextFormat::Link(_))).cloned().collect();
+        dress(a, p, "endParaRPr", &looks);
     }
 }
 
@@ -1085,6 +1372,26 @@ mod tests {
     const P: &str = "<a:p><a:r><a:rPr lang='es-ES' b='1'/><a:t>Hola </a:t></a:r><a:r><a:rPr lang='es-ES'/><a:t>mundo</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
 
     #[test]
+    fn a_vertical_tab_breaks_the_line() {
+        let says = |a: &Tree| logical(a.root.elems().find(|e| e.is("p")).unwrap());
+        for (at, text, now) in [(5, "a\u{b}\u{b}b", "Hola a\n\nbmundo"), (0, "\u{b}", "\nHola mundo"), (10, "x\u{b}", "Hola mundox\n"), (2, "\u{b}ñ\u{b}", "Ho\nñ\nla mundo")] {
+            let mut a = body(P);
+            let end = in_body(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: at }, text, &[], p));
+            assert_eq!((says(&a).as_str(), end.i), (now, at + text.len()));
+            // They look as the letters around them.
+            assert!(xml(&a).contains("<a:br><a:rPr") && xml(&a).ends_with("<a:endParaRPr lang='es-ES'/></a:p>"), "{}", xml(&a));
+        }
+        let mut a = body("<a:p/>");
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), "\u{b}", &[], p));
+        assert_eq!(says(&a), "\n");
+        // Many go at once: as text and as pieces.
+        let mut a = body(P);
+        let lines = "ab\u{b}".repeat(20_000);
+        let t0 = testdir::CpuTimer::start();
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), &lines, &[], p));
+        assert!(t0.elapsed().as_secs_f64() < 2. && says(&a).matches('\n').count() == 20_000);
+    }
+    #[test]
     fn what_replaces_a_text_looks_like_it() {
         let whole = "<a:p><a:r><a:rPr lang='es-ES' b='1' sz='2400'/><a:t>Hola</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
         let mut a = body(whole);
@@ -1100,6 +1407,49 @@ mod tests {
         in_body(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, p));
         in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Ya", &[], p));
         assert!(xml(&a).replace('"', "'").contains("sz='2400'/><a:t>Ya</a:t>"), "{}", xml(&a));
+    }
+    /// In one go it is as one by one.
+    #[test]
+    fn many_pieces_at_once() {
+        let lines = "<a:p><a:pPr lvl='1'/><a:r><a:rPr sz='900'/><a:t>uno día dos</a:t></a:r><a:br/><a:r><a:t>tres</a:t></a:r><a:fld id='x' type='slidenum'><a:rPr/><a:t>12</a:t></a:fld></a:p><a:p><a:endParaRPr sz='800'/></a:p><a:p><a:r><a:t>ñandú</a:t></a:r><a:endParaRPr sz='700'/></a:p>";
+        let looks = [vec![TextFormat::Bold(true)], vec![], vec![TextFormat::Italic(true), TextFormat::Size(20.)], vec![TextFormat::Color(Some(0xFF0000))]];
+        let places: Vec<BodyPos> = [0, 1, 2].iter().zip([19, 0, 7]).flat_map(|(p, n)| (0..=n).map(|i| BodyPos { p: *p, i })).collect();
+        for step in 1..9 {
+            for first in 0..5 {
+                let cuts: Vec<BodyPos> = places.iter().copied().skip(first).step_by(step).collect();
+                let v: Vec<_> = cuts.windows(2).enumerate().map(|(k, w)| (w[0], w[1], looks[(k + first) % 4].clone())).collect();
+                let (mut a, mut b) = (body(lines), body(lines));
+                in_body(&mut a, |a, t, p| {
+                    format_pieces(a, t, &v, p);
+                    BodyPos::default()
+                });
+                in_body(&mut b, |a, t, p| {
+                    for (from, until, look) in &v {
+                        look.iter().for_each(|f| format_value(a, t, *from, *until, f, p));
+                    }
+                    BodyPos::default()
+                });
+                assert_eq!(text(&a.root), text(&b.root));
+                // Cut or not where nothing changes, each letter is the same.
+                let seen = |t: &Tree| -> Vec<(usize, String, String)> {
+                    let look = |e: Option<&Elem>| e.map_or(String::new(), |r| { let mut o = String::new(); r.write(&mut o); o }).replace("<a:rPr/>", "");
+                    // An empty paragraph where one ends and another one starts is of the second.
+                    t.root.elems().filter(|e| e.is("p")).enumerate().filter(|x| x.0 != 1).flat_map(|(n, p)| p.elems().flat_map(move |e| {
+                        let letters = e.child("t").map_or(String::new(), |t| t.text());
+                        let own = if e.is("endParaRPr") { look(Some(e)) } else { look(e.child("rPr")) };
+                        letters.chars().map(|c| (n, c.to_string(), own.clone())).chain(e.is("endParaRPr").then(|| (n, String::new(), own.clone()))).collect::<Vec<_>>()
+                    })).collect()
+                };
+                assert_eq!(seen(&a), seen(&b), "{step} {first}");
+            }
+        }
+        let mut a = body(lines);
+        in_body(&mut a, |a, t, p| {
+            format_pieces(a, t, &[(places[0], places[places.len() - 1], looks[0].clone())], p);
+            BodyPos::default()
+        });
+        let x = xml(&a);
+        assert_eq!((x.matches("<a:r>").count(), x.matches("b=\"1\"").count()), (3, 7), "{x}");
     }
     #[test]
     fn types_and_deletes() {

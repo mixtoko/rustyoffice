@@ -551,5 +551,5 @@ mod tests {
 fn epub_options(d: &document::Document, file: &str) -> document::epub::EpubOptions {
     let title = if d.field_data.title.trim().is_empty() { file.to_string() } else { d.field_data.title.clone() };
     let modified = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs());
-    document::epub::EpubOptions { title, author: d.field_data.author.clone(), lang: crate::lang::lang().code().into(), cover: true, modified }
+    document::epub::EpubOptions { title, author: d.field_data.author.clone(), nobody: crate::settings::private(), lang: crate::lang::lang().code().into(), cover: true, modified }
 }

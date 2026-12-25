@@ -1130,3 +1130,65 @@ fn emptying_from_the_end_is_quick() {
     }
     assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
 }
+/// Many cells deleted by pieces are those deleted at once, and one step to undo.
+#[test]
+fn many_cells_deleted_by_pieces() {
+    let cells = |l: &Workbook| l.sheets[0].in_range(Range { f0: 0, c0: 0, f1: 99, c1: 9 }).map(|(f, c)| (f, c.col, c.style, c.formula, cell_value(l, &l.sheets[0], f, c.col as u32))).collect::<Vec<_>>();
+    let make = || {
+        let (mut l, mut e) = empty();
+        let mut v: Vec<_> = (0..500).map(|i| (i / 5, i % 5, i.to_string())).collect();
+        v.push((3, 7, "=SUMA(A1:A100)".into()));
+        e.write(&mut l, 0, v).unwrap();
+        (l, e)
+    };
+    let r = Range { f0: 10, c0: 1, f1: 95, c1: 20 };
+    let ((mut a, mut x), (mut b, mut y)) = (make(), make());
+    let before = cells(&a);
+    x.delete_by(&mut a, 0, r, usize::MAX).unwrap();
+    y.delete_by(&mut b, 0, r, 40).unwrap();
+    assert!(cells(&a) == cells(&b) && cells(&a) != before);
+    assert_eq!(x.bytes(&a).unwrap(), y.bytes(&b).unwrap());
+    for (e, l) in [(&mut x, &mut a), (&mut y, &mut b)] {
+        let after = cells(l);
+        assert_eq!(e.undo(l, false).unwrap().1, r);
+        assert_eq!(cells(l), before);
+        e.undo(l, true).unwrap();
+        assert_eq!(cells(l), after);
+        e.delete(l, 0, Range { f0: 0, c0: 0, f1: 9, c1: 0 }).unwrap();
+        assert_eq!(cell_value(l, &l.sheets[0], 3, 7), Value::Num((10..100).map(|f| f as f64 * 5.).sum()));
+    }
+}
+/// Cells put one by one, or a few at a time, are those of making the list again.
+#[test]
+fn few_cells_put_apart() {
+    let cell = |c: u32, n: u64| crate::Cell { datum: n, col: c as u16, style: 0, kind: crate::Kind::Num, formula: false };
+    let mut dice = crate::moved_at_random_tests::Dice(55);
+    let mut dice = |n: u32| dice.roll(n as usize) as u32;
+    let mut h = crate::Sheet::default();
+    let mut model = std::collections::BTreeMap::new();
+    for f in 0..40 {
+        h.set_many((0..5).map(|c| (f, c, Some(cell(c, 1)), None)).collect());
+        model.extend((0..5).map(|c| ((f, c), 1)));
+    }
+    h.repeat_row(40, None);
+    h.repeat_row(41, None);
+    model.extend((40..42).flat_map(|f| (0..5).map(move |c| ((f, c), 1))));
+    let mut apart = 0;
+    for k in 2..3000 {
+        let v: std::collections::BTreeMap<_, _> = (0..=dice(4)).map(|_| ((dice(60), dice(9)), (dice(4) > 0).then_some(k))).collect();
+        let long = h.cells.len();
+        h.set_many(v.iter().map(|(p, n)| (p.0, p.1, n.map(|n| cell(p.1, n)), None)).collect());
+        apart += (h.cells.len() > long + v.len()) as u32;
+        for (p, n) in v {
+            match n {
+                Some(n) => model.insert(p, n),
+                None => model.remove(&p),
+            };
+        }
+        assert!(h.rows.is_sorted_by(|a, b| a.num < b.num));
+        assert_eq!(h.num_cells(), model.len());
+    }
+    let is: Vec<_> = (0..60).flat_map(|f| h.row(f).iter().map(move |c| ((f, c.col as u32), c.datum))).collect();
+    assert_eq!(is, model.into_iter().collect::<Vec<_>>());
+    assert!(apart > 100, "{apart}");
+}

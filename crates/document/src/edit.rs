@@ -22,6 +22,7 @@ mod links;
 mod references;
 mod move_text;
 mod sections;
+mod diagram;
 mod groups;
 mod named_sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
@@ -61,6 +62,8 @@ pub mod signature_line;
 mod split_document;
 pub use split_document::Chapters;
 mod linked;
+mod inside_shapes;
+pub use inside_shapes::Writable;
 mod join;
 pub use linked::BoxLinks;
 mod fontwork;
@@ -77,12 +80,18 @@ pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
 mod watermark_edit;
+mod cover;
+pub use cover::{CoverText, COVERS};
+mod theme_edit;
+pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
 mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
 mod cell_text;
 mod user_fields;
+mod field_code;
+pub use field_code::FieldCode;
 mod frames;
 mod find_format;
 mod cell_block;
@@ -114,6 +123,7 @@ mod object_clip;
 pub use object_clip::{Carried, Parts};
 mod mend;
 mod near;
+mod pictures_kept;
 mod many;
 pub use mend::{damaged, DAMAGED};
 pub use own_copies::for_word;
@@ -221,10 +231,57 @@ struct Step {
     after: Selection,
     /// What is typed next is merged with this step.
     opened: bool,
+    /// Letters erased one by one: they are undone apart from those typed before and after.
+    erased: bool,
     /// Where it was looked for in what it replaced, before and after.
     within: Vec<find_format::Moved>,
     /// Bytes that `changes` takes.
     weight: usize,
+    /// What nothing before it had touched.
+    touched: Vec<u32>,
+}
+/// What is no longer as it was in the file.
+#[derive(Default)]
+struct Touched {
+    ids: HashSet<u32>,
+    /// Since the last step.
+    fresh: Vec<u32>,
+}
+impl Touched {
+    fn insert(&mut self, id: u32) {
+        if self.ids.insert(id) {
+            self.fresh.push(id);
+        }
+    }
+    /// A box with something touched loses its copy for old programs, which would say something else.
+    /// It has it again when all of that is undone. Says whether there was something to do.
+    fn old_copies(&self, root: &mut Elem, kept: &mut HashMap<u32, Elem>) -> bool {
+        let mut done = false;
+        if self.ids.is_empty() && kept.is_empty() {
+            return done;
+        }
+        root.walk_mut(&mut |x| {
+            if !x.is("AlternateContent") {
+                return;
+            }
+            let mut changed = false;
+            x.walk(&mut |y| changed |= self.ids.contains(&y.id));
+            let old = x.child("Fallback");
+            if changed {
+                if let Some(f) = old.cloned() {
+                    x.remove("Fallback");
+                    kept.insert(x.id, f);
+                    done = true;
+                }
+            } else if old.is_none() {
+                if let Some(f) = kept.remove(&x.id) {
+                    x.children.push(Child::E(f));
+                    done = true;
+                }
+            }
+        });
+        done
+    }
 }
 fn weight(v: &[Subst]) -> usize {
     v.iter().flat_map(|s| &s.new_ones).map(Child::weight).sum()
@@ -271,6 +328,8 @@ pub struct Editor {
     next_rev: u64,
     /// Something has been done that the tracked changes do not say, though they are on.
     pub unrecorded: bool,
+    /// The step that gave a shape its first letters: the next ones go with them.
+    first_words: u64,
     /// The last change did not need the whole document read again.
     #[cfg(test)]
     pub(crate) reread_alone: bool,
@@ -316,11 +375,15 @@ pub struct Editor {
     saved: u64,
     /// Whether the file says that changes are tracked: turning it on is something to save.
     tracking_saved: bool,
-    touched: HashSet<u32>,
+    touched: Touched,
+    /// The copies for old programs that were taken out, by what they were in.
+    old_copies: HashMap<u32, Elem>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
     /// Those of the objects with a document inside: their contents and their pictures.
     embedded: Vec<String>,
+    /// The relationships that what was last copied names.
+    copied_ids: HashSet<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -1271,6 +1334,7 @@ impl Editor {
                 return Err("el documento está protegido contra cambios".into());
             }
         }
+        q.watch_media();
         Ok(Editor {
             q,
             part,
@@ -1284,6 +1348,7 @@ impl Editor {
             within: None,
             next_rev: 0,
             unrecorded: false,
+            first_words: 0,
             pre,
             images: Default::default(),
             apart: Default::default(),
@@ -1307,9 +1372,11 @@ impl Editor {
             base: 0,
             saved: 0,
             tracking_saved: false,
-            touched: HashSet::new(),
+            touched: Touched::default(),
+            old_copies: HashMap::new(),
             charts: vec![],
             embedded: vec![],
+            copied_ids: Default::default(),
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
             #[cfg(test)]
@@ -1951,6 +2018,9 @@ impl Editor {
         if root.at_path(path).is_some_and(|e| e.id == id) {
             return Some(path.clone());
         }
+        if let Some(path) = root.halves(id) {
+            return Some(path);
+        }
         // From the inside out. The body itself is not gone over, only its children.
         for n in (0..path.len()).rev() {
             let Some(up) = root.at_path(&path[..n]) else { continue };
@@ -2001,7 +2071,7 @@ impl Editor {
     }
     fn search_part(&self, id: u32) -> Option<usize> {
         // The body itself, the usual container, without searching the other parts.
-        if self.tree.root.elems().any(|x| x.id == id) {
+        if self.tree.root.elems().any(|x| x.id == id) || self.tree.root.halves(id).is_some() {
             return None;
         }
         self.others.iter().position(|p| p.tree.root.find(id).is_some())
@@ -2236,6 +2306,11 @@ impl Editor {
     pub fn in_body(&self, p: u32) -> bool {
         self.groups.get(&p) == Some(&0)
     }
+    /// Whether the paragraph is in a note that goes at the foot of its page.
+    pub fn at_the_foot(&self, p: u32) -> bool {
+        let n = self.groups.get(&p).and_then(|g| self.doc.notes.get((*g as usize).checked_sub(1)?));
+        n.is_some_and(|n| !n.final_) && self.doc.note_place != crate::NotePlace::End
+    }
     /// Whether the paragraph is in a header or a footer.
     pub fn in_story(&self, p: u32) -> bool {
         self.groups.get(&p).is_some_and(|g| *g > self.doc.notes.len() as u32)
@@ -2460,23 +2535,32 @@ impl Editor {
                 }
                 let within = self.follow_within(vec![]);
                 let changes = std::mem::take(&mut self.in_progress);
+                let touched = std::mem::take(&mut self.touched.fresh);
                 self.undone.clear();
                 // Consecutive letters are undone together.
-                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && u.changes.len() == 1) {
-                    if (u.changes[0].parent, u.changes[0].i, u.changes[0].n) == (changes[0].parent, changes[0].i, changes[0].n) {
+                if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && (u.changes.len() == 1 || u.id == self.first_words)) {
+                    let last = &u.changes[u.changes.len() - 1];
+                    if (last.parent, last.i, last.n) == (changes[0].parent, changes[0].i, changes[0].n) {
+                        if self.first_words == u.id {
+                            self.first_words = self.next;
+                        }
                         u.after = d;
+                        u.touched.extend(touched);
                         u.id = self.next;
                         self.next += 1;
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, within });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
             }
             Err(e) => {
                 self.undo_in_progress();
+                for id in std::mem::take(&mut self.touched.fresh) {
+                    self.touched.ids.remove(&id);
+                }
                 self.forget_moved();
                 self.reread()?;
                 Err(e)
@@ -2499,6 +2583,7 @@ impl Editor {
         if let Some(p) = self.done.drain(..n).last() {
             self.base = p.id;
         }
+        self.forget_old_pictures(most);
     }
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
         let p = if redo { self.undone.pop() } else { self.done.pop() }?;
@@ -2509,6 +2594,13 @@ impl Editor {
         let sel = if redo { p.after } else { p.before };
         // Back to where it was, or to where it was left.
         let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
+        for id in &p.touched {
+            if redo {
+                self.touched.ids.insert(*id);
+            } else {
+                self.touched.ids.remove(id);
+            }
+        }
         let q = Step { weight: weight(&other_ones), changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
@@ -3033,11 +3125,22 @@ impl Editor {
             return r;
         }
         let before = t.len() as u32;
-        let r = self.step((s, s), true, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
+        // A word, or what was being typed: undoing it brings back only that.
+        if word || !self.erasing() {
+            self.close_step();
+        }
+        let mark = self.step_mark();
+        let r = self.step((s, s), !word, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
+        if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+            u.erased = !word;
+        }
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
             return Ok((b, b));
         }
         Ok(r)
+    }
+    fn erasing(&self) -> bool {
+        self.done.last().is_some_and(|u| u.erased)
     }
     /// Types text in place of the selection. `\n` is a line break inside the paragraph.
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
@@ -3052,7 +3155,11 @@ impl Editor {
         }
         // A break is an order of the menus: undoing it does not take what was typed before.
         let typed = sel.0 == sel.1 && format.is_empty() && !s.contains(['\u{c}', '\u{b}']);
-        self.step(sel, typed, |e| {
+        if self.erasing() {
+            self.close_step();
+        }
+        let mark = self.step_mark();
+        let r = self.step(sel, typed, |e| {
             let (mut a, b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
@@ -3079,7 +3186,15 @@ impl Editor {
                 e.apply_format((a, d), format)?;
             }
             Ok((d, d))
-        })
+        })?;
+        // The letter that takes the place of what was selected is undone with those after it.
+        if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {
+            if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+                u.opened = true;
+                self.first_words = u.id;
+            }
+        }
+        Ok(r)
     }
     /// Pastes text: each line is a paragraph.
     pub fn paste_text(&mut self, sel: Selection, s: &str) -> R<Selection> {
@@ -3751,8 +3866,8 @@ impl Editor {
             Ok(())
         })
     }
-    /// Puts a new header or footer, with these paragraphs, in the section at the cursor.
-    pub(super) fn put_header(&mut self, sel: Selection, footer: bool, paragraphs: &str) -> R<Selection> {
+    /// Puts a new header or footer, with these paragraphs, in the section at the cursor, for a kind of page.
+    pub(super) fn put_header(&mut self, sel: Selection, footer: bool, pages: header_text::Pages, paragraphs: &str) -> R<Selection> {
         let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
@@ -3771,17 +3886,17 @@ impl Editor {
                 m.set_attr(&format!("{}:{kind}", e.pre), &(margin / 2).min(708).to_string());
             }
             let which = format!("{kind}Reference");
-            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
-            let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));
+            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && pages.are(x.attr("type").as_deref())));
+            let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"{}\" r:id=\"{rel}\"/>", pages.name()));
             s.children.insert(0, Child::E(x));
             Ok(())
         })
     }
-    /// The section at the cursor takes its usual header or footer from the one before.
-    pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool) -> R<Selection> {
+    /// The section at the cursor takes its header or footer for a kind of page from the one before.
+    pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool, pages: header_text::Pages) -> R<Selection> {
         let which = if footer { "footerReference" } else { "headerReference" };
         self.in_section(sel, |_, s| {
-            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
+            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(which) && pages.are(x.attr("type").as_deref())));
             Ok(())
         })
     }
@@ -3982,8 +4097,9 @@ impl Editor {
         while in_use(a, &id) {
             id.push('x');
         }
+        let letters = theme_edit::of_the_theme(e.2, e.3, &self.theme());
         let name = if n.starts_with("heading") { n.to_string() } else { format!("{}{}", n[..1].to_uppercase(), &n[1..]) };
-        let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
+        let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{letters}</w:rPr></w:style>", e.2);
         self.insert_style(&s)?;
         self.number_new_heading(n, &id)?;
         Ok(id)
@@ -4325,6 +4441,7 @@ impl Editor {
             tree: _,
             others: _,
             touched: _,
+            old_copies: _,
             pre: _,
             forms_only: _,
             // What the file has says it again.
@@ -4333,6 +4450,7 @@ impl Editor {
             apart: _,
             // Only for changing it, looking in it and showing it.
             groups: _,
+            copied_ids: _,
             author: _,
             search: _,
             format: _,
@@ -4340,6 +4458,7 @@ impl Editor {
             within: _,
             next_rev: _,
             unrecorded: _,
+            first_words: _,
             #[cfg(test)]
                 reread_alone: _,
             #[cfg(test)]
@@ -4387,15 +4506,12 @@ impl Editor {
     /// Moves what has changed into the package.
     fn put_parts(&mut self) {
         self.mend();
-        // The alternative version for old programs of a changed box is no longer valid.
-        let touched = &self.touched;
+        self.touched.old_copies(&mut self.tree.root, &mut self.old_copies);
+        for p in &mut self.others {
+            p.dirty |= self.touched.old_copies(&mut p.tree.root, &mut self.old_copies);
+        }
         let mut ours = false;
-        self.tree.root.walk_mut(&mut |x| {
-            ours = ours || is_ours(x);
-            if x.is("AlternateContent") && touched.iter().any(|t| x.find(*t).is_some()) {
-                x.remove("Fallback");
-            }
-        });
+        self.tree.root.walk(&mut |x| ours = ours || is_ours(x));
         if ours {
             ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
         }
@@ -4404,6 +4520,7 @@ impl Editor {
             own_copies::leave_out_unseen(&mut self.tree.root);
             self.others.iter_mut().for_each(|p| p.dirty |= own_copies::leave_out_unseen(&mut p.tree.root));
         }
+        self.dress_modern_charts();
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();

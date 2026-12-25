@@ -7,6 +7,14 @@ use crate::slides::read_pptx::in_text;
 const MAX_IN_GROUP: usize = 20_000;
 const MAX_DEPTH: usize = 30;
 
+fn is_rich(n: &str) -> bool {
+    matches!(n, "a:gradFill" | "a:blipFill" | "a:pattFill")
+}
+/// Whether it has more than a colour.
+pub(super) fn has_rich_fill(w: &E) -> bool {
+    w.child("wps:spPr").is_some_and(|sp| sp.elems().any(|x| is_rich(&x.n)))
+}
+
 /// A text box as such: a rectangle without anything that a frame of ODF cannot have.
 pub(super) fn is_text_box(w: &E) -> bool {
     // WordArt: the text is the drawing.
@@ -18,11 +26,11 @@ pub(super) fn is_text_box(w: &E) -> bool {
     let nothing = |t: &E| t.elems().all(|p| p.n == "w:p" && p.elems().all(|x| x.n == "w:pPr"));
     let said = w.child("wps:cNvSpPr").and_then(|c| c.attr("txBox")).is_some_and(|v| v != "0" && v != "false");
     let empty = !said && w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(nothing);
-    let plain_fill = sp.elems().all(|x| !matches!(x.n.as_str(), "a:gradFill" | "a:blipFill" | "a:pattFill" | "a:custGeom"));
+    let plain_fill = sp.elems().all(|x| !(is_rich(&x.n) && !said) && x.n != "a:custGeom");
     let rect = sp.child("a:prstGeom").is_none_or(|g| g.attr("prst") == Some("rect"));
     let turned = sp.child("a:xfrm").is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| v != "0" && v != "false")));
     let dashed = sp.child("a:ln").is_some_and(|l| l.child("a:prstDash").is_some_and(|d| d.attr("val") != Some("solid")) || l.child("a:custDash").is_some());
-    let theme = w.child("wps:style").is_some() || sp.find("a:schemeClr").is_some() || sp.find("a:alpha").is_some();
+    let theme = w.child("wps:style").is_some() || sp.elems().filter(|x| !is_rich(&x.n)).any(|x| x.find("a:schemeClr").is_some() || x.find("a:alpha").is_some());
     let vertical = w.child("wps:bodyPr").is_some_and(|b| b.attr("vert").is_some_and(|v| v != "horz") || b.attr("anchor").is_some_and(|a| a != "t"));
     let shadow = sp.child("a:effectLst").is_some_and(|e| e.child("a:outerShdw").is_some());
     let tables = || w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(|t| t.child("w:tbl").is_some());
@@ -96,6 +104,17 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
             Some(r)
         }
         "mc:AlternateContent" => choose(e, |_| false)?.elems().find_map(|c| slide(c, texts, n, lost, depth + 1)),
+        "wpg:graphicFrame" if e.path(&["a:graphic", "a:graphicData"]).is_some_and(|g| g.child("c:chart").is_some()) => {
+            let mut r = new("p:graphicFrame", vec![H::E(new("p:nvGraphicFramePr", vec![id(e.child("wpg:cNvPr"), 0)]))]);
+            for (from, to) in [("wpg:xfrm", "p:xfrm"), ("a:graphic", "a:graphic")] {
+                if let Some(c) = e.child(from) {
+                    let mut c = c.clone();
+                    c.n = to.into();
+                    r.h.push(H::E(c));
+                }
+            }
+            Some(r)
+        }
         "wpg:graphicFrame" | "wpg:contentPart" => {
             *lost = true;
             None
@@ -116,6 +135,15 @@ fn empty_room(e: &E, b: &crate::slides::model::Rect) -> [f32; 4] {
 }
 
 impl L<'_, '_> {
+    /// A rectangle with the fill of a text box.
+    pub(super) fn fill_of(&mut self, w: &E, size: (f32, f32)) -> Option<Box<crate::slides::model::Shape>> {
+        let bare = E { n: "wps:wsp".into(), a: vec![], h: vec![H::E(w.child("wps:spPr")?.clone())] };
+        match self.figure(&bare, size, None, "", String::new())? {
+            Ins::Figure(f) if f.shape.fill.is_some() => Some(Box::new(f.shape)),
+            _ => None,
+        }
+    }
+
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
         let (mut texts, mut n, mut lost) = (vec![], 0, false);
@@ -138,6 +166,7 @@ impl L<'_, '_> {
         let s = self.shapes.as_mut()?;
         let read = s.read(node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
         let notes = s.warnings();
+        let charts = s.charts().into_iter().map(Chart::from).collect();
         for w in notes {
             let mut c = w.chars();
             let w: String = c.next().into_iter().flat_map(|f| f.to_uppercase()).chain(c).chain(['.']).collect();
@@ -184,6 +213,6 @@ impl L<'_, '_> {
             a.y += if a.v_align.is_none() { top } else { 0. };
             a.margin = [a.margin[0] + top, a.margin[1] + bottom, a.margin[2] + left, a.margin[3] + right];
         }
-        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room, kept: Default::default() })))
+        Some(Ins::Figure(Box::new(Figure { shape, charts, texts, anchor, room, kept: Default::default() })))
     }
 }

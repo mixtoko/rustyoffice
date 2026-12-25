@@ -159,7 +159,7 @@ impl Editor {
                     let a = Range::single(p.1, p.2).a1();
                     if p.0 == i { a } else { format!("{}!{a}", quote_sheet(&l.sheets[p.0].name)) }
                 }).collect();
-                Content { formula: Some(format!("{}({})", FUNCTIONS[x.function.min(FUNCTIONS.len() - 1)].1, refs.join(","))), ..Content::empty() }
+                Content { formula: Some(format!("{}({})", crate::catalog::in_file(FUNCTIONS[x.function.min(FUNCTIONS.len() - 1)].1), refs.join(","))), ..Content::empty() }
             } else {
                 let nums: Vec<f64> = list.iter().filter_map(|p| l.number_at(p.0, p.1, p.2)).collect();
                 // A column of texts is not a sum of nothing.
@@ -194,6 +194,9 @@ mod tests {
         x.function = 3;
         e.consolidate(&mut l, &x, (0, 20, 0)).unwrap();
         assert_eq!(l.sheets[0].formula(21, 2).as_deref(), Some("MAX(C2,F3)"));
+        let spread = Consolidation { function: FUNCTIONS.iter().position(|f| f.1 == "STDEV.P").unwrap(), ..x.clone() };
+        e.consolidate(&mut l, &spread, (0, 40, 0)).unwrap();
+        assert_eq!((l.sheets[0].formula(41, 2).as_deref(), l.number_at(0, 41, 2)), (Some("_xlfn.STDEV.P(C2,F3)"), Some(4.)));
         e.write(&mut l, 0, vec![(1, 2, "99".into())]).unwrap();
         assert_eq!(l.number_at(0, 21, 2), Some(99.));
         let x = Consolidation { sources: vec![r("B2:C3"), r("F2:G3")], function: 2, ..Default::default() };

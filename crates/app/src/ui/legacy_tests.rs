@@ -32,7 +32,7 @@ fn save_as_modern(b: &mut Bench, original: &Path, expected: &str) -> PathBuf {
     let target = original.with_file_name(format!("copia.{}", original.extension().unwrap().to_string_lossy()));
     b.app.handle_event(Event::Save(id, Some(target.clone())));
     assert!(!target.exists());
-    let new = PathBuf::from(format!("{}.{}", target.display(), expected.rsplit('.').next().unwrap()));
+    let new = target.with_extension(expected.rsplit('.').next().unwrap());
     assert_eq!(b.app.tabs[0].path, new, "{:?}", b.app.tabs[0].note);
     new
 }

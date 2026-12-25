@@ -28,6 +28,7 @@ pub(super) enum Tool {
     DataTable,
     Solver,
     Analysis,
+    Forecast,
     Autoformat,
     /// New table, Table Design, convert to range (`calc_tables`).
     Table(u8),
@@ -89,7 +90,7 @@ const ORDERS: &[&str] = &[
     "combinar-formas", "combine=", "comentario", "comentarios", "compare=", "compute-menu", "conectar-lineas", "configurar-presentacion", "consolidate",
     "controls-menu", "curva", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
     "dividir-celda", "dividir-lineas", "duplicar", "en-curva", "ensayar", "entrar-grupo", "envelope", "errors", "esquema", "expandir", "filtro-estandar",
-    "fondo", "fondo-todas", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "guardar-plantilla", "guia", "importar",
+    "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "guardar-plantilla", "guia", "importar",
     "impresion-hoja", "insert-cells", "insert=", "insertar-medio", "ir-a", "labels", "linea", "menu-curvas", "menu-diseno", "menu-fondo", "menu-guias",
     "menu-patrones", "menu-presentacion", "menu-tema", "more-cells", "nombres", "normal", "opciones-medio", "opciones-transicion", "otro-efecto", "pagina-notas",
     "panel-animacion", "parrafo", "paso-rejilla", "patron", "patron-notas", "patron-nuevo", "personalizadas", "pie", "pivot-chart", "place", "plantillas",
@@ -137,6 +138,8 @@ impl App {
                 op("Quitar las flechas", "", cmd(Tool::ClearTraces)),
                 rule(),
                 op("Errores de la hoja…", "", cmd(Tool::Errors)),
+                op("Evaluar la fórmula…", "", super::calc_more::order(super::calc_more::More::Steps)),
+                op("Celdas vigiladas", "", super::calc_more::order(super::calc_more::More::Watch(super::calc_audit::Look::Panel))),
             ],
             Group::Shapes => {
                 let mut v: Vec<bar::Choice> = dialog::drawings::SHAPES.iter().enumerate().map(|(k, s)| op(s.0, "", cmd(Tool::Shape(k as u8)))).collect();
@@ -152,6 +155,7 @@ impl App {
                 op("Solver…", "", cmd(Tool::Solver)),
                 rule(),
                 op("Análisis estadístico…", "", cmd(Tool::Analysis)),
+                op("Hoja de previsión…", "", cmd(Tool::Forecast)),
             ],
             Group::Sparklines => vec![
                 op("Insertar minigráficos…", "", cmd(Tool::Sparklines(false))),
@@ -177,6 +181,7 @@ impl App {
             "data-table" => Tool::DataTable,
             "solver" => Tool::Solver,
             "analysis" => Tool::Analysis,
+            "forecast" => Tool::Forecast,
             "table-look" => Tool::Autoformat,
             "table" => Tool::Table(0),
             "table-design" => Tool::Table(1),
@@ -215,7 +220,7 @@ impl App {
             Tool::TraceError => self.trace_error(),
             Tool::ClearTraces => self.clear_traces(),
             Tool::Errors => self.open_errors(),
-            Tool::Shape(k) => self.insert_shape(k as usize),
+            Tool::Shape(k) => self.start_drawing(super::draw_over::What::Shape(k)),
             Tool::EditShape => self.edit_shape(),
             Tool::Sparklines(change) => self.open_sparklines(change),
             Tool::RemoveSparklines => {
@@ -226,6 +231,7 @@ impl App {
             Tool::DataTable => self.open_data_table(),
             Tool::Solver => self.open_solver(),
             Tool::Analysis => self.open_analysis(),
+            Tool::Forecast => self.open_forecast(),
             Tool::Autoformat => self.open_autoformat(),
             Tool::Table(k) => self.table_tool(k),
             Tool::PivotChart(k, change) => self.pivot_chart(k, change),

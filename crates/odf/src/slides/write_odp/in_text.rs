@@ -14,6 +14,10 @@ pub trait Host {
     fn letter(&mut self, _id: u32) -> Option<String> {
         None
     }
+    /// The object of the chart with that number.
+    fn chart(&mut self, _i: usize) -> Option<String> {
+        None
+    }
 }
 
 /// Gradients, dashes, arrowheads and pictures that the shapes name.
@@ -33,10 +37,20 @@ pub struct Media {
     pub sizes: HashMap<usize, (Emu, Emu)>,
 }
 
+fn context<'a>(p: &'a Pres, definitions: &'a mut Definitions, media: &'a Media) -> Ctx<'a> {
+    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None }
+}
+/// The fill of a shape, as the attributes of its style.
+pub fn fill(f: &Shape, definitions: &mut Definitions, media: &Media) -> String {
+    let p = Pres::default();
+    let mut ctx = context(&p, definitions, media);
+    f.fill.as_ref().map_or_else(|| " draw:fill=\"none\"".into(), |r| fill_of(r, f, &mut ctx))
+}
+
 /// Writes a shape whose position is already that of the page; `attrs` are those of its anchor.
 pub fn shape(o: &mut String, f: &Shape, attrs: &str, definitions: &mut Definitions, media: &Media, h: &mut dyn Host) {
     let p = Pres::default();
-    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = context(&p, definitions, media);
     write_shape(o, f, Some(attrs), &mut ctx, h);
 }
 
@@ -82,7 +96,12 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             let p = |v: f64| cm(v.round() as Emu);
             let _ = write!(o, "<draw:line{name} draw:style-name=\"{st}\"{attrs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{description}<text:p/></draw:line>", p(x1), p(y1), p(x2), p(y2));
         }
-        Kind::Table(_) | Kind::Chart(_) => {}
+        Kind::Chart(i) => {
+            let Some(object) = h.chart(*i) else { return };
+            let st = h.style(" draw:ole-draw-aspect=\"1\"", "", top, false);
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}>{object}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }));
+        }
+        Kind::Table(_) => {}
         k => {
             // The insets that OOXML supposes; ODF has none.
             let margins = f.text.as_ref().map(|t| t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]));

@@ -256,7 +256,7 @@ impl Table {
     /// as a table.
     pub fn html(&self) -> String {
         let mut o = String::with_capacity(256 + self.rows.iter().map(|r| r.len() * 48).sum::<usize>());
-        o += "<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->";
+        o += &crate::rich::page_head();
         o += "<table cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse\"><colgroup>";
         for w in &self.widths {
             o += &format!("<col width=\"{}\">", w.round().max(1.));
@@ -863,7 +863,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 // Spaces and line ends of the source are only spaces.
                 let t = unescape(&raw.split_whitespace().collect::<Vec<_>>().join(" "));
                 let t = if raw.starts_with(char::is_whitespace) && !c.text.is_empty() && !c.text.ends_with([' ', '\n']) { format!(" {t}") } else { t };
-                let t = if raw.ends_with(char::is_whitespace) && !t.is_empty() { format!("{t} ") } else { t };
+                let t = if raw.ends_with(char::is_whitespace) && !t.is_empty() && !t.ends_with(' ') { format!("{t} ") } else { t };
                 let n = t.chars().filter(|c| !c.is_whitespace()).count();
                 c.shown += n;
                 let (mut m, mut col) = ([false; 4], None);
@@ -1026,6 +1026,18 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 // A block inside a cell (or a nested table's row) starts a new line.
                 if let Some(c) = cell.as_mut().filter(|c| !c.text.trim().is_empty() && !c.text.ends_with('\n')) {
                     new_line(&mut c.text);
+                }
+                // Word processors align the paragraph, and not the cell.
+                if let Some(c) = cell.as_mut().filter(|c| c.look.align.is_none() && c.number.is_none() && c.text.trim().is_empty()) {
+                    let a = attributes(tag);
+                    let mut l = Look::default();
+                    if let Some(al) = attr(&a, "align") {
+                        apply_css(&mut l, &format!("text-align:{al}"));
+                    }
+                    if let Some(s) = attr(&a, "style") {
+                        apply_css(&mut l, s);
+                    }
+                    c.look.align = l.align;
                 }
             }
             ("td" | "th", false) => {

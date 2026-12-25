@@ -183,7 +183,7 @@ impl App {
             }
             let ok = &known.slides[&i].1;
             if p.no_text() {
-                r.extend(ok.iter().flat_map(|s| s.ranges.iter().map(move |(a, b)| Match { slide: i, shape: s.shape, body: s.body, from: BodyPos { p: s.para, i: *a as usize }, until: BodyPos { p: s.para, i: *b as usize }, fixed: false })));
+                r.extend(ok.iter().flat_map(|s| s.ranges.iter().map(move |(a, b)| Match { slide: i, shape: s.shape, body: s.body, from: BodyPos { p: s.para, i: *a as usize }, until: BodyPos { p: s.para, i: *b as usize }, fixed: false, equation: false })));
             } else {
                 let fits = |m: &&&Match| ok.iter().any(|s| s.body == m.body && s.para == m.from.p && search::covers(&s.ranges, m.from.i as u32, m.until.i as u32));
                 r.extend(here.iter().filter(fits).map(|m| (*m).clone()));
@@ -209,26 +209,29 @@ struct Stretches {
     ranges: Vec<(u32, u32)>,
 }
 fn stretches(s: &presentation::ShapeView, f: &Format) -> Vec<Stretches> {
-    let mut r: Vec<Stretches> = vec![];
-    for t in s.text.iter().chain(s.cells.iter().map(|c| &c.text)).filter(|t| t.body != 0) {
-        let mut before = (usize::MAX, 0);
-        for c in &t.checkpoints {
-            let g = &c.letter;
-            // The space where a line breaks is not in any: it goes with what it separates.
-            let end = std::mem::replace(&mut before, (c.para, c.end));
-            if !f.fits(&Letters { font: &g.font, size: g.size, bold: g.bold, italic: g.italic, underline: g.underline, strike: g.strike, color: Some(g.color) }) {
-                continue;
-            }
-            if r.last().is_none_or(|x| (x.body, x.para) != (t.body, c.para)) {
-                r.push(Stretches { shape: s.id, body: t.body, para: c.para, ranges: vec![] });
-            }
-            if let Some(x) = r.last_mut() {
-                let goes_on = end.0 == c.para && x.ranges.last().is_some_and(|x| x.1 as usize == end.1);
-                join(&mut x.ranges, if goes_on { end.1 } else { c.begin } as u32, c.end as u32);
-            }
+    let bodies = s.text.iter().chain(s.cells.iter().map(|c| &c.text)).filter(|t| t.body != 0);
+    bodies.flat_map(|t| looks_of(t, f).into_iter().map(|(para, ranges)| Stretches { shape: s.id, body: t.body, para, ranges })).collect()
+}
+/// Where a text that is laid out looks like a format: in each paragraph, its ranges.
+pub(crate) fn looks_of(t: &presentation::TextView, f: &Format) -> Vec<(usize, Vec<(u32, u32)>)> {
+    let mut r: Vec<(usize, Vec<(u32, u32)>)> = vec![];
+    let mut before = (usize::MAX, 0);
+    for c in &t.checkpoints {
+        let g = &c.letter;
+        // The space where a line breaks is not in any: it goes with what it separates.
+        let end = std::mem::replace(&mut before, (c.para, c.end));
+        if !f.fits(&Letters { font: &g.font, size: g.size, bold: g.bold, italic: g.italic, underline: g.underline, strike: g.strike, color: Some(g.color) }) {
+            continue;
+        }
+        if r.last().is_none_or(|x| x.0 != c.para) {
+            r.push((c.para, vec![]));
+        }
+        if let Some((_, x)) = r.last_mut() {
+            let goes_on = end.0 == c.para && x.last().is_some_and(|x| x.1 as usize == end.1);
+            join(x, if goes_on { end.1 } else { c.begin } as u32, c.end as u32);
         }
     }
-    r.retain(|x| !x.ranges.is_empty());
+    r.retain(|x| !x.1.is_empty());
     r
 }
 

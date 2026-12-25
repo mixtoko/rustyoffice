@@ -10,6 +10,8 @@ use presentation::edit::{MasterKind, Background, MASTER};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum OpP {
     BackgroundMenu,
+    /// Any colour, a gradient or a pattern.
+    BackgroundDialog,
     /// Own background colour; `None` takes the layout's or master's.
     Background(Option<u32>),
     BackgroundImage,
@@ -338,7 +340,7 @@ impl App {
                     v.editor.as_mut()?.background_color(i)
                 });
                 let mut v: Vec<bar::Choice> = BACKGROUNDS.iter().map(|(n, c)| op(format!("{}{}", if current == Some(*c) { "✓ " } else { "     " }, crate::lang::tr(n)), "", Action::Impress(Op::Master(OpP::Background(Some(*c)))))).collect();
-                v.extend([rule(), op("Imagen…", "", Action::Impress(Op::Master(OpP::BackgroundImage))), op("Sin fondo propio", "", Action::Impress(Op::Master(OpP::Background(None))))]);
+                v.extend([rule(), op("Más colores y degradados…", "", Action::Impress(Op::Master(OpP::BackgroundDialog))), op("Imagen…", "", Action::Impress(Op::Master(OpP::BackgroundImage))), op("Sin fondo propio", "", Action::Impress(Op::Master(OpP::Background(None))))]);
                 if !self.slides().is_some_and(|v| v.in_master()) {
                     v.extend([rule(), op(if self.is_current_drawing() { "Este fondo en todas las páginas" } else { "Este fondo en todas las diapositivas" }, "", Action::Impress(Op::Master(OpP::BackgroundAll)))]);
                 }
@@ -351,6 +353,7 @@ impl App {
                     v.editor.as_mut().ok_or("no se puede editar")?.set_background(i, f)
                 });
             }
+            OpP::BackgroundDialog => self.open_background_dialog(),
             OpP::BackgroundImage => {
                 if let Err(e) = self.prepare_slides() {
                     self.notify(e);
@@ -363,9 +366,7 @@ impl App {
             OpP::BackgroundAll => {
                 self.with_slides(|v, _| {
                     let i = v.current;
-                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let c = e.background_color(i).ok_or("esta diapositiva no tiene un color de fondo propio")?;
-                    background_on_all(e, i, Background::Color(c))
+                    v.editor.as_mut().ok_or("no se puede editar")?.background_on_all(i)
                 });
             }
             OpP::Colors => {
@@ -472,7 +473,8 @@ impl App {
         match k {
             Key::PageUp | Key::Up | Key::Left => v.other_master(-1),
             Key::PageDown | Key::Down | Key::Right => v.other_master(1),
-            Key::Esc => v.exit_master(),
+            // One too many does not leave: what came next would go on a slide. Its button closes it.
+            Key::Esc => {}
             _ => return None,
         }
         Some(true)
@@ -510,24 +512,3 @@ impl App {
     }
 }
 
-/// Puts a background on the master of slide `i` and takes away every slide's own, as one step.
-fn background_on_all(e: &mut Editor, i: usize, f: Background) -> Result<(), String> {
-    let k = e.master_of(i).ok_or("la presentación no tiene patrón")?;
-    let master = e.masters().get(k - MASTER).map(|p| MASTER + p.master).ok_or("la presentación no tiene patrón")?;
-    e.group(|e| {
-        e.set_background(master, f.clone())?;
-        // The layouts and slides with a background of their own would hide it.
-        let layouts: Vec<usize> = (0..e.masters().len()).filter(|j| e.masters()[*j].class == MasterKind::Layout && MASTER + e.masters()[*j].master == master).map(|j| MASTER + j).collect();
-        for d in layouts {
-            if e.has_background(d) {
-                e.set_background(d, Background::Inherited)?;
-            }
-        }
-        for j in 0..e.num() {
-            if e.has_background(j) {
-                e.set_background(j, Background::Inherited)?;
-            }
-        }
-        Ok(())
-    })
-}

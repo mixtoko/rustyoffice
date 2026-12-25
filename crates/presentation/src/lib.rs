@@ -25,6 +25,7 @@ mod look;
 pub use look::{sample, FillLook, Gradient, LineLook, Spread, Stops, MAX_STOPS};
 mod dates;
 mod effects;
+pub mod equation;
 mod shadow;
 pub use shadow::{Look, Shadow, Shine};
 pub use layers::LayerState;
@@ -306,14 +307,28 @@ pub struct ParaInfo {
     pub tabs: Vec<(f32, u8)>,
 }
 impl Checkpoint {
+    /// Whether it is an equation, which is a single letter.
+    pub fn is_equation(&self) -> bool {
+        self.log.starts_with(ooxml::math_run::MARK)
+    }
+    /// What it says to who reads it.
+    pub fn said(&self) -> &str {
+        if self.is_equation() { &self.shape.text } else { &self.log }
+    }
     /// Distance from the start of the run to a logical byte.
     pub fn x_of(&self, b: usize) -> f32 {
+        if self.is_equation() {
+            return if b > self.begin { self.shape.width * self.size } else { 0. };
+        }
         let n = self.log.get(..b.saturating_sub(self.begin).min(self.log.len())).map_or(self.log.chars().count(), |s| s.chars().count());
         let d = self.shape.text.char_indices().nth(n).map_or(self.shape.text.len(), |c| c.0);
         self.shape.x_of(d) * self.size
     }
     /// Logical byte closest to a distance from the start.
     pub fn byte_at(&self, x: f32) -> usize {
+        if self.is_equation() {
+            return if x > self.shape.width * self.size / 2. { self.end } else { self.begin };
+        }
         let d = self.shape.byte_at(x / self.size.max(0.01));
         let n = self.shape.text.get(..d).map_or(0, |s| s.chars().count());
         self.begin + self.log.char_indices().nth(n).map_or(self.log.len(), |c| c.0)
@@ -922,11 +937,13 @@ impl Slide<'_, '_> {
         let bbox = match &*s.name {
             "graphicFrame" => s.child("xfrm").and_then(position).map(|g| step.carries(g)),
             "grpSp" => s.path(&["grpSpPr", "xfrm"]).and_then(position).map(|g| step.carries(g)),
+            // A frame or a group in it leaves nothing said of where it is: both have the same place.
+            "AlternateContent" => s.children.iter().flat_map(|c| &c.children).find_map(|f| f.child("xfrm").or_else(|| f.path(&["grpSpPr", "xfrm"]))).and_then(position).map(|g| step.carries(g)).or(site_),
             _ => site_,
         };
         let Some(g) = bbox else { return };
-        // A box with an equation has it twice, and what is drawn is its picture: written there, it
-        // would be over the picture here and nowhere in PowerPoint.
+        // It has the text twice, and only one of them is seen. Those of an equation do not come here:
+        // they are taken out of their pair when the slide is read (`edit::equations`).
         if s.is("AlternateContent") {
             text = None;
         }
@@ -988,12 +1005,14 @@ impl Slide<'_, '_> {
                     let valid = |n: &&Node| !n.children.is_empty();
                     // In place of a chart of Office 2016 there is only a picture, or a text.
                     let m = &mut *self.m;
-                    let modern = |c: &&Node| {
+                    let mut modern = |c: &&Node| {
                         let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
                         let r = g.and_then(|g| rels.get(g.rel("id")?)).filter(|r| !r.external);
                         r.is_some_and(|r| m.known_charts.shows(&r.target, || m.q.part(&r.target).ok()))
                     };
-                    if let Some(c) = s.child("Choice").filter(modern).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
+                    // One with an equation that can be read, and not its picture.
+                    let known = |c: &&Node| modern(c) || c.attr("Requires") == Some("a14") && ooxml::math_run::inside_node(c);
+                    if let Some(c) = s.child("Choice").filter(known).or(s.child("Fallback").filter(valid)).or(s.child("Choice")) {
                         self.tree(c, rels, step, bookmarks, depth + 1, o);
                     }
                 }
@@ -1052,7 +1071,7 @@ impl Slide<'_, '_> {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
                     let mut d = vec![];
-                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, "Imagen no compatible");
+                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Imagen no compatible"));
                     o.cmds.append(&mut d);
                     return;
                 }
@@ -1224,7 +1243,7 @@ impl Slide<'_, '_> {
             d.links.push(PageLink { turn: 0., bbox, target });
         }
         let real = s.child("txBody");
-        let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.find("m").is_some()));
+        let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.children.iter().any(|r| ooxml::math_run::of_node(r).is_some())));
         // When editing, every shape accepts text even if it has none.
         let editable = self.m.edit && (s.is("sp") || s.is("cxnSp") && !measure::is_measure(s));
         let fake = (editable && real.is_none()).then(|| Node::read(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
@@ -1265,6 +1284,13 @@ impl Slide<'_, '_> {
                     Some([l, t, r, b]) => [bbox[0] + l, bbox[1] + t, r - l, b - t],
                     None => text_box(geo, bbox),
                 },
+            };
+            // Of a shape turned over, on its other side.
+            let bbox = if s.child("txXfrm").is_some() {
+                bbox
+            } else {
+                let [x, y, w, h] = bbox;
+                [if g.fh { 2. * g.x + g.w - x - w } else { x }, if g.fv { 2. * g.y + g.h - y - h } else { y }, w, h]
             };
             if let Some(Paint::Solid(c, _)) = fill {
                 self.background = c;
@@ -1368,7 +1394,7 @@ impl Slide<'_, '_> {
         if let Some((_, g)) = self.m.charts.get(&part).filter(|c| c.0 == self.theme.colors) {
             return Some(g.clone());
         }
-        let p = self.m.q.xml(&part).ok()?;
+        let p = self.m.q.chart(&part).ok()?;
         let mut g = ooxml::chart::read(&p, &self.theme);
         // On a slide, with no background stated, what is underneath shows.
         if p.child("spPr").is_none_or(|s| s.child("solidFill").is_none()) {
@@ -1415,7 +1441,7 @@ impl Slide<'_, '_> {
         if d.find("oleObj").is_none() {
             self.m.warnings.insert("objeto incrustado, no visible".into());
         }
-        render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, "Objeto no compatible");
+        render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Objeto no compatible"));
     }
 }
 
@@ -1543,6 +1569,10 @@ impl Reader {
         let k = part.trim_start_matches('/').to_ascii_lowercase();
         self.cache.parts.retain(|n, _| n.trim_start_matches('/').to_ascii_lowercase() != k);
         self.cache.charts.remove(part);
+    }
+    /// Pictures that are no longer in the package. Those made from others are known by where they were.
+    pub(crate) fn forget_pictures(&mut self, gone: &std::collections::HashSet<String>) {
+        self.cache.images.retain(|n, _| !gone.contains(&n.trim_start_matches('/').to_ascii_lowercase()) && !n.starts_with("0x"));
     }
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);

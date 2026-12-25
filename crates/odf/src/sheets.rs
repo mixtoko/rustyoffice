@@ -22,6 +22,7 @@ mod page_kept;
 mod logos;
 mod controls;
 mod objects;
+mod equations;
 mod arrays;
 mod outline;
 mod reach;
@@ -33,6 +34,8 @@ mod print_options;
 mod header_footer;
 mod color_filter;
 mod shape_letters;
+mod connectors;
+mod notes;
 mod shapes;
 mod data_bars;
 mod sparklines;
@@ -102,6 +105,10 @@ pub fn packed_sheets(xlsx: &[u8]) -> Option<Vec<u8>> {
     Some(z.finish().ok()?.into_inner())
 }
 
+/// Whether a warning says that there are cells missing: what is shown cannot take the place of the file.
+pub fn is_short(warning: &str) -> bool {
+    warning == CUT || read_ods::is_short(warning)
+}
 /// XLSX to ODS, in memory.
 pub fn from_xlsx(ooxml: &[u8]) -> ConvResult {
     let work = crate::objects::Work::begin();

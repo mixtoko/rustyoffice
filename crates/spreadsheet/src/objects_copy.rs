@@ -4,7 +4,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::controls::{corners, Control, Kind};
 use crate::edit::{Editor, R};
 use crate::objects_many::{around, emu, frame_of, set_frame, Hold, Item, DML};
-use crate::shape_copy::LooseShape;
+use crate::shape_copy::{Cells, LooseShape};
 use crate::{Content, Range, Workbook};
 use ooxml::signature_line::SignatureLine;
 use ooxml::tree::Tree;
@@ -58,6 +58,11 @@ impl Editor {
         self.package.refresh();
         let part = self.drawing(i);
         let tree = part.as_ref().and_then(|d| Tree::read(&self.package.part(d).ok()?).ok());
+        let with = tree.as_ref().map(|t| {
+            let all: std::collections::HashSet<usize> = v.iter().filter_map(|x| Some(h.objects.get(x.object()?)?.n)).collect();
+            t.root.elems().enumerate().filter(|e| all.contains(&e.0)).flat_map(|e| crate::shape_copy::ids(e.1)).collect()
+        });
+        let with = with.unwrap_or_default();
         for x in v {
             let Some(at) = h.item_box(x) else { continue };
             let (hold, what) = match x {
@@ -78,7 +83,7 @@ impl Editor {
                             Some(What::Chart { part, name: Some(name), alone, description: named })
                         }),
                         Content::Slicer(_) | Content::Other(_) => None,
-                        _ => tree.as_ref().zip(part.as_ref()).and_then(|(t, d)| self.loose_from(t, d, o.n, (at[2], at[3]))).map(What::Shape),
+                        _ => tree.as_ref().zip(part.as_ref()).and_then(|(t, d)| self.loose_from(l, i, t, d, o.n, (at[2], at[3]), &with)).map(What::Shape),
                     };
                     (o.anchor.hold(), what)
                 }
@@ -102,10 +107,14 @@ impl Editor {
         let [ew, eh] = [w, h].map(emu);
         let mut g = t.from_text(&format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"1\" name=\"\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{ew}\" cy=\"{eh}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{ew}\" cy=\"{eh}\"/></a:xfrm></xdr:grpSpPr></xdr:grpSp>"));
         let mut references: Vec<(String, crate::shape_copy::Reference)> = vec![];
+        // What the lines are glued to, by the number it had: those of a group stay in it as they were.
+        let mut new = std::collections::HashMap::new();
+        let first = v.pieces.len() + 2;
         for (k, p) in v.pieces.into_iter().enumerate() {
             let What::Shape(s) = p.what else { return None };
             let mut e = t.from_text(&s.xml);
             let id = (k + 2).to_string();
+            new.extend(crate::joints::number(&e).map(|was| (was.to_string(), id.clone())));
             e.child_mut(["sp", "cxnSp", "pic", "grpSp"].iter().find(|n| e.is(n)).map(|n| match *n {
                 "sp" => "nvSpPr",
                 "cxnSp" => "nvCxnSpPr",
@@ -121,6 +130,22 @@ impl Editor {
                 }
             }
         }
+        // The members of the groups had numbers that may be those just given.
+        let mut next = first;
+        for e in g.elems_mut().filter(|e| e.is("grpSp")).flat_map(|e| e.elems_mut()) {
+            e.walk_mut(&mut |e| if e.is("cNvPr") {
+                if let Some(was) = e.attr("id") {
+                    new.entry(was).or_insert_with(|| next.to_string());
+                }
+                e.set_attr("id", &next.to_string());
+                next += 1;
+            });
+        }
+        g.walk_mut(&mut |e| if e.is("stCxn") || e.is("endCxn") {
+            if let Some(id) = e.attr("id").and_then(|id| new.get(&id)) {
+                e.set_attr("id", id);
+            }
+        });
         let mut xml = String::new();
         g.write(&mut xml);
         Some(LooseShape { xml, references, size: (w, h) }).filter(LooseShape::is_sound)
@@ -144,7 +169,7 @@ impl Editor {
                     if n > 0 {
                         // Those that go together change the drawing once.
                         let some: Vec<(&LooseShape, [f64; 4], Hold)> = rest[..n].iter().filter_map(|p| if let What::Shape(x) = &p.what { Some((x, place(p.at), p.hold)) } else { None }).collect();
-                        out.extend(s.paste_shapes(l, i, &some)?.into_iter().map(Item::Object));
+                        out.extend(s.paste_shapes(l, i, &some, if here { Cells::Here(name) } else { Cells::Apart(name) })?.into_iter().map(Item::Object));
                         rest = &rest[n..];
                         continue;
                     }
@@ -155,7 +180,7 @@ impl Editor {
                             let mut k = None;
                             if here {
                                 // As it is now, if it is still there: rows may have gone in above its data.
-                                let now = own.as_ref().and_then(|p| s.chart_at(l, p)).and_then(|(i, k)| s.chart_source(l, i, k)).map(|x| x.1);
+                                let now = own.as_ref().and_then(|p| s.chart_now(l, p, part));
                                 k = s.copy_of_chart(l, i, (0, 0), size, now.as_ref().unwrap_or(part), descr)?;
                             }
                             let k = match k {

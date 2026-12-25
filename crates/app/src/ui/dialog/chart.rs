@@ -11,11 +11,19 @@ use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
 use crate::ui::shared::forms;
 use ooxml::chart::{book, preset};
-use ooxml::chart::{Apart, Axis, AxisLine, Bit, Blanks, Chart, DataTable, ErrorBars, ErrorSize, Font, Group, Grouping, How, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Span, Split, Step, Symbol, Ticks, Trend, TrendKind, Units};
+use ooxml::chart::{Apart, Axis, AxisLine, Bit, Blanks, Body, Chart, DataTable, ErrorBars, ErrorSize, Font, Group, Grouping, How, Kind as ChartKind, LabelPos, Labels, Marker, Marks, Pos, Series, Solid, Span, Split, Step, Symbol, Ticks, Trend, TrendKind, Units};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
 const TABS: [&str; 6] = ["Tipo", "Datos", "Elementos", "Ejes", "Series", "Letra"];
 const GROUPINGS: [(&str, Grouping); 3] = [("Sin apilar", Grouping::No), ("Apilado", Grouping::Yes), ("Apilado al 100 %", Grouping::Pct)];
+const BODIES_3D: [(&str, Body); 6] = [
+    ("Prismas", Body::Box),
+    ("Cilindros", Body::Cylinder),
+    ("Conos", Body::Cone),
+    ("Conos hasta el máximo", Body::ConeToMax),
+    ("Pirámides", Body::Pyramid),
+    ("Pirámides hasta el máximo", Body::PyramidToMax),
+];
 const BLANKS_NAMES: [(&str, Blanks); 3] = [("Dejar un hueco", Blanks::Gap), ("Contarlos como cero", Blanks::Zero), ("Unir los puntos", Blanks::Span)];
 const POSITIONS: [(&str, Option<LabelPos>); 10] = [
     ("Automática", None),
@@ -183,6 +191,14 @@ const A_STEP_UNIT: u8 = 147;
 const PIE_AS: u8 = 148;
 const SPLIT_N: u8 = 149;
 const SPLIT_SIZE: u8 = 150;
+const WIRE: u8 = 151;
+const ABOVE: u8 = 152;
+const SOLID: u8 = 153;
+const BODY: u8 = 154;
+const DEEP: u8 = 155;
+const SQUARE: u8 = 156;
+const TILT: u8 = 157;
+const PERSPECTIVE: u8 = 158;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -239,8 +255,9 @@ const SLIDE_SIZE: f32 = 14.;
 
 /// Where the chart is, or will be.
 #[derive(Clone, Copy, PartialEq)]
-enum Place {
-    Sheet { sheet: usize, object: usize },
+pub(in crate::ui) enum Place {
+    /// The object, or the group it is in with its place there.
+    Sheet { sheet: usize, object: usize, member: Option<usize> },
     /// Without a drawing or a shape, it is a new one.
     Word(Option<u32>),
     Slide(usize, Option<u32>),
@@ -297,6 +314,8 @@ struct ChartDialog {
     place: Place,
     was: Chart,
     g: Chart,
+    /// The colour of the grid of a new one, that depends on what it is over.
+    grid: Option<u32>,
     /// In documents and slides. Without it, there is too much data to type it here.
     typed: Option<Typed>,
     tab: usize,
@@ -417,7 +436,7 @@ fn vertical(s: &Series) -> Option<&ErrorBars> {
     s.errors.iter().find(|e| !e.horizontal)
 }
 fn has_trends(q: &Group) -> bool {
-    q.kind.is_xy() || q.kind.stacks() && q.grouping == Grouping::No
+    q.solid.is_none() && (q.kind.is_xy() || q.kind.stacks() && q.grouping == Grouping::No)
 }
 fn cell_text(v: &Value) -> String {
     match v {
@@ -452,7 +471,7 @@ impl Typed {
         let rows = self.cells.iter().enumerate().map(|(i, r)| {
             let cell = |(j, s): (usize, &String)| match s.trim() {
                 "" => Value::Blank,
-                t if i == 0 || self.columns.get(j) == Some(&Column::Categories) => Value::Text(t.into()),
+                t if i == 0 || matches!(self.columns.get(j), Some(Column::Categories | Column::Level(_))) => Value::Text(t.into()),
                 t => number(t).map_or_else(|| Value::Text(t.into()), Value::Number),
             };
             r.iter().enumerate().map(cell).collect()
@@ -519,8 +538,10 @@ impl Typed {
 impl App {
     /// Entries of the menu of a sheet object.
     pub(in super::super) fn object_options(&mut self, i: usize) -> Vec<bar::Choice> {
-        let chart = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.objects.get(i).is_some_and(|o| matches!(o.content, Object::Chart(_))));
-        if chart {
+        let chart = self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.only_chart(i));
+        if chart.is_some_and(|c| c.member.is_some()) {
+            vec![edit_chart()]
+        } else if chart.is_some() {
             let mut v = vec![edit_chart(), crate::ui::save_picture::chart_entry(), op("Texto alternativo…", "", Action::WriterLayout(crate::ui::writer_layout::Am::Check(crate::ui::writer_layout::check_ui::CheckOp::Describe)))];
             if self.chosen_pivot_chart().is_some() {
                 v.push(op(format!("{} ▸", crate::lang::tr("Tipo de gráfico dinámico")), "", Action::Data(super::super::data::DataAction::Tool(data_tools::Tool::Table(4)))));
@@ -542,7 +563,17 @@ impl App {
         let open = self.is_chosen_at(x, y) && (matches!(self.view(), Some(View::Sheet(_))) || self.chosen_chart());
         if open {
             self.dnd = Drag::No;
-            self.open_chart();
+            // In a group, the one that has been pressed.
+            let at = self.sheet_view().and_then(|v| v.chart_at(x, y));
+            let place = match (at, self.sheet_view()) {
+                (Some(c), Some(v)) => Some((Place::Sheet { sheet: v.idx, object: c.object, member: c.member }, if v.rtl() { v.mirror_x(x) } else { x })),
+                _ => self.chart_place().map(|p| (p, x)),
+            };
+            // On one of its titles, it is written there.
+            if place.is_some_and(|(p, x)| self.write_title_at(p, (x, y))) {
+                return true;
+            }
+            self.open_chart_at(at);
         }
         open
     }
@@ -551,7 +582,7 @@ impl App {
     pub(in super::super) fn is_chosen_at(&mut self, x: f32, y: f32) -> bool {
         let chosen = self.selected_object_id();
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.object_at(x, y).is_some_and(|i| v.selected == Some(i) && v.sheet().is_some_and(|h| matches!(h.objects.get(i).map(|o| &o.content), Some(Object::Chart(_))))),
+            Some(View::Sheet(v)) => v.chart_at(x, y).is_some_and(|c| v.selected == Some(c.object)),
             Some(View::Word(v)) if v.slides.is_none() => chosen.is_some() && v.object_at_point(x, y).map(|o| o.id) == chosen,
             Some(View::Slides(v)) if v.text.is_none() => {
                 let (sx, sy) = v.to_slide(x, y);
@@ -560,7 +591,7 @@ impl App {
             _ => false,
         }
     }
-    fn chart_place(&mut self) -> Option<Place> {
+    pub(in super::super) fn chart_place(&mut self) -> Option<Place> {
         let object = self.selected_object_id();
         match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
             View::Word(v) => {
@@ -574,7 +605,49 @@ impl App {
             _ => None,
         }
     }
+    /// The chart that is there, with what its cells say.
+    pub(in super::super) fn chart_of(&mut self, place: Place) -> Option<Chart> {
+        let f = &mut self.fonts;
+        match (place, self.tabs.get_mut(self.current).map(|p| &mut p.view)?) {
+            (Place::Sheet { sheet, object, member }, View::Sheet(v)) => {
+                let g = v.workbook.sheets.get(sheet)?.chart(::spreadsheet::ChartAt { object, member })?;
+                Some(v.workbook.refreshed_chart(g, sheet))
+            }
+            (Place::Word(Some(id)), View::Word(v)) => Some(v.editor_mut()?.chart(id)?.0),
+            (Place::Slide(i, Some(id)), View::Slides(v)) => Some(v.editor.as_mut()?.chart(i, id, f)?.0),
+            _ => None,
+        }
+    }
+    /// Leaves a chart as it is there, or a new one, in one step; `false` if it cannot be.
+    pub(in super::super) fn put_chart(&mut self, place: Place, g: &Chart, book: Option<Vec<u8>>) -> bool {
+        let done = match place {
+            Place::Sheet { sheet, object, member } => self.edit(|e, w| e.set_chart(&mut w.workbook, sheet, ::spreadsheet::ChartAt { object, member }, g)).is_some(),
+            Place::Word(id) => self
+                .in_word(|v, f| {
+                    v.edit(f, |e, s| match id {
+                        Some(id) => e.set_chart(s, id, g, book),
+                        None => e.insert_chart(s, g, book.unwrap_or_default()),
+                    })
+                })
+                .is_some(),
+            Place::Slide(i, shape) => self
+                .with_slides(|v, f| {
+                    match shape {
+                        Some(id) => v.editor.as_mut().ok_or("no existe esa diapositiva")?.set_chart(i, id, g, book, f),
+                        None => v.insert_object(f, crate::ui::impress::placing::Fit::Fill, |e, i, f| e.insert_chart(i, g, book.unwrap_or_default(), f)).map(drop),
+                    }
+                })
+                .is_some(),
+        };
+        if let (Place::Sheet { object, .. }, Some(v)) = (place, self.sheet_view()) {
+            v.selected = Some(object);
+        }
+        done
+    }
     pub(in super::super) fn open_chart(&mut self) {
+        self.open_chart_at(None);
+    }
+    fn open_chart_at(&mut self, at: Option<::spreadsheet::ChartAt>) {
         if !self.can_edit() {
             return;
         }
@@ -587,20 +660,17 @@ impl App {
                 _ => None,
             };
             let (Some(place), Some((g, book))) = (place, found) else { return self.warn("Elige antes un gráfico pulsando en él") };
-            if g.modern.is_some() {
-                return self.warn("Este tipo de gráfico solo se puede cambiar en RustyCalc. Aquí se ve y se guarda como está.");
-            }
             let typed = Typed::new(&g, book);
             return self.chart_dialog(place, g, typed, 0);
         }
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
         let Some(k) = v.selected else { return self.warn("Elige antes un gráfico pulsando en él") };
-        let Some(Object::Chart(g)) = h.objects.get(k).map(|o| &o.content) else { return self.warn("Elige antes un gráfico pulsando en él") };
+        let Some((at, g)) = at.filter(|c| c.object == k).or_else(|| h.only_chart(k)).and_then(|c| Some((c, h.chart(c)?))) else { return self.warn("Elige antes un gráfico pulsando en él") };
         if h.forbids(::spreadsheet::protection::Permission::Objects) {
             return self.warn("La hoja está protegida");
         }
-        let place = Place::Sheet { sheet: v.idx, object: k };
+        let place = Place::Sheet { sheet: v.idx, object: k, member: at.member };
         let g = v.workbook.refreshed_chart(g, v.idx);
         self.chart_dialog(place, g, None, 0);
     }
@@ -623,7 +693,7 @@ impl App {
             }
             _ => None,
         };
-        let mut g = sample(preset::COLUMNS, &theme.unwrap_or_default().colors[4..10]);
+        let mut g = sample(preset::COLUMNS, &theme.unwrap_or_default());
         g.font.size = matches!(place, Place::Slide(..)).then_some(SLIDE_SIZE);
         self.chart_dialog(place, g, None, 0);
     }
@@ -637,7 +707,14 @@ impl App {
         });
         let here = self.sheet_view().and_then(|v| v.sheet()).map(|h| h.name.clone()).unwrap_or_default();
         let real = match place {
-            Place::Sheet { object, .. } => self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.objects.get(object).map(|o| ::spreadsheet::objects::bbox(&h, &o.anchor)[2] as f32 * 0.75)),
+            Place::Sheet { object, member, .. } => self.sheet_view().and_then(|v| v.sheet()).and_then(|h| {
+                let o = h.objects.get(object)?;
+                let w = ::spreadsheet::objects::bbox(&h, &o.anchor)[2] as f32 * 0.75;
+                match (&o.content, member) {
+                    (Object::Group(v), Some(k)) => v.members.get(k).map(|m| m.0[2] * w),
+                    _ => Some(w),
+                }
+            }),
             Place::Word(Some(_)) => self.chosen_box().map(|b| b[2]),
             Place::Slide(_, Some(id)) => match self.tabs.get(self.current).map(|p| &p.view) {
                 Some(View::Slides(v)) => v.shape(id).map(|f| f.bbox[2]),
@@ -647,7 +724,7 @@ impl App {
         };
         // As wide as a new one, more or less.
         let real = real.filter(|w| *w > 1.).unwrap_or(if matches!(place, Place::Slide(..)) { 504. } else { 432. });
-        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
+        let d = ChartDialog { place, was: g.clone(), grid: g.y.grid_color, g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
         self.open_dialog(Box::new(d), vec![], KIND);
         self.dialog_action(Act::Choose(TAB, tab as u16));
         if let Some(d) = &mut self.dialog {
@@ -656,10 +733,10 @@ impl App {
     }
 }
 
-fn sample(kind: usize, colors: &[u32]) -> Chart {
+fn sample(kind: usize, theme: &ooxml::theme::Theme) -> Chart {
     let series = [1, 2, 3].map(|i| trf!("Serie {}", i));
     let categories = [1, 2, 3, 4].map(|i| trf!("Categoría {}", i));
-    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], &theme_of(colors))
+    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], theme)
 }
 fn theme_of(colors: &[u32]) -> ooxml::theme::Theme {
     let mut t = ooxml::theme::Theme::default();
@@ -782,7 +859,7 @@ impl ChartDialog {
                     let n = s.of(q.series.first().unwrap_or(&Series::default())).iter().filter(|x| **x).count();
                     v.extend([(SPLIT_N, n.to_string()), (SPLIT_SIZE, s.size.to_string())]);
                 }
-                v.extend([(GAP, q.gap.to_string()), (OVERLAP, q.overlap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]);
+                v.extend([(GAP, q.gap.to_string()), (OVERLAP, q.overlap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64))), (TILT, shown(q.tilt.map(|t| t as f64))), (PERSPECTIVE, shown(q.solid.as_ref().map(|s| s.perspective as f64 / 2.)))]);
                 if let Some(b) = self.bins() {
                     v.extend([(BIN_SIZE, shown(b.width.or(b.count.map(|n| n as f64)))), (UNDER, shown(b.under)), (OVER, shown(b.over))]);
                 }
@@ -902,7 +979,15 @@ impl ChartDialog {
                 }
                 let (apart, second) = (within(SPLIT_N, 0., 1000.)?, within(SPLIT_SIZE, 5., 200.)?);
                 let (gap, overlap, hole, angle) = (within(GAP, 0., 500.)?, within(OVERLAP, -100., 100.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
+                let least = if self.group().solid.is_some() { -90. } else if self.group().kind.is_round() { 10. } else { 0. };
+                let (tilt, perspective) = (within(TILT, least, 90.)?, within(PERSPECTIVE, 0., 100.)?);
                 for q in &mut g.groups {
+                    if let Some(v) = tilt.filter(|_| q.tilt.is_some()) {
+                        q.tilt = Some(v.map_or(if q.is_cake() { 30. } else { Solid::SEEN.0 }, |v| v.round() as f32));
+                    }
+                    if let (Some(v), Some(s)) = (perspective, &mut q.solid) {
+                        s.perspective = v.map_or(30, |v| (v * 2.).round() as u32);
+                    }
                     if let Some(v) = gap.filter(|_| matches!(q.kind, ChartKind::Bars { .. })) {
                         q.gap = v.unwrap_or(150.) as u32;
                     }
@@ -1315,10 +1400,14 @@ impl ChartDialog {
                 if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
                     return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
                 }
-                let kind = i as usize % (CHARTS.len() + if self.sheet() { MODERN.len() } else { 0 });
+                let kind = i as usize % (CHARTS.len() + MODERN.len());
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
-                    self.g = Chart { font: self.g.font.clone(), ..sample(kind, &self.g.colors) };
+                    let mut new = Chart { font: self.g.font.clone(), ..sample(kind, &theme_of(&self.g.colors)) };
+                    if new.y.grid {
+                        new.y.grid_color = self.grid;
+                    }
+                    self.g = new;
                     self.was = self.g.clone();
                     self.typed = Typed::new(&self.g, None);
                 } else {
@@ -1376,9 +1465,35 @@ impl ChartDialog {
             }
             Act::Choose(PIE_AS, i) => {
                 for q in self.g.groups.iter_mut().filter(|q| q.kind == ChartKind::Circular { stub: false }) {
-                    q.tilt = (i == 1).then(|| q.tilt.unwrap_or(30.));
-                    q.split = (i > 1).then(|| Split { bar: i == 3, ..q.split.take().unwrap_or_default() });
+                    // With part of it aside it is always flat.
+                    q.tilt = q.tilt.filter(|_| i == 0);
+                    q.split = (i > 0).then(|| Split { bar: i == 2, ..q.split.take().unwrap_or_default() });
                     q.counterclockwise &= i == 0;
+                }
+            }
+            Act::Toggle(id @ (WIRE | ABOVE)) => {
+                for q in &mut self.g.groups {
+                    let ChartKind::Surface { wire } = &mut q.kind else { continue };
+                    if id == WIRE {
+                        *wire = !*wire;
+                    } else if q.tilt.is_some_and(|t| t >= 90.) {
+                        (q.tilt, q.angle) = (Some(15.), 20.);
+                    } else {
+                        (q.tilt, q.angle) = (Some(90.), 0.);
+                    }
+                }
+            }
+            Act::Toggle(SOLID) => self.g.set_solid(!self.g.is_solid()),
+            Act::Toggle(id @ (DEEP | SQUARE)) => {
+                for s in self.g.groups.iter_mut().filter_map(|q| q.solid.as_mut()) {
+                    let on = if id == DEEP { &mut s.deep } else { &mut s.square };
+                    *on = !*on;
+                }
+            }
+            Act::Choose(BODY, i) => {
+                for q in &mut self.g.groups {
+                    q.solid.iter_mut().for_each(|s| s.body = BODIES_3D[(i as usize).min(BODIES_3D.len() - 1)].1);
+                    q.series.iter_mut().for_each(|s| s.body = None);
                 }
             }
             Act::Toggle(LEFTWARD) => self.g.groups.iter_mut().for_each(|q| q.counterclockwise = !q.counterclockwise),
@@ -1672,7 +1787,7 @@ impl ChartDialog {
     }
     /// Places for the labels that this kind of chart has.
     fn positions(&self) -> Vec<(&'static str, Option<LabelPos>)> {
-        if self.g.modern.is_some() {
+        if self.g.modern.is_some() || self.group().solid.is_some() {
             return vec![];
         }
         use LabelPos::*;
@@ -1700,17 +1815,39 @@ impl ChartDialog {
         } else if q.kind.stacks() {
             v.push(vec![drop(GROUPING, names(&GROUPINGS), index(&GROUPINGS, &q.grouping))]);
         }
-        if self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion | ChartKind::Radar { filled: false })) {
+        if q.solid.is_some() || self.g.can_be_solid() && !q.kind.is_round() {
+            v.push(vec![check(SOLID, "En 3D", q.solid.is_some())]);
+        }
+        if let Some(s) = &q.solid {
+            if matches!(q.kind, ChartKind::Bars { .. }) {
+                v.push(vec![drop(BODY, names(&BODIES_3D), index(&BODIES_3D, &s.body))]);
+                v.push(vec![label("Separación (%)"), field(GAP)]);
+            }
+            if q.kind != ChartKind::Lines && q.grouping == Grouping::No && self.g.series().count() > 1 {
+                v.push(vec![check(DEEP, "Series una detrás de otra", s.deep)]);
+            }
+            v.push(vec![check(SQUARE, "Ejes en ángulo recto", s.square)]);
+            v.push(vec![label("Inclinación (°)"), field(TILT)]);
+            v.push(vec![label("Giro (°)"), field(ANGLE)]);
+            if !s.square {
+                v.push(vec![label("Perspectiva (°)"), field(PERSPECTIVE)]);
+            }
+            if self.g.table.is_some() {
+                v.push(vec![Control::Muted("Con la tabla de datos se dibuja plano.".into())]);
+            }
+        }
+        let solid = q.solid.is_some();
+        if !solid && self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion | ChartKind::Radar { filled: false })) {
             v.push(vec![check(MARKERS, "Marcadores en los puntos", self.markers())]);
         }
-        if self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion)) {
+        if !solid && self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion)) {
             v.push(vec![check(SMOOTH, "Líneas suaves", self.g.series().any(|s| s.smooth))]);
             v.push(vec![check(STEPPED, "En escalones", self.stepped())]);
             if self.stepped() {
                 v.push(vec![Control::Muted("Microsoft Office las dibuja rectas.".into())]);
             }
         }
-        let on = |f: &dyn Fn(&Group) -> bool| self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Area) && f(q));
+        let on = |f: &dyn Fn(&Group) -> bool| !solid && self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Area) && f(q));
         if on(&|_| true) {
             v.push(vec![check(DROPS, "Líneas hasta el eje", on(&|q| q.drops))]);
         }
@@ -1720,6 +1857,7 @@ impl ChartDialog {
         }
         match q.kind {
             _ if self.g.modern.is_some() => {}
+            ChartKind::Bars { .. } if solid => {}
             ChartKind::Bars { .. } => {
                 v.push(vec![label("Separación (%)"), field(GAP)]);
                 if q.grouping == Grouping::No && self.g.series().count() > 1 {
@@ -1728,11 +1866,11 @@ impl ChartDialog {
             }
             ChartKind::Circular { stub } => {
                 if !stub {
-                    let options = ["Circular", "Circular en 3D", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
-                    v.push(vec![drop(PIE_AS, options, match &q.split {
-                        Some(s) => 2 + s.bar as usize,
-                        None => q.is_cake() as usize,
-                    })]);
+                    let options = ["Circular", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
+                    v.push(vec![drop(PIE_AS, options, q.split.as_ref().map_or(0, |s| 1 + s.bar as usize))]);
+                    if q.is_cake() || self.g.can_be_solid() {
+                        v.push(vec![check(SOLID, "En 3D", q.is_cake())]);
+                    }
                 }
                 if q.split.is_some() {
                     v.push(vec![label("Porciones aparte"), field(SPLIT_N)]);
@@ -1740,6 +1878,9 @@ impl ChartDialog {
                     v.push(vec![Control::Muted("Van aparte las últimas de la tabla.".into())]);
                 } else {
                     v.push(vec![label("Ángulo inicial"), field(ANGLE)]);
+                    if q.is_cake() {
+                        v.push(vec![label("Inclinación (°)"), field(TILT)]);
+                    }
                 }
                 if stub {
                     v.push(vec![label("Agujero (%)"), field(HOLE)]);
@@ -1752,6 +1893,14 @@ impl ChartDialog {
                     v.push(vec![Control::Muted("Súmalos antes con una tabla dinámica.".into())]);
                 }
             }
+            ChartKind::Surface { wire } => {
+                v.push(vec![check(WIRE, "Solo líneas", wire)]);
+                v.push(vec![check(ABOVE, "Vista desde arriba", q.tilt.is_some_and(|t| t >= 90.))]);
+                if q.tilt.is_none_or(|t| t < 90.) {
+                    v.push(vec![label("Inclinación (°)"), field(TILT)]);
+                    v.push(vec![label("Giro (°)"), field(ANGLE)]);
+                }
+            }
             ChartKind::Radar { filled } => v.push(vec![check(FILLED, "Relleno", filled)]),
             ChartKind::Stock => {
                 v.push(vec![check(CANDLES, "Velas de apertura a cierre", q.candles)]);
@@ -1759,7 +1908,7 @@ impl ChartDialog {
             }
             _ => {}
         }
-        vec![vec![Control::List { id: KIND, width: 200., rows: if self.sheet() { 14 } else { CHARTS.len() }, options: CHARTS.iter().chain(MODERN.iter().filter(|_| self.sheet())).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
+        vec![vec![Control::List { id: KIND, width: 200., rows: 14, options: CHARTS.iter().chain(&MODERN).map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
     }
     fn page_data(&self) -> Vec<Vec<Control>> {
         let button = |id, s: &str| Control::Button { id, text: s.into() };
@@ -1805,14 +1954,14 @@ impl ChartDialog {
             if !round && !matches!(self.group().kind, ChartKind::Radar { .. }) {
                 v.push(vec![label("Fondo de los datos"), color(WALL_FILL, w.fill, None), Control::Label("Borde".into()), color(WALL_LINE, w.line, None)]);
             }
-            if !round && !self.group().kind.is_xy() && !matches!(self.group().kind, ChartKind::Radar { .. } | ChartKind::Bars { horizontal: true }) {
+            if !round && !self.group().kind.is_xy() && !matches!(self.group().kind, ChartKind::Radar { .. } | ChartKind::Surface { .. } | ChartKind::Bars { horizontal: true }) {
                 let mut r = vec![label("Tabla"), check(TABLE, "Mostrar los datos debajo", self.g.table.is_some())];
                 if let Some(t) = &self.g.table {
                     r.push(check(TABLE_KEYS, "Con sus colores", t.keys));
                 }
                 v.push(r);
             }
-            if self.sheet() {
+            if self.sheet() && !matches!(self.group().kind, ChartKind::Surface { .. }) {
                 v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
                 if self.cells_of().is_some() {
                     v.push(vec![label("Con el texto de"), field(L_CELLS)]);
@@ -1829,6 +1978,11 @@ impl ChartDialog {
         }
         if self.sheet() && !modern {
             v.push(vec![label(""), check(HIDDEN, "Incluir las filas y columnas ocultas", self.g.hidden_cells)]);
+        }
+        if matches!(self.group().kind, ChartKind::Surface { .. }) {
+            // It has no place for them.
+            v.push(vec![label(""), Control::Button { id: G_MORE, text: "Más opciones…".into() }]);
+            return v;
         }
         v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
         let mut what = vec![label(""), check(L_VALUE, "Valor", l.value)];
@@ -1995,6 +2149,10 @@ impl ChartDialog {
             }
             return v;
         }
+        if matches!(q.kind, ChartKind::Surface { .. }) {
+            v.push(vec![Control::Muted("Los colores van por la altura, con los del tema.".into())]);
+            return v;
+        }
         if self.more && has_trends(q) {
             self.more_series(s, q, &mut v);
             return v;
@@ -2015,8 +2173,9 @@ impl ChartDialog {
             v.push(vec![label("Separar (%)"), field(APART)]);
             return v;
         }
-        let mixes = matches!(q.kind, ChartKind::Bars { horizontal: false } | ChartKind::Lines | ChartKind::Area);
-        let second = !matches!(q.kind, ChartKind::Radar { .. } | ChartKind::Stock);
+        let flat = q.solid.is_none();
+        let mixes = flat && matches!(q.kind, ChartKind::Bars { horizontal: false } | ChartKind::Lines | ChartKind::Area);
+        let second = flat && !matches!(q.kind, ChartKind::Radar { .. } | ChartKind::Stock);
         if mixes || second {
             let mut r = vec![label("Dibujar como")];
             if mixes {
@@ -2030,7 +2189,7 @@ impl ChartDialog {
         if self.g.legend.is_some() && !self.g.lists_points() {
             v.push(vec![label(""), check(LISTED, "Mostrar en la leyenda", !s.unlisted)]);
         }
-        if q.kind.is_line() {
+        if q.kind.is_line() && flat {
             let mut r = vec![label("Grosor (pt)"), field(WIDTH), check(DASHED, "Discontinua", s.dashed)];
             if matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion) {
                 r.push(check(S_SMOOTH, "Suave", s.smooth));
@@ -2126,6 +2285,13 @@ impl Content for ChartDialog {
     fn width(&self) -> f32 {
         850.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Range,
+            _ if self.sheet() && REFS.contains(&id) => Points::Range,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let page = match self.tab {
             0 => self.page_kind(),
@@ -2184,29 +2350,7 @@ impl Content for ChartDialog {
         if self.g == self.was && !self.is_new() {
             return Ok(());
         }
-        let g = &self.g;
-        let done = match self.place {
-            Place::Sheet { sheet, object } => app.edit(|e, w| e.set_chart(&mut w.workbook, sheet, object, g)).is_some(),
-            Place::Word(id) => app
-                .in_word(|v, f| {
-                    v.edit(f, |e, s| match id {
-                        Some(id) => e.set_chart(s, id, g, book),
-                        None => e.insert_chart(s, g, book.unwrap_or_default()),
-                    })
-                })
-                .is_some(),
-            Place::Slide(i, shape) => app
-                .with_slides(|v, f| {
-                    match shape {
-                        Some(id) => v.editor.as_mut().ok_or("no existe esa diapositiva")?.set_chart(i, id, g, book, f),
-                        None => v.insert_object(f, crate::ui::impress::placing::Fit::Fill, |e, i, f| e.insert_chart(i, g, book.unwrap_or_default(), f)).map(drop),
-                    }
-                })
-                .is_some(),
-        };
-        if let (Place::Sheet { object, .. }, Some(v)) = (self.place, app.sheet_view()) {
-            v.selected = Some(object);
-        }
+        let done = app.put_chart(self.place, &self.g, book);
         if done { Ok(()) } else { Err(conditional::note(app)) }
     }
 }

@@ -111,6 +111,7 @@ no se encuentra el enlace	nie znaleziono łącza
 ese marcador ya no está	tej zakładki już nie ma
 ya hay un marcador «{}»	istnieje już zakładka „{}”
 el enlace tiene que estar dentro de un párrafo	łącze musi się mieścić w jednym akapicie
+ese enlace no se puede poner	nie można wstawić tego łącza
 ahí no hay ningún enlace	nie ma tam żadnego łącza
 el campo no tiene nombre	pole nie ma nazwy
 no se puede poner un campo aquí	nie można tutaj wstawić pola
@@ -221,8 +222,8 @@ El archivo no es una hoja de cálculo.	Plik nie jest arkuszem kalkulacyjnym.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Niektóre nazwy arkuszy skrócono lub usunięto z nich znaki, których Excel nie dopuszcza.
 Alguna hoja llega a la última fila.	Jeden z arkuszy sięga ostatniego wiersza.
 Se omitió el formato de algunas celdas vacías.	Pominięto formatowanie niektórych pustych komórek.
-La hoja es demasiado grande: faltan celdas.	Arkusz jest za duży: brakuje komórek.
-La hoja es demasiado grande: faltan filas.	Arkusz jest za duży: brakuje wierszy.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Arkusz jest za duży i brakuje komórek: aby mieć wszystkie, podziel go na kilka plików w programie, w którym powstał.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Arkusz jest za duży i brakuje wierszy: aby mieć wszystkie, podziel go na kilka plików w programie, w którym powstał.
 No se conservan algunas filas ocultas vacías.	Niektóre puste ukryte wiersze nie są zachowywane.
 Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektórych pustych wierszy.
 Las formas y dibujos de LibreOffice no se ven.	Kształty i rysunki LibreOffice nie są wyświetlane.
@@ -250,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są z
 Las tablas de datos de Excel se guardan como valores.	Tabele danych programu Excel są zapisywane jako wartości.
 Algún formato condicional no se pudo guardar en ODS.	Nie udało się zapisać w ODS części formatowania warunkowego.
 Las formas de Excel no se guardan en ODS.	Kształty programu Excel nie są zapisywane w ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Nie udało się odczytać niektórych notatek: nie ma ich w pliku ODS.
 Algún gráfico no se pudo guardar en ODS.	Nie udało się zapisać w ODS jednego z wykresów.
 un dibujo no tiene páginas ocultas: se ven todas	rysunek nie ma ukrytych stron: widoczne są wszystkie
 las transiciones no se guardan en un dibujo	przejścia nie są zapisywane w rysunku
@@ -425,7 +427,7 @@ la hoja no tiene celdas	arkusz nie ma komórek
 codificación no compatible para editar	kodowanie nieobsługiwane przy edycji
 hoja no válida	nieprawidłowy arkusz
 regla de formato condicional no compatible	nieobsługiwana reguła formatowania warunkowego
-el CSV supera el tamaño de una hoja y se muestra cortado	plik CSV jest większy niż arkusz i jest wyświetlany w skróconej postaci
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	plik CSV jest większy niż arkusz i jest wyświetlany w skróconej postaci: aby mieć całość, podziel go na kilka plików
 El archivo es demasiado grande	Plik jest za duży
 El incremento no vale	Przyrost jest nieprawidłowy
 Son demasiadas celdas: elige hasta dónde o pon un límite	Za dużo komórek: wybierz zasięg lub podaj wartość końcową
@@ -561,7 +563,7 @@ no se pudieron leer las imágenes y gráficos	nie udało się odczytać obrazów
 flechas y líneas no visibles	strzałki i linie niewidoczne
 formato de número no reconocido	nierozpoznany format liczb
 no se pudieron leer todos los textos	nie udało się odczytać wszystkich tekstów
-hoja demasiado grande: se muestra incompleta	arkusz jest za duży: wyświetlany jest niekompletny
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	arkusz jest za duży: wyświetlany jest niekompletny. Aby mieć całość, podziel go na kilka plików w programie, w którym powstał
 hoja dañada, se muestra lo que se pudo leer ({})	arkusz uszkodzony, wyświetlana jest odczytana część ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	formuły bez zapisanego wyniku, obliczone przy otwieraniu: {}
 {} fórmulas sin resultado guardado: se muestra la fórmula	formuły bez zapisanego wyniku, wyświetlane jako formuły: {}
@@ -1133,7 +1135,7 @@ el objeto ya no está en el documento	obiektu nie ma już w dokumencie
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Diagramy SmartArt są zapisywane w ODS jako grupy kształtów.
 Elige antes dos objetos o más	Najpierw wybierz co najmniej dwa obiekty
 Elige antes un grupo pulsando en él	Najpierw wybierz grupę, klikając ją
-Solo se pueden agrupar formas, líneas e imágenes	Grupować można tylko kształty, linie i obrazy
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Grupować można tylko kształty, linie, obrazy i wykresy
 este grupo no se puede separar	tej grupy nie można rozdzielić
 los comentarios solo se ponen en el texto del documento	komentarze można wstawiać tylko w tekście dokumentu
 hay demasiadas excepciones	jest za dużo wyjątków
@@ -1227,3 +1229,42 @@ Los márgenes no dejan sitio para las celdas	Marginesy nie zostawiają miejsca n
 Este gráfico no está disponible en esta versión de Excel.	Ten wykres nie jest dostępny w tej wersji programu Excel.
 Proyección solar	Pierścieniowy wielopoziomowy
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Jeden z wykresów jest zbyt duży dla ODS i zostanie zapisany jako jeden ze zwykłych typów.
+ese tipo de gráfico no puede ir dentro de un grupo	ten typ wykresu nie może być wewnątrz grupy
+no se encuentra el encabezado	nie znaleziono nagłówka
+no se puede leer el encabezado	nie można odczytać nagłówka
+las ecuaciones van en las diapositivas, no en su patrón	równania umieszcza się na slajdach, a nie na ich wzorcu
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Dla odwrotnej wybierz kolumnę z częścią rzeczywistą i, jeśli jest, drugą z częścią urojoną
+El resultado tiene más filas o columnas que una hoja	Wynik ma więcej wierszy lub kolumn niż arkusz
+Imagen con texto	Obraz z podpisem
+Objeto con texto	Zawartość z podpisem
+Elige antes una forma o una imagen	Najpierw zaznacz kształt lub obraz
+hacen falta dos cuadros de texto o más	potrzebne są co najmniej dwa pola tekstowe
+escribe al menos el título	wpisz co najmniej tytuł
+el documento no tiene portada	dokument nie ma strony tytułowej
+no se puede leer el tema	nie można odczytać motywu
+son demasiados efectos para una diapositiva	jest za dużo efektów na jeden slajd
+El libro tendría demasiadas celdas: repártelas en varios archivos	Skoroszyt miałby zbyt wiele komórek: rozdziel je na kilka plików
+los textos no caben en el diagrama	teksty nie mieszczą się w diagramie
+Diagrama de ciclo	Diagram cyklu
+Diagrama de lista	Diagram listy
+Diagrama de pirámide	Diagram piramidy
+Diagrama de proceso	Diagram procesu
+Organigrama	Schemat organizacyjny
+cada texto tiene como mucho 500 letras	każdy tekst ma najwyżej 500 liter
+escribe al menos un texto	wpisz co najmniej jeden tekst
+un diagrama tiene como mucho 60 textos	diagram ma najwyżej 60 tekstów
+esa forma ya no está	tego kształtu już nie ma
+La hoja tiene demasiadas fórmulas	Arkusz ma zbyt wiele formuł
+No hay fórmulas que resuman las filas o columnas de al lado	Żadna formuła nie podsumowuje sąsiednich wierszy ani kolumn
+Elige dos columnas: las fechas y los valores	Wybierz dwie kolumny: daty i wartości
+Escribe cuántos periodos prever, de 1 a 500	Wpisz liczbę okresów do prognozy, od 1 do 500
+Hacen falta al menos tres fechas con su valor	Potrzebne są co najmniej trzy daty z wartością
+Hacen falta datos de dos temporadas enteras	Potrzebne są dane z dwóch pełnych sezonów
+La confianza va de 1 a 99	Ufność wynosi od 1 do 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Daty muszą iść w równych odstępach, bez wielu braków
+Límite inferior	Dolna granica
+Límite superior	Górna granica
+Son demasiados datos para una previsión	Zbyt wiele danych do prognozy
+aquí no hay ningún campo	tu nie ma żadnego pola
+escribe el código del campo	wpisz kod pola
+el cursor no está en una lista	kursor nie znajduje się na liście

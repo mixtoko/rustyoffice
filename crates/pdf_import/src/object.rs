@@ -135,11 +135,46 @@ fn is_regular(c: u8) -> bool {
     !is_white(c) && !is_delim(c)
 }
 
+/// A number as nearly all are written (a sign, some digits, perhaps a point among them): up to 15
+/// digits, the division of two exact numbers gives the nearest one, as reading it slowly does.
+fn plain(t: &[u8]) -> Option<Obj> {
+    let (minus, d) = match t {
+        [b'-', d @ ..] => (true, d),
+        [b'+', d @ ..] => (false, d),
+        d => (false, d),
+    };
+    if !(1..=16).contains(&d.len()) {
+        return None;
+    }
+    let (mut n, mut digits, mut point) = (0i64, 0, None);
+    for c in d {
+        match c {
+            b'0'..=b'9' => {
+                n = n * 10 + (c - b'0') as i64;
+                digits += 1;
+            }
+            b'.' if point.is_none() => point = Some(digits),
+            _ => return None,
+        }
+    }
+    if !(1..=15).contains(&digits) {
+        return None;
+    }
+    Some(match point {
+        None => Obj::Int(if minus { -n } else { n }),
+        Some(p) => {
+            const TENS: [f64; 16] = [1., 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+            let v = n as f64 / TENS[digits - p];
+            Obj::Real(if minus { -v } else { v })
+        }
+    })
+}
+
 /// A token: an object, or a keyword (`obj`, `R`, an operator of a content stream…).
 #[derive(Debug, PartialEq)]
-pub enum Tok {
+pub enum Tok<'a> {
     Obj(Obj),
-    Keyword(Vec<u8>),
+    Keyword(&'a [u8]),
     ArrayStart,
     ArrayEnd,
     DictStart,
@@ -182,7 +217,7 @@ impl<'a> Lexer<'a> {
         }
     }
     /// The next token, or `None` at the end.
-    pub fn token(&mut self) -> Option<Tok> {
+    pub fn token(&mut self) -> Option<Tok<'a>> {
         self.skip_white();
         let c = self.peek()?;
         match c {
@@ -220,7 +255,7 @@ impl<'a> Lexer<'a> {
                     b"true" => Tok::Obj(Obj::Bool(true)),
                     b"false" => Tok::Obj(Obj::Bool(false)),
                     b"null" => Tok::Obj(Obj::Null),
-                    _ => Tok::Keyword(w.to_vec()),
+                    _ => Tok::Keyword(w),
                 })
             }
         }
@@ -232,6 +267,9 @@ impl<'a> Lexer<'a> {
             self.pos += 1;
         }
         let t = &self.b[s..self.pos];
+        if let Some(n) = plain(t) {
+            return n;
+        }
         let digits = t.strip_prefix(b"-").or(t.strip_prefix(b"+")).unwrap_or(t);
         self.odd |= !digits.iter().any(u8::is_ascii_digit) || digits.iter().any(|c| matches!(c, b'-' | b'+')) || digits.iter().filter(|c| **c == b'.').count() > 1;
         let t = std::str::from_utf8(t).unwrap_or("0");
@@ -367,7 +405,7 @@ impl<'a> Lexer<'a> {
         let t = self.token()?;
         self.object_from(t, depth)
     }
-    pub fn object_from(&mut self, t: Tok, depth: usize) -> Option<Obj> {
+    pub fn object_from(&mut self, t: Tok<'a>, depth: usize) -> Option<Obj> {
         if depth > MAX_DEPTH {
             self.lossy = true;
             return None;
@@ -488,6 +526,26 @@ mod tests {
         assert_eq!(parse(b"( (nested) )").unwrap().as_str(), Some(&b" (nested) "[..]));
     }
 
+    #[test]
+    fn plain_numbers_are_the_same() {
+        for t in ["0", "7", "-12", "+3", "1.5", "-.5", "5.", "-0.0", "0.1", "123456789.123456", "0.00000000000001", "999999999999999", "99999999999999.9", "595.276", "+0.3"] {
+            let v: f64 = t.trim_start_matches('+').parse().unwrap();
+            match plain(t.as_bytes()).unwrap() {
+                Obj::Int(i) => assert!(!t.contains('.') && i as f64 == v, "{t}"),
+                Obj::Real(r) => assert!(t.contains('.') && r.to_bits() == v.to_bits(), "{t}"),
+                o => panic!("{t}: {o:?}"),
+            }
+        }
+        let mut seed = 7u64;
+        for i in 0..200_000 {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let t = format!("{}.{:0w$}", seed >> 44, (seed >> 8) % 10u64.pow(1 + i % 8), w = 1 + i as usize % 8);
+            assert_eq!(plain(t.as_bytes()), Some(Obj::Real(t.parse().unwrap())), "{t}");
+        }
+        for t in ["", "-", ".", "1.2.3", "1-2", "--5", "1234567890123456", "1e5"] {
+            assert_eq!(plain(t.as_bytes()), None, "{t}");
+        }
+    }
     #[test]
     fn broken_input_ends() {
         for b in [&b"<< /A [1 2"[..], b"[[[[[[", b"<< /A >>", b"(unterminated", b"<abc", b"/", b"]]>>", b"<< /A /B /C >>", b"\xff\xfe"] {

@@ -91,6 +91,23 @@ pub(crate) fn last_whole(w: &What) -> Option<&State> {
 }
 /// The size of a row or a column without one of its own.
 pub(crate) const USUAL: f32 = f32::NAN;
+/// See [`Editor::write_apart`].
+struct Apart {
+    i: usize,
+    name: String,
+    /// What the package had of its part.
+    was: Option<(String, Option<Arc<Vec<u8>>>)>,
+    rows: Option<ooxml::Packer>,
+}
+impl Apart {
+    /// The part, with the rows in the place that `shell` has for them.
+    fn whole(&mut self, shell: &[u8]) -> Option<Result<ooxml::Packed, ooxml::Error>> {
+        let at = dump::rows_at(shell)?;
+        let rows = self.rows.take()?;
+        let mut o = ooxml::Packer::default();
+        Some(o.push(&shell[..at]).and_then(|()| o.append(rows)).and_then(|()| o.push(&shell[at..])).and_then(|()| o.finish(&self.name)))
+    }
+}
 pub(crate) enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
@@ -115,12 +132,24 @@ pub(crate) struct Step {
     pub(crate) weight: usize,
     /// The recorded changes it added.
     grown: Option<Grown>,
+    pub(crate) moved: Vec<crate::watch::Moved>,
+}
+
+impl Step {
+    fn take_moved(self, o: &mut Vec<crate::watch::Moved>) {
+        if let What::Several(v) = self.what {
+            v.into_iter().for_each(|p| p.take_moved(o));
+        }
+        o.extend(self.moved);
+    }
 }
 
 #[cfg(test)]
 thread_local! {
     /// Times all the formats, or one of them, were written.
     pub(crate) static STYLES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// No sheet is written apart, as those that are not big.
+    pub(crate) static TOGETHER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub struct Editor {
@@ -142,11 +171,15 @@ pub struct Editor {
     pending_graph: Option<PendingGraph>,
     pub(crate) done: Vec<Step>,
     undone: Vec<Step>,
+    /// Whole changes being made, one inside another.
+    within: usize,
     id: u64,
     next: u64,
     saved: u64,
     /// Excel has to be asked to compute on opening.
     pub(crate) compute: bool,
+    /// How many times a drawing has been changed.
+    pub(crate) drawn: u64,
     /// Cells are being moved with what hangs from them: the header of a table goes too.
     pub(crate) moving: bool,
     /// The results of the multiple operations are being computed.
@@ -163,6 +196,12 @@ pub struct Editor {
     pub(crate) restyled: crate::rich::Restyled,
     /// Steps that will be a single one are being made: none can be forgotten.
     gathering: bool,
+    /// While the same is done on several sheets: what moved in each of them.
+    pub(crate) in_group: Option<Vec<(usize, crate::structure::Op)>>,
+    /// The cells somebody follows, and what has moved cells since the last step (see `watch`).
+    pub(crate) watching: Vec<crate::watch::Watched>,
+    pub(crate) moved: Vec<crate::watch::Moved>,
+    pub(crate) serial: u64,
     /// Changes, undone ones included, that may have moved cells to another place.
     moves: u64,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
@@ -173,6 +212,8 @@ pub struct Editor {
     /// Which charts may no longer say what their cells do.
     pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
+    /// What is seen of the shapes with equations by who does not know them.
+    pub(crate) equations: crate::equations::Made,
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,
@@ -311,9 +352,10 @@ impl Editor {
     pub(crate) fn scratch(l: &Workbook) -> Editor {
         Self::from_parts(Package::new(&[]), vec![String::new(); l.sheets.len()], String::new())
     }
-    fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
+    fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        package.watch_media();
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -394,7 +436,10 @@ impl Editor {
             }
         };
         let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, ..Default::default() });
-        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown });
+        let moved = std::mem::take(&mut self.moved);
+        let weight = weight + moved.iter().map(|m| m.weight()).sum::<usize>();
+        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown, moved });
+        self.watch_sheets();
         self.undone.clear();
         self.id = self.next;
         self.next += 1;
@@ -449,9 +494,22 @@ impl Editor {
     /// One copy of the code for the many changes there are.
     #[allow(clippy::type_complexity)]
     fn whole_boxed(&mut self, l: &mut Workbook, focus: (usize, Range), f: Box<dyn FnOnce(&mut Editor, &mut Workbook) -> R<()> + '_>) -> R<()> {
+        // Nothing is half done yet, and what is let go is still in the steps that need it.
+        if self.within == 0 && !self.gathering {
+            self.package.let_go_of_unnamed();
+        }
         let before = self.state(l);
         self.late.moved();
-        match f(self, l).and_then(|_| self.track_sheets(l)) {
+        let (i, drawn) = (focus.0, self.drawn);
+        let (watching, moved) = (self.watching.clone(), self.moved.len());
+        self.within += 1;
+        let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
+            Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
+            _ => Ok(()),
+        });
+        let done = done.and_then(|_| self.track_sheets(l));
+        self.within -= 1;
+        match done {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
@@ -459,6 +517,8 @@ impl Editor {
             }
             Err(e) => {
                 self.set_state(l, before);
+                self.watching = watching;
+                self.moved.truncate(moved);
                 Err(e)
             }
         }
@@ -473,7 +533,11 @@ impl Editor {
     pub(crate) fn unrecorded<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
         let (done, id) = (std::mem::take(&mut self.done), self.id);
         let r = f(self);
-        (self.done, self.id) = (done, id);
+        // What moved is of the step that will be made.
+        let mut moved = vec![];
+        std::mem::replace(&mut self.done, done).into_iter().for_each(|p| p.take_moved(&mut moved));
+        moved.append(&mut self.moved);
+        (self.moved, self.id) = (moved, id);
         r
     }
     /// The same change on several sheets, as one step. If one of them does not take it, none does.
@@ -483,23 +547,30 @@ impl Editor {
         if rest.is_empty() {
             return f(self, l, *first);
         }
-        self.joined(l, |e, l| {
+        let outer = self.in_group.replace(vec![]);
+        let r = self.joined(l, |e, l| {
             let r = f(e, l, *first)?;
             for i in rest {
                 f(e, l, *i)?;
             }
+            e.move_spans(l, sheets)?;
             Ok(r)
-        })
+        });
+        self.in_group = outer;
+        r
     }
     /// Several changes as one step. If one of them cannot be made, none is.
     pub(crate) fn joined<T>(&mut self, l: &mut Workbook, f: impl FnOnce(&mut Editor, &mut Workbook) -> R<T>) -> R<T> {
         let (done, undone, before) = (std::mem::take(&mut self.done), std::mem::take(&mut self.undone), self.id);
         let nested = std::mem::replace(&mut self.gathering, true);
+        let mut moved = std::mem::take(&mut self.moved);
         let r = f(self, l);
         self.gathering = nested;
         if r.is_err() {
             while self.undo(l, false).is_some() {}
         }
+        moved.append(&mut self.moved);
+        self.moved = moved;
         let mut steps = std::mem::replace(&mut self.done, done);
         if r.is_err() || steps.is_empty() {
             (self.undone, self.id) = (undone, before);
@@ -508,7 +579,7 @@ impl Editor {
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
-        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None } });
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None, moved: vec![] } });
         if !self.gathering {
             self.forget_old_steps(MAX_WEIGHT);
         }
@@ -519,7 +590,7 @@ impl Editor {
         let Some(at) = self.done.iter().rposition(|p| p.before == before).filter(|at| at + 1 < self.done.len()) else { return };
         let steps = self.done.split_off(at);
         let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
-        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None });
+        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![] });
     }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
@@ -530,6 +601,7 @@ impl Editor {
             self.track_swap(l, g, redo);
         }
         self.id = if redo { p.after } else { p.before };
+        self.watch_step(&p, redo);
         // A sheet that is made again is shown, as when it was made.
         let made = (redo && l.sheets.len() > sheets.len()).then(|| l.sheets.iter().position(|h| !sheets.contains(&h.name))).flatten();
         let focus = made.map_or(p.focus, |i| (i, Range::single(0, 0)));
@@ -610,12 +682,12 @@ impl Editor {
     /// What followed from the last step is part of it.
     fn follows(&mut self, what: What, weight: usize) {
         let Some(last) = self.done.last_mut() else { return };
-        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None };
+        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None, moved: vec![] };
         last.weight += step.weight;
         if let What::Several(v) = &mut last.what {
             return v.push(step);
         }
-        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take() };
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take(), moved: std::mem::take(&mut last.moved) };
         last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
@@ -692,6 +764,11 @@ impl Editor {
             self.allowed(l, *i, v.iter().map(|x| (x.0, x.1, x.2.is_some())))?;
         }
         self.arrays_allowed(l, &all)?;
+        // A few at a time nobody gets there: the limit has room to spare for them.
+        let many: usize = all.iter().map(|x| x.1.len()).sum();
+        if many > 1000 {
+            l.room_for(all.iter().map(|(i, v)| (*i, v.iter().map(|x| (x.0, x.1)))))?;
+        }
         let tracked = if l.changes.is_some() { self.track_before(l, &all)? } else { None };
         if self.graph.is_none() && l.sheets.iter().any(|h| !h.formulas.is_empty()) && all.iter().any(|t| t.1.iter().any(|x| x.2.is_some())) {
             self.graph = Some(Graph::new(l));
@@ -909,32 +986,33 @@ impl Editor {
         // In a percentage cell, «5» is 5 %.
         if let Some((v, k)) = input::number(s, crate::eval::today(l.f1904), l.f1904) {
             use input::Class::*;
-            let code = match k {
-                Number if s.contains(['e', 'E']) => "0.00E+00",
-                Number => "",
-                Percent(0) => "0%",
-                Percent(_) => "0.00%",
-                Currency(0, '€') => "#,##0\\ \"€\"",
-                Currency(_, '€') => "#,##0.00\\ \"€\"",
-                Currency(0, '£') => "\"£\"#,##0",
-                Currency(_, '£') => "\"£\"#,##0.00",
-                Currency(0, '$') => "\"$\"#,##0",
-                Currency(_, '$') => "\"$\"#,##0.00",
-                Currency(d, _) => local_currency(cv, d > 0),
-                Thousands(0) => "#,##0",
-                Thousands(_) => "#,##0.00",
-                Date => "dd/mm/yyyy",
-                DayMonth => "d-mmm",
-                MonthYear => "mmm-yy",
+            let code: std::borrow::Cow<'static, str> = match k {
+                Number if s.contains(['e', 'E']) => "0.00E+00".into(),
+                Number => "".into(),
+                Percent(0) => "0%".into(),
+                Percent(_) => "0.00%".into(),
+                Currency(_, '¤', _) => local_currency(cv, matches!(k, Currency(1.., ..))).into(),
+                Currency(d, x, before) => {
+                    let n = if d > 0 { "#,##0.00" } else { "#,##0" };
+                    if before { format!("\"{x}\"{n}").into() } else { format!("{n}\\ \"{x}\"").into() }
+                }
+                Thousands(0) => "#,##0".into(),
+                Thousands(_) => "#,##0.00".into(),
+                Date => "dd/mm/yyyy".into(),
+                DayMonth if cv.language == ooxml::regional::Language::De => "d. mmm".into(),
+                DayMonth => "d-mmm".into(),
+                MonthYear => "mmm-yy".into(),
                 // More than a day is not started again: «25:00».
-                Hour(false) if v >= 1. => "[h]:mm",
-                Hour(true) if v >= 1. => "[h]:mm:ss",
-                Hour(false) => "h:mm",
-                Hour(true) => "h:mm:ss",
-                DateTime => "dd/mm/yyyy h:mm",
+                Hour(false) if v >= 1. => "[h]:mm".into(),
+                Hour(true) if v >= 1. => "[h]:mm:ss".into(),
+                Hour(false) => "h:mm".into(),
+                Hour(true) => "h:mm:ss".into(),
+                Hour12(false) => "h:mm AM/PM".into(),
+                Hour12(true) => "h:mm:ss AM/PM".into(),
+                DateTime => "dd/mm/yyyy h:mm".into(),
             };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
-            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code.into())));
+            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
         }
         txt(t)
     }
@@ -978,7 +1056,36 @@ impl Editor {
         Ok(())
     }
     pub fn delete(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
+        self.delete_by(l, i, r, 1 << 20)
+    }
+    /// So many cells at a time. To undo more than those the whole sheet is kept, that is there already:
+    /// each one with its place would take several times as much.
+    pub(crate) fn delete_by(&mut self, l: &mut Workbook, i: usize, r: Range, most: usize) -> R<()> {
         let h = &l.sheets[i];
+        let plain = self.csv.is_none() && l.changes.is_none() && l.sheets.iter().all(|h| h.arrays.is_empty() && h.data_tables.is_empty());
+        if plain && h.num_cells() > most && h.in_range(r).nth(most).is_some() {
+            let (mut pieces, mut n, mut f0) = (vec![], 0, r.f0);
+            for x in h.rows.iter().filter(|x| x.num >= r.f0 && x.num <= r.f1) {
+                if n > 0 && n + x.len() > most && x.num > f0 {
+                    pieces.push(Range { f0, f1: x.num - 1, ..r });
+                    (f0, n) = (x.num, 0);
+                }
+                n += x.len();
+            }
+            pieces.push(Range { f0, ..r });
+            if pieces.len() > 1 {
+                return self.whole(l, (i, r), |s, l| {
+                    // What is noted of each piece is put together at the end, once.
+                    let mut noted = vec![];
+                    for r in pieces {
+                        noted.extend(std::mem::take(&mut s.k[i].cells));
+                        s.unrecorded(|s| s.delete_by(l, i, r, usize::MAX))?;
+                    }
+                    s.k[i].mark(noted);
+                    Ok(())
+                });
+            }
+        }
         let v: Vec<_> = h.in_range(r).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
         self.empty(l, i, v, r, &[r])
     }
@@ -1224,12 +1331,14 @@ impl Editor {
         let linked = self.links_change(l, i, dest, !what.links.is_empty());
         if !used && !linked && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && (l.changes.is_none() || self.untracked) {
             let photos = self.change_unrecorded(l, all)?;
+            self.note_move(l, what.sheet, &op);
             self.record_cells(photos, (i, dest));
             self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
             return Ok(dest);
         }
         self.whole(l, (i, dest), |s, l| {
             s.track_op(l, what.sheet, &op)?;
+            s.note_move(l, what.sheet, &op);
             s.untracked(|s| s.change_unrecorded(l, all))?;
             if merges {
                 Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
@@ -1739,21 +1848,25 @@ impl Editor {
     /// What goes before writing the sheets: the parts of what is over them.
     pub(crate) fn prepare_dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
+        self.trust_rows(l);
         self.sync_tables(l)?;
         self.sync_books(l)?;
         self.sync_controls(l)?;
         if std::mem::take(&mut self.fresh) {
             // The first sheet is found by its part: it may have been moved.
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
-            let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
-            // All at once: one by one, each would be looked for.
-            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect::<Vec<_>>().into_iter().collect();
-            for (p, q) in std::mem::replace(&mut self.k[i].cells, new) {
-                *self.k[i].cells.entry(p).or_default() |= q;
-            }
+            self.k[i].all = true;
         }
         self.sync_axes(l);
         Ok(())
+    }
+    /// All the sheets were read: their parts may be read again, however long they are.
+    pub(crate) fn trust_rows(&mut self, l: &Workbook) {
+        if l.sheets.iter().any(|h| h.truncated) {
+            return;
+        }
+        let long = l.sheets.iter().map(|h| h.longest()).sum::<u64>() + 6 * l.texts.arena.len() as u64;
+        self.package.rows_known((1 << 30) + long);
     }
     /// The text of a big sheet, that is not read whole. `None` if it is not one, or cannot be so.
     fn in_pieces(&mut self, l: &Workbook, i: usize) -> Option<Result<String, ooxml::Error>> {
@@ -1771,15 +1884,7 @@ impl Editor {
         if self.k[i].empty() || self.put_rows_back(i) {
             return Ok(());
         }
-        if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
-            self.mark_fresh(i, &l.sheets[i]);
-            if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
-                self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
-            }
-        }
-        if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-            self.free_objects(l, i, None, |_| true)?;
-        }
+        self.before_writing(l, i)?;
         let n = match self.in_pieces(l, i) {
             Some(n) => n,
             None => {
@@ -1793,12 +1898,66 @@ impl Editor {
         self.k[i] = Changes::default();
         Ok(())
     }
+    /// What the other parts need for a sheet to be written.
+    fn before_writing(&mut self, l: &Workbook, i: usize) -> R<()> {
+        if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
+            self.mark_fresh(i, &l.sheets[i]);
+            if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
+                self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
+            }
+        }
+        if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
+            self.free_objects(l, i, None, |_| true)?;
+        }
+        Ok(())
+    }
+    /// The rows of a big sheet, compressed as they are written: they are many times what the sheet takes
+    /// in memory, and they only go to the file. Its part is left without them, and what has been recorded
+    /// goes on recorded: [`Editor::file`] leaves the part as it was. `None`: it is written whole.
+    fn write_apart(&mut self, l: &Workbook, i: usize) -> R<Option<Apart>> {
+        // In the tests, any of them goes this way.
+        const BIG: (usize, u64) = if cfg!(test) { (0, 0) } else { (100_000, 8 << 20) };
+        const SIZE: usize = if cfg!(test) { 3000 } else { 1 << 20 };
+        let (h, name) = (&l.sheets[i], self.parts[i].clone());
+        #[cfg(test)]
+        if TOGETHER.get() {
+            return Ok(None);
+        }
+        // The tracked changes say what the parts have.
+        if l.changes.as_ref().is_some_and(|t| !t.is_idle()) || self.k[i].empty() || self.k[i].moved.is_some() || self.parts.iter().filter(|p| **p == name).count() > 1 {
+            return Ok(None);
+        }
+        let all = self.k[i].all;
+        let mut long = || match self.package.changed(&name) {
+            Some(b) => b.len() as u64,
+            None => self.package.fingerprint(&name).unwrap_or(0) & 0xFFFF_FFFF,
+        };
+        if if all { h.num_cells() < BIG.0 } else { long() < BIG.1 } {
+            return Ok(None);
+        }
+        self.before_writing(l, i)?;
+        let mut rows = ooxml::Packer::default();
+        let k = &self.k[i];
+        let mut out = |x: &str| rows.push(x.as_bytes());
+        let shell = if all {
+            let s = crate::chunks::into_text(self.package.part(&name).map_err(err)?).map_err(err)?;
+            Some(dump::pieces_of(&s, l, h, k, &mut out))
+        } else {
+            self.package.with_part(&name, |r| Ok(dump::pieces_from(r, SIZE, l, h, k, &mut out))).ok().flatten()
+        };
+        let Some(shell) = shell.transpose().map_err(err)?.filter(|s| dump::rows_at(s.as_bytes()).is_some()) else { return Ok(None) };
+        let was = self.package.changes.get(&crate::later::key(&name)).cloned();
+        self.package.set(&name, shell.into_bytes());
+        self.stale.touch(&name, &self.k[i]);
+        Ok(Some(Apart { i, name, was, rows: Some(rows) }))
+    }
     /// Another editor with the same to save, for doing it in another thread while this one goes on
     /// changing. It cannot undo. `None` if it cannot be made.
     /// Every field is written here: of a new one it has to be decided whether what is saved needs it.
     pub fn fork(&self) -> Option<Editor> {
         Some(Editor {
             package: self.package.fork()?,
+            drawn: 0,
             csv: self.csv.clone(),
             from_csv: self.from_csv.clone(),
             fresh: self.fresh,
@@ -1816,6 +1975,7 @@ impl Editor {
             unknown: self.unknown.clone(),
             copied: self.copied.clone(),
             charts: Default::default(),
+            equations: self.equations.clone(),
             rules_left: self.rules_left,
             id: self.id,
             next: self.next,
@@ -1826,12 +1986,17 @@ impl Editor {
             pending_graph: None,
             done: vec![],
             undone: vec![],
+            within: 0,
             moving: false,
             in_tables: false,
             cut: vec![],
             renaming: false,
             restyled: Default::default(),
             gathering: false,
+            watching: vec![],
+            moved: vec![],
+            serial: 0,
+            in_group: None,
             late: Default::default(),
             computing: false,
             untracked: false,
@@ -1875,13 +2040,37 @@ impl Editor {
     }
     /// The file as it is written, still to be checked.
     pub(crate) fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
-        self.dump(l)?;
+        let (fresh, mut apart) = (self.fresh, vec![]);
+        let b = self.file_with(l, &mut apart);
+        for x in apart {
+            let key = crate::later::key(&x.name);
+            match x.was {
+                Some(was) => self.package.changes.insert(key, was),
+                None => self.package.changes.remove(&key),
+            };
+            self.fresh |= fresh && self.k[x.i].all;
+            self.k[x.i].all = false;
+        }
+        b
+    }
+    fn file_with(&mut self, l: &Workbook, apart: &mut Vec<Apart>) -> R<Arc<Vec<u8>>> {
+        self.prepare_dump(l)?;
+        for i in 0..self.parts.len() {
+            match self.write_apart(l, i)? {
+                Some(x) => apart.push(x),
+                None => self.write_sheet(l, i)?,
+            }
+        }
+        if self.compute {
+            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        }
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.package);
         // What has been deleted stays here, for undo, and not in the file.
         let kept = self.package.changes.clone();
+        self.pair_equations(l);
         if let Ok(Some((part, texts))) = self.without_old_texts(l) {
             self.package.set(&part, texts);
         }
@@ -1889,7 +2078,12 @@ impl Editor {
         let _ = self.without_chart_names(l);
         // The last thing: they say what the other parts are.
         let changes = crate::changes::save(&mut self.package, &self.workbook_part, &self.parts, l);
-        let b = changes.and_then(|_| self.package.write_linked());
+        let b = changes.and_then(|_| {
+            self.package.write_linked_filling(&mut |n, b| {
+                let n = crate::later::key(n);
+                apart.iter_mut().find(|x| crate::later::key(&x.name) == n)?.whole(b)
+            })
+        });
         self.package.changes = kept;
         Ok(Arc::new(b.map_err(err)?))
     }
@@ -2001,7 +2195,7 @@ impl Editor {
         // Any workbook has these; more than them is a chart, a picture, a comment...
         let common = |n: &str| ["[content_types].xml", "_rels/", "docprops/", "xl/workbook.xml", "xl/_rels/", "xl/worksheets/sheet", "xl/styles.xml", "xl/theme/", "xl/sharedstrings.xml", "xl/calcchain.xml"].iter().any(|p| n.starts_with(p));
         let more = if self.plain_parts > 0 { self.package.names().count() > self.plain_parts } else { self.package.names().any(|n| !common(n)) };
-        if more || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
+        if more || l.sheets.iter().any(|h| (0..h.rows.len()).any(|i| h.row_range(i).iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style))))) {
             v.push("los formatos y los gráficos no se guardan");
         }
         if l.sheets.iter().any(|h| !h.merged.is_empty() || !h.validations.is_empty() || !h.conditional.is_empty()) {
@@ -2207,6 +2401,9 @@ impl Sheet {
             }
             return;
         }
+        if self.put_few(&v) {
+            return;
+        }
         let (rows, cells) = (std::mem::take(&mut self.rows), std::mem::take(&mut self.cells));
         self.cells.reserve(cells.len() + v.len());
         let mut v = v.into_iter().peekable();
@@ -2253,6 +2450,48 @@ impl Sheet {
                 self.end_row();
             }
         }
+    }
+    /// The same when they are few for the size of the sheet: the rows that change get their cells after
+    /// those of all the others, and what they had is left there, of nobody, until there is too much of it
+    /// and all of them are put together again. `false`: they are not few, or that is what has to be done.
+    fn put_few(&mut self, v: &[(u32, u32, Option<Cell>, Option<Formula>)]) -> bool {
+        const FEW: usize = 64;
+        let rows = || v.chunk_by(|a, b| a.0 == b.0);
+        if v.len() > FEW || self.cells.len() < 100 * v.len() && !cfg!(test) {
+            return false;
+        }
+        let place = |h: &Sheet, f: u32| h.rows.binary_search_by_key(&f, |r| r.num);
+        let more: usize = rows().map(|v| v.len() + place(self, v[0].0).map_or(0, |i| self.rows[i].len())).sum();
+        if self.cells.capacity() - self.cells.len() < more {
+            // Making room for more costs less than putting all of them together, unless there is much to tidy up.
+            let own: usize = self.num_cells();
+            if self.cells.len() > own + own / 16 {
+                return false;
+            }
+            self.cells.reserve_exact(more + own / 32);
+        }
+        for v in rows() {
+            let f = v[0].0;
+            let begin = self.cells.len();
+            let at = place(self, f);
+            let (old, style) = at.map_or((0..0, None), |i| (self.rows[i].range(), self.rows[i].style()));
+            let mut k = old.start;
+            for (_, c, n, _) in v {
+                let j = k + self.cells[k..old.end].partition_point(|x| (x.col as u32) < *c);
+                self.cells.extend_from_within(k..j);
+                k = j + (j < old.end && self.cells[j].col as u32 == *c) as usize;
+                self.cells.extend(*n);
+            }
+            self.cells.extend_from_within(k..old.end);
+            let row = Row::new(f, begin as u32, style).sized(self.cells.len() - begin);
+            match at {
+                Ok(i) if row.len() == 0 && style.is_none() => drop(self.rows.remove(i)),
+                Ok(i) => self.rows[i] = row,
+                Err(_) if row.len() == 0 => {}
+                Err(i) => self.rows.insert(i, row),
+            }
+        }
+        true
     }
 }
 

@@ -12,6 +12,10 @@ mod dates;
 pub mod fit;
 mod net;
 mod round;
+mod solid;
+mod surface;
+mod titles;
+pub use titles::{titles, TitleAt, Which};
 mod tree;
 mod under;
 pub use round::pie_slices;
@@ -49,6 +53,7 @@ struct D<'a> {
     /// The largest letters that make sense in this chart.
     most: f32,
     labels: usize,
+    titles: Vec<TitleAt>,
 }
 /// How some texts are written.
 #[derive(Clone)]
@@ -435,7 +440,7 @@ pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> V
     let e = match found.and_then(|i| f.charts.v.remove(i)) {
         Some(e) => e,
         None => {
-            let cmds = make(g, [0., 0., w, h], unit, f);
+            let cmds = make(g, [0., 0., w, h], unit, f).0;
             f.charts.cmds += cmds.len();
             Entry { chart: g.clone(), size, language, cmds }
         }
@@ -451,15 +456,15 @@ pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> V
 }
 /// The same as `draw`, always from the start.
 pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
-    make(g, [x, y, w, h], 1., f)
+    make(g, [x, y, w, h], 1., f).0
 }
-fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> (Vec<Command>, Vec<TitleAt>) {
     let g = &*of.plain();
     let sorted = g.by_date();
     let g = sorted.as_ref().unwrap_or(g);
     // Ten points, as in the other programs, or less if the chart is small.
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
-    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
+    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS, titles: vec![] };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
     let see_through = g.area.fill == AxisLine::None;
     look(&mut d, &g.area, [x, y, w, h], (Some(0xFFFFFF), Some(GRID_COLOR).filter(|_| !see_through)));
@@ -470,7 +475,7 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Com
         let tt = ink.t;
         for l in s.lines().take(3) {
             let l = d.crop(l, &ink, a.w);
-            d.text(&l, a.x + a.w / 2., a.y + tt, &ink, 0.5);
+            d.title(Which::Chart, &l, a.x + a.w / 2., a.y + tt, &ink);
             a.y += tt * 1.3;
             a.h -= tt * 1.3;
         }
@@ -487,11 +492,15 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Com
             _ if of.modern == Some(Modern::Treemap) => tree::draw(&mut d, of, a),
             Some(q) => round::draw(&mut d, g, q, a),
             None if g.groups.iter().any(|q| matches!(q.kind, Kind::Radar { .. })) => net::draw(&mut d, g, a),
-            None => axes::draw(&mut d, g, a),
+            None if surface::of(g).is_some() => surface::draw(&mut d, g, surface::of(g).expect("it is one"), a),
+            None => match solid::of(g) {
+                Some(s) => solid::draw(&mut d, g, s, a),
+                None => axes::draw(&mut d, g, a),
+            },
         }
     }
     d.o.push(Command::EndClip);
-    d.o
+    (d.o, d.titles)
 }
 
 /// The background and the border of an area; `usual` are those that do not say it.
@@ -521,6 +530,9 @@ enum Sample<'a> {
     Line(Color, Option<(&'a Series, usize, bool)>, bool),
 }
 fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample<'a>)> {
+    if let Some(q) = surface::of(g) {
+        return surface::entries(g, q);
+    }
     let mut e = vec![];
     if let Some(q) = circular {
         if let Some(s) = q.series.first() {
@@ -546,7 +558,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
         if s.unlisted {
             continue;
         }
-        let shown = if q.kind.is_line() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else if s.hollow {
+        let shown = if q.kind.is_line() && q.solid.is_none() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else if s.hollow {
             Sample::Nothing
         } else { Sample::Box(c) };
         e.push((label, shown));
@@ -640,6 +652,29 @@ pub fn contrast(c: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Thousands of bars that step on each other are painted as the strips that are seen.
+    #[test]
+    fn bars_thinner_than_a_dot_make_strips() {
+        for horizontal in [false, true] {
+            let bars = |values: Vec<Option<f64>>| {
+                let s = Series { values, color: Some(0x123456), edge: Some(0x654321).filter(|_| !horizontal), ..Default::default() };
+                let g = Chart { groups: vec![Group { kind: Kind::Bars { horizontal }, series: vec![s], ..Default::default() }], ..Default::default() };
+                draw_new(&g, 0., 0., 400., 300., &mut Fonts::default()).iter().filter_map(|c| if let Command::Rect { x, y, w, h, color: 0x123456 } = c { Some(if horizontal { (*y, *h, *w) } else { (*x, *w, *h) }) } else { None }).collect::<Vec<_>>()
+            };
+            let all = bars(vec![Some(5.); 2_000]);
+            assert_eq!(all.len(), 1, "{all:?}");
+            assert!(all[0].1 > 200.);
+            // Another height, or a hole that is seen, cuts it.
+            let mut v = vec![Some(5.); 2_000];
+            v[900..1_100].fill(Some(3.));
+            v[1_500..1_600].fill(None);
+            let cut = bars(v);
+            assert_eq!(cut.len(), 4, "{cut:?}");
+            assert!(cut.iter().map(|r| r.1).sum::<f32>() < all[0].1 && (cut[1].2 - all[0].2 * 0.6).abs() < 0.1);
+            // Those that have room are one by one.
+            assert_eq!(bars(vec![Some(5.); 20]).len(), 20);
+        }
+    }
     /// The colours of the areas are painted, and a series can be out of the legend.
     #[test]
     fn areas_and_what_is_not_in_the_legend() {
@@ -895,7 +930,7 @@ mod tests {
         let r = Scale::new(&Axis { reversed: true, ..Default::default() }, 0., 9., 5.);
         assert_eq!((r.at(0.), r.at(10.)), (1., 0.));
     }
-    const KINDS: [Kind; 11] = [
+    const KINDS: [Kind; 13] = [
         Kind::Bars { horizontal: true },
         Kind::Bars { horizontal: false },
         Kind::Lines,
@@ -907,6 +942,8 @@ mod tests {
         Kind::Radar { filled: false },
         Kind::Radar { filled: true },
         Kind::Stock,
+        Kind::Surface { wire: false },
+        Kind::Surface { wire: true },
     ];
     fn every_option(kind: Kind, v: Vec<Option<f64>>) -> Chart {
         use ooxml::chart::{Marker, Trend};
@@ -929,6 +966,45 @@ mod tests {
         let axis = |log| Axis { title: Some("x".into()), reversed: true, log, grid: true, minor_grid: true, turn: log.map(|_| -90.).or(Some(33.)), font: Font { size: Some(4000.), ..Default::default() }, ..Default::default() };
         let q = Group { kind, series: vec![s.clone(), s], angle: 77., counterclockwise: true, markers: true, vary: true, candles: true, ..Default::default() };
         Chart { groups: vec![q.clone(), Group { secondary: true, ..q }], legend: Some(Pos::Bottom), x: axis(None), y: axis(None), y2: axis(Some(10.)), ..Default::default() }
+    }
+    /// The bands are seen from any side, are said in the legend, and too many points do not take long.
+    #[test]
+    fn surfaces() {
+        let f = &mut Fonts::default();
+        let make = |series: usize, points: usize, tilt: f32, angle: f32, wire: bool| {
+            let series = (0..series).map(|k| Series { name: format!("s{k}"), values: (0..points).map(|i| Some((i * k) as f64)).collect(), ..Default::default() }).collect();
+            Chart { groups: vec![Group { kind: Kind::Surface { wire }, tilt: Some(tilt), angle, bands: vec![(1, 0x123456)], series, ..Default::default() }], y: Axis { grid: true, ..Default::default() }, legend: Some(Pos::Right), ..Default::default() }
+        };
+        for (tilt, angle) in [(15., 20.), (90., 0.), (30., 200.), (0., 340.)] {
+            for wire in [false, true] {
+                let g = make(4, 5, tilt, angle, wire);
+                let v = draw_new(&g, 0., 0., 400., 300., f);
+                let seen = |of: Color| v.iter().any(|c| match c {
+                    Command::Figure(x) => !wire && matches!(x.fill, Some(Paint::Solid(c, _)) if c == of),
+                    Command::Line { color, .. } => wire && *color == of,
+                    _ => false,
+                });
+                assert!(seen(g.palette(0)) && seen(0x123456) && seen(g.palette(2)), "{tilt} {angle} {wire}");
+                // Everything inside.
+                for c in &v {
+                    if let Command::Figure(x) = c {
+                        assert!(x.contours.iter().flat_map(|c| &c.0).all(|p| (0. ..=400.).contains(&p.0) && (0. ..=300.).contains(&p.1)), "{tilt} {angle}");
+                    }
+                }
+            }
+        }
+        let texts = said(&make(4, 5, 15., 20., false));
+        assert!(["10-15", "5-10", "0-5", "s0", "s3", "1", "5"].iter().all(|t| texts.iter().any(|x| x == t)), "{texts:?}");
+        let g = make(200, 3000, 15., 20., false);
+        let t = testdir::CpuTimer::start();
+        draw_new(&g, 0., 0., 400., 300., f);
+        assert!(t.elapsed().as_millis() < 1_500, "{:?}", t.elapsed());
+        // As many bands as there can be, all of them in every square.
+        let mut g = make(200, 200, 15., 20., false);
+        g.y.step = Some(12.);
+        g.groups[0].series.iter_mut().enumerate().for_each(|(k, s)| s.values = (0..200).map(|i| Some(((i + k) % 2 * 1000) as f64)).collect());
+        let n = draw_new(&g, 0., 0., 400., 300., f).len();
+        assert!((1_000..60_000).contains(&n), "{n}");
     }
     #[test]
     fn all_kinds() {
@@ -1074,6 +1150,24 @@ mod tests {
                 v.sort_by(|a, b| a.0.total_cmp(&b.0));
                 assert!(v.windows(2).all(|w| w[1].0 - w[0].0 >= w[0].1 * 0.9), "{h} {step:?} {v:?}");
                 assert!(h < 165. || v.len() > 1 && v[0].1 == 10., "{h} {v:?}");
+            }
+        }
+    }
+    /// Dates and long numbers centred under the ends of an axis are whole.
+    #[test]
+    fn the_texts_of_the_ends_fit() {
+        let mut f = Fonts::default();
+        let day = |k: usize| Some(45_000. + k as f64 * 30.5);
+        let s = Series { values: vec![Some(1_000_000_000.); 37], dates: (0..37).map(day).collect(), date_format: "dd/mm/yyyy".into(), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { kind: Kind::Lines, series: vec![s], ..Default::default() }], ..Default::default() };
+        g.x.font.color = Some(7);
+        g.y.font.color = Some(7);
+        for (kind, reversed) in [(Kind::Lines, false), (Kind::Lines, true), (Kind::Area, false), (Kind::Dispersion, false), (Kind::Bars { horizontal: true }, false)] {
+            (g.groups[0].kind, g.x.reversed) = (kind, reversed);
+            for w in [240., 330., 480.] {
+                let v = draw_at(&g, [0., 0., w, 200.], 1., &mut f);
+                let ends: Vec<(f32, f32)> = v.iter().filter_map(|c| if let Command::Text { x, shape, color: 7, .. } = c { Some((*x, *x + shape.width)) } else { None }).collect();
+                assert!(ends.len() > 2 && ends.iter().all(|e| e.0 >= 0. && e.1 <= w), "{kind:?} {reversed} {w} {ends:?}");
             }
         }
     }

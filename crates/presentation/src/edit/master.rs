@@ -3,6 +3,7 @@
 //! the slides' undo. An edited one is put back in the package as soon as something is drawn, so
 //! every slide that inherits from it shows the change; undoing it restores the original part.
 use super::*;
+use crate::look::FillLook;
 
 /// Index of the first pseudo-slide: masters, layouts and themes.
 pub const MASTER: usize = 1 << 24;
@@ -32,10 +33,41 @@ pub enum Background {
     /// The one of the layout or master underneath.
     Inherited,
     Color(u32),
+    /// A gradient, a pattern or a colour.
+    Fill(FillLook),
     /// Picture bytes and their extension (`png`, `jpg`...), stretched over the slide.
     Image(Vec<u8>, String),
 }
 
+/// The fill inside `e`, if all its colours are plain ones.
+fn read_fill(e: &Elem) -> Option<FillLook> {
+    let color = |e: &Elem| -> Option<(u32, f32)> {
+        let c = e.child("srgbClr")?;
+        // Any other change to the colour is not read here.
+        if c.elems().any(|x| !x.is("alpha")) {
+            return None;
+        }
+        let alpha = c.child("alpha").and_then(|a| a.attr("val")?.parse::<f32>().ok()).unwrap_or(100_000.) / 100_000.;
+        Some((u32::from_str_radix(&c.attr("val")?, 16).ok()?, alpha))
+    };
+    if let Some(f) = e.child("solidFill") {
+        return color(f).map(|c| FillLook::Solid(c.0));
+    }
+    if let Some(f) = e.child("pattFill") {
+        return Some(FillLook::Pattern { prst: render::pattern::known(&f.attr("prst")?)?, front: color(f.child("fgClr")?)?.0, back: color(f.child("bgClr")?)?.0 });
+    }
+    let g = e.child("gradFill")?;
+    let number = |e: &Elem, k: &str| e.attr(k).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.);
+    let stops: Vec<render::figure::GradientStop> = g.child("gsLst")?.elems().map(|s| color(s).map(|(c, a)| (number(s, "pos").clamp(0., 100_000.) / 100_000., c, a))).collect::<Option<_>>()?;
+    let mut look = crate::Gradient { angle: g.child("lin").map_or(0., |l| (number(l, "ang") / 60_000.).rem_euclid(360.)), ..crate::Gradient::two(0, 0) };
+    if let Some(p) = g.child("path") {
+        look.spread = if p.attr("path").as_deref() == Some("circle") { crate::Spread::Radial } else { crate::Spread::Rectangular };
+        let r = p.child("fillToRect")?;
+        let part = |k: &str| number(r, k).clamp(0., 100_000.) / 100_000.;
+        look.focus = [part("l"), part("t"), 1. - part("r"), 1. - part("b")];
+    }
+    look.folded(&stops).map(FillLook::Gradient)
+}
 /// A built-in design: name, the twelve theme colours (dk1, lt1, dk2, lt2, accent1-6, hlink,
 /// folHlink) and the heading and body fonts.
 pub type Theme = (&'static str, [u32; 12], &'static str, &'static str);
@@ -49,7 +81,7 @@ pub const THEMES: [Theme; 8] = [
     ("Clásico", [0x000000, 0xFFFFFF, 0x1F497D, 0xEEECE1, 0x4F81BD, 0xC0504D, 0x9BBB59, 0x8064A2, 0x4BACC6, 0xF79646, 0x0000FF, 0x800080], "Cambria", "Cambria"),
     ("Grises", [0x000000, 0xFFFFFF, 0x000000, 0xF8F8F8, 0xDDDDDD, 0xB2B2B2, 0x969696, 0x808080, 0x5F5F5F, 0x4D4D4D, 0x5F5F5F, 0x919191], "Arial", "Arial"),
 ];
-const COLOR_NAMES: [&str; 12] = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"];
+use ooxml::theme::COLOR_NAMES;
 const CSLD_ORDER: &[&str] = &["bg", "spTree", "custDataLst", "controls", "extLst"];
 
 impl Editor {
@@ -64,7 +96,7 @@ impl Editor {
     pub(super) fn complete_masters(&mut self) {
         if self.state.masters.is_empty() && !self.master_info.is_empty() {
             let base = self.next_version;
-            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, section: None, size: None, fresh: false, changed: false, show: base + k as u64 })).collect();
+            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, equations: None, section: None, size: None, fresh: false, changed: false, show: base + k as u64 })).collect();
             self.next_version += self.master_info.len() as u64;
             self.state.infos = Arc::new(self.master_info.clone());
         }
@@ -197,6 +229,8 @@ impl Editor {
             let fill = match &f {
                 Background::Inherited => None,
                 Background::Color(c) => Some(format!("<{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\"/></{pa}:solidFill>", c & 0xFFFFFF)),
+                Background::Fill(FillLook::Nothing) => None,
+                Background::Fill(f) => Some(paint::fill_xml(&pa, f, 0.)?),
                 Background::Image(..) => {
                     let rid = add_rel(&mut x.1, dir_of(&part), "image", media.as_deref().unwrap_or_default(), false);
                     Some(format!("<{pa}:blipFill dpi=\"0\" rotWithShape=\"1\"><{pa}:blip {rp}:embed=\"{rid}\"/><{pa}:srcRect/><{pa}:stretch><{pa}:fillRect/></{pa}:stretch></{pa}:blipFill>"))
@@ -211,6 +245,74 @@ impl Editor {
             Ok(())
         })
     }
+    /// What is behind a slide, whatever it is (a picture, a gradient, a colour of the theme), behind all of
+    /// them: it goes to their masters, and no slide nor layout has one of its own. As one step.
+    pub fn background_on_all(&mut self, i: usize) -> R<()> {
+        let layout = self.master_of(i).ok_or("la presentación no tiene patrón")?;
+        let whose = |e: &Self, k: usize| e.state.infos.get(k.wrapping_sub(MASTER)).map(|x| MASTER + x.master);
+        let own = whose(self, layout).ok_or("la presentación no tiene patrón")?;
+        let mut from = own;
+        for k in [i, layout] {
+            if self.has_background(k) {
+                from = k;
+                break;
+            }
+        }
+        let mut masters: Vec<usize> = vec![own];
+        for j in 0..self.num() {
+            let of = self.master_of(j).and_then(|k| whose(self, k));
+            masters.extend(of.filter(|m| !masters.contains(m)));
+        }
+        let layouts = (0..self.state.infos.len()).filter(|j| self.state.infos[*j].class == Class::Layout).map(|j| MASTER + j).filter(|j| whose(self, *j).is_some_and(|m| masters.contains(&m)));
+        let covering: Vec<usize> = layouts.chain(0..self.num()).collect();
+        self.group(|e| {
+            for m in masters {
+                if m != from {
+                    e.copy_background(from, m)?;
+                }
+            }
+            for k in covering {
+                if e.has_background(k) {
+                    e.set_background(k, Background::Inherited)?;
+                }
+            }
+            Ok(())
+        })
+    }
+    /// Gives `to` the background of `from`, with the pictures it has.
+    fn copy_background(&mut self, from: usize, to: usize) -> R<()> {
+        let rels = self.rels(from)?;
+        let root = &self.xml(from)?.0.root;
+        let Some(bg) = root.child("cSld").and_then(|c| c.child("bg")).cloned() else { return self.set_background(to, Background::Inherited) };
+        let names: Vec<(String, String)> = root.list().into_iter().filter(|a| a.0.starts_with("xmlns")).map(|a| (a.0.to_string(), ooxml::xml::unescape(a.1.as_bytes()).into_owned())).collect();
+        let prefix_rels = root.namespace(RNS).unwrap_or_default();
+        self.load(to)?;
+        let part = self.d(to).ok_or("no existe esa diapositiva")?.part.clone();
+        self.make(None, |e| {
+            let x = e.touch(to)?;
+            let mut bg = x.0.copy(&bg);
+            let prefixes = reference_prefixes(&bg, &prefix_rels);
+            bg.walk_mut(&mut |k| {
+                k.remove("extLst");
+                for (n, v) in references(k, &prefixes) {
+                    match rels.get(&v) {
+                        Some(r) => k.set_attr(&n, &add_rel(&mut x.1, dir_of(&part), &r.kind, &r.target, r.external)),
+                        None => k.remove_attr(&n),
+                    }
+                }
+            });
+            // Its names mean there what they meant here.
+            for (n, uri) in &names {
+                if x.0.root.list().into_iter().all(|a| a.0 != n || a.1 != uri) {
+                    bg.set_attr(n, uri);
+                }
+            }
+            let c = x.0.root.child_mut("cSld").ok_or("diapositiva dañada")?;
+            c.remove("bg");
+            insert(c, bg, CSLD_ORDER);
+            Ok(())
+        })
+    }
     /// Whether a slide, layout or master has a background of its own.
     pub fn has_background(&mut self, i: usize) -> bool {
         self.xml(i).is_ok_and(|x| x.0.root.child("cSld").is_some_and(|c| c.child("bg").is_some()))
@@ -220,6 +322,12 @@ impl Editor {
         let x = self.xml(i).ok()?;
         let s = x.0.root.child("cSld")?.child("bg")?.child("bgPr")?.child("solidFill")?.child("srgbClr")?.attr("val")?;
         u32::from_str_radix(&s, 16).ok()
+    }
+    /// What fills the own background of a slide, layout or master: `Nothing` without one, `Other`
+    /// if it has colours of the theme or something that `Background::Fill` does not make.
+    pub fn background_look(&mut self, i: usize) -> FillLook {
+        let own = self.xml(i).ok().and_then(|x| x.0.root.child("cSld")?.child("bg").cloned());
+        own.map_or(FillLook::Nothing, |b| b.child("bgPr").and_then(read_fill).unwrap_or(FillLook::Other))
     }
     /// Applies a built-in design (colours and fonts) to every theme of the presentation.
     pub fn set_theme(&mut self, k: usize) -> R<()> {

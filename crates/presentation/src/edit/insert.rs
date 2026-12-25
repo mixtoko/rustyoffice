@@ -204,7 +204,10 @@ impl Editor {
             _ => (2, 2),
         };
         let edge = sw.min(sh) * if per == 1 { 0.03 } else { 0.05 };
-        let under = if names { 26. } else { 0. };
+        // The names are read from far away: as large as the room there is.
+        let letters: f32 = [20., 18., 14.][rows + cols - 2];
+        let tall = letters * 1.2 + 10.;
+        let under = if names { tall + 2. } else { 0. };
         let (cw, ch) = ((sw - edge * (cols + 1) as f32) / cols as f32, (sh - edge * (rows + 1) as f32) / rows as f32 - under);
         if cw < 1. || ch < 1. {
             return Err("la diapositiva es demasiado pequeña".into());
@@ -231,8 +234,8 @@ impl Editor {
                 let id = e.insert_image(i, p.bytes, &p.ext, p.size.0, p.size.1)?;
                 e.set_boxes(i, &[(id, c)])?;
                 if names {
-                    let t = e.insert_text_box(i, [x, c[1] + c[3] + 2., cw, 24.])?;
-                    let (body, end) = e.write(i, t, 0, BodyPos::default(), BodyPos::default(), &p.name, &[TextFormat::Size(12.)])?;
+                    let t = e.insert_text_box(i, [x, c[1] + c[3] + 2., cw, tall])?;
+                    let (body, end) = e.write(i, t, 0, BodyPos::default(), BodyPos::default(), &p.name, &[TextFormat::Size(letters)])?;
                     let _ = end;
                     e.paragraphs(i, t, body, 0, 0, ParaFormat::Align(1), &[(0, 0)])?;
                 }
@@ -268,11 +271,44 @@ mod tests {
         assert_eq!(e.logical(0, b, 0), "Page 1! of 9");
         let (b, _) = e.delete_text(0, t, b, BodyPos { p: 0, i: 5 }, BodyPos { p: 0, i: 6 }).unwrap();
         assert_eq!((q.i, e.logical(0, b, 0)), (7, "Page ! of 9".to_string()));
+        // The field erased, the letter and the field put in, each on its own.
+        assert!(e.undo(false));
+        assert_eq!(e.logical(0, b, 0), "Page 1! of 9");
         assert!(e.undo(false) && e.undo(false));
         assert_eq!(e.logical(0, b, 0), "Page  of 9");
         let (_, q) = e.insert_field(0, t, b, at, at, TextField::Time, &[]).unwrap();
         assert!(q.i >= 9 && crate::dates::shown("datetime10", None).unwrap().contains(':') && crate::dates::shown("datetime1", None).unwrap().contains('/'));
         e.draw(0, &mut Fonts::default()).unwrap();
+    }
+    /// Undoing what was erased brings it back without taking what had been typed before it.
+    #[test]
+    fn typing_and_erasing_are_undone_apart() {
+        let mut e = Editor::blank();
+        let t = e.insert_text_box(0, [10., 10., 300., 40.]).unwrap();
+        let (mut b, mut p) = e.write(0, t, 0, BodyPos::default(), BodyPos::default(), "one ", &[]).unwrap();
+        for c in ["t", "w", "o"] {
+            (b, p) = e.write(0, t, b, p, p, c, &[]).unwrap();
+        }
+        for _ in 0..2 {
+            (b, p) = e.delete_text(0, t, b, BodyPos { p: 0, i: p.i - 1 }, p).unwrap();
+        }
+        (b, _) = e.write(0, t, b, p, p, "x", &[]).unwrap();
+        let mut seen = vec![e.logical(0, b, 0)];
+        for _ in 0..3 {
+            assert!(e.undo(false));
+            seen.push(e.logical(0, b, 0));
+        }
+        assert_eq!(seen, ["one tx", "one t", "one two", "one "]);
+        assert!(e.undo(true) && e.undo(true) && e.undo(true));
+        assert_eq!(e.logical(0, b, 0), "one tx");
+        // Typing over what is selected is a single step.
+        let (mut b, mut p) = e.write(0, t, b, BodyPos { p: 0, i: 4 }, BodyPos { p: 0, i: 6 }, "n", &[]).unwrap();
+        for c in ["e", "w"] {
+            (b, p) = e.write(0, t, b, p, p, c, &[]).unwrap();
+        }
+        assert_eq!(e.logical(0, b, 0), "one new");
+        assert!(e.undo(false));
+        assert_eq!(e.logical(0, b, 0), "one tx");
     }
     #[test]
     fn a_picture_changes_and_keeps_its_place() {
@@ -308,6 +344,7 @@ mod tests {
         let v = e.draw(1, &mut Fonts::default()).unwrap().1;
         assert_eq!(v.len(), 4, "the names; these pictures cannot be drawn");
         assert!(v.iter().all(|f| f.bbox[0] > 0. && f.bbox[1] > 0. && f.bbox[0] + f.bbox[2] < w && f.bbox[1] + f.bbox[3] < h + 1.));
+        assert!(v.iter().all(|f| f.text.as_ref().unwrap().checkpoints[0].size == 14.));
         assert!(e.undo(false));
         assert_eq!(e.num(), 3);
         assert!(e.undo(false));

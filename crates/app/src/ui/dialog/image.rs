@@ -73,7 +73,7 @@ impl App {
             return vec![];
         }
         let open = |x| Action::Dialog(Act::Open(x));
-        vec![op("Formato de imagen…", "", open(Open::Picture)), op("Reemplazar imagen…", "", open(Open::ReplacePicture)), crate::ui::save_picture::entry()]
+        vec![op("Formato de imagen…", "", open(Open::Picture)), App::recolor_choice(), App::filter_choice(), op("Reemplazar imagen…", "", open(Open::ReplacePicture)), crate::ui::save_picture::entry()]
     }
     /// Asks for the file of the picture that takes the place of the chosen one.
     pub(in super::super) fn replace_sheet_image(&mut self, a: Act) -> Option<WindowCommand> {
@@ -256,7 +256,7 @@ mod tests {
         b.app.make(Action::Dialog(Act::Open(Open::Picture)));
         assert!(b.app.dialog.is_none());
         b.app.sheet_view().unwrap().selected = Some(0);
-        assert_eq!(b.app.object_options(0).len(), 3);
+        assert_eq!(b.app.object_options(0).len(), 5);
         b.app.make(Action::Dialog(Act::Open(Open::Picture)));
         b.paint();
         let f = b.app.dialog.as_mut().unwrap();

@@ -52,6 +52,31 @@ impl Editor {
             pane::set_path(t, k, &d)
         })
     }
+    /// Where the motion paths of slide `i` go, by the tree id of what moves.
+    pub fn motions(&mut self, i: usize) -> Vec<(u32, crate::anim::path::Path)> {
+        self.xml(i).map(|x| pane::motions(&x.0.root)).unwrap_or_default()
+    }
+    /// Whether the text of a shape can come paragraph by paragraph, and whether it does already.
+    pub fn by_paragraphs(&mut self, i: usize, id: u32) -> Option<bool> {
+        let n = self.xml(i).map(|x| pane::written_paragraphs(&x.0.root, id)).unwrap_or(0);
+        (n > 1).then(|| self.animation_list(i).iter().any(|e| e.shape == Some(id) && e.build_level.is_some()))
+    }
+    /// The text of these shapes comes paragraph by paragraph, one at each click, or all at once.
+    /// It is with the entrance they have or, without one, just appearing.
+    pub fn set_by_paragraphs(&mut self, i: usize, ids: &[u32], on: bool) -> R<()> {
+        self.group(|ed| {
+            for id in ids {
+                let of = |ed: &mut Editor| ed.animation_list(i).iter().position(|e| e.shape == Some(*id) && !e.output && e.trigger.is_none() && e.effect.is_some_and(|e| !e.emphasis() && !e.moves()));
+                if of(ed).is_none() && on {
+                    ed.make(None, |ed| crate::animation::add(&mut ed.touch(i)?.0, &[*id], Effect::Appear, false))?;
+                }
+                if let Some(k) = of(ed) {
+                    ed.set_text_build(i, k, on.then_some(1))?;
+                }
+            }
+            Ok(())
+        })
+    }
     /// What the effects of slide `i` do over time, by the tree id of each one.
     pub fn timelines(&mut self, i: usize, f: &mut render::Fonts) -> std::collections::HashMap<u32, Timeline> {
         let Ok(rels) = self.rels(i) else { return Default::default() };

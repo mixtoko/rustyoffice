@@ -180,9 +180,13 @@ impl RtfWriter<'_> {
     pub(super) fn text_box(&mut self, b: &TextBox) {
         let text = self.story(|w| w.blocks(&b.blocks, End::Nothing));
         let mut p = property("shapeType", 202);
-        p += &property("fFilled", b.background.is_some() as i64);
-        if let Some(c) = &b.background {
-            p += &property("fillColor", bgr(c));
+        if let Some(s) = &b.fill {
+            p += &self.fill(s.fill.as_ref());
+        } else {
+            p += &property("fFilled", b.background.is_some() as i64);
+            if let Some(c) = &b.background {
+                p += &property("fillColor", bgr(c));
+            }
         }
         p += &property("fFitShapeToText", b.grows as i64);
         p += &property("fLine", b.border.is_some() as i64);
@@ -342,7 +346,7 @@ impl RtfWriter<'_> {
                 open = !p.iter().any(|p| p.fill);
                 o += &free_form(p);
             }
-            Kind::Table(_) | Kind::Chart(_) => {
+            Kind::Table(_) | Kind::Chart(_) | Kind::Formula(_) => {
                 self.warn("Algún objeto de un grupo no se guarda en RTF.");
                 return o + &property("shapeType", 1) + &property("fFilled", 0);
             }

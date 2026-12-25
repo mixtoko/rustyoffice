@@ -367,3 +367,9 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 
 1. **Ayuda > Buscar una orden…**
 2. **Herramientas > Cambiar los atajos de teclado…**
+
+### Quitar los datos personales
+
+1. Marca «Quitar los datos personales al guardar». **Herramientas > Preferencias…**
+2. Se quitan el autor y los nombres y fechas de comentarios y cambios.
+3. Se quedan las propiedades personalizadas, los nombres escritos dentro de las notas de Excel, los comentarios de un PDF y la copia .bak.

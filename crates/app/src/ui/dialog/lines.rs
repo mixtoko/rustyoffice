@@ -1,6 +1,7 @@
 //! Fields of several lines in the dialogs: long ones go on in the next row.
 use super::super::impress::wrap;
 use super::*;
+use ooxml::diagram::{MAX_LEVELS, STEP};
 
 /// What is in sight of a field with more rows than it shows.
 #[derive(Clone, Copy, Default)]
@@ -123,5 +124,73 @@ impl App {
         // Painting keeps it within what there is.
         s.from = (s.from as i64 + dy.signum() as i64 * 2).max(0) as usize;
         s.from != before
+    }
+}
+
+/// How many bytes of a line are its level.
+fn level(line: &str) -> usize {
+    let n = line.len() - line.trim_start_matches(' ').len();
+    n - n % STEP.len()
+}
+impl Dialog {
+    /// Whether the field with the focus takes Tab for the levels of its lines.
+    pub(in crate::ui) fn in_levels(&self) -> bool {
+        self.what.levels(self.focus)
+    }
+    /// The keys that change the level of the lines, in a field whose lines have one. Says whether it was one.
+    pub(super) fn level_key(&mut self, k: Key, m: Mods) -> bool {
+        let id = self.focus;
+        if m.ctrl || m.alt || !self.in_levels() || !self.order.iter().any(|x| x.0 == id && x.1 == Kind::Lines) {
+            return false;
+        }
+        let f = self.fields.entry(id).or_default();
+        let (a, b) = f.range();
+        let start = f.text[..a].rfind('\n').map_or(0, |i| i + 1);
+        match k {
+            Key::Tab => self.change_level(id, !m.shift),
+            // The new line starts at the level of this one.
+            Key::Enter => {
+                let own = level(&f.text[start..a]);
+                f.insert(&format!("\n{}", " ".repeat(own)));
+            }
+            Key::Backspace if a == b && a > start && a - start == level(&f.text[start..a]) => self.change_level(id, false),
+            _ => return false,
+        }
+        true
+    }
+    /// The lines there is something chosen of, or that of the cursor, one level down or up.
+    pub(in super::super) fn change_level(&mut self, id: u8, down: bool) {
+        let f = self.fields.entry(id).or_default();
+        let (a, b) = f.range();
+        let start = f.text[..a].rfind('\n').map_or(0, |i| i + 1);
+        // One that is chosen only up to its beginning is not.
+        let last = if b > a && f.text[..b].ends_with('\n') { b - 1 } else { b };
+        let end = f.text[last..].find('\n').map_or(f.text.len(), |i| last + i);
+        let (mut new, mut moved) = (String::new(), vec![]);
+        let mut at = start;
+        for line in f.text[start..end].split('\n') {
+            if !new.is_empty() || at > start {
+                new.push('\n');
+            }
+            let own = level(line);
+            if down && own < STEP.len() * (MAX_LEVELS as usize - 1) {
+                new += STEP;
+                moved.push((at, STEP.len() as i64));
+                new += line;
+            } else if !down && own > 0 {
+                moved.push((at, -(STEP.len() as i64)));
+                new += &line[STEP.len()..];
+            } else {
+                new += line;
+            }
+            at += line.len() + 1;
+        }
+        let to = |i: usize| {
+            let by: i64 = moved.iter().filter(|x| x.0 <= i).map(|x| if x.1 < 0 { -((i - x.0).min(STEP.len()) as i64) } else { x.1 }).sum();
+            (i as i64 + by).max(0) as usize
+        };
+        let (cur, anchor) = (to(f.cur), to(f.anchor));
+        f.text.replace_range(start..end, &new);
+        (f.cur, f.anchor) = (cur, anchor);
     }
 }

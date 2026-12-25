@@ -315,6 +315,7 @@ impl Screen for App {
     fn flush(&mut self) {
         self.password_exit();
         self.shared_exit();
+        self.forget_show();
         self.tabs.clear()
     }
     fn has_text_selection(&mut self) -> bool {
@@ -586,23 +587,11 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
-                    d = match ext.as_str() {
-                        "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
-                        "odm" => d.add_filter(crate::lang::tr("Documento maestro ODF"), &["odm"]),
-                        "epub" => d.add_filter(crate::lang::tr("Libro electrónico EPUB"), &["epub"]),
-                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
-                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
-                        "pptx" => d.add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]).add_filter(crate::lang::tr("Presentación ODF"), &["odp"]),
-                        "odp" => d.add_filter(crate::lang::tr("Presentación ODF"), &["odp"]).add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]),
-                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
-                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
-                        "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
-                        "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
-                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
-                        "jpg" => d.add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
-                        "svg" => d.add_filter(crate::lang::tr("Imagen SVG"), &["svg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
-                        e => d.add_filter(crate::lang::tr("Mismo formato"), &[e]),
-                    };
+                    let filters = crate::save_filters::of(&ext);
+                    if !filters.iter().any(|f| f.1.contains(&ext.as_str())) {
+                        d = d.add_filter(crate::lang::tr("Mismo formato"), &[ext]);
+                    }
+                    d = filters.into_iter().fold(d, |d, (name, exts)| d.add_filter(crate::lang::tr(name), exts));
                     if let Some(c) = folder {
                         d = d.set_directory(c);
                     }
@@ -839,9 +828,8 @@ impl<P: Screen> Frame<P> {
     /// The time it had asked for has come.
     fn wake(&mut self) {
         self.set_cursor();
-        if let Some((w, _)) = &self.window {
-            w.request_redraw();
-        }
+        // Also the show on its own screen: a slide may go on by itself.
+        self.redraw();
     }
     /// Whether the event is for this window, or for that of its slide show.
     fn has_window(&self, id: WindowId) -> bool {
@@ -990,10 +978,19 @@ impl<P: Screen> Frame<P> {
                         NamedKey::F11 => Key::F11,
                         NamedKey::F12 => Key::F12,
                         NamedKey::Space => Key::Char(' '),
-                        _ => return,
+                        NamedKey::Insert => Key::Insert,
+                        n => match typed::named(n) {
+                            Some(c) => {
+                                let o = self.app.key(Key::Char(c), Mods { ctrl: true, ..Default::default() }, None);
+                                self.run_request(e, o);
+                                self.selection_changed();
+                                return;
+                            }
+                            None => return,
+                        },
                     },
                     WinitKey::Character(s) => match s.chars().next() {
-                        Some(c) => Key::Char(typed::shortcut(c.to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
+                        Some(c) => Key::Char(typed::shortcut(typed::plain(c, &event, self.mods).to_lowercase().next().unwrap_or(c), &event.physical_key, self.mods.ctrl)),
                         None => return,
                     },
                     _ => match typed::from_text(event.text.as_deref(), self.mods.ctrl) {

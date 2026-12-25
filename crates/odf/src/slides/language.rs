@@ -38,7 +38,7 @@ fn chars<'a>(p: &'a mut Paragraph, f: &mut dyn FnMut(&'a mut Char, usize)) {
     for r in &mut p.runs {
         match r {
             Run::Text(s, c) => f(c, s.len()),
-            Run::Break(c) | Run::Field(_, _, c) => f(c, 0),
+            Run::Break(c) | Run::Field(_, _, c) | Run::Equation(_, c) => f(c, 0),
         }
     }
     f(&mut p.end, 0);

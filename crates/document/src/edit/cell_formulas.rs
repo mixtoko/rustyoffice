@@ -281,11 +281,16 @@ impl Editor {
         let mut jobs: Vec<(u32, Vec<(u32, usize, usize)>)> = vec![];
         // Where each table is in `jobs`, and which one each row is: both are counted only once.
         let (mut tables, mut rows) = (HashMap::new(), HashMap::new());
-        for p in self.ids.clone() {
-            let Ok((_, _, x)) = self.place(p) else { continue };
-            if !has_formula(&x) {
-                continue;
-            }
+        // All of them are read in one go: each one is not looked for.
+        let mut having = HashSet::new();
+        for root in std::iter::once(&self.tree.root).chain(self.others.iter().map(|o| &o.tree.root)) {
+            root.walk(&mut |x| {
+                if x.is("p") && has_formula(x) {
+                    having.insert(x.id);
+                }
+            });
+        }
+        for p in self.ids.iter().copied().filter(|p| having.contains(p)) {
             let Some((tbl, tr, tc)) = self.around(p) else { continue };
             let k = *tables.entry(tbl.id).or_insert_with(|| {
                 rows.extend(tbl.elems().filter(|x| x.is("tr")).enumerate().map(|(i, x)| (x.id, i)));

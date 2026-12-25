@@ -1,5 +1,6 @@
 //! More of the slide editor: zoom, the animation, layout and view menus, groups, rotation,
 //! table rows and columns, find and replace, and exporting a slide or page as PNG or SVG.
+use super::object_pane::{object, ObjectCmd};
 use super::*;
 use presentation::animation::{Animation, EFFECTS};
 use presentation::edit::{Match, Table};
@@ -38,6 +39,8 @@ pub(in crate::ui) struct Extra {
     pub menu_cell: Option<(usize, usize)>,
     /// Effects of the slide in view, by its version.
     pub effects: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
+    /// Its motion paths, the same way.
+    pub motions: Option<(usize, u64, Vec<(u32, presentation::anim::path::Path)>)>,
     pub grid: super::sorter::Grid,
     /// Proportions of the cells of the thumbnails.
     pub ratio: super::page_sizes::Ratio,
@@ -77,6 +80,8 @@ pub(in crate::ui) struct Extra {
     pub notes_pending: ((usize, usize, usize), Vec<TextFormat>),
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
+    /// The keys are for something else than the text that is open.
+    pub elsewhere: bool,
     /// Shift, Alt and Ctrl during a drag.
     pub mods: Mods,
     /// A shape clicked with Shift that was already chosen: if it is not dragged, it is left out.
@@ -91,6 +96,9 @@ pub(in crate::ui) struct Extra {
     pub fill_ask: Option<bool>,
     /// The shapes that go in front of, or behind, the next one clicked.
     pub beside: Option<(Vec<u32>, bool)>,
+    pub objects: super::object_pane::Objects,
+    /// The rulers of a presentation; a drawing has its own say.
+    pub rulers: bool,
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
@@ -338,7 +346,13 @@ impl App {
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
                     op("Alejar", "Ctrl+−", Action::Zoom(-1)),
                     op("Ajustar a la ventana", "Ctrl+0", Action::Zoom(0)),
+                    op("Ver de cerca lo elegido", "", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::ZoomSelection)))),
                 ];
+                if mode == Mode::Normal || mode == Mode::Master {
+                    let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
+                    let (rulers, pane) = (self.slides().is_some_and(|v| v.shows_rulers()), self.object_pane);
+                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
+                }
                 v.extend(self.view_options());
                 self.menu_op(o, v);
             }
@@ -394,12 +408,16 @@ impl App {
         v.extend(super::master::emphasis_options(!current.iter().any(|a| ids.contains(&a.0))));
         let at = v.iter().position(|x| x.order == Some(Action::Impress(Op::Master(super::OpP::Start(0))))).unwrap_or(v.len()) - 1;
         v.splice(at..at, [path, more]);
+        let built = self.slides().and_then(|v| v.editor.as_mut()?.by_paragraphs(v.current, *ids.first()?));
+        if let Some(on) = built {
+            v.splice(0..0, [op(if on { "Hacer aparecer el texto de una vez" } else { "Hacer aparecer el texto párrafo a párrafo" }, "", Action::Impress(Op::Extra(super::OpX::ByParagraphs(!on)))), rule()]);
+        }
         if has(false) || has(true) || current.iter().any(|a| ids.contains(&a.0)) {
             v.push(op("Quitar animación", "", Action::Impress(Op::Effect(REMOVE, false))));
         } else {
             v.pop();
         }
-        v.extend([rule(), panel]);
+        v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), panel]);
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.
@@ -582,8 +600,8 @@ impl App {
         if h.is_empty() {
             return;
         }
-        // The text of a box with an equation is not changed: on to the next one.
-        if !all && h[0].fixed {
+        // What an equation says is not changed: on to the next one.
+        if !all && h[0].kept() {
             self.next_slides_match(1);
             return self.notify("no se puede editar");
         }
@@ -624,19 +642,14 @@ impl App {
         if self.export_job(&path) || self.export_all(&path) || self.export_selection(&path) {
             return None;
         }
-        let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
         let (i, drawing) = (v.current, v.is_drawing());
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (sw, sh) = v.sizes();
         let Some(p) = v.page(i, fonts) else { return None };
-        let r = if svg {
-            ooxml::save_atomic(&path, super::svg::from_page(&p).as_bytes()).map_err(|e| e.to_string())
-        } else {
-            let h = ((PNG_WIDTH as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
-            save_png(&Map::from_page(&p, PNG_WIDTH, h, 0xFFFFFF, &mut self.painter), &path)
-        };
+        let h = ((PNG_WIDTH as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
+        let r = save_page(&p, (PNG_WIDTH, h), &path, &mut self.painter);
         match r {
             Ok(()) => self.notify(if drawing { trf!("Exportada la página {} a {}", i + 1, name) } else { trf!("Exportada la diapositiva {} a {}", i + 1, name) }),
             Err(e) => self.notify(trf!("No se ha exportado: {}", e)),
@@ -648,6 +661,13 @@ impl App {
 /// Effect index that removes the animation.
 pub(super) const REMOVE: u8 = 255;
 
+/// The page as a picture, of the kind that the name says: a vector one, or one of that many pixels.
+pub(in crate::ui) fn save_page(p: &Page, (w, h): (usize, usize), path: &Path, painter: &mut Painter) -> Result<(), String> {
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) {
+        return ooxml::save_atomic(path, super::svg::from_page(p).as_bytes()).map_err(|e| e.to_string());
+    }
+    save_png(&Map::from_page(p, w, h, 0xFFFFFF, painter), path)
+}
 pub(super) fn save_png(m: &Map, path: &Path) -> Result<(), String> {
     super::stroke::draw_image::save(m, path, 90)
 }

@@ -218,8 +218,10 @@ impl Editor {
         ext.child("odf")?.attr("layer").filter(|l| !l.is_empty())
     }
     /// A dimension line from `a` to `b`, in points: arrows at both ends, its length drawn along
-    /// it, on the `measurelines` layer as in LibreOffice. One undo step.
+    /// it, 8 mm away from what it measures and on the `measurelines` layer, as in LibreOffice, but
+    /// while another one is being drawn on. One undo step.
     pub fn insertar_cota(&mut self, i: usize, a: (f32, f32), b: (f32, f32)) -> R<u32> {
+        let layer = self.drawn_on().unwrap_or_else(|| "measurelines".into());
         self.group(|e| {
             let id = e.insert_line(i, a, b, ["triangle", "triangle"], [None, None])?;
             e.make(None, |e| {
@@ -232,8 +234,8 @@ impl Editor {
                     }
                 });
                 let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
-                o.set_attr("measure", "1");
-                o.set_attr("layer", "measurelines");
+                o.set_attr("measure", &MeasureLook { distance: 0.8 * 72. / 2.54, ..Default::default() }.written());
+                o.set_attr("layer", &layer);
                 *Self::shape_mut(&mut x.0, id)? = f;
                 Ok(())
             })?;
@@ -371,9 +373,9 @@ mod tests {
         let mut e = Editor::blank_drawing();
         let id = e.insertar_cota(0, (100., 100.), (100. + 72. / 2.54 * 4., 100.)).unwrap();
         let x = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
-        assert!(x.contains("name=\"Cota\"") && x.contains("measure=\"1\" layer=\"measurelines\""), "{x}");
+        assert!(x.contains("name=\"Cota\"") && x.contains(" layer=\"measurelines\""), "{x}");
         let p = e.page(0, &mut render::Fonts::default()).unwrap();
-        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "4 cm")));
+        assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, y, .. } if &*shape.text == "4 cm" && (y - 100. + 24.7).abs() < 3.)));
         // Moving an end changes the length.
         e.set_ends(0, id, (100., 100.), (100., 100. + 72. / 2.54 * 2.5), [None, None]).unwrap();
         let p = e.page(0, &mut render::Fonts::default()).unwrap();

@@ -95,7 +95,7 @@ fn the_summary_leaves_dates_out_of_the_amounts() {
     let mut b = sheet("17/07/2026\t10,00 €\n18/07/2026\t30,00 €\n19/07/2026\t");
     let mut of = |r: &str| {
         choose(&mut b, r);
-        b.app.sheet_view().unwrap().summary().unwrap().replace('\u{a0}', " ")
+        b.app.sheet_view().unwrap().summary(crate::ui::habits::USUAL_SUMS).unwrap().replace('\u{a0}', " ")
     };
     assert_eq!(of("A1:B3"), "Promedio: 20,00 €    Recuento: 5    Suma: 40,00 €");
     assert_eq!(of("A1:A3"), "Promedio: 18/07/2026    Recuento: 3");

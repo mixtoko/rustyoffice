@@ -36,10 +36,22 @@ impl Editor {
         }
         self.style_id(&format!("+{name}")).ok()
     }
-    fn html_runs(&mut self, v: &[HtmlRun], base: Option<&Elem>) -> R<Vec<Child>> {
+    fn html_runs(&mut self, v: &[HtmlRun], base: Option<&Elem>, cell: bool) -> R<Vec<Child>> {
         let mut o: Vec<Child> = vec![];
         let mut link: Option<(String, Elem)> = None;
         for t in v {
+            if let Some(e) = &t.equation {
+                o.extend(link.take().map(|l| Child::E(l.1)));
+                let mut m = self.omath(None, &e.root, None);
+                if v.len() == 1 && !cell {
+                    let mut p = self.tree.from_text(&format!("<m:oMathPara xmlns:m=\"{}\"/>", equations::omml::SPACE_M));
+                    m.remove_attr("xmlns:m");
+                    p.children.push(Child::E(m));
+                    m = p;
+                }
+                o.push(Child::E(m));
+                continue;
+            }
             let mut r = self.run(&t.text, base);
             let mut f = vec![];
             for (on, x) in [(t.bold, CharFormat::Bold(true)), (t.italic, CharFormat::Italic(true)), (t.underline, CharFormat::Underline(true)), (t.strike, CharFormat::Strike(true)), (t.overline, CharFormat::Overline(Some((Underline::Simple, None))))] {
@@ -52,6 +64,19 @@ impl Editor {
             }
             if t.code {
                 f.push(CharFormat::Font("Courier New".into()));
+            }
+            // Those of a table are as in the document.
+            if let Some(n) = t.font.clone().filter(|_| !cell && !t.code) {
+                f.push(CharFormat::Font(n));
+            }
+            if let Some(s) = t.size.filter(|_| !cell) {
+                f.push(CharFormat::Size(s));
+            }
+            if let Some(c) = t.highlight {
+                f.push(CharFormat::Background(Some(c)));
+            }
+            if let Some(c) = t.color {
+                f.push(CharFormat::Color(Some(c)));
             }
             if t.link.is_some() {
                 f.extend([CharFormat::Color(Some(0x0563C1)), CharFormat::Underline(true)]);
@@ -100,7 +125,7 @@ impl Editor {
         let mut elems = vec![];
         for b in &v {
             match b {
-                HtmlBlock::Paragraph { title, list, chunks } => {
+                HtmlBlock::Paragraph { title, list, align, chunks } => {
                     let mut p = self.e("p", &[]);
                     let mut q = self.e("pPr", &[]);
                     if let Some(n) = title {
@@ -112,6 +137,10 @@ impl Editor {
                             let s = self.e("pStyle", &[("val", id)]);
                             q.children.push(Child::E(s));
                         }
+                    }
+                    if let Some(k) = align.filter(|a| *a != crate::Align::Left) {
+                        let x = self.xml(&format!("<w:jc w:val=\"{}\"/>", match k { crate::Align::Center => "center", crate::Align::Right => "right", _ => "both" }));
+                        insert(&mut q, x, PPR_ORDER);
                     }
                     if let Some(l) = list {
                         // Bullets are all one list; each numbered list starts again.
@@ -128,7 +157,7 @@ impl Editor {
                         }
                     }
                     p.children.push(Child::E(q));
-                    let r = self.html_runs(chunks, if title.is_some() { None } else { base.as_ref() })?;
+                    let r = self.html_runs(chunks, if title.is_some() { None } else { base.as_ref() }, false)?;
                     p.children.extend(r);
                     elems.push(p);
                 }
@@ -155,10 +184,18 @@ impl Editor {
                                 Merge::Alone | Merge::Left => (1, ""),
                             };
                             let across = if n > 1 { format!("<w:gridSpan w:val=\"{n}\"/>") } else { String::new() };
-                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}</w:tcPr></w:tc>", w * n as i32));
+                            let cell = f.get(k);
+                            let fill = cell.and_then(|c| c.fill).map(|c| format!("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{:06X}\"/>", c & 0xFF_FFFF)).unwrap_or_default();
+                            let side = match cell.and_then(|c| c.align) {
+                                Some(crate::Align::Center) => "<w:jc w:val=\"center\"/>",
+                                Some(crate::Align::Right) => "<w:jc w:val=\"right\"/>",
+                                Some(crate::Align::Justified) => "<w:jc w:val=\"both\"/>",
+                                _ => "",
+                            };
+                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}{fill}</w:tcPr></w:tc>", w * n as i32));
                             for c in paragraphs_of(f.get(k).map_or(&[], |c| &c.chunks)) {
-                                let mut p = self.xml("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p>");
-                                p.children.extend(self.html_runs(&c, base.as_ref())?);
+                                let mut p = self.xml(&format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{side}</w:pPr></w:p>"));
+                                p.children.extend(self.html_runs(&c, base.as_ref(), true)?);
                                 tc.children.push(Child::E(p));
                             }
                             tr.children.push(Child::E(tc));

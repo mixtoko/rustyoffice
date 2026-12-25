@@ -55,15 +55,37 @@ pub struct Shape {
     /// Arrow heads at the start and at the end.
     pub heads: (bool, bool),
     pub warp: Option<Warp>,
+    /// What the ends of a line are glued to: the number of the shape in the drawing, and which of its sites.
+    pub joins: [Option<(u32, u32)>; 2],
     /// Its text as the file has it, that says more than the above. What is made here and is not in a
     /// file yet has none.
     pub written: Option<Arc<Written>>,
+    /// Where all of it leads.
+    pub link: Option<Arc<crate::ObjectLink>>,
+}
+/// Most links of the text of a shape.
+const MOST_LINKS: usize = 2000;
+/// Where the links of a text lead: to an address, or to a place of the workbook as `#Sheet!A1`.
+fn links(body: &Node, rels: &ooxml::Relationships) -> Vec<(String, Arc<str>)> {
+    let mut v: Vec<(String, Arc<str>)> = vec![];
+    let runs = body.all_items("p").flat_map(|p| &p.children);
+    for id in runs.filter_map(|r| r.path(&["rPr", "hlinkClick"])?.rel("id")) {
+        if v.len() < MOST_LINKS && v.last().is_none_or(|l| l.0 != id) {
+            let to = rels.get(id).filter(|r| r.kind == "hyperlink" && (r.external || r.target.starts_with('#')));
+            v.extend(to.map(|r| (id.to_string(), r.target.as_str().into())));
+        }
+    }
+    v.sort_unstable();
+    v.dedup();
+    v
 }
 /// The text of a shape with all its letters and its paragraphs.
 #[derive(Debug)]
 pub struct Written {
     /// Its `txBody`.
     pub body: Node,
+    /// Where the links of its letters lead, by the number they have in it.
+    pub links: Vec<(String, Arc<str>)>,
     /// What the style of the shape says of its letters: their colour, and if they are those of the headings.
     pub color: Option<Color>,
     pub major: bool,
@@ -74,8 +96,13 @@ impl Content {
         match self {
             Content::Shape(s) if s.can_turn() => Some(s.rotation),
             Content::Image(p) => Some(p.turn),
+            Content::Group(g) => g.turn,
             _ => None,
         }
+    }
+    /// Whether it turns with others: a line does, though not alone.
+    pub fn turns_with_others(&self) -> bool {
+        self.turn().is_some() || matches!(self, Content::Shape(_))
     }
 }
 impl Shape {
@@ -84,7 +111,7 @@ impl Shape {
         !self.line
     }
     pub fn new(preset: &str) -> Shape {
-        let line = matches!(preset, "line" | "straightConnector1");
+        let line = ooxml::shapes::is_line(preset);
         Shape {
             outline: Outline::Preset(preset.into(), vec![]),
             text: String::new(),
@@ -105,7 +132,9 @@ impl Shape {
             line,
             heads: (false, false),
             warp: None,
+            joins: [None; 2],
             written: None,
+            link: None,
         }
     }
     /// Reads `xdr:sp` or `xdr:cxnSp`.
@@ -166,11 +195,29 @@ impl Shape {
             line,
             heads: (head("headEnd"), head("tailEnd")),
             warp,
+            joins: ["stCxn", "endCxn"].map(|k| x.path(&["nvCxnSpPr", "cNvCxnSpPr", k]).and_then(|c| Some((c.num("id")?, c.num("idx").unwrap_or(0))))),
             written: body.filter(|_| !line).map(|b| {
                 let of_font = x.path(&["style", "fontRef"]);
-                Written { body: b.clone(), color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
+                Written { body: b.clone(), links: vec![], color: of_font.and_then(|f| theme.color_dml(f)), major: of_font.is_some_and(|f| f.attr("idx") == Some("major")) }.into()
             }),
+            link: None,
         }
+    }
+    /// With where it and the links of its text lead, as the drawing it is in says. `x`: what it was read from.
+    pub fn linked(mut self, x: &Node, rels: &ooxml::Relationships) -> Shape {
+        self.link = crate::ObjectLink::read(x, rels);
+        if let Some(w) = self.written.as_mut().and_then(Arc::get_mut) {
+            w.links = links(&w.body, rels);
+        }
+        self
+    }
+    /// The same when it is another version of `old`, in the same drawing.
+    fn linked_as(mut self, old: &Shape) -> Shape {
+        self.link = old.link.clone();
+        if let (Some(w), Some(old)) = (self.written.as_mut().and_then(Arc::get_mut), &old.written) {
+            w.links = old.links.clone();
+        }
+        self
     }
     /// Degrees its letters are turned, clockwise, and whether their lines go along its height.
     pub fn letters(&self) -> (f32, bool) {
@@ -185,7 +232,7 @@ impl Shape {
     }
     /// Its text to draw it, also if it is not in a file yet.
     pub fn text_written(&self) -> Option<Arc<Written>> {
-        self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, color: None, major: false }.into()))
+        self.written.clone().or_else(|| Some(Written { body: Node::read(self.body().as_bytes()).ok()?, links: vec![], color: None, major: false }.into()))
     }
     /// What its outline is, as the file says it.
     pub fn outline_node(&self) -> Option<Arc<Node>> {
@@ -332,7 +379,7 @@ impl Editor {
         let theme = l.styles.theme.clone();
         self.touch_object(l, i, k, |a, n, h| {
             let e = anchor(a, n)?;
-            let mut x = e.elems().find(|e| e.is("sp") || e.is("cxnSp"))?.clone();
+            let mut x = crate::equations::held(e, |e| e.is("sp") || e.is("cxnSp"))?.clone();
             let sp = x.child_mut("spPr")?;
             let mut put = |sp: &mut Elem, names: &[&str], xml: String| {
                 sp.children.retain(|c| !matches!(c, Child::E(e) if names.contains(&e.local())));
@@ -370,9 +417,9 @@ impl Editor {
                 x.children.retain(|c| !matches!(c, Child::E(e) if e.is("txBody")));
                 insert(&mut x, body, &["nvSpPr", "spPr", "style", "txBody", "extLst"]);
             }
-            let read = Shape::read(&x.to_node(), &theme);
+            let read = Shape::read(&x.to_node(), &theme).linked_as(&old);
             let e = anchor(a, n)?;
-            *e.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
+            *crate::equations::held_mut(e, |e| e.is("sp") || e.is("cxnSp"))? = x;
             h.objects.get_mut(k)?.content = Content::Shape(read.into());
             Some(())
         })
@@ -380,39 +427,58 @@ impl Editor {
     /// Turns a shape or a picture about its centre, clockwise: that many degrees from the way it
     /// stands level.
     pub fn turn_shape(&mut self, l: &mut Workbook, i: usize, k: usize, degrees: f32) -> R<()> {
-        let old = l.sheets.get(i).and_then(|h| h.objects.get(k)).map(|o| o.content.clone()).filter(|c| c.turn().is_some()).ok_or("este objeto no se puede cambiar")?;
-        if !degrees.is_finite() {
+        l.sheets.get(i).and_then(|h| h.objects.get(k)).filter(|o| o.content.turn().is_some()).ok_or("este objeto no se puede cambiar")?;
+        self.stand_shapes(l, i, &[(k, degrees, None, None)])
+    }
+    /// How much some objects are turned, and if it is said, over which sides before and in which box
+    /// of the sheet: the drawing is read once for all.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn stand_shapes(&mut self, l: &mut Workbook, i: usize, to: &[(usize, f32, Option<(bool, bool)>, Option<[f64; 4]>)]) -> R<()> {
+        if to.iter().any(|x| !x.1.is_finite()) {
             return Err("Escribe un número".into());
         }
-        let turn = degrees.rem_euclid(360.);
-        self.touch_object(l, i, k, |t, n, h| {
-            let mut o = h.objects.get(k)?.clone();
-            let drawn = |e: &Elem| ["sp", "cxnSp", "pic"].iter().any(|n| e.is(n));
-            let mut x = anchor(t, n)?.elems().find(|e| drawn(e))?.clone();
-            let f = crate::objects_many::frame_of(t, &mut x)?;
-            match (turn * 60_000.).round() as i64 {
-                0 => f.remove_attr("rot"),
-                r => f.set_attr("rot", &r.to_string()),
-            }
-            *anchor(t, n)?.elems_mut().find(|e| drawn(e))? = x;
-            // Turned, only between two cells do the others put it in the same place.
-            let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
-            if !e.is("twoCellAnchor") {
-                crate::objects_many::put_anchor(t, &mut e, &o.anchor, h, None);
-            }
-            *anchor(t, n)? = e;
-            // The cells it says are others when it is left on its side.
-            let at = crate::objects::bbox(h, &o.anchor);
-            crate::objects_many::set_box(t, n, h, &mut o, at)?;
-            o.content = match &old {
-                Content::Shape(s) => Content::Shape(Shape { rotation: turn, ..Shape::clone(s) }.into()),
-                Content::Image(p) => Content::Image(crate::Picture { turn, ..p.clone() }),
-                _ => return None,
-            };
-            h.objects[k] = o;
-            Some(())
-        })
+        self.touch_drawing(l, i, |t, h| to.iter().try_for_each(|x| stand(t, h, *x).ok_or("este objeto no se puede cambiar".into())))
     }
+}
+fn stand(t: &mut ooxml::tree::Tree, h: &mut crate::Sheet, (k, degrees, flip, to): (usize, f32, Option<(bool, bool)>, Option<[f64; 4]>)) -> Option<()> {
+    let turn = degrees.rem_euclid(360.);
+    let mut o = h.objects.get(k).filter(|o| o.content.turns_with_others())?.clone();
+    let n = o.n;
+    if let Some(to) = to {
+        crate::objects_many::set_box(t, n, h, &mut o, to)?;
+    }
+    let drawn = |e: &Elem| crate::objects_many::is_drawn(e);
+    let mut e = std::mem::replace(anchor(t, n)?, Elem::new(0, ""));
+    let done = crate::equations::held_mut(&mut e, drawn).and_then(|x| {
+        let f = crate::objects_many::frame_of(t, x)?;
+        match (turn * 60_000.).round() as i64 {
+            0 => f.remove_attr("rot"),
+            r => f.set_attr("rot", &r.to_string()),
+        }
+        if let Some(flip) = flip {
+            for (k, on) in [("flipH", flip.0), ("flipV", flip.1)] {
+                if on { f.set_attr(k, "1") } else { f.remove_attr(k) }
+            }
+        }
+        Some(())
+    });
+    // Turned, only between two cells do the others put it in the same place.
+    if done.is_some() && !e.is("twoCellAnchor") {
+        crate::objects_many::put_anchor(t, &mut e, &o.anchor, h, None);
+    }
+    *anchor(t, n)? = e;
+    done?;
+    // The cells it says are others when it is left on its side.
+    let at = crate::objects::bbox(h, &o.anchor);
+    crate::objects_many::set_box(t, n, h, &mut o, at)?;
+    o.content = match o.content {
+        Content::Shape(s) => Content::Shape(Shape { rotation: turn, flip: flip.unwrap_or(s.flip), ..*s }.into()),
+        Content::Image(p) => Content::Image(crate::Picture { turn, flip: flip.unwrap_or(p.flip), ..p }),
+        Content::Group(g) => Content::Group(crate::Group { turn: Some(turn), flip: flip.unwrap_or(g.flip), ..crate::Group::clone(&g) }.into()),
+        _ => return None,
+    };
+    h.objects[k] = o;
+    Some(())
 }
 
 #[cfg(test)]

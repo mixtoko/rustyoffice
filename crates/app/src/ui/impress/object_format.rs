@@ -101,6 +101,10 @@ struct ObjectFormat {
     leg: Option<Leg>,
     /// What the picture chosen measures by itself.
     own: Option<(f32, f32)>,
+    /// The width and the height as they were last seen, and the one that follows the other with
+    /// what it says for it.
+    seen: [String; 2],
+    follows: Option<(u8, String)>,
 }
 /// What all of them have, if it is the same.
 fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
@@ -177,7 +181,7 @@ impl App {
         pages.extend(picture.map(|_| PICTURE));
         pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
         let page = if pages.contains(&page) { page } else { PLACE };
-        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, hold, hold0: hold, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color, shine, shine0: shine, scale, base: 0, pivot: CENTER, boxes: shapes.iter().map(|f| f.bbox).collect(), leg, own, seen: [WIDTH, HEIGHT].map(|id| was.iter().find(|w| w.0 == id).map_or(String::new(), |w| w.1.clone())), follows: None };
         let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
         self.open_dialog(Box::new(what), was, focus);
     }
@@ -199,6 +203,27 @@ impl ObjectFormat {
                 w.1 = s;
             }
         }
+    }
+    /// With the proportion kept, the other side says what it will measure.
+    fn follow(&mut self, d: &mut Dialog, k: usize) {
+        let ([b], true) = (&self.boxes[..], self.keep) else { return };
+        let (id, own, other) = (WIDTH + k as u8, b[2 + k], b[3 - k]);
+        // Not while what is written is not a size.
+        let Ok(p) = self.changed_place(d, id, 0.0..=MAX_SIDE as f32) else { return };
+        if own <= 0. || d.text(id).trim().is_empty() {
+            return;
+        }
+        let to = other * p.unwrap_or(own) / own;
+        let s = self.scale.map_or_else(|| cm(to), |c| trim(c.value(to) as f32));
+        d.set(HEIGHT - k as u8, &s);
+        self.follows = Some((HEIGHT - k as u8, s));
+    }
+    /// A side that was typed; not one that only follows the other.
+    fn typed_side(&self, d: &Dialog, id: u8) -> Result<Option<f32>, String> {
+        if self.keep && self.follows.as_ref().is_some_and(|f| f.0 == id && f.1 == d.text(id).trim()) {
+            return Ok(None);
+        }
+        self.changed_place(d, id, 0.0..=MAX_SIDE as f32)
     }
     /// The number written in a field, if it was changed.
     fn changed(&self, d: &Dialog, id: u8, range: std::ops::RangeInclusive<f64>) -> Result<Option<f64>, String> {
@@ -245,6 +270,15 @@ impl Content for ObjectFormat {
     }
     fn width(&self) -> f32 {
         540.
+    }
+    fn before(&mut self, d: &mut Dialog) {
+        let now = [WIDTH, HEIGHT].map(|id| d.text(id).to_string());
+        for k in 0..2 {
+            if d.focus == WIDTH + k as u8 && now[k] != self.seen[k] {
+                self.follow(d, k);
+            }
+        }
+        self.seen = [WIDTH, HEIGHT].map(|id| d.text(id).to_string());
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let names = ["Posición y tamaño", "Cuadro de texto", "Recorte", "Efectos"];
@@ -322,7 +356,14 @@ impl Content for ObjectFormat {
             Act::Choose(TABS, k) => self.page = self.pages.get(k as usize).copied().unwrap_or(PLACE),
             Act::Choose(BASE, k) => self.measure_from(d, k as u8),
             Act::Choose(PIVOT, k) => self.pivot = k as u8 % 9,
-            Act::Toggle(KEEP) => self.keep = !self.keep,
+            Act::Toggle(KEEP) => {
+                self.keep = !self.keep;
+                if let (Ok(w), Ok(h)) = (self.typed_side(d, WIDTH), self.typed_side(d, HEIGHT)) {
+                    if w.is_some() != h.is_some() {
+                        self.follow(d, w.is_none() as usize);
+                    }
+                }
+            }
             // What stays in its place keeps its size too, unless it is asked for.
             Act::Toggle(HOLD) => self.hold = Lock { place: !self.hold.place, size: !self.hold.place || self.hold.size },
             Act::Toggle(HOLD_SIZE) => self.hold.size = !self.hold.size,
@@ -349,7 +390,7 @@ impl Content for ObjectFormat {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let far = MAX_SIDE as f32;
-        let place = [self.changed_place(d, X, -far..=far)?, self.changed_place(d, X + 1, -far..=far)?, self.changed_place(d, WIDTH, 0.0..=far)?, self.changed_place(d, HEIGHT, 0.0..=far)?];
+        let place = [self.changed_place(d, X, -far..=far)?, self.changed_place(d, X + 1, -far..=far)?, self.typed_side(d, WIDTH)?, self.typed_side(d, HEIGHT)?];
         let leg = match self.leg {
             Some(Leg::Middle(_)) => self.changed_length(d, LEG, -far..=far)?,
             Some(Leg::Around(_)) => self.changed_length(d, LEG, 2.0..=1999.)?,
@@ -541,6 +582,30 @@ mod tests {
         b.app.make(Action::Undo);
         let f = shape(&mut b, id);
         assert!((f.bbox[2] - 200.).abs() < 0.05 && f.rotation == 0. && !f.look.keep_ratio);
+    }
+    #[test]
+    fn the_other_side_follows_with_the_proportion_kept() {
+        let (mut b, id) = bench();
+        b.app.key(Key::F4, Mods::default(), None);
+        b.paint();
+        b.app.dialog_action(Act::Toggle(KEEP));
+        let text = |b: &Bench, id: u8| b.app.dialog.as_ref().unwrap().text(id).to_string();
+        let write = |b: &mut Bench, id: u8, s: &str| {
+            b.app.dialog.as_mut().unwrap().focus = id;
+            set(b, id, s);
+            b.paint();
+        };
+        write(&mut b, WIDTH, "5,08");
+        assert_eq!(text(&b, HEIGHT), "2,54");
+        write(&mut b, HEIGHT, "5,08");
+        assert_eq!(text(&b, WIDTH), "10,16");
+        // Without the proportion, what is seen is what it gets.
+        b.app.dialog_action(Act::Toggle(KEEP));
+        write(&mut b, HEIGHT, "2,54");
+        assert_eq!(text(&b, WIDTH), "10,16");
+        b.app.dialog_action(Act::Accept);
+        let f = shape(&mut b, id).bbox;
+        assert!((f[2] - 288.).abs() < 0.05 && (f[3] - 72.).abs() < 0.05, "{f:?}");
     }
     #[test]
     fn a_drawing_to_scale_is_measured_as_what_it_stands_for() {

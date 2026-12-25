@@ -155,6 +155,12 @@ impl Content for Standard {
     fn width(&self) -> f32 {
         720.
     }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            TO => Points::Cell,
+            _ => Points::No,
+        }
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let tr = |s: &str| crate::lang::tr(s).to_string();
         let ops: Vec<String> = CONDITIONS.iter().chain(&BEST).map(|s| tr(s)).collect();

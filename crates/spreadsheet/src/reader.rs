@@ -6,10 +6,13 @@ use ooxml::xml::{number, Ev, Reader, Node};
 use ooxml::{Package, Relationships};
 use std::path::Path;
 
+/// Said when it is opened: it cannot be saved over what is not shown.
+const TOO_LARGE: &str = "hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo";
 const EMU: f64 = 9525.;
 /// Cells of all the arrays of a sheet that are computed.
 const MAX_FILLED: u64 = 8 << 20;
-const MAX_TEXTS: usize = u32::MAX as usize;
+/// Text that is kept: of the list of all, and of the cells of each sheet.
+const MAX_TEXTS: usize = 1 << 30;
 
 fn large_range() -> Error {
     Error::Large
@@ -27,7 +30,10 @@ pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts
                     t.push_str(&x);
                 }
                 b"r" => {
-                    let n = l.node()?;
+                    if !fonts.1.one_more() {
+                        return Err(large_range());
+                    }
+                    let n = l.passing_node()?;
                     let p = n.child("rPr");
                     if p.is_some() || !v.is_empty() {
                         // Without its own formatting the cell's one is used.
@@ -55,7 +61,7 @@ pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts
 }
 
 fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<SharedStrings, Error> {
-    p.with_part(part, |r| {
+    p.with_rows(part, |r| {
         let mut l = Reader::new(r)?;
         let mut t = SharedStrings::default();
         let mut fonts = Default::default();
@@ -63,7 +69,7 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
             match l.next()? {
                 Ev::Open if l.name() == b"si" => {
                     let (s, v) = read_si(&mut l, e, &mut fonts)?;
-                    if t.arena.len() + s.len() > MAX_TEXTS {
+                    if t.arena.len() + s.len() > MAX_TEXTS || t.end.len() as u64 >= ooxml::MAX_CELLS {
                         return Err(large_range());
                     }
                     t.arena.push_str(&s);
@@ -168,6 +174,8 @@ struct ReadState<'a> {
     pictures: &'a std::cell::RefCell<Pictures>,
     /// The pivot tables already read, by their part.
     pivots: &'a std::cell::RefCell<std::collections::HashMap<String, PivotPart>>,
+    /// Cells that still fit in the workbook.
+    left: &'a std::cell::Cell<u64>,
 }
 
 /// What a sheet keeps of the part of a pivot table. In a damaged file many sheets can have the
@@ -279,6 +287,7 @@ impl ReadState<'_> {
         let mut value: Vec<u8> = vec![];
         // Cells of the arrays: too many are only in a file made to be slow.
         let mut filled = 0u64;
+        let mut rows = 0;
         // The XML of the last row, if the next one may say the same, the height of its letters and
         // whether it shows anything.
         let (mut same, mut look, mut auto, mut shown) = (vec![], true, 0f32, false);
@@ -287,6 +296,10 @@ impl ReadState<'_> {
                 Ev::Open if l.name() == b"row" => {
                     let [r, custom_format, s, hidden, custom_height, ht, level, collapsed] =
                         l.attrs([b"r", b"customFormat", b"s", b"hidden", b"customHeight", b"ht", b"outlineLevel", b"collapsed"]);
+                    rows += 1;
+                    if rows > 2 * MAX_ROWS {
+                        return Err(Error::Large);
+                    }
                     let n = match r.and_then(number::<u32>) {
                         Some(r) if r >= 1 => r - 1,
                         _ => f.map_or(0, |f| f.saturating_add(1)),
@@ -309,10 +322,12 @@ impl ReadState<'_> {
                     }
                     let row = Row::new(n, h.cells.len() as u32, style);
                     let valid = n < MAX_ROWS;
+                    let mut cells = 0;
                     let mut col = 0u32;
                     let repeated = valid && !same.is_empty() && l.skip_if(&same)?;
                     if repeated {
                         h.repeat_row(n, style);
+                        cells = h.rows.last().map_or(0, |r| r.len()) as u64;
                         if shown {
                             h.used.0 = h.used.0.max(n + 1);
                         }
@@ -426,6 +441,9 @@ impl ReadState<'_> {
                                     let a = h.texts.len();
                                     let s = if s.len() >= 1 << 24 { ooxml::word("(texto demasiado largo)") } else { s };
                                     h.texts.push_str(s);
+                                    if h.texts.len() > MAX_TEXTS {
+                                        return Err(Error::Large);
+                                    }
                                     Ok((Kind::Inline, (a as u64) << 24 | s.len() as u64))
                                 };
                                 let (kind, datum) = if let Some(x) = &own {
@@ -483,7 +501,8 @@ impl ReadState<'_> {
                                 if kind == Kind::Blank && style == 0 && !with_formula && h.style_in(h.rows.last(), c) == 0 {
                                     continue;
                                 }
-                                if h.cells.len() >= u32::MAX as usize {
+                                cells += 1;
+                                if cells > self.left.get() {
                                     return Err(Error::Large);
                                 }
                                 let cell = Cell { datum, col: c as u16, style, kind, formula: with_formula };
@@ -504,6 +523,13 @@ impl ReadState<'_> {
                             Ev::Text => {}
                         }
                     }
+                    if cells > self.left.get() {
+                        if repeated {
+                            h.rows.pop();
+                        }
+                        return Err(Error::Large);
+                    }
+                    self.left.set(self.left.get() - cells);
                     if h.formulas.len() > formulas || self.rich.borrow().len() > rich {
                         same.clear();
                     }
@@ -639,7 +665,7 @@ impl ReadState<'_> {
                         if !matches!(
                             &name[..],
                             b"sheetPr" | b"sheetProtection" | b"protectedRanges" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
-                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts"
+                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts" | b"cellWatches"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension" | b"AlternateContent"
                         ) {
@@ -678,6 +704,8 @@ impl ReadState<'_> {
                             b"pageSetup" => {
                                 h.print.paper = ooxml::paper::of_sheet(|k| n.attr(k));
                                 h.print.comments = n.attr("cellComments") == Some("atEnd");
+                                let without = n.attr("ro:without").unwrap_or("");
+                                h.print.without = crate::pages::WITHOUT.map(|k| without.split(' ').any(|x| x == k));
                                 h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
@@ -698,6 +726,7 @@ impl ReadState<'_> {
                                 h.permissions = crate::protection::Permissions::read(&attr);
                                 h.keys = crate::protection::read_keys(&attr, false);
                             }
+                            b"cellWatches" => h.watches = n.all_items("cellWatch").filter_map(|w| Range::read(w.attr("r")?)).map(|r| (r.f0, r.c0)).take(1000).collect(),
                             b"protectedRanges" => h.open_ranges = crate::protection::open_ranges(&n),
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
@@ -825,6 +854,7 @@ impl ReadState<'_> {
             }
             if let Some(old) = kept {
                 h.adopt(old);
+                self.left.set(self.left.get().saturating_sub(h.num_cells() as u64));
                 self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
                 return Ok(());
             }
@@ -837,7 +867,7 @@ impl ReadState<'_> {
         };
         match head {
             Some(b) => read(&mut b.as_bytes())?,
-            None => p.with_part(part, read)?,
+            None => p.with_rows(part, read)?,
         }
         conditional::sort(&mut h.conditional);
         if let Some(id) = logos {
@@ -1065,7 +1095,7 @@ impl Pictures {
             self.charts.insert(part.into(), (mark, g.clone()));
             return Some(g);
         }
-        let n = p.xml(part).ok()?;
+        let n = p.chart(part).ok()?;
         let g = Arc::new(ooxml::chart::read(&n, theme));
         // A map, or one that came later: it cannot be drawn, nor changed.
         if g.modern.is_none() && ooxml::chart::modern::is_modern(&n) {
@@ -1091,15 +1121,32 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
                 description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
                 flip: (over("flipH"), over("flipV")),
+                link: crate::ObjectLink::read(x, rels),
                 turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
             })
         }
         _ => Content::Other(ooxml::word("Imagen externa").into()),
     }
 }
+/// The chart that a frame shows.
+fn chart_in(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme, warnings: &mut Vec<String>) -> Option<Content> {
+    let r = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i))?;
+    let g = cache.chart(p, &r.target, theme)?;
+    // Those of 2016 seldom keep their data, that is in the cells.
+    if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
+        warnings.extend(g.warnings.iter().cloned());
+    }
+    Some(Content::Chart(g))
+}
 /// What a group has inside.
-fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
-    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
+fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme, warnings: &mut Vec<String>) -> Content {
+    if x.is("graphicFrame") {
+        return chart_in(x, p, rels, cache, theme, warnings).unwrap_or_else(|| {
+            warnings.push("objeto no compatible no visible".into());
+            Content::Other("Objeto no compatible".into())
+        });
+    }
+    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
@@ -1162,12 +1209,14 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         },
         "absoluteAnchor" => {
             // The box is that of before turning it, and that of what stands up may begin out of the sheet.
-            let turned = a.children.iter().find_map(|x| x.child("spPr")?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
+            let turned = a.children.iter().map(|x| ooxml::math_run::in_pair_node(x).unwrap_or(x)).find_map(|x| x.child("spPr").or(x.child("grpSpPr"))?.child("xfrm")?.num::<f64>("rot")).is_some_and(|r| r.is_finite() && r != 0.);
             let pos = |k: &str| a.child("pos").and_then(|e| e.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(if turned { -1e9 } else { 0. }, 1e9) / EMU;
             Anchor::Absolute(pos("x"), pos("y"), length("ext", "cx"), length("ext", "cy"))
         }
         _ => return,
     };
+    // One with equations comes with its picture.
+    let paired = a.children.iter().find_map(ooxml::math_run::in_pair_node);
     // A slicer; its parts say the rest.
     let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
     let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
@@ -1183,38 +1232,34 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
     let content = if let Some(x) = a.child("pic") {
         picture(x, p, rels, cache)
     } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
-        let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
-        match g.and_then(|r| cache.chart(p, &r.target, theme)) {
-            Some(g) => {
-                // Those of 2016 seldom keep their data, that is in the cells.
-                if g.modern.is_none() || !g.series().any(|s| s.refs[2].is_some()) {
-                    h.warnings.extend(g.warnings.iter().cloned());
-                }
-                Content::Chart(g)
-            }
+        match chart_in(x, p, rels, cache, theme, &mut h.warnings) {
+            Some(g) => g,
             None => {
                 let [_, _, w, al] = crate::objects::bbox(h, &anchor);
                 let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, rels, (w as f32 * 0.75, al as f32 * 0.75)));
                 match art {
                     Some((v, part)) => {
                         let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                        Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
+                        Content::Group(Arc::new(crate::Group { members: v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme, &mut h.warnings))).collect(), ..Default::default() }))
                     }
                     None => Content::Other("Objeto no compatible".into()),
                 }
             }
         }
-    } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
-        Content::Shape(crate::shapes::Shape::read(x, theme).into())
-    } else if let Some(g) = a.child("grpSp") {
-        Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme))).collect()))
+    } else if let Some(x) = a.child("sp").or(a.child("cxnSp")).or(paired.filter(|x| x.is("sp"))) {
+        Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into())
+    } else if let Some(g) = a.child("grpSp").or(paired) {
+        let [_, _, w, al] = crate::objects::bbox(h, &anchor);
+        let (turn, flip) = ooxml::smartart::stands(g.child("grpSpPr").and_then(|p| p.child("xfrm")));
+        let members = ooxml::smartart::members(g, (w as f32, al as f32), false).iter().map(|(at, x)| (*at, member(x, p, rels, cache, theme, &mut h.warnings))).collect();
+        Content::Group(Arc::new(crate::Group { members, flip, turn: Some(turn), link: crate::ObjectLink::read(g, rels) }))
     } else {
         Content::Other("Objeto no compatible".into())
     };
     if let Content::Other(t) = &content {
         h.warnings.push(format!("{} no visible", t.to_lowercase()));
     }
-    let art = matches!(content, Content::Group(_)) && a.child("grpSp").is_none();
+    let art = matches!(content, Content::Group(_)) && a.child("grpSp").or(paired).is_none();
     h.objects.push(Object { anchor, content, n: i, art });
 }
 /// Some of the objects of a drawing, with their place in it.
@@ -1246,6 +1291,7 @@ impl Workbook {
     }
     /// The same when the cells of some sheets are already known.
     pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept<'_>) -> Result<Workbook, Error> {
+        q.rows_again();
         let part = q.primary()?;
         let n = q.xml(&part)?;
         if !n.is("workbook") {
@@ -1317,11 +1363,12 @@ impl Workbook {
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
         let pictures = std::cell::RefCell::new(Pictures { before: kept.charts.as_deref_mut().map(std::mem::take).unwrap_or_default(), ..Pictures::new(MAX_PICTURES) });
         let pivots = Default::default();
+        let left = std::cell::Cell::new(ooxml::MAX_CELLS);
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {
@@ -1332,7 +1379,7 @@ impl Workbook {
             }
             match r {
                 Ok(()) => {}
-                Err(Error::Large) => h.warnings.push("hoja demasiado grande: se muestra incompleta".into()),
+                Err(Error::Large) => h.warnings.push(TOO_LARGE.into()),
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
             if h.advanced.take().is_some() && h.filter.is_none() {

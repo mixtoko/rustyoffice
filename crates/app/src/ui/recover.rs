@@ -94,9 +94,13 @@ fn typed_cell(p: &Tab) -> Option<&super::sheet::CellEdit> {
     let h = v.workbook.sheets.get(c.sheet)?;
     (super::arrays::edited(&v.workbook, h, c.pos.0, c.pos.1) != c.field.text).then_some(c)
 }
+/// The text being written in a shape of a sheet, if it is another.
+fn written_shape(p: &Tab) -> Option<&crate::sheet_view::writing::Writing> {
+    if let View::Sheet(v) = &p.view { v.writing.as_deref().filter(|w| w.changed()) } else { None }
+}
 /// A text of the document is open: a cell, a text box or the notes of a slide.
 fn is_typing(p: &Tab) -> bool {
-    p.cell.is_some() || matches!(&p.view, View::Slides(v) if v.text.is_some() || v.notes_field.is_some())
+    p.is_open() || matches!(&p.view, View::Slides(v) if v.text.is_some() || v.notes_field.is_some())
 }
 /// The workbook of a copy with the cell that was being typed: what is not valid as a formula yet
 /// goes as text. It is read again, away from the interface; as it was, and the text back, if it is
@@ -168,7 +172,7 @@ fn when_text(s: u64) -> String {
 impl App {
     /// What would be lost now.
     fn would_be_lost(&self, p: &Tab) -> bool {
-        p.is_modified() || typed_cell(p).is_some() || self.unaccepted(p.id).is_some()
+        p.is_modified() || typed_cell(p).is_some() || written_shape(p).is_some() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some()
     }
     /// Turns on recovery copies and looks for those of a session that ended badly.
     pub fn start_recovery(&mut self) {
@@ -209,11 +213,11 @@ impl App {
     /// Which copy a tab needs: that of its version, or that of what is being typed over it.
     fn copy_version(&self, p: &Tab) -> Option<u64> {
         let v = version(p)?;
-        let (cell, dialog) = (typed_cell(p), self.unaccepted(p.id));
-        if cell.is_some() || dialog.is_some() {
+        let (cell, dialog, shape, over) = (typed_cell(p), self.unaccepted(p.id), written_shape(p), self.written_in_place(p.id));
+        if cell.is_some() || dialog.is_some() || shape.is_some() || over.is_some() {
             use std::hash::{DefaultHasher, Hash, Hasher};
             let h = &mut DefaultHasher::new();
-            (v, cell.map(|c| (c.sheet, c.pos, &c.field.text)), dialog).hash(h);
+            (v, cell.map(|c| (c.sheet, c.pos, &c.field.text)), dialog, shape.map(|w| (w.sheet, w.object, w.said())), over).hash(h);
             return Some(h.finish() | TYPING);
         }
         let waits = is_typing(p) && !p.path.as_os_str().is_empty() && self.autosaves();
@@ -284,6 +288,11 @@ impl App {
             }
         }
     }
+    /// Whether the timer is running.
+    #[cfg(test)]
+    pub(super) fn is_copy_due(&self) -> bool {
+        self.common.recovery.armed
+    }
     fn arm(&mut self, wait: Duration) {
         // In the fuzzer the timer goes off when it is told to.
         if cfg!(all(feature = "typing", not(test))) {
@@ -309,7 +318,7 @@ impl App {
         if self.in_the_middle() {
             return;
         }
-        let typing = self.tabs.get(self.current).is_some_and(|p| is_typing(p) || self.unaccepted(p.id).is_some());
+        let typing = self.tabs.get(self.current).is_some_and(|p| is_typing(p) || self.in_place.is_some() || self.unaccepted(p.id).is_some());
         let idle = self.common.recovery.last.filter(|_| typing).map_or(IDLE, |t| (t * PAUSE).clamp(IDLE, MAX_PAUSE));
         let still = self.common.recovery.activity.and_then(|t| idle.checked_sub(t.elapsed())).filter(|d| !d.is_zero());
         if let Some(d) = still {
@@ -377,7 +386,7 @@ impl App {
             _ => true,
         };
         let agreed = || !crate::formats::own_rtf(&p.path) || self.shared.files.own_rtf.contains(&p.id);
-        named && p.is_modified() && self.unaccepted(p.id).is_none() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && agreed() && whole()
+        named && p.is_modified() && self.unaccepted(p.id).is_none() && self.written_in_place(p.id).is_none() && self.autosaves() && stamp(&p.path) == p.stamp && !crate::formats::read_only(&p.path) && agreed() && whole()
     }
     /// The RTF of a tab would lose something nobody has been told of.
     fn new_rtf_losses(&mut self, i: usize) -> bool {
@@ -435,9 +444,15 @@ impl App {
             v.sync_notes();
         }
         let (v, dialog) = (self.copy_version(&self.tabs[i]), self.unaccepted(id));
+        let over = self.written_over_sheet(id);
+        // In a text or in a slide it is shown when it is recovered.
+        let dialog = match self.written_in_place(id).filter(|_| over.is_none()) {
+            Some(s) => Some(super::unaccepted::join(dialog, s)),
+            None => dialog,
+        };
         let p = &mut self.tabs[i];
         let t = Instant::now();
-        let b = p.later(super::later::For::Copy);
+        let b = p.later(over);
         let cell = typed_cell(p).map(|c| (c.sheet, c.pos, c.field.text.clone()));
         let csv = p.editor.as_ref().is_some_and(|e| e.is_csv());
         self.common.recovery.last = Some(t.elapsed());
@@ -1138,6 +1153,71 @@ mod tests {
         std::fs::remove_file(&f).unwrap();
         let mut c = recovered(&d);
         assert_eq!((cell(&mut c, 0), cell(&mut c, 1)), ("tres".into(), "1".into()));
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// The title of a chart and a note in view, that are written where they are seen.
+    #[test]
+    fn what_is_written_in_its_place_is_copied() {
+        let d = folder("in-place");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.new_workbook();
+        b.app.paste("a\t1\nb\t2\n");
+        b.app.edit(|e, v| {
+            let k = e.insert_chart(&mut v.workbook, 0, ::spreadsheet::Range::read("A1:B2").unwrap(), 0)?;
+            let mut g = v.workbook.refreshed_chart(v.workbook.sheets[0].chart(k).unwrap(), 0);
+            g.title = Some("Head".into());
+            e.set_chart(&mut v.workbook, 0, k, &g)?;
+            e.set_comment(&mut v.workbook, 0, (30, 2), Some("one".into()))?;
+            e.show_comment(&mut v.workbook, 0, (30, 2), true)
+        })
+        .unwrap();
+        let type_in = |b: &mut Bench, s: &str| s.chars().for_each(|c| _ = b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string())));
+        b.paint();
+        tic(&mut b);
+        assert!(b.app.write_note(0, (30, 2), None));
+        // Nothing yet: there is no other copy.
+        assert!(!b.app.pending(&b.app.tabs[0]));
+        type_in(&mut b, " two");
+        assert!(b.app.pending(&b.app.tabs[0]));
+        tic(&mut b);
+        assert!(b.app.in_place.is_some() && !b.app.pending(&b.app.tabs[0]));
+        let mut c = recovered(&d);
+        assert_eq!(c.app.sheet_view().unwrap().workbook.sheets[0].comments.get(&(30, 2)).map(|s| &**s), Some("one two"));
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.app.sheet_view().unwrap().selected = Some(0);
+        b.paint();
+        // The title, which is near the top.
+        let r = b.app.sheet_view().unwrap().chart_box(::spreadsheet::ChartAt { object: 0, member: None }).unwrap().0;
+        let place = super::super::dialog::ChartPlace::Sheet { sheet: 0, object: 0, member: None };
+        assert!((0..40).any(|y| b.app.write_title_at(place, (r[0] + r[2] / 2., r[1] + y as f32))));
+        type_in(&mut b, "er");
+        tic(&mut b);
+        let mut c = recovered(&d);
+        let l = &c.app.sheet_view().unwrap().workbook;
+        assert_eq!(l.sheets[0].chart(::spreadsheet::ChartAt { object: 0, member: None }).unwrap().title.as_deref(), Some("Header"));
+        // In a text document it goes by its side, to be seen when it is recovered.
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.make(Action::Dialog(super::super::dialog::Act::Open(super::super::dialog::Open::NewChart)));
+        b.app.dialog_action(super::super::dialog::Act::Accept);
+        b.paint();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let r = v.to_screen(0, v.pages[0].objects[0].bbox);
+        b.click(r[0] + r[2] / 2., r[1] + 60.);
+        let place = b.app.chart_place().unwrap();
+        let mut g = b.app.chart_of(place).unwrap();
+        g.title = Some("Head".into());
+        assert!(b.app.put_chart(place, &g, None));
+        b.paint();
+        assert!((0..40).any(|y| b.app.write_title_at(place, (r[0] + r[2] / 2., r[1] + y as f32))));
+        type_in(&mut b, "er");
+        let i = b.app.current;
+        b.app.copy_only(i);
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
+        let copy = std::fs::read_dir(&d).unwrap().flatten().find(|e| e.path().extension().is_some_and(|x| x == "docx")).unwrap().path();
+        assert_eq!(super::super::unaccepted::take(std::fs::read(copy).unwrap()).1.as_deref(), Some("Header"));
         std::fs::remove_dir_all(&d).ok();
     }
     #[test]

@@ -116,6 +116,7 @@ no se encuentra el enlace	a ligação não foi encontrada
 ese marcador ya no está	esse marcador já não existe
 ya hay un marcador «{}»	já existe um marcador «{}»
 el enlace tiene que estar dentro de un párrafo	a ligação tem de estar dentro de um parágrafo
+ese enlace no se puede poner	essa ligação não pode ser colocada
 ahí no hay ningún enlace	aí não há nenhuma ligação
 el campo no tiene nombre	o campo não tem nome
 no se puede poner un campo aquí	não é possível colocar um campo aqui
@@ -227,8 +228,8 @@ El archivo no es una hoja de cálculo.	O ficheiro não é uma folha de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de folha foram encurtados ou perderam sinais que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma folha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	Omitiu-se a formatação de algumas células vazias.
-La hoja es demasiado grande: faltan celdas.	A folha é demasiado grande: faltam células.
-La hoja es demasiado grande: faltan filas.	A folha é demasiado grande: faltam linhas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folha é demasiado grande e faltam células: para ter todas, divida-a em vários ficheiros com o programa que a criou.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folha é demasiado grande e faltam linhas: para ter todas, divida-a em vários ficheiros com o programa que a criou.
 No se conservan algunas filas ocultas vacías.	Algumas linhas ocultas vazias não são mantidas.
 Se omitió el formato de algunas filas vacías.	Omitiu-se a formatação de algumas linhas vazias.
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são mostrados.
@@ -256,6 +257,7 @@ Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são gu
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são guardadas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser guardada em ODS.
 Las formas de Excel no se guardan en ODS.	As formas do Excel não são guardadas em ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Não foi possível ler algumas notas: não estão no ODS.
 Algún gráfico no se pudo guardar en ODS.	Não foi possível guardar um gráfico em ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	um desenho não tem páginas ocultas: são mostradas todas
@@ -437,7 +439,7 @@ la hoja no tiene celdas	a folha não tem células
 codificación no compatible para editar	codificação não suportada para editar
 hoja no válida	folha inválida
 regla de formato condicional no compatible	regra de formatação condicional não suportada
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV excede o tamanho de uma folha e é mostrado cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV excede o tamanho de uma folha e é mostrado cortado: para o ter inteiro, divida-o em vários ficheiros
 El archivo es demasiado grande	O ficheiro é demasiado grande
 El incremento no vale	O incremento não é válido
 Son demasiadas celdas: elige hasta dónde o pon un límite	São demasiadas células: escolha até onde ou ponha um limite
@@ -526,7 +528,7 @@ Elige al menos una columna que totalizar	Escolha pelo menos uma coluna para tota
 Las columnas tienen que ser de la tabla	As colunas têm de ser da tabela
 Salen más de {} grupos: ordena antes la tabla por esa columna	Seriam mais de {} grupos: ordene antes a tabela por essa coluna
 Escribe de 1 a 999 páginas de ancho o de alto	Escreva de 1 a 999 páginas de largura ou de altura
-La escala va del 10 % al 400 %	A escala vai de 10 % a 400 %
+La escala va del 10 % al 400 %	A escala vai de 10% a 400%
 Un CSV no guarda cómo se imprime: guárdalo como Excel	Um CSV não guarda como se imprime: guarde-o como Excel
 Esas filas o columnas no existen	Essas linhas ou colunas não existem
 Ahí no puede empezar una página	Aí não pode começar uma página
@@ -572,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	não foi possível ler as imagens 
 flechas y líneas no visibles	setas e linhas não mostradas
 formato de número no reconocido	formato de número desconhecido
 no se pudieron leer todos los textos	não foi possível ler todos os textos
-hoja demasiado grande: se muestra incompleta	folha demasiado grande: mostrada incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folha demasiado grande: mostrada incompleta. Para a ter inteira, divida-a em vários ficheiros com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	folha danificada, mostra-se o que foi possível ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado guardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado guardado: mostra-se a fórmula
@@ -891,13 +893,13 @@ La tabla dinámica no tiene nombre	A tabela dinâmica não tem nome
 El factor va de 0 a 1	O fator vai de 0 a 1
 El periodo va de 1 a la cantidad de filas	O período vai de 1 ao número de linhas
 Estadístico z	Estatística z
-Ji cuadrado crítico al 5 %	Qui-quadrado crítico a 5 %
+Ji cuadrado crítico al 5 %	Qui-quadrado crítico a 5%
 La muestra tiene que ser más pequeña que los datos	A amostra tem de ser menor do que os dados
 Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	As contagens não podem ser negativas, e cada linha e coluna precisa de alguma
 Prueba ji cuadrado de independencia	Teste qui-quadrado de independência
 Prueba z de dos medias	Teste z de duas médias
-z crítico de dos colas al 5 %	z crítico bilateral a 5 %
-z crítico de una cola al 5 %	z crítico unilateral a 5 %
+z crítico de dos colas al 5 %	z crítico bilateral a 5%
+z crítico de una cola al 5 %	z crítico unilateral a 5%
 El número de la primera página va de 1 a 9999	O número da primeira página vai de 1 a 9999
 Hay celdas con letras de varios formatos: no se cambian aquí	Há células com letras de vários formatos: não são alteradas aqui
 Hay fórmulas que no se han podido calcular	Há fórmulas que não foi possível calcular
@@ -1153,7 +1155,7 @@ el objeto ya no está en el documento	o objeto já não está no documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt são guardados em ODS como grupos de formas.
 Elige antes dos objetos o más	Escolha primeiro dois ou mais objetos
 Elige antes un grupo pulsando en él	Escolha primeiro um grupo clicando nele
-Solo se pueden agrupar formas, líneas e imágenes	Só é possível agrupar formas, linhas e imagens
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Só é possível agrupar formas, linhas, imagens e gráficos
 este grupo no se puede separar	este grupo não pode ser separado
 los comentarios solo se ponen en el texto del documento	os comentários só se colocam no texto do documento
 hay demasiadas excepciones	há demasiadas exceções
@@ -1247,3 +1249,42 @@ Los márgenes no dejan sitio para las celdas	As margens não deixam espaço para
 Este gráfico no está disponible en esta versión de Excel.	Este gráfico não está disponível nesta versão do Excel.
 Proyección solar	Explosão solar
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Um gráfico é demasiado grande para ODS e é guardado como um dos tipos habituais.
+ese tipo de gráfico no puede ir dentro de un grupo	esse tipo de gráfico não pode ficar dentro de um grupo
+no se encuentra el encabezado	o cabeçalho não foi encontrado
+no se puede leer el encabezado	não é possível ler o cabeçalho
+las ecuaciones van en las diapositivas, no en su patrón	as equações vão nos diapositivos, não no modelo global
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Para a inversa escolha uma coluna com a parte real e, se houver, outra com a imaginária
+El resultado tiene más filas o columnas que una hoja	O resultado tem mais linhas ou colunas do que uma folha
+Imagen con texto	Imagem com legenda
+Objeto con texto	Conteúdo com legenda
+Elige antes una forma o una imagen	Selecione primeiro uma forma ou uma imagem
+hacen falta dos cuadros de texto o más	são necessárias duas ou mais caixas de texto
+escribe al menos el título	escreva pelo menos o título
+el documento no tiene portada	o documento não tem folha de rosto
+no se puede leer el tema	não é possível ler o tema
+son demasiados efectos para una diapositiva	são demasiados efeitos para um diapositivo
+El libro tendría demasiadas celdas: repártelas en varios archivos	O livro teria demasiadas células: distribua-as por vários ficheiros
+los textos no caben en el diagrama	os textos não cabem no diagrama
+Diagrama de ciclo	Diagrama de ciclo
+Diagrama de lista	Diagrama de lista
+Diagrama de pirámide	Diagrama de pirâmide
+Diagrama de proceso	Diagrama de processo
+Organigrama	Organograma
+cada texto tiene como mucho 500 letras	cada texto tem no máximo 500 letras
+escribe al menos un texto	escreva pelo menos um texto
+un diagrama tiene como mucho 60 textos	um diagrama tem no máximo 60 textos
+esa forma ya no está	essa forma já não está lá
+La hoja tiene demasiadas fórmulas	A folha tem demasiadas fórmulas
+No hay fórmulas que resuman las filas o columnas de al lado	Não há fórmulas que resumam as linhas ou colunas ao lado
+Elige dos columnas: las fechas y los valores	Escolha duas colunas: as datas e os valores
+Escribe cuántos periodos prever, de 1 a 500	Escreva quantos períodos prever, de 1 a 500
+Hacen falta al menos tres fechas con su valor	São necessárias pelo menos três datas com o seu valor
+Hacen falta datos de dos temporadas enteras	São necessários dados de duas épocas inteiras
+La confianza va de 1 a 99	A confiança vai de 1 a 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	As datas têm de ir a passos iguais, sem que faltem muitas
+Límite inferior	Limite inferior
+Límite superior	Limite superior
+Son demasiados datos para una previsión	São demasiados dados para uma previsão
+aquí no hay ningún campo	não há nenhum campo aqui
+escribe el código del campo	escreva o código do campo
+el cursor no está en una lista	o cursor não está numa lista

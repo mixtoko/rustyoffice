@@ -31,7 +31,7 @@ const P0: BodyPos = BodyPos { p: 0, i: 0 };
 fn new_saves_and_reads() {
     let mut e = Editor::blank();
     assert_eq!(e.num(), 1);
-    assert_eq!(e.layouts().len(), 6);
+    assert_eq!(e.layouts().len(), 10);
     assert!(!e.is_modified());
     // Empty placeholders show their sample text, which is not saved.
     let (page_idx, v) = e.draw(0, &mut Fonts::default()).unwrap();
@@ -454,4 +454,22 @@ fn undo_is_limited_and_groups_are_still_one() {
     assert!(each > 1000, "{each}");
     e.forget_old_steps(each * 10);
     assert!((9..=12).contains(&e.done.len()), "{}", e.done.len());
+}
+/// LibreOffice takes how a new slide is from what is written in the placeholders of the master and of
+/// each layout: with none, its titles had 18 points and no font.
+#[test]
+fn placeholders_of_the_master_have_words() {
+    let mut e = Editor::blank();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let mut seen = 0;
+    for p in std::iter::once("ppt/slideMasters/slideMaster1.xml".to_string()).chain((1..=6).map(|k| format!("ppt/slideLayouts/slideLayout{k}.xml"))) {
+        q.xml(&p).unwrap().walk(&mut |s| {
+            let of_text = |n: &ooxml::xml::Node| !matches!(n.attr("type"), Some("dt" | "ftr" | "sldNum"));
+            if s.is("sp") && s.find("ph").is_some_and(of_text) {
+                assert!(s.find("t").is_some_and(|t| !t.text.trim().is_empty()), "{p}: {:?}", s.find("cNvPr"));
+                seen += 1;
+            }
+        });
+    }
+    assert_eq!(seen, 12);
 }

@@ -511,11 +511,11 @@ fn a_box_grows_with_its_text() {
         push_run(&mut a, RunContent::Object(Arc::new(Object { around: [0.; 4], map: None, alt: String::new(), width: 100., height: 20., anchor: None, drawing })));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("end"))]));
         let last = p[0].texts.iter().filter(|t| t.shape.text.starts_with("word")).map(|t| t.y + t.h).fold(0f32, f32::max);
-        (word(&p[0], "end").y - last, p[0].objects[0].bbox[3])
+        (word(&p[0], "end").y - last, p[0].objects[0].bbox[3], p[0].objects[0].spills)
     };
-    let ((over, small), (under, tall)) = (boxed(false), boxed(true));
-    assert!(over < 0. && small == 20., "{over} {small}");
-    assert!(under >= 0. && tall > 60., "{under} {tall}");
+    let ((over, small, spills), (under, tall, fits)) = (boxed(false), boxed(true));
+    assert!(over < 0. && small == 20. && spills, "{over} {small}");
+    assert!(under >= 0. && tall > 60. && !fits, "{under} {tall}");
 }
 
 /// A row of an inner table through many pages: nothing is drawn or copied again in each one.
@@ -896,4 +896,44 @@ fn automatic_letters_are_seen_over_what_is_behind() {
             assert_eq!((color(&d, "boxed"), color(&d, "after")), (Some(c), Some(if page.is_some() { 0xFFFFFF } else { 0 })), "{i}");
         }
     }
+}
+
+/// What hangs from the text after a break goes to its page, and what comes before the break stays.
+#[test]
+fn an_object_after_a_break_goes_with_the_text_after_it() {
+    let mut p = para("antes");
+    push_run(&mut p, floating(30., 20., 0., Wrap::Square));
+    push_run(&mut p, RunContent::PageBreak);
+    push_run(&mut p, floating(40., 20., 0., Wrap::Square));
+    push_run(&mut p, RunContent::Text("después".into()));
+    push_run(&mut p, RunContent::PageBreak);
+    push_run(&mut p, floating(50., 20., 0., Wrap::Square));
+    let d = doc(vec![Block::Paragraph(para("uno")), Block::Paragraph(p)]);
+    let g = build(&d);
+    let v: Vec<Vec<f32>> = g.iter().map(|p| p.objects.iter().map(|o| o.bbox[2]).collect()).collect();
+    assert_eq!(v, [vec![30.], vec![40.], vec![50.]]);
+    // It is beside the text, at the top of the page.
+    let top = d.sections[0].margin[0];
+    assert!((g[1].objects[0].bbox[1] - top).abs() < 0.1 && word(&g[1], "después").x > 50.);
+}
+
+/// What is added to each line goes between them all, whatever their letters, once between two paragraphs, and
+/// not over the first one. The numbers are those of LibreOffice with letters of 12 points and one line of 30.
+#[test]
+fn what_is_added_to_the_lines_is_the_same_for_all() {
+    let tops = |added: f32| -> Vec<f32> {
+        let blocks = ["one", "two", "three", "four"].iter().enumerate().map(|(k, t)| {
+            let mut a = para(t);
+            if k == 1 || k == 2 {
+                a.prop.line_spacing = LineRule::Added(added);
+            }
+            if k == 2 {
+                Arc::make_mut(&mut a.chunks[0].prop).size = 30.;
+            }
+            Block::Paragraph(a)
+        });
+        build(&doc(blocks.collect()))[0].commands.iter().filter_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None }).collect()
+    };
+    let more: Vec<f32> = tops(10.).iter().zip(tops(0.)).map(|(a, b)| ((a - b) * 10.).round() / 10.).collect();
+    assert_eq!(more, [0., 10., 20., 30.]);
 }

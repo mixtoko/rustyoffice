@@ -50,6 +50,7 @@ esa dirección no vale: pon una web (https://…), un correo o un marcador	esse 
 no se encuentra el enlace	o link não foi encontrado
 ese marcador ya no está	esse marcador não existe mais
 el enlace tiene que estar dentro de un párrafo	o link precisa estar dentro de um parágrafo
+ese enlace no se puede poner	esse link não pode ser colocado
 ahí no hay ningún enlace	ali não há nenhum link
 las notas solo se ponen en el texto del documento	as notas só são colocadas no texto do documento
 este objeto no tiene borde	este objeto não tem borda
@@ -101,8 +102,8 @@ El archivo no es una hoja de cálculo.	O arquivo não é uma planilha.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de planilha foram encurtados ou perderam caracteres que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma planilha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	A formatação de algumas células vazias foi omitida.
-La hoja es demasiado grande: faltan celdas.	A planilha é grande demais: faltam células.
-La hoja es demasiado grande: faltan filas.	A planilha é grande demais: faltam linhas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A planilha é grande demais e faltam células: para ter todas, divida-a em vários arquivos com o programa que a criou.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A planilha é grande demais e faltam linhas: para ter todas, divida-a em vários arquivos com o programa que a criou.
 Se omitió el formato de algunas filas vacías.	A formatação de algumas linhas vazias foi omitida.
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são exibidos.
 Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser exibido.
@@ -123,6 +124,7 @@ Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são sa
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser salva em ODS.
 Las formas de Excel no se guardan en ODS.	As formas do Excel não são salvas em ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Não foi possível ler algumas anotações: elas não estão no ODS.
 Algún gráfico no se pudo guardar en ODS.	Não foi possível salvar um gráfico em ODS.
 un dibujo no tiene páginas ocultas: se ven todas	um desenho não tem páginas ocultas: todas são exibidas
 las transiciones no se guardan en un dibujo	as transições não são salvas em um desenho
@@ -221,7 +223,7 @@ el diccionario de sinónimos está vacío	o dicionário de sinônimos está vazi
 el diccionario de sinónimos no dice su codificación	o dicionário de sinônimos não informa a sua codificação
 la hoja no tiene celdas	a planilha não tem células
 hoja no válida	planilha inválida
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV excede o tamanho de uma planilha e é exibido cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV excede o tamanho de uma planilha e é exibido cortado: para tê-lo inteiro, divida-o em vários arquivos
 El archivo es demasiado grande	O arquivo é grande demais
 Son demasiadas celdas: elige hasta dónde o pon un límite	São células demais: escolha até onde ou defina um limite
 Son demasiadas celdas de una vez	São células demais de uma vez
@@ -303,7 +305,7 @@ La estructura del libro ya está protegida	A estrutura da pasta de trabalho já 
 La estructura del libro está protegida	A estrutura da pasta de trabalho está protegida
 controles u objetos incrustados no visibles	controles ou objetos incorporados não exibidos
 flechas y líneas no visibles	setas e linhas não exibidas
-hoja demasiado grande: se muestra incompleta	planilha grande demais: exibida incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	planilha grande demais: exibida incompleta. Para tê-la inteira, divida-a em vários arquivos com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	planilha danificada, é exibido o que foi possível ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado salvo, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado salvo: a fórmula é exibida
@@ -580,7 +582,7 @@ el objeto ya no está en el documento	o objeto não está mais no documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt são salvos em ODS como grupos de formas.
 Elige antes dos objetos o más	Escolha antes dois ou mais objetos
 Elige antes un grupo pulsando en él	Escolha antes um grupo clicando nele
-Solo se pueden agrupar formas, líneas e imágenes	Só é possível agrupar formas, linhas e imagens
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Só é possível agrupar formas, linhas, imagens e gráficos
 este grupo no se puede separar	este grupo não pode ser separado
 los comentarios solo se ponen en el texto del documento	os comentários só são colocados no texto do documento
 hay demasiadas excepciones	há exceções demais
@@ -632,3 +634,19 @@ las secciones de este documento no se pueden cambiar todas a la vez	as seções 
 Ese tamaño de papel no es válido	Esse tamanho de papel não é válido
 Los márgenes no dejan sitio para las celdas	As margens não deixam espaço para as células
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Um gráfico é grande demais para ODS e será salvo como um dos tipos comuns.
+ese tipo de gráfico no puede ir dentro de un grupo	esse tipo de gráfico não pode ficar dentro de um grupo
+no se encuentra el encabezado	o cabeçalho não foi encontrado
+no se puede leer el encabezado	não é possível ler o cabeçalho
+las ecuaciones van en las diapositivas, no en su patrón	as equações vão nos slides, não no slide mestre
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Para a inversa, escolha uma coluna com a parte real e, se houver, outra com a imaginária
+El resultado tiene más filas o columnas que una hoja	O resultado tem mais linhas ou colunas do que uma planilha
+son demasiados efectos para una diapositiva	são efeitos demais para um slide
+El libro tendría demasiadas celdas: repártelas en varios archivos	A pasta de trabalho teria células demais: distribua-as em vários arquivos
+La hoja tiene demasiadas fórmulas	A planilha tem fórmulas demais
+Escribe cuántos periodos prever, de 1 a 500	Digite quantos períodos prever, de 1 a 500
+Hacen falta al menos tres fechas con su valor	São necessárias pelo menos três datas com seu valor
+Hacen falta datos de dos temporadas enteras	São necessários dados de duas temporadas inteiras
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	As datas precisam ir em passos iguais, sem que faltem muitas
+Son demasiados datos para una previsión	São dados demais para uma previsão
+escribe el código del campo	digite o código do campo
+el cursor no está en una lista	o cursor não está em uma lista

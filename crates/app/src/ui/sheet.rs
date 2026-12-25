@@ -24,6 +24,7 @@ pub(super) struct CellEdit {
     pub rich: Option<Box<super::rich_text::Editing>>,
     /// Where it will be written.
     pub sheets: Vec<usize>,
+    pub past: super::cell_undo::Past,
 }
 
 pub(super) const FORMATS: [(&str, &str); 10] = [
@@ -72,7 +73,7 @@ impl App {
     /// One copy of the code for the many changes there are.
     #[allow(clippy::type_complexity)]
     fn edit_boxed(&mut self, f: Box<dyn FnOnce(&mut Editor, &mut SheetView) -> Result<(), String> + '_>) -> Option<()> {
-        if !self.can_edit() {
+        if !self.can_edit() || !self.leave_shape_text() {
             return None;
         }
         let p = self.tabs.get_mut(self.current)?;
@@ -164,10 +165,11 @@ impl App {
         }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None, sheets });
+        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None, sheets, past: Default::default() });
         if text.is_none() {
             self.start_letters();
         }
+        self.start_past(text.is_some());
         self.internal = None;
         self.mark();
         true
@@ -186,7 +188,17 @@ impl App {
     }
     /// Ends the edit and moves the cursor. Returns `false` if what was typed is not valid and must be fixed.
     pub(super) fn confirm_cell(&mut self, df: i64, dc: i64) -> bool {
+        if !self.leave_shape_text() {
+            return false;
+        }
         self.accept_autoinput();
+        if self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).is_some_and(|c| c.past.taken_back() && c.field.text.is_empty()) {
+            self.cancel_cell();
+            if let Some(v) = self.sheet_view().filter(|_| df != 0 || dc != 0) {
+                v.move_to(df, dc, false, false);
+            }
+            return true;
+        }
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
         let mut text = c.field.text.clone();
@@ -232,6 +244,22 @@ impl App {
             }
         }
         true
+    }
+    /// Where Enter goes, if it moves at all.
+    pub(super) fn enter_step(&self, shift: bool) -> Option<(bool, bool)> {
+        let e = self.enter_goes.get().unwrap_or_else(|| {
+            let e = crate::settings::EnterGoes::of(&crate::settings::current());
+            self.enter_goes.set(Some(e));
+            e
+        });
+        e.step(shift)
+    }
+    fn confirm_enter(&mut self, down: bool, back: bool) {
+        if self.confirm_cell(0, 0) {
+            if let Some(v) = self.sheet_view() {
+                v.advance(down, back);
+            }
+        }
     }
     /// Enter or Tab in the cell being typed: keeps it and goes to the next one.
     fn confirm_entry(&mut self, down: bool, back: bool) {
@@ -295,7 +323,12 @@ impl App {
             Key::Enter if m.alt || m.ctrl => c.field.insert("\n"),
             Key::Enter => {
                 self.autocorrect_cell("\n");
-                self.confirm_entry(true, m.shift);
+                match self.enter_step(m.shift) {
+                    Some((down, back)) => self.confirm_enter(down, back),
+                    None => {
+                        self.confirm_cell(0, 0);
+                    }
+                }
             }
             Key::Tab => {
                 self.autocorrect_cell("\n");
@@ -330,6 +363,9 @@ impl App {
                 return (!s.is_empty()).then_some(WindowCommand::Copy(s));
             }
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            Key::Char('z' | 'y') if m.ctrl && !m.alt => {
+                self.undo_typed(k == Key::Char('y') || m.shift);
+            }
             _ if arrow.is_some() && c.direct => {
                 let (df, dc) = arrow.unwrap_or_default();
                 if señala {
@@ -635,7 +671,7 @@ impl App {
             }
             Action::Merge => {
                 let v = self.sheet_view()?;
-                let several = v.chosen_sheets().iter().any(|i| v.workbook.sheets.get(*i).is_some_and(|h| at_stake(h, r) > 0));
+                let several = v.chosen_sheets().iter().any(|i| v.workbook.sheets.get(*i).is_some_and(|h| at_stake(&v.workbook, h, r) > 0));
                 if several && self.can_edit() {
                     self.prompt = Some(file::Prompt {
                         de: Some(self.tabs[self.current].id),
@@ -753,7 +789,7 @@ impl App {
     /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let Some((sheet, r, (_, c))) = self.active() else { return false };
-        if self.objects_key(k, m) || self.control_key(k, m) {
+        if self.opens_shape_text(k, m, text) || self.objects_key(k, m) || self.control_key(k, m) {
             return true;
         }
         if !m.ctrl {
@@ -816,6 +852,9 @@ impl App {
     }
     /// The cell being typed, on top of the sheet, and the functions that could be completed.
     pub(super) fn paint_over_sheet(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        if let Some(View::Sheet(v)) = self.view() {
+            self.compose.field = v.writing_caret().or(self.compose.field);
+        }
         let Some(p) = self.tabs.get(self.current) else { return };
         let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
         let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };
@@ -900,6 +939,9 @@ impl App {
             rtl: None,
         };
         self.show_letters(&mut a);
+        if self.is_editing() {
+            a.can = self.typed_can();
+        }
         self.show_shape_letters(&mut a);
         Some(a)
     }
@@ -918,6 +960,7 @@ impl App {
                 v.extend(super::word::table_options());
             }
             v.extend(self.writer_context());
+            v.extend(self.text_entries());
             return self.open_menu(x, y, v);
         }
         if self.control_menu(x, y) {
@@ -956,7 +999,8 @@ impl App {
             vh.press(sx, y, false);
         }
         let frozen = vh.sheet().is_some_and(|h| h.frozen != (0, 0));
-        v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
+        v.extend(self.paste_entries());
+        v.extend([op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
         self.cell_options(&mut v);
         v.extend(self.pivot_options());
         if c.is_some() || f.is_some() && c.is_none() {
@@ -973,6 +1017,7 @@ impl App {
             v.extend(Self::size_entries(rows));
         } else {
             v.extend([super::calc_cells::entry("Insertar celdas…", "Ctrl+Mayús++", CellsOp::Insert), super::calc_cells::entry("Eliminar celdas…", "Ctrl+Mayús+-", CellsOp::Delete), rule()]);
+            v.extend(Self::cell_entries());
         }
         let filtered = self.filtered_here();
         v.extend([
@@ -983,6 +1028,7 @@ impl App {
             op("Combinar o separar celdas", "", Action::Merge),
             op("Alinear arriba", "", Action::VAlign(0)),
             op("Centrar en vertical", "", Action::VAlign(1)),
+            op("Alinear abajo", "", Action::VAlign(2)),
             op(if frozen { "Movilizar filas y columnas" } else { "Inmovilizar hasta aquí" }, "", Action::Freeze),
             self.split_menu_entry(),
         ]);
@@ -1004,57 +1050,7 @@ impl App {
         if matches!(self.view(), Some(View::Slides(_))) {
             return self.slides_replace(&a, &look, all);
         }
-        // With a look and no text, only the look changes.
-        let only_look = a.is_empty() && !look.empty();
-        let Some(master) = self.master() else { return };
-        let Some(v) = self.sheet_view() else { return };
-        // One in another sheet is seen before it is changed.
-        if !all && !v.matches.is_empty() && !v.is_here() {
-            v.next(1);
-            return;
-        }
-        let positions: Vec<_> = if all { v.matches.clone() } else { v.matches.get(v.which).copied().into_iter().collect() };
-        let total = positions.len();
-        let item = |i: usize, f: u32, c: u32| -> Option<super::rich_text::Replaced> {
-            let h = v.workbook.sheets.get(i)?;
-            if only_look {
-                return Some((f, c, None));
-            }
-            if super::arrays::filled(h, f, c) {
-                return None;
-            }
-            let t = v.workbook.edit_text(h, f, c);
-            // With nothing written to look for, all of the cell.
-            let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
-            // In a text with several formats, only its pieces change.
-            let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
-            (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
-        };
-        // All the sheets change in one step.
-        let mut new_items: std::collections::BTreeMap<usize, Vec<_>> = Default::default();
-        for (i, f, c) in positions {
-            if let Some(x) = item(i, f, c) {
-                new_items.entry(i).or_default().push(x);
-            }
-        }
-        let sheets: Vec<usize> = new_items.keys().copied().collect();
-        let n = new_items.values().map(Vec::len).sum::<usize>();
-        let in_formulas = new_items.iter().flat_map(|(i, v)| v.iter().map(move |x| (*i, x))).filter(|(i, x)| x.2.is_some() && v.workbook.sheets.get(*i).is_some_and(|h| h.formula(x.0, x.1).is_some())).count();
-        let place = v.matches.get(v.which).copied();
-        if n > 0 && self.edit(|e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| super::rich_text::replaced(e, l, i, new_items.get(&i).cloned().unwrap_or_default(), &look))).is_none() {
-            return;
-        }
-        let with = if in_formulas > 0 { format!(" ({})", trf!("{} con fórmula", in_formulas)) } else { String::new() };
-        if n < total {
-            self.notify(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total) + &with);
-        } else if all {
-            self.notify(if n == 1 { crate::lang::tr("1 celda cambiada").to_string() } else { trf!("{} celdas cambiadas", n) } + &with);
-        }
-        if !all {
-            // The replaced one leaves the list and the next takes its place, unless it is still a result.
-            let stays = self.sheet_view().is_some_and(|v| v.matches.get(v.which).copied() == place);
-            self.next(stays as i32);
-        }
+        self.sheet_replace(&a, &look, all);
     }
     pub(super) fn confirm_name(&mut self) {
         let Some((i, c)) = self.sheet_name.take() else { return };
@@ -1148,7 +1144,7 @@ pub(super) fn word(t: &str) -> &str {
     // After a digit or a `$` it is a reference.
     if t[..i].ends_with(|c: char| c.is_ascii_digit() || c == '$' || c == '!') { "" } else { &t[i..] }
 }
-fn ends(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
+pub(super) fn ends(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
     match d {
         (Some(f), Some(c)) => Some(((f, c), (f, c))),
         (None, Some(c)) => Some(((0, c), (MAX_ROWS - 1, c))),

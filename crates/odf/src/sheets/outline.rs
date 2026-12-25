@@ -57,12 +57,9 @@ impl Groups {
         Groups { all, next: 0, open: vec![] }
     }
     /// Of the rows of a sheet.
-    pub fn of_rows(data: &[u8]) -> Groups {
+    pub fn of_rows(data: &mut dyn std::io::Read) -> Groups {
         let mut v: Vec<Stretch> = vec![];
         let mut marks: Vec<u32> = vec![];
-        if memchr::memmem::find(data, b"outlineLevel").is_none() {
-            return Groups::default();
-        }
         let Ok(mut l) = Reader::new(data) else { return Groups::default() };
         let mut auto = 0;
         while let Ok(ev) = l.next() {

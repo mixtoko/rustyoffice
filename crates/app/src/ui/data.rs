@@ -7,6 +7,8 @@ pub(super) enum DataAction {
     // Pivot tables.
     Pivot,
     Refresh,
+    /// With the rows added under its source, or without them.
+    RefreshWith(bool),
     RemovePivot,
     Collapse,
     /// The rows a value of a pivot table comes from, in a new sheet.
@@ -32,6 +34,8 @@ pub(super) enum DataAction {
     Ungroup(bool),
     Detail(bool),
     RemoveOutline,
+    /// Groups what the formulas sum up.
+    AutoOutline,
     /// Margin buttons: level, and plus or minus of a group.
     Level(bool, u8),
     GroupButton(bool, u32),
@@ -101,6 +105,7 @@ impl App {
         match a {
             DataAction::Pivot => self.open_pivot(),
             DataAction::Refresh => self.refresh_pivot(),
+            DataAction::RefreshWith(more) => self.refresh_pivot_with(more),
             DataAction::RemovePivot => self.remove_pivot(),
             DataAction::Collapse => self.toggle_pivot_item(),
             DataAction::Behind => {
@@ -115,6 +120,7 @@ impl App {
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
             DataAction::RemoveOutline => self.remove_outline(),
+            DataAction::AutoOutline => self.auto_outline(),
             DataAction::Level(f, n) => self.outline_level(f, n),
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
@@ -135,7 +141,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {
@@ -157,6 +163,7 @@ impl App {
             op("Desagrupar columnas", "", Action::Data(DataAction::Ungroup(false))),
             op("Ocultar detalle", "", Action::Data(DataAction::Detail(false))),
             op("Mostrar detalle", "", Action::Data(DataAction::Detail(true))),
+            op("Esquema automático", "", Action::Data(DataAction::AutoOutline)),
             op("Quitar el esquema", "", Action::Data(DataAction::RemoveOutline)),
             op("Subtotales…", "", Action::Data(DataAction::Subtotals)),
             rule(),
@@ -176,9 +183,11 @@ impl App {
         vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Ver las filas de este valor", "", Action::Data(DataAction::Behind)), op("Ordenar el campo…", "", Action::Data(DataAction::DOrder)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Campo calculado…", "", Action::Data(DataAction::DFormula(true))), rule()]
     }
     pub(super) fn close_data(&mut self) {
+        self.stop_pointing();
         self.data.panel = None;
     }
     fn accept_data(&mut self) {
+        self.stop_pointing();
         match &self.data.panel {
             Some(Panel::Pivot(_)) => self.accept_pivot(),
             Some(Panel::Subtotals(_)) => self.accept_subtotals(),
@@ -193,10 +202,10 @@ impl App {
         match &mut self.data.panel {
             Some(Panel::Pivot(p)) => p.focus = on,
             Some(Panel::Csv(p)) => p.focus = on.then_some(i),
-            Some(Panel::GoalSeek(p)) => p.focus = i,
+            Some(Panel::GoalSeek(p)) if on => p.focus = i,
             _ => {}
         }
-        if let Some(c) = self.data_field(i).filter(|_| on) {
+        if let Some(c) = on.then(|| self.data_field(i)).flatten() {
             c.all();
         }
     }
@@ -317,10 +326,9 @@ impl App {
     }
     /// Frame of a centered panel. Returns its corner.
     pub(super) fn panel_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
-        let (x, y) = (((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.));
-        // The file being imported was chosen: only a button or Esc leaves it.
-        let keeps = matches!(&self.data.panel, Some(Panel::Csv(p)) if p.imports());
-        self.areas.push(([0., 0., aw, ah], Action::Data(if keeps { DataAction::Focus(u8::MAX) } else { DataAction::Cancel })));
+        let (x, y) = self.placed(title, [((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.), w, h], [aw, ah]);
+        // Only a button or Esc leaves it: a click outside would lose what was chosen.
+        self.areas.push(([0., 0., aw, ah], Action::Data(DataAction::Focus(u8::MAX))));
         self.dialog_panel(o, [x, y, w, h], [aw, ah], 12., title, t);
         // Clicking inside, outside the controls, does nothing.
         self.areas.push(([x, y, w, h], Action::Data(DataAction::Focus(u8::MAX))));

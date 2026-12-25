@@ -792,8 +792,6 @@ Seleccionar todo	Selecciona-ho tot
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si ordeneu només la selecció, les seves files deixaran de coincidir amb la resta.
 Solo la selección	Només la selecció actual
 Tachado	Ratllat
-Promedio: {}    Recuento: {}	Mitjana: {}    Recompte: {}
-Promedio: {}    Recuento: {}    Suma: {}	Mitjana: {}    Recompte: {}    Suma: {}
 Recuento: {}	Recompte: {}
 # Printing
 CUPS no contesta	CUPS no respon
@@ -928,6 +926,8 @@ Neerlandés	Neerlandès
 No está en el diccionario:	No és al diccionari:
 No hay diccionarios instalados	No hi ha cap diccionari instal·lat
 No quedan palabras por revisar.	S'ha completat la verificació ortogràfica.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	No hi ha regles de partició de mots per a {}: baixeu-les a Eines > Idioma
+No hay un diccionario de este idioma.	No hi ha cap diccionari d'aquesta llengua.
 Ortografía	Ortografia
 Ortografía…	Ortografia…
 Portugal	Portugal
@@ -1520,7 +1520,6 @@ Este fondo en todas las páginas	Aquest fons a totes les pàgines
 Sin fondo propio	Sense fons propi
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Això es fa a les diapositives: primer tanqueu la visualització mestra
 No se ha puesto el fondo: {}	No s'ha posat el fons: {}
-esta diapositiva no tiene un color de fondo propio	aquesta diapositiva no té un color de fons propi
 la presentación no tiene patrón	la presentació no té mestre
 esto no tiene fondo	això no té fons
 no existe ese diseño	aquest disseny no existeix
@@ -2076,6 +2075,7 @@ Español (México)	Espanyol (Mèxic)
 Inglés (Australia)	Anglès (Austràlia)
 Inglés (Canadá)	Anglès (Canadà)
 Inglés (India)	Anglès (Índia)
+Inglés (Europa)	Anglès (Europa)
 Del sistema: {}	Del sistema: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Elimina de la llista
@@ -4019,7 +4019,6 @@ Se guarda como	Es desa com a
 Si el campo	Si el camp
 Solo cambiar su valor	Només canviar-ne el valor
 Texto si no	Text si no
-Texto si se cumple	Text si es compleix
 Valor (nada: vacío)	Valor (res: buit)
 es distinto de	és diferent de
 Nueva ventana	Finestra nova
@@ -4151,7 +4150,7 @@ tecla::Inicio	Inici
 tecla::Fin	Fi
 tecla::Retroceso	Retrocés
 tecla::Espacio	Espai
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, on hi ha el cursor; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	el tipus de lletra {} del PDF no té «{}»: aquesta línia s’escriu amb {}, que s’hi assembla
@@ -4169,7 +4168,7 @@ Copiar la dirección del enlace	Copia l'adreça de l'enllaç
 Insertar leyenda…	Insereix una llegenda…
 Color de fondo de la celda…	Color de fons de la cel·la…
 Sombreado: otro color…	Ombrejat: un altre color…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrossega'l al seu lloc i fes clic fora per començar a fer-lo servir
+Pulsa fuera de él para empezar a usarlo	Fes clic fora per començar a fer-lo servir
 Barra de desplazamiento	Barra de desplaçament
 Botón de opción	Botó d'opció
 Casilla de verificación	Casella de selecció
@@ -4983,7 +4982,6 @@ Alto (%)	Alçada (%)
 Es solo un adorno: el lector de pantalla se lo salta	És només un adorn: el lector de pantalla se’l salta
 Lo elegido no tiene texto	El que has triat no té text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Hi ha un objecte triat: prem Esc per donar format a les cel·les
-Circular en 3D	Circular en 3D
 Con un segundo círculo	Amb un segon cercle
 Con una barra al lado	Amb una barra al costat
 Porciones aparte	Porcions a part
@@ -4991,3 +4989,246 @@ Tamaño del segundo (%)	Mida del segon (%)
 Unidad base	Unitat base
 Van aparte las últimas de la tabla.	Van a part les últimes de la taula.
 Otros	Altres
+Haga clic para cambiar el estilo del texto	Feu clic per canviar l’estil del text
+Haga clic para cambiar el estilo del título	Feu clic per canviar l’estil del títol
+Segundo nivel	Segon nivell
+Tercer nivel	Tercer nivell
+Cuarto nivel	Quart nivell
+Quinto nivel	Cinquè nivell
+Más colores y degradados…	Més colors i degradats…
+Fondo de la página	Fons de la pàgina
+Ampliar la selección con las flechas	Amplia la selecció amb les fletxes
+Ampliar selección	Amplia la selecció
+Bajar la diapositiva	Baixa la diapositiva
+Subir la diapositiva	Puja la diapositiva
+Mover la diapositiva al principio	Mou la diapositiva al principi
+Mover la diapositiva al final	Mou la diapositiva al final
+Borrar hasta el final de la frase	Suprimeix fins al final de la frase
+Borrar hasta el principio de la frase	Suprimeix fins al principi de la frase
+Cambiar un código por su carácter	Canvia un codi pel seu caràcter
+Copiar la fórmula de arriba	Copia la fórmula de dalt
+Dejar elegida una sola celda	Deixa seleccionada una sola cel·la
+Editar en la barra de fórmulas	Edita a la barra de fórmules
+El documento no tiene imágenes ni otros objetos	El document no té imatges ni altres objectes
+Elegir el objeto siguiente	Selecciona l'objecte següent
+Tamaño del objeto	Mida de l'objecte
+Espacio estrecho que no se parte	Espai estret indivisible
+Espacio que no se parte	Espai indivisible
+Permitir un salto de línea aquí	Permet un salt de línia aquí
+Esta celda no es de una fórmula matricial	Aquesta cel·la no és d'una fórmula matricial
+Esta celda no usa otras	Aquesta cel·la no en fa servir d'altres
+Ninguna fórmula usa esta celda	Cap fórmula fa servir aquesta cel·la
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Aquesta pàgina no té capçalera: amb un doble clic al marge de dalt es crea
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Aquesta pàgina no té peu: amb un doble clic al marge de baix es crea
+Ir al encabezado	Ves a la capçalera
+Ir al pie de página	Ves al peu de pàgina
+Ir a la hoja…	Ves al full…
+Ir a las celdas que usa la fórmula	Ves a les cel·les que fa servir la fórmula
+Ir a las fórmulas que usan la celda	Ves a les fórmules que fan servir la cel·la
+Promedio: {}	Mitjana: {}
+Números: {}	Nombres: {}
+Mínimo: {}	Mínim: {}
+Máximo: {}	Màxim: {}
+Suma: {}	Suma: {}
+Recuento	Recompte
+Recuento de números	Recompte de nombres
+No hay ningún texto automático con el nombre que está antes del cursor	No hi ha cap text automàtic amb el nom que hi ha abans del cursor
+Poner el texto automático	Posa el text automàtic
+Página anterior	Pàgina anterior
+Página siguiente	Pàgina següent
+Repetir la búsqueda	Repeteix la cerca
+Seleccionar hasta la última columna con datos	Selecciona fins a l'última columna amb dades
+Última columna con datos	Última columna amb dades
+Seleccionar la fórmula matricial	Selecciona la fórmula matricial
+Una pantalla a la derecha	Una pantalla a la dreta
+Una pantalla a la izquierda	Una pantalla a l'esquerra
+Volver a la celda elegida	Torna a la cel·la seleccionada
+tecla::Insertar	Inser
+Subir un nivel	Puja un nivell
+Bajar un nivel	Baixa un nivell
+Duplicar hoja	Duplica el full
+Elegir de la lista	Tria de la llista
+Estilos ▸	Estils ▸
+Ir al texto de la nota	Ves al text de la nota
+Volver a la llamada de la nota	Torna a la crida de la nota
+Organizar ▸	Organitza ▸
+Pegar solo ▸	Enganxa només ▸
+Viñetas y numeración…	Pics i numeració…
+Índice de tablas	Índex de taules
+Superficie	Superfície
+Vista desde arriba	Vista des de dalt
+Los colores van por la altura, con los del tema.	Els colors van per l'altura, amb els del tema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	les macros no van en aquest format: per conservar-les, desa'l amb el seu (.docm, .xlsm o .pptm)
+Plantilla de Excel	Plantilla d'Excel
+Plantilla de PowerPoint	Plantilla de PowerPoint
+Plantilla de Word	Plantilla de Word
+Plantilla de dibujo ODF	Plantilla de dibuix ODF
+Plantilla de hoja de cálculo ODF	Plantilla de full de càlcul ODF
+Plantilla de presentación ODF	Plantilla de presentació ODF
+Plantilla de texto ODF	Plantilla de text ODF
+Presentación que se abre en pantalla completa	Presentació que s'obre a pantalla completa
+Guardado como {}: aquí no se escriben archivos .{}	Desat com a {}: aquí no s'escriuen fitxers .{}
+Si lo reemplazas, se pierde lo que tiene.	Si el reemplaces, es perd el que té.
+Ya hay un archivo «{}»	Ja hi ha un fitxer «{}»
+Modificar la plantilla	Modifica la plantilla
+Nuevo documento con ella	Document nou amb ella
+Que los nuevos empiecen con ella	Que els nous comencin amb ella
+✓ Los nuevos empiezan con ella	✓ Els nous comencen amb ella
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	els fulls de macros d'Excel 4 no són d'aquest format, i pot ser que Excel no obri el fitxer: desa'l com a .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	els fulls de macros d'Excel 4 es desen com a fulls normals
+Ajustar al papel	Ajusta al paper
+Quitar los datos personales al guardar	Treu les dades personals en desar
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor i noms de comentaris i canvis; no el que diu el text ni les fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	no s'ha pogut treure una part de les dades personals: el fitxer les porta
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	porta objectes a dins en què no s'ha pogut mirar si hi ha dades personals
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	els noms dels seus autors: el mateix fitxer demana treure'ls en desar
+Texto si se cumple (con «Campo» dentro si hace falta)	Text si es compleix (amb «Camp» a dins si cal)
+En 3D	En 3D
+Prismas	Prismes
+Cilindros	Cilindres
+Conos	Cons
+Conos hasta el máximo	Cons fins al màxim
+Pirámides	Piràmides
+Pirámides hasta el máximo	Piràmides fins al màxim
+Series una detrás de otra	Sèries una darrere l’altra
+Ejes en ángulo recto	Eixos en angle recte
+Inclinación (°)	Inclinació (°)
+Perspectiva (°)	Perspectiva (°)
+Con la tabla de datos se dibuja plano.	Amb la taula de dades es dibuixa pla.
+{} de {}: el resto no se puede cambiar	{} de {}: la resta no es pot canviar
+Exportar página como imagen…	Exporta la pàgina com a imatge…
+Exportada la página {} de {} a {}	S'ha exportat la pàgina {} de {} a {}
+no hay ninguna página	no hi ha cap pàgina
+Intro en una hoja	Retorn en un full
+Baja una celda	Baixa una cel·la
+Va a la derecha	Va a la dreta
+Sube una celda	Puja una cel·la
+Va a la izquierda	Va a l'esquerra
+Se queda en la celda	Es queda a la cel·la
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Les dades dels gràfics són en fulls nous, de «{}» a «{}»
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrossega al full per dibuixar-ho. Un clic ho posa amb la mida normal; Retorn, a la cel·la; Esc ho deixa.
+Más bordes…	Més vores…
+Al incluirlas, también cuentan a partir de ahora.	Si s'inclouen, també compten a partir d'ara.
+Dejar fuera	Deixar fora
+Hay una fila más debajo de los datos de la tabla dinámica	Hi ha una fila més sota les dades de la taula dinàmica
+Hay {} filas más debajo de los datos de la tabla dinámica	Hi ha {} files més sota les dades de la taula dinàmica
+Hacer aparecer el texto de una vez	Fer aparèixer el text de cop
+Hacer aparecer el texto párrafo a párrafo	Fer aparèixer el text paràgraf a paràgraf
+Capa: {}	Capa: {}
+Guías para un tríptico	Guies per a un tríptic
+Ajustar el alto al texto	Ajusta l'alçària al text
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	El text no cap en el quadre: fes-lo més alt o marca «Ajusta l'alçària al text» a la seua mida
+Añadido a cada línea	Afegit a cada línia
+En francés, espacios de no separación ante : ; ! ? y en « »	En francès, espais no separables davant de : ; ! ? i dins de « »
+1 celda rellena. Con Ctrl+Z se quita	1 cel·la emplenada. Amb Ctrl+Z es treu
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cel·les emplenades. Amb Ctrl+Z es treuen
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cel·les emplenades; {} queden buides perquè els falta el que demanen els exemples
+Aquí se ve su valor desde cualquier hoja	Aquí se'n veu el valor des de qualsevol full
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada línia és la fórmula amb una part més ja calculada. Tria'n una per veure quina.
+Celdas vigiladas	Cel·les vigilades
+Con comentario	Amb comentari
+Con datos escritos	Amb dades escrites
+Con errores	Amb errors
+Con formato condicional	Amb formatació condicional
+Con fórmulas	Amb fórmules
+Con números	Amb nombres
+Con texto	Amb text
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Amb una sola cel·la triada es busca a tot el full; amb més, només entre elles.
+Con validación de datos	Amb validació de dades
+Elige una celda con una fórmula	Tria una cel·la amb una fórmula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Escriu primer un o dos exemples a la columna, al costat de les dades
+Esta fórmula no se puede calcular paso a paso	Aquesta fórmula no es pot calcular pas a pas
+Evaluar la fórmula	Avalua la fórmula
+Evaluar la fórmula…	Avalua la fórmula…
+Fórmula de {}	Fórmula de {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	N'hi ha massa: només estan seleccionades les primeres, {} grups de cel·les
+Ir a celdas especiales	Ves a cel·les especials
+Ir a celdas especiales…	Ves a cel·les especials…
+La última con datos	L'última amb dades
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Els exemples no segueixen cap regla que es pugui aplicar a les altres files
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Els exemples es poden entendre de més d'una manera. Escriu també {} i torna-ho a provar
+No hay ninguna celda así	No hi ha cap cel·la així
+No queda nada que rellenar en esta columna	No queda res per emplenar en aquesta columna
+Se pueden vigilar hasta {} celdas	Es poden vigilar fins a {} cel·les
+Sin proteger	Sense protegir
+Vacías	Buides
+Vigilar las celdas elegidas	Vigila les cel·les triades
+Visibles, sin las ocultas	Visibles, sense les amagades
+Ya no está	Ja no hi és
+Relleno rápido	Emplenament ràpid
+Análisis de Fourier	Anàlisi de Fourier
+Inversa de Fourier	Inversa de Fourier
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Això ha canviat mentrestant, i no s'ha posat el que escrivies: «{}»
+Cambiar la forma…	Canvia la forma…
+Cambiar la forma	Canvia la forma
+Convertir en imagen	Converteix en imatge
+Panel de objetos	Tauler d’objectes
+Unir los textos en un cuadro	Uneix els textos en un quadre
+Copiar la animación	Copia l’animació
+Pegar la animación	Enganxa l’animació
+Animación copiada: elige otros objetos y pégala en ellos	Animació copiada: trieu altres objectes i enganxeu-la-hi
+Copia antes la animación de otro objeto	Copieu abans l’animació d’un altre objecte
+Ese objeto no tiene animación	Aquest objecte no té animació
+Aquí no hay objetos	Aquí no hi ha objectes
+Objetos	Objectes
+Ocultar todo	Amaga-ho tot
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Feu clic a la pàgina en el color que voleu; Esc per deixar-ho
+Sin nombre	Sense nom
+Recortar a una forma…	Retalla a una forma…
+Cuentagotas	Comptagotes
+Comparación	Comparació
+Cuatro objetos	Quatre objectes
+Imagen con texto	Imatge amb text
+Objeto con texto	Objecte amb text
+panel::Adelante	Endavant
+panel::Atrás	Enrere
+Página en blanco	Pàgina en blanc
+Portada…	Portada…
+Portada	Portada
+Quitar la portada	Treu la portada
+Entre líneas	Entre línies
+Titular	Titular
+Efectos de la imagen…	Efectes de la imatge…
+Efectos de la imagen	Efectes de la imatge
+Desenfocar	Desenfoca
+Enfocar	Enfoca
+Quitar ruido	Treu el soroll
+Sepia	Sèpia
+Negativo	Negatiu
+Pocos colores	Pocs colors
+Mosaico	Mosaic
+Lápiz	Llapis
+Intensidad (%)	Intensitat (%)
+La intensidad va de 1 a 100	La intensitat va d’1 a 100
+Convertir en diagrama…	Converteix en diagrama…
+Diagrama…	Diagrama…
+Bajar de nivel	Baixa de nivell
+Ciclo	Cicle
+Con tanto texto, la letra queda en {} puntos	Amb tant de text, la lletra queda en {} punts
+Diagrama	Diagrama
+Editar diagrama…	Edita el diagrama…
+Organigrama	Organigrama
+Pirámide	Piràmide
+Subir de nivel	Puja de nivell
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab i Maj+Tab canvien el nivell; Ctrl+Tab passa al següent
+Textos, uno en cada línea	Textos, un a cada línia
+elige un cuadro con texto	tria un quadre amb text
+Abriendo el vídeo…	S'està obrint el vídeo…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	El vídeo no es pot veure aquí: feu-hi clic per obrir-lo amb el reproductor del sistema
+Esquema automático	Esquema automàtic
+Hoja de previsión…	Full de previsió…
+Hoja de previsión	Full de previsió
+Confianza (%)	Confiança (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Crea un full amb les dades, la previsió amb els seus límits i un gràfic. Amb 12 períodes per temporada, les dades mensuals es repeteixen cada any; amb 0 no hi ha temporades.
+Fechas y valores	Dates i valors
+Periodos por temporada	Períodes per temporada
+Periodos que prever	Períodes per preveure
+Ceros	Zeros
+Gráficos	Gràfics
+Imprimir también	Imprimeix també
+Código del campo	Codi del camp
+Código del campo…	Codi del camp…
+Escribe el código del campo	Escriu el codi del camp
+Este campo solo se puede ver: {}	Aquest camp només es pot veure: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Posa el cursor en un camp: una data, un número de pàgina, una referència…
+Entrada sin número	Entrada sense número

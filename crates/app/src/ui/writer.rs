@@ -341,6 +341,7 @@ impl App {
                     op("Fecha fija o con otra forma…", "", Action::WriterLayout(super::writer_layout::Am::Date)),
                     op("Campos de usuario y propiedades…", "", Action::WriterLayout(super::writer_layout::Am::Named)),
                     op("Texto según una condición…", "", Action::WriterLayout(super::writer_layout::Am::Condition)),
+                    op("Código del campo…", "Alt+F9", Action::WriterLayout(super::writer_layout::Am::FieldCode)),
                 ];
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([
@@ -369,6 +370,7 @@ impl App {
             op("Secciones con nombre…", "", Action::WriterLayout(super::writer_layout::Am::NamedSections)),
             op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
             op("Fontwork…", "", Action::Shared(super::shared::Cmd::Fontwork)),
+            op("Diagrama…", "", Action::Shared(super::shared::Cmd::Diagram)),
             rule(),
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
             op("Nota al pie", "Ctrl+Alt+F", f(Extra::Note(false))),
@@ -768,7 +770,23 @@ impl App {
             return;
         }
         let Some(footer) = v.story_gap(x, y) else { return };
-        let r = self.in_word(|v, f| {
+        self.enter_edge(footer, true);
+    }
+    /// Ctrl+PgUp and Ctrl+PgDn: to the header or the footer of the page, and back to the text.
+    pub(super) fn edit_page_edge(&mut self, footer: bool) {
+        let here = match self.view() {
+            Some(View::Word(v)) if v.slides.is_none() => v.editing_story(),
+            _ => return,
+        };
+        if here {
+            self.writer_op(Extra::ExitHeaderFooter);
+        } else if !self.enter_edge(footer, false) {
+            self.notify(if footer { "Esta página no tiene pie: con un doble clic en el margen de abajo se crea" } else { "Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea" });
+        }
+    }
+    /// Puts the cursor in the header or the footer, making it with `create`. Whether there is one.
+    fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
+        self.in_word(|v, f| {
             let s = v.current_selection().ok_or("Pon el cursor en el texto del documento")?;
             let e = v.editor().ok_or("sin editor")?;
             let sec = e.section_of(s.1.p);
@@ -785,15 +803,19 @@ impl App {
                 id
             };
             if area(e).is_none() {
+                if !create {
+                    return Ok(false);
+                }
                 v.edit(f, |e, s| e.set_header_text(s, footer, &Default::default()))?;
             }
             let id = v.editor().and_then(area).ok_or("no se ha podido crear")?;
             v.enter_story();
             let s = document::edit::TextPos { p: id, i: 0 };
             v.go_to_pos((s, s));
-            Ok(())
-        });
-        let _ = r;
+            Ok(true)
+        })
+        // What went wrong is already said.
+        .unwrap_or(true)
     }
     pub(super) fn paint_writer_header_footer(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let Some(View::Word(v)) = self.view() else { return };

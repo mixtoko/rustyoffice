@@ -6,6 +6,7 @@ mod bar;
 mod note;
 mod menus;
 mod objects;
+mod draw_over;
 mod picker;
 mod keys;
 mod letters;
@@ -13,6 +14,7 @@ mod lists;
 mod brush;
 mod clipboard;
 mod chart_clip;
+mod cell_undo;
 pub(crate) mod clip_io;
 pub(crate) mod pictures;
 mod drop_files;
@@ -25,6 +27,7 @@ mod later;
 mod save_behind;
 mod unaccepted;
 mod imposition;
+mod pointing;
 mod poster;
 mod sheets;
 mod dialog;
@@ -41,6 +44,7 @@ mod data_tools;
 mod trace;
 mod pivot;
 mod group;
+mod habits;
 mod import;
 mod goal;
 mod filter;
@@ -53,12 +57,21 @@ mod equation;
 mod embedded;
 mod save_picture;
 mod sheet;
+pub(crate) mod prose;
 mod rich_text;
 mod csv_band;
 mod object_clip;
 mod writer_clip;
 mod shape_clip;
 mod shape_letters;
+mod shape_links;
+mod in_place;
+mod sheet_text;
+mod sheet_equations;
+mod shape_find;
+#[cfg(test)]
+mod sheet_text_tests;
+pub(crate) mod text_moves;
 mod sheet_group;
 mod sheet_tabs;
 mod filling;
@@ -82,6 +95,7 @@ mod password;
 pub(crate) mod signing;
 pub use password::SavePurpose;
 mod impress;
+pub(crate) use impress::clip_files::wait_for_the_last;
 pub(crate) mod suite;
 mod word;
 mod mail_merge;
@@ -97,12 +111,14 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
 mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
+pub(crate) use tools::properties::outgoing_or_none;
 pub(crate) use mail_merge::dialog as merge_dialog;
 pub(crate) use mail_merge::chosen as merge_file;
 pub(crate) use compare::dialog as compare_dialog;
@@ -178,6 +194,8 @@ pub enum Event {
     Fonts,
     /// The picture of an embedded object has been painted.
     Painted,
+    /// A video of the show has a new frame, or something to say.
+    Film,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// A file written in another thread is ready.
@@ -262,6 +280,7 @@ pub enum Key {
     Backspace,
     Delete,
     Tab,
+    Insert,
     F1,
     F2,
     F3,
@@ -484,6 +503,7 @@ enum Action {
     Letters(letters::Op),
     Lists(lists::Op),
     Keys(keys::Do),
+    Habit(habits::Habit),
     /// Font or fill.
     Color(bool, Option<u32>),
     HAlign(u8),
@@ -597,6 +617,8 @@ enum FieldId {
 #[derive(Clone, Copy, PartialEq)]
 enum Drag {
     No,
+    /// Choosing in what is being written in its place.
+    InPlace,
     Selection,
     Bar { vertical: bool, grab_offset: f32 },
     /// Edge of a header.
@@ -608,6 +630,10 @@ enum Drag {
     Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copies: bool },
     /// A box drawn around some of them.
     Marquee { add: bool },
+    /// Drawing a shape or a control over the cells.
+    Draw,
+    /// Choosing in the text of a shape of a sheet.
+    ShapeText,
     /// A range is being pointed at for a formula.
     ArrowHead,
     TextField(FieldId),
@@ -622,6 +648,10 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// Cells for a field of a dialog.
+    Pointing,
+    /// A dialog, by its title.
+    Panel { by: (f32, f32) },
     /// Something over the picture of a dialog.
     Board,
     /// The tab of a sheet.
@@ -655,6 +685,7 @@ pub struct App {
     mods: Mods,
     /// A notice that does not fit in the bar (`note`).
     note_over: Option<String>,
+    habits: habits::State,
     query: Option<TextField>,
     /// Replacement text, if replacing.
     replacement: Option<TextField>,
@@ -662,12 +693,18 @@ pub struct App {
     focus: Option<FieldId>,
     drawn_fields: Vec<(FieldId, bar::DrawnField)>,
     sheet_name: Option<(usize, TextField)>,
+    /// The title of a chart, or the note, that is being written where it is seen.
+    in_place: Option<in_place::InPlace>,
+    /// The notes that are always in view, where they were painted.
+    pinned: Vec<(Rect, (u32, u32))>,
     menu: Option<bar::Menu>,
     /// Where the areas of each open menu begin, and its box.
     menu_levels: Vec<(usize, Rect)>,
     /// Buttons of the format bar that do not fit in the window, and if they are pressed.
     hidden: Vec<(Action, bool)>,
     picker: picker::State,
+    /// The list of objects of the slides is in view.
+    object_pane: bool,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
@@ -685,6 +722,7 @@ pub struct App {
     /// The names there are, if a script asked for an order that is not one (`Screen::unknown_order`).
     pub(crate) no_such_order: Option<Vec<String>>,
     /// What has the keyboard in a panel without controls of its own, and whether it had it when painting began.
+    pointer: pointing::Pointer,
     ring: Option<ring::Ring>,
     ring_shown: bool,
     /// It has been said that some change is not recorded: once is enough.
@@ -699,6 +737,8 @@ pub struct App {
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
     libre_keys: std::cell::Cell<Option<bool>>,
+    /// Where Enter goes in a sheet, once it has been read.
+    enter_goes: std::cell::Cell<Option<crate::settings::EnterGoes>>,
     /// The user's own, and the dialog that waits for one.
     own_keys: keys::State,
     compose: compose::State,
@@ -940,14 +980,18 @@ impl App {
             ctrl_pressed: false,
             mods: Mods::default(),
             note_over: None,
+            habits: Default::default(),
             query: None,
             replacement: None,
             focus: None,
             drawn_fields: vec![],
             sheet_name: None,
+            in_place: None,
+            pinned: vec![],
             menu: None,
             hidden: vec![],
             picker: Default::default(),
+            object_pane: false,
             brush: None,
             filter: None,
             equation: None,
@@ -962,6 +1006,7 @@ impl App {
             prompt: None,
             prompt_at: None,
             no_such_order: None,
+            pointer: Default::default(),
             ring: None,
             ring_shown: false,
             told_unrecorded: false,
@@ -972,6 +1017,7 @@ impl App {
             help_box: None,
             help_keys: "",
             libre_keys: Default::default(),
+            enter_goes: Default::default(),
             own_keys: Default::default(),
             compose: Default::default(),
             internal: None,
@@ -1036,6 +1082,10 @@ impl App {
         if crate::templates::is_template(&path) {
             return self.from_template(&path);
         }
+        self.open_itself(path);
+    }
+    /// Opens a file of this window: also a template, to change it.
+    fn open_itself(&mut self, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
         if let Some(i) = self.tabs.iter().position(|p| real(&p.path) == real(&path)) {
@@ -1083,7 +1133,7 @@ impl App {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
-            if p.is_modified() || p.cell.is_some() {
+            if p.is_modified() || p.is_open() {
                 p.note = Some("Otro programa ha cambiado el archivo: aquí siguen tus cambios".into());
                 return;
             }
@@ -1156,6 +1206,7 @@ impl App {
         }
     }
     fn choose(&mut self, i: usize) {
+        self.leave_in_place();
         if i != self.current {
             self.confirm_cell(0, 0);
             self.sheet_name = None;
@@ -1175,6 +1226,8 @@ impl App {
             return;
         }
         let p = self.tabs.remove(i);
+        // Its show ends with it, and removes the files it had taken out of it.
+        self.show.take_if(|s| s.tab_id() == p.id);
         // First of all: whoever is still reading it looks at this before keeping anything.
         p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         self.password_closed(&p);
@@ -1190,6 +1243,11 @@ impl App {
         self.fonts.forget_closed();
         self.painter.clear_images();
         self.summary = None;
+        if self.tabs.is_empty() {
+            self.fonts.forget_texts();
+            self.painter.forget_all();
+            render::let_go_of_installed();
+        }
         crate::platform::release_memory();
         self.sheet_name = None;
         self.current = if i < self.current { self.current - 1 } else { self.current };
@@ -1325,9 +1383,8 @@ impl App {
             Event::Pages(id, name, r) => self.pages_read(id, name, *r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
-                    if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                        v.set_matches(r);
-                    }
+                    let master = self.master();
+                    self.sheet_hits(r, master.as_ref());
                 }
             }
             Event::Dark(o) => self.dark = o,
@@ -1344,6 +1401,8 @@ impl App {
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
+            // Painting looks at it.
+            Event::Film => {}
             Event::Saved => self.receive_saved(),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
@@ -1367,6 +1426,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        self.pointer.frame = None;
         access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
         self.drawn_fields.clear();
@@ -1375,6 +1435,11 @@ impl App {
                 return;
             }
             self.show = None;
+        }
+        // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
+        let mouse = self.mouse;
+        if self.covered() {
+            self.mouse = (-9., -9.);
         }
         let mut y = TAB_HEIGHT + BAR_HEIGHT;
         let is_sheet = matches!(self.view(), Some(View::Sheet(_)));
@@ -1402,14 +1467,25 @@ impl App {
         // A drawing failure only affects its own tab.
         self.tell_locked();
         self.straighten();
+        let elsewhere = self.focus.is_some() || self.covered();
+        let field = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).map(|c| (c.sheet, c.pos.0, c.pos.1));
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
+            Some(View::Sheet(v)) => {
+                v.under_field = field;
+                if let Some(w) = &mut v.writing {
+                    w.elsewhere = elsewhere;
+                }
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+            }
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks();
                 v.cell_edges = self.writer_layout.cell_edges();
                 v.paint(&mut l, &mut self.painter, area, e, t)
             }
-            Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
+            Some(View::Slides(v)) => {
+                v.extra.elsewhere = elsewhere;
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+            }
             _ => {}
         }));
         if r.is_err() {
@@ -1473,11 +1549,13 @@ impl App {
             self.label(&mut o, self.drop_hint(), aw / 2., y + (ah - y) / 2., 20., t.text, true);
         }
         self.paint_pinned_comments(&mut o, t);
+        self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
+        self.mouse = mouse;
         self.ring_shown = self.ring_is_on();
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
@@ -1559,6 +1637,26 @@ impl App {
             b -= 1;
         }
         let s = format!("{}…", s[..b].trim_end());
+        self.raw_label(o, &s, x, y, size, color, false);
+    }
+    /// [`App::raw_clipped`] without what does not fit of the middle: «Heading 1» and «Heading 2»
+    /// are told apart by their end.
+    #[allow(clippy::too_many_arguments)]
+    fn middle_clipped(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, size: f32, color: u32) {
+        let c = self.fonts.find("Carlito", false, false);
+        let f = self.fonts.shape_text(&c, s);
+        let room = w / size - 0.8;
+        if f.width * size <= w || room < 3. || s.chars().count() > 300 || s.chars().any(char::is_control) {
+            return self.raw_clipped(o, s, x, y, w, size, color);
+        }
+        let (mut a, mut b) = (f.byte_at(room * 0.7).min(s.len()), f.byte_at(f.width - room * 0.3).min(s.len()));
+        while !s.is_char_boundary(a) {
+            a -= 1;
+        }
+        while !s.is_char_boundary(b) {
+            b += 1;
+        }
+        let s = format!("{}…{}", s[..a].trim_end(), s[b.max(a)..].trim_start());
         self.raw_label(o, &s, x, y, size, color, false);
     }
     #[allow(clippy::too_many_arguments)]
@@ -1709,7 +1807,7 @@ impl App {
         o.push(Command::Rect { x: 0., y, w: aw, h: 1. / self.e, color: t.line });
         let mut right = aw - 6.;
         if let Some(z) = self.zoom_now() {
-            for (s, a) in [("+".to_string(), Action::Zoom(1)), (format!("{} %", (z * 100.).round()), Action::Shared(shared::Cmd::Zoom(shared::zoom::Op::Menu))), ("−".into(), Action::Zoom(-1))] {
+            for (s, a) in [("+".to_string(), Action::Zoom(1)), (crate::regional::percent((z * 100.).round()), Action::Shared(shared::Cmd::Zoom(shared::zoom::Op::Menu))), ("−".into(), Action::Zoom(-1))] {
                 right -= self.width(&s, SIZE, false) + 20.;
                 self.button(o, &s, right, y + 1., FOOTER_HEIGHT - 2., a, t);
             }
@@ -1742,23 +1840,29 @@ impl App {
             debug_assert!(w > 0.);
         }
         right -= 10.;
-        let count = self.writer_count().map(|c| format!("     {c}")).unwrap_or_default();
+        right -= self.paint_extend(o, right, y, t);
+        let words = self.writer_count();
+        let count = words.as_ref().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
-            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) } + &count),
+            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) }),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
-            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
+            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.layer_status() + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {
-            let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s };
+            if !self.tabs[self.current].is_loading && self.paint_places(o, &s, words.as_deref(), right, y, t) {
+                return;
+            }
+            let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s + &count };
             self.clipped(o, &s, 12., m, right - 12., SIZE, t.text);
             return;
         }
+        let sums = self.sums();
         let Some(View::Sheet(v)) = self.view() else { return };
         if v.selection().is_some() {
             let k = (self.tabs[self.current].id, v.idx, v.selection_key());
             if self.summary.as_ref().is_none_or(|x| x.0 != k) {
-                let s = v.summary();
+                let s = v.summary(sums);
                 self.summary = Some((k, s));
             }
         }
@@ -1771,6 +1875,7 @@ impl App {
         }
         // Sheet tabs.
         right -= self.paint_group(o, right, y, t);
+        self.habits.footer = (y, right, right);
         let Some(View::Sheet(v)) = self.view() else { return };
         let idx = v.idx;
         let group: Vec<usize> = if v.grouped() > 0 { v.chosen_sheets() } else { vec![] };
@@ -1833,8 +1938,9 @@ impl App {
         }
         self.paint_sheet_gap(o, y, t);
         if x + 28. < right {
-            self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
+            x += 2. + self.button(o, "+", x + 2., y + 1., FOOTER_HEIGHT - 2., Action::NewSheet, t);
         }
+        self.habits.footer.1 = x;
     }
 
     fn find_box(&mut self, o: &mut Vec<Command>, aw: f32, y: f32, t: &Theme) {
@@ -2030,17 +2136,21 @@ impl App {
             return;
         }
         let Some(s) = self.query.as_ref().map(|b| b.text.clone()) else { return };
+        // What is being written is looked at as it is now.
+        if !self.leave_shape_text() {
+            return;
+        }
         self.cycle_options();
         let master = self.master_of(&s);
         // In a huge sheet, searching on every key would freeze the window.
         if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             let Some(master) = master.clone() else {
-                v.matches.clear();
+                v.forget_hits();
                 return;
             };
             let scope = v.scope();
             if !master.empty() && many_cells(v, &scope.sheets) {
-                v.matches.clear();
+                v.forget_hits();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
@@ -2056,7 +2166,11 @@ impl App {
             }
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.find_pattern(&master.unwrap_or_else(search::Pattern::nothing)),
+            Some(View::Sheet(v)) => {
+                let p = master.unwrap_or_else(search::Pattern::nothing);
+                let cells = crate::sheet_view::found(&v.workbook, &v.scope(), &p, &Default::default());
+                self.sheet_hits(cells, Some(&p));
+            }
             Some(View::Word(v)) => v.find(&s),
             Some(View::Slides(_)) => self.find_slides(&s),
             _ => {}
@@ -2077,8 +2191,10 @@ impl App {
                 if many_cells(v, &scope.sheets) {
                     self.close_search();
                 } else {
-                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default())).unwrap_or_default();
-                    v.which = v.which.min(v.matches.len().saturating_sub(1));
+                    let p = master.unwrap_or_else(search::Pattern::nothing);
+                    v.matches = crate::sheet_view::found(&v.workbook, &scope, &p, &Default::default());
+                    v.in_shapes = v.found_in_shapes(&p, &mut self.fonts);
+                    v.which = v.which.min(v.hit_count().saturating_sub(1));
                 }
             }
             Some(View::Word(v)) => v.find_again(&s),
@@ -2087,6 +2203,9 @@ impl App {
         }
     }
     fn close_search(&mut self) {
+        if let Some(q) = self.query.as_ref().filter(|q| !q.text.is_empty()) {
+            self.habits.last_query = q.text.clone();
+        }
         (self.query, self.replacement, self.focus) = (None, None, None);
         self.shared.format = Default::default();
         self.shared.new_format = Default::default();
@@ -2095,7 +2214,7 @@ impl App {
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => {
-                    v.matches.clear();
+                    v.forget_hits();
                     v.only = None;
                 }
                 View::Word(v) => {
@@ -2109,7 +2228,7 @@ impl App {
     }
     fn next(&mut self, d: i32) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.next(d),
+            Some(View::Sheet(_)) => self.next_sheet_hit(d),
             Some(View::Word(v)) => v.next(d),
             Some(View::Slides(_)) => self.next_slides_match(d),
             _ => {}
@@ -2162,11 +2281,21 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        if matches!(a, Action::Undo | Action::Redo) && self.undo_in_place(a == Action::Redo) {
+            self.menu = None;
+            return None;
+        }
+        self.leave_in_place();
         // What is only of the text does not wait for the file being written.
         if !matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::Tab(_) | Action::Sheet(_)) {
             self.finish_saving();
         }
         self.note_order(a);
+        self.drawing_order(a);
+        if let Some(r) = self.shape_text_order(a) {
+            self.menu = None;
+            return r;
+        }
         if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
@@ -2206,6 +2335,7 @@ impl App {
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
             Action::Keys(o) => return self.keys_op(o),
+            Action::Habit(h) => return self.habit(h),
             Action::Tab(i) => self.choose(i),
             Action::TabList => self.list_tabs(),
             Action::Close(i) => self.request_close(i),
@@ -2322,7 +2452,10 @@ impl App {
             }
             Action::Undo | Action::Redo if matches!(self.view(), Some(View::Sheet(_))) => {
                 if self.is_editing() {
-                    self.cancel_cell();
+                    let redo = a == Action::Redo;
+                    if !self.undo_typed(redo) && !redo && !self.typed_can().1 {
+                        self.cancel_cell();
+                    }
                 } else {
                     self.sheet_undo(a == Action::Redo);
                 }
@@ -2418,6 +2551,10 @@ impl App {
                 self.drag_scrollbar(vertical, grab_offset);
                 return (true, Cursor::Arrow);
             }
+            Drag::InPlace => {
+                self.in_place_drag(x, y);
+                return (true, Cursor::Text);
+            }
             Drag::TextField(c) => {
                 self.record(c, x, y, true);
                 return (true, Cursor::Text);
@@ -2439,6 +2576,11 @@ impl App {
             }
             Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
+            Drag::Draw => return self.draw_over_drag(x, y),
+            Drag::ShapeText => {
+                self.shape_text_drag(x, y);
+                return (true, Cursor::Text);
+            }
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
                 if let Some(v) = self.sheet_view() {
@@ -2451,6 +2593,14 @@ impl App {
             Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Control { k, grab } => return self.control_drag(k, grab, x, y),
             Drag::Impress => return self.slides_drag(x, y),
+            Drag::Pointing => {
+                self.pointer_drag(x, y);
+                return (true, Cursor::Cell);
+            }
+            Drag::Panel { by } => {
+                self.panel_drag(by, x, y);
+                return (true, Cursor::Arrow);
+            }
             Drag::Board => {
                 self.board_drag(x, y);
                 return (true, Cursor::Cell);
@@ -2460,12 +2610,15 @@ impl App {
         let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
+        } else if self.over_pointed(x, y) {
+            Cursor::Cell
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
             self.ruler_cursor(v, x, y)
         } else if now.is_some() || !inside(self.content, x, y) {
             Cursor::Arrow
         } else {
             match self.view() {
+                Some(View::Sheet(v)) if self.draws_over() && v.over_cells(x, y) => Cursor::Crosshair,
                 Some(View::Sheet(v)) => {
                     if let Some(rows) = v.split_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
@@ -2473,6 +2626,8 @@ impl App {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if v.grip_at(x, y).is_none() && (v.shape_link_at(x, y).is_some() || v.object_link_at(x, y).is_some()) {
+                        Cursor::Hand
                     } else if let Some(c) = Self::objects_cursor(v, x, y) {
                         c
                     } else if v.on_handle(x, y) {
@@ -2498,7 +2653,13 @@ impl App {
         });
         let note = match self.view() {
             _ if now.is_some() || !inside(self.content, x, y) => None,
-            Some(View::Sheet(v)) => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
+            Some(View::Sheet(v)) => match v.shape_link_at(x, y) {
+                Some(l) => Some(l.tip.clone()).filter(|t| !t.trim().is_empty()),
+                None => match v.object_link_at(x, y) {
+                    Some(l) => Some(l.tip.clone()).filter(|t| !t.trim().is_empty()),
+                    None => v.comment_at(x, y).or_else(|| v.link_tip_at(x, y)),
+                },
+            },
             Some(View::Word(v)) => v.comment_at(x, y),
             _ => None,
         };
@@ -2508,12 +2669,12 @@ impl App {
         if note != self.comment.as_ref().map(|c| c.0.clone()) {
             self.comment = note.map(|n| (n, self.mouse.0, y));
         }
-        let pen = self.pen_moves(x, y);
+        let pen = self.pen_moves(x, y) | self.hover_sites(x, y);
         (before != now || changes || pen, c)
     }
     fn link_at(&self, x: f32, y: f32) -> Option<String> {
         match self.view()? {
-            View::Sheet(v) => v.link_at(x, y),
+            View::Sheet(v) => v.shape_link_at(x, y).map(|l| l.target.to_string()).or_else(|| Some(v.object_link_at(x, y)?.target.to_string())).or_else(|| v.link_at(x, y)),
             View::Word(v) => v.link_at(x, y),
             _ => None,
         }
@@ -2539,6 +2700,7 @@ impl App {
             return self.show_window_click(x, y);
         }
         self.layout_before(false);
+        let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2552,6 +2714,9 @@ impl App {
         if self.show_warnings && a != Some(Action::Warnings) {
             self.show_warnings = false;
         }
+        if self.in_place_press(a, m, x, y, times) {
+            return None;
+        }
         if let Some(Action::Bar(vertical)) = a {
             if let Some((c, p, g)) = self.handle(vertical) {
                 let q = if vertical { y - c[1] } else { x - c[0] };
@@ -2562,7 +2727,7 @@ impl App {
             return None;
         }
         if let Some(Action::TextField(c)) = a {
-            if c == FieldId::Formula && !self.is_editing() && !self.start_cell(None) {
+            if c == FieldId::Formula && (!self.leave_shape_text() || !self.is_editing() && !self.start_cell(None)) {
                 return None;
             }
             if matches!(c, FieldId::Cell | FieldId::Formula) {
@@ -2611,8 +2776,20 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
+        if self.pointer_press(a, x, y, m) {
+            return None;
+        }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
             self.dnd = Drag::Board;
+            return None;
+        }
+        if self.prompt.is_none() && self.draw_over_press(a, x, y) {
+            return None;
+        }
+        if let Some(r) = self.shape_link_press(a, m, x, y, times) {
+            return r;
+        }
+        if self.prompt.is_none() && self.shape_text_press(a, m, x, y, times) {
             return None;
         }
         if self.prompt.is_none() && (self.objects_press(a, m, x, y, times) || self.time_press(a, m.shift) || self.control_press(a, x, y)) {
@@ -2644,6 +2821,9 @@ impl App {
                 self.hold_sheet_tab(i, x, y);
             }
             return c;
+        }
+        if times == 2 && self.double_click_bar(x, y) {
+            return None;
         }
         let x = self.sheet_x(x, y);
         self.pressed.0 = x;
@@ -2709,6 +2889,9 @@ impl App {
                     if self.open_equation(true) {
                         return None;
                     }
+                    if self.double_click_note(x, y) {
+                        return None;
+                    }
                     self.writer_double_click(x, y);
                 }
             }
@@ -2717,7 +2900,7 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
-        if self.ink_release() {
+        if self.film_release() || self.ink_release() {
             return None;
         }
         if self.data_release(x, y) {
@@ -2755,8 +2938,14 @@ impl App {
                 }
                 a = Drag::Selection;
             }
+            Drag::Object { then: objects::Then::Follow { had }, item, copies, .. } => {
+                if let Some(to) = self.follow_release((item, had), copies, x, y) {
+                    return self.follow_from_shape(&to);
+                }
+            }
             Drag::Object { grip, item, then, copies } => self.objects_release(grip, (item, then), copies, x, y),
             Drag::Marquee { add } => self.marquee_release(add, x, y),
+            Drag::Draw => self.draw_over_release(x, y),
             Drag::Fill(de) => {
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
@@ -2816,25 +3005,31 @@ impl App {
             return;
         }
         self.mouse = (x, y);
+        self.leave_in_place();
+        self.drop_drawing();
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
         }
         if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
             return;
         }
-        if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
+        if self.prompt.is_none() && self.dialog.is_none() && self.shape_text_menu(x, y) {
+            return;
+        }
+        if self.field_context(x, y) || self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
         self.menu = None;
         self.sheet_name = None;
         match self.area(x, y) {
+            Some(Action::Common(common::Op::Own(i))) => self.own_template_menu(i, x, y),
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
                 self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i)), rule(), self.move_choice("Mover a otra ventana")]);
             }
             Some(Action::Sheet(i)) => {
                 self.make(Action::Sheet(i));
-                let mut v = vec![op("Cambiar nombre…", "", Action::RenameSheet(i)), op("Insertar hoja", "Mayús+F11", Action::NewSheet)];
+                let mut v = vec![op("Cambiar nombre…", "", Action::RenameSheet(i)), op("Insertar hoja", "Mayús+F11", Action::NewSheet), op("Duplicar hoja", "", habits::habit(habits::Habit::DuplicateSheet))];
                 self.sheet_options(i, &mut v);
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
@@ -2843,8 +3038,9 @@ impl App {
             Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
                 self.make(a);
             }
+            a if self.bar_context(a, x, y) => {}
             None if inside(self.content, x, y) => {
-                if !self.object_menu(x, y) && !self.word_menu(x, y) {
+                if !(self.over_wrong_word(x, y) && self.word_menu(x, y)) && !self.object_menu(x, y) && !self.word_menu(x, y) {
                     self.content_menu(x, y)
                 }
             }
@@ -2863,6 +3059,14 @@ impl App {
             return;
         }
         if self.shared_wheel(dy) {
+            return;
+        }
+        if self.over_pointed(self.mouse.0, self.mouse.1) {
+            let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (dx, dy) };
+            let mouse = self.mouse;
+            if let Some(v) = self.sheet_view() {
+                v.scroll_at(mouse, dx, dy);
+            }
             return;
         }
         if self.data.opened() {
@@ -2909,6 +3113,9 @@ impl App {
         }
         let values = std::mem::take(&mut self.values_only);
         let line = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
+        if self.menu.is_none() && self.prompt.is_none() && self.paste_in_place(s) {
+            return;
+        }
         if self.menu.is_some() || self.prompt.is_some() || self.paste_print(s) || self.paste_writer_dialog(s) || self.paste_merge(s) || self.paste_layout(s) || self.paste_box(s) {
             return;
         }
@@ -2925,6 +3132,8 @@ impl App {
             p.from = 0;
         } else if let Some((_, c)) = &mut self.sheet_name {
             c.insert(&line());
+        } else if self.writes_in_shape() {
+            self.paste_in_shape(s, values);
         } else if self.is_editing() {
             self.type_in_cell(&s.replace('\r', ""));
         } else if let Some(c) = self.focus.filter(|_| self.query.is_some()) {
@@ -2945,7 +3154,7 @@ impl App {
     }
     /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn decimal_comma(&self) -> bool {
-        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(_)))
+        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(v)) if !v.is_writing())
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -2958,6 +3167,8 @@ impl App {
             keys::Own::Key(k, m) => (k, m, None),
             keys::Own::Done(r) => return r,
         };
+        let (k, m, text) = habits::same_key(k, m).map_or((k, m, text), |(k, m)| (k, m, None));
+        let Ok(m) = self.extended_key(k, m) else { return None };
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -2980,6 +3191,9 @@ impl App {
             };
             self.prompt_at = Some((p.text.clone(), to));
             return None;
+        }
+        if let Some(r) = self.in_place_key(k, m, text) {
+            return r;
         }
         if let Some(r) = self.ring_key(k, m) {
             return r;
@@ -3015,11 +3229,23 @@ impl App {
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
         }
+        if self.asks_for_equation(k, m) {
+            self.open_equation(false);
+            return None;
+        }
         if self.writer.dialog.is_some() {
             return self.writer_dialog_key(k, m, text);
         }
         if self.data.opened() {
             return self.data_key(k, m, text);
+        }
+        if self.draw_over_key(k) {
+            return None;
+        }
+        if self.sheet_name.is_none() && self.filter.is_none() {
+            if let Some(r) = self.shape_text_key(k, m, text) {
+                return r;
+            }
         }
         if self.data_shortcut(k, m) {
             return None;
@@ -3054,6 +3280,9 @@ impl App {
         // With nothing to make bold, Ctrl+N is a new document as in every other program.
         if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
             return self.make(Action::NewCustom);
+        }
+        if let Some(r) = self.habit_key(k, m) {
+            return r;
         }
         // What always applies.
         let bound = self.key_always(k, m);
@@ -3091,6 +3320,7 @@ impl App {
             return self.merge_key(k, m, text);
         }
         if self.is_editing() {
+            self.follow_letters();
             let r = self.cell_key(k, m, text);
             self.follow_letters();
             return r;
@@ -3168,7 +3398,7 @@ impl App {
                 self.mark();
             }
         }
-        if let Some(a) = self.key_document(k, m) {
+        if let Some(a) = self.key_document(k, m).filter(|_| !self.control_held(k, m)) {
             return self.make(a);
         }
         if let Some(a) = self.writer_key(k, m) {
@@ -3211,13 +3441,19 @@ impl App {
     }
     fn view_key(&mut self, k: Key, m: Mods) {
         let mut other_sheet = false;
+        let enter = if k == Key::Enter { self.enter_step(m.shift) } else { None };
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if !v.workbook.sheets.is_empty() => match k {
                 Key::Left => v.move_to(0, -1, m.shift, m.ctrl),
                 Key::Right => v.move_to(0, 1, m.shift, m.ctrl),
                 Key::Up => v.move_to(-1, 0, m.shift, m.ctrl),
                 Key::Down => v.move_to(1, 0, m.shift, m.ctrl),
-                Key::Enter | Key::Tab => v.advance(k == Key::Enter, m.shift),
+                Key::Enter => {
+                    if let Some((down, back)) = enter {
+                        v.advance(down, back);
+                    }
+                }
+                Key::Tab => v.advance(false, m.shift),
                 Key::PageUp | Key::PageDown if m.ctrl => {
                     let d = if k == Key::PageDown { 1 } else { -1 };
                     if m.shift { v.more_sheets(d) } else { v.adjacent_sheet(d) }
@@ -3286,6 +3522,11 @@ impl App {
 #[path = "ui/sweep_tests.rs"]
 pub(crate) mod sweep;
 #[cfg(test)]
+#[path = "ui/habits_tests.rs"]
+mod habits_tests;
+#[cfg(test)]
+mod long_session_tests;
+#[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]
 mod data_tests;
@@ -3295,6 +3536,8 @@ mod data_tools_tests;
 mod books_tests;
 #[cfg(test)]
 mod controls_tests;
+#[cfg(test)]
+mod draw_over_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]

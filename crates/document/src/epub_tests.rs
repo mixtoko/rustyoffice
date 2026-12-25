@@ -23,7 +23,7 @@ fn image(alt: &str, data: Arc<Vec<u8>>) -> Run {
     Run { prop: Arc::default(), content: RunContent::Object(Arc::new(o)) }
 }
 fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {
-    let b = write(d, &EpubOptions { title: "Libro <1>".into(), author: "Ana".into(), lang: "es-ES".into(), cover, modified: 1_766_361_600 }).unwrap();
+    let b = write(d, &EpubOptions { title: "Libro <1>".into(), author: "Ana".into(), nobody: false, lang: "es-ES".into(), cover, modified: 1_766_361_600 }).unwrap();
     testdir::package::check("the book", &b);
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b.clone())).unwrap();
     let mut names = vec![];

@@ -253,6 +253,9 @@ impl App {
             Separator,
         }
         use B::*;
+        // The text of a shape over the cells, and not a cell.
+        let shape = e.paragraph.is_none() && self.about_shape_text();
+        let comma = ::ooxml::regional::current().decimal == ',';
         let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo)];
         if self.can_copy_format() {
             v.push(I(Icon::Brush, self.brush.is_some(), Action::Letters(letters::Op::Brush)));
@@ -281,14 +284,17 @@ impl App {
         if self.editing_letters() {
             // In the place of the borders, which are of the whole cell.
             v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
-        } else if e.paragraph.is_none() {
+        } else if e.paragraph.is_none() && !shape {
             v.push(I(Icon::Borders, false, Action::BordersMenu));
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
-        if e.paragraph.is_some() {
+        if e.paragraph.is_some() || shape {
             v.push(I(Icon::Justify, e.align == 3, Action::HAlign(3)));
-            v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
-            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu)]);
+            if !shape {
+                v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
+            }
+            let menu = if shape { impress::objects::obj(impress::OpO::ListMenu) } else { Action::Lists(lists::Op::Menu) };
+            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(menu), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu)]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -297,8 +303,8 @@ impl App {
                 L(e.format.clone(), 104., Action::FormatMenu),
                 T(::ooxml::regional::current().currency, false, Action::Format(3)),
                 T("%", false, Action::Format(5)),
-                T(",0−", false, Action::Decimals(-1)),
-                T(",0+", false, Action::Decimals(1)),
+                T(if comma { ",0−" } else { ".0−" }, false, Action::Decimals(-1)),
+                T(if comma { ",0+" } else { ".0+" }, false, Action::Decimals(1)),
                 Separator,
                 T("Σ", false, Action::Sum),
                 T("A↓Z", false, Action::Sort(false)),
@@ -381,7 +387,9 @@ impl App {
                 L(s, w, a) => {
                     let c = self.checkbox(o, x, w, false, a, t);
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
-                    if is_document_cmd(Some(a)) {
+                    if a == Action::StylesMenu {
+                        self.middle_clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    } else if is_document_cmd(Some(a)) {
                         self.raw_clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
                     } else {
                         self.clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
@@ -524,14 +532,14 @@ impl App {
                 self.hidden.iter().map(|(a, on)| op(mark(*on, super::impress::hidden_name(*a).unwrap_or(help(*a))), "", *a)).collect()
             }
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
-            Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
+            Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
             Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
-            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).collect(),
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(crate::regional::decimal(format!("{f}")), "", Action::LineRule(i as u8))).chain(self.spacing_options()).chain(self.about_shape_text().then(|| op("Párrafo…", "", impress::objects::obj(impress::OpO::Paragraph)))).collect(),
             Action::InsertMenu => {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
@@ -773,7 +781,7 @@ impl App {
                 let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
-            List::Gallery(k) => self.paint_shape_gallery(o, b.c[0], b.c[1], *k, aw, ah, t),
+            List::Gallery(k) => self.paint_shape_gallery(o, b.c[0], b.c[1], (*k, m.which), aw, ah, t),
         }
     }
     /// Pressing outside a list that has dropped down closes it; if that is on another button, the
@@ -816,6 +824,10 @@ impl App {
                     _ => {}
                 }
                 return None;
+            }
+            if let (List::Gallery(cat), false) = (&m.what, k == Key::Esc) {
+                let cat = *cat;
+                return self.shape_gallery_key(cat, k);
             }
             if matches!(k, Key::Esc | Key::Left) {
                 self.menu = m.up.take().map(|u| *u);

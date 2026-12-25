@@ -78,15 +78,53 @@ fn list_of(p: &ParaInfo) -> usize {
     }
 }
 
+/// What an order of the bar changes in some paragraphs that are now with that level and that list.
+pub(in crate::ui) fn paragraph_asked(a: Action, now: &[(usize, u8)]) -> Option<ParaFormat> {
+    Some(match a {
+        Action::HAlign(k) => ParaFormat::Align(k % 4),
+        Action::Indent(d) => ParaFormat::Level(d as i32),
+        Action::ListText(n) => {
+            let wants = 1 + n as u8;
+            ParaFormat::Bullet(if now.iter().all(|x| x.1 == wants) { 0 } else { wants })
+        }
+        Action::LineRule(k) => {
+            let v = crate::ui::word::LINE_SPACINGS;
+            ParaFormat::Spacing { line: Some(Spacing::Lines(v[k as usize % v.len()])), before: None, after: None }
+        }
+        _ => return None,
+    })
+}
+
 impl App {
+    /// The first paragraph that those orders apply to: of a slide, or of a shape over the cells.
+    fn paragraph_now(&mut self) -> Option<ParaInfo> {
+        let fonts = &mut self.fonts;
+        match &mut self.tabs.get_mut(self.current)?.view {
+            View::Slides(v) => {
+                v.ensure(fonts);
+                v.current_paragraph()
+            }
+            View::Sheet(v) => v.paragraph_to_change(fonts),
+            _ => None,
+        }
+    }
+    /// The orders of objects that a sheet has too: those of the paragraphs of its shapes.
+    pub(super) fn sheet_paragraph_op(&mut self, o: OpO) -> Option<WindowCommand> {
+        if matches!(o, OpO::Paragraph | OpO::ListMenu | OpO::Sign(_) | OpO::Number(_) | OpO::NoList) {
+            return self.object_op(o);
+        }
+        None
+    }
     pub(super) fn open_paragraph(&mut self) {
-        if let Err(e) = self.prepare_slides() {
+        if self.sheet_view().is_some() {
+            // Why not is already said.
+            if !self.can_edit() {
+                return;
+            }
+        } else if let Err(e) = self.prepare_slides() {
             return self.notify(e);
         }
-        let fonts = &mut self.fonts;
-        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
-        v.ensure(fonts);
-        let Some(p) = v.current_paragraph() else { return self.notify("Elige antes un texto o una forma con texto") };
+        let Some(p) = self.paragraph_now() else { return self.notify("Elige antes un texto o una forma con texto") };
         let points = |s: Spacing, size: f32| match s {
             Spacing::Points(v) => v,
             Spacing::Lines(v) => v * size * 1.2,
@@ -103,7 +141,7 @@ impl App {
         self.open_dialog(Box::new(Paragraph { line, first, list, page: 0, align: p.align as usize, color: p.sign_color, stops: p.tabs.clone(), stop: 0, kind, file, was: was.clone(), before: (line, first, list), para: p }), was, ALIGN);
     }
     pub(super) fn list_menu(&mut self) {
-        let current = self.slides().and_then(|v| v.current_paragraph()).map_or(0, |p| list_of(&p));
+        let current = self.paragraph_now().map_or(0, |p| list_of(&p));
         let mark = |k: usize, s: String| format!("{}{s}", if k == current { "✓ " } else { "     " });
         let mut v = vec![op(mark(0, crate::lang::tr("Sin viñetas").to_string()), "", obj(OpO::NoList)), rule()];
         v.extend(SIGNS.iter().enumerate().map(|(k, s)| op(mark(1 + k, s.to_string()), "", obj(OpO::Sign(k as u8)))));
@@ -476,6 +514,15 @@ mod tests {
         assert_eq!(rtl(&mut b), Some(false));
     }
     #[test]
+    fn a_text_that_begins_in_hebrew_runs_from_right_to_left() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        b.app.key(Key::Backspace, Mods::default(), None);
+        b.write("\u{5e9}\u{5dc}\u{5d5}\u{5dd}.");
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().appearance().rtl, Some(true));
+    }
+    #[test]
     fn the_cursor_in_text_from_right_to_left() {
         let mut b = bench();
         b.app.make(Action::All);
@@ -484,7 +531,7 @@ mod tests {
         let place = |b: &mut Bench, i: usize| {
             b.paint();
             let tv = b.app.slides().unwrap().current_text_view().unwrap();
-            super::super::paint::cursor_pos(tv, BodyPos { p: 0, i }).unwrap().0
+            crate::ui::text_moves::cursor_pos(tv, BodyPos { p: 0, i }).unwrap().0
         };
         for rtl in [false, true] {
             b.app.make(Action::WriterLayout(crate::ui::writer_layout::Am::Direction(rtl)));

@@ -68,15 +68,8 @@ impl App {
         }
         // The name just typed: the longest that fits, as a whole word.
         let before = v.with_editor(|e| e.text_before(s.1)).unwrap_or_default();
-        let found = self
-            .autotexts()
-            .iter()
-            .filter(|(n, _)| before.ends_with(&**n) && !before[..before.len() - n.len()].ends_with(char::is_alphanumeric))
-            .max_by_key(|e| e.0.len())
-            .cloned();
-        if let Some((name, html)) = found {
-            let from = TextPos { i: s.1.i - name.len() as u32, ..s.1 };
-            return self.edit_word(|e, _| e.paste_html((from, s.1), &html));
+        if self.expand_name(s.1, &before) {
+            return;
         }
         if self.autotexts().is_empty() {
             return self.notify(crate::lang::tr("No hay textos automáticos: selecciona un texto y repite para guardarlo"));
@@ -84,6 +77,31 @@ impl App {
         let items = self.autotexts().iter().enumerate().map(|(i, e)| (i as u32, e.0.clone())).collect();
         let fields = vec![("Texto", Value::List(Listing::new(items))), ("Qué hacer", Value::Choose(0, ["Insertar", "Eliminar de la lista"].map(String::from).to_vec()))];
         self.open_layout_dialog(Dialog::new("Texto automático", Target::AutoText, fields, tab));
+    }
+    /// The text of the name that ends there comes instead of it: the longest that fits.
+    fn expand_name(&mut self, at: TextPos, before: &str) -> bool {
+        let found = self
+            .autotexts()
+            .iter()
+            .filter(|(n, _)| before.ends_with(&**n) && !before[..before.len() - n.len()].ends_with(char::is_alphanumeric))
+            .max_by_key(|e| e.0.len())
+            .cloned();
+        let Some((name, html)) = found else { return false };
+        let from = TextPos { i: at.i - name.len() as u32, ..at };
+        self.edit_word(|e, _| e.paste_html((from, at), &html));
+        true
+    }
+    /// F3: the name that was just typed becomes its text, or it is said that there is none.
+    pub(in crate::ui) fn expand_autotext(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(v) = self.vw_layout() else { return };
+        let Some(at) = v.current_selection().map(|s| s.1) else { return };
+        let before = v.with_editor(|e| e.text_before(at)).unwrap_or_default();
+        if !self.expand_name(at, &before) {
+            self.notify("No hay ningún texto automático con el nombre que está antes del cursor");
+        }
     }
     pub(super) fn accept_autotext(&mut self, d: &Dialog) -> Result<(), String> {
         if let Target::NewAutoText(html) = &d.para {

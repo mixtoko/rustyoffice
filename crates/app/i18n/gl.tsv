@@ -775,8 +775,6 @@ Seleccionar todo	Seleccionar todo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordena só a selección, as súas filas deixarán de casar co resto.
 Solo la selección	Só a selección
 Tachado	Riscado
-Promedio: {}    Recuento: {}	Media: {}    Conta: {}
-Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conta: {}    Suma: {}
 Recuento: {}	Conta: {}
 CUPS no contesta	CUPS non contesta
 CUPS no está instalado	CUPS non está instalado
@@ -908,6 +906,8 @@ Neerlandés	Neerlandés
 No está en el diccionario:	Non está no dicionario:
 No hay diccionarios instalados	Non hai dicionarios instalados
 No quedan palabras por revisar.	Non quedan palabras por revisar.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Non hai regras de separación silábica para {}: descárgaas en Ferramentas > Idioma
+No hay un diccionario de este idioma.	Non hai un dicionario desta lingua.
 Ortografía	Ortografía
 Ortografía…	Ortografía…
 Portugal	Portugal
@@ -1482,7 +1482,6 @@ Este fondo en todas las páginas	Este fondo en todas as páxinas
 Sin fondo propio	Sen fondo propio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faise nas diapositivas: peche antes a vista principal
 No se ha puesto el fondo: {}	Non se puxo o fondo: {}
-esta diapositiva no tiene un color de fondo propio	esta diapositiva non ten unha cor de fondo propia
 la presentación no tiene patrón	a presentación non ten diapositiva principal
 esto no tiene fondo	isto non ten fondo
 no existe ese diseño	non existe esa disposición
@@ -2049,6 +2048,7 @@ Español (México)	Español (México)
 Inglés (Australia)	Inglés (Australia)
 Inglés (Canadá)	Inglés (Canadá)
 Inglés (India)	Inglés (India)
+Inglés (Europa)	Inglés (Europa)
 Del sistema: {}	Do sistema: {}
 Australia	Australia
 Austria	Austria
@@ -3955,7 +3955,6 @@ Se guarda como	Gárdase como
 Si el campo	Se o campo
 Solo cambiar su valor	Só cambiar o seu valor
 Texto si no	Texto se non
-Texto si se cumple	Texto se se cumpre
 Valor (nada: vacío)	Valor (nada: baleiro)
 es distinto de	é distinto de
 Nueva ventana	Nova xanela
@@ -4087,7 +4086,7 @@ tecla::Inicio	Inicio
 tecla::Fin	Fin
 tecla::Retroceso	Retroceso
 tecla::Espacio	Espazo
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, onde está o cursor; Esc déixao.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	a fonte {} do PDF non trae «{}»: esa liña escríbese con {}, que se lle parece
@@ -4105,7 +4104,7 @@ Copiar la dirección del enlace	Copiar o enderezo da ligazón
 Insertar leyenda…	Inserir lenda…
 Color de fondo de la celda…	Cor de fondo da cela…
 Sombreado: otro color…	Sombreado: outra cor…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrástrao ao seu sitio e preme fóra del para comezar a usalo
+Pulsa fuera de él para empezar a usarlo	Preme fóra del para comezar a usalo
 Barra de desplazamiento	Barra de desprazamento
 Botón de opción	Botón de opción
 Casilla de verificación	Caixa de verificación
@@ -4919,7 +4918,6 @@ Alto (%)	Altura (%)
 Es solo un adorno: el lector de pantalla se lo salta	É só un adorno: o lector de pantalla sáltao
 Lo elegido no tiene texto	O elixido non ten texto
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Hai un obxecto elixido: preme Esc para dar formato ás celas
-Circular en 3D	Circular en 3D
 Con un segundo círculo	Cun segundo círculo
 Con una barra al lado	Cunha barra ao lado
 Porciones aparte	Porcións á parte
@@ -4927,3 +4925,246 @@ Tamaño del segundo (%)	Tamaño do segundo (%)
 Unidad base	Unidade base
 Van aparte las últimas de la tabla.	Van á parte as últimas da táboa.
 Otros	Outros
+Haga clic para cambiar el estilo del texto	Prema para cambiar o estilo do texto
+Haga clic para cambiar el estilo del título	Prema para cambiar o estilo do título
+Segundo nivel	Segundo nivel
+Tercer nivel	Terceiro nivel
+Cuarto nivel	Cuarto nivel
+Quinto nivel	Quinto nivel
+Más colores y degradados…	Máis cores e degradados…
+Fondo de la página	Fondo da páxina
+Ampliar la selección con las flechas	Ampliar a selección coas frechas
+Ampliar selección	Ampliar selección
+Bajar la diapositiva	Baixar a diapositiva
+Subir la diapositiva	Subir a diapositiva
+Mover la diapositiva al principio	Mover a diapositiva ao principio
+Mover la diapositiva al final	Mover a diapositiva ao final
+Borrar hasta el final de la frase	Borrar ata o final da frase
+Borrar hasta el principio de la frase	Borrar ata o principio da frase
+Cambiar un código por su carácter	Cambiar un código polo seu carácter
+Copiar la fórmula de arriba	Copiar a fórmula de arriba
+Dejar elegida una sola celda	Deixar elixida unha soa cela
+Editar en la barra de fórmulas	Editar na barra de fórmulas
+El documento no tiene imágenes ni otros objetos	O documento non ten imaxes nin outros obxectos
+Elegir el objeto siguiente	Elixir o obxecto seguinte
+Tamaño del objeto	Tamaño do obxecto
+Espacio estrecho que no se parte	Espazo estreito que non se parte
+Espacio que no se parte	Espazo que non se parte
+Permitir un salto de línea aquí	Permitir un salto de liña aquí
+Esta celda no es de una fórmula matricial	Esta cela non é dunha fórmula matricial
+Esta celda no usa otras	Esta cela non usa outras
+Ninguna fórmula usa esta celda	Ningunha fórmula usa esta cela
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Esta páxina non ten cabeceira: cun dobre clic na marxe de arriba créase
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Esta páxina non ten pé: cun dobre clic na marxe de abaixo créase
+Ir al encabezado	Ir á cabeceira
+Ir al pie de página	Ir ao pé de páxina
+Ir a la hoja…	Ir á folla…
+Ir a las celdas que usa la fórmula	Ir ás celas que usa a fórmula
+Ir a las fórmulas que usan la celda	Ir ás fórmulas que usan a cela
+Promedio: {}	Media: {}
+Números: {}	Números: {}
+Mínimo: {}	Mínimo: {}
+Máximo: {}	Máximo: {}
+Suma: {}	Suma: {}
+Recuento	Reconto
+Recuento de números	Reconto de números
+No hay ningún texto automático con el nombre que está antes del cursor	Non hai ningún texto automático co nome que está antes do cursor
+Poner el texto automático	Poñer o texto automático
+Página anterior	Páxina anterior
+Página siguiente	Páxina seguinte
+Repetir la búsqueda	Repetir a busca
+Seleccionar hasta la última columna con datos	Seleccionar ata a última columna con datos
+Última columna con datos	Última columna con datos
+Seleccionar la fórmula matricial	Seleccionar a fórmula matricial
+Una pantalla a la derecha	Unha pantalla á dereita
+Una pantalla a la izquierda	Unha pantalla á esquerda
+Volver a la celda elegida	Volver á cela elixida
+tecla::Insertar	Inserir
+Subir un nivel	Subir un nivel
+Bajar un nivel	Baixar un nivel
+Duplicar hoja	Duplicar folla
+Elegir de la lista	Elixir da lista
+Estilos ▸	Estilos ▸
+Ir al texto de la nota	Ir ao texto da nota
+Volver a la llamada de la nota	Volver á chamada da nota
+Organizar ▸	Organizar ▸
+Pegar solo ▸	Pegar só ▸
+Viñetas y numeración…	Viñetas e numeración…
+Índice de tablas	Índice de táboas
+Superficie	Superficie
+Vista desde arriba	Vista desde arriba
+Los colores van por la altura, con los del tema.	As cores van pola altura, coas do tema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	as macros non van neste formato: para conservalas, gárdao co seu (.docm, .xlsm ou .pptm)
+Plantilla de Excel	Modelo de Excel
+Plantilla de PowerPoint	Modelo de PowerPoint
+Plantilla de Word	Modelo de Word
+Plantilla de dibujo ODF	Modelo de debuxo ODF
+Plantilla de hoja de cálculo ODF	Modelo de folla de cálculo ODF
+Plantilla de presentación ODF	Modelo de presentación ODF
+Plantilla de texto ODF	Modelo de texto ODF
+Presentación que se abre en pantalla completa	Presentación que se abre a pantalla completa
+Guardado como {}: aquí no se escriben archivos .{}	Gardado como {}: aquí non se escriben ficheiros .{}
+Si lo reemplazas, se pierde lo que tiene.	Se o substitúes, pérdese o que ten.
+Ya hay un archivo «{}»	Xa hai un ficheiro «{}»
+Modificar la plantilla	Modificar o modelo
+Nuevo documento con ella	Novo documento con el
+Que los nuevos empiecen con ella	Que os novos comecen con el
+✓ Los nuevos empiezan con ella	✓ Os novos comezan con el
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as follas de macros de Excel 4 non son deste formato, e pode que Excel non abra o ficheiro: gárdao como .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	as follas de macros de Excel 4 gárdanse como follas normais
+Ajustar al papel	Axustar ao papel
+Quitar los datos personales al guardar	Quitar os datos persoais ao gardar
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor e nomes de comentarios e cambios; non o escrito no texto nin as fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	non se puido quitar parte dos datos persoais: o ficheiro lévaos
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	leva dentro obxectos nos que non se puido mirar se hai datos persoais
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos seus autores: o propio ficheiro pide quitalos ao gardar
+Texto si se cumple (con «Campo» dentro si hace falta)	Texto se se cumpre (con «Campo» dentro se fai falta)
+En 3D	En 3D
+Prismas	Prismas
+Cilindros	Cilindros
+Conos	Conos
+Conos hasta el máximo	Conos ata o máximo
+Pirámides	Pirámides
+Pirámides hasta el máximo	Pirámides ata o máximo
+Series una detrás de otra	Series unha detrás doutra
+Ejes en ángulo recto	Eixos en ángulo recto
+Inclinación (°)	Inclinación (°)
+Perspectiva (°)	Perspectiva (°)
+Con la tabla de datos se dibuja plano.	Coa táboa de datos debúxase plano.
+{} de {}: el resto no se puede cambiar	{} de {}: o resto non se pode cambiar
+Exportar página como imagen…	Exportar páxina como imaxe…
+Exportada la página {} de {} a {}	Exportada a páxina {} de {} a {}
+no hay ninguna página	non hai ningunha páxina
+Intro en una hoja	Intro nunha folla
+Baja una celda	Baixa unha cela
+Va a la derecha	Vai á dereita
+Sube una celda	Sobe unha cela
+Va a la izquierda	Vai á esquerda
+Se queda en la celda	Queda na cela
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os datos das gráficas están en follas novas, de «{}» a «{}»
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastra na folla para debuxalo. Un clic pono co tamaño normal; Intro, na cela; Esc déixao.
+Más bordes…	Máis bordos…
+Al incluirlas, también cuentan a partir de ahora.	Ao incluílas, tamén contan de agora en diante.
+Dejar fuera	Deixar fóra
+Hay una fila más debajo de los datos de la tabla dinámica	Hai unha fila máis debaixo dos datos da táboa dinámica
+Hay {} filas más debajo de los datos de la tabla dinámica	Hai {} filas máis debaixo dos datos da táboa dinámica
+Hacer aparecer el texto de una vez	Facer aparecer o texto dunha vez
+Hacer aparecer el texto párrafo a párrafo	Facer aparecer o texto parágrafo a parágrafo
+Capa: {}	Capa: {}
+Guías para un tríptico	Guías para un tríptico
+Ajustar el alto al texto	Axustar o alto ao texto
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto non cabe no cadro: faino máis alto ou marca «Axustar o alto ao texto» no seu tamaño
+Añadido a cada línea	Engadido a cada liña
+En francés, espacios de no separación ante : ; ! ? y en « »	En francés, espazos de non separación ante : ; ! ? e en « »
+1 celda rellena. Con Ctrl+Z se quita	1 cela enchida. Con Ctrl+Z quítase
+{} celdas rellenas. Con Ctrl+Z se quitan	{} celas enchidas. Con Ctrl+Z quítanse
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} celas enchidas; {} quedan baleiras porque lles falta o que piden os exemplos
+Aquí se ve su valor desde cualquier hoja	Aquí vese o seu valor desde calquera folla
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada liña é a fórmula cunha parte máis xa calculada. Escolle unha para ver cal.
+Celdas vigiladas	Celas vixiadas
+Con comentario	Con comentario
+Con datos escritos	Con datos escritos
+Con errores	Con erros
+Con formato condicional	Con formato condicional
+Con fórmulas	Con fórmulas
+Con números	Con números
+Con texto	Con texto
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Cunha soa cela escollida búscase en toda a folla; con máis, só entre elas.
+Con validación de datos	Con validación de datos
+Elige una celda con una fórmula	Escolle unha cela cunha fórmula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Escribe primeiro un ou dous exemplos na columna, a carón dos datos
+Esta fórmula no se puede calcular paso a paso	Esta fórmula non se pode calcular paso a paso
+Evaluar la fórmula	Avaliar a fórmula
+Evaluar la fórmula…	Avaliar a fórmula…
+Fórmula de {}	Fórmula de {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Hai demasiadas: só están seleccionadas as primeiras, {} grupos de celas
+Ir a celdas especiales	Ir a celas especiais
+Ir a celdas especiales…	Ir a celas especiais…
+La última con datos	A última con datos
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Os exemplos non seguen unha regra que se poida aplicar ás demais filas
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Os exemplos pódense entender de máis dunha forma. Escribe tamén {} e volve probar
+No hay ninguna celda así	Non hai ningunha cela así
+No queda nada que rellenar en esta columna	Non queda nada que encher nesta columna
+Se pueden vigilar hasta {} celdas	Pódense vixiar ata {} celas
+Sin proteger	Sen protexer
+Vacías	Baleiras
+Vigilar las celdas elegidas	Vixiar as celas escollidas
+Visibles, sin las ocultas	Visibles, sen as ocultas
+Ya no está	Xa non está
+Relleno rápido	Recheo rápido
+Análisis de Fourier	Análise de Fourier
+Inversa de Fourier	Inversa de Fourier
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Iso cambiou mentres tanto, e non se puxo o que escribías: «{}»
+Cambiar la forma…	Cambiar a forma…
+Cambiar la forma	Cambiar a forma
+Convertir en imagen	Converter en imaxe
+Panel de objetos	Panel de obxectos
+Unir los textos en un cuadro	Unir os textos nun cadro
+Copiar la animación	Copiar a animación
+Pegar la animación	Pegar a animación
+Animación copiada: elige otros objetos y pégala en ellos	Animación copiada: escolle outros obxectos e pégaa neles
+Copia antes la animación de otro objeto	Copia antes a animación doutro obxecto
+Ese objeto no tiene animación	Ese obxecto non ten animación
+Aquí no hay objetos	Aquí non hai obxectos
+Objetos	Obxectos
+Ocultar todo	Agochar todo
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Preme na páxina a cor que queres; Esc para deixalo
+Sin nombre	Sen nome
+Recortar a una forma…	Recortar a unha forma…
+Cuentagotas	Contagotas
+Comparación	Comparación
+Cuatro objetos	Catro obxectos
+Imagen con texto	Imaxe con texto
+Objeto con texto	Obxecto con texto
+panel::Adelante	Adiante
+panel::Atrás	Atrás
+Página en blanco	Páxina en branco
+Portada…	Portada…
+Portada	Portada
+Quitar la portada	Quitar a portada
+Entre líneas	Entre liñas
+Titular	Titular
+Efectos de la imagen…	Efectos da imaxe…
+Efectos de la imagen	Efectos da imaxe
+Desenfocar	Desenfocar
+Enfocar	Enfocar
+Quitar ruido	Quitar ruído
+Sepia	Sepia
+Negativo	Negativo
+Pocos colores	Poucas cores
+Mosaico	Mosaico
+Lápiz	Lapis
+Intensidad (%)	Intensidade (%)
+La intensidad va de 1 a 100	A intensidade vai de 1 a 100
+Convertir en diagrama…	Converter en diagrama…
+Diagrama…	Diagrama…
+Bajar de nivel	Baixar de nivel
+Ciclo	Ciclo
+Con tanto texto, la letra queda en {} puntos	Con tanto texto, a letra queda en {} puntos
+Diagrama	Diagrama
+Editar diagrama…	Editar diagrama…
+Organigrama	Organigrama
+Pirámide	Pirámide
+Subir de nivel	Subir de nivel
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab e Maiús+Tab cambian o nivel; Ctrl+Tab pasa ao seguinte
+Textos, uno en cada línea	Textos, un en cada liña
+elige un cuadro con texto	escolle un cadro con texto
+Abriendo el vídeo…	Abrindo o vídeo…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	O vídeo non se pode ver aquí: preme nel para abrilo no reprodutor do sistema
+Esquema automático	Esquema automático
+Hoja de previsión…	Folla de previsión…
+Hoja de previsión	Folla de previsión
+Confianza (%)	Confianza (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Crea unha folla cos datos, a previsión cos seus límites e unha gráfica. Con 12 períodos por tempada, os datos mensuais repítense cada ano; con 0 non hai tempadas.
+Fechas y valores	Datas e valores
+Periodos por temporada	Períodos por tempada
+Periodos que prever	Períodos que prever
+Ceros	Ceros
+Gráficos	Gráficas
+Imprimir también	Imprimir tamén
+Código del campo	Código do campo
+Código del campo…	Código do campo…
+Escribe el código del campo	Escribe o código do campo
+Este campo solo se puede ver: {}	Este campo só se pode ver: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Pon o cursor nun campo: unha data, un número de páxina, unha referencia…
+Entrada sin número	Entrada sen número

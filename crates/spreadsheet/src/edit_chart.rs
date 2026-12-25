@@ -2,8 +2,9 @@
 use crate::dump::STYLE;
 use crate::edit::{err, Editor, R};
 use crate::objects::anchor;
-use crate::{areas, letters, Content, Kind as Cell, Range, Sheet, Workbook};
-use ooxml::chart::{edit::update, preset, Axis, Chart, Group, Pos, Series};
+use crate::chart_place::{chart_elems, ChartAt};
+use crate::{areas, letters, Kind as Cell, Range, Sheet, Workbook};
+use ooxml::chart::{edit::update, preset, Chart, Group, Pos, Series};
 use ooxml::tree::Tree;
 use ooxml::xml::Node;
 use std::sync::Arc;
@@ -191,7 +192,7 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
             }
         })
         .collect();
-    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: Axis { grid: true, ..Default::default() }, no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
+    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: preset::grid(&l.styles.theme), no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
     // Series that already are of that kind only get what a new one has.
     let mut base = Chart { groups: vec![Group::default()], ..Default::default() };
     base.groups[0].series.push(Series::default());
@@ -266,44 +267,65 @@ pub(crate) fn with_series(g: &Chart, new: Chart) -> Chart {
 }
 
 impl Editor {
-    /// Chart part that is object `k` of the sheet.
-    pub(crate) fn chart_part(&mut self, l: &Workbook, i: usize, k: usize) -> R<String> {
-        let n = l.sheets[i].objects.get(k).filter(|o| matches!(o.content, Content::Chart(_))).ok_or("Eso no es un gráfico")?.n;
+    /// Part of the chart that is there in the sheet.
+    pub(crate) fn chart_part(&mut self, l: &Workbook, i: usize, k: impl Into<ChartAt>) -> R<String> {
+        self.chart_parts(l, i, &[k.into()])?.pop().flatten().ok_or_else(|| "este gráfico no se puede cambiar".into())
+    }
+    /// The parts of several, reading the drawing once; `None` for the ones that cannot be changed.
+    fn chart_parts(&mut self, l: &Workbook, i: usize, all: &[ChartAt]) -> R<Vec<Option<String>>> {
+        let h = &l.sheets[i];
+        if all.iter().any(|k| h.chart(*k).is_none()) {
+            return Err("Eso no es un gráfico".into());
+        }
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         let mut a = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;
-        let mut id = None;
-        if let Some(e) = anchor(&mut a, n) {
+        let r = self.package.relationships(&d);
+        let mut parts = vec![];
+        for v in all.chunk_by(|a, b| a.object == b.object) {
+            let o = &h.objects[v[0].object];
+            let Some(e) = anchor(&mut a, o.n) else {
+                parts.extend(v.iter().map(|_| None));
+                continue;
+            };
+            let members: Vec<_> = v.iter().map(|k| k.member).collect();
+            let mut ids: std::collections::HashMap<u32, String> = Default::default();
             e.walk(&mut |x| {
-                if x.is("chart") && id.is_none() {
-                    id = x.attr("r:id").or_else(|| x.attr("id"));
+                if x.is("chart") {
+                    ids.extend(x.attr("r:id").or_else(|| x.attr("id")).map(|r| (x.id, r)));
                 }
             });
+            parts.extend(chart_elems(e, h, o, &members).into_iter().map(|x| r.get(ids.get(&x?)?).filter(|r| !r.external).map(|r| r.target.clone())));
         }
-        let id = id.ok_or("este gráfico no se puede cambiar")?;
-        let r = self.package.relationships(&d);
-        r.get(&id).filter(|r| !r.external).map(|r| r.target.clone()).ok_or_else(|| "no se encuentra el gráfico".into())
+        Ok(parts)
     }
     /// Writes in the axes that take their format from their cells the one these have: LibreOffice
     /// shows what the file says. What another program wrote stays, unless its cell has changed.
     pub(crate) fn sync_axes(&mut self, l: &Workbook) {
         for (i, h) in l.sheets.iter().enumerate() {
-            for (k, o) in h.objects.iter().enumerate() {
-                let Content::Chart(g) = &o.content else { continue };
+            let mut changes = vec![];
+            for (k, g) in h.charts() {
                 let old = [&g.x, &g.y, &g.y2];
                 let mut new = l.axis_formats(g, i);
                 for (x, old) in new.iter_mut().zip(old) {
-                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).and_then(|k| k.cells.get(&(p.1, p.2))).is_some_and(|b| b & STYLE != 0);
+                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).is_some_and(|k| k.all || k.cells.get(&(p.1, p.2)).is_some_and(|b| b & STYLE != 0));
                     // Without code in the file, or with one that is no longer that of the cell.
                     *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
                 }
-                if new.iter().all(Option::is_none) {
-                    continue;
+                if new.iter().any(Option::is_some) {
+                    changes.push((k, new));
                 }
-                // A chart that cannot be written keeps what it had.
-                let Ok(part) = self.chart_part(l, i, k) else { continue };
+            }
+            if changes.is_empty() {
+                continue;
+            }
+            // A chart that cannot be written keeps what it had.
+            let all: Vec<ChartAt> = changes.iter().map(|c| c.0).collect();
+            let Ok(parts) = self.chart_parts(l, i, &all) else { continue };
+            for ((_, new), part) in changes.into_iter().zip(parts) {
+                let Some(part) = part else { continue };
                 let theme = &l.styles.theme;
                 let Ok(b) = self.package.part(&part) else { continue };
-                let Ok(mut m) = Node::read(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
+                let Ok(mut m) = Node::read_chart(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
                 for (axis, x) in [&mut m.x, &mut m.y, &mut m.y2].into_iter().zip(new) {
                     if let Some((_, code)) = x {
                         axis.linked = code != "General";
@@ -318,16 +340,19 @@ impl Editor {
         }
     }
     /// Leaves the chart as `g` says, in one step.
-    pub fn set_chart(&mut self, l: &mut Workbook, i: usize, k: usize, g: &Chart) -> R<()> {
+    pub fn set_chart(&mut self, l: &mut Workbook, i: usize, k: impl Into<ChartAt>, g: &Chart) -> R<()> {
+        self.change_chart(l, i, k.into(), g)
+    }
+    fn change_chart(&mut self, l: &mut Workbook, i: usize, k: ChartAt, g: &Chart) -> R<()> {
         if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
         let part = self.chart_part(l, i, k)?;
-        if matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.modern.is_some() != g.modern.is_some()) {
+        if l.sheets[i].chart(k).is_some_and(|o| o.modern.is_some() != g.modern.is_some()) {
             return self.swap_chart(l, i, k, &part, g);
         }
         // Its categories are other ones if they are taken for dates, or no longer are.
-        let again = matches!(&l.sheets[i].objects[k].content, Content::Chart(o) if o.x.time.how != g.x.time.how).then(|| l.refreshed_chart(g, i));
+        let again = l.sheets[i].chart(k).is_some_and(|o| o.x.time.how != g.x.time.how).then(|| l.refreshed_chart(g, i));
         let g = again.as_ref().unwrap_or(g);
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
@@ -335,7 +360,7 @@ impl Editor {
             let part = s.own_chart(l, i, k)?;
             let (b, new) = l.update_chart(&s.package.part(&part).map_err(err)?, g)?;
             s.package.set(&part, b);
-            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
+            Arc::make_mut(&mut l.sheets[i]).put_chart(k, new.into());
             Ok(())
         })
     }
@@ -344,6 +369,7 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Content;
 
     fn book() -> (Workbook, Editor) {
         let mut q = crate::blank::template("Datos");
@@ -361,6 +387,30 @@ mod tests {
     }
     fn saved(l: &Workbook, e: &mut Editor) -> Workbook {
         Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()
+    }
+    #[test]
+    fn a_new_chart_has_the_colours_of_the_theme_by_their_name() {
+        let (mut l, mut e) = book();
+        // A workbook that has none says them one by one.
+        e.package.set("xl/theme/theme1.xml", b"<a/>".to_vec());
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 0).unwrap();
+        let g = of(&l, k);
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let part = q.names().find(|n| n.contains("charts/chart")).unwrap().to_string();
+        let xml = String::from_utf8(q.part(&part).unwrap()).unwrap();
+        for c in ["accent1", "accent2", "tx1", "bg1"] {
+            assert!(xml.contains(&format!("schemeClr val=\"{c}\"")), "{c}");
+        }
+        assert!(!xml.contains("595959") && !xml.contains("4472C4"));
+        // It looks the same here, and pasted over something dark it is read on it.
+        assert_eq!(g.font.color, Some(0x595959));
+        assert!(g.y.grid_color.is_none_or(|c| c == 0xD9D9D9));
+        let mut dark = l.styles.theme.clone();
+        (dark.colors[0], dark.colors[1], dark.colors[4]) = (0xFFFFFF, 0x1E2430, 0x4FA3E0);
+        let g = ooxml::chart::parts::chart_of(&mut q, &part, &dark).unwrap();
+        assert_eq!((g.font.color, g.colors.first()), (Some(0xFFFFFF), Some(&0x4FA3E0)));
+        let grid = g.y.grid_color.unwrap();
+        assert!((0x30..0x80).contains(&(grid & 255)), "{grid:06X}");
     }
     #[test]
     fn change_everything_in_one_step() {
@@ -482,6 +532,26 @@ mod tests {
         assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("0%"));
         g.y.format = Some("General".into());
         assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
+    }
+    /// Also what is kept of the cells says how they are written, after changing which ones they are.
+    #[test]
+    fn the_numbers_kept_are_written_as_the_cells_are() {
+        let (mut l, mut e) = book();
+        e.style(&mut l, 0, Range::read("B2:C5").unwrap(), &|_, _| vec![crate::Restyle::Format("#,##0.0".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), 2).unwrap();
+        let codes = |e: &mut Editor, l: &Workbook| {
+            let b = e.bytes(l).unwrap();
+            let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("xl/charts/chart1.xml").unwrap()).unwrap();
+            x.split("<c:formatCode>").skip(1).map(|t| t.split('<').next().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(codes(&mut e, &l), ["#,##0.0"]);
+        for (r, by, n) in [("A1:C5", None, 2), ("A1:C4", Some(true), 3)] {
+            let g = with_data(&l, &of(&l, k), 0, Range::read(r).unwrap(), by).unwrap();
+            e.set_chart(&mut l, 0, k, &g).unwrap();
+            assert_eq!(codes(&mut e, &l), vec!["#,##0.0"; n], "{r}");
+        }
+        e.style(&mut l, 0, Range::read("B2:C5").unwrap(), &|_, _| vec![crate::Restyle::Format("0%".into())]).unwrap();
+        assert_eq!(codes(&mut e, &l), ["0%"; 3]);
     }
     /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
     /// that nothing is known to be of this session.

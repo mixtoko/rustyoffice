@@ -194,7 +194,19 @@ fn new_shapes_and_text_boxes() {
     assert!(texts(&e).contains(&"dentro".to_string()));
     let c = NewShape { kind: ShapeKind::TextBox, fill: Some(0xFFFFFF), shape_outline: Some((0.75, 0)), text: "a\nb".into(), width: 100., height: 50., x: None, y: 0. };
     e.insert_shape(s, &c).unwrap();
-    assert!(matches!(&object(&e, 1).drawing, Drawing::Rect { .. }));
+    // A new text box grows with its text, and that is changed with its size.
+    assert!(matches!(&object(&e, 1).drawing, Drawing::Grows(_)));
+    let bbox = e.object_at(TextPos { p: s.0.p, i: 6 }).unwrap();
+    assert_eq!(e.object_info(bbox).unwrap().grows, Some(true));
+    let xml = e.bytes().unwrap();
+    e.object_grows(s, bbox, true).unwrap();
+    assert!(e.bytes().unwrap() == xml, "nothing changed");
+    e.object_grows(s, bbox, false).unwrap();
+    assert!(matches!(&object(&e, 1).drawing, Drawing::Rect { .. }) && e.object_info(bbox).unwrap().grows == Some(false));
+    e.undo(false).unwrap();
+    assert_eq!(e.object_info(bbox).unwrap().grows, Some(true));
+    // One with other corners, or turned, does not.
+    assert_eq!(e.object_info(e.object_at(TextPos { p: s.0.p, i: 5 }).unwrap()).unwrap().grows, None);
     let id = e.object_at(TextPos { p: s.0.p, i: 5 }).unwrap();
     e.object_fill(s, id, None).unwrap();
     assert!(matches!(&object(&e, 0).drawing, Drawing::Figure { background: None, .. }));
@@ -524,4 +536,40 @@ fn link_of_a_picture() {
     e.set_object_link(at, id, None).unwrap();
     assert_eq!((e.object_link(id), link(&e)), (None, None));
     assert_eq!(texts(&e)[0], "uno \u{1}");
+}
+
+/// Taken to what comes after a page break of a paragraph, it hangs from there, and back.
+#[test]
+fn an_object_goes_to_the_part_of_a_paragraph_after_a_break() {
+    let brk = "<w:r><w:br w:type=\"page\"/></w:r><w:r><w:t>dos</w:t></w:r>";
+    let one = format!("<w:p><w:r><w:t xml:space=\"preserve\">uno </w:t></w:r>{}{brk}</w:p>", image("Foto"));
+    let two = format!("<w:p>{}</w:p><w:p><w:r><w:t>uno</w:t></w:r>{brk}</w:p>", image("Foto"));
+    for (body, k) in [(one, 0), (two, 1)] {
+        for tracked in [false, true] {
+            let mut e = editor_with(&body);
+            let s = (e.start(), e.start());
+            let id = (0..9).find_map(|i| e.object_at(TextPos { i, ..s.0 })).unwrap();
+            e.wrap(s, id, Wrapper::Square).unwrap();
+            e.doc.track_changes = tracked;
+            let to = pos_at(&e, k, 0).p;
+            let parts = |e: &Editor| {
+                let p = e.paragraph(to).unwrap();
+                let mut n = 0;
+                let mut v = vec![];
+                for t in &p.chunks {
+                    match &t.content {
+                        RunContent::PageBreak => n += 1,
+                        RunContent::Object(_) if t.prop.change.as_ref().is_none_or(|c| c.kind != RevisionKind::Deleted) => v.push(n),
+                        _ => {}
+                    }
+                }
+                (v, n)
+            };
+            let end = TextPos { p: to, i: e.len(to) };
+            e.move_object_to(s, id, 50., end, 10.).unwrap();
+            assert_eq!(parts(&e), (vec![1], 1), "{k} {tracked}");
+            e.move_object_to(s, id, 70., TextPos { p: to, i: 0 }, 10.).unwrap();
+            assert_eq!(parts(&e), (vec![0], 1), "{k} {tracked}");
+        }
+    }
 }

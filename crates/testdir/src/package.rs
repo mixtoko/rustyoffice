@@ -595,7 +595,9 @@ fn styles(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
             for (f, s, by) in &used[i] {
                 let k = (f.clone(), s.clone());
                 // A shape may take a graphic or a presentation style: both are looked up.
-                if !common.contains(&k) && !own[i].contains(&k) {
+                // That of the notes of a sheet is LibreOffice's own (`odf::sheets::notes`).
+                let of_notes = f == "graphic" && s == "Note" && by == "style";
+                if !of_notes && !common.contains(&k) && !own[i].contains(&k) {
                     bad.push(format!("{dir}{}: <{by}> uses the {f} style {s}, that is not there", ["styles.xml", "content.xml"][i]));
                 }
             }

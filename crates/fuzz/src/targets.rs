@@ -687,6 +687,9 @@ impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
+            nobody(b);
+        }
         match t {
             Target::Svg => self.svg(b),
             Target::Encryption => encryption(b),
@@ -723,6 +726,14 @@ impl Runner {
         }
         if let Ok(q) = Editor::clip_as_drawing(b) {
             shapes_in_a_sheet(&q);
+            shapes_in_a_document(&q);
+        }
+        if let Some(s) = presentation::edit::SheetShape::read(b) {
+            use spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
+            let pictures = s.pictures.into_iter().map(|(id, ext, b)| (id, Reference::Picture(ext, b)));
+            let links = s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)));
+            let charts = s.charts.into_iter().map(|(id, xml, book)| (id, Reference::Chart(ChartCopy::new(xml, book))));
+            in_a_sheet(LooseShape { xml: s.xml, references: pictures.chain(links).chain(charts).collect(), size: (s.size.0 as f64, s.size.1 as f64) });
         }
         if let Some(c) = ClippedChart::read(b) {
             chart_everywhere(&c);
@@ -793,6 +804,18 @@ impl Runner {
                     let _ = e.set_animation_timing(i, list.len() - 1, 1, Some(2));
                     let _ = e.move_animation(i, 0, list.len() - 1);
                     let _ = e.delete_animation(i, 0);
+                }
+                // Its equations, with one more thing in them.
+                if let Ok((_, v)) = e.draw(i, &mut self.fonts) {
+                    for (f, t) in v.iter().flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text)).map(move |t| (f, t))).take(MAX_EACH) {
+                        for k in t.checkpoints.iter().filter(|k| k.is_equation()).take(MAX_EACH) {
+                            let at = presentation::edit::BodyPos { p: k.para, i: k.begin };
+                            let Some(q) = e.equation_at(i, t.body, at) else { continue };
+                            let mut row = presentation::equation::read_syntax(&presentation::equation::write_syntax(&q));
+                            row.extend(presentation::equation::read_syntax("+ x"));
+                            let _ = e.change_equation(i, f.id, t.body, at, &row);
+                        }
+                    }
                 }
                 // Groups edited from inside, as deep as they go.
                 for _ in 0..4 {
@@ -968,19 +991,36 @@ fn signatures(b: &[u8]) -> bool {
 /// The shapes of a slide over the cells of a workbook.
 fn shapes_in_a_sheet(pptx: &[u8]) {
     use odf::slides::to_sheet::{for_sheet, Reference as From};
-    use spreadsheet::shape_copy::{LooseShape, Reference};
+    use spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
     let Ok(s) = for_sheet(pptx) else { return };
     let references = s.references.into_iter().map(|(id, r)| (id, match r {
         From::Picture(ext, b) => Reference::Picture(ext, b),
         From::Link(to) => Reference::Link(to),
+        From::Chart(xml, book) => Reference::Chart(ChartCopy::new(xml, book)),
     }));
-    let shape = LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    in_a_sheet(LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) });
+}
+fn in_a_sheet(shape: spreadsheet::shape_copy::LooseShape) {
     let mut q = spreadsheet::blank::template("Data");
     let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("a new workbook is read");
     let mut e = spreadsheet::edit::Editor::from_package(q).expect("and edited");
-    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape).is_ok() {
+    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape, "Data").is_ok() {
         let b = e.bytes(&l).expect("a workbook with pasted shapes is saved");
         whole("shapes pasted in a sheet", None, &b);
+    }
+}
+
+/// The same in the line of a text.
+fn shapes_in_a_document(pptx: &[u8]) {
+    let Ok(d) = odf::slides::to_writer::for_writer(pptx, 5_000_000, 5_000_000) else { return };
+    let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
+    let g = document::edit::NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, charts: d.charts, names: odf::slides::to_writer::NAME };
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    if e.insert_graphic((at, at), &g).is_ok() {
+        let b = e.bytes().expect("a document with pasted shapes is saved");
+        whole("shapes pasted in a document", None, &b);
+        document::edit::Editor::new(b).expect("and read again");
     }
 }
 
@@ -1087,6 +1127,14 @@ fn restrictions(b: &[u8]) -> bool {
     m.any()
 }
 
+/// The personal data out of a file: it can still be read, and the second time there is nothing left.
+fn nobody(b: &[u8]) {
+    use ooxml::private::People;
+    let Some(x) = People::new(true).remove(&std::sync::Arc::new(b.to_vec())) else { return };
+    let x = std::sync::Arc::new(x);
+    assert!(Package::from_shared(x.clone()).is_ok(), "without names it is no longer a package");
+    assert!(People::new(true).remove(&x).is_none(), "there were names left");
+}
 /// Every conversion the file allows, twice: what is written must be read without surprises too.
 fn odf(b: &[u8]) -> bool {
     let to = |b: &[u8]| match odf::kind(b) {
@@ -1199,6 +1247,13 @@ fn linked_boxes(mut e: document::edit::Editor, b: &[u8]) {
             let _ = e.link_boxes(at, *id, *next);
         }
         let _ = e.shape_text(*id);
+        for w in e.writable_shapes(*id, (100., 50.)) {
+            if let Some((_, end)) = w.text {
+                let _ = e.write((end, end), "x", &[]);
+            } else {
+                let _ = e.write_first(at, *id, w.shape, |e, s| e.write(s, "x", &[]));
+            }
+        }
     }
     for id in &boxes {
         let _ = e.delete_object((e.start(), e.start()), *id);
@@ -1395,6 +1450,39 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
     }
 }
 
+/// Writes in the text of the first shapes, also in those of a group, as over the cells.
+fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook, i: usize) {
+    use ooxml::text_edit::{self as text, BodyPos, ParaFormat, TextFormat};
+    for k in 0..l.sheets[i].objects.len().min(8) {
+        for member in 0..3 {
+            let Ok(mut t) = e.take_text(l, i, k, member) else { continue };
+            let mut x = t.root.clone();
+            let pre = text::pre(&x);
+            // Its equations, with one more thing in them.
+            for (at, q) in presentation::equation::all_of(&x).into_iter().take(MAX_EACH) {
+                let mut row = q.root;
+                row.extend(presentation::equation::read_syntax("+ x"));
+                presentation::edit::change_in(&mut t, &mut x, at, &row, &pre);
+            }
+            let end = BodyPos { p: text::para_count(&x).saturating_sub(1), i: usize::MAX };
+            text::format_value(&mut t, &mut x, BodyPos::default(), end, &TextFormat::Bold(true), &pre);
+            let to = text::write(&mut t, &mut x, BodyPos::default(), "a\nñ", &[], &pre);
+            text::split(&mut t, &mut x, to, &pre);
+            let now: Vec<_> = spreadsheet::shape_text::lists(&x.to_node()).collect();
+            let looks = [ParaFormat::Level(1), ParaFormat::Bullet(1), ParaFormat::Align(3)];
+            spreadsheet::shape_text::set_paragraphs(&mut t, &mut x, 0, end.p, &looks, &now, &pre);
+            let to = BodyPos { p: 0, i: 1 };
+            let new = |s: &str| text::NewParagraph { pieces: vec![(s.into(), vec![TextFormat::Italic(true)], None), ("c".into(), vec![], Some("https://example.org".into()))], changes: vec![(ParaFormat::Bullet(1), (0, 0)), (ParaFormat::Align(1), (0, 1))] };
+            text::write_paragraphs(&mut t, &mut x, BodyPos::default(), to, &[new("b"), new("ñ\nñ")], &mut |_| None, &[], &pre);
+            assert!(e.put_text(l, i, k, member, &x, &[("rIdLink".into(), "https://example.org".into())]).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
+        }
+    }
+    // All that says "a", at once.
+    let Ok(p) = search::Pattern::new("a", Default::default()) else { return };
+    let v: Vec<_> = l.find_in_shapes(i, &p, None, 200).into_iter().map(|x| (x, "ñu".to_string())).collect();
+    let _ = e.replace_in_shapes(l, i, &v, false, &[TextFormat::Bold(false)]);
+}
+
 /// Moves, sizes, orders, copies, groups and separates what is over the cells, with rows and
 /// columns through it, and removes it.
 fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
@@ -1427,6 +1515,7 @@ fn objects(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good
             let _ = e.hold_items(&mut l, i, &some, hold);
         }
         let _ = (e.insert(&mut l, i, Axis2::Rows, 1, 3), e.insert(&mut l, i, Axis2::Columns, 1, -1));
+        shape_texts(e, &mut l, i);
         let _ = e.order_items(&mut l, i, &[0], Order::Front);
         let items = all(&l);
         let _ = e.duplicate_items(&mut l, i, &items, (16., 16.));
@@ -1517,6 +1606,16 @@ fn sheets(b: &[u8]) -> bool {
         for f in 0..h.used.0.min(50) {
             for c in 0..h.used.1.min(30) {
                 let _ = l.visible(h, f, c);
+            }
+        }
+    }
+    // The lists of the cells that have one, as when they are dropped down.
+    for h in l.sheets.iter().take(MAX_EACH) {
+        for v in h.validations.iter().take(MAX_EACH) {
+            for r in v.ranges.iter().take(2) {
+                for at in [(r.f0, r.c0), (r.f1, r.c1)] {
+                    let _ = v.options(&l, h, at);
+                }
             }
         }
     }
@@ -1633,7 +1732,9 @@ fn sheets(b: &[u8]) -> bool {
             let v = testdir::package::problems(&c.bytes);
             // Of a ZIP with a part that cannot be read no more than that is said.
             let unread = testdir::package::parts(b).is_err();
-            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && (unread || before.contains(&said(p))))
+            // So does a chart that nobody changed, with the styles that it said wrong.
+            let kept = |p: &str| p.starts_with("Embedded ") || p.starts_with("Chart ") && p.contains(" style");
+            !v.is_empty() && v.iter().all(|p| kept(p) && (unread || before.contains(&said(p))))
         };
         if odf::kind(b).is_none() || !known() {
             whole("XLSX to ODS", Some(&xlsx), &c.bytes);

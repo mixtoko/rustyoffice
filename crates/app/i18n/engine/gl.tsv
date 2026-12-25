@@ -111,6 +111,7 @@ no se encuentra el enlace	non se atopa a ligazón
 ese marcador ya no está	ese marcador xa non está
 ya hay un marcador «{}»	xa hai un marcador «{}»
 el enlace tiene que estar dentro de un párrafo	a ligazón ten que estar dentro dun parágrafo
+ese enlace no se puede poner	esa ligazón non se pode poñer
 ahí no hay ningún enlace	aí non hai ningunha ligazón
 el campo no tiene nombre	o campo non ten nome
 no se puede poner un campo aquí	non se pode poñer un campo aquí
@@ -221,8 +222,8 @@ El archivo no es una hoja de cálculo.	O ficheiro non é unha folla de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Algúns nomes de folla acurtáronse ou perderon signos que Excel non admite.
 Alguna hoja llega a la última fila.	Algunha folla chega á última fila.
 Se omitió el formato de algunas celdas vacías.	Omitiuse o formato dalgunhas celas baleiras.
-La hoja es demasiado grande: faltan celdas.	A folla é grande de máis: faltan celas.
-La hoja es demasiado grande: faltan filas.	A folla é grande de máis: faltan filas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folla é grande de máis e faltan celas: para telas todas, divídea en varios ficheiros co programa que a fixo.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folla é grande de máis e faltan filas: para telas todas, divídea en varios ficheiros co programa que a fixo.
 No se conservan algunas filas ocultas vacías.	Non se conservan algunhas filas agochadas baleiras.
 Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas filas baleiras.
 Las formas y dibujos de LibreOffice no se ven.	As formas e debuxos de LibreOffice non se ven.
@@ -250,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	As táboas de Excel gárdan
 Las tablas de datos de Excel se guardan como valores.	As táboas de datos de Excel gárdanse como valores.
 Algún formato condicional no se pudo guardar en ODS.	Algún formato condicional non se puido gardar en ODS.
 Las formas de Excel no se guardan en ODS.	As formas de Excel non se gardan en ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Non se puideron ler algunhas notas: non están no ODS.
 Algún gráfico no se pudo guardar en ODS.	Algunha gráfica non se puido gardar en ODS.
 un dibujo no tiene páginas ocultas: se ven todas	un debuxo non ten páxinas agochadas: vense todas
 las transiciones no se guardan en un dibujo	as transicións non se gardan nun debuxo
@@ -425,7 +427,7 @@ la hoja no tiene celdas	a folla non ten celas
 codificación no compatible para editar	codificación non compatible para editar
 hoja no válida	folla non válida
 regla de formato condicional no compatible	regra de formato condicional non compatible
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV supera o tamaño dunha folla e móstrase cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV supera o tamaño dunha folla e móstrase cortado: para telo enteiro, divídeo en varios ficheiros
 El archivo es demasiado grande	O ficheiro é grande de máis
 El incremento no vale	O incremento non vale
 Son demasiadas celdas: elige hasta dónde o pon un límite	Son demasiadas celas: escolla ata onde ou poña un límite
@@ -561,7 +563,7 @@ no se pudieron leer las imágenes y gráficos	non se puideron ler as imaxes e gr
 flechas y líneas no visibles	frechas e liñas non visibles
 formato de número no reconocido	formato numérico non recoñecido
 no se pudieron leer todos los textos	non se puideron ler todos os textos
-hoja demasiado grande: se muestra incompleta	folla grande de máis: móstrase incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folla grande de máis: móstrase incompleta. Para tela enteira, divídea en varios ficheiros co programa que a fixo
 hoja dañada, se muestra lo que se pudo leer ({})	folla danada, móstrase o que se puido ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sen resultado gardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sen resultado gardado: móstrase a fórmula
@@ -1133,7 +1135,7 @@ el objeto ya no está en el documento	o obxecto xa non está no documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Os diagramas SmartArt gárdanse en ODS como grupos de formas.
 Elige antes dos objetos o más	Escolle antes dous obxectos ou máis
 Elige antes un grupo pulsando en él	Escolle antes un grupo premendo nel
-Solo se pueden agrupar formas, líneas e imágenes	Só se poden agrupar formas, liñas e imaxes
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Só se poden agrupar formas, liñas, imaxes e gráficos
 este grupo no se puede separar	este grupo non se pode separar
 los comentarios solo se ponen en el texto del documento	os comentarios só se poñen no texto do documento
 hay demasiadas excepciones	hai demasiadas excepcións
@@ -1227,3 +1229,42 @@ Los márgenes no dejan sitio para las celdas	As marxes non deixan sitio para as 
 Este gráfico no está disponible en esta versión de Excel.	Esta gráfica non está dispoñible nesta versión de Excel.
 Proyección solar	Proxección solar
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Algunha gráfica é demasiado grande para ODS e gárdase como un dos tipos correntes.
+ese tipo de gráfico no puede ir dentro de un grupo	ese tipo de gráfico non pode ir dentro dun grupo
+no se encuentra el encabezado	non se atopa a cabeceira
+no se puede leer el encabezado	non se pode ler a cabeceira
+las ecuaciones van en las diapositivas, no en su patrón	as ecuacións van nas diapositivas, non no seu patrón
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Para a inversa escolle unha columna coa parte real e, se a hai, outra coa imaxinaria
+El resultado tiene más filas o columnas que una hoja	O resultado ten máis filas ou columnas ca unha folla
+Imagen con texto	Imaxe con texto
+Objeto con texto	Obxecto con texto
+Elige antes una forma o una imagen	Escolle antes unha forma ou unha imaxe
+hacen falta dos cuadros de texto o más	fan falta dous cadros de texto ou máis
+escribe al menos el título	escribe polo menos o título
+el documento no tiene portada	o documento non ten portada
+no se puede leer el tema	non se pode ler o tema
+son demasiados efectos para una diapositiva	son demasiados efectos para unha diapositiva
+El libro tendría demasiadas celdas: repártelas en varios archivos	O libro tería demasiadas celas: repárteas en varios ficheiros
+los textos no caben en el diagrama	os textos non caben no diagrama
+Diagrama de ciclo	Diagrama de ciclo
+Diagrama de lista	Diagrama de lista
+Diagrama de pirámide	Diagrama de pirámide
+Diagrama de proceso	Diagrama de proceso
+Organigrama	Organigrama
+cada texto tiene como mucho 500 letras	cada texto ten como moito 500 letras
+escribe al menos un texto	escribe polo menos un texto
+un diagrama tiene como mucho 60 textos	un diagrama ten como moito 60 textos
+esa forma ya no está	esa forma xa non está
+La hoja tiene demasiadas fórmulas	A folla ten demasiadas fórmulas
+No hay fórmulas que resuman las filas o columnas de al lado	Non hai fórmulas que resuman as filas ou columnas do lado
+Elige dos columnas: las fechas y los valores	Escolle dúas columnas: as datas e os valores
+Escribe cuántos periodos prever, de 1 a 500	Escribe cantos períodos prever, de 1 a 500
+Hacen falta al menos tres fechas con su valor	Fan falta polo menos tres datas co seu valor
+Hacen falta datos de dos temporadas enteras	Fan falta datos de dúas tempadas enteiras
+La confianza va de 1 a 99	A confianza vai de 1 a 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	As datas teñen que ir a pasos iguais, sen que falten moitas
+Límite inferior	Límite inferior
+Límite superior	Límite superior
+Son demasiados datos para una previsión	Son demasiados datos para unha previsión
+aquí no hay ningún campo	aquí non hai ningún campo
+escribe el código del campo	escribe o código do campo
+el cursor no está en una lista	o cursor non está nunha lista

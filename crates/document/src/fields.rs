@@ -24,6 +24,8 @@ pub enum LiveField {
     /// The number of a page near this one, as OpenDocument has it: how many pages after it and, if it
     /// does not go as those of the pages, its format.
     PageAt { after: i64, format: Option<&'static str> },
+    /// How many pages there are, in a format of its own.
+    PageTotal(&'static str),
 }
 impl LiveField {
     /// The one of an OpenDocument field (`odf`, `odf_fields`).
@@ -194,9 +196,17 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         }
         "STYLEREF" => LiveField::StyleRef(StyleRef::parse(t)?),
         "ADDIN" => LiveField::of_odf(t)?,
+        // Without a format, or with one that is words, they are not here: `RunContent::PageNum`, `PageCount`.
+        "PAGE" => LiveField::PageAt { after: 0, format: Some(page_format(t)?) },
+        "NUMPAGES" | "SECTIONPAGES" => LiveField::PageTotal(page_format(t).filter(|f| *f != "decimal")?),
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
         _ => return None,
     })
+}
+
+/// The format a page number says it has, if it is one of the numbers that a page can have.
+fn page_format(instr: &str) -> Option<&'static str> {
+    ooxml::word_fields::number_switch(instr).filter(|f| matches!(*f, "decimal" | "upperRoman" | "lowerRoman" | "upperLetter" | "lowerLetter"))
 }
 
 /// The `\*` case switch of an instruction.
@@ -217,6 +227,14 @@ pub fn case_of(instr: &str) -> Option<char> {
 }
 
 impl Field {
+    /// The instruction of a page number with a format of its own.
+    pub fn page_instruction(&self) -> Option<String> {
+        match self.kind {
+            LiveField::PageAt { after: 0, format: Some(f) } => Some(ooxml::word_fields::page_instruction("PAGE", f)),
+            LiveField::PageTotal(f) => Some(ooxml::word_fields::page_instruction("NUMPAGES", f)),
+            _ => None,
+        }
+    }
     /// What it shows when it is about the headings of the page, which are known on laying it out.
     pub fn of_heading(&self, text: &str) -> String {
         self.with_case(text.to_string())
@@ -236,7 +254,7 @@ impl Field {
                 Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
                 None => self.cached.clone(),
             },
-            LiveField::StyleRef(_) | LiveField::PageAt { .. } => return self.cached.clone(),
+            LiveField::StyleRef(_) | LiveField::PageAt { .. } | LiveField::PageTotal(_) => return self.cached.clone(),
             LiveField::Property(n) => d.property(n, &self.cached, language).unwrap_or_else(|| self.cached.clone()),
             LiveField::Variable { name, formatted } => match custom::find(&d.custom.variables, name) {
                 // Written in its format, which changing the value takes away.
@@ -268,10 +286,11 @@ impl Field {
 fn names(language: &str) -> &'static Conventions {
     Regional::from_code(language).unwrap_or(Regional::EnUs).conventions()
 }
-fn default_picture(language: &str, time: bool) -> String {
+/// How a date, or a time, is written with numbers in a language, as a Word's picture.
+pub fn default_picture(language: &str, time: bool) -> String {
     let l = language.to_ascii_lowercase().replace('_', "-");
     match (Regional::from_code(&l), time) {
-        (_, true) if l == "en-us" => "h:mm am/pm".into(),
+        (_, true) if l == "en-us" => "h:mm AM/PM".into(),
         (_, true) => "H:mm".into(),
         (_, false) if l == "en-us" => "M/d/yyyy".into(),
         (None | Some(Regional::EnUs), false) => "dd/MM/yyyy".into(),
@@ -298,7 +317,7 @@ pub fn date_pictures(language: &str) -> Vec<String> {
         _ => "MMMM yyyy".into(),
     };
     let abbreviated = if month_first { "MMM d, yyyy" } else if year_first { "yyyy MMM d" } else { "d MMM yyyy" };
-    let time = if language.to_ascii_lowercase().replace('_', "-") == "en-us" { "h:mm am/pm" } else { "H:mm" };
+    let time = if language.to_ascii_lowercase().replace('_', "-") == "en-us" { "h:mm AM/PM" } else { "H:mm" };
     let day_and_month = match &long {
         l if year_first => l.split_once("'M").map_or_else(|| "MMMM d".into(), |x| format!("M{}", x.1)),
         l => l.trim_end_matches('y').trim_end_matches(' ').trim_end_matches(',').trim_end_matches("' de '").to_string(),
@@ -471,7 +490,7 @@ mod tests {
         let t = 20_809 * 86_400 + 9 * 3600 + 5 * 60;
         let all = |l: &str| date_pictures(l).iter().map(|p| format_date(t, p, l)).collect::<Vec<_>>().join(" | ");
         assert_eq!(all("es-ES"), "22/12/2026 | 22/12/26 | 22 de diciembre de 2026 | martes, 22 de diciembre de 2026 | 22 de diciembre | diciembre de 2026 | 22 dic 2026 | 2026-12-22 | 22/12/2026 9:05");
-        assert_eq!(all("en-US"), "12/22/2026 | 12/22/26 | December 22, 2026 | Tuesday, December 22, 2026 | December 22 | December 2026 | Dec 22, 2026 | 2026-12-22 | 12/22/2026 9:05 am");
+        assert_eq!(all("en-US"), "12/22/2026 | 12/22/26 | December 22, 2026 | Tuesday, December 22, 2026 | December 22 | December 2026 | Dec 22, 2026 | 2026-12-22 | 12/22/2026 9:05 AM");
         assert_eq!(all("de-DE"), "22.12.2026 | 22.12.26 | 22. Dezember 2026 | Dienstag, 22. Dezember 2026 | 22. Dezember | Dezember 2026 | 22 Dez 2026 | 2026-12-22 | 22.12.2026 9:05");
         assert_eq!(all("fr-FR"), "22/12/2026 | 22/12/26 | 22 décembre 2026 | mardi 22 décembre 2026 | 22 décembre | décembre 2026 | 22 déc. 2026 | 2026-12-22 | 22/12/2026 9:05");
         assert_eq!(all("pl-PL"), "22.12.2026 | 22.12.26 | 22 grudnia 2026 | wtorek, 22 grudnia 2026 | 22 grudnia | grudzień 2026 | 22 gru 2026 | 2026-12-22 | 22.12.2026 9:05");

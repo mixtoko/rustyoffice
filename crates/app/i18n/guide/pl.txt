@@ -171,3 +171,7 @@ Zapisz je: bez niego pliku nie da się otworzyć.
 * Sprawdź pisownię | ortografia, słownik, język
 Jeśli brakuje języka, pobierz go.
 * Znajdź polecenie lub zmień jego skrót | dostosuj klawiaturę
+* Usuń dane osobowe | autor, prywatność, metadane
+Zaznacz {}.
+Znikają autor oraz nazwiska i daty komentarzy i zmian.
+Zostają właściwości niestandardowe, nazwiska wpisane w notatkach Excela, komentarze w PDF i kopia .bak.

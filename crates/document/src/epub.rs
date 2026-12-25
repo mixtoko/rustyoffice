@@ -19,6 +19,8 @@ pub struct EpubOptions {
     /// When empty, the document's own, or else the file name.
     pub title: String,
     pub author: String,
+    /// It does not say who wrote it, whatever the document says.
+    pub nobody: bool,
     /// Language tag when the text does not say one, such as `es-ES`.
     pub lang: String,
     /// The first image is the cover, if the document starts with it.
@@ -190,7 +192,7 @@ impl Writer<'_> {
         if p.prop.first_line != 0. && p.prop.num.is_none() {
             let _ = write!(r, " text-indent: {};", pt(p.prop.first_line));
         }
-        if let LineRule::Multiple(m) = p.prop.line_spacing {
+        if let LineRule::Multiple(m) = p.prop.line_spacing.as_multiple() {
             if m > 0. && (m - 1.).abs() > 0.01 {
                 let _ = write!(r, " line-height: {:.2};", m * 1.15);
             }
@@ -563,7 +565,7 @@ pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
     let joined = crate::typography::without_drop_caps(d);
     let d = joined.as_ref().unwrap_or(d);
     let title = [op.title.trim(), d.field_data.title.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("Documento").to_string();
-    let author = [op.author.trim(), d.field_data.author.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("").to_string();
+    let author = [op.author.trim(), d.field_data.author.trim()].into_iter().find(|t| !t.is_empty() && !op.nobody).unwrap_or("").to_string();
     let lang = lang::main_language(d).unwrap_or_else(|| if op.lang.trim().is_empty() { "es-ES".into() } else { op.lang.trim().to_string() });
     let text_width = d.sections.first().map_or(0., |s| s.width - s.margin[1] - s.margin[3]);
     let mut w = Writer { d, chapters: vec![], images: vec![], by_data: HashMap::new(), classes: BTreeMap::new(), by_style: HashMap::new(), toc: vec![], break_pending: false, text_width, depth: 0, in_note: false };

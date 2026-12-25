@@ -272,3 +272,25 @@ fn a_list_with_a_level_of_its_own() {
     document::paragraphs(&e.doc.sections[0].blocks, &mut |p| labels.extend(p.mark.as_ref().map(|m| m.text.to_string())));
     assert_eq!(labels, ["1.", "(I)"]);
 }
+
+/// LibreOffice has a rule for the texts that come from Word, by which it measures as Word does. Ours
+/// are measured to the border, and must not say it; those that it saves with it are read so.
+#[test]
+fn indents_measured_to_the_text() {
+    const RULE: &str = "config:name=\"InvertBorderSpacing\" config:type=\"boolean\">";
+    let b = from_docx(&docx("", &style("Normal", "", ""), &format!("{BOX}{}", ind(30, 40)))).unwrap().bytes;
+    let mut q = Package::from_bytes(b.clone()).unwrap();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap().to_vec()).unwrap();
+    let settings = text(&mut q, "settings.xml");
+    assert!(settings.contains(&format!("{RULE}false")), "{settings}");
+    assert_eq!((in_odf(&b), in_word(&to_docx(&b).unwrap().bytes)), ((25., 35.), (30., 40.)));
+    q.set("settings.xml", settings.replace(&format!("{RULE}false"), &format!("{RULE}true")).into_bytes());
+    // Those of ours up to 0.9 said it, and were measured to the border all the same.
+    assert_eq!(in_word(&to_docx(&q.write().unwrap()).unwrap().bytes), (30., 40.));
+    let meta = text(&mut q, "meta.xml");
+    q.set("meta.xml", meta.replace(">RustyOffice<", ">LibreOffice/25.8<").into_bytes());
+    let d = to_docx(&q.write().unwrap()).unwrap().bytes;
+    assert_eq!(in_word(&d), (25., 35.));
+    // And written again, it is seen in the same place.
+    assert_eq!(in_odf(&from_docx(&d).unwrap().bytes), (20., 30.));
+}

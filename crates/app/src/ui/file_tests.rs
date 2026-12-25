@@ -1,6 +1,7 @@
 //! Files that are not as one would like: gone, empty, that cannot be written, or open somewhere else.
 use super::tests::Bench;
 use super::*;
+use ooxml::Package;
 
 fn answers(b: &Bench) -> Vec<Action> {
     b.app.prompt.as_ref().map(|p| p.buttons.iter().map(|x| x.1).collect()).unwrap_or_default()
@@ -529,6 +530,32 @@ fn a_text_or_slides_cut_short_are_left_alone() {
     }
 }
 
+/// A CSV with more than what a sheet takes is seen, but what is not there would be lost on saving it.
+#[test]
+fn a_csv_that_does_not_fit_stays_as_it_is() {
+    let d = testdir::TempDir::new("csv-cut");
+    let wide = |n: usize| format!("{}end\n1;2\n", "1;".repeat(n));
+    // The second one is asked about, as its lines have different separators.
+    for (n, text, fits) in [("a.csv", wide(17_000), false), ("b.csv", wide(17_000) + "a;b,c\n1,2;3\n\"x;y\n", false), ("c.csv", wide(300), true)] {
+        let p = d.join(n);
+        std::fs::write(&p, &text).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        b.app.accept_csv();
+        b.wait();
+        assert!(matches!(b.app.tabs[0].view, View::Sheet(_)), "{n}");
+        assert_eq!(b.app.can_edit(), fits, "{n}");
+        edited(&mut b);
+        b.app.make(Action::Save);
+        b.wait();
+        assert_eq!(std::fs::read_to_string(&p).unwrap() == text, !fits, "{n}");
+        let to = d.join(format!("{n}.xlsx"));
+        assert_eq!(crate::convert(&p, &to, false).is_ok(), fits, "{n}");
+        assert_eq!(to.exists(), fits, "{n}");
+    }
+}
+
 /// What was said of a format is not known of another one that loses the same.
 #[test]
 fn what_is_lost_is_said_again_in_another_format() {
@@ -618,4 +645,254 @@ fn new_ones_in_the_format_that_was_chosen() {
         p.path = format!("/x/a.{office}").into();
         assert!(file::suggested(p, true).0.ends_with(&format!(".{office}")));
     }
+}
+
+/// Every extension that can be asked for gives a file that is what it says, and the document goes on in it.
+#[test]
+fn each_extension_is_what_it_says() {
+    let d = testdir::TempDir::new("save-as-each");
+    let cases: [(fn(&mut App), &[&str], &str); 4] = [
+        (App::new_document, crate::formats::TEXT_EXTS, "docx"),
+        (App::new_workbook, crate::formats::SHEET_EXTS, "xlsx"),
+        (|a| a.new_presentation(), crate::formats::SLIDES_EXTS, "pptx"),
+        (|a| a.new_drawing(), crate::formats::DRAWING_EXTS, "odg"),
+    ];
+    for (new, exts, first) in cases {
+        for e in exts.iter().filter(|e| **e != "epub") {
+            let mut b = Bench::new();
+            new(&mut b.app);
+            let id = b.app.tabs[0].id;
+            let f = d.join(format!("{first}-acta.{e}"));
+            b.app.save_to(id, f.clone());
+            assert!(b.app.tabs[0].path == f && !b.app.tabs[0].is_modified(), "{e}: {:?}", b.app.tabs[0].note);
+            let bytes = std::fs::read(&f).unwrap();
+            let mut lost = vec![];
+            assert_eq!(crate::said_kind::as_named(&f, Path::new(""), bytes.clone(), &mut lost).unwrap().len(), bytes.len(), "{e}");
+            // A template makes a new document; the others are the file itself.
+            let mut b = Bench::new();
+            b.app.open(f.clone());
+            assert_eq!(b.app.tabs[0].path.as_os_str().is_empty(), crate::templates::is_template(&f), "{e}");
+            assert!(!matches!(b.app.tabs[0].view, View::Error(_)), "{e}");
+        }
+        // One that is not written is changed for one that is, and what is there is asked about.
+        let mut b = Bench::new();
+        new(&mut b.app);
+        let id = b.app.tabs[0].id;
+        let (typed, real) = (d.join("nota.wps.doc"), d.join(format!("nota.wps.{first}")));
+        b.app.handle_event(Event::Save(id, Some(typed.clone())));
+        assert_eq!(b.app.tabs[0].path, real);
+        assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(".doc")));
+        std::fs::write(&real, "de otro").unwrap();
+        let mut b = Bench::new();
+        new(&mut b.app);
+        let id = b.app.tabs[0].id;
+        b.app.handle_event(Event::Save(id, Some(typed.clone())));
+        assert_eq!(std::fs::read(&real).unwrap(), b"de otro");
+        let q = b.app.prompt.as_ref().unwrap();
+        assert_eq!(q.buttons[0].1, Action::Cancelled);
+        let yes = q.buttons[1].1.clone();
+        b.app.reply(Action::Cancelled);
+        assert!(b.app.tabs[0].path.as_os_str().is_empty() && std::fs::read(&real).unwrap() == b"de otro");
+        b.app.handle_event(Event::Save(id, Some(typed)));
+        b.app.reply(yes);
+        assert!(b.app.tabs[0].path == real && std::fs::read(&real).unwrap().starts_with(b"PK"));
+    }
+}
+
+/// With the names taken out, no part of the file says who, in any format, and the changes and comments are still there.
+#[test]
+fn nobody_is_in_what_is_saved() {
+    use super::tools::properties::{for_saving, without_people};
+    let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let mut q = Package::from_bytes(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default())).unwrap();
+    let main = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let k = main.find("<w:p>").or(main.find("<w:p ")).unwrap();
+    let main = format!("{}<w:p><w:ins w:id=\"901\" w:author=\"Zutana Pérez\" w:date=\"2026-03-04T05:06:07Z\"><w:r><w:t>metido</w:t></w:r></w:ins></w:p>{}", &main[..k], &main[k..]);
+    q.set("word/document.xml", main.into_bytes());
+    let docx = ooxml::properties::set_in_ooxml(q.write().unwrap(), &ooxml::properties::Properties { title: "Acta".into(), author: "Zutana Pérez".into(), ..Default::default() }).unwrap();
+    let says = |b: &[u8], what: &str| {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().map(String::from).collect();
+        names.iter().any(|n| q.part(n).is_ok_and(|p| memchr::memmem::find(&p, what.as_bytes()).is_some()))
+    };
+    // The file asks for it, as Word leaves it written.
+    let mut q = Package::from_bytes(docx.clone()).unwrap();
+    q.set("word/settings.xml", format!("<w:settings {w}><w:removePersonalInformation/><w:removeDateAndTime/></w:settings>").into_bytes());
+    let asks = q.write().unwrap();
+    let d = Path::new("/nowhere");
+    for ext in ["docx", "odt"] {
+        let to = d.join(format!("a.{ext}"));
+        let (b, _) = for_saving(&to, &to, None, docx.clone()).unwrap();
+        assert!(says(&b, "Zutana") && says(&b, "2026-03-04"), "{ext}");
+        let (b, lost) = for_saving(&to, &to, None, asks.clone()).unwrap();
+        assert!(!says(&b, "Zutana") && !says(&b, "2026-03-04") && says(&b, "Author1") && says(&b, "metido") && says(&b, "Acta"), "{ext}");
+        assert!(lost.iter().any(|t| t.contains("autores")), "{lost:?}");
+    }
+    // Nor in an EPUB, though the document says it.
+    let doc = document::Document { field_data: document::fields::FieldData { author: "Zutana Pérez".into(), ..Default::default() }, ..Default::default() };
+    for nobody in [false, true] {
+        let b = document::epub::write(&doc, &document::epub::EpubOptions { nobody, ..Default::default() }).unwrap();
+        assert_eq!(says(&b, "Zutana"), !nobody);
+    }
+    let mut told = vec![];
+    let b = without_people(docx, true, &mut None, &mut told);
+    assert!(told.is_empty() && !says(&b, "Zutana"));
+    // Asked for by the file, with nobody in it: there is nothing to say.
+    let mut q = Package::from_bytes(b).unwrap();
+    q.set("word/settings.xml", format!("<w:settings {w}><w:removePersonalInformation/></w:settings>").into_bytes());
+    without_people(q.write().unwrap(), false, &mut None, &mut told);
+    assert!(told.is_empty(), "{told:?}");
+    // What stays is told each time, and the rest only once.
+    let to = Path::new("/nowhere/told.docx");
+    let lost = [crate::formats::STILL_THERE.to_string(), "otra cosa".into()];
+    assert!(crate::formats::warn_once(to, &lost).unwrap().contains("otra cosa"));
+    assert_eq!(crate::formats::warn_once(to, &lost).as_deref(), Some(crate::formats::STILL_THERE));
+    assert!(crate::formats::warn_once(to, &lost[1..]).is_none());
+}
+
+/// Nor in a version, whether something else has changed or not, nor in a template.
+#[test]
+fn nobody_is_in_versions_nor_templates() {
+    use odf::versions::{Change, Version};
+    let d = testdir::TempDir::new("no-names-versions");
+    let who = ooxml::properties::Properties { author: "Zutana Gil".into(), ..Default::default() };
+    let docx = ooxml::properties::set_in_ooxml(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default()), &who).unwrap();
+    let odt = odf::text::from_docx(&docx).unwrap().bytes;
+    let odt = odf::versions::change(&odt, &Change::Add(Version { author: "Zutana Gil".into(), ..Default::default() })).unwrap();
+    fn says(b: &[u8]) -> bool {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().map(String::from).collect();
+        names.iter().any(|n| q.part(n).is_ok_and(|p| if p.starts_with(b"PK") { says(&p) } else { memchr::memmem::find(&p, b"Zutana").is_some() }))
+    }
+    assert!(says(&odt));
+    for modified in [false, true] {
+        let p = d.path().join(format!("{modified}.odt"));
+        std::fs::write(&p, &odt).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        crate::settings::PRIVATE_HERE.set(true);
+        if modified {
+            b.key(Key::Char('7'), false);
+        }
+        let id = b.app.tabs[0].id;
+        b.app.shared.files.version = Some((id, Change::Add(Version { comment: "dos".into(), ..Default::default() })));
+        b.app.make(Action::Shared(super::shared::Cmd::File(super::shared::files::Op::ChangeVersions)));
+        let (template, ..) = b.app.template_of(0).unwrap();
+        crate::settings::PRIVATE_HERE.set(false);
+        let b = std::fs::read(&p).unwrap();
+        assert_eq!(odf::versions::list(&b).unwrap().0.len(), 2, "{modified}");
+        assert!(!says(&b) && !says(&template), "{modified}");
+    }
+}
+
+/// The changes registered in a workbook are still its own once the names are out, also in an ODS.
+#[test]
+fn the_changes_of_a_workbook_without_names() {
+    let d = testdir::TempDir::new("no-names");
+    for ext in ["xlsx", "ods"] {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.paint();
+        b.app.edit(|e, v| e.record_changes(&mut v.workbook, true));
+        b.key(Key::Char('7'), false);
+        b.key(Key::Enter, false);
+        let p = d.path().join(format!("a.{ext}"));
+        b.app.save_to(b.app.tabs[0].id, p.clone());
+        let was = std::fs::read(&p).unwrap();
+        let out = ooxml::private::People::new(true).remove(&std::sync::Arc::new(was.clone())).unwrap();
+        assert_ne!(was, out);
+        std::fs::write(&p, out).unwrap();
+        let mut c = Bench::new();
+        c.app.open(p);
+        c.wait();
+        let said = c.app.tabs[0].warnings.clone();
+        let v = c.app.sheet_view().unwrap();
+        let t = v.workbook.changes.as_ref().unwrap_or_else(|| panic!("{ext}: {said:?}"));
+        assert_eq!(t.list().len(), 1, "{ext}");
+    }
+}
+
+/// With macros in it: `kind` is what it says it is.
+fn with_vba(b: Vec<u8>, dir: &str, main: &str, kind: &str) -> Vec<u8> {
+    let mut q = Package::from_bytes(b).unwrap();
+    let t = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    let k = t.find(&format!("/{dir}/{main}.xml\"")).unwrap();
+    let k = k + t[k..].find("ContentType=\"").unwrap() + 13;
+    let end = k + t[k..].find('"').unwrap();
+    let t = format!("{}{kind}{}", &t[..k], &t[end..]).replace("</Types>", &format!("<Override PartName=\"/{dir}/vbaProject.bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/></Types>"));
+    q.set("[Content_Types].xml", t.into_bytes());
+    let rels = format!("{dir}/_rels/{main}.xml.rels");
+    let r = String::from_utf8(q.part(&rels).unwrap()).unwrap();
+    q.set(&rels, r.replace("</Relationships>", "<Relationship Id=\"rVba\" Type=\"http://schemas.microsoft.com/office/2006/relationships/vbaProject\" Target=\"vbaProject.bin\"/></Relationships>").into_bytes());
+    q.set(&format!("{dir}/vbaProject.bin"), b"macros".to_vec());
+    q.write().unwrap()
+}
+const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
+const DOCM: &str = "application/vnd.ms-word.document.macroEnabled.main+xml";
+
+/// The tab goes on with the macros in memory: they are out of the file on every saving, and it is said only on the first.
+#[test]
+fn macros_left_out_are_told_once() {
+    let d = testdir::TempDir::new("macros-once");
+    let blank = crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default());
+    let (docm, docx) = (d.path().join("a.docm"), d.path().join("b.docx"));
+    std::fs::write(&docm, with_vba(blank, "word", "document", DOCM)).unwrap();
+    let mut b = Bench::new();
+    b.app.open(docm);
+    b.wait();
+    b.key(Key::Char('x'), false);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, docx.clone());
+    let clean = || !Package::open(&docx).unwrap().exists("word/vbaProject.bin");
+    let note = |b: &Bench| b.app.tabs[0].note.clone().unwrap_or_default();
+    assert!(clean() && note(&b).contains("macros"), "{}", note(&b));
+    for alone in [false, false, true] {
+        b.key(Key::Char('y'), false);
+        assert!(b.app.tabs[0].is_modified());
+        b.app.shared.files.alone = alone;
+        b.app.tabs[0].note = None;
+        b.app.save(After::Nothing);
+        b.app.shared.files.alone = false;
+        b.app.finish_saving();
+        assert!(!b.app.tabs[0].is_modified() && clean() && !note(&b).contains("macros"), "{alone}: {}", note(&b));
+    }
+}
+
+/// A file that already had what does not go with its extension keeps it: nobody asked to change that.
+#[test]
+fn what_a_file_already_had_stays() {
+    let d = testdir::TempDir::new("macros-odd");
+    let blank = crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default());
+    for (name, kind) in [("a.docx", DOCX), ("b.docx", DOCM)] {
+        let p = d.path().join(name);
+        std::fs::write(&p, with_vba(blank.clone(), "word", "document", kind)).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        for _ in 0..2 {
+            b.key(Key::Char('x'), false);
+            b.app.save(After::Nothing);
+            b.app.finish_saving();
+            assert!(!b.app.tabs[0].is_modified());
+            let mut q = Package::open(&p).unwrap();
+            assert_eq!(q.part("word/vbaProject.bin").unwrap(), b"macros", "{name}");
+            assert!(String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap().contains(kind), "{name}");
+            assert!(!b.app.tabs[0].note.clone().unwrap_or_default().contains("macros"));
+        }
+    }
+}
+
+/// The sheets of macros of Excel 4 are sheets of the workbook: they stay, and it is said.
+#[test]
+fn sheets_of_old_macros_are_told() {
+    let mut q = crate::templates::blank_workbook(&Default::default());
+    q.set("xl/macrosheets/sheet1.xml", b"<xm:macrosheet/>".to_vec());
+    let bytes = q.write().unwrap();
+    let own = Path::new("/nowhere/a.xlsm");
+    for (ext, said) in [("xlsx", crate::said_kind::OLD_MACROS), ("ods", crate::said_kind::OLD_MACROS_ODF)] {
+        let (_, lost) = crate::formats::for_saving(&own.with_extension(ext), own, bytes.clone()).unwrap();
+        assert!(lost.iter().any(|w| w == said), "{ext}: {lost:?}");
+    }
+    assert!(crate::formats::for_saving(own, own, bytes).unwrap().1.is_empty());
 }

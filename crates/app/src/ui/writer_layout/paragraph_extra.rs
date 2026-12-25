@@ -64,7 +64,9 @@ impl App {
         let labels = self.caption_labels();
         // Written as those there are of the same label, or else as any other.
         let look = labels[in_table as usize].1.clone().or_else(|| labels.iter().find_map(|l| l.1.clone())).unwrap_or_default();
-        let mut fields = vec![("Etiqueta", Value::Choose(in_table as usize, labels.into_iter().map(|l| l.0).collect()))];
+        // The table is of something there is.
+        let label = if index { labels.iter().position(|l| l.1.is_some()).unwrap_or(0) } else { in_table as usize };
+        let mut fields = vec![("Etiqueta", Value::Choose(label, labels.into_iter().map(|l| l.0).collect()))];
         if !index {
             let number = CAPTION_NUMBERS.iter().position(|n| n.1 == look.format).unwrap_or(0);
             fields.push(("Texto", Value::Text(TextField::new(""))));
@@ -105,7 +107,7 @@ impl App {
             self.edit_word(|e, s| e.insert_caption_with(s, object, &tag, &text, &look));
             return Ok(());
         }
-        let title = crate::lang::tr("Índice de ilustraciones").to_string();
+        let title = if tag == crate::lang::tr("Tabla") { crate::lang::tr("Índice de tablas") } else { crate::lang::tr("Índice de ilustraciones") }.to_string();
         self.edit_with_pages(|e, s, page| Ok((e.insert_table_of_figures(s, &tag, &title, page)?, ())));
         Ok(())
     }

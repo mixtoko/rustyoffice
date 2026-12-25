@@ -45,6 +45,8 @@ pub(super) fn help(c: DrawCmd) -> &'static str {
     match c {
         DrawCmd::ConnectorMenu => "Tipo de conector: estándar, recto o curvo",
         DrawCmd::FillMenu => "Estilo de relleno: degradado, trama o transparencia",
+        DrawCmd::Gallery(g) => draw_shapes::LIBRARY.get(g as usize).map_or("", |g| g.0),
+        DrawCmd::Shape(g, k) => draw_shapes::entry(g, k).map_or("", |e| e.0),
         DrawCmd::MeasureTool => "Línea de cota: mide lo que va de un punto a otro",
         _ => "",
     }
@@ -138,8 +140,11 @@ impl App {
             DrawCmd::LayersDialog => self.open_layers_dialog(),
             DrawCmd::ExportSelection(svg) => return self.ask_export_selection(svg),
             DrawCmd::Rulers => {
-                let d = self.slides()?.drawing.as_mut()?;
-                d.hide_rulers = !d.hide_rulers;
+                let v = self.slides()?;
+                match v.drawing.as_mut() {
+                    Some(d) => d.hide_rulers = !d.hide_rulers,
+                    None => v.extra.rulers = !v.extra.rulers,
+                }
             }
             DrawCmd::ImageDialog => self.open_image_dialog(),
             DrawCmd::NamesDialog => self.open_names_dialog(),

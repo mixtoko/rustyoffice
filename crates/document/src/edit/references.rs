@@ -8,6 +8,10 @@ use super::cell_formulas::set_results;
 use super::comments::put_at;
 use super::legends::sequence_of;
 use super::*;
+use std::cell::OnceCell;
+
+/// The item that each one of a list is under.
+type Above = HashMap<u32, u32>;
 
 /// Most targets listed.
 const MAX_TARGETS: usize = 20_000;
@@ -168,7 +172,7 @@ impl Editor {
 
     /// Everything in the body a cross-reference can point at, in order.
     pub fn reference_targets(&self) -> Vec<RefTarget> {
-        let shown = self.shown();
+        let (shown, above) = (self.shown(), OnceCell::new());
         let notes: HashMap<(bool, &str), &Note> = self.doc.notes.iter().map(|n| ((n.final_, n.id.as_str()), n)).collect();
         let mut v = vec![];
         for x in self.body_elems() {
@@ -183,7 +187,7 @@ impl Editor {
             } else if let Some(level) = p.prop.outline.filter(|_| !text.is_empty()) {
                 v.push(RefTarget { kind: RefKind::Heading, p: p.id, level, text, number: number.unwrap_or_default(), note: 0 });
             } else if let Some(n) = number {
-                v.push(RefTarget { kind: RefKind::Numbered, p: p.id, level: 0, text, number: n, note: 0 });
+                v.push(RefTarget { kind: RefKind::Numbered, p: p.id, level: 0, text, number: self.full_number(p.id, None, above.get_or_init(|| self.items_above())).unwrap_or(n), note: 0 });
             }
             if !p.chunks.iter().any(|c| matches!(c.content, RunContent::Note(_))) {
                 continue;
@@ -294,7 +298,7 @@ impl Editor {
             };
             let instr = format!("{kind} {name}{extra}{}", if link { " \\h" } else { "" });
             let known = e.pointed(&HashSet::from([name.to_lowercase()]));
-            let res = e.reference_value(&instr, &known, page).flatten().unwrap_or_else(|| "?".into());
+            let res = e.reference_value(sel.0.p, &instr, &known, &OnceCell::new(), page).flatten().unwrap_or_else(|| "?".into());
             e.put_field(sel, &instr, &res)
         })
     }
@@ -359,9 +363,15 @@ impl Editor {
         }
         m
     }
-    /// The new result of a reference: `None` if it is not one (or it is one we leave alone), and
+    /// What a reference shows now, if it is one and points at something.
+    pub(super) fn reference_now(&self, at: u32, instr: &str, page: &dyn Fn(u32) -> Option<usize>) -> Option<String> {
+        let (_, name, _) = parse_reference(instr)?;
+        let known = self.pointed(&HashSet::from([name.to_lowercase()]));
+        self.reference_value(at, instr, &known, &OnceCell::new(), page).flatten()
+    }
+    /// The new result of a reference in the paragraph `at`: `None` if it is not one (or it is one we leave alone), and
     /// `Some(None)` if its target is gone.
-    fn reference_value(&self, instr: &str, known: &HashMap<String, Pointed>, page: &dyn Fn(u32) -> Option<usize>) -> Option<Option<String>> {
+    fn reference_value(&self, at: u32, instr: &str, known: &HashMap<String, Pointed>, above: &OnceCell<Above>, page: &dyn Fn(u32) -> Option<usize>) -> Option<Option<String>> {
         let (kind, name, sw) = parse_reference(instr)?;
         let has = |s: &str| sw.iter().any(|x| x == s);
         // «Above» and «below» stay as they were written.
@@ -374,8 +384,9 @@ impl Editor {
         Some(match kind.as_str() {
             "PAGEREF" => page(z.p).map(|n| self.page_label(n)),
             "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().position(|n| n.final_ == *f && n.id == *id)).map(|i| self.mark_on_page(i, page)),
-            _ if has("\\w") => self.full_number(z.p),
-            _ if has("\\r") || has("\\n") => self.paragraph(z.p).and_then(item_number),
+            _ if has("\\w") => self.full_number(z.p, None, above.get_or_init(|| self.items_above())),
+            _ if has("\\r") => self.full_number(z.p, Some(at), above.get_or_init(|| self.items_above())),
+            _ if has("\\n") => self.paragraph(z.p).and_then(item_number),
             _ => text(&z.text),
         })
     }
@@ -396,27 +407,37 @@ impl Editor {
         }
         self.doc.marks_by_page(pages.values().map(|v| &v[..])).swap_remove(i)
     }
-    /// The number of a list item with those of the levels above it: «2.a)».
-    fn full_number(&self, p: u32) -> Option<String> {
-        let x = self.paragraph(p)?;
-        let mut o = item_number(x)?;
-        let (num, mut level) = x.prop.num?;
-        let mut q = p;
+    /// The item each one of a list is under: the nearest before it of a level above, in the same text.
+    fn items_above(&self) -> Above {
         let shown = self.shown();
-        while level > 0 {
-            q = self.neighbor(q, -1)?;
-            let Some(y) = shown.get(&q) else { continue };
-            let Some((n, l)) = y.prop.num else { continue };
-            if n != num || l >= level {
-                continue;
+        let (mut o, mut open) = (Above::new(), HashMap::<_, Vec<(usize, u32)>>::new());
+        for id in &self.ids {
+            let Some((num, level)) = shown.get(id).and_then(|p| p.prop.num) else { continue };
+            let v = open.entry((self.groups.get(id), num)).or_default();
+            while v.pop_if(|x| x.0 >= level).is_some() {}
+            if let Some(x) = v.last() {
+                o.insert(*id, x.1);
             }
-            if let Some(t) = item_number(y) {
+            v.push((level, *id));
+        }
+        o
+    }
+    /// The number of a list item with those of the levels above it: «2.a)». Read in `from`, without
+    /// those it is under too: «a)» in the item 2, or in another one of it.
+    fn full_number(&self, p: u32, from: Option<u32>, above: &Above) -> Option<String> {
+        let mut o = item_number(self.paragraph(p)?)?;
+        let up = |p: &u32| above.get(p).copied();
+        let near: Vec<u32> = std::iter::successors(from, up).collect();
+        for q in std::iter::successors(up(&p), up) {
+            if near.contains(&q) {
+                break;
+            }
+            if let Some(t) = self.paragraph(q).and_then(item_number) {
                 // A legal numbering («2.1») already carries the levels above.
                 if !o.starts_with(&t) {
                     o = if t.ends_with(|c: char| c.is_alphanumeric()) && o.starts_with(|c: char| c.is_alphanumeric()) { format!("{t}.{o}") } else { format!("{t}{o}") };
                 }
             }
-            level = l;
         }
         Some(o)
     }
@@ -462,10 +483,10 @@ impl Editor {
         }
         let r = self.step(sel, false, |e| {
             e.renumber_captions(&sequences, &mut done.fields)?;
-            let known = e.pointed(&wanted);
+            let (known, above) = (e.pointed(&wanted), OnceCell::new());
             for p in references {
                 let mut broken = 0;
-                e.refresh_fields(p, &mut done.fields, &mut |e, i| match e.reference_value(i, &known, page) {
+                e.refresh_fields(p, &mut done.fields, &mut |e, i| match e.reference_value(p, i, &known, &above, page) {
                     Some(None) => {
                         broken += 1;
                         None

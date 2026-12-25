@@ -11,6 +11,7 @@ pub mod logos;
 pub mod controls;
 mod carried_rules;
 mod controls_edit;
+mod diagram_edit;
 mod controls_move;
 mod embedded_edit;
 pub mod signature_line;
@@ -26,6 +27,7 @@ mod sheet_copy;
 mod sheet_dots;
 mod sheet_span;
 pub mod shape_copy;
+pub mod equations;
 mod sheet_import;
 pub mod sheet_extras;
 pub mod conditional;
@@ -35,6 +37,8 @@ pub mod sparklines;
 pub mod validation;
 mod chart_caches;
 mod chart_names;
+mod chart_place;
+pub use chart_place::ChartAt;
 pub mod edit_chart;
 pub mod rich;
 pub mod records;
@@ -43,8 +47,11 @@ pub mod books;
 #[cfg(test)]
 mod modern_charts_tests;
 #[cfg(test)]
+mod grouped_charts_tests;
+#[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
+pub mod joints;
 pub mod notes;
 pub mod links;
 pub mod paste;
@@ -57,6 +64,8 @@ mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
+mod auto_outline;
+pub mod forecast_sheet;
 pub mod subtotals;
 pub mod merging;
 pub mod goal;
@@ -81,6 +90,8 @@ mod insert_format;
 pub mod input;
 pub mod styles;
 pub mod eval;
+pub mod flash_fill;
+mod formula_steps;
 pub mod functions;
 mod reader;
 mod row;
@@ -114,9 +125,13 @@ mod structure;
 pub mod filter;
 pub mod filter_more;
 pub mod standard_filter;
-mod shape_text;
+pub mod shape_text;
+pub mod shape_write;
+pub mod shape_words;
 pub mod shapes;
 pub mod sparklines_edit;
+pub mod special;
+pub mod watch;
 mod tail;
 pub mod data_table;
 pub mod scenarios;
@@ -353,9 +368,78 @@ pub enum Content {
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
     /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
-    Group(Arc<Vec<([f32; 4], Content)>>),
+    Group(Arc<Group>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
+}
+/// Where a whole shape, picture or group leads, apart from the links of its text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ObjectLink {
+    /// An address, or a place of the workbook as `#Sheet!A1`.
+    pub target: Arc<str>,
+    /// What is read with the pointer over it; empty if nothing was written for it.
+    pub tip: String,
+}
+impl ObjectLink {
+    /// That of `sp`, `cxnSp`, `pic` or `grpSp`, as the relationships of its drawing say. Those that run something
+    /// have an action, and are not links.
+    pub(crate) fn read(x: &ooxml::xml::Node, rels: &ooxml::Relationships) -> Option<Arc<ObjectLink>> {
+        let h = x.children.iter().find(|c| c.name.starts_with("nv"))?.child("cNvPr")?.child("hlinkClick")?;
+        if h.attr("action").is_some_and(|a| !a.trim().is_empty()) {
+            return None;
+        }
+        let r = rels.get(h.rel("id")?).filter(|r| r.kind == "hyperlink" && (r.external || r.target.starts_with('#')))?;
+        Some(Arc::new(ObjectLink { target: r.target.as_str().into(), tip: h.attr("tooltip").unwrap_or_default().chars().take(255).collect() }))
+    }
+}
+impl Content {
+    pub fn link(&self) -> Option<&Arc<ObjectLink>> {
+        match self {
+            Content::Shape(s) => s.link.as_ref(),
+            Content::Image(p) => p.link.as_ref(),
+            Content::Group(g) => g.link.as_ref(),
+            _ => None,
+        }
+    }
+}
+/// What a group has, before turning all of it over and then around its centre.
+#[derive(Clone, Debug, Default)]
+pub struct Group {
+    pub members: Vec<([f32; 4], Content)>,
+    pub flip: (bool, bool),
+    /// In degrees, clockwise. A SmartArt has none: it cannot be turned.
+    pub turn: Option<f32>,
+    pub link: Option<Arc<ObjectLink>>,
+}
+impl std::ops::Deref for Group {
+    type Target = Vec<([f32; 4], Content)>;
+    fn deref(&self) -> &Self::Target {
+        &self.members
+    }
+}
+impl Group {
+    /// Each one with its box, for a group in that one, and turned with it.
+    pub fn placed(&self, [x, y, w, h]: [f32; 4]) -> impl Iterator<Item = ([f32; 4], std::borrow::Cow<'_, Content>)> {
+        let how = (self.turn.unwrap_or(0.), self.flip);
+        self.members.iter().map(move |(p, c)| {
+            let b = [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h];
+            if how == (0., (false, false)) {
+                return (b, std::borrow::Cow::Borrowed(c));
+            }
+            let stood = |own| ooxml::smartart::stood(b, own, [x, y, w, h], how);
+            match c {
+                Content::Shape(s) => {
+                    let (b, rotation, flip) = stood((s.rotation, s.flip));
+                    (b, std::borrow::Cow::Owned(Content::Shape(shapes::Shape { rotation, flip, ..shapes::Shape::clone(s) }.into())))
+                }
+                Content::Image(p) => {
+                    let (b, turn, flip) = stood((p.turn, p.flip));
+                    (b, std::borrow::Cow::Owned(Content::Image(Picture { turn, flip, ..p.clone() })))
+                }
+                c => (stood((0., (false, false))).0, std::borrow::Cow::Borrowed(c)),
+            }
+        })
+    }
 }
 /// A picture: its bytes, and how it is shown.
 #[derive(Clone, Debug, Default)]
@@ -369,6 +453,7 @@ pub struct Picture {
     /// Turned over, in its box, and then turned that many degrees about its centre, clockwise.
     pub flip: (bool, bool),
     pub turn: f32,
+    pub link: Option<Arc<ObjectLink>>,
 }
 impl Picture {
     pub fn new(data: Arc<Vec<u8>>) -> Picture {
@@ -512,6 +597,8 @@ pub struct Sheet {
     pub keys: key::Keys,
     /// Where the protection lets anyone write, without a password (`protectedRanges`).
     pub(crate) open_ranges: Vec<Range>,
+    /// Those the file keeps in the list of watched ones, as it was read.
+    pub(crate) watches: Vec<(u32, u32)>,
     pub print: Print,
     /// It could not be read entirely: it cannot be edited.
     pub truncated: bool,
@@ -579,6 +666,7 @@ impl Default for Sheet {
             protected: false,
             permissions: Default::default(),
             open_ranges: vec![],
+            watches: vec![],
             keys: Default::default(),
             print: Print::default(),
             truncated: false,
@@ -703,6 +791,11 @@ impl Sheet {
     pub(crate) fn weight(&self) -> usize {
         self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
     }
+    /// The bytes it may take in a file, at most.
+    pub(crate) fn longest(&self) -> u64 {
+        let formulas: usize = self.formulas.iter().map(|x| if let Formula::Own(t) = &x.2 { t.len() } else { 0 }).sum();
+        256 * (self.num_cells() + self.rows.len()) as u64 + 6 * (self.texts.len() + formulas) as u64
+    }
     /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
         self.rows.iter().map(|r| r.len()).sum()
@@ -749,6 +842,8 @@ pub struct Print {
     pub across: bool,
     /// The comments of the cells, in pages of their own after those of the sheet.
     pub comments: bool,
+    /// What is seen in the sheet and not on paper, in the order of [`pages::WITHOUT`].
+    pub without: [bool; 4],
     pub centered: (bool, bool),
     /// Header and footer text, with Excel's codes.
     pub header: String,
@@ -794,7 +889,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, centered: (false, false), header: String::new(), footer: String::new(), header_unscaled: false, even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: ooxml::paper::usual_size(), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, comments: false, without: [false; 4], centered: (false, false), header: String::new(), footer: String::new(), header_unscaled: false, even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

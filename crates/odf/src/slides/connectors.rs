@@ -32,9 +32,14 @@ pub(super) fn orient(f: &mut Shape) {
 }
 
 /// How a bent or curved connector goes, for what ODF and reading it again do not tell: its preset,
-/// its turn and its adjust values, as ` ro:route="preset turn values"`.
-pub(super) fn route(f: &Shape) -> String {
+/// its turn and its adjust values, as ` ro:route="preset turn values"`. Of a straight one, how its text
+/// is turned: in ODF it is level.
+pub(crate) fn route(f: &Shape) -> String {
     let Kind::Connector(prst) = &f.kind else { return String::new() };
+    if matches!(prst.as_str(), "line" | "straightConnector1") {
+        let turned = f.bbox.rot.abs() > 0.01 && f.text.as_ref().is_some_and(|t| !t.upright && t.paragraphs.iter().any(|p| !p.runs.is_empty()));
+        return if turned { format!(" ro:route=\"line {}\"", f.bbox.rot.rem_euclid(360.)) } else { String::new() };
+    }
     if !prst.starts_with("bent") && !prst.starts_with("curved") {
         return String::new();
     }
@@ -62,8 +67,17 @@ fn placed(a: (f64, f64), b: (f64, f64), rot: f64) -> Rect {
     Rect { x: (cx - dx.abs() / 2.).round() as i64, y: (cy - dy.abs() / 2.).round() as i64, w: dx.abs() as i64, h: dy.abs() as i64, rot, fh: dx < 0., fv: dy < 0. }
 }
 /// The other way: gives a connector, which has its ends, the way it goes.
-pub(super) fn follow(f: &mut Shape, route: &str) {
+pub(crate) fn follow(f: &mut Shape, route: &str) {
     let mut v = route.split(' ');
+    if let Some(turn) = route.strip_prefix("line ") {
+        if let (Some(rot), Kind::Connector(p)) = (turn.trim().parse::<f64>().ok().filter(|r| (0. ..360.).contains(r)), &f.kind) {
+            if p == "straightConnector1" {
+                let (a, b) = f.bbox.ends();
+                f.bbox = placed(a, b, rot);
+            }
+        }
+        return;
+    }
     let Some(prst) = v.next().filter(|p| ["bentConnector", "curvedConnector"].iter().any(|n| p.strip_prefix(n).is_some_and(|k| matches!(k, "2" | "3" | "4" | "5")))) else { return };
     let Some(rot) = v.next().and_then(|r| r.parse::<f64>().ok()).filter(|r| (0. ..360.).contains(r)) else { return };
     let (a, b) = f.bbox.ends();
@@ -79,7 +93,7 @@ fn is_curved(f: &Shape) -> bool {
     matches!(&f.kind, Kind::Connector(p) if p.starts_with("curved"))
 }
 /// Leaves for later (`settle`) the way that ODF says of a connector: to read it, its shapes have to be known.
-pub(super) fn said(f: &mut Shape, skew: &str, d: &str) {
+pub(crate) fn said(f: &mut Shape, skew: &str, d: &str) {
     if d.len() <= 2000 && skew.len() <= 80 && (!d.is_empty() || !skew.is_empty() || is_curved(f)) {
         f.extras.push(("said".into(), format!("{skew}|{d}")));
     }
@@ -343,7 +357,7 @@ pub(super) fn keep_skew(f: &mut Shape, said: &str, d: &str) {
     }
 }
 /// The `draw:line-skew` of a connector, and its `svg:d` if it is still where it was.
-pub(super) fn written_skew(f: &Shape, lines: [f64; 2]) -> String {
+pub(crate) fn written_skew(f: &Shape, lines: [f64; 2]) -> String {
     // One that LibreOffice looks for by itself, and draws in its own way: it has to have some path for that.
     let (x, y) = f.bbox.ends().0;
     let begins = || format!("M{:.0} {:.0}", x / 360., y / 360.);
@@ -367,7 +381,7 @@ pub(super) fn routed(f: &mut Shape) -> bool {
 
 /// How much the line of a shape goes out of it, which LibreOffice counts for its connectors: half of its width,
 /// and the thinnest one a hundredth of a millimetre.
-pub(super) fn out_of(f: &Shape) -> f64 {
+pub(crate) fn out_of(f: &Shape) -> f64 {
     f.line.as_ref().filter(|l| l.color.is_some()).map_or(0., |l| (l.width.max(0) as f64 / 2.).max(360.))
 }
 /// A connector glued to the same side of its two shapes, whose `lines` go out so much, goes round them: where

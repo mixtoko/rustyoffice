@@ -12,7 +12,7 @@ const LOOK: ooxml::picture::Look = ooxml::picture::Look { bright: -0.1, contrast
 pub fn sample() -> Vec<u8> {
     let mut e = Editor::blank();
     let mut f = render::Fonts::default();
-    let empty = e.layouts().len() - 1;
+    let empty = e.layouts().iter().position(|n| n == "En blanco").unwrap();
     for i in 0..3 {
         e.new_slide(Some(i), empty).unwrap();
     }
@@ -259,6 +259,10 @@ fn title_file_and_author() {
     for t in ["<loext:page-name>", "<text:file-name text:display=\"name-and-extension\">Talk.pptx<", "<text:author-name text:fixed=\"true\">Ada<", "ro:fields="] {
         assert!(x.contains(t), "{t} in {x}");
     }
+    // LibreOffice puts a space before the author each time.
+    let spaced = super::tests::relayout(&odp, &|n, x| if n == "content.xml" { x.replace(">Ada<", ">  Ada<") } else { x });
+    let again = from_pptx(&to_pptx(&spaced).unwrap().bytes).unwrap().bytes;
+    assert!(draw_tests::part(&again, "content.xml").contains(">Ada</text:author-name>"));
     let mut e = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
     assert_eq!(e.footer(0), footer);
     e.set_path(Some("Other.odp"));

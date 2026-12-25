@@ -110,7 +110,7 @@ mod tests {
         let mut ranges = HashMap::new();
         ranges.insert((7, None), ((10, 20), [100., 100., 50., 50.]));
         ranges.insert((8, None), ((30, 40), [120., 120., 50., 50.]));
-        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, within: HashMap::new(), steps, triggers: trig.iter().copied().collect(), trig, fired: 0, timelines: HashMap::new(), hidden: Default::default() }
+        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, within: HashMap::new(), steps, triggers: trig.iter().copied().collect(), trig, fired: 0, timelines: HashMap::new(), hidden: Default::default(), hideable: Default::default() }
     }
     fn one(id: u32) -> Vec<Animation> {
         vec![Animation { id, effect: animation::Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None, after: None, node: 0 }]

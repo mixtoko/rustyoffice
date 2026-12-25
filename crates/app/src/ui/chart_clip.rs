@@ -76,11 +76,11 @@ impl App {
         self.outgoing = Some(out);
         Some(())
     }
-    /// The chart chosen in a document. False if there is none.
+    /// The chart chosen in a document. False if there is none, or it is in a group.
     pub(super) fn copy_writer_chart(&mut self) -> bool {
         let Some(id) = self.selected_object_id() else { return false };
         let Some(View::Word(v)) = self.view() else { return false };
-        if v.with_editor(|e| e.is_chart(id)) != Some(true) {
+        if v.with_editor(|e| e.is_only_a_chart(id)) != Some(true) {
             return false;
         }
         let Some([_, _, w, h]) = self.chosen_box() else { return false };
@@ -116,7 +116,7 @@ impl App {
             let l = &mut v.workbook;
             if let Some((part, out)) = &own {
                 // As it is now, if it is still there: rows may have gone in above its data.
-                let now = part.as_ref().and_then(|p| e.chart_at(l, p)).and_then(|(i, k)| e.chart_source(l, i, k)).map(|x| x.1);
+                let now = part.as_ref().zip(out.part.as_ref()).and_then(|(p, b)| e.chart_now(l, p, b));
                 if let Some(xml) = now.as_ref().or(out.part.as_ref()) {
                     if let Some(k) = e.copy_of_chart(l, sheet, at, size, xml, description)? {
                         return Ok((k, None));
@@ -353,6 +353,207 @@ mod tests {
         b.app.paste_from(&mut m);
         let Some(View::Sheet(v)) = b.app.view() else { panic!() };
         assert_eq!(v.workbook.sheets.len(), 2);
+    }
+
+    /// What is in view once saved: how many groups there are, and the values of its charts.
+    fn saved(b: &mut Bench) -> (usize, Vec<Vec<Option<f64>>>) {
+        let p = &mut b.app.tabs[b.app.current];
+        let main = match p.view {
+            View::Sheet(_) => "xl/drawings/drawing1.xml",
+            View::Slides(_) => "ppt/slides/slide1.xml",
+            _ => "word/document.xml",
+        };
+        let bytes = p.bytes().unwrap();
+        testdir::package::check(main, &bytes);
+        let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+        let (mut groups, mut ids) = (0, vec![]);
+        if let Ok(b) = q.part(main) {
+            ooxml::tree::Tree::read(&b).unwrap().root.walk(&mut |e| {
+                groups += (e.is("wgp") || e.is("grpSp")) as usize;
+                ids.extend(Some(e).filter(|e| e.is("chart")).and_then(|e| e.attr("id")));
+            });
+        }
+        let rels = q.relationships(main);
+        let charts = ids.iter().map(|id| values(&ooxml::chart::parts::chart_of(&mut q, &rels.get(id).unwrap().target, &Default::default()).unwrap())).collect();
+        (groups, charts)
+    }
+    /// What each line of the first page is glued to, by the texts of the shapes with those numbers.
+    fn glued(b: &mut Bench) -> Vec<[Vec<String>; 2]> {
+        let p = &mut b.app.tabs[b.app.current];
+        let main = match p.view {
+            View::Sheet(_) => "xl/drawings/drawing1.xml",
+            View::Slides(_) => "ppt/slides/slide1.xml",
+            _ => "word/document.xml",
+        };
+        let part = ooxml::Package::from_bytes(p.bytes().unwrap()).unwrap().part(main).unwrap();
+        let (mut texts, mut lines) = (vec![], vec![]);
+        ooxml::tree::Tree::read(&part).unwrap().root.walk(&mut |e| {
+            if e.is("sp") || e.is("wsp") {
+                let (mut id, mut said) = (None, String::new());
+                e.walk(&mut |e| {
+                    if e.is("cNvPr") {
+                        id = e.attr("id");
+                    } else if e.is("t") {
+                        said += &e.text();
+                    }
+                });
+                texts.push((id.unwrap_or_default(), said));
+            }
+            if e.is("cNvCxnSpPr") || e.is("cNvCnPr") {
+                lines.push(["stCxn", "endCxn"].map(|k| e.child(k).and_then(|c| c.attr("id"))));
+            }
+        });
+        let of = |id: Option<String>| texts.iter().filter(|t| Some(&t.0) == id.as_ref()).map(|t| t.1.clone()).collect();
+        lines.into_iter().map(|l| l.map(of)).collect()
+    }
+    /// A group with a chart and a line glued between two shapes keeps both wherever it is pasted.
+    #[test]
+    fn a_group_goes_with_its_chart_and_its_lines() {
+        use ::spreadsheet::joints::Join;
+        use ::spreadsheet::shapes::Shape;
+        let mut c = sheet_with_chart();
+        c.app.edit(|e, v| {
+            let l = &mut v.workbook;
+            for (text, x) in [("Uno", 500.), ("Dos", 800.)] {
+                e.insert_shape(l, 0, [x, 300., 80., 40.], &Shape { text: text.into(), ..Shape::new("rect") })?;
+            }
+            let join = |object, site| Some(Join { object, member: 0, site });
+            e.insert_line(l, 0, [(580., 320.), (800., 320.)], [join(1, 3), join(2, 1)], &Shape::new("bentConnector3"))?;
+            e.group_items(l, 0, &[0, 1, 2, 3])
+        });
+        c.paint();
+        c.app.sheet_view().unwrap().selected = Some(0);
+        let line = [vec!["Uno".to_string()], vec!["Dos".to_string()]];
+        let one = vec![Some(3.), Some(5.)];
+        assert_eq!((saved(&mut c), glued(&mut c)), ((1, vec![one.clone()]), vec![line.clone()]));
+        let mut m = copy(&mut c, Action::Copy);
+        // Beside it, each line with its own shapes.
+        c.app.paste_from(&mut m);
+        c.paint();
+        assert_eq!((saved(&mut c), glued(&mut c)), ((2, vec![one.clone(); 2]), vec![line.clone(); 2]));
+        // To another workbook, to a slide and to a text, and from each of those to all of them again.
+        let mut from = vec![m];
+        for step in 0..4 {
+            let mut m = from.remove(0);
+            for to in 0..3 {
+                let mut b = Bench::new();
+                match to {
+                    0 => drop(b.app.make(Action::New)),
+                    1 => drop(b.app.make(Action::NewDocument)),
+                    _ => b.app.new_presentation(),
+                }
+                b.paint();
+                b.app.paste_from(&mut m);
+                b.paint();
+                let why = format!("{step} to {to}: {:?}", b.app.tabs[0].note);
+                assert_eq!((saved(&mut b).1, glued(&mut b)), (vec![one.clone()], vec![line.clone()]), "{why}");
+                if step > 0 {
+                    continue;
+                }
+                match b.app.view() {
+                    Some(View::Sheet(_)) => b.app.sheet_view().unwrap().selected = Some(0),
+                    Some(View::Word(_)) => {
+                        let View::Word(v) = &b.app.tabs[0].view else { panic!() };
+                        let o = &v.pages[0].objects[0];
+                        let id = v.editor().unwrap().object_at(document::edit::TextPos { p: o.source.p, i: o.source.begin }).unwrap();
+                        b.app.choose_objects(&[id]);
+                    }
+                    _ => {
+                        let v = b.app.slides().unwrap();
+                        let id = v.shapes().last().unwrap().id;
+                        v.sel = vec![id];
+                    }
+                }
+                from.push(copy(&mut b, Action::Copy));
+            }
+        }
+    }
+    /// A group is copied, cut and pasted with its chart, in each program and between them.
+    #[test]
+    fn a_group_goes_with_its_chart() {
+        let mut c = sheet_with_chart();
+        c.app.edit(|e, v| {
+            e.insert_shape(&mut v.workbook, 0, [500., 300., 80., 40.], &::spreadsheet::shapes::Shape::new("ellipse"))?;
+            e.group_items(&mut v.workbook, 0, &[0, 1])
+        });
+        c.paint();
+        c.app.sheet_view().unwrap().selected = Some(0);
+        let one = vec![Some(3.), Some(5.)];
+        assert_eq!(saved(&mut c), (1, vec![one.clone()]));
+        let inside = |b: &mut Bench| b.app.sheet_view().unwrap().workbook.sheets[0].charts().map(|(_, g)| g.series().next().unwrap().refs[2].clone().unwrap()).collect::<Vec<_>>();
+        let sheets = |b: &mut Bench| b.app.sheet_view().unwrap().workbook.sheets.len();
+        // In its own workbook, with the cells that it had.
+        let mut m = copy(&mut c, Action::Copy);
+        assert!(c.app.tabs[0].note.is_none());
+        c.app.edit(|e, v| e.insert(&mut v.workbook, 0, ::spreadsheet::edit::Axis2::Rows, 0, 2));
+        c.app.paste_from(&mut m);
+        c.paint();
+        let r = inside(&mut c);
+        assert!(r.len() == 2 && r[0] == r[1] && r[0].ends_with("$B$4:$B$5") && sheets(&mut c) == 1, "{r:?}");
+        assert_eq!(saved(&mut c), (2, vec![one.clone(); 2]));
+        c.app.make(Action::Undo);
+        assert_eq!(inside(&mut c).len(), 1);
+        c.app.sheet_view().unwrap().selected = Some(0);
+        let mut cut = copy(&mut c, Action::Cut);
+        assert_eq!(inside(&mut c).len(), 0);
+        c.app.paste_from(&mut cut);
+        assert_eq!((inside(&mut c), sheets(&mut c)), (r[..1].to_vec(), 1));
+
+        // To each of the programs, and from each to all of them.
+        let mut from = vec![("sheet", m)];
+        for step in 0..3 {
+            let (name, mut m) = from.remove(0);
+            assert!(m.0.as_ref().unwrap().formats().any(|f| f == clip::PNG), "{name}");
+            for to in 0..3 {
+                let mut b = Bench::new();
+                match to {
+                    0 => drop(b.app.make(Action::New)),
+                    1 => drop(b.app.make(Action::NewDocument)),
+                    _ => b.app.new_presentation(),
+                }
+                b.paint();
+                let before = saved(&mut b);
+                b.app.paste_from(&mut m);
+                b.paint();
+                let now = saved(&mut b);
+                if let Some(View::Sheet(v)) = b.app.view() {
+                    assert_eq!(v.idx, 0);
+                }
+                assert!(now.0 >= 1 && now.1 == [one.clone()], "{name} {now:?} {:?}", b.app.tabs[0].note);
+                b.app.make(Action::Undo);
+                assert_eq!(saved(&mut b), before, "{name}: one step");
+                b.app.make(Action::Redo);
+                b.paint();
+                match b.app.view() {
+                    Some(View::Sheet(_)) => {
+                        assert_eq!((inside(&mut b), sheets(&mut b)), (vec!["'Datos del gráfico'!$B$2:$B$3".to_string()], 2));
+                        continue;
+                    }
+                    Some(View::Word(_)) => {
+                        let View::Word(v) = &b.app.tabs[0].view else { panic!() };
+                        let o = &v.pages[0].objects[0];
+                        let id = v.editor().unwrap().object_at(document::edit::TextPos { p: o.source.p, i: o.source.begin }).unwrap();
+                        b.app.choose_objects(&[id]);
+                    }
+                    _ => {
+                        let v = b.app.slides().unwrap();
+                        let id = v.shapes().last().unwrap().id;
+                        v.sel = vec![id];
+                    }
+                }
+                let again = copy(&mut b, Action::Copy);
+                assert!(b.app.tabs[0].note.is_none(), "{name}: {:?}", b.app.tabs[0].note);
+                // Twice in the same place.
+                let mut here = copy(&mut b, Action::Copy);
+                b.app.paste_from(&mut here);
+                b.paint();
+                let now = saved(&mut b);
+                assert_eq!((now.0 % 2, now.1), (0, vec![one.clone(); 2]), "{name}");
+                if step == 0 {
+                    from.push((if matches!(b.app.view(), Some(View::Word(_))) { "document" } else { "slide" }, again));
+                }
+            }
+        }
     }
 
     #[test]

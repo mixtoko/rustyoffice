@@ -792,8 +792,6 @@ Seleccionar todo	Alles auswählen
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
 Solo la selección	Nur aktuelle Auswahl
 Tachado	Durchgestrichen
-Promedio: {}    Recuento: {}	Mittelwert: {}    Anzahl: {}
-Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
 Recuento: {}	Anzahl: {}
 # Printing
 CUPS no contesta	CUPS antwortet nicht
@@ -928,6 +926,8 @@ Neerlandés	Niederländisch
 No está en el diccionario:	Nicht im Wörterbuch:
 No hay diccionarios instalados	Es sind keine Wörterbücher installiert
 No quedan palabras por revisar.	Die Rechtschreibprüfung ist abgeschlossen.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Keine Silbentrennungsregeln für {}: unter Extras > Sprache herunterladen
+No hay un diccionario de este idioma.	Für diese Sprache fehlt ein Wörterbuch.
 Ortografía	Rechtschreibung
 Ortografía…	Rechtschreibung…
 Portugal	Portugal
@@ -1520,7 +1520,6 @@ Este fondo en todas las páginas	Diesen Hintergrund auf allen Seiten
 Sin fondo propio	Kein eigener Hintergrund
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Das geschieht auf den Folien: Schließen Sie zuerst die Masteransicht
 No se ha puesto el fondo: {}	Der Hintergrund wurde nicht gesetzt: {}
-esta diapositiva no tiene un color de fondo propio	diese Folie hat keine eigene Hintergrundfarbe
 la presentación no tiene patrón	die Präsentation hat keinen Master
 esto no tiene fondo	dies hat keinen Hintergrund
 no existe ese diseño	dieses Design existiert nicht
@@ -2076,6 +2075,7 @@ Español (México)	Spanisch (Mexiko)
 Inglés (Australia)	Englisch (Australien)
 Inglés (Canadá)	Englisch (Kanada)
 Inglés (India)	Englisch (Indien)
+Inglés (Europa)	Englisch (Europa)
 Del sistema: {}	System: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Aus der Liste entfernen
@@ -4019,7 +4019,6 @@ Se guarda como	Gespeichert als
 Si el campo	Wenn das Feld
 Solo cambiar su valor	Nur den Wert ändern
 Texto si no	Text andernfalls
-Texto si se cumple	Text, wenn erfüllt
 Valor (nada: vacío)	Wert (nichts: leer)
 es distinto de	ist nicht gleich
 Nueva ventana	Neues Fenster
@@ -4151,7 +4150,7 @@ tecla::Inicio	Pos1
 tecla::Fin	Ende
 tecla::Retroceso	Rücktaste
 tecla::Espacio	Leertaste
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein; mit Eingabe geben Sie die Größe ein; Esc bricht ab.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein, die Eingabetaste am Cursor; Esc bricht ab.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kann nicht gezeichnet werden: Beginnen Sie innerhalb der Seite
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Wählen Sie für ein Diagramm Spalten mit denselben Zeilen oder Zeilen mit denselben Spalten
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	die Schriftart {} der PDF-Datei enthält „{}“ nicht: Diese Zeile wird mit der ähnlichen {} geschrieben
@@ -4169,7 +4168,7 @@ Copiar la dirección del enlace	Linkadresse kopieren
 Insertar leyenda…	Beschriftung einfügen…
 Color de fondo de la celda…	Hintergrundfarbe der Zelle…
 Sombreado: otro color…	Schattierung: andere Farbe…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Ziehen Sie es an seinen Platz und klicken Sie daneben, um es zu benutzen
+Pulsa fuera de él para empezar a usarlo	Klicken Sie daneben, um es zu benutzen
 Barra de desplazamiento	Bildlaufleiste
 Botón de opción	Optionsfeld
 Casilla de verificación	Kontrollkästchen
@@ -4983,7 +4982,6 @@ Alto (%)	Höhe (%)
 Es solo un adorno: el lector de pantalla se lo salta	Nur dekorativ: Der Screenreader überspringt es
 Lo elegido no tiene texto	Das Ausgewählte enthält keinen Text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Ein Objekt ist ausgewählt: Drücken Sie Esc, um die Zellen zu formatieren
-Circular en 3D	3D-Kreis
 Con un segundo círculo	Mit einem zweiten Kreis
 Con una barra al lado	Mit einem Balken daneben
 Porciones aparte	Ausgelagerte Stücke
@@ -4991,3 +4989,246 @@ Tamaño del segundo (%)	Größe des zweiten (%)
 Unidad base	Basiseinheit
 Van aparte las últimas de la tabla.	Ausgelagert werden die letzten der Tabelle.
 Otros	Sonstige
+Haga clic para cambiar el estilo del texto	Klicken, um das Format des Textes zu ändern
+Haga clic para cambiar el estilo del título	Klicken, um das Format des Titels zu ändern
+Segundo nivel	Zweite Ebene
+Tercer nivel	Dritte Ebene
+Cuarto nivel	Vierte Ebene
+Quinto nivel	Fünfte Ebene
+Más colores y degradados…	Weitere Farben und Verläufe…
+Fondo de la página	Seitenhintergrund
+Ampliar la selección con las flechas	Auswahl mit den Pfeiltasten erweitern
+Ampliar selección	Auswahl erweitern
+Bajar la diapositiva	Folie nach unten verschieben
+Subir la diapositiva	Folie nach oben verschieben
+Mover la diapositiva al principio	Folie an den Anfang verschieben
+Mover la diapositiva al final	Folie ans Ende verschieben
+Borrar hasta el final de la frase	Bis zum Satzende löschen
+Borrar hasta el principio de la frase	Bis zum Satzanfang löschen
+Cambiar un código por su carácter	Code in sein Zeichen umwandeln
+Copiar la fórmula de arriba	Formel von oben kopieren
+Dejar elegida una sola celda	Nur die aktive Zelle auswählen
+Editar en la barra de fórmulas	In der Formelleiste bearbeiten
+El documento no tiene imágenes ni otros objetos	Das Dokument enthält keine Bilder oder andere Objekte
+Elegir el objeto siguiente	Nächstes Objekt auswählen
+Tamaño del objeto	Objektgröße
+Espacio estrecho que no se parte	Schmales geschütztes Leerzeichen
+Espacio que no se parte	Geschütztes Leerzeichen
+Permitir un salto de línea aquí	Hier Zeilenumbruch erlauben
+Esta celda no es de una fórmula matricial	Diese Zelle gehört zu keiner Matrixformel
+Esta celda no usa otras	Diese Zelle verwendet keine anderen
+Ninguna fórmula usa esta celda	Keine Formel verwendet diese Zelle
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Diese Seite hat keine Kopfzeile: Ein Doppelklick auf den oberen Rand erstellt eine
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Diese Seite hat keine Fußzeile: Ein Doppelklick auf den unteren Rand erstellt eine
+Ir al encabezado	Zur Kopfzeile
+Ir al pie de página	Zur Fußzeile
+Ir a la hoja…	Gehe zu Tabelle…
+Ir a las celdas que usa la fórmula	Zu den Zellen, die die Formel verwendet
+Ir a las fórmulas que usan la celda	Zu den Formeln, die die Zelle verwenden
+Promedio: {}	Mittelwert: {}
+Números: {}	Zahlen: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Max.: {}
+Suma: {}	Summe: {}
+Recuento	Anzahl
+Recuento de números	Anzahl der Zahlen
+No hay ningún texto automático con el nombre que está antes del cursor	Es gibt keinen AutoText mit dem Namen vor dem Cursor
+Poner el texto automático	AutoText einfügen
+Página anterior	Vorherige Seite
+Página siguiente	Nächste Seite
+Repetir la búsqueda	Suche wiederholen
+Seleccionar hasta la última columna con datos	Bis zur letzten Spalte mit Daten auswählen
+Última columna con datos	Letzte Spalte mit Daten
+Seleccionar la fórmula matricial	Matrixformel auswählen
+Una pantalla a la derecha	Eine Bildschirmseite nach rechts
+Una pantalla a la izquierda	Eine Bildschirmseite nach links
+Volver a la celda elegida	Zurück zur aktiven Zelle
+tecla::Insertar	Einfg
+Subir un nivel	Höherstufen
+Bajar un nivel	Herunterstufen
+Duplicar hoja	Tabelle duplizieren
+Elegir de la lista	Auswahlliste
+Estilos ▸	Vorlagen ▸
+Ir al texto de la nota	Zum Text der Fußnote
+Volver a la llamada de la nota	Zurück zum Notenzeichen
+Organizar ▸	Anordnen ▸
+Pegar solo ▸	Nur einfügen ▸
+Viñetas y numeración…	Aufzählung und Nummerierung…
+Índice de tablas	Tabellenverzeichnis
+Superficie	Oberfläche
+Vista desde arriba	Von oben gesehen
+Los colores van por la altura, con los del tema.	Die Farben richten sich nach der Höhe und kommen aus dem Design.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	Makros passen nicht in dieses Format: um sie zu behalten, im eigenen speichern (.docm, .xlsm oder .pptm)
+Plantilla de Excel	Excel-Vorlage
+Plantilla de PowerPoint	PowerPoint-Vorlage
+Plantilla de Word	Word-Vorlage
+Plantilla de dibujo ODF	ODF-Zeichnungsvorlage
+Plantilla de hoja de cálculo ODF	ODF-Tabellenvorlage
+Plantilla de presentación ODF	ODF-Präsentationsvorlage
+Plantilla de texto ODF	ODF-Textvorlage
+Presentación que se abre en pantalla completa	Präsentation, die im Vollbild öffnet
+Guardado como {}: aquí no se escriben archivos .{}	Gespeichert als {}: .{}-Dateien werden hier nicht geschrieben
+Si lo reemplazas, se pierde lo que tiene.	Beim Ersetzen geht sein Inhalt verloren.
+Ya hay un archivo «{}»	Es gibt schon eine Datei „{}“
+Modificar la plantilla	Vorlage bearbeiten
+Nuevo documento con ella	Neues Dokument daraus
+Que los nuevos empiecen con ella	Neue damit beginnen
+✓ Los nuevos empiezan con ella	✓ Neue beginnen damit
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel-4-Makroblätter gehören nicht in dieses Format, und Excel öffnet die Datei vielleicht nicht: als .xlsm speichern
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
+Ajustar al papel	An Papier anpassen
+Quitar los datos personales al guardar	Persönliche Daten beim Speichern entfernen
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor und Namen in Kommentaren und Änderungen; nicht Text und Fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	ein Teil der persönlichen Daten konnte nicht entfernt werden: die Datei enthält sie
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	sie enthält Objekte, die nicht auf persönliche Daten geprüft werden konnten
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	die Namen der Autoren: die Datei selbst verlangt, sie beim Speichern zu entfernen
+Texto si se cumple (con «Campo» dentro si hace falta)	Text, wenn zutreffend (bei Bedarf mit «Feld» darin)
+En 3D	In 3D
+Prismas	Quader
+Cilindros	Zylinder
+Conos	Kegel
+Conos hasta el máximo	Kegel bis zum Höchstwert
+Pirámides	Pyramiden
+Pirámides hasta el máximo	Pyramiden bis zum Höchstwert
+Series una detrás de otra	Reihen hintereinander
+Ejes en ángulo recto	Rechtwinklige Achsen
+Inclinación (°)	Neigung (°)
+Perspectiva (°)	Perspektive (°)
+Con la tabla de datos se dibuja plano.	Mit der Datentabelle wird es flach gezeichnet.
+{} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
+Exportar página como imagen…	Seite als Bild exportieren…
+Exportada la página {} de {} a {}	Seite {} von {} nach {} exportiert
+no hay ninguna página	es gibt keine Seite
+Intro en una hoja	Eingabetaste in Tabellen
+Baja una celda	Eine Zelle nach unten
+Va a la derecha	Nach rechts
+Sube una celda	Eine Zelle nach oben
+Va a la izquierda	Nach links
+Se queda en la celda	Bleibt in der Zelle
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Die Daten der Diagramme stehen in neuen Blättern, von „{}“ bis „{}“
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Zum Zeichnen auf dem Blatt ziehen. Ein Klick fügt es in üblicher Größe ein, die Eingabetaste auf der Zelle; Esc bricht ab.
+Más bordes…	Weitere Rahmen…
+Al incluirlas, también cuentan a partir de ahora.	Wenn sie einbezogen werden, zählen sie ab jetzt mit.
+Dejar fuera	Weglassen
+Hay una fila más debajo de los datos de la tabla dinámica	Unter den Daten der Pivot-Tabelle steht eine weitere Zeile
+Hay {} filas más debajo de los datos de la tabla dinámica	Unter den Daten der Pivot-Tabelle stehen {} weitere Zeilen
+Hacer aparecer el texto de una vez	Text auf einmal erscheinen lassen
+Hacer aparecer el texto párrafo a párrafo	Text absatzweise erscheinen lassen
+Capa: {}	Ebene: {}
+Guías para un tríptico	Führungslinien für ein Faltblatt mit drei Teilen
+Ajustar el alto al texto	Höhe an Text anpassen
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Der Text passt nicht in das Feld: Machen Sie es höher oder wählen Sie bei seiner Größe „Höhe an Text anpassen“
+Añadido a cada línea	Zu jeder Zeile hinzugefügt
+En francés, espacios de no separación ante : ; ! ? y en « »	Im Französischen geschützte Leerzeichen vor : ; ! ? und in « »
+1 celda rellena. Con Ctrl+Z se quita	1 Zelle ausgefüllt. Mit Strg+Z rückgängig
+{} celdas rellenas. Con Ctrl+Z se quitan	{} Zellen ausgefüllt. Mit Strg+Z rückgängig
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} Zellen ausgefüllt; {} bleiben leer, weil ihnen fehlt, was die Beispiele verlangen
+Aquí se ve su valor desde cualquier hoja	Ihr Wert ist hier von jedem Blatt aus zu sehen
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Jede Zeile ist die Formel mit einem weiteren berechneten Teil. Wählen Sie eine, um ihn zu sehen.
+Celdas vigiladas	Überwachte Zellen
+Con comentario	Mit Kommentar
+Con datos escritos	Mit eingegebenen Daten
+Con errores	Mit Fehlern
+Con formato condicional	Mit bedingter Formatierung
+Con fórmulas	Mit Formeln
+Con números	Mit Zahlen
+Con texto	Mit Text
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Bei nur einer gewählten Zelle wird im ganzen Blatt gesucht, bei mehreren nur in diesen.
+Con validación de datos	Mit Datengültigkeit
+Elige una celda con una fórmula	Wählen Sie eine Zelle mit einer Formel
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Geben Sie zuerst ein oder zwei Beispiele in die Spalte neben den Daten ein
+Esta fórmula no se puede calcular paso a paso	Diese Formel lässt sich nicht schrittweise berechnen
+Evaluar la fórmula	Formel auswerten
+Evaluar la fórmula…	Formel auswerten…
+Fórmula de {}	Formel von {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Es sind zu viele: Nur die ersten {} Zellgruppen sind ausgewählt
+Ir a celdas especiales	Zu besonderen Zellen gehen
+Ir a celdas especiales…	Zu besonderen Zellen gehen…
+La última con datos	Die letzte mit Daten
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Die Beispiele folgen keiner Regel, die sich auf die übrigen Zeilen anwenden lässt
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Die Beispiele lassen sich verschieden verstehen. Geben Sie auch {} ein und versuchen Sie es erneut
+No hay ninguna celda así	Es gibt keine solchen Zellen
+No queda nada que rellenar en esta columna	In dieser Spalte gibt es nichts mehr auszufüllen
+Se pueden vigilar hasta {} celdas	Es lassen sich bis zu {} Zellen überwachen
+Sin proteger	Nicht geschützt
+Vacías	Leer
+Vigilar las celdas elegidas	Gewählte Zellen überwachen
+Visibles, sin las ocultas	Sichtbare, ohne die ausgeblendeten
+Ya no está	Nicht mehr da
+Relleno rápido	Blitzvorschau
+Análisis de Fourier	Fourier-Analyse
+Inversa de Fourier	Inverse Fourier-Transformation
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Das hat sich inzwischen geändert, und das Geschriebene wurde nicht eingefügt: „{}“
+Cambiar la forma…	Form ändern…
+Cambiar la forma	Form ändern
+Convertir en imagen	In Bild umwandeln
+Panel de objetos	Auswahlbereich
+Unir los textos en un cuadro	Texte in einem Feld verbinden
+Copiar la animación	Animation kopieren
+Pegar la animación	Animation einfügen
+Animación copiada: elige otros objetos y pégala en ellos	Animation kopiert: andere Objekte auswählen und dort einfügen
+Copia antes la animación de otro objeto	Zuerst die Animation eines anderen Objekts kopieren
+Ese objeto no tiene animación	Dieses Objekt hat keine Animation
+Aquí no hay objetos	Hier gibt es keine Objekte
+Objetos	Objekte
+Ocultar todo	Alle ausblenden
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Auf der Seite auf die gewünschte Farbe klicken; Esc zum Abbrechen
+Sin nombre	Ohne Namen
+Recortar a una forma…	Auf Form zuschneiden…
+Cuentagotas	Pipette
+Comparación	Vergleich
+Cuatro objetos	Vier Objekte
+Imagen con texto	Bild mit Beschriftung
+Objeto con texto	Inhalt mit Überschrift
+panel::Adelante	Nach vorn
+panel::Atrás	Nach hinten
+Página en blanco	Leere Seite
+Portada…	Deckblatt…
+Portada	Deckblatt
+Quitar la portada	Deckblatt entfernen
+Entre líneas	Zwischen Linien
+Titular	Schlagzeile
+Efectos de la imagen…	Bildeffekte…
+Efectos de la imagen	Bildeffekte
+Desenfocar	Weichzeichnen
+Enfocar	Schärfen
+Quitar ruido	Rauschen entfernen
+Sepia	Sepia
+Negativo	Negativ
+Pocos colores	Wenige Farben
+Mosaico	Mosaik
+Lápiz	Bleistift
+Intensidad (%)	Stärke (%)
+La intensidad va de 1 a 100	Die Stärke geht von 1 bis 100
+Convertir en diagrama…	In Schaubild umwandeln…
+Diagrama…	Schaubild…
+Bajar de nivel	Eine Ebene tiefer
+Ciclo	Kreislauf
+Con tanto texto, la letra queda en {} puntos	Bei so viel Text wird die Schrift {} Punkt groß
+Diagrama	Schaubild
+Editar diagrama…	Schaubild bearbeiten…
+Organigrama	Organigramm
+Pirámide	Pyramide
+Subir de nivel	Eine Ebene höher
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab und Umschalt+Tab ändern die Ebene; Strg+Tab geht zum nächsten Element
+Textos, uno en cada línea	Texte, einer pro Zeile
+elige un cuadro con texto	wählen Sie einen Rahmen mit Text
+Abriendo el vídeo…	Video wird geöffnet…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	Das Video kann hier nicht angezeigt werden: Klicken Sie darauf, um es im Player des Systems zu öffnen
+Esquema automático	AutoGliederung
+Hoja de previsión…	Prognoseblatt…
+Hoja de previsión	Prognoseblatt
+Confianza (%)	Konfidenz (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Erstellt ein Blatt mit den Daten, der Prognose mit ihren Grenzen und einem Diagramm. Mit 12 Perioden pro Saison wiederholen sich Monatsdaten jedes Jahr; mit 0 gibt es keine Saisons.
+Fechas y valores	Daten und Werte
+Periodos por temporada	Perioden pro Saison
+Periodos que prever	Zu prognostizierende Perioden
+Ceros	Nullen
+Gráficos	Diagramme
+Imprimir también	Auch drucken
+Código del campo	Feldfunktion
+Código del campo…	Feldfunktion…
+Escribe el código del campo	Geben Sie die Feldfunktion ein
+Este campo solo se puede ver: {}	Dieses Feld kann nur angezeigt werden: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Setzen Sie den Cursor in ein Feld: ein Datum, eine Seitenzahl, einen Verweis…
+Entrada sin número	Eintrag ohne Nummer

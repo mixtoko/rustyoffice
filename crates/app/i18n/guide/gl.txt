@@ -171,3 +171,7 @@ Apúntao: se se esquece, o ficheiro non se pode abrir.
 * Revisar a ortografía | corrector, dicionario, idioma
 Se falta o idioma, descárgao.
 * Atopar unha orde ou cambiar o seu atallo | comandos, personalizar o teclado
+* Quitar os datos persoais | autor, privacidade, metadatos
+Marca {}.
+Quítanse o autor e os nomes e datas de comentarios e cambios.
+Quedan as propiedades personalizadas, os nomes escritos dentro das notas de Excel, os comentarios dun PDF e a copia .bak.

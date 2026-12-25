@@ -30,11 +30,13 @@ pub mod word_art;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
+pub mod connector;
 pub mod custom;
 pub mod dash;
 pub mod decorative;
 pub mod table_styles;
 mod pack;
+pub use pack::{Packed, Packer};
 /// Apart, so that it is built for speed; the rest of this is built for size.
 pub use ::xml;
 pub use xml::Error;
@@ -42,15 +44,19 @@ pub mod text_changes;
 pub mod text_edit;
 mod text_language;
 mod words;
+pub mod diagram;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
 pub mod font_table;
 pub mod groups;
 pub mod link;
+pub mod math_run;
+pub mod private;
+pub mod recent;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
-pub use words::{numbered, set_words, word};
+pub use words::{body_levels, numbered, set_words, title_line, word};
 
 use std::collections::HashMap;
 use std::fmt;
@@ -74,6 +80,14 @@ pub fn without_needless_prefix(name: &str) -> Option<&str> {
 
 const MAX_PART: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
+/// Cells of all the sheets of a workbook, those of equal rows too: 45 whole columns. They take 16
+/// bytes each, whatever the file takes. Whoever makes cells stops here, so that what is open can
+/// always be saved and opened again. Fewer in debug builds and in the fuzzer, where they take minutes.
+pub const MAX_CELLS: u64 = if cfg!(debug_assertions) { 6_000_000 } else { 48 << 20 };
+
+// All that has been decompressed, of use or not.
+#[cfg(test)]
+thread_local!(static READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) });
 
 struct Limited<'a, R> {
     r: R,
@@ -84,6 +98,8 @@ struct Limited<'a, R> {
 impl<R: Read> Read for Limited<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
         let n = self.r.read(b)?;
+        #[cfg(test)]
+        READ.set(READ.get() + n as u64);
         self.remaining = self
             .remaining
             .checked_sub(n as u64)
@@ -91,6 +107,54 @@ impl<R: Read> Read for Limited<'_, R> {
         *self.total = self.total.checked_sub(n as u64).ok_or_else(|| std::io::Error::other(TOO_LARGE_MARK))?;
         Ok(n)
     }
+}
+
+/// What may still be read of the parts that hold the rows of a workbook. Their size says nothing: a
+/// million rows take a gigabyte, that compressed is a few megabytes, and so does a file made to fill the
+/// memory. So what is counted is what is not cells: each tag brings with it the bytes that one takes in the
+/// longest cell, up to what all the cells there can be may take, and there is a gigabyte more for all of them.
+/// Whoever keeps cells or texts has to count them ([`MAX_CELLS`]).
+struct Fuel {
+    bytes: u64,
+    cells: u64,
+    tags: u64,
+}
+/// Bytes that each tag brings with it, those of a cell, one with another, and its tags.
+const TAG: u64 = 48;
+const TAGS: u64 = 6;
+const CELL: u64 = 192;
+impl Default for Fuel {
+    fn default() -> Self {
+        Fuel { bytes: MAX_TOTAL, cells: MAX_CELLS * CELL, tags: MAX_CELLS * TAGS }
+    }
+}
+impl Fuel {
+    /// Counts what has been read; `false` if it is too much.
+    fn take(&mut self, b: &[u8]) -> bool {
+        let tags = (memchr::memchr_iter(b'<', b).count() as u64).min(self.tags);
+        self.tags -= tags;
+        let brought = (tags * TAG).min(b.len() as u64).min(self.cells);
+        self.cells -= brought;
+        let left = self.bytes.checked_sub(b.len() as u64 - brought);
+        self.bytes = left.unwrap_or(0);
+        left.is_some()
+    }
+}
+struct Fueled<'a, R> {
+    r: R,
+    fuel: &'a mut Fuel,
+}
+impl<R: Read> Read for Fueled<'_, R> {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.r.read(b)?;
+        #[cfg(test)]
+        READ.set(READ.get() + n as u64);
+        if self.fuel.take(&b[..n]) { Ok(n) } else { Err(std::io::Error::other(TOO_LARGE_MARK)) }
+    }
+}
+/// Parts with the rows of a workbook, by their name in the index.
+fn has_rows(k: &str) -> bool {
+    k == "content.xml" || k == "xl/sharedstrings.xml" || k.starts_with("xl/worksheets/") && !k.starts_with("xl/worksheets/_rels/")
 }
 
 #[derive(Debug, Clone)]
@@ -159,6 +223,9 @@ impl Repeats {
 /// Not all of it could be read: what closes more than it opens ends before its end.
 pub const CUT: &str = "El archivo está dañado y le falta contenido: solo se muestra lo que se ha podido leer.";
 
+/// See [`Package::write_filling`]: the name of a part and what it has.
+pub type Fill<'a> = &'a mut dyn FnMut(&str, &[u8]) -> Option<Result<Packed, Error>>;
+
 pub struct Package {
     zip: Option<Archive<'static>>,
     /// The file, if it is in memory: another package can be made on it.
@@ -166,6 +233,10 @@ pub struct Package {
     index: HashMap<String, usize>,
     max_part: u64,
     remaining: u64,
+    /// The same of the parts with rows, all together.
+    fuel: Fuel,
+    /// The workbook has been read whole, and its rows are no longer than this.
+    max_rows: u64,
     pub changes: Changes,
     /// Where the document is and who wrote it, for the fields that say it. The author is read
     /// from the properties the first time it is needed.
@@ -173,6 +244,8 @@ pub struct Package {
     pub author: Option<String>,
     /// Its table of fonts once read, and the mark of the part it came from.
     fonts: Option<(u64, Arc<font_table::FontTable>)>,
+    /// The pictures put in since it began to be edited.
+    recent: Option<recent::Recent>,
     /// The last relationships read, by their file and what it had been changed to: those of a
     /// document are asked for with every letter typed.
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
@@ -217,6 +290,7 @@ impl Package {
         };
         q.changes.clone_from(&self.changes);
         q.max_part = self.max_part;
+        q.max_rows = self.max_rows;
         q.path.clone_from(&self.path);
         q.author.clone_from(&self.author);
         q.refresh();
@@ -224,7 +298,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -238,22 +312,30 @@ impl Package {
         let mut zip = zip::ZipArchive::new(f)
             .map_err(|_| Error::Corrupt("no es un documento de Office".into()))?;
         let mut index = HashMap::new();
-        let mut total = 0u64;
+        let (mut total, mut rows) = (0u64, 0u64);
         for i in 0..zip.len() {
             let e = zip.by_index_raw(i).map_err(|e| Error::Corrupt(e.to_string()))?;
             if e.encrypted() {
                 return Err(Error::Protected);
             }
-            total = total.saturating_add(believed(e.size(), e.compressed_size()));
-            if let Ok(n) = e.name() {
-                index.insert(normal(&n), i);
+            let size = believed(e.size(), e.compressed_size());
+            let name = e.name().ok().map(|n| normal(&n));
+            // Those are counted as they are read.
+            if name.as_deref().is_some_and(has_rows) {
+                rows = rows.saturating_add(size.min(MAX_PART));
+            } else {
+                total = total.saturating_add(size);
+            }
+            if let Some(n) = name {
+                index.insert(n, i);
             }
         }
         if total > MAX_TOTAL {
             return Err(Error::Large);
         }
+        total = total.saturating_add(rows).min(MAX_TOTAL);
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), fuel: Fuel::default(), max_rows: 0, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -263,11 +345,15 @@ impl Package {
         }
     }
     pub fn set(&mut self, n: &str, b: Vec<u8>) {
-        self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(Arc::new(b))));
+        self.set_shared(n, Arc::new(b));
     }
     /// The same without a copy.
     pub fn set_shared(&mut self, n: &str, b: Arc<Vec<u8>>) {
-        self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(b)));
+        let k = normal(n);
+        if let Some(r) = &mut self.recent {
+            r.note(&k, b.len());
+        }
+        self.changes.insert(k, (n.trim_start_matches('/').into(), Some(b)));
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));
@@ -278,10 +364,25 @@ impl Package {
     }
     /// Writes the package: whatever did not change is copied as is, without recompressing.
     pub fn write(&mut self) -> Result<Vec<u8>, Error> {
+        self.write_filling(&mut |_, _| None)
+    }
+    /// The same, where `fill` may give another content for each part that has changed: one so long that
+    /// it is made as it is written.
+    pub fn write_filling(&mut self, fill: Fill) -> Result<Vec<u8>, Error> {
         let bad = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
-        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op: zip::write::SimpleFileOptions| -> Result<(), zip::result::ZipError> {
+        let mut put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op: zip::write::SimpleFileOptions| -> Result<(), Error> {
+            let bad = |e: zip::result::ZipError| Error::Io(e.to_string());
+            let made = fill(n, b).transpose()?;
+            let b = match &made {
+                Some(Packed::Zip(a)) => return z.raw_copy_file(archive(a).map_err(bad)?.by_index_raw(0).map_err(bad)?).map_err(bad),
+                Some(Packed::Text(b)) => b,
+                None => b,
+            };
+            put_part(z, n, b, op).map_err(bad)
+        };
+        fn put_part(z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op: zip::write::SimpleFileOptions) -> zip::result::ZipResult<()> {
             if pack::is_compressed(b) {
                 z.start_file(n, op.compression_method(zip::CompressionMethod::Stored))?;
                 return Ok(z.write_all(b)?);
@@ -292,7 +393,7 @@ impl Package {
             }
             z.start_file(n, op)?;
             Ok(z.write_all(b)?)
-        };
+        }
         let mut written = std::collections::HashSet::new();
         if let Some(a) = &mut self.zip {
             for i in 0..a.len() {
@@ -306,7 +407,7 @@ impl Package {
                         drop(e);
                         // A name repeated in the ZIP is written only once.
                         if written.insert(k) {
-                            put(&mut z, &n, b, op).map_err(|e| bad(&e))?;
+                            put(&mut z, &n, b, op)?;
                         }
                     }
                 }
@@ -315,12 +416,20 @@ impl Package {
         // `[Content_Types].xml` starts with a character that sorts before letters.
         for (k, (n, b)) in &self.changes {
             if let Some(b) = b.as_ref().filter(|_| !written.contains(k) && !self.index.contains_key(k)) {
-                put(&mut z, n, b, op).map_err(|e| bad(&e))?;
+                put(&mut z, n, b, op)?;
             }
         }
         Ok(z.finish().map_err(|e| bad(&e))?.into_inner())
     }
 
+    /// No more than this is read from now on, all the parts together.
+    pub fn limit(&mut self, bytes: u64) {
+        self.remaining = self.remaining.min(bytes);
+    }
+    /// What may still be read.
+    pub(crate) fn left(&self) -> u64 {
+        self.remaining
+    }
     /// Parts bigger than this are not read.
     pub fn limit_parts(&mut self, bytes: u64) {
         self.max_part = self.max_part.min(bytes);
@@ -346,10 +455,31 @@ impl Package {
             .ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
         let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
+        if self.max_rows > self.max_part && has_rows(&normal(n)) {
+            return f(&mut Limited { r: e, remaining: self.max_rows, total: &mut self.max_rows.clone() });
+        }
         if believed(e.size(), e.compressed_size()) > self.max_part {
             return Err(Error::Large);
         }
         f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
+    }
+    /// The same for a part with rows, which `f` goes over without keeping its text: how long it is has no
+    /// limit of its own, but the one that all of them have for what is not cells.
+    pub fn with_rows<T>(&mut self, n: &str, f: impl FnOnce(&mut dyn Read) -> Result<T, Error>) -> Result<T, Error> {
+        let k = normal(n);
+        let Some(i) = self.index.get(&k).copied().filter(|_| has_rows(&k) && !self.changes.contains_key(&k)) else { return self.with_part(n, f) };
+        let zip = self.zip.as_mut().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
+        let e = zip.by_index(i).map_err(|e| Error::Corrupt(e.to_string()))?;
+        f(&mut Fueled { r: e, fuel: &mut self.fuel })
+    }
+    /// Its rows are going to be read from the beginning again.
+    pub fn rows_again(&mut self) {
+        self.fuel = Fuel::default();
+    }
+    /// All its rows have been read, here or in another package with the same file: from now on a part
+    /// with rows may be read whole, up to these bytes.
+    pub fn rows_known(&mut self, bytes: u64) {
+        self.max_rows = bytes;
     }
 
     /// Checksum and size of a part, without decompressing it: to tell whether two are the same.
@@ -405,6 +535,11 @@ impl Package {
         }
         self.with_part(n, |r| r.take(most as u64).read_to_end(&mut v).map_err(Error::from_io)).ok().map(|_| v)
     }
+    /// Whether a part says that it has at most `most` bytes.
+    pub(crate) fn fits(&mut self, n: &str, most: u64) -> bool {
+        let i = self.index.get(&normal(n)).copied();
+        i.zip(self.zip.as_mut()).and_then(|(i, z)| z.by_index_raw(i).ok()).is_some_and(|e| e.size() <= most)
+    }
     /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
     pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {
         let most = most.min(*left);
@@ -415,8 +550,18 @@ impl Package {
     }
 
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
+        self.tree(n, false)
+    }
+    /// The part of a chart, with its points together, as `chart::read` takes them.
+    pub fn chart(&mut self, n: &str) -> Result<Node, Error> {
+        self.tree(n, true)
+    }
+    fn tree(&mut self, n: &str, chart: bool) -> Result<Node, Error> {
         let (n, whole) = self.with_part(n, |r| {
             let mut l = Reader::new(r)?;
+            if chart {
+                l.join_points();
+            }
             loop {
                 match l.next()? {
                     xml::Ev::Open => {
@@ -466,11 +611,14 @@ impl Package {
             .filter_map(|x| {
                 let external = x.plain_attr("TargetMode") == Some("External");
                 let d = x.plain_attr("Target")?;
+                let kind = x.plain_attr("Type")?.rsplit('/').next()?;
+                // A link to a place of the same file does not name a part.
+                let as_it_is = external || kind == "hyperlink" && d.starts_with('#');
                 Some((
                     x.plain_attr("Id")?.to_string(),
                     Relationship {
-                        kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
-                        target: if external { d.into() } else { resolve(dir, d) },
+                        kind: kind.to_string(),
+                        target: if as_it_is { d.into() } else { resolve(dir, d) },
                         external,
                     },
                 ))
@@ -851,6 +999,32 @@ mod tests {
         assert_eq!(q.part("/XL/a.xml").unwrap().len(), 100_000);
         q.max_part = 1000;
         assert!(matches!(q.part("xl/a.xml"), Err(Error::Large)));
+    }
+    /// A million rows are read, however long their text is; what is not cells has a limit, the same for
+    /// all the parts with rows.
+    #[test]
+    fn rows_bring_their_own_room() {
+        let mut fuel = Fuel { bytes: 1000, cells: 1 << 20, tags: 4000 };
+        let mut read = |b: &[u8]| std::io::copy(&mut Fueled { r: b, fuel: &mut fuel }, &mut std::io::sink()).is_ok();
+        let cells = "<c r=\"ABC1048576\" s=\"12\"><v>12345.678901234567</v></c>".repeat(900);
+        assert!(read(cells.as_bytes()));
+        assert!(read(&[b' '; 700]) && !read(&[b' '; 700]));
+        // And so have the cells.
+        assert!(!read(cells.as_bytes()));
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for n in ["xl/worksheets/sheet1.xml", "xl/drawings/drawing1.xml"] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(cells.as_bytes()).unwrap();
+        }
+        let mut q = Package::from_bytes(z.finish().unwrap().into_inner()).unwrap();
+        q.max_part = 1000;
+        let all = |q: &mut Package, n: &str| q.with_rows(n, |r| std::io::copy(r, &mut std::io::sink()).map_err(Error::from_io));
+        assert_eq!(all(&mut q, "xl/worksheets/sheet1.xml").unwrap(), cells.len() as u64);
+        assert!(matches!(all(&mut q, "xl/drawings/drawing1.xml"), Err(Error::Large)));
+        // Whole, only when the workbook has been read.
+        assert!(matches!(q.part("xl/worksheets/sheet1.xml"), Err(Error::Large)));
+        q.rows_known(1 << 20);
+        assert_eq!(q.part("xl/worksheets/sheet1.xml").unwrap().len(), cells.len());
     }
     #[test]
     fn links() {

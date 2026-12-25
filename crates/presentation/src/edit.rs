@@ -2,7 +2,7 @@
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
-pub use crate::text_edit::{number_kind, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
+pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -18,6 +18,8 @@ pub mod accessibility;
 #[cfg(test)]
 mod at_once_tests;
 mod animations;
+mod animation_copy;
+pub use animation_copy::AnimationCopy;
 pub mod mend;
 pub mod empty;
 mod access;
@@ -26,6 +28,7 @@ mod stand_in;
 pub use stand_in::Swapped;
 mod page;
 mod master;
+mod master_text;
 mod show;
 mod notes;
 mod notes_master;
@@ -34,12 +37,13 @@ mod outline;
 mod media;
 mod media_length;
 mod charts;
+mod diagram;
 mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
 pub(crate) mod sections;
-pub use media::{MediaClip, MediaPlay, MediaStart, ALL_SLIDES};
+pub use media::{MediaClip, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
@@ -50,6 +54,8 @@ mod redact;
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
+mod equations;
+pub use equations::{change_in, equation_in, insert_in};
 mod expand;
 use crate::NotesPage;
 pub use insert::{AlbumPicture, TextField};
@@ -76,9 +82,12 @@ mod lines;
 pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
+mod pictures_kept;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
+mod pane;
+pub use pane::{Object, ObjectKind};
 mod links;
 mod text_clip;
 pub use text_clip::TextClip;
@@ -123,6 +132,8 @@ struct Slide {
     notes: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
+    /// Its shapes with equations as they came, if it has any.
+    equations: Option<equations::Originals>,
     /// Its own size, when it is not that of the document (`page_size`).
     size: Option<(f32, f32)>,
     /// The section it is in.
@@ -203,6 +214,8 @@ struct Step {
     before: State,
     /// Typing in this body: what is typed next is merged.
     opened: Option<(u64, u32)>,
+    /// Letters erased one by one: they are undone apart from those typed before and after.
+    erased: bool,
     /// Bytes of what only it keeps: known when there is another step after it.
     weight: usize,
 }
@@ -273,6 +286,8 @@ pub struct Editor {
     font_parts: Vec<String>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
+    /// The parts that what was last copied leads to.
+    copied_parts: HashSet<String>,
     /// Part names already used, so none is repeated.
     used: HashSet<String>,
     /// The first number that may be free for each kind of part.
@@ -313,6 +328,8 @@ pub struct Editor {
     stand_in: stand_in::StandIns,
     /// Height of each row of the tables as last drawn, by slide and frame.
     drawn_rows: std::collections::HashMap<(u32, u32), Vec<f32>>,
+    /// What is saved in the place of the shapes with equations for who does not know them.
+    equation_pictures: equations::Pictures,
 }
 
 fn key(n: &str) -> String {
@@ -400,7 +417,7 @@ fn push_rel(a: &mut Tree, dir: &str, id: &str, kind: &str, target: &str, externa
     let pre = a.root.prefix().to_string();
     let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
     e.set_attr("Id", id);
-    let t = if kind.contains('/') { kind.to_string() } else { format!("{REL}/{kind}") };
+    let t = if kind.contains('/') { kind.to_string() } else if kind == "chartEx" { ooxml::chart::modern::RELATIONSHIP.to_string() } else { format!("{REL}/{kind}") };
     e.set_attr("Type", &t);
     e.set_attr("Target", &if external { target.to_string() } else { relative(dir, target) });
     if external {
@@ -475,6 +492,10 @@ fn sites_mut(e: &mut Elem) -> Vec<&mut Elem> {
     vec![e]
 }
 fn text_of(e: &Elem, o: &mut String) {
+    if let Some(m) = ooxml::math_run::of_elem(e) {
+        o.push_str(&crate::equation::said(&crate::equation::read(&m.to_node())));
+        return;
+    }
     if e.is("t") {
         o.push_str(&e.text());
     }
@@ -511,7 +532,7 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, equations: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
         sections::read(&pres, &mut slides);
         if slides.len() > MAX_SLIDES {
@@ -556,6 +577,7 @@ impl Editor {
             added: vec![],
             font_parts: vec![],
             charts: vec![],
+            copied_parts: Default::default(),
             used,
             free: crate::HashMap::new(),
             named: crate::HashMap::new(),
@@ -576,9 +598,11 @@ impl Editor {
             comments_read: Default::default(),
             stand_in: Default::default(),
             drawn_rows: Default::default(),
+            equation_pictures: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
+        e.q.watch_media();
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
@@ -663,7 +687,10 @@ impl Editor {
         }
         let r = self.q.part(&rels_path(&part)).ok().and_then(|b| Tree::read(&b).ok()).unwrap_or_else(empty_rels);
         let mut n = (**self.d(i).expect("existe")).clone();
-        n.changed |= i < MASTER && mend::put_in_order(&mut a.root);
+        if i < MASTER {
+            n.changed |= mend::put_in_order(&mut a.root);
+            n.equations = equations::straighten(&mut a.root);
+        }
         n.x = Some(Box::new((a, r)));
         *self.d_mut(i) = Arc::new(n);
         Ok(())
@@ -818,7 +845,7 @@ impl Editor {
             self.next += 1;
             return;
         }
-        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, weight: 0 });
+        self.push_step(Step { id: self.next, before: self.state.clone(), opened: key, erased: false, weight: 0 });
         self.next += 1;
         self.forget_old_steps(MAX_WEIGHT);
     }
@@ -889,6 +916,7 @@ impl Editor {
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
+                self.forget_old_pictures(MAX_WEIGHT);
                 Ok(())
             }
             Err(e) => {
@@ -917,6 +945,7 @@ impl Editor {
             self.done[first].id = last;
         }
         self.forget_old_steps(MAX_WEIGHT);
+        self.forget_old_pictures(MAX_WEIGHT);
         self.close_group();
         r
     }
@@ -981,7 +1010,7 @@ impl Editor {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let now = self.raw_state();
         let state = std::mem::replace(&mut self.state, p.before);
-        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, weight: 0 };
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None, erased: false, weight: 0 };
         self.sync_doc();
         self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
@@ -1082,7 +1111,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, section: None, size: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, equations: None, section: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -1130,7 +1159,7 @@ impl Editor {
         }
         self.q.set(&n, b);
         // It shares its workbook: when it is on no slide any more it has to go too.
-        if kind.ends_with("drawingml.chart+xml") {
+        if kind.ends_with("drawingml.chart+xml") || kind == ooxml::chart::modern::CONTENT_TYPE {
             self.charts.push(n.clone());
         }
         self.added.push((n.clone(), kind));
@@ -1176,6 +1205,7 @@ impl Editor {
             xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
             fresh.size = d.size;
+            fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
@@ -1262,9 +1292,10 @@ impl Editor {
 
     fn shape_mut(x: &mut Tree, id: u32) -> R<&mut Elem> {
         // What is changed for the whole slide, such as its layout, is out of the group entered.
-        let within = scoped(x).is_some_and(|t| t.elems().any(|e| e.id == id));
-        let t = if within { scoped_mut(x) } else { tree_mut(&mut x.root) };
-        t.and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
+        let within = scoped(x).and_then(|t| t.child_at(id));
+        let at = within.or_else(|| tree_of(&x.root)?.child_at(id));
+        let t = if within.is_some() { scoped_mut(x) } else { tree_mut(&mut x.root) };
+        t.and_then(|t| t.at_path_mut(&[at?])).ok_or_else(|| "la forma ya no está".into())
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
@@ -1393,7 +1424,7 @@ impl Editor {
         let mut a = x.clone();
         let pa = a.root.namespace(A).unwrap_or("a".into());
         for (id, bbox) in shapes {
-            let Some(f) = t.elems().find(|e| e.id == *id) else { continue };
+            let Some(f) = t.child_at(*id).and_then(|k| t.at_path(&[k])) else { continue };
             let mut c = f.clone();
             // Any other namespace may not be declared where it goes.
             c.declare_from(&x.root, &[P, A, RNS]);
@@ -1414,7 +1445,9 @@ impl Editor {
         if v.is_empty() {
             return Err("no hay nada que copiar".into());
         }
-        Ok(Clip { shapes: v, rels, text: text.trim_end().to_string() })
+        let c = Clip { shapes: v, rels, text: text.trim_end().to_string() };
+        self.keep_for(&c);
+        Ok(c)
     }
     /// Pastes copied shapes. Returns the new ones.
     pub fn paste(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
@@ -1442,7 +1475,9 @@ impl Editor {
             let mut new_ones = vec![];
             let mut numbers: Vec<(String, String)> = vec![];
             let mut rels = ManyRels::of(&x.1, dir_of(&part));
-            for f in &r.shapes {
+            let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
+            let end = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
+            for (at, f) in (end..).zip(&r.shapes) {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
                 let prefixes = reference_prefixes(&c, &rp);
@@ -1471,17 +1506,24 @@ impl Editor {
                         }
                     });
                 }
+                // In a master it stays in its pair: only those of the slides are put in one on saving.
+                if i >= MASTER && ooxml::math_run::inside(&c) {
+                    c = ooxml::math_run::wrapped(&mut x.0, c, None);
+                }
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
-                let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
-                t.children.insert(k, Child::E(c));
+                t.children.insert(at.min(t.children.len()), Child::E(c));
             }
             arrange::step_aside(&mut x.0, &new_ones);
             // Connectors copied with what they join, join the copies. What was not copied may not be here, or
             // be something else with its number.
+            let mut renamed = std::collections::HashMap::new();
+            for (old, new) in numbers {
+                renamed.entry(old).or_insert(new);
+            }
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
-                    let new = |id: &Option<String>| numbers.iter().find(|n| id.as_ref() == Some(&n.0)).map(|n| n.1.clone());
+                    let new = |id: &Option<String>| renamed.get(id.as_ref()?).cloned();
                     el.children.retain_mut(|h| match h {
                         Child::E(u) if matches!(u.local(), "stCxn" | "endCxn") => new(&u.attr("id")).map(|n| u.set_attr("id", &n)).is_some(),
                         _ => true,
@@ -1619,17 +1661,42 @@ impl Editor {
         })
     }
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
-        let typed = from == until && !s.contains('\n') && s.chars().count() <= 2;
-        self.text(i, shape, body, typed, |a, t, p| {
+        let few = !s.contains('\n') && s.chars().count() <= 2;
+        if self.erasing() {
+            self.close_group();
+        }
+        let mark = self.next;
+        let r = self.text(i, shape, body, few && from == until, |a, t, p| {
             if from != until {
                 text_edit::replace(a, t, from, until, s, format, p)
             } else {
                 text_edit::write(a, t, from, s, format, p)
             }
-        })
+        })?;
+        // The letter that takes the place of what was selected is undone with those after it.
+        if few && from != until && self.gathering == 0 {
+            let key = self.d(i).map(|d| (d.sid as u64, r.0));
+            if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+                u.opened = key;
+            }
+        }
+        Ok(r)
     }
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
-        self.text(i, shape, body, true, |a, t, p| text_edit::delete(a, t, from, until, p))
+        // A word, or what was being typed: undoing it brings back only that.
+        let letter = from.p == until.p && until.i.abs_diff(from.i) <= char::MAX.len_utf8();
+        if !letter || !self.erasing() {
+            self.close_group();
+        }
+        let mark = self.next;
+        let r = self.text(i, shape, body, letter, |a, t, p| text_edit::delete(a, t, from, until, p));
+        if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+            u.erased = letter;
+        }
+        r
+    }
+    fn erasing(&self) -> bool {
+        self.done.last().is_some_and(|u| u.erased)
     }
     pub fn split(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |a, t, p| {
@@ -1649,27 +1716,47 @@ impl Editor {
     }
     /// Several formats of the same letters.
     pub fn format_values(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, v: &[TextFormat]) -> R<u32> {
-        self.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0)
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            e.inherited_letters(i, shape, c, from.p.min(until.p), from.p.max(until.p), v)?;
+            Ok(c)
+        })
     }
     /// Changes the case of some letters. Returns the body and where they end now.
     pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
         self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, &|t, a, b| case.apply(t, a, b)))
+    }
+    /// Whether a shape is the title of its slide.
+    pub fn is_title(&mut self, i: usize, shape: u32) -> bool {
+        let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
+        self.xml(i).is_ok_and(|x| x.0.root.find(shape).is_some_and(title))
     }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {
         // A title has no levels: those of its style are for nothing, and its text would lose its look.
         if matches!(f, ParaFormat::Level(_)) {
             self.load(i)?;
-            let title = |e: &Elem| placeholder_of(e).is_some_and(|p| matches!(p.0.as_str(), "title" | "ctrTitle"));
-            if self.xml(i)?.0.root.find(shape).is_some_and(title) {
+            if self.is_title(i, shape) {
                 return Ok(body);
             }
         }
-        self.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f, current, p)).map(|r| r.0)
+        let own = |e: &mut Self| e.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f.clone(), current, p)).map(|r| r.0);
+        if i < MASTER {
+            return own(self);
+        }
+        self.at_once(|e| {
+            let c = own(e)?;
+            e.inherited_paragraphs(i, shape, c, from.min(until), from.max(until), &f, current)?;
+            Ok(c)
+        })
     }
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {
-        self.xml(i).ok().and_then(|x| x.0.root.find(body)).map_or(String::new(), |t| text_edit::text_between(t, from, until))
+        self.xml(i).ok().and_then(|x| x.0.root.find(body)).map_or(String::new(), |t| crate::equation::told(t, from, until))
     }
     /// Text of each paragraph of a body, if it is still there.
     pub fn lines_of(&mut self, i: usize, body: u32) -> Option<Vec<String>> {
@@ -1733,6 +1820,7 @@ impl Editor {
             added: self.added.clone(),
             font_parts: self.font_parts.clone(),
             charts: self.charts.clone(),
+            copied_parts: Default::default(),
             used: self.used.clone(),
             free: self.free.clone(),
             named: self.named.clone(),
@@ -1753,6 +1841,7 @@ impl Editor {
             comments_read: self.comments_read.clone(),
             stand_in: Default::default(),
             drawn_rows: Default::default(),
+            equation_pictures: self.equation_pictures.clone(),
         })
     }
     /// The whole presentation, checked before it is accepted.
@@ -1847,7 +1936,7 @@ impl Editor {
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
         let document = self.sizes();
-        for d in self.state.slides.clone() {
+        for (i, d) in self.state.slides.clone().into_iter().enumerate() {
             // `set_attr` would confuse `id` with `r:id`.
             let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\">{}</{pp}:sldId>", d.sid, d.rid, self.size_ext(&d, &pp, document)));
             list.children.push(Child::E(s));
@@ -1875,6 +1964,7 @@ impl Editor {
                 }
             }
             if d.changed || d.fresh || d.notes.is_some() || d.comments.is_some() || gone {
+                self.write_equations(i, &d, &mut xml, &mut rels, &mut new_ct, &mut written)?;
                 put(&mut self.q, &mut written, &d.part, xml.write());
                 put(&mut self.q, &mut written, &rels_path(&d.part), rels.write());
             }
@@ -2062,4 +2152,4 @@ mod tests;
 
 #[path = "edit_extra.rs"]
 mod more;
-pub use more::{Match, Table};
+pub use more::{look_changes, Match, Table};

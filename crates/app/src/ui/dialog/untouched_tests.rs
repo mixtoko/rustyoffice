@@ -70,8 +70,8 @@ fn changed(b: &mut Bench, f: impl FnOnce(&mut Bench)) -> (String, String) {
 fn accepting_as_it_is_changes_nothing() {
     type Go = fn(&mut App);
     let go: [(&str, &str, Go); 9] = [
-        ("format", "A1", |a| a.open_format()),
-        ("format", "B1", |a| a.open_format()),
+        ("format", "A1", |a| a.open_format(0)),
+        ("format", "B1", |a| a.open_format(0)),
         ("validation", "A1", |a| a.open_validation()),
         ("validation", "C1", |a| a.open_validation()),
         ("validation", "D1", |a| a.open_validation()),
@@ -125,6 +125,15 @@ fn a_change_of_a_validation_leaves_the_rest() {
     });
     assert!(!new.contains("showErrorMessage") && !new.contains("\"0.5\""), "{new}");
     assert!(b.app.sheet_view().unwrap().sheet().unwrap().validation(0, 2).unwrap().error.is_none());
+    // What was written of a message that is not to be shown is there the next time.
+    let (_, new) = changed(&mut b, |b| {
+        b.app.open_validation();
+        set(b, 4, "Help");
+        set(b, 6, "Oh");
+    });
+    assert!(new.contains("promptTitle=\"Help") && new.contains("errorTitle=\"Oh") && !new.contains("showInputMessage"), "{new}");
+    b.app.open_validation();
+    assert_eq!((text(&b, 4), text(&b, 6)), ("Help".into(), "Oh".into()));
 }
 
 /// A formula is written for the first cell of its rule: from another one it is seen for that one.

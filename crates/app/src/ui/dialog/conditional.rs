@@ -188,7 +188,7 @@ fn describe(d: &Definition) -> String {
         "timePeriod" => trf!("Fecha de {}", query(&PERIODS, &d.operator)),
         "duplicateValues" => "Valores duplicados".into(),
         "uniqueValues" => "Valores únicos".into(),
-        "top10" => format!("{} {}{}", crate::lang::tr(if d.bottom { "Inferiores" } else { "Superiores" }), d.range, if d.pct { " %" } else { "" }),
+        "top10" => format!("{} {}", crate::lang::tr(if d.bottom { "Inferiores" } else { "Superiores" }), if d.pct { crate::regional::percent(d.range) } else { d.range.to_string() }),
         "aboveAverage" => {
             let t = trf!("{}{} de la media", crate::lang::tr(if d.same { "Igual o " } else { "" }), crate::lang::tr(if d.over { "por encima" } else { "por debajo" }));
             if d.deviations > 0 { format!("{t} ({} {} σ)", if d.over { '+' } else { '−' }, d.deviations) } else { t }
@@ -591,6 +591,13 @@ impl Content for CfRule {
     }
     fn width(&self) -> f32 {
         560.
+    }
+    fn points(&self, id: u8) -> Points {
+        match id {
+            RANGE => Points::Here,
+            V1 | V2 | FORMULA => Points::Formula,
+            _ => Points::No,
+        }
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let list = |id: u8, width: f32, v: Vec<&str>, e: usize| Control::Dropdown { id, width, options: v.into_iter().map(String::from).collect(), selected: e };

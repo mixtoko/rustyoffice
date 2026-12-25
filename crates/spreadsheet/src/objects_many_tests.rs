@@ -147,7 +147,7 @@ fn a_group_and_apart_again() {
     let x = e.loose_group(&l, 0, &[Item::Object(0)]).unwrap();
     assert_eq!((x.references.len(), x.size), (1, (290., 160.)));
     let (mut m, mut f) = workbook(&[""]);
-    f.paste_shape(&mut m, 0, (1, 1), &x).unwrap();
+    f.paste_shape(&mut m, 0, (1, 1), &x, "D").unwrap();
     assert_eq!(names(&reread(&mut f, &m)), "G4");
     // Twice as big, and what it has with it.
     let [x, y, w, h] = boxes(&l)[0].map(|v| v as f64);
@@ -185,12 +185,129 @@ fn a_turned_group_apart() {
     assert_eq!(v[1], ("B".into(), [110, 20, 80, 40], 180., (true, false)));
 }
 #[test]
-fn a_chart_does_not_go_in_a_group() {
+fn a_chart_goes_in_a_group() {
     let (mut l, mut e) = three();
     let c = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 1 }, 0).unwrap();
-    assert!(!l.can_join(0, c) && l.can_join(0, 0));
-    assert!(e.group_items(&mut l, 0, &[0, c]).is_err());
-    assert_eq!(l.sheets[0].objects.len(), 4);
+    let was = (names(&l), boxes(&l));
+    let g = e.group_items(&mut l, 0, &[0, c]).unwrap();
+    assert_eq!((l.sheets[0].objects.len(), l.sheets[0].charts().count()), (3, 1));
+    assert!(!l.can_join(0, 9) && l.is_group(0, g));
+    steady(&mut l, &mut e, was);
+}
+/// Its copy has another part, that reads the same cells in the same workbook and its own data in others.
+#[test]
+fn a_group_is_copied_with_its_charts() {
+    let refs = |l: &Workbook| l.sheets[0].charts().map(|(_, g)| g.series().next().and_then(|s| s.refs[2].clone()).unwrap_or_default()).collect::<Vec<_>>();
+    let kinds = |l: &Workbook| l.sheets[0].charts().map(|(_, g)| g.modern.is_some()).collect::<Vec<_>>();
+    for modern in [false, true] {
+        let (mut l, mut e) = workbook(&["1;2", "3;4"]);
+        e.insert_shape(&mut l, 0, [10., 20., 80., 40.], &Shape::new("rect")).unwrap();
+        let all = Range { f0: 0, c0: 0, f1: 1, c1: 0 };
+        let c = e.insert_chart(&mut l, 0, all, 0).unwrap();
+        let c2 = e.insert_chart(&mut l, 0, all, if modern { ooxml::chart::preset::COUNT } else { 2 }).unwrap();
+        e.place_items(&mut l, 0, &[(Item::Object(c), [100., 20., 200., 120.]), (Item::Object(c2), [320., 20., 200., 120.])]).unwrap();
+        let g = e.group_items(&mut l, 0, &[0, c, c2]).unwrap();
+        let was = (names(&l), boxes(&l));
+        assert_eq!(kinds(&l), [false, modern]);
+        let copied = e.copy_items(&l, 0, &[Item::Object(g)]);
+        let alone = e.loose_shape(&l, 0, g).unwrap();
+        let (new, out) = e.duplicate_items(&mut l, 0, &[Item::Object(g)], (15., 25.)).unwrap();
+        assert_eq!((new.len(), out, l.sheets.len()), (1, 0, 1));
+        assert_eq!((kinds(&l), boxes(&l)[1]), (vec![false, modern, false, modern], [25, 45, 510, 120]));
+        let r = refs(&l);
+        assert!(r[0] == r[2] && r[1] == r[3] && r[0].ends_with("$A$1:$A$2"), "{r:?}");
+        // Each has a part of its own.
+        let m = reread(&mut e, &l);
+        assert_eq!((kinds(&m), refs(&m)), (kinds(&l), r));
+        steady(&mut l, &mut e, was);
+        // Rows go in above, it is taken away and there is another chart: it is still that one.
+        e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+        e.paste_items(&mut l, 0, (0., 0.), &copied, true, "Datos").unwrap();
+        assert!(refs(&l).iter().all(|r| r.ends_with("$A$2:$A$3")), "{:?}", refs(&l));
+        let all: Vec<_> = (0..l.sheets[0].objects.len()).map(Item::Object).collect();
+        e.remove_items(&mut l, 0, &all).unwrap();
+        e.insert_chart(&mut l, 0, Range { f0: 1, c0: 1, f1: 2, c1: 1 }, 4).unwrap();
+        e.paste_items(&mut l, 0, (0., 0.), &copied, true, "Datos").unwrap();
+        let v: Vec<_> = l.sheets[0].charts().map(|(_, g)| g.groups.first().map(|q| q.kind)).collect();
+        assert!(v.len() == 3 && v[1] != v[0], "{v:?}");
+        // In another workbook, by itself or from another program.
+        let mut from = alone.clone();
+        for r in &mut from.references {
+            if let crate::shape_copy::Reference::Chart(g) = &mut r.1 {
+                *g = crate::shape_copy::ChartCopy::new(g.xml.clone(), g.book.clone());
+            }
+        }
+        for way in 0..3 {
+            let (mut m, mut f) = workbook(&[""]);
+            match way {
+                0 => drop(f.paste_items(&mut m, 0, (50., 60.), &copied, false, "Otros").unwrap()),
+                1 => drop(f.paste_shape(&mut m, 0, (1, 1), &alone, "Otros").unwrap()),
+                _ => drop(f.paste_shape(&mut m, 0, (1, 1), &from, "Otros").unwrap()),
+            }
+            let r = reread(&mut f, &m);
+            for m in [&m, &r] {
+                assert_eq!((m.sheets.len(), kinds(m)), (3, vec![false, modern]));
+                assert!(refs(m)[0].starts_with("'Otros'!"), "{:?}", refs(m));
+                assert!(m.sheets[0].charts().all(|(_, g)| m.drawn_chart(g, 0).series().next().unwrap().values == [Some(1.), Some(3.)]));
+            }
+            f.undo(&mut m, false);
+            assert_eq!((names(&m), m.sheets.len()), ("".into(), 1));
+        }
+    }
+}
+/// With hundreds of them it does not take hundreds of times as long.
+#[test]
+fn many_charts_of_a_group() {
+    let (mut l, mut e) = workbook(&["1;2", "3;4"]);
+    e.insert_shape(&mut l, 0, [10., 20., 80., 40.], &Shape::new("rect")).unwrap();
+    e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 0).unwrap();
+    let mut items: Vec<Item> = vec![Item::Object(1)];
+    while items.len() < 256 {
+        items.extend(e.duplicate_items(&mut l, 0, &items, (9., 9.)).unwrap().0);
+    }
+    let all: Vec<usize> = (0..l.sheets[0].objects.len()).collect();
+    let g = e.group_items(&mut l, 0, &all).unwrap();
+    let t = testdir::CpuTimer::start();
+    let v = e.copy_items(&l, 0, &[Item::Object(g)]);
+    let copied = t.elapsed();
+    e.paste_items(&mut l, 0, (0., 0.), &v, true, "Datos").unwrap();
+    let here = t.elapsed();
+    let (mut m, mut f) = workbook(&[""]);
+    f.paste_items(&mut m, 0, (0., 0.), &v, false, "Datos").unwrap();
+    let there = t.elapsed();
+    assert_eq!((l.sheets[0].charts().count(), m.sheets[0].charts().count(), m.sheets.len()), (512, 256, 257));
+    println!("{copied:?} {here:?} {there:?}");
+    assert!(there.as_secs() < 12, "{copied:?} {here:?} {there:?}");
+}
+/// What arrives may say anything of its charts.
+#[test]
+fn a_group_with_charts_that_are_not() {
+    use crate::shape_copy::{ChartCopy, LooseShape, Reference};
+    let (mut l, mut e) = workbook(&["1;2", "3;4"]);
+    e.insert_shape(&mut l, 0, [10., 20., 80., 40.], &Shape::new("rect")).unwrap();
+    e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 1, c1: 0 }, 0).unwrap();
+    let g = e.group_items(&mut l, 0, &[0, 1]).unwrap();
+    let good = e.loose_shape(&l, 0, g).unwrap();
+    let (id, Reference::Chart(chart)) = good.references[0].clone() else { panic!() };
+    let with = |r: Vec<(String, Reference)>, xml: String| LooseShape { xml, references: r, ..good.clone() };
+    let png = Reference::Picture("png".into(), vec![1, 2]);
+    let of = |xml: &[u8]| Reference::Chart(ChartCopy::new(xml.to_vec(), vec![]));
+    let blip = good.xml.replacen("<a:prstGeom", &format!("<a:blipFill><a:blip r:embed=\"{id}\"/></a:blipFill><a:prstGeom"), 1);
+    let bad = [
+        with(vec![], good.xml.clone()),
+        with(vec![(id.clone(), png)], good.xml.clone()),
+        with(vec![(id.clone(), of(b""))], good.xml.clone()),
+        with(vec![(id.clone(), of(b"<a/>"))], good.xml.clone()),
+        with(vec![(id.clone(), of(&chart.xml[..chart.xml.len() / 2]))], good.xml.clone()),
+        with(good.references.clone(), blip),
+    ];
+    let was = (names(&l), boxes(&l));
+    for (k, x) in bad.iter().enumerate() {
+        assert!(e.paste_shape(&mut l, 0, (0, 0), x, "Datos").is_err(), "{k}");
+        assert_eq!(((names(&l), boxes(&l)), l.sheets.len()), (was.clone(), 1));
+    }
+    e.paste_shape(&mut l, 0, (0, 0), &good, "Datos").unwrap();
+    reread(&mut e, &l);
 }
 #[test]
 fn copies_of_several() {
@@ -398,4 +515,136 @@ fn turned_afterwards() {
     let (mut l, mut e) = workbook(&["1"]);
     e.insert_shape(&mut l, 0, [200., 100., 160., 0.], &Shape::new("line")).unwrap();
     assert!(e.turn_shape(&mut l, 0, 0, 30.).is_err());
+}
+/// What is seen of each shape: its text, the centre of its box, its size, its turn and its sides.
+fn seen(l: &Workbook) -> Vec<(String, [i64; 4], i64, (bool, bool))> {
+    let h = &l.sheets[0];
+    let one = |c: &Content, b: [f32; 4]| if let Content::Shape(s) = c { Some((s.text.clone(), b.map(|v| v.round() as i64), s.rotation.round() as i64, s.flip)) } else { None };
+    let mut v = vec![];
+    for o in &h.objects {
+        let b = bbox(h, &o.anchor).map(|v| v as f32);
+        match &o.content {
+            Content::Group(g) => v.extend(g.placed(b).filter_map(|(b, c)| one(&c, b))),
+            c => v.extend(one(c, b)),
+        }
+    }
+    v
+}
+/// A group is turned as one, and what it has goes with it, also when it is made bigger, saved and taken apart.
+#[test]
+fn a_group_is_turned() {
+    let (mut l, mut e) = three();
+    let k = e.group_items(&mut l, 0, &[0, 1]).unwrap();
+    // The box is 10,20 to 190,110: its centre is 100,65.
+    e.turn_shape(&mut l, 0, k, 90.).unwrap();
+    let now = seen(&l);
+    let of = |t: &str| now.iter().find(|x| x.0 == t).unwrap().clone();
+    assert_eq!((of("A").1, of("A").2), ([85, -5, 80, 40], 90));
+    assert_eq!((of("B").1, of("B").2), ([35, 95, 80, 40], 90));
+    assert_eq!(l.sheets[0].objects[k].content.turn(), Some(90.));
+    assert_eq!(seen(&reread(&mut e, &l)), now);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(l.sheets[0].objects[k].content.turn(), Some(0.));
+    e.undo(&mut l, true).unwrap();
+    // Made bigger, they go on being where they were in it.
+    e.place_items(&mut l, 0, &[(Item::Object(k), [200., 200., 360., 90.])]).unwrap();
+    let big = seen(&l);
+    assert_eq!(seen(&reread(&mut e, &l)), big);
+    e.ungroup_item(&mut l, 0, k).unwrap();
+    let mut apart = seen(&l);
+    let mut big = big;
+    apart.sort();
+    big.sort();
+    assert_eq!(apart, big);
+}
+/// Several are turned around the centre of all of them in one step; a straight line by its ends.
+#[test]
+fn several_are_turned_together() {
+    let (mut l, mut e) = workbook(&["1;2"]);
+    e.insert_shape(&mut l, 0, [100., 100., 80., 40.], &named("A")).unwrap();
+    e.insert_shape(&mut l, 0, [220., 100., 80., 40.], &named("B")).unwrap();
+    let line = e.insert_shape(&mut l, 0, [180., 100., 40., 40.], &Shape::new("line")).unwrap();
+    let g = e.insert_picture(&mut l, 0, (0, 0), PNG.to_vec(), None, "png", (20, 20)).unwrap();
+    e.place_items(&mut l, 0, &[(Item::Object(g), [190., 110., 20., 20.])]).unwrap();
+    let was = (boxes(&l), seen(&l));
+    e.turn_together(&mut l, 0, &[0, 1, line, g], 90.).unwrap();
+    // The centre is 200,120.
+    assert_eq!(boxes(&l), [[160, 40, 80, 40], [160, 160, 80, 40], [180, 100, 40, 40], [190, 110, 20, 20]]);
+    let v = seen(&l);
+    assert_eq!([(v[0].2, v[0].3), (v[2].2, v[2].3)], [(90, (false, false)), (0, (true, false))]);
+    assert_eq!(l.sheets[0].objects[g].content.turn(), Some(90.));
+    let r = reread(&mut e, &l);
+    assert_eq!((boxes(&r), seen(&r)), (boxes(&l), v));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((boxes(&l), seen(&l)), was);
+    // At the edge, all of them move so that none goes out.
+    e.place_items(&mut l, 0, &[(Item::Object(0), [0., 0., 80., 40.]), (Item::Object(1), [120., 0., 80., 40.])]).unwrap();
+    e.turn_together(&mut l, 0, &[0, 1], 90.).unwrap();
+    assert_eq!(boxes(&l)[..2], [[60, 0, 80, 40], [60, 120, 80, 40]]);
+    // A chart does not turn, nor what is not there.
+    let c = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 0, c1: 1 }, 0).unwrap();
+    assert!(e.turn_together(&mut l, 0, &[0, c], 10.).is_err() && e.turn_together(&mut l, 0, &[0, 99], 10.).is_err());
+    assert!(e.turn_together(&mut l, 0, &[0, 1], f32::NAN).is_err());
+}
+/// Many at once, and groups inside of groups, do not take long.
+#[test]
+fn turning_many_is_quick() {
+    let (mut l, mut e) = workbook(&["1"]);
+    let one = |k: usize| format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{}\" name=\"s\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"190500\" cy=\"95250\"/></a:xfrm><a:prstGeom prst=\"rect\"/></xdr:spPr></xdr:sp>", k + 2, k % 60 * 200_000, k / 60 * 100_000);
+    let anchor = |x: String| format!("<xdr:absoluteAnchor><xdr:pos x=\"9525000\" y=\"9525000\"/><xdr:ext cx=\"190500\" cy=\"95250\"/>{x}<xdr:clientData/></xdr:absoluteAnchor>");
+    let deep = (0..18).fold((0..1900).map(one).collect::<String>(), |x, _| format!("<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id=\"9\" name=\"g\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm rot=\"600000\" flipH=\"1\"><a:off x=\"0\" y=\"0\"/><a:ext cx=\"190500\" cy=\"95250\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"190500\" cy=\"95250\"/></a:xfrm></xdr:grpSpPr>{x}</xdr:grpSp>"));
+    let all: String = (0..4000).map(|k| anchor(one(k))).chain([anchor(deep)]).collect();
+    e.insert_shape(&mut l, 0, [10., 10., 20., 20.], &named("x")).unwrap();
+    let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let d = String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+    p.set("xl/drawings/drawing1.xml", d.replace("</xdr:wsDr>", &(all + "</xdr:wsDr>")).into_bytes());
+    let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(p).unwrap();
+    let n = l.sheets[0].objects.len();
+    assert_eq!(n, 4002);
+    let items: Vec<usize> = (0..n).collect();
+    let t = testdir::CpuTimer::start();
+    e.turn_together(&mut l, 0, &items, 33.).unwrap();
+    e.settle_items(&mut l, 0, &[], &[], None, Some((&items[1..], 50.))).unwrap();
+    println!("turned {:?}", t.elapsed());
+    let Content::Group(g) = &l.sheets[0].objects[n - 1].content else { panic!() };
+    for _ in 0..20 {
+        assert!(g.placed([0., 0., 20., 10.]).all(|m| m.0.iter().all(|v| v.is_finite())));
+    }
+    println!("all {:?}", t.elapsed());
+    assert!(t.elapsed().as_millis() < 6_000, "{:?}", t.elapsed());
+}
+/// LibreOffice has the columns a little wider than here: what does not follow the cells was smaller and more to
+/// the left with each row put here.
+#[test]
+fn what_does_not_follow_the_cells_keeps_its_box_when_rows_come() {
+    let (mut l, mut e) = workbook(&["1"]);
+    e.insert_shape(&mut l, 0, [500., 40., 110., 50.], &named("x")).unwrap();
+    for (says, name) in [("absolute", "absoluteAnchor"), ("oneCell", "oneCellAnchor")] {
+        let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let d = String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap();
+        let head = d.split("<xdr:twoCellAnchor").nth(1).unwrap().split('>').next().unwrap();
+        let wider = |k: &str, v: f64, x: String| x.replace(&format!("{k}=\"{}\"", v * 9525.), &format!("{k}=\"{}\"", v * 10_000.));
+        let d = wider("cx", 110., d.replace(&format!("<xdr:twoCellAnchor{head}>"), &format!("<xdr:twoCellAnchor editAs=\"{says}\">"))).replace("<a:off x=\"0\" y=\"0\"/>", "<a:off x=\"5000000\" y=\"381000\"/>");
+        assert!(d.contains("x=\"5000000\"") && d.contains("cx=\"1100000\""), "{d}");
+        p.set("xl/drawings/drawing1.xml", d.clone().into_bytes());
+        // What is not a measure is not taken for one.
+        let mut odd = ooxml::Package::from_bytes(p.write().unwrap()).unwrap();
+        odd.set("xl/drawings/drawing1.xml", ["cx=\"1100000\"", "x=\"5000000\""].iter().fold(d, |d, k| d.replace(k, &format!("{}=\"inf\"", k.split('=').next().unwrap()))).into_bytes());
+        let after = |mut p: ooxml::Package| {
+            let mut l = Workbook::from_package(&mut p, &mut |_| {}).unwrap();
+            let mut e = Editor::from_package(p).unwrap();
+            for _ in 0..3 {
+                e.insert(&mut l, 0, Axis2::Rows, 3, 1).unwrap();
+            }
+            let mut p = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+            String::from_utf8(p.part("xl/drawings/drawing1.xml").unwrap().to_vec()).unwrap()
+        };
+        let x = after(odd);
+        let own = x.split("<xdr:sp ").next().unwrap();
+        assert!(own.contains(name) && own.contains(&format!("<xdr:ext cx=\"{}\"", 110 * 9525)) && !own.contains("inf"), "{x}");
+        let d = after(p);
+        assert!(d.contains(name) && d.contains("<xdr:ext cx=\"1100000\""), "{d}");
+        assert!(says != "absolute" || d.contains("<xdr:pos x=\"5000000\""), "{d}");
+    }
 }

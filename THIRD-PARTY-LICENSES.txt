@@ -33,7 +33,6 @@ async-lock | Apache-2.0 OR MIT | https://github.com/smol-rs/async-lock
 async-process | Apache-2.0 OR MIT | https://github.com/smol-rs/async-process
 async-signal | Apache-2.0 OR MIT | https://github.com/smol-rs/async-signal
 async-task | Apache-2.0 OR MIT | https://github.com/smol-rs/async-task
-atomic-waker | Apache-2.0 OR MIT | https://github.com/smol-rs/atomic-waker
 atspi | Apache-2.0 OR MIT | https://github.com/odilia-app/atspi
 atspi-common | Apache-2.0 OR MIT | https://github.com/odilia-app/atspi
 atspi-proxies | Apache-2.0 OR MIT | https://github.com/odilia-app/atspi
@@ -44,7 +43,6 @@ bitflags | MIT/Apache-2.0 | https://github.com/bitflags/bitflags
 blake2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes
 block-buffer | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils
 block2 | MIT | https://github.com/madsmtm/objc2
-blocking | Apache-2.0 OR MIT | https://github.com/smol-rs/blocking
 blowfish | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers
 bytemuck | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/bytemuck
 byteorder | Unlicense OR MIT | https://github.com/BurntSushi/byteorder
@@ -160,7 +158,6 @@ phc | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats
 phf | MIT | https://github.com/rust-phf/rust-phf
 phf_shared | MIT | https://github.com/rust-phf/rust-phf
 pin-project-lite | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite
-piper | MIT OR Apache-2.0 | https://github.com/smol-rs/piper
 png | MIT OR Apache-2.0 | https://github.com/image-rs/image-png
 polling | Apache-2.0 OR MIT | https://github.com/smol-rs/polling
 pollster | MIT OR Apache-2.0 | https://github.com/zesterer/pollster
@@ -1168,7 +1165,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-MIT: adler2, async-channel, async-executor, async-io, async-lock, async-process, async-signal, async-task, atomic-waker, blocking, concurrent-queue, endi, event-listener, event-listener-strategy, fastrand, futures-lite, group, linux-raw-sys, once_cell, ordered-stream, parking, pin-project-lite, piper, polling, proc-macro2, quote, rsa, rustix, serde, serde_core, smol_str, syn, thiserror, typed-path, unicode-ident, x11-dl, zbus-lockstep, zvariant_utils
+MIT: adler2, async-channel, async-executor, async-io, async-lock, async-process, async-signal, async-task, concurrent-queue, endi, event-listener, event-listener-strategy, fastrand, futures-lite, group, linux-raw-sys, once_cell, ordered-stream, parking, pin-project-lite, polling, proc-macro2, quote, rsa, rustix, serde, serde_core, smol_str, syn, thiserror, typed-path, unicode-ident, x11-dl, zbus-lockstep, zvariant_utils
 ================================================================================
 
 Permission is hereby granted, free of charge, to any

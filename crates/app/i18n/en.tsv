@@ -258,7 +258,7 @@ Duplicados o únicos	Duplicate or unique
 Editar regla	Edit Rule
 Esa fórmula no se entiende	That formula is not valid
 Escala de colores	Color Scale
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Enter how many, from 1 to 1000 (or to 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Enter how many, from 1 to 1000 (or to 100%)
 Escribe el texto que se busca	Enter the text to look for
 Escribe una fórmula que dé VERDADERO o FALSO	Enter a formula that returns TRUE or FALSE
 Ese rango no vale: escríbelo como A1:B10	That range is not valid: write it like A1:B10
@@ -786,7 +786,7 @@ Ordenar toda la tabla	Sort the whole table
 Pegado especial…	Paste Special…
 Pegar	Paste
 Pegar sin formato	Paste Unformatted Text
-Porcentaje  12,50 %	Percent  12,50 %
+Porcentaje  12,50 %	Percent  12,50%
 Quitar el filtro	Remove AutoFilter
 Quitar formato	Clear Direct Formatting
 Selecciona solo las filas o columnas que quieras cambiar	Select only the rows or columns you want to change
@@ -794,8 +794,6 @@ Seleccionar todo	Select All
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	If you sort only the selection, its rows will no longer match the rest.
 Solo la selección	Current selection only
 Tachado	Strikethrough
-Promedio: {}    Recuento: {}	Average: {}    Count: {}
-Promedio: {}    Recuento: {}    Suma: {}	Average: {}    Count: {}    Sum: {}
 Recuento: {}	Count: {}
 # Printing
 CUPS no contesta	CUPS does not answer
@@ -930,6 +928,8 @@ Neerlandés	Dutch
 No está en el diccionario:	Not in dictionary:
 No hay diccionarios instalados	No dictionaries are installed
 No quedan palabras por revisar.	The spellcheck is complete.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	No hyphenation rules for {}: download them in Tools > Language
+No hay un diccionario de este idioma.	There is no dictionary for this language.
 Ortografía	Spelling
 Ortografía…	Spelling…
 Portugal	Portugal
@@ -1522,7 +1522,6 @@ Este fondo en todas las páginas	This Background on All Pages
 Sin fondo propio	No Background of Its Own
 Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
 No se ha puesto el fondo: {}	The background was not set: {}
-esta diapositiva no tiene un color de fondo propio	this slide has no background color of its own
 la presentación no tiene patrón	the presentation has no master
 esto no tiene fondo	this has no background
 no existe ese diseño	that design does not exist
@@ -1775,7 +1774,7 @@ Conector estándar	Standard connector
 Conector recto	Straight connector
 Tipo de conector: estándar, recto o curvo	Connector type: standard, straight or curved
 Almacenamiento interno	Internal storage
-Anillo	Ring
+Anillo	Donut
 Arco de bloque	Block arc
 Bisel	Bevel
 Cara sonriente	Smiley face
@@ -2098,6 +2097,7 @@ Español (México)	Spanish (Mexico)
 Inglés (Australia)	English (Australia)
 Inglés (Canadá)	English (Canada)
 Inglés (India)	English (India)
+Inglés (Europa)	English (Europe)
 Del sistema: {}	System: {}
 Australia	Australia
 Austria	Austria
@@ -2131,7 +2131,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nothing was d
 Extensión de LibreOffice	LibreOffice extension
 Idiomas que se pueden revisar	Languages that can be checked
 Instalado: {}	Installed: {}
-Instalando {}… {} %	Installing {}… {} %
+Instalando {}… {} %	Installing {}… {}%
 Instalar desde un archivo .oxt…	Install from an .oxt file…
 Instalar diccionarios	Install dictionaries
 Licencia ({}): {}	Licence ({}): {}
@@ -2699,7 +2699,7 @@ Vertical (valores)	Vertical (values)
 Burbujas	Bubble
 Columnas y líneas	Columns and lines
 Cotización	Stock
-Radial	Net
+Radial	Radar
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	The file of the link does not exist
 Este enlace no se abre por seguridad: el archivo es un programa	This link is not opened for safety: the file is a program
@@ -4019,7 +4019,6 @@ Se guarda como	Kept as
 Si el campo	If the field
 Solo cambiar su valor	Only change its value
 Texto si no	Otherwise, text
-Texto si se cumple	Text if so
 Valor (nada: vacío)	Value (nothing: empty)
 es distinto de	is not equal to
 Nueva ventana	New Window
@@ -4151,7 +4150,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Space
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter puts it at the cursor; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	the font {} of the PDF does not have “{}”: that line is written with {}, which looks like it
@@ -4169,7 +4168,7 @@ Copiar la dirección del enlace	Copy Link Address
 Insertar leyenda…	Insert Caption…
 Color de fondo de la celda…	Cell Background Color…
 Sombreado: otro color…	Shading: Other Color…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Drag it into place, and click outside it to start using it
+Pulsa fuera de él para empezar a usarlo	Click outside it to start using it
 Barra de desplazamiento	Scroll bar
 Botón de opción	Option button
 Casilla de verificación	Check box
@@ -4288,7 +4287,7 @@ Buscar solo en lo elegido (Alt+X)	Search only the selection (Alt+X)
 Elegir todos	Select All
 No distinguir los acentos (Alt+Q)	Ignore accents (Alt+Q)
 Ancho (cm o %; vacío: automático)	Width (cm or %; empty: automatic)
-El ancho va del 1 al 100 %	The width goes from 1 to 100 %
+El ancho va del 1 al 100 %	The width goes from 1 to 100%
 Filas de título, que se repiten en cada página	Heading rows, repeated on each page
 Junto al párrafo siguiente	Keep with the next paragraph
 Las filas de título van de 0 a 100	The heading rows go from 0 to 100
@@ -4984,7 +4983,6 @@ Alto (%)	Height (%)
 Es solo un adorno: el lector de pantalla se lo salta	Decorative only: screen readers skip it
 Lo elegido no tiene texto	What is chosen has no text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	An object is chosen: press Esc to format the cells
-Circular en 3D	3D Pie
 Con un segundo círculo	With a second pie
 Con una barra al lado	With a bar beside it
 Porciones aparte	Slices apart
@@ -4992,3 +4990,246 @@ Tamaño del segundo (%)	Size of the second (%)
 Unidad base	Base unit
 Van aparte las últimas de la tabla.	The last ones of the table go apart.
 Otros	Other
+Haga clic para cambiar el estilo del texto	Click to change the style of the text
+Haga clic para cambiar el estilo del título	Click to change the style of the title
+Segundo nivel	Second level
+Tercer nivel	Third level
+Cuarto nivel	Fourth level
+Quinto nivel	Fifth level
+Más colores y degradados…	More colors and gradients…
+Fondo de la página	Page Background
+Ampliar la selección con las flechas	Extend the Selection with the Arrows
+Ampliar selección	Extend Selection
+Bajar la diapositiva	Move Slide Down
+Subir la diapositiva	Move Slide Up
+Mover la diapositiva al principio	Move Slide to Start
+Mover la diapositiva al final	Move Slide to End
+Borrar hasta el final de la frase	Delete to End of Sentence
+Borrar hasta el principio de la frase	Delete to Start of Sentence
+Cambiar un código por su carácter	Turn a Code into its Character
+Copiar la fórmula de arriba	Copy the Formula Above
+Dejar elegida una sola celda	Select Only the Active Cell
+Editar en la barra de fórmulas	Edit in the Formula Bar
+El documento no tiene imágenes ni otros objetos	The document has no pictures or other objects
+Elegir el objeto siguiente	Select the Next Object
+Tamaño del objeto	Object Size
+Espacio estrecho que no se parte	Narrow No-break Space
+Espacio que no se parte	No-break Space
+Permitir un salto de línea aquí	Allow a Line Break Here
+Esta celda no es de una fórmula matricial	This cell is not part of an array formula
+Esta celda no usa otras	This cell does not use any others
+Ninguna fórmula usa esta celda	No formula uses this cell
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	This page has no header: double-click the top margin to create one
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	This page has no footer: double-click the bottom margin to create one
+Ir al encabezado	Go to Header
+Ir al pie de página	Go to Footer
+Ir a la hoja…	Go to Sheet…
+Ir a las celdas que usa la fórmula	Go to the Cells the Formula Uses
+Ir a las fórmulas que usan la celda	Go to the Formulas that Use the Cell
+Promedio: {}	Average: {}
+Números: {}	Numbers: {}
+Mínimo: {}	Min: {}
+Máximo: {}	Max: {}
+Suma: {}	Sum: {}
+Recuento	Count
+Recuento de números	Count of Numbers
+No hay ningún texto automático con el nombre que está antes del cursor	There is no AutoText with the name before the cursor
+Poner el texto automático	Insert the AutoText
+Página anterior	Previous Page
+Página siguiente	Next Page
+Repetir la búsqueda	Repeat Search
+Seleccionar hasta la última columna con datos	Select to the Last Column with Data
+Última columna con datos	Last Column with Data
+Seleccionar la fórmula matricial	Select the Array Formula
+Una pantalla a la derecha	One Screen Right
+Una pantalla a la izquierda	One Screen Left
+Volver a la celda elegida	Back to the Active Cell
+tecla::Insertar	Ins
+Subir un nivel	Promote
+Bajar un nivel	Demote
+Duplicar hoja	Duplicate Sheet
+Elegir de la lista	Selection List
+Estilos ▸	Styles ▸
+Ir al texto de la nota	Go to Note Text
+Volver a la llamada de la nota	Back to the Note Reference
+Organizar ▸	Arrange ▸
+Pegar solo ▸	Paste Only ▸
+Viñetas y numeración…	Bullets and Numbering…
+Índice de tablas	List of tables
+Superficie	Surface
+Vista desde arriba	Seen from above
+Los colores van por la altura, con los del tema.	The colours go by height, with those of the theme.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	macros do not go into this format: to keep them, save it in its own (.docm, .xlsm or .pptm)
+Plantilla de Excel	Excel template
+Plantilla de PowerPoint	PowerPoint template
+Plantilla de Word	Word template
+Plantilla de dibujo ODF	ODF drawing template
+Plantilla de hoja de cálculo ODF	ODF spreadsheet template
+Plantilla de presentación ODF	ODF presentation template
+Plantilla de texto ODF	ODF text template
+Presentación que se abre en pantalla completa	Presentation that opens full screen
+Guardado como {}: aquí no se escriben archivos .{}	Saved as {}: .{} files are not written here
+Si lo reemplazas, se pierde lo que tiene.	If you replace it, what it has is lost.
+Ya hay un archivo «{}»	There is already a file “{}”
+Modificar la plantilla	Edit the template
+Nuevo documento con ella	New document from it
+Que los nuevos empiecen con ella	Start new ones from it
+✓ Los nuevos empiezan con ella	✓ New ones start from it
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4 macro sheets do not belong in this format, and Excel may not open the file: save it as .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 macro sheets are saved as ordinary sheets
+Ajustar al papel	Fit to paper
+Quitar los datos personales al guardar	Remove personal data when saving
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Author and names in comments and changes; not what the text says nor photos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	part of the personal data could not be removed: the file has it
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	it has objects inside that could not be checked for personal data
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	the names of its authors: the file itself asks to remove them when saving
+Texto si se cumple (con «Campo» dentro si hace falta)	Text if true (with «Field» inside if needed)
+En 3D	In 3D
+Prismas	Boxes
+Cilindros	Cylinders
+Conos	Cones
+Conos hasta el máximo	Cones up to the maximum
+Pirámides	Pyramids
+Pirámides hasta el máximo	Pyramids up to the maximum
+Series una detrás de otra	Series one behind another
+Ejes en ángulo recto	Right-angle axes
+Inclinación (°)	Tilt (°)
+Perspectiva (°)	Perspective (°)
+Con la tabla de datos se dibuja plano.	With the data table it is drawn flat.
+{} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
+Exportar página como imagen…	Export Page as Image…
+Exportada la página {} de {} a {}	Page {} of {} exported to {}
+no hay ninguna página	there is no page
+Intro en una hoja	Enter in a sheet
+Baja una celda	Moves down one cell
+Va a la derecha	Moves right
+Sube una celda	Moves up one cell
+Va a la izquierda	Moves left
+Se queda en la celda	Stays in the cell
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	The data of the charts is in new sheets, from “{}” to “{}”
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Drag on the sheet to draw it. A click puts it at its usual size; Enter puts it on the cell; Esc cancels.
+Más bordes…	More borders…
+Al incluirlas, también cuentan a partir de ahora.	If you include them, they also count from now on.
+Dejar fuera	Leave out
+Hay una fila más debajo de los datos de la tabla dinámica	There is one more row below the data of the pivot table
+Hay {} filas más debajo de los datos de la tabla dinámica	There are {} more rows below the data of the pivot table
+Hacer aparecer el texto de una vez	Make the Text Appear All at Once
+Hacer aparecer el texto párrafo a párrafo	Make the Text Appear Paragraph by Paragraph
+Capa: {}	Layer: {}
+Guías para un tríptico	Guides for a Tri-fold Leaflet
+Ajustar el alto al texto	Fit height to text
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	The text does not fit in the box: make it taller or check “Fit height to text” in its size
+Añadido a cada línea	Added to each line
+En francés, espacios de no separación ante : ; ! ? y en « »	In French, no-break spaces before : ; ! ? and inside « »
+1 celda rellena. Con Ctrl+Z se quita	1 cell filled. Ctrl+Z takes it away
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cells filled. Ctrl+Z takes them away
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cells filled; {} left empty because they lack what the examples ask for
+Aquí se ve su valor desde cualquier hoja	Their values are seen here from any sheet
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Each line is the formula with one more part worked out. Choose one to see which.
+Celdas vigiladas	Watched Cells
+Con comentario	With a comment
+Con datos escritos	With typed data
+Con errores	With errors
+Con formato condicional	With conditional formatting
+Con fórmulas	With formulas
+Con números	With numbers
+Con texto	With text
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	With a single cell chosen, the whole sheet is searched; with more, only those.
+Con validación de datos	With data validation
+Elige una celda con una fórmula	Choose a cell with a formula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	First type one or two examples in the column, next to the data
+Esta fórmula no se puede calcular paso a paso	This formula cannot be worked out step by step
+Evaluar la fórmula	Evaluate Formula
+Evaluar la fórmula…	Evaluate Formula…
+Fórmula de {}	Formula of {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	There are too many: only the first ones are selected, {} groups of cells
+Ir a celdas especiales	Go to Special Cells
+Ir a celdas especiales…	Go to Special Cells…
+La última con datos	The last one with data
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	The examples do not follow a rule that can be used in the other rows
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	The examples can be understood in more than one way. Type {} too and try again
+No hay ninguna celda así	There are no cells like that
+No queda nada que rellenar en esta columna	There is nothing left to fill in this column
+Se pueden vigilar hasta {} celdas	Up to {} cells can be watched
+Sin proteger	Not protected
+Vacías	Empty
+Vigilar las celdas elegidas	Watch the selected cells
+Visibles, sin las ocultas	Visible, without the hidden ones
+Ya no está	No longer there
+Relleno rápido	Flash Fill
+Análisis de Fourier	Fourier analysis
+Inversa de Fourier	Inverse Fourier
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	That has changed in the meantime, and what you were writing has not been put there: “{}”
+Cambiar la forma…	Change Shape…
+Cambiar la forma	Change Shape
+Convertir en imagen	Convert to Picture
+Panel de objetos	Selection Pane
+Unir los textos en un cuadro	Join Texts into One Box
+Copiar la animación	Copy Animation
+Pegar la animación	Paste Animation
+Animación copiada: elige otros objetos y pégala en ellos	Animation copied: select other objects and paste it on them
+Copia antes la animación de otro objeto	Copy the animation of another object first
+Ese objeto no tiene animación	That object has no animation
+Aquí no hay objetos	There are no objects here
+Objetos	Objects
+Ocultar todo	Hide All
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Click the color you want on the page; Esc to cancel
+Sin nombre	No Name
+Recortar a una forma…	Crop to Shape…
+Cuentagotas	Eyedropper
+Comparación	Comparison
+Cuatro objetos	Four Objects
+Imagen con texto	Picture with Caption
+Objeto con texto	Content with Caption
+panel::Adelante	Forward
+panel::Atrás	Backward
+Página en blanco	Blank Page
+Portada…	Cover Page…
+Portada	Cover Page
+Quitar la portada	Remove Cover Page
+Entre líneas	Between Lines
+Titular	Headline
+Efectos de la imagen…	Picture Effects…
+Efectos de la imagen	Picture Effects
+Desenfocar	Blur
+Enfocar	Sharpen
+Quitar ruido	Remove Noise
+Sepia	Sepia
+Negativo	Negative
+Pocos colores	Few Colours
+Mosaico	Mosaic
+Lápiz	Pencil
+Intensidad (%)	Strength (%)
+La intensidad va de 1 a 100	The strength goes from 1 to 100
+Convertir en diagrama…	Convert to Diagram…
+Diagrama…	Diagram…
+Bajar de nivel	Move Down a Level
+Ciclo	Cycle
+Con tanto texto, la letra queda en {} puntos	With this much text, the letters end up at {} points
+Diagrama	Diagram
+Editar diagrama…	Edit Diagram…
+Organigrama	Org Chart
+Pirámide	Pyramid
+Subir de nivel	Move Up a Level
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab and Shift+Tab change the level; Ctrl+Tab goes to the next control
+Textos, uno en cada línea	Texts, one on each line
+elige un cuadro con texto	choose a box with text
+Abriendo el vídeo…	Opening the video…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	The video cannot be shown here: click on it to open it in the system's player
+Esquema automático	Auto Outline
+Hoja de previsión…	Forecast Sheet…
+Hoja de previsión	Forecast sheet
+Confianza (%)	Confidence (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Creates a sheet with the data, the forecast with its limits, and a chart. With 12 periods per season, monthly data repeat every year; with 0 there are no seasons.
+Fechas y valores	Dates and values
+Periodos por temporada	Periods per season
+Periodos que prever	Periods to forecast
+Ceros	Zeros
+Gráficos	Charts
+Imprimir también	Also print
+Código del campo	Field code
+Código del campo…	Field Code…
+Escribe el código del campo	Type the code of the field
+Este campo solo se puede ver: {}	This field can only be viewed: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Put the cursor in a field: a date, a page number, a reference…
+Entrada sin número	Item Without Number

@@ -247,6 +247,19 @@ impl SlidesView {
         // A motion path is drawn like any freehand line.
         self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(|s| s.tool())).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
+    /// Where Enter puts what the tool in the hand draws, so that it is in the middle of the page.
+    /// One that stays is for the mouse.
+    pub(super) fn middle(&self) -> Option<(f32, f32)> {
+        let free = matches!(self.gesture, Gesture::Nothing) && self.extra.place != Some(place_shape::Shape::Mark) && self.drawing.as_ref().is_none_or(|d| !d.locked);
+        let (w, h) = match self.tool().filter(|_| free)? {
+            Herr::Choose | Herr::Freehand => return None,
+            Herr::Line | Herr::Arrow | Herr::Connector => (100., 0.),
+            Herr::Text => (200., 30.),
+            _ => (100., 70.),
+        };
+        let page = self.sizes();
+        Some(((page.0 - w) / 2., (page.1 - h) / 2.))
+    }
     pub(super) fn grid(&self) -> bool {
         self.extra.snaps.grid
     }
@@ -725,6 +738,10 @@ impl App {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
+                o.splice(3..3, App::move_entries());
+            } else {
+                v.panel_focus = true;
+                o = App::empty_panel_menu(true);
             }
         } else {
             v.panel_focus = false;
@@ -1035,7 +1052,7 @@ pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
 }
 
 #[path = "draw_export.rs"]
-mod draw_export;
+pub(super) mod draw_export;
 pub(super) use draw_export::extent;
 #[path = "draw_layers.rs"]
 mod draw_layers;
@@ -1052,7 +1069,7 @@ mod draw_measure;
 #[path = "draw_style.rs"]
 pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
-mod draw_cmds;
+pub(super) mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
 pub(in crate::ui) use draw_cmds::{view_items, DrawCmd};
 #[path = "draw_svg.rs"]

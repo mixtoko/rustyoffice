@@ -46,7 +46,7 @@ fn a_click_on_each_one() {
     assert_eq!(cell(&mut b), "VERDADERO");
 }
 
-fn tool(t: Tool) -> Action {
+pub(super) fn tool(t: Tool) -> Action {
     Action::Data(DataAction::Tool(t))
 }
 fn cell(b: &mut Bench, f: u32, c: u32) -> String {
@@ -57,7 +57,9 @@ fn area(b: &Bench, k: u16) -> Rect {
     b.app.areas.iter().find(|a| a.1 == tool(Tool::Control(k))).unwrap().0
 }
 fn drag(b: &mut Bench, from: (f32, f32), to: (f32, f32), ctrl: bool) {
-    let m = Mods { ctrl, ..Default::default() };
+    drag_with(b, from, to, Mods { ctrl, ..Default::default() });
+}
+pub(super) fn drag_with(b: &mut Bench, from: (f32, f32), to: (f32, f32), m: Mods) {
     b.paint();
     b.app.move_to(from.0, from.1);
     b.app.press(from.0, from.1, m, 1);
@@ -82,6 +84,7 @@ fn with(kind: Kind, source: &str, link: &str) -> Bench {
     let n = ::spreadsheet::controls::KINDS.iter().position(|k| *k == kind).unwrap();
     b.action(tool(Tool::Menu(super::data_tools::Group::Controls)));
     b.action(tool(Tool::NewControl(n as u8)));
+    b.key(Key::Enter, false);
     let d = b.app.dialog.as_mut().expect("the dialog");
     if !source.is_empty() {
         d.set(3, source);

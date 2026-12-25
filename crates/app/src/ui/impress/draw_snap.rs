@@ -35,6 +35,8 @@ pub(in crate::ui) enum SnapCmd {
     Guides,
     /// A new guide in the middle of the page; vertical or not.
     Add(bool),
+    /// Two vertical ones that make three equal columns, for a leaflet folded in three.
+    Thirds,
     Clear,
     /// How far apart the dots of the grid are.
     Step,
@@ -65,6 +67,7 @@ pub(in crate::ui) fn items(v: &SlidesView) -> Vec<bar::Choice> {
         op(check(!s.hide_guides, "Guías"), "", order(SnapCmd::Guides)),
         op("Guía vertical nueva", "", order(SnapCmd::Add(true))),
         op("Guía horizontal nueva", "", order(SnapCmd::Add(false))),
+        op("Guías para un tríptico", "", order(SnapCmd::Thirds)),
     ];
     if !v.guides().is_empty() {
         o.push(op("Quitar las guías", "", order(SnapCmd::Clear)));
@@ -74,7 +77,7 @@ pub(in crate::ui) fn items(v: &SlidesView) -> Vec<bar::Choice> {
 
 impl App {
     pub(in crate::ui) fn snap_cmd(&mut self, c: SnapCmd) {
-        if let SnapCmd::Add(_) | SnapCmd::Clear = c {
+        if let SnapCmd::Add(_) | SnapCmd::Thirds | SnapCmd::Clear = c {
             if let Err(e) = self.prepare_slides() {
                 return self.notify(e);
             }
@@ -97,6 +100,16 @@ impl App {
                     at += PT_CM;
                 }
                 g.push(Guide { vertical, at });
+                v.extra.snaps.hide_guides = false;
+                self.put_guides(g);
+            }
+            SnapCmd::Thirds => {
+                let (w, mut g) = (v.sizes().0, v.guides());
+                for at in [w / 3., w * 2. / 3.] {
+                    if !g.iter().any(|x| x.vertical && (x.at - at).abs() < 0.1) {
+                        g.push(Guide { vertical: true, at });
+                    }
+                }
                 v.extra.snaps.hide_guides = false;
                 self.put_guides(g);
             }
@@ -173,11 +186,14 @@ impl SlidesView {
         self.extra.snaps.marks = on.into_iter().filter(|(vertical, at)| self.edge_near(*vertical, *at) == Some(*at)).collect();
         q
     }
+    pub(in crate::ui) fn shows_rulers(&self) -> bool {
+        self.drawing.as_ref().map_or(self.extra.rulers, |d| !d.hide_rulers)
+    }
     /// Starts moving the guide under the mouse, or a new one from a ruler.
     pub(in crate::ui) fn guide_grab(&self, x: f32, y: f32) -> Option<Gesture> {
         let [lx, ly, ..] = self.position.canvas;
         let at = self.to_slide(x, y);
-        if self.drawing.as_ref().is_some_and(|d| !d.hide_rulers) {
+        if self.shows_rulers() {
             let (left, top) = (x < lx + RULER, y < ly + RULER);
             if left != top {
                 return Some(Gesture::Guide { k: None, vertical: left, at: if left { at.0 } else { at.1 } });
@@ -263,7 +279,7 @@ impl SlidesView {
                 line(o, *vertical, *at, 0xD9622B);
             }
         }
-        if self.drawing.as_ref().is_some_and(|d| !d.hide_rulers) {
+        if self.shows_rulers() {
             self.rulers(o, f, t);
         }
     }
@@ -358,6 +374,22 @@ mod tests {
     use super::*;
     use crate::ui::tests::Bench;
 
+    #[test]
+    fn three_columns_for_a_leaflet() {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        b.paint();
+        for _ in 0..2 {
+            b.app.make(order(SnapCmd::Thirds));
+        }
+        let v = b.app.slides().unwrap();
+        let (w, g) = (v.sizes().0, v.guides());
+        // Saved in hundredths of a millimetre, or near.
+        assert!(g.len() == 2 && g.iter().zip([w / 3., w * 2. / 3.]).all(|(g, at)| g.vertical && (g.at - at).abs() < 0.1), "{g:?}");
+        // While one is moved, where it is.
+        v.gesture = Gesture::Guide { k: Some(0), vertical: true, at: PT_CM * 9. };
+        assert_eq!(v.place_status(), "     X 9 cm");
+    }
     /// Just opened, before anything is edited, the rulers measured the paper.
     #[test]
     fn a_drawing_opens_with_its_scale() {

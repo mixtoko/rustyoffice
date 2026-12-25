@@ -2,6 +2,8 @@
 //! as in LibreOffice: find options (match case, whole words, regular expressions) and the
 //! list of every result.
 use super::*;
+use ::spreadsheet::objects_many::Item;
+use crate::sheet_view::hits::Hit;
 use search::{RegexError, Options, Pattern};
 
 pub(super) mod contrast;
@@ -172,7 +174,7 @@ impl App {
         matches!(self.view(), Some(View::Sheet(v)) if v.workbook.sheets.iter().filter(|h| !h.hidden).count() > 1)
     }
     /// Whether the search is only in what was selected; none if there is nothing to choose.
-    fn selection_to_search(&self) -> Option<bool> {
+    pub(super) fn selection_to_search(&self) -> Option<bool> {
         match self.view() {
             Some(View::Word(v)) if v.slides.is_none() => (v.within().is_some() || v.selects_paragraphs()).then_some(v.within().is_some()),
             Some(View::Sheet(v)) => {
@@ -180,14 +182,17 @@ impl App {
                 // Merged cells are one.
                 let one = |r: &::spreadsheet::Range| (r.f0, r.c0) == (r.f1, r.c1) || v.workbook.sheets.get(v.idx).is_some_and(|h| h.merged.contains(r));
                 let many = r.len() > 1 || r.first().is_some_and(|r| !one(r));
-                (v.only.is_some() || many).then_some(v.only.is_some())
+                (v.only.is_some() || many || !v.chosen_with_words().is_empty()).then_some(v.only.is_some())
             }
             _ => None,
         }
     }
-    /// The search opened over several selected paragraphs or cells is only in them: going to the
-    /// first result selects another thing.
+    /// The search opened over several selected paragraphs, cells or shapes is only in them: going to
+    /// the first result selects another thing. With one shape it is offered.
     pub(super) fn search_what_is_selected(&mut self) {
+        if matches!(self.view(), Some(View::Sheet(v)) if v.chosen_with_words().len() == 1) {
+            return;
+        }
         if self.selection_to_search() == Some(false) {
             self.only_selected();
         }
@@ -203,7 +208,11 @@ impl App {
             View::Sheet(v) => {
                 v.only = match v.only.take() {
                     Some(_) => None,
-                    None => Some(crate::sheet_view::Only { sheet: v.idx, ranges: v.selections(), moves }),
+                    None => {
+                        let objects = v.chosen_with_words();
+                        let ranges = if objects.is_empty() { v.selections() } else { vec![] };
+                        Some(crate::sheet_view::Only { sheet: v.idx, ranges, objects, moves })
+                    }
                 }
             }
             _ => {}
@@ -211,13 +220,24 @@ impl App {
     }
     /// Selects all the results at once and leaves the search, so that a format or a key is for them.
     fn select_all_found(&mut self) {
+        if !self.leave_shape_text() {
+            return;
+        }
         let n = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => v.select_matches(),
             Some(View::Sheet(v)) => {
                 let i = v.idx;
                 let r: Vec<_> = v.matches.iter().filter(|m| m.0 == i).map(|m| ::spreadsheet::Range::single(m.1, m.2)).collect();
-                v.choose_many(&r);
-                v.selections().len().min(r.len())
+                if r.is_empty() {
+                    // Only in shapes: these are chosen.
+                    let mut objects: Vec<usize> = v.in_shapes.iter().filter(|x| x.sheet == i).map(|x| x.object).collect();
+                    objects.dedup();
+                    v.pick(objects.iter().map(|k| Item::Object(*k)).collect());
+                    objects.len()
+                } else {
+                    v.choose_many(&r);
+                    v.selections().len().min(r.len())
+                }
             }
             _ => 0,
         };
@@ -228,7 +248,7 @@ impl App {
     }
     fn go_to_result(&mut self, k: usize) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) if k < v.matches.len() => v.which = k,
+            Some(View::Sheet(v)) if k < v.hit_count() => v.which = k,
             Some(View::Word(v)) if k < v.matches.len() => v.which = k,
             Some(View::Slides(v)) if k < v.extra.matches.len() => v.extra.which = k,
             _ => return,
@@ -270,7 +290,7 @@ impl App {
     /// Results and the current one, in any kind of document.
     pub(super) fn match_count(&self) -> (usize, usize) {
         match self.view() {
-            Some(View::Sheet(v)) => (v.matches.len(), v.which),
+            Some(View::Sheet(v)) => (v.hit_count(), v.which),
             Some(View::Word(v)) => (v.matches.len(), v.which),
             Some(View::Slides(v)) => (v.extra.matches.len(), v.extra.which),
             _ => (0, 0),
@@ -413,7 +433,16 @@ impl App {
         let outside = (String::new(), String::new());
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
-                let Some(&(i, f, c)) = v.matches.get(k) else { return outside };
+                let (i, f, c) = match v.hit(k) {
+                    Some(Hit::Cell(i, f, c)) => (i, f, c),
+                    Some(Hit::Shape(x)) => {
+                        let kind = crate::lang::tr("Forma");
+                        let (s, [a, b]) = v.told_around(&x).unwrap_or_default();
+                        let place = if v.everywhere { format!("{} {kind}", v.workbook.sheets[x.sheet].name) } else { kind.to_string() };
+                        return (place, context(&s, a, b));
+                    }
+                    None => return outside,
+                };
                 let Some(h) = v.workbook.sheets.get(i) else { return outside };
                 let cell = format!("{}{}", ::spreadsheet::letters(c), f + 1);
                 (if v.everywhere { format!("{} {cell}", h.name) } else { cell }, v.workbook.visible(h, f, c))
@@ -529,7 +558,7 @@ mod tests {
         b.a("A1");
         find(&mut b, "norte");
         let state = |b: &Bench| match b.app.view() {
-            Some(View::Sheet(v)) => (v.matches.len(), v.which, v.idx),
+            Some(View::Sheet(v)) => (v.hit_count(), v.which, v.idx),
             _ => panic!("not a sheet"),
         };
         assert_eq!(state(&b).0, 1);
@@ -792,7 +821,7 @@ mod tests {
         println!("the search: {:?}, {} found", t.elapsed(), n.len());
         let t = std::time::Instant::now();
         if let Some(View::Sheet(v)) = b.app.tabs.last_mut().map(|t| &mut t.view) {
-            v.set_matches(n);
+            v.set_hits(n, vec![]);
             v.next(1);
         }
         b.paint();

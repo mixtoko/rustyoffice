@@ -115,6 +115,7 @@ no se encuentra el enlace	no es troba l'enllaç
 ese marcador ya no está	aquesta adreça d'interès ja no hi és
 ya hay un marcador «{}»	ja hi ha una adreça d'interès «{}»
 el enlace tiene que estar dentro de un párrafo	l'enllaç ha d'estar dins d'un paràgraf
+ese enlace no se puede poner	aquest enllaç no es pot posar
 ahí no hay ningún enlace	allí no hi ha cap enllaç
 el campo no tiene nombre	el camp no té nom
 no se puede poner un campo aquí	no es pot posar un camp ací
@@ -226,8 +227,8 @@ El archivo no es una hoja de cálculo.	El fitxer no és un full de càlcul.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns noms de full s'han abreujat o han perdut signes que Excel no admet.
 Alguna hoja llega a la última fila.	Algun full arriba a l'última fila.
 Se omitió el formato de algunas celdas vacías.	S'ha omès la formatació d'algunes cel·les buides.
-La hoja es demasiado grande: faltan celdas.	El full és massa gran: falten cel·les.
-La hoja es demasiado grande: faltan filas.	El full és massa gran: falten files.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	El full és massa gran i falten cel·les: per tenir-les totes, divideix-lo en diversos fitxers amb el programa que el va fer.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	El full és massa gran i falten files: per tenir-les totes, divideix-lo en diversos fitxers amb el programa que el va fer.
 No se conservan algunas filas ocultas vacías.	No es conserven algunes files ocultes buides.
 Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algunes files buides.
 Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
@@ -255,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guard
 Las tablas de datos de Excel se guardan como valores.	Les taules de dades d'Excel es guarden com a valors.
 Algún formato condicional no se pudo guardar en ODS.	Alguna formatació condicional no s'ha pogut guardar en ODS.
 Las formas de Excel no se guardan en ODS.	Les formes d'Excel no es guarden en ODS.
+Algunas notas no se han podido leer: no están en el ODS.	No s'han pogut llegir algunes notes: no són en l'ODS.
 Algún gráfico no se pudo guardar en ODS.	Algun diagrama no s'ha pogut guardar en ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un dibuix no té pàgines ocultes: es veuen totes
@@ -436,7 +438,7 @@ la hoja no tiene celdas	el full no té cel·les
 codificación no compatible para editar	codificació no compatible per a editar
 hoja no válida	full no vàlid
 regla de formato condicional no compatible	regla de formatació condicional no compatible
-el CSV supera el tamaño de una hoja y se muestra cortado	el CSV supera la mida d'un full i es mostra retallat
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	el CSV supera la mida d'un full i es mostra tallat: per tenir-lo sencer, divideix-lo en diversos fitxers
 El archivo es demasiado grande	El fitxer és massa gran
 El incremento no vale	L'increment no val
 Son demasiadas celdas: elige hasta dónde o pon un límite	Són massa cel·les: trieu fins on o poseu un límit
@@ -572,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	no s'han pogut llegir les imatges 
 flechas y líneas no visibles	fletxes i línies que no es veuen
 formato de número no reconocido	format de número no reconegut
 no se pudieron leer todos los textos	no s'han pogut llegir tots els textos
-hoja demasiado grande: se muestra incompleta	full massa gran: es mostra incomplet
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	full massa gran: es mostra incomplet. Per tenir-lo sencer, divideix-lo en diversos fitxers amb el programa que el va fer
 hoja dañada, se muestra lo que se pudo leer ({})	full malmès, es mostra el que s'ha pogut llegir ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmules sense resultat guardat, calculades en obrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmules sense resultat guardat: es mostra la fórmula
@@ -1153,7 +1155,7 @@ el objeto ya no está en el documento	l'objecte ja no és al document
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Els diagrames SmartArt es desen en ODS com a grups de formes.
 Elige antes dos objetos o más	Tria abans dos objectes o més
 Elige antes un grupo pulsando en él	Tria abans un grup fent-hi clic
-Solo se pueden agrupar formas, líneas e imágenes	Només es poden agrupar formes, línies i imatges
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Només es poden agrupar formes, línies, imatges i gràfics
 este grupo no se puede separar	aquest grup no es pot separar
 los comentarios solo se ponen en el texto del documento	els comentaris només es posen al text del document
 hay demasiadas excepciones	hi ha massa excepcions
@@ -1247,3 +1249,42 @@ Los márgenes no dejan sitio para las celdas	Els marges no deixen lloc per a les
 Este gráfico no está disponible en esta versión de Excel.	Aquest gràfic no està disponible en aquesta versió de l'Excel.
 Proyección solar	Projecció solar
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Algun diagrama és massa gran per a ODS i es guarda com un dels tipus habituals.
+ese tipo de gráfico no puede ir dentro de un grupo	aquest tipus de gràfic no pot anar dins d’un grup
+no se encuentra el encabezado	no es troba la capçalera
+no se puede leer el encabezado	no es pot llegir la capçalera
+las ecuaciones van en las diapositivas, no en su patrón	les equacions van a les diapositives, no al seu patró
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Per a la inversa tria una columna amb la part real i, si n'hi ha, una altra amb la imaginària
+El resultado tiene más filas o columnas que una hoja	El resultat té més files o columnes que un full
+Imagen con texto	Imatge amb text
+Objeto con texto	Objecte amb text
+Elige antes una forma o una imagen	Trieu abans una forma o una imatge
+hacen falta dos cuadros de texto o más	calen dos quadres de text o més
+escribe al menos el título	escriu almenys el títol
+el documento no tiene portada	el document no té portada
+no se puede leer el tema	no es pot llegir el tema
+son demasiados efectos para una diapositiva	són massa efectes per a una diapositiva
+El libro tendría demasiadas celdas: repártelas en varios archivos	El llibre tindria massa cel·les: reparteix-les en diversos fitxers
+los textos no caben en el diagrama	els textos no caben al diagrama
+Diagrama de ciclo	Diagrama de cicle
+Diagrama de lista	Diagrama de llista
+Diagrama de pirámide	Diagrama de piràmide
+Diagrama de proceso	Diagrama de procés
+Organigrama	Organigrama
+cada texto tiene como mucho 500 letras	cada text té com a molt 500 lletres
+escribe al menos un texto	escriu com a mínim un text
+un diagrama tiene como mucho 60 textos	un diagrama té com a molt 60 textos
+esa forma ya no está	aquesta forma ja no hi és
+La hoja tiene demasiadas fórmulas	El full té massa fórmules
+No hay fórmulas que resuman las filas o columnas de al lado	No hi ha fórmules que resumeixin les files o columnes del costat
+Elige dos columnas: las fechas y los valores	Tria dues columnes: les dates i els valors
+Escribe cuántos periodos prever, de 1 a 500	Escriu quants períodes cal preveure, d’1 a 500
+Hacen falta al menos tres fechas con su valor	Calen almenys tres dates amb el seu valor
+Hacen falta datos de dos temporadas enteras	Calen dades de dues temporades senceres
+La confianza va de 1 a 99	La confiança va d’1 a 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Les dates han d’anar a passos iguals, sense que en faltin moltes
+Límite inferior	Límit inferior
+Límite superior	Límit superior
+Son demasiados datos para una previsión	Són massa dades per a una previsió
+aquí no hay ningún campo	aquí no hi ha cap camp
+escribe el código del campo	escriu el codi del camp
+el cursor no está en una lista	el cursor no és en una llista

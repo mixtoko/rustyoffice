@@ -23,7 +23,7 @@ enum What {
     Selection,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Measure {
+pub(in crate::ui::impress) enum Measure {
     /// Pixels per inch.
     Resolution(f32),
     Width(f32),
@@ -54,7 +54,7 @@ struct ImageDialog {
 }
 
 /// Pixels of a page of that many points.
-fn pixels((w, h): (f32, f32), m: Measure) -> (usize, usize) {
+pub(in crate::ui::impress) fn pixels((w, h): (f32, f32), m: Measure) -> (usize, usize) {
     let (w, h) = (w.max(1.), h.max(1.));
     let k = match m {
         Measure::Resolution(r) => r / 72.,
@@ -129,13 +129,11 @@ impl App {
             if ext == "svg" {
                 return ooxml::save_atomic(to, super::svg::from_page(p).as_bytes()).map_err(|e| e.to_string());
             }
-            let (w, h) = pixels((p.width, p.height), j.measure);
-            let m = Map::from_page(p, w, h, 0xFFFFFF, &mut self.painter);
+            let size = pixels((p.width, p.height), j.measure);
             if j.clear && ext == "png" {
-                let dark = Map::from_page(p, w, h, 0, &mut self.painter);
-                return write(to, &clear(&m.px, &dark.px), w, h, image::ExtendedColorType::Rgba8, 100);
+                return save_clear(p, size, &mut self.painter, to);
             }
-            save(&m, to, j.quality)
+            save(&Map::from_page(p, size.0, size.1, 0xFFFFFF, &mut self.painter), to, j.quality)
         };
         let r: Result<usize, String> = match j.what {
             What::Page => match v.page(v.current, fonts) {
@@ -168,22 +166,15 @@ impl App {
     }
 }
 
-/// Colour and opacity of each pixel, from the same drawing over white and over black.
-fn clear(white: &[u32], black: &[u32]) -> Vec<u8> {
-    let mut o = vec![0; white.len() * 4];
-    for ((d, w), b) in o.chunks_exact_mut(4).zip(white).zip(black) {
-        let c = |v: u32, s: u32| (v >> s & 0xFF) as i32;
-        // The channel that changes least says it best.
-        let see = [16, 8, 0].map(|s| c(*w, s) - c(*b, s)).into_iter().min().unwrap_or(0).clamp(0, 255);
-        let a = 255 - see;
-        if a > 0 {
-            for (k, s) in [16, 8, 0].into_iter().enumerate() {
-                d[k] = (c(*b, s) * 255 / a).clamp(0, 255) as u8;
-            }
-            d[3] = a as u8;
-        }
-    }
-    o
+/// Writes a page as a PNG in which what has nothing is transparent.
+pub(super) fn save_clear(p: &Page, (w, h): (usize, usize), painter: &mut Painter, to: &Path) -> Result<(), String> {
+    write(to, &clear_pixels(p, (w, h), painter), w, h, image::ExtendedColorType::Rgba8, 100)
+}
+/// The red, green, blue and opacity of each pixel of a page.
+pub(in crate::ui) fn clear_pixels(p: &Page, (w, h): (usize, usize), painter: &mut Painter) -> Vec<u8> {
+    let mut over = |color: u32| Map::from_page(p, w, h, color, painter);
+    let (light, dark) = (over(0xFFFFFF), over(0));
+    render::clear::pixels(&light.px, &dark.px)
 }
 /// Writes a drawing as PNG or, if the name says so, as JPG of that quality.
 pub(in crate::ui) fn save(m: &Map, path: &Path, quality: u8) -> Result<(), String> {
@@ -238,7 +229,11 @@ impl Content for ImageDialog {
     }
     fn touch(&mut self, _app: &mut App, d: &mut Dialog, a: Act) {
         match a {
-            Act::Choose(WHAT, k) => self.what = k as usize % self.whats.len(),
+            Act::Choose(WHAT, k) => {
+                self.what = k as usize % self.whats.len();
+                // Shapes alone have no page behind.
+                self.clear = self.whats[self.what] == What::Selection;
+            }
             Act::Choose(FORMAT, k) => self.format = k as usize % FORMATS.len(),
             Act::Choose(BY, k) => {
                 // The same size, said the other way.
@@ -282,6 +277,6 @@ mod tests {
         let (w, h) = pixels((842., 595.), Measure::Resolution(1200.));
         assert!(w * h <= 40_100_000);
         // Nothing, opaque red, and half a black.
-        assert_eq!(clear(&[0xFFFFFF, 0xFF0000, 0x808080], &[0, 0xFF0000, 0x000000]), [0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 127]);
+        assert_eq!(render::clear::pixels(&[0xFFFFFF, 0xFF0000, 0x808080], &[0, 0xFF0000, 0x000000]), [0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 127]);
     }
 }

@@ -36,6 +36,7 @@ struct Odp<'a, 'b> {
     zip: RefCell<&'a mut Zip<'b>>,
     charts: RefCell<crate::chart::Budget>,
     objects_inside: RefCell<crate::objects::Objects>,
+    formulas: RefCell<super::equations::Formulas>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
@@ -92,7 +93,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), formulas: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -166,6 +167,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -373,9 +375,19 @@ const NO_POINT: u32 = u32::MAX;
 /// Plus the identifier of one of the shape's own points.
 const OWN_POINT: u32 = 1 << 31;
 
+/// The connection that a glue point says, until its shape is known (`resolve_links`).
+pub(crate) fn connection(point: Option<&str>) -> u32 {
+    match point.and_then(|v| v.trim().parse::<u32>().ok()) {
+        Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+        // One of its own: which one, once the shape is known.
+        Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
+        _ => NO_POINT,
+    }
+}
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
-/// those that point to a shape that is not on the page.
-fn resolve_links(shapes: &mut [Shape]) {
+/// those that point to a shape that is not on the page. One glued to a point that the file does not
+/// describe, as those that the shapes of LibreOffice have, gets one of its own where it is.
+pub(crate) fn resolve_links(shapes: &mut [Shape]) {
     type Site = (Rect, Vec<(u32, f64, f64)>, f64);
     fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
@@ -387,7 +399,7 @@ fn resolve_links(shapes: &mut [Shape]) {
             }
         }
     }
-    fn continues(v: &mut [Shape], m: &HashMap<u32, Site>) {
+    fn continues(v: &mut [Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
@@ -402,14 +414,17 @@ fn resolve_links(shapes: &mut [Shape]) {
                 continue;
             };
             let (a, b) = f.bbox.ends();
-            let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
+            let mut fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
-                let (c, glue, _) = m.get(&id)?;
+                let (c, glue, _) = m.get_mut(&id)?;
                 if let Some(k) = (idx & OWN_POINT != 0 && idx != NO_POINT).then(|| super::glue::by_id(glue, idx - OWN_POINT)).flatten() {
                     return Some((id, k));
                 }
                 if idx < OWN_POINT {
                     return Some((id, idx));
+                }
+                if let Some(k) = (idx != NO_POINT).then(|| super::glue::put(glue, c.part_of(p)?)).flatten() {
+                    return Some((id, k));
                 }
                 let d = |k: u32| c.connection(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
                 Some((id, (0..4).min_by(|x, y| d(*x).total_cmp(&d(*y))).unwrap_or(0)))
@@ -430,7 +445,18 @@ fn resolve_links(shapes: &mut [Shape]) {
     }
     let mut m = HashMap::new();
     bboxes(shapes, &mut m);
-    continues(shapes, &m);
+    continues(shapes, &mut m);
+    fn put(v: &mut [Shape], m: &HashMap<u32, Site>) {
+        for f in v {
+            if let Some(s) = f.id.and_then(|i| m.get(&i)).filter(|s| s.1.len() > f.glue.len()) {
+                f.glue = s.1.clone();
+            }
+            if let Kind::Group(h) = &mut f.kind {
+                put(h, m);
+            }
+        }
+    }
+    put(shapes, &m);
 }
 
 /// LibreOffice calls unnamed slides `pageN`.
@@ -815,6 +841,13 @@ impl<'a, 'b> Odp<'a, 'b> {
         let c = self.string("graphic", Some("standard"), Scope::Styles, true);
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
+        // A drawing has no styles for a title or an outline: its letters, those of the theme too, are the ordinary ones,
+        // and not those of the style LibreOffice writes for when there is no other.
+        if !self.common.contains_key(&("presentation", &*format!("{name}-outline1"))) {
+            for l in [&mut master_def.title, &mut master_def.subtitle].into_iter().chain(&mut master_def.body) {
+                l.end.font = master_def.other.end.font.clone();
+            }
+        }
         // In PPTX what a level does not say is taken from the ordinary text, and here it is not.
         let (centred, before, after) = (!matches!(master_def.other.align, None | Some(Align::Left)), master_def.other.before.is_some(), master_def.other.after.is_some());
         for l in [&mut master_def.title, &mut master_def.subtitle].into_iter().chain(&mut master_def.body) {
@@ -1065,7 +1098,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
                 let document = inside.is_some_and(|h| self.objects_inside.borrow_mut().is_document(h, &mut |p| self.zip.borrow_mut().read(p)));
                 let chart = if document { None } else { super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut()) };
-                let has_object = chart.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
+                if self.charts.borrow_mut().missed() {
+                    p.warnings.insert(crate::chart::TOO_MANY.trim_end_matches('.').into());
+                }
+                let formula = if document || chart.is_some() { None } else { self.formulas.borrow_mut().of_frame(e, &mut self.zip.borrow_mut()) };
+                let has_object = chart.is_none() && formula.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
                 let object = inside.filter(|_| has_object).and_then(|h| {
                     let mut z = self.zip.borrow_mut();
                     self.objects_inside.borrow_mut().at(h, &mut |p| z.read(p))
@@ -1087,6 +1124,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.extras.push((super::extras::TEMPLATE.into(), n.into()));
                     }
                     f.kind = Kind::Table(t);
+                } else if let Some(r) = formula {
+                    super::equations::into_shape(&mut f, &r);
                 } else if let Some(c) = chart {
                     f.kind = Kind::Chart(p.charts.len());
                     p.charts.push(c);
@@ -1270,13 +1309,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     // side is chosen later (`NO_POINT`).
                     let side = |shape: &str, point: &str| {
                         let id = self.id(e.attr(shape)?);
-                        let idx = match e.attr(point).and_then(|v| v.trim().parse::<u32>().ok()) {
-                            Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
-                            // One of its own: which one, once the shape is known.
-                            Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
-                            _ => NO_POINT,
-                        };
-                        Some((id, idx))
+                        Some((id, connection(e.attr(point))))
                     };
                     let en = Link { begin: side("draw:start-shape", "draw:start-glue-point"), end: side("draw:end-shape", "draw:end-glue-point") };
                     if en.begin.is_some() || en.end.is_some() {
@@ -1544,9 +1577,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.end = letter.clone();
         let mut space = true;
         self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
-        // The place of a footer has no words, only a letter.
-        if let [Run::Text(s, l)] = p.runs.as_slice() {
-            if s.is_empty() {
+        // The place of a footer has no words, only a letter; there may be a space around it.
+        if p.runs.iter().all(|r| matches!(r, Run::Text(s, _) if s.trim().is_empty())) {
+            if let Some(l) = p.runs.iter().find_map(|r| if let Run::Text(s, l) = r { s.is_empty().then_some(l) } else { None }) {
                 p.end = l.clone();
             }
         }
@@ -1587,6 +1620,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                     "text:span" => {
                         let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
                         l.overlay(letter);
+                        if let Some(e) = super::equations::of_span(x) {
+                            o.push(Run::Equation(Box::new(e), con(&l)));
+                            *space = false;
+                            continue;
+                        }
                         self.runs(x, &l, link, o, space, depth + 1, style_scope);
                     }
                     "text:a" => {
@@ -1634,8 +1672,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     "text:author-name" => {
                         // A fixed one names whoever it says, who may not be the document's author.
-                        let t = x.text();
-                        let other = x.attr("text:fixed") == Some("true") && !t.trim().is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t.trim());
+                        // LibreOffice puts one more space before a name of one word each time it saves it.
+                        let t = x.text().trim().to_string();
+                        let other = x.attr("text:fixed") == Some("true") && !t.is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t);
                         if other {
                             set(o, t, con(letter));
                         } else {
@@ -1800,11 +1839,15 @@ pub(super) fn emu(v: f64) -> Emu {
 fn inherit_fit(f: &mut Shape, m: &Master) {
     let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
     let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
-    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
-        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
-        if let Some(w @ Wrap::Shrink(..)) = same.and_then(|s| s.text.as_ref()?.fitting) {
-            t.fitting = Some(w);
-        }
+    if !matches!(t.fitting, None | Some(Wrap::Nothing)) {
+        return;
+    }
+    let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+    match same.and_then(|s| s.text.as_ref()?.fitting) {
+        Some(w @ Wrap::Shrink(..)) if !t.never_shrinks => t.fitting = Some(w),
+        Some(Wrap::Shrink(..)) => t.fitting = Some(Wrap::Nothing),
+        // There is nothing to say it does not do.
+        _ => t.never_shrinks = false,
     }
 }
 
@@ -1817,7 +1860,7 @@ fn with_run(body: Option<Box<Body>>, run: impl FnOnce(Char) -> Run) -> Box<Body>
     }
     let p = &mut b.paragraphs[0];
     let letter = match p.runs.first() {
-        Some(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c)) => c.clone(),
+        Some(r) => r.letter().clone(),
         None => p.end.clone(),
     };
     p.runs = vec![run(letter)];
@@ -2198,7 +2241,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
         }
     }
     let tp = x.child("style:text-properties");
-    let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
+    let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true") && t.attr("ro:color") != Some("text")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
     let size = tp.and_then(|t| BulletSize::from_odf_own(t.attr("ro:size")).or_else(|| t.attr("fo:font-size").and_then(pct).map(|p| BulletSize::Part(p / 100.))));
     let font = tp.and_then(|t| t.attr("fo:font-family").map(unquote).or_else(|| t.attr("style:font-name").map(|n| o.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))));
     let v = match &*x.n {

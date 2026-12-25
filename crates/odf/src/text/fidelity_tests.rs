@@ -663,6 +663,12 @@ fn the_page_has_its_background() {
     let again = from_docx(&to_docx(&picture).unwrap().bytes).unwrap().bytes;
     let (x, s) = shapes(&again);
     assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
+    // There it is of the page again, not a drawing in its header, which is not made for it.
+    let style = |b: &[u8]| part(&from_docx(&to_docx(b).unwrap().bytes).unwrap().bytes, "styles.xml");
+    let x = style(&picture);
+    assert!(x.contains(r#"draw:background-size="border""#) && x.contains(r#"draw:fill="bitmap""#) && x.contains("Cabecera") && !x.contains("<draw:custom-shape"), "{x}");
+    let x = style(&page("", "", r#"draw:fill="gradient" draw:fill-gradient-name="G" draw:background-size="full""#, ""));
+    assert!(x.contains(r#"draw:background-size="full" draw:fill="gradient""#) && !x.contains("<draw:custom-shape") && !x.contains("<style:header>"), "{x}");
 }
 
 /// The signs around the number of the notes and the line above them, from one format to the other.
@@ -899,6 +905,35 @@ fn words_around_the_number_of_a_note() {
             odt = from_docx(&c.bytes).unwrap().bytes;
             assert!(part(&odt, "styles.xml").contains(&format!("note-class=\"footnote\" {}", kept.trim())), "{}", part(&odt, "styles.xml"));
             assert!(part(&odt, "content.xml").contains(">uno<"));
+        }
+    }
+}
+
+/// A text box with a gradient, a picture or a hatch is still a text box, and it is seen.
+#[test]
+fn the_fill_of_a_frame_is_kept() {
+    let common = r##"<draw:gradient draw:name="G" draw:style="linear" draw:start-color="#ff0000" draw:end-color="#0000ff" draw:angle="0"/><draw:hatch draw:name="H" draw:style="single" draw:color="#00ff00" draw:distance="0.2cm" draw:rotation="450"/><draw:fill-image draw:name="A" xlink:href="Pictures/a.png"/><style:style style:name="Frame" style:family="graphic"><style:graphic-properties draw:fill="none"/></style:style>"##;
+    for (fill, word, odf) in [
+        (r#"draw:fill="gradient" draw:fill-gradient-name="G""#, "<a:gradFill", "draw:fill=\"gradient\""),
+        (r#"draw:fill="hatch" draw:fill-hatch-name="H""#, "<a:pattFill", "draw:fill=\""),
+        (r#"draw:fill="bitmap" draw:fill-image-name="A" style:repeat="stretch""#, "<a:blipFill", "draw:fill=\"bitmap\""),
+    ] {
+        let auto = format!(r##"<style:style style:name="fr1" style:family="graphic" style:parent-style-name="Frame"><style:graphic-properties fo:padding="0.1cm" fo:border="1pt solid #112233" {fill}/></style:style>"##);
+        let body = r#"<text:p>x<draw:frame draw:style-name="fr1" draw:name="Box" text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="6cm"><draw:text-box fo:min-height="3cm"><text:p>inside</text:p></draw:text-box></draw:frame></text:p>"#;
+        let mut b = odt(common, &auto, body, "");
+        for _ in 0..2 {
+            let docx = to_docx(&b).unwrap().bytes;
+            let x = part(&docx, "word/document.xml");
+            assert!(x.contains("txBox=\"1\"") && x.contains(word) && x.contains("<a:spAutoFit/>"), "{fill}: {x}");
+            let d = open(&docx);
+            let figures = layout::layout(&d, &mut render::Fonts::default()).iter().flat_map(|p| p.commands.clone()).filter(|c| matches!(c, render::Command::Figure(f) if !matches!(f.fill, None | Some(render::Paint::Solid(..))))).count();
+            assert!(figures > 0 || word == "<a:pattFill", "{fill}: not seen");
+            b = from_docx(&docx).unwrap().bytes;
+            let c = part(&b, "content.xml");
+            let style = c.split("<draw:frame draw:style-name=\"").nth(1).unwrap_or_else(|| panic!("{c}")).split('"').next().unwrap();
+            let own = c.split(&format!("style:name=\"{style}\"")).nth(1).unwrap().split("</style:style>").next().unwrap();
+            assert!(own.contains(odf) && !own.contains("draw:fill=\"none\"") && own.contains("fo:border=\"1pt solid #112233\""), "{own}");
+            assert_eq!(own.matches("draw:fill=\"").count(), 1, "{own}");
         }
     }
 }

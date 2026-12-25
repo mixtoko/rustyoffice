@@ -91,7 +91,7 @@ pub(super) struct Copied {
 }
 
 impl App {
-    fn writer_editor<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> Option<T> {
+    pub(super) fn writer_editor<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> Option<T> {
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
         v.with_editor_mut(f)
     }
@@ -157,11 +157,12 @@ impl App {
     fn shapes_for_others(&mut self, chosen: &[(u32, [f32; 4])]) -> Option<Vec<u8>> {
         clip::guarded(|| {
             let s = self.writer_editor(|e| e.for_slides(chosen))??;
-            presentation::edit::shapes_of_a_text(&s.xml, &s.pictures, &s.links, s.theme.as_deref())
+            presentation::edit::shapes_of_a_text(&s.xml, &s.pictures, &s.links, &s.charts, s.theme.as_deref())
         })
     }
     fn keep_copy(&mut self, clip: Clip, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
+        self.writer_editor(|e| e.keep_for(&clip));
         let key = new_key();
         let parts = w.parts.map(|q| Arc::new(Mutex::new(q)));
         self.writer_copy = Some(Copied { tab, key, clip, parts: parts.clone(), named });

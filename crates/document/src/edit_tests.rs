@@ -2017,3 +2017,48 @@ fn typing_in_a_text_box_reads_only_its_paragraph() {
     assert_eq!(texts(&e), before);
     e.bytes().unwrap();
 }
+
+/// Undoing what was erased brings it back without taking what had been typed before it.
+#[test]
+fn typing_and_erasing_are_undone_apart() {
+    let mut e = editor_with("<w:p/>");
+    let at = e.start();
+    let mut s = (at, at);
+    for c in ["one ", "t", "w", "o"] {
+        s = e.write(s, c, &[]).unwrap();
+    }
+    for _ in 0..2 {
+        s = e.delete_forward(s.1, -1, false).unwrap();
+    }
+    s = e.write(s, "x", &[]).unwrap();
+    s = e.delete_forward(s.1, -1, true).unwrap();
+    e.write(s, "y", &[]).unwrap();
+    let mut seen = vec![texts(&e)[0].clone()];
+    for _ in 0..5 {
+        assert!(e.undo(false).is_some());
+        seen.push(texts(&e)[0].clone());
+    }
+    assert_eq!(seen, ["one y", "one ", "one tx", "one t", "one two", ""]);
+    while e.undo(true).is_some() {}
+    assert_eq!(texts(&e)[0], "one y");
+}
+
+/// Typing over what is selected is a single step, also when it takes several paragraphs.
+#[test]
+fn typing_over_a_selection_is_undone_at_once() {
+    let mut e = editor_with("<w:p><w:r><w:t>one two</w:t></w:r></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p>");
+    let (a, b) = (pos_at(&e, 0, 4), pos_at(&e, 1, 2));
+    for to in [TextPos { i: 7, ..a }, b] {
+        let mut s = (a, to);
+        for c in ["n", "e", "w"] {
+            s = e.write(s, c, &[]).unwrap();
+        }
+        assert!(texts(&e)[0].starts_with("one new"));
+        assert_eq!(e.undo(false), Some((a, to)));
+        assert_eq!(texts(&e), ["one two", "three"]);
+        assert!(!e.can().0);
+        e.undo(true);
+        assert!(texts(&e)[0].starts_with("one new"));
+        e.undo(false);
+    }
+}

@@ -47,7 +47,7 @@ pub fn shadow(n: &Node, t: &Theme) -> Option<Color> {
     }
 }
 
-fn vary(c: Color, tint_amount: Option<&str>, shadow: Option<&str>) -> Color {
+pub(crate) fn vary(c: Color, tint_amount: Option<&str>, shadow: Option<&str>) -> Color {
     let k = |s: &str| u8::from_str_radix(s, 16).ok().map(|v| v as f64 / 255.);
     if let Some(k) = tint_amount.and_then(k) {
         return mix(0xFFFFFF, c, k);
@@ -202,6 +202,13 @@ impl Styles {
         (p, c)
     }
 
+    /// The letters of the text and of the headings that there are.
+    pub fn usual(&mut self) -> crate::UsualLetters {
+        let text = self.paragraph(None, &[]).1;
+        let headings = self.cache.iter().filter(|x| x.1 .0.outline.is_some()).map(|(k, x)| (k.clone(), x.1.clone())).collect();
+        crate::UsualLetters { text, headings }
+    }
+
     pub fn character(&self, c: &mut PropC, id: &str) {
         for n in self.string(id) {
             if let Some(x) = n.child("rPr") {
@@ -345,6 +352,11 @@ impl Styles {
                             Some("atLeast") => LineRule::AtLeast(l / 20.),
                             _ => LineRule::Multiple((l / 240.).clamp(0.06, 132.)),
                         };
+                        // What OpenDocument adds, if what stands for it is still as it was written.
+                        let added = x.attr("added").and_then(|a| a.split_once('/')).filter(|a| a.1.parse() == Ok(l)).and_then(|a| a.0.parse::<f32>().ok());
+                        if let Some(v) = added.filter(|v| *v >= 0. && matches!(p.line_spacing, LineRule::Multiple(_))) {
+                            p.line_spacing = LineRule::Added((v / 20.).min(1500.));
+                        }
                     }
                 }
                 "contextualSpacing" => p.contextual = x.active(),

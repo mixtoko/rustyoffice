@@ -256,7 +256,7 @@ Duplicados o únicos	Duplicados ou únicos
 Editar regla	Editar regra
 Esa fórmula no se entiende	Essa fórmula não é válida
 Escala de colores	Escala de cores
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Introduza quantos, de 1 a 1000 (ou até 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Introduza quantos, de 1 a 1000 (ou até 100%)
 Escribe el texto que se busca	Introduza o texto a procurar
 Escribe una fórmula que dé VERDADERO o FALSO	Introduza uma fórmula que devolva VERDADEIRO ou FALSO
 Ese rango no vale: escríbelo como A1:B10	Esse intervalo não é válido: escreva-o como A1:B10
@@ -784,7 +784,7 @@ Ordenar toda la tabla	Ordenar a tabela inteira
 Pegado especial…	Colar especial…
 Pegar	Colar
 Pegar sin formato	Colar texto não formatado
-Porcentaje  12,50 %	Percentagem  12,50 %
+Porcentaje  12,50 %	Percentagem  12,50%
 Quitar el filtro	Remover filtro automático
 Quitar formato	Limpar formatação direta
 Selecciona solo las filas o columnas que quieras cambiar	Selecione só as linhas ou colunas que quer alterar
@@ -792,8 +792,6 @@ Seleccionar todo	Selecionar tudo
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordenar só a seleção, as suas linhas deixarão de corresponder ao resto.
 Solo la selección	Apenas a seleção atual
 Tachado	Rasurado
-Promedio: {}    Recuento: {}	Média: {}    Contagem: {}
-Promedio: {}    Recuento: {}    Suma: {}	Média: {}    Contagem: {}    Soma: {}
 Recuento: {}	Contagem: {}
 # Printing
 CUPS no contesta	O CUPS não responde
@@ -928,6 +926,8 @@ Neerlandés	Neerlandês
 No está en el diccionario:	Não consta do dicionário:
 No hay diccionarios instalados	Não há dicionários instalados
 No quedan palabras por revisar.	A verificação ortográfica está concluída.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Não há regras de hifenização para {}: transfira-as em Ferramentas > Idioma
+No hay un diccionario de este idioma.	Não há dicionário deste idioma.
 Ortografía	Ortografia
 Ortografía…	Ortografia…
 Portugal	Portugal
@@ -1520,7 +1520,6 @@ Este fondo en todas las páginas	Este fundo em todas as páginas
 Sin fondo propio	Sem fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faz-se nos diapositivos: feche primeiro a vista de modelo global
 No se ha puesto el fondo: {}	O fundo não foi definido: {}
-esta diapositiva no tiene un color de fondo propio	este diapositivo não tem uma cor de fundo própria
 la presentación no tiene patrón	a apresentação não tem modelo global
 esto no tiene fondo	isto não tem fundo
 no existe ese diseño	esse design não existe
@@ -1862,8 +1861,8 @@ Las formas se quedan donde están	As formas ficam onde estão
 Pantalla 16:9	Ecrã 16:9
 Página	Página
 Sin transparencia	Sem transparência
-Transparencia del 50 %	Transparência de 50 %
-Transparencia del 75 %	Transparência de 75 %
+Transparencia del 50 %	Transparência de 50%
+Transparencia del 75 %	Transparência de 75%
 Estilo de relleno…	Estilo de preenchimento…
 Página…	Página…
 Líneas horizontales	Linhas horizontais
@@ -2076,6 +2075,7 @@ Español (México)	Espanhol (México)
 Inglés (Australia)	Inglês (Austrália)
 Inglés (Canadá)	Inglês (Canadá)
 Inglés (India)	Inglês (Índia)
+Inglés (Europa)	Inglês (Europa)
 Del sistema: {}	Do sistema: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Remover da lista
@@ -2131,7 +2131,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi tran
 Extensión de LibreOffice	Extensão do LibreOffice
 Idiomas que se pueden revisar	Idiomas que podem ser verificados
 Instalado: {}	Instalado: {}
-Instalando {}… {} %	A instalar {}… {} %
+Instalando {}… {} %	A instalar {}… {}%
 Instalar desde un archivo .oxt…	Instalar a partir de um ficheiro .oxt…
 Instalar diccionarios	Instalar dicionários
 Licencia ({}): {}	Licença ({}): {}
@@ -4019,7 +4019,6 @@ Se guarda como	Guardado como
 Si el campo	Se o campo
 Solo cambiar su valor	Alterar só o valor
 Texto si no	Texto caso contrário
-Texto si se cumple	Texto se for verdade
 Valor (nada: vacío)	Valor (nada: vazio)
 es distinto de	é diferente de
 Nueva ventana	Nova janela
@@ -4151,7 +4150,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Espaço
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter permite escrever o tamanho; Esc cancela.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter, onde está o cursor; Esc cancela.
 Aquí no se puede dibujar: empieza dentro de la página	Não é possível desenhar aqui: comece dentro da página
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para um gráfico, escolha colunas com as mesmas linhas, ou linhas com as mesmas colunas
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	o tipo de letra {} do PDF não tem «{}»: essa linha é escrita com {}, que é parecido
@@ -4169,7 +4168,7 @@ Copiar la dirección del enlace	Copiar o endereço da ligação
 Insertar leyenda…	Inserir legenda…
 Color de fondo de la celda…	Cor de fundo da célula…
 Sombreado: otro color…	Sombreado: outra cor…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arraste-o para o seu lugar e clique fora dele para começar a usá-lo
+Pulsa fuera de él para empezar a usarlo	Clique fora dele para começar a usá-lo
 Barra de desplazamiento	Barra de deslocamento
 Botón de opción	Botão de opção
 Casilla de verificación	Caixa de verificação
@@ -4288,7 +4287,7 @@ Buscar solo en lo elegido (Alt+X)	Procurar só na seleção (Alt+X)
 Elegir todos	Selecionar todos
 No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
 Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
-El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+El ancho va del 1 al 100 %	A largura vai de 1 a 100%
 Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
 Junto al párrafo siguiente	Manter com o parágrafo seguinte
 Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
@@ -4366,7 +4365,7 @@ Ladrillos en diagonal	Tijolos na diagonal
 Llenar sin deformar	Preencher sem deformar
 Ondas	Ondas
 Posición (%)	Posição (%)
-Puntos al {} %	Pontos a {} %
+Puntos al {} %	Pontos a {}%
 Rectangular	Retangular
 Reflejado	Refletido
 Rejilla de puntos	Grelha de pontos
@@ -4648,11 +4647,11 @@ Anchura (%)	Largura (%)
 Relieve	Relevo
 Realzado	Em relevo
 Grabado	Gravado
-La anchura de las letras va del 1 al 600 %	A largura das letras vai de 1 a 600 %
+La anchura de las letras va del 1 al 600 %	A largura das letras vai de 1 a 600%
 Línea de las notas al pie…	Linha das notas de rodapé…
 Línea de las notas al pie	Linha das notas de rodapé
 Largo (% del texto)	Comprimento (% do texto)
-El largo de la línea va del 1 al 100 %	O comprimento da linha vai de 1 a 100 %
+El largo de la línea va del 1 al 100 %	O comprimento da linha vai de 1 a 100%
 El grosor de la línea va de 0,25 a 12 pt	A espessura da linha vai de 0,25 a 12 pt
 Signo delante del número	Sinal antes do número
 Signo detrás del número	Sinal depois do número
@@ -4983,7 +4982,6 @@ Alto (%)	Altura (%)
 Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de ecrã ignora-o
 Lo elegido no tiene texto	O que está selecionado não tem texto
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: prima Esc para formatar as células
-Circular en 3D	Circular em 3D
 Con un segundo círculo	Com um segundo círculo
 Con una barra al lado	Com uma barra ao lado
 Porciones aparte	Fatias à parte
@@ -4991,3 +4989,246 @@ Tamaño del segundo (%)	Tamanho do segundo (%)
 Unidad base	Unidade base
 Van aparte las últimas de la tabla.	Vão à parte as últimas da tabela.
 Otros	Outros
+Haga clic para cambiar el estilo del texto	Clique para alterar o estilo do texto
+Haga clic para cambiar el estilo del título	Clique para alterar o estilo do título
+Segundo nivel	Segundo nível
+Tercer nivel	Terceiro nível
+Cuarto nivel	Quarto nível
+Quinto nivel	Quinto nível
+Más colores y degradados…	Mais cores e gradientes…
+Fondo de la página	Fundo da página
+Ampliar la selección con las flechas	Expandir a seleção com as setas
+Ampliar selección	Expandir seleção
+Bajar la diapositiva	Mover o diapositivo para baixo
+Subir la diapositiva	Mover o diapositivo para cima
+Mover la diapositiva al principio	Mover o diapositivo para o início
+Mover la diapositiva al final	Mover o diapositivo para o fim
+Borrar hasta el final de la frase	Eliminar até ao fim da frase
+Borrar hasta el principio de la frase	Eliminar até ao início da frase
+Cambiar un código por su carácter	Trocar um código pelo seu carácter
+Copiar la fórmula de arriba	Copiar a fórmula de cima
+Dejar elegida una sola celda	Selecionar só a célula ativa
+Editar en la barra de fórmulas	Editar na barra de fórmulas
+El documento no tiene imágenes ni otros objetos	O documento não tem imagens nem outros objetos
+Elegir el objeto siguiente	Selecionar o objeto seguinte
+Tamaño del objeto	Tamanho do objeto
+Espacio estrecho que no se parte	Espaço estreito não separável
+Espacio que no se parte	Espaço não separável
+Permitir un salto de línea aquí	Permitir uma quebra de linha aqui
+Esta celda no es de una fórmula matricial	Esta célula não faz parte de uma fórmula matricial
+Esta celda no usa otras	Esta célula não usa outras
+Ninguna fórmula usa esta celda	Nenhuma fórmula usa esta célula
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Esta página não tem cabeçalho: um duplo clique na margem superior cria-o
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Esta página não tem rodapé: um duplo clique na margem inferior cria-o
+Ir al encabezado	Ir para o cabeçalho
+Ir al pie de página	Ir para o rodapé
+Ir a la hoja…	Ir para a folha…
+Ir a las celdas que usa la fórmula	Ir para as células que a fórmula usa
+Ir a las fórmulas que usan la celda	Ir para as fórmulas que usam a célula
+Promedio: {}	Média: {}
+Números: {}	Números: {}
+Mínimo: {}	Mín.: {}
+Máximo: {}	Máx.: {}
+Suma: {}	Soma: {}
+Recuento	Contagem
+Recuento de números	Contagem de números
+No hay ningún texto automático con el nombre que está antes del cursor	Não há nenhum texto automático com o nome antes do cursor
+Poner el texto automático	Inserir o texto automático
+Página anterior	Página anterior
+Página siguiente	Página seguinte
+Repetir la búsqueda	Repetir a procura
+Seleccionar hasta la última columna con datos	Selecionar até à última coluna com dados
+Última columna con datos	Última coluna com dados
+Seleccionar la fórmula matricial	Selecionar a fórmula matricial
+Una pantalla a la derecha	Um ecrã para a direita
+Una pantalla a la izquierda	Um ecrã para a esquerda
+Volver a la celda elegida	Voltar à célula ativa
+tecla::Insertar	Insert
+Subir un nivel	Subir um nível
+Bajar un nivel	Descer um nível
+Duplicar hoja	Duplicar folha
+Elegir de la lista	Lista de seleção
+Estilos ▸	Estilos ▸
+Ir al texto de la nota	Ir para o texto da nota
+Volver a la llamada de la nota	Voltar à chamada da nota
+Organizar ▸	Dispor ▸
+Pegar solo ▸	Colar apenas ▸
+Viñetas y numeración…	Marcas e numeração…
+Índice de tablas	Índice de tabelas
+Superficie	Superfície
+Vista desde arriba	Vista de cima
+Los colores van por la altura, con los del tema.	As cores seguem a altura, com as do tema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	as macros não vão neste formato: para as conservar, guarde-o no seu (.docm, .xlsm ou .pptm)
+Plantilla de Excel	Modelo do Excel
+Plantilla de PowerPoint	Modelo do PowerPoint
+Plantilla de Word	Modelo do Word
+Plantilla de dibujo ODF	Modelo de desenho ODF
+Plantilla de hoja de cálculo ODF	Modelo de folha de cálculo ODF
+Plantilla de presentación ODF	Modelo de apresentação ODF
+Plantilla de texto ODF	Modelo de texto ODF
+Presentación que se abre en pantalla completa	Apresentação que abre em ecrã inteiro
+Guardado como {}: aquí no se escriben archivos .{}	Guardado como {}: aqui não se escrevem ficheiros .{}
+Si lo reemplazas, se pierde lo que tiene.	Se o substituir, perde-se o que tem.
+Ya hay un archivo «{}»	Já existe um ficheiro «{}»
+Modificar la plantilla	Modificar o modelo
+Nuevo documento con ella	Novo documento com ele
+Que los nuevos empiecen con ella	Os novos começam com ele
+✓ Los nuevos empiezan con ella	✓ Os novos começam com ele
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as folhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o ficheiro: guarde-o como .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	as folhas de macros do Excel 4 são guardadas como folhas normais
+Ajustar al papel	Ajustar ao papel
+Quitar los datos personales al guardar	Remover os dados pessoais ao guardar
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor e nomes de comentários e alterações; não o texto escrito nem as fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	não foi possível remover parte dos dados pessoais: o ficheiro contém-nos
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contém objetos em que não foi possível verificar se há dados pessoais
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	os nomes dos seus autores: o próprio ficheiro pede para os remover ao guardar
+Texto si se cumple (con «Campo» dentro si hace falta)	Texto se for verdade (com «Campo» dentro se for preciso)
+En 3D	Em 3D
+Prismas	Prismas
+Cilindros	Cilindros
+Conos	Cones
+Conos hasta el máximo	Cones até ao máximo
+Pirámides	Pirâmides
+Pirámides hasta el máximo	Pirâmides até ao máximo
+Series una detrás de otra	Séries umas atrás das outras
+Ejes en ángulo recto	Eixos em ângulo reto
+Inclinación (°)	Inclinação (°)
+Perspectiva (°)	Perspetiva (°)
+Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
+{} de {}: el resto no se puede cambiar	{} de {}: o resto não pode ser alterado
+Exportar página como imagen…	Exportar página como imagem…
+Exportada la página {} de {} a {}	Página {} de {} exportada para {}
+no hay ninguna página	não há nenhuma página
+Intro en una hoja	Enter numa folha
+Baja una celda	Desce uma célula
+Va a la derecha	Vai para a direita
+Sube una celda	Sobe uma célula
+Va a la izquierda	Vai para a esquerda
+Se queda en la celda	Fica na célula
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em folhas novas, de «{}» a «{}»
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na folha para o desenhar. Um clique coloca-o com o tamanho normal; Enter, na célula; Esc cancela.
+Más bordes…	Mais contornos…
+Al incluirlas, también cuentan a partir de ahora.	Ao incluí-las, também contam a partir de agora.
+Dejar fuera	Deixar de fora
+Hay una fila más debajo de los datos de la tabla dinámica	Há mais uma linha abaixo dos dados da tabela dinâmica
+Hay {} filas más debajo de los datos de la tabla dinámica	Há mais {} linhas abaixo dos dados da tabela dinâmica
+Hacer aparecer el texto de una vez	Fazer aparecer o texto de uma só vez
+Hacer aparecer el texto párrafo a párrafo	Fazer aparecer o texto parágrafo a parágrafo
+Capa: {}	Camada: {}
+Guías para un tríptico	Guias para um tríptico
+Ajustar el alto al texto	Ajustar a altura ao texto
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto não cabe na caixa: torne-a mais alta ou marque «Ajustar a altura ao texto» no tamanho
+Añadido a cada línea	Adicionado a cada linha
+En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços inseparáveis antes de : ; ! ? e dentro de « »
+1 celda rellena. Con Ctrl+Z se quita	1 célula preenchida. Ctrl+Z anula
+{} celdas rellenas. Con Ctrl+Z se quitan	{} células preenchidas. Ctrl+Z anula
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} células preenchidas; {} ficam vazias porque lhes falta o que os exemplos pedem
+Aquí se ve su valor desde cualquier hoja	Aqui vê-se o seu valor de qualquer folha
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada linha é a fórmula com mais uma parte já calculada. Escolha uma para ver qual.
+Celdas vigiladas	Células vigiadas
+Con comentario	Com comentário
+Con datos escritos	Com dados escritos
+Con errores	Com erros
+Con formato condicional	Com formatação condicional
+Con fórmulas	Com fórmulas
+Con números	Com números
+Con texto	Com texto
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Com uma só célula escolhida procura-se em toda a folha; com mais, só entre elas.
+Con validación de datos	Com validação de dados
+Elige una celda con una fórmula	Escolha uma célula com uma fórmula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Escreva primeiro um ou dois exemplos na coluna, junto aos dados
+Esta fórmula no se puede calcular paso a paso	Esta fórmula não pode ser calculada passo a passo
+Evaluar la fórmula	Avaliar a fórmula
+Evaluar la fórmula…	Avaliar a fórmula…
+Fórmula de {}	Fórmula de {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Há demasiadas: só estão selecionadas as primeiras, {} grupos de células
+Ir a celdas especiales	Ir para células especiais
+Ir a celdas especiales…	Ir para células especiais…
+La última con datos	A última com dados
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Os exemplos não seguem uma regra que se possa aplicar às outras linhas
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Os exemplos podem entender-se de mais de uma forma. Escreva também {} e tente de novo
+No hay ninguna celda así	Não há nenhuma célula assim
+No queda nada que rellenar en esta columna	Não resta nada para preencher nesta coluna
+Se pueden vigilar hasta {} celdas	Podem vigiar-se até {} células
+Sin proteger	Sem proteção
+Vacías	Vazias
+Vigilar las celdas elegidas	Vigiar as células escolhidas
+Visibles, sin las ocultas	Visíveis, sem as ocultas
+Ya no está	Já não está
+Relleno rápido	Preenchimento automático rápido
+Análisis de Fourier	Análise de Fourier
+Inversa de Fourier	Inversa de Fourier
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Isso mudou entretanto, e o que estava a escrever não foi colocado: «{}»
+Cambiar la forma…	Alterar a forma…
+Cambiar la forma	Alterar a forma
+Convertir en imagen	Converter em imagem
+Panel de objetos	Painel de seleção
+Unir los textos en un cuadro	Unir os textos numa caixa
+Copiar la animación	Copiar a animação
+Pegar la animación	Colar a animação
+Animación copiada: elige otros objetos y pégala en ellos	Animação copiada: selecione outros objetos e cole-a neles
+Copia antes la animación de otro objeto	Copie primeiro a animação de outro objeto
+Ese objeto no tiene animación	Esse objeto não tem animação
+Aquí no hay objetos	Não há objetos aqui
+Objetos	Objetos
+Ocultar todo	Ocultar tudo
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Clique na página na cor que quer; Esc para cancelar
+Sin nombre	Sem nome
+Recortar a una forma…	Recortar para uma forma…
+Cuentagotas	Conta-gotas
+Comparación	Comparação
+Cuatro objetos	Quatro objetos
+Imagen con texto	Imagem com legenda
+Objeto con texto	Conteúdo com legenda
+panel::Adelante	Avançar
+panel::Atrás	Recuar
+Página en blanco	Página em branco
+Portada…	Folha de rosto…
+Portada	Folha de rosto
+Quitar la portada	Remover a folha de rosto
+Entre líneas	Entre linhas
+Titular	Manchete
+Efectos de la imagen…	Efeitos da imagem…
+Efectos de la imagen	Efeitos da imagem
+Desenfocar	Desfocar
+Enfocar	Aumentar a nitidez
+Quitar ruido	Remover ruído
+Sepia	Sépia
+Negativo	Negativo
+Pocos colores	Poucas cores
+Mosaico	Mosaico
+Lápiz	Lápis
+Intensidad (%)	Intensidade (%)
+La intensidad va de 1 a 100	A intensidade vai de 1 a 100
+Convertir en diagrama…	Converter em diagrama…
+Diagrama…	Diagrama…
+Bajar de nivel	Descer um nível
+Ciclo	Ciclo
+Con tanto texto, la letra queda en {} puntos	Com tanto texto, a letra fica com {} pontos
+Diagrama	Diagrama
+Editar diagrama…	Editar diagrama…
+Organigrama	Organograma
+Pirámide	Pirâmide
+Subir de nivel	Subir um nível
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab e Shift+Tab mudam o nível; Ctrl+Tab passa ao seguinte
+Textos, uno en cada línea	Textos, um em cada linha
+elige un cuadro con texto	escolha uma caixa com texto
+Abriendo el vídeo…	A abrir o vídeo…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	O vídeo não pode ser visto aqui: clique nele para o abrir no leitor do sistema
+Esquema automático	Destaque automático
+Hoja de previsión…	Folha de previsão…
+Hoja de previsión	Folha de previsão
+Confianza (%)	Confiança (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Cria uma folha com os dados, a previsão com os seus limites e um gráfico. Com 12 períodos por época, os dados mensais repetem-se todos os anos; com 0 não há épocas.
+Fechas y valores	Datas e valores
+Periodos por temporada	Períodos por época
+Periodos que prever	Períodos a prever
+Ceros	Zeros
+Gráficos	Gráficos
+Imprimir también	Imprimir também
+Código del campo	Código do campo
+Código del campo…	Código do campo…
+Escribe el código del campo	Escreva o código do campo
+Este campo solo se puede ver: {}	Este campo só se pode ver: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Coloque o cursor num campo: uma data, um número de página, uma referência…
+Entrada sin número	Entrada sem número

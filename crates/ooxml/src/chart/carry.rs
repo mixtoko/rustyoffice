@@ -15,11 +15,6 @@ pub const MAX_BOOK: usize = 32 << 20;
 /// The part with nothing that points outside it. `None` if it is not a chart, or if something in
 /// the middle of it (a picture that fills a bar) does.
 pub fn clean(part: &[u8]) -> Option<Vec<u8>> {
-    // Those of Office 2016 are other parts, that not every program has: they go as they look.
-    clean_any(part).filter(|p| Node::read(p).is_ok_and(|n| !super::modern::is_modern(&n)))
-}
-/// The same, also with those of Office 2016.
-pub fn clean_any(part: &[u8]) -> Option<Vec<u8>> {
     if part.len() > MAX_XML {
         return None;
     }
@@ -28,7 +23,11 @@ pub fn clean_any(part: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     // Its workbook gets another reference, and the rest belongs to the file it was in.
-    a.root.children.retain(|c| !matches!(c, Child::E(e) if ["externalData", "userShapes", "pivotSource"].iter().any(|n| e.is(n))));
+    let around = |c: &Child| matches!(c, Child::E(e) if ["externalData", "userShapes", "pivotSource"].iter().any(|n| e.is(n)));
+    a.root.children.retain(|c| !around(c));
+    if let Some(d) = a.root.child_mut("chartData") {
+        d.children.retain(|c| !around(c));
+    }
     let mut prefixes = vec![];
     a.root.walk(&mut |e| {
         for (k, v) in e.list() {
@@ -45,19 +44,23 @@ pub fn clean_any(part: &[u8]) -> Option<Vec<u8>> {
 /// A chart with a workbook of its own, made from what it shows. `part` is where it was, for what
 /// is in it and is not known.
 pub fn detached(part: Option<&[u8]>, g: &Chart, theme: &Theme) -> Result<(Vec<u8>, Vec<u8>), Error> {
-    let g = &*g.plain();
     let t = data::table(g);
     let xml = with_data(part, g, &t, data::SHEET, theme);
     Ok((xml, data::book(&t.rows)?))
 }
+/// The same, that says already that its workbook is the relationship `rel`.
+pub fn linked(part: &[u8], g: &Chart, theme: &Theme, rel: &str) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let (xml, book) = detached(Some(part), g, theme)?;
+    Ok((edit::link(&xml, rel)?, book))
+}
 /// The part with its data in the cells of `sheet`, from A1 on.
 pub fn with_data(part: Option<&[u8]>, g: &Chart, t: &data::Table, sheet: &str, theme: &Theme) -> Vec<u8> {
-    let mut g = g.plain().into_owned();
+    let mut g = g.clone();
     data::apply(&mut g, t, sheet);
     // The title stays as it reads: its cell does not come along.
     g.title_ref = None;
     let kept = part.and_then(clean).and_then(|p| edit::update(&p, &g, theme).ok());
-    kept.unwrap_or_else(|| write::write(&g, None).into_bytes())
+    kept.unwrap_or_else(|| if g.modern.is_some() { super::modern::write(&g) } else { write::write(&g, None) }.into_bytes())
 }
 
 /// What arrived, checked: the part to write, the chart it is and its workbook. A workbook that is
@@ -66,7 +69,7 @@ pub fn received(part: &[u8], book: &[u8], theme: &Theme) -> Option<(Vec<u8>, Cha
     if part.len() > MAX_XML {
         return None;
     }
-    let g = read(&Node::read(part).ok()?, theme).plain().into_owned();
+    let g = read(&Node::read(part).ok()?, theme);
     if g.series().next().is_none() {
         return None;
     }
@@ -107,6 +110,30 @@ mod tests {
         for bad in [&b""[..], b"<a/>", b"<c:chartSpace xmlns:c=\"x\"/>"] {
             assert!(clean(bad).is_none() && received(bad, b"", &theme).is_none());
         }
+    }
+    #[test]
+    fn the_usual_colours_are_those_of_where_it_goes() {
+        let g = preset::sample(preset::COLUMNS, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let xml = write::write(&g, None);
+        let mut q = Package::new(&[]);
+        let here = |q: &Package, x: &str| String::from_utf8(super::super::parts::arriving(q, x.as_bytes()).into_owned()).unwrap();
+        // Where there is no theme there is nothing to call them by.
+        assert_eq!(here(&q, &xml), xml);
+        q.set("ppt/theme/theme1.xml", b"<a/>".to_vec());
+        let new = here(&q, &xml);
+        assert!(["accent1", "accent2", "accent3", "tx1"].iter().all(|c| new.contains(&format!("schemeClr val=\"{c}\""))) && !new.contains("4472C4"), "{new}");
+        // One that already knew of a theme has the colours someone gave it.
+        let own = xml.replacen("<a:srgbClr val=\"4472C4\"/>", "<a:schemeClr val=\"accent6\"/>", 1);
+        assert_eq!(here(&q, &own), own);
+        // Letters that say nothing of their own do not take the colour of what comes after.
+        let fill = "<c:x><a:defRPr sz=\"900\"/><a:srgbClr val=\"595959\"/><a:defRPr><a:srgbClr val=\"595959\"/></a:defRPr></c:x>";
+        let new = here(&q, fill);
+        assert_eq!((new.matches("595959").count(), new.matches("tx1").count()), (1, 1), "{new}");
+        // As long as it can be, it is still done in one go.
+        let long = "<a:defRPr><a:srgbClr val=\"595959\"/></a:defRPr>".repeat(MAX_XML / 50);
+        let clock = testdir::CpuTimer::start();
+        assert_eq!(here(&q, &long).matches("tx1").count(), MAX_XML / 50);
+        assert!(clock.elapsed().as_secs_f32() < 4., "{:?}", clock.elapsed());
     }
     #[test]
     fn the_data_goes_along() {

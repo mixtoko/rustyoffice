@@ -127,6 +127,20 @@ impl<'a> Parser<'a> {
             _ => None,
         }
     }
+    /// Takes the other end of a range that lost one, as in `#REF!:B2`: all of it is lost. `cell`: whether that
+    /// end may be a cell, because it was the first one that was lost.
+    fn lost_end(&mut self, cell: bool) -> bool {
+        let there = self.op() == Some(":")
+            && match self.v.get(self.i + 1) {
+                Some(Token::Error(e)) => e.eq_ignore_ascii_case("#REF!"),
+                Some(Token::Ident(t)) => cell && ref_a1(t).is_some() && self.v.get(self.i + 2) != Some(&Token::Op("(")),
+                _ => false,
+            };
+        if there {
+            self.i += 2;
+        }
+        there
+    }
     fn takes(&mut self, o: &str) -> Option<()> {
         (self.op() == Some(o)).then(|| self.i += 1)
     }
@@ -239,6 +253,10 @@ impl<'a> Parser<'a> {
         if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("("))) {
             self.place((self.i, self.i + n));
             self.i += n;
+            if self.lost_end(false) {
+                self.places.as_mut().map(|v| v.pop());
+                return Some(Expr::V(Value::Error(crate::eval::REF)));
+            }
             return Some(Expr::R(CellRef { sheet: None, a, b }));
         }
         let f = *self.v.get(self.i)?;
@@ -248,7 +266,11 @@ impl<'a> Parser<'a> {
             Token::Str(s) => Expr::V(string(s)?),
             Token::Error(e) => {
                 let e = e.to_ascii_uppercase();
-                Expr::V(Value::Error(crate::ERRORS.iter().position(|x| x.0 == e)? as u8))
+                let e = crate::ERRORS.iter().position(|x| x.0 == e)? as u8;
+                if e == crate::eval::REF {
+                    self.lost_end(true);
+                }
+                Expr::V(Value::Error(e))
             }
             Token::Op(o) if o == "(" => {
                 let mut e = self.level(0)?;
@@ -294,11 +316,16 @@ impl<'a> Parser<'a> {
                 }
                 if matches!(self.v.get(self.i), Some(Token::Error(_))) {
                     self.i += 1;
+                    self.lost_end(true);
                     return Some(Expr::V(Value::Error(crate::eval::REF)));
                 }
                 let (a, b, n) = read_ref(&self.v, self.i)?;
                 self.place((self.i - 1, self.i + n));
                 self.i += n;
+                if self.lost_end(false) {
+                    self.places.as_mut().map(|v| v.pop());
+                    return Some(Expr::V(Value::Error(crate::eval::REF)));
+                }
                 Expr::R(CellRef { sheet: Some(sheet_name(t).into()), a, b })
             }
             Token::Ident(t) => {

@@ -482,9 +482,59 @@ fn turned() {
     b.key(Key::Enter, false);
     assert!(b.app.dialog.is_none());
     assert_eq!((turn(&mut b, 1), boxes(&mut b)), (330., was));
-    // Several, or a line, cannot.
+    // With a control, nothing.
+    view(&mut b).pick(vec![O(0), Item::Control(0)]);
+    assert!(view(&mut b).turnable().is_none() && view(&mut b).turnable_together().is_none());
+}
+/// Several are turned together with one handle, and a group with its own; with a number, each one.
+#[test]
+fn turned_together() {
+    let mut b = sheet();
+    let turns = |b: &mut Bench| view(b).sheet().unwrap().objects.iter().map(|o| o.content.turn().unwrap().round()).collect::<Vec<_>>();
+    let was = boxes(&mut b);
+    // The box around both goes from 100,40 to 270,140.
     view(&mut b).pick(vec![O(0), O(1)]);
-    assert!(view(&mut b).turnable().is_none());
+    b.paint();
+    let (from, to) = (at(&mut b, 185., 20.), at(&mut b, 295., 90.));
+    let up = (from.0, at(&mut b, 0., 40.).1 - 20.);
+    assert_eq!(view(&mut b).grip_at(up.0, up.1), Some(TURNS));
+    late(&mut b, up, to, NO);
+    assert_eq!(turns(&mut b), [90., 90., 0.]);
+    assert_eq!(boxes(&mut b)[..2], [[175, 25, 80, 40], [115, 115, 80, 40]]);
+    assert_eq!(b.app.picks(), [O(0), O(1)]);
+    b.app.make(Action::Undo);
+    assert_eq!((boxes(&mut b), turns(&mut b)), (was.clone(), vec![0.; 3]));
+    // Each one, with a number.
+    view(&mut b).pick(vec![O(0), O(1)]);
+    key(&mut b, Key::F4, NO);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(7), "0");
+    b.app.dialog.as_mut().unwrap().set(7, "45");
+    b.key(Key::Enter, false);
+    assert_eq!((turns(&mut b), boxes(&mut b)), (vec![45., 45., 0.], was.clone()));
+    view(&mut b).pick(vec![O(0), O(2)]);
+    key(&mut b, Key::F4, NO);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(7), "");
+    b.key(Key::Enter, false);
+    assert_eq!((turns(&mut b), boxes(&mut b)), (vec![45., 45., 0.], was));
+    b.app.make(Action::Undo);
+    // A group.
+    view(&mut b).pick(vec![O(0), O(1)]);
+    b.app.objects_ask(Ask::Group);
+    b.paint();
+    assert_eq!((names(&mut b), view(&mut b).turnable()), ("G2 C".into(), Some((0, 0.))));
+    late(&mut b, up, to, NO);
+    assert_eq!(view(&mut b).turnable(), Some((0, 90.)));
+    // What it has is painted turned: in a box of 100 by 80, the first one is on the right, standing up.
+    let v = view(&mut b).commands_of_object(0);
+    let side = |k: usize| if let Some(Command::Figure(f)) = v.iter().filter(|c| matches!(c, Command::Figure(_))).nth(k) {
+        let p: Vec<(f32, f32)> = f.contours[0].0.clone();
+        let range = |g: &dyn Fn(&(f32, f32)) -> f32| p.iter().map(g).fold((f32::MAX, f32::MIN), |r, v| (r.0.min(v), r.1.max(v)));
+        (range(&|p| p.0), range(&|p| p.1))
+    } else {
+        panic!("{v:?}")
+    };
+    let (x, y) = side(0);
+    assert!(x.0 > 50. && y.1 - y.0 > x.1 - x.0, "{x:?} {y:?}");
 }
 /// The frame and the handles of what is turned are turned with it: held by one, it grows along its
 /// own side, and what is in front stays. The same for a shape and for a picture.

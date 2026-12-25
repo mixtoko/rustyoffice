@@ -4,7 +4,7 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
 pub(crate) mod auto_color;
-mod connectors;
+pub(crate) mod connectors;
 mod comments;
 mod charts;
 pub(crate) mod dom;
@@ -15,7 +15,8 @@ pub(crate) mod write_pptx;
 mod geometry;
 pub(crate) mod fontwork;
 pub(crate) mod embedded;
-mod glue;
+pub(crate) mod equations;
+pub(crate) mod glue;
 mod fields;
 mod groups;
 pub(crate) use groups::mirrored_turn;
@@ -42,6 +43,7 @@ mod sections;
 mod show;
 pub mod to_sheet;
 pub mod to_writer;
+mod new_shapes;
 mod notes_master;
 mod media;
 mod dates;
@@ -86,7 +88,8 @@ pub fn to_pptx(odf: &[u8]) -> ConvResult {
         return flat_to_pptx(odf);
     }
     let mut z = Zip::from_bytes(odf)?;
-    let p = read_odp::read(&mut z)?;
+    let mut p = read_odp::read(&mut z)?;
+    equations::draw(&mut p, &mut z);
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: told(p) })
 }
@@ -110,6 +113,7 @@ pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     fields::name_by_title(&mut p);
+    equations::to_objects(&mut p);
     let bytes = write_odp::write(&p, &mut z, false)?;
     Ok(Converted { bytes, warnings: work.with_lost(told(p)) })
 }
@@ -121,6 +125,7 @@ pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
     let mut p = read_pptx::read(&mut z)?;
     drawing_warnings(&mut p);
     fields::name_by_title(&mut p);
+    equations::to_objects(&mut p);
     let bytes = write_odp::write(&p, &mut z, true)?;
     Ok(Converted { bytes, warnings: work.with_lost(told(p)) })
 }
@@ -182,6 +187,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
     if cut {
         p.warnings.insert(crate::CUT.trim_end_matches('.').into());
     }
+    equations::draw(&mut p, &mut z);
     let bytes = write_pptx::write(&p, &mut z)?;
     Ok(Converted { bytes, warnings: told(p) })
 }
@@ -294,6 +300,12 @@ impl<'b> Zip<'b> {
             self.made.insert(name.clone(), Made::Whole(self.clearing.of(&b, colour)?));
         }
         Some(name)
+    }
+    /// A picture made here, and the name it goes by.
+    pub fn drawn(&mut self, what: &str, png: Vec<u8>) -> String {
+        let name = format!("\0{what}.png");
+        self.made.insert(name.clone(), Made::Whole(png));
+        name
     }
     /// What the picture of an object is.
     pub fn stand(&mut self, part: &str) -> Stand {

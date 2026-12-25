@@ -189,7 +189,36 @@ impl App {
     }
     pub(super) fn refresh_pivot(&mut self) {
         let Some((h, k)) = self.pivot_here() else { return self.notify("Pon el cursor en una tabla dinámica") };
-        if self.edit(|e, v| e.refresh_pivot(&mut v.workbook, h, k)).is_some() {
+        // Rows added under the source would be left out without a word.
+        let more = self.pivot_growth(h, k).map_or(0, |d| d.1);
+        if more > 0 {
+            self.prompt = Some(super::file::Prompt {
+                de: Some(self.current_tab()),
+                text: if more == 1 { "Hay una fila más debajo de los datos de la tabla dinámica".into() } else { trf!("Hay {} filas más debajo de los datos de la tabla dinámica", more) },
+                detail: "Al incluirlas, también cuentan a partir de ahora.".into(),
+                buttons: vec![("Incluir", Action::Data(DataAction::RefreshWith(true))), ("Dejar fuera", Action::Data(DataAction::RefreshWith(false))), ("Cancelar", Action::Cancelled)],
+            });
+            return;
+        }
+        self.refresh_pivot_with(false);
+    }
+    /// The definition of a table with the rows under its source, and how many they are.
+    fn pivot_growth(&mut self, h: usize, k: usize) -> Option<(Definition, u32)> {
+        let p = self.tabs.get_mut(self.current)?;
+        let (View::Sheet(v), Some(e)) = (&p.view, &mut p.editor) else { return None };
+        let mut d = e.read_pivot(&v.workbook, h, k).ok()?;
+        let n = d.rows_below(&v.workbook);
+        d.origin.f1 += n;
+        Some((d, n))
+    }
+    pub(super) fn refresh_pivot_with(&mut self, more: bool) {
+        let Some((h, k)) = self.pivot_here() else { return };
+        let grown = if more { self.pivot_growth(h, k) } else { None };
+        let done = self.edit(|e, v| match &grown {
+            Some((d, _)) => e.change_pivot(&mut v.workbook, h, k, d),
+            None => e.refresh_pivot(&mut v.workbook, h, k),
+        });
+        if done.is_some() {
             self.notify("Tabla dinámica actualizada");
         }
     }
@@ -398,7 +427,9 @@ impl App {
         if dates {
             let mut now = d.units(column);
             if now.is_empty() {
-                now = [Unit::Months, Unit::Years].into();
+                // The years only tell something if there are several.
+                let year = |x: f64| ooxml::format::date(x as i64, f1904).0;
+                now = if year(min) == year(max) { [Unit::Months].into() } else { [Unit::Months, Unit::Years].into() };
             }
             items.extend(UNITS.iter().rev().enumerate().map(|(i, u)| Row::Check(10 + i as u8, unit_label(u.0), now.contains(&u.0))));
         }
@@ -542,8 +573,11 @@ impl App {
         match k {
             Key::Esc if p.focus => p.focus = false,
             Key::Esc if p.items.is_some() => p.go_back(),
-            Key::Esc => self.data.panel = None,
-            Key::Enter => self.accept_pivot(),
+            Key::Esc => self.close_data(),
+            Key::Enter => {
+                self.stop_pointing();
+                self.accept_pivot()
+            }
             Key::Tab if p.changes.is_none() => {
                 p.focus = !p.focus;
                 p.add_sheet = !p.focus && p.add_sheet;

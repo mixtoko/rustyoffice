@@ -267,7 +267,7 @@ fn mime_of(b: &[u8]) -> Option<String> {
     let n = Node::read(b).ok()?;
     let k = n.child("body")?.children.first()?.name.to_string();
     let k = match k.as_str() {
-        "text" | "spreadsheet" | "presentation" => k.as_str(),
+        "text" | "spreadsheet" | "presentation" | "chart" => k.as_str(),
         "drawing" => "graphics",
         _ => return None,
     };
@@ -327,6 +327,15 @@ pub(crate) fn to_folder(o: &Object, n: usize) -> Written {
     Written { raw: true, parts: vec![(name.clone(), o.data.to_vec())], manifest, name }
 }
 type Parts = Vec<(String, Vec<u8>)>;
+/// Whether what a formula says can be read by anybody. The old ones begin with a `DOCTYPE`.
+fn closes_all(b: &[u8]) -> bool {
+    let s = String::from_utf8_lossy(b);
+    let s = match s.split_once("<!DOCTYPE") {
+        Some((a, r)) => std::borrow::Cow::Owned(format!("{a}{}", r.split_once('>').map_or("", |r| r.1))),
+        None => s,
+    };
+    ooxml::tree::Tree::read(s.as_bytes()).is_ok_and(|t| t.is_well_formed())
+}
 fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
     let mut q = Package::from_bytes(b.to_vec()).ok()?;
     let mime = String::from_utf8(q.part("mimetype").ok()?).ok().filter(|m| m.starts_with("application/vnd.oasis.opendocument."))?;
@@ -335,7 +344,12 @@ fn unpacked(b: &[u8], folder: &str) -> Option<(Parts, String)> {
     if own.windows(15).any(|w| w == b"encryption-data") {
         return None;
     }
-    let v = q.part("content.xml").map(|b| version(&b)).unwrap_or_default();
+    let content = q.part("content.xml").unwrap_or_default();
+    // A formula that does not even close what it opens would spoil the file: it stays as it was.
+    if mime.trim().ends_with(".formula") && !closes_all(&content) {
+        return None;
+    }
+    let v = version(&content);
     let mut out = format!("<manifest:file-entry manifest:full-path=\"{folder}/\"{v} manifest:media-type=\"{}\"/>", ooxml::tree::escape(mime.trim()));
     let mut parts: Parts = vec![];
     let mut known = HashSet::new();

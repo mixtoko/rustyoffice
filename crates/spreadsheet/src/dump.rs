@@ -1,7 +1,7 @@
 //! Carries the changes of a sheet into its XML, leaving everything else as it was.
 use ooxml::light_sort::LightSort as _;
 use crate::chunks::{attributes, with_attrs, children, split, next, Chunk};
-use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
+use crate::{letters, cell_ref, Cell, Formula, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::Error;
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,6 +39,8 @@ pub struct Changes {
     pub(crate) moved: Option<crate::later::Moved>,
     /// The part has, or will have with `cells`, the result of all its formulas.
     pub(crate) results: bool,
+    /// Its part has no rows yet: all those of the sheet have to be written.
+    pub(crate) all: bool,
 }
 impl Changes {
     /// Notes what has changed in many cells, nearly always in order. Putting them together with those
@@ -88,7 +90,7 @@ impl Changes {
         }
     }
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none()
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
     }
 }
 
@@ -109,6 +111,26 @@ fn cell_text(s: &str) -> String {
 #[allow(clippy::too_many_arguments)]
 fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), what: u8, dynamic: u32, before: Option<&Chunk>) -> Result<(), Error> {
     let Some(x) = h.cell(f, c) else { return Ok(()) };
+    this_cell(o, l, h, pre, (f, c), x, what, dynamic, before)
+}
+/// Most of them: a number or a text. `false`: it is another thing.
+fn plain_cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, x: &Cell) -> bool {
+    if x.formula || !matches!(x.kind, Kind::Num | Kind::Inline | Kind::SharedStr) || x.kind == Kind::SharedStr && l.texts.is_new(x.datum) || !h.no_value.is_empty() || !h.data_tables.is_empty() {
+        return false;
+    }
+    let _ = write!(o, "<{pre}c r=\"{}{}\"", letters(x.col as u32), f + 1);
+    if x.style > 0 {
+        let _ = write!(o, " s=\"{}\"", x.style);
+    }
+    let _ = match x.kind {
+        Kind::Num => write!(o, "><{pre}v>{}</{pre}v></{pre}c>", f64::from_bits(x.datum)),
+        Kind::SharedStr => write!(o, " t=\"s\"><{pre}v>{}</{pre}v></{pre}c>", x.datum),
+        _ => write!(o, " t=\"inlineStr\"><{pre}is><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}is></{pre}c>", cell_text(l.raw(h, x))),
+    };
+    true
+}
+#[allow(clippy::too_many_arguments)]
+fn this_cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), x: &Cell, what: u8, dynamic: u32, before: Option<&Chunk>) -> Result<(), Error> {
     let style = (x.style > 0).then(|| x.style.to_string());
     if let Some(t) = before.filter(|_| what == STYLE) {
         let a = with_attrs(t.attrs, &[("s", style)]);
@@ -233,8 +255,13 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
             }
         }
     }
-    for (c, q) in changes {
+    for (c, q) in changes.filter(|_| !k.all) {
         cell(&mut d, l, h, pre, (f, c), q, k.dynamic, None)?;
+    }
+    for x in if k.all { h.row(f) } else { &[] } {
+        if !plain_cell(&mut d, l, h, pre, f, x) {
+            this_cell(&mut d, l, h, pre, (f, x.col as u32), x, CONTENT | STYLE, k.dynamic, None)?;
+        }
     }
     if d.is_empty() {
         // A row that says nothing is not needed.
@@ -263,6 +290,34 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String
     if !some_rows(s, l, h, pre, k, &touched, None, o)? {
         o.truncate(begin);
         every(l, h, pre, k.dynamic, o)?;
+    }
+    Ok(())
+}
+/// All the rows of a sheet whose part has none, a few pieces at a time.
+fn all_rows(l: &Workbook, h: &Sheet, pre: &str, k: &Changes, out: &mut dyn FnMut(&str) -> Result<(), Error>) -> Result<(), Error> {
+    // Cells of each piece: a megabyte or so.
+    const PIECE: usize = 20_000;
+    let mut nums: Vec<u32> = h.rows.iter().map(|r| r.num).collect();
+    if !k.rows.is_empty() {
+        nums.extend(k.rows.keys());
+        nums.sort_unstable();
+        nums.dedup();
+    }
+    let piece = PIECE / (h.num_cells() / nums.len().max(1) + 1).min(PIECE) + 1;
+    let write = |v: &[u32]| -> Result<String, Error> {
+        let mut o = String::new();
+        v.iter().try_for_each(|f| row(&mut o, l, h, pre, *f, k, None)).map(|()| o)
+    };
+    for some in nums.chunks(piece * threads()) {
+        if some.len() <= piece {
+            out(&write(some)?)?;
+            continue;
+        }
+        let parts: Vec<Result<String, Error>> = std::thread::scope(|s| {
+            let hs: Vec<_> = some.chunks(piece).map(|v| s.spawn(move || write(v))).collect();
+            hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        });
+        parts.into_iter().try_for_each(|x| out(&x?))?;
     }
     Ok(())
 }
@@ -523,8 +578,34 @@ pub fn around<T>(s: &str, f: impl FnOnce(&mut Tree, &str) -> Result<T, Error>, c
 /// `size` at a time: whole, both would be in memory. `None`: it has something out of the ordinary,
 /// and has to be read whole.
 pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Sheet, k: &Changes) -> Option<Result<String, Error>> {
+    let mut o = String::new();
+    let shell = match pieces_from(r, size, l, h, k, &mut |x| Ok(o.push_str(x)))? {
+        Ok(x) => x,
+        Err(e) => return Some(Err(e)),
+    };
+    let (x, y) = shell.split_at(rows_at(shell.as_bytes())?);
+    o.reserve_exact(shell.len());
+    o.insert_str(0, x);
+    o.push_str(y);
+    Some(Ok(o))
+}
+/// Where the rows go in a sheet that has none: before the end of its `sheetData`.
+pub(crate) fn rows_at(shell: &[u8]) -> Option<usize> {
+    let name = memchr::memmem::find(shell, b"sheetData>").filter(|i| shell[..*i].iter().rposition(|c| *c == b'<').is_some_and(|b| shell.get(b + 1) == Some(&b'/')));
+    let name = name.or_else(|| memchr::memmem::find_iter(shell, b"sheetData>").nth(1))?;
+    shell[..name].iter().rposition(|c| *c == b'<')
+}
+/// As `pieces_from`, without reading: for a sheet whose part has no rows.
+pub(crate) fn pieces_of(s: &str, l: &Workbook, h: &Sheet, k: &Changes, out: &mut dyn FnMut(&str) -> Result<(), Error>) -> Result<String, Error> {
+    let mut pre = String::new();
+    let shell = sheet_with(s, l.place_of(h), h, k, |_, p, _| Ok(pre.push_str(p)))?;
+    all_rows(l, h, &pre, k, out)?;
+    Ok(shell)
+}
+/// The rows go to `out`. What it returns is what is around them, with an empty `sheetData`.
+pub(crate) fn pieces_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Sheet, k: &Changes, out: &mut dyn FnMut(&str) -> Result<(), Error>) -> Option<Result<String, Error>> {
     use memchr::memmem;
-    if k.moved.is_some() {
+    if k.moved.is_some() || k.all {
         return None;
     }
     let mut b: Vec<u8> = Vec::with_capacity(size * 2);
@@ -560,11 +641,10 @@ pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Shee
         attributes(&s[opener.len()..s.find('>')?]).find(|a| a.0 == "r")?.1.trim().parse::<u32>().ok()?.checked_sub(1)
     };
     let threads = threads();
-    let mut o = String::new();
     // Those read and not written yet: the last one waits to know where the next one starts.
     let mut waiting: Vec<(u32, String)> = vec![];
     let mut done = 0;
-    let mut write = |waiting: &mut Vec<(u32, String)>, o: &mut String, last: bool| -> Option<()> {
+    let mut write = |waiting: &mut Vec<(u32, String)>, last: bool| -> Option<()> {
         let n = waiting.len() - usize::from(!last);
         let parts: Vec<Option<Option<String>>> = std::thread::scope(|scope| {
             let mut a = done;
@@ -588,25 +668,25 @@ pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Shee
             hs.into_iter().map(|h| h.map_or(Some(None), |h| h.join().ok().flatten().map(Some))).collect()
         });
         for (part, old) in parts.into_iter().zip(waiting.drain(..n)) {
-            o.push_str(&part?.unwrap_or(old.1));
+            out(&part?.unwrap_or(old.1)).ok()?;
         }
         Some(())
     };
-    let mut add = |b: Vec<u8>, waiting: &mut Vec<(u32, String)>, o: &mut String| -> Option<()> {
+    let mut add = |b: Vec<u8>, waiting: &mut Vec<(u32, String)>| -> Option<()> {
         let s = String::from_utf8(b).ok()?;
         let f = first(&s)?;
         if waiting.last().is_some_and(|x| x.0 >= f) {
             return None;
         }
         waiting.push((f, s));
-        if waiting.len() > threads { write(waiting, o, false) } else { Some(()) }
+        if waiting.len() > threads { write(waiting, false) } else { Some(()) }
     };
     let mut seen = 0;
     loop {
         if let Some(i) = memmem::find(&b[seen..], closing.as_bytes()).map(|i| i + seen) {
             let mut last = b.split_off(i);
             if !b.is_empty() {
-                add(b, &mut waiting, &mut o)?;
+                add(b, &mut waiting)?;
             }
             while more(&mut last)? {}
             // A sheet inside another is not cut well.
@@ -622,7 +702,7 @@ pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Shee
             let mut next = Vec::with_capacity(size * 2);
             next.extend_from_slice(&b[i..]);
             b.truncate(i);
-            add(std::mem::replace(&mut b, next), &mut waiting, &mut o)?;
+            add(std::mem::replace(&mut b, next), &mut waiting)?;
             seen = 0;
         }
         if !more(&mut b)? {
@@ -632,16 +712,8 @@ pub fn sheet_from(r: &mut dyn std::io::Read, size: usize, l: &Workbook, h: &Shee
     if waiting.is_empty() {
         return None;
     }
-    write(&mut waiting, &mut o, true)?;
-    let shell = match sheet_with(&around, l.place_of(h), h, &k, |_, _, _| Ok(())) {
-        Ok(x) => x,
-        Err(e) => return Some(Err(e)),
-    };
-    let (x, y) = shell.split_at(shell.find(&closing)?);
-    o.reserve_exact(shell.len());
-    o.insert_str(0, x);
-    o.push_str(y);
-    Some(Ok(o))
+    write(&mut waiting, true)?;
+    Some(sheet_with(&around, l.place_of(h), h, &k, |_, _, _| Ok(())))
 }
 /// If the cell that holds a shared formula changes, the others need their own.
 fn with_shared(h: &Sheet, k: &Changes) -> Changes {
@@ -663,6 +735,9 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
     sheet_with(s, l.place_of(h), h, k, |k, pre, o| {
         let later = k.moved.as_ref().map(|m| m.rows(h)).transpose()?;
         let f = later.as_deref().unwrap_or(whole);
+        if k.all {
+            return all_rows(l, h, pre, k, &mut |x| Ok(o.push_str(x)));
+        }
         if k.cells.is_empty() && k.rows.is_empty() {
             o.push_str(f);
             return Ok(());
@@ -775,6 +850,9 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
             insert(&mut a.root, e, ORDER);
         }
     }
+    if p.without != [false; 4] {
+        crate::protection::declare(&mut a.root);
+    }
     let fitting = a.new(&format!("{pre}pageSetUpPr"));
     if let Some(e) = a.root.child_mut("sheetPr") {
         if e.child("pageSetUpPr").is_none() && p.fit.is_some() {
@@ -819,6 +897,8 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
         } else if e.attr("cellComments").as_deref() == Some("atEnd") {
             e.remove_attr("cellComments");
         }
+        let without: Vec<&str> = crate::pages::WITHOUT.into_iter().zip(p.without).filter(|x| x.1).map(|x| x.0).collect();
+        if without.is_empty() { e.remove_attr("ro:without") } else { e.set_attr("ro:without", &without.join(" ")) }
         if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
         match p.first_page {
             Some(n) => {

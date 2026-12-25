@@ -1,5 +1,6 @@
 //! Keyboard dialogs (Tab, Enter, Esc): fields, check boxes, lists, colours and buttons.
 //! Each dialog, in its submodule, says which controls it shows and what it does when they are touched and on accepting.
+use super::pointing::Points;
 use super::*;
 use ::spreadsheet::styles::Stroke;
 use std::collections::HashMap;
@@ -19,7 +20,7 @@ mod function_wizard;
 mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
-pub(super) use chart::{edit_chart, new_chart};
+pub(super) use chart::{edit_chart, new_chart, Place as ChartPlace};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
@@ -94,6 +95,8 @@ fn swatch(n: usize) -> f32 {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Open {
     Format,
+    /// The same, at its borders.
+    Borders,
     Conditional,
     NewConditional,
     Validation,
@@ -139,6 +142,19 @@ pub(super) enum Open {
     Letters,
     /// A list made to measure or, with `true`, the numbering of the headings.
     List(bool),
+}
+
+/// How far that key goes in a list.
+fn list_step(k: Key) -> Option<i64> {
+    Some(match k {
+        Key::Up => -1,
+        Key::Down => 1,
+        Key::PageUp => -8,
+        Key::PageDown => 8,
+        Key::Home => i64::from(i32::MIN),
+        Key::End => i64::from(i32::MAX),
+        _ => return None,
+    })
 }
 
 /// What a dialog draws, row by row.
@@ -280,6 +296,16 @@ pub(super) trait Content {
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
+    /// Something was typed or pasted in the field `id`.
+    fn on_typed(&mut self, _app: &mut App, _d: &mut Dialog, _id: u8) {}
+    /// Whether the lines of a field have levels, which Tab changes; Ctrl+Tab goes to the next control.
+    fn levels(&self, _id: u8) -> bool {
+        false
+    }
+    /// What a field takes from the cells behind the dialog.
+    fn points(&self, _id: u8) -> Points {
+        Points::No
+    }
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
     /// When it is cancelled, before closing.
@@ -304,10 +330,14 @@ impl Content for Empty {
 #[derive(Default)]
 pub(in crate::ui) struct Spelled(Option<(usize, String, std::time::Instant)>);
 impl Spelled {
+    const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
+    /// Whether what comes now goes on with the letters just typed on this list.
+    pub(in crate::ui) fn going_on(&self, list: usize) -> bool {
+        self.0.as_ref().is_some_and(|t| t.0 == list && t.2.elapsed() < Self::PAUSE)
+    }
     /// The option they spell, from the one it is `now` on. The same letter again goes to the next one.
     pub(in crate::ui) fn find(&mut self, list: usize, c: &str, options: &[impl AsRef<str>], now: usize) -> Option<usize> {
-        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
-        let mut s = self.0.take().filter(|t| t.0 == list && t.2.elapsed() < PAUSE).map(|t| t.1).unwrap_or_default();
+        let mut s = self.0.take().filter(|t| t.0 == list && t.2.elapsed() < Self::PAUSE).map(|t| t.1).unwrap_or_default();
         s += &c.to_lowercase();
         let n = options.len();
         let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(options[*k].as_ref()).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
@@ -450,6 +480,10 @@ impl Dialog {
         self.what = q;
         r
     }
+    /// What the field with the keyboard takes from the cells behind, if it does.
+    pub fn points(&self) -> Option<Points> {
+        Some(self.what.points(self.dialog_text_focus()?)).filter(|p| *p != Points::No)
+    }
     /// What was chosen in a list when it was painted last.
     pub fn choice(&self, id: u8) -> usize {
         self.order.iter().find(|x| x.0 == id).map_or(0, |x| x.2)
@@ -583,6 +617,7 @@ impl App {
     }
     /// Closes the one on top; if it came from another, goes back to it with whatever it returns.
     pub(super) fn close_dialog(&mut self) {
+        self.stop_pointing();
         let Some(mut d) = self.dialog.take() else { return };
         if let Some(mut a) = d.previous.take() {
             let x = d.returns.take();
@@ -607,6 +642,7 @@ impl App {
     }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
+        self.stop_pointing();
         let Some(mut d) = self.dialog.take() else { return };
         let here = self.tabs.get(self.current).map_or(NO_TAB, |p| p.id);
         if here != d.tab {
@@ -661,7 +697,8 @@ impl App {
         }
         if let Act::Open(x) = a {
             match x {
-                Open::Format => self.open_format(),
+                Open::Format => self.open_format(0),
+                Open::Borders => self.open_format(3),
                 Open::Conditional => self.open_conditional(false),
                 Open::NewConditional => self.open_conditional(true),
                 Open::Validation => self.open_validation(),
@@ -690,6 +727,9 @@ impl App {
                 x => self.open_data(x),
             }
             return;
+        }
+        if !matches!(a, Act::Nothing | Act::Board) {
+            self.stop_pointing();
         }
         let Some(mut d) = self.dialog.take() else { return };
         match a {
@@ -777,11 +817,14 @@ impl App {
     }
     /// Notes that the field in focus was typed in, if it was.
     fn noting_typed<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> T {
-        let was = self.dialog.as_ref().and_then(|d| d.focused_text().filter(|x| !d.written.contains(&x.0)));
+        let was = self.dialog.as_ref().and_then(Dialog::focused_text);
         let r = f(self);
-        if let (Some((id, was)), Some(d)) = (was, &mut self.dialog) {
-            if d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was) {
+        let Some((id, was)) = was else { return r };
+        if self.dialog.as_ref().is_some_and(|d| d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was)) {
+            if let Some(mut d) = self.dialog.take() {
                 d.is_typed(id);
+                d.with_content(|q, d| q.on_typed(self, d, id));
+                self.dialog = Some(d);
             }
         }
         r
@@ -791,6 +834,9 @@ impl App {
             return None;
         }
         let d = self.dialog.as_mut()?;
+        if d.level_key(k, m) {
+            return None;
+        }
         let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
         let kind = focus.map(|x| x.1);
         // The list of a field that has one.
@@ -819,6 +865,8 @@ impl App {
                 None
             }
             Key::Enter => Some(Act::Accept),
+            // In the middle of a name, the space is one of its letters.
+            Key::Char(' ') if !m.ctrl && !m.alt && matches!(kind, Some(Kind::Options | Kind::List)) && d.typed.going_on(d.focus as usize) => d.option_typed(" "),
             Key::Char(' ') if !m.ctrl => match focus {
                 Some((id, Kind::Checkbox, ..)) => Some(Act::Toggle(id)),
                 Some((id, Kind::Button, ..)) => Some(button_act(id)),
@@ -832,16 +880,16 @@ impl App {
             },
             Key::Down if combo.is_some() => combo,
             // From the only text, the only list: what is typed goes on where it was.
-            Key::Up | Key::Down if kind == Some(Kind::TextField) && d.only_list().is_some() => {
+            Key::Up | Key::Down | Key::PageUp | Key::PageDown if kind == Some(Kind::TextField) && d.only_list().is_some() => {
                 let ((id, _, e, n), text) = (d.only_list()?, d.focus);
-                let to = (e as i64 + if k == Key::Up { -1 } else { 1 }).clamp(0, n.max(1) as i64 - 1) as u16;
+                let to = (e as i64 + list_step(k).unwrap_or(0)).clamp(0, n.max(1) as i64 - 1) as u16;
                 self.dialog_action(Act::Choose(id, to));
                 if let Some(d) = &mut self.dialog {
                     d.focus = text;
                 }
                 return None;
             }
-            Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
+            _ if matches!(kind, Some(Kind::Options | Kind::List)) && list_step(k).is_some() => choose(list_step(k).unwrap_or(0)),
             // The options may be one beside another, as the colours of a row.
             Key::Left | Key::Right if matches!(kind, Some(Kind::Tabs | Kind::Options)) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
@@ -860,11 +908,11 @@ impl App {
         if let Some(a) = a {
             d.by_key = true;
             self.dialog_action(a);
-            // The arrows do not stop at one that cannot be chosen here.
-            if let (Act::Choose(id, to), Some(Kind::List), Key::Up | Key::Down) = (a, kind, k) {
+            // The keys do not stop at one that cannot be chosen here.
+            if let (Act::Choose(id, to), Some(Kind::List), Some(_)) = (a, kind, list_step(k)) {
                 let mut to = to as usize;
                 while let Some((v, now)) = self.dialog.as_ref().filter(|d| d.note.is_some() && d.focus == id).and_then(|d| d.options()) {
-                    let next = if k == Key::Up { to.checked_sub(1) } else { Some(to + 1).filter(|n| *n < v.len()) };
+                    let next = if matches!(k, Key::Up | Key::PageUp | Key::End) { to.checked_sub(1) } else { Some(to + 1).filter(|n| *n < v.len()) };
                     let Some(next) = next.filter(|_| now != to) else { break };
                     to = next;
                     self.dialog_action(Act::Choose(id, to as u16));
@@ -898,6 +946,7 @@ impl App {
             return self.give_dialog(tab, Box::new(s));
         }
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
+            let s = if d.what.levels(d.focus) { s.replace('\t', ooxml::diagram::STEP) } else { s.to_string() };
             let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
@@ -971,7 +1020,8 @@ impl App {
         let around = 46. + if note.is_empty() { 0. } else { 6. + 18. * note.len() as f32 } + 50.;
         let h = (around + body).min((ah - 8.).max(around + 60.));
         // Fixed top: it does not jump when the page changes.
-        let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
+        let at = [((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.), w, h];
+        let (x, y) = self.placed(&d.what.title(), at, [aw, ah]);
         self.areas.push(([0., 0., aw, ah], Action::Dialog(Act::Nothing)));
         self.dialog_panel(o, [x, y, w, h], [aw, ah], 16., &d.what.title(), t);
         let at = d.bboxes.get(&d.focus).copied();

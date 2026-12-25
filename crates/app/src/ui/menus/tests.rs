@@ -195,7 +195,7 @@ fn rows_have_a_source() {
         .unwrap();
     };
     let mut bad = vec![];
-    for (k, make) in [(Kind::Writer, vec![App::new_document as fn(&mut App), |a| { a.new_document(); a.make(Action::Table(2, 2)); }]), (Kind::Calc, vec![App::new_workbook, pivot]), (Kind::Impress, vec![App::new_presentation, slides]), (Kind::Draw, vec![App::new_drawing, drawing])] {
+    for (k, make) in [(Kind::Writer, vec![App::new_document as fn(&mut App), |a| { a.new_document(); a.edit_word(|e, s| e.put_cover(s, 0, &["T", "", "", ""].map(String::from))); a.make(Action::Table(2, 2)); }]), (Kind::Calc, vec![App::new_workbook, pivot]), (Kind::Impress, vec![App::new_presentation, slides]), (Kind::Draw, vec![App::new_drawing, drawing])] {
         let mut benches: Vec<Bench> = make.into_iter().map(bench).collect();
         assert!(benches.iter().all(|b| b.app.menus_kind() == k));
         for t in table::bar(k) {

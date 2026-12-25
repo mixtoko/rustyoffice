@@ -8,7 +8,7 @@ use ooxml::xml::Node;
 use std::fmt::Write;
 
 /// The element as XML; only local names are looked at, so no namespaces are declared.
-fn xml(e: &El, o: &mut String) {
+pub(super) fn xml(e: &El, o: &mut String) {
     let _ = write!(o, "<{}", e.n);
     for (k, v) in &e.a {
         let _ = write!(o, " {k}=\"{}\"", xml_escape(v));
@@ -31,7 +31,8 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
         Some(d) => {
             let mut s = String::new();
             xml(d, &mut s);
-            chart::to_ooxml(&budget.read(s.as_bytes())?, Data::Own)?
+            let doc = budget.read(s.as_bytes())?;
+            budget.to_ooxml(&doc, Data::Own)?
         }
         None => {
             let path = chart::content_path(o.attr("xlink:href")?, |p| z.exists(p))?;
@@ -39,7 +40,7 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
                 let b = z.read(&path)?;
                 let doc = budget.read(&b)?;
                 let was = budget.original(&doc, &b, &path, &mut |p, most| z.start(p, most));
-                let mut p = chart::to_ooxml(&doc, Data::Own)?;
+                let mut p = budget.to_ooxml(&doc, Data::Own)?;
                 if let Some(w) = was {
                     chart::keep(&mut p.xml, &w, Data::Own);
                 }
@@ -47,29 +48,25 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
             })?
         }
     };
-    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book })
+    Some(ChartPart { xml: p.xml, styles: String::new(), book: p.book, modern: p.modern, from: None })
 }
 
 const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>"#;
 
 /// The object for ODF of the chart part `path`, drawn at that size in EMU.
-pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Budget, size: (i64, i64)) -> Option<ChartPart> {
+pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Budget, size: (i64, i64), on_slide: bool) -> Option<ChartPart> {
     let size = (size.0 as f64 / 12_700., size.1 as f64 / 12_700.);
     let o = budget.drawn(path, size, |budget| {
         let mut n: Node = budget.read(&z.read(path)?)?;
-        if n.child("spPr").is_none() {
+        if on_slide && n.child("spPr").is_none() {
             // On a slide, one that says nothing lets see what is behind; in a sheet it is white.
             n.children.extend(Node::read(NO_FILL.as_bytes()).ok());
         }
         Some(chart::give_back(&n, Data::Own, chart::from_ooxml(&n, theme, Data::Own, size)?))
     })?;
-    Some(ChartPart { xml: o.xml, styles: o.styles, book: None })
+    Some(ChartPart { xml: o.xml, styles: o.styles, book: None, modern: None, from: Some(path.into()) })
 }
 
-/// `a:graphic` of a chart of a PPTX.
-pub(super) fn graphic(rid: &str) -> String {
-    format!("<a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rid}\"/></a:graphicData></a:graphic>", chart::NAMESPACE)
-}
 /// The object of a chart, to go inside its `draw:frame`.
 pub(super) fn object(i: usize) -> String {
     format!("<draw:object xlink:href=\"./{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", folder(i))

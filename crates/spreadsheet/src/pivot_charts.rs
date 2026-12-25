@@ -39,7 +39,7 @@ fn plotted(h: &Sheet, at: Range, d: &Definition, data: (u32, u32)) -> (Range, Ve
 /// Whether that kind of chart can plot a pivot table: all but those of points (scatter,
 /// bubbles) and stock.
 pub fn suits(kind: usize) -> bool {
-    kind < crate::objects::CHARTS.len() && !matches!(kind, 5 | 8 | 9)
+    kind < crate::objects::CHARTS.len() && !matches!(kind, 5 | 8 | 9 | 11)
 }
 
 /// The name of the pivot table in what `pivotSource` says: `[Book]Sheet!Name`, `Sheet!Name` or `Name`.
@@ -182,7 +182,7 @@ impl Editor {
     }
     /// The charts of pivot table `k` of sheet `i` plot it again as it is now.
     pub(crate) fn follow_pivot(&mut self, l: &mut Workbook, i: usize, k: usize) -> R<()> {
-        if !l.sheets.iter().any(|h| h.objects.iter().any(|o| matches!(&o.content, Content::Chart(g) if g.pivot.is_some()))) {
+        if !l.sheets.iter().any(|h| h.charts().any(|x| x.1.pivot.is_some())) {
             return Ok(());
         }
         let name = self.pivot_name(l, i, k)?;
@@ -193,8 +193,7 @@ impl Editor {
         let here = l.sheets[i].name.clone();
         let mut found = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
-            for (o, x) in h.objects.iter().enumerate() {
-                let Content::Chart(g) = &x.content else { continue };
+            for (o, g) in h.charts() {
                 let Some((n, sheet)) = g.pivot.as_deref().map(source_name) else { continue };
                 if n.eq_ignore_ascii_case(&name) && sheet.is_none_or(|s| s.eq_ignore_ascii_case(&here)) {
                     found.push((j, o, with_series(g, chart_of_pivot(l, &l.sheets[i], r, &columns, ooxml::chart::preset::kind_of(g))?)));

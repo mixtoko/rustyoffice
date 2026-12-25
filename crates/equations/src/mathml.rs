@@ -20,13 +20,7 @@ pub fn read_xml(b: &[u8]) -> Option<Equation> {
 /// Reads a `math` element.
 pub fn read(n: &Node) -> Equation {
     let block = n.attr("display") == Some("block");
-    let mut annotation = None;
-    n.walk(&mut |x| {
-        if annotation.is_none() && x.is("annotation") && x.attr("encoding").is_some_and(|e| e.starts_with("StarMath")) {
-            annotation = Some(x.text.clone());
-        }
-    });
-    let root = match annotation {
+    let root = match typed(n) {
         Some(a) => syntax::read(&a),
         None => {
             let mut l = DocReader { depth: 0 };
@@ -36,6 +30,17 @@ pub fn read(n: &Node) -> Equation {
         }
     };
     Equation::fresh(root, block)
+}
+
+/// What was typed in LibreOffice Math for a `math`, as it is there.
+pub fn typed(n: &Node) -> Option<String> {
+    let mut annotation = None;
+    n.walk(&mut |x| {
+        if annotation.is_none() && x.is("annotation") && x.attr("encoding").is_some_and(|e| e.starts_with("StarMath")) {
+            annotation = Some(x.text.clone());
+        }
+    });
+    annotation
 }
 
 struct DocReader {
@@ -342,10 +347,25 @@ impl DocReader {
 
 /// The formula as a complete MathML document, with the LibreOffice Math annotation.
 pub fn write(e: &Equation) -> String {
+    write_typed(e, &syntax::write(&e.root), None)
+}
+/// Only the `math`, to put in a web page.
+pub fn write_inside(e: &Equation) -> String {
+    let s = write(e);
+    s.find("<math").map_or(String::new(), |i| s[i..].into())
+}
+/// The same with what is typed for it, and the colour of all of it.
+pub fn write_typed(e: &Equation, typed: &str, color: Option<u32>) -> String {
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = write!(s, "<math xmlns=\"{MATHML_SPACE}\" display=\"{}\"><semantics><mrow>", if e.block { "block" } else { "inline" });
+    if let Some(c) = color {
+        let _ = write!(s, "<mstyle mathcolor=\"#{c:06x}\">");
+    }
     row(&e.root, &mut s);
-    let _ = write!(s, "</mrow><annotation encoding=\"StarMath 5.0\">{}</annotation></semantics></math>", escape(&syntax::write(&e.root)));
+    if color.is_some() {
+        s.push_str("</mstyle>");
+    }
+    let _ = write!(s, "</mrow><annotation encoding=\"StarMath 5.0\">{}</annotation></semantics></math>", escape(typed));
     s
 }
 

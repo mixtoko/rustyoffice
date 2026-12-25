@@ -8,7 +8,7 @@ use ooxml::light_sort::LightSort;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, RwLock, RwLockReadGuard};
 use swash::shape::{Direction, ShapeContext};
 use swash::text::{Codepoint, Script};
 use swash::{CacheKey, FontRef};
@@ -414,10 +414,65 @@ impl Default for Fonts {
     }
 }
 
-/// Fontconfig, shared by every `Fonts`: loading its configuration takes 10 to 20 ms.
-fn fc() -> Option<&'static Fontconfig> {
-    static FC: OnceLock<Option<Fontconfig>> = OnceLock::new();
-    FC.get_or_init(Fontconfig::new).as_ref()
+/// Fontconfig, shared by every `Fonts`: loading its configuration takes 10 to 20 ms. Whoever asks it
+/// something holds it, and it is started only once each time: each start needs an end of its own.
+static FC: RwLock<Option<Fontconfig>> = RwLock::new(None);
+struct Installed(RwLockReadGuard<'static, Option<Fontconfig>>);
+impl std::ops::Deref for Installed {
+    type Target = Fontconfig;
+    fn deref(&self) -> &Fontconfig {
+        self.0.as_ref().expect("it is started")
+    }
+}
+fn fc() -> Option<Installed> {
+    // Between starting it and holding it somebody may let it go: once more, then.
+    for _ in 0..8 {
+        let held = FC.read().unwrap_or_else(|e| e.into_inner());
+        if held.is_some() {
+            return Some(Installed(held));
+        }
+        drop(held);
+        let mut own = FC.write().unwrap_or_else(|e| e.into_inner());
+        if own.is_none() {
+            *own = Some(Fontconfig::new()?);
+        }
+    }
+    None
+}
+/// Lets go of what fontconfig keeps, with nothing open: some 50,000 pieces, that loaded in the middle of
+/// a session lie between what is freed later and keep it from going back to the system. It is loaded
+/// again when a font is looked for.
+pub fn let_go_of_installed() {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Ok(mut own) = FC.try_write() {
+        if own.take().is_some() {
+            // SAFETY: it was started once, and nobody has anything of it, or `FC` would be held.
+            unsafe { fontconfig_sys::FcFini() };
+        }
+    }
+}
+
+/// The installed font nearest to what is asked. That of the library (0.11) keeps for ever each one it finds.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn nearest<'a>(fc: &'a Fontconfig, p: &mut Pattern) -> Option<Pattern<'a>> {
+    p.config_substitute().ok()?;
+    p.default_substitute();
+    // SAFETY: the pattern lives while it is asked; what comes is ours, and `from_pattern` holds it for
+    // itself, so ours is let go of.
+    unsafe {
+        let mut said = fontconfig_sys::FcResultNoMatch;
+        let found = fontconfig_sys::FcFontMatch(std::ptr::null_mut(), p.as_mut_ptr(), &mut said);
+        if found.is_null() {
+            return None;
+        }
+        let m = Pattern::from_pattern(fc, found);
+        fontconfig_sys::FcPatternDestroy(found);
+        Some(m)
+    }
+}
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn nearest<'a>(_: &'a Fontconfig, p: &mut Pattern<'a>) -> Option<Pattern<'a>> {
+    p.font_match().ok()
 }
 
 /// Marks the shapes that go right to left.
@@ -445,10 +500,10 @@ fn installed() -> Vec<String> {
     use fontconfig::{ObjectSet, FC_FONTFORMAT};
     let list = || {
         let fc = fc()?;
-        let mut o = ObjectSet::new(fc).ok()?;
+        let mut o = ObjectSet::new(&fc).ok()?;
         o.add(FC_FAMILY).ok()?;
         o.add(FC_FONTFORMAT).ok()?;
-        let set = fontconfig::list_fonts(&Pattern::new(fc).ok()?, Some(&o)).ok()?;
+        let set = fontconfig::list_fonts(&Pattern::new(&fc).ok()?, Some(&o)).ok()?;
         // Bitmap and PostScript Type 1 fonts are not read here (`Face::fresh`).
         let read = |p: &Pattern| p.get_string(FC_FONTFORMAT).is_ok_and(|f| matches!(f, "TrueType" | "CFF"));
         Some(set.iter().filter(read).filter_map(|p| p.get_string(FC_FAMILY).ok().map(String::from)).collect())
@@ -476,7 +531,7 @@ fn candidates(bold: bool) -> &'static [Candidate] {
     static C: [OnceLock<Vec<Candidate>>; 2] = [OnceLock::new(), OnceLock::new()];
     C[bold as usize].get_or_init(|| {
         let Some(fc) = fc() else { return vec![] };
-        let Ok(mut p) = Pattern::new(fc) else { return vec![] };
+        let Ok(mut p) = Pattern::new(&fc) else { return vec![] };
         if p.add_string(FC_FAMILY, c"sans-serif").is_err() || p.add_integer(FC_WEIGHT, if bold { 200 } else { 80 }).is_err() {
             return vec![];
         }
@@ -539,11 +594,11 @@ impl Fonts {
 
     fn system(&self, n: &str, b: bool, i: bool) -> Option<(Arc<Face>, bool)> {
         let fc = fc()?;
-        let mut p = Pattern::new(fc).ok()?;
+        let mut p = Pattern::new(&fc).ok()?;
         p.add_string(FC_FAMILY, &CString::new(n).ok()?).ok()?;
         p.add_integer(FC_WEIGHT, if b { 200 } else { 80 }).ok()?;
         p.add_integer(FC_SLANT, if i { 100 } else { 0 }).ok()?;
-        let m = p.font_match().ok()?;
+        let m = nearest(&fc, &mut p)?;
         let family = m.get_string(FC_FAMILY).ok()?.to_string();
         let exact = family.eq_ignore_ascii_case(n);
         let face = Face::fresh(open(m.filename().ok()?)?, (m.face_index().unwrap_or(0) & 0xFFFF) as usize, family, b, i)?;
@@ -631,9 +686,10 @@ impl Fonts {
         }
         // The family is checked before opening anything: a substitute is not wanted here.
         let same = {
-            let mut p = Pattern::new(fc()?).ok()?;
+            let fc = fc()?;
+            let mut p = Pattern::new(&fc).ok()?;
             p.add_string(FC_FAMILY, &CString::new(name).ok()?).ok()?;
-            let m = p.font_match().ok()?;
+            let m = nearest(&fc, &mut p)?;
             let on = m.get_string(FC_FAMILY).is_ok_and(|f| f.eq_ignore_ascii_case(name));
             on
         };
@@ -724,6 +780,11 @@ impl Fonts {
     /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
     /// kept here (one reference each) and by `own`.
     pub fn forget_closed(&mut self) {
+        // The names of the last document laid out keep its fonts.
+        if self.of_document.as_ref().is_some_and(|d| d.is_closed()) {
+            self.of_document = None;
+            self.recent = Default::default();
+        }
         let Fonts { own, shapes, fast, num_shapes, shapes_weight, .. } = self;
         own.retain(|c| {
             let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
@@ -739,6 +800,17 @@ impl Fonts {
         });
     }
 
+    /// Nothing is open: what is kept of the texts that there were goes. It is not much, but it is in
+    /// small pieces among all that the documents took, and none of that could be given back. The
+    /// fonts stay, as they are the files themselves.
+    pub fn forget_texts(&mut self) {
+        (self.shapes, self.fast, self.own) = Default::default();
+        (self.num_shapes, self.shapes_weight) = (0, 0);
+        self.cx = ShapeContext::with_max_entries(16);
+        (self.charts, self.fontwork) = Default::default();
+        self.substituted = BTreeSet::new();
+        self.forget_closed();
+    }
     /// The fonts carried by documents that are kept here.
     pub fn own(&self) -> &[Arc<Face>] {
         &self.own
@@ -1087,6 +1159,31 @@ mod tests {
         assert_eq!((f.own.len(), f.fast.len(), f.num_shapes), (2, 1, 7));
         assert!(Arc::ptr_eq(&kept, &f.shape_text(&open, "still open")));
     }
+    /// The table of a document has the fonts it carries: it goes with the document.
+    #[test]
+    fn the_table_of_a_closed_document_is_let_go() {
+        let mut f = Fonts::default();
+        let t = Arc::new(ooxml::font_table::FontTable::default());
+        f.of_document(Some(&t)).find("Carlito", false, false);
+        f.forget_closed();
+        assert_eq!(Arc::strong_count(&t), 2, "still open");
+        let gone = Arc::downgrade(&t);
+        drop(t);
+        f.forget_closed();
+        assert!(gone.upgrade().is_none());
+    }
+    /// With nothing open nothing is kept of the texts there were, and they come out the same again.
+    #[test]
+    fn with_nothing_open_the_texts_go() {
+        let mut f = Fonts::default();
+        let c = f.find("Carlito", false, false);
+        let widths = |f: &mut Fonts| ["uno", "dos ☐", "AVA"].map(|t| f.shape_text(&c, t).glyphs.iter().map(|g| g.advance.to_bits()).collect::<Vec<_>>());
+        let was = widths(&mut f);
+        assert!(f.num_shapes > 0 && f.shapes_weight > 0);
+        f.forget_texts();
+        assert!(f.shapes.is_empty() && f.own.is_empty() && (f.num_shapes, f.shapes_weight) == (0, 0));
+        assert_eq!(widths(&mut f), was);
+    }
     #[test]
     fn included_symbols() {
         let mut f = Fonts::default();
@@ -1160,6 +1257,20 @@ mod tests {
             assert_eq!(super::without_mark(n), base);
         }
     }
+    /// Fontconfig is let go of and comes back when it is needed.
+    #[test]
+    fn the_installed_fonts_come_back() {
+        let was = super::families();
+        super::let_go_of_installed();
+        assert_eq!(super::families(), was);
+        let mut f = super::Fonts::default();
+        let a = f.find("sans-serif", true, false).key;
+        super::let_go_of_installed();
+        assert_eq!(f.find("sans-serif", true, false).key, a);
+        super::let_go_of_installed();
+        super::let_go_of_installed();
+        super::Fonts::default().find("serif", false, true);
+    }
     /// fontconfig 0.11 inverts `UnicodeCoverage` (see `candidates`): the "NoTrim" list must be
     /// the shorter one. If this fails, a fixed fontconfig is in use and `CROP` must be `Trim`.
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -1167,7 +1278,7 @@ mod tests {
     fn trim_is_inverted() {
         let Some(fc) = super::fc() else { return };
         let tally = |r| {
-            let mut p = super::Pattern::new(fc).unwrap();
+            let mut p = super::Pattern::new(&fc).unwrap();
             p.add_string(super::FC_FAMILY, c"sans-serif").unwrap();
             p.sort_fonts(r).map(|s| s.iter().count()).unwrap_or(0)
         };

@@ -775,8 +775,6 @@ Seleccionar todo	Hautatu dena
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Hautapena soilik ordenatzen baduzu, haren errenkadak ez dira bat etorriko gainerakoekin.
 Solo la selección	Hautapena soilik
 Tachado	Marratua
-Promedio: {}    Recuento: {}	Batez bestekoa: {}    Zenbaketa: {}
-Promedio: {}    Recuento: {}    Suma: {}	Batez bestekoa: {}    Zenbaketa: {}    Batura: {}
 Recuento: {}	Zenbaketa: {}
 CUPS no contesta	CUPS-ek ez du erantzuten
 CUPS no está instalado	CUPS ez dago instalatuta
@@ -908,6 +906,8 @@ Neerlandés	Nederlandera
 No está en el diccionario:	Ez dago hiztegian:
 No hay diccionarios instalados	Ez dago hiztegirik instalatuta
 No quedan palabras por revisar.	Ez da hitzik geratzen egiaztatzeko.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Ez dago silaba-banaketarako araurik honetarako: {}. Deskargatu Tresnak > Hizkuntza menuan
+No hay un diccionario de este idioma.	Ez dago hizkuntza honen hiztegirik.
 Ortografía	Ortografia
 Ortografía…	Ortografia…
 Portugal	Portugal
@@ -1482,7 +1482,6 @@ Este fondo en todas las páginas	Atzeko plano hau orri guztietan
 Sin fondo propio	Atzeko plano propiorik ez
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Hau diapositibetan egiten da: itxi lehenik maisu-ikuspegia
 No se ha puesto el fondo: {}	Ez da atzeko planoa jarri: {}
-esta diapositiva no tiene un color de fondo propio	diapositiba honek ez du atzeko planoaren kolore propiorik
 la presentación no tiene patrón	aurkezpenak ez du maisurik
 esto no tiene fondo	honek ez du atzeko planorik
 no existe ese diseño	diseinu hori ez da existitzen
@@ -2049,6 +2048,7 @@ Español (México)	Gaztelania (Mexiko)
 Inglés (Australia)	Ingelesa (Australia)
 Inglés (Canadá)	Ingelesa (Kanada)
 Inglés (India)	Ingelesa (India)
+Inglés (Europa)	Ingelesa (Europa)
 Del sistema: {}	Sistemarena: {}
 Australia	Australia
 Austria	Austria
@@ -3955,7 +3955,6 @@ Se guarda como	Honela gordetzen da
 Si el campo	Eremu hau bada
 Solo cambiar su valor	Aldatu balioa soilik
 Texto si no	Testua bestela
-Texto si se cumple	Testua betetzen bada
 Valor (nada: vacío)	Balioa (ezer ez: hutsik)
 es distinto de	desberdina da:
 Nueva ventana	Leiho berria
@@ -4087,7 +4086,7 @@ tecla::Inicio	Hasiera
 tecla::Fin	Amaiera
 tecla::Retroceso	Atzera-tekla
 tecla::Espacio	Zuriunea
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, kurtsorea dagoen lekuan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	PDFaren {} letra-tipoak ez dauka «{}»: lerro hori {} letra-tipoarekin idazten da, antzekoa baita
@@ -4105,7 +4104,7 @@ Copiar la dirección del enlace	Kopiatu estekaren helbidea
 Insertar leyenda…	Txertatu epigrafea…
 Color de fondo de la celda…	Gelaxkaren atzeko planoaren kolorea…
 Sombreado: otro color…	Itzaldura: beste kolore bat…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrastatu bere lekura eta egin klik kanpoan erabiltzen hasteko
+Pulsa fuera de él para empezar a usarlo	Egin klik kanpoan erabiltzen hasteko
 Barra de desplazamiento	Korritze-barra
 Botón de opción	Aukera-botoia
 Casilla de verificación	Kontrol-laukia
@@ -4919,7 +4918,6 @@ Alto (%)	Altuera (%)
 Es solo un adorno: el lector de pantalla se lo salta	Apaingarria baino ez da: pantaila-irakurleak saltatu egiten du
 Lo elegido no tiene texto	Hautatutakoak ez du testurik
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Objektu bat dago hautatuta: sakatu Esc gelaxkei formatua emateko
-Circular en 3D	Sektore-diagrama 3Dn
 Con un segundo círculo	Bigarren zirkulu batekin
 Con una barra al lado	Barra batekin alboan
 Porciones aparte	Aparteko zatiak
@@ -4927,3 +4925,246 @@ Tamaño del segundo (%)	Bigarrenaren tamaina (%)
 Unidad base	Oinarrizko unitatea
 Van aparte las últimas de la tabla.	Taulako azkenak doaz aparte.
 Otros	Besteak
+Haga clic para cambiar el estilo del texto	Egin klik testuaren estiloa aldatzeko
+Haga clic para cambiar el estilo del título	Egin klik izenburuaren estiloa aldatzeko
+Segundo nivel	Bigarren maila
+Tercer nivel	Hirugarren maila
+Cuarto nivel	Laugarren maila
+Quinto nivel	Bosgarren maila
+Más colores y degradados…	Kolore eta gradiente gehiago…
+Fondo de la página	Orriaren atzeko planoa
+Ampliar la selección con las flechas	Zabaldu hautapena geziekin
+Ampliar selección	Zabaldu hautapena
+Bajar la diapositiva	Eraman diapositiba behera
+Subir la diapositiva	Eraman diapositiba gora
+Mover la diapositiva al principio	Eraman diapositiba hasierara
+Mover la diapositiva al final	Eraman diapositiba amaierara
+Borrar hasta el final de la frase	Ezabatu esaldiaren amaierara arte
+Borrar hasta el principio de la frase	Ezabatu esaldiaren hasierara arte
+Cambiar un código por su carácter	Aldatu kode bat bere karaktereagatik
+Copiar la fórmula de arriba	Kopiatu goiko formula
+Dejar elegida una sola celda	Utzi gelaxka bakarra hautatuta
+Editar en la barra de fórmulas	Editatu formula-barran
+El documento no tiene imágenes ni otros objetos	Dokumentuak ez du irudirik ez beste objekturik
+Elegir el objeto siguiente	Hautatu hurrengo objektua
+Tamaño del objeto	Objektuaren tamaina
+Espacio estrecho que no se parte	Zuriune estu zatiezina
+Espacio que no se parte	Zuriune zatiezina
+Permitir un salto de línea aquí	Baimendu lerro-jauzia hemen
+Esta celda no es de una fórmula matricial	Gelaxka hau ez da matrize-formula batekoa
+Esta celda no usa otras	Gelaxka honek ez du besterik erabiltzen
+Ninguna fórmula usa esta celda	Ez dago gelaxka hau erabiltzen duen formularik
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Orri honek ez du goibururik: goiko marjinan klik bikoitza eginda sortzen da
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Orri honek ez du oinik: beheko marjinan klik bikoitza eginda sortzen da
+Ir al encabezado	Joan goiburura
+Ir al pie de página	Joan orri-oinera
+Ir a la hoja…	Joan orrira…
+Ir a las celdas que usa la fórmula	Joan formulak erabiltzen dituen gelaxketara
+Ir a las fórmulas que usan la celda	Joan gelaxka erabiltzen duten formuletara
+Promedio: {}	Batez bestekoa: {}
+Números: {}	Zenbakiak: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Max.: {}
+Suma: {}	Batura: {}
+Recuento	Zenbaketa
+Recuento de números	Zenbakien zenbaketa
+No hay ningún texto automático con el nombre que está antes del cursor	Ez dago kurtsorearen aurreko izena duen testu automatikorik
+Poner el texto automático	Txertatu testu automatikoa
+Página anterior	Aurreko orria
+Página siguiente	Hurrengo orria
+Repetir la búsqueda	Errepikatu bilaketa
+Seleccionar hasta la última columna con datos	Hautatu datuak dituen azken zutaberaino
+Última columna con datos	Datuak dituen azken zutabea
+Seleccionar la fórmula matricial	Hautatu matrize-formula
+Una pantalla a la derecha	Pantaila bat eskuinera
+Una pantalla a la izquierda	Pantaila bat ezkerrera
+Volver a la celda elegida	Itzuli hautatutako gelaxkara
+tecla::Insertar	Txertatu
+Subir un nivel	Igo maila bat
+Bajar un nivel	Jaitsi maila bat
+Duplicar hoja	Bikoiztu orria
+Elegir de la lista	Aukeratu zerrendatik
+Estilos ▸	Estiloak ▸
+Ir al texto de la nota	Joan oharraren testura
+Volver a la llamada de la nota	Itzuli oharraren deira
+Organizar ▸	Antolatu ▸
+Pegar solo ▸	Itsatsi soilik ▸
+Viñetas y numeración…	Buletak eta zenbakiak…
+Índice de tablas	Taulen aurkibidea
+Superficie	Gainazala
+Vista desde arriba	Goitik ikusita
+Los colores van por la altura, con los del tema.	Koloreak altueraren araberakoak dira, gaiarenekin.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	makroak ez doaz formatu honetan: gordetzeko, erabili berea (.docm, .xlsm edo .pptm)
+Plantilla de Excel	Excel txantiloia
+Plantilla de PowerPoint	PowerPoint txantiloia
+Plantilla de Word	Word txantiloia
+Plantilla de dibujo ODF	ODF marrazki-txantiloia
+Plantilla de hoja de cálculo ODF	ODF kalkulu-orriaren txantiloia
+Plantilla de presentación ODF	ODF aurkezpen-txantiloia
+Plantilla de texto ODF	ODF testu-txantiloia
+Presentación que se abre en pantalla completa	Pantaila osoan irekitzen den aurkezpena
+Guardado como {}: aquí no se escriben archivos .{}	{} gisa gordeta: hemen ez da .{} fitxategirik idazten
+Si lo reemplazas, se pierde lo que tiene.	Ordezten baduzu, duena galduko da.
+Ya hay un archivo «{}»	Badago «{}» fitxategia
+Modificar la plantilla	Aldatu txantiloia
+Nuevo documento con ella	Dokumentu berria harekin
+Que los nuevos empiecen con ella	Berriak harekin hastea
+✓ Los nuevos empiezan con ella	✓ Berriak harekin hasten dira
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4 makro-orriak ez dira formatu honetakoak, eta baliteke Excelek fitxategia ez irekitzea: gorde .xlsm gisa
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 makro-orriak orri arrunt gisa gordetzen dira
+Ajustar al papel	Doitu paperera
+Quitar los datos personales al guardar	Kendu datu pertsonalak gordetzean
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Egilea eta iruzkin eta aldaketen izenak; ez testuan idatzitakoa, ezta argazkiak ere
+parte de los datos personales no se ha podido quitar: el archivo los lleva	ezin izan da datu pertsonalen zati bat kendu: fitxategiak baditu
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	barruan dituen objektu batzuetan ezin izan da begiratu datu pertsonalik dagoen
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	egileen izenak: fitxategiak berak eskatzen du gordetzean kentzeko
+Texto si se cumple (con «Campo» dentro si hace falta)	Testua betetzen bada (barruan «Eremua» behar bada)
+En 3D	3Dn
+Prismas	Prismak
+Cilindros	Zilindroak
+Conos	Konoak
+Conos hasta el máximo	Konoak maximoraino
+Pirámides	Piramideak
+Pirámides hasta el máximo	Piramideak maximoraino
+Series una detrás de otra	Serieak bata bestearen atzean
+Ejes en ángulo recto	Ardatzak angelu zuzenean
+Inclinación (°)	Inklinazioa (°)
+Perspectiva (°)	Perspektiba (°)
+Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
+{} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Exportar página como imagen…	Esportatu orria irudi gisa…
+Exportada la página {} de {} a {}	{}. orria, guztira {}, hona esportatuta: {}
+no hay ninguna página	ez dago orririk
+Intro en una hoja	Sartu tekla orri batean
+Baja una celda	Gelaxka bat behera
+Va a la derecha	Eskuinera doa
+Sube una celda	Gelaxka bat gora
+Va a la izquierda	Ezkerrera doa
+Se queda en la celda	Gelaxkan geratzen da
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Grafikoen datuak orri berrietan daude, «{}» orritik «{}» orrira
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, gelaxkan; Esc teklak bertan behera uzten du.
+Más bordes…	Ertz gehiago…
+Al incluirlas, también cuentan a partir de ahora.	Sartuz gero, hemendik aurrera ere kontatuko dira.
+Dejar fuera	Kanpoan utzi
+Hay una fila más debajo de los datos de la tabla dinámica	Errenkada bat gehiago dago taula dinamikoaren datuen azpian
+Hay {} filas más debajo de los datos de la tabla dinámica	{} errenkada gehiago daude taula dinamikoaren datuen azpian
+Hacer aparecer el texto de una vez	Agerrarazi testua aldi berean
+Hacer aparecer el texto párrafo a párrafo	Agerrarazi testua paragrafoz paragrafo
+Capa: {}	Geruza: {}
+Guías para un tríptico	Triptiko baterako gidak
+Ajustar el alto al texto	Doitu altuera testura
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Testua ez da koadroan sartzen: egin altuagoa edo markatu «Doitu altuera testura» bere tamainan
+Añadido a cada línea	Lerro bakoitzari gehitua
+En francés, espacios de no separación ante : ; ! ? y en « »	Frantsesez, zuriune zatiezinak : ; ! ? aurretik eta « » barruan
+1 celda rellena. Con Ctrl+Z se quita	Gelaxka 1 bete da. Ctrl+Z sakatuta kentzen da
+{} celdas rellenas. Con Ctrl+Z se quitan	{} gelaxka bete dira. Ctrl+Z sakatuta kentzen dira
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} gelaxka bete dira; {} hutsik geratu dira, adibideek eskatzen dutena falta zaielako
+Aquí se ve su valor desde cualquier hoja	Hemen ikusten da balioa edozein orritatik
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Lerro bakoitza formula bera da, beste zati bat kalkulatuta. Aukeratu bat zein den ikusteko.
+Celdas vigiladas	Zaindutako gelaxkak
+Con comentario	Iruzkina dutenak
+Con datos escritos	Idatzitako datuak dituztenak
+Con errores	Erroreak dituztenak
+Con formato condicional	Baldintzapeko formatua dutenak
+Con fórmulas	Formulak dituztenak
+Con números	Zenbakiak dituztenak
+Con texto	Testua dutenak
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Gelaxka bakarra aukeratuta, orri osoan bilatzen da; gehiagorekin, haien artean bakarrik.
+Con validación de datos	Datuen balidazioa dutenak
+Elige una celda con una fórmula	Aukeratu formula bat duen gelaxka bat
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Idatzi lehenik adibide bat edo bi zutabean, datuen ondoan
+Esta fórmula no se puede calcular paso a paso	Formula hau ezin da urratsez urrats kalkulatu
+Evaluar la fórmula	Ebaluatu formula
+Evaluar la fórmula…	Ebaluatu formula…
+Fórmula de {}	{} gelaxkako formula
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Gehiegi dira: lehenengoak bakarrik daude hautatuta, {} gelaxka-multzo
+Ir a celdas especiales	Joan gelaxka berezietara
+Ir a celdas especiales…	Joan gelaxka berezietara…
+La última con datos	Datuak dituen azkena
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Adibideek ez dute beste errenkadetan aplika daitekeen araurik jarraitzen
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Adibideak modu batean baino gehiagotan uler daitezke. Idatzi {} ere eta saiatu berriro
+No hay ninguna celda así	Ez dago horrelako gelaxkarik
+No queda nada que rellenar en esta columna	Ez da ezer geratzen zutabe honetan betetzeko
+Se pueden vigilar hasta {} celdas	Gehienez {} gelaxka zaindu daitezke
+Sin proteger	Babesik gabeak
+Vacías	Hutsak
+Vigilar las celdas elegidas	Zaindu aukeratutako gelaxkak
+Visibles, sin las ocultas	Ikusgaiak, ezkutukoak gabe
+Ya no está	Jada ez dago
+Relleno rápido	Betetze azkarra
+Análisis de Fourier	Fourier-en analisia
+Inversa de Fourier	Fourier-en alderantzizkoa
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Hori aldatu egin da bitartean, eta idazten ari zinena ez da jarri: «{}»
+Cambiar la forma…	Aldatu forma…
+Cambiar la forma	Aldatu forma
+Convertir en imagen	Bihurtu irudi
+Panel de objetos	Objektuen panela
+Unir los textos en un cuadro	Batu testuak koadro batean
+Copiar la animación	Kopiatu animazioa
+Pegar la animación	Itsatsi animazioa
+Animación copiada: elige otros objetos y pégala en ellos	Animazioa kopiatuta: hautatu beste objektu batzuk eta itsatsi haietan
+Copia antes la animación de otro objeto	Kopiatu lehenik beste objektu baten animazioa
+Ese objeto no tiene animación	Objektu horrek ez du animaziorik
+Aquí no hay objetos	Hemen ez dago objekturik
+Objetos	Objektuak
+Ocultar todo	Ezkutatu dena
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Egin klik orrian nahi duzun kolorean; Esc uzteko
+Sin nombre	Izenik gabe
+Recortar a una forma…	Moztu forma batera…
+Cuentagotas	Tanta-kontagailua
+Comparación	Konparazioa
+Cuatro objetos	Lau objektu
+Imagen con texto	Irudia testuarekin
+Objeto con texto	Objektua testuarekin
+panel::Adelante	Aurrera
+panel::Atrás	Atzera
+Página en blanco	Orri zuria
+Portada…	Azala…
+Portada	Azala
+Quitar la portada	Kendu azala
+Entre líneas	Marren artean
+Titular	Titularra
+Efectos de la imagen…	Irudiaren efektuak…
+Efectos de la imagen	Irudiaren efektuak
+Desenfocar	Lausotu
+Enfocar	Zorroztu
+Quitar ruido	Kendu zarata
+Sepia	Sepia
+Negativo	Negatiboa
+Pocos colores	Kolore gutxi
+Mosaico	Mosaikoa
+Lápiz	Arkatza
+Intensidad (%)	Indarra (%)
+La intensidad va de 1 a 100	Indarra 1etik 100era doa
+Convertir en diagrama…	Bihurtu diagrama…
+Diagrama…	Diagrama…
+Bajar de nivel	Jaitsi maila bat
+Ciclo	Zikloa
+Con tanto texto, la letra queda en {} puntos	Hainbeste testurekin, letra {} puntukoa geratzen da
+Diagrama	Diagrama
+Editar diagrama…	Editatu diagrama…
+Organigrama	Organigrama
+Pirámide	Piramidea
+Subir de nivel	Igo maila bat
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab eta Maius+Tab teklek maila aldatzen dute; Ktrl+Tab hurrengora doa
+Textos, uno en cada línea	Testuak, bat lerro bakoitzean
+elige un cuadro con texto	aukeratu testua duen koadro bat
+Abriendo el vídeo…	Bideoa irekitzen…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	Bideoa ezin da hemen ikusi: egin klik haren gainean sistemaren erreproduzigailuan irekitzeko
+Esquema automático	Eskema automatikoa
+Hoja de previsión…	Aurreikuspen-orria…
+Hoja de previsión	Aurreikuspen-orria
+Confianza (%)	Konfiantza (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Orri bat sortzen du datuekin, aurreikuspenarekin eta haren mugekin, eta diagrama batekin. Denboraldiko 12 aldirekin, hileko datuak urtero errepikatzen dira; 0rekin ez dago denboraldirik.
+Fechas y valores	Datak eta balioak
+Periodos por temporada	Aldiak denboraldiko
+Periodos que prever	Aurreikusi beharreko aldiak
+Ceros	Zeroak
+Gráficos	Diagramak
+Imprimir también	Inprimatu hau ere
+Código del campo	Eremuaren kodea
+Código del campo…	Eremuaren kodea…
+Escribe el código del campo	Idatzi eremuaren kodea
+Este campo solo se puede ver: {}	Eremu hau ikusi baino ezin da egin: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Jarri kurtsorea eremu batean: data bat, orrialde-zenbaki bat, erreferentzia bat…
+Entrada sin número	Zenbakirik gabeko sarrera

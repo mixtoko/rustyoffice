@@ -13,14 +13,11 @@ const EMU: f64 = 9525.;
 const SIZE: (f64, f64) = (480., 290.);
 
 /// As `ooxml::chart::preset` numbers them.
-pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas"];
+pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas", "Superficie"];
 /// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
 pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
-fn new_part(g: &ooxml::chart::Chart) -> String {
-    if g.modern.is_some() { ooxml::chart::modern::write(g) } else { ooxml::chart::write::write(g, None) }
-}
 /// The part of a chart, what it is, and how the drawing says that it is there.
-fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
+pub(crate) fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
     let n = if modern { "chartEx" } else { "chart" };
     let part = (1..).map(|k| format!("xl/charts/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
     match modern {
@@ -94,6 +91,17 @@ pub(crate) fn anchor(a: &mut Tree, n: usize) -> Option<&mut Elem> {
     a.root.elems_mut().nth(n)
 }
 
+impl Workbook {
+    /// The part of a chart that was copied in this workbook, if all the cells it reads are here.
+    pub(crate) fn chart_that_reads_here(&self, part: &[u8]) -> Option<Vec<u8>> {
+        let xml = ooxml::chart::carry::clean(part)?;
+        let g = ooxml::chart::read(&Node::read_chart(&xml).ok()?, &self.styles.theme);
+        let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| self.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
+        let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
+        (refs.peek().is_some() && refs.all(here)).then_some(xml)
+    }
+}
+
 impl Editor {
     pub(crate) fn drawing(&mut self, i: usize) -> Option<String> {
         self.package.relationships(&self.parts[i]).values().find(|r| r.kind == "drawing" && !r.external).map(|r| r.target.clone())
@@ -131,7 +139,7 @@ impl Editor {
     /// Puts a chart beside the data it is of.
     pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {
         let h = l.sheets[i].clone();
-        let xml = new_part(g);
+        let xml = ooxml::chart::parts::made(&self.package, g, &l.styles.theme);
         // To the right of the data, and of the columns that go on from them, without covering another one.
         let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
         let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
@@ -144,7 +152,7 @@ impl Editor {
     /// Puts the part of a chart in the drawing of the sheet.
     #[allow(clippy::too_many_arguments)]
     fn place_chart(&mut self, l: &mut Workbook, i: usize, r: Range, p: Point, size: (f64, f64), xml: Vec<u8>, description: Option<&str>) -> R<usize> {
-        let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
+        let g = ooxml::chart::read(&Node::read_chart(&xml).map_err(err)?, &l.styles.theme);
         let descr = description.filter(|d| !d.is_empty()).map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(d))).unwrap_or_default();
         self.whole(l, (i, r), |s, l| {
             s.package.refresh();
@@ -176,40 +184,57 @@ impl Editor {
     }
     /// The chart as one of the other family: those of Office 2016 are another kind of part, and
     /// their place in the drawing says so.
-    pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: usize, old: &str, g: &ooxml::chart::Chart) -> R<()> {
+    pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: crate::ChartAt, old: &str, g: &ooxml::chart::Chart) -> R<()> {
         let theme = l.styles.theme.clone();
-        let xml = new_part(g).into_bytes();
-        let new = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &theme);
+        let xml = ooxml::chart::parts::made(&self.package, g, &theme).into_bytes();
+        let new = ooxml::chart::read(&Node::read_chart(&xml).map_err(err)?, &theme);
         let old = old.to_string();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
             let drawing = s.drawing(i).ok_or("no se encuentra el dibujo")?;
             let q = &mut s.package;
             let rel = add_chart_part(q, &drawing, xml, new.modern.is_some()).map_err(err)?;
-            let o = &l.sheets[i].objects[k];
-            let c = bbox(&l.sheets[i], &o.anchor);
+            let h = &l.sheets[i];
+            let o = &h.objects[k.object];
+            let c = bbox(h, &o.anchor);
             let was = edit(q, &drawing, |a| {
                 let mut id = 0;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0)) });
                 let Some(e) = anchor(a, o.n) else { return Ok(None) };
+                let Some(path) = crate::chart_place::chart_elem(e, h, o, k.member).and_then(|id| e.path(id)) else { return Ok(None) };
+                // What holds its frame: the anchor, or its group.
+                let framed = |x: Option<&Elem>| x.is_some_and(|x| x.is("graphicFrame") || x.is("AlternateContent") && ooxml::math_run::in_pair(x).is_none());
+                let Some(up) = (0..path.len()).find(|n| framed(e.at_path(&path[..=*n]))) else { return Ok(None) };
+                let Some(old_frame) = e.at_path(&path[..=up]) else { return Ok(None) };
                 // Its name and what it says stay.
                 let (mut called, mut descr, mut was) = (format!("{} {}", ooxml::word("Gráfico"), id.saturating_add(1)), String::new(), None);
-                e.walk(&mut |x| {
+                let mut place = None;
+                old_frame.walk(&mut |x| {
                     if x.is("cNvPr") && x.attr("id").is_some_and(|v| v != "0") {
                         id = x.attr("id").and_then(|v| v.parse().ok()).unwrap_or(id);
                         called = x.attr("name").map(|n| n.to_string()).unwrap_or_default();
                         descr = x.attr("descr").map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(&d))).unwrap_or_default();
                     } else if x.is("chart") && was.is_none() {
                         was = x.attr("r:id").or_else(|| x.attr("id")).map(|r| r.to_string());
+                    } else if x.is("xfrm") && place.is_none() && k.member.is_some() {
+                        place = Some(x.clone());
                     }
                 });
-                let Some(at) = e.children.iter().position(|x| matches!(x, ooxml::tree::Child::E(x) if x.is("graphicFrame") || x.is("AlternateContent"))) else { return Ok(None) };
                 let named = format!("<xdr:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", ooxml::tree::escape(&called));
-                let x = a.from_text(&format!("<xdr:x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}</xdr:x>", frame(&new, &named, &rel, (c[2], c[3]))));
+                let mut x = a.from_text(&format!("<xdr:x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}</xdr:x>", frame(&new, &named, &rel, (c[2], c[3]))));
+                // In a group, it is where its frame said.
+                if let Some(place) = place {
+                    x.walk_mut(&mut |x| if x.is("xfrm") {
+                        for (to, from) in x.elems_mut().zip(place.elems()) {
+                            from.list().iter().for_each(|(k, v)| to.set_attr(k, v));
+                        }
+                    });
+                }
                 let Some(e) = anchor(a, o.n) else { return Ok(None) };
                 e.set_attr("xmlns:xdr", &format!("{DML}/spreadsheetDrawing"));
                 e.set_attr("xmlns:a", &format!("{DML}/main"));
-                e.children.splice(at..=at, x.children);
+                let Some(holder) = e.at_path_mut(&path[..up]) else { return Ok(None) };
+                holder.children.splice(path[up]..=path[up], x.children);
                 Ok(was)
             })
             .map_err(err)?
@@ -222,7 +247,7 @@ impl Editor {
             } else if !left.contains(&(drawing.to_lowercase(), was.clone())) {
                 crate::chart_names::unlink(q, &drawing, &was)?;
             }
-            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
+            Arc::make_mut(&mut l.sheets[i]).put_chart(k, new.into());
             Ok(())
         })
     }
@@ -233,11 +258,6 @@ impl Editor {
         let b = self.package.part(&part).ok()?;
         let b = l.chart_cells(&b).0.into_owned();
         Some((part, b))
-    }
-    /// Where a chart that was copied is now, by its part.
-    pub fn chart_at(&mut self, l: &Workbook, part: &str) -> Option<(usize, usize)> {
-        let all: Vec<(usize, usize)> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.objects.iter().enumerate().filter(|o| matches!(o.1.content, Content::Chart(_))).map(move |(k, _)| (i, k))).collect();
-        all.into_iter().find(|(i, k)| self.chart_part(l, *i, *k).is_ok_and(|p| p == part))
     }
     pub(crate) fn takes_charts(&self, l: &Workbook, i: usize) -> R<()> {
         if self.is_csv() {
@@ -252,26 +272,31 @@ impl Editor {
     /// `None` if they are not here. `size` is in pixels.
     pub fn copy_of_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], description: Option<&str>) -> R<Option<usize>> {
         self.takes_charts(l, i)?;
-        let Some(xml) = ooxml::chart::carry::clean_any(part) else { return Ok(None) };
-        let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
-        let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| l.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
-        let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
-        if refs.peek().is_none() || !refs.all(here) {
-            return Ok(None);
-        }
+        let Some(xml) = l.chart_that_reads_here(part) else { return Ok(None) };
         self.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description).map(Some)
     }
     /// A chart that came with its data, on the cell `at`: the data goes to a new sheet at the end,
     /// `name` or something like it. Returns the object and the name of the sheet. One step.
     #[allow(clippy::too_many_arguments)]
     pub fn paste_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], name: &str, description: Option<&str>) -> R<(usize, String)> {
-        use ooxml::chart::{carry, data};
         self.takes_charts(l, i)?;
+        self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
+            s.unrecorded(|s| {
+                let (xml, name) = s.chart_with_a_sheet(l, part, name)?;
+                let k = s.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description)?;
+                Ok((k, name))
+            })
+        })
+    }
+    /// The part of a chart that came with its data, that goes to a new sheet at the end, and how the
+    /// sheet is called. It is up to the caller to make one step of it.
+    pub(crate) fn chart_with_a_sheet(&mut self, l: &mut Workbook, part: &[u8], name: &str) -> R<(Vec<u8>, String)> {
+        use ooxml::chart::{carry, data};
         let bad = || "el gráfico copiado no se entiende".to_string();
         if part.len() > carry::MAX_XML {
             return Err(bad());
         }
-        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme).plain().into_owned();
+        let g = ooxml::chart::read(&Node::read_chart(part).map_err(|_| bad())?, &l.styles.theme);
         let t = data::table(&g);
         let cells: Vec<(u32, u32, Option<Content2>, Option<u16>)> = t
             .rows
@@ -292,19 +317,13 @@ impl Editor {
         if g.series().next().is_none() || cells.is_empty() {
             return Err(bad());
         }
-        self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
-            s.unrecorded(|s| {
-                let last = l.sheets.len() - 1;
-                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, None, x).is_ok());
-                let n = s.add_named_sheet(l, last, free)?;
-                let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
-                s.change(l, n, cells, whole)?;
-                let name = l.sheets[n].name.clone();
-                let xml = carry::with_data(Some(part), &g, &t, &name, &l.styles.theme);
-                let k = s.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description)?;
-                Ok((k, name))
-            })
-        })
+        let last = l.sheets.len() - 1;
+        let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| self.is_valid_name(l, None, x).is_ok());
+        let n = self.add_named_sheet(l, last, free)?;
+        let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
+        self.change(l, n, cells, whole)?;
+        let name = l.sheets[n].name.clone();
+        Ok((carry::with_data(Some(part), &g, &t, &name, &l.styles.theme), name))
     }
     /// Puts a picture with its top-left corner on cell (`f`, `c`), at most 480 pixels wide or
     /// 360 tall. `ext` is `png`, `jpeg`, `gif` or `bmp`; `w` and `al` its size in pixels.
@@ -406,10 +425,17 @@ impl Editor {
     }
     /// Another picture in the place of one: as wide as it was, with its own proportion.
     #[allow(clippy::too_many_arguments)]
-    pub fn replace_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, (w, h): (u32, u32)) -> R<()> {
+    pub fn replace_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, size: (u32, u32)) -> R<()> {
+        self.swap_picture(l, i, k, (b, svg, ext), Some(size))
+    }
+    /// The same picture with other colours: its box and its crop stay.
+    pub fn repaint_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, ext: &str) -> R<()> {
+        self.swap_picture(l, i, k, (b, None, ext), None)
+    }
+    fn swap_picture(&mut self, l: &mut Workbook, i: usize, k: usize, (b, svg, ext): (Vec<u8>, Option<Vec<u8>>, &str), size: Option<(u32, u32)>) -> R<()> {
         let old = Self::picture(l, i, k).ok_or("eso no es una imagen")?.clone();
         let kind = picture_type(ext)?;
-        if w == 0 || h == 0 {
+        if size.is_some_and(|(w, h)| w == 0 || h == 0) {
             return Err("La imagen está vacía".into());
         }
         if l.sheets[i].forbids(crate::protection::Permission::Objects) {
@@ -424,17 +450,22 @@ impl Editor {
                     let new = (!svg.is_empty()).then(|| t.from_text(&svg.replacen("<a:extLst", &format!("<a:extLst xmlns:a=\"{DML}/main\""), 1)));
                     let f = t.root.elems_mut().nth(n)?.child_mut("pic")?.child_mut("blipFill")?;
                     // The crop was that of the old one, and so were the other forms of it.
-                    f.remove("srcRect");
+                    if size.is_some() {
+                        f.remove("srcRect");
+                    }
                     let b = f.child_mut("blip")?;
                     let name = b.attributes().into_iter().map(|a| a.0).find(|a| a.ends_with(":embed")).unwrap_or_else(|| "r:embed".into());
                     b.attributes().iter().filter(|a| a.0.ends_with(":link")).for_each(|a| b.remove_attr(&a.0));
                     b.set_attr(&name, &rel);
                     b.remove("extLst");
                     b.children.extend(new.map(ooxml::tree::Child::E));
-                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: [0.; 4], ..old });
+                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: if size.is_some() { [0.; 4] } else { old.crop }, ..old });
                     Some(())
                 })?;
-                s.move_object(l, i, k, [x, y, bw, bw * h as f64 / w as f64])
+                match size {
+                    Some((w, h)) => s.move_object(l, i, k, [x, y, bw, bw * h as f64 / w as f64]),
+                    None => Ok(()),
+                }
             })
         })
     }
@@ -465,8 +496,17 @@ impl Editor {
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
+            s.drawn += 1;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            let done = edit(&mut s.package, &d, |a| Ok(f(a, n, h))).map_err(err)?;
+            let done = edit(&mut s.package, &d, |a| {
+                let lines = crate::joints::joints(a, h);
+                let r = f(a, n, h);
+                if r.is_some() {
+                    lines.follow(a, h);
+                }
+                Ok(r)
+            })
+            .map_err(err)?;
             done.ok_or_else(|| "este objeto no se puede cambiar".to_string())
         })
     }
@@ -733,5 +773,51 @@ mod image_tests {
         e.replace_picture(&mut l, 0, 0, png.clone(), Some(b"<svg a=\"\"/>".to_vec()), "png", (30, 30)).unwrap();
         let (mut q, m) = saved(&mut e, &l);
         assert!(Editor::picture(&m, 0, 0).is_some() && String::from_utf8_lossy(&q.part(&d).unwrap()).contains("svgBlip"));
+    }
+    /// A day of pasting big pictures and deleting them does not keep them all, and what is left can
+    /// be undone, with its pictures.
+    #[test]
+    fn deleted_pictures_are_let_go() {
+        const BIG: usize = 10 << 20;
+        let mut q = crate::blank::template("A");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let picture = |k: usize| {
+            let mut b = b"\x89PNG\r\n\x1a\n".to_vec();
+            b.resize(BIG, k as u8);
+            b
+        };
+        let media = |e: &Editor| e.package.changes.iter().filter(|(k, c)| k.contains("/media/") && c.1.is_some()).count();
+        e.insert_picture(&mut l, 0, (0, 0), picture(200), None, "png", (20, 10)).unwrap();
+        for k in 0..60 {
+            let n = e.insert_picture(&mut l, 0, (1, 1), picture(k), None, "png", (20, 10)).unwrap();
+            e.remove_object(&mut l, 0, n).unwrap();
+        }
+        assert!(media(&e) <= 5, "{}", media(&e));
+        let mut kept: std::collections::HashMap<_, usize> = Default::default();
+        e.done.iter().filter_map(|p| crate::edit::last_whole(&p.what)).for_each(|s| kept.extend(s.parts_kept()));
+        assert!(kept.values().sum::<usize>() < 300 << 20 && kept.len() > 10, "{}", kept.len());
+        // Every picture that is seen is in the file, wherever it is gone back to.
+        let whole = |e: &mut Editor, l: &Workbook| {
+            let d = e.drawing(0).unwrap();
+            let rels = e.package.relationships(&d);
+            let mut ids = vec![];
+            ooxml::tree::Tree::read(&e.package.part(&d).unwrap()).unwrap().root.walk(&mut |x| ids.extend(x.attr("embed").filter(|_| x.is("blip"))));
+            ids.len() == l.sheets[0].objects.len() && ids.iter().all(|i| rels.get(i).is_some_and(|r| e.package.exists(&r.target)))
+        };
+        let mut n = 0;
+        while e.can().0 && n < 30 {
+            e.undo(&mut l, false).unwrap();
+            assert!(whole(&mut e, &l), "after undoing {n}");
+            n += 1;
+        }
+        while e.can().1 {
+            e.undo(&mut l, true).unwrap();
+            assert!(whole(&mut e, &l));
+        }
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        assert_eq!(q.names().filter(|n| n.contains("/media/")).count(), 1);
+        let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+        assert_eq!(types.matches("/media/").count(), 1, "{types}");
     }
 }

@@ -8,6 +8,7 @@ use crate::Error;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const SPACE: &[&str] = &["date1904", "lang", "roundedCorners", "AlternateContent", "style", "clrMapOvr", "pivotSource", "protection", "chart", "spPr", "txPr", "externalData", "printSettings", "userShapes", "extLst"];
 const CHART: &[&str] = &["title", "autoTitleDeleted", "pivotFmts", "view3D", "floor", "sideWall", "backWall", "plotArea", "legend", "plotVisOnly", "dispBlanksAs", "showDLblsOverMax", "extLst"];
+const VIEW: &[&str] = &["rotX", "hPercent", "rotY", "depthPercent", "rAngAx", "perspective", "extLst"];
 const TITLE: &[&str] = &["tx", "layout", "overlay", "spPr", "txPr", "extLst"];
 const LEGEND: &[&str] = &["legendPos", "legendEntry", "layout", "overlay", "spPr", "txPr", "extLst"];
 const LABELS: &[&str] = &["idx", "dLbl", "delete", "layout", "tx", "numFmt", "spPr", "txPr", "dLblPos", "showLegendKey", "showVal", "showCatName", "showSerName", "showPercent", "showBubbleSize", "separator", "showLeaderLines", "leaderLines", "extLst"];
@@ -70,6 +71,11 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
         return super::modern::update(part, new, theme);
     }
     let old = read(&a.root.to_node(), theme);
+    let mut settled = None;
+    if new.groups.iter().any(|q| matches!(q.kind, Kind::Surface { .. })) {
+        w::surfaces(settled.insert(new.clone()));
+    }
+    let new = settled.as_ref().unwrap_or(new);
     if old == *new {
         return Ok(part.to_vec());
     }
@@ -118,9 +124,11 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
         match (c.child_mut("view3D"), &now) {
             (Some(v), Some(s)) if was.is_some() => {
                 let new = m.make(s);
-                for k in ["rotX", "rotY"] {
-                    if let Some(x) = new.child(k).and_then(|x| x.attr("val")) {
-                        m.val(v, k, Some(&x), &["rotX", "hPercent", "rotY", "depthPercent", "rAngAx", "perspective", "extLst"]);
+                let before = m.make(was.as_deref().unwrap_or_default());
+                for k in ["rotX", "hPercent", "rotY", "depthPercent", "rAngAx", "perspective"] {
+                    let (a, b) = (before.child(k).and_then(|x| x.attr("val")), new.child(k).and_then(|x| x.attr("val")));
+                    if a != b {
+                        m.val(v, k, b.as_deref(), VIEW);
                     }
                 }
             }
@@ -243,7 +251,24 @@ pub(super) fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
     let chart = a.root.prefix().to_string();
     let rel = a.root.namespace(REL);
     let mut root = std::mem::replace(&mut a.root, Elem::new(0, ""));
-    if let Some(e) = root.child_mut("externalData") {
+    if let Some(d) = root.child_mut("chartData") {
+        // Those of Office 2016 have it with their data.
+        let p = rel.clone().unwrap_or("r".into());
+        let e = match d.child_mut("externalData") {
+            Some(e) => e,
+            None => {
+                let own = if chart.is_empty() { String::new() } else { format!("{chart}:") };
+                let mut e = a.new(&format!("{own}externalData"));
+                if rel.is_none() {
+                    e.set_attr("xmlns:r", REL);
+                }
+                e.set_attr(&format!("{own}autoUpdate"), "0");
+                d.children.insert(0, crate::tree::Child::E(e));
+                d.child_mut("externalData").expect("just put")
+            }
+        };
+        e.set_attr(&format!("{p}:id"), id);
+    } else if let Some(e) = root.child_mut("externalData") {
         e.set_attr("r:id", id);
     } else {
         let p = rel.clone().unwrap_or("r".into());
@@ -295,7 +320,7 @@ fn is_axis(e: &Elem) -> bool {
 fn known(e: &Elem) -> bool {
     matches!(
         e.local(),
-        "barChart" | "bar3DChart" | "lineChart" | "line3DChart" | "areaChart" | "area3DChart" | "pieChart" | "pie3DChart" | "ofPieChart" | "doughnutChart" | "scatterChart" | "bubbleChart" | "radarChart" | "stockChart"
+        "barChart" | "bar3DChart" | "lineChart" | "line3DChart" | "areaChart" | "area3DChart" | "pieChart" | "pie3DChart" | "ofPieChart" | "doughnutChart" | "scatterChart" | "bubbleChart" | "radarChart" | "stockChart" | "surfaceChart" | "surface3DChart"
     )
 }
 fn ids(e: &Elem) -> Vec<String> {
@@ -308,7 +333,9 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
     // How each series was, with the group it was in.
     let olds: Vec<(&Group, &Series, &Elem)> = old.groups.iter().zip(&groups).flat_map(|(q, e)| q.series.iter().map(move |s| (q, s, e))).filter(|x| x.1.origin.is_some_and(|k| k < sers.len())).collect();
     let (before, after) = (w::frame(old), w::frame(new));
-    let keep = before.any == after.any && before.xy == after.xy;
+    // The axis of the series comes and goes on its own with the columns and the lines.
+    let sheet = |g: &Chart| g.groups.iter().any(|q| matches!(q.kind, Kind::Surface { .. }));
+    let keep = before.any == after.any && before.xy == after.xy && sheet(old) == sheet(new);
     // The numbers of the axes that stay.
     let pair = |second: bool| old.groups.iter().zip(&groups).find(|(q, _)| !q.kind.is_round() && q.secondary == second).map(|(_, e)| ids(e)).filter(|v| v.len() >= 2 && keep);
     let pairs = [pair(false), pair(true)];
@@ -317,7 +344,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
     let mut count = 0;
     for q in &new.groups {
         // The element of the file that was this group.
-        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && (o.split.is_some(), o.is_cake()) == (q.split.is_some(), q.is_cake()) && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
+        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && (o.split.is_some(), o.is_cake()) == (q.split.is_some(), q.is_cake()) && (!matches!(q.kind, Kind::Surface { .. }) || w::tag(o) == w::tag(q)) && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
         let mine = q.series.first().and_then(|s| s.origin).and_then(|k| old.groups.iter().position(|o| o.series.iter().any(|s| s.origin == Some(k))));
         let mine = mine.filter(|i| same(*i) && !taken[*i] && (q.kind != Kind::Stock || groups[*i].local() == w::tag(q)));
         let mut e = match mine {
@@ -326,6 +353,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
                 let mut e = groups[i].clone();
                 e.remove("ser");
                 regroup(m, &mut e, &old.groups[i], q);
+                resolid(m, &mut e, &old.groups[i], q);
                 e
             }
             None => {
@@ -335,7 +363,8 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
             }
         };
         // The series go after what introduces them.
-        let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType"))).map_or(0, |i| i + 1);
+        let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType" | "wireframe"))).map_or(0, |i| i + 1);
+        let code = olds.iter().filter(|o| o.0.secondary == q.secondary).find_map(|o| Some(cache(&sers[o.1.origin?])?.child("formatCode")?.text()));
         for s in &q.series {
             let from = s.origin.and_then(|k| olds.iter().find(|o| o.1.origin == Some(k)).map(|o| (k, o)));
             let x = match from {
@@ -355,7 +384,12 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
                     if s.color.is_none() && !q.kind.is_round() {
                         s.color = Some(new.palette(count));
                     }
-                    m.make(&w::series(&s, count, q))
+                    let mut x = m.make(&w::series(&s, count, q));
+                    // Its numbers are written as those of the others, that the axis follows.
+                    if let Some(code) = &code {
+                        m.put(&mut x, if q.kind.is_xy() { "yVal" } else { "val" }, Some(&w::values(&s, q.kind, Some(code))), SERIES);
+                    }
+                    x
                 }
             };
             e.children.insert(at, Child::E(x));
@@ -389,7 +423,7 @@ fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new,
                 if !q.kind.is_round() {
                     e.remove("axId");
                     let (x, y) = w::IDS[q.secondary as usize];
-                    for i in [x, y] {
+                    for i in [x, y].into_iter().chain(w::third(q)) {
                         let i = m.make(&format!("<c:axId val=\"{i}\"/>"));
                         insert(e, i, GROUP);
                     }
@@ -409,6 +443,9 @@ fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new,
         let v = split(m, w::second_axes(new, after, (w::IDS[1].0.to_string(), w::IDS[1].1.to_string())));
         place(area, v);
     }
+    if before.deep && !after.deep {
+        area.children.retain(|h| !matches!(h, Child::E(e) if e.is("serAx")));
+    }
     let second = pairs[1].as_ref().filter(|_| after.secondary);
     let mut todo = vec![];
     // Which of the two is that of the values, seen as the reader sees it.
@@ -419,14 +456,34 @@ fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new,
         if first_is_x { (v[0].clone(), v[1].clone()) } else { (v[1].clone(), v[0].clone()) }
     };
     let (x, y) = sort(main, area);
+    if !before.deep && after.deep {
+        area.children.retain(|h| !matches!(h, Child::E(e) if e.is("serAx")));
+        let v = split(m, w::series_axis(&x));
+        place(area, v);
+    }
     todo.push((x, &old.x, new.x.clone(), false, false));
     todo.push((y, &old.y, new.y.clone(), true, false));
     if let Some(v) = second {
         let (x, y) = sort(v, area);
         // The hidden categories follow the visible ones.
-        if old.x.reversed != new.x.reversed {
-            if let Some(e) = axis_mut(area, &x) {
-                orient(m, e, new.x.reversed);
+        let (was, now) = (w::hidden(old), w::hidden(new));
+        if let Some(e) = axis_mut(area, &x).filter(|e| was != now && !e.is("valAx")) {
+            if before.dated != after.dated {
+                date_axis(m, e, after.dated);
+            }
+            if was.reversed != now.reversed {
+                orient(m, e, now.reversed);
+            }
+            for (k, a, b) in [("max", was.max, now.max), ("min", was.min, now.min)] {
+                if let Some(s) = (a != b).then(|| scaling(m, e)).flatten() {
+                    m.val(s, k, b.map(|v| v.to_string()).as_deref(), SCALING);
+                }
+            }
+            if was.time.how != now.time.how {
+                m.val(e, "auto", Some(if now.time.how == How::Automatic { "1" } else { "0" }), AXIS);
+            }
+            if was.time.base != now.time.base && e.is("dateAx") {
+                m.val(e, "baseTimeUnit", now.time.base.map(Span::name), AXIS);
             }
         }
         todo.push((y, &old.y2, new.y2.clone(), true, true));
@@ -577,12 +634,19 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     }
 }
 
-const GROUP: &[&str] = &["barDir", "grouping", "scatterStyle", "radarStyle", "ofPieType", "varyColors", "ser", "dLbls", "bubble3D", "bubbleScale", "showNegBubbles", "sizeRepresents", "dropLines", "hiLowLines", "gapWidth", "gapDepth", "upDownBars", "overlap", "shape", "splitType", "splitPos", "custSplit", "secondPieSize", "serLines", "marker", "smooth", "firstSliceAng", "holeSize", "axId", "extLst"];
+const GROUP: &[&str] = &["barDir", "grouping", "scatterStyle", "radarStyle", "ofPieType", "wireframe", "varyColors", "ser", "dLbls", "bubble3D", "bubbleScale", "showNegBubbles", "sizeRepresents", "dropLines", "hiLowLines", "gapWidth", "gapDepth", "upDownBars", "overlap", "shape", "splitType", "splitPos", "custSplit", "secondPieSize", "serLines", "marker", "smooth", "firstSliceAng", "holeSize", "bandFmts", "axId", "extLst"];
 
 fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
+    if old.bands != new.bands {
+        let all = m.make(&format!("<c:x>{}</c:x>", w::tail(new, None)));
+        e.remove("bandFmts");
+        if let Some(b) = all.child("bandFmts") {
+            insert(e, b.clone(), GROUP);
+        }
+    }
     // Its series already say theirs, and those of a new one could be others.
     if old.grouping != new.grouping {
-        let plain = if e.is("barChart") || e.is("bar3DChart") { "clustered" } else { "standard" };
+        let plain = if (e.is("barChart") || e.is("bar3DChart")) && !new.solid.as_ref().is_some_and(|s| s.deep) { "clustered" } else { "standard" };
         let v = match new.grouping {
             Grouping::No => plain,
             Grouping::Yes => "stacked",
@@ -627,7 +691,7 @@ fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
     }
     if old.markers != new.markers {
         match new.kind {
-            Kind::Lines => m.val(e, "marker", Some(if new.markers { "1" } else { "0" }), GROUP),
+            Kind::Lines if new.solid.is_none() => m.val(e, "marker", Some(if new.markers { "1" } else { "0" }), GROUP),
             Kind::Radar { filled: false } => m.val(e, "radarStyle", Some(if new.markers { "marker" } else { "standard" }), GROUP),
             _ => {}
         }
@@ -655,6 +719,45 @@ fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
         let s = w::marks(new);
         let ext = s.strip_prefix("<c:extLst>").and_then(|s| s.strip_suffix("</c:extLst>"));
         re_extend(m, e, (ODF_URI, "chart", ("xmlns:ro", ODF_URI)), ext, GROUP);
+    }
+}
+
+/// A group gets its volume, loses it or has another one: the rest of it stays.
+fn resolid(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
+    if old.solid == new.solid {
+        return;
+    }
+    let bars = matches!(new.kind, Kind::Bars { .. });
+    let made = m.make(&format!("<c:x>{}{}</c:x>", w::head(new), w::tail(new, None)));
+    let said = |k: &str| made.child(k).and_then(|x| x.attr("val"));
+    if old.solid.is_some() != new.solid.is_some() {
+        e.name = e.name.replace(w::tag(old), w::tag(new)).into();
+        // What the other ones do not have, or do not have in the same way.
+        for k in ["overlap", "marker", "upDownBars", "hiLowLines", "serLines", "gapDepth", "shape"] {
+            e.remove(k);
+            if let Some(x) = made.child(k) {
+                insert(e, x.clone(), GROUP);
+            }
+        }
+    }
+    if let (Some(a), Some(b)) = (&old.solid, &new.solid) {
+        if a.gap_depth != b.gap_depth {
+            m.val(e, "gapDepth", Some(&b.gap_depth.to_string()), GROUP);
+        }
+        if a.body != b.body && bars {
+            m.val(e, "shape", Some(b.body.name()), GROUP);
+        }
+    }
+    if let Some(v) = said("grouping") {
+        m.val(e, "grouping", Some(&v), GROUP);
+    }
+    if old.solid.is_some() != new.solid.is_some() || w::third(old) != w::third(new) {
+        let all: Vec<Elem> = e.elems().filter(|x| x.is("axId")).cloned().collect();
+        e.remove("axId");
+        let third = w::third(new).map(|i| m.make(&format!("<c:axId val=\"{i}\"/>")));
+        for x in all.into_iter().take(2).chain(third) {
+            insert(e, x, GROUP);
+        }
     }
 }
 
@@ -688,8 +791,42 @@ fn looks(e: Option<&Elem>) -> String {
     o
 }
 
+/// What is kept of the numbers of a series.
+fn cache(e: &Elem) -> Option<&Elem> {
+    let r = e.child("val").or_else(|| e.child("yVal"))?.elems().next()?;
+    r.child("numCache").or_else(|| r.is("numLit").then_some(r))
+}
+
 fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new): (&Group, &Series), theme: &Theme) {
     let (ka, kb) = (oq.kind, q.kind);
+    let solid = (oq.solid.is_some(), q.solid.is_some());
+    let without = solid.1.then(|| w::with_volume(new));
+    let new = without.as_ref().unwrap_or(new);
+    if solid.0 != solid.1 && ka == kb {
+        // A ribbon is filled and a line is not; Office takes for broken what is not of one with volume.
+        let gone: &[&str] = if solid.1 { &["marker", "smooth", "trendline", "errBars", "pictureOptions"] } else { &["shape"] };
+        gone.iter().for_each(|k| {
+            e.remove(k);
+        });
+        if kb == Kind::Lines {
+            e.remove("spPr");
+            let made = m.make(&w::series(new, 0, q));
+            for k in ["spPr", "marker"] {
+                if let Some(x) = made.child(k) {
+                    insert(e, x.clone(), SERIES);
+                }
+            }
+        }
+        for l in e.elems_mut().filter(|x| solid.1 && x.is("dLbls")) {
+            l.remove("dLblPos");
+            l.elems_mut().filter(|p| p.is("dLbl")).for_each(|p| {
+                p.remove("dLblPos");
+            });
+        }
+    }
+    if old.body != new.body && matches!(kb, Kind::Bars { .. }) {
+        m.val(e, "shape", new.body.filter(|_| solid.1).map(Body::name), SERIES);
+    }
     let moved = std::mem::discriminant(&ka) != std::mem::discriminant(&kb) || ka != kb;
     // What does not exist in the new kind would make the file invalid.
     if moved {
@@ -723,7 +860,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     if (&old.name, &old.refs[0]) != (&new.name, &new.refs[0]) {
         m.put(e, "tx", w::name_of(new).as_deref(), SERIES);
     }
-    let format = e.child("val").or_else(|| e.child("yVal")).and_then(|v| v.elems().next()).and_then(|r| r.child("numCache").or_else(|| r.is("numLit").then_some(r))).and_then(|c| c.child("formatCode")).map(Elem::text);
+    let format = cache(e).and_then(|c| c.child("formatCode")).map(Elem::text);
     let tags = if kb.is_xy() { ("xVal", "yVal") } else { ("cat", "val") };
     if (&old.categories, &old.levels, &old.xs, &old.refs[1], &old.dates) != (&new.categories, &new.levels, &new.xs, &new.refs[1], &new.dates) || e.child(tags.0).is_none() {
         m.put(e, tags.0, w::across(new, kb).as_deref(), SERIES);
@@ -736,12 +873,8 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     }
     let look = |s: &Series| (s.color, s.width, s.dashed, s.line, s.hollow);
     if look(old) != look(new) || e.child("spPr").is_none() && new.color.is_some() {
-        if kb.is_line() {
+        if kb.is_line() && !solid.1 {
             let sp = have(m, e, "c:spPr", SERIES);
-            // What is seen of a ribbon in 3D.
-            if let Some(c) = new.color.filter(|c| old.color != Some(*c) && sp.child("solidFill").is_some() && sp.child("ln").is_some_and(|l| l.attr("w").as_deref() == Some("0"))) {
-                paint(m, sp, Some(c), SHAPE);
-            }
             let ln = have(m, sp, "a:ln", SHAPE);
             if old.color != new.color || old.line != new.line || ln.children.is_empty() {
                 paint(m, ln, if new.line { Some(new.color.unwrap_or(0x4472C4)) } else { None }, LINE);
@@ -762,7 +895,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
             paint(m, sp, Some(c), SHAPE);
         }
     }
-    if w::has_marks(kb) {
+    if w::has_marks(kb) && !solid.1 {
         let usual = |q: &Group, s: &Series| s.marker.unwrap_or(Marker { symbol: if q.markers { Symbol::Auto } else { Symbol::None }, ..Default::default() });
         let (a, b) = (usual(oq, old), usual(q, new));
         if a.symbol != b.symbol || a.size != b.size || a.color != b.color || moved && e.child("marker").is_none() && !q.markers {
@@ -777,12 +910,12 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
         }
     }
     // Marks that nobody spelled out would not follow the colour, and without a line it would be lost.
-    if w::has_marks(kb) && q.markers && look(old) != look(new) && e.child("marker").is_none() {
+    if w::has_marks(kb) && !solid.1 && q.markers && look(old) != look(new) && e.child("marker").is_none() {
         if let Some(c) = new.color {
             m.put(e, "marker", Some(&w::marker(&Marker::default(), Some(c))), SERIES);
         }
     }
-    if w::has_smooth(kb) && (old.smooth != new.smooth || moved) {
+    if w::has_smooth(kb) && !solid.1 && (old.smooth != new.smooth || moved) {
         m.val(e, "smooth", Some(if new.smooth { "1" } else { "0" }), SERIES);
     }
     if kb.is_round() && old.explosion != new.explosion {
@@ -822,7 +955,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
             }
         }
     }
-    if w::has_trends(kb) {
+    if w::has_trends(kb) && !solid.1 {
         let lines = |s: &Series| s.trends.iter().filter(|t| t.kind != TrendKind::Mean).cloned().collect::<Vec<_>>();
         let (was, now) = (lines(old), lines(new));
         if was != now {

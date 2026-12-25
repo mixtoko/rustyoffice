@@ -5,7 +5,7 @@ use super::*;
 use crate::clip::{self, Source};
 use ::spreadsheet::clip_table::read_fragment;
 use ::spreadsheet::edit::Editor;
-use ::spreadsheet::rich::{Rich, Typed};
+use ::spreadsheet::rich::{Piece as Looks, Rich, Typed};
 use ::spreadsheet::styles::Font;
 use ::spreadsheet::Restyle;
 use render::Shape;
@@ -17,6 +17,14 @@ pub(in crate::ui) struct Editing {
     changed: bool,
     /// How it was drawn, in the cell and in the line, to know where a click lands.
     drawn: Vec<(FieldId, Vec<Row>)>,
+}
+impl Editing {
+    pub(in crate::ui) fn kept(&self) -> (Rich, bool) {
+        (self.text.clone(), self.changed)
+    }
+    pub(in crate::ui) fn again(text: Rich, changed: bool) -> Editing {
+        Editing { text, changed, drawn: vec![] }
+    }
 }
 struct Row {
     y: f32,
@@ -133,6 +141,13 @@ fn rows(fonts: &mut Fonts, r: &Rich, zoom: Option<f32>) -> Vec<Row> {
     v
 }
 
+/// The text of the clipboard with what its HTML says of its letters: only when it is the same text, and
+/// it says something of them.
+fn pieces_of(text: Option<&str>, c: &mut dyn Source) -> Option<(String, Vec<(usize, Looks)>)> {
+    let (t, v) = c.html().and_then(|h| clip::guarded(|| read_fragment(&h)))?;
+    let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace() && *c != '\u{a0}').collect::<String>();
+    (!t.is_empty() && v.iter().any(|x| x.1 != Default::default()) && bare(text?) == bare(&t)).then_some((t, v))
+}
 impl App {
     fn cell_edit(&mut self) -> Option<&mut CellEdit> {
         self.tabs.get_mut(self.current)?.cell.as_mut()
@@ -159,6 +174,7 @@ impl App {
             r.changed |= r.text.text() != c.field.text;
             r.text.follow(&c.field.text, c.field.cur);
         }
+        self.note_cell_text();
     }
     /// The letters of the cell being edited, up to date, to change them.
     fn letters_mut(&mut self) -> Option<(&mut Editing, (usize, usize))> {
@@ -249,8 +265,7 @@ impl App {
         let ((a, b), Some(e)) = (c.field.range(), &c.rich) else { return };
         let part = e.text.slice(a, b);
         if a < b && !part.is_plain() {
-            let html = format!("<meta charset=\"utf-8\">{}", part.html());
-            self.offer(clip::Ready(clip::HTML, Arc::new(html.into_bytes())));
+            self.offer(clip::Ready(clip::HTML, Arc::new(part.html().into_bytes())));
         }
     }
     /// Text with formats from this or another program, into the cell being edited.
@@ -258,12 +273,7 @@ impl App {
         if text.is_none() || self.values_only || !self.editing_letters() || !self.nothing_over() || self.focus.is_some() || !c.has(clip::HTML) {
             return false;
         }
-        let Some((t, v)) = c.html().and_then(|h| clip::guarded(|| read_fragment(&h))) else { return false };
-        // Only when it is the same text, and says something of its letters.
-        let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace() && *c != '\u{a0}').collect::<String>();
-        if t.is_empty() || t.len() > 32_767 || v.iter().all(|x| x.1 == Default::default()) || text.is_none_or(|s| bare(s) != bare(&t)) {
-            return false;
-        }
+        let Some((t, v)) = pieces_of(text, c).filter(|x| x.0.len() <= 32_767) else { return false };
         let p = &mut self.tabs[self.current];
         let (View::Sheet(w), Some(e), Some(cell)) = (&p.view, &mut p.editor, &p.cell) else { return false };
         let Ok(base) = e.cell_letters(&w.workbook, cell.sheet, cell.pos.0, cell.pos.1) else { return false };
@@ -340,7 +350,10 @@ impl App {
             return false;
         }
         let Some(now) = self.cell_letters() else { return false };
-        let v = letters_options(&now, false);
+        let selected = self.cell_edit().is_some_and(|c| !c.field.selected().is_empty());
+        let mut v = super::habits::of_a_field(selected);
+        v.push(rule());
+        v.extend(letters_options(&now, false));
         self.open_menu(x, y, v);
         true
     }

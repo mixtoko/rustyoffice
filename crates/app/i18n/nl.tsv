@@ -248,7 +248,7 @@ Duplicados o únicos	Dubbel of uniek
 Editar regla	Regel bewerken
 Esa fórmula no se entiende	Die formule is ongeldig
 Escala de colores	Kleurenschaal
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Voer in hoeveel, van 1 tot 1000 (of tot 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Voer in hoeveel, van 1 tot 1000 (of tot 100%)
 Escribe el texto que se busca	Voer de te zoeken tekst in
 Escribe una fórmula que dé VERDADERO o FALSO	Voer een formule in die TRUE of FALSE oplevert
 Ese rango no vale: escríbelo como A1:B10	Dat bereik is ongeldig: schrijf het als A1:B10
@@ -767,7 +767,7 @@ Ordenar toda la tabla	De hele tabel sorteren
 Pegado especial…	Plakken speciaal…
 Pegar	Plakken
 Pegar sin formato	Plakken zonder opmaak
-Porcentaje  12,50 %	Percentage  12,50 %
+Porcentaje  12,50 %	Percentage  12,50%
 Quitar el filtro	AutoFilter verwijderen
 Quitar formato	Opmaak wissen
 Selecciona solo las filas o columnas que quieras cambiar	Selecteer alleen de rijen of kolommen die u wilt wijzigen
@@ -775,8 +775,6 @@ Seleccionar todo	Alles selecteren
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Als u alleen de selectie sorteert, komen de rijen niet meer overeen met de rest.
 Solo la selección	Alleen de selectie
 Tachado	Doorhalen
-Promedio: {}    Recuento: {}	Gemiddelde: {}    Aantal: {}
-Promedio: {}    Recuento: {}    Suma: {}	Gemiddelde: {}    Aantal: {}    Som: {}
 Recuento: {}	Aantal: {}
 CUPS no contesta	CUPS antwoordt niet
 CUPS no está instalado	CUPS is niet geïnstalleerd
@@ -908,6 +906,8 @@ Neerlandés	Nederlands
 No está en el diccionario:	Niet in woordenboek:
 No hay diccionarios instalados	Er zijn geen woordenboeken geïnstalleerd
 No quedan palabras por revisar.	De spellingcontrole is voltooid.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Geen afbreekregels voor {}: download ze in Extra > Taal
+No hay un diccionario de este idioma.	Geen woordenboek voor deze taal.
 Ortografía	Spelling
 Ortografía…	Spelling…
 Portugal	Portugal
@@ -1482,7 +1482,6 @@ Este fondo en todas las páginas	Deze achtergrond op alle pagina's
 Sin fondo propio	Geen eigen achtergrond
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Dit doet u op de dia's: sluit eerst de modelweergave
 No se ha puesto el fondo: {}	De achtergrond is niet ingesteld: {}
-esta diapositiva no tiene un color de fondo propio	deze dia heeft geen eigen achtergrondkleur
 la presentación no tiene patrón	de presentatie heeft geen model
 esto no tiene fondo	dit heeft geen achtergrond
 no existe ese diseño	die lay-out bestaat niet
@@ -1822,8 +1821,8 @@ Las formas se quedan donde están	De vormen blijven staan waar ze staan
 Pantalla 16:9	Scherm 16:9
 Página	Pagina
 Sin transparencia	Geen transparantie
-Transparencia del 50 %	50 % transparantie
-Transparencia del 75 %	75 % transparantie
+Transparencia del 50 %	50% transparantie
+Transparencia del 75 %	75% transparantie
 Estilo de relleno…	Vulstijl…
 Página…	Pagina…
 Líneas horizontales	Horizontale lijnen
@@ -2049,6 +2048,7 @@ Español (México)	Spaans (Mexico)
 Inglés (Australia)	Engels (Australië)
 Inglés (Canadá)	Engels (Canada)
 Inglés (India)	Engels (India)
+Inglés (Europa)	Engels (Europa)
 Del sistema: {}	Systeem: {}
 Australia	Australië
 Austria	Oostenrijk
@@ -2082,7 +2082,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Voor die taal
 Extensión de LibreOffice	LibreOffice-extensie
 Idiomas que se pueden revisar	Talen die kunnen worden gecontroleerd
 Instalado: {}	Geïnstalleerd: {}
-Instalando {}… {} %	{} installeren… {} %
+Instalando {}… {} %	{} installeren… {}%
 Instalar desde un archivo .oxt…	Installeren vanuit een .oxt-bestand…
 Instalar diccionarios	Woordenboeken installeren
 Licencia ({}): {}	Licentie ({}): {}
@@ -2546,7 +2546,7 @@ tecla::RePág	PgUp
 Actualizar	Bijwerken
 Agujero (%)	Gat (%)
 Apilado	Gestapeld
-Apilado al 100 %	100 % gestapeld
+Apilado al 100 %	100% gestapeld
 Aspa	Kruis (X)
 Automática	Automatisch
 Añadir serie	Reeks toevoegen
@@ -2701,13 +2701,13 @@ Ayuda	Help
 Ejecutar	Uitvoeren
 Herramientas	Extra
 Ninguna orden se llama así	Geen enkele opdracht heeft die naam
-Alta (25 %)	Hoog (25 %)
-Baja (7 %)	Laag (7 %)
+Alta (25 %)	Hoog (25%)
+Baja (7 %)	Laag (7%)
 Código QR	QR-code
 Es demasiado largo para un código QR	Het is te lang voor een QR-code
 Escribe el texto o la dirección del código	Voer de tekst of het adres van de code in
-Media (15 %)	Gemiddeld (15 %)
-Máxima (30 %)	Hoogste (30 %)
+Media (15 %)	Gemiddeld (15%)
+Máxima (30 %)	Hoogste (30%)
 Resistencia a manchas y dobleces	Bestendigheid tegen vlekken en vouwen
 Texto o dirección web	Tekst of webadres
 Documentos recientes	Recente documenten
@@ -2722,7 +2722,7 @@ Ancho de los datos	Breedte van de gegevens
 Ancho de página	Paginabreedte
 Cuatro páginas	Vier pagina's
 Dos páginas	Twee pagina's
-El zoom va del 25 al 400 %	De zoom loopt van 25 tot 400 %
+El zoom va del 25 al 400 %	De zoom loopt van 25 tot 400%
 Otro porcentaje…	Ander percentage…
 Página entera	Hele pagina
 Tres páginas	Drie pagina's
@@ -3955,7 +3955,6 @@ Se guarda como	Bewaard als
 Si el campo	Als het veld
 Solo cambiar su valor	Alleen de waarde wijzigen
 Texto si no	Tekst anders
-Texto si se cumple	Tekst indien waar
 Valor (nada: vacío)	Waarde (niets: leeg)
 es distinto de	is niet gelijk aan
 Nueva ventana	Nieuw venster
@@ -4087,7 +4086,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Spatie
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; Enter plaatst hem bij de cursor; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	het lettertype {} van de PDF heeft geen ‘{}’: die regel wordt geschreven met {}, dat erop lijkt
@@ -4105,7 +4104,7 @@ Copiar la dirección del enlace	Linkadres kopiëren
 Insertar leyenda…	Bijschrift invoegen…
 Color de fondo de la celda…	Achtergrondkleur van de cel…
 Sombreado: otro color…	Arcering: andere kleur…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Sleep het op zijn plaats en klik ernaast om het te gebruiken
+Pulsa fuera de él para empezar a usarlo	Klik ernaast om het te gebruiken
 Barra de desplazamiento	Schuifbalk
 Botón de opción	Keuzerondje
 Casilla de verificación	Selectievakje
@@ -4224,7 +4223,7 @@ Buscar solo en lo elegido (Alt+X)	Alleen in de selectie zoeken (Alt+X)
 Elegir todos	Alles selecteren
 No distinguir los acentos (Alt+Q)	Accenten negeren (Alt+Q)
 Ancho (cm o %; vacío: automático)	Breedte (cm of %; leeg: automatisch)
-El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100 %
+El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100%
 Filas de título, que se repiten en cada página	Kopregels, herhaald op elke pagina
 Junto al párrafo siguiente	Bij de volgende alinea houden
 Las filas de título van de 0 a 100	De kopregels lopen van 0 tot 100
@@ -4919,7 +4918,6 @@ Alto (%)	Hoogte (%)
 Es solo un adorno: el lector de pantalla se lo salta	Alleen decoratief: de schermlezer slaat het over
 Lo elegido no tiene texto	De selectie bevat geen tekst
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Er is een object geselecteerd: druk op Esc om de cellen op te maken
-Circular en 3D	3D-cirkel
 Con un segundo círculo	Met een tweede cirkel
 Con una barra al lado	Met een staaf ernaast
 Porciones aparte	Aparte punten
@@ -4927,3 +4925,246 @@ Tamaño del segundo (%)	Grootte van de tweede (%)
 Unidad base	Basiseenheid
 Van aparte las últimas de la tabla.	De laatste van de tabel staan apart.
 Otros	Overige
+Haga clic para cambiar el estilo del texto	Klik om de stijl van de tekst te wijzigen
+Haga clic para cambiar el estilo del título	Klik om de stijl van de titel te wijzigen
+Segundo nivel	Tweede niveau
+Tercer nivel	Derde niveau
+Cuarto nivel	Vierde niveau
+Quinto nivel	Vijfde niveau
+Más colores y degradados…	Meer kleuren en kleurverlopen…
+Fondo de la página	Pagina-achtergrond
+Ampliar la selección con las flechas	Selectie uitbreiden met de pijltoetsen
+Ampliar selección	Selectie uitbreiden
+Bajar la diapositiva	Dia omlaag verplaatsen
+Subir la diapositiva	Dia omhoog verplaatsen
+Mover la diapositiva al principio	Dia naar het begin verplaatsen
+Mover la diapositiva al final	Dia naar het einde verplaatsen
+Borrar hasta el final de la frase	Verwijderen tot einde van de zin
+Borrar hasta el principio de la frase	Verwijderen tot begin van de zin
+Cambiar un código por su carácter	Een code omzetten in het teken
+Copiar la fórmula de arriba	Formule van hierboven kopiëren
+Dejar elegida una sola celda	Alleen de actieve cel selecteren
+Editar en la barra de fórmulas	Bewerken in de formulebalk
+El documento no tiene imágenes ni otros objetos	Het document bevat geen afbeeldingen of andere objecten
+Elegir el objeto siguiente	Volgend object selecteren
+Tamaño del objeto	Objectgrootte
+Espacio estrecho que no se parte	Smalle vaste spatie
+Espacio que no se parte	Vaste spatie
+Permitir un salto de línea aquí	Hier een regeleinde toestaan
+Esta celda no es de una fórmula matricial	Deze cel hoort niet bij een matrixformule
+Esta celda no usa otras	Deze cel gebruikt geen andere
+Ninguna fórmula usa esta celda	Geen enkele formule gebruikt deze cel
+Esta página no tiene encabezado: con un doble clic en el margen de arriba se crea	Deze pagina heeft geen koptekst: dubbelklik in de bovenmarge om er een te maken
+Esta página no tiene pie: con un doble clic en el margen de abajo se crea	Deze pagina heeft geen voettekst: dubbelklik in de ondermarge om er een te maken
+Ir al encabezado	Naar koptekst
+Ir al pie de página	Naar voettekst
+Ir a la hoja…	Naar werkblad…
+Ir a las celdas que usa la fórmula	Naar de cellen die de formule gebruikt
+Ir a las fórmulas que usan la celda	Naar de formules die de cel gebruiken
+Promedio: {}	Gemiddelde: {}
+Números: {}	Getallen: {}
+Mínimo: {}	Min.: {}
+Máximo: {}	Max.: {}
+Suma: {}	Som: {}
+Recuento	Aantal
+Recuento de números	Aantal getallen
+No hay ningún texto automático con el nombre que está antes del cursor	Er is geen AutoTekst met de naam vóór de cursor
+Poner el texto automático	AutoTekst invoegen
+Página anterior	Vorige pagina
+Página siguiente	Volgende pagina
+Repetir la búsqueda	Zoekopdracht herhalen
+Seleccionar hasta la última columna con datos	Selecteren tot de laatste kolom met gegevens
+Última columna con datos	Laatste kolom met gegevens
+Seleccionar la fórmula matricial	Matrixformule selecteren
+Una pantalla a la derecha	Eén scherm naar rechts
+Una pantalla a la izquierda	Eén scherm naar links
+Volver a la celda elegida	Terug naar de actieve cel
+tecla::Insertar	Ins
+Subir un nivel	Niveau hoger
+Bajar un nivel	Niveau lager
+Duplicar hoja	Werkblad dupliceren
+Elegir de la lista	Kiezen uit lijst
+Estilos ▸	Stijlen ▸
+Ir al texto de la nota	Naar de noottekst
+Volver a la llamada de la nota	Terug naar het nootteken
+Organizar ▸	Schikken ▸
+Pegar solo ▸	Alleen plakken ▸
+Viñetas y numeración…	Opsommingstekens en nummering…
+Índice de tablas	Lijst van tabellen
+Superficie	Oppervlak
+Vista desde arriba	Van bovenaf gezien
+Los colores van por la altura, con los del tema.	De kleuren volgen de hoogte, met die van het thema.
+las macros no van en este formato: para conservarlas, guárdalo con el suyo (.docm, .xlsm o .pptm)	macro's gaan niet mee in deze indeling: sla op in de eigen indeling om ze te behouden (.docm, .xlsm of .pptm)
+Plantilla de Excel	Excel-sjabloon
+Plantilla de PowerPoint	PowerPoint-sjabloon
+Plantilla de Word	Word-sjabloon
+Plantilla de dibujo ODF	ODF-tekeningsjabloon
+Plantilla de hoja de cálculo ODF	ODF-werkbladsjabloon
+Plantilla de presentación ODF	ODF-presentatiesjabloon
+Plantilla de texto ODF	ODF-tekstsjabloon
+Presentación que se abre en pantalla completa	Presentatie die schermvullend opent
+Guardado como {}: aquí no se escriben archivos .{}	Opgeslagen als {}: .{}-bestanden worden hier niet geschreven
+Si lo reemplazas, se pierde lo que tiene.	Als je het vervangt, gaat de inhoud verloren.
+Ya hay un archivo «{}»	Er is al een bestand ‘{}’
+Modificar la plantilla	Sjabloon bewerken
+Nuevo documento con ella	Nieuw document hiermee
+Que los nuevos empiecen con ella	Nieuwe hiermee beginnen
+✓ Los nuevos empiezan con ella	✓ Nieuwe beginnen hiermee
+las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4-macrobladen horen niet in deze indeling, en Excel opent het bestand mogelijk niet: sla het op als .xlsm
+las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4-macrobladen worden als gewone bladen opgeslagen
+Ajustar al papel	Aan papier aanpassen
+Quitar los datos personales al guardar	Persoonsgegevens verwijderen bij opslaan
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Auteur en namen in opmerkingen en wijzigingen; niet de tekst of foto's
+parte de los datos personales no se ha podido quitar: el archivo los lleva	een deel van de persoonsgegevens kon niet worden verwijderd: het bestand bevat ze
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	het bevat objecten waarin niet kon worden nagegaan of er persoonsgegevens zijn
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
+Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
+En 3D	In 3D
+Prismas	Balken
+Cilindros	Cilinders
+Conos	Kegels
+Conos hasta el máximo	Kegels tot het maximum
+Pirámides	Piramides
+Pirámides hasta el máximo	Piramides tot het maximum
+Series una detrás de otra	Reeksen achter elkaar
+Ejes en ángulo recto	Assen in rechte hoek
+Inclinación (°)	Kanteling (°)
+Perspectiva (°)	Perspectief (°)
+Con la tabla de datos se dibuja plano.	Met de gegevenstabel wordt het plat getekend.
+{} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd
+Exportar página como imagen…	Pagina als afbeelding exporteren…
+Exportada la página {} de {} a {}	Pagina {} van {} geëxporteerd naar {}
+no hay ninguna página	er is geen pagina
+Intro en una hoja	Enter in een werkblad
+Baja una celda	Gaat een cel omlaag
+Va a la derecha	Gaat naar rechts
+Sube una celda	Gaat een cel omhoog
+Va a la izquierda	Gaat naar links
+Se queda en la celda	Blijft in de cel
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	De gegevens van de grafieken staan op nieuwe bladen, van ‘{}’ tot ‘{}’
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Sleep op het blad om te tekenen. Een klik plaatst het op de gewone grootte; Enter plaatst het op de cel; Esc annuleert.
+Más bordes…	Meer randen…
+Al incluirlas, también cuentan a partir de ahora.	Als u ze meeneemt, tellen ze voortaan ook mee.
+Dejar fuera	Weglaten
+Hay una fila más debajo de los datos de la tabla dinámica	Er staat nog een rij onder de gegevens van de draaitabel
+Hay {} filas más debajo de los datos de la tabla dinámica	Er staan nog {} rijen onder de gegevens van de draaitabel
+Hacer aparecer el texto de una vez	Tekst in één keer laten verschijnen
+Hacer aparecer el texto párrafo a párrafo	Tekst alinea voor alinea laten verschijnen
+Capa: {}	Laag: {}
+Guías para un tríptico	Hulplijnen voor een drieluik
+Ajustar el alto al texto	Hoogte aan tekst aanpassen
+El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	De tekst past niet in het vak: maak het hoger of kies ‘Hoogte aan tekst aanpassen’ bij de grootte
+Añadido a cada línea	Aan elke regel toegevoegd
+En francés, espacios de no separación ante : ; ! ? y en « »	In het Frans vaste spaties voor : ; ! ? en binnen « »
+1 celda rellena. Con Ctrl+Z se quita	1 cel gevuld. Ctrl+Z maakt het ongedaan
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cellen gevuld. Ctrl+Z maakt het ongedaan
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cellen gevuld; {} blijven leeg omdat ze missen wat de voorbeelden vragen
+Aquí se ve su valor desde cualquier hoja	Hier ziet u hun waarde vanuit elk werkblad
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Elke regel is de formule met één deel meer berekend. Kies er een om te zien welk.
+Celdas vigiladas	Gevolgde cellen
+Con comentario	Met opmerking
+Con datos escritos	Met getypte gegevens
+Con errores	Met fouten
+Con formato condicional	Met voorwaardelijke opmaak
+Con fórmulas	Met formules
+Con números	Met getallen
+Con texto	Met tekst
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Met één gekozen cel wordt het hele werkblad doorzocht; met meer alleen die cellen.
+Con validación de datos	Met gegevensvalidatie
+Elige una celda con una fórmula	Kies een cel met een formule
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Typ eerst een of twee voorbeelden in de kolom naast de gegevens
+Esta fórmula no se puede calcular paso a paso	Deze formule kan niet stap voor stap worden berekend
+Evaluar la fórmula	Formule evalueren
+Evaluar la fórmula…	Formule evalueren…
+Fórmula de {}	Formule van {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Het zijn er te veel: alleen de eerste {} groepen cellen zijn geselecteerd
+Ir a celdas especiales	Naar speciale cellen gaan
+Ir a celdas especiales…	Naar speciale cellen gaan…
+La última con datos	De laatste met gegevens
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	De voorbeelden volgen geen regel die op de andere rijen kan worden toegepast
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	De voorbeelden zijn op meer dan één manier te begrijpen. Typ ook {} en probeer het opnieuw
+No hay ninguna celda así	Er zijn geen zulke cellen
+No queda nada que rellenar en esta columna	Er is niets meer te vullen in deze kolom
+Se pueden vigilar hasta {} celdas	Er kunnen tot {} cellen worden gevolgd
+Sin proteger	Niet beveiligd
+Vacías	Leeg
+Vigilar las celdas elegidas	Gekozen cellen volgen
+Visibles, sin las ocultas	Zichtbaar, zonder de verborgen cellen
+Ya no está	Niet meer aanwezig
+Relleno rápido	Snel aanvullen
+Análisis de Fourier	Fourieranalyse
+Inversa de Fourier	Inverse Fourier
+Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Dat is intussen gewijzigd, en wat u aan het schrijven was is niet geplaatst: ‘{}’
+Cambiar la forma…	Vorm wijzigen…
+Cambiar la forma	Vorm wijzigen
+Convertir en imagen	Omzetten in afbeelding
+Panel de objetos	Selectievenster
+Unir los textos en un cuadro	Teksten samenvoegen in één vak
+Copiar la animación	Animatie kopiëren
+Pegar la animación	Animatie plakken
+Animación copiada: elige otros objetos y pégala en ellos	Animatie gekopieerd: selecteer andere objecten en plak haar daarop
+Copia antes la animación de otro objeto	Kopieer eerst de animatie van een ander object
+Ese objeto no tiene animación	Dat object heeft geen animatie
+Aquí no hay objetos	Hier staan geen objecten
+Objetos	Objecten
+Ocultar todo	Alles verbergen
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Klik op de pagina op de gewenste kleur; Esc om te annuleren
+Sin nombre	Zonder naam
+Recortar a una forma…	Bijsnijden naar vorm…
+Cuentagotas	Pipet
+Comparación	Vergelijking
+Cuatro objetos	Vier objecten
+Imagen con texto	Afbeelding met bijschrift
+Objeto con texto	Inhoud met bijschrift
+panel::Adelante	Naar voren
+panel::Atrás	Naar achteren
+Página en blanco	Lege pagina
+Portada…	Voorblad…
+Portada	Voorblad
+Quitar la portada	Voorblad verwijderen
+Entre líneas	Tussen lijnen
+Titular	Kop
+Efectos de la imagen…	Afbeeldingseffecten…
+Efectos de la imagen	Afbeeldingseffecten
+Desenfocar	Vervagen
+Enfocar	Verscherpen
+Quitar ruido	Ruis verwijderen
+Sepia	Sepia
+Negativo	Negatief
+Pocos colores	Weinig kleuren
+Mosaico	Mozaïek
+Lápiz	Potlood
+Intensidad (%)	Sterkte (%)
+La intensidad va de 1 a 100	De sterkte gaat van 1 tot 100
+Convertir en diagrama…	Omzetten in diagram…
+Diagrama…	Diagram…
+Bajar de nivel	Niveau lager
+Ciclo	Cyclus
+Con tanto texto, la letra queda en {} puntos	Met zoveel tekst worden de letters {} punten groot
+Diagrama	Diagram
+Editar diagrama…	Diagram bewerken…
+Organigrama	Organigram
+Pirámide	Piramide
+Subir de nivel	Niveau hoger
+Tab y Mayús+Tab cambian el nivel; Ctrl+Tab pasa a lo siguiente	Tab en Shift+Tab wijzigen het niveau; Ctrl+Tab gaat naar het volgende
+Textos, uno en cada línea	Teksten, één per regel
+elige un cuadro con texto	kies een vak met tekst
+Abriendo el vídeo…	Video wordt geopend…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	De video kan hier niet worden getoond: klik erop om hem in de speler van het systeem te openen
+Esquema automático	Automatisch overzicht
+Hoja de previsión…	Voorspellingsblad…
+Hoja de previsión	Voorspellingsblad
+Confianza (%)	Betrouwbaarheid (%)
+Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas.	Maakt een blad met de gegevens, de voorspelling met haar grenzen en een grafiek. Met 12 perioden per seizoen herhalen maandgegevens zich elk jaar; met 0 zijn er geen seizoenen.
+Fechas y valores	Datums en waarden
+Periodos por temporada	Perioden per seizoen
+Periodos que prever	Te voorspellen perioden
+Ceros	Nullen
+Gráficos	Grafieken
+Imprimir también	Ook afdrukken
+Código del campo	Veldcode
+Código del campo…	Veldcode…
+Escribe el código del campo	Typ de code van het veld
+Este campo solo se puede ver: {}	Dit veld kan alleen worden bekeken: {}
+Pon el cursor en un campo: una fecha, un número de página, una referencia…	Zet de cursor in een veld: een datum, een paginanummer, een verwijzing…
+Entrada sin número	Item zonder nummer

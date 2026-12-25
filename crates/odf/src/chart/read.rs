@@ -4,15 +4,20 @@ use super::*;
 use crate::sheets::formulas::{addresses, read_ref_odf, Ref};
 use crate::sheets::{color_hex, escaped, numbers, points};
 use ooxml::chart::data;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::fmt::Write;
 
 /// Colours of the series that do not say theirs, those of LibreOffice.
+/// The number of the axis of the series.
+const SERIES_AXIS: u32 = 500_009;
 const PALETTE: [&str; 12] = ["004586", "FF420E", "FFD320", "579D1C", "7E0021", "83CAFF", "314004", "AECF00", "4B1F6F", "FF950E", "C5000B", "0084D1"];
 
 /// Bytes of text of the workbook inside a chart.
 const MAX_BOOK_TEXT: usize = 64 << 20;
+/// Cells of a table that are read only for the names of the series, that are in the first ones.
+const MAX_NAMES: usize = 5_000;
 
 #[derive(Default, Clone)]
 struct Cell {
@@ -30,9 +35,8 @@ struct Table {
     origins: HashMap<String, (usize, usize)>,
 }
 impl Table {
-    fn read(t: &Node) -> Table {
+    fn read(t: &Node, mut left: usize) -> Table {
         let mut r = Table::default();
-        let mut left = MAX_CELLS;
         r.collect(t, &mut left);
         r
     }
@@ -64,6 +68,13 @@ impl Table {
     }
     fn row(&mut self, n: &Node, left: &mut usize) -> Vec<Cell> {
         let mut v = vec![];
+        for (value, text) in n.cells() {
+            if v.len() >= MAX_COLS || *left == 0 {
+                return v;
+            }
+            *left -= 1;
+            v.push(Cell { levels: None, text: first(text).into(), value: finite(Some(value)) });
+        }
         for c in n.children.iter().filter(|c| c.is("table-cell") || c.is("covered-table-cell")) {
             if let Some(d) = c.find("desc") {
                 self.origins.entry(key(&d.text)).or_insert((self.rows.len(), v.len()));
@@ -124,6 +135,15 @@ impl Table {
     }
 }
 
+/// How many cells there are in some ranges.
+fn cells_of(range: &str) -> usize {
+    let of = |r: Ref| {
+        let b = r.b.unwrap_or(r.a);
+        let side = |a: Option<(u32, bool)>, b: Option<(u32, bool)>| a.zip(b).map_or(usize::MAX, |(a, b)| a.0.abs_diff(b.0) as usize + 1);
+        side(r.a.row, b.row).saturating_mul(side(r.a.col, b.col))
+    };
+    addresses(range).into_iter().filter_map(|a| read_ref_odf(a).ok()).fold(0, |n, r| n.saturating_add(of(r)))
+}
 fn is_own(r: &Ref) -> bool {
     r.sheet.as_deref() == Some("local-table")
 }
@@ -163,7 +183,11 @@ pub(super) fn text(p: &Node) -> String {
             _ => {}
         }
     }
-    o.chars().take(4_000).collect()
+    first(&o).into()
+}
+/// As much of a text as is read.
+fn first(t: &str) -> &str {
+    t.char_indices().nth(4_000).map_or(t, |(i, _)| &t[..i])
 }
 
 struct Series<'a> {
@@ -182,6 +206,10 @@ struct R<'a> {
     /// Properties of the plot area: what the series do not say.
     plot: Option<&'a Node>,
     points_left: usize,
+    /// What the points of all the charts of the file may still take, and whether this one needs
+    /// some that no longer fit.
+    room: usize,
+    short: bool,
     /// Bytes of texts, and places for the texts of the cells of labels.
     bytes_left: usize,
     cells_left: usize,
@@ -193,20 +221,86 @@ struct R<'a> {
     dated: Option<String>,
     /// The slices that go to a second pie or a bar, and the room between them.
     split: Option<(ooxml::chart::Split, u32)>,
+    /// What the groups of a chart with volume have after their gap, and the body of its columns.
+    solid: Option<(String, ooxml::chart::Body)>,
+    /// Its series go one behind another.
+    deep: bool,
 }
 
 /// The chart part of an ODF chart; `None` if it is not one, or of a kind that is not known.
+#[cfg(test)]
 pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
+    within(doc, data, &mut super::MAX_ROOM.clone())
+}
+/// The same, with what its points may take: it is left in zero if they do not fit.
+pub(super) fn within(doc: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let ch = doc.path(&["body", "chart", "chart"])?;
-    if let Some(x) = ch.attr("ro:modern").filter(|_| matches!(data, Data::Sheets(_))) {
+    if let Some(x) = ch.attr("ro:modern") {
         // It comes from outside, like anything else: only if it is one of those, and whole.
-        let good = ooxml::chart::carry::clean_any(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
-        if let Some(xml) = good.filter(|x| super::modern(x).is_some()) {
-            return Some(Part { xml, book: None });
+        let good = ooxml::chart::carry::clean(x.as_bytes()).and_then(|b| String::from_utf8(b).ok());
+        let kind = good.as_deref().and_then(super::modern);
+        match (good, kind) {
+            (Some(xml), Some(_)) if data != Data::Own => return Some(Part { xml, ..Default::default() }),
+            (Some(xml), Some(kind)) => {
+                let theme = Default::default();
+                let g = ooxml::chart::read(&Node::read_chart(xml.as_bytes()).ok()?, &theme);
+                if let Ok((xml, book)) = ooxml::chart::carry::linked(xml.as_bytes(), &g, &theme, "rId1") {
+                    let modern = String::from_utf8(xml).ok().map(|xml| Box::new(super::ModernPart { kind, xml, book }));
+                    return Some(Part { xml: ooxml::chart::write::write(&g.plain(), None), book: None, modern });
+                }
+            }
+            _ => {}
         }
     }
+    let mut p = usual(doc, ch, data, room)?;
+    if let Some(x) = ch.attr("ro:surface") {
+        let mut g = ooxml::chart::read(&Node::read_chart(p.xml.as_bytes()).ok()?, &Default::default());
+        if super::surface_heard(&mut g, x).is_some() {
+            p.xml = ooxml::chart::write::write(&g, p.book.as_ref().map(|_| "rId1"));
+        }
+    }
+    Some(match of_libreoffice(ch) {
+        Some(k) => as_modern(&p, k, data).unwrap_or(p),
+        None => p,
+    })
+}
+/// Those of Office 2016 as LibreOffice saves them, since its version 26: the place in `preset`.
+fn of_libreoffice(ch: &Node) -> Option<usize> {
+    const THEIRS: [&str; 7] = ["Waterfall", "Funnel", "histogram", "ClusteredColumn", "BoxWhisker", "Treemap", "Sunburst"];
+    let class = ch.attr("class")?;
+    let class = class.strip_prefix("ooo:com.sun.star.chart").or_else(|| ch.attr("loext:class")?.strip_prefix("loext:"))?;
+    THEIRS.iter().position(|t| class.contains(t)).map(|k| ooxml::chart::preset::COUNT + k)
+}
+/// The chart that its data make, as one of those.
+fn as_modern(p: &Part, kind: usize, data: Data) -> Option<Part> {
+    use ooxml::chart::{carry, modern, preset, write};
+    let theme = Default::default();
+    let mut g = ooxml::chart::read(&Node::read_chart(p.xml.as_bytes()).ok()?, &theme);
+    // A Pareto chart comes with its line, that has nothing.
+    for q in &mut g.groups {
+        q.series.retain(|s| s.values.iter().any(Option::is_some));
+    }
+    g.groups.retain(|q| !q.series.is_empty());
+    g.series().next()?;
+    preset::set_kind(&mut g, kind);
+    if let Some(modern::Modern::Histogram(_)) = g.modern {
+        // Its values, that it gives as the categories too.
+        for s in g.series_mut() {
+            s.categories.clear();
+            s.refs[1] = None;
+        }
+    }
+    let xml = modern::write(&g);
+    if data != Data::Own {
+        return Some(Part { xml, ..Default::default() });
+    }
+    let (xml, book) = carry::linked(xml.as_bytes(), &g, &theme, "rId1").ok()?;
+    let modern = Box::new(super::ModernPart { kind: g.modern.clone()?, xml: String::from_utf8(xml).ok()?, book });
+    Some(Part { xml: write::write(&g.plain(), None), book: None, modern: Some(modern) })
+}
+fn usual(doc: &Node, ch: &Node, data: Data, room: &mut usize) -> Option<Part> {
     let area = ch.child("plot-area")?;
-    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(Table::read).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None };
+    let mut r = R { styles: HashMap::new(), formats: HashMap::new(), table: ch.child("table").map(|t| Table::read(t, if *room == 0 { MAX_NAMES } else { MAX_CELLS })).unwrap_or_default(), data, plot: None, points_left: MAX_POINTS, room: *room, short: false, bytes_left: MAX_CHART_XML, cells_left: ooxml::chart::extras::MAX_TEXTS, vertical: false, written: 0, unlisted: vec![], dated: None, split: None, solid: None, deep: false };
     for group in ["styles", "automatic-styles"] {
         for s in doc.child(group).iter().flat_map(|x| &x.children) {
             let Some(n) = s.attr("style:name") else { continue };
@@ -220,7 +314,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     r.plot = r.props(area, "chart-properties");
     r.vertical = r.on("vertical");
     let class = ch.attr("class").unwrap_or("bar");
-    let base = kind(class)?;
+    let base = kind(class).or_else(|| of_libreoffice(ch).map(|_| Kind::Bar))?;
     let mut series: Vec<Series> = vec![];
     for n in area.all_items("series").take(MAX_SERIES) {
         // LibreOffice calls the series of a ring circles.
@@ -245,7 +339,9 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     let titles: Vec<&Node> = ["title", "subtitle"].iter().filter_map(|k| ch.child(k)).collect();
     let t = r.title(&titles);
     let _ = write!(x, "{t}<c:autoTitleDeleted val=\"{}\"/>", t.is_empty() as u8);
-    let three_d = r.on("three-dimensional");
+    // Those that have volume do not go with others.
+    let one = |s: &Series| (s.kind, s.secondary) == (base, false);
+    let three_d = r.on("three-dimensional") && matches!(base, Kind::Pie | Kind::Bar | Kind::Line | Kind::Area) && series.iter().all(one);
     let sub = ["pie", "bar"].into_iter().find(|k| base == Kind::Pie && !three_d && ch.attr(&format!("sub-{k}")) == Some("true"));
     r.split = sub.map(|k| {
         let told = ch.attr("ro:split").and_then(|s| ooxml::chart::Split::heard(s, k == "bar"));
@@ -257,7 +353,12 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         let sine = area.attr("transform").and_then(|t| t.split_once('(')?.1.split_whitespace().nth(4)?.parse::<f64>().ok()).filter(|s| (0.05..=1.).contains(s));
         let _ = write!(x, "<c:view3D><c:rotX val=\"{}\"/><c:rotY val=\"{}\"/><c:rAngAx val=\"0\"/></c:view3D>", sine.map_or(30., |s| s.asin().to_degrees().round()).max(10.), r.first_angle());
     } else if three_d {
-        x += "<c:view3D><c:rotX val=\"15\"/><c:rotY val=\"20\"/><c:rAngAx val=\"1\"/></c:view3D>";
+        let (view, gap, body) = super::solid::read(area, r.plot);
+        x += &view;
+        if let Some(f) = area.child("floor").and_then(|f| r.props(f, "graphic-properties")) {
+            let _ = write!(x, "<c:floor><c:thickness val=\"0\"/>{}</c:floor>", shape(Some(f), None));
+        }
+        r.solid = Some((gap, body));
     }
     x += "<c:plotArea><c:layout/>";
     // One group for each kind and axis, in the order they appear.
@@ -285,11 +386,20 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         let of: Vec<&Series> = series.iter().filter(|s| (s.kind, s.secondary) == (*kind, *secondary)).collect();
         r.group(&mut x, *kind, *secondary, &of, base, categories, common, &axes, three_d);
     }
+    if r.room == 0 {
+        *room = 0;
+    }
+    if r.short {
+        return None;
+    }
     if !base.is_round() {
         for secondary in [false, true] {
             if done.iter().any(|d| d.1 == secondary) {
                 r.axes(&mut x, base, secondary, &axes);
             }
+        }
+        if r.deep {
+            let _ = write!(x, "<c:serAx><c:axId val=\"{SERIES_AXIS}\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"500001\"/><c:crosses val=\"autoZero\"/></c:serAx>");
         }
     }
     let before_look = x.len();
@@ -345,7 +455,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         x += "<c:externalData r:id=\"rId1\"><c:autoUpdate val=\"0\"/></c:externalData>";
     }
     x += "</c:chartSpace>";
-    Some(Part { xml: x, book })
+    Some(Part { xml: x, book, modern: None })
 }
 
 fn kind(class: &str) -> Option<Kind> {
@@ -521,21 +631,34 @@ impl<'a> R<'a> {
         let at = |p: (usize, usize)| format!("${}${}", crate::sheets::col_letters(p.1 as u32), p.0 + 1);
         whole.then(|| if a == b { format!("{}!{}", data::SHEET, at(a)) } else { format!("{}!{}:{}", data::SHEET, at(a), at(b)) })
     }
+    /// Whether the points of a range still fit. If they do not, they are read from its cells `f`.
+    fn fits(&mut self, range: &str, f: Option<&str>) -> bool {
+        if self.room > 0 {
+            return true;
+        }
+        self.short |= f.is_none() || self.data == Data::Own || cells_of(range) > super::MAX_DRAWN;
+        false
+    }
     fn strings(&mut self, tag: &str, range: &str) -> String {
-        let cells = self.table.cells(range);
+        let mut cells = self.table.cells(range);
         let f = self.address(range, &cells);
+        // The names are always there: they are few.
+        if tag != "tx" && !cells.is_empty() && !self.fits(range, f.as_deref()) {
+            cells.clear();
+        }
         if tag == "cat" && cells.iter().any(|p| self.table.at(*p).is_some_and(|c| c.levels.is_some())) {
             let v: Vec<&[String]> = cells.iter().map(|p| self.table.at(*p).and_then(|c| c.levels.as_deref()).map_or(&[][..], |v| v)).collect();
             if let Some(l) = extras::levels_part(&v, f.as_deref().unwrap_or(""), (&mut self.points_left, &mut self.bytes_left)) {
+                self.room = self.room.saturating_sub(l.len());
                 return format!("<c:cat>{l}</c:cat>");
             }
         }
         let mut o = format!("<c:ptCount val=\"{}\"/>", cells.len());
         for (i, p) in cells.iter().enumerate() {
             let Some(c) = self.table.at(*p) else { continue };
-            let t = match c.value {
-                Some(v) if c.text.is_empty() => number(v),
-                _ => c.text.to_string(),
+            let t: Cow<str> = match c.value {
+                Some(v) if c.text.is_empty() => number(v).into(),
+                _ => (&*c.text).into(),
             };
             if t.is_empty() || self.points_left == 0 || t.len() > self.bytes_left {
                 continue;
@@ -544,6 +667,7 @@ impl<'a> R<'a> {
             self.bytes_left -= t.len();
             let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", escaped(&t));
         }
+        self.room = self.room.saturating_sub(o.len());
         match f {
             Some(f) => format!("<c:{tag}><c:strRef><c:f>{}</c:f><c:strCache>{o}</c:strCache></c:strRef></c:{tag}>", escaped(&f)),
             None if tag == "tx" => {
@@ -572,8 +696,11 @@ impl<'a> R<'a> {
         self.strings("cat", range)
     }
     fn numbers(&mut self, tag: &str, range: &str) -> String {
-        let cells = self.table.cells(range);
+        let mut cells = self.table.cells(range);
         let f = self.address(range, &cells);
+        if !cells.is_empty() && !self.fits(range, f.as_deref()) {
+            cells.clear();
+        }
         let mut o = format!("<c:formatCode>General</c:formatCode><c:ptCount val=\"{}\"/>", cells.len());
         for (i, p) in cells.iter().enumerate() {
             let Some(v) = self.table.at(*p).and_then(|c| c.value) else { continue };
@@ -581,8 +708,10 @@ impl<'a> R<'a> {
                 break;
             }
             self.points_left -= 1;
-            let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", number(v));
+            // As `number` does, but straight there.
+            let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>");
         }
+        self.room = self.room.saturating_sub(o.len());
         match f {
             Some(f) => format!("<c:{tag}><c:numRef><c:f>{}</c:f><c:numCache>{o}</c:numCache></c:numRef></c:{tag}>", escaped(&f)),
             None => format!("<c:{tag}><c:numLit>{o}</c:numLit></c:{tag}>"),
@@ -598,12 +727,13 @@ impl<'a> R<'a> {
         let grouping = match (self.on("percentage"), self.on("stacked")) {
             (true, _) if stacks => "percentStacked",
             (_, true) if stacks => "stacked",
-            _ if kind == Kind::Bar => "clustered",
+            _ if kind == Kind::Bar && !(three_d && self.on("deep")) => "clustered",
             _ => "standard",
         };
         let tag = match kind {
             Kind::Bar if three_d => "bar3DChart",
             Kind::Bar => "barChart",
+            Kind::Line if three_d => "line3DChart",
             Kind::Line => "lineChart",
             Kind::Area if three_d => "area3DChart",
             Kind::Area => "areaChart",
@@ -622,7 +752,7 @@ impl<'a> R<'a> {
             "barChart" | "bar3DChart" => {
                 let _ = write!(x, "<c:barDir val=\"{}\"/><c:grouping val=\"{grouping}\"/>", if self.vertical { "bar" } else { "col" });
             }
-            "lineChart" | "areaChart" | "area3DChart" => {
+            "lineChart" | "line3DChart" | "areaChart" | "area3DChart" => {
                 let _ = write!(x, "<c:grouping val=\"{grouping}\"/>");
             }
             "scatterChart" => *x += if self.smooth() { "<c:scatterStyle val=\"smoothMarker\"/>" } else { "<c:scatterStyle val=\"lineMarker\"/>" },
@@ -654,9 +784,11 @@ impl<'a> R<'a> {
                 if tag == "barChart" {
                     let _ = write!(x, "<c:overlap val=\"{}\"/>", if grouping == "clustered" { v("overlap").unwrap_or(0).clamp(-100, 100) } else { 100 });
                 } else {
-                    *x += "<c:shape val=\"box\"/>";
+                    let (gap, body) = self.solid.clone().unwrap_or_default();
+                    let _ = write!(x, "{gap}<c:shape val=\"{}\"/>", body.name());
                 }
             }
+            "line3DChart" | "area3DChart" => *x += &self.solid.as_ref().map(|s| s.0.clone()).unwrap_or_default(),
             "lineChart" => {
                 if kind == Kind::Line {
                     *x += &extras::between_part(self.plot, true);
@@ -687,6 +819,11 @@ impl<'a> R<'a> {
         if !kind.is_round() {
             let k = 2 * secondary as u32;
             let _ = write!(x, "<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", 500_001 + k, 500_002 + k);
+            if three_d {
+                // The axis of the series, if each one goes behind another.
+                let _ = write!(x, "<c:axId val=\"{}\"/>", if grouping == "standard" { SERIES_AXIS } else { 0 });
+                self.deep = grouping == "standard";
+            }
         }
         // Office only turns clockwise. ODF too, but as an option.
         // Rings go from the inside out here, and either way there.
@@ -727,7 +864,11 @@ impl<'a> R<'a> {
         }
         let g = self.props(n, "graphic-properties");
         let palette = PALETTE[s.i % PALETTE.len()];
-        if kind.is_line() {
+        if kind == Kind::Line && self.solid.is_some() {
+            // A ribbon: its line is what is seen of it.
+            let c = g.and_then(|g| ["stroke-color", "fill-color"].iter().find_map(|k| g.attr(k).and_then(color_hex))).unwrap_or_else(|| palette.into());
+            let _ = write!(x, "<c:spPr>{}</c:spPr>", solid(&c, None));
+        } else if kind.is_line() {
             let fallback = g.and_then(|g| g.attr("fill-color")).and_then(color_hex).unwrap_or_else(|| palette.into());
             // Of those of a stock chart there is no line, unless they say so.
             if kind == Kind::Stock && g.is_none_or(|g| g.attr("stroke").is_none()) {
@@ -854,7 +995,10 @@ impl<'a> R<'a> {
             }
             *x += &self.numbers("val", values);
         }
-        if matches!(kind, Kind::Line | Kind::Scatter | Kind::Stock) {
+        if let Some(b) = self.solid.as_ref().filter(|_| kind == Kind::Bar).and_then(|s| Some((s.1, self.props(n, "chart-properties")?.attr("solid-type").and_then(super::solid::body)?))).filter(|(all, own)| super::solid::type_of(*all) != super::solid::type_of(*own)) {
+            let _ = write!(x, "<c:shape val=\"{}\"/>", b.1.name());
+        }
+        if matches!(kind, Kind::Line | Kind::Scatter | Kind::Stock) && self.solid.is_none() {
             let _ = write!(x, "<c:smooth val=\"{}\"/>", self.smooth() as u8);
         }
         // LibreOffice says it in the style of the series, and its look, if it has one, apart.
@@ -918,7 +1062,7 @@ impl<'a> R<'a> {
             },
             _ => "",
         };
-        let pos = if pos.is_empty() { String::new() } else { format!("<c:dLblPos val=\"{pos}\"/>") };
+        let pos = if pos.is_empty() || self.solid.is_some() { String::new() } else { format!("<c:dLblPos val=\"{pos}\"/>") };
         let code = self.format(n);
         let code = if code == "General" { String::new() } else { format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", escaped(&code)) };
         let sep = self.props(n, "chart-properties").and_then(|p| p.child("label-separator")).map(|s| s.children.iter().map(text).collect::<Vec<_>>().join("\n")).filter(|s| !s.is_empty() && s.len() < 20);
@@ -1014,6 +1158,8 @@ impl<'a> R<'a> {
 
     fn axes(&self, x: &mut String, base: Kind, secondary: bool, axes: &[&'a Node]) {
         let find = |d: &str| axes.iter().filter(|a| a.attr("dimension") == Some(d)).find(|a| a.attr("name").is_some_and(|n| n.starts_with("secondary")) == secondary).copied();
+        // ODF has one axis of categories for all: the second one of Office counts as it does.
+        let main = axes.iter().find(|a| a.attr("dimension") == Some("x")).copied();
         let k = 2 * secondary as u32;
         let (ix, iy) = (500_001 + k, 500_002 + k);
         let sideways = self.vertical && !base.is_xy();
@@ -1025,7 +1171,7 @@ impl<'a> R<'a> {
         };
         let tag = if base.is_xy() {
             "valAx"
-        } else if find("x").is_some_and(|a| a.attr("axis-type") == Some("date")) && !matches!(base, Kind::Radar | Kind::FilledRadar) {
+        } else if find("x").or(main).is_some_and(|a| a.attr("axis-type") == Some("date")) && !matches!(base, Kind::Radar | Kind::FilledRadar) {
             "dateAx"
         } else {
             "catAx"
@@ -1039,7 +1185,21 @@ impl<'a> R<'a> {
             Kind::Line => origin.map_or(secondary, |o| o == 0.5),
             _ => true,
         };
+        let from = x.len();
         self.axis(x, tag, (ix, iy), places.0, find("x"), base, secondary, between);
+        if let (None, Some(main), "dateAx") = (find("x"), main, tag) {
+            // From the same day to the same one, too.
+            let ends = self.props(main, "chart-properties").map(|p| ["maximum", "minimum"].map(|k| finite(p.attr(k))));
+            let ends = ends.filter(|e| !matches!(e, [Some(b), Some(a)] if a >= b)).unwrap_or_default();
+            let said: String = ["max", "min"].iter().zip(ends).filter_map(|(k, v)| Some(format!("<c:{k} val=\"{}\"/>", number(v?)))).collect();
+            let unit = main.child("date-scale").and_then(|d| d.attr("base-time-unit")).and_then(ooxml::chart::Span::named);
+            let unit = unit.map(|u| format!("<c:baseTimeUnit val=\"{}\"/>", u.name())).unwrap_or_default();
+            for (end, more) in [(format!("</c:{tag}>"), unit), ("</c:scaling>".into(), said)] {
+                if let Some(i) = x[from..].find(&end) {
+                    x.insert_str(from + i, &more);
+                }
+            }
+        }
         self.axis(x, "valAx", (iy, ix), places.1, find("y"), base, secondary, between);
     }
 

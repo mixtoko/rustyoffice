@@ -116,6 +116,7 @@ no se encuentra el enlace	the link was not found
 ese marcador ya no está	that bookmark is no longer there
 ya hay un marcador «{}»	there is already a bookmark “{}”
 el enlace tiene que estar dentro de un párrafo	the link must be inside one paragraph
+ese enlace no se puede poner	that link cannot be put
 ahí no hay ningún enlace	there is no link there
 el campo no tiene nombre	the field has no name
 no se puede poner un campo aquí	a field cannot go here
@@ -227,8 +228,8 @@ El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
 Alguna hoja llega a la última fila.	Some sheet reaches the last row.
 Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
-La hoja es demasiado grande: faltan celdas.	The sheet is too large: cells are missing.
-La hoja es demasiado grande: faltan filas.	The sheet is too large: rows are missing.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	The sheet is too large and cells are missing: to have them all, split it into several files with the program that made it.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	The sheet is too large and rows are missing: to have them all, split it into several files with the program that made it.
 No se conservan algunas filas ocultas vacías.	Some empty hidden rows are not kept.
 Se omitió el formato de algunas filas vacías.	The formatting of some empty rows was left out.
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice shapes and drawings are not shown.
@@ -256,6 +257,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as p
 Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
 Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.
 Las formas de Excel no se guardan en ODS.	Excel shapes are not saved in ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Some comments could not be read: they are not in the ODS.
 Algún gráfico no se pudo guardar en ODS.	A chart could not be saved in ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	a drawing has no hidden pages: all are shown
@@ -437,7 +439,7 @@ la hoja no tiene celdas	the sheet has no cells
 codificación no compatible para editar	unsupported encoding for editing
 hoja no válida	invalid sheet
 regla de formato condicional no compatible	unsupported conditional formatting rule
-el CSV supera el tamaño de una hoja y se muestra cortado	the CSV is larger than a sheet and is shown cut
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	the CSV is larger than a sheet and is shown cut: to have all of it, split it into several files
 El archivo es demasiado grande	The file is too large
 El incremento no vale	The increment is not valid
 Son demasiadas celdas: elige hasta dónde o pon un límite	Too many cells: choose how far or set a limit
@@ -573,7 +575,7 @@ no se pudieron leer las imágenes y gráficos	the pictures and charts could not 
 flechas y líneas no visibles	arrows and lines not shown
 formato de número no reconocido	unknown number format
 no se pudieron leer todos los textos	not all texts could be read
-hoja demasiado grande: se muestra incompleta	sheet too large: shown incomplete
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	sheet too large: shown incomplete. To have all of it, split it into several files with the program that made it
 hoja dañada, se muestra lo que se pudo leer ({})	damaged sheet, showing what could be read ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formulas without a saved result, calculated on opening
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formulas without a saved result: the formula is shown
@@ -1154,7 +1156,7 @@ el objeto ya no está en el documento	the object is no longer in the document
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagrams are saved in ODS as groups of shapes.
 Elige antes dos objetos o más	Select two or more objects first
 Elige antes un grupo pulsando en él	Select a group first by clicking it
-Solo se pueden agrupar formas, líneas e imágenes	Only shapes, lines and pictures can be grouped
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Only shapes, lines, pictures and charts can be grouped
 este grupo no se puede separar	this group cannot be ungrouped
 los comentarios solo se ponen en el texto del documento	comments can only go in the document text
 hay demasiadas excepciones	there are too many exceptions
@@ -1248,3 +1250,42 @@ Los márgenes no dejan sitio para las celdas	The margins leave no room for the c
 Este gráfico no está disponible en esta versión de Excel.	This chart isn't available in this version of Excel.
 Proyección solar	Sunburst
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	A chart is too big for ODS and is saved as one of the usual types.
+ese tipo de gráfico no puede ir dentro de un grupo	that kind of chart cannot go inside a group
+no se encuentra el encabezado	the header cannot be found
+no se puede leer el encabezado	the header cannot be read
+las ecuaciones van en las diapositivas, no en su patrón	equations go on the slides, not on their master
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	For the inverse, choose a column with the real part and, if there is one, another with the imaginary part
+El resultado tiene más filas o columnas que una hoja	The result has more rows or columns than a sheet
+Imagen con texto	Picture with Caption
+Objeto con texto	Content with Caption
+Elige antes una forma o una imagen	Select a shape or a picture first
+hacen falta dos cuadros de texto o más	two or more text boxes are needed
+escribe al menos el título	write at least the title
+el documento no tiene portada	the document has no cover page
+no se puede leer el tema	the theme cannot be read
+son demasiados efectos para una diapositiva	there are too many effects for a slide
+El libro tendría demasiadas celdas: repártelas en varios archivos	The workbook would have too many cells: spread them over several files
+los textos no caben en el diagrama	the texts do not fit in the diagram
+Diagrama de ciclo	Cycle Diagram
+Diagrama de lista	List Diagram
+Diagrama de pirámide	Pyramid Diagram
+Diagrama de proceso	Process Diagram
+Organigrama	Org Chart
+cada texto tiene como mucho 500 letras	each text has at most 500 letters
+escribe al menos un texto	write at least one text
+un diagrama tiene como mucho 60 textos	a diagram has at most 60 texts
+esa forma ya no está	that shape is no longer there
+La hoja tiene demasiadas fórmulas	The sheet has too many formulas
+No hay fórmulas que resuman las filas o columnas de al lado	There are no formulas that summarize the rows or columns next to them
+Elige dos columnas: las fechas y los valores	Choose two columns: the dates and the values
+Escribe cuántos periodos prever, de 1 a 500	Type how many periods to forecast, from 1 to 500
+Hacen falta al menos tres fechas con su valor	At least three dates with their value are needed
+Hacen falta datos de dos temporadas enteras	Data for two whole seasons are needed
+La confianza va de 1 a 99	Confidence goes from 1 to 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	The dates must go at even steps, without many missing
+Límite inferior	Lower limit
+Límite superior	Upper limit
+Son demasiados datos para una previsión	There are too many data for a forecast
+aquí no hay ningún campo	there is no field here
+escribe el código del campo	type the code of the field
+el cursor no está en una lista	the cursor is not in a list

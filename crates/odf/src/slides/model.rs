@@ -301,6 +301,14 @@ impl Rect {
         }
         (a, b)
     }
+    /// The part of its width and of its height where a point of its edge or of its inside is, before being turned.
+    pub fn part_of(&self, p: (f64, f64)) -> Option<(f64, f64)> {
+        let (cx, cy) = self.point(0.5, 0.5);
+        let (s, co) = self.rot.to_radians().sin_cos();
+        let (x, y) = ((p.0 - cx) * co + (p.1 - cy) * s, (p.1 - cy) * co - (p.0 - cx) * s);
+        let part = |v: f64, l: Emu| Some(if l > 0 { v / l as f64 } else { 0. } + 0.5).filter(|v| (-0.02..=1.02).contains(v)).map(|v| v.clamp(0., 1.));
+        Some((part(x, self.w)?, part(y, self.h)?))
+    }
     /// Connection point `idx` with the OOXML convention for a rectangle: 0 top, 1 left,
     /// 2 bottom, 3 right (middle of the side). With rotation, the point rotates with the shape.
     pub fn connection(&self, idx: u32) -> Option<(f64, f64)> {
@@ -359,6 +367,8 @@ pub enum Kind {
     Table(Table),
     /// Index into `Pres::charts`.
     Chart(usize),
+    /// An equation on its own, for ODF: index into `Pres::formulas`.
+    Formula(usize),
     Group(Vec<Shape>),
     /// `line`, `straightConnector1`, `bentConnector3`, `curvedConnector3`.
     Connector(String),
@@ -630,7 +640,7 @@ impl Char {
     /// Only what each of these letters says too: the others would inherit the rest.
     pub fn shared(mut self, runs: &[Run]) -> Char {
         for r in runs {
-            let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c)) = r;
+            let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c) | Run::Equation(_, c)) = r;
             macro_rules! c {
                 ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
             }
@@ -662,6 +672,13 @@ pub enum Run {
     Text(String, Char),
     Break(Char),
     Field(Field, String, Char),
+    Equation(Box<equations::Equation>, Char),
+}
+impl Run {
+    pub fn letter(&self) -> &Char {
+        let (Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c) | Run::Equation(_, c)) = self;
+        c
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -690,8 +707,9 @@ impl Paragraph {
         self.runs
             .iter()
             .map(|t| match t {
-                Run::Text(s, _) | Run::Field(_, s, _) => s.as_str(),
-                Run::Break(_) => "\n",
+                Run::Text(s, _) | Run::Field(_, s, _) => std::borrow::Cow::Borrowed(s.as_str()),
+                Run::Break(_) => "\n".into(),
+                Run::Equation(e, _) => super::equations::said(e).into(),
             })
             .collect()
     }
@@ -861,10 +879,16 @@ pub struct Pres {
     /// Between two paragraphs there is the greatest of what one asks for below and the other above, and not
     /// both: so is ODF, unless its settings say otherwise.
     pub greatest_gap: bool,
+    /// The objects of the equations that are on their own, for ODF.
+    pub formulas: Vec<super::equations::Part>,
+    /// The pictures of those equations, for PPTX.
+    pub equations: super::equations::Pictures,
     /// It was an ODP or an ODG: its master pages are the ones it had.
     pub from_odf: bool,
     /// That of nearly all the text.
     pub lang: Option<Lang>,
+    /// With what the next shape is painted.
+    pub new_shapes: Option<super::new_shapes::NewShapes>,
 }
 
 /// A chart, already translated for the format it goes to.
@@ -876,6 +900,10 @@ pub struct ChartPart {
     pub styles: String,
     /// Workbook with its data, which PowerPoint opens to edit them.
     pub book: Option<Vec<u8>>,
+    /// What it is, if it is one of Office 2016.
+    pub modern: Option<Box<crate::chart::ModernPart>>,
+    /// The part it was in a PPTX.
+    pub from: Option<String>,
 }
 
 /// A fixed guide of the pages, and where it is.
@@ -949,10 +977,19 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
         q!(p, n, align, bullet, margin_left, indent, margin_right, line_spacing, before, after);
         q!(p.end, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
         for tr in &mut p.runs {
-            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l) | Run::Equation(_, l)) = tr;
             q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
         }
     }
+}
+
+/// The letters that were given to a placeholder without text, for what is written in it: as a paragraph
+/// with nothing else.
+pub fn waiting_letters(f: &Shape) -> Option<Paragraph> {
+    let t = f.text.as_ref().filter(|_| f.empty && f.placeholder.is_some())?;
+    let [p] = t.paragraphs.as_slice() else { return None };
+    let end = Char { lang: None, link: None, ..p.end.clone() };
+    (p.runs.is_empty() && end != Char::default()).then(|| Paragraph { end, ..Default::default() })
 }
 
 /// In ODF a link looks as the text around it, and in PPTX as the theme says: it has to say how it is.
@@ -966,7 +1003,7 @@ pub fn links_as_text(f: &mut Shape, master_def: &Master) {
             _ => &master_def.other,
         };
         for r in &mut p.runs {
-            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = r;
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l) | Run::Equation(_, l)) = r;
             if l.link.is_some() {
                 l.color = l.color.or(n.end.color);
                 l.underline = l.underline.or(n.end.underline).or(Some(Under::default()));
@@ -989,7 +1026,7 @@ pub fn expand(f: &mut Shape, master_def: &Master) {
         };
         p.overlay(n);
         for tr in &mut p.runs {
-            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l) | Run::Equation(_, l)) = tr;
             l.overlay(&n.end);
         }
     }

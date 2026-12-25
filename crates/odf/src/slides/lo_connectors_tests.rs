@@ -279,3 +279,39 @@ fn a_connector_of_a_master_page_goes_as_it_was_drawn() {
     let back = part(&from_pptx_drawing(&pptx).unwrap().bytes, "styles.xml");
     assert!(back.contains("draw:line-skew=\"0.7cm\""), "{back}");
 }
+
+/// A shape has points of its own that are not written: the end that is glued to one stays there.
+#[test]
+fn a_connector_at_a_point_without_a_name_begins_where_it_did() {
+    let page = r#"<draw:ellipse xml:id="a" draw:id="a" draw:name="A" svg:x="2cm" svg:y="2cm" svg:width="10cm" svg:height="4cm"/><draw:connector draw:name="K" draw:type="line" draw:start-shape="a" draw:start-glue-point="5" svg:x1="3.4645cm" svg:y1="2.5858cm" svg:x2="20cm" svg:y2="12cm"><text:p/></draw:connector>"#;
+    let mut b = odg("", "", "", page);
+    for _ in 0..2 {
+        let pptx = to_pptx(&b).unwrap().bytes;
+        b = from_pptx_drawing(&pptx).unwrap().bytes;
+        let c = part(&b, "content.xml");
+        assert!(c.contains("draw:start-glue-point=\"4\"") && c.contains("draw:id=\"4\" svg:x=\"-3.53") && c.contains("svg:y=\"-3.53"), "{c}");
+        assert!(part(&pptx, "ppt/slides/slide1.xml").contains("idx=\"1\""));
+    }
+}
+
+/// Glued to one of the eight sites of an ellipse that is made a rectangle, which has four.
+#[test]
+fn a_connector_of_a_shape_that_is_another_one() {
+    use presentation::edit::{Editor, Union};
+    let mut e = Editor::blank_drawing();
+    let [a, b] = [50., 300.].map(|x| e.insert_shape(0, 0, [x, 50., 100., 100.]).unwrap());
+    e.change_outline(0, &[a], "ellipse").unwrap();
+    let to = |shape, position| Some(Union { shape, position });
+    e.insert_line(0, (150., 100.), (300., 100.), ["none", "none"], [to(a, 3), to(b, 1)]).unwrap();
+    for prst in ["ellipse", "rect"] {
+        e.change_outline(0, &[a], prst).unwrap();
+        let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        let c = part(&odp, "content.xml");
+        let c = c.split_once("<draw:connector").unwrap().1.split('>').next().unwrap();
+        let point = c.split_once("draw:start-glue-point=\"").unwrap().1.split('"').next().unwrap().parse::<u8>().unwrap();
+        assert!(c.contains("draw:start-shape=") && (point < 4 || prst == "ellipse"), "{prst} {c}");
+        let slide = part(&to_pptx(&odp).unwrap().bytes, "ppt/slides/slide1.xml");
+        let idx = slide.split_once("<a:stCxn").unwrap().1.split_once("idx=\"").unwrap().1.split('"').next().unwrap().to_string();
+        assert_eq!(idx, if prst == "rect" { "3" } else { "6" }, "{slide}");
+    }
+}

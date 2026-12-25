@@ -131,13 +131,15 @@ pub fn shows_cells(d: &Node) -> bool {
 /// `left`: how many places may still be made.
 fn texts(c: &Node, left: &mut usize) -> Vec<String> {
     let mut v: Vec<String> = vec![];
-    for p in c.all_items("pt") {
-        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS && *i < v.len() + *left) else { continue };
+    for (i, t) in c.points() {
+        if i >= MAX_POINTS.min(v.len() + *left) {
+            continue;
+        }
         if i >= v.len() {
             *left -= i + 1 - v.len();
             v.resize(i + 1, String::new());
         }
-        v[i] = p.child("v").map(|t| t.text.clone()).unwrap_or_default();
+        v[i] = t.into();
     }
     v
 }

@@ -146,6 +146,15 @@ const BOTH: &[Feature] = &[
         e.to_curves(i, &[v[0].0])?;
         e.insert_ink(&[(i, vec![InkStroke { points: vec![(10., 10.), (50., 60.), (90., 20.)], color: 0xE03131, width: 3., opacity: 0.5 }])])
     }),
+    ("diagrams", &[("<draw:connector ", 6), ("<draw:g ", 5)], &["Dirección", "Ventas & más"], |e, i| {
+        use ooxml::diagram::{from_lines, Diagram, Kind};
+        let (w, h) = e.size_of(i);
+        for (k, kind) in Kind::ALL.into_iter().enumerate() {
+            let at = [w * (0.02 + 0.33 * (k % 3) as f32), h * (0.05 + 0.48 * (k / 3) as f32), w * 0.3, h * 0.42];
+            e.put_diagram(i, None, &Diagram { kind, items: from_lines(crate::LIST) }, at, 20., &mut Fonts::default(), None)?;
+        }
+        Ok(())
+    }),
     ("group", &[("<draw:g", 2)], &["agrupada"], |e, i| {
         let v = rects(e, i, 3)?;
         write(e, i, v[0].0, "agrupada", &[])?;

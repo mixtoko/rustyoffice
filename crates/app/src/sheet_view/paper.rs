@@ -134,7 +134,7 @@ impl SheetView {
             }
         }
         for o in &h.objects {
-            let ((_, x), (_, y)) = (ends(o.anchor, h, false, wider), ends(o.anchor, h, true, 1.));
+            let ((_, x), (_, y)) = seen_ends(o, h, wider);
             until(h.height.index((y - 1.).max(0.), MAX_ROWS), h.width.index((x - 1.).max(0.), MAX_COLS));
         }
         // Their cells are usually empty.
@@ -182,6 +182,7 @@ impl SheetView {
     }
     /// One page: the range `r`, with the title rows above it and the title columns at its left.
     pub(super) fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+        self.forget_charts();
         let im = &h.print;
         let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
         let (zd, zw) = (z as f64, z as f64 * self.wider);
@@ -503,5 +504,18 @@ mod tests {
         let m = spreadsheet::sparklines::Sparkline { cell: (0, 3), sheet: None, data: Range { f0: 0, c0: 0, f1: 0, c1: 1 }, group: Arc::new(group) };
         Arc::make_mut(&mut l.sheets[0]).sparklines.push(m);
         assert_eq!(bars(&l), 2);
+    }
+    /// What is turned takes the rows that it is seen over, also after the last one with something.
+    #[test]
+    fn a_turned_shape_is_printed_whole() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        let k = e.insert_shape(&mut l, 0, [10., 800., 500., 20.], &spreadsheet::shapes::Shape::new("rect")).unwrap();
+        let pages = |l: &Workbook| SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None).0.len();
+        assert_eq!(pages(&l), 1);
+        // It goes from 560 to 1060 now.
+        e.turn_shape(&mut l, 0, k, 90.).unwrap();
+        assert_eq!(pages(&l), 2);
     }
 }

@@ -62,7 +62,6 @@ fn paragraphs_keep_what_word_does_not_have() {
     for p in [
         r#"fo:text-align="justify" fo:text-align-last="justify" style:justify-single-word="true""#,
         r#"style:auto-text-indent="true""#,
-        r#"style:line-spacing="0.3cm""#,
         r#"fo:orphans="4" fo:widows="3""#,
         r#"style:vertical-align="middle""#,
         r##"style:shadow="#ff0000 -0.3cm -0.3cm""##,
@@ -523,4 +522,27 @@ fn a_line_break_has_its_letters() {
         assert!(c.contains(&format!(">{t}</text:span><text:span text:style-name=\"{}\"><text:line-break/>", style(t))), "{c}");
     }
     assert_eq!(sizes(&part(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes, "word/document.xml")), ["16", "12"]);
+}
+
+/// In RustyWriter it is exactly what the file says, however tall the letters, and it is saved again also when the
+/// rest of the paragraph is changed.
+#[test]
+fn what_is_added_between_lines_is_exact() {
+    let auto = r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties style:line-spacing="0.3cm"/></style:style>"#;
+    let docx = to_docx(&odt("", auto, r#"<text:p text:style-name="P1">uno</text:p>"#, "")).unwrap().bytes;
+    let mut e = document::edit::Editor::new(docx).unwrap();
+    let p = e.start().p;
+    let document::LineRule::Added(v) = e.paragraph(p).unwrap().prop.line_spacing else { panic!("{:?}", e.paragraph(p).unwrap().prop.line_spacing) };
+    assert!((v - 8.5).abs() < 0.05, "{v}");
+    let change = |e: &mut document::edit::Editor, d: document::edit::ParaChange| {
+        let at = e.start();
+        e.paragraph_format((at, at), &d, None).unwrap();
+        part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml")
+    };
+    let x = change(&mut e, document::edit::ParaChange { before: Some(12.), ..Default::default() });
+    assert!(x.contains("style:line-spacing=\"") && x.contains("fo:margin-top=\"12pt\""), "{x}");
+    let x = change(&mut e, document::edit::ParaChange { line_spacing: Some(document::LineRule::Added(20.)), ..Default::default() });
+    assert!(x.contains("style:line-spacing=\"20pt\""), "{x}");
+    let x = change(&mut e, document::edit::ParaChange { line_spacing: Some(document::LineRule::Multiple(2.)), ..Default::default() });
+    assert!(!x.contains("style:line-spacing") && x.contains("fo:line-height=\"200%\""), "{x}");
 }

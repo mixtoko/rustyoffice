@@ -20,14 +20,16 @@ pub struct Options {
     pub complete: bool,
     /// «- » or «1. » start a list, and «---» draws a line (only in text documents).
     pub lists: bool,
+    /// In French, no-break spaces inside « » and before `: ; ! ?` (only in text documents).
+    pub french_spaces: bool,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true }
+        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true, french_spaces: true }
     }
 }
 /// Settings keys, in the order the options dialog lists them, with their labels.
-pub const KEYS: [(&str, &str); 10] = [
+pub const KEYS: [(&str, &str); 11] = [
     ("mayuscula_frase", "Poner en mayúscula la primera letra de cada frase"),
     ("dos_mayusculas", "Corregir DOs MAyúsculas iniciales"),
     ("reemplazar", "Usar la tabla de reemplazo"),
@@ -38,6 +40,7 @@ pub const KEYS: [(&str, &str); 10] = [
     ("enlaces", "Reconocer direcciones web y de correo"),
     ("completar", "Completar palabras"),
     ("listas", "Empezar una lista con «- » o «1. », y trazar una línea con «---»"),
+    ("espacios_frances", "En francés, espacios de no separación ante : ; ! ? y en « »"),
 ];
 /// Written with two capitals on purpose: units, protocols and German taxes.
 const TWO_CAPS: [&str; 14] = ["MHz", "GHz", "THz", "KHz", "MWh", "GWh", "TWh", "IPv", "USt", "ESt", "KSt", "GSt", "VSt", "LSt"];
@@ -54,6 +57,7 @@ impl Options {
             "enlaces" => &mut self.links,
             "completar" => &mut self.complete,
             "listas" => &mut self.lists,
+            "espacios_frances" => &mut self.french_spaces,
             _ => return None,
         })
     }
@@ -305,29 +309,83 @@ impl Table {
 
 /// Opening and closing typographic quotes of a language: double, then single.
 pub fn quotes(lang: &str) -> [char; 4] {
+    let swiss = lang.to_ascii_uppercase().ends_with("CH");
     match language(lang).as_str() {
-        "de" => ['„', '“', '‚', '‘'],
-        "fr" => ['«', '»', '‹', '›'],
+        "de" | "fr" | "it" if swiss => ['«', '»', '‹', '›'],
+        "de" | "cs" | "sk" | "sl" | "bg" | "lt" | "et" | "is" => ['„', '“', '‚', '‘'],
+        "fr" | "nb" | "nn" | "no" | "el" => ['«', '»', '‘', '’'],
+        "ru" | "uk" | "be" => ['«', '»', '„', '“'],
+        "pl" | "hr" => ['„', '”', '‚', '’'],
+        "hu" => ['„', '”', '»', '«'],
+        "ro" => ['„', '”', '«', '»'],
+        "sv" | "fi" => ['”', '”', '’', '’'],
         // es-ES in LibreOffice uses the English ones too.
         _ => ['“', '”', '‘', '’'],
     }
 }
 
 /// What each language writes with a full stop in the middle of a sentence; the first ones, all.
+/// Those that are also a word that may end one, such as «mar.», are not here.
 #[rustfmt::skip]
 const ABBREVIATIONS: [(&str, &[&str]); 12] = [
-    ("", &["etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "min", "seg", "máx", "mín"]),
-    ("en", &["no", "nos", "approx", "dept", "inc", "ltd", "jr", "art", "ed", "eds", "prof", "gen", "rev", "ave", "blvd", "misc", "min", "max"]),
-    ("es", &["art", "arts", "ed", "dpto", "prov", "pza", "tfno", "tlf", "izq", "dcha", "máx", "mín", "prof", "profa", "admón", "ctra", "depto", "vto", "ntra", "excmo", "excma", "ilmo", "ilma"]),
-    ("ca", &["art", "ed", "pàg", "núm", "tel", "prof", "màx", "mín", "pl", "ctra", "dta", "esq"]),
-    ("gl", &["art", "ed", "páx", "prof", "máx", "mín", "pza", "dta", "esq"]),
-    ("pt", &["art", "ed", "prof", "profa", "exmo", "exma", "máx", "mín", "ref", "séc"]),
-    ("de", &["usw", "bzw", "ca", "nr", "nrn", "str", "evtl", "ggf", "inkl", "exkl", "zzgl", "mio", "mrd", "vgl", "bzgl", "abs", "geb", "std", "hr", "fr", "prof", "bd", "hrsg", "sog", "tgl", "mtl", "jan", "feb", "aug", "sept", "okt", "nov", "dez"]),
-    ("fr", &["art", "ed", "éd", "env", "réf", "tél", "chap", "max", "min", "janv", "févr", "juil"]),
-    ("it", &["ecc", "dott", "ing", "sig", "pag", "pagg", "art", "ed", "avv", "prof", "rag", "geom", "arch", "spett", "egr", "gent", "rif", "nr"]),
-    ("nl", &["enz", "bijv", "bv", "blz", "nr", "mevr", "dhr", "ca", "incl", "excl", "resp", "jl", "afd", "prof", "max", "min"]),
-    ("pl", &["np", "itd", "itp", "ul", "tzw", "tzn", "tj", "ok", "nr", "str", "prof", "inż", "mgr", "hab", "godz", "al", "pl", "im"]),
-    ("eu", &["zk", "zb", "or", "orr", "tel", "jn", "and", "adib"]),
+    ("", &[
+        "etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "núms", "cap", "caps", "ej", "aprox", "tel", "av",
+        "avda", "fig", "figs", "vol", "vols", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "min", "seg", "máx", "mín", "cit", "ibid", "ibíd", "íbid",
+    ]),
+    ("en", &[
+        "no", "nos", "approx", "dept", "inc", "ltd", "jr", "art", "ed", "eds", "prof", "gen", "rev", "ave", "blvd", "misc", "min", "max", "jan", "feb", "apr", "jul", "aug",
+        "sept", "oct", "nov", "dec", "tue", "tues", "thu", "thurs", "fri", "corp", "assn", "assoc", "capt", "col", "cont", "est", "ext", "govt", "gov", "hwy", "intl", "lt",
+        "messrs", "mgr", "mt", "natl", "pvt", "rd", "ref", "refs", "sec", "secs", "sgt", "sr", "ste", "supt", "univ", "ch", "chap", "chaps", "para", "paras", "al", "tbsp",
+        "tsp", "oz", "lb", "lbs", "ft", "hr", "hrs", "mins", "yr", "yrs", "wk", "wks", "sq", "esq", "dist", "div", "viz", "pt", "pts",
+    ]),
+    ("es", &[
+        "art", "arts", "ed", "eds", "dpto", "prov", "pza", "tfno", "tlf", "tlfno", "telf", "teléf", "izq", "izqda", "dcha", "dcho", "prof", "profa", "admón", "ctra",
+        "depto", "vto", "vta", "ntra", "ntro", "excmo", "excma", "ilmo", "ilma", "ene", "feb", "febr", "abr", "jun", "jul", "ago", "agto", "sep", "sept", "oct", "nov",
+        "dic", "lun", "mié", "miérc", "jue", "vie", "sáb", "dom", "atte", "cta", "ctas", "cía", "cías", "gral", "hno", "hnos", "hna", "hnas", "lcdo", "lcda", "lic",
+        "licda", "ing", "arq", "rte", "sto", "sta", "tít", "trad", "nro", "nros", "ref", "refs", "bibl", "cód", "entlo", "obs", "párr", "párrs", "pdte", "pdta",
+        "pral", "ppal", "urb", "apdo", "bco", "pte", "ptas", "mons", "fdo", "rev", "coord", "comp", "cts", "sig", "sigs", "ss", "esc", "edif", "int", "ext", "dtor",
+        "dtora", "admr", "dto", "imp", "impr", "incl",
+    ]),
+    ("ca", &[
+        "art", "arts", "ed", "pàg", "pàgs", "núm", "núms", "tel", "prof", "màx", "mín", "pl", "ctra", "dta", "esq", "gen", "febr", "abr", "jul", "ag", "oct", "nov", "des",
+        "aprox", "avgda", "cia", "dept", "gral", "hble", "mn", "ntra", "pça", "ref", "trad", "urb", "vegeu", "exp", "sts",
+    ]),
+    ("gl", &[
+        "art", "arts", "ed", "páx", "páxs", "prof", "profa", "máx", "mín", "pza", "dta", "esq", "feb", "abr", "xuñ", "xul", "ago", "out", "nov", "dec", "tfno",
+        "depto", "núm", "núms", "ctra", "dna", "ref",
+    ]),
+    ("pt", &[
+        "art", "arts", "ed", "prof", "profa", "exmo", "exma", "máx", "mín", "ref", "refs", "séc", "sécs", "jan", "fev", "abr", "mai", "jun", "jul", "ago", "set", "out",
+        "nov", "dez", "ex", "eng", "arq", "dept", "depto", "ltda", "cia", "cód", "fls", "fl", "obs", "sto", "sta", "trad", "tel", "dto", "esq",
+    ]),
+    ("de", &[
+        "usw", "usf", "uswusf", "bzw", "bspw", "ca", "nr", "nrn", "str", "evtl", "ggf", "ggfs", "inkl", "exkl", "einschl", "zzgl", "mio", "mrd", "vgl", "bzgl", "abs",
+        "geb", "gest", "std", "hr", "fr", "prof", "bd", "bde", "hrsg", "sog", "tgl", "mtl", "jan", "feb", "apr", "aug", "sept", "okt", "nov", "dez", "dipl", "ing",
+        "inh", "mwst", "max", "allg", "bes", "betr", "bez", "entspr", "ehem", "gem", "gez", "gegr", "jh", "jhd", "kath", "evang", "lt", "mind", "od", "pos", "spez", "stk",
+        "urspr", "verh", "versch", "vorm", "wg", "zz", "zzt", "ztg", "abb", "abt", "anm", "aufl", "kap", "kl", "lfd", "tel", "frl", "fa", "forts", "hbf", "kfm",
+        "nachm", "nördl", "österr", "südl", "westl", "östl", "zit", "ztr", "dgl", "beil", "ev", "ff",
+    ]),
+    ("fr", &[
+        "art", "arts", "ed", "éd", "éds", "env", "réf", "tél", "chap", "max", "janv", "févr", "avr", "juil", "oct", "nov", "déc", "ex", "bd", "boul", "dépt",
+        "fasc", "hab", "ibid", "ill", "inéd", "obs", "op", "cit", "quest", "suiv", "sup", "trad", "vol", "bibliogr", "prof", "apr", "ing", "gal", "st", "ste", "ets", "cie",
+    ]),
+    ("it", &[
+        "ecc", "dott", "ing", "sig", "sigg", "pag", "pagg", "art", "artt", "ed", "avv", "prof", "proff", "rag", "geom", "arch", "spett", "egr", "gent", "rif", "nr", "genn",
+        "gen", "febbr", "feb", "apr", "giu", "lug", "ag", "sett", "ott", "nov", "dic", "ca", "cfr", "es", "figg", "ord", "prov", "qc", "rev", "segg", "tab",
+        "trad", "voll", "uff", "capp", "cod", "all", "gg", "mitt", "oss",
+    ]),
+    ("nl", &[
+        "enz", "bijv", "bv", "blz", "nr", "nrs", "mevr", "mw", "dhr", "ca", "incl", "excl", "resp", "jl", "afd", "prof", "max", "jan", "feb", "mrt", "apr", "aug", "sept",
+        "okt", "nov", "dec", "evt", "drs", "ir", "ing", "ong", "pag", "vgl", "zgn", "art", "hfst", "afb", "aant", "jhr", "mln", "mld", "gem", "bijl", "str", "tel", "cq",
+    ]),
+    ("pl", &[
+        "np", "itd", "itp", "ul", "tzw", "tzn", "tj", "ok", "nr", "str", "prof", "inż", "mgr", "hab", "godz", "al", "pl", "im", "sty", "lut", "kwi", "cze", "sie", "wrz",
+        "paź", "gru", "tys", "mln", "mld", "lek", "med", "płk", "gen", "kpt", "św", "ks", "pw", "os", "poz", "rys", "ryc", "tab", "woj", "zob", "por", "red", "ww", "wg",
+        "zw", "ob", "obr", "odc", "ang", "łac", "niem", "dot", "dosł", "ds", "pkt", "sek", "kl", "in", "br", "wyd", "rozdz",
+    ]),
+    ("eu", &[
+        "zk", "zb", "or", "orr", "tel", "jn", "and", "adib", "urt", "ots", "api", "mai", "eka", "uzt", "abu", "ira", "urr", "aza", "abe", "etab", "al", "ib",
+    ]),
 ];
 
 /// The word before the full stop is an abbreviation or an initial: no new sentence.
@@ -346,7 +404,23 @@ pub fn is_abbreviation(before: &str, lang: &str) -> bool {
     // An initial, or the plural of one: «EE. UU.», «SS. MM.», «pp.».
     let doubled = !more && a == b && a.is_some_and(char::is_uppercase);
     let l = w.to_lowercase();
-    b.is_none() || doubled || ABBREVIATIONS.iter().any(|(k, v)| (k.is_empty() || *k == lang) && v.contains(&l.as_str()))
+    b.is_none() || doubled || listed(&l, &lang)
+}
+/// Whether an abbreviation, in lower case, is one of the usual ones of a language.
+fn listed(w: &str, lang: &str) -> bool {
+    ABBREVIATIONS.iter().any(|(k, v)| (k.is_empty() || *k == lang) && v.contains(&w))
+}
+/// Whether the word of a text between those bytes is a usual abbreviation with its full stop, as in
+/// «Uds.», or the end of one, as in «Sig.ra» and «dott.ssa»: dictionaries do not have them.
+pub fn abbreviated(s: &str, (a, b): (usize, usize), lang: &str) -> bool {
+    let (Some(before), Some(w), Some(after)) = (s.get(..a), s.get(a..b), s.get(b..)) else { return false };
+    let lang = language(lang);
+    if after.starts_with('.') && listed(&w.to_lowercase(), &lang) {
+        return true;
+    }
+    let Some(t) = before.strip_suffix('.').filter(|_| w.len() <= 3 && w.chars().all(char::is_lowercase)) else { return false };
+    let begin = t.char_indices().rev().take(20).take_while(|(_, c)| c.is_alphabetic()).last().map_or(t.len(), |c| c.0);
+    begin < t.len() && listed(&t[begin..].to_lowercase(), &lang)
 }
 
 /// Ends a word: the corrections of that word happen when one of these is typed.
@@ -413,13 +487,26 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
         let [ad, cd, single_open, cs] = quotes(lang);
         let ([ad, cd], [single_open, cs]) = (table.double.unwrap_or([ad, cd]), table.single.unwrap_or([single_open, cs]));
         let opener = before.is_none_or(|c| c.is_whitespace() || "([{¿¡-–—/\u{a0}".contains(c) || [ad, single_open, '«', '“', '‘'].contains(&c));
+        if last_ch == '"' && text_french(op, lang, place) && [ad, cd] == ['«', '»'] {
+            // «« oui »», also when the space was typed.
+            let open = s.chars().rev().skip(1).find_map(|c| (c == ad || c == cd).then_some(c == ad)).unwrap_or(false);
+            return match (opener, open, before) {
+                (_, true, Some(c)) if c != ad => {
+                    let space = if c == ' ' { 2 } else { 1 };
+                    change(s.len() - space, s.len(), if c == '\u{a0}' { cd.to_string() } else { format!("\u{a0}{cd}") })
+                }
+                (true, ..) => change(s.len() - 1, s.len(), format!("{ad}\u{a0}")),
+                _ => change(s.len() - 1, s.len(), format!("\u{a0}{cd}")),
+            };
+        }
         let q = match (last_ch, opener) {
             ('"', true) => ad,
             ('"', false) => cd,
-            // Apostrophe and closing single quote are the same character.
+            // Apostrophe and closing single quote are the same character, but where they are not it closes what is open.
             (_, true) => single_open,
             (_, false) => {
-                if before.is_some_and(char::is_alphanumeric) {
+                let open = || s.chars().rev().skip(1).find_map(|c| (c == single_open || c == cs).then_some(c == single_open)).unwrap_or(false);
+                if before.is_some_and(char::is_alphanumeric) && (cs == '’' || !open()) {
                     '’'
                 } else {
                     cs
@@ -434,6 +521,10 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     let body = &s[..s.len() - last_ch.len_utf8()];
     if body.is_empty() {
         return None;
+    }
+    if last_ch == ' ' && body.ends_with("«\u{a0}") && text_french(op, lang, place) {
+        // It is already there.
+        return change(body.len(), s.len(), String::new());
     }
     let text = place == Place::Text;
     // *bold* and _underline_, possibly over several words.
@@ -537,6 +628,19 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
             }
         }
     }
+    if text_french(op, lang, place) {
+        let signs = fresh.trim_end_matches([':', ';', '!', '?']).len();
+        if signs == 0 && previous.is_empty() {
+            // Alone, after a usual space.
+            let pre = &body[..begin];
+            if pre.ends_with(' ') && pre[..pre.len() - 1].chars().next_back().is_some_and(|c| !c.is_whitespace()) {
+                begin -= 1;
+                previous = "\u{a0}".to_string();
+            }
+        } else if signs < fresh.len() && fresh[..signs].chars().next_back().is_some_and(|c| c.is_alphanumeric() || ")]%»".contains(c)) {
+            fresh.insert(signs, '\u{a0}');
+        }
+    }
     let old = &body[begin..];
     let new = format!("{previous}{fresh}");
     if old == new {
@@ -547,6 +651,11 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     let (vr, nr) = (&old[pre..], &new[pre..]);
     let suf = vr.chars().rev().zip(nr.chars().rev()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum::<usize>();
     change(begin + pre, begin + old.len() - suf, new[pre..new.len() - suf].to_string())
+}
+
+/// Whether the spaces of French are put: not in Switzerland, where they are not written, nor in Canada.
+fn text_french(op: &Options, lang: &str, place: Place) -> bool {
+    op.french_spaces && place == Place::Text && language(lang) == "fr" && !["CH", "CA"].iter().any(|c| lang.to_ascii_uppercase().ends_with(c))
 }
 
 /// `*text*` (or `_text_`) that ends `s`: the change that leaves only `text`.
@@ -646,6 +755,9 @@ mod tests {
         assert_eq!(g("er kostet 3,50. dann ", "de"), "Er kostet 3,50. Dann ");
         assert_eq!(g("pane ecc. e il sig. rossi. poi ", "it"), "Pane ecc. e il sig. rossi. Poi ");
         assert_eq!(g("see no. five, usw. and ", "en"), "See no. five, usw. And ");
+        // Months, forms of address and others; but «mar.» may be the end of a sentence.
+        assert_eq!(f("el 3 de feb. vino con uds. y pagó la cía. entera. hoy no hay mar. mañana "), "El 3 de feb. vino con uds. y pagó la cía. entera. Hoy no hay mar. Mañana ");
+        assert_eq!(g("le 2 févr. dans l’éd. de poche. puis ", "fr"), "Le 2 févr. dans l’éd. de poche. Puis ");
         // Not at the start of a paragraph if the text does not start one.
         let t = Table::default();
         assert_eq!(on_type("hola ", &o, &t, "es", Place::Text, false), None);
@@ -689,11 +801,27 @@ mod tests {
         assert_eq!(type_chars("dijo \"hola\" y (\"no\") ", &o, "es-ES", Place::Text).0, "dijo “hola” y (“no”) ");
         assert_eq!(type_chars("\"ja\" ", &o, "de-DE", Place::Text).0, "„ja“ ");
         assert_eq!(type_chars("\"oui\" ", &o, "fr", Place::Text).0, "«oui» ");
+        assert_eq!(type_chars("\"tak\" ", &o, "pl-PL", Place::Text).0, "„tak” ");
+        assert_eq!(type_chars("\"ja\" ", &o, "de-CH", Place::Text).0, "«ja» ");
         let o = only("comillas_simples");
+        assert_eq!(type_chars("er sagt 'gut' und 'ja', Peter's ", &o, "de-DE", Place::Text).0, "er sagt ‚gut‘ und ‚ja‘, Peter’s ");
+        assert_eq!(type_chars("l'été d'or ", &o, "fr-FR", Place::Text).0, "l’été d’or ");
         assert_eq!(type_chars("it's 'so' l'home ", &o, "en", Place::Text).0, "it’s ‘so’ l’home ");
         // Off: straight quotes stay.
         let o = only("guiones");
         assert_eq!(type_chars("\"a\" 'b' ", &o, "es", Place::Text).0, "\"a\" 'b' ");
+    }
+
+    #[test]
+    fn spaces_of_french() {
+        let f = |t: &str, l: &str, p| type_chars(t, &Options::default(), l, p).0.replace('\u{a0}', "~");
+        let fr = |t: &str| f(t, "fr-FR", Place::Text);
+        assert_eq!(fr("Bonjour ! Ça va? Oui : \"très bien\" et \" non \". Fin!? "), "Bonjour~! Ça va~? Oui~: «~très bien~» et «~non~». Fin~!? ");
+        // Times, addresses and what is right already.
+        assert_eq!(fr("À 10:30 sur http://a.fr/x?y=1 : ici\u{a0}! "), "À 10:30 sur http://a.fr/x?y=1~: ici~! ");
+        assert_eq!(fr("\"\" "), "«~» ");
+        assert_eq!(fr("Il dit \"oui\"; bien "), "Il dit «~oui~»~; bien ");
+        assert_eq!((f("Va! ", "fr-CH", Place::Text), f("Va! ", "fr-FR", Place::Cell), f("Go! ", "en-US", Place::Text)), ("Va! ".into(), "Va! ".into(), "Go! ".into()));
     }
 
     #[test]

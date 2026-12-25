@@ -8,6 +8,8 @@ use std::collections::HashMap;
 pub enum To {
     Word,
     Odf,
+    /// They are to the text already: LibreOffice does it so in what comes from Word.
+    Same,
 }
 
 /// Left and right: what a paragraph or a style ends up with.
@@ -65,7 +67,7 @@ impl Indents {
                 if !same || self.way == To::Odf {
                     e.from[0] = level.left;
                 }
-                if !same || self.way == To::Word {
+                if !same || self.way != To::Odf {
                     e.to[0] = level.left;
                 }
             }
@@ -78,6 +80,9 @@ impl Indents {
         for (k, own) in [p.left, p.right].into_iter().enumerate() {
             if let Some(b) = p.borders.as_ref().and_then(|b| b[SIDES[k]].as_ref()) {
                 e.pad[k] = b.as_ref().map_or(0., |b| b.space + b.whole());
+                if self.way == To::Same {
+                    e.pad[k] = 0.;
+                }
             }
             let from = own.unwrap_or(e.from[k]);
             let to = if self.way == To::Word { from + e.pad[k] } else { from - e.pad[k] };

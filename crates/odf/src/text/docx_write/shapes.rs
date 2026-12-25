@@ -7,6 +7,7 @@ struct Host<'w, 'd, 'r> {
     w: &'w mut DocxWriter<'d>,
     rels: &'r mut Rels,
     texts: &'w [(u32, Vec<Block>)],
+    charts: &'w [Chart],
 }
 impl in_text::Host for Host<'_, '_, '_> {
     fn text(&mut self, id: u32) -> Option<String> {
@@ -23,6 +24,12 @@ impl in_text::Host for Host<'_, '_, '_> {
     fn image(&mut self, m: usize) -> Option<String> {
         self.w.middle(m, self.rels)
     }
+    fn chart(&mut self, i: usize) -> Option<String> {
+        // Word does not put those of Office 2016 in a group: only the usual one it looks like goes.
+        let c = self.charts.get(i).filter(|c| !c.xml.is_empty())?;
+        self.w.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
+        Some(self.rels.set("chart", &format!("charts/chart{}.xml", self.w.charts.len()), false))
+    }
     fn next(&mut self) -> u32 {
         self.w.docpr += 1;
         self.w.docpr - 1
@@ -30,10 +37,15 @@ impl in_text::Host for Host<'_, '_, '_> {
 }
 
 impl DocxWriter<'_> {
+    /// The fill of a text box that is more than a colour.
+    pub(super) fn fill_of(&mut self, s: &crate::slides::model::Shape, rels: &mut Rels) -> String {
+        in_text::fill_xml(s, &mut Host { w: self, rels, texts: &[], charts: &[] })
+    }
+
     pub(super) fn figure(&mut self, f: &Figure, rels: &mut Rels) -> String {
         let s = &f.shape;
         let group = matches!(s.kind, Kind::Group(_));
-        let g = in_text::graphic(s, &mut Host { w: self, rels, texts: &f.texts });
+        let g = in_text::graphic(s, &mut Host { w: self, rels, texts: &f.texts, charts: &f.charts });
         let name = if s.name.is_empty() { ooxml::numbered(if group { "Grupo" } else { "Forma" }, self.docpr) } else { s.name.clone() };
         self.map = s.map.clone();
         self.kept = f.kept.word();

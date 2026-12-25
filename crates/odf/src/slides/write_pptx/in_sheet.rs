@@ -7,6 +7,8 @@ pub enum Target {
     /// Which of the media it is.
     Picture(usize),
     Link(String),
+    /// Which of the charts.
+    Chart(usize),
 }
 /// The shape with the prefixes `xdr`, `a` and `r`, that nothing in it declares, and what its
 /// identifiers are of. `None` if it has something that a workbook has no place for.
@@ -14,6 +16,8 @@ pub fn shape(f: &Shape, media: usize) -> Option<(String, Vec<(String, Target)>)>
     let names: Vec<String> = (0..media).map(|m| m.to_string()).collect();
     let mut ctx = Ctx::new(Rels::default(), &names);
     let mut x = Xml::default();
+    // A connector ends in the shapes that go with it.
+    ctx.reserve(std::slice::from_ref(f));
     super::shape(&mut x, f, &mut ctx, Role::Normal);
     let mut t = Tree::read(format!("<x {NS}>{}</x>", x.0).as_bytes()).ok()?;
     let mut links = HashMap::new();
@@ -22,6 +26,10 @@ pub fn shape(f: &Shape, media: usize) -> Option<(String, Vec<(String, Target)>)>
         let id = format!("rId{}", i + 1);
         match (kind.as_str(), external) {
             ("image", false) => targets.push((id, Target::Picture(to.parse().ok()?))),
+            ("chart", false) => {
+                let n: usize = to.rsplit_once("chart")?.1.strip_suffix(".xml")?.parse().ok()?;
+                targets.push((id, Target::Chart(n.checked_sub(1)?)));
+            }
             ("hyperlink", true) => {
                 links.insert(id, to);
             }
@@ -39,8 +47,8 @@ pub fn shape(f: &Shape, media: usize) -> Option<(String, Vec<(String, Target)>)>
                 used.extend(id);
                 return true;
             }
-            // What is only of a slide: its place in the layout, its actions and its connections.
-            !(link || &*e.name == "p:nvPr" || e.is("stCxn") || e.is("endCxn"))
+            // What is only of a slide: its place in the layout and its actions.
+            !(link || &*e.name == "p:nvPr")
         });
         // What a slide takes for granted, a sheet does not.
         if (e.is("rPr") || e.is("endParaRPr")) && e.attr("sz").is_none() {

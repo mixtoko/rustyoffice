@@ -15,6 +15,8 @@ pub const LISTS: &str = "listas";
 
 /// Decides and puts in force the engine's locale, and the language new text is marked with.
 pub fn apply() {
+    // Also when it is chosen in Preferences, with the currency of the country.
+    in_europe();
     let a = crate::settings::current();
     regional::set_global(decide(&a));
     let chosen = std::env::var("RUSTYOFFICE_LOCALE").is_ok_and(|v| Regional::from_code(&v).is_some()) || saved(&a).is_some();
@@ -22,7 +24,9 @@ pub fn apply() {
     if let Some(v) = a.lines(LISTS) {
         ::spreadsheet::fill::set_own(&v);
     }
-    ooxml::set_text_language(&a.lang());
+    let lang = a.lang();
+    ooxml::set_text_language(&lang);
+    ::spellcheck::hyphen::set_default_language(&lang);
     ooxml::set_words(crate::lang::tr);
 }
 
@@ -57,11 +61,17 @@ pub fn default_value() -> Regional {
     // tests never read the machine's.
     let system = if cfg!(test) { None } else { from_system().as_deref().and_then(Regional::from_code) };
     match system {
-        Some(r) if r.conventions().language == language => r,
+        Some(r) if r.conventions().language == language && !(r == Regional::EnUs && in_europe()) => r,
+        // An interface in English, for want of the own one: with the numbers of the country.
+        _ if l == Lang::En && in_europe() => Regional::EnEu,
         _ => main,
     }
 }
 
+/// Whether the system has a decimal comma, for a program in English.
+fn in_europe() -> bool {
+    !cfg!(test) && from_system().is_some_and(|s| regional::europe_as(&s))
+}
 /// The system's numeric locale.
 #[cfg(not(any(windows, target_os = "macos")))]
 fn from_system() -> Option<String> {
@@ -91,6 +101,22 @@ pub fn decimal(s: String) -> String {
     }
 }
 
+/// A sample number of the interface (`1.234,50 €`) with the locale's separators.
+pub fn sample(s: &str) -> String {
+    let c = ooxml::regional::current();
+    s.chars().map(|x| match x {
+        '.' => c.thousands,
+        ',' => c.decimal,
+        x => x,
+    }).collect()
+}
+
+/// A share as the interface language writes it: `50 %`, and `50%` where there is no space.
+pub fn percent(n: impl std::fmt::Display) -> String {
+    let space = !matches!(crate::lang::lang(), Lang::En | Lang::It | Lang::Pt | Lang::PtBr | Lang::Nl | Lang::Pl);
+    format!("{n}{}%", if space { " " } else { "" })
+}
+
 /// Name for the Preferences list (interface text, translated where it is drawn).
 pub fn name(r: Regional) -> &'static str {
     match r {
@@ -111,6 +137,7 @@ pub fn name(r: Regional) -> &'static str {
         Regional::EuEs => "Euskera (España)",
         Regional::NlNl => "Neerlandés (Países Bajos)",
         Regional::PlPl => "Polaco (Polonia)",
+        Regional::EnEu => "Inglés (Europa)",
     }
 }
 

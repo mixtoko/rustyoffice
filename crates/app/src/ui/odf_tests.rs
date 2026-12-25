@@ -72,7 +72,7 @@ fn templates_and_copies_do_not_have_charts_as_they_were() {
         let mut b = Bench::new();
         b.app.open(p);
         b.wait();
-        let (template, _) = b.app.template_of(0).unwrap();
+        let (template, ..) = b.app.template_of(0).unwrap();
         let p = &mut b.app.tabs[0];
         assert!(has(&p.bytes().unwrap(), "SECRET"), "{ext}");
         for x in [template, p.bytes_for_others().unwrap()] {

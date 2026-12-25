@@ -81,11 +81,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         media.push(format!("../media/imagen{}.{}", i + 1, m.ext));
     }
     for (i, c) in p.charts.iter().enumerate() {
-        let n = i + 1;
-        s.part(&format!("ppt/charts/chart{n}.xml"), Some(crate::chart::CONTENT_TYPE), &c.xml)?;
-        if let Some(b) = &c.book {
-            s.part(&format!("ppt/charts/_rels/chart{n}.xml.rels"), None, &crate::chart::book_rels(n))?;
-            s.binary(&format!("ppt/embeddings/{}", crate::chart::book_name(n)), b)?;
+        for (n, kind, b) in crate::chart::written(i + 1, c.xml.clone(), c.book.clone(), c.modern.clone()) {
+            match std::str::from_utf8(&b) {
+                Ok(x) if n.starts_with("charts/") => s.part(&format!("ppt/{n}"), kind, x)?,
+                _ => s.binary(&format!("ppt/{n}"), &b)?,
+            }
         }
     }
     for (i, o) in p.objects.iter().enumerate() {
@@ -111,11 +111,13 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         }
         rels.set("theme", &format!("../theme/theme{k}.xml"), false);
         let mut ctx = Ctx::new(rels, &media);
+        ctx.charts = &p.charts;
+        ctx.equations = &p.equations;
         ctx.slides = p.slides.len();
         let x = master(master_def, &list, &mut ctx, p);
         s.part(&format!("ppt/slideMasters/slideMaster{k}.xml"), Some(&format!("{CT}.slideMaster+xml")), &x)?;
         s.part(&format!("ppt/slideMasters/_rels/slideMaster{k}.xml.rels"), None, &ctx.rels.xml())?;
-        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(master_def))?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(master_def, p))?;
         let r = pres_rels.set("slideMaster", &format!("slideMasters/slideMaster{k}.xml"), false);
         let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"{r}\"/>", 2_147_483_648u64 + i as u64 * 20);
     }
@@ -129,7 +131,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let mut r = Rels::default();
         r.set("theme", &format!("../theme/theme{k}.xml"), false);
         s.part("ppt/notesMasters/_rels/notesMaster1.xml.rels", None, &r.xml())?;
-        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default())))?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default()), p))?;
         let r = pres_rels.set("notesMaster", "notesMasters/notesMaster1.xml", false);
         notes_ids = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"{r}\"/></p:notesMasterIdLst>");
     }
@@ -145,6 +147,8 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let master_def = l.master.min(n_master - 1);
         let d = pick_layout(l);
         let mut ctx = Ctx::new(Rels::default(), &media);
+        ctx.charts = &p.charts;
+        ctx.equations = &p.equations;
         ctx.slides = p.slides.len();
         ctx.theme.colors = p.masters.get(master_def).and_then(|m| m.colors).unwrap_or(THEME.map(|t| t.2));
         ctx.rels.set("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", master_def * LAYOUTS.len() + d + 1), false);
@@ -199,7 +203,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     s.part("docProps/app.xml", Some("application/vnd.openxmlformats-officedocument.extended-properties+xml"), &format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>RustyOffice</Application><Slides>{}</Slides></Properties>", p.slides.len()))?;
     s.part("_rels/.rels", None, &format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"ppt/presentation.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/extended-properties\" Target=\"docProps/app.xml\"/>{own_rels}</Relationships>"))?;
     let mut ct = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
-    if p.charts.iter().any(|c| c.book.is_some()) {
+    if p.charts.iter().any(|c| c.book.is_some() || c.modern.is_some()) {
         ct += crate::chart::BOOK_TYPE;
     }
     if !p.fonts.is_empty() {
@@ -237,6 +241,10 @@ pub fn image_kind(e: &str) -> &'static str {
 struct Ctx<'m> {
     rels: Rels,
     media: &'m [String],
+    charts: &'m [super::model::ChartPart],
+    /// Pictures of the equations, and those that have been written in the shape: how, and what is seen without it.
+    equations: &'m super::equations::Pictures,
+    written: Vec<(String, String)>,
     id: u32,
     /// Model id of the slide's shapes (`Shape::id`) to their id in the file.
     ids: HashMap<u32, u32>,
@@ -256,7 +264,7 @@ struct Ctx<'m> {
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
+        Ctx { rels, media, charts: &[], equations: super::equations::none(), written: vec![], id: 1, ids: HashMap::new(), clips: vec![], texts: HashSet::new(), sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -348,7 +356,25 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
             if matches!(m.class, Class::Date | Class::Footer | Class::Number) {
                 g.empty = false;
             }
+            let begin = x.0.len();
             shape(&mut x, &g, ctx, Role::Master);
+            // The date and the foot that are put later on a slide are as the one here.
+            let foot = matches!(m.class, Class::Date | Class::Footer | Class::Number).then(|| f.text.as_ref()?.paragraphs.first()).flatten();
+            if let (Some(one), Some(i)) = (foot, x.0[begin..].find("<a:lstStyle/>")) {
+                let mut own = Xml("<a:lstStyle>".into(), x.1, None);
+                level_style(&mut own, "a:lvl1pPr", &Level { end: Char { link: None, ..one.end.clone() }, runs: vec![], ..one.clone() }, ctx);
+                own.raw("</a:lstStyle>");
+                x.0.replace_range(begin + i..begin + i + "<a:lstStyle/>".len(), &own.0);
+            }
+            // Its levels, to be chosen there: nothing else says how they are.
+            if matches!(m.class, Class::Body | Class::Title | Class::CenteredTitle) {
+                let text = if m.class == Class::Body { ooxml::body_levels() } else { ooxml::title_line() };
+                let mut empty = Xml(String::new(), x.1, None);
+                empty_paragraph(&mut empty);
+                if let Some(i) = x.0[begin..].rfind(&empty.0) {
+                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(text));
+                }
+            }
         } else {
             shape(&mut x, f, ctx, Role::Normal);
         }
@@ -807,6 +833,26 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
 }
 
 fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
+    if !super::equations::has(f) {
+        return as_it_is(x, f, ctx, role);
+    }
+    let begin = x.0.len();
+    ctx.written.clear();
+    as_it_is(x, f, ctx, role);
+    let s = x.0.split_off(begin);
+    let written = std::mem::take(&mut ctx.written);
+    let picture = super::equations::stand_in(f, ctx.equations).map(|(m, place)| {
+        let id = s.split_once(" id=\"").and_then(|x| x.1.split_once('"')).map_or("0", |x| x.0);
+        let said = f.text.iter().flat_map(|t| &t.paragraphs).map(|p| p.text()).collect::<String>();
+        let mut o = Xml::default();
+        let _ = write!(o.0, "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{}\" descr=\"{}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"{}\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>", super::dom::xml_escape(&f.name), super::dom::xml_escape(said.trim()), ctx.image(m));
+        xfrm(&mut o, &place, "a:xfrm");
+        o.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>");
+        o.0
+    });
+    super::equations::pair(x, &s, &written, picture);
+}
+fn as_it_is(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let id = ctx.id_of(f);
     let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let description = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::xml_escape(d))).unwrap_or_default();
@@ -905,11 +951,11 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("</a:graphicData></a:graphic></p:graphicFrame>");
         }
         Kind::Chart(i) => {
-            let r = ctx.rels.set("chart", &format!("../charts/chart{}.xml", i + 1), false);
-            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
-            xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
-            x.raw(&super::charts::graphic(&r));
-            x.raw("</p:graphicFrame>");
+            let mut at = Xml::default();
+            xfrm(&mut at, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
+            let frame = |g: &str| format!("<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"{held}/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>{}{g}</p:graphicFrame>", at.0);
+            let modern = ctx.charts.get(*i).and_then(|c| c.modern.as_deref());
+            x.raw(&crate::chart::drawn(i + 1, modern, |k, t| ctx.rels.set(k, &format!("../{t}"), false), frame));
         }
         Kind::Group(v) => {
             let ratio = super::look::pptx_ratio(&f.look);
@@ -990,8 +1036,22 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }
-                _ if f.placeholder.is_some() && role != Role::Layout => {
-                    x.raw("<p:txBody><a:bodyPr/><a:lstStyle/>");
+                Some(t) if role == Role::Normal && waiting_letters(f).is_some() => {
+                    x.raw("<p:txBody>");
+                    box_of(x, t, true, "a:bodyPr");
+                    x.raw("<a:p>");
+                    if let Some(p) = waiting_letters(f) {
+                        rpr(x, "a:endParaRPr", &p.end, None);
+                    }
+                    x.raw("</a:p></p:txBody>");
+                }
+                t if f.placeholder.is_some() && role != Role::Layout => {
+                    x.raw("<p:txBody>");
+                    // What is typed there later has the box that it says now.
+                    match t {
+                        Some(t) if role == Role::Normal => box_of(x, t, true, "a:bodyPr"),
+                        _ => x.raw("<a:bodyPr/><a:lstStyle/>"),
+                    }
                     // In the master, the text of the fields shows on every slide.
                     match f.placeholder.map(|m| m.class) {
                         Some(Class::Number) if role == Role::Master => {
@@ -1027,6 +1087,17 @@ fn body(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool) {
 }
 
 fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &str) {
+    box_of(x, t, placeholder, bodypr);
+    if t.paragraphs.is_empty() {
+        empty_paragraph(x);
+    }
+    for p in &t.paragraphs {
+        paragraph(x, p, ctx);
+    }
+}
+
+/// How the box of a text is, without its paragraphs.
+fn box_of(x: &mut Xml, t: &Body, placeholder: bool, bodypr: &str) {
     let mut a = String::new();
     if let Some([l, tt, r, b]) = t.margins {
         let _ = write!(a, " lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"", l.max(0), tt.max(0), r.max(0), b.max(0));
@@ -1067,16 +1138,10 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
         }
         Some(Wrap::Shrink(..)) => x.raw("<a:normAutofit/>"),
         Some(Wrap::Shape) => x.raw("<a:spAutoFit/>"),
-        Some(Wrap::Nothing) if !placeholder => x.raw("<a:noAutofit/>"),
+        Some(Wrap::Nothing) if !placeholder || t.never_shrinks => x.raw("<a:noAutofit/>"),
         _ => {}
     }
     let _ = write!(x.0, "</{bodypr}><a:lstStyle/>");
-    if t.paragraphs.is_empty() {
-        empty_paragraph(x);
-    }
-    for p in &t.paragraphs {
-        paragraph(x, p, ctx);
-    }
 }
 
 fn space(x: &mut Xml, k: &str, e: &Space) {
@@ -1314,6 +1379,23 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
                     }
                 }
             }
+            Run::Equation(e, l) => {
+                let one = |s: equations::Style| {
+                    use equations::Char::*;
+                    let mut r = Xml(String::new(), x.1, None);
+                    let own = Char { size: l.size, color: l.color, lang: l.lang, font: Some("Cambria Math".into()), bold: matches!(s.letter, Bold | BoldItalic).then_some(true), italic: Some(!s.normal && !matches!(s.letter, Upright | Bold)), ..Default::default() };
+                    rpr(&mut r, "a:rPr", &own, None);
+                    r.0
+                };
+                let m = super::equations::to_pptx(e, p.align, &one);
+                let mut said = Xml("<a:r>".into(), x.1, None);
+                rpr(&mut said, "a:rPr", l, None);
+                said.raw("<a:t>");
+                said.text(&super::equations::said(e));
+                said.raw("</a:t></a:r>");
+                x.raw(&m);
+                ctx.written.push((m, said.0));
+            }
             Run::Break(l) => {
                 x.raw("<a:br>");
                 rpr(x, "a:rPr", l, None);
@@ -1427,7 +1509,8 @@ fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
     x.raw("</a:tbl>");
 }
 
-fn theme(master_def: &Master) -> String {
+fn theme(master_def: &Master, p: &Pres) -> String {
+    let defaults = p.new_shapes.map_or("<a:objectDefaults/>".into(), |n| n.to_pptx());
     let major = super::dom::xml_escape(master_def.title.end.font.as_deref().unwrap_or("Calibri Light"));
     let minor = super::dom::xml_escape(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref()).unwrap_or("Calibri"));
     let own = master_def.colors.unwrap_or(THEME.map(|t| t.2));
@@ -1435,7 +1518,7 @@ fn theme(master_def: &Master) -> String {
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
         ln(6350),
         ln(12700),
         ln(19050)

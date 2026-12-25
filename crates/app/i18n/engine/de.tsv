@@ -115,6 +115,7 @@ no se encuentra el enlace	der Link wurde nicht gefunden
 ese marcador ya no está	dieses Lesezeichen ist nicht mehr vorhanden
 ya hay un marcador «{}»	es gibt bereits ein Lesezeichen „{}“
 el enlace tiene que estar dentro de un párrafo	der Link muss innerhalb eines Absatzes stehen
+ese enlace no se puede poner	dieser Link kann nicht eingefügt werden
 ahí no hay ningún enlace	dort gibt es keinen Link
 el campo no tiene nombre	das Feld hat keinen Namen
 no se puede poner un campo aquí	ein Feld kann hier nicht eingefügt werden
@@ -226,8 +227,8 @@ El archivo no es una hoja de cálculo.	Die Datei ist kein Tabellendokument.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Einige Tabellennamen wurden gekürzt oder haben Zeichen verloren, die Excel nicht zulässt.
 Alguna hoja llega a la última fila.	Ein Tabellenblatt reicht bis zur letzten Zeile.
 Se omitió el formato de algunas celdas vacías.	Die Formatierung einiger leerer Zellen wurde ausgelassen.
-La hoja es demasiado grande: faltan celdas.	Das Tabellenblatt ist zu groß: Es fehlen Zellen.
-La hoja es demasiado grande: faltan filas.	Das Tabellenblatt ist zu groß: Es fehlen Zeilen.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Das Blatt ist zu groß und es fehlen Zellen: Um alle zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Das Blatt ist zu groß und es fehlen Zeilen: Um alle zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf.
 No se conservan algunas filas ocultas vacías.	Einige leere ausgeblendete Zeilen werden nicht beibehalten.
 Se omitió el formato de algunas filas vacías.	Die Formatierung einiger leerer Zeilen wurde ausgelassen.
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-Formen und -Zeichnungen werden nicht angezeigt.
@@ -255,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als e
 Las tablas de datos de Excel se guardan como valores.	Excel-Datentabellen werden als Werte gespeichert.
 Algún formato condicional no se pudo guardar en ODS.	Eine bedingte Formatierung konnte nicht in ODS gespeichert werden.
 Las formas de Excel no se guardan en ODS.	Excel-Formen werden nicht in ODS gespeichert.
+Algunas notas no se han podido leer: no están en el ODS.	Einige Notizen konnten nicht gelesen werden: Sie fehlen in der ODS-Datei.
 Algún gráfico no se pudo guardar en ODS.	Ein Diagramm konnte nicht in ODS gespeichert werden.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	eine Zeichnung hat keine ausgeblendeten Seiten: Alle werden angezeigt
@@ -436,7 +438,7 @@ la hoja no tiene celdas	das Tabellenblatt hat keine Zellen
 codificación no compatible para editar	nicht unterstützte Kodierung zum Bearbeiten
 hoja no válida	ungültiges Tabellenblatt
 regla de formato condicional no compatible	nicht unterstützte Regel für bedingte Formatierung
-el CSV supera el tamaño de una hoja y se muestra cortado	die CSV-Datei ist größer als ein Tabellenblatt und wird abgeschnitten angezeigt
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	die CSV-Datei ist größer als ein Blatt und wird abgeschnitten angezeigt: Um sie ganz zu haben, teilen Sie sie in mehrere Dateien auf
 El archivo es demasiado grande	Die Datei ist zu groß
 El incremento no vale	Die Schrittweite ist ungültig
 Son demasiadas celdas: elige hasta dónde o pon un límite	Zu viele Zellen: Wählen Sie, wie weit es gehen soll, oder legen Sie eine Grenze fest
@@ -572,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	die Bilder und Diagramme konnten n
 flechas y líneas no visibles	Pfeile und Linien nicht angezeigt
 formato de número no reconocido	unbekanntes Zahlenformat
 no se pudieron leer todos los textos	nicht alle Texte konnten gelesen werden
-hoja demasiado grande: se muestra incompleta	Tabellenblatt zu groß: unvollständig angezeigt
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	Blatt zu groß: Es wird unvollständig angezeigt. Um es ganz zu haben, teilen Sie es mit dem Programm, das es erstellt hat, in mehrere Dateien auf
 hoja dañada, se muestra lo que se pudo leer ({})	beschädigtes Tabellenblatt, angezeigt wird, was gelesen werden konnte ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} Formeln ohne gespeichertes Ergebnis, beim Öffnen berechnet
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} Formeln ohne gespeichertes Ergebnis: Die Formel wird angezeigt
@@ -1153,7 +1155,7 @@ el objeto ya no está en el documento	das Objekt ist nicht mehr im Dokument
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt-Diagramme werden in ODS als Formengruppen gespeichert.
 Elige antes dos objetos o más	Wählen Sie zuerst zwei oder mehr Objekte aus
 Elige antes un grupo pulsando en él	Wählen Sie zuerst eine Gruppe durch Anklicken aus
-Solo se pueden agrupar formas, líneas e imágenes	Nur Formen, Linien und Bilder lassen sich gruppieren
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Nur Formen, Linien, Bilder und Diagramme lassen sich gruppieren
 este grupo no se puede separar	diese Gruppe kann nicht aufgelöst werden
 los comentarios solo se ponen en el texto del documento	Kommentare können nur in den Dokumenttext eingefügt werden
 hay demasiadas excepciones	es gibt zu viele Ausnahmen
@@ -1247,3 +1249,42 @@ Los márgenes no dejan sitio para las celdas	Die Ränder lassen keinen Platz fü
 Este gráfico no está disponible en esta versión de Excel.	Dieses Diagramm ist in dieser Excel-Version nicht verfügbar.
 Proyección solar	Sunburst
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Ein Diagramm ist zu groß für ODS und wird als einer der üblichen Typen gespeichert.
+ese tipo de gráfico no puede ir dentro de un grupo	diese Diagrammart kann nicht in einer Gruppe stehen
+no se encuentra el encabezado	die Kopfzeile wurde nicht gefunden
+no se puede leer el encabezado	die Kopfzeile kann nicht gelesen werden
+las ecuaciones van en las diapositivas, no en su patrón	Formeln gehören auf die Folien, nicht auf ihren Master
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Wählen Sie für die Inverse eine Spalte mit dem Realteil und gegebenenfalls eine weitere mit dem Imaginärteil
+El resultado tiene más filas o columnas que una hoja	Das Ergebnis hat mehr Zeilen oder Spalten als ein Blatt
+Imagen con texto	Bild mit Beschriftung
+Objeto con texto	Inhalt mit Überschrift
+Elige antes una forma o una imagen	Zuerst eine Form oder ein Bild auswählen
+hacen falta dos cuadros de texto o más	es werden mindestens zwei Textfelder benötigt
+escribe al menos el título	geben Sie mindestens den Titel ein
+el documento no tiene portada	das Dokument hat kein Deckblatt
+no se puede leer el tema	das Design kann nicht gelesen werden
+son demasiados efectos para una diapositiva	es sind zu viele Effekte für eine Folie
+El libro tendría demasiadas celdas: repártelas en varios archivos	Die Arbeitsmappe hätte zu viele Zellen: Verteilen Sie sie auf mehrere Dateien
+los textos no caben en el diagrama	die Texte passen nicht in das Schaubild
+Diagrama de ciclo	Kreislaufdiagramm
+Diagrama de lista	Listendiagramm
+Diagrama de pirámide	Pyramidendiagramm
+Diagrama de proceso	Prozessdiagramm
+Organigrama	Organigramm
+cada texto tiene como mucho 500 letras	jeder Text hat höchstens 500 Zeichen
+escribe al menos un texto	schreiben Sie mindestens einen Text
+un diagrama tiene como mucho 60 textos	ein Schaubild hat höchstens 60 Texte
+esa forma ya no está	diese Form ist nicht mehr da
+La hoja tiene demasiadas fórmulas	Das Blatt hat zu viele Formeln
+No hay fórmulas que resuman las filas o columnas de al lado	Keine Formel fasst die benachbarten Zeilen oder Spalten zusammen
+Elige dos columnas: las fechas y los valores	Wählen Sie zwei Spalten: die Daten und die Werte
+Escribe cuántos periodos prever, de 1 a 500	Geben Sie an, wie viele Perioden prognostiziert werden sollen, von 1 bis 500
+Hacen falta al menos tres fechas con su valor	Es werden mindestens drei Daten mit ihrem Wert benötigt
+Hacen falta datos de dos temporadas enteras	Es werden Daten von zwei ganzen Saisons benötigt
+La confianza va de 1 a 99	Die Konfidenz reicht von 1 bis 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Die Daten müssen in gleichen Schritten verlaufen, ohne dass viele fehlen
+Límite inferior	Untergrenze
+Límite superior	Obergrenze
+Son demasiados datos para una previsión	Zu viele Daten für eine Prognose
+aquí no hay ningún campo	hier ist kein Feld
+escribe el código del campo	geben Sie die Feldfunktion ein
+el cursor no está en una lista	der Cursor steht nicht in einer Liste

@@ -16,16 +16,19 @@ pub fn letters(f: Option<&Node>, usual: Option<Color>, major: bool, theme: &Them
     let attr = |k: &str| f.and_then(|f| f.attr(k));
     let color = |p: &[&str]| f.and_then(|f| f.path(p)).and_then(|c| theme.color_dml(c));
     let number = |k: &str| f.and_then(|f| f.num::<f64>(k)).filter(|v| v.is_finite());
+    // Those of a link are of the colour of the links, unless they say theirs.
+    let link = f.filter(|f| f.child("hlinkClick").is_some());
+    let of_link = link.filter(|f| !ooxml::link::own_colour(f)).and_then(|_| theme.by_name("hlink"));
     let mut a = String::new();
     let _ = write!(a, " fo:font-size=\"{}pt\"", short(number("sz").map_or(11., |s| s / 100.).clamp(1., 400.)));
-    let _ = write!(a, " fo:color=\"{}\"", hex(color(&["solidFill"]).or(usual).unwrap_or(0)));
+    let _ = write!(a, " fo:color=\"{}\"", hex(of_link.or(color(&["solidFill"])).or(usual).unwrap_or(0)));
     if yes(f, "b") {
         a += " fo:font-weight=\"bold\"";
     }
     if yes(f, "i") {
         a += " fo:font-style=\"italic\"";
     }
-    if let Some(u) = attr("u").filter(|u| *u != "none") {
+    if let Some(u) = attr("u").or(link.map(|_| "sng")).filter(|u| *u != "none") {
         let u = UNDERLINES.iter().find(|x| x.0 == u).unwrap_or(&UNDERLINES[0]);
         let line = color(&["uFill", "solidFill"]).map_or("font-color".into(), hex);
         let _ = write!(a, " style:text-underline-style=\"{}\" style:text-underline-type=\"{}\" style:text-underline-width=\"{}\" style:text-underline-color=\"{line}\"", u.1, u.2, u.3);
@@ -117,7 +120,7 @@ type Of<'a> = dyn Fn(&str) -> Option<String> + 'a;
 
 /// The `rPr` of some letters, or the `endParaRPr` of a paragraph, without its end. `paint`: that of the whole shape.
 /// `usual`: the automatic colour.
-pub fn read_letters(tag: &str, of: &Of, paint: Option<&str>, usual: &str, find: &Find) -> String {
+pub fn read_letters(tag: &str, of: &Of, paint: Option<&str>, usual: &str) -> String {
     let size = of("font-size").and_then(|s| points(&s)).filter(|s| *s > 0.).unwrap_or(18.).clamp(1., 400.);
     let mut o = format!("<a:{tag} sz=\"{}\"", (size * 100.).round() as i64);
     if of("font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)) {
@@ -160,7 +163,7 @@ pub fn read_letters(tag: &str, of: &Of, paint: Option<&str>, usual: &str, find: 
     if let Some(c) = color("text-underline-color").filter(|_| line.is_some()) {
         let _ = write!(o, "<a:uFill>{}</a:uFill>", solid(&c));
     }
-    if let Some(f) = of("font-family").or_else(|| of("font-name").and_then(|n| find("font", &n, "", ""))) {
+    if let Some(f) = of("font-family") {
         let _ = write!(o, "<a:latin typeface=\"{}\"/>", escaped(f.trim_matches('\'')));
     }
     o

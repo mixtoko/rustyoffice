@@ -20,6 +20,8 @@ zune-core={version="0.5.5",default-features=false}
 # En Windows y macOS no hay fontconfig: se buscan las fuentes en sus carpetas (catalogo.rs).
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 fontconfig="0.11"
+# The same one it uses, to end it (`fonts::let_go_of_installed`).
+fontconfig-sys={package="yeslogic-fontconfig-sys",version="6"}
 [build-dependencies]
 flate2={version="1",default-features=false,features=["zlib-rs"]}
 [dev-dependencies]

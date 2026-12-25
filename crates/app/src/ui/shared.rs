@@ -5,13 +5,18 @@ use super::*;
 
 mod file_links;
 pub(super) use file_links::lines as file_link_lines;
+mod diagram;
 mod fontwork;
 mod find_format;
+pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
 pub(super) mod image_map;
 mod mail;
+mod page_image;
 pub(super) mod master;
 mod qr;
+mod filter;
+mod points;
 mod recolor;
 mod signature_line;
 mod versions;
@@ -41,12 +46,18 @@ pub(super) enum Cmd {
     NewFormat,
     Qr,
     Fontwork,
+    /// A new diagram, or the chosen one.
+    Diagram,
+    /// One with the text of the chosen box.
+    ToDiagram,
     /// Asks who has to sign: in a new line, or in the chosen one.
     Signature(bool),
     /// Areas with a link of the chosen picture.
     ImageMap,
     /// Some colours of the chosen picture turned into others.
     Recolor,
+    /// An effect over the pixels of the chosen picture.
+    Filter,
     /// An object with a document inside.
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
@@ -56,6 +67,8 @@ pub(super) enum Cmd {
 pub enum Message {
     /// The preview inside a recent file: picture, width and height.
     Preview(PathBuf, Option<(Vec<u8>, u32, u32)>),
+    /// The recent files that are not in their place.
+    Gone(Vec<PathBuf>),
     /// How opening the mail program went, for a tab, with the copy made for it.
     Mail(u64, PathBuf, Result<(), String>),
     /// A copy with lighter pictures, by the number it was asked with.
@@ -119,6 +132,7 @@ impl App {
             Cmd::Zoom(o) => self.zoom_op(o),
             Cmd::ImageMap => self.open_image_map(),
             Cmd::Recolor => self.open_recolor(),
+            Cmd::Filter => self.open_effects(),
             Cmd::FullScreen => return self.toggle_full(),
             Cmd::File(o) => return self.files_op(o),
             Cmd::Recent(o) => self.recent_op(o),
@@ -131,6 +145,8 @@ impl App {
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::Fontwork => self.ask_fontwork(),
+            Cmd::Diagram => self.open_diagram(),
+            Cmd::ToDiagram => self.open_to_diagram(),
             Cmd::Signature(new) => self.ask_signature(new),
             Cmd::Object(o) => return self.embedded_op(o),
             Cmd::ObjectLost => return self.lost_object(),
@@ -158,6 +174,7 @@ impl App {
     }
     pub(super) fn shared_event(&mut self, m: Message) {
         match m {
+            Message::Gone(v) => self.recent_gone(v),
             Message::Preview(path, t) => self.preview_ready(path, t),
             Message::Mail(id, f, r) => self.mail_done(id, f, r),
             Message::Lighter(n, r) => self.lighter_done(n, r),

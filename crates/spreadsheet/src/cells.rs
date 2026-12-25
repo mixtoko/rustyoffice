@@ -175,17 +175,20 @@ impl Editor {
         let used = self.is_used(l, i, op)?;
         if matches!(op, Op::Cells { .. }) {
             self.not_recording(l)?;
+            self.note_moved(i, op);
         }
         self.moving = true;
         // Rejecting changes has its own state to go back to, and says to them what moves.
         let r = if used || l.changes.is_some() && !self.untracked {
             self.whole(l, (i, focus), |s, l| {
                 s.track_op(l, i, op)?;
+                s.note_move(l, i, op);
                 s.change_unrecorded(l, all)?;
                 s.carry(l, i, op, touched)
             })
         } else {
             self.change_unrecorded(l, all).map(|photos| {
+                self.note_move(l, i, op);
                 // A cell can come up twice: its first snapshot wins.
                 let mut seen = std::collections::HashSet::with_capacity(photos.len());
                 self.record_cells(photos.into_iter().filter(|f| seen.insert(f.pos)).collect(), (i, focus));

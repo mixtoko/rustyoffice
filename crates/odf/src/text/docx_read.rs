@@ -137,7 +137,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         marks: HashMap::new(),
         media: HashMap::new(),
         clearing: Default::default(),
-        charts: Default::default(),
+        charts: crate::chart::Budget::of_office(),
         known_charts: Default::default(),
         objects: Default::default(),
         signatures: Default::default(),
@@ -267,12 +267,14 @@ impl L<'_, '_> {
         }
         // Without settings, as our new documents, it is the mode of the Word before 2013.
         (self.indent_of_text, self.doc.no_shrink) = (true, true);
+        // Said or not, half an inch; LibreOffice takes an ODT that does not say it for 2 cm.
+        self.doc.default_tab = Some(36.);
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
             self.gutter_top = s.child("w:gutterAtTop").is_some_and(active);
             self.doc.recording = s.child("w:trackRevisions").is_some_and(active);
-            self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
+            self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw).or(self.doc.default_tab);
             super::typography::docx_settings(&s, &mut self.doc);
             let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
             self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
@@ -463,9 +465,13 @@ impl L<'_, '_> {
 
     fn font(&self, r: &E, k: &str, theme: &str) -> Option<String> {
         if let Some(t) = r.attr(theme) {
-            return if t.starts_with("major") { self.theme_fonts.0.clone() } else { self.theme_fonts.1.clone() };
+            let known = if t.starts_with("major") { &self.theme_fonts.0 } else { &self.theme_fonts.1 };
+            // A document without a theme: the name written beside it.
+            if known.is_some() {
+                return known.clone();
+            }
         }
-        r.attr(k).map(String::from)
+        r.attr(k).filter(|f| !f.is_empty()).map(String::from)
     }
     fn rp_of(&self, r: &E) -> (Option<String>, PropC) {
         let mut c = PropC::default();
@@ -1036,7 +1042,8 @@ impl L<'_, '_> {
                     let kind = if x.is("w:ins") || x.is("w:moveTo") { ChangeKind::Insertion } else { ChangeKind::Deleted };
                     let id = self.next_change;
                     self.next_change += 1;
-                    o.push(Ins::ChangeStart { id, kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into(), inserted: None });
+                    let (author, date) = who(x);
+                    o.push(Ins::ChangeStart { id, kind, author, date, inserted: None });
                     self.inline(x, o);
                     o.push(Ins::ChangeEnd(id));
                 }
@@ -1555,7 +1562,8 @@ impl L<'_, '_> {
                 });
                 let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
                 let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link, name: super::model::picture_name(name), kept })));
+                let fill = if shapes::has_rich_fill(w) { self.fill_of(w, (width, height)) } else { None };
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, rise: 0., background, fill, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link, name: super::model::picture_name(name), kept })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
@@ -1663,7 +1671,7 @@ impl L<'_, '_> {
             let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
             let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
             let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), rise: 0., background, fill: None, border, padding, blocks, grows: false, link: None, name: String::new(), kept: Default::default() })));
         }
         let signature = shape.child("o:signatureline").and_then(|e| ooxml::signature_line::SignatureLine::from_vml(|k| e.attr(k).or_else(|| e.attr(&format!("o:{k}"))).map(String::from))).map(Box::new);
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id")).unwrap_or_default();
@@ -2011,9 +2019,10 @@ fn texts(v: &[Ins]) -> String {
         .collect()
 }
 
-/// Author and date of a tracked change.
+/// Author and date of a tracked change, with its note.
 fn who(x: &E) -> (String, String) {
-    (x.attr("w:author").unwrap_or("").into(), x.attr("w:date").unwrap_or("").trim_end_matches('Z').into())
+    let date = x.attr("w:date").unwrap_or("").trim_end_matches('Z');
+    (x.attr("w:author").unwrap_or("").into(), super::model::date_with_note(date, x.attr("ro:note").unwrap_or("")))
 }
 /// The mark of an end of paragraph or of a row, which may have been inserted and deleted.
 fn mark_in(x: &E, deleted: [&str; 2], inserted: [&str; 2]) -> Option<Box<Mark>> {
@@ -2161,6 +2170,11 @@ pub fn para_props_of(p: &E) -> PropP {
                         Some("atLeast") => LineRule::AtLeast(l / 20.),
                         _ => LineRule::Prop((l / 240.).clamp(0.1, 10.)),
                     });
+                    // As in `document`: only while what stands for it is the same.
+                    let added = x.attr("ro:added").and_then(|a| a.split_once('/')).filter(|a| a.1.parse() == Ok(l)).and_then(|a| tw(a.0));
+                    if let (Some(v), Some(LineRule::Prop(_))) = (added.filter(|v| *v >= 0.), r.line_spacing) {
+                        r.line_spacing = Some(LineRule::Added(v.min(1500.), l / 240.));
+                    }
                 }
             }
             "w:tabs" => {

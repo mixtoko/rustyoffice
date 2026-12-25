@@ -190,7 +190,30 @@ impl App {
         self.menu = Some(bar::Menu::new(x, y, bar::List::Gallery(cat)));
         self.menu_pos = (x, y);
     }
-    pub(in crate::ui) fn paint_shape_gallery(&mut self, o: &mut Vec<Command>, x: f32, y: f32, cat: u8, aw: f32, ah: f32, t: &Theme) {
+    /// The arrows go through the groups and, from the right one, through its shapes.
+    pub(in crate::ui) fn shape_gallery_key(&mut self, cat: u8, k: Key) -> Option<Action> {
+        let n = LIBRARY[cat as usize].1.len();
+        let which = self.menu.as_ref()?.which;
+        let to = match (which, k) {
+            (None, Key::Up | Key::Down) => {
+                let g = LIBRARY.len() as u8;
+                self.open_shape_gallery((cat + if k == Key::Up { g - 1 } else { 1 }) % g);
+                return None;
+            }
+            (None, Key::Right | Key::Enter | Key::Tab) => Some(0),
+            (Some(i), Key::Enter) => return Some(Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::Shape(cat, i as u8))))),
+            (Some(i), Key::Left) if i % COLS == 0 => None,
+            (Some(_), Key::Tab) => None,
+            (Some(i), Key::Left) => Some(i - 1),
+            (Some(i), Key::Right) => Some((i + 1).min(n - 1)),
+            (Some(i), Key::Up) => Some(i.checked_sub(COLS).unwrap_or(i)),
+            (Some(i), Key::Down) => Some(if i / COLS < (n - 1) / COLS { (i + COLS).min(n - 1) } else { i }),
+            _ => which,
+        };
+        self.menu.as_mut()?.which = to;
+        None
+    }
+    pub(in crate::ui) fn paint_shape_gallery(&mut self, o: &mut Vec<Command>, x: f32, y: f32, (cat, which): (u8, Option<usize>), aw: f32, ah: f32, t: &Theme) {
         let c = frame(x, y, cat, aw, ah);
         o.push(Command::Overlay { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alpha: 0.18 });
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
@@ -213,11 +236,16 @@ impl App {
             let (i, j) = (k % COLS, k / COLS);
             let q = [c[0] + TABS + 8. + i as f32 * CELL, c[1] + 6. + j as f32 * CELL, CELL - 2., CELL - 2.];
             let over = inside(q, self.mouse.0, self.mouse.1);
-            if over {
+            // The one the keyboard is on, if it is on any.
+            let on_key = which == Some(k);
+            if over && which.is_none() || on_key {
                 name = n;
             }
             if over || current == Some((*n, *prst)) {
                 o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: if over { t.over } else { t.active_header } });
+            }
+            if on_key {
+                o.extend(render::frame(q[0], q[1], q[2], q[3], 1.5, t.accent));
             }
             preview(o, prst, [q[0] + 6., q[1] + 8., q[2] - 12., q[3] - 16.], 0xBFD5EE, t.text);
             self.areas.push((q, Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::Shape(cat, k as u8))))));

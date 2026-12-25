@@ -187,6 +187,7 @@ impl Editor {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
         self.structure_unlocked(l)?;
+        l.room(l.sheets.get(i).map_or(0, |h| h.num_cells()))?;
         if l.sheets.get(i).is_some_and(|h| !h.pivots.is_empty()) {
             return Err("La hoja tiene una tabla dinámica: no se puede duplicar".into());
         }

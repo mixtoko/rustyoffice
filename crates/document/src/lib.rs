@@ -49,6 +49,8 @@ mod sections_tests;
 #[cfg(test)]
 mod named_sections_tests;
 #[cfg(test)]
+mod inside_shapes_tests;
+#[cfg(test)]
 mod groups_tests;
 #[cfg(test)]
 mod carried_tests;
@@ -221,6 +223,17 @@ pub enum LineRule {
     Multiple(f32),
     AtLeast(f32),
     Exact(f32),
+    /// Added to the natural height of each line, as OpenDocument does.
+    Added(f32),
+}
+impl LineRule {
+    /// The multiple that comes nearest, with ordinary letters, for what knows nothing that adds.
+    pub fn as_multiple(self) -> LineRule {
+        match self {
+            LineRule::Added(v) => LineRule::Multiple((1. + v / 13.8).clamp(0.5, 13.)),
+            r => r,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Side {
@@ -939,6 +952,8 @@ pub struct Document {
     pub shows_headings: bool,
     /// Definitions of the lists, to write them as such in other formats.
     pub lists: Arc<Numbering>,
+    /// How the letters are where nobody gave them a look.
+    pub usual: Arc<UsualLetters>,
     /// The text of some box goes on in another one.
     pub linked_boxes: bool,
     /// Where the cursor is when the document is opened.
@@ -948,6 +963,18 @@ pub struct Document {
     pub straight: u32,
     /// The fonts it carries, and what to use for those that are missing.
     pub fonts: Option<Arc<ooxml::font_table::FontTable>>,
+}
+/// The letters of the text of a document, and those of its headings by their style. What is copied says only
+/// what is not as these.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UsualLetters {
+    pub text: PropC,
+    pub headings: std::collections::HashMap<String, PropC>,
+}
+impl UsualLetters {
+    pub fn of(&self, p: &PropP) -> &PropC {
+        self.headings.get(&p.style).filter(|_| p.outline.is_some()).unwrap_or(&self.text)
+    }
 }
 /// What is known of the start of a document without an editor.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -18,7 +18,7 @@ pub(super) enum Key {
     Log(bool),
     Error(u8),
 }
-fn num_key(x: f64) -> Key {
+pub(super) fn num_key(x: f64) -> Key {
     // Excel compares with 15 significant digits. Whole numbers of up to 15 have no more.
     if x.abs() < 1e15 && x.trunc() == x {
         return Key::Num(if x == 0. { 0 } else { x.to_bits() });
@@ -108,51 +108,22 @@ impl List {
     }
 }
 
-/// What each possible value of an equality criterion matches: CONTAR.SI, SUMAR.SI…
-#[derive(Default)]
-pub(super) struct Group {
-    pub(super) count: u64,
-    pub(super) values: Vec<f64>,
-    pub(super) error: Option<u8>,
-    /// SUM, AVERAGE, MAX and MIN of the values, once somebody has asked for them.
-    results: [OnceLock<Result<f64, u8>>; 4],
-}
-/// Cells (row and column) of a range with each value.
-type Positions = HashMap<Key, Vec<(u32, u32)>>;
-/// A sum from the top of a range down to some row, as `sum` leaves it halfway.
-#[derive(Clone, Copy)]
-struct Running {
-    /// The first row not added yet.
-    next: u32,
-    sum: f64,
-    rest: f64,
-    count: u64,
-    /// The first error found.
-    error: Option<u8>,
-}
-/// Sheet, first row and columns of a sum that grows.
-type RunningKey = (usize, u32, u32, u32);
 /// A sum of fewer rows than this is made without looking for the one above.
-const SHORT: u32 = 32;
+pub(super) const SHORT: u32 = 32;
 /// Most indexes of each kind: every cell written looks at all of them.
-const MOST: usize = 64;
-
-/// Sheet and range of the criteria, and those of what is summed.
-type GroupsKey = (usize, Rect, Option<(usize, Rect)>);
+pub(super) const MOST: usize = 64;
 
 /// Indexes of one recalculation.
 #[derive(Default)]
 pub struct Cache {
     lists: RefCell<HashMap<(usize, Rect), Arc<List>>>,
-    groups: RefCell<HashMap<GroupsKey, Arc<HashMap<Key, Group>>>>,
-    /// The same for conditions of several criteria, and the numbers of a range in order.
-    positions: RefCell<HashMap<(usize, Rect), Arc<Positions>>>,
+    pub(super) totals: totals::Totals,
+    /// The numbers of a range in order.
     sorted: RefCell<HashMap<(usize, Rect), Arc<Vec<f64>>>>,
     /// The texts of a range in order.
     texts: RefCell<HashMap<(usize, Rect), Arc<Vec<Value>>>>,
     /// Ranges walked through once: the second time it pays to index them.
     walked: RefCell<std::collections::HashSet<(usize, Rect)>>,
-    running: RefCell<HashMap<RunningKey, Running>>,
     /// Rows in use without what arrays fill, which a calculation does not change.
     rows: std::cell::Cell<Option<u32>>,
     /// The arrays that go furthest down in a range.
@@ -176,11 +147,9 @@ impl Cache {
         self.tops.borrow_mut().clear();
         let touches = |k: &Rect| k.0 <= r.f1 && k.2 >= r.f0 && k.1 <= r.c1 && k.3 >= r.c0;
         self.lists.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
-        self.groups.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1) || k.2.is_some_and(|s| s.0 == h && touches(&s.1))));
-        self.positions.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
+        self.totals.invalidate(h, r);
         self.sorted.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
         self.texts.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
-        self.running.borrow_mut().retain(|k, x| !(k.0 == h && k.1 <= r.f1 && x.next > r.f0 && k.2 <= r.c1 && k.3 >= r.c0));
     }
     /// That cell has changed: whatever included it is no longer valid.
     pub fn invalidate(&self, (h, f, c): (usize, u32, u32)) {
@@ -189,14 +158,7 @@ impl Cache {
         if !l.is_empty() {
             l.retain(|k, _| !(k.0 == h && inside(&k.1)));
         }
-        let mut g = self.groups.borrow_mut();
-        if !g.is_empty() {
-            g.retain(|k, _| !(k.0 == h && inside(&k.1) || k.2.is_some_and(|s| s.0 == h && inside(&s.1))));
-        }
-        let mut p = self.positions.borrow_mut();
-        if !p.is_empty() {
-            p.retain(|k, _| !(k.0 == h && inside(&k.1)));
-        }
+        self.totals.invalidate(h, Range::single(f, c));
         let mut o = self.sorted.borrow_mut();
         if !o.is_empty() {
             o.retain(|k, _| !(k.0 == h && inside(&k.1)));
@@ -204,10 +166,6 @@ impl Cache {
         let mut t = self.texts.borrow_mut();
         if !t.is_empty() {
             t.retain(|k, _| !(k.0 == h && inside(&k.1)));
-        }
-        let mut s = self.running.borrow_mut();
-        if !s.is_empty() {
-            s.retain(|k, x| !(k.0 == h && (k.1..x.next).contains(&f) && (k.2..=k.3).contains(&c)));
         }
     }
 }
@@ -258,78 +216,8 @@ impl<'a> Ctx<'a> {
         }
         self.lookup(x, &l.v, mode, wildcards)
     }
-    /// CONTAR.SI, SUMAR.SI, PROMEDIO.SI, MAX.SI.CONJUNTO… with a single equality criterion.
-    pub(super) fn fast_conditional(&self, n: &str, what: Option<&Expr>, range: &Expr, criteria: &Criterion) -> Option<R> {
-        let c = self.cache?;
-        if !matches!(criteria.op, "" | "=") || criteria.val == Empty || criteria.pattern.iter().any(|c| matches!(c, '*' | '?' | '~')) {
-            return None;
-        }
-        let k = key(&criteria.val)?;
-        let r = (|| {
-            let (h, g) = self.range(range).ok_or(VALUE)??;
-            let sum = match n {
-                "COUNT" => None,
-                _ => Some(self.range(what.unwrap_or(range)).ok_or(VALUE)??),
-            };
-            let brace = (self.index_of(h), box_of(&g), sum.map(|(h2, s)| (self.index_of(h2), box_of(&s))));
-            let done = c.groups.borrow().get(&brace).cloned();
-            let groups = match done {
-                Some(x) => x,
-                None => {
-                    let mut m: HashMap<Key, Group> = HashMap::new();
-                    for (f, x) in h.in_range(g) {
-                        if !self.spend(1) {
-                            return Err(VALUE);
-                        }
-                        let v = value(self.workbook, h, x);
-                        let mut keys = vec![];
-                        if let Txt(t) = &v {
-                            if let Some((y, _)) = input::number(t, 0., false) {
-                                keys.push(num_key(y));
-                            }
-                        }
-                        keys.extend(key(&v));
-                        for k in keys {
-                            let e = m.entry(k).or_default();
-                            e.count += 1;
-                            if let Some((h2, s)) = sum {
-                                match cell_value(self.workbook, h2, s.f0.saturating_add(f - g.f0), s.c0.saturating_add(x.col as u32 - g.c0)) {
-                                    Num(y) if e.error.is_none() => e.values.push(y),
-                                    Error(z) if e.error.is_none() => e.error = Some(z),
-                                    _ => {}
-                                }
-                            }
-                        }
-                    }
-                    let m = Arc::new(m);
-                    c.groups.borrow_mut().insert(brace, m.clone());
-                    m
-                }
-            };
-            self.spend(1);
-            let gr = groups.get(&k);
-            if n == "COUNT" {
-                return Ok(Num(gr.map_or(0, |x| x.count) as f64));
-            }
-            if let Some(e) = gr.and_then(|x| x.error) {
-                return Err(e);
-            }
-            let Some((gr, slot)) = gr.zip(["SUM", "AVERAGE", "MAX", "MIN"].iter().position(|x| *x == n)) else {
-                return self.aggregate(n, gr.map_or(&[][..], |x| &x.values));
-            };
-            // The same group is asked for by every row that has its value.
-            let r = gr.results[slot].get_or_init(|| match self.aggregate(n, &gr.values) {
-                Ok(Num(x)) => Ok(x),
-                Ok(_) => Err(VALUE),
-                Err(e) => Err(e),
-            });
-            (*r).map(Num)
-        })();
-        Some(r)
-    }
-
     /// Whether that range is worth an index: it is not the first time it is walked through.
-    fn again(&self, c: &Cache, k: (usize, Rect)) -> bool {
+    pub(super) fn again(&self, c: &Cache, k: (usize, Rect)) -> bool {
         !c.walked.borrow_mut().insert(k)
     }
     /// CONTAR.SI with «greater than» and company over the numbers of a range.
@@ -345,6 +233,16 @@ impl<'a> Ctx<'a> {
             _ => return None,
         }
         let done = c.sorted.borrow().get(&k).cloned();
+        if let (None, Num(y)) = (&done, &criteria.val) {
+            if let Some([less, no_more, all]) = self.rising_around(c, h, g, *y) {
+                return Some(match criteria.op {
+                    "<" => less,
+                    "<=" => no_more,
+                    ">" => all - no_more,
+                    _ => all - less,
+                });
+            }
+        }
         let v = match done {
             Some(v) => v,
             None if c.sorted.borrow().len() >= MOST || !self.again(c, k) => return None,
@@ -415,100 +313,6 @@ impl<'a> Ctx<'a> {
             "<=" => up_to(Ordering::Equal),
             ">" => n - up_to(Ordering::Equal),
             _ => n - up_to(Ordering::Less),
-        })
-    }
-    /// Cells of the range that may meet the criterion, in order: a few more than those that do.
-    /// `None` when they are not known without walking through the range.
-    pub(super) fn candidates(&self, h: &Sheet, g: Range, criteria: &Criterion) -> Option<Vec<(u32, u32)>> {
-        let c = self.cache?;
-        if !matches!(criteria.op, "" | "=") || matches!(criteria.val, Empty | Error(_)) || criteria.pattern.iter().any(|c| matches!(c, '*' | '?' | '~')) {
-            return None;
-        }
-        let k = (self.index_of(h), box_of(&g));
-        let done = c.positions.borrow().get(&k).cloned();
-        let all = match done {
-            Some(x) => x,
-            None if c.positions.borrow().len() >= MOST || !self.again(c, k) => return None,
-            None => {
-                let mut m = Positions::new();
-                for (f, x) in h.in_range(g) {
-                    if !self.spend(1) {
-                        return None;
-                    }
-                    let v = value(self.workbook, h, x);
-                    let at = (f - g.f0, x.col as u32 - g.c0);
-                    if let Txt(t) = &v {
-                        if let Some((y, _)) = input::number(t, 0., false) {
-                            m.entry(num_key(y)).or_default().push(at);
-                        }
-                    }
-                    if let Some(k) = key(&v) {
-                        m.entry(k).or_default().push(at);
-                    }
-                }
-                let m = Arc::new(m);
-                c.positions.borrow_mut().insert(k, m.clone());
-                m
-            }
-        };
-        let mut keys = vec![key(&criteria.val)?];
-        if let Num(x) = criteria.val {
-            // Numbers that differ in the last bits are equal, and may round to another key.
-            keys.extend([-5., -2.5, 2.5, 5.].map(|k| num_key(x * (1. + k * f64::EPSILON))));
-        }
-        let mut found = keys.iter().enumerate().filter(|(i, k)| !keys[..*i].contains(k)).filter_map(|(_, k)| all.get(k));
-        let mut v = found.next().cloned().unwrap_or_default();
-        let one = v.len();
-        found.for_each(|x| v.extend(x));
-        if v.len() > one {
-            v.sort_unstable();
-            v.dedup();
-        }
-        Some(v)
-    }
-    /// SUMA or CONTAR-like total of a range that starts where others did and ends further down,
-    /// as in a running total: what is above is not added again. The sum and how many numbers.
-    pub(super) fn running(&self, a: &[Expr]) -> Option<Result<(f64, u64), u8>> {
-        let (c, [e @ Expr::R(_)]) = (self.cache?, a) else { return None };
-        if matches!(e, Expr::R(r) if r.sheets().is_some()) {
-            return None;
-        }
-        let (h, g) = self.range(e)?.ok()?;
-        if g.f1 - g.f0 < SHORT {
-            return None;
-        }
-        let k = (self.index_of(h), g.f0, g.c0, g.c1);
-        let mut all = c.running.borrow_mut();
-        let from = Running { next: g.f0, sum: 0., rest: 0., count: 0, error: None };
-        let mut x = all.get(&k).copied().unwrap_or(from);
-        if x.next > g.f1 + 1 {
-            // Shorter than the last one: from the top, without losing the long one.
-            return None;
-        }
-        for (_, y) in h.in_range(Range { f0: x.next, ..g }) {
-            if !self.spend(1) {
-                return None;
-            }
-            match value(self.workbook, h, y) {
-                Error(e) if x.error.is_none() => x.error = Some(e),
-                Num(y) => {
-                    let t = x.sum + y;
-                    x.rest += if x.sum.abs() >= y.abs() { (x.sum - t) + y } else { (y - t) + x.sum };
-                    (x.sum, x.count) = (t, x.count + 1);
-                }
-                _ => {}
-            }
-        }
-        x.next = g.f1 + 1;
-        if all.len() >= MOST {
-            // Sums of a window that moves: each one starts at a different row.
-            all.clear();
-        }
-        all.insert(k, x);
-        self.spend(1);
-        Some(match x.error {
-            Some(e) => Err(e),
-            None => Ok((if x.rest.is_finite() { x.sum + x.rest } else { x.sum }, x.count)),
         })
     }
 }

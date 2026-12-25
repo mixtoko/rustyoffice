@@ -34,9 +34,16 @@ fn reach(m: Marks, long: f32) -> (f32, f32) {
         Marks::Cross => (-long, long),
     }
 }
+/// Leaves room, besides the margin of the chart, for what the first and the last text of an axis stick out of it.
+fn stick_out(room: &mut [f32; 4], [first, last]: [f32; 2], reversed: bool, t: f32) {
+    let ends = if reversed { [last, first] } else { [first, last] };
+    for (side, out) in room.iter_mut().zip(ends) {
+        *side = side.max(out - t * 0.7);
+    }
+}
 
 /// Room for texts of that width and size under the plot area, turned that much.
-fn depth(long: f32, t: f32, turn: f32) -> f32 {
+pub(super) fn depth(long: f32, t: f32, turn: f32) -> f32 {
     let (sn, cs) = turn.to_radians().sin_cos();
     if turn == 0. { t * 1.5 } else { long * sn.abs() + t * (0.7 + 0.7 * cs) }
 }
@@ -45,7 +52,7 @@ fn depth(long: f32, t: f32, turn: f32) -> f32 {
 type Written = (String, f32, f32, f32, Ink);
 
 /// Start and end values of each point, already stacked.
-fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
+pub(super) fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
     let stacked = g.grouping != Grouping::No && g.kind.stacks();
     let tot: Vec<f64> = if stacked { (0..n).map(|i| g.series.iter().filter_map(|s| s.values.get(i).copied().flatten()).map(f64::abs).sum()).collect() } else { vec![] };
     let (mut pos, mut neg) = (vec![0f64; n], vec![0f64; n]);
@@ -215,26 +222,26 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         _ => None,
     };
     let inside = |a: &Axis, k: Option<f32>| k.filter(|_| a.ticks == Ticks::Next && !a.hidden);
-    let mut title = |d: &mut D, x: &Axis, vertical: bool, end: bool| {
+    let mut title = |d: &mut D, which: Which, x: &Axis, vertical: bool, end: bool| {
         let Some(s) = x.title.as_ref().filter(|_| !x.hidden).map(|s| s.replace('\n', " ")).filter(|s| !s.is_empty()) else { return };
         let ink = d.ink(&x.title_font, &g.font, 1., true);
         let t = ink.t;
         let s = d.crop(&s, &ink, if vertical { a.h } else { a.w });
         let room = t * 1.6;
         if vertical {
-            d.vertical(&s, if end { a.x + a.w - t * 0.2 } else { a.x + t }, a.y + a.h / 2., &ink);
+            d.title_up(which, &s, if end { a.x + a.w - t * 0.2 } else { a.x + t }, a.y + a.h / 2., &ink);
             a.w -= room;
             a.x += if end { 0. } else { room };
         } else {
-            d.text(&s, a.x + a.w / 2., if end { a.y + t } else { a.y + a.h - t * 0.2 }, &ink, 0.5);
+            d.title(which, &s, a.x + a.w / 2., if end { a.y + t } else { a.y + a.h - t * 0.2 }, &ink);
             a.h -= room;
             a.y += if end { room } else { 0. };
         }
     };
-    title(d, &g.x, horizontal, xe);
-    title(d, &g.y, !horizontal, ye);
+    title(d, Which::X, &g.x, horizontal, xe);
+    title(d, Which::Y, &g.y, !horizontal, ye);
     if second {
-        title(d, &g.y2, !horizontal, y2e);
+        title(d, Which::Y2, &g.y2, !horizontal, y2e);
     }
 
     // What the numbers are divided by, in small letters at the end of its axis.
@@ -279,6 +286,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 let turn = axis(k).turn.unwrap_or(0.);
                 let long = wide(d, &texts[k], &iv[k]);
                 room[if e { 2 } else { 3 }] = depth(long, iv[k].t, turn).min(tallest);
+                if turn == 0. {
+                    let ends = [texts[k].first(), texts[k].last()].map(|s| s.map_or(0., |s| d.width(s, &iv[k]) / 2.));
+                    stick_out(&mut room, ends, axis(k).reversed, t);
+                }
             }
         }
     } else {
@@ -308,6 +319,18 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
             let edge = &mut room[if xe { 2 } else { 3 }];
             *edge = (deep - k * (a.h - deep)).max(*edge);
+            if x_turn == 0. && across.is_some() {
+                let ends = [names.first(), names.last()].map(|s| s.map_or(0., |s| d.width(s, &ix) / 2.));
+                stick_out(&mut room, ends, g.x.reversed, t);
+            } else if let Some(own) = dates.as_ref().filter(|_| x_turn == 0.) {
+                // Only the last one that is written, which may be far from the end.
+                let long = a.w - room[0] - room[1];
+                let step = own.step((x_long + ix.t * 0.7) as f64 / long.max(1.) as f64 * own.count);
+                if let Some((at, s)) = own.marks(step).last() {
+                    let place = if g.from_the_axis() { at / (own.count - 1.).max(1.) } else { (at + 0.5) / own.count };
+                    stick_out(&mut room, [0., d.width(s, &ix) / 2. - (1. - place as f32) * long], g.x.reversed, t);
+                }
+            }
             // The first one, or the last one, sticks out.
             if x_turn != 0. {
                 let side = &mut room[((x_turn > 0.) == xe) as usize];
@@ -585,6 +608,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     let begin = (band - thick - step * (m - 1.)) / 2. + k as f32 * step;
                     let wide = thick.max(0.6);
                     let mut last = (f32::MIN, 0., 0.);
+                    // Where the last one goes, with those of before that it makes a single one with.
+                    let mut run: Option<([f32; 4], u32)> = None;
+                    // Bars this thin are drawn wider, each over the next. Their edge is not seen, but for that of the long ones.
+                    let strip = thick < 0.6 && (s.edge.is_none() || !p.horizontal);
                     for (i, u) in v.iter().enumerate() {
                         let Some((u, w)) = u else { continue };
                         let c0 = if g.x.reversed { along - (begins(slot(i)) + begin) - wide } else { begins(slot(i)) + begin };
@@ -598,7 +625,15 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                         let (a, b) = (p.at(c0, lo), p.at(c0 + wide, hi));
                         let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (b.0 - a.0).abs(), (b.1 - a.1).abs());
                         if !s.is_hollow(i) {
-                            d.o.push(Command::Rect { x, y, w, h, color: own_color(i) });
+                            let color = own_color(i);
+                            let mut at = [c0, c0 + wide, lo, hi];
+                            if let Some((r, _)) = run.filter(|(r, k)| strip && *k == color && (r[2], r[3]) == (lo, hi) && c0 <= r[1] && c0 + wide >= r[0]) {
+                                d.o.pop();
+                                (at[0], at[1]) = (at[0].min(r[0]), at[1].max(r[1]));
+                            }
+                            let (a, b) = (p.at(at[0], lo), p.at(at[1], hi));
+                            d.o.push(Command::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color });
+                            run = Some((at, color));
                         }
                         // Around thousands of them there would be nothing else.
                         if let Some(c) = s.edge.filter(|_| w > 3. && h > 0.) {

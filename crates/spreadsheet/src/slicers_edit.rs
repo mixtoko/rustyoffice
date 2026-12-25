@@ -713,6 +713,10 @@ impl Editor {
         let items: BTreeMap<usize, &Vec<Item>> = ooxml::light_sort::small_map(calc.items.iter().filter(|x| d.by(*x.0).is_none()).chain(&calc.raw).map(|x| (*x.0, x.1)));
         let (out, grown) = edit(&mut self.package, cache, |a| {
             a.root.set_attr("refreshOnLoad", "1");
+            // Its source may have more rows than before.
+            if let Some(s) = a.root.child_mut("cacheSource").and_then(|s| s.child_mut("worksheetSource")).filter(|s| s.attr("ref").is_some()) {
+                s.set_attr("ref", &d.origin.a1());
+            }
             let (mut out, mut grown) = (Shared::new(), false);
             let mut lists: BTreeMap<usize, Vec<Item>> = BTreeMap::new();
             for (c, wanted) in &items {

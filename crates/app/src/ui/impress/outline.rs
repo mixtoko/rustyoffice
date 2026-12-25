@@ -237,6 +237,12 @@ impl App {
         self.slides().filter(|v| v.extra.mode == Mode::Outline)
     }
     /// Click in the outline: the cursor goes there.
+    /// The right button: the cursor goes there, and its level can be changed.
+    pub(super) fn outline_context(&mut self, x: f32, y: f32) {
+        self.outline_click(x, y);
+        self.menu_pos = (x, y);
+        self.open_menu(x, y, App::outline_menu());
+    }
     pub(super) fn outline_click(&mut self, x: f32, y: f32) -> Option<()> {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };

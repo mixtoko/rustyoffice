@@ -115,6 +115,7 @@ no se encuentra el enlace	il collegamento non è stato trovato
 ese marcador ya no está	quel segnalibro non c'è più
 ya hay un marcador «{}»	esiste già un segnalibro «{}»
 el enlace tiene que estar dentro de un párrafo	il collegamento deve stare dentro un paragrafo
+ese enlace no se puede poner	questo collegamento non può essere inserito
 ahí no hay ningún enlace	lì non c'è nessun collegamento
 el campo no tiene nombre	il campo non ha nome
 no se puede poner un campo aquí	un campo non può essere inserito qui
@@ -226,8 +227,8 @@ El archivo no es una hoja de cálculo.	Il file non è un foglio elettronico.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alcuni nomi di foglio sono stati accorciati o hanno perso caratteri non ammessi da Excel.
 Alguna hoja llega a la última fila.	Un foglio arriva all'ultima riga.
 Se omitió el formato de algunas celdas vacías.	È stata omessa la formattazione di alcune celle vuote.
-La hoja es demasiado grande: faltan celdas.	Il foglio è troppo grande: mancano delle celle.
-La hoja es demasiado grande: faltan filas.	Il foglio è troppo grande: mancano delle righe.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Il foglio è troppo grande e mancano celle: per averle tutte, dividilo in più file con il programma che l'ha creato.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Il foglio è troppo grande e mancano righe: per averle tutte, dividilo in più file con il programma che l'ha creato.
 No se conservan algunas filas ocultas vacías.	Alcune righe nascoste vuote non vengono conservate.
 Se omitió el formato de algunas filas vacías.	È stata omessa la formattazione di alcune righe vuote.
 Las formas y dibujos de LibreOffice no se ven.	Le forme e i disegni di LibreOffice non vengono mostrati.
@@ -255,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Le tabelle di Excel vengono
 Las tablas de datos de Excel se guardan como valores.	Le tabelle di dati di Excel vengono salvate come valori.
 Algún formato condicional no se pudo guardar en ODS.	Una formattazione condizionale non è stata salvata in ODS.
 Las formas de Excel no se guardan en ODS.	Le forme di Excel non vengono salvate in ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Non è stato possibile leggere alcune note: non sono nell'ODS.
 Algún gráfico no se pudo guardar en ODS.	Non è stato possibile salvare un grafico in ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un disegno non ha pagine nascoste: vengono mostrate tutte
@@ -436,7 +438,7 @@ la hoja no tiene celdas	il foglio non ha celle
 codificación no compatible para editar	codifica non supportata per la modifica
 hoja no válida	foglio non valido
 regla de formato condicional no compatible	regola di formattazione condizionale non supportata
-el CSV supera el tamaño de una hoja y se muestra cortado	il CSV supera le dimensioni di un foglio e viene mostrato tagliato
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	il CSV supera la dimensione di un foglio e viene mostrato troncato: per averlo intero, dividilo in più file
 El archivo es demasiado grande	Il file è troppo grande
 El incremento no vale	L'incremento non è valido
 Son demasiadas celdas: elige hasta dónde o pon un límite	Troppe celle: scegli fin dove arrivare o imposta un limite
@@ -572,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	le immagini e i grafici non sono s
 flechas y líneas no visibles	frecce e linee non mostrate
 formato de número no reconocido	formato numerico sconosciuto
 no se pudieron leer todos los textos	non è stato possibile leggere tutti i testi
-hoja demasiado grande: se muestra incompleta	foglio troppo grande: mostrato incompleto
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	foglio troppo grande: mostrato incompleto. Per averlo intero, dividilo in più file con il programma che l'ha creato
 hoja dañada, se muestra lo que se pudo leer ({})	foglio danneggiato, viene mostrato ciò che è stato possibile leggere ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formule senza risultato salvato, calcolate all'apertura
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formule senza risultato salvato: viene mostrata la formula
@@ -891,13 +893,13 @@ La tabla dinámica no tiene nombre	La tabella pivot non ha nome
 El factor va de 0 a 1	Il fattore va da 0 a 1
 El periodo va de 1 a la cantidad de filas	Il periodo va da 1 al numero di righe
 Estadístico z	Statistica z
-Ji cuadrado crítico al 5 %	Chi quadrato critico al 5 %
+Ji cuadrado crítico al 5 %	Chi quadrato critico al 5%
 La muestra tiene que ser más pequeña que los datos	Il campione deve essere più piccolo dei dati
 Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	I conteggi non possono essere negativi, e ogni riga e colonna deve averne
 Prueba ji cuadrado de independencia	Test chi quadrato di indipendenza
 Prueba z de dos medias	Test z di due medie
-z crítico de dos colas al 5 %	z critico a due code al 5 %
-z crítico de una cola al 5 %	z critico a una coda al 5 %
+z crítico de dos colas al 5 %	z critico a due code al 5%
+z crítico de una cola al 5 %	z critico a una coda al 5%
 El número de la primera página va de 1 a 9999	Il numero della prima pagina va da 1 a 9999
 Hay celdas con letras de varios formatos: no se cambian aquí	Ci sono celle con lettere in più formati: qui non si modificano
 Hay fórmulas que no se han podido calcular	Alcune formule non si sono potute calcolare
@@ -1153,7 +1155,7 @@ el objeto ya no está en el documento	l'oggetto non è più nel documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	I diagrammi SmartArt si salvano in ODS come gruppi di forme.
 Elige antes dos objetos o más	Scegli prima due o più oggetti
 Elige antes un grupo pulsando en él	Scegli prima un gruppo facendo clic su di esso
-Solo se pueden agrupar formas, líneas e imágenes	Si possono raggruppare solo forme, linee e immagini
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Si possono raggruppare solo forme, linee, immagini e grafici
 este grupo no se puede separar	questo gruppo non si può separare
 los comentarios solo se ponen en el texto del documento	i commenti si possono inserire solo nel testo del documento
 hay demasiadas excepciones	ci sono troppe eccezioni
@@ -1247,3 +1249,42 @@ Los márgenes no dejan sitio para las celdas	I margini non lasciano spazio per l
 Este gráfico no está disponible en esta versión de Excel.	Questo grafico non è disponibile in questa versione di Excel.
 Proyección solar	Radiale
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Un grafico è troppo grande per ODS e viene salvato come uno dei tipi comuni.
+ese tipo de gráfico no puede ir dentro de un grupo	questo tipo di grafico non può stare dentro un gruppo
+no se encuentra el encabezado	l'intestazione non si trova
+no se puede leer el encabezado	l'intestazione non può essere letta
+las ecuaciones van en las diapositivas, no en su patrón	le equazioni vanno nelle diapositive, non nel loro schema
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Per l'inversa scegli una colonna con la parte reale e, se c'è, un'altra con quella immaginaria
+El resultado tiene más filas o columnas que una hoja	Il risultato ha più righe o colonne di un foglio
+Imagen con texto	Immagine con didascalia
+Objeto con texto	Contenuto con didascalia
+Elige antes una forma o una imagen	Seleziona prima una forma o un’immagine
+hacen falta dos cuadros de texto o más	servono due o più caselle di testo
+escribe al menos el título	scrivere almeno il titolo
+el documento no tiene portada	il documento non ha una copertina
+no se puede leer el tema	impossibile leggere il tema
+son demasiados efectos para una diapositiva	ci sono troppi effetti per una diapositiva
+El libro tendría demasiadas celdas: repártelas en varios archivos	La cartella di lavoro avrebbe troppe celle: distribuiscile in più file
+los textos no caben en el diagrama	i testi non entrano nel diagramma
+Diagrama de ciclo	Diagramma ciclico
+Diagrama de lista	Diagramma a elenco
+Diagrama de pirámide	Diagramma a piramide
+Diagrama de proceso	Diagramma di processo
+Organigrama	Organigramma
+cada texto tiene como mucho 500 letras	ogni testo ha al massimo 500 lettere
+escribe al menos un texto	scrivi almeno un testo
+un diagrama tiene como mucho 60 textos	un diagramma ha al massimo 60 testi
+esa forma ya no está	quella forma non c’è più
+La hoja tiene demasiadas fórmulas	Il foglio ha troppe formule
+No hay fórmulas que resuman las filas o columnas de al lado	Nessuna formula riassume le righe o le colonne accanto
+Elige dos columnas: las fechas y los valores	Scegli due colonne: le date e i valori
+Escribe cuántos periodos prever, de 1 a 500	Scrivi quanti periodi prevedere, da 1 a 500
+Hacen falta al menos tres fechas con su valor	Servono almeno tre date con il loro valore
+Hacen falta datos de dos temporadas enteras	Servono i dati di due stagioni intere
+La confianza va de 1 a 99	La confidenza va da 1 a 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	Le date devono procedere a passi uguali, senza che ne manchino molte
+Límite inferior	Limite inferiore
+Límite superior	Limite superiore
+Son demasiados datos para una previsión	Troppi dati per una previsione
+aquí no hay ningún campo	qui non c’è nessun campo
+escribe el código del campo	scrivi il codice del campo
+el cursor no está en una lista	il cursore non è in un elenco

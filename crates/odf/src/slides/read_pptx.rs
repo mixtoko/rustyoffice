@@ -53,10 +53,12 @@ struct Reader<'z, 'b> {
     /// Size of the shape whose fill is being read.
     area: Option<Rect>,
     table_styles: Option<Rc<Part>>,
+    /// Of a text document, where a chart that says nothing is white.
+    of_text: bool,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: crate::chart::Budget::of_office(), known_charts: Default::default(), objects: Default::default(), diagrams: Default::default(), hatch_actual: None, group_fill: None, group_box: Rect::default(), slide_parts: vec![], table_styles: None, area: None, of_text: false };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -196,9 +198,23 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
         };
         looks.remove(k);
         let gone = p.masters.remove(k);
+        let was = p.masters[j].subtitle.clone();
         if let Some(f) = gone.shapes.iter().find(|f| from_odf && subtitle(f)).filter(|_| !p.masters[j].shapes.iter().any(subtitle)) {
             p.masters[j].shapes.push(f.clone());
             p.masters[j].subtitle = gone.subtitle.clone();
+        }
+        // A subtitle pasted where there was none keeps the look it had there.
+        for (at, was) in [(k, &gone.subtitle), (j, &was)] {
+            let Some(more) = unlike(was, &p.masters[j].subtitle).filter(|_| from_odf) else { continue };
+            for f in p.slides.iter_mut().filter(|s| s.master == at).flat_map(|s| &mut s.shapes).filter(|f| subtitle(f)) {
+                for x in f.text.iter_mut().flat_map(|t| &mut t.paragraphs).filter(|x| x.level == 0) {
+                    x.overlay(&more);
+                    for r in &mut x.runs {
+                        let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c) | Run::Equation(_, c)) = r;
+                        c.overlay(&more.end);
+                    }
+                }
+            }
         }
         layouts.remove(k);
         masters.remove(k);
@@ -206,6 +222,20 @@ fn join_equal(p: &mut Pres, layouts: &mut Vec<String>, masters: &mut Vec<String>
             s.master = if s.master == k { j } else { s.master - (s.master > k) as usize };
         }
     }
+}
+
+/// What a level says that another does not say the same, if there is something.
+fn unlike(a: &Level, b: &Level) -> Option<Level> {
+    let mut o = a.clone();
+    // What it leaves to be as always has to be said, if the other one says it.
+    o.overlay(&Level { align: Some(Align::Left), bullet: Some(Bullet::Nothing), margin_left: Some(0), indent: Some(0), ..Level::default() });
+    macro_rules! same {
+        ($a:expr, $b:expr, $($k:ident),*) => {$( if $a.$k == $b.$k { $a.$k = None; } )*};
+    }
+    same!(o, b, align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs);
+    same!(o.end, b.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex, more);
+    o.runs.clear();
+    (o != Level { level: o.level, ..Level::default() }).then_some(o)
 }
 
 /// The alternative text and the title of a shape or group, from its `cNvPr`.
@@ -500,6 +530,10 @@ impl<'z, 'b> Reader<'z, 'b> {
     }
 
     fn master(&mut self, c: &Layers, n: usize) -> Master {
+        if self.p.new_shapes.is_none() {
+            let d = c.format.as_ref().and_then(|f| f.node.path(&["objectDefaults", "spDef", "spPr"]).cloned());
+            self.p.new_shapes = d.and_then(|d| super::new_shapes::NewShapes::from_pptx(self.fill(&d, c, &Default::default(), None), d.child("ln").and_then(|l| self.line(l, c, None))));
+        }
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| ooxml::numbered("Patrón", n));
         let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
@@ -719,12 +753,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 "AlternateContent" => {
                     // In place of a chart of Office 2016 there is only a picture, or a text.
-                    let modern = |c: &&Node| {
+                    let mut modern = |c: &Node| {
                         let g = c.child("graphicFrame").and_then(|f| f.path(&["graphic", "graphicData", "chart"]));
                         let r = g.and_then(|g| part.rels.get(g.rel("id")?)).filter(|r| !r.external);
                         r.is_some_and(|r| self.known_charts.shows(&r.target, || self.z.read(&r.target)))
                     };
-                    if let Some(x) = s.child("Choice").filter(modern).or(s.child("Fallback")).or(s.child("Choice")) {
+                    if let Some(x) = s.child("Choice").filter(|c| modern(c) || ooxml::math_run::inside_node(c)).or(s.child("Fallback")).or(s.child("Choice")) {
                         self.tree(x, part, c, o, step, depth + 1, from_master);
                     }
                 }
@@ -1029,7 +1063,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         if let Some(g) = d.child("chart") {
             let path = g.rel("id").and_then(|i| part.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
-            if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h))) {
+            if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h), !self.of_text)) {
                 f.kind = Kind::Chart(self.p.charts.len());
                 self.p.charts.push(o);
                 return Some(f);
@@ -1213,7 +1247,17 @@ impl<'z, 'b> Reader<'z, 'b> {
                             None => Run::Text(t, l),
                         });
                     }
-                    _ => {}
+                    _ => {
+                        let Some((e, look, side)) = super::equations::from_pptx(r) else { continue };
+                        let own = self.letter(look, c, None);
+                        // Its font is that of equations.
+                        let mut l = Char { size: own.size, color: own.color, ..Default::default() };
+                        l.overlay(&base);
+                        if side.is_some() && p.children.iter().all(|x| matches!(&*x.name, "pPr" | "endParaRPr") || std::ptr::eq(x, r)) {
+                            para.align = side;
+                        }
+                        para.runs.push(Run::Equation(Box::new(e), l));
+                    }
                 }
             }
             cu.paragraphs.push(para);

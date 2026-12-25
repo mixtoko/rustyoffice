@@ -72,7 +72,8 @@ impl Rels {
                 let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"http://schemas.microsoft.com/office/2011/relationships/{t}\" Target=\"{d}\"/>");
                 continue;
             }
-            let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"{R}/{t}\" Target=\"{}\"{}/>", xml_escape(d), if *ext { " TargetMode=\"External\"" } else { "" });
+            let base = if t.starts_with("http") { String::new() } else { format!("{R}/") };
+            let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"{base}{t}\" Target=\"{}\"{}/>", xml_escape(d), if *ext { " TargetMode=\"External\"" } else { "" });
         }
         o + "</Relationships>"
     }
@@ -123,6 +124,8 @@ struct DocxWriter<'a> {
     /// The tracked change of format of the text being written, and how many there have been.
     format: Option<(String, Option<String>)>,
     formats: u32,
+    /// Letters of the notes of the changes written so far.
+    said: std::cell::Cell<usize>,
     /// What goes at the start of the next paragraph (the mark of a note).
     prefix: Option<String>,
     /// If the paragraph being written has another one after it.
@@ -176,6 +179,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         change: None,
         format: None,
         formats: 0,
+        said: Default::default(),
         prefix: None,
         followed: false,
         then: false,
@@ -389,6 +393,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
 
 /// ODF date (`2024-01-02T03:04:05.123`) the way Word wants it.
 fn date(f: &str) -> String {
+    let f = super::model::date_and_note(f).0;
     let f = f.split('.').next().unwrap_or("");
     if f.len() >= 19 { format!("{}Z", &f[..19]) } else { f.to_string() }
 }
@@ -509,7 +514,7 @@ impl DocxWriter<'_> {
         if self.d.endnotes_apart {
             o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
         }
-        if self.anywhere {
+        if self.anywhere || self.said.get() > 0 {
             let _ = write!(o, "<w:compatSetting w:name=\"{}\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>", ooxml::NOTES_ANYWHERE);
         }
         // To be there if it is saved as an ODT again.
@@ -727,6 +732,10 @@ impl DocxWriter<'_> {
             match p.line_spacing {
                 Some(LineRule::Prop(f)) => {
                     let _ = write!(o, " w:line=\"{}\" w:lineRule=\"auto\"", (f * 240.).round() as i64);
+                }
+                Some(LineRule::Added(v, m)) => {
+                    let line = (m * 240.).round() as i64;
+                    let _ = write!(o, " w:line=\"{line}\" w:lineRule=\"auto\" ro:added=\"{}/{line}\"", tw(v));
                 }
                 Some(LineRule::Exact(v)) => {
                     let _ = write!(o, " w:line=\"{}\" w:lineRule=\"exact\"", tw(v));
@@ -1147,10 +1156,9 @@ impl DocxWriter<'_> {
                     self.run(o, &position(im.anchor.is_none(), im.rise), &x);
                 }
                 Ins::Chart(c) => {
-                    let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
-                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
+                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), modern: c.modern.clone(), ..Default::default() });
                     let n = self.docpr;
-                    let x = self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &ooxml::numbered("Gráfico", n), &c.description, &super::charts::graphic(&rid));
+                    let x = crate::chart::drawn(self.charts.len(), c.modern.as_deref(), |k, t| rels.set(k, &t, false), |g| self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &ooxml::numbered("Gráfico", n), &c.description, g));
                     self.run(o, "", &x);
                 }
                 Ins::TextBox(c) => {
@@ -1200,7 +1208,18 @@ impl DocxWriter<'_> {
     /// The attributes of a tracked change of format.
     fn who(&mut self, author: &str, f: &str) -> String {
         self.formats += 1;
-        format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)))
+        format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"{}", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)), self.note(f))
+    }
+    /// The note of a tracked change, for ODF: Word has none, and nobody would see it there, so the settings say
+    /// that it has to go before it gets to others (`document::edit::for_word`). Each run says it again, so there is a limit for all.
+    fn note(&self, f: &str) -> String {
+        let note = super::model::date_and_note(f).1;
+        let spent = self.said.get() + note.len();
+        if self.others || note.is_empty() || spent > 8 << 20 {
+            return String::new();
+        }
+        self.said.set(spent);
+        format!(" ro:note=\"{}\"", xml_escape(note).replace('\n', "&#10;"))
     }
     /// The mark of an end of paragraph or of a row.
     fn mark(&mut self, m: &Mark) -> String {
@@ -1216,7 +1235,7 @@ impl DocxWriter<'_> {
         match &self.change {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
-                let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\">", xml_escape(author), xml_escape(&date(f)));
+                let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\"{}>", xml_escape(author), xml_escape(&date(f)), self.note(f));
                 let (mut a, mut z) = (open(e, 9000 + id, &m.author, &m.date), format!("</{e}>"));
                 if let Some(x) = &m.inserted {
                     a.insert_str(0, &open("w:ins", 3_000_000 + id, &x.0, &x.1));
@@ -1296,6 +1315,10 @@ impl DocxWriter<'_> {
             b.push_str("<w:p/>");
         }
         let fill = c.background.as_ref().map_or("<a:noFill/>".to_string(), |f| format!("<a:solidFill><a:srgbClr val=\"{f}\"/></a:solidFill>"));
+        let fill = match &c.fill {
+            Some(s) => Some(self.fill_of(s, rels)).filter(|x| !x.is_empty()).unwrap_or(fill),
+            None => fill,
+        };
         let line = c.border.as_ref().map_or("<a:ln><a:noFill/></a:ln>".to_string(), |x| format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln>", emu(x.width), x.color));
         let link = c.link.filter(|l| l.chain <= 65_535 && l.seq <= 65_535);
         let text = match link {

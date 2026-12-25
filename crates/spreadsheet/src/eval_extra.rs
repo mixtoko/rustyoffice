@@ -265,28 +265,27 @@ impl<'a> Ctx<'a> {
                 return percentile_exc(&x, p).map(Num);
             }
             "PERCENTRANK" | "PERCENTRANK.INC" | "PERCENTRANK.EXC" => {
-                let mut x = self.nums(&a[..1])?;
+                let x = self.listed_numbers(&a[..1])?;
                 let (val, next) = (num(1)?, opt(2, 3.)?.trunc());
                 if next < 1. {
                     return Err(NUM);
                 }
-                x.sort_by(f64::total_cmp);
+                let x = x.sorted();
                 if x.is_empty() || val < x[0] || val > x[x.len() - 1] {
                     return Err(ND);
                 }
-                let r = percent_rank(&x, val, n != "PERCENTRANK.EXC");
+                let r = percent_rank(x, val, n != "PERCENTRANK.EXC");
                 let k = 10f64.powi(next.min(15.) as i32);
                 Num((r * k * (1. + 4. * f64::EPSILON)).floor() / k)
             }
             "RANK.AVG" => {
-                let (x, l) = (num(0)?, self.nums(&a[1..2])?);
+                let (x, l) = (num(0)?, self.listed_numbers(&a[1..2])?);
                 let asc = a.len() > 2 && num(2)? != 0.;
-                let equal = l.iter().filter(|y| **y == x).count();
+                let [below, equal, above] = l.around(x);
                 if equal == 0 {
                     return Err(ND);
                 }
-                let before = l.iter().filter(|y| if asc { **y < x } else { **y > x }).count();
-                Num(before as f64 + (equal as f64 + 1.) / 2.)
+                Num(if asc { below } else { above } as f64 + (equal as f64 + 1.) / 2.)
             }
             "TRIMMEAN" => {
                 let mut x = self.nums(&a[..1])?;
@@ -1521,18 +1520,9 @@ fn percent_rank(x: &[f64], v: f64, includes: bool) -> f64 {
     if v == x[0] {
         return if includes { 0. } else { 1. / (n + 1) as f64 };
     }
-    let (mut previous, mut old) = (0, x[0]);
-    let mut i = 1;
-    while i < n && x[i] < v {
-        if x[i] != old {
-            previous = i;
-            old = x[i];
-        }
-        i += 1;
-    }
-    if i < n && x[i] != old {
-        previous = i;
-    }
+    // The first one not below, and the first of those that are equal to the last different one.
+    let i = x.partition_point(|y| *y < v).max(1);
+    let previous = if i < n && x[i] != x[i - 1] { i } else { x.partition_point(|y| *y < x[i - 1]) };
     let div = |a: f64, b: f64| if b == 0. { 0. } else { a / b };
     if i < n && v == x[i] {
         return if includes { div(previous as f64, (n - 1) as f64) } else { (i + 1) as f64 / (n + 1) as f64 };

@@ -594,7 +594,9 @@ impl<'a> Reader<'a> {
                 s.list = None;
             }
         }
-        let indents = Indents::new(&self.doc, To::Word);
+        // Ours said it by mistake up to 0.9, with the indents to the border.
+        let to_the_text = !ours && self.doc.rules.contains(&(super::model::TO_THE_TEXT, true));
+        let indents = Indents::new(&self.doc, if to_the_text { To::Same } else { To::Word });
         let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
         let mut base = self.doc.default_pp.clone();
         indents.base(&self.doc, &mut base);
@@ -818,7 +820,7 @@ impl<'a> Reader<'a> {
         } else {
             // There is nothing here that adds to each line: as much of the letters of the style as it comes to.
             let tall = ooxml::odf_lines::tall(letters.filter(|v| *v > 0.).unwrap_or(12.), None);
-            a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + (e / tall).clamp(0., 12.)))
+            a("style:line-spacing").and_then(length).map(|e| LineRule::Added(e.clamp(0., 1500.), 1. + (e / tall).clamp(0., 12.)))
         };
         if let Some(t) = p.child("style:tab-stops") {
             let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent, 0)) };
@@ -1917,7 +1919,7 @@ impl<'a> Reader<'a> {
             // One that is a field of Word when it shows something else.
             _ if !(self.template && matches!(x.n.as_str(), "text:date" | "text:time") && x.attr("text:date-adjust").or(x.attr("text:time-adjust")).is_none()) && self.odf_field(x, ctx, o) => {}
             "text:page-number" => field(o, x.attr("style:num-format").filter(|f| !f.is_empty()).map_or(Field::Page, |f| Field::PageAs(super::looks::word_number(f))), x, ctx),
-            "text:page-count" => field(o, Field::Pages, x, ctx),
+            "text:page-count" => field(o, x.attr("style:num-format").filter(|f| !matches!(*f, "" | "1")).map_or(Field::Pages, |f| Field::PagesAs(super::looks::word_number(f))), x, ctx),
             "text:date" | "text:time" => {
                 let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
                 field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
@@ -2301,7 +2303,9 @@ impl<'a> Reader<'a> {
             let border = ga("fo:border").and_then(border);
             let padding = ["top", "right", "bottom", "left"].map(|side| self.padding_of(g, side));
             let name = if link.is_some() { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
-            let b = TextBox { width, height, anchor, rise: 0., background, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link, name, kept: Default::default() };
+            let fill = if self.has_rich_fill(f) { self.shape_of(f).filter(|s| s.fill.is_some()).map(Box::new) } else { None };
+            let background = background.filter(|_| fill.is_none());
+            let b = TextBox { width, height, anchor, rise: 0., background, fill, border, padding, blocks, grows: t.attr("fo:min-height").is_some(), link, name, kept: Default::default() };
             return Some(Ins::TextBox(Box::new(b)));
         }
         let object = f.child("draw:object").or_else(|| f.child("draw:object-ole"));
@@ -2317,6 +2321,9 @@ impl<'a> Reader<'a> {
             }
             if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
                 return Some(c.placed(width, height, anchor, description));
+            }
+            if self.charts.missed() {
+                self.doc.warn(crate::chart::TOO_MANY);
             }
         }
         // Among several versions of the image, the one we know how to paint.
@@ -2370,7 +2377,7 @@ impl<'a> Reader<'a> {
             let line = drawn.and_then(|(w, c)| Some(Line { color: Some(Color { rgb: u32::from_str_radix(&c, 16).ok()?, alpha: 1., auto: false }), width: emu(w), ..Default::default() }));
             let seen = crate::slides::look::Look { seen: look, ..Default::default() };
             let shape = Shape { name: super::model::picture_name(f.attr("draw:name").unwrap_or("")), bbox, line, look: seen, map, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
-            return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));
+            return Some(Ins::Figure(Box::new(Figure { shape, charts: vec![], texts: vec![], anchor, room: [0.; 4], kept: Default::default() })));
         }
         let name = if washout { String::new() } else { super::model::picture_name(f.attr("draw:name").unwrap_or("")) };
         let im = Image { middle, width, height, anchor, rise: 0., name, description, washout, look, signature: None, map, kept: Default::default() };
@@ -2703,11 +2710,12 @@ fn turn_of(t: &str, width: f32, height: f32) -> Option<(f64, f32, f32)> {
     let (cx, cy) = (width / 2., height / 2.);
     Some(((-(rad as f64)).to_degrees().rem_euclid(360.), tx - cx + (cx * cs + cy * sn), ty - cy + (-cx * sn + cy * cs)))
 }
-/// Author and date of a tracked change.
+/// Author and date of a tracked change, with its note.
 fn who(d: &E) -> (String, String) {
     let info = d.child("office:change-info");
+    let note: Vec<String> = info.map(|i| i.children("text:p").map(|p| p.text()).collect()).unwrap_or_default();
     let datum = |k: &str| info.and_then(|i| i.child(k)).map(|t| t.text()).unwrap_or_default();
-    (datum("dc:creator"), datum("dc:date"))
+    (datum("dc:creator"), super::model::date_with_note(&datum("dc:date"), &note.join("\n")))
 }
 /// The style of the span that covers a whole paragraph, if there is one.
 fn only_span(p: &E) -> Option<&str> {

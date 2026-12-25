@@ -8,14 +8,16 @@ pub enum Class {
     Number,
     /// With its number of decimals.
     Percent(u8),
-    /// Decimals and the symbol typed.
-    Currency(u8, char),
+    /// Decimals, the symbol typed and whether it goes before the number.
+    Currency(u8, char, bool),
     Thousands(u8),
     Date,
     /// Day and month, without a year.
     DayMonth,
     MonthYear,
     Hour(bool),
+    /// With AM or PM, and whether it has seconds.
+    Hour12(bool),
     DateTime,
 }
 
@@ -97,12 +99,25 @@ fn year(t: &str) -> Option<i64> {
 }
 fn date(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Class)> {
     let t = t.trim();
+    // «Friday, December 25, 2026», if it is that day.
+    if let Some((w, rest)) = t.split_once(' ').filter(|x| x.0.chars().next().is_some_and(char::is_alphabetic)) {
+        let w = w.trim_end_matches([',', '.']).to_lowercase();
+        let is = |d: &str| d.trim_end_matches('.').to_lowercase() == w;
+        if let Some(k) = (0..7).find(|k| is(cv.days[*k]) || is(cv.days_short[*k])) {
+            let d = date(rest, today, f1904, cv).filter(|(v, c)| *c == Class::Date && ooxml::format::date(*v as i64, f1904).3 == k);
+            // «mar 2026» is not a Tuesday.
+            if d.is_some() {
+                return d;
+            }
+        }
+    }
     // A German dot separates numbers only («31.12.2026»): in «31. Dezember» the space does.
     let dot = (cv.date_separator != '/' && !t.contains(' ')).then_some(cv.date_separator);
     let sep = ['/', '-'].into_iter().chain(dot).find(|s| t.contains(*s)).or_else(|| t.contains(' ').then_some(' '))?;
     // «31 de diciembre de 2025», «31. Dezember 2025», «31.12.2025», «31.12.».
     let p: Vec<&str> = t.split(sep).map(|x| x.trim().trim_end_matches(',')).map(|x| if sep == ' ' { x.trim_end_matches('.') } else { x }).filter(|x| *x != "de" && !x.is_empty()).collect();
-    let num = |t: &str| (t.len() <= 2 && !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<u32>().ok()).flatten();
+    // «1er janvier».
+    let num = |t: &str| Some(if cv.language == Language::Fr && t == "1er" { "1" } else { t }).filter(|t| t.len() <= 2 && !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).and_then(|t| t.parse::<u32>().ok());
     let m = |t: &str| num(t).filter(|n| (1..=12).contains(n)).or_else(|| month(t, cv));
     // With numbers only the locale says which is the day; a month name says it itself.
     let day_first = |a: &str, b: &str| if month(a, cv).is_some() { false } else if month(b, cv).is_some() { true } else { cv.day_first };
@@ -127,7 +142,7 @@ fn date(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Clas
         _ => None,
     }
 }
-fn time(t: &str) -> Option<(f64, bool)> {
+fn time(t: &str) -> Option<(f64, Class)> {
     let t = t.trim();
     // «2:30 PM», «2:30pm».
     let (t, late) = match t.len().checked_sub(2).and_then(|i| t.get(i..)).map(str::to_ascii_lowercase).as_deref() {
@@ -148,7 +163,7 @@ fn time(t: &str) -> Option<(f64, bool)> {
         Some(pm) => n[0] % 12. + if pm { 12. } else { 0. },
         None => n[0],
     };
-    Some(((h * 3600. + n[1] * 60. + n.get(2).unwrap_or(&0.)) / 86400., n.len() == 3))
+    Some(((h * 3600. + n[1] * 60. + n.get(2).unwrap_or(&0.)) / 86400., if late.is_some() { Class::Hour12(n.len() == 3) } else { Class::Hour(n.len() == 3) }))
 }
 
 /// A whole number and a fraction, as in «3 1/4» or «0 1/2» («1/2» alone is a date): its value, and
@@ -180,13 +195,14 @@ pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option
         let (v, _, d) = decimal(r.trim_end(), cv)?;
         return Some((v / 100., Class::Percent(d)));
     }
-    // The locale's currency, and the euro and the dollar anywhere: «5 €», «$1,200», «-$3», «$-3»,
+    // The locale's currency, and the euro, the dollar and the pound anywhere: «5 €», «$1,200», «-$3», «$-3»,
     // «R$ 5». A symbol of more than one letter comes back as `¤`: the locale's currency.
-    for s in [cv.currency, "€", "$"] {
+    for s in [cv.currency, "€", "$", "£"] {
         let (neg, r) = match t.strip_prefix('-') {
             Some(r) if r.trim_start().starts_with(s) => (true, r.trim_start()),
             _ => (false, t),
         };
+        let front = r.starts_with(s);
         if let Some(r) = r.strip_suffix(s).or(r.strip_prefix(s)) {
             let (v, _, d) = decimal(r.trim(), cv)?;
             let mut c = s.chars();
@@ -194,14 +210,16 @@ pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option
                 (Some(x), None) => x,
                 _ => '¤',
             };
-            return Some((if neg { -v } else { v }, Class::Currency(if d > 0 { 2 } else { 0 }, symbol)));
+            // That of the locale goes where it does there; another, where it is typed.
+            let before = if s == cv.currency { cv.currency_first } else { front };
+            return Some((if neg { -v } else { v }, Class::Currency(if d > 0 { 2 } else { 0 }, symbol, before)));
         }
     }
     if let Some((v, thousands, d)) = decimal(t, cv) {
         return Some((v, if thousands { Class::Thousands(if d > 0 { 2 } else { 0 }) } else { Class::Number }));
     }
-    if let Some((v, s)) = time(t) {
-        return Some((v, Class::Hour(s)));
+    if let Some(v) = time(t) {
+        return Some(v);
     }
     // The time goes last: «1/1/2025 12:00», «Jan 1, 2025 2:30 PM».
     let mut cuts = t.rmatch_indices(' ').map(|(i, _)| i);
@@ -243,7 +261,7 @@ mod tests {
         let n = |t: &str| number(t, 46000., false);
         assert_eq!(n("1.234,50"), Some((1234.5, Thousands(2))));
         assert_eq!((n("-3,5"), n("1e3"), n("12,5 %")), (Some((-3.5, Number)), Some((1000., Number)), Some((0.125, Percent(1)))));
-        assert_eq!((n("5 €"), n("(3)")), (Some((5., Currency(0, '€'))), Some((-3., Number))));
+        assert_eq!((n("5 €"), n("(3)")), (Some((5., Currency(0, '€', false))), Some((-3., Number))));
         assert_eq!((n("31/12/2025"), n("2025-12-31"), n("31 de diciembre de 2025")), (Some((46022., Date)), Some((46022., Date)), Some((46022., Date))));
         assert_eq!((n("1/2"), n("ene-2025")), (Some((45689., DayMonth)), Some((45658., MonthYear))));
         assert_eq!((n("10:30"), n("1/1/2025 12:00")), (Some((0.4375, Hour(false))), Some((45658.5, DateTime))));

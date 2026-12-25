@@ -39,14 +39,14 @@ pub(super) fn suggested(p: &Tab, opendocument: bool) -> (String, Option<PathBuf>
     let ext = match (&p.view, ext.as_deref()) {
         (View::Sheet(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv" | "tsv" | "tab"))) | (View::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
         (View::Word(_), Some(e)) if crate::formats::plain(&p.path).is_some() => e.to_string(),
-        (View::Word(_), Some("odt" | "ott")) => "odt".into(),
+        (View::Word(_), Some(e @ ("odt" | "ott"))) => e.into(),
         (View::Word(_), _) if opendocument => "odt".into(),
-        (View::Sheet(_), Some("ods" | "ots")) => "ods".into(),
+        (View::Sheet(_), Some(e @ ("ods" | "ots"))) => e.into(),
         (View::Sheet(_), _) if opendocument => "ods".into(),
         (View::Word(_), _) => "docx".into(),
-        (View::Slides(v), _) if v.is_drawing() => "odg".into(),
+        (View::Slides(v), e) if v.is_drawing() => e.filter(|e| *e == "otg").unwrap_or("odg").into(),
         (View::Slides(_), Some(e @ ("pptm" | "potx" | "potm" | "ppsx" | "ppsm"))) => e.to_string(),
-        (View::Slides(_), Some("odp" | "otp")) => "odp".into(),
+        (View::Slides(_), Some(e @ ("odp" | "otp"))) => e.into(),
         (View::Slides(_), _) if opendocument => "odp".into(),
         (View::Slides(_), _) => "pptx".into(),
         _ => "xlsx".into(),
@@ -378,6 +378,9 @@ impl App {
     /// to do yet.
     pub(super) fn asks_over(&mut self, id: u64, purpose: SavePurpose, path: Option<&Path>) -> bool {
         let Some(path) = path.filter(|_| !self.shared.files.over_told) else { return false };
+        if self.asks_replaced(id, purpose, path) {
+            return true;
+        }
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
         // Its own file: once is enough, as on saving.
         if self.tabs.iter().any(|p| p.id == id && self.shared.files.shared_told.contains(&id) && real(&p.path) == real(path)) {
@@ -390,6 +393,32 @@ impl App {
             text: who.message(),
             detail: "Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.".into(),
             buttons: vec![("Cancelar", Action::Cancelled), ("Guardar de todos modos", OVER)],
+        });
+        true
+    }
+    /// The name chosen gets an extension, and there is a file with it, which nobody has been asked about: asks. `true`: asked.
+    fn asks_replaced(&mut self, id: u64, purpose: SavePurpose, asked: &Path) -> bool {
+        use SavePurpose::*;
+        let Some(p) = self.tabs.iter().find(|p| p.id == id) else { return false };
+        let path = match purpose {
+            Plain if self.wants_pdf && !asked.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) => {
+                let mut n = asked.as_os_str().to_os_string();
+                n.push(".pdf");
+                PathBuf::from(n)
+            }
+            Plain | SetPassword | RemovePassword | Unrestrict | Again | Copy | Lighter => named(p, asked),
+            _ => return false,
+        };
+        if path == asked || !path.exists() {
+            return false;
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.shared.files.over = Some((id, purpose, path));
+        self.prompt = Some(Prompt {
+            de: Some(id),
+            text: trf!("Ya hay un archivo «{}»", name),
+            detail: "Si lo reemplazas, se pierde lo que tiene.".into(),
+            buttons: vec![("Cancelar", Action::Cancelled), ("Reemplazar", OVER)],
         });
         true
     }
@@ -457,31 +486,20 @@ impl App {
         if ext == "pdf" {
             return self.export_pdf(path);
         }
-        if matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg") {
-            return self.export_image(path);
+        if as_image(p, &ext) {
+            if matches!(p.view, View::Slides(_)) {
+                return self.export_image(path);
+            }
+            self.export_page_image(path);
+            return None;
         }
-        let (custom, valid) = own_formats(p);
-        let mut path = path;
-        let legacy = custom == "rtf" || crate::formats::read_only(Path::new(&format!("x.{custom}")));
-        if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
-            let first = || match crate::settings::opendocument().then(|| crate::formats::odf_of(valid[0])) {
-                Some(Some(e)) if custom.is_empty() => e,
-                _ => valid[0],
-            };
-            let e = if custom.is_empty() || legacy { first().to_string() } else { custom.clone() };
-            // The extension of another kind of document goes; anything else is part of the name.
-            if [crate::formats::DRAWING_EXTS, crate::formats::SLIDES_EXTS, crate::formats::SHEET_EXTS, crate::formats::TEXT_EXTS].concat().contains(&ext.as_str()) {
-                path.set_extension(e);
-            } else {
-                let mut n = path.into_os_string();
-                n.push(format!(".{e}"));
-                path = n.into();
-            }
-            if path.exists() {
-                self.notify(trf!("No se ha guardado: ya existe {}", path.file_name().unwrap_or_default().to_string_lossy()));
-                self.following = After::Nothing;
-                return None;
-            }
+        let asked = path;
+        let path = named(p, &asked);
+        // Whoever chose the name has only been asked about the one that was typed.
+        if path != asked && path.exists() && !self.shared.files.over_told {
+            self.notify(trf!("No se ha guardado: ya existe {}", path.file_name().unwrap_or_default().to_string_lossy()));
+            self.following = After::Nothing;
+            return None;
         }
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
         if self.tabs.iter().enumerate().any(|(j, p)| j != i && real(&p.path) == real(&path)) {
@@ -497,7 +515,13 @@ impl App {
         if self.asks_plain(&path) {
             return None;
         }
-        self.write_to(path)
+        // A format that is not written: what it is saved in is said, or nobody would find it.
+        let other = asked.extension().filter(|_| path == asked.with_extension(path.extension().unwrap_or_default()) && path != asked).map(|e| e.to_string_lossy().into_owned());
+        let r = self.write_to(path.clone());
+        if let (Some(e), Some(p)) = (other, self.tabs.get_mut(i).filter(|p| p.id == id && p.path == path && p.note.as_deref() == Some("Guardado"))) {
+            p.note = Some(trf!("Guardado como {}: aquí no se escriben archivos .{}", p.title, e));
+        }
+        r
     }
     /// Save As for the command line: the open document to `path`, in the format of its extension.
     /// Returns what that format could not take.
@@ -505,7 +529,7 @@ impl App {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
-        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg");
+        let image = as_image(p, &ext);
         if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
             let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
@@ -555,7 +579,9 @@ impl App {
             let mut done = None;
             // Nothing else has changed: the file stays as it is, and so does what it keeps of itself.
             if let Some(c) = version.as_ref().filter(|_| p.path == path && !p.is_modified()) {
-                let b = odf::versions::change(&crate::formats::opendocument(&path)?, c)?;
+                let b;
+                (b, lost) = super::tools::properties::outgoing(crate::formats::opendocument(&path)?.to_vec());
+                let b = odf::versions::change(&b, c)?;
                 let b = super::modify::write(b, &mut wanted, &mut lost)?;
                 write_over(&path, &crate::encrypted::seal(key.as_ref(), b)?, keep)?;
                 return Ok(true);
@@ -661,7 +687,7 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // What was asked about has been answered.
-        lost.retain(|t| !p.told.has(&path, t));
+        lost.retain(|t| [crate::formats::STILL_THERE, crate::formats::UNSEEN].contains(&t.as_str()) || !p.told.has(&path, t));
         self.shared.files.lost.clone_from(&lost);
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
@@ -672,6 +698,10 @@ impl App {
                 let mut note = trf!("Copia guardada en {}", name);
                 if left_out {
                     note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(::spreadsheet::changes::LEFT_OUT)));
+                }
+                let people = crate::formats::of_people(&lost);
+                if !people.is_empty() {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&people)));
                 }
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();
@@ -791,6 +821,7 @@ impl App {
     }
     /// Closes the tab, asking first if it has changes.
     pub(super) fn request_close(&mut self, i: usize) {
+        self.leave_in_place();
         self.finish_saving();
         self.dropped = None;
         if !self.ask_typed(Some(i), After::Close) {
@@ -800,7 +831,7 @@ impl App {
     /// Closes a tab once what was being written in a dialog over it does not matter.
     pub(super) fn close_unprinted(&mut self, i: usize) {
         // A half-typed cell that is not valid stays in view so it can be fixed.
-        if self.tabs.get(i).is_some_and(|p| p.cell.is_some()) {
+        if self.tabs.get(i).is_some_and(|p| p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return;
@@ -823,10 +854,11 @@ impl App {
     }
     /// Anything to ask about before quitting.
     pub fn unsaved(&self) -> bool {
-        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified() || self.unaccepted(p.id).is_some())
+        self.any_printing() || self.tabs.iter().any(|p| p.is_open() || p.is_modified() || self.unaccepted(p.id).is_some() || self.written_in_place(p.id).is_some())
     }
     /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
+        self.leave_in_place();
         self.leave(After::Quit)
     }
     pub(super) fn dont_save(&mut self, t: After) -> Option<WindowCommand> {
@@ -885,7 +917,7 @@ impl App {
                 if p.editor.is_some() {
                     return true;
                 }
-                if p.warnings.iter().any(|a| a == odf::sheets::CUT) || v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
+                if p.warnings.iter().any(|a| odf::sheets::is_short(a)) || v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
                     p.note = Some("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
                     return false;
                 }
@@ -909,6 +941,7 @@ impl App {
                                 v.after_edit(&before);
                             }
                             e.receive_graph(v.graph.take());
+                            e.watch_those_of(&v.workbook, super::calc_audit::MAX_WATCHED);
                         }
                         p.editor = Some(e)
                     }
@@ -967,6 +1000,10 @@ impl Tab {
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)
     }
+    /// A cell or the text of a shape is being written: it goes to the workbook when it is left.
+    pub(super) fn is_open(&self) -> bool {
+        self.cell.is_some() || matches!(&self.view, View::Sheet(v) if v.is_writing())
+    }
     pub(super) fn is_modified(&self) -> bool {
         self.props.as_ref().is_some_and(|x| x.1)
             || match &self.view {
@@ -996,21 +1033,53 @@ fn in_rtf(docx: Vec<u8>, props: &Option<Box<(ooxml::properties::Properties, bool
         Some(p) => ooxml::properties::set_in_ooxml(docx, &p.0)?,
         None => docx,
     };
-    crate::rtf::from_docx(&docx)
+    let mut warnings = vec![];
+    let docx = super::tools::properties::without_people(docx, crate::settings::private(), &mut None, &mut warnings);
+    let mut r = crate::rtf::from_docx(&docx)?;
+    r.warnings.extend(warnings);
+    Ok(r)
+}
+/// A page of it is exported as a picture with that extension.
+fn as_image(p: &Tab, ext: &str) -> bool {
+    let has_pages = match &p.view {
+        View::Slides(_) | View::Sheet(_) => true,
+        View::Word(v) => v.slides.is_none(),
+        _ => false,
+    };
+    has_pages && matches!(ext, "png" | "svg" | "jpg" | "jpeg")
+}
+/// The name that a document is saved with if that one is asked for: with an extension that says a format it can have.
+fn named(p: &Tab, asked: &Path) -> PathBuf {
+    let ext = asked.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let (custom, valid) = own_formats(p);
+    if ext == "pdf" || as_image(p, &ext) {
+        return asked.to_path_buf();
+    }
+    if !ext.is_empty() && !crate::formats::legacy(asked) && (ext == custom || valid.contains(&ext.as_str())) {
+        return asked.to_path_buf();
+    }
+    let legacy = custom == "rtf" || crate::formats::read_only(Path::new(&format!("x.{custom}")));
+    let first = || match crate::settings::opendocument().then(|| crate::formats::odf_of(valid[0])) {
+        Some(Some(e)) if custom.is_empty() => e,
+        _ => valid[0],
+    };
+    let e = if custom.is_empty() || legacy { first().to_string() } else { custom.clone() };
+    // The extension of another kind of document, or of one that is not written, goes; anything else is part of the name.
+    if crate::component::all_extensions().contains(&ext.as_str()) {
+        return asked.with_extension(e);
+    }
+    let mut n = asked.as_os_str().to_os_string();
+    n.push(format!(".{e}"));
+    n.into()
 }
 /// The extension a document has, and those it can be saved with besides.
 fn own_formats(p: &Tab) -> (String, &'static [&'static str]) {
     let custom = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let sheet = matches!(p.view, View::Sheet(_));
-    let slides = matches!(p.view, View::Slides(_));
-    let valid: &'static [&'static str] = match (sheet, custom.as_str()) {
-        (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if slides => &[],
-        _ if matches!(&p.view, View::Slides(v) if v.is_drawing()) => crate::formats::DRAWING_EXTS,
-        _ if slides => crate::formats::SLIDES_EXTS,
-        // A workbook with macros can only be saved as one.
-        (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
-        (true, _) => crate::formats::SHEET_EXTS,
-        (false, _) => crate::formats::TEXT_EXTS,
+    let valid = match &p.view {
+        View::Slides(v) if v.is_drawing() => crate::formats::DRAWING_EXTS,
+        View::Slides(_) => crate::formats::SLIDES_EXTS,
+        View::Sheet(_) => crate::formats::SHEET_EXTS,
+        _ => crate::formats::TEXT_EXTS,
     };
     (custom, valid)
 }

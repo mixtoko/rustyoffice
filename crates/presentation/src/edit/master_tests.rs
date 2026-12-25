@@ -29,10 +29,10 @@ fn list_of_masters_layouts_and_themes() {
     let e = blank();
     let v = e.masters();
     assert_eq!(v.iter().filter(|x| x.class == Class::Master).count(), 1);
-    assert_eq!(v.iter().filter(|x| x.class == Class::Layout).count(), 6);
+    assert_eq!(v.iter().filter(|x| x.class == Class::Layout).count(), 10);
     assert_eq!(v.iter().filter(|x| x.class == Class::Theme).count(), 1);
     assert_eq!(v[0].class, Class::Master);
-    assert!(v[1..7].iter().all(|x| x.master == 0));
+    assert!(v[1..11].iter().all(|x| x.master == 0));
     assert_eq!(v[1].name, "Diapositiva de título");
 }
 
@@ -103,7 +103,18 @@ fn slide_and_master_background() {
     let p = reread(b.clone());
     assert_eq!(color(&p.pages[0]), 0x203040);
     assert!(part(&b, "[Content_Types].xml").contains("/ppt/media/fondo1.png") || part(&b, "[Content_Types].xml").contains("Extension=\"png\""));
-    assert!(e.set_background(MASTER + 7, Background::Color(0)).is_err(), "a theme has no background");
+    assert!(e.set_background(MASTER + 11, Background::Color(0)).is_err(), "a theme has no background");
+    // That picture behind all of them, as one step.
+    e.background_on_all(1).unwrap();
+    assert!(!e.has_background(0) && !e.has_background(1) && e.has_background(MASTER));
+    let b = e.bytes().unwrap();
+    let p = reread(b.clone());
+    assert!(p.warnings.is_empty() && p.pages.iter().all(|g| g.commands.iter().any(|o| matches!(o, Command::Image { .. }))), "{:?}", p.warnings);
+    assert!(part(&b, "ppt/slideMasters/_rels/slideMaster1.xml.rels").contains("fondo1.png"));
+    assert!(e.undo(false) && e.has_background(1) && !e.has_background(0));
+    // One without a background of its own shows that of the master, and so do all then.
+    e.background_on_all(0).unwrap();
+    assert!(!e.has_background(1) && color(&e.page(1, f).unwrap()) == 0x203040);
 }
 
 #[test]
@@ -133,4 +144,20 @@ fn masters_load_lazily_and_survive_undo() {
     assert!(e.draw(k, &mut Fonts::default()).is_ok());
     assert!(e.undo(true));
     assert!(e.draw(k, &mut Fonts::default()).is_ok());
+}
+/// A page with a gradient or a pattern is read back as it was put.
+#[test]
+fn a_background_with_a_gradient_or_a_pattern() {
+    let mut e = blank();
+    assert_eq!(e.background_look(0), FillLook::Nothing);
+    let mut g = crate::Gradient { angle: 90., ..crate::Gradient::two(0x1F3864, 0xFFC000) };
+    g.stops = crate::Stops::new(&[(0., 0x1F3864, 1.), (0.4, 0xFF0000, 1.), (1., 0xFFC000, 1.)]).unwrap();
+    let round = crate::Gradient { spread: crate::Spread::Radial, focus: [0.25, 0.5, 0.25, 0.5], ..crate::Gradient::two(1, 2) };
+    let mirrored = crate::Gradient { spread: crate::Spread::Mirrored, angle: 45., ..crate::Gradient::two(3, 4) };
+    for f in [FillLook::Solid(0x123456), FillLook::Gradient(g), FillLook::Gradient(round), FillLook::Gradient(mirrored), FillLook::Pattern { prst: "wave", front: 1, back: 0xFFFFFF }] {
+        e.set_background(0, Background::Fill(f)).unwrap();
+        assert_eq!(e.background_look(0), f);
+    }
+    e.set_background(0, Background::Fill(FillLook::Nothing)).unwrap();
+    assert!(!e.has_background(0));
 }

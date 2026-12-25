@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 type R<T> = Result<T, String>;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Op {
     /// Inserts (positive `n`) or removes rows or columns starting at one.
     Shift { axis: Axis2, en: u32, n: i64 },
@@ -707,6 +707,11 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
             b.set_attr("id", &without_rows(v, i).to_string());
         }
     }
+    if custom && e.is("cellWatch") {
+        if let Some(r) = e.attr("r").and_then(|t| Range::read(&t)) {
+            e.set_attr("r", &place(op, r.f0, r.c0).map(|p| Range::single(p.0, p.1).a1()).unwrap_or_default());
+        }
+    }
     for h in e.elems_mut() {
         fix_tree(h, custom, sheet, op)?;
     }
@@ -720,9 +725,10 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
         matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
             || matches!(x.local(), "conditionalFormatting" | "dataValidation") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
             || x.is("mergeCell") && x.attr("ref").is_some_and(|r| !r.contains(':'))
+            || x.is("cellWatch") && x.attr("r").as_deref() == Some("")
     };
     e.children.retain(|h| !matches!(h, Child::E(x) if sin(x)));
-    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "mergeCells" | "hyperlinks" | "dataValidations" | "ignoredErrors" | "protectedRanges") && x.elems().next().is_none()));
+    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "mergeCells" | "hyperlinks" | "dataValidations" | "ignoredErrors" | "protectedRanges" | "cellWatches") && x.elems().next().is_none()));
     for x in e.elems_mut().filter(|x| matches!(x.local(), "mergeCells" | "dataValidations")) {
         if x.attr("count").is_some() {
             let n = x.elems().count();
@@ -985,6 +991,8 @@ pub(crate) fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
 impl Editor {
     /// Inserts or removes rows or columns, and leaves the workbook as it would be read afterwards.
     fn perform(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
+        self.note_moved(i, op);
+        self.note_move(l, i, op);
         if self.only_cells(l, i) {
             self.move_cells(l, op);
             return Ok(());
@@ -997,6 +1005,7 @@ impl Editor {
     /// Formulas that the file has without a result were computed when it was opened. As their cells are
     /// not read again, the results have to be in the file: it is compared with the workbook when saved.
     fn write_results(&mut self, l: &Workbook) -> R<bool> {
+        self.trust_rows(l);
         let mut any = false;
         for (i, h) in l.sheets.iter().enumerate().filter(|x| !x.1.formulas.is_empty() && !x.1.truncated) {
             let b = self.package.shared(&self.parts[i]).map_err(err)?;
@@ -1017,6 +1026,7 @@ impl Editor {
     }
     /// Applies the operation to the whole workbook.
     fn operate(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
+        self.trust_rows(l);
         if self.operate_later(l, i, op)? {
             return Ok(());
         }
@@ -1110,8 +1120,7 @@ impl Editor {
             return Ok(true);
         }
         for (j, h) in l.sheets.iter().enumerate() {
-            for o in &h.objects {
-                let crate::Content::Chart(g) = &o.content else { continue };
+            for (_, g) in h.charts() {
                 if g.groups.iter().flat_map(|g| &g.series).flat_map(|s| &s.refs).flatten().any(|r| touches(r, j == i)) {
                     return Ok(true);
                 }
@@ -1138,7 +1147,7 @@ impl Editor {
         for (j, part) in self.parts.iter().enumerate() {
             let s = text(&self.package.part(part).map_err(err)?).map_err(err)?;
             let has = |v: &[&str]| v.iter().any(|x| s.contains(x));
-            if !has(&["conditionalFormatting", "dataValidation"]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter"])) {
+            if !has(&["conditionalFormatting", "dataValidation"]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter", "cellWatch"])) {
                 continue;
             }
             let mut this_one = false;

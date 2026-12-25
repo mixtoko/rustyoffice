@@ -101,9 +101,9 @@ impl Editor {
                 let range = format!("{quoted}!{}{}:{}{}", letters(c), data.f0 + 1, letters(c), data.f1 + 1);
                 for (k, (_, f)) in ROWS.iter().enumerate() {
                     let formula = match (*f, k) {
-                        ("", 1) => format!("STDEV.S({range})/SQRT(COUNT({range}))"),
+                        ("", 1) => format!("{}({range})/SQRT(COUNT({range}))", crate::catalog::in_file("STDEV.S")),
                         ("", _) => format!("MAX({range})-MIN({range})"),
-                        (f, _) => format!("{f}({range})"),
+                        (f, _) => format!("{}({range})", crate::catalog::in_file(f)),
                     };
                     v.push((k as u32 + 1, col, Some(Content { formula: Some(formula), ..Content::empty() }), None));
                 }
@@ -275,6 +275,7 @@ mod tests {
         assert_eq!((ve(&l, i, "B1"), ve(&l, i, "C1")), ("x".into(), "y".into()));
         assert_eq!((ve(&l, i, "A2"), ve(&l, i, "B2"), ve(&l, i, "C12"), ve(&l, i, "C14")), ("Media".into(), "2,5".into(), "40".into(), "4".into()));
         assert_eq!(ve(&l, i, "B10"), "3");
+        assert_eq!([5, 6].map(|f| l.sheets[i].formula(f, 1)), ["_xlfn.STDEV.S(Datos!A2:A5)", "_xlfn.VAR.S(Datos!A2:A5)"].map(|t| Some(t.into())));
         e.undo(&mut l, false);
         assert_eq!(l.sheets.len(), 1);
     }

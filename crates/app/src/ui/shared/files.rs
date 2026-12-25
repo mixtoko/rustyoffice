@@ -28,6 +28,8 @@ pub(in crate::ui) enum Op {
     Recent,
     /// A text document as an EPUB book.
     ExportEpub,
+    /// The page in sight, or the sheet, as a picture.
+    PageImage,
     /// The outline of a text document as a new presentation, and the other way round.
     OutlineToSlides,
     OutlineToText,
@@ -38,6 +40,8 @@ pub(in crate::ui) struct State {
     pub copying: bool,
     /// What the last file written could not take.
     pub lost: Vec<String>,
+    /// What the copy made for the mail could not leave behind.
+    pub mail_told: Vec<String>,
     /// The next file is written with lighter pictures; and whether it was, once written.
     pub lighter: Option<super::lighter::Ready>,
     pub lightened: Option<bool>,
@@ -86,6 +90,9 @@ impl App {
             more.push(op("Crear una presentación con el esquema", "", own(Op::OutlineToSlides)));
             more.push(self.master_choice());
         }
+        if matches!(&p.view, View::Word(v) if v.slides.is_none()) || matches!(p.view, View::Sheet(_)) {
+            more.push(op("Exportar página como imagen…", "", own(Op::PageImage)));
+        }
         if matches!(&p.view, View::Slides(v) if !v.is_drawing()) {
             more.push(op("Enviar el esquema a RustyWriter", "", own(Op::OutlineToText)));
         }
@@ -118,6 +125,7 @@ impl App {
             Op::Revert => self.revert(),
             Op::Recent => self.open_recent(),
             Op::ExportEpub => return self.request_epub(),
+            Op::PageImage => return self.request_page_image(),
             Op::OutlineToSlides => self.outline_to_slides(),
             Op::OutlineToText => self.outline_to_text(),
         }
@@ -145,7 +153,7 @@ impl App {
     }
     /// Saves the first tab with changes; each save goes on with the next one.
     pub(in crate::ui) fn save_all(&mut self) -> Option<WindowCommand> {
-        if let Some(i) = self.tabs.iter().position(|p| p.is_modified() || p.cell.is_some()) {
+        if let Some(i) = self.tabs.iter().position(|p| p.is_modified() || p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
@@ -164,7 +172,7 @@ impl App {
     }
     /// Closes every tab, asking about those with changes.
     pub(in crate::ui) fn close_all(&mut self) -> Option<WindowCommand> {
-        while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
+        while let Some(i) = self.tabs.iter().position(|p| p.is_open()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
@@ -185,7 +193,7 @@ impl App {
     }
     fn ask_reload(&mut self) {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
-        if !p.is_modified() && p.cell.is_none() {
+        if !p.is_modified() && !p.is_open() {
             return self.reload();
         }
         if !p.path.is_file() {

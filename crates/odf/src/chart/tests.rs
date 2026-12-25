@@ -254,6 +254,18 @@ fn trends_errors_and_formats() {
     assert_eq!(n.find("errBars").and_then(|e| e.child("val")).and_then(|x| x.attr("val")), Some("7"));
 }
 
+/// The cells of its own table have no format: the axis says the one it had from them.
+#[test]
+fn an_axis_keeps_the_format_of_data_that_travels_with_the_chart() {
+    let linked = axes("").replace("sourceLinked=\"0\"", "sourceLinked=\"1\"");
+    let p = part(&format!("<c:plotArea><c:lineChart>{}{AX}</c:lineChart>{linked}</c:plotArea>", ser(0, "")));
+    for (data, follows) in [(Data::Own, "0"), (SHEET, "1")] {
+        let (n, _) = round(&p, data);
+        let f = n.find("valAx").and_then(|a| a.child("numFmt")).unwrap();
+        assert_eq!((f.attr("formatCode"), f.attr("sourceLinked")), (Some("0.00"), Some(follows)));
+    }
+}
+
 #[test]
 fn addresses_of_objects() {
     let v = ["Object 1/content.xml", "a%20b/content.xml"];
@@ -433,6 +445,52 @@ fn nothing_else_is_kept_of_a_chart() {
         assert!(given(&p.replacen(a, b, 1), Data::Own).styles.is_empty(), "{a}");
     }
 }
+/// Without room for more points, those that are in the cells of a sheet are read from there, and a
+/// chart with data of its own is not read: half of one is worse.
+#[test]
+fn what_limits_the_charts_is_what_they_take() {
+    let body = format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes(""));
+    let (cells, own) = (there(&part(&body), SHEET), there(&part(&body), Data::Own));
+    let read = |p: &Part| engine(&Node::read(p.xml.as_bytes()).unwrap(), &Theme::default());
+    let whole = read(&to_ooxml(&cells, SHEET).unwrap());
+    let mut all = Budget { room: 10_000, ..Default::default() };
+    let mut without = 0;
+    for _ in 0..50 {
+        let g = read(&all.to_ooxml(&cells, SHEET).unwrap());
+        for (a, b) in whole.series().zip(g.series()) {
+            assert_eq!((&a.refs, &a.name, a.color), (&b.refs, &b.name, b.color));
+        }
+        without += g.series().all(|s| s.values.is_empty()) as usize;
+        assert!(!all.missed());
+    }
+    assert!((40..50).contains(&without), "{without}");
+    assert!(all.to_ooxml(&own, Data::Own).is_none() && all.missed() && !all.missed());
+    // One that does not fit halfway.
+    let mut little = Budget { room: 300, ..Default::default() };
+    assert!(little.to_ooxml(&own, Data::Own).is_none() && little.missed());
+    // More cells than those that are read to draw it: there is nowhere to take them from.
+    let long = from_ooxml(&part(&body.replace("$5", "$30000")), &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    let long = Node::read(long.as_bytes()).unwrap();
+    assert!(Budget::default().to_ooxml(&long, SHEET).is_some() && all.to_ooxml(&long, SHEET).is_none() && all.missed());
+    // Nor is it endless without its points.
+    let mut last = Budget { room: 0, without: 5_000, ..Default::default() };
+    assert!((0..50).filter(|_| last.to_ooxml(&cells, SHEET).is_some()).count() < 5);
+}
+/// A chart whose cells did not fit goes back as it was too.
+#[test]
+fn without_its_points_it_is_the_same_chart() {
+    let object = from_ooxml(&part(&format!("<c:plotArea><c:scatterChart>{}{AX}</c:scatterChart>{}</c:plotArea>", ser(0, "").replace("cat>", "xVal>").replace("val>", "yVal>"), axes(""))), &Theme::default(), SHEET, (283., 170.)).unwrap().xml;
+    let object = object.replacen("<chart:plot-area ", "<chart:plot-area chart:distance=\"4.2cm\" ", 1);
+    let mut p = read::within(&Node::read(object.as_bytes()).unwrap(), Data::Sheets(""), &mut 0).unwrap().xml;
+    assert!(!p.contains("<c:v>20</c:v>") && p.contains("<c:v>Ventas</c:v>"), "{p}");
+    whole::keep(&mut p, &whole::Original { content: object, styles: String::new() }, Data::Sheets(""));
+    assert!(given(&p, SHEET).xml.contains("4.2cm"));
+    let full = p.replacen("<c:formatCode>General</c:formatCode><c:ptCount val=\"0\"/>", "<c:formatCode>General</c:formatCode><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>20</c:v></c:pt>", 9);
+    assert_ne!(full, p);
+    let o = given(&full, SHEET).xml;
+    assert!(o.contains("4.2cm") && o.contains("office:value=\"20\""), "{o}");
+}
+
 /// Many frames with the same object, whose styles are huge, neither take long nor lose their charts.
 #[test]
 fn huge_styles_do_not_use_up_what_is_read() {
@@ -440,7 +498,7 @@ fn huge_styles_do_not_use_up_what_is_read() {
     let mut q = Package::new(&[("O/content.xml", &object), ("O/styles.xml", &" ".repeat(8 << 20))]);
     let mut budget = Budget::default();
     let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
-    for i in 0..MAX_CHARTS {
+    for i in 0..500 {
         let (n, was) = budget.object(&mut q, "./O").unwrap_or_else(|| panic!("{i}"));
         assert!(is_chart(&n) && was.is_none());
     }
@@ -652,4 +710,92 @@ fn pies_with_another_one_and_in_3d() {
     let p = of("pie3DChart", "", "", "<c:view3D><c:rotX val=\"40\"/><c:rotY val=\"90\"/></c:view3D>");
     let (_, g) = round(&p, SHEET);
     assert_eq!((g.groups[0].tilt, g.groups[0].angle), (Some(40.), 90.));
+}
+/// Every kind with volume comes back as it was: from where it is seen, its rows and its bodies.
+#[test]
+fn with_volume_there_and_back() {
+    use ooxml::chart::{Body, Solid};
+    let base = |tag: &str, a: &str, b: &str, view: &str| part(&format!("<c:view3D>{view}</c:view3D><c:floor><c:spPr><a:solidFill><a:srgbClr val=\"AABBCC\"/></a:solidFill></c:spPr></c:floor><c:plotArea><c:{tag}>{a}{}{}{b}{AX}</c:{tag}>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes("")));
+    let views = [
+        "<c:rotX val=\"15\"/><c:rotY val=\"20\"/><c:rAngAx val=\"1\"/>",
+        "<c:rotX val=\"-35\"/><c:hPercent val=\"70\"/><c:rotY val=\"200\"/><c:depthPercent val=\"250\"/><c:rAngAx val=\"0\"/><c:perspective val=\"66\"/>",
+        "<c:rotX val=\"90\"/><c:rotY val=\"340\"/><c:rAngAx val=\"0\"/><c:perspective val=\"0\"/>",
+        "<c:rotX val=\"60\"/><c:rotY val=\"0\"/><c:rAngAx val=\"1\"/><c:perspective val=\"120\"/>",
+    ];
+    for (k, view) in views.iter().enumerate() {
+        for (tag, before, after) in [
+            ("bar3DChart", "<c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>".to_string(), format!("<c:gapWidth val=\"70\"/><c:gapDepth val=\"33\"/><c:shape val=\"{}\"/>", Body::ALL[k + 1].1)),
+            ("bar3DChart", "<c:barDir val=\"bar\"/><c:grouping val=\"standard\"/>".into(), format!("<c:gapWidth val=\"70\"/><c:shape val=\"{}\"/>", Body::ALL[5 - k].1)),
+            ("line3DChart", "<c:grouping val=\"standard\"/>".into(), String::new()),
+            ("area3DChart", "<c:grouping val=\"percentStacked\"/>".into(), String::new()),
+        ] {
+            let p = base(tag, &before, &after, view);
+            let was = engine(&p, &Theme::default());
+            let (_, g) = round(&p, SHEET);
+            let (a, b) = (&was.groups[0], &g.groups[0]);
+            assert_eq!((a.kind, a.grouping, a.tilt, a.angle), (b.kind, b.grouping, b.tilt, b.angle), "{tag} {view}");
+            // The walls that nobody spoke of say now that there is nothing on them.
+            let said = |s: &Option<Solid>| s.clone().map(|s| Solid { wall: Default::default(), floor: Default::default(), ..s });
+            assert_eq!(a.solid.as_ref().unwrap().floor.fill, b.solid.as_ref().unwrap().floor.fill);
+            assert_eq!(said(&a.solid), said(&b.solid), "{tag} {view}");
+            assert_eq!(a.series[1].color, b.series[1].color);
+            assert!(g.warnings.is_empty(), "{:?}", g.warnings);
+        }
+    }
+}
+/// As LibreOffice writes them, that has its camera turned.
+#[test]
+fn the_camera_of_libreoffice() {
+    let of = |matrix: &str, style: &str, far: &str, projection: &str| {
+        let doc = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:style=\"s\" xmlns:draw=\"d\" xmlns:dr3d=\"r\" xmlns:table=\"t\"><office:automatic-styles><style:style style:name=\"p\" style:family=\"chart\"><style:chart-properties chart:three-dimensional=\"true\" {style}/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area chart:style-name=\"p\" dr3d:transform=\"matrix ({matrix} 0cm 0cm 0cm)\" dr3d:vrp=\"({far})\" dr3d:vpn=\"(0.416199821709347 0.173649045905254 0.892537795986984)\" dr3d:vup=\"(-0.0733876362771618 0.984807599917971 -0.157379306090273)\" dr3d:projection=\"{projection}\"><chart:axis chart:dimension=\"x\"/><chart:axis chart:dimension=\"y\"/><chart:series chart:values-cell-range-address=\"local-table.$B$2:.$B$3\"/></chart:plot-area></chart:chart></office:chart></office:body></office:document-content>");
+        let x = to_ooxml(&Node::read(doc.as_bytes()).unwrap(), Data::Own).expect("a chart").xml;
+        let g = engine(&Node::read(x.as_bytes()).unwrap(), &Theme::default());
+        let q = g.groups[0].clone();
+        let s = q.solid.unwrap();
+        (q.tilt.unwrap(), q.angle, s.square, s.deep, s.perspective)
+    };
+    let near = "22754.0383863584 13253.3437095935 31734.872606677";
+    let square = "0.993998507596972 0.0593914715688805 -0.09186740444725 -0.0498903881867185 0.993484339362921 0.102468612790452 0.0973545893195091 -0.0972703477196616 0.990485014219259";
+    assert_eq!(of(square, "chart:right-angled-axes=\"true\"", near, "parallel"), (15., 20., true, false, 30));
+    let turned = "0.995644463434488 -0.0298087192376046 -0.0883376629171475 0.0368334272162334 0.996194774930682 0.0789890437992121 0.0856469559981927 -0.0818987830081807 0.992953769452547";
+    assert_eq!(of(turned, "chart:deep=\"true\"", near, "perspective"), (15., 20., false, true, 30));
+    let behind = "-0.278340900576558 -0.262001995589476 0.924056977341421 0.144544353514959 0.939692922321572 0.309974420889348 -0.9495437182843 0.219845777866841 -0.223684065192294";
+    assert_eq!(of(behind, "chart:deep=\"true\"", "12684.722548717 7388.35827488833 17691.2795565958", "perspective"), (30., 130., false, true, 60));
+    // Nonsense is the usual view.
+    assert_eq!(of("NaN 1 2 3 4 5 6 7 8", "", "0 0 0", "perspective"), (15., 20., false, false, 30));
+    assert_eq!(of("0 0 0 0 0 0 0 0 0", "", "1e999 0 0", "parallel"), (0., 0., false, false, 0));
+}
+/// ODF has one axis for all the categories; Office two, and both are of dates.
+#[test]
+fn both_axes_of_dates() {
+    let first = axes("").replace("catAx", "dateAx").replace("<c:crossAx val=\"2\"/>", "<c:crossAx val=\"2\"/><c:auto val=\"1\"/><c:baseTimeUnit val=\"months\"/>");
+    let second = "<c:dateAx><c:axId val=\"3\"/><c:scaling/><c:delete val=\"1\"/><c:axPos val=\"b\"/><c:crossAx val=\"4\"/></c:dateAx><c:valAx><c:axId val=\"4\"/><c:scaling/><c:delete val=\"0\"/><c:axPos val=\"r\"/><c:crossAx val=\"3\"/><c:crosses val=\"max\"/></c:valAx>";
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{AX}</c:barChart><c:lineChart>{}<c:axId val=\"3\"/><c:axId val=\"4\"/></c:lineChart>{first}{second}</c:plotArea>", ser(0, ""), ser(1, "")));
+    let (n, _) = round(&p, SHEET);
+    let area = n.find("plotArea").unwrap();
+    let v: Vec<&Node> = area.children.iter().filter(|a| a.is("dateAx") || a.is("catAx")).collect();
+    assert!(v.len() == 2 && v.iter().all(|a| a.is("dateAx") && a.child("baseTimeUnit").and_then(|u| u.attr("val")) == Some("months")), "{v:?}");
+}
+/// One longer than what is read is said, and goes on being the object that it was.
+#[test]
+fn a_chart_that_is_not_read_is_said_in_texts_and_slides() {
+    let long = sample_object().replacen("<chart:plot-area ", &format!("<!--{}--><chart:plot-area ", " ".repeat(17 << 20)), 1);
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+    let frame = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"8cm\" svg:height=\"6cm\" text:anchor-type=\"as-char\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>";
+    let file = |kind: &str, body: &str| {
+        let content = format!("<office:document-content {ns}><office:body>{body}</office:body></office:document-content>");
+        Package::new(&[("mimetype", &format!("application/vnd.oasis.opendocument.{kind}")), ("content.xml", &content), ("Object 1/content.xml", &long)]).write().unwrap()
+    };
+    let same = |b: &[u8]| {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.ends_with("/content.xml")).map(String::from).collect();
+        assert!(names.iter().any(|n| q.part(n).unwrap()[..] == *long.as_bytes()), "{names:?}");
+    };
+    let c = crate::text::to_docx(&file("text", &format!("<office:text><text:p>{frame}</text:p></office:text>"))).unwrap();
+    assert!(c.warnings.iter().any(|w| w == TOO_MANY), "{:?}", c.warnings);
+    assert_eq!(c.warnings.len(), 1);
+    same(&crate::text::from_docx(&c.bytes).unwrap().bytes);
+    let c = crate::slides::to_pptx(&file("presentation", &format!("<office:presentation><draw:page>{frame}</draw:page></office:presentation>"))).unwrap();
+    assert!(c.warnings.iter().any(|w| w == TOO_MANY), "{:?}", c.warnings);
+    same(&crate::slides::from_pptx(&c.bytes).unwrap().bytes);
 }

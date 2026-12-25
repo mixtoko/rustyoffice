@@ -29,7 +29,7 @@ impl Stale {
         let rows = k.rows.keys().next().zip(k.rows.keys().next_back()).map(|(a, b)| Range { f0: *a, f1: *b, c0: 0, c1: MAX_COLS - 1 });
         let cols = k.cols.iter().map(|c| Range { f0: 0, f1: MAX_ROWS - 1, c0: c.0, c1: c.1 });
         // A filter or the height of the rows that say nothing hide any of them.
-        let any = (k.filter || k.outline || k.default_height).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
+        let any = (k.filter || k.outline || k.default_height || k.all).then_some(Range { f0: 0, f1: MAX_ROWS - 1, c0: 0, c1: MAX_COLS - 1 });
         let cells = k.cells.keys().map(|&(f, c)| Range { f0: f, f1: f, c0: c, c1: c });
         let was = self.sheets.get(part).copied();
         let sum = cells.chain(cols).chain(rows).chain(any).chain(was).reduce(|a, b| Range { f0: a.f0.min(b.f0), f1: a.f1.max(b.f1), c0: a.c0.min(b.c0), c1: a.c1.max(b.c1) });
@@ -67,13 +67,14 @@ impl Editor {
                 break;
             }
             let b = self.package.part(&p).map_err(err)?;
-            if !ours.contains(&p) && !self.stale.asks(&b, l, &self.parts) {
+            let mine = ours.contains(&p);
+            if !mine && !self.stale.asks(&b, l, &self.parts) {
                 continue;
             }
             // One that is damaged stays as it came.
             let Ok(mut t) = Tree::read(&b) else { continue };
             let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
-            let changed = each(&mut root, "", l, &mut t, &mut left);
+            let changed = each(&mut root, "", l, mine, &mut t, &mut left);
             t.root = root;
             if changed {
                 self.package.set(&p, t.write());
@@ -136,9 +137,10 @@ pub(crate) fn fill_bare(q: &mut ooxml::Package, l: &Workbook) {
     }
 }
 
-fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) -> bool {
+/// With `mine`, also how their numbers are written is that of the cells.
+fn each(e: &mut Elem, parent: &str, l: &Workbook, mine: bool, t: &mut Tree, left: &mut u64) -> bool {
     if ["strRef", "numRef", "multiLvlStrRef", "datalabelsRange"].iter().any(|k| e.is(k)) {
-        return refresh(e, parent, l, t, left).unwrap_or(false);
+        return written(e, parent, l, mine) | refresh(e, parent, l, t, left).unwrap_or(false);
     }
     if ["strDim", "numDim", "txData"].iter().any(|k| e.is(k)) {
         return modern(e, l, t, left).unwrap_or(false);
@@ -146,11 +148,25 @@ fn each(e: &mut Elem, parent: &str, l: &Workbook, t: &mut Tree, left: &mut u64) 
     let name = e.local().to_string();
     let mut changed = false;
     for c in e.elems_mut() {
-        changed |= each(c, &name, l, t, left);
+        changed |= each(c, &name, l, mine, t, left);
     }
     changed
 }
 
+/// The format of the numbers, that of the first cell: an axis may follow it. The one that another
+/// program wrote stays, unless it says nothing.
+fn written(e: &mut Elem, parent: &str, l: &Workbook, mine: bool) -> bool {
+    if !e.is("numRef") || !matches!(parent, "val" | "yVal" | "xVal" | "bubbleSize") {
+        return false;
+    }
+    let now = placed(e, l, &mut u64::MAX.clone(), MOST).and_then(|(h, r, _)| h.cell(r.f0, r.c0)).map(|c| l.styles.format(c.style).code().to_string());
+    let Some(was) = e.child_mut("numCache").and_then(|c| c.child_mut("formatCode")) else { return false };
+    let now = now.map(|c| if c == "@" { "General".into() } else { c }).filter(|c| *c != was.text() && (mine || was.text() == "General"));
+    now.is_some_and(|c| {
+        was.set_text(&c);
+        true
+    })
+}
 /// The cells of a reference, if they are all seen and there is room for them.
 fn place<'a>(e: &Elem, l: &'a Workbook, left: &mut u64) -> Option<(&'a crate::Sheet, Range, u64)> {
     let (h, r, count) = placed(e, l, left, MOST)?;

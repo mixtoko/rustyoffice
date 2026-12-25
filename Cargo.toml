@@ -2,7 +2,7 @@
 members=["crates/*"]
 resolver="2"
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition="2021"
 license="MPL-2.0"
 repository="https://github.com/mixtoko/rustyoffice"
@@ -28,6 +28,9 @@ fontfile={path="crates/fontfile"}
 signatures={path="crates/signatures"}
 testdir={path="crates/testdir"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
+[patch.crates-io]
+# Ours does not wake the program up when it is idle.
+blocking={path="crates/blocking"}
 [profile.release]
 lto="fat"
 codegen-units=1

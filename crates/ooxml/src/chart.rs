@@ -14,11 +14,14 @@ pub mod font;
 pub mod modern;
 pub mod parts;
 pub mod preset;
+pub mod solid;
 pub mod split;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod kinds_tests;
+#[cfg(test)]
+mod solid_tests;
 #[cfg(test)]
 mod modern_tests;
 pub mod write;
@@ -26,6 +29,7 @@ pub use dates::{How, Span, Time};
 pub use extras::{Bit, DataTable, Step, Units};
 pub use font::Font;
 pub use modern::Modern;
+pub use solid::{Body, Solid};
 pub use split::{Apart, Split};
 
 const MAX_POINTS: usize = 100_000;
@@ -50,6 +54,9 @@ pub enum Kind {
     Radar { filled: bool },
     /// Three series (high, low, close) or four (open, high, low, close).
     Stock,
+    /// A sheet over the points of the categories and the series, coloured by its height.
+    /// With `wire`, only its lines.
+    Surface { wire: bool },
 }
 impl Kind {
     /// With numbers on both axes.
@@ -191,6 +198,8 @@ pub struct Series {
     /// Its bars, area or slices have no fill: what is under it is seen. And only those points.
     pub hollow: bool,
     pub hollow_points: Vec<usize>,
+    /// The body of its columns, if it is not that of the others.
+    pub body: Option<Body>,
     /// The line around its bars, if it has one.
     pub edge: Option<Color>,
     /// In the order of the points: see `point_color`.
@@ -269,7 +278,11 @@ pub struct Group {
     pub hole: u32,
     /// The pie has a second one, or a bar, with some of its slices.
     pub split: Option<Split>,
-    /// The pie is a cake seen from that many degrees over the table.
+    /// The colours chosen for the bands of a surface, by their place from the lowest one.
+    pub bands: Vec<(usize, Color)>,
+    /// With volume: columns, lines and areas.
+    pub solid: Option<Solid>,
+    /// The pie is a cake, or the surface or the box is seen, from that many degrees over the table.
     pub tilt: Option<f32>,
     /// Lines with marks unless a series says otherwise.
     pub markers: bool,
@@ -286,7 +299,7 @@ pub struct Group {
 }
 impl Default for Group {
     fn default() -> Self {
-        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, split: None, tilt: None, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
+        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, split: None, bands: vec![], solid: None, tilt: None, markers: false, vary: false, candles: false, drops: false, spans: false, step: Step::No, links: vec![] }
     }
 }
 impl Group {
@@ -501,15 +514,13 @@ pub fn points(n: &Node) -> Vec<Option<String>> {
     let mut v = vec![None; total];
     let format = c.child("formatCode").map(|f| Format::parse(&f.text));
     let origin = c.child("lvl").unwrap_or(c);
-    for p in origin.all_items("pt") {
-        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS) else { continue };
+    for (i, t) in origin.points().filter(|p| p.0 < MAX_POINTS) {
         if i >= v.len() {
             v.resize(i + 1, None);
         }
-        let t = p.child("v").map(|x| x.text.clone()).unwrap_or_default();
-        v[i] = Some(match (&format, t.parse::<f64>()) {
-            (Some(f), Ok(n)) => f.number(n, false).text,
-            _ => t,
+        v[i] = Some(match format.as_ref().and_then(|f| Some((f, t.parse::<f64>().ok()?))) {
+            Some((f, n)) => f.number(n, false).text,
+            None => t.to_string(),
         });
     }
     v
@@ -529,12 +540,11 @@ pub fn numbers(n: &Node) -> Vec<Option<f64>> {
     let Some(c) = n.find("numCache").or_else(|| n.find("numLit")) else { return vec![] };
     let total = c.child("ptCount").and_then(|p| p.num::<usize>("val")).unwrap_or(0).min(MAX_POINTS);
     let mut v = vec![None; total];
-    for p in c.all_items("pt") {
-        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS) else { continue };
+    for (i, t) in c.points().filter(|p| p.0 < MAX_POINTS) {
         if i >= v.len() {
             v.resize(i + 1, None);
         }
-        v[i] = p.child("v").and_then(|x| x.text.trim().parse::<f64>().ok()).filter(|x| x.is_finite());
+        v[i] = t.trim().parse::<f64>().ok().filter(|x| x.is_finite());
     }
     v
 }
@@ -721,7 +731,7 @@ fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Opt
         // One value axis alone is the vertical one.
         mine.iter().find(flat).or(mine.first().filter(|_| mine.len() > 1))
     } else {
-        mine.iter().find(|a| !a.is("valAx"))
+        mine.iter().find(|a| !a.is("valAx") && !a.is("serAx"))
     };
     let x = x.copied();
     let y = mine.iter().rev().copied().find(|a| a.is("valAx") && x.is_none_or(|x| !std::ptr::eq(x, *a)));
@@ -779,14 +789,18 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             "bubbleChart" => Kind::Bubbles,
             "radarChart" => Kind::Radar { filled: val("radarStyle") == Some("filled") },
             "stockChart" => Kind::Stock,
+            "surfaceChart" | "surface3DChart" => Kind::Surface { wire: on(h, "wireframe") },
             x if x.ends_with("Chart") => {
                 g.warnings.push("gráfico de un tipo no compatible".into());
                 continue;
             }
             _ => continue,
         };
-        let cake = h.is("pie3DChart");
-        if h.name.contains("3D") && !cake {
+        let surface = matches!(kind, Kind::Surface { .. });
+        let cake = h.is("pie3DChart") || surface;
+        let solid = (h.name.contains("3D") && !cake).then(|| Solid::read(c, h, theme));
+        let seen = solid.is_some().then(|| Solid::seen(c));
+        if solid.is_some() && g.table.is_some() {
             g.warnings.push("gráfico 3D mostrado en plano".into());
         }
         let mark = |k: &str| h.child("extLst").is_some_and(|l| l.all_items("ext").filter(|e| e.attr("uri") == Some(ODF_URI)).filter_map(|e| e.child("chart")).any(|c| c.attr(k) == Some("1")));
@@ -800,9 +814,11 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             gap: num(h, "gapWidth").unwrap_or(150.).clamp(0., 500.) as u32,
             overlap: num(h, "overlap").unwrap_or(0.).clamp(-100., 100.) as i32,
             // A cake turns as a whole.
-            angle: num(h, "firstSliceAng").or_else(|| c.child("view3D").filter(|_| cake).and_then(|v| num(v, "rotY"))).unwrap_or(0.).rem_euclid(360.) as f32,
+            angle: num(h, "firstSliceAng").or_else(|| c.child("view3D").filter(|_| cake).and_then(|v| num(v, "rotY"))).or(seen.map(|s| s.1 as f64)).unwrap_or(0.).rem_euclid(360.) as f32,
             split: h.is("ofPieChart").then(|| Split::read(h)),
-            tilt: cake.then(|| c.child("view3D").and_then(|v| num(v, "rotX")).unwrap_or(30.).clamp(10., 90.) as f32),
+            tilt: cake.then(|| c.child("view3D").and_then(|v| num(v, "rotX")).unwrap_or(if h.is("surfaceChart") { 90. } else if surface { 15. } else { 30. }).clamp(if surface { 0. } else { 10. }, 90.) as f32).or(seen.map(|s| s.0)),
+            solid,
+            bands: h.child("bandFmts").filter(|_| surface).into_iter().flat_map(|b| b.all_items("bandFmt")).filter_map(|b| Some((num(b, "idx").filter(|i| (0. ..1000.).contains(i))? as usize, color_of(b.child("spPr"), theme)?))).take(200).collect(),
             hole: num(h, "holeSize").unwrap_or(50.).clamp(1., 90.) as u32,
             counterclockwise: mark("counterclockwise"),
             inwards: mark("inwards"),
@@ -844,7 +860,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             let sp = s.child("spPr");
             let is_line = kind.is_line();
             // Those in 3D are ribbons, with a hairline around.
-            let ribbon = is_line && h.name.contains("3D") && sp.and_then(|p| p.child("ln")).is_some_and(|l| l.attr("w") == Some("0"));
+            let ribbon = is_line && q.solid.is_some() && color_of(sp, theme).is_some();
             let color = if ribbon {
                 color_of(sp, theme)
             } else if is_line {
@@ -869,6 +885,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             levels.iter_mut().for_each(|l| extras::pad(l, categories.len(), &mut texts));
             let mut one = Series {
                 hollow: sp.is_some_and(empty),
+                body: crate::chart::val(s, "shape").and_then(Body::named).filter(|b| q.solid.as_ref().is_some_and(|s| s.body != *b)),
                 hollow_points: {
                     let mut v: Vec<usize> = points_of("spPr").filter(|p| empty(p.1)).map(|p| p.0).collect();
                     v.light_sort();
@@ -898,10 +915,10 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 labels: s.child("dLbls").map_or_else(|| group_labels.clone(), |d| labels(d, theme)).unwrap_or_default(),
                 point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d, theme)))).collect(),
                 // In a stock chart Excel always says when they are not seen; LibreOffice, nothing.
-                line: ln.map_or(kind != Kind::Stock, |l| l.child("noFill").is_none()),
+                line: ln.map_or(kind != Kind::Stock, |l| l.child("noFill").is_none()) || q.solid.is_some(),
                 width: ln.and_then(|l| l.num::<f32>("w")).filter(|w| *w > 0. && *w < 2e7).map(|w| w / 12_700.),
                 dashed: ln.and_then(|l| crate::chart::val(l, "prstDash")).is_some_and(|d| d != "solid"),
-                smooth: s.child("smooth").map_or(curved, Node::active) && matches!(kind, Kind::Lines | Kind::Dispersion),
+                smooth: q.solid.is_none() && s.child("smooth").map_or(curved, Node::active) && matches!(kind, Kind::Lines | Kind::Dispersion),
                 // Without a colour: that of the series.
                 marker: s.child("marker").map(|m| marker(m, theme)).map(|m| Marker { color: m.color.filter(|c| color != Some(*c)), ..m }),
                 explosion: num(s, "explosion").map_or(0, |v| v.clamp(0., 400.) as u32),

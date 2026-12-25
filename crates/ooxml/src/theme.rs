@@ -17,6 +17,10 @@ pub struct Theme {
     pub lines: [Option<f32>; 3],
 }
 
+/// What the letters of a new chart and its grid come from: the colour of the theme and its name,
+/// `lumMod` and `lumOff`. On white they are 595959 and D9D9D9.
+pub const GREYS: [(usize, &str, u32, u32); 2] = [(0, "tx1", 65_000, 35_000), (1, "bg1", 70_000, 15_000)];
+
 impl Default for Theme {
     fn default() -> Self {
         Theme {
@@ -47,18 +51,18 @@ pub fn hex(s: &str) -> Option<Color> {
     (s.len() == 6).then(|| u32::from_str_radix(s, 16).ok()).flatten()
 }
 
-const NAMES: [&str; 12] = [
+pub const COLOR_NAMES: [&str; 12] = [
     "dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6",
     "hlink", "folHlink",
 ];
 /// The part of a theme with these colours (dk1, lt1, dk2, lt2, accents, links) and letters.
 pub fn xml(name: &str, colors: &[u32; 12], heading: &str, body: &str) -> String {
-    let colors: String = NAMES.iter().zip(colors).map(|(k, v)| format!("<a:{k}><a:srgbClr val=\"{v:06X}\"/></a:{k}>")).collect();
+    let colors: String = COLOR_NAMES.iter().zip(colors).map(|(k, v)| format!("<a:{k}><a:srgbClr val=\"{v:06X}\"/></a:{k}>")).collect();
     let plain = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     let font = |f: &str| format!("<a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/>");
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\"><a:themeElements><a:clrScheme name=\"Proyector\">{colors}</a:clrScheme><a:fontScheme name=\"Proyector\"><a:majorFont>{}</a:majorFont><a:minorFont>{}</a:minorFont></a:fontScheme><a:fmtScheme name=\"Proyector\"><a:fillStyleLst>{plain}{plain}{plain}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{plain}{plain}{plain}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\"><a:themeElements><a:clrScheme name=\"RustyOffice\">{colors}</a:clrScheme><a:fontScheme name=\"RustyOffice\"><a:majorFont>{}</a:majorFont><a:minorFont>{}</a:minorFont></a:fontScheme><a:fmtScheme name=\"RustyOffice\"><a:fillStyleLst>{plain}{plain}{plain}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{plain}{plain}{plain}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
         font(heading),
         font(body),
         ln(6350),
@@ -71,7 +75,7 @@ impl Theme {
     pub fn read(n: &Node) -> Theme {
         let mut t = Theme::default();
         if let Some(c) = n.find("clrScheme") {
-            for (i, label) in NAMES.iter().enumerate() {
+            for (i, label) in COLOR_NAMES.iter().enumerate() {
                 if let Some(v) = c.child(label).and_then(|x| x.children.first()) {
                     if let Some(h) = v.attr("lastClr").or(v.attr("val")).and_then(hex) {
                         t.colors[i] = h;
@@ -108,12 +112,21 @@ impl Theme {
             "bg2" | "background2" | "light2" => 3,
             "hyperlink" => 10,
             "followedHyperlink" => 11,
-            _ => NAMES.iter().position(|x| *x == n)?,
+            _ => COLOR_NAMES.iter().position(|x| *x == n)?,
         };
         match self.unmapped {
-            Some(c) if i < 4 && n == NAMES[i] => Some(c[i]),
+            Some(c) if i < 4 && n == COLOR_NAMES[i] => Some(c[i]),
             _ => Some(self.colors[i]),
         }
+    }
+
+    /// The letters of a new chart and its grid. The letters are the text of the theme, lighter, as
+    /// Office does; the grid comes from the background, so that it is as faint on a dark one.
+    pub fn chart_greys(&self) -> [Color; 2] {
+        GREYS.map(|(k, _, by, more)| {
+            let (h, s, l) = to_hsl(self.colors[k]);
+            from_hsl(h, s, l * by as f64 / 100_000. + more as f64 / 100_000.)
+        })
     }
 
     /// Excel index, where light and dark are swapped.

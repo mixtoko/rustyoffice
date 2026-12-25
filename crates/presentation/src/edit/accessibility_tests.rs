@@ -32,7 +32,7 @@ fn found_and_put_right() {
     e.set_slide_title(0, "  Uno ").unwrap();
     assert!(e.check_accessibility(&mut f, "T", false).is_empty());
     // A slide without a place for the title, with everything wrong.
-    let blank = e.layouts().len() - 1;
+    let blank = e.layouts().iter().position(|n| n == "En blanco").unwrap();
     let k = e.new_slide(Some(0), blank).unwrap();
     let (w, h) = e.size_of(k);
     write(&mut e, k, [w * 0.1, h * 0.7, w * 0.3, 40.], "abajo", &[]);

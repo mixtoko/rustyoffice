@@ -60,7 +60,7 @@ impl App {
     /// Sheet shortcuts that open dialogs.
     pub(in super::super) fn sheet_shortcut(&mut self, k: Key, m: Mods) -> bool {
         match k {
-            Key::Char('1') if m.ctrl && !m.alt => self.open_format(),
+            Key::Char('1') if m.ctrl && !m.alt => self.open_format(0),
             // Ctrl+K is italic, as in Calc and Excel in Spanish.
             Key::Char('k') if m.ctrl && m.alt => self.open_link(),
             Key::Char('c') if m.ctrl && m.alt => self.open_note(),
@@ -89,6 +89,10 @@ impl App {
             return self.warn("La hoja está protegida");
         }
         let before = h.comments.get(&p).cloned().unwrap_or_default();
+        // One that is seen is written there.
+        if self.pinned.iter().any(|n| n.1 == p) && self.write_note(sheet, p, None) {
+            return;
+        }
         self.open_dialog(Box::new(Note { sheet, cell: p, before: before.clone() }), vec![], 1);
         // To go on writing: chosen, what there was would go with the first letter.
         if let Some(d) = &mut self.dialog {
@@ -116,6 +120,8 @@ impl App {
     }
     /// Notes that are always shown, next to their cell.
     pub(in super::super) fn paint_pinned_comments(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        self.pinned.clear();
+        let written = self.note_in_place();
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet().filter(|h| !h.visible_notes.is_empty()) else { return };
         let body = v.body();
@@ -127,7 +133,7 @@ impl App {
                 continue;
             }
             if let Some(s) = h.comments.get(p) {
-                notes.push((b, s.clone()));
+                notes.push((v.note_corner(*p), *p, s.clone()));
             }
             if notes.len() >= MAX_NOTES {
                 break;
@@ -137,12 +143,17 @@ impl App {
             return;
         }
         o.push(Command::Clip { x: body[0], y: body[1], w: body[2], h: body[3] });
-        for (b, s) in notes {
+        for ((x, y, left), p, s) in notes {
             let v = self.lines(&s, 200., SIZE, 8);
             let w = v.iter().map(|l| self.raw_width(l, SIZE, false)).fold(0f32, f32::max).min(200.) + 16.;
             let hh = v.len() as f32 * 18. + 10.;
-            let (x, y) = (b[0] + b[2] + 14., b[1] - 4.);
-            o.push(Command::Line { x0: b[0] + b[2], y0: b[1] + 2., x1: x, y1: y + 8., thickness: 1., color: 0x404040, dash: render::Dash::Solid });
+            let (cell, end) = if left { (x + 14., x) } else { (x - 14., x) };
+            let x = if left { x - w } else { x };
+            o.push(Command::Line { x0: cell, y0: y + 6., x1: end, y1: y + 8., thickness: 1., color: 0x404040, dash: render::Dash::Solid });
+            self.pinned.push(([x, y, w, hh], p));
+            if written == Some(p) {
+                continue;
+            }
             o.push(Command::Overlay { x: x + 2., y: y + 3., w, h: hh, color: 0, alpha: 0.15 });
             o.push(Command::Rect { x, y, w, h: hh, color: if self.dark { t.bar } else { 0xFFFFE1 } });
             o.extend(render::frame(x, y, w, hh, 1., if self.dark { t.line } else { 0x808080 }));

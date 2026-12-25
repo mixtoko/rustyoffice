@@ -19,6 +19,7 @@ fn dash_of(name: &str) -> usize {
 
 const SCALE: &str = "Escala (% del original)";
 const TURN: &str = "Giro (grados)";
+pub(super) const FITS_TEXT: &str = "Ajustar el alto al texto";
 /// How big a picture is by itself, in points, without what is cropped.
 fn natural_size(b: &[u8], clip: [f32; 4]) -> Option<(f32, f32)> {
     let (w, h) = crate::clip::own_points(b)?;
@@ -98,8 +99,7 @@ impl ObjectDrag {
 /// A shape chosen in the menu, waiting to be drawn on the page.
 pub(super) struct Pen {
     tab: u64,
-    /// Which of `SHAPES`.
-    shape: u8,
+    kind: ShapeKind,
     /// From where and to where it is being drawn.
     drawn: Option<((f32, f32), (f32, f32))>,
 }
@@ -119,6 +119,20 @@ const SHAPES: [(&str, ShapeKind); 6] = [
     ("Flecha", ShapeKind::Arrow),
     ("Línea", ShapeKind::Line),
 ];
+/// A shape as it is put when nobody says its size.
+fn usual(kind: ShapeKind) -> NewShape {
+    let (frame, line) = (kind == ShapeKind::TextBox, kind == ShapeKind::Line);
+    NewShape {
+        x: None,
+        y: 0.,
+        kind,
+        text: String::new(),
+        fill: if line { None } else { Some(if frame { 0xFFFFFF } else { 0x4472C4 }) },
+        shape_outline: Some((if line { 1.5 } else { 1. }, if frame { 0 } else { 0x2F528F })),
+        width: CM * if line { 6. } else { 5. },
+        height: CM * if line { 0. } else { 3. },
+    }
+}
 /// Half the side of a handle, in window pixels.
 const T: f32 = 4.;
 /// The handle that turns, after the eight that change the size, and how far it is from the box.
@@ -231,7 +245,6 @@ impl App {
     pub(in crate::ui) fn chosen_box(&mut self) -> Option<Rect> {
         self.refreshed_selection().map(|o| o.bbox)
     }
-    #[cfg(test)]
     pub(in crate::ui) fn layout_dialog_open(&self) -> bool {
         self.writer_layout.dialog.is_some()
     }
@@ -343,6 +356,12 @@ impl App {
         let id = self.layout_tab();
         let chosen = self.all_chosen();
         let Some(v) = self.vw_layout() else { return false };
+        // In the shape that is written in, a click is for its text.
+        if let Some(p) = v.inside_written(x, y).filter(|_| !m.alt && !m.ctrl) {
+            self.writer_layout.object = None;
+            // With no letters yet, the cursor stays where it is.
+            return p == 0;
+        }
         // With Alt, the one behind the chosen one; after the last, the first again.
         let top = chosen.first().filter(|_| m.alt && chosen.len() == 1).map(|o| o.id);
         let Some(ov) = v.object_below(x, y, top, m.ctrl).or_else(|| v.object_below(x, y, None, m.ctrl)).filter(|_| !v.on_linked_text(x, y)) else {
@@ -364,7 +383,7 @@ impl App {
                 Then::Nothing
             }
         };
-        if times >= 2 && !m.shift && self.write_in_chosen() {
+        if times >= 2 && !m.shift && self.write_in_chosen(Some((x, y))) {
             return true;
         }
         self.writer_layout.drag_obj = Some(ObjectDrag { handle: None, from: (x, y), until: (x, y), then });
@@ -410,7 +429,7 @@ impl App {
                     all.retain(|o| o.id != id);
                     self.leave_chosen(all);
                 }
-                Then::Nothing => {}
+                Then::Nothing | Then::Follow { .. } => {}
             };
         };
         let Some(v) = self.vw_layout() else { return };
@@ -432,7 +451,7 @@ impl App {
                     e.as_one(|e| {
                         let s = e.object_size(s, id, w, hh)?;
                         match (target, page_idx) {
-                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object(s, id, px - left, d.p, py - top),
+                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object_to(s, id, px - left, d, py - top),
                             _ => Ok(s),
                         }
                     })
@@ -491,7 +510,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, id) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    s = e.move_object(s, id, x, d.p, y)?;
+                    s = e.move_object_to(s, id, x, d, y)?;
                     ids.push(id);
                 }
                 Ok(s)
@@ -524,8 +543,12 @@ impl App {
         });
         self.choose_objects(&ids);
     }
-    /// Its text is asked for, if it is a shape. `false` if it is not.
-    pub(super) fn write_in_chosen(&mut self) -> bool {
+    /// The cursor goes to its text, if it is a shape: to a point of the window, or to its end. That of a
+    /// WordArt, which is not on the page as text, is asked for. `false` if it takes none.
+    pub(super) fn write_in_chosen(&mut self, at: Option<(f32, f32)>) -> bool {
+        if self.enter_chosen(at) {
+            return true;
+        }
         let id = self.selected_object_id();
         let shape = id.is_some_and(|id| self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten().is_some_and(|i| i.shape));
         if shape {
@@ -533,8 +556,34 @@ impl App {
         }
         shape
     }
+    /// The same, only if it can be written in on the page.
+    pub(super) fn enter_chosen(&mut self, at: Option<(f32, f32)>) -> bool {
+        if self.all_chosen().len() > 1 && at.is_none() {
+            return false;
+        }
+        let Some(ov) = self.refreshed_selection() else { return false };
+        if self.prepare_word().is_err() || !self.vw_layout().is_some_and(|v| v.enter_shape(ov, at)) {
+            return false;
+        }
+        self.writer_layout.object = None;
+        if at.is_some() {
+            // What is dragged from here is chosen in the text.
+            self.dnd = Drag::Selection;
+        }
+        true
+    }
+    /// From the text of a shape, the shape is chosen. `false` if the cursor is in none.
+    pub(super) fn leave_shape(&mut self) -> bool {
+        let Some(id) = self.vw_layout().and_then(|v| v.shape_written_in()) else { return false };
+        self.choose_object(id);
+        let Some(ov) = self.refreshed_selection() else { return false };
+        if let Some(v) = self.vw_layout() {
+            v.cursor_at(ov.position);
+        }
+        true
+    }
     /// The one that follows with the keyboard, from the top of the document to its end, and it is seen.
-    pub(super) fn next_object(&mut self, back: bool) {
+    pub(in crate::ui) fn next_object(&mut self, back: bool) {
         let Some(now) = self.refreshed_selection() else { return };
         let Some(v) = self.vw_layout() else { return };
         let Some(to) = v.object_after(now, back) else { return };
@@ -549,12 +598,12 @@ impl App {
     pub(super) fn drop_object(&mut self, id: u32, copy: bool, mouse: (usize, f32, f32), to: (usize, f32, f32)) -> Option<u32> {
         const TRIES: usize = 4;
         // How far it was left, and what it was hung from.
-        let mut best: Option<(f32, u32, [f32; 2])> = None;
+        let mut best: Option<(f32, TextPos, [f32; 2])> = None;
         for k in 0..=TRIES {
             let Some(v) = self.vw_layout() else { return None };
             let at = v.to_screen(mouse.0, [mouse.1, mouse.2, 0., 0.]);
             let Some((d, [left, top])) = v.paragraph_at(at[0], at[1]) else { return None };
-            let (mut p, mut y) = (d.p, [to.1 - left, to.2 - top]);
+            let (mut p, mut y) = (d, [to.1 - left, to.2 - top]);
             if let Some(b) = best {
                 // The last one is the best there was.
                 if k == TRIES || (b.1, b.2) == (p, y) {
@@ -573,7 +622,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, left) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    e.move_object(s, left, y[0], p, y[1])
+                    e.move_object_to(s, left, y[0], p, y[1])
                 })
             });
             let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return None };
@@ -592,12 +641,43 @@ impl App {
         let tab = self.layout_tab();
         self.writer_layout.pen.as_mut().filter(|p| p.tab == tab)
     }
-    /// Without drawing it; `ask` gives its data in the dialog.
-    pub(super) fn leave_pen(&mut self, ask: bool) {
+    /// The next drag draws this one.
+    pub(super) fn take_pen(&mut self, kind: ShapeKind) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let tab = self.layout_tab();
+        self.writer_layout.object = None;
+        self.writer_layout.pen = Some(Pen { tab, kind, drawn: None });
+        self.notify("Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.");
+    }
+    /// Without drawing it; `put` leaves one of the usual size at the cursor.
+    pub(super) fn leave_pen(&mut self, put: bool) {
         let Some(p) = self.writer_layout.pen.take() else { return };
         self.dnd = Drag::No;
-        if ask {
-            self.object_cmd(Am::Shape(p.shape));
+        self.tabs[self.current].note = None;
+        if put {
+            let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
+            self.put_shape_at(None, NewShape { x, y, ..usual(p.kind) });
+        }
+    }
+    /// Puts a new shape in the paragraph of that place, on that page, or in that of the cursor. It is left
+    /// chosen, and a text box with the cursor inside.
+    fn put_shape_at(&mut self, at: Option<(TextPos, usize)>, f: NewShape) {
+        let mut new = None;
+        self.edit_word(|e, s| {
+            let s = e.insert_shape(at.map_or(s, |(at, _)| (at, at)), &f)?;
+            new = e.object_at(TextPos { p: s.1.p, i: s.1.i.saturating_sub(1) });
+            Ok(s)
+        });
+        let tab = self.layout_tab();
+        let Some(v) = self.vw_layout() else { return };
+        let Some(ov) = new.and_then(|id| v.find_object(id, at.map_or(0, |at| at.1))) else { return };
+        // The view may have moved to where it hangs from.
+        v.reveal_object(ov);
+        self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
+        if f.kind == ShapeKind::TextBox {
+            self.write_in_chosen(None);
         }
     }
     /// Whether the mouse draws, for its pointer.
@@ -607,46 +687,28 @@ impl App {
     /// The end of the drawing: the shape goes where it was drawn, or with its usual size if there
     /// was only a click.
     fn draw_shape(&mut self, x: f32, y: f32) {
-        let Some(Pen { shape, drawn: Some((a, _)), .. }) = self.writer_layout.pen.take() else { return };
-        let Some((_, kind)) = SHAPES.get(shape as usize).copied() else { return };
-        let (frame, line) = (kind == ShapeKind::TextBox, kind == ShapeKind::Line);
+        let Some(Pen { kind, drawn: Some((a, _)), .. }) = self.writer_layout.pen.take() else { return };
+        self.tabs[self.current].note = None;
+        let line = kind == ShapeKind::Line;
+        let click = (x - a.0).abs() < 4. && (y - a.1).abs() < 4.;
+        let (a, (x, y)) = if click { (a, (x, y)) } else { draw_over::aimed(a, (x, y), self.mods, line) };
         let Some(v) = self.vw_layout() else { return };
         let k = v.scale().max(0.01);
-        let click = (x - a.0).abs() < 4. && (y - a.1).abs() < 4.;
-        let (w, h) = match (click, line) {
-            (true, true) => (CM * 6., 0.),
-            (true, false) => (CM * 5., CM * 3.),
-            _ => ((x - a.0).abs() / k, (y - a.1).abs() / k),
-        };
+        let new = usual(kind);
+        let (w, h) = if click { (new.width, new.height) } else { ((x - a.0).abs() / k, (y - a.1).abs() / k) };
         // From the corner at the top left, whichever way it was drawn.
         let (x0, y0) = if click { a } else { (a.0.min(x), a.1.min(y)) };
         // A line that goes up.
         let rises = line && !click && (x - a.0) * (y - a.1) < 0.;
-        let (Some((at, [left, top])), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
-        let f = NewShape {
-            x: Some(px - left),
-            y: py - top,
-            kind,
-            text: String::new(),
-            fill: if line { None } else { Some(if frame { 0xFFFFFF } else { 0x4472C4 }) },
-            shape_outline: Some((if line { 1.5 } else { 1. }, if frame { 0 } else { 0x2F528F })),
-            width: w,
-            height: if rises { -h } else { h },
-        };
-        self.edit_word(|e, _| e.insert_shape((at, at), &f));
-        // It is left chosen, and a text box asks for its text.
-        let tab = self.layout_tab();
-        let Some(v) = self.vw_layout() else { return };
-        let Some(ov) = v.object_at_point(x0 + w * k / 2., y0 + h * k / 2.) else { return };
-        self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
-        if frame {
-            self.object_cmd(Am::ShapeText);
-        }
+        let (Some((at, [left, top])), Some((page_idx, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
+        self.put_shape_at(Some((at, page_idx)), NewShape { x: Some(px - left), y: py - top, width: w, height: if rises { -h } else { h }, ..new });
     }
     fn paint_pen(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let area = self.content;
-        let Some(Pen { shape, drawn: Some((a, b)), .. }) = self.pen_now() else { return };
-        let line = SHAPES.get(*shape as usize).is_some_and(|s| s.1 == ShapeKind::Line);
+        let m = self.mods;
+        let Some(&mut Pen { kind, drawn: Some((a, b)), .. }) = self.pen_now() else { return };
+        let line = kind == ShapeKind::Line;
+        let (a, b) = draw_over::aimed(a, b, m, line);
         let c = [a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs()];
         o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
         if line {
@@ -713,6 +775,10 @@ impl App {
         let _ = self.prepare_word();
         let id = self.layout_tab();
         let Some(v) = self.vw_layout() else { return false };
+        // Over the text that is being written, the menu of the text.
+        if v.inside_written(x, y).is_some() {
+            return false;
+        }
         let Some(ov) = v.object_at_point(x, y) else { return false };
         v.cursor_at(ov.position);
         let info = v.with_editor(|e| e.object_info(ov.id)).flatten();
@@ -738,7 +804,8 @@ impl App {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }
         let groups = self.group_options();
-        let inside = self.object_choices();
+        let mut inside = self.object_choices();
+        inside.extend(self.diagram_choice());
         // A group has no border of its own, nor has an object.
         if inside.is_empty() && !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
             m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
@@ -767,20 +834,10 @@ impl App {
     pub(in crate::ui) fn layout_insert_options(&self) -> Vec<bar::Choice> {
         let mut v = vec![op("Cuadro de texto", "", Action::WriterLayout(Am::Draw(0))), op("Forma…", "", Action::WriterLayout(Am::ShapesMenu))];
         let several = matches!(self.view(), Some(View::Word(w)) if !w.in_table() && w.with_editor(|_| ()).is_some() && w.cursor_pos().is_some());
+        v.extend(self.cover_options());
         if several {
             v.push(op("Convertir texto en tabla…", "", Action::WriterLayout(Am::TextToTable)));
         }
-        v
-    }
-    pub(super) fn shape_fields(frame: bool, line: bool) -> Vec<(&'static str, Value)> {
-        let mut v = vec![];
-        if !line {
-            v.push(("Texto", Value::Lines(TextField::new(""))));
-            v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
-        }
-        v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
-        v.push(("Ancho (cm)", length(CM * if line { 6. } else { 5. })));
-        v.push(("Alto (cm)", length(CM * if line { 0. } else { 3. })));
         v
     }
     pub(in crate::ui) fn object_cmd(&mut self, a: Am) {
@@ -791,23 +848,10 @@ impl App {
             return;
         }
         if let Am::Draw(i) = a {
-            if let Err(e) = self.prepare_word() {
-                return self.notify(e);
+            if let Some(s) = SHAPES.get(i as usize) {
+                self.take_pen(s.1);
             }
-            self.writer_layout.object = None;
-            self.writer_layout.pen = Some(Pen { tab, shape: i, drawn: None });
-            return self.notify("Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.");
-        }
-        if let Am::Shape(i) = a {
-            let Some((name, kind)) = SHAPES.get(i as usize).copied() else { return };
-            if let Err(e) = self.prepare_word() {
-                return self.notify(e);
-            }
-            let frame = kind == ShapeKind::TextBox;
-            let line = kind == ShapeKind::Line;
-            let v = Self::shape_fields(frame, line);
-            let d = Dialog::new(&trf!("Insertar: {}", crate::lang::inside(name)), Target::Shape(kind), v, tab);
-            return self.open_layout_dialog(d);
+            return;
         }
         let Some(ov) = self.refreshed_selection() else { return };
         let id = ov.id;
@@ -853,6 +897,9 @@ impl App {
                 }
                 if self.vw_layout().and_then(|v| v.with_editor(|e| e.can_turn(id))) == Some(true) {
                     fields.push((TURN, Value::Text(TextField::new(&crate::regional::decimal(format!("{}", (ov.turn * 100.).round() / 100.))))));
+                }
+                if let Some(grows) = i.grows {
+                    fields.push((FITS_TEXT, Value::Check(grows)));
                 }
                 let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01), of_file), fields, tab);
                 self.open_layout_dialog(d);
@@ -944,11 +991,14 @@ impl App {
                     return Err("Ese tamaño no cabe en una página".into());
                 }
                 let sized = !d.is_same(0) || !d.is_same(1);
-                let turn = 3 + of_file.is_some() as usize;
-                let degrees = if d.fields.len() > turn && !d.is_same(turn) { Some(num(turn, TURN)?) } else { None };
+                let changed = |name: &str| d.fields.iter().position(|f| f.0 == name).filter(|k| !d.is_same(*k));
+                let degrees = changed(TURN).map(|k| num(k, TURN)).transpose()?;
+                let grows = changed(FITS_TEXT).map(|k| d.is_checked(k));
                 self.edit_word(|e, s| {
                     e.as_one(|e| {
                         let s = if sized { e.object_size(s, id, w, h)? } else { s };
+                        // Before turning it: then it no longer grows.
+                        let s = grows.map_or(Ok(s), |g| e.object_grows(s, id, g))?;
                         degrees.map_or(Ok(s), |g| e.turn_object(s, id, g))
                     })
                 });
@@ -995,28 +1045,8 @@ impl App {
                 let t = d.text(0);
                 self.edit_word(|e, s| e.set_shape_text(s, id, &t));
             }
-            Target::Shape(kind) => return self.accept_shape(d, kind, 0),
             _ => {}
         }
-        Ok(())
-    }
-    /// `from` is the first of the fields of a shape in its dialog.
-    pub(super) fn accept_shape(&mut self, d: &Dialog, kind: ShapeKind, from: usize) -> Result<(), String> {
-        let line = kind == ShapeKind::Line;
-        let k = from + if line { 0 } else { 2 };
-        let (w, h) = (d.length(k + 1, 0.1..=2000.)?, d.length(k + 2, if line { 0. } else { 0.1 }..=2000.)?);
-        let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
-        let f = NewShape {
-            x,
-            y,
-            kind,
-            text: if line { String::new() } else { d.text(from) },
-            fill: if line { None } else { chosen_color(&d.fields[from + 1].1, None) },
-            shape_outline: chosen_color(&d.fields[k].1, None).map(|c| (if line { 1.5 } else { 1. }, c)),
-            width: w,
-            height: h,
-        };
-        self.edit_word(|e, s| e.insert_shape(s, &f));
         Ok(())
     }
 }

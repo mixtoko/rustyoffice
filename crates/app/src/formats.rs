@@ -372,6 +372,12 @@ pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
 
 /// What has to be written to `target` from the tab's OOXML, and what is lost.
 pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
+    let macros = if target_kind(target, own).is_some() && odf(own).is_none() { crate::said_kind::macros_in_odf(&ooxml) } else { vec![] };
+    let (b, mut lost) = in_its_format(target, own, ooxml)?;
+    lost.extend(macros);
+    Ok((crate::said_kind::as_named(target, own, b, &mut lost)?, lost))
+}
+fn in_its_format(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     if legacy(target) {
         return Err("los formatos antiguos de Office no se escriben: usa Guardar como".into());
     }
@@ -575,13 +581,21 @@ fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
 pub fn to_ooxml(name: &str) -> String {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     match ext.to_lowercase().as_str() {
-        "odt" | "ott" | "fodt" | "odm" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
-        "ods" | "ots" | "fods" | "xls" | "xlt" | "xlsb" => format!("{base}.xlsx"),
-        "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
+        "odt" | "ott" | "fodt" | "odm" | "dotx" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
+        "ods" | "ots" | "fods" | "xltx" | "xls" | "xlt" | "xlsb" => format!("{base}.xlsx"),
+        "odp" | "otp" | "fodp" | "potx" | "ppsx" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => name.to_string(),
     }
 }
 
+/// What is said each time that it happens: somebody asked for them not to be there.
+pub const STILL_THERE: &str = "parte de los datos personales no se ha podido quitar: el archivo los lleva";
+/// The same, of what could not be opened.
+pub const UNSEEN: &str = "lleva dentro objetos en los que no se ha podido mirar si hay datos personales";
+/// Those of them that there are.
+pub fn of_people(warnings: &[String]) -> Vec<String> {
+    warnings.iter().filter(|w| *w == STILL_THERE || *w == UNSEEN).cloned().collect()
+}
 /// Losses from saving in a format are reported once per file and session.
 pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
     static SEEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -590,7 +604,8 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
     }
     let mut v = SEEN.lock().ok()?;
     if v.iter().any(|x| x == target) {
-        return None;
+        // This one is of what is in the file now.
+        return warnings.iter().any(|w| w == STILL_THERE).then(|| joined(&[STILL_THERE.to_string()]));
     }
     v.push(target.to_path_buf());
     Some(joined(warnings))
@@ -598,22 +613,22 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 
 /// The losses in one line: some are written with their full stop.
 pub fn joined(warnings: &[String]) -> String {
-    warnings.iter().map(|w| w.trim_end_matches('.')).collect::<Vec<_>>().join("; ")
+    warnings.iter().map(|w| crate::lang::message(w).trim_end_matches('.').to_string()).collect::<Vec<_>>().join("; ")
 }
 
 /// The extension of OpenDocument for what one of Office has.
 pub fn odf_of(ext: &str) -> Option<&'static str> {
     [("docx", "odt"), ("xlsx", "ods"), ("pptx", "odp")].iter().find(|x| x.0 == ext).map(|x| x.1)
 }
-/// Formats each kind of tab can be saved in with Save As.
-pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf", "epub"];
-pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];
+/// Formats each kind of tab can be saved in with Save As: the first one, if nothing says which.
+pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf", "epub", "dotx", "ott", "docm", "dotm"];
+pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab", "xltx", "ots", "xlsm", "xltm"];
 /// What each component also opens. The packages offer it in "Open with", never as the default;
 /// on Linux web pages are left out, where the first program found can end up being the default.
 pub const PLAIN_TEXT_EXTS: &[&str] = &["txt", "text", "log", "md", "markdown", "mkd", "html", "htm", "xhtml"];
-pub const SLIDES_EXTS: &[&str] = &["pptx", "odp"];
+pub const SLIDES_EXTS: &[&str] = &["pptx", "odp", "potx", "otp", "ppsx", "pptm", "potm", "ppsm"];
 /// Drawings only save as ODG; PDF, PNG and SVG go through export.
-pub const DRAWING_EXTS: &[&str] = &["odg"];
+pub const DRAWING_EXTS: &[&str] = &["odg", "otg"];
 
 #[cfg(test)]
 mod tests {

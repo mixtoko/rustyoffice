@@ -111,6 +111,7 @@ no se encuentra el enlace	de koppeling is niet gevonden
 ese marcador ya no está	die bladwijzer is er niet meer
 ya hay un marcador «{}»	er is al een bladwijzer “{}”
 el enlace tiene que estar dentro de un párrafo	de koppeling moet binnen één alinea liggen
+ese enlace no se puede poner	deze koppeling kan niet worden geplaatst
 ahí no hay ningún enlace	daar is geen koppeling
 el campo no tiene nombre	het veld heeft geen naam
 no se puede poner un campo aquí	hier kan geen veld worden geplaatst
@@ -221,8 +222,8 @@ El archivo no es una hoja de cálculo.	Het bestand is geen werkblad.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Sommige werkbladnamen zijn ingekort of hebben tekens verloren die Excel niet toestaat.
 Alguna hoja llega a la última fila.	Een werkblad loopt door tot de laatste rij.
 Se omitió el formato de algunas celdas vacías.	De opmaak van sommige lege cellen is weggelaten.
-La hoja es demasiado grande: faltan celdas.	Het werkblad is te groot: er ontbreken cellen.
-La hoja es demasiado grande: faltan filas.	Het werkblad is te groot: er ontbreken rijen.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Het werkblad is te groot en er ontbreken cellen: splits het met het programma dat het heeft gemaakt in meerdere bestanden om ze allemaal te hebben.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Het werkblad is te groot en er ontbreken rijen: splits het met het programma dat het heeft gemaakt in meerdere bestanden om ze allemaal te hebben.
 No se conservan algunas filas ocultas vacías.	Sommige lege verborgen rijen worden niet bewaard.
 Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen is weggelaten.
 Las formas y dibujos de LibreOffice no se ven.	Vormen en tekeningen van LibreOffice worden niet weergegeven.
@@ -250,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als g
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
 Las formas de Excel no se guardan en ODS.	Excel-vormen worden niet in ODS opgeslagen.
+Algunas notas no se han podido leer: no están en el ODS.	Sommige opmerkingen konden niet worden gelezen: ze staan niet in de ODS.
 Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden opgeslagen.
 un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
 las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen
@@ -425,7 +427,7 @@ la hoja no tiene celdas	het werkblad heeft geen cellen
 codificación no compatible para editar	codering niet ondersteund voor bewerken
 hoja no válida	ongeldig werkblad
 regla de formato condicional no compatible	regel voor voorwaardelijke opmaak niet ondersteund
-el CSV supera el tamaño de una hoja y se muestra cortado	de CSV is groter dan een werkblad en wordt afgekapt weergegeven
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	de CSV is groter dan een werkblad en wordt afgekapt weergegeven: splits hem in meerdere bestanden om alles te hebben
 El archivo es demasiado grande	Het bestand is te groot
 El incremento no vale	De toename is ongeldig
 Son demasiadas celdas: elige hasta dónde o pon un límite	Te veel cellen: selecteer tot waar of voer een eindwaarde in
@@ -515,7 +517,7 @@ Elige al menos una columna que totalizar	Selecteer minstens één kolom om te to
 Las columnas tienen que ser de la tabla	De kolommen moeten bij de tabel horen
 Salen más de {} grupos: ordena antes la tabla por esa columna	Er zouden meer dan {} groepen ontstaan: sorteer de tabel eerst op die kolom
 Escribe de 1 a 999 páginas de ancho o de alto	Voer 1 tot 999 pagina's breed of hoog in
-La escala va del 10 % al 400 %	De schaal loopt van 10 % tot 400 %
+La escala va del 10 % al 400 %	De schaal loopt van 10% tot 400%
 Un CSV no guarda cómo se imprime: guárdalo como Excel	Een CSV bewaart geen afdrukinstellingen: sla het op als Excel
 Esas filas o columnas no existen	Die rijen of kolommen bestaan niet
 Ahí no puede empezar una página	Daar kan geen pagina beginnen
@@ -561,7 +563,7 @@ no se pudieron leer las imágenes y gráficos	de afbeeldingen en diagrammen kond
 flechas y líneas no visibles	pijlen en lijnen niet weergegeven
 formato de número no reconocido	onbekende getalopmaak
 no se pudieron leer todos los textos	niet alle teksten konden worden gelezen
-hoja demasiado grande: se muestra incompleta	werkblad te groot: onvolledig weergegeven
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	werkblad te groot: onvolledig weergegeven. Splits het met het programma dat het heeft gemaakt in meerdere bestanden om alles te hebben
 hoja dañada, se muestra lo que se pudo leer ({})	beschadigd werkblad, wat kon worden gelezen wordt weergegeven ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formules zonder opgeslagen resultaat, berekend bij het openen
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formules zonder opgeslagen resultaat: de formule wordt weergegeven
@@ -871,13 +873,13 @@ La tabla dinámica no tiene nombre	De draaitabel heeft geen naam
 El factor va de 0 a 1	De factor loopt van 0 tot 1
 El periodo va de 1 a la cantidad de filas	De periode loopt van 1 tot het aantal rijen
 Estadístico z	z-waarde
-Ji cuadrado crítico al 5 %	Kritieke chi-kwadraat bij 5 %
+Ji cuadrado crítico al 5 %	Kritieke chi-kwadraat bij 5%
 La muestra tiene que ser más pequeña que los datos	De steekproef moet kleiner zijn dan de gegevens
 Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	De aantallen kunnen niet negatief zijn, en elke rij en kolom moet er een hebben
 Prueba ji cuadrado de independencia	Chi-kwadraattoets voor onafhankelijkheid
 Prueba z de dos medias	z-toets voor twee gemiddelden
-z crítico de dos colas al 5 %	Tweezijdige kritieke z bij 5 %
-z crítico de una cola al 5 %	Eenzijdige kritieke z bij 5 %
+z crítico de dos colas al 5 %	Tweezijdige kritieke z bij 5%
+z crítico de una cola al 5 %	Eenzijdige kritieke z bij 5%
 El número de la primera página va de 1 a 9999	Het nummer van de eerste pagina loopt van 1 tot 9999
 Hay celdas con letras de varios formatos: no se cambian aquí	Er zijn cellen met letters in verschillende opmaken: die worden hier niet gewijzigd
 Hay fórmulas que no se han podido calcular	Sommige formules konden niet worden berekend
@@ -1133,7 +1135,7 @@ el objeto ya no está en el documento	het object staat niet meer in het document
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt-diagrammen worden in ODS opgeslagen als groepen vormen.
 Elige antes dos objetos o más	Kies eerst twee of meer objecten
 Elige antes un grupo pulsando en él	Kies eerst een groep door erop te klikken
-Solo se pueden agrupar formas, líneas e imágenes	Alleen vormen, lijnen en afbeeldingen kunnen worden gegroepeerd
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Alleen vormen, lijnen, afbeeldingen en grafieken kunnen worden gegroepeerd
 este grupo no se puede separar	deze groep kan niet worden opgeheven
 los comentarios solo se ponen en el texto del documento	opmerkingen kunnen alleen in de documenttekst worden geplaatst
 hay demasiadas excepciones	er zijn te veel uitzonderingen
@@ -1227,3 +1229,42 @@ Los márgenes no dejan sitio para las celdas	De marges laten geen ruimte over vo
 Este gráfico no está disponible en esta versión de Excel.	Dit diagram is niet beschikbaar in deze versie van Excel.
 Proyección solar	Zonnestraal
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Een diagram is te groot voor ODS en wordt opgeslagen als een van de gewone typen.
+ese tipo de gráfico no puede ir dentro de un grupo	dat type grafiek kan niet in een groep staan
+no se encuentra el encabezado	de koptekst is niet gevonden
+no se puede leer el encabezado	de koptekst kan niet worden gelezen
+las ecuaciones van en las diapositivas, no en su patrón	vergelijkingen horen op de dia's, niet op het model ervan
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	Kies voor de inverse een kolom met het reële deel en, als die er is, een met het imaginaire deel
+El resultado tiene más filas o columnas que una hoja	Het resultaat heeft meer rijen of kolommen dan een blad
+Imagen con texto	Afbeelding met bijschrift
+Objeto con texto	Inhoud met bijschrift
+Elige antes una forma o una imagen	Selecteer eerst een vorm of een afbeelding
+hacen falta dos cuadros de texto o más	er zijn twee of meer tekstvakken nodig
+escribe al menos el título	schrijf minstens de titel
+el documento no tiene portada	het document heeft geen voorblad
+no se puede leer el tema	het thema kan niet worden gelezen
+son demasiados efectos para una diapositiva	er zijn te veel effecten voor een dia
+El libro tendría demasiadas celdas: repártelas en varios archivos	De werkmap zou te veel cellen hebben: verdeel ze over meerdere bestanden
+los textos no caben en el diagrama	de teksten passen niet in het diagram
+Diagrama de ciclo	Cyclusdiagram
+Diagrama de lista	Lijstdiagram
+Diagrama de pirámide	Piramidediagram
+Diagrama de proceso	Procesdiagram
+Organigrama	Organigram
+cada texto tiene como mucho 500 letras	elke tekst heeft hoogstens 500 letters
+escribe al menos un texto	schrijf minstens één tekst
+un diagrama tiene como mucho 60 textos	een diagram heeft hoogstens 60 teksten
+esa forma ya no está	die vorm is er niet meer
+La hoja tiene demasiadas fórmulas	Het blad heeft te veel formules
+No hay fórmulas que resuman las filas o columnas de al lado	Er zijn geen formules die de rijen of kolommen ernaast samenvatten
+Elige dos columnas: las fechas y los valores	Kies twee kolommen: de datums en de waarden
+Escribe cuántos periodos prever, de 1 a 500	Typ hoeveel perioden u wilt voorspellen, van 1 tot 500
+Hacen falta al menos tres fechas con su valor	Er zijn minstens drie datums met hun waarde nodig
+Hacen falta datos de dos temporadas enteras	Er zijn gegevens van twee hele seizoenen nodig
+La confianza va de 1 a 99	De betrouwbaarheid gaat van 1 tot 99
+Las fechas tienen que ir a pasos iguales, sin que falten muchas	De datums moeten met gelijke stappen gaan, zonder dat er veel ontbreken
+Límite inferior	Ondergrens
+Límite superior	Bovengrens
+Son demasiados datos para una previsión	Te veel gegevens voor een voorspelling
+aquí no hay ningún campo	hier is geen veld
+escribe el código del campo	typ de code van het veld
+el cursor no está en una lista	de cursor staat niet in een lijst

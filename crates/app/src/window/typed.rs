@@ -37,6 +37,21 @@ impl Down {
     }
 }
 
+/// The letter of the key itself in a shortcut with Control and Alt. For Windows both are AltGr: on a
+/// Spanish keyboard they give the euro sign with E, and the shortcut would never be found. The real AltGr
+/// comes without them, so what it writes is not touched.
+#[cfg(windows)]
+pub(super) fn plain(c: char, e: &winit::event::KeyEvent, m: Mods) -> char {
+    use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+    match e.key_without_modifiers() {
+        winit::keyboard::Key::Character(s) if m.ctrl && m.alt => s.chars().next().unwrap_or(c),
+        _ => c,
+    }
+}
+#[cfg(not(windows))]
+pub(super) fn plain(c: char, _: &winit::event::KeyEvent, _: Mods) -> char {
+    c
+}
 /// The letter a shortcut goes by. With Control on a Greek, Cyrillic, Arabic or Hebrew keyboard it
 /// is the Latin one of the same key, as in any other program. Latin ones have theirs already.
 pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {
@@ -50,6 +65,23 @@ pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {
         [b'K', b'e', b'y', l] => l.to_ascii_lowercase() as char,
         _ => c,
     }
+}
+/// The letter that does with Control what a key with a name of its own does: some keyboards have
+/// one for each, and others send them from the mouse.
+pub(super) fn named(n: &winit::keyboard::NamedKey) -> Option<char> {
+    use winit::keyboard::NamedKey::*;
+    Some(match n {
+        Copy => 'c',
+        Cut => 'x',
+        Paste => 'v',
+        Undo => 'z',
+        Redo => 'y',
+        Open => 'o',
+        Print => 'p',
+        Close => 'w',
+        Find => 'f',
+        _ => return None,
+    })
 }
 /// The key of an event that has none of its own but types something: two accents, a character
 /// from another program.

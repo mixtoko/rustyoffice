@@ -19,6 +19,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// A larger copy is not offered: it is not ours or it is broken.
 const MAX_COPY: u64 = 512 << 20;
+/// What nobody has touched for this long is not being written.
+const OLD: Duration = Duration::from_secs(3600);
 const MAX_ENTRIES: usize = 2000;
 
 /// Where a copy comes from.
@@ -297,8 +299,23 @@ impl Store {
                 _ => {}
             }
         }
+        // What a session that was cut off left without anything to offer would stay for ever.
+        let of = |n: &str| n.strip_prefix("sesion-").or_else(|| n.trim_start_matches('.').split_once('-').map(|x| x.0)).and_then(|p| p.parse::<u32>().ok());
+        let mut left: Vec<u32> = names.iter().filter_map(|n| of(n)).filter(|p| *p != self.pid).collect();
+        left.light_sort();
+        left.dedup();
+        for pid in left {
+            if !is_alive(pid) && !names.iter().any(|n| of(n) == Some(pid) && (n.ends_with(".info") || !self.is_old(n))) {
+                self.clean_session(pid);
+            }
+        }
         v.light_sort_by(|a, b| b.info.date.cmp(&a.info.date).then(a.copy.cmp(&b.copy)));
         v
+    }
+    /// Nobody is still writing it, not even who cannot be seen from here. By the clock: one that is
+    /// ahead of it is not old.
+    fn is_old(&self, name: &str) -> bool {
+        std::fs::symlink_metadata(self.dir.join(name)).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e > OLD))
     }
     fn session_alive(&self, pid: u32) -> bool {
         let Ok(s) = std::fs::read_to_string(self.dir.join(format!("sesion-{pid}"))) else { return false };
@@ -467,6 +484,33 @@ mod tests {
         assert!(d.join(format!("sesion-{pid}")).exists());
         a.finalize();
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0, "{:?}", std::fs::read_dir(&d).unwrap().collect::<Vec<_>>());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// A session cut off while it wrote its first copy left something of its size, that was never
+    /// offered nor removed. What is being written, or is from tomorrow by a clock that jumped, stays.
+    #[test]
+    fn what_cannot_be_offered_does_not_stay() {
+        let d = folder("restos");
+        std::fs::create_dir_all(&d).unwrap();
+        let at = |n: &str, t: SystemTime| std::fs::File::create(d.join(n)).unwrap().set_modified(t).unwrap();
+        let (now, day) = (SystemTime::now(), Duration::from_secs(86_400));
+        // No system gives numbers this high.
+        for (pid, t) in [(4_100_001, now - day), (4_100_002, now), (4_100_003, now + day)] {
+            at(&format!("sesion-{pid}"), now - day);
+            at(&format!("{pid}-1.docx"), t);
+            at(&format!(".{pid}-1.docx.{pid}.tmp"), t);
+        }
+        at("otra cosa.txt", now - day);
+        // With something to offer, all of it waits.
+        std::fs::write(d.join("4100004-1.info"), info("/x/a.docx", "docx").text()).unwrap();
+        at("4100004-1.docx", now - day);
+        at("4100004-2.xlsx", now - day);
+        assert_eq!(Store::new(d.clone()).orphans().len(), 1);
+        let mut v: Vec<String> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        v.sort();
+        assert!(!v.iter().any(|n| n.contains("4100001")), "{v:?}");
+        assert_eq!(v.len(), 10, "{v:?}");
         std::fs::remove_dir_all(d).unwrap();
     }
 

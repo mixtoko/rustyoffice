@@ -8,7 +8,9 @@ use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::writer::Extra;
 use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
-use super::impress::{CurveCmd, Op as Im, OpD, OpO, OpX};
+use super::habits::{habit, Habit};
+use super::impress::object_pane::ObjectCmd;
+use super::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpX};
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
 
@@ -66,7 +68,8 @@ const fn heading(n: u8) -> Action {
 /// Excel's, in sheets: each only where the language leaves its key free, so that none takes
 /// a key from LibreOffice's.
 pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
-const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla")];
+const FLASH: Action = calc_more::order(calc_more::More::FlashFill);
+const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+E", FLASH, "Relleno rápido")];
 
 /// Spanish as this program has always had it, plus what was missing.
 const SPANISH: &[Entry] = &[
@@ -161,6 +164,11 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl+A", Action::All, "Seleccionar todo"),
     Entry(All, "Ctrl+F", Action::Find, "Buscar"),
     Entry(All, "F3", ELSEWHERE, "Buscar siguiente"),
+    Entry(All, "Ctrl+Mayús+F", habit(Habit::FindAgain), "Repetir la búsqueda"),
+    Entry(All, "Ctrl+Mayús+Alt+V", Action::PasteValues, "Pegar sin formato"),
+    Entry(All, "Ctrl+Mayús+O", Action::Print, "Imprimir"),
+    Entry(All, "Mayús+F7", Action::Spell(spelling::Oo::Activate), "Revisar al escribir"),
+    Entry(All, "Alt+F12", Action::Common(common::Op::Preferences), "Preferencias"),
     Entry(All, "Ctrl++", ELSEWHERE, "Ampliar"),
     Entry(All, "Ctrl+-", ELSEWHERE, "Reducir"),
     Entry(All, "Ctrl+0", ELSEWHERE, "Tamaño real"),
@@ -179,10 +187,14 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+Mayús+B", SUB, "Subíndice"),
     Entry(Letters, "Ctrl+Mayús+K", SMALL_CAPS, "Versalitas"),
     Entry(Letters, "Mayús+F3", Action::Letters(letters::Op::Case(None)), "Cambiar mayúsculas y minúsculas"),
-    Entry(All, "Ctrl+[", Action::Size(-1), "Letra más pequeña"),
-    Entry(All, "Ctrl+]", Action::Size(1), "Letra más grande"),
+    // In sheets these two are for formulas.
+    Entry(Writer, "Ctrl+[", Action::Size(-1), "Letra más pequeña"),
+    Entry(Writer, "Ctrl+]", Action::Size(1), "Letra más grande"),
+    Entry(Slides, "Ctrl+[", Action::Size(-1), "Letra más pequeña"),
+    Entry(Slides, "Ctrl+]", Action::Size(1), "Letra más grande"),
     Entry(Writer, "Ctrl+M", Action::ClearFormat, "Quitar formato"),
     Entry(Sheet, "Ctrl+M", Action::ClearFormat, "Quitar formato"),
+    Entry(All, "Ctrl+Mayús+M", Action::ClearFormat, "Quitar formato"),
     // Paragraphs.
     Entry(All, "Ctrl+R", RIGHT, "Alinear a la derecha"),
     Entry(Writer, "Ctrl+J", JUSTIFY, "Justificar"),
@@ -191,12 +203,36 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "F12", Action::ListText(true), "Lista numerada"),
     Entry(Writer, "Mayús+F12", Action::ListText(false), "Lista con viñetas"),
     Entry(Writer, "Ctrl+Mayús+F12", Action::Keys(Do::RemoveList), "Sin lista"),
+    Entry(Slides, "F12", Action::ListText(true), "Lista numerada"),
+    Entry(Slides, "Mayús+F12", Action::ListText(false), "Lista con viñetas"),
     // Text documents.
+    Entry(Writer, "F2", Action::WriterLayout(Am::TableFormula), "Fórmula"),
+    Entry(Writer, "Ctrl+F2", habit(Habit::Fields), "Campos"),
+    Entry(Writer, "F3", habit(Habit::ExpandText), "Poner el texto automático"),
+    Entry(Writer, "F4", habit(Habit::ObjectSize), "Tamaño del objeto"),
+    Entry(Writer, "Mayús+F4", habit(Habit::NextObject), "Elegir el objeto siguiente"),
+    Entry(Writer, "F8", habit(Habit::Extend), "Ampliar la selección con las flechas"),
+    Entry(Writer, "Mayús+F11", Action::WriterLayout(Am::NewStyle), "Nuevo estilo desde la selección"),
+    Entry(Writer, "Ctrl+Mayús+F11", Action::WriterLayout(Am::Tool(Tool::UpdateStyle)), "Actualizar desde la selección"),
+    Entry(Writer, "Mayús+Alt+P", Action::WriterLayout(Am::PageFormat), "Formato de página"),
+    Entry(Writer, "Ctrl+Mayús+F5", Action::WriterLayout(Am::Tool(Tool::GoToPage)), "Ir a la página"),
+    Entry(Writer, "Alt+AvPág", habit(Habit::Page(true)), "Página siguiente"),
+    Entry(Writer, "Alt+RePág", habit(Habit::Page(false)), "Página anterior"),
+    Entry(Writer, "Ctrl+RePág", habit(Habit::PageEdge(false)), "Ir al encabezado"),
+    Entry(Writer, "Ctrl+AvPág", habit(Habit::PageEdge(true)), "Ir al pie de página"),
+    Entry(Writer, "Ctrl+Mayús+Supr", habit(Habit::DeleteSentence(false)), "Borrar hasta el final de la frase"),
+    Entry(Writer, "Ctrl+Mayús+Retroceso", habit(Habit::DeleteSentence(true)), "Borrar hasta el principio de la frase"),
+    Entry(Writer, "Alt+X", habit(Habit::CodeOfCharacter), "Cambiar un código por su carácter"),
+    Entry(Writer, "Mayús+Alt+Espacio", habit(Habit::Character(0)), "Espacio estrecho que no se parte"),
+    Entry(Writer, "Ctrl+/", habit(Habit::Character(1)), "Permitir un salto de línea aquí"),
+    Entry(Writer, "Mayús+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),
+    Entry(Writer, "Mayús+Alt+Abajo", Action::WriterLayout(Am::Tool(Tool::Move(false))), "Bajar el párrafo"),
     Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
     Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
+    Entry(Writer, "Alt+F9", Action::WriterLayout(Am::FieldCode), "Código del campo"),
     Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
     Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
@@ -211,6 +247,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Mayús+Intro", ELSEWHERE, "Salto de línea"),
     Entry(Writer, "Ctrl+Intro", Action::PageBreak, "Salto de página"),
     Entry(Writer, "Ctrl+Mayús+Intro", Action::Writer(Extra::ColumnBreak), "Salto de columna"),
+    Entry(Writer, "Alt+=", ELSEWHERE, "Ecuación"),
     // Sheets.
     Entry(Sheet, "Ctrl+1", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
     Entry(Sheet, "Ctrl+Mayús+L", Action::Filter, "Filtro"),
@@ -246,7 +283,33 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
     Entry(Sheet, "Mayús+F11", Action::NewSheet, "Insertar hoja"),
     Entry(Sheet, "Ctrl+AvPág", ELSEWHERE, "Hoja siguiente"),
+    Entry(Sheet, "Fin", habit(Habit::LastColumn(false)), "Última columna con datos"),
+    Entry(Sheet, "Mayús+Fin", habit(Habit::LastColumn(true)), "Seleccionar hasta la última columna con datos"),
+    Entry(Sheet, "Ctrl+Retroceso", habit(Habit::ShowCell), "Volver a la celda elegida"),
+    Entry(Sheet, "Mayús+Retroceso", habit(Habit::OneCell), "Dejar elegida una sola celda"),
+    Entry(Sheet, "F8", habit(Habit::Extend), "Ampliar la selección con las flechas"),
+    Entry(Sheet, "Ctrl+[", habit(Habit::Precedents(true)), "Ir a las celdas que usa la fórmula"),
+    Entry(Sheet, "Ctrl+]", habit(Habit::Precedents(false)), "Ir a las fórmulas que usan la celda"),
+    Entry(Sheet, "Ctrl+/", habit(Habit::WholeArray), "Seleccionar la fórmula matricial"),
+    Entry(Sheet, "Ctrl+'", habit(Habit::CopyAbove), "Copiar la fórmula de arriba"),
+    Entry(Sheet, "Ctrl+Mayús+T", Action::Dialog(Act::Name(super::dialog::names::Cmd::Rect)), "Cuadro de nombre"),
+    Entry(Sheet, "Ctrl+Mayús+F2", habit(Habit::InputLine), "Editar en la barra de fórmulas"),
+    Entry(Sheet, "F11", habit(Habit::Styles), "Estilos"),
+    Entry(Sheet, "F12", habit(Habit::Group(true)), "Agrupar"),
+    Entry(Sheet, "Ctrl+F12", habit(Habit::Group(false)), "Desagrupar"),
+    Entry(Sheet, "Alt+AvPág", habit(Habit::Sideways(true)), "Una pantalla a la derecha"),
+    Entry(Sheet, "Alt+RePág", habit(Habit::Sideways(false)), "Una pantalla a la izquierda"),
     // Slides.
+    Entry(Slides, "Ctrl+Mayús++", habit(Habit::Front(true)), "Traer al frente"),
+    Entry(Slides, "Ctrl+Mayús+-", habit(Habit::Front(false)), "Enviar al fondo"),
+    Entry(Slides, "Ctrl+Mayús+Espacio", habit(Habit::Character(2)), "Espacio que no se parte"),
+    Entry(Slides, "Mayús+Alt+RePág", object(OpO::Deck(DeckCmd::MoveOne(true))), "Subir la diapositiva"),
+    Entry(Slides, "Mayús+Alt+AvPág", object(OpO::Deck(DeckCmd::MoveOne(false))), "Bajar la diapositiva"),
+    Entry(Slides, "Mayús+Alt+Inicio", object(OpO::Deck(DeckCmd::MoveTo(true))), "Mover la diapositiva al principio"),
+    Entry(Slides, "Mayús+Alt+Fin", object(OpO::Deck(DeckCmd::MoveTo(false))), "Mover la diapositiva al final"),
+    Entry(Slides, "Ctrl+Mayús+R", Action::Impress(Im::Drawing(OpD::Tool(DrawCmd::Rulers))), "Reglas"),
+    Entry(Slides, "Alt+F10", object(OpO::Object(ObjectCmd::Pane)), "Panel de objetos"),
+    Entry(Slides, "Alt+=", ELSEWHERE, "Ecuación"),
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
@@ -277,7 +340,7 @@ fn with_tables(v: [&'static [Entry]; 4]) -> impl Iterator<Item = &'static Entry>
     v.into_iter().flatten().chain(TABLES.iter().filter(free))
 }
 /// Keys that are not a character, and the space, as they are written.
-const NAMES: [(Key, &str); 26] = [
+const NAMES: [(Key, &str); 27] = [
     (Key::Char(' '), "Espacio"),
     (Key::Enter, "Intro"),
     (Key::Tab, "Tab"),
@@ -292,6 +355,7 @@ const NAMES: [(Key, &str); 26] = [
     (Key::End, "Fin"),
     (Key::Delete, "Supr"),
     (Key::Backspace, "Retroceso"),
+    (Key::Insert, "Insertar"),
     (Key::F1, "F1"),
     (Key::F2, "F2"),
     (Key::F3, "F3"),
@@ -365,6 +429,8 @@ const SAME: &[(At, &str, Action)] = &[
     (Sheet, "Mayús+F9", Action::Data(data::DataAction::Tool(data_tools::Tool::Trace(true)))),
     (Sheet, "Mayús+F5", Action::Data(data::DataAction::Tool(data_tools::Tool::Trace(false)))),
     (Sheet, "Alt+=", Action::Sum),
+    (Writer, "Alt+=", Action::Equation),
+    (Slides, "Alt+=", Action::Equation),
     (Sheet, "F5", Action::Dialog(Act::Name(super::dialog::names::Cmd::Rect))),
     (Sheet, "Ctrl+F2", Action::Dialog(Act::Open(Open::FunctionWizard))),
     (Sheet, "Ctrl+F3", Action::Dialog(Act::Open(Open::Names))),
@@ -394,7 +460,7 @@ fn tables(libre: bool) -> impl Iterator<Item = &'static Entry> {
     let l = crate::lang::lang();
     // Which are is worked out once per language.
     static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
-    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
+    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| TABLES.iter().any(|t| (t.1, t.2) == (e.1, e.2))).collect())).collect());
     let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
     lists(l, libre).into_iter().flatten().chain(free.get(k).map_or(&[][..], |v| &v[..]).iter().copied())
 }
@@ -446,8 +512,9 @@ impl App {
     }
     /// What a combination does, if the table sees to it. Those of the user were before (`own_key`).
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
-        let special = matches!(k, Key::F1 | Key::F3 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
-        if !m.ctrl && !special {
+        let f = matches!(k, Key::F1 | Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F6 | Key::F7 | Key::F8 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
+        // What is typed is not looked for in the tables.
+        if !m.ctrl && !m.alt && !f && k != Key::End && !(m.shift && k == Key::Backspace) {
             return None;
         }
         self.factory().find(|e| is(e.1, k, m)).map(|e| e.2).filter(|a| *a != ELSEWHERE)
@@ -607,6 +674,9 @@ mod tests {
         assert_eq!(b.app.key_document(Key::F3, ctrl), Some(Action::WriterLayout(Am::AutoText)));
         b.app.make(Action::New);
         assert_eq!((b.app.key_document(Key::F9, Mods::default()), b.app.key_document(Key::F3, ctrl)), (None, None));
+        // Those of `TABLES` get to the program too.
+        let both = Mods { alt: true, ..ctrl };
+        assert_eq!((b.app.key_document(Key::Char('t'), both), b.app.key_document(Key::Char('e'), both)), (Some(TABLE), Some(FLASH)));
     }
     #[test]
     fn combinations() {
@@ -736,6 +806,19 @@ mod tests {
         assert!(options.contains(&"Negrita\tCtrl+N, Ctrl+B".to_string()), "{options:?}");
         assert!(options.contains(&"Título 1\tCtrl+1".to_string()));
         assert!(!options.iter().any(|o| o.starts_with("Formato de celdas")));
+        // The list from one end to the other, and by pages.
+        let last = options.len() - 1;
+        let at = |b: &mut Bench, k: Key| {
+            b.key(k, false);
+            let d = b.app.dialog.as_ref().unwrap();
+            let Control::List { selected, .. } = d.content().rows(d)[0][0] else { panic!() };
+            selected
+        };
+        let first = at(&mut b, Key::Home);
+        assert!(first < 3);
+        assert_eq!(at(&mut b, Key::End), last);
+        assert!((last - 10..last).contains(&at(&mut b, Key::PageUp)));
+        assert_eq!((at(&mut b, Key::PageDown), at(&mut b, Key::Home)), (last, first));
         b.key(Key::Esc, false);
         assert!(b.app.dialog.is_none());
     }

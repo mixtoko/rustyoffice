@@ -7,12 +7,21 @@ pub trait Host {
     fn text(&mut self, id: u32) -> Option<String>;
     /// The relationship of a picture.
     fn image(&mut self, m: usize) -> Option<String>;
+    /// The relationship of the chart with that number.
+    fn chart(&mut self, _i: usize) -> Option<String> {
+        None
+    }
     /// A new drawing identifier.
     fn next(&mut self) -> u32;
+    /// Whether the links of its lines are by the number of the shapes.
+    fn keeps_glue(&self) -> bool {
+        false
+    }
 }
 
 pub const SHAPE: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
 const PICTURE: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+const CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 pub const GROUP: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
 
 /// The `a:graphic` of the shape; its place on the page is that of the drawing that holds it.
@@ -28,13 +37,35 @@ pub fn graphic(f: &Shape, h: &mut dyn Host) -> String {
         }
     };
     let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"{uri}\">");
-    write_shape(&mut x, &f, h, true);
+    let mut numbers = HashMap::new();
+    if h.keeps_glue() {
+        number(&f, h, &mut numbers);
+    }
+    write_shape(&mut x, &f, h, &numbers, true);
     x.raw("</a:graphicData></a:graphic>");
     x.0
 }
 
-fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
-    let id = h.next();
+/// The identifiers of the drawing for the shapes in it, which its lines refer to.
+fn number(f: &Shape, h: &mut dyn Host, o: &mut HashMap<u32, u32>) {
+    if let Some(id) = f.id {
+        o.insert(id, h.next());
+    }
+    if let Kind::Group(v) = &f.kind {
+        v.iter().for_each(|s| number(s, h, o));
+    }
+}
+/// What the ends of a line are glued to.
+fn glue(f: &Shape, numbers: &HashMap<u32, u32>) -> String {
+    let ends = f.link.map_or([None; 2], |l| [l.begin, l.end]);
+    let said = ["a:stCxn", "a:endCxn"].into_iter().zip(ends).filter_map(|(k, e)| {
+        let (id, site) = e?;
+        Some(format!("<{k} id=\"{}\" idx=\"{}\"/>", numbers.get(&id)?, if super::super::glue::own(site).is_some() { site % 1000 } else { site }))
+    });
+    said.collect()
+}
+fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, numbers: &HashMap<u32, u32>, top: bool) {
+    let id = f.id.and_then(|i| numbers.get(&i)).copied().unwrap_or_else(|| h.next());
     let name = if f.name.is_empty() { ooxml::numbered("Forma", &id) } else { f.name.clone() };
     let descr = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::super::dom::xml_escape(d))).unwrap_or_default();
     let nv = |tag: &str| format!("<{tag} id=\"{id}\" name=\"{}\"{descr}/>", super::super::dom::xml_escape(&name));
@@ -44,7 +75,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
             let (b, o) = (&f.bbox, if top { (0, 0) } else { (f.bbox.x, f.bbox.y) });
             let _ = write!(x.0, "<{tag}>{}<wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/><a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{w}\" cy=\"{h}\"/></a:xfrm></wpg:grpSpPr>", if top { String::new() } else { nv("wpg:cNvPr") }, o.0, o.1, b.x, b.y, w = b.w.max(0), h = b.h.max(0));
             for s in v {
-                write_shape(x, s, h, false);
+                write_shape(x, s, h, numbers, false);
             }
             let _ = write!(x.0, "</{tag}>");
         }
@@ -61,7 +92,13 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
             looks(x, f, h);
             x.raw("</pic:spPr></pic:pic>");
         }
-        Kind::Table(_) | Kind::Chart(_) => {}
+        Kind::Chart(i) => {
+            let Some(r) = h.chart(*i) else { return };
+            let _ = write!(x.0, "<wpg:graphicFrame>{}<wpg:cNvFrPr/>", nv("wpg:cNvPr"));
+            xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "wpg:xfrm");
+            let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"{CHART}\"><c:chart xmlns:c=\"{CHART}\" r:id=\"{r}\"/></a:graphicData></a:graphic></wpg:graphicFrame>");
+        }
+        Kind::Table(_) => {}
         _ => {
             let line = matches!(f.kind, Kind::Connector(_)) || matches!(&f.kind, Kind::Geom { prst, .. } if ooxml::shapes::is_line(prst));
             let mut text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
@@ -79,7 +116,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
                 *t = super::super::fontwork::paint_word_runs(t, &super::super::fontwork::word_paint(&p.0));
             }
             // Word does not take text in a connector.
-            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" });
+            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { format!("<wps:cNvCnPr>{}</wps:cNvCnPr>", glue(f, numbers)).replace("<wps:cNvCnPr></wps:cNvCnPr>", "<wps:cNvCnPr/>") } else { "<wps:cNvSpPr/>".into() });
             xfrm(x, &f.bbox, "a:xfrm");
             geometry(x, &f.kind);
             if warp {
@@ -103,8 +140,13 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
     }
 }
 
-/// Fill and line of a shape.
-fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
+/// The fill of a shape, for a text box.
+pub fn fill_xml(f: &Shape, h: &mut dyn Host) -> String {
+    let mut x = Xml::default();
+    paint(&mut x, f, h);
+    x.0
+}
+fn paint(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     match &f.fill {
         Some(Fill::Image { middle, tile, alpha }) => {
             if let Some(r) = h.image(*middle) {
@@ -114,6 +156,10 @@ fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
         Some(r) => fill(x, r, &mut Ctx::new(Rels::default(), &[])),
         None => {}
     }
+}
+/// Fill and line of a shape.
+fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
+    paint(x, f, h);
     if let Some(l) = &f.line {
         super::line(x, l, "a:ln");
     }

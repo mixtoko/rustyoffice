@@ -6,6 +6,7 @@
 //! hot loop looks anything up by name. Tests pick theirs per thread with [`set_for_thread`].
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
+use std::sync::OnceLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Regional {
@@ -26,6 +27,8 @@ pub enum Regional {
     EuEs,
     NlNl,
     PlPl,
+    /// English names with the separators, dates and currency of the rest of Europe.
+    EnEu,
 }
 
 /// Language of function names, booleans and error names (as LibreOffice shows them).
@@ -337,6 +340,10 @@ impl Conventions {
             _ => self.months[i % 12],
         }
     }
+    /// Whether people write the time with AM and PM there.
+    pub fn twelve_hours(&self) -> bool {
+        matches!(self.regional, Regional::EnUs | Regional::EnCa | Regional::EnAu | Regional::EnIn)
+    }
     /// Whether a thousands separator goes after the digit with `right` digits to its right.
     pub fn separates(&self, right: usize) -> bool {
         separates(right, self.indian)
@@ -348,7 +355,7 @@ pub fn separates(right: usize, indian: bool) -> bool {
 }
 
 impl Regional {
-    pub const ALL: [Regional; 17] = [
+    pub const ALL: [Regional; 18] = [
         Regional::EsEs,
         Regional::EnUs,
         Regional::EnGb,
@@ -366,6 +373,7 @@ impl Regional {
         Regional::EuEs,
         Regional::NlNl,
         Regional::PlPl,
+        Regional::EnEu,
     ];
     pub fn conventions(self) -> &'static Conventions {
         match self {
@@ -386,6 +394,7 @@ impl Regional {
             Regional::EuEs => &EU_ES,
             Regional::NlNl => &NL_NL,
             Regional::PlPl => &PL_PL,
+            Regional::EnEu => &europe().conventions,
         }
     }
     /// `es-ES`, `en_US.UTF-8`, `fr-BE`, `ca_ES@valencia`, `pt-BR`... Each language gets its
@@ -404,6 +413,7 @@ impl Regional {
                 "AU" | "NZ" => Regional::EnAu,
                 "CA" => Regional::EnCa,
                 "IN" => Regional::EnIn,
+                "150" => Regional::EnEu,
                 _ => Regional::EnUs,
             }),
             "fr" | "fra" | "fre" => Some(Regional::FrFr),
@@ -422,6 +432,86 @@ impl Regional {
     fn byte(self) -> u8 {
         self as u8 + 1
     }
+}
+
+/// How a country without its own [`Regional`] writes: languages, country, thousands, date and currency.
+type Row = (&'static [&'static str], &'static str, char, &'static str, &'static str);
+const NBSP: char = '\u{a0}';
+#[rustfmt::skip]
+const EUROPE: [Row; 32] = [
+    (&["sv"], "SE", NBSP, "yyyy-mm-dd", "kr"),
+    (&["da"], "DK", '.', "dd-mm-yyyy", "kr."),
+    (&["nb", "nn", "no"], "NO", NBSP, "dd.mm.yyyy", "kr"),
+    (&["fi"], "FI", NBSP, "dd.mm.yyyy", "€"),
+    (&["is"], "IS", '.', "dd.mm.yyyy", "kr."),
+    (&["cs"], "CZ", NBSP, "dd.mm.yyyy", "Kč"),
+    (&["sk"], "SK", NBSP, "dd.mm.yyyy", "€"),
+    (&["hu"], "HU", NBSP, "yyyy-mm-dd", "Ft"),
+    (&["ro"], "RO", '.', "dd.mm.yyyy", "lei"),
+    (&["bg"], "BG", NBSP, "dd.mm.yyyy", "€"),
+    (&["ru"], "RU", NBSP, "dd.mm.yyyy", "₽"),
+    (&["uk"], "UA", NBSP, "dd.mm.yyyy", "₴"),
+    (&["be"], "BY", NBSP, "dd.mm.yyyy", "Br"),
+    (&["tr"], "TR", '.', "dd.mm.yyyy", "₺"),
+    (&["el"], "GR", '.', "dd/mm/yyyy", "€"),
+    (&["hr"], "HR", '.', "dd.mm.yyyy", "€"),
+    (&["sl"], "SI", '.', "dd.mm.yyyy", "€"),
+    (&["sr"], "RS", '.', "dd.mm.yyyy", "RSD"),
+    (&["bs"], "BA", '.', "dd.mm.yyyy", "KM"),
+    (&["mk"], "MK", '.', "dd.mm.yyyy", "den."),
+    (&["sq"], "AL", NBSP, "dd.mm.yyyy", "L"),
+    (&["lt"], "LT", NBSP, "yyyy-mm-dd", "€"),
+    (&["lv"], "LV", NBSP, "dd.mm.yyyy", "€"),
+    (&["et"], "EE", NBSP, "dd.mm.yyyy", "€"),
+    (&["de"], "DE", '.', "dd.mm.yyyy", "€"),
+    (&[], "AT", '.', "dd.mm.yyyy", "€"),
+    (&["fr"], "FR", NBSP, "dd/mm/yyyy", "€"),
+    (&["it"], "IT", '.', "dd/mm/yyyy", "€"),
+    (&["es", "ca", "gl", "eu"], "ES", '.', "dd/mm/yyyy", "€"),
+    (&["pt"], "PT", NBSP, "dd/mm/yyyy", "€"),
+    (&["nl"], "NL", '.', "dd-mm-yyyy", "€"),
+    (&["pl"], "PL", NBSP, "dd.mm.yyyy", "zł"),
+];
+struct Europe {
+    conventions: Conventions,
+    /// The built-in formats that depend on them.
+    builtins: [(u32, String); 8],
+}
+static EUROPE_IN_USE: OnceLock<Europe> = OnceLock::new();
+fn europe() -> &'static Europe {
+    EUROPE_IN_USE.get_or_init(|| written_in(&(&[], "", '.', "dd/mm/yyyy", "€")))
+}
+fn written_in(&(_, _, thousands, short_date, currency): &Row) -> Europe {
+    let date_separator = short_date.chars().find(|c| !c.is_ascii_alphabetic()).unwrap_or('/');
+    let conventions = Conventions { regional: Regional::EnEu, code: "en-150", decimal: ',', thousands, separator: ';', column: '\\', date_separator, currency, currency_first: false, short_date, ..EN_GB };
+    let money = |n: &str, red: &str| format!("{n}\\ \"{currency}\";{red}\\-{n}\\ \"{currency}\"");
+    let accounts = |n: &str, dash: &str| format!("_-* {n}\\ \"{currency}\"_-;\\-* {n}\\ \"{currency}\"_-;_-* {dash}\\ \"{currency}\"_-;_-@_-");
+    let (whole, cents) = ("#,##0", "#,##0.00");
+    let builtins = [
+        (5, money(whole, "")),
+        (6, money(whole, "[Red]")),
+        (7, money(cents, "")),
+        (8, money(cents, "[Red]")),
+        (14, short_date.to_string()),
+        (22, format!("{short_date} hh:mm")),
+        (42, accounts(whole, "\"-\"")),
+        (44, accounts(cents, "\"-\"??")),
+    ];
+    Europe { conventions, builtins }
+}
+/// Whether numbers have a decimal comma in a system locale (`sv_SE.UTF-8`, `en_DK`) whose names
+/// are to be in English. [`Regional::EnEu`] is then as that country writes, if nobody has used it yet.
+pub fn europe_as(code: &str) -> bool {
+    let mut p = code.trim().split(['-', '_', '.', '@']);
+    let (language, country) = (p.next().unwrap_or("").to_ascii_lowercase(), p.next().unwrap_or("").to_ascii_uppercase());
+    let own = |r: &&Row| r.0.contains(&&*language) && r.1 == country;
+    // Another language of the country («sv_FI»), or English in it («en_DK»).
+    let there = |r: &&Row| r.1 == country && (language == "en" || EUROPE.iter().any(|x| x.0.contains(&&*language)));
+    // Swiss and Mexican numbers have a point.
+    let elsewhere = |r: &&Row| r.0.contains(&&*language) && matches!(country.as_str(), "" | "AR" | "BE" | "BR" | "CL" | "CO" | "CY" | "LU" | "MD" | "ME" | "UY" | "XK");
+    let Some(row) = EUROPE.iter().find(own).or_else(|| EUROPE.iter().find(there)).or_else(|| EUROPE.iter().find(elsewhere)) else { return false };
+    let _ = EUROPE_IN_USE.set(written_in(row));
+    true
 }
 
 /// 0: not chosen, Spanish (what the engine always did).
@@ -494,6 +584,9 @@ pub fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
         }),
         Regional::DeDe => Some(match id {
             14 => "dd.mm.yyyy",
+            15 => "dd. mmm yy",
+            16 => "dd. mmm",
+            17 => "mmm yy",
             22 => "dd.mm.yyyy hh:mm",
             _ => return None,
         }),
@@ -545,6 +638,7 @@ pub fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
             44 => "_-\"R$\" * #,##0.00_-;\\-\"R$\" * #,##0.00_-;_-\"R$\" * \"-\"??_-;_-@_-",
             _ => return None,
         }),
+        Regional::EnEu => europe().builtins.iter().find(|x| x.0 == id).map(|x| x.1.as_str()),
         Regional::EnGb => Some(match id {
             5 => "\"£\"#,##0;\\-\"£\"#,##0",
             6 => "\"£\"#,##0;[Red]\\-\"£\"#,##0",
@@ -561,8 +655,8 @@ pub fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
     }
 }
 /// Ids whose drawing depends on the locale.
-pub(crate) fn depends(id: u32) -> bool {
-    matches!(id, 5..=8 | 14..=16 | 22 | 37..=44)
+pub fn depends(id: u32) -> bool {
+    matches!(id, 5..=8 | 14..=17 | 22 | 37..=44)
 }
 
 #[cfg(test)]
@@ -606,6 +700,16 @@ mod tests {
             assert!(c.errors.iter().all(|e| e.starts_with('#')), "{r:?}");
             assert_eq!(c.english, c.language == Language::En, "{r:?}");
         }
+    }
+    #[test]
+    fn as_each_country_writes() {
+        let row = |s: &str| europe_as(s);
+        assert!(row("sv_SE.UTF-8") && row("en_DK.UTF-8") && row("sv_FI") && row("de_AT") && row("cs") && row("nl_BE"));
+        assert!(!row("en_US.UTF-8") && !row("ja_JP") && !row("de_CH") && !row("es_MX") && !row("C") && !row("ar_EG") && !row("he_IL") && !row(""));
+        let e = written_in(EUROPE.iter().find(|r| r.1 == "SE").unwrap());
+        assert_eq!((e.conventions.decimal, e.conventions.separator, e.conventions.currency, e.conventions.date_separator), (',', ';', "kr", '-'));
+        assert_eq!((e.conventions.months[0], e.conventions.true_word), ("January", "TRUE"));
+        assert_eq!((&*e.builtins[2].1, &*e.builtins[5].1), ("#,##0.00\\ \"kr\";\\-#,##0.00\\ \"kr\"", "yyyy-mm-dd hh:mm"));
     }
     #[test]
     fn per_thread() {

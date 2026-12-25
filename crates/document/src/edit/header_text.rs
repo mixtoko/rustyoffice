@@ -8,7 +8,7 @@ pub const PAGES: char = '\u{E001}';
 pub const DATE: char = '\u{E002}';
 pub const TIME: char = '\u{E003}';
 pub const FILE: char = '\u{E004}';
-const FIELDS: [(char, &str); 5] = [(PAGE, "PAGE"), (PAGES, "NUMPAGES"), (DATE, "DATE \\@ \"dd/MM/yyyy\""), (TIME, "TIME"), (FILE, "FILENAME")];
+const FIELDS: [(char, &str); 5] = [(PAGE, "PAGE"), (PAGES, "NUMPAGES"), (DATE, "DATE"), (TIME, "TIME"), (FILE, "FILENAME")];
 
 const MAX_LINES: usize = 50;
 const MAX_ZONE: usize = 4000;
@@ -23,6 +23,25 @@ pub struct HeaderText {
 impl HeaderText {
     pub fn is_empty(&self) -> bool {
         self.zones.iter().all(|z| z.trim().is_empty())
+    }
+}
+
+/// The pages of a section that a header or footer is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pages {
+    /// All of them, or the odd ones if the even ones have their own.
+    #[default]
+    Usual,
+    First,
+    Even,
+}
+impl Pages {
+    pub(super) fn name(self) -> &'static str {
+        ["default", "first", "even"][self as usize]
+    }
+    /// Whether a reference with this type is for them.
+    pub(super) fn are(self, kind: Option<&str>) -> bool {
+        kind.unwrap_or("default") == self.name()
     }
 }
 
@@ -53,15 +72,19 @@ fn plain_format(x: &Elem, prefix: &str, o: &mut String) {
 }
 
 impl Editor {
-    fn story_blocks(&self, p: u32, footer: bool) -> Option<&Vec<Block>> {
+    fn story_blocks(&self, p: u32, footer: bool, pages: Pages) -> Option<&Vec<Block>> {
         let s = self.doc.sections.get(self.section_of(p))?;
-        (if footer { &s.footers } else { &s.headers })[0].as_deref()
+        (if footer { &s.footers } else { &s.headers })[pages as usize].as_deref()
     }
     /// The usual header or footer of the section of a paragraph.
     pub fn header_text(&self, p: u32, footer: bool) -> HeaderText {
+        self.header_text_of(p, footer, Pages::Usual)
+    }
+    /// That of a kind of page.
+    pub fn header_text_of(&self, p: u32, footer: bool, pages: Pages) -> HeaderText {
         let mut h = HeaderText::default();
         let mut lines: Vec<[String; 3]> = vec![];
-        for b in self.story_blocks(p, footer).into_iter().flatten() {
+        for b in self.story_blocks(p, footer, pages).into_iter().flatten() {
             let Block::Paragraph(p) = b else {
                 h.more = true;
                 continue;
@@ -82,6 +105,8 @@ impl Editor {
                     RunContent::Field(f) => match f.kind {
                         crate::fields::LiveField::Date { time, .. } => line[zone].push(if time { TIME } else { DATE }),
                         crate::fields::LiveField::FileName { .. } => line[zone].push(FILE),
+                        crate::fields::LiveField::PageAt { after: 0, .. } => line[zone].push(PAGE),
+                        crate::fields::LiveField::PageTotal(_) => line[zone].push(PAGES),
                         _ => {
                             h.more = true;
                             line[zone].push_str(&f.cached);
@@ -115,13 +140,18 @@ impl Editor {
     /// Puts this text as the usual header or footer of the section at the cursor. The letters
     /// and the style are those of the one there was.
     pub fn set_header_text(&mut self, sel: Selection, footer: bool, h: &HeaderText) -> R<Selection> {
+        self.set_header_text_of(sel, footer, Pages::Usual, h)
+    }
+    /// That of a kind of page. One that had nothing gets the letters and the style of the usual one.
+    pub fn set_header_text_of(&mut self, sel: Selection, footer: bool, pages: Pages, h: &HeaderText) -> R<Selection> {
         let p = sel.1.p;
         let width = self.doc.sections.get(self.section_of(p)).map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
         let zones: [Vec<&str>; 3] = h.zones.each_ref().map(|z| z.trim_end().split('\n').collect());
         let count = zones.iter().map(Vec::len).max().unwrap_or(1).min(MAX_LINES);
         // How each paragraph there is looks: its style, its own stops and its first letters.
         let mut looks: Vec<(String, Vec<TabStop>, String)> = vec![];
-        for b in self.story_blocks(p, footer).into_iter().flatten().take(MAX_LINES) {
+        let had = !self.header_text_of(p, footer, pages).is_empty();
+        for b in self.story_blocks(p, footer, if had { pages } else { Pages::Usual }).into_iter().flatten().take(MAX_LINES) {
             let Block::Paragraph(q) = b else { continue };
             let x = (q.id != 0).then(|| self.root(q.id).find(q.id)).flatten();
             let style = x.and_then(|x| x.child("pPr")?.child("pStyle")?.attr("val")).unwrap_or_default();
@@ -139,6 +169,26 @@ impl Editor {
             }
             looks.push((style, q.prop.tabs.clone(), letters));
         }
+        // The date and the time go on being written as they were.
+        let mut pictures = [None, None];
+        // And the numbers of the pages, in their format.
+        let mut numbers: [Option<String>; 2] = [None, None];
+        for b in self.story_blocks(p, footer, if had { pages } else { Pages::Usual }).into_iter().flatten() {
+            let Block::Paragraph(q) = b else { continue };
+            for x in &q.chunks {
+                if let RunContent::Field(f) = &x.content {
+                    if let crate::fields::LiveField::Date { picture: Some(s), time } = &f.kind {
+                        pictures[*time as usize].get_or_insert_with(|| s.replace(['"', '\\'], ""));
+                    }
+                    if let Some(i) = f.page_instruction() {
+                        numbers[matches!(f.kind, crate::fields::LiveField::PageTotal(_)) as usize].get_or_insert(i);
+                    }
+                }
+            }
+        }
+        let language = self.language_here(sel.1);
+        let [date, time] = pictures;
+        let pictures = [date.unwrap_or_else(|| crate::fields::default_picture(&language, false)), time.unwrap_or_else(|| crate::fields::default_picture(&language, true))];
         let mut body = String::new();
         for i in 0..count {
             let line = zones.each_ref().map(|z| z.get(i).copied().unwrap_or("").trim_end_matches('\r'));
@@ -173,14 +223,14 @@ impl Editor {
                 if !single && z > 0 && used[z] {
                     body += &format!("<w:r>{letters}<w:tab/></w:r>");
                 }
-                runs_of(s, &letters, &mut body);
+                runs_of(s, &letters, &pictures, &numbers, &mut body);
             }
             body += "</w:p>";
         }
-        self.put_header(sel, footer, &body)
+        self.put_header(sel, footer, pages, &body)
     }
     /// The first paragraph of each section.
-    fn section_starts(&self) -> Vec<u32> {
+    pub(super) fn section_starts(&self) -> Vec<u32> {
         let first = |b: &[Block]| {
             let mut id = 0;
             crate::paragraphs(b, &mut |p| if id == 0 { id = p.id });
@@ -189,22 +239,26 @@ impl Editor {
         self.doc.sections.iter().map(|s| first(&s.blocks)).filter(|p| *p != 0).collect()
     }
     /// Whether all the sections, of which there are several, show the same header or footer.
-    pub fn same_header_everywhere(&self, footer: bool) -> Option<bool> {
-        let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text(*p, footer)).collect();
+    pub fn same_header_everywhere(&self, footer: bool, pages: Pages) -> Option<bool> {
+        let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text_of(*p, footer, pages)).collect();
         (v.len() > 1).then(|| v.windows(2).all(|w| w[0] == w[1]))
     }
     /// Like `set_header_text`, in every section: one takes it from the one before unless its
     /// lines are of another width.
     pub fn set_header_everywhere(&mut self, sel: Selection, footer: bool, h: &HeaderText) -> R<Selection> {
+        self.set_header_everywhere_of(sel, footer, Pages::Usual, h)
+    }
+    /// That of a kind of page.
+    pub fn set_header_everywhere_of(&mut self, sel: Selection, footer: bool, pages: Pages, h: &HeaderText) -> R<Selection> {
         let width = |e: &Self, p: u32| e.doc.sections.get(e.section_of(p)).map_or(0., |s| s.width - s.margin[1] - s.margin[3]);
         let mut last = None;
         for p in self.section_starts() {
             let at = TextPos { p, i: 0 };
             let w = Some(width(self, p));
             if w == last {
-                self.inherit_header((at, at), footer)?;
+                self.inherit_header((at, at), footer, pages)?;
             } else {
-                self.set_header_text((at, at), footer, h)?;
+                self.set_header_text_of((at, at), footer, pages, h)?;
                 last = w;
             }
         }
@@ -212,8 +266,9 @@ impl Editor {
     }
 }
 
-/// The runs of a line of a zone.
-fn runs_of(s: &str, letters: &str, o: &mut String) {
+/// The runs of a line of a zone. `pictures`, how the date and the time are written; `numbers`, the
+/// instructions of the page number and of how many there are, if they are not the plain ones.
+fn runs_of(s: &str, letters: &str, pictures: &[String; 2], numbers: &[Option<String>; 2], o: &mut String) {
     let mut text = String::new();
     let flush = |text: &mut String, o: &mut String| {
         if !text.is_empty() {
@@ -226,7 +281,18 @@ fn runs_of(s: &str, letters: &str, o: &mut String) {
             flush(&mut text, o);
             let mark = |k: &str| format!("<w:r>{letters}<w:fldChar w:fldCharType=\"{k}\"/></w:r>");
             *o += &mark("begin");
-            *o += &format!("<w:r>{letters}<w:instrText xml:space=\"preserve\"> {} </w:instrText></w:r>", ooxml::tree::escape(instr));
+            let picture = match c {
+                DATE => format!(" \\@ \"{}\"", pictures[0]),
+                TIME => format!(" \\@ \"{}\"", pictures[1]),
+                _ => String::new(),
+            };
+            let own = match c {
+                PAGE => numbers[0].clone(),
+                PAGES => numbers[1].clone(),
+                _ => None,
+            };
+            let instr = own.unwrap_or_else(|| format!(" {instr}{picture} "));
+            *o += &format!("<w:r>{letters}<w:instrText xml:space=\"preserve\">{}</w:instrText></w:r>", ooxml::tree::escape(&instr));
             *o += &format!("{}<w:r>{letters}<w:t>1</w:t></w:r>{}", mark("separate"), mark("end"));
         } else if !c.is_control() {
             text.push(c);
@@ -246,6 +312,22 @@ mod tests {
         HeaderText { zones: v.map(String::from), more: false }
     }
 
+    /// Changing the words of a footer leaves its page numbers in the format they had.
+    #[test]
+    fn page_numbers_keep_their_format() {
+        let mut e = editor();
+        let at = (TextPos { p: e.section_starts()[0], i: 0 }, TextPos { p: e.section_starts()[0], i: 0 });
+        let body = [" PAGE \\* ROMAN ", " NUMPAGES \\* roman "].map(|i| format!("<w:fldSimple w:instr=\"{i}\"><w:r><w:t>I</w:t></w:r></w:fldSimple>")).concat();
+        e.put_header(at, true, Pages::Usual, &format!("<w:p>{body}</w:p>")).unwrap();
+        let mut h = e.header_text(at.0.p, true);
+        assert_eq!((h.zones[0].as_str(), h.more), (format!("{PAGE}{PAGES}").as_str(), false));
+        h.zones[0].insert_str(0, "Hoja ");
+        e.set_header_text(at, true, &h).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("word/")).map(String::from).collect();
+        let x: String = names.iter().map(|n| String::from_utf8_lossy(&q.part(n).unwrap()).into_owned()).collect();
+        assert!(x.contains(" PAGE \\* ROMAN <") && x.contains(" NUMPAGES \\* roman <") && x.contains("Hoja "), "{x}");
+    }
     #[test]
     fn several_lines_in_three_zones() {
         let mut e = editor();
@@ -270,12 +352,12 @@ mod tests {
         let s = e.section_break(s).unwrap();
         let s = e.write(s, "dos", &[]).unwrap();
         let s = e.section_break(s).unwrap();
-        assert_eq!(e.same_header_everywhere(true), Some(true));
+        assert_eq!(e.same_header_everywhere(true, Pages::Usual), Some(true));
         let of = |e: &Editor| e.section_starts().iter().map(|p| e.header_text(*p, true).zones[1].clone()).collect::<Vec<_>>();
         e.set_header_text(s, true, &text(["", "a", ""])).unwrap();
-        assert_eq!((of(&e), e.same_header_everywhere(true)), (vec!["".into(), "".into(), "a".into()], Some(false)));
+        assert_eq!((of(&e), e.same_header_everywhere(true, Pages::Usual)), (vec!["".into(), "".into(), "a".into()], Some(false)));
         e.set_header_everywhere(s, true, &text(["", "b", ""])).unwrap();
-        assert_eq!((of(&e), e.same_header_everywhere(true)), (vec!["b".to_string(); 3], Some(true)));
+        assert_eq!((of(&e), e.same_header_everywhere(true, Pages::Usual)), (vec!["b".to_string(); 3], Some(true)));
         let mut p = PageSetup::from_section(&e.doc.sections[2]);
         (p.width, p.height) = (p.height, p.width);
         e.page_format(s, &p).unwrap();
@@ -284,20 +366,73 @@ mod tests {
         assert_eq!(e.tree.root.to_node().child("body").map(|b| format!("{b:?}").matches("footerReference").count()), Some(2));
     }
 
+    /// The date is written as in the language of the text, and one there already is stays as it was.
+    #[test]
+    fn dates_as_their_language_writes_them() {
+        for (l, written) in [("de-DE", "DATE \\@ \"dd.MM.yyyy\""), ("en-US", "DATE \\@ \"M/d/yyyy\""), ("en-GB", "DATE \\@ \"dd/MM/yyyy\"")] {
+            let mut q = crate::blank::template();
+            q.set("word/document.xml", format!("<w:document xmlns:w=\"{W}\"><w:body><w:p><w:r><w:rPr><w:lang w:val=\"{l}\"/></w:rPr><w:t>a</w:t></w:r></w:p><w:sectPr/></w:body></w:document>").into_bytes());
+            let mut e = Editor::new(q.write().unwrap()).unwrap();
+            let s = e.start();
+            e.set_header_text((s, s), false, &text([&DATE.to_string(), "", ""])).unwrap();
+            e.insert_field_of_kind((s, s), super::super::FieldKind::Date, 1, 1).unwrap();
+            let all = |e: &mut Editor| {
+                let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+                let names: Vec<String> = q.names().map(|n| n.to_string()).filter(|n| n.starts_with("word/")).collect();
+                names.iter().map(|n| String::from_utf8_lossy(&q.part(n).unwrap()).replace("&quot;", "\"")).collect::<String>()
+            };
+            assert_eq!(all(&mut e).matches(written).count(), 2, "{l}");
+        }
+        let mut e = editor();
+        let s = e.start();
+        e.put_header((s, s), false, Pages::Usual, "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>DATE \\@ \"d MMMM yyyy\"</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>").unwrap();
+        let mut h = e.header_text(s.p, false);
+        h.zones[0].push('!');
+        e.set_header_text((s, s), false, &h).unwrap();
+        let Some(Block::Paragraph(p)) = e.story_blocks(s.p, false, Pages::Usual).and_then(|v| v.first()) else { panic!() };
+        assert!(p.chunks.iter().any(|c| matches!(&c.content, RunContent::Field(f) if matches!(&f.kind, crate::fields::LiveField::Date { picture: Some(x), .. } if x == "d MMMM yyyy"))));
+    }
+
     /// Editing it again keeps the letters it had.
     #[test]
     fn letters_stay() {
         let mut e = editor();
         let s = e.start();
-        e.put_header((s, s), false, "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr><w:t>Acta</w:t></w:r></w:p>").unwrap();
+        e.put_header((s, s), false, Pages::Usual, "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr><w:t>Acta</w:t></w:r></w:p>").unwrap();
         let mut h = e.header_text(s.p, false);
         assert_eq!(h, text(["", "Acta", ""]));
         h.zones[1] = "Acta 2\nde la junta".into();
         e.set_header_text((s, s), false, &h).unwrap();
-        for b in e.story_blocks(s.p, false).unwrap() {
+        for b in e.story_blocks(s.p, false, Pages::Usual).unwrap() {
             let Block::Paragraph(p) = b else { panic!() };
             assert!(p.chunks.iter().all(|c| c.prop.bold && c.prop.size == 20.));
         }
+    }
+
+    /// The even pages start with what all of them had, in each section with its own, and each kind of
+    /// page is changed alone.
+    #[test]
+    fn each_kind_of_page_has_its_own() {
+        let mut e = editor();
+        let s = e.start();
+        let s = e.write((s, s), "uno", &[]).unwrap();
+        let s = e.section_break(s).unwrap();
+        let starts = e.section_starts();
+        let at = |k: usize| (TextPos { p: starts[k], i: 0 }, TextPos { p: starts[k], i: 0 });
+        for (k, t) in ["a", "b"].iter().enumerate() {
+            e.set_header_text(at(k), true, &text(["", t, ""])).unwrap();
+        }
+        e.even_and_odd_headers(s, true).unwrap();
+        e.title_page(at(0), true).unwrap();
+        let of = |e: &Editor, pages: Pages| [0, 1].map(|k| e.header_text_of(starts[k], true, pages).zones[1].clone());
+        assert_eq!((of(&e, Pages::Usual), of(&e, Pages::Even)), (["a".into(), "b".into()], ["a".into(), "b".into()]));
+        e.set_header_text_of(at(1), true, Pages::Even, &text(["", "par", ""])).unwrap();
+        e.set_header_text_of(at(0), true, Pages::First, &text(["", "portada", ""])).unwrap();
+        assert_eq!((of(&e, Pages::Usual), of(&e, Pages::Even)), (["a".into(), "b".into()], ["a".into(), "par".into()]));
+        assert_eq!(of(&e, Pages::First)[0], "portada");
+        let e = Editor::new(e.bytes().unwrap()).unwrap();
+        assert!(e.doc.even_and_odd_headers && e.doc.sections[0].title_page);
+        assert_eq!(e.header_text_of(e.section_starts()[1], true, Pages::Even).zones[1], "par");
     }
 
     /// LibreOffice writes a distance of zero when there is no header.

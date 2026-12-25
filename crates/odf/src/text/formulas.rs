@@ -64,6 +64,11 @@ pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>) -> Option<Ins> {
     if !q.exists(&path) {
         return None;
     }
+    // A chart is read later, perhaps twice, and a file has a limit of what can be read of it.
+    let head = q.head(&path, 64 << 10).ok()?;
+    if crate::chart::begins(&head) {
+        return None;
+    }
     let b = q.part(&path).ok()?;
     mathml::read_xml(&b).map(|e| Ins::Formula(Box::new(e)))
 }

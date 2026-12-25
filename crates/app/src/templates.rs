@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub use texts::language;
 use texts::Texts;
 
-mod texts;
+pub(crate) mod texts;
 #[cfg(test)]
 mod tests_languages;
 
@@ -163,7 +163,7 @@ pub fn folder() -> Option<PathBuf> {
 }
 pub fn is_template(p: &Path) -> bool {
     let e = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    matches!(e.as_str(), "dotx" | "dotm" | "xltx" | "xltm" | "potx" | "potm" | "ott" | "ots" | "otp")
+    matches!(e.as_str(), "dotx" | "dotm" | "xltx" | "xltm" | "potx" | "potm" | "ott" | "ots" | "otp" | "otg")
 }
 pub struct Own {
     pub path: PathBuf,
@@ -289,6 +289,8 @@ pub fn to_document(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), Str
         "ott" | "odt" => odf::text::to_docx(&b).map(|c| (c.bytes, "docx")),
         "ots" | "ods" => odf::sheets::to_xlsx(&b).map(|c| (c.bytes, "xlsx")),
         "otp" | "odp" => odf::slides::to_pptx(&b).map(|c| (c.bytes, "pptx")),
+        // A drawing goes with the name of what it is.
+        "otg" => odf::slides::to_pptx(&b).map(|c| (c.bytes, "odg")),
         _ => return Err("no es una plantilla que se sepa abrir".into()),
     };
     r.map_err(|e| format!("no se puede leer la plantilla: {e}"))
