@@ -62,6 +62,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
+- RustyCalc: asking for a pivot table with empty cells beyond the data chosen says what to choose,
+  instead of opening a dialog without fields.
 
 ## [0.10.0-alpha] - 2026-12-25
 
