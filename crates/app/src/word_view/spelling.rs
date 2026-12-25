@@ -374,6 +374,10 @@ fn fingerprint(g: &Page) -> u64 {
     let blend = |h: u64, x: u64| (h.rotate_left(5) ^ x).wrapping_mul(0x517c_c1b7_2722_0a95);
     g.texts.iter().fold(g.texts.len() as u64, |h, t| {
         let h = blend(h, Arc::as_ptr(&t.shape) as usize as u64 ^ (t.shape.text.len() as u64) << 48);
+        // In a long session another word may be where one that is gone was.
+        let (words, rest) = t.shape.text.as_bytes().as_chunks::<8>();
+        let h = words.iter().fold(h, |h, c| blend(h, u64::from_le_bytes(*c)));
+        let h = blend(h, rest.iter().fold(0, |x, b| x << 8 | u64::from(*b)));
         let h = blend(h, (t.x.to_bits() as u64) << 32 | t.y.to_bits() as u64);
         blend(h, t.source.lang as u64 | (t.source.fixed as u64) << 16 | (t.following as u64) << 17)
     })
@@ -836,6 +840,17 @@ pub mod tests {
             x += w;
         }
         p
+    }
+    /// The place of a text that is gone may be given to another one of the same length and as wide.
+    #[test]
+    fn another_word_in_the_same_place_is_another() {
+        let mut p = page(&[("el mundo ", After::Paragraph, 0)]);
+        let (at, was) = (Arc::as_ptr(&p.texts[0].shape), fingerprint(&p));
+        for other in ["el mumdo ", "el mundo.", "al mundo "] {
+            Arc::get_mut(&mut p.texts[0].shape).expect("nobody else has it").text = other.into();
+            assert_eq!(Arc::as_ptr(&p.texts[0].shape), at);
+            assert_ne!(fingerprint(&p), was, "{other}");
+        }
     }
     /// The Spanish dictionary has nothing to say of a Hebrew word.
     #[test]
