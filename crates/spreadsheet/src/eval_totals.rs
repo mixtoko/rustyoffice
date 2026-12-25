@@ -9,7 +9,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 /// Most indexes of conditions: a summary has one for each column and total.
 const MANY: usize = 1024;
 /// Most numbers kept in lists.
-const MAX_LISTED: usize = 8_000_000;
+const MAX_LISTED: usize = 4_000_000;
+/// About how many bytes the indexes of conditions may take together. One alone may take more.
+const MAX_BYTES: usize = if cfg!(test) { 1 << 20 } else { 96 << 20 };
+/// Most marks of a total: with more, every other one goes.
+const MAX_MARKS: usize = 4096;
 
 /// What is known of some values, added one after another.
 #[derive(Clone, Copy, Default)]
@@ -43,7 +47,11 @@ impl Total {
             "MIN" => self.min.unwrap_or(0.),
             "AVERAGE" if self.count == 0 => return Err(DIV0),
             "AVERAGE" => sum() / self.count as f64,
-            _ => sum(),
+            "SUM" => sum(),
+            _ => {
+                debug_assert!(false, "{n} is not a total");
+                return Err(VALUE);
+            }
         };
         if r.is_finite() { Ok(Num(r)) } else { Err(NUM) }
     }
@@ -66,8 +74,24 @@ struct Running {
     tip: (u32, Total),
     /// The same every few rows, for those that end further up.
     marks: Vec<(u32, Total)>,
+    step: u32,
 }
 impl Running {
+    /// Keeps the total down to that row, if the last one kept is far enough.
+    fn mark(&mut self, first: u32, y: u32, t: Total) {
+        if y < self.marks.last().map_or(first, |m| m.0) + self.step {
+            return;
+        }
+        self.marks.push((y, t));
+        if self.marks.len() > MAX_MARKS {
+            let mut odd = false;
+            self.marks.retain(|_| {
+                odd = !odd;
+                odd
+            });
+            self.step *= 2;
+        }
+    }
     /// Forgets what is from that row on, and says whether something remains.
     fn cut(&mut self, f: u32) -> bool {
         if f >= self.tip.0 {
@@ -109,6 +133,22 @@ impl Group {
 struct Grown<T> {
     next: u32,
     of: HashMap<Key, T>,
+    bytes: usize,
+}
+impl<T: Default> Grown<T> {
+    fn new(next: u32) -> Grown<T> {
+        Grown { next, of: HashMap::new(), bytes: 0 }
+    }
+    /// What there is of a value, to put there something that takes `each` bytes.
+    fn of(&mut self, k: Key, each: usize) -> &mut T {
+        let text = if let Key::Txt(t) = &k { t.len() } else { 0 };
+        self.bytes += each;
+        let bytes = &mut self.bytes;
+        self.of.entry(k).or_insert_with(|| {
+            *bytes += 96 + std::mem::size_of::<T>() + text;
+            T::default()
+        })
+    }
 }
 /// Sheet, first row and columns of a range.
 type Start = (usize, u32, u32, u32);
@@ -151,9 +191,26 @@ pub(super) struct Totals {
     groups: RefCell<HashMap<GroupsStart, Grown<Group>>>,
     /// Where each value is: row, from the first one, and column.
     positions: RefCell<HashMap<Start, Grown<Vec<(u32, u32)>>>>,
+    /// The bytes of both.
+    bytes: Cell<usize>,
+    /// The groups asked for once: the second time it pays to make them. A window that moves starts
+    /// each time at another row, and none of its indexes would be used again.
+    asked: RefCell<std::collections::HashSet<GroupsStart>>,
     numbers: RefCell<HashMap<(usize, (u32, u32, u32, u32)), Result<Arc<Numbers>, u8>>>,
 }
 impl Totals {
+    /// An index has grown: if all together take too much, the others go.
+    fn grown(&self, by: usize, keep: impl FnOnce()) {
+        self.bytes.set(self.bytes.get() + by);
+        if self.bytes.get() > MAX_BYTES {
+            keep();
+            self.weigh();
+        }
+    }
+    fn weigh(&self) {
+        let positions = self.positions.borrow().values().map(|x| x.bytes).sum::<usize>();
+        self.bytes.set(positions + self.groups.borrow().values().map(|x| x.bytes).sum::<usize>());
+    }
     /// Some cells have changed: what included them is no longer valid.
     pub(super) fn invalidate(&self, h: usize, r: Range) {
         let columns = |a: u32, b: u32| a <= r.c1 && b >= r.c0;
@@ -167,16 +224,26 @@ impl Totals {
             });
         }
         let within = |k: &Start, next: u32| k.0 == h && columns(k.2, k.3) && k.1 <= r.f1 && r.f0 < next;
+        let mut gone = false;
         let mut x = self.positions.borrow_mut();
         if !x.is_empty() {
+            let n = x.len();
             x.retain(|k, x| !within(k, x.next));
+            gone = x.len() < n;
         }
+        drop(x);
         let mut x = self.groups.borrow_mut();
+        let n = x.len();
         if !x.is_empty() {
             x.retain(|(k, s), x| {
                 let added = (s.0, s.1, s.2, s.2.saturating_add(k.3 - k.2));
                 !within(k, x.next) && !within(&added, s.1.saturating_add(x.next - k.1))
             });
+        }
+        gone |= x.len() < n;
+        drop(x);
+        if gone {
+            self.weigh();
         }
         let mut x = self.numbers.borrow_mut();
         if !x.is_empty() {
@@ -215,17 +282,15 @@ impl<'a> Ctx<'a> {
         let k = (self.index_of(h), g.f0, g.c0, g.c1, which);
         let short = g.f1 - g.f0 < SHORT;
         let kept = if short { None } else { c.totals.running.borrow_mut().remove(&k) };
-        let mut x = kept.unwrap_or(Running { tip: (g.f0, Total::default()), marks: vec![] });
+        let mut x = kept.unwrap_or(Running { tip: (g.f0, Total::default()), marks: vec![], step: SHORT });
         let end = g.f1 + 1;
         let (from, mut t) = if x.tip.0 <= end { x.tip } else { x.marks[..x.marks.partition_point(|m| m.0 <= end)].last().copied().unwrap_or((g.f0, Total::default())) };
-        let mut mark = x.marks.last().map_or(g.f0, |m| m.0);
         for (y, c) in h.in_range(Range { f0: from, ..g }) {
             if !self.spend(1) {
                 return Err(VALUE);
             }
-            if !short && y >= mark + SHORT {
-                x.marks.push((y, t));
-                mark = y;
+            if !short {
+                x.mark(g.f0, y, t);
             }
             if let Some((criteria, h2, s)) = test {
                 if criteria.matches(&value(self.workbook, h, c)) {
@@ -279,7 +344,7 @@ impl<'a> Ctx<'a> {
         if !self.count.doubtful.get() && self.again(c, k) {
             let mut all = c.totals.numbers.borrow_mut();
             let size = |x: &Result<Arc<Numbers>, u8>| x.as_ref().map_or(0, |x| x.list.len());
-            if all.len() < MOST && all.values().map(size).sum::<usize>() + size(&x) <= MAX_LISTED {
+            if all.is_empty() || all.len() < MOST && all.values().map(size).sum::<usize>() + size(&x) <= MAX_LISTED {
                 all.insert(k, x.clone());
             }
         }
@@ -309,29 +374,45 @@ impl<'a> Ctx<'a> {
         }
         r
     }
+    /// Whether there is an index of where the values of a range are, or it is worth making it: another
+    /// range that starts at the same place has been asked for.
+    fn has_positions(&self, c: &Cache, h: &Sheet, g: Range) -> bool {
+        let k = (self.index_of(h), g.f0, g.c0, g.c1);
+        c.totals.positions.borrow().contains_key(&k) || self.again(c, (k.0, (g.f0, g.c0, u32::MAX, g.c1)))
+    }
     /// Does something with where the values of a range are: also those of the rows below, if others
     /// have asked for them.
     fn with_positions<T>(&self, c: &Cache, h: &Sheet, g: Range, f: impl FnOnce(&HashMap<Key, Vec<(u32, u32)>>) -> T) -> Result<T, u8> {
         let k = (self.index_of(h), g.f0, g.c0, g.c1);
         let mut all = c.totals.positions.borrow_mut();
-        if all.len() >= MANY && !all.contains_key(&k) {
-            all.clear();
-        }
-        let p = all.entry(k).or_insert_with(|| Grown { next: g.f0, of: HashMap::new() });
+        let mut p = all.remove(&k).unwrap_or_else(|| Grown::new(g.f0));
+        let before = p.bytes;
         if p.next <= g.f1 {
             for (y, x) in h.in_range(Range { f0: p.next, ..g }) {
                 if !self.spend(1) {
-                    all.remove(&k);
+                    drop(all);
+                    c.totals.weigh();
                     return Err(VALUE);
                 }
                 for q in keys(&value(self.workbook, h, x)) {
-                    p.of.entry(q).or_default().push((y - g.f0, x.col as u32 - g.c0));
+                    p.of(q, 16).push((y - g.f0, x.col as u32 - g.c0));
                 }
             }
             p.next = g.f1 + 1;
         }
         self.spend(1);
-        Ok(f(&p.of))
+        let r = f(&p.of);
+        if all.len() >= MANY {
+            all.clear();
+        }
+        let by = p.bytes - before;
+        all.insert(k, p);
+        drop(all);
+        c.totals.grown(by, || {
+            c.totals.positions.borrow_mut().retain(|x, _| *x == k);
+            c.totals.groups.borrow_mut().clear();
+        });
+        Ok(r)
     }
     /// CONTAR.SI, SUMAR.SI, PROMEDIO.SI, MAX.SI.CONJUNTO… with a single equality criterion.
     pub(super) fn fast_conditional(&self, n: &str, what: Option<&Expr>, range: &Expr, criteria: &Criterion) -> Option<R> {
@@ -342,25 +423,49 @@ impl<'a> Ctx<'a> {
         let q = key(&criteria.val)?;
         let r = (|| {
             let (h, g) = self.range(range).ok_or(VALUE)??;
+            // The cells one by one, and what they add up to.
+            let walked = |sum: Option<(&Sheet, Range)>| {
+                let mut t = Total::default();
+                for (f, x) in h.in_range(g) {
+                    if !self.spend(1) {
+                        return Err(VALUE);
+                    }
+                    if keys(&value(self.workbook, h, x)).any(|k| k == q) {
+                        t.filled += 1;
+                        match sum.map(|(h2, s)| cell_value(self.workbook, h2, s.f0.saturating_add(f - g.f0), s.c0.saturating_add(x.col as u32 - g.c0))) {
+                            Some(Num(y)) => t.add(y),
+                            Some(Error(e)) if t.error.is_none() => t.error = Some(e),
+                            _ => {}
+                        }
+                    }
+                }
+                Ok(t)
+            };
             if n == "COUNT" {
+                if !self.has_positions(c, h, g) {
+                    return walked(None).map(|t| Num(t.filled as f64));
+                }
                 return self.with_positions(c, h, g, |p| Num(p.get(&q).map_or(0, |v| until(v, g).len()) as f64));
             }
             let (h2, s) = self.range(what.unwrap_or(range)).ok_or(VALUE)??;
             let k = ((self.index_of(h), g.f0, g.c0, g.c1), (self.index_of(h2), s.f0, s.c0));
             let mut all = c.totals.groups.borrow_mut();
-            if all.len() >= MANY && !all.contains_key(&k) {
-                all.clear();
+            if !all.contains_key(&k) && c.totals.asked.borrow_mut().insert(k) {
+                let t = walked(Some((h2, s)))?;
+                return t.error.map_or_else(|| t.result(n), Err);
             }
-            let p = all.entry(k).or_insert_with(|| Grown { next: g.f0, of: HashMap::new() });
+            let mut p = all.remove(&k).unwrap_or_else(|| Grown::new(g.f0));
+            let before = p.bytes;
             if p.next <= g.f1 {
                 for (f, x) in h.in_range(Range { f0: p.next, ..g }) {
                     if !self.spend(1) {
-                        all.remove(&k);
+                        drop(all);
+                        c.totals.weigh();
                         return Err(VALUE);
                     }
                     let y = cell_value(self.workbook, h2, s.f0.saturating_add(f - g.f0), s.c0.saturating_add(x.col as u32 - g.c0));
                     for q in keys(&value(self.workbook, h, x)) {
-                        let e = p.of.entry(q).or_default();
+                        let e: &mut Group = p.of(q, 28);
                         match y {
                             Num(y) if e.error.is_none() => {
                                 e.rows.push(f);
@@ -375,6 +480,16 @@ impl<'a> Ctx<'a> {
             }
             self.spend(1);
             let t = p.of.get_mut(&q).map_or_else(Total::default, |x| x.until(g.f1));
+            if all.len() >= MANY {
+                all.clear();
+            }
+            let by = p.bytes - before;
+            all.insert(k, p);
+            drop(all);
+            c.totals.grown(by, || {
+                c.totals.groups.borrow_mut().retain(|x, _| *x == k);
+                c.totals.positions.borrow_mut().clear();
+            });
             t.error.map_or_else(|| t.result(n), Err)
         })();
         Some(r)
@@ -386,9 +501,7 @@ impl<'a> Ctx<'a> {
         if !criteria.is_plain() || matches!(criteria.val, Empty | Error(_)) {
             return None;
         }
-        let k = (self.index_of(h), g.f0, g.c0, g.c1);
-        // Those that start at the same place count as the same one.
-        if !c.totals.positions.borrow().contains_key(&k) && !self.again(c, (k.0, (g.f0, g.c0, u32::MAX, g.c1))) {
+        if !self.has_positions(c, h, g) {
             return None;
         }
         let mut wanted = vec![key(&criteria.val)?];

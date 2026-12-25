@@ -110,3 +110,48 @@ fn thousands_of_totals_of_a_column() {
         }
     }
 }
+
+/// A window that moves starts each time at another row: its indexes would only take memory.
+#[test]
+fn what_is_kept_has_a_limit() {
+    let (l, h) = (Workbook::default(), sheet(3000, &[]));
+    let cache = Cache::default();
+    let windows = |times: usize| {
+        for i in 1..=1000 {
+            for f in ["COUNTIF(A{a}:A{b},A{a})", "SUMIF(A{a}:A{b},A{a},B{a}:B{b})", "COUNTIFS(A{a}:A{b},A{a},B{a}:B{b},\">0\")", "AVERAGEIF(A{a}:A{b},A{a})"] {
+                let f = f.replace("{a}", &i.to_string()).replace("{b}", &(i + 1500).to_string());
+                let wanted = if i % 100 == 0 { Some(compute(&l, &h, None, &f)) } else { None };
+                for _ in 0..times {
+                    let r = compute(&l, &h, Some(&cache), &f);
+                    assert!(wanted.as_ref().is_none_or(|w| same(w, &r)), "{f}");
+                }
+            }
+            let t = &cache.totals;
+            let kept = t.bytes.get();
+            t.weigh();
+            assert_eq!(t.bytes.get(), kept);
+            assert!(kept <= MAX_BYTES, "{kept}");
+        }
+    };
+    // Nothing asks for the same one twice, but the count with two criteria for that of the other.
+    windows(1);
+    assert!(cache.totals.groups.borrow().is_empty());
+    // And when it does, those of before make room.
+    windows(3);
+    assert!(cache.totals.bytes.get() > 0);
+    // One alone may be as big as it has to.
+    let big = sheet(60_000, &[]);
+    for _ in 0..3 {
+        assert_eq!(compute(&l, &big, Some(&cache), "COUNTIF(A1:A60000,0.3)"), compute(&l, &big, None, "COUNTIF(A1:A60000,0.3)"));
+        assert_eq!(compute(&l, &big, Some(&cache), "SUMIF(A1:C60000,0.3)"), compute(&l, &big, None, "SUMIF(A1:C60000,0.3)"));
+    }
+    assert!(cache.totals.bytes.get() > MAX_BYTES && cache.totals.groups.borrow().len() + cache.totals.positions.borrow().len() == 1);
+    // The marks of a long total are further apart, and give the same.
+    let long = sheet(300_000, &[]);
+    for to in [300_000, 299_999, 150_001, 131_072, 77, 260_000] {
+        let f = format!("SUM(B1:B{to})");
+        assert!(same(&compute(&l, &long, Some(&cache), &f), &compute(&l, &long, None, &f)), "{to}");
+    }
+    assert!(cache.totals.running.borrow().values().all(|x| x.marks.len() <= MAX_MARKS && x.step >= SHORT));
+    assert!(cache.totals.running.borrow().values().any(|x| x.step > SHORT));
+}
