@@ -1,3 +1,4 @@
+use crate::ruby::{Ruby, RubyAlign, LONGEST};
 use crate::styles::{align, side, shadow, twips, Styles};
 use crate::numbering::{number, symbol, Numbering};
 use crate::*;
@@ -139,6 +140,9 @@ struct DocReader<'a> {
     /// Those that end in the paragraph being read, and those of a point that wait for its text.
     closed: std::collections::HashSet<String>,
     waiting: Vec<String>,
+    /// The phonetic guide over the text that is being read.
+    ruby: Option<Arc<Ruby>>,
+    guides: u32,
     images: Images,
     warnings: BTreeSet<String>,
     linked_boxes: bool,
@@ -549,6 +553,7 @@ impl DocReader<'_> {
             self.has_changes = true;
             Some(Arc::new(revision(x, RevisionKind::Format)))
         });
+        c.ruby = self.ruby.clone();
         c.link = link.cloned().or_else(|| self.fields.iter().rev().find_map(|k| k.link.clone()));
         let c = Arc::new(c);
         self.pieces(n, &c, v);
@@ -657,6 +662,15 @@ impl DocReader<'_> {
                         self.put(v, &raised, RunContent::Gone(RunContent::Text(mark).into()), 0, false);
                     }
                 }
+                "ruby" if !c.hidden => {
+                    let Some(b) = x.child("rubyBase") else { continue };
+                    let outer = self.ruby.clone();
+                    if outer.is_none() {
+                        self.ruby = self.guide(x, c);
+                    }
+                    self.content(b, c, c.link.as_ref(), v);
+                    self.ruby = outer;
+                }
                 _ if c.hidden || self.deleted => {}
                 "t" => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" | "ptab" => self.put(v, c, RunContent::Tab, x.id, false),
@@ -707,16 +721,35 @@ impl DocReader<'_> {
                         self.put(v, c, RunContent::Object(o.into()), x.id, false);
                     }
                 }
-                "ruby" => {
-                    if let Some(b) = x.child("rubyBase") {
-                        b.all_items("r").for_each(|r| self.pieces(r, c, v));
-                    }
-                }
                 _ => {}
             }
         }
     }
 
+    /// The guide of a `w:ruby`, if it says something.
+    fn guide(&mut self, x: &Node, base: &PropC) -> Option<Arc<Ruby>> {
+        let rt = x.child("rt")?;
+        let text: String = rt.children.iter().flat_map(|r| if r.is("r") { std::slice::from_ref(r) } else { &r.children[..] }).filter(|r| r.is("r")).flat_map(|r| &r.children).filter(|t| t.is("t") || t.is("delText")).flat_map(|t| t.text.chars()).take(LONGEST).collect();
+        if text.trim().is_empty() {
+            return None;
+        }
+        let pr = x.child("rubyPr");
+        let half = |n: &str| pr?.child(n)?.attr("val")?.parse::<f32>().ok().map(|v| v / 2.).filter(|v| (0.5..=400.).contains(v));
+        // What is over the text is not underlined nor struck out with it.
+        let mut c = PropC { underline: None, overline: None, strike: false, double_strike: false, background: None, position: 0, raise: 0., comment: None, link: None, size: base.size / 2., ..base.clone() };
+        c.size = half("hps").unwrap_or(c.size);
+        if let Some(r) = rt.find("rPr") {
+            if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
+                self.e.character(&mut c, s);
+            }
+            self.e.apply_char(&mut c, r);
+        }
+        let align = pr.and_then(|p| p.child("rubyAlign")?.attr("val")).map(RubyAlign::from_word).unwrap_or_default();
+        // The elements of what is not being edited have no numbers.
+        self.guides += 1;
+        let id = if x.id == 0 { self.guides | 1 << 31 } else { x.id };
+        Some(Arc::new(Ruby { id, text, prop: Arc::new(c), raise: half("hpsRaise"), align }))
+    }
     /// A section has ended: the notes that are counted in each one start again.
     fn restart_notes(&mut self, rules: &[NoteRules; 2]) {
         for (n, r) in self.note_count.iter_mut().zip(rules) {
@@ -1856,6 +1889,8 @@ impl Document {
             last_span: None,
             closed: Default::default(),
             waiting: vec![],
+            ruby: None,
+            guides: 0,
             covering: Default::default(),
             images: std::mem::take(images),
             warnings,

@@ -1,4 +1,5 @@
 //! Simple outputs of the document: plain text and HTML. Changes are shown as accepted.
+use crate::ruby::Ruby;
 use crate::carried::{self, Lost, Piece};
 use crate::*;
 
@@ -190,6 +191,7 @@ impl Whole<'_> {
 fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
+    let (mut ruby, mut ends) = (None, String::new());
     for t in p.chunks.iter().filter(|t| !deleted(t)) {
         let x = match &t.content {
             RunContent::Text(x) => escape(x),
@@ -211,7 +213,13 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             RunContent::Object(o) => w.object(o, after),
             _ => continue,
         };
-        let e = t.prop.link.as_deref().filter(|d| is_safe_link(d));
+        let mut e = t.prop.link.as_deref().filter(|d| is_safe_link(d));
+        let goes_on = Ruby::same(ruby, t.prop.ruby.as_ref());
+        if !goes_on {
+            o.push_str(&std::mem::take(&mut ends));
+        } else if ruby.is_some() {
+            e = link;
+        }
         if e != link {
             if link.is_some() {
                 o.push_str("</a>");
@@ -221,6 +229,12 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             }
             link = e;
         }
+        if let Some(r) = t.prop.ruby.as_ref().filter(|_| !goes_on) {
+            let (begin, end) = r.html(t.prop.size);
+            o.push_str(&begin);
+            ends = end;
+        }
+        ruby = t.prop.ruby.as_ref();
         let note = matches!(t.content, RunContent::Note(_));
         let mut opener = String::new();
         let mut closes = String::new();
@@ -252,6 +266,7 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
         o.push_str(&x);
         o.push_str(&closes);
     }
+    o.push_str(&ends);
     if link.is_some() {
         o.push_str("</a>");
     }

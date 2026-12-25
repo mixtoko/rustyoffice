@@ -124,6 +124,8 @@ struct DocxWriter<'a> {
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(usize, Mark)>,
+    /// What closes the text with a phonetic guide that is being written.
+    ruby: String,
     /// The tracked change of format of the text being written, and how many there have been.
     format: Option<(String, Option<String>)>,
     formats: u32,
@@ -182,6 +184,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
+        ruby: String::new(),
         format: None,
         formats: 0,
         said: Default::default(),
@@ -962,7 +965,7 @@ impl DocxWriter<'_> {
             o.push_str(&x);
         }
         let mut open = super::forms::Open::default();
-        for i in &p.ins {
+        for (n, i) in p.ins.iter().enumerate() {
             match i {
                 Ins::Text { t, style, pc } => {
                     let r = rpr(pc, style.as_deref().map(|s| self.id(s)).as_deref());
@@ -1110,6 +1113,29 @@ impl DocxWriter<'_> {
                     open.add(b);
                 }
                 Ins::FormEnd => open.close_form(o, "</w:hyperlink>"),
+                Ins::RubyStart(r) => {
+                    let (base, size) = super::ruby::sizes(r, &p.ins[n + 1..], &self.by_id, p.style.as_deref(), self.d.default_rp.size.unwrap_or(12.));
+                    let mut pc = r.pc.clone();
+                    if super::ruby::size_of(&self.by_id, r.style.as_deref()).is_none() {
+                        pc.size = Some(size);
+                    }
+                    let half = |v: f32| (v * 2.).round();
+                    let (begin, end) = self.around();
+                    let _ = write!(
+                        o,
+                        "{begin}<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"{}\"/><w:hps w:val=\"{}\"/><w:hpsRaise w:val=\"{}\"/><w:hpsBaseText w:val=\"{}\"/><w:lid w:val=\"{}\"/></w:rubyPr><w:rt>",
+                        r.align.word(), half(size), half(r.raise.unwrap_or(base)), half(base), xml_escape(pc.lang.as_deref().unwrap_or("ja-JP"))
+                    );
+                    self.ruby = format!("</w:rubyBase></w:ruby></w:r>{end}");
+                    let text = format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(&r.text));
+                    self.run(o, &rpr(&pc, r.style.as_deref().map(|s| self.id(s)).as_deref()), &text);
+                    o.push_str("</w:rt><w:rubyBase>");
+                    open.add(self.ruby.clone());
+                }
+                Ins::RubyEnd => {
+                    let end = std::mem::take(&mut self.ruby);
+                    open.close(o, &end);
+                }
                 Ins::BookmarkStart(n) => {
                     let id = self.next_bookmark;
                     self.next_bookmark += 1;
@@ -1246,7 +1272,7 @@ impl DocxWriter<'_> {
     }
     /// What opens and closes the tracked change there is, if there is one.
     fn around(&self) -> (String, String) {
-        match &self.change {
+        match self.change.as_ref().filter(|_| self.ruby.is_empty()) {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
                 let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\"{}>", xml_escape(author), xml_escape(&date(f)), self.note(f));

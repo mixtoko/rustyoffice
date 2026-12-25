@@ -133,6 +133,7 @@ struct Reader {
     item: Option<Item>,
     count: u32,
     table: Option<Table>,
+    ruby: crate::ruby::HtmlReader,
     attributes: bool,
     flattened: bool,
     pictures: Vec<Picture>,
@@ -140,7 +141,7 @@ struct Reader {
 
 pub(super) fn read(s: &str, warnings: &mut Vec<String>, pictures: &mut Vec<Picture>) -> Vec<Node> {
     let (a, b) = body(s);
-    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![] };
+    let mut r = Reader { out: vec![], runs: vec![], style: Style::default(), open: vec![], heading: None, quote: 0, lists: vec![], item: None, count: 0, table: None, attributes: false, flattened: false, pictures: vec![], ruby: Default::default() };
     r.content(&s[a..b.max(a)]);
     r.end_paragraph();
     r.close("table");
@@ -277,7 +278,7 @@ impl Reader {
         }
     }
     fn text(&mut self, s: &str) {
-        if s.is_empty() || self.table.as_ref().is_some_and(|t| t.cell.is_none()) {
+        if s.is_empty() || self.table.as_ref().is_some_and(|t| t.cell.is_none()) || self.ruby.takes(s) {
             return;
         }
         let t = unescape(s);
@@ -291,7 +292,7 @@ impl Reader {
                 x.push(c);
             }
         }
-        let style = self.style.run.clone();
+        let style = Run { ruby: self.ruby.open.clone(), ..self.style.run.clone() };
         let v = self.target();
         // Spaces at the start of a line or after another space do not count.
         if v.last().is_none_or(|r| !r.raw && r.text.ends_with([' ', '\n'])) {
@@ -411,7 +412,15 @@ impl Reader {
     fn on_tag(&mut self, n: &str, tag: &str, closes: bool) {
         let block = BLOCKS.contains(&n);
         if block {
+            self.ruby.leave();
             self.end_paragraph();
+        }
+        let runs = match &mut self.table {
+            Some(Table { cell: Some(c), .. }) => &mut c.runs,
+            _ => &mut self.runs,
+        };
+        if self.ruby.on_tag(n, tag, closes, runs.iter_mut().rev().map(|r| &mut r.ruby)) {
+            return;
         }
         if closes {
             self.close(n);
@@ -625,8 +634,16 @@ fn closing(s: &str, name: &str, from: usize) -> Option<usize> {
 fn inline(v: &[Run]) -> String {
     let mut o = String::new();
     let mut link: Option<&str> = None;
+    let mut ruby: Option<&crate::ruby::HtmlRuby> = None;
     for r in v {
-        let l = r.link.as_deref().filter(|l| is_safe_link(l));
+        let mut l = r.link.as_deref().filter(|l| is_safe_link(l));
+        let over = crate::ruby::known(&r.ruby);
+        let goes_on = matches!((ruby, over), (Some(a), Some(b)) if a.id == b.id);
+        if goes_on {
+            l = link;
+        } else if let Some(r) = ruby.take() {
+            o.push_str(&r.write().1);
+        }
         if l != link {
             if link.is_some() {
                 o.push_str("</a>");
@@ -635,6 +652,10 @@ fn inline(v: &[Run]) -> String {
                 o.push_str(&format!("<a href=\"{}\">", escape(l)));
             }
             link = l;
+        }
+        if let Some(r) = over.filter(|_| !goes_on) {
+            o.push_str(&r.write().0);
+            ruby = Some(r);
         }
         if r.raw {
             o.push_str(&r.text);
@@ -662,6 +683,9 @@ fn inline(v: &[Run]) -> String {
             before = c == ' ' || c == '\n';
         }
         o.push_str(&closes);
+    }
+    if let Some(r) = ruby {
+        o.push_str(&r.write().1);
     }
     if link.is_some() {
         o.push_str("</a>");
