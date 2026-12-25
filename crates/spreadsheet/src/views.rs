@@ -12,6 +12,7 @@ use crate::filter::Filter;
 use crate::functions::quote_sheet;
 use crate::tabs::WORKBOOK;
 use crate::{cell_ref, letters, names, Range, Workbook, MAX_COLS, MAX_ROWS};
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::{escape, insert, Child, Elem, Tree};
 use ooxml::xml::Node;
 use std::fmt::Write;
@@ -90,7 +91,7 @@ fn runs(v: impl Iterator<Item = u32>) -> Vec<(u32, u32)> {
 fn read_runs(l: &Workbook, i: usize, formula: &str, rows: bool) -> Vec<(u32, u32)> {
     // A name with a comma goes in quotes, and none of these has any other.
     let mut quoted = false;
-    formula
+    let mut v: Vec<(u32, u32)> = formula
         .split(|c| {
             quoted ^= c == '\'';
             c == ',' && !quoted
@@ -98,7 +99,18 @@ fn read_runs(l: &Workbook, i: usize, formula: &str, rows: bool) -> Vec<(u32, u32
         .filter_map(|t| names::range_of_ref(l, t, i))
         .filter(|(j, _)| *j == i)
         .map(|(_, r)| if rows { (r.f0, r.f1.min(MAX_ROWS - 1)) } else { (r.c0, r.c1.min(MAX_COLS - 1)) })
-        .collect()
+        .filter(|r| r.0 <= r.1)
+        .collect();
+    // A file may say them in any order, and many times.
+    v.light_sort_by_key(|r| r.0);
+    v.dedup_by(|b, a| {
+        let one = b.0 <= a.1.saturating_add(1);
+        if one {
+            a.1 = a.1.max(b.1);
+        }
+        one
+    });
+    v
 }
 fn write_runs(sheet: &str, v: &[(u32, u32)], rows: bool) -> String {
     let h = quote_sheet(sheet);

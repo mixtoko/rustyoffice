@@ -111,7 +111,7 @@ fn those_of_excel_are_read() {
     let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
     let guid = "{8B4F7A10-2C3D-4E5F-8A9B-0C1D2E3F4A5B}";
     let book = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
-    let names = "<definedNames><definedName name=\"Z_8B4F7A10_2C3D_4E5F_8A9B_0C1D2E3F4A5B_.wvu.Rows\" localSheetId=\"0\" hidden=\"1\">'Datos, y más'!$3:$4,'Datos, y más'!$9:$1048576</definedName><definedName name=\"Z_8B4F7A10_2C3D_4E5F_8A9B_0C1D2E3F4A5B_.wvu.Cols\" localSheetId=\"0\" hidden=\"1\">'Datos, y más'!$C:$XFD</definedName></definedNames>";
+    let names = "<definedNames><definedName name=\"Z_8B4F7A10_2C3D_4E5F_8A9B_0C1D2E3F4A5B_.wvu.Rows\" localSheetId=\"0\" hidden=\"1\">'Datos, y más'!$9:$1048576,'Datos, y más'!$3:$4,'Datos, y más'!$4:$4</definedName><definedName name=\"Z_8B4F7A10_2C3D_4E5F_8A9B_0C1D2E3F4A5B_.wvu.Cols\" localSheetId=\"0\" hidden=\"1\">'Datos, y más'!$C:$XFD</definedName></definedNames>";
     let views = format!("<customWorkbookViews><customWorkbookView name=\"Breve\" guid=\"{guid}\" maximized=\"1\" windowWidth=\"1916\" windowHeight=\"855\" activeSheetId=\"1\"/><customWorkbookView name=\"Mala\" guid=\"nada\"/></customWorkbookViews>");
     let at = book.find("</sheets>").unwrap() + 9;
     q.set("xl/workbook.xml", format!("{}{names}{views}{}", &book[..at], &book[at..]).into_bytes());
