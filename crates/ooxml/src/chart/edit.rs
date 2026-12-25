@@ -327,11 +327,29 @@ fn ids(e: &Elem) -> Vec<String> {
     e.elems().filter(|x| x.is("axId")).filter_map(|x| x.attr("val")).collect()
 }
 
+/// The children that are so, which it no longer has.
+fn take_out(e: &mut Elem, f: impl Fn(&Elem) -> bool) -> Vec<Elem> {
+    let mut v = vec![];
+    e.children = std::mem::take(&mut e.children).into_iter().filter_map(|h| match h {
+        Child::E(x) if f(&x) => {
+            v.push(x);
+            None
+        }
+        h => Some(h),
+    }).collect();
+    v
+}
+
 fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme) {
-    let groups: Vec<Elem> = area.elems().filter(|e| known(e)).cloned().collect();
-    let sers: Vec<Elem> = groups.iter().flat_map(|g| g.elems().filter(|e| e.is("ser"))).cloned().collect();
+    // They go to their new place: one with many points is not twice in memory.
+    let at = area.children.iter().position(|h| matches!(h, Child::E(e) if known(e))).unwrap_or_else(|| area.children.iter().rposition(|h| matches!(h, Child::E(e) if e.is("layout"))).map_or(0, |i| i + 1));
+    let mut groups = take_out(area, known);
+    let mut sers: Vec<Elem> = groups.iter_mut().flat_map(|g| take_out(g, |e| e.is("ser"))).collect();
+    let codes: Vec<Option<String>> = sers.iter().map(|e| Some(cache(e)?.child("formatCode")?.text())).collect();
+    let mut uses = vec![0usize; sers.len()];
+    new.series().filter_map(|s| s.origin).for_each(|k| if let Some(n) = uses.get_mut(k) { *n += 1 });
     // How each series was, with the group it was in.
-    let olds: Vec<(&Group, &Series, &Elem)> = old.groups.iter().zip(&groups).flat_map(|(q, e)| q.series.iter().map(move |s| (q, s, e))).filter(|x| x.1.origin.is_some_and(|k| k < sers.len())).collect();
+    let olds: Vec<(&Group, &Series)> = old.groups.iter().take(groups.len()).flat_map(|q| q.series.iter().map(move |s| (q, s))).filter(|x| x.1.origin.is_some_and(|k| k < sers.len())).collect();
     let (before, after) = (w::frame(old), w::frame(new));
     // The axis of the series comes and goes on its own with the columns and the lines.
     let sheet = |g: &Chart| g.groups.iter().any(|q| matches!(q.kind, Kind::Surface { .. }));
@@ -350,8 +368,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
         let mut e = match mine {
             Some(i) => {
                 taken[i] = true;
-                let mut e = groups[i].clone();
-                e.remove("ser");
+                let mut e = std::mem::replace(&mut groups[i], Elem::new(0, ""));
                 regroup(m, &mut e, &old.groups[i], q);
                 resolid(m, &mut e, &old.groups[i], q);
                 e
@@ -364,12 +381,13 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
         };
         // The series go after what introduces them.
         let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType" | "wireframe"))).map_or(0, |i| i + 1);
-        let code = olds.iter().filter(|o| o.0.secondary == q.secondary).find_map(|o| Some(cache(&sers[o.1.origin?])?.child("formatCode")?.text()));
+        let code = olds.iter().filter(|o| o.0.secondary == q.secondary).find_map(|o| codes[o.1.origin?].clone());
         for s in &q.series {
             let from = s.origin.and_then(|k| olds.iter().find(|o| o.1.origin == Some(k)).map(|o| (k, o)));
             let x = match from {
-                Some((k, (oq, os, _))) => {
-                    let mut x = sers[k].clone();
+                Some((k, (oq, os))) => {
+                    uses[k] -= 1;
+                    let mut x = if uses[k] == 0 { std::mem::replace(&mut sers[k], Elem::new(0, "")) } else { sers[k].clone() };
                     reseries(m, &mut x, (oq, os), (q, s), theme);
                     for t in ["idx", "order"] {
                         // Repeated numbers would be the same series for Office.
@@ -398,8 +416,6 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme)
         }
         fresh.push(e);
     }
-    let at = area.children.iter().position(|h| matches!(h, Child::E(e) if known(e))).unwrap_or_else(|| area.children.iter().rposition(|h| matches!(h, Child::E(e) if e.is("layout"))).map_or(0, |i| i + 1));
-    area.children.retain(|h| !matches!(h, Child::E(e) if known(e)));
     let at = at.min(area.children.len());
     area.children.splice(at..at, fresh.into_iter().map(Child::E));
     axes(m, area, (old, before), (new, after), keep, &pairs, theme);

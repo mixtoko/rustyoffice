@@ -143,6 +143,13 @@ pub fn texts(q: &mut Package, ids: &Node, rels: &Relationships, size: (f32, f32)
     o.shapes.into_iter().map(|s| Text { member: s.member, changes: s.agrees(), said: s.said }).collect()
 }
 
+/// The pictures and the links of a part, also for another one beside it that says the same.
+fn same_links(q: &mut Package, old: &str, new: &str) {
+    if let Ok(b) = q.part(&rels_path(old)) {
+        q.set(&rels_path(new), b);
+    }
+}
+
 /// Its parts with something else written in them, still not in the file.
 pub struct Changed {
     data: Tree,
@@ -170,17 +177,14 @@ impl Changed {
         let mut id = None;
         if let Some((old, b)) = self.drawing.take() {
             let part = named(q, &old);
-            // Its pictures are where they were.
-            let rels = q.part(&rels_path(&old)).ok();
             id = Some(add(q, &part, b, "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing", "application/vnd.ms-office.drawingml.diagramDrawing+xml")?);
-            if let Some(b) = rels {
-                q.set(&rels_path(&part), b);
-            }
+            same_links(q, &old, &part);
             parts.push(part);
         }
         let part = named(q, &self.data_part);
         let b = self.data(id.as_deref());
         let id = add(q, &part, b, "diagramData", "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml")?;
+        same_links(q, &self.data_part, &part);
         parts.push(part);
         Ok((id, parts))
     }

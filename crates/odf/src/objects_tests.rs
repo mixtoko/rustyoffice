@@ -447,3 +447,22 @@ fn a_sheet_has_them_too() {
     assert!(q.exists("xl/embeddings/oleObject1.docx"));
     assert!(String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().contains("progId=\"Word.Document.12\""));
 }
+
+/// A part inside that nobody can read would spoil the whole file: the object goes whole, as it was.
+#[test]
+fn an_object_with_a_damaged_part_stays_whole() {
+    let b = outer("presentation", &[("Object 1/settings.xml", "<office:document-settings xmlns:office=\"o\"/>")]);
+    let c = crate::slides::to_pptx(&b).unwrap();
+    let mut inside = package(&package(&c.bytes).part("ppt/embeddings/oleObject1.ods").unwrap());
+    for bad in [&b"<office:document-settings xmlns:office=\"o\" a=\"\xFF\"/>"[..], b"<office:document-settings xmlns:office=\"o\">", b"<other:a/>"] {
+        inside.set("settings.xml", bad.to_vec());
+        let data = inside.write().unwrap();
+        let mut q = package(&c.bytes);
+        q.set("ppt/embeddings/oleObject1.ods", data.clone());
+        let r = crate::slides::from_pptx(&q.write().unwrap()).unwrap();
+        testdir::package::check("an ODP with a damaged object", &r.bytes);
+        let mut q = package(&r.bytes);
+        assert!(!q.exists("Embedded 1/settings.xml"));
+        assert_eq!(q.part("Embedded 1").unwrap(), data);
+    }
+}
