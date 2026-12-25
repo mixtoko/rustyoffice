@@ -928,7 +928,6 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(greedy_charts(&xlsx));
     v.extend(solid_charts().expect("the seeds of the charts with volume"));
     v.extend(modern_charts().expect("the seeds of the charts of Office 2016"));
-    v.extend(knotted_drawings().expect("the seeds of the drawings that point at themselves"));
     v.extend(newer_charts().expect("the seeds of the charts as they are inserted here"));
     v.extend(turned_groups().expect("the seeds of the turned groups"));
     v.extend(sheet_equations().expect("the seeds of the equations of a sheet"));
@@ -1022,7 +1021,7 @@ pub fn sheet_equations() -> Option<Vec<Vec<u8>>> {
 }
 /// A sheet with a chart whose parts point at themselves and at each other many times, in a ring and in a fan: a copy
 /// of the sheet has each one once.
-fn knotted_drawings() -> Option<Vec<Vec<u8>>> {
+pub fn knotted_drawings() -> Option<Vec<Vec<u8>>> {
     use spreadsheet::{edit::Editor, Range, Workbook};
     let mut q = spreadsheet::blank::template("Data");
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;

@@ -94,7 +94,7 @@ impl Target {
             Target::Encryption => seeds::encryption(),
             Target::Slides => seeds::slides(),
             // And the books with greedy charts and with those of Office 2016, the first ones.
-            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(6)).collect(),
+            Target::Sheets => seeds::sheets().into_iter().chain(seeds::charts().into_iter().take(6)).chain(seeds::knotted_drawings().expect("the seeds of the drawings that point at themselves")).collect(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
