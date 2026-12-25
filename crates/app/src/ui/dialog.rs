@@ -20,7 +20,7 @@ mod function_wizard;
 mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
-pub(super) use chart::{edit_chart, new_chart};
+pub(super) use chart::{edit_chart, new_chart, Place as ChartPlace};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;

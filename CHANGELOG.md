@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are copied, pasted from another program and saved in both formats.
 - RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
 - RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
+- **The title of a chart and those of its axes are written where they are**, in the four programs, with a double click on them. Elsewhere in the chart it opens its
+  dialog, as before. A cell note that is always in view is written inside it too, and in a sheet from right to left it is by its cell.
 - RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
 - **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
   data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and

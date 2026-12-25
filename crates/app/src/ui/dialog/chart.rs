@@ -255,7 +255,7 @@ const SLIDE_SIZE: f32 = 14.;
 
 /// Where the chart is, or will be.
 #[derive(Clone, Copy, PartialEq)]
-enum Place {
+pub(in crate::ui) enum Place {
     /// The object, or the group it is in with its place there.
     Sheet { sheet: usize, object: usize, member: Option<usize> },
     /// Without a drawing or a shape, it is a new one.
@@ -563,6 +563,14 @@ impl App {
             self.dnd = Drag::No;
             // In a group, the one that has been pressed.
             let at = self.sheet_view().and_then(|v| v.chart_at(x, y));
+            let place = match (at, self.sheet_view()) {
+                (Some(c), Some(v)) => Some((Place::Sheet { sheet: v.idx, object: c.object, member: c.member }, if v.rtl() { v.mirror_x(x) } else { x })),
+                _ => self.chart_place().map(|p| (p, x)),
+            };
+            // On one of its titles, it is written there.
+            if place.is_some_and(|(p, x)| self.write_title_at(p, (x, y))) {
+                return true;
+            }
             self.open_chart_at(at);
         }
         open
@@ -581,7 +589,7 @@ impl App {
             _ => false,
         }
     }
-    fn chart_place(&mut self) -> Option<Place> {
+    pub(in super::super) fn chart_place(&mut self) -> Option<Place> {
         let object = self.selected_object_id();
         match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
             View::Word(v) => {
@@ -594,6 +602,45 @@ impl App {
             }
             _ => None,
         }
+    }
+    /// The chart that is there, with what its cells say.
+    pub(in super::super) fn chart_of(&mut self, place: Place) -> Option<Chart> {
+        let f = &mut self.fonts;
+        match (place, self.tabs.get_mut(self.current).map(|p| &mut p.view)?) {
+            (Place::Sheet { sheet, object, member }, View::Sheet(v)) => {
+                let g = v.workbook.sheets.get(sheet)?.chart(::spreadsheet::ChartAt { object, member })?;
+                Some(v.workbook.refreshed_chart(g, sheet))
+            }
+            (Place::Word(Some(id)), View::Word(v)) => Some(v.editor_mut()?.chart(id)?.0),
+            (Place::Slide(i, Some(id)), View::Slides(v)) => Some(v.editor.as_mut()?.chart(i, id, f)?.0),
+            _ => None,
+        }
+    }
+    /// Leaves a chart as it is there, or a new one, in one step; `false` if it cannot be.
+    pub(in super::super) fn put_chart(&mut self, place: Place, g: &Chart, book: Option<Vec<u8>>) -> bool {
+        let done = match place {
+            Place::Sheet { sheet, object, member } => self.edit(|e, w| e.set_chart(&mut w.workbook, sheet, ::spreadsheet::ChartAt { object, member }, g)).is_some(),
+            Place::Word(id) => self
+                .in_word(|v, f| {
+                    v.edit(f, |e, s| match id {
+                        Some(id) => e.set_chart(s, id, g, book),
+                        None => e.insert_chart(s, g, book.unwrap_or_default()),
+                    })
+                })
+                .is_some(),
+            Place::Slide(i, shape) => self
+                .with_slides(|v, f| {
+                    match shape {
+                        Some(id) => v.editor.as_mut().ok_or("no existe esa diapositiva")?.set_chart(i, id, g, book, f),
+                        None => v.insert_object(f, crate::ui::impress::placing::Fit::Fill, |e, i, f| e.insert_chart(i, g, book.unwrap_or_default(), f)).map(drop),
+                    }
+                })
+                .is_some(),
+        };
+        if let (Place::Sheet { object, .. }, Some(v)) = (place, self.sheet_view()) {
+            v.selected = Some(object);
+        }
+        done
     }
     pub(in super::super) fn open_chart(&mut self) {
         self.open_chart_at(None);
@@ -2296,29 +2343,7 @@ impl Content for ChartDialog {
         if self.g == self.was && !self.is_new() {
             return Ok(());
         }
-        let g = &self.g;
-        let done = match self.place {
-            Place::Sheet { sheet, object, member } => app.edit(|e, w| e.set_chart(&mut w.workbook, sheet, ::spreadsheet::ChartAt { object, member }, g)).is_some(),
-            Place::Word(id) => app
-                .in_word(|v, f| {
-                    v.edit(f, |e, s| match id {
-                        Some(id) => e.set_chart(s, id, g, book),
-                        None => e.insert_chart(s, g, book.unwrap_or_default()),
-                    })
-                })
-                .is_some(),
-            Place::Slide(i, shape) => app
-                .with_slides(|v, f| {
-                    match shape {
-                        Some(id) => v.editor.as_mut().ok_or("no existe esa diapositiva")?.set_chart(i, id, g, book, f),
-                        None => v.insert_object(f, crate::ui::impress::placing::Fit::Fill, |e, i, f| e.insert_chart(i, g, book.unwrap_or_default(), f)).map(drop),
-                    }
-                })
-                .is_some(),
-        };
-        if let (Place::Sheet { object, .. }, Some(v)) = (self.place, app.sheet_view()) {
-            v.selected = Some(object);
-        }
+        let done = app.put_chart(self.place, &self.g, book);
         if done { Ok(()) } else { Err(conditional::note(app)) }
     }
 }

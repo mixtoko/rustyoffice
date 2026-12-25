@@ -115,7 +115,8 @@ impl App {
         match &mut self.common.dialog {
             Some(Dialog::Preferences(p)) => Some(&mut p.name),
             Some(Dialog::TemplateName { field, .. }) => Some(field),
-            _ => None,
+            Some(_) => None,
+            None => self.in_place.as_mut().map(|p| &mut p.field),
         }
     }
     /// Keys while a common dialog is open: it takes them all.

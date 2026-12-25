@@ -17,6 +17,27 @@ impl SheetView {
     pub fn mirror_x(&self, x: f32) -> f32 {
         2. * self.area[0] + self.area[2] - x
     }
+    /// Where a chart is seen in the window, and what a point of it measures. What is in it is not mirrored.
+    pub fn chart_box(&self, at: spreadsheet::ChartAt) -> Option<(Rect, f32)> {
+        let h = self.workbook.sheets.get(self.idx)?;
+        let mut b = self.object_box(at.object)?;
+        if h.rtl {
+            b[0] = self.mirror_x(b[0] + b[2]);
+        }
+        let b = match (&h.objects.get(at.object)?.content, at.member) {
+            (spreadsheet::Content::Chart(_), None) => b,
+            (spreadsheet::Content::Group(v), Some(k)) => v.placed(b).nth(k)?.0,
+            _ => return None,
+        };
+        Some((b, self.zoom() * 96. / 72.))
+    }
+    /// Where the note of a cell that is always in view goes: its corner by the cell, and whether it is
+    /// the right one.
+    pub fn note_corner(&self, (f, c): (u32, u32)) -> (f32, f32, bool) {
+        let b = self.bbox(self.sheet().and_then(|h| h.merged_at(f, c)).unwrap_or(spreadsheet::Range::single(f, c)));
+        let end = b[0] + b[2];
+        if self.rtl() { (self.mirror_x(end) - 14., b[1] - 4., true) } else { (end + 14., b[1] - 4., false) }
+    }
     /// The buttons drawn on the sheet, for the window, are where they are seen.
     pub(super) fn mirror_buttons(&mut self) {
         let m = 2. * self.area[0] + self.area[2];

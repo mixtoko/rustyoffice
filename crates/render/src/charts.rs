@@ -14,6 +14,8 @@ mod net;
 mod round;
 mod solid;
 mod surface;
+mod titles;
+pub use titles::{titles, TitleAt, Which};
 mod tree;
 mod under;
 pub use round::pie_slices;
@@ -51,6 +53,7 @@ struct D<'a> {
     /// The largest letters that make sense in this chart.
     most: f32,
     labels: usize,
+    titles: Vec<TitleAt>,
 }
 /// How some texts are written.
 #[derive(Clone)]
@@ -437,7 +440,7 @@ pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> V
     let e = match found.and_then(|i| f.charts.v.remove(i)) {
         Some(e) => e,
         None => {
-            let cmds = make(g, [0., 0., w, h], unit, f);
+            let cmds = make(g, [0., 0., w, h], unit, f).0;
             f.charts.cmds += cmds.len();
             Entry { chart: g.clone(), size, language, cmds }
         }
@@ -453,15 +456,15 @@ pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> V
 }
 /// The same as `draw`, always from the start.
 pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
-    make(g, [x, y, w, h], 1., f)
+    make(g, [x, y, w, h], 1., f).0
 }
-fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> (Vec<Command>, Vec<TitleAt>) {
     let g = &*of.plain();
     let sorted = g.by_date();
     let g = sorted.as_ref().unwrap_or(g);
     // Ten points, as in the other programs, or less if the chart is small.
     let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
-    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
+    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS, titles: vec![] };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
     let see_through = g.area.fill == AxisLine::None;
     look(&mut d, &g.area, [x, y, w, h], (Some(0xFFFFFF), Some(GRID_COLOR).filter(|_| !see_through)));
@@ -472,7 +475,7 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Com
         let tt = ink.t;
         for l in s.lines().take(3) {
             let l = d.crop(l, &ink, a.w);
-            d.text(&l, a.x + a.w / 2., a.y + tt, &ink, 0.5);
+            d.title(Which::Chart, &l, a.x + a.w / 2., a.y + tt, &ink);
             a.y += tt * 1.3;
             a.h -= tt * 1.3;
         }
@@ -497,7 +500,7 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Com
         }
     }
     d.o.push(Command::EndClip);
-    d.o
+    (d.o, d.titles)
 }
 
 /// The background and the border of an area; `usual` are those that do not say it.

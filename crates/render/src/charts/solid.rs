@@ -335,17 +335,25 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
     };
 
     // Room for what is written around.
-    for (x, upright) in [(&g.x, horizontal), (&g.y, !horizontal)] {
-        let units = x.units.as_ref().filter(|u| u.shown && std::ptr::eq(x, &g.y)).map(|u| (d.ink(&Font::default(), &g.font, 1., false), u.label()));
-        let title = x.title.clone().map(|s| (d.ink(&x.title_font, &g.font, 1., true), s));
-        for (ink, s) in title.into_iter().chain(units).filter(|x| !x.1.is_empty()).filter(|_| !x.hidden) {
+    for (which, x, upright) in [(Which::X, &g.x, horizontal), (Which::Y, &g.y, !horizontal)] {
+        let units = x.units.as_ref().filter(|u| u.shown && std::ptr::eq(x, &g.y)).map(|u| (d.ink(&Font::default(), &g.font, 1., false), u.label(), false));
+        let title = x.title.clone().map(|s| (d.ink(&x.title_font, &g.font, 1., true), s, true));
+        for (ink, s, title) in title.into_iter().chain(units).filter(|x| !x.1.is_empty()).filter(|_| !x.hidden) {
             let s = d.crop(&s.replace('\n', " "), &ink, if upright { a.h } else { a.w });
             let room = ink.t * 1.6;
             if upright {
-                d.vertical(&s, a.x + ink.t, a.y + a.h / 2., &ink);
+                if title {
+                    d.title_up(which, &s, a.x + ink.t, a.y + a.h / 2., &ink);
+                } else {
+                    d.vertical(&s, a.x + ink.t, a.y + a.h / 2., &ink);
+                }
                 (a.x, a.w) = (a.x + room, a.w - room);
             } else {
-                d.text(&s, a.x + a.w / 2., a.y + a.h - ink.t * 0.2, &ink, 0.5);
+                if title {
+                    d.title(which, &s, a.x + a.w / 2., a.y + a.h - ink.t * 0.2, &ink);
+                } else {
+                    d.text(&s, a.x + a.w / 2., a.y + a.h - ink.t * 0.2, &ink, 0.5);
+                }
                 a.h -= room;
             }
         }

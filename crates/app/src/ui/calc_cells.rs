@@ -374,7 +374,7 @@ impl App {
     /// inside its view or while something of the sheet is being dragged.
     pub(super) fn sheet_x(&self, x: f32, y: f32) -> f32 {
         let Some(View::Sheet(v)) = self.view() else { return x };
-        if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::Text | Drag::Impress) {
+        if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::InPlace | Drag::Text | Drag::Impress) {
             return x;
         }
         let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::Marquee { .. } | Drag::Draw | Drag::ShapeText | Drag::ArrowHead | Drag::Split { .. } | Drag::Break | Drag::Control { .. });

@@ -64,6 +64,7 @@ mod writer_clip;
 mod shape_clip;
 mod shape_letters;
 mod shape_links;
+mod in_place;
 mod sheet_text;
 mod shape_find;
 #[cfg(test)]
@@ -609,6 +610,8 @@ enum FieldId {
 #[derive(Clone, Copy, PartialEq)]
 enum Drag {
     No,
+    /// Choosing in what is being written in its place.
+    InPlace,
     Selection,
     Bar { vertical: bool, grab_offset: f32 },
     /// Edge of a header.
@@ -683,6 +686,10 @@ pub struct App {
     focus: Option<FieldId>,
     drawn_fields: Vec<(FieldId, bar::DrawnField)>,
     sheet_name: Option<(usize, TextField)>,
+    /// The title of a chart, or the note, that is being written where it is seen.
+    in_place: Option<in_place::InPlace>,
+    /// The notes that are always in view, where they were painted.
+    pinned: Vec<(Rect, (u32, u32))>,
     menu: Option<bar::Menu>,
     /// Where the areas of each open menu begin, and its box.
     menu_levels: Vec<(usize, Rect)>,
@@ -968,6 +975,8 @@ impl App {
             focus: None,
             drawn_fields: vec![],
             sheet_name: None,
+            in_place: None,
+            pinned: vec![],
             menu: None,
             hidden: vec![],
             picker: Default::default(),
@@ -1184,6 +1193,7 @@ impl App {
         }
     }
     fn choose(&mut self, i: usize) {
+        self.leave_in_place();
         if i != self.current {
             self.confirm_cell(0, 0);
             self.sheet_name = None;
@@ -1517,6 +1527,7 @@ impl App {
             self.label(&mut o, self.drop_hint(), aw / 2., y + (ah - y) / 2., 20., t.text, true);
         }
         self.paint_pinned_comments(&mut o, t);
+        self.paint_in_place(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_note_over(&mut o, t);
@@ -2228,6 +2239,7 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        self.leave_in_place();
         // What is only of the text does not wait for the file being written.
         if !matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::Tab(_) | Action::Sheet(_)) {
             self.finish_saving();
@@ -2490,6 +2502,10 @@ impl App {
                 self.drag_scrollbar(vertical, grab_offset);
                 return (true, Cursor::Arrow);
             }
+            Drag::InPlace => {
+                self.in_place_drag(x, y);
+                return (true, Cursor::Text);
+            }
             Drag::TextField(c) => {
                 self.record(c, x, y, true);
                 return (true, Cursor::Text);
@@ -2645,6 +2661,9 @@ impl App {
         }
         if self.show_warnings && a != Some(Action::Warnings) {
             self.show_warnings = false;
+        }
+        if self.in_place_press(a, m, x, y, times) {
+            return None;
         }
         if let Some(Action::Bar(vertical)) = a {
             if let Some((c, p, g)) = self.handle(vertical) {
@@ -2929,6 +2948,7 @@ impl App {
             return;
         }
         self.mouse = (x, y);
+        self.leave_in_place();
         self.drop_drawing();
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
@@ -3036,6 +3056,9 @@ impl App {
         }
         let values = std::mem::take(&mut self.values_only);
         let line = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
+        if self.menu.is_none() && self.prompt.is_none() && self.paste_in_place(s) {
+            return;
+        }
         if self.menu.is_some() || self.prompt.is_some() || self.paste_print(s) || self.paste_writer_dialog(s) || self.paste_merge(s) || self.paste_layout(s) || self.paste_box(s) {
             return;
         }
@@ -3111,6 +3134,9 @@ impl App {
             };
             self.prompt_at = Some((p.text.clone(), to));
             return None;
+        }
+        if let Some(r) = self.in_place_key(k, m, text) {
+            return r;
         }
         if let Some(r) = self.ring_key(k, m) {
             return r;
