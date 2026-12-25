@@ -143,8 +143,8 @@ impl App {
         let points = move |w: f32| ((w * 75.).round() / 100.).to_string().replace('.', ooxml::regional::current().decimal.to_string().as_str());
         texts.push((11, points(thick)));
         if let Some(c) = &now.camera {
-            items.push(Item::Text(13, "Celdas que se ven", 200., ""));
-            texts.push((13, c.source.clone()));
+            items.insert(0, Item::Text(13, "Celdas que se ven", 200., ""));
+            texts.insert(0, (13, c.source.clone()));
         }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut new = Picture { look: look_of(v, &now.look)?, description: v.text(9).replace(['\n', '\r'], " "), ..now.clone() };

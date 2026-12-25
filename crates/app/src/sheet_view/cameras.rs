@@ -78,14 +78,16 @@ impl SheetView {
         let (kx, ky) = (fw / s.size.0, fh / s.size.1);
         let plain = p.turn == 0. && p.flip == (false, false) && p.look.is_plain();
         if plain && kx / ky < EVEN && ky / kx < EVEN {
-            o.push(Command::Clip { x, y, w, h });
+            // The lines around its cells go half outside.
+            let [l1, t1, r1, b1] = p.crop.map(|c| if c == 0. { kx.max(1.) } else { 0. });
+            o.push(Command::Clip { x: x - l1, y: y - t1, w: w + l1 + r1, h: h + t1 + b1 });
             let (dx, dy) = (x - l * fw, y - t * fh);
             o.extend(s.commands.iter().map(|c| fitted(c.clone(), (kx, ky), (dx, dy))));
             o.push(Command::EndClip);
             return Seen::Drawn;
         }
         if s.still.is_none() {
-            s.still = render::clear::png(&s.commands, [0., 0., s.size.0, s.size.1], &mut render::Painter::default()).map(Arc::new);
+            s.still = as_picture(&s.commands, s.size).map(Arc::new);
         }
         Seen::Picture(s.still.clone().unwrap_or_else(|| p.data.clone()))
     }
@@ -135,6 +137,10 @@ impl SheetView {
         v
     }
 }
+/// The cells as a PNG, with the lines around them.
+fn as_picture(v: &[Command], (w, h): (f32, f32)) -> Option<Vec<u8>> {
+    render::clear::png(v, [-0.5, -0.5, w + 1., h + 1.], &mut render::Painter::default())
+}
 /// A drawing order that much bigger, and then moved.
 fn fitted(mut c: Command, (kx, ky): (f32, f32), (dx, dy): (f32, f32)) -> Command {
     let k = kx.min(ky);
@@ -172,7 +178,7 @@ pub fn paint_for_others() {
         let mut v = SheetView::fresh(l.clone());
         v.cameras.inside = vec![(i, r)];
         let commands = v.cells_alone(i, r, (w as f32, h as f32), &mut Fonts::default());
-        render::clear::png(&commands, [0., 0., w as f32, h as f32], &mut render::Painter::default())
+        as_picture(&commands, (w as f32, h as f32))
     });
 }
 
