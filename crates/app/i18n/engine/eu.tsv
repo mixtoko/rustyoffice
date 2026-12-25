@@ -1282,9 +1282,29 @@ Otro campo de la tabla dinámica ya se llama así	Taula dinamikoaren beste eremu
 Otro elemento del campo ya se llama así	Eremuaren beste elementu batek badu izen hori
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Paragrafo justifikatu baten azken lerro zentratua ez da RTFn gordetzen.
 la tabla no puede ir ahí	taula ezin da hor jarri
+El XML no tiene datos que traer	XMLak ez du ekartzeko daturik
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	XMLak bere deklarazioak ditu (DOCTYPE): segurtasunagatik ez da irakurtzen
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Fitxategiak RustyCalc-ek irakurtzen ez dakien kodeketa du: gorde lehenago UTF-8n
+El archivo ya no tiene esa tabla	Fitxategiak ez du jada taula hori
+El archivo ya no tiene esos elementos	Fitxategiak ez ditu jada elementu horiek
+La página no tiene ninguna tabla	Orriak ez du taularik
+La tabla está vacía	Taula hutsik dago
+El libro ha cambiado mientras se leía	Liburua aldatu egin da irakurri bitartean
+La ruta del archivo es demasiado larga	Fitxategiaren bidea luzeegia da
 no hay nada que fragmentar: las formas no se tocan	ez dago ezer zatikatzeko: formek ez dute elkar ukitzen
 no hay nada que fragmentar: las formas tienen que ser cerradas	ez dago ezer zatikatzeko: formek itxiak izan behar dute
 elige dos formas	hautatu bi forma
 tienen que ser dos formas cerradas o dos líneas	bi forma itxi edo bi marra izan behar dute
 ese ángulo no vale	angelu horrek ez du balio
 solo se pueden inclinar formas, no imágenes ni tablas	formak bakarrik okertu daitezke, ez irudiak edo taulak
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Beste fitxategietatik ekarritako datuak nondik datozen esan gabe gordetzen dira ODSn: ezin izango dira eguneratu.
+ahí no hay ninguna guía fonética	hor ez dago gida fonetikorik
+ahí no se puede poner una guía fonética	hor ezin da gida fonetikorik jarri
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	letra bakoitzeko gida batekin, letra adina behar dira, zuriunez bereizita: {} / {}
+el tamaño de la guía va de 1 a 200 puntos	gidaren tamaina 1 eta 200 puntu artekoa da
+es demasiado texto para una guía fonética	testu gehiegi da gida fonetiko baterako
+escribe la guía fonética	idatzi gida fonetikoa
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	gida fonetikoak testu jarraitu baten gainean joan behar du, esteka, eremu edo aldaketa baten zatirik gabe
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	hautatu paragrafo bateko hitz bat edo letra batzuk gida fonetikoa jartzeko
+una guía fonética solo va sobre texto	gida fonetikoa testuaren gainean bakarrik doa
+Las guías fonéticas que van debajo del texto se ponen encima.	Testuaren azpian doazen gida fonetikoak gainean jartzen dira.

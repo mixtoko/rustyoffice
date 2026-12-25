@@ -91,7 +91,7 @@ impl Event {
     pub fn tab(&self) -> Option<u64> {
         use Event::*;
         match self {
-            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Filmed(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
+            Workbook(id, _) | Imported(id, _) | Word(id, ..) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Filmed(id, _) | Pages(id, ..) | Books((id, ..)) | Brought((id, ..)) => Some(*id),
             Printer(print::Warning::Printed(id, _)) | Compare(compare::Message::Chosen(id, ..) | compare::Message::Done { tab: id, .. }) => Some(*id),
             Versus(m) => Some(m.tab()),
             _ => None,
@@ -161,6 +161,7 @@ impl App {
         self.reread_spell_settings();
         self.libre_keys.set(None);
         self.own_keys.forget();
+        self.bars_changed();
         self.calc.forget_settings();
         let name = crate::settings::user_name();
         for t in &mut self.tabs {

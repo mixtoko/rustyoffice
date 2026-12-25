@@ -11,16 +11,6 @@ pub(in crate::ui) enum Bar {
     Slides,
     Drawing,
 }
-impl Bar {
-    fn key(self) -> &'static str {
-        match self {
-            Bar::Text => "botones_fuera_texto",
-            Bar::Sheet => "botones_fuera_hojas",
-            Bar::Slides => "botones_fuera_presentaciones",
-            Bar::Drawing => "botones_fuera_dibujo",
-        }
-    }
-}
 /// For [`Cmd::Button`]: all of them again.
 const ALL: u8 = u8::MAX;
 
@@ -31,26 +21,42 @@ pub(in crate::ui) struct State {
     /// The bar that was painted last, and all its buttons.
     bar: Bar,
     here: Vec<Option<Action>>,
+    /// Which of them were put in it.
+    added: Vec<bool>,
+    /// The one that its menu was asked on.
+    over: Option<usize>,
 }
 impl State {
     fn out(&mut self, b: Bar) -> &mut Vec<String> {
-        self.out[b as usize].get_or_insert_with(|| crate::settings::current().value(b.key()).unwrap_or("").split(';').filter(|s| !s.is_empty()).map(String::from).collect())
+        self.out[b as usize].get_or_insert_with(|| my_bars::out(b))
     }
-    /// Which ones of a bar are not to be seen, with the separators that are left alone.
-    pub fn without(&mut self, b: Bar, what: &[Option<(Action, bool)>]) -> Vec<bool> {
+    /// The bars changed: what is known of them is asked again.
+    pub fn forget(&mut self) {
+        self.out = Default::default();
+    }
+    /// The one that is being painted.
+    pub fn bar(&self) -> Bar {
+        self.bar
+    }
+    /// Which ones of a bar are not to be seen, with the separators that are left alone. Those that
+    /// are `added` are never out; if there may be any, the separators are looked at anyway.
+    pub fn without(&mut self, b: Bar, what: &[Option<(Action, bool)>], added: Option<Vec<bool>>) -> Vec<bool> {
         self.bar = b;
         self.here.clear();
         self.here.extend(what.iter().map(|w| w.map(|w| w.0)));
-        let names = self.out(b);
+        let changed = added.is_some();
+        self.added = added.unwrap_or_default();
+        self.out(b);
+        let names = self.out[b as usize].as_deref().unwrap_or_default();
         let mut out = vec![false; what.len()];
-        if names.is_empty() {
+        if names.is_empty() && !changed {
             return out;
         }
         // One separator between two buttons that are seen, and only there.
         let (mut any, mut line) = (false, None);
         for (i, w) in what.iter().enumerate() {
             match w {
-                Some((a, _)) if names.contains(&name(*a)) => out[i] = true,
+                Some((a, _)) if self.added.get(i) != Some(&true) && names.contains(&name(*a)) => out[i] = true,
                 Some(_) => {
                     if let Some(l) = line.take() {
                         out[l] = false;
@@ -71,7 +77,7 @@ impl State {
 fn name(a: Action) -> String {
     format!("{a:?}")
 }
-fn label(a: Action) -> &'static str {
+pub(in crate::ui) fn label(a: Action) -> &'static str {
     crate::ui::impress::hidden_name(a).unwrap_or_else(|| crate::ui::access::tooltip(a))
 }
 
@@ -81,11 +87,16 @@ impl App {
         let s = &mut self.shared.buttons;
         let here = std::mem::take(&mut s.here);
         let out = s.out(s.bar).clone();
+        let (added, bar) = (std::mem::take(&mut s.added), s.bar);
         let mut v: Vec<bar::Choice> = vec![];
+        if let Some(c) = s.over.and_then(|i| here.get(i).copied().flatten()).and_then(|a| self.quick_entry_of(a)) {
+            v.extend([c, rule()]);
+        }
         let mut seen = vec![];
         for (i, a) in here.iter().enumerate().take(ALL as usize) {
             match a {
                 None if v.last().is_some_and(|x| x.order.is_some()) => v.push(rule()),
+                Some(a) if added.get(i) == Some(&true) => v.push(op(format!("✓ {}", my_bars::title_in(bar, *a)), "", Action::Shared(Cmd::Button(i as u8)))),
                 Some(a) if !label(*a).is_empty() && !seen.contains(&label(*a)) => {
                     seen.push(label(*a));
                     let mark = if out.contains(&name(*a)) { bar::NO_MARK } else { "✓ " };
@@ -94,7 +105,7 @@ impl App {
                 _ => {}
             }
         }
-        self.shared.buttons.here = here;
+        (self.shared.buttons.here, self.shared.buttons.added) = (here, added);
         if v.is_empty() {
             return;
         }
@@ -102,6 +113,7 @@ impl App {
             v.push(rule());
         }
         v.push(op("Todos los botones", "", Action::Shared(Cmd::Button(ALL))).only_if(!out.is_empty()));
+        v.push(op("Personalizar las barras…", "", my_bars::bars(my_bars::Op::Open(my_bars::Which::Format))));
         self.open_menu(x, TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT, v);
     }
     /// Takes a button out or puts it back. The menu stays, to go on with others.
@@ -109,6 +121,9 @@ impl App {
         let s = &mut self.shared.buttons;
         let which = s.here.get(i as usize).copied().flatten();
         let bar = s.bar;
+        if let Some(a) = which.filter(|_| s.added.get(i as usize) == Some(&true)) {
+            return self.take_from_bar(bar, a);
+        }
         let out = s.out(bar);
         match which {
             _ if i == ALL => out.clear(),
@@ -121,15 +136,16 @@ impl App {
             }
             None => return,
         }
-        let text = out.join(";");
-        let r = crate::settings::change(|a| match text.is_empty() {
-            true => a.remove(bar.key()),
-            false => a.set(bar.key(), text),
-        });
-        if let (Err(e), Some(p)) = (r, self.tabs.get_mut(self.current)) {
-            p.note = Some(e);
-        }
+        let out = std::mem::take(out);
+        self.set_out(bar, out);
         self.buttons_menu(self.menu_pos.0);
+    }
+    /// The menu of the bar, asked on what is there.
+    pub(in crate::ui) fn buttons_menu_at(&mut self, x: f32, y: f32) {
+        let a = self.areas.iter().rev().find(|z| inside(z.0, x, y)).map(|z| z.1);
+        let s = &mut self.shared.buttons;
+        s.over = s.here.iter().position(|h| h.is_some() && *h == a);
+        self.buttons_menu(x);
     }
     /// The right button over the bar.
     pub(in crate::ui) fn over_bar(&self, y: f32) -> bool {
@@ -212,7 +228,7 @@ mod tests {
         let mut s = State::default();
         let mut with = |v: &[Action]| {
             *s.out(Bar::Text) = v.iter().map(|a| name(*a)).collect();
-            s.without(Bar::Text, &bar)
+            s.without(Bar::Text, &bar, None)
         };
         assert_eq!(with(&[]), [false; 6]);
         assert_eq!(with(&[Action::Redo]), [false, false, true, true, false, true]);

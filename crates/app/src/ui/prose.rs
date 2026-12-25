@@ -218,21 +218,21 @@ pub(super) fn read_prose(text: &str, c: &mut dyn Source) -> Option<Vec<Paragraph
     let fits = v.len() <= MAX_PARAGRAPHS && v.iter().map(|p| p.chunks.len()).sum::<usize>() <= MAX_RUNS;
     (!plain && fits && same_text(&v, text)).then_some(v)
 }
-/// The equation that was copied with nothing else in one of our programs.
-pub(super) fn lone_equation(c: &mut dyn Source) -> Option<document::equations::Row> {
+/// The equations that were copied with nothing else in one of our programs. None if there are too many.
+pub(super) fn only_equations(c: &mut dyn Source) -> Option<Vec<document::equations::Row>> {
     let html = c.html().filter(|h| h.contains("name=\"generator\" content=\"RustyOffice\"") && h.contains("msEquation"))?;
-    let mut found = None;
+    let mut found = vec![];
     for b in clip::guarded(|| Some(read(&html)))? {
         let HtmlBlock::Paragraph { chunks, .. } = b else { return None };
         for r in chunks {
             match r.equation {
-                Some(e) if found.is_none() => found = Some(e.root),
+                Some(e) if found.len() < MAX_EQUATIONS => found.push(e.root),
                 None if r.text.trim().is_empty() => {}
                 _ => return None,
             }
         }
     }
-    found
+    (!found.is_empty()).then_some(found)
 }
 /// Those paragraphs, to write them. `here`: level and list of the one with the cursor. `whole`: they begin
 /// where a paragraph does; in the middle of what one said, it stays what it was. A title has no lists.

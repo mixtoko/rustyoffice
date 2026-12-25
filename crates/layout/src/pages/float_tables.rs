@@ -78,9 +78,10 @@ impl<'a> Engine<'a> {
     }
 
     /// One of a cell, a box, a note, a header or a footer, whose text goes round it: `false` if it
-    /// has to go in its place of the text. `used` is what there is above it.
+    /// has to go in its place of the text. `used` is what there is above it, and `seen`, that the pages
+    /// have to know of the table.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn stack_table(&mut self, t: &Table, ant: Option<&Paragraph>, rest: &[Block], w: f32, used: f32, paper: Option<Paper>, beside: &mut Vec<Excluded>, v: &mut Vec<Piece>) -> bool {
+    pub(super) fn stack_table(&mut self, t: &Table, ant: Option<&Paragraph>, rest: &[Block], w: f32, used: f32, (paper, seen): (Option<Paper>, bool), beside: &mut Vec<Excluded>, v: &mut Vec<Piece>) -> bool {
         let Some(f) = &t.float else { return false };
         let Some(Block::Paragraph(q)) = next_of(rest) else { return false };
         if beside.len() >= MAX_BESIDE || paper.is_none() && f.v.0 != RelativeTo::Text {
@@ -105,7 +106,12 @@ impl<'a> Engine<'a> {
             y = below(beside, [x, y, wide, high]);
         }
         beside.push(kept_free(f, [x, y, wide, high]));
-        let (d, notes, _) = Engine::whole_table(&mut t);
+        let (mut d, notes, mut top) = Engine::whole_table(&mut t);
+        for i in (0..t.rows.len()).rev().filter(|_| seen) {
+            top -= t.rows[i].height;
+            d.tables.extend(t.on_page(i, top));
+        }
+        d.tables.reverse();
         // Nothing of it goes to another page than the text it hangs from.
         let mut z = Piece { notes, floating: true, tied: true, ..Default::default() };
         z.d.put(d, x, y - used);
@@ -223,8 +229,8 @@ impl<'a> Engine<'a> {
         if under {
             let (mut d, notes, _) = Engine::whole_table(&mut t);
             let mut top = 0.;
-            for i in (0..t.rows.len()).filter(|_| t.p != 0) {
-                d.tables.push(crate::PageTable { bbox: [0., top, wide, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl, cells: t.page_cells(i) });
+            for i in 0..t.rows.len() {
+                d.tables.extend(t.on_page(i, top));
                 top += t.rows[i].height;
             }
             self.page_idx().body.put(d, x, y);

@@ -34,6 +34,7 @@ mod named_sections;
 pub(crate) mod odt_write;
 mod references;
 mod rtf_write;
+mod ruby;
 mod odt_read;
 mod typography;
 mod user_fields;
@@ -53,6 +54,8 @@ mod fidelity_tests;
 mod kept_tests;
 #[cfg(test)]
 mod letters_tests;
+#[cfg(test)]
+mod ruby_tests;
 #[cfg(test)]
 mod tests_typography;
 #[cfg(test)]

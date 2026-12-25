@@ -56,6 +56,7 @@ pub mod link;
 pub mod math_run;
 pub mod private;
 pub mod recent;
+pub mod ruby;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 pub use words::{body_levels, numbered, set_words, title_line, word};

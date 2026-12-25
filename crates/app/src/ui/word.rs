@@ -213,7 +213,9 @@ impl App {
                     return None;
                 }
             }
+            let pictures = r.as_ref().filter(|_| s.is_empty()).map(document::edit::Editor::only_drawings).unwrap_or_default();
             self.copy_html();
+            self.offer_pictures(&pictures);
             let r = r.map(Arc::new);
             // Not cut if it could not be pasted.
             let whole = r.as_ref().is_none_or(|r| self.copy_whole_text(r));

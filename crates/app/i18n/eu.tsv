@@ -5438,6 +5438,34 @@ Presentaciones y esquemas	Aurkezpenak eta eskemak
 Haga clic para añadir un gráfico	Egin klik diagrama gehitzeko
 Haga clic para añadir una tabla	Egin klik taula gehitzeko
 Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko
+1 tabla actualizada	Taula 1 eguneratu da
+{} tablas actualizadas	{} taula eguneratu dira
+Actualizar los datos traídos	Eguneratu ekarritako datuak
+Después se preguntará por {} más.	Ondoren beste {} galdetuko dira.
+El archivo es muy grande: solo se ha traído una parte	Fitxategia oso handia da: zati bat bakarrik ekarri da
+El archivo es muy grande: solo se ve una parte.	Fitxategia oso handia da: zati bat bakarrik ikusten da.
+En la celda {}	{} gelaxkan
+En una hoja nueva	Orri berri batean
+Este libro va a leer estos archivos:	Liburu honek fitxategi hauek irakurriko ditu:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Gorde liburuan fitxategiaren bidea, datuak eguneratu ahal izateko
+Leer y actualizar	Irakurri eta eguneratu
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Datuak orrian daude, baina ezin izango dira eguneratu: fitxategia sareko beste ordenagailu batean dago
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Liburu honen kanpoko datuak RustyCalc-ek eguneratzen ez dakien motakoak dira: dauden bezala gordetzen dira
+Los datos que se traen no caben sin escribir encima de otros.	Ekartzen diren datuak ez dira sartzen beste batzuen gainean idatzi gabe.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	{} barrutira ekarritako datuek leku gehiago hartzen dute orain, eta ondoan idatzitako beste gelaxka batzuk daude.
+No es un archivo HTML ni XML	Ez da HTML edo XML fitxategi bat
+No hay datos traídos de un archivo HTML o XML	Ez dago HTML edo XML fitxategi batetik ekarritako daturik
+Páginas web y XML	Web-orriak eta XML
+Traer	Ekarri
+Traer datos de {}	Ekarri datuak hemendik: {}
+Traer datos de HTML o XML	Ekarri datuak HTML edo XMLtik
+Traer datos de HTML o XML…	Ekarri datuak HTML edo XMLtik…
+Ya se está leyendo otro archivo	Beste fitxategi bat irakurtzen ari da jada
+{}: {} filas y {} columnas	{}: {} errenkada eta {} zutabe
+¿Sobrescribir las celdas que hay al lado?	Ondoko gelaxkak gainidatzi?
+¿Sobrescribir las celdas que ya están escritas?	Jada idatzita dauden gelaxkak gainidatzi?
+Se tarda demasiado en leer todos los archivos	Gehiegi behar da fitxategi guztiak irakurtzeko
+La ruta es demasiado larga para enseñarla entera	Bidea luzeegia da osorik erakusteko
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Aginduak menuetan edo fitxak eta botoiak dituen zinta batean egon daitezke.
 Se cambia cuando quieras en el menú Ver.	Ikusi menuan alda dezakezu nahi duzunean.
 Usar la cinta	Erabili zinta
@@ -5516,6 +5544,30 @@ Repetir la diapositiva (T)	Errepikatu diapositiba (T)
 Seguir grabando (R)	Jarraitu grabatzen (R)
 Sin voz: {}. Se pueden grabar solo los tiempos.	Ahotsik gabe: {}. Denborak bakarrik graba daitezke.
 Narración	Narrazioa
+Acepta solo si lo reconoces y te fías del libro.	Onartu ezagutzen baduzu eta liburuaz fidatzen bazara soilik.
+Se van a descargar estas direcciones de internet:	Interneteko helbide hauek deskargatuko dira:
+Guardar en el libro la dirección, para poder actualizar los datos	Gorde liburuan helbidea, datuak eguneratu ahal izateko
+Traer datos de una dirección web	Ekarri datuak web-helbide batetik
+Traer datos de una dirección web…	Ekarri datuak web-helbide batetik…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Behin bakarrik deskargatzen da, orain. Gero, eskatu eta onartzen duzunean soilik.
+Solo se leen direcciones que empiezan por https://	https:// hasiera duten helbideak bakarrik irakurtzen dira
+La dirección no es válida	Helbidea ez da baliozkoa
+El servidor tarda demasiado	Zerbitzariak gehiegi behar du
+Descargando…	Deskargatzen…
+Dirección:	Helbidea:
+Son demasiados datos de una vez	Datu gehiegi dira aldi berean
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Datuak oraindik irakurtzen ari dira. Utziz gero, orria dagoen bezala geratuko da.
+Lo copiado no se puede pegar aquí	Kopiatutakoa ezin da hemen itsatsi
+Personalizar las barras…	Pertsonalizatu barrak…
+Personalizar las barras	Pertsonalizatu barrak
+Barra de acceso rápido	Sarbide bizkorreko barra
+No caben más órdenes en la barra	Ez da agindu gehiago sartzen barran
+Programa	Programa
+Órdenes	Aginduak
+Añadir a la barra de acceso rápido	Gehitu sarbide bizkorreko barran
+Más órdenes…	Agindu gehiago…
+Personalizar la barra de acceso rápido	Pertsonalizatu sarbide bizkorreko barra
+Quitar de la barra de acceso rápido	Kendu sarbide bizkorreko barratik
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Abisua
@@ -5570,3 +5622,17 @@ Exportado el vídeo {}	{} bideoa esportatu da
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	{} bideoa esportatu da, {} diapositibaren ahotsik gabe: ezin izan da irakurri
 Vídeo MP4	MP4 bideoa
 Vídeo WebM	WebM bideoa
+Guía fonética…	Gida fonetikoa…
+Guía fonética	Gida fonetikoa
+Guía de «{}»	«{}» testuaren gida
+Quitar la guía	Kendu gida
+Repartida de lado a lado	Alde batetik bestera banatuta
+Repartida, con aire en los extremos	Banatuta, muturretan tartea utzita
+Una para cada letra, separadas por espacios	Letra bakoitzeko bat, zuriunez bereizita
+Cinta	Zinta
+Con ✓, lo que se ve.	✓ duena, ikusten dena.
+Grupo nuevo	Talde berria
+No caben más grupos	Ez da talde gehiago sartzen
+No caben más órdenes	Ez da agindu gehiago sartzen
+Pestaña nueva	Fitxa berria
+Tiene que quedar alguna pestaña	Fitxaren bat geratu behar da

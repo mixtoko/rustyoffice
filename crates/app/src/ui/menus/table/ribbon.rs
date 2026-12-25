@@ -448,7 +448,7 @@ const HOME_DRAW: &[Set] = &[
 
 const HELPING: &[Set] = &[
     set("Ayuda", ic::HELP, 5, &[Big(ic::HELP, "", Action::Help(help::Ay::Guide)), Big(ic::FIND, "Buscar una orden…", Action::Shared(Cmd::Palette)), Big(ic::KEYBOARD, "", Action::Keys(Do::Help))]),
-    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
+    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), Big(ic::MY_BARS, "Personalizar las barras", crate::ui::my_bars::bars(crate::ui::my_bars::Op::Open(crate::ui::my_bars::Which::Quick))), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
     set("RustyOffice", ic::INFO, 3, &[Big(ic::INFO, "Acerca de…", Action::Help(help::Ay::About)), BigList(ic::DOTS, "cinta::Más", &[on(Action::Help(help::Ay::Donate)), Entry::Rest("Ayuda"), Entry::Rest("Herramientas")])]),
 ];
 const WINDOWS_SET: Set = set(
@@ -493,7 +493,7 @@ const INSERT_IN_WRITER: &[Set] = &[
         "Texto",
         ic::TEXT_BOX,
         3,
-        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
+        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::RUBY, "", wl(Am::Ruby)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
@@ -693,7 +693,7 @@ const FORMULAS: &[Set] = &[
     set("Cálculo", ic::CALCULATE, 4, &[Big(ic::CALCULATE, "", cells(CellsOp::Recalculate)), Big(ic::GEAR, "Opciones de cálculo", cells(CellsOp::Calculation))]),
 ];
 const DATA_TAB: &[Set] = &[
-    set("Obtener datos", ic::IMPORT, 4, &[Big(ic::IMPORT, "", data(Da::ImportCsv)), Small(ic::LINK, "Vínculos con otros libros…", opens(Open::Books)), Small(ic::GEAR, "Al guardar como CSV…", data(Da::CsvOutput))]),
+    set("Obtener datos", ic::IMPORT, 4, &[Big(ic::IMPORT, "", data(Da::ImportCsv)), Small(ic::TABLE, "", data(Da::FromFile)), Small(ic::LINK, "", data(Da::FromWeb)), Small(ic::UPDATE, "", data(Da::RefreshAll(false))), Small(ic::LINK, "Vínculos con otros libros…", opens(Open::Books)), Small(ic::GEAR, "Al guardar como CSV…", data(Da::CsvOutput))]),
     set(
         "Ordenar y filtrar",
         ic::FUNNEL,

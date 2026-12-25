@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Présentations et plans
 Haga clic para añadir un gráfico	Cliquez pour ajouter un graphique
 Haga clic para añadir una tabla	Cliquez pour ajouter un tableau
 Haga clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo
+1 tabla actualizada	1 tableau actualisé
+{} tablas actualizadas	{} tableaux actualisés
+Actualizar los datos traídos	Actualiser les données importées
+Después se preguntará por {} más.	La question sera ensuite posée pour {} de plus.
+El archivo es muy grande: solo se ha traído una parte	Le fichier est très volumineux : seule une partie a été importée
+El archivo es muy grande: solo se ve una parte.	Le fichier est très volumineux : seule une partie est affichée.
+En la celda {}	Dans la cellule {}
+En una hoja nueva	Dans une nouvelle feuille
+Este libro va a leer estos archivos:	Ce classeur va lire ces fichiers :
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Enregistrer le chemin du fichier dans le classeur, pour pouvoir actualiser les données
+Leer y actualizar	Lire et actualiser
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Les données sont dans la feuille, mais ne pourront pas être actualisées : le fichier est sur un autre ordinateur du réseau
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Les données externes de ce classeur sont d’un type que RustyCalc ne sait pas actualiser : elles sont conservées telles quelles
+Los datos que se traen no caben sin escribir encima de otros.	Les données importées ne tiennent pas sans écraser d’autres cellules.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Les données importées dans {} prennent maintenant plus de place, et d’autres cellules à côté sont remplies.
+No es un archivo HTML ni XML	Ce n’est pas un fichier HTML ni XML
+No hay datos traídos de un archivo HTML o XML	Aucune donnée importée d’un fichier HTML ou XML
+Páginas web y XML	Pages web et XML
+Traer	Importer
+Traer datos de {}	Importer des données de {}
+Traer datos de HTML o XML	Importer des données HTML ou XML
+Traer datos de HTML o XML…	Importer des données HTML ou XML…
+Ya se está leyendo otro archivo	Un autre fichier est déjà en cours de lecture
+{}: {} filas y {} columnas	{} : {} lignes et {} colonnes
+¿Sobrescribir las celdas que hay al lado?	Écraser les cellules voisines ?
+¿Sobrescribir las celdas que ya están escritas?	Écraser les cellules déjà remplies ?
+Se tarda demasiado en leer todos los archivos	La lecture de tous les fichiers prend trop de temps
+La ruta es demasiado larga para enseñarla entera	Le chemin est trop long pour être affiché en entier
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les commandes peuvent être dans des menus ou dans un ruban avec des onglets et des boutons.
 Se cambia cuando quieras en el menú Ver.	Vous pouvez en changer quand vous voulez dans le menu Affichage.
 Usar la cinta	Utiliser le ruban
@@ -5580,6 +5608,30 @@ Repetir la diapositiva (T)	Refaire la diapositive (T)
 Seguir grabando (R)	Reprendre l’enregistrement (R)
 Sin voz: {}. Se pueden grabar solo los tiempos.	Pas de voix : {}. On peut enregistrer seulement les durées.
 Narración	Narration
+Acepta solo si lo reconoces y te fías del libro.	N’acceptez que si vous le reconnaissez et faites confiance au classeur.
+Se van a descargar estas direcciones de internet:	Ces adresses Internet vont être téléchargées :
+Guardar en el libro la dirección, para poder actualizar los datos	Enregistrer l’adresse dans le classeur, pour pouvoir actualiser les données
+Traer datos de una dirección web	Importer des données d’une adresse web
+Traer datos de una dirección web…	Importer des données d’une adresse web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Téléchargé une seule fois, maintenant. Ensuite, seulement quand vous le demandez et l’acceptez.
+Solo se leen direcciones que empiezan por https://	Seules les adresses commençant par https:// sont lues
+La dirección no es válida	L’adresse n’est pas valide
+El servidor tarda demasiado	Le serveur met trop de temps
+Descargando…	Téléchargement…
+Dirección:	Adresse :
+Son demasiados datos de una vez	Cela fait trop de données à la fois
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les données sont encore en cours de lecture. Si vous annulez, la feuille reste telle quelle.
+Lo copiado no se puede pegar aquí	Ce qui a été copié ne peut pas être collé ici
+Personalizar las barras…	Personnaliser les barres…
+Personalizar las barras	Personnaliser les barres
+Barra de acceso rápido	Barre d'accès rapide
+No caben más órdenes en la barra	La barre ne peut pas contenir plus de commandes
+Programa	Programme
+Órdenes	Commandes
+Añadir a la barra de acceso rápido	Ajouter à la barre d'accès rapide
+Más órdenes…	Autres commandes…
+Personalizar la barra de acceso rápido	Personnaliser la barre d'accès rapide
+Quitar de la barra de acceso rápido	Retirer de la barre d'accès rapide
 Galería…	Galerie…
 Galería	Galerie
 Aviso	Avertissement
@@ -5634,3 +5686,17 @@ Exportado el vídeo {}	Vidéo {} exportée
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vidéo {} exportée, sans la voix de {} diapositives : elle n’a pas pu être lue
 Vídeo MP4	Vidéo MP4
 Vídeo WebM	Vidéo WebM
+Guía fonética…	Guide phonétique…
+Guía fonética	Guide phonétique
+Guía de «{}»	Guide de « {} »
+Quitar la guía	Supprimer le guide
+Repartida de lado a lado	Répartie d'un bord à l'autre
+Repartida, con aire en los extremos	Répartie, avec de l'espace aux extrémités
+Una para cada letra, separadas por espacios	Un pour chaque lettre, séparés par des espaces
+Cinta	Ruban
+Con ✓, lo que se ve.	Avec ✓, ce qui est visible.
+Grupo nuevo	Nouveau groupe
+No caben más grupos	Impossible d'ajouter d'autres groupes
+No caben más órdenes	Impossible d'ajouter d'autres commandes
+Pestaña nueva	Nouvel onglet
+Tiene que quedar alguna pestaña	Il doit rester au moins un onglet

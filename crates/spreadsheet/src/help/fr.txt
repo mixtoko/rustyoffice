@@ -418,7 +418,7 @@ MIDB|texte;position_départ;nb_octets|Comme STXT, un caractère asiatique compta
 LENB|texte|Comme NBCAR, un caractère asiatique comptant double.
 REPLACEB|ancien_texte;position_départ;nb_octets;nouveau_texte|Comme REMPLACER, un caractère asiatique comptant double.
 REGEX|texte;expression;[remplacement];[options_ou_occurrence]|Cherche ou remplace avec une expression régulière.
-REGEXTEST|texte;motif;[ignorer_casse]|Indique si le texte contient une expression régulière.
+REGEXTEST|texte;motif;[ignorer_casse]|Indique si une partie du texte correspond à une expression régulière.
 REGEXEXTRACT|texte;motif;[mode_retour];[ignorer_casse]|Ce qui correspond à une expression régulière.
 REGEXREPLACE|texte;motif;remplacement;[occurrence];[ignorer_casse]|Remplace ce qui correspond à une expression régulière.
 ROT13|texte|Décale chaque lettre de treize places.

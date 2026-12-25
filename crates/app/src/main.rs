@@ -146,7 +146,7 @@ fn save_theme(dark: bool) {
 fn saved_theme() -> Option<bool> {
     let t = theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     support::read_settings(&t);
-    ui::offer::read_settings(&t);
+    ui::offer::read_settings(&settings::current());
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),

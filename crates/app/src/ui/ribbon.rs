@@ -46,6 +46,7 @@ pub(super) enum Op {
     /// Of the chosen chart, without its dialog.
     Chart(dialog::OfChart),
 }
+#[derive(Clone, Copy)]
 pub(super) struct Tab {
     pub name: &'static str,
     pub when: When,
@@ -66,6 +67,7 @@ pub(super) enum When {
     Slicer,
     Diagram,
 }
+#[derive(Clone, Copy)]
 pub(super) struct Group {
     pub name: &'static str,
     /// Of its button, when it is only one.
@@ -136,9 +138,6 @@ const SMALL: f32 = 12.;
 const ROW: f32 = 24.;
 const TOP: f32 = 4.;
 const BIG: f32 = 3. * ROW;
-/// The buttons at the left of the tabs of the documents.
-const QUICK: [(Icon, Action); 3] = [(icons::SAVE, Action::Save), (icons::UNDO, Action::Undo), (icons::REDO, Action::Redo)];
-const QUICK_WIDTH: f32 = 3. * 30. + 8.;
 
 const fn ribbon(o: Op) -> Action {
     Action::Ribbon(o)
@@ -163,14 +162,16 @@ pub(super) fn in_test(ribbon: bool) {
 fn known(ribbon: bool, folded: bool) -> u8 {
     1 | ribbon as u8 * 2 | folded as u8 * 4
 }
+fn written(a: &crate::settings::Settings) -> u8 {
+    known(a.value(KEY) == Some("cinta"), a.value(FOLDED) == Some("si"))
+}
 fn how() -> u8 {
     #[cfg(test)]
     return IN_TEST.get();
     #[cfg(not(test))]
     match HOW.load(Relaxed) {
         0 => {
-            let a = crate::settings::current();
-            let v = known(a.value(KEY) == Some("cinta"), a.value(FOLDED) == Some("si"));
+            let v = written(&crate::settings::current());
             HOW.store(v, Relaxed);
             v
         }
@@ -250,7 +251,8 @@ enum Fly {
     Tab,
     Group(u8),
 }
-type Can = (Option<bool>, bool);
+/// Whether it is on, if that means something, and whether it can be done.
+pub(super) type Can = (Option<bool>, bool);
 #[derive(Default)]
 pub(super) struct State {
     /// The tab of each app, by its kind.
@@ -296,7 +298,7 @@ struct Letters {
     color: Option<u32>,
 }
 #[derive(Clone, Copy, PartialEq)]
-struct Asked(Kind, u64, [u32; 6]);
+pub(super) struct Asked(Kind, u64, [u32; 6]);
 
 fn folded_text(s: &str) -> &str {
     s.trim_end_matches(['…', ' '])
@@ -334,10 +336,6 @@ impl App {
     fn is_folded(&self) -> bool {
         self.ribbon.low || how() & 4 != 0
     }
-    /// What the ribbon takes from the tabs of the documents, at their left.
-    pub(super) fn quick_width(&self) -> f32 {
-        if self.has_ribbon() { QUICK_WIDTH } else { 0. }
-    }
     pub(super) fn ribbon_begins(&mut self, ah: f32) {
         self.ribbon.low = ah < LOW;
         if self.ribbon.fly.is_some() && (!self.has_ribbon() || self.is_full() || self.ribbon.acted && self.menu.is_none() && !self.picker.open.is_some()) {
@@ -359,7 +357,7 @@ impl App {
     fn ribbon_tab(&self) -> u8 {
         let k = self.menus_kind();
         let i = self.ribbon.tab.get(k as usize).copied().unwrap_or(0);
-        if places::tabs(k).get(i as usize).is_some_and(|t| self.is_there(t)) { i } else { 0 }
+        if my_bars::tabs(k).get(i as usize).is_some_and(|t| self.is_there(t)) { i } else { 0 }
     }
     fn is_there(&self, t: &Tab) -> bool {
         t.when == When::Always || self.ribbon.now.contains(&t.when)
@@ -367,7 +365,7 @@ impl App {
     /// What is chosen that has a tab.
     fn whens(&mut self, k: Kind) -> Vec<When> {
         let mut v = vec![];
-        if !places::tabs(k).iter().any(|t| t.when != When::Always) {
+        if !my_bars::tabs(k).iter().any(|t| t.when != When::Always) {
             return v;
         }
         match self.view() {
@@ -426,9 +424,16 @@ impl App {
             self.ribbon = State::default();
         }
     }
+    /// Its tables changed: nothing of what was laid out serves.
+    pub(super) fn ribbon_changed(&mut self) {
+        if self.has_ribbon() {
+            self.access.pane = None;
+        }
+        self.ribbon = State { tab: self.ribbon.tab, now: std::mem::take(&mut self.ribbon.now), ..State::default() };
+    }
     /// Something was done, which may change the state of any button.
     pub(super) fn ribbon_noted(&mut self, a: Action) {
-        self.ribbon.stale = true;
+        (self.ribbon.stale, self.my_bars.stale) = (true, true);
         self.ribbon.acted = !matches!(a, Action::Ribbon(o) if !matches!(o, Op::Part(_) | Op::Chart(_)));
         if matches!(a, Action::Undo | Action::Redo | Action::Dialog(_) | Action::WriterLayout(_)) {
             self.ribbon.looks = None;
@@ -460,7 +465,7 @@ impl App {
             Op::TabsMenu => {
                 let c = self.areas.iter().find(|z| z.1 == ribbon(Op::TabsMenu)).map(|z| z.0)?;
                 let seen = |a: &App, i: u8| a.areas.iter().any(|z| z.1 == ribbon(Op::Tab(i)));
-                let v = places::tabs(self.menus_kind()).iter().enumerate().filter(|(i, t)| self.is_there(t) && !seen(self, *i as u8)).map(|(i, t)| op(tab_name(t), "", ribbon(Op::Tab(i as u8)))).collect();
+                let v = my_bars::tabs(self.menus_kind()).iter().enumerate().filter(|(i, t)| self.is_there(t) && !seen(self, *i as u8)).map(|(i, t)| op(tab_name(t), "", ribbon(Op::Tab(i as u8)))).collect();
                 self.open_menu(c[0], c[1] + c[3] + 1., v);
             }
             Op::ListMenu(t, g, i, s) => {
@@ -505,6 +510,7 @@ impl App {
                 self.menu_pos = (z.0[0], z.0[1] + z.0[3] + 1.);
             }
         }
+        self.quick_pressed(a);
         if times != 2 || !matches!(a, Some(Action::Ribbon(Op::Tab(_)))) {
             return false;
         }
@@ -573,7 +579,7 @@ impl App {
             let rows: Vec<Line> = self.ribbon_rest(k).iter().filter(|r| r.0 == i).map(|r| Line::Row(menus::row_at(k, r.0, r.1))).collect();
             return self.ribbon_rows(k, &rows);
         }
-        let Some(item) = places::tabs(k).get(t as usize).and_then(|t| t.groups.get(g as usize)).and_then(|g| g.items.get(i as usize)) else { return vec![] };
+        let Some(item) = my_bars::tabs(k).get(t as usize).and_then(|t| t.groups.get(g as usize)).and_then(|g| g.items.get(i as usize)) else { return vec![] };
         let list = match item {
             Item::BigList(_, _, v) | Item::SmallList(_, _, v) | Item::Both(_, _, _, v) | Item::SmallBoth(_, _, _, v) => v,
             Item::Two(a, b) => match a.iter().chain(*b).nth(s as usize) {
@@ -647,7 +653,7 @@ impl App {
     /// The buttons of a group from (0, 0) and its width. `level` 0 is whole, 1 with only its first
     /// button big, 2 without texts where there is an icon and 3 a single button.
     fn lay_group(&mut self, k: Kind, t: u8, g: u8, level: u8) -> (Vec<Button>, f32) {
-        let tabs = places::tabs(k);
+        let tabs = my_bars::tabs(k);
         let set = &tabs[t as usize].groups[g as usize];
         let title = menus::named(set.name);
         let mut v: Vec<Button> = vec![];
@@ -842,7 +848,7 @@ impl App {
         if self.ribbon.laid.as_ref().is_some_and(|l| l.key == key) {
             return;
         }
-        let tab = &places::tabs(k)[t as usize];
+        let tab = &my_bars::tabs(k)[t as usize];
         let n = tab.groups.len();
         let rest = self.lay_rest(k, t);
         let room = aw - 6. - rest.1;
@@ -903,7 +909,7 @@ impl App {
     }
     /// A button for each menu with something that no tab places.
     fn lay_rest(&mut self, k: Kind, t: u8) -> (Vec<Button>, f32) {
-        let here = places::tabs(k)[t as usize].name;
+        let here = my_bars::tabs(k)[t as usize].name;
         let mut menus: Vec<u8> = self.ribbon_rest(k).into_iter().map(|r| r.0).filter(|i| places::goes_to(k, menus::title_in_spanish(k, *i)) == here).collect();
         menus.dedup();
         let (mut v, mut x) = (vec![], PAD);
@@ -919,9 +925,13 @@ impl App {
 
     /// The state of a button: whether it is on, if that means something, and whether it can be done.
     fn button_state(&mut self, b: &Button, now: &mut Option<Appearance>) -> Can {
+        self.order_state(b.a, b.row, self.ribbon.states.iter().find(|s| s.0 == b.a).map(|s| s.1), now)
+    }
+    /// The same for an order of any bar; `known` is what its menu said, if it was asked.
+    pub(super) fn order_state(&mut self, a: Action, row: Option<menus::Found>, known: Option<Can>, now: &mut Option<Appearance>) -> Can {
         let e = now.as_ref();
         let has = |f: fn(&Appearance) -> bool| (Some(e.is_some_and(f)), true);
-        match b.a {
+        match a {
             Action::Ribbon(_) => return (None, true),
             Action::Strike => return has(|e| e.strike),
             Action::Merge => return has(|e| e.merged_at),
@@ -934,13 +944,13 @@ impl App {
             }
             _ => {}
         }
-        match b.row {
-            Some(r) if !matches!(r.row, Row::Always(..)) => self.ribbon.states.iter().find(|s| s.0 == b.a).map_or((None, true), |s| s.1),
-            _ => self.menus_state(b.a, now),
+        match row {
+            Some(r) if !matches!(r.row, Row::Always(..)) => known.unwrap_or((None, true)),
+            _ => self.menus_state(a, now),
         }
     }
     /// What the state of the buttons depends on besides the orders given: what is chosen.
-    fn asked(&self) -> Asked {
+    pub(super) fn asked(&self) -> Asked {
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
         let at = match self.view() {
             Some(View::Word(v)) => [v.in_table() as u32, v.is_editing() as u32, v.has_selection() as u32, self.object_selected() as u32, self.selected_object_id().unwrap_or(0), 0],
@@ -951,7 +961,7 @@ impl App {
         Asked(self.menus_kind(), id, at)
     }
     /// Asking a menu puts an end to what is half done: not in the middle of something.
-    fn may_ask(&self) -> bool {
+    pub(super) fn may_ask(&self) -> bool {
         self.dnd == Drag::No && !self.modal() && self.picker.open.is_none() && self.in_place.is_none() && !self.is_editing() && !self.writes_in_shape() && !self.draws_over() && self.tabs.iter().all(|p| p.saving.is_none())
     }
     /// Asks the menus whether what the buttons do can be done, if anything may have changed.
@@ -959,8 +969,7 @@ impl App {
         if !self.ribbon.ask || !self.may_ask() {
             return;
         }
-        let (acted, stale) = (self.ribbon.acted, self.ribbon.stale);
-        self.ribbon.states.clear();
+        let (acted, stale, quick) = (self.ribbon.acted, self.ribbon.stale, self.my_bars.stale);
         self.ribbon.galleries.clear();
         for b in l.buttons.iter().filter(|b| b.look == Look::Pick(0)) {
             let mut v: Vec<Choice> = self.entries_of(b.a).into_iter().filter(|c| c.order.and_then(effect_icon).is_some()).collect();
@@ -970,9 +979,17 @@ impl App {
             }
             self.ribbon.galleries.push((b.a, v));
         }
+        let rows: Vec<(Action, menus::Found)> = l.buttons.iter().filter_map(|b| Some((b.a, b.row.filter(|r| !matches!(r.row, Row::Always(..)))?))).collect();
+        self.ribbon.states = self.ask_rows(l.key.0, &rows);
+        // Asking the menus is not doing anything.
+        (self.ribbon.stale, self.ribbon.acted, self.ribbon.ask, self.my_bars.stale) = (stale, acted, false, quick);
+    }
+    /// How the orders of these rows are now, as their menus have them.
+    pub(super) fn ask_rows(&mut self, k: Kind, rows: &[(Action, menus::Found)]) -> Vec<(Action, Can)> {
+        let (acted, stale, quick) = (self.ribbon.acted, self.ribbon.stale, self.my_bars.stale);
+        let mut states = vec![];
         let mut pools: Vec<(&'static [Source], Vec<Choice>)> = vec![];
-        for b in &l.buttons {
-            let Some(f) = b.row.filter(|r| !matches!(r.row, Row::Always(..))) else { continue };
+        for (a, f) in rows {
             // Not worth getting a long document ready for this.
             if f.from.iter().any(|s| matches!(s, Source::Menu(a) if self.slow_menu(*a))) {
                 continue;
@@ -982,44 +999,22 @@ impl App {
                 pools.push((f.from, pool));
                 pools.len() - 1
             });
-            let c = self.menus_rows_of(l.key.0, &[f.row], &pools[i].1, f.place.0);
+            let c = self.menus_rows_of(k, &[f.row], &pools[i].1, f.place.0);
             let state = c.first().map_or((None, false), |c| (if c.text.starts_with("✓ ") { Some(true) } else { c.text.starts_with(bar::NO_MARK).then_some(false) }, !c.off));
-            self.ribbon.states.push((b.a, state));
+            states.push((*a, state));
         }
-        // Asking the menus is not doing anything.
-        (self.ribbon.stale, self.ribbon.acted, self.ribbon.ask) = (stale, acted, false);
+        (self.ribbon.stale, self.ribbon.acted, self.my_bars.stale) = (stale, acted, quick);
+        states
     }
 
     // ---------- Painting ----------
 
-    /// The buttons at the left of the tabs of the documents.
-    pub(super) fn paint_quick(&mut self, o: &mut Vec<Command>, t: &Theme) {
-        if !self.has_ribbon() {
-            return;
-        }
-        let can = self.appearance().map_or((false, false), |e| e.can);
-        for (i, (icon, a)) in QUICK.into_iter().enumerate() {
-            let c = [5. + i as f32 * 30., 4., 28., TAB_HEIGHT - 8.];
-            let off = a == Action::Undo && !can.0 || a == Action::Redo && !can.1;
-            let over = inside(c, self.mouse.0, self.mouse.1);
-            if over && !off {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
-            }
-            let color = if off { bar::half(t.line, t.muted) } else { t.text };
-            self.draw_icon(o, icon, (c[0] + 14., c[1] + 13.), 16., &Paint { main: color, accent: if off { color } else { t.accent }, pale: t.muted, paper: t.field, given: None });
-            if over {
-                self.help = Some((self.ribbon_order(self.menus_kind(), "", a).0, c[0], c[1] + c[3]));
-                self.help_keys = self.keys_of(a);
-            }
-            self.areas.push((c, if off { Action::MenuOff } else { a }));
-        }
-    }
     /// The titles of the tabs, where the menu bar goes.
     pub(super) fn paint_ribbon_tabs(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         const GAP: f32 = 9.;
         let (y, h) = (TAB_HEIGHT, BAR_HEIGHT);
         let k = self.menus_kind();
-        let tabs = places::tabs(k);
+        let tabs = my_bars::tabs(k);
         let file = self.menus_title(0);
         // By their place; the first is the file menu.
         let there: Vec<Option<u8>> = std::iter::once(None).chain((0..tabs.len() as u8).filter(|i| self.is_there(&tabs[*i as usize])).map(Some)).collect();
@@ -1193,17 +1188,13 @@ impl App {
         access::pressed(c, on == Some(true));
         let off = bar::half(t.line, t.muted);
         let color = if can { t.text } else { off };
-        let given = match b.a {
-            Action::MenuColor(false) => Some(e.and_then(|e| e.color).unwrap_or(color)),
-            Action::MenuColor(true) => e.and_then(|e| e.fill),
-            _ => None,
-        };
+        let given = given_color(b.a, e, color);
         let paint = Paint { main: color, accent: if can { t.accent } else { off }, pale: t.muted, paper: t.field, given };
         let middle = c[1] + c[3] / 2.;
         match b.look {
-            Look::Big | Look::Folded => self.draw_icon(o, b.icon, (c[0] + c[2] / 2., c[1] + 21.), 30., &paint),
-            Look::Small => self.draw_icon(o, b.icon, (c[0] + 12., middle), 16., &paint),
-            Look::Icon => self.draw_icon(o, b.icon, (c[0] + if b.c[2] < 27. { 12. } else if b.arrow.is_none() { b.c[2] / 2. } else { 14. }, middle), 16., &paint),
+            Look::Big | Look::Folded => self.draw_order(o, b.a, b.icon, b.name, (c[0] + c[2] / 2., c[1] + 21.), 30., &paint),
+            Look::Small => self.draw_order(o, b.a, b.icon, b.name, (c[0] + 12., middle), 16., &paint),
+            Look::Icon => self.draw_order(o, b.a, b.icon, b.name, (c[0] + if b.c[2] < 27. { 12. } else if b.arrow.is_none() { b.c[2] / 2. } else { 14. }, middle), 16., &paint),
             Look::Corner => self.draw_icon(o, b.icon, (c[0] + 8., middle), 10., &Paint { main: t.muted, accent: t.muted, ..paint }),
             Look::Letter => self.paint_sign(o, b, c, color),
             Look::Combo => {
@@ -1312,7 +1303,7 @@ impl App {
         self.ribbon.looks = Some((id, names.to_vec(), looks));
     }
     /// The same order for the sheet in view.
-    fn order_here(&self, a: Action) -> Action {
+    pub(super) fn order_here(&self, a: Action) -> Action {
         match self.view() {
             Some(View::Sheet(v)) => menus::for_sheet(a, v.idx),
             Some(View::Word(v)) if !v.is_editing() => if let Action::Style(i) = a { ribbon(Op::Style(i as u8)) } else { a },
@@ -1371,7 +1362,7 @@ impl App {
                             (v, w) = self.lay_group(k, tab, g, level);
                         }
                         let mut l = Laid { key, buttons: vec![], groups: vec![], hidden: vec![] };
-                        l.push(menus::named(places::tabs(k)[tab as usize].groups[g as usize].name), v, 0., w);
+                        l.push(menus::named(my_bars::tabs(k)[tab as usize].groups[g as usize].name), v, 0., w);
                         self.ribbon.ask = true;
                         (l, w)
                         }
@@ -1388,13 +1379,35 @@ impl App {
         }
         self.paint_tips(o, aw, t);
     }
-    /// The name of a button that only shows an icon, for a screen reader.
-    pub(super) fn ribbon_name(&self, a: Action, r: Rect) -> Option<&'static str> {
-        if !self.has_ribbon() {
+    /// The order of the button there, also if it cannot be given now; `None` if there is no ribbon there.
+    pub(super) fn ribbon_order_at(&self, x: f32, y: f32) -> Option<Option<Action>> {
+        let top = TAB_HEIGHT + BAR_HEIGHT;
+        if !self.has_ribbon() || y < TAB_HEIGHT {
             return None;
         }
-        if let Some((_, a)) = QUICK.iter().find(|q| q.1 == a) {
-            return Some(self.ribbon_order(self.menus_kind(), "", *a).0);
+        if y < top {
+            return Some(None);
+        }
+        let find = |l: &Laid, ox: f32, oy: f32| l.buttons.iter().find(|b| inside([b.c[0] + ox, b.c[1] + oy, b.c[2], b.c[3]], x, y)).map(|b| b.a);
+        // A group that flies is over what there is under it.
+        if let (Some(Fly::Group(_)), Some((l, w))) = (self.ribbon.fly, &self.ribbon.group) {
+            if let Some(c) = self.areas.iter().rev().find(|z| z.1 == Action::MenuOff && z.0[3] == HEIGHT && z.0[2] == *w).map(|z| z.0).filter(|c| inside(*c, x, y)) {
+                return Some(find(l, c[0], c[1]));
+            }
+        }
+        let shown = !self.is_folded() || self.ribbon.fly.is_some();
+        (shown && y < top + HEIGHT).then(|| self.ribbon.laid.as_ref().and_then(|l| find(l, 0., top)))
+    }
+    pub(super) fn fold_entry(&self) -> Choice {
+        op(if how() & 4 != 0 { "Mostrar siempre la cinta" } else { "Contraer la cinta" }, "Ctrl+F1", ribbon(Op::Fold)).only_if(!self.ribbon.low)
+    }
+    /// The name of a button that only shows an icon, for a screen reader.
+    pub(super) fn ribbon_name(&self, a: Action, r: Rect) -> Option<&'static str> {
+        if let Some(name) = self.quick_name(a, r).map(|q| q.0).or_else(|| self.added_name(a, r)) {
+            return Some(name);
+        }
+        if !self.has_ribbon() {
+            return None;
         }
         let y = TAB_HEIGHT + BAR_HEIGHT;
         let l = self.ribbon.laid.iter().chain(self.ribbon.group.iter().map(|g| &g.0)).flat_map(|l| &l.buttons);
@@ -1458,8 +1471,16 @@ fn effect_icon(a: Action) -> Option<(Icon, bool)> {
         _ => None,
     }
 }
+/// The colour that the button of a colour would give.
+pub(super) fn given_color(a: Action, e: Option<&Appearance>, color: u32) -> Option<u32> {
+    match a {
+        Action::MenuColor(false) => Some(e.and_then(|e| e.color).unwrap_or(color)),
+        Action::MenuColor(true) => e.and_then(|e| e.fill),
+        _ => None,
+    }
+}
 /// What a button of a sign says.
-fn sign(a: Action) -> &'static str {
+pub(super) fn sign(a: Action) -> &'static str {
     let comma = ::ooxml::regional::current().decimal == ',';
     match a {
         Action::Bold => bar::format_letter("N", a),
@@ -1478,7 +1499,7 @@ fn tab_name(t: &Tab) -> &'static str {
 
 /// The rows of the menus, by menu and place, whose orders no tab has. The file menu is a tab.
 fn without_place(k: Kind) -> Vec<(u8, u8)> {
-    let (mut orders, mut subs): (Vec<Action>, Vec<(u8, u8)>) = (QUICK.map(|q| q.1).into_iter().chain(parts::IN_PARTS).collect(), vec![]);
+    let (mut orders, mut subs): (Vec<Action>, Vec<(u8, u8)>) = (my_bars::QUICK_FACTORY.into_iter().chain(parts::IN_PARTS).collect(), vec![]);
     // Menus whose other rows, or all, are somewhere.
     let (mut rests, mut all): (Vec<&str>, Vec<&str>) = (vec![], vec![]);
     // It says which buttons the format bar has, which is not there.
