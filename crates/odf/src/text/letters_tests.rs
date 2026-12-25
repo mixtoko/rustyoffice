@@ -94,6 +94,17 @@ fn transparent_and_turned_letters_from_one_format_to_another() {
     assert!(r.contains("\\rofaint60") && r.contains("\\horzvert1") && r.contains("\\horzvert0\\roturn270"), "{r}");
 }
 
+/// LibreOffice does not draw them in a DOCX if their colour is automatic: they say the one of the text, as in Word.
+#[test]
+fn transparent_letters_without_a_colour_say_which_one_it_is() {
+    const BLACK: &str = r#"<w:color w:val="000000" w:themeColor="text1"/>"#;
+    let docx = to_docx(&letters(&t("T1", r#"loext:opacity="40%""#), r#"<text:p><text:span text:style-name="T1">uno</text:span></text:p>"#)).unwrap().bytes;
+    well_formed(&docx);
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains(BLACK) && x.contains("<w14:alpha w14:val=\"60000\"/>"), "{x}");
+    assert!(part(&from_docx(&docx).unwrap().bytes, "content.xml").contains(r#"loext:opacity="40%""#));
+}
+
 #[test]
 fn the_grid_of_the_page_from_one_format_to_another() {
     let auto = r#"<style:style style:name="P1" style:family="paragraph" style:master-page-name="Grid"/><style:style style:name="P2" style:family="paragraph"><style:paragraph-properties style:snap-to-layout-grid="false"/></style:style>"#;

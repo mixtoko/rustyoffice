@@ -725,6 +725,7 @@ los encabezados, pies y notas no se editan aquí	goiburuak, oinak eta oharrak ez
 sin cambios	aldaketarik ez
 sin resultados	emaitzarik ez
 el documento no se puede leer para exportarlo	dokumentua ezin da irakurri esportatzeko
+{} y 1 carácter elegidos, de {}	{} eta karaktere 1 hautatuta, guztira {}
 {} y {} caracteres elegidos, de {}	{} eta {} karaktere hautatuta, guztira {}
 {}, {} caracteres	{}, {} karaktere
 palabra	hitz
@@ -5285,5 +5286,8 @@ Gráficos recomendados	Diagrama gomendatuak
 Columnas apiladas	Zutabe pilatuak
 Columnas y líneas, con dos ejes	Zutabeak eta marrak, bi ardatzekin
 Diseño de página	Orriaren diseinua
+Está aquí	Hemen dago
 {} por {}	{} / {}
 {} por {} y {}	{} / {} eta {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalera itzuli da
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalean ikusiko dira berriro

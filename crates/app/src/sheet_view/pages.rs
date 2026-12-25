@@ -125,6 +125,10 @@ impl SheetPages {
         let inner = Inner { plan, workbook, file: file.to_string(), date, time, artist: Mutex::new(artist) };
         SheetPages { inner: Arc::new(inner), ahead: Mutex::new(None), first, cut }
     }
+    #[cfg(test)]
+    pub fn ranges(&self) -> Vec<Range> {
+        self.inner.plan.iter().map(|p| p.range).collect()
+    }
     /// Asking for them in another order is slower and nothing else.
     fn draw_ahead(&self, order: Vec<usize>) {
         let (tx, batches) = sync_channel(BATCHES);

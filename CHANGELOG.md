@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyCalc: with some cells already frozen, Freeze First Row or First Column changes to that; it only unfroze them.
 - **RustyCalc: changing a pivot table made in Excel no longer loses what it had**: the names given to fields and items, the order given to the items, the subtotals with a
   function of their own, the formats of its parts and the name of its source. If something cannot be kept, it says so. A name is changed by typing over its cell.
 - RustyCalc: the values of a pivot table can go in the rows, at any place among the fields: they are one more field to drag in the panel. They went to the columns.
@@ -66,6 +67,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
 - RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.
   language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
+- **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
+  the sheet without a row.
+- **RustyCalc: a workbook saved with a whole column or row selected opens at its first cell**, also in Excel and LibreOffice. It opened in row 1,048,576, or in column XFD.
+- RustyWriter: letters with transparency and no colour of their own are seen in LibreOffice too when saved as DOCX. They were there and nobody could see them.
+- The list of the buttons of the toolbar stays in its place while they are chosen. Each click opened another list beside it, and Esc went back to the old one.
+- RustyImpress: in Compare with Another Presentation, the space bar and a double click mark a change to be brought.
+- RustyDraw: the layers say which one the selected shapes are in, and offer to move them only to the others.
+- The button of a dialog that has the keyboard keeps its whole frame with the mouse over it.
+- RustyWriter: with a single character selected, the status bar says so in the singular.
 - RustyCalc: undoing Split Window left the first rows and columns out of view, and redoing it took the cursor to A1.
 - RustyCalc: a chart whose file says no number format for its axes got one when the format of its cells was changed and undone.
 - Three damaged files that were saved badly or slowly: an ODF object with a part that nobody can read inside a PPTX no longer spoils the ODP or ODT that it is saved

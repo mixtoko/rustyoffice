@@ -533,6 +533,11 @@ impl App {
                 continue;
             };
             if let Some(i) = v.iter().position(|c| c.order == Some(a)) {
+                if matches!(&m.what, List::Options(w) if w.get(i).is_some_and(|c| c.order == Some(a))) {
+                    // The same list, with other marks: it takes the place of the one that was open.
+                    (m.x, m.y, m.which, m.top, m.up) = (p.x, p.y, Some(i), p.top, p.up.take());
+                    break;
+                }
                 p.which = Some(i);
                 m.up = Some(Box::new(p));
                 break;

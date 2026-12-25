@@ -75,7 +75,10 @@ impl Reader<'_> {
                 flag(&mut o, tag, c.flags & k != 0);
             }
         }
-        if c.color != base.color {
+        if c.faint > 0 && self.colors.get(c.color as usize).copied().flatten().is_none() {
+            // LibreOffice does not draw faded letters whose colour is automatic.
+            o.push_str("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>");
+        } else if c.color != base.color {
             o.push_str("<w:color w:val=\"");
             color(&mut o, &self.colors, c.color);
             o.push_str("\"/>");

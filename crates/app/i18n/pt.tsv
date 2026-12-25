@@ -741,6 +741,7 @@ los encabezados, pies y notas no se editan aquí	os cabeçalhos, rodapés e nota
 sin cambios	sem alterações
 sin resultados	sem resultados
 el documento no se puede leer para exportarlo	o documento não pode ser lido para o exportar
+{} y 1 carácter elegidos, de {}	{} e 1 carácter selecionados, de {}
 {} y {} caracteres elegidos, de {}	{} e {} caracteres selecionados, de {}
 {}, {} caracteres	{}, {} caracteres
 palabra	palavra
@@ -5349,5 +5350,8 @@ Gráficos recomendados	Gráficos recomendados
 Columnas apiladas	Colunas empilhadas
 Columnas y líneas, con dos ejes	Colunas e linhas, com dois eixos
 Diseño de página	Esquema de página
+Está aquí	Está aqui
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltou-se à vista normal
+El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O esquema de página não admite painéis fixos nem a janela dividida: voltarão a ver-se na vista normal

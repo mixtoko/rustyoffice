@@ -823,3 +823,21 @@ fn a_csv_takes_rows_subtotals_and_merged_cells() {
     b.app.reply(Action::KeepCsv);
     assert!(std::fs::read_to_string(&path).unwrap().starts_with("zona;\n\"Sur\";2\n"));
 }
+/// The file opens in the active cell, and not in the other end of what was selected: that of a whole
+/// column is the last row of the sheet.
+#[test]
+fn a_book_saved_with_a_column_selected_opens_at_its_top() {
+    for (of, at) in [("B1:B1048576", (0, 1)), ("A4:XFD4", (3, 0)), ("B2:C9", (1, 1))] {
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.paint();
+        // The place is saved with something else.
+        b.go_to("A9");
+        b.enter("2");
+        b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(of).unwrap());
+        let bytes = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+        let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+        let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(l.sheets[0].cursor, Some(at), "{of}");
+    }
+}

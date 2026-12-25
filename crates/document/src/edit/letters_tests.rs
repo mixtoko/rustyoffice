@@ -110,6 +110,23 @@ fn transparent_letters_and_their_colour() {
     assert_eq!(letters(&e).fx.opacity, 40);
 }
 
+/// LibreOffice leaves out the letters that are faded and have no colour of their own: Word says which one it is.
+#[test]
+fn faded_letters_say_their_colour() {
+    let mut e = editor_with(&run(""));
+    let all = (e.start(), e.final_());
+    e.format_value(all, &[CharFormat::Opacity(40, None)]).unwrap();
+    let (again, x) = reread(&mut e, "word/document.xml");
+    assert!(x.contains("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>") && x.contains("w14:val=\"tx1\""), "{x}");
+    assert_eq!(letters(&again).fx.opacity, 40);
+    // Also when the colour is taken away.
+    e.format_value(all, &[CharFormat::Color(Some(0xFF0000))]).unwrap();
+    e.format_value(all, &[CharFormat::Color(None)]).unwrap();
+    let (_, x) = reread(&mut e, "word/document.xml");
+    assert!(x.matches("<w:color ").count() == 1 && x.contains("w:themeColor=\"text1\"") && !x.contains("FF0000"), "{x}");
+    testdir::package::check("faded-auto", &e.bytes().unwrap());
+}
+
 #[test]
 fn turned_letters() {
     let mut e = editor_with(&run("<w:eastAsianLayout w:id=\"1\" w:vert=\"1\" w:vertCompress=\"1\"/>"));
