@@ -149,6 +149,10 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
     d.note_gap = Some(6.2);
     d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
+    // Of LibreOffice itself, before it had this one: how the rows of a grid grow depends on it.
+    if !d.rules.is_empty() && d.rules.iter().all(|r| r.0 != "MsWordCompGridMetrics") {
+        d.rules.push(("MsWordCompGridMetrics", !d.add_spacing));
+    }
     d.grid_in_tables = setting(settings, super::model::GRID_IN_TABLES).unwrap_or(true);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
     // Not said: as in LibreOffice's own texts, unless it is one from Word.

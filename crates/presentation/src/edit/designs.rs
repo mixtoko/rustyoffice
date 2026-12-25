@@ -32,6 +32,14 @@ pub(super) struct Carried {
     /// Slides that are not brought, because they are here already.
     pub known: std::collections::HashMap<String, String>,
 }
+/// Parts copied inside of the presentation: one copy of each for a slide, however many times it names it, and so many
+/// in one operation.
+#[derive(Default)]
+pub(super) struct Copied {
+    pub map: std::collections::HashMap<String, String>,
+    pub parts: usize,
+    pub bytes: usize,
+}
 /// How the shapes of a page of another size are put in this one: scale and shift, in EMU.
 #[derive(Clone, Copy)]
 struct Fit(f64, f64, f64);
@@ -142,9 +150,30 @@ impl Editor {
         }
         Ok(())
     }
+    /// The copy of a part for the slide that `c` is of.
+    pub(super) fn copy_once(&mut self, p: &str, c: &mut Copied) -> R<String> {
+        if let Some(n) = c.map.get(&key(p)) {
+            return Ok(n.clone());
+        }
+        let n = self.copy_part(p)?;
+        c.map.insert(key(p), n.clone());
+        c.parts += 1;
+        c.bytes = [n.clone(), rels_path(&n)].iter().filter_map(|n| self.q.changed(n)).fold(c.bytes, |t, b| t.saturating_add(b.len()));
+        if c.parts > MAX_PARTS || c.bytes > MAX_BYTES {
+            return Err("es demasiado para traerlo aquí".into());
+        }
+        Ok(n)
+    }
+    /// Forgets the parts of a copy that failed.
+    pub(super) fn drop_copied(&mut self, c: &Copied) {
+        self.drop_parts(&c.map);
+    }
     /// Forgets the parts of an import that failed.
     fn drop_carried(&mut self, c: &Carried) {
-        let gone: HashSet<&String> = c.map.values().collect();
+        self.drop_parts(&c.map);
+    }
+    fn drop_parts(&mut self, map: &std::collections::HashMap<String, String>) {
+        let gone: HashSet<&String> = map.values().collect();
         self.added.retain(|a| !gone.contains(&a.0));
         self.font_parts.retain(|p| !gone.contains(p));
         for p in gone {

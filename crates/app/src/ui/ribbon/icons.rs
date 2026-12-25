@@ -256,6 +256,7 @@ pub(in crate::ui) const TEXT_IN: Icon = "r 1.5 2.5 13 11 u 8 8 10 ab";
 pub(in crate::ui) const POINTS: Icon = "m 2.5 12.5 5 4 13 3 11 12 2.5 12.5 g 1 11 3 3 g 3.5 2.5 3 3 g 11.5 1.5 3 3 g 9.5 10.5 3 3";
 pub(in crate::ui) const AREA: Icon = "k 1.5 1.5 13 13 r 1.5 1.5 13 13";
 pub(in crate::ui) const CHANGE_SHAPE: Icon = "z 1 1.5 8 8 i 10.5 10.5 4.5";
+pub(in crate::ui) const COMBINE: Icon = "z 5.5 5.5 5 5 r 1.5 1.5 9 9 r 5.5 5.5 9 9";
 pub(in crate::ui) const DATA_EDIT: Icon = "m 1.5 1.5 1.5 14.5 8 14.5 g 3.5 8 2.2 4.5 f 7 4.5 2.2 5 q 14 6 15.7 7.7 10.5 13 8.3 13.7 9 11.3";
 
 // Tables.

@@ -289,13 +289,22 @@ fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool) -> String {
     }
     o
 }
-fn align(p: &Paragraph) -> &'static str {
-    match p.prop.align {
-        Align::Center => " style=\"text-align:center\"",
-        Align::Right => " style=\"text-align:right\"",
-        Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => " style=\"text-align:justify\"",
-        Align::Left => "",
+/// How a paragraph is aligned and what is behind it.
+fn align(p: &Paragraph) -> String {
+    let mut o = match p.prop.align {
+        Align::Center => "text-align:center".to_string(),
+        Align::Right => "text-align:right".into(),
+        Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "text-align:justify".into(),
+        Align::Left => String::new(),
+    };
+    if let Some(c) = p.prop.background {
+        let next = if o.is_empty() { "" } else { ";" };
+        o += &format!("{next}background-color:#{:06X}", c & 0xFF_FFFF);
+        if let Some(g) = &p.prop.gradient {
+            o += &format!(";background-image:{}", g.css());
+        }
     }
+    if o.is_empty() { o } else { format!(" style=\"{o}\"") }
 }
 /// Levels of a list inside of another in HTML.
 const LIST_LEVELS: usize = 9;
@@ -355,7 +364,7 @@ fn blocks_html(v: &[Block], w: &mut Whole, o: &mut String) {
                 let alone = x.is_empty() && !after.is_empty();
                 let x = if x.is_empty() { "<br>".into() } else { x };
                 if let Some(((_, level), m)) = item {
-                    lists.item(m, level, align(p), o);
+                    lists.item(m, level, &align(p), o);
                     o.push_str(&x);
                     if !after.is_empty() {
                         o.push('\n');
