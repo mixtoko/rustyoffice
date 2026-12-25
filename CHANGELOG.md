@@ -36,6 +36,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
   touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Equation puts a new one in the text that is
   being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.
+  The formulas of LibreOffice over the cells of an ODS are the same: they are equations here, and go back with what was typed for them, their size and
+  their settings. Those among the words of a shape stay equations in the ODS for RustyCalc, and LibreOffice shows their letters.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.

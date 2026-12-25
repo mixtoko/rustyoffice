@@ -2,7 +2,10 @@
 //! and back.
 use super::{color_hex, escaped, points, shape_letters, short};
 use crate::slides::model::TextWarp;
-use crate::slides::{fontwork, outlines};
+use crate::slides::{equations as eq, fontwork, outlines};
+use crate::slides::model::Align;
+use equations::Equation;
+use ooxml::math_run;
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
 use ooxml::word_art::Warp;
@@ -139,7 +142,8 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     for para in body.into_iter().flat_map(|b| b.all_items("p")).take(2000) {
         let props = para.child("pPr");
         // One without text is seen without its bullet.
-        let level = shape_letters::list(props, theme).filter(|_| para.children.iter().any(|r| r.child("t").is_some()));
+        let says = |r: &&Node| r.child("t").is_some() || math_run::of_node(r).is_some();
+        let level = shape_letters::list(props, theme).filter(|_| para.children.iter().any(|r| says(&r)));
         if list.as_ref().map(|l| &l.0) != level.as_ref() {
             if list.take().is_some() {
                 text += "</text:list>";
@@ -154,15 +158,17 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         if list.is_some() {
             text += "<text:list-item>";
         }
-        let first = para.children.iter().find_map(|r| r.child("rPr")).or(para.child("endParaRPr"));
+        let look_of = |r: &'_ Node| math_run::of_node(r).map_or_else(|| r.child("rPr"), math_run::letters).cloned();
+        let first = para.children.iter().find_map(look_of);
+        let first = first.as_ref().or(para.child("endParaRPr"));
         let size = first.and_then(|f| f.num::<f64>("sz")).map_or(11., |s| s / 100.);
         let look = shape_letters::paragraph(props, size, list.is_some());
         // One without text is as tall as its end says. What its letters do not say would come from here.
-        let empty = !para.children.iter().any(|r| r.child("t").is_some());
+        let empty = !para.children.iter().any(|r| says(&r));
         let end = para.child("endParaRPr").or(first).filter(|_| empty).map_or(String::new(), |f| format!("<style:text-properties{}/>", shape_letters::letters(Some(f), usual, major, theme)));
         // What is written after its last letters is as its end says. ODF has no place for it.
         let after = para.child("endParaRPr").filter(|_| !empty).map(|f| shape_letters::letters(Some(f), usual, major, theme));
-        let after = after.filter(|a| para.children.iter().rfind(|r| r.child("t").is_some()).is_none_or(|r| *a != shape_letters::letters(r.child("rPr"), usual, major, theme)));
+        let after = after.filter(|a| para.children.iter().rfind(says).is_none_or(|r| *a != shape_letters::letters(look_of(r).as_ref(), usual, major, theme)));
         let after = after.map_or(String::new(), |a| {
             n += 1;
             let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"text\"><style:text-properties{a}/></style:style>");
@@ -173,10 +179,12 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
         let _ = write!(text, "<text:p text:style-name=\"sh{id}p{n}\"{after}>");
         for r in para.children.iter().take(2000) {
             let t = r.child("t").map(|t| &t.text);
-            if t.is_none() && !r.is("br") {
+            // LibreOffice has no place for an equation among words: there it is the letters it says.
+            let math = eq::from_pptx(r).map(|x| x.0);
+            if t.is_none() && !r.is("br") && math.is_none() {
                 continue;
             }
-            let a = shape_letters::letters(r.child("rPr"), usual, major, theme);
+            let a = shape_letters::letters(look_of(r).as_ref(), usual, major, theme);
             if bent.is_some() && letters.is_none() && t.is_some() {
                 letters = Some(format!("<style:paragraph-properties{look}/><style:text-properties{a}/>"));
             }
@@ -185,6 +193,12 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
                 n += 1;
                 let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"text\"><style:text-properties{a}/></style:style>");
                 last = a;
+            }
+            if let Some(e) = &math {
+                let _ = write!(text, "<text:span text:style-name=\"sh{id}p{n}\"{}>", eq::behind(e));
+                super::write_ods::odf_text(&mut text, &eq::said(e));
+                text += "</text:span>";
+                continue;
             }
             let _ = write!(text, "<text:span text:style-name=\"sh{id}p{n}\">");
             match t {
@@ -286,6 +300,8 @@ pub struct Read {
     pub line: Option<f64>,
     /// Where the links of its text lead, by the number they have in it.
     pub links: Vec<(String, String)>,
+    /// Its equations as they are written in it, and what is seen of each where they are not known.
+    pub maths: Vec<(String, String)>,
 }
 /// Finds a property of a style and its parents: family, name, element and attribute. With no element, whether it
 /// comes from a named style. Of a `font`, its family.
@@ -398,12 +414,12 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
     );
     if is_line {
-        return Some(Read { at, size, turn, line: None, links: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
+        return Some(Read { at, size, turn, line: None, links: vec![], maths: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
     let no_wrap = m.is("custom-shape") && g("wrap-option").as_deref() == Some("no-wrap");
     let mut body = String::new();
-    let mut links = vec![];
+    let (mut links, mut maths) = (vec![], vec![]);
     let mut found = vec![];
     shape_letters::paragraphs(inner, None, &mut found);
     for (p, list) in found {
@@ -425,7 +441,16 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
             shape_letters::read_letters(tag, &of, paint.as_deref(), usual)
         };
         let mut some = false;
-        runs(p, None, None, &mut |span, link, t| {
+        runs(p, None, None, &mut |span, link, t, math| {
+            if let Some(e) = math {
+                let look = look("rPr", span) + "</a:rPr>";
+                let side = match align { "ctr" => Align::Center, "r" => Align::Right, _ => Align::Left };
+                let m = eq::to_pptx(e, Some(side), &|_| look.clone());
+                body += &m;
+                maths.push((m, format!("<a:r>{look}<a:t>{}</a:t></a:r>", escaped(&eq::said(e)))));
+                some = true;
+                return;
+            }
             let mut leads = String::new();
             if let Some((to, tip)) = link.and_then(|a| Some((link_from(a.attr("href")?)?, a.attr("title")))) {
                 let id = format!("link{:016x}", ooxml::fingerprint(to.as_bytes()));
@@ -486,7 +511,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         }
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
-    Some(Read { at, size, turn, xml, line: stroke.as_ref().map(|_| width), links })
+    Some(Read { at, size, turn, xml, line: stroke.as_ref().map(|_| width), links, maths })
 }
 /// Where a link leads, as a workbook says it, if it can be kept.
 fn link_from(to: &str) -> Option<String> {
@@ -498,22 +523,37 @@ fn link_from(to: &str) -> Option<String> {
     ooxml::link::kept_target(&to)
 }
 /// The pieces of a paragraph with the style of their `span` and the link they are in.
-fn runs<'a>(p: &'a Node, span: Option<&'a str>, link: Option<&'a Node>, f: &mut dyn FnMut(Option<&str>, Option<&Node>, &str)) {
+fn runs<'a>(p: &'a Node, span: Option<&'a str>, link: Option<&'a Node>, f: &mut dyn FnMut(Option<&str>, Option<&Node>, &str, Option<&Equation>)) {
     let mixed = p.children.iter().any(|h| h.is("#"));
     for h in &p.children {
         match &*h.name {
-            "#" => f(span, link, &h.text),
-            "s" => f(span, link, &" ".repeat(h.num::<usize>("c").unwrap_or(1).min(1000))),
-            "tab" => f(span, link, "\t"),
-            "line-break" => f(span, link, "\n"),
+            "#" => f(span, link, &h.text, None),
+            "s" => f(span, link, &" ".repeat(h.num::<usize>("c").unwrap_or(1).min(1000)), None),
+            "tab" => f(span, link, "\t", None),
+            "line-break" => f(span, link, "\n", None),
+            "span" if h.attr("ro:math").is_some_and(|x| math_of(x, h, f, h.attr("style-name").or(span), link)) => {}
             "span" => runs(h, h.attr("style-name").or(span), link, f),
             "a" => runs(h, span, Some(h), f),
             _ => runs(h, span, link, f),
         }
     }
     if !mixed && !p.text.trim().is_empty() {
-        f(span, link, &p.text);
+        f(span, link, &p.text, None);
     }
+}
+/// Gives the equation behind a `span`. False if it is not one, or if what is written is another thing already.
+fn math_of(x: &str, h: &Node, f: &mut dyn FnMut(Option<&str>, Option<&Node>, &str, Option<&Equation>), span: Option<&str>, link: Option<&Node>) -> bool {
+    let mut text = String::new();
+    for x in &h.children {
+        // One in another is not of this program, and would be looked at again and again.
+        if x.attr("ro:math").is_some() {
+            return false;
+        }
+    }
+    runs(h, None, None, &mut |_, _, t, _| text += t);
+    let Some(e) = eq::behind_of(x, &text) else { return false };
+    f(span, link, &text, Some(&e));
+    true
 }
 /// Rotation in radians and movement in points of a `draw:transform`.
 fn transform(t: &str) -> (f64, f64, f64) {

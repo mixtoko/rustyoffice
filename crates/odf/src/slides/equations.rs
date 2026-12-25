@@ -15,16 +15,16 @@ use std::fmt::Write;
 use std::rc::Rc;
 
 /// What a formula of LibreOffice says and is not in the equation (`extras`): `size;width;height;settings;typed`.
-pub(super) const KEY: &str = "formula";
+pub(crate) const KEY: &str = "formula";
 /// Longest one kept.
-pub(super) const MAX: usize = 8_000;
+pub(crate) const MAX: usize = 8_000;
 /// Biggest `content.xml` of a formula, and all those of a file, each time one is used.
 const MAX_FORMULA: usize = 1 << 20;
 const MAX_ALL: usize = 16 << 20;
 /// Most pictures made for the programs that do not know the equations. The rest say them.
-const MAX_PICTURES: usize = 1000;
+pub(crate) const MAX_PICTURES: usize = 1000;
 /// Pixels of all of them: a thousand formulas of the size of a text, or a few as big as the slide.
-const MAX_PIXELS: usize = 64 << 20;
+pub(crate) const MAX_PIXELS: usize = 64 << 20;
 /// Size of the letters of a formula that does not say it, and of the text of a slide.
 const ODF_SIZE: f32 = 12.;
 const PPTX_SIZE: f32 = 18.;
@@ -34,13 +34,13 @@ const OF_PROGRAM: [&str; 8] = ["WindowState", "PrinterName", "PrinterSetup", "Sa
 const DETAIL: f32 = 3.;
 const MAX_SIDE: f32 = 2000.;
 const AROUND: f32 = 1.;
-const POINT: f64 = 12_700.;
+pub(crate) const POINT: f64 = 12_700.;
 
-pub(super) fn said(e: &Equation) -> String {
+pub(crate) fn said(e: &Equation) -> String {
     e.said()
 }
 /// How big it is drawn: its width, and what goes over and under the base.
-fn natural(e: &Equation, size: f32, f: &mut Fonts) -> (Emu, Emu) {
+pub(crate) fn natural(e: &Equation, size: f32, f: &mut Fonts) -> (Emu, Emu) {
     let d = equations::layout(e, size, 0, f);
     let emu = |v: f32| (v as f64 * POINT).round().clamp(1., 1e11) as Emu;
     (emu(d.width), emu(d.height + d.depth))
@@ -49,19 +49,19 @@ fn natural(e: &Equation, size: f32, f: &mut Fonts) -> (Emu, Emu) {
 // ---------- From ODF ----------
 
 /// A formula of a file.
-pub(super) struct Formula {
-    equation: Equation,
+pub(crate) struct Formula {
+    pub equation: Equation,
     /// Of its letters, and how big it is with it.
     size: f32,
-    natural: (Emu, Emu),
-    color: u32,
+    pub natural: (Emu, Emu),
+    pub color: u32,
     settings: String,
     typed: Option<String>,
     bytes: usize,
 }
 /// Those of a file, as they are found.
 #[derive(Default)]
-pub(super) struct Formulas {
+pub(crate) struct Formulas {
     seen: HashMap<String, Option<Rc<Formula>>>,
     taken: usize,
     fonts: Fonts,
@@ -149,7 +149,7 @@ impl Formulas {
         let f = if let Some(m) = o.elems().find(|e| local(e) == "math") {
             let mut s = String::new();
             super::charts::xml(m, &mut s);
-            Rc::new(self.read(s.as_bytes(), None)?)
+            Rc::new(self.read_bytes(s.as_bytes(), None)?)
         } else {
             let h = o.attr("xlink:href")?.trim().trim_start_matches("./").trim_end_matches('/');
             if h.is_empty() || h.starts_with('/') || h.contains("://") || h.split('/').any(|p| p == "..") {
@@ -160,7 +160,7 @@ impl Formulas {
                 None => {
                     let path = format!("{h}/content.xml");
                     let b = if z.exists(&path) { z.read(&path) } else { None };
-                    let f = b.and_then(|b| self.read(&b, z.read(&format!("{h}/settings.xml")))).map(Rc::new);
+                    let f = b.and_then(|b| self.read_bytes(&b, z.read(&format!("{h}/settings.xml")))).map(Rc::new);
                     self.seen.insert(h.into(), f.clone());
                     f?
                 }
@@ -169,19 +169,35 @@ impl Formulas {
         self.taken += f.bytes;
         (self.taken <= MAX_ALL).then_some(f)
     }
-    fn read(&mut self, b: &[u8], own: Option<Vec<u8>>) -> Option<Formula> {
+    fn read_bytes(&mut self, b: &[u8], own: Option<Vec<u8>>) -> Option<Formula> {
         if b.len() > MAX_FORMULA {
             return None;
         }
-        let m = Node::read(b).ok().filter(|n| n.is("math"))?;
-        let mut equation = mathml::read(&m);
+        Some(Formula { bytes: b.len(), ..self.read(&Node::read(b).ok().filter(|n| n.is("math"))?, own) })
+    }
+    /// From its `math`, and the `settings.xml` beside it.
+    pub fn read(&mut self, m: &Node, own: Option<Vec<u8>>) -> Formula {
+        let mut equation = mathml::read(m);
         // It is on its own.
         equation.block = true;
         let (settings, size) = own.filter(|b| b.len() <= MAX_FORMULA).map(|b| settings(&b)).unwrap_or_default();
         let size = size.unwrap_or(ODF_SIZE);
-        let typed = mathml::typed(&m);
+        let typed = mathml::typed(m);
         let color = typed.as_deref().and_then(|t| uncoloured(t).1).unwrap_or(0);
-        Some(Formula { natural: natural(&equation, size, &mut self.fonts), equation, size, color, settings, typed, bytes: b.len() })
+        Formula { natural: natural(&equation, size, &mut self.fonts), equation, size, color, settings, typed, bytes: 0 }
+    }
+}
+impl Formula {
+    /// The size of its letters in a frame of that size: LibreOffice stretches it to it. Its letters are not those
+    /// of here, and the space it leaves between them is less: a little is not said.
+    pub fn fitted(&self, (w, h): (Emu, Emu)) -> f32 {
+        let k = (w as f64 / self.natural.0 as f64 * 1.6).min(h as f64 / self.natural.1 as f64) as f32;
+        if (0.75..=1.33).contains(&k) { self.size } else { ((self.size * k * 2.).round() / 2.).clamp(1., 400.) }
+    }
+    /// What has no place in its equation, to write it again as it was (see `KEY`).
+    pub fn kept(&self, size: f32, (w, h): (Emu, Emu)) -> Option<String> {
+        let t = self.typed.as_deref().filter(|t| !t.contains("%%"))?.replace(|c: char| c.is_control(), " ");
+        Some(format!("{size};{w};{h};{};{t}", self.settings)).filter(|v| v.len() <= MAX)
     }
 }
 /// Makes the frame a box with the formula and nothing else, in the same place.
@@ -191,17 +207,8 @@ pub(super) fn into_shape(f: &mut Shape, r: &Formula) {
     if f.bbox.w < 36_000 || f.bbox.h < 36_000 {
         (f.bbox.w, f.bbox.h) = (w, h);
     }
-    // LibreOffice stretches it to its frame. Its letters are not those of here, and the space it leaves between
-    // them is less: a little is not said.
-    let k = (f.bbox.w as f64 / w as f64 * 1.6).min(f.bbox.h as f64 / h as f64) as f32;
-    let size = if (0.75..=1.33).contains(&k) { r.size } else { ((r.size * k * 2.).round() / 2.).clamp(1., 400.) };
-    let typed = r.typed.as_deref().filter(|t| !t.contains("%%")).map(|t| t.replace(|c: char| c.is_control(), " "));
-    if let Some(t) = typed {
-        let v = format!("{size};{};{};{};{t}", f.bbox.w, f.bbox.h, r.settings);
-        if v.len() <= MAX {
-            f.extras.push((KEY.into(), v));
-        }
-    }
+    let size = r.fitted((f.bbox.w, f.bbox.h));
+    f.extras.extend(r.kept(size, (f.bbox.w, f.bbox.h)).map(|v| (KEY.to_string(), v)));
     let c = Char { size: Some(size), color: Some(Color::from_rgb(r.color)), ..Default::default() };
     let zero = Some(Space::Pt(0.));
     let p = Paragraph { align: Some(Align::Center), bullet: Some(Bullet::Nothing), margin_left: Some(0), indent: Some(0), before: zero, after: zero, runs: vec![Run::Equation(Box::new(r.equation.clone()), c.clone())], end: c, ..Default::default() };
@@ -213,7 +220,13 @@ pub(super) fn into_shape(f: &mut Shape, r: &Formula) {
 }
 /// The equation behind a `text:span` that says the same as when it was written.
 pub(super) fn of_span(s: &El) -> Option<Equation> {
-    let x = s.attr("ro:math").filter(|x| x.len() <= MAX_FORMULA)?;
+    behind_of(s.attr("ro:math")?, &s.text())
+}
+/// The one that a `ro:math` says, if the letters it is behind of are still its own.
+pub(crate) fn behind_of(x: &str, text: &str) -> Option<Equation> {
+    if x.len() > MAX_FORMULA {
+        return None;
+    }
     let n = Node::read(x.as_bytes()).ok()?;
     let e = match n.child("oMath") {
         Some(m) => Equation { block: true, ..omml::read(m) },
@@ -221,13 +234,13 @@ pub(super) fn of_span(s: &El) -> Option<Equation> {
         None => return None,
     };
     let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-    (bare(&said(&e)) == bare(&s.text())).then_some(e)
+    (bare(&said(&e)) == bare(text)).then_some(e)
 }
 
 // ---------- To ODF ----------
 
 /// The `ro:math` of a `text:span`.
-pub(super) fn behind(e: &Equation) -> String {
+pub(crate) fn behind(e: &Equation) -> String {
     let m = omml::write_with(&e.root, &|_| String::new());
     let (a, b) = if e.block { ("<m:oMathPara", "</m:oMathPara>") } else { ("<m:oMath", "") };
     let inside = if e.block { format!("><m:oMath>{m}</m:oMath>") } else { format!(">{m}</m:oMath>") };
@@ -289,13 +302,13 @@ pub struct Part {
     pub settings: String,
 }
 /// The folder of the object with that number.
-pub(super) fn folder(i: usize) -> String {
+pub(crate) fn folder(i: usize) -> String {
     format!("Formula {}", i + 1)
 }
-pub(super) fn object(i: usize) -> String {
+pub(crate) fn object(i: usize) -> String {
     format!("<draw:object xlink:href=\"./{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", folder(i))
 }
-pub(super) fn manifest(i: usize) -> String {
+pub(crate) fn manifest(i: usize) -> String {
     let d = folder(i);
     format!("<manifest:file-entry manifest:full-path=\"{d}/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.formula\"/><manifest:file-entry manifest:full-path=\"{d}/content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"{d}/settings.xml\" manifest:media-type=\"text/xml\"/>")
 }
@@ -332,6 +345,32 @@ pub(super) fn plain(v: &mut [Paragraph]) {
         }
     }
 }
+/// What was kept of a formula, from `KEY`.
+pub(crate) struct Was<'a> {
+    pub size: f32,
+    pub w: Emu,
+    pub h: Emu,
+    settings: &'a str,
+    typed: &'a str,
+}
+pub(crate) fn was(v: &str) -> Option<Was<'_>> {
+    let mut v = v.splitn(5, ';');
+    let mut n = || v.next()?.parse::<f64>().ok();
+    let (size, w, h) = (n()? as f32, n()? as Emu, n()? as Emu);
+    Some(Was { size, w, h, settings: v.next()?, typed: v.next()? })
+}
+/// The object of an equation with letters of that size and that colour, and whether it is still the one that was.
+pub(crate) fn part(e: &Equation, size: f32, color: u32, was: Option<&Was>) -> (Part, bool) {
+    let typed = was.and_then(|w| Some(uncoloured(w.typed)).filter(|t| syntax::write(&syntax::read(t.0)) == syntax::write(&e.root)).map(|t| (w.typed, t)));
+    let text = match typed {
+        Some((all, t)) if t.1.unwrap_or(0) == color => all.to_string(),
+        _ => {
+            let t = typed.map_or_else(|| syntax::write(&e.root), |t| t.1 .0.to_string());
+            if color == 0 { t } else { format!("color rgb {} {} {} {{{t}}}", color >> 16, color >> 8 & 0xFF, color & 0xFF) }
+        }
+    };
+    (Part { content: mathml::write_typed(e, &text, (color != 0).then_some(color)), settings: settings_xml(size, was.map_or("", |w| w.settings)) }, typed.is_some())
+}
 fn to_object(f: &mut Shape, master: Option<&Master>, made: &mut Vec<Part>, fonts: &mut Fonts) {
     if alone(f).is_none() {
         return;
@@ -342,26 +381,11 @@ fn to_object(f: &mut Shape, master: Option<&Master>, made: &mut Vec<Part>, fonts
     let Some(a) = alone(f) else { return };
     let (size, color) = (a.size(), a.color());
     // As it was, if it is the same.
-    let was = super::extras::get(&f.extras, KEY).and_then(|v| {
-        let mut v = v.splitn(5, ';');
-        let mut n = || v.next()?.parse::<f64>().ok();
-        let (size, w, h) = (n()? as f32, n()? as Emu, n()? as Emu);
-        Some((size, w, h, v.next()?, v.next()?))
-    });
-    let typed = was.and_then(|w| Some(uncoloured(w.4)).filter(|t| syntax::write(&syntax::read(t.0)) == syntax::write(&a.e.root)).map(|t| (w.4, t)));
-    let same = was.filter(|w| typed.is_some() && w.0 == size && (w.1, w.2) == (f.bbox.w, f.bbox.h));
-    let place = match same {
-        Some(_) => f.bbox,
-        None => a.place(&f.bbox, natural(a.e, size, fonts)),
-    };
-    let text = match typed {
-        Some((all, t)) if t.1.unwrap_or(0) == color => all.to_string(),
-        _ => {
-            let t = typed.map_or_else(|| syntax::write(&a.e.root), |t| t.1 .0.to_string());
-            if color == 0 { t } else { format!("color rgb {} {} {} {{{t}}}", color >> 16, color >> 8 & 0xFF, color & 0xFF) }
-        }
-    };
-    made.push(Part { content: mathml::write_typed(a.e, &text, (color != 0).then_some(color)), settings: settings_xml(size, was.map_or("", |w| w.3)) });
+    let was = super::extras::get(&f.extras, KEY).and_then(was);
+    let (object, own) = part(a.e, size, color, was.as_ref());
+    let same = own && was.is_some_and(|w| w.size == size && (w.w, w.h) == (f.bbox.w, f.bbox.h));
+    let place = if same { f.bbox } else { a.place(&f.bbox, natural(a.e, size, fonts)) };
+    made.push(object);
     f.kind = Kind::Formula(made.len() - 1);
     f.bbox = place;
     f.extras.retain(|e| e.0 != KEY);
@@ -416,7 +440,7 @@ pub(super) fn draw(p: &mut Pres, z: &mut Zip) {
         p.equations.insert(k, (m, size));
     }
 }
-fn picture(e: &Equation, size: f32, color: u32, f: &mut Fonts, painter: &mut render::Painter, left: &mut usize) -> Option<((Emu, Emu), Vec<u8>)> {
+pub(crate) fn picture(e: &Equation, size: f32, color: u32, f: &mut Fonts, painter: &mut render::Painter, left: &mut usize) -> Option<((Emu, Emu), Vec<u8>)> {
     let d = equations::layout(e, size, color, f);
     let (w, h) = (d.width + 2. * AROUND, d.height + d.depth + 2. * AROUND);
     if !(w.is_finite() && h.is_finite()) || d.commands.is_empty() {
@@ -435,7 +459,7 @@ fn picture(e: &Equation, size: f32, color: u32, f: &mut Fonts, painter: &mut ren
     Some((((w as f64 * POINT) as Emu, (h as f64 * POINT) as Emu), png))
 }
 /// The equation of an `a14:m` read, how its letters look, and how it is aligned if it is on its own.
-pub(super) fn from_pptx(r: &Node) -> Option<(Equation, Option<&Node>, Option<Align>)> {
+pub(crate) fn from_pptx(r: &Node) -> Option<(Equation, Option<&Node>, Option<Align>)> {
     let m = ooxml::math_run::of_node(r)?;
     let e = omml::read_all(m);
     let jc = m.child("oMathPara").map(|o| match o.child("oMathParaPr").and_then(|p| p.child("jc")).and_then(|j| j.attr("val")) {
@@ -446,7 +470,7 @@ pub(super) fn from_pptx(r: &Node) -> Option<(Equation, Option<&Node>, Option<Ali
     Some((e, ooxml::math_run::letters(m), jc))
 }
 /// The `a14:m` of an equation, with the properties that `look` gives to its letters.
-pub(super) fn to_pptx(e: &Equation, align: Option<Align>, look: &dyn Fn(equations::Style) -> String) -> String {
+pub(crate) fn to_pptx(e: &Equation, align: Option<Align>, look: &dyn Fn(equations::Style) -> String) -> String {
     let m = omml::write_with(&e.root, look);
     let space = omml::SPACE_M;
     let inside = if e.block {
@@ -475,18 +499,23 @@ pub(super) fn stand_in(f: &Shape, v: &Pictures) -> Option<(usize, Rect)> {
 /// Writes the shape `s` as a pair: as it is, and what is seen where equations are not known: `instead`, or the
 /// same with each of its equations (as they were written, and the text for each).
 pub(super) fn pair(x: &mut Xml, s: &str, written: &[(String, String)], instead: Option<String>) {
-    let instead = instead.unwrap_or_else(|| {
-        let mut o = String::with_capacity(s.len());
-        let mut rest = s;
-        for (m, t) in written {
-            let Some(i) = rest.find(m.as_str()) else { continue };
-            o += &rest[..i];
-            o += t;
-            rest = &rest[i + m.len()..];
-        }
-        o + rest
-    });
-    let _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"{SPACE_MC}\"><mc:Choice xmlns:a14=\"{SPACE_A14}\" Requires=\"a14\">{s}</mc:Choice><mc:Fallback>{instead}</mc:Fallback></mc:AlternateContent>");
+    x.0 += &both(s, &instead.unwrap_or_else(|| with_letters(s, written)));
+}
+/// The same with the letters of each of its equations, in the order they are in.
+pub(crate) fn with_letters(s: &str, written: &[(String, String)]) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut rest = s;
+    for (m, t) in written {
+        let Some(i) = rest.find(m.as_str()) else { continue };
+        o += &rest[..i];
+        o += t;
+        rest = &rest[i + m.len()..];
+    }
+    o + rest
+}
+/// What is seen where equations are known, and where they are not.
+pub(crate) fn both(s: &str, instead: &str) -> String {
+    format!( "<mc:AlternateContent xmlns:mc=\"{SPACE_MC}\"><mc:Choice xmlns:a14=\"{SPACE_A14}\" Requires=\"a14\">{s}</mc:Choice><mc:Fallback>{instead}</mc:Fallback></mc:AlternateContent>")
 }
 
 #[cfg(test)]
