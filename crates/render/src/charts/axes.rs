@@ -34,6 +34,13 @@ fn reach(m: Marks, long: f32) -> (f32, f32) {
         Marks::Cross => (-long, long),
     }
 }
+/// Leaves room, besides the margin of the chart, for what the first and the last text of an axis stick out of it.
+fn stick_out(room: &mut [f32; 4], [first, last]: [f32; 2], reversed: bool, t: f32) {
+    let ends = if reversed { [last, first] } else { [first, last] };
+    for (side, out) in room.iter_mut().zip(ends) {
+        *side = side.max(out - t * 0.7);
+    }
+}
 
 /// Room for texts of that width and size under the plot area, turned that much.
 pub(super) fn depth(long: f32, t: f32, turn: f32) -> f32 {
@@ -279,6 +286,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 let turn = axis(k).turn.unwrap_or(0.);
                 let long = wide(d, &texts[k], &iv[k]);
                 room[if e { 2 } else { 3 }] = depth(long, iv[k].t, turn).min(tallest);
+                if turn == 0. {
+                    let ends = [texts[k].first(), texts[k].last()].map(|s| s.map_or(0., |s| d.width(s, &iv[k]) / 2.));
+                    stick_out(&mut room, ends, axis(k).reversed, t);
+                }
             }
         }
     } else {
@@ -308,6 +319,18 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
             let edge = &mut room[if xe { 2 } else { 3 }];
             *edge = (deep - k * (a.h - deep)).max(*edge);
+            if x_turn == 0. && across.is_some() {
+                let ends = [names.first(), names.last()].map(|s| s.map_or(0., |s| d.width(s, &ix) / 2.));
+                stick_out(&mut room, ends, g.x.reversed, t);
+            } else if let Some(own) = dates.as_ref().filter(|_| x_turn == 0.) {
+                // Only the last one that is written, which may be far from the end.
+                let long = a.w - room[0] - room[1];
+                let step = own.step((x_long + ix.t * 0.7) as f64 / long.max(1.) as f64 * own.count);
+                if let Some((at, s)) = own.marks(step).last() {
+                    let place = if g.from_the_axis() { at / (own.count - 1.).max(1.) } else { (at + 0.5) / own.count };
+                    stick_out(&mut room, [0., d.width(s, &ix) / 2. - (1. - place as f32) * long], g.x.reversed, t);
+                }
+            }
             // The first one, or the last one, sticks out.
             if x_turn != 0. {
                 let side = &mut room[((x_turn > 0.) == xe) as usize];

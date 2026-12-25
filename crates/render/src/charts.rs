@@ -1153,6 +1153,24 @@ mod tests {
             }
         }
     }
+    /// Dates and long numbers centred under the ends of an axis are whole.
+    #[test]
+    fn the_texts_of_the_ends_fit() {
+        let mut f = Fonts::default();
+        let day = |k: usize| Some(45_000. + k as f64 * 30.5);
+        let s = Series { values: vec![Some(1_000_000_000.); 37], dates: (0..37).map(day).collect(), date_format: "dd/mm/yyyy".into(), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { kind: Kind::Lines, series: vec![s], ..Default::default() }], ..Default::default() };
+        g.x.font.color = Some(7);
+        g.y.font.color = Some(7);
+        for (kind, reversed) in [(Kind::Lines, false), (Kind::Lines, true), (Kind::Area, false), (Kind::Dispersion, false), (Kind::Bars { horizontal: true }, false)] {
+            (g.groups[0].kind, g.x.reversed) = (kind, reversed);
+            for w in [240., 330., 480.] {
+                let v = draw_at(&g, [0., 0., w, 200.], 1., &mut f);
+                let ends: Vec<(f32, f32)> = v.iter().filter_map(|c| if let Command::Text { x, shape, color: 7, .. } = c { Some((*x, *x + shape.width)) } else { None }).collect();
+                assert!(ends.len() > 2 && ends.iter().all(|e| e.0 >= 0. && e.1 <= w), "{kind:?} {reversed} {w} {ends:?}");
+            }
+        }
+    }
     #[test]
     fn letters_and_turns_are_seen() {
         let mut f = Fonts::default();
