@@ -122,7 +122,7 @@ pub const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr"
 pub const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
 pub const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
-const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
+const BULLETS: [&str; 6] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont", "buFontTx"];
 
 /// Length of a paragraph child in the logical text.
 pub fn child_len(e: &Elem) -> usize {
@@ -1317,7 +1317,8 @@ pub fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f
                             if start > 1 {
                                 n.set_attr("startAt", &start.to_string());
                             }
-                            vec![n]
+                            // In the letters of the text, not in the font of the bullets of its style.
+                            vec![a.new(&name(pre, "buFontTx")), n]
                         } else {
                             let mut fu = a.new(&name(pre, "buFont"));
                             fu.set_attr("typeface", "Arial");

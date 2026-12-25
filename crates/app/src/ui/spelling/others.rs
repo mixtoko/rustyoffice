@@ -398,7 +398,8 @@ mod tests {
     fn sheet_underlines_corrects_and_checks() {
         let mut b = bench();
         b.action(Action::New);
-        for s in ["uno casaa", "=\"casaa\"", "123", "hola mundo"] {
+        // A month cut short, alone as a heading, is right without its full stop.
+        for s in ["uno casaa", "=\"casaa\"", "123", "hola mundo", "Feb"] {
             b.app.start_cell(Some(s));
             b.key(Key::Enter, false);
         }

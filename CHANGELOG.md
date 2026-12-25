@@ -72,6 +72,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   level. Ctrl and the arrows move by words, and Page Up and Page Down by screens.
 - RustyCalc: a Shift+click on another tab while a formula is written takes the same cells of all the sheets in between (`=SUM(Jan:Dec!C5)`). It took only the last one.
 - RustyCalc: Text to Columns shows how the first cells will be split.
+- RustyCalc: Alt+F1 inserts a column chart of the table the cursor is in, as in Excel.
 
 ### Fixed
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
@@ -112,6 +113,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: Text to Columns keeps the zeros in front of a postal code and all the figures of a long number.
 - RustyImpress: an outline with titles pasted in the middle of a slide in the Outline view becomes slides after it, instead of more points in it.
 - RustyImpress: the list of comments offers to write one when there are none.
+- RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design. And there
+  is room for two figures: from the tenth on, the text was not under that of the others.
+- RustyCalc: a month or a day cut short that is alone in its cell, such as «Feb» over a column, is not underlined as a mistake.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
 

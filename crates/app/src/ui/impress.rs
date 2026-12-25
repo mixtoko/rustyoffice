@@ -987,13 +987,19 @@ impl App {
                 let cells = v.table_bodies(*id).into_iter().flatten();
                 data.extend(cells.filter_map(|b| v.tv_of(*id, b).map(|t| (*id, b, 0, t.paragraphs.len().saturating_sub(1), t.paragraphs.iter().map(|p| (p.level, p.bullet)).collect()))));
             }
+            let room: Vec<_> = data.iter().map(|(id, body, a, b, _)| v.tv_of(*id, *body).map_or(vec![], |t| paragraph::room_for_numbers(t, *a, *b))).collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
             e.at_once(|e| {
-                for (id, body, a, b, act) in &data {
+                for ((id, body, a, b, act), room) in data.iter().zip(&room) {
                     let mut c = *body;
-                    for f in x(act) {
+                    let all = x(act);
+                    let widen = all.iter().any(|f| matches!(f, ParaFormat::Number(..) | ParaFormat::Bullet(2))) && !all.iter().any(|f| matches!(f, ParaFormat::Indent { .. }));
+                    for f in all {
                         c = e.paragraphs(i, *id, c, *a, *b, f, act)?;
+                    }
+                    for (p, f) in room.iter().filter(|_| widen) {
+                        c = e.paragraphs(i, *id, c, *p, *p, f.clone(), &act[(p - a).min(act.len())..])?;
                     }
                     changed.push((*id, *body, c));
                 }
