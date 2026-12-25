@@ -133,6 +133,17 @@ fn a_broken_or_endless_one_does_not_stop_the_document() {
 }
 
 #[test]
+fn one_that_closes_what_it_did_not_open_does_not_spoil_the_other_file() {
+    let bad = formula("a over b").replace("<mi>x</mi>", "<munder><mrow><mi>x</mi></munder>");
+    let b = odp(&format!("{OBJECT}<draw:image xlink:href=\"./Object 1/settings.xml\"/>"), " svg:width=\"3cm\" svg:height=\"2cm\"", &bad, SETTINGS);
+    for to in [from_pptx, from_pptx_drawing] {
+        let c = to(&to_pptx(&b).unwrap().bytes).unwrap();
+        testdir::package::check("a formula that is not whole", &c.bytes);
+        assert!(entry(&c.bytes, "content.xml").contains("draw:object-ole"), "{:?}", c.warnings);
+    }
+}
+
+#[test]
 fn one_that_was_written_over_is_what_it_says_now() {
     let e = equations::Equation::fresh(read_syntax(TYPED), false);
     let span = |said: &str| super::super::dom::read(format!("<text:span xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:ro=\"{}\"{}>{said}</text:span>", super::super::extras::URI, super::behind(&e)).as_bytes()).unwrap();
