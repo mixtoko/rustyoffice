@@ -999,6 +999,8 @@ pub struct Doc {
     pub core: Vec<(&'static str, String)>,
     /// The margins of the even pages are those of the odd ones in a mirror.
     pub mirrored: bool,
+    /// What some line is glued to.
+    pub glued: super::joints::Glued,
     /// Changes are being recorded.
     pub recording: bool,
     pub default_tab: Option<f32>,
@@ -1279,7 +1281,7 @@ fn deleted_breaks(b: &[Block]) -> usize {
         .sum()
 }
 /// Every block, also those inside others. `free` is false for what is `alone` in its cell.
-fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {
+pub(super) fn each_block(b: &mut [Block], free: bool, f: &mut dyn FnMut(&mut Block, bool), alone: &dyn Fn(&Cell) -> bool) {
     for x in b {
         f(x, free);
         match x {

@@ -76,6 +76,13 @@ struct L<'b, 'p> {
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
+    /// The number of each drawing shape, by the one it has in the file, and how many there are.
+    numbers: HashMap<u32, u32>,
+    numbered: u32,
+    /// That of the file of the next one.
+    number: Option<u32>,
+    /// Some line is glued to something.
+    joined: bool,
     theme: Option<ooxml::theme::Theme>,
     theme_fonts: (Option<String>, Option<String>),
     fields: Vec<OpenField>,
@@ -143,6 +150,10 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         signatures: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
+        numbers: HashMap::new(),
+        numbered: 0,
+        number: None,
+        joined: false,
         theme: None,
         theme_fonts: (None, None),
         fields: vec![],
@@ -202,6 +213,10 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         for v in std::iter::once(&mut s.blocks).chain(zones) {
             super::frames::join(v, &l.doc.styles, l.doc.default_rp.size.unwrap_or(10.), width);
         }
+    }
+    if l.joined {
+        let numbers = std::mem::take(&mut l.numbers);
+        super::joints::settle(&mut l.doc, true, &|i| if i & shapes::RAW == 0 { Some(i) } else { numbers.get(&(i & !shapes::RAW)).copied() });
     }
     Ok(l.doc)
 }
@@ -1568,9 +1583,11 @@ impl L<'_, '_> {
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
             }
+            self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
             return self.figure(w, (width, height), anchor, name, description);
         }
         if let Some(g) = gd.child("wpg:wgp") {
+            self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
             return self.figure(g, (width, height), anchor, name, description);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {

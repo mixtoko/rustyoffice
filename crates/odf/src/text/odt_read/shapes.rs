@@ -2,7 +2,7 @@
 //! reader of ODF drawings; their text is read here, as the rest of the document.
 use super::*;
 use crate::slides::dom::{El, Node};
-use crate::slides::model::{Kind, Shape};
+use crate::slides::model::{Kind, Link, Shape};
 use crate::slides::read_odp::in_text;
 use crate::slides::Zip;
 
@@ -19,6 +19,8 @@ pub(super) struct Shapes<'a> {
     media: Vec<usize>,
     /// Taken by the group that has them.
     charts: Vec<Option<Chart>>,
+    /// The number in `elements` of those that some line is glued to, by how the file calls them.
+    glued: HashMap<&'a str, u32>,
 }
 
 /// Is it a drawing shape? Frames are not, except inside a group.
@@ -241,6 +243,13 @@ impl<'a> Reader<'a> {
                 found.by_element.insert(e, f);
             }
         }
+        let wanted: HashSet<&str> = found.elements.iter().filter(|e| e.is("draw:connector")).flat_map(|e| [e.attr("draw:start-shape"), e.attr("draw:end-shape")]).flatten().collect();
+        for (i, e) in found.elements.iter().enumerate().filter(|_| !wanted.is_empty()) {
+            for name in [e.attr("draw:id"), e.attr("xml:id")].into_iter().flatten().filter(|n| wanted.contains(n)) {
+                found.glued.entry(name).or_insert(i as u32);
+            }
+        }
+        self.joined = !found.glued.is_empty();
         self.shapes = Some(found);
     }
 
@@ -265,17 +274,27 @@ impl<'a> Reader<'a> {
         turned_group(&mut shape);
         let elements = std::mem::take(&mut self.shapes.get_or_insert_default().elements);
         let mut own = std::mem::take(&mut self.shapes.get_or_insert_default().charts);
+        let glued = std::mem::take(&mut self.shapes.get_or_insert_default().glued);
         let (mut with_text, mut charts) = (vec![], vec![]);
         each(&mut shape, &mut |f| {
+            if let Kind::Connector(_) = f.kind {
+                crate::slides::read_odp::resolve_links(std::slice::from_mut(f));
+            }
             if let Kind::Chart(i) = &mut f.kind {
                 let c = own.get_mut(*i).and_then(Option::take);
                 *i = charts.len();
                 charts.push(c.unwrap_or_default());
             }
-            if let Some(i) = f.id.take().filter(|_| f.text.is_some()) {
-                if let Some(e) = elements.get(i as usize) {
+            if let Some((i, e)) = f.id.take().and_then(|i| Some((i, *elements.get(i as usize)?))) {
+                if f.text.is_some() {
                     f.id = Some(i);
-                    with_text.push((i, *e));
+                    with_text.push((i, e));
+                }
+                if !glued.is_empty() {
+                    let end = |k: &str, at: &str| Some((*glued.get(e.attr(k)?)?, crate::slides::read_odp::connection(e.attr(at))));
+                    let link = Link { begin: end("draw:start-shape", "draw:start-glue-point"), end: end("draw:end-shape", "draw:end-glue-point") };
+                    f.link = Some(link).filter(|l| e.is("draw:connector") && (l.begin.is_some() || l.end.is_some()));
+                    f.id = Some(i);
                 }
             }
             if let Some(t) = &mut f.text {
@@ -287,7 +306,7 @@ impl<'a> Reader<'a> {
             }
         });
         if let Some(s) = &mut self.shapes {
-            (s.elements, s.charts) = (elements, own);
+            (s.elements, s.charts, s.glued) = (elements, own, glued);
         }
         let texts = with_text.into_iter().map(|(i, e)| (i, self.shape_text(e))).collect();
         let mut anchor = self.anchor_of(e);
@@ -308,6 +327,12 @@ impl<'a> Reader<'a> {
         Some(Ins::Figure(Box::new(Figure { shape, charts, texts, anchor, room, kept: Default::default() })))
     }
 
+    /// Once all is read, what the lines are glued to.
+    pub(super) fn settle_lines(&mut self) {
+        if self.joined {
+            crate::text::joints::settle(&mut self.doc, false, &Some);
+        }
+    }
     /// The graphic style of a shape and those it comes from.
     pub(super) fn graphic(&self, e: &E) -> Vec<&'a E> {
         let mut v = vec![];

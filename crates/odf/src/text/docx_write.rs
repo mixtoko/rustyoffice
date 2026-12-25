@@ -114,6 +114,9 @@ struct DocxWriter<'a> {
     endnotes: String,
     n_endnotes: u32,
     docpr: u32,
+    /// Those of the shapes that some line is glued to, by their number, and that of the drawing to come.
+    glued_numbers: HashMap<u32, u32>,
+    own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
     /// What the ODT said of it.
@@ -172,6 +175,8 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         endnotes: String::new(),
         n_endnotes: 0,
         docpr: 1,
+        glued_numbers: HashMap::new(),
+        own_number: None,
         map: None,
         kept: String::new(),
         marks: HashMap::new(),
@@ -1390,8 +1395,10 @@ impl DocxWriter<'_> {
     }
 
     fn drawing(&mut self, cx: i64, cy: i64, anchor: Option<&Anchor>, name: &str, description: &str, g: &str) -> String {
-        let n = self.docpr;
-        self.docpr += 1;
+        let n = self.own_number.take().unwrap_or_else(|| {
+            self.docpr += 1;
+            self.docpr - 1
+        });
         let pr = format!("<wp:docPr id=\"{n}\" name=\"{}\" descr=\"{}\"{}{}", xml_escape(name), xml_escape(description), std::mem::take(&mut self.kept), match self.map.take() {
             Some(m) => format!(">{}</wp:docPr>", m.ext_list()),
             None => "/>".into(),
