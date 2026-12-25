@@ -1121,12 +1121,21 @@ impl Editor {
         }
         let Some(focus) = bbox(v.iter().map(|x| (x.0, x.1))) else { return Ok(()) };
         let mut r = vec![];
+        // The same text over a whole selection is made out once for each style.
+        let mut last: Option<(String, u16, Content, Option<u16>)> = None;
         for (f, c, t) in v {
+            let style = l.sheets[i].style(f, c);
+            if let Some((_, _, x, e)) = last.as_ref().filter(|u| u.1 == style && u.0 == t) {
+                r.push((f, c, Some(x.clone()), *e));
+                continue;
+            }
             let (x, fmt) = self.read(l, i, f, c, &t)?;
-            let mut e = fmt.map(|k| self.derive(l, l.sheets[i].style(f, c), &Restyle::Format(k.into()))).transpose()?;
+            let mut e = fmt.map(|k| self.derive(l, style, &Restyle::Format(k.into()))).transpose()?;
             if self.csv.is_some() {
                 e = Some(0);
             }
+            // A formula says something else in each cell.
+            last = (!t.starts_with('=')).then(|| (t, style, x.clone(), e));
             r.push((f, c, Some(x), e));
         }
         let rows: Vec<u32> = r.iter().map(|x| x.0).collect();
