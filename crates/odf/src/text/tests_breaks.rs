@@ -359,6 +359,13 @@ fn the_links_of_an_index_keep_their_style() {
     let link = "<text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\">one</text:a>";
     let s = part(&saved(&file("", &format!("<text:p>{link}</text:p>"))));
     assert!(s.contains("xlink:href=\"#__RefHeading___Toc27_4\" text:style-name=\"Index_20_Link\""), "{s}");
+    // And there is one, however many times it is saved.
+    let mut b = file("", &format!("<text:p>{link}</text:p>"));
+    for turn in 0..4 {
+        b = saved(&b);
+        let styles = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("styles.xml").unwrap().to_vec()).unwrap();
+        assert_eq!(styles.matches("style:display-name=\"Index Link\"").count(), 1, "{turn}: {styles}");
+    }
 }
 
 /// LibreOffice says both things of what was inserted and deleted later. It was lost.

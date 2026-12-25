@@ -32,7 +32,9 @@ fn the_footer_of_a_master_keeps_its_letter() {
     let foot = r#"svg:x="9cm" svg:y="14cm" svg:width="8cm" svg:height="1cm""#;
     let by_paragraph = r#"<style:style style:name="MP1" style:family="paragraph"><style:text-properties fo:font-size="13pt"/></style:style>"#;
     let by_span = r#"<style:style style:name="MT1" style:family="text"><style:text-properties fo:font-size="13pt"/></style:style>"#;
-    for (style, text) in [(by_paragraph, r#"<text:p text:style-name="MP1"><presentation:footer/></text:p>"#), (by_span, r#"<text:p><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#)] {
+    // LibreOffice leaves a space beside it when it had one.
+    let spaced = r#"<text:p><text:span text:style-name="MT1"><text:s/></text:span><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#;
+    for (style, text) in [(by_span, spaced), (by_paragraph, r#"<text:p text:style-name="MP1"><presentation:footer/></text:p>"#), (by_span, r#"<text:p><text:span text:style-name="MT1"><presentation:footer/></text:span></text:p>"#)] {
         let b = deck(styles, style, &frame("footer", "Home-backgroundobjects", foot, text), r#"<draw:page draw:name="One" draw:master-page-name="Home"/>"#);
         for x in turns(&b) {
             let name = x.split("<presentation:footer/></text:span>").next().unwrap().rsplit("text:style-name=\"").next().unwrap().split('"').next().unwrap();

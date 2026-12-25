@@ -507,12 +507,22 @@ fn encode(s: &str) -> String {
     if o.is_empty() { ooxml::word("Estilo").into() } else { o }
 }
 
+/// The style that LibreOffice gives to the links of its indexes.
+fn is_index_link(s: &Style) -> bool {
+    s.kind == StyleKind::Character && s.name == "Index Link"
+}
+
 impl OdtWriter<'_> {
     fn assign_names(&mut self) {
         let mut used = std::collections::HashSet::new();
         let known = |s: &Style| KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id);
         let by_id: std::collections::BTreeSet<&str> = self.d.styles.iter().filter_map(|s| Some(known(s)?.0)).collect();
         for s in &self.d.styles {
+            // The links of the indexes are written with this one: it is the same style, not one more.
+            if is_index_link(s) {
+                self.names.insert(s.id.clone(), "Index_20_Link".into());
+                continue;
+            }
             // Word gives the styles it comes with an identifier in its own language (`Ttulo1`): the name says which one it is.
             let by_name = || KNOWN.iter().find(|c| c.2.eq_ignore_ascii_case(&s.name) && !by_id.contains(&c.0));
             let n = match known(s).or_else(by_name) {
@@ -659,7 +669,12 @@ impl OdtWriter<'_> {
         }
         // A damaged file may have one twice: the first is the one that is used.
         let mut seen = std::collections::HashSet::new();
+        let mut links = 0;
         for s in d.styles.iter().filter(|s| seen.insert(&s.id)) {
+            links += is_index_link(s) as u32;
+            if is_index_link(s) && links > 1 {
+                continue;
+            }
             let n = self.name(&s.id);
             // Known names are shown as in LibreOffice.
             let visible = KNOWN.iter().find(|c| c.0 == n).map(|c| super::odt_read::decode(c.0));
