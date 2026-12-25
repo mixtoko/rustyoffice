@@ -1308,3 +1308,6 @@ elige dos formas	trieu dues formes
 tienen que ser dos formas cerradas o dos líneas	han de ser dues formes tancades o dues línies
 ese ángulo no vale	aquest angle no val
 solo se pueden inclinar formas, no imágenes ni tablas	només es poden inclinar formes, no imatges ni taules
+Escribe las celdas que se verán, como A1:D8	Escriu les cel·les que es veuran, com ara A1:D8
+Son demasiadas celdas para una imagen	Són massa cel·les per a una imatge
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	les imatges vinculades a cel·les es desen com a imatges, que ja no canvien amb elles

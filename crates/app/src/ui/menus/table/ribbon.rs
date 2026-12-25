@@ -638,7 +638,7 @@ const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("
 
 const INSERT_IN_CALC: &[Set] = &[
     set("Tablas", ic::PIVOT, 9, &[Big(ic::PIVOT, "", data(Da::Pivot)), Big(ic::TABLE, "", dt(Dt::Table(0)))]),
-    set("Ilustraciones", ic::PICTURE, 7, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes))), SMALL_DIAGRAM, SMALL_QR, OBJECT_LIST]),
+    set("Ilustraciones", ic::PICTURE, 7, &[Big(ic::PICTURE, "", Action::Image), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes))), Small(ic::CAMERA, "Imagen vinculada", opens(Open::Camera)), SMALL_DIAGRAM, SMALL_QR, OBJECT_LIST]),
     set("Gráficos", ic::CHART, 8, &[Big(ic::ADVISED, "Gráficos recomendados", data(Da::Advised)), Big(ic::CHART, "", Action::ChartMenu), Big(ic::SPARK, "", dt(Dt::Menu(Group::Sparklines)))]),
     set("cinta::Filtros", ic::SLICER, 4, &[Big(ic::SLICER, "Segmentación de datos", dt(Dt::Slicers)), Big(ic::TIMELINE, "Escala de tiempo", dt(Dt::Timelines))]),
     set("Vínculos", ic::LINK, 5, &[Big(ic::LINK, "Hipervínculo…", opens(Open::Link))]),

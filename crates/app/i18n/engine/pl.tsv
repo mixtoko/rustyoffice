@@ -1288,3 +1288,6 @@ elige dos formas	zaznacz dwa kształty
 tienen que ser dos formas cerradas o dos líneas	muszą to być dwa zamknięte kształty albo dwie linie
 ese ángulo no vale	ten kąt jest nieprawidłowy
 solo se pueden inclinar formas, no imágenes ni tablas	można pochylać tylko kształty, nie obrazy ani tabele
+Escribe las celdas que se verán, como A1:D8	Wpisz komórki do pokazania, np. A1:D8
+Son demasiadas celdas para una imagen	Za dużo komórek na jeden obraz
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	obrazy połączone z komórkami są zapisywane jako obrazy, które już się z nimi nie zmieniają

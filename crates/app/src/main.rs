@@ -869,6 +869,7 @@ pub fn main() {
     }
     let _ = presentation::TRANSLATE.set(lang::tr);
     sheet_view::equations::paint_for_others();
+    sheet_view::cameras::paint_for_others();
     regional::apply();
     let mut a = std::env::args_os();
     let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();

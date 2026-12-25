@@ -393,6 +393,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(cameras());
     v.extend(tracked());
     v.extend(grouped());
     v.extend(timeline());
@@ -609,6 +610,41 @@ fn pivot_chart() -> Option<Vec<u8>> {
     let (k, _) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).ok()?;
     e.insert_pivot_chart(&mut l, 0, k, 0).ok()?;
     e.bytes(&l).ok()
+}
+
+/// Live pictures of cells: of another sheet, of themselves, of what a name says and of nothing, as they are written here and as
+/// Excel does, twice and with a VML drawing.
+fn cameras() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Workbook};
+    let mut q = spreadsheet::blank::template("One");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let _ = e.write(&mut l, 0, (0..4).flat_map(|f| (0..3).map(move |c| (f, c, (f * c).to_string()))).collect());
+    let _ = e.add_sheet(&mut l, 0);
+    let _ = e.define_name(&mut l, None, "seen", None, "=One!$A$1:$B$2");
+    for (i, at, source) in [(0, (6, 0), "A1:F12"), (1, (0, 0), "One!A1:C4"), (1, (6, 0), "seen")] {
+        let _ = e.insert_camera(&mut l, i, at, source);
+    }
+    let Ok(new) = e.bytes(&l) else { return vec![] };
+    let old = ooxml::Package::from_bytes(new.clone()).ok().and_then(|mut q| {
+        let part = "xl/drawings/drawing2.xml";
+        let s = String::from_utf8(q.part(part).ok()?).ok()?;
+        let (a, z) = (s.find("<xdr:oneCellAnchor").or(s.find("<xdr:twoCellAnchor"))?, s.find("<xdr:clientData/>")?);
+        let end = z + s[z..].find("Anchor>")? + 7;
+        let one = s[a..end].replace("cellRange", "spid=\"_x0000_s1025\" cellRange");
+        let pair = format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" Requires=\"a14\">{one}</mc:Choice><mc:Fallback/></mc:AlternateContent>");
+        q.set(part, format!("{}{pair}{}", &s[..a], &s[end..]).into_bytes());
+        let sheet = "xl/worksheets/sheet2.xml";
+        let s = String::from_utf8(q.part(sheet).ok()?).ok()?;
+        q.set(sheet, s.replace("</worksheet>", &format!("<legacyDrawing xmlns:r=\"{R}\" r:id=\"v\"/></worksheet>")).into_bytes());
+        let list = "xl/worksheets/_rels/sheet2.xml.rels";
+        let s = String::from_utf8(q.part(list).ok()?).ok()?;
+        q.set(list, s.replace("</Relationships>", &format!("<Relationship Id=\"v\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/v.vml\"/></Relationships>")).into_bytes());
+        let shape = |id: u32| format!("<v:shape id=\"_x0000_s{id}\" type=\"#_x0000_t75\" filled=\"t\" stroked=\"t\"><v:imagedata o:relid=\"i\"/><x:ClientData ObjectType=\"Pict\"><x:SizeWithCells/><x:Anchor>1, 2, 3, 4, 5, 6, 7, 8</x:Anchor><x:FmlaPict>One!$A$1:$C$4</x:FmlaPict><x:Camera/></x:ClientData></v:shape>");
+        q.set("xl/drawings/v.vml", format!("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\">{}{}</xml>", shape(1025), shape(1026)).into_bytes());
+        q.write().ok()
+    });
+    std::iter::once(new).chain(old).collect()
 }
 
 /// A table and a pivot table of it, with a chart, a filter and slicers of both.

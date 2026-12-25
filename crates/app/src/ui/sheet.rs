@@ -559,9 +559,9 @@ impl App {
         let id = self.tabs[self.current].id;
         let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
-        if let Some(c) = own.as_ref().filter(|_| values).map(|c| c.1.clone()) {
+        if let Some((c, sheet)) = own.as_ref().filter(|_| values).map(|c| (c.1.clone(), c.2)) {
             self.internal = own;
-            return self.open_paste_special(c);
+            return self.open_paste_special(c, sheet);
         }
         let done = match &own {
             Some((_, c, _)) if c.cut => self.edit(|e, v| e.paste(&mut v.workbook, sheet, r, c, values)),

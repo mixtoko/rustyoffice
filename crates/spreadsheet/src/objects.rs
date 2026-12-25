@@ -394,7 +394,8 @@ impl Editor {
             return Err("no puede quedar sin nada que ver".into());
         }
         let (look, descr) = (new.look.tidy(), new.description.chars().filter(|c| !c.is_control()).take(4_000).collect::<String>());
-        if (c, look, &descr) == (old.crop, old.look, &old.description) {
+        let around = |p: &crate::Picture| p.frame.as_ref().map(|s| (s.fill, s.border, s.width));
+        if (c, look, &descr, around(new)) == (old.crop, old.look, &old.description, around(&old)) {
             return Ok(());
         }
         let a = old.crop.map(f64::from);
@@ -417,6 +418,9 @@ impl Editor {
                             ooxml::picture::put_crop(t, f, c);
                         }
                         look.put(t, f.child_mut("blip")?);
+                        if around(new) != around(&old) {
+                            crate::shapes::Shape::put_frame(t, p.child_mut("spPr")?, [old.frame.as_deref(), new.frame.as_deref()]);
+                        }
                         if descr != old.description {
                             let e = p.child_mut("nvPicPr")?.child_mut("cNvPr")?;
                             if descr.is_empty() { e.remove_attr("descr") } else { e.set_attr("descr", &descr) }
@@ -425,7 +429,7 @@ impl Editor {
                     });
                     t.root = root;
                     done?;
-                    h.objects[k].content = Content::Image(crate::Picture { crop: c, look, description: descr, ..old.clone() });
+                    h.objects[k].content = Content::Image(crate::Picture { crop: c, look, description: descr, frame: new.frame.clone(), ..old.clone() });
                     Some(())
                 })?;
                 if c != old.crop { s.move_object(l, i, k, to) } else { Ok(()) }
@@ -501,6 +505,7 @@ impl Editor {
         if l.sheets[i].forbids(crate::protection::Permission::Objects) {
             return Err("La hoja está protegida".into());
         }
+        self.settle_cameras(l);
         let n = l.sheets[i].objects.get(k).ok_or("ese objeto ya no está")?.n;
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         self.whole(l, (i, Range::single(0, 0)), |s, l| {

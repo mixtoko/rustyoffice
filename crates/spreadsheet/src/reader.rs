@@ -937,10 +937,14 @@ impl ReadState<'_> {
                 h.tables.push(t);
             }
         }
-        if let Some(r) = drawing.and_then(|d| self.rels.get(&d)) {
+        if let Some(r) = drawing.as_ref().and_then(|d| self.rels.get(d)) {
             if drawings(p, &r.target, &self.e.theme, &mut self.diagrams.borrow_mut(), &mut self.pictures.borrow_mut(), h).is_err() {
                 h.warnings.push("no se pudieron leer las imágenes y gráficos".into());
             }
+        }
+        if let Some(r) = drawn {
+            let part = drawing.and_then(|d| self.rels.get(&d)).filter(|r| !r.external).map(|r| r.target.clone());
+            crate::cameras::read_old(p, &r.target, part.as_deref(), &mut |p, t| self.pictures.borrow_mut().files.get(p, t), h);
         }
         for o in &h.objects {
             let end = crate::objects::end(h, &o.anchor);
@@ -1122,11 +1126,12 @@ impl Pictures {
 }
 /// Bytes of all the pictures of a workbook, each one once.
 const MAX_PICTURES: usize = 1 << 30;
-fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures) -> Content {
+fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     // Without its PNG, the SVG it was made from.
+    let camera = crate::cameras::of(x);
     match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
         Some(r) if !r.external => {
-            let Some(data) = cache.files.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
+            let Some(data) = cache.files.get(p, &r.target).or_else(|| camera.is_some().then(Default::default)) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             let frame = x.path(&["spPr", "xfrm"]);
             let over = |k: &str| frame.is_some_and(|f| matches!(f.attr(k), Some("1" | "true")));
@@ -1138,8 +1143,12 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                 flip: (over("flipH"), over("flipV")),
                 link: crate::ObjectLink::read(x, rels),
                 turn: frame.and_then(|f| f.num::<f32>("rot")).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.).rem_euclid(360.)),
+                camera,
+                frame: crate::shapes::Shape::frame(x, theme),
             })
         }
+        // It is seen without the picture of the file.
+        _ if camera.is_some() => Content::Image(crate::Picture { camera, frame: crate::shapes::Shape::frame(x, theme), ..Default::default() }),
         _ => Content::Other(ooxml::word("Imagen externa").into()),
     }
 }
@@ -1161,11 +1170,15 @@ fn member(x: &Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pi
             Content::Other("Objeto no compatible".into())
         });
     }
-    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
+    if x.is("pic") { picture(x, p, rels, cache, theme) } else { Content::Shape(crate::shapes::Shape::read(x, theme).linked(x, rels).into()) }
 }
 /// One object of a drawing: `a` is its anchor, and `i` its place in it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &ooxml::Relationships, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) {
+    if crate::cameras::is_old(a) {
+        h.old_cameras = true;
+    }
+    let a = crate::cameras::unpaired(a).unwrap_or(a);
     let point = |k: &str| {
         let q = a.child(k)?;
         let v = |k: &str| q.child(k)?.text.trim().parse::<f64>().ok().filter(|x| x.is_finite());
@@ -1245,7 +1258,7 @@ pub(crate) fn object(a: &ooxml::xml::Node, i: usize, p: &mut Package, rels: &oox
         return;
     }
     let content = if let Some(x) = a.child("pic") {
-        picture(x, p, rels, cache)
+        picture(x, p, rels, cache, theme)
     } else if let Some(x) = a.child("graphicFrame").or_else(|| modern_chart(a)) {
         match chart_in(x, p, rels, cache, theme, &mut h.warnings) {
             Some(g) => g,

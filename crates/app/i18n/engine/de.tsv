@@ -1308,3 +1308,6 @@ elige dos formas	wählen Sie zwei Formen
 tienen que ser dos formas cerradas o dos líneas	es müssen zwei geschlossene Formen oder zwei Linien sein
 ese ángulo no vale	dieser Winkel ist nicht gültig
 solo se pueden inclinar formas, no imágenes ni tablas	nur Formen können schräggestellt werden, keine Bilder oder Tabellen
+Escribe las celdas que se verán, como A1:D8	Geben Sie die anzuzeigenden Zellen ein, z. B. A1:D8
+Son demasiadas celdas para una imagen	Zu viele Zellen für ein Bild
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	mit Zellen verknüpfte Bilder werden als Bilder gespeichert, die sich nicht mehr mit ihnen ändern

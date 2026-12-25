@@ -1288,3 +1288,6 @@ elige dos formas	hautatu bi forma
 tienen que ser dos formas cerradas o dos líneas	bi forma itxi edo bi marra izan behar dute
 ese ángulo no vale	angelu horrek ez du balio
 solo se pueden inclinar formas, no imágenes ni tablas	formak bakarrik okertu daitezke, ez irudiak edo taulak
+Escribe las celdas que se verán, como A1:D8	Idatzi ikusiko diren gelaxkak, adibidez A1:D8
+Son demasiadas celdas para una imagen	Gelaxka gehiegi dira irudi baterako
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	gelaxkei estekatutako irudiak irudi gisa gordetzen dira, eta ez dira haiekin aldatzen

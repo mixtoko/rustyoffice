@@ -242,6 +242,7 @@ pub(in crate::ui) const LAYERS: Icon = "m 8 1.5 15 5 8 8.5 1 5 8 1.5 a 1 8.5 8 1
 
 // Pictures and shapes.
 pub(in crate::ui) const CROP: Icon = "m 4 1 4 12 15 12 a 1 4 12 4 12 15";
+pub(in crate::ui) const CAMERA: Icon = "z 1 1.5 9 7 g 1 1.5 9 2 w 5.5 3.5 5.5 8.2 w 1.6 6 9.6 6 y 5.5 7.5 9.5 7.5 p 6.3 14.2 9 11 11 13 12.3 11.7 14.3 14.2";
 pub(in crate::ui) const PICTURE_SETUP: Icon = "z 1 1.5 11 9 p 2 9.7 5 6 7 8 8.5 6.5 11 9.7 i 12 12 2.4 m 12 8.6 12 9.6 m 12 14.4 12 15.4";
 pub(in crate::ui) const RECOLOR: Icon = "z 1 2.5 14 11 g 1 2.5 7 11 e 8 8 3 q 8 5 8 11 10 10 11 8 10 6";
 pub(in crate::ui) const EFFECTS: Icon = "z 1 4 11 10 q 12 0.5 12.9 3 15.5 4 12.9 5 12 7.5 11.1 5 8.5 4 11.1 3 p 2 13.2 5 9 7 11 8.5 9.5 11 13.2";

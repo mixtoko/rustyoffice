@@ -1309,3 +1309,6 @@ elige dos formas	select two shapes
 tienen que ser dos formas cerradas o dos líneas	they must be two closed shapes or two lines
 ese ángulo no vale	that angle is not valid
 solo se pueden inclinar formas, no imágenes ni tablas	only shapes can be slanted, not images or tables
+Escribe las celdas que se verán, como A1:D8	Type the cells to show, such as A1:D8
+Son demasiadas celdas para una imagen	Too many cells for a picture
+las imágenes vinculadas a celdas se guardan como imágenes, que ya no cambian con ellas	pictures linked to cells are saved as pictures that no longer change with them

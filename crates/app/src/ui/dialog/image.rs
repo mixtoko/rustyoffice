@@ -1,6 +1,7 @@
 //! Pictures of a sheet: insert one on the active cell, put another in its place, and how it is seen.
 use super::form::{Form, Item, Values};
 use super::*;
+use ::spreadsheet::shapes::Shape;
 use ::spreadsheet::{Content as Object, Picture};
 use ooxml::picture::{Look, Tone};
 
@@ -136,16 +137,34 @@ impl App {
         let mut texts = look_texts(&now.look);
         texts.extend((5..9).zip(now.crop).map(|(id, v)| (id, percent(v))));
         texts.push((9, now.description.clone()));
+        let was = now.frame.clone();
+        items.extend([Item::Color(10, "Borde", was.as_ref().and_then(|s| s.border)), Item::Text(11, "Grosor del borde", 80., "puntos"), Item::Color(12, "Fondo", was.as_ref().and_then(|s| s.fill))]);
+        let thick = was.as_ref().map_or(1., |s| s.width);
+        let points = move |w: f32| ((w * 75.).round() / 100.).to_string().replace('.', ooxml::regional::current().decimal.to_string().as_str());
+        texts.push((11, points(thick)));
+        if let Some(c) = &now.camera {
+            items.push(Item::Text(13, "Celdas que se ven", 200., ""));
+            texts.push((13, c.source.clone()));
+        }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut new = Picture { look: look_of(v, &now.look)?, description: v.text(9).replace(['\n', '\r'], " "), ..now.clone() };
             for (c, id) in new.crop.iter_mut().zip(5..9) {
                 *c = typed(v, id, *c, 0.)?;
             }
-            app.dialog_edit(|e, w| e.set_picture(&mut w.workbook, i, k, &new))?;
+            let width = if v.text(11) == points(thick) { thick } else { (v.number(11)? as f32 / 0.75).clamp(0.25, 100.) };
+            let (border, fill) = (v.color(10), v.color(12));
+            new.frame = match (&now.frame, border.is_some() || fill.is_some()) {
+                (_, false) => None,
+                (was, _) => Some(Arc::new(Shape { border, fill, width, ..was.as_ref().map_or_else(|| Shape::new("rect"), |s| (**s).clone()) })),
+            };
+            let source = now.camera.as_ref().map(|c| (c.source != v.text(13)).then(|| v.text(13).to_string())).unwrap_or_default();
+            app.dialog_edit(|e, w| e.set_picture_and_cells(&mut w.workbook, i, k, &new, source.as_deref()))?;
             app.choose_picture(k);
             Ok(())
         };
-        self.open_form(Form::new("Formato de imagen", items, Box::new(apply)), texts);
+        let mut f = Form::new("Formato de imagen", items, Box::new(apply));
+        f.cells = &[(13, Points::Name)];
+        self.open_form(f, texts);
     }
     pub(in super::super) fn set_sheet_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };

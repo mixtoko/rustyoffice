@@ -25,6 +25,10 @@ pub(crate) struct Stale {
     sheets: HashMap<String, Range>,
 }
 impl Stale {
+    /// Nothing at all has changed.
+    pub fn is_empty(&self) -> bool {
+        !self.all && self.sheets.is_empty()
+    }
     pub fn touch(&mut self, part: &str, k: &crate::dump::Changes) {
         let rows = k.rows.keys().next().zip(k.rows.keys().next_back()).map(|(a, b)| Range { f0: *a, f1: *b, c0: 0, c1: MAX_COLS - 1 });
         let cols = k.cols.iter().map(|c| Range { f0: 0, f1: MAX_ROWS - 1, c0: c.0, c1: c.1 });

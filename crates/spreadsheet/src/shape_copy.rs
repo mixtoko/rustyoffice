@@ -173,6 +173,8 @@ impl Editor {
     pub(crate) fn loose_from(&mut self, l: &Workbook, i: usize, tree: &Tree, part: &str, n: usize, (w, high): (f64, f64), with: &HashSet<String>) -> Option<LooseShape> {
         let mut x = taken(tree.root.elems().nth(n)?)?;
         undress(&mut x);
+        // The cells of a live picture are said with their sheet, for it may go to another one.
+        crate::cameras::rewrite(&mut x, &|s| crate::cameras::from_anywhere(l, i, s));
         if !usual_prefixes(&mut x, &tree.root) {
             return None;
         }
@@ -273,6 +275,8 @@ impl Editor {
             let t = Tree::read(format!("{open}{}</x>", s.xml).as_bytes()).ok().filter(Tree::can_go_inside).ok_or_else(bad)?;
             let mut all = t.root.elems();
             let x = all.next().filter(|e| is_shape(e) && (!e.is("pic") || e.child("blipFill").is_some())).cloned().ok_or_else(bad)?;
+            let mut x = x;
+            crate::cameras::rewrite(&mut x, &|s| if matches!(cells, Cells::Here(_)) { crate::cameras::from_there(l, i, s) } else { None });
             let there: HashSet<&str> = s.references.iter().map(|r| r.0.as_str()).collect();
             if all.next().is_some() || references(&x).iter().any(|id| !there.contains(id.as_str())) {
                 return Err(bad());

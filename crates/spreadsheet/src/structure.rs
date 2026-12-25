@@ -1142,6 +1142,9 @@ impl Editor {
     pub(crate) fn is_used(&mut self, l: &Workbook, i: usize, op: &Op) -> R<bool> {
         let name = l.sheets[i].name.clone();
         let touches = |f: &str, custom| fix(f, custom, &name, op).is_some();
+        if Self::cameras_use(l, i, op) {
+            return Ok(true);
+        }
         if l.names.iter().any(|n| touches(&n.formula, false)) {
             return Ok(true);
         }
@@ -1358,7 +1361,7 @@ impl Editor {
             }
         }
         self.carry_controls(i, name, op, true)?;
-        Ok(())
+        self.carry_cameras(i, name, op)
     }
     pub(crate) fn reread(&mut self, l: &mut Workbook) -> R<()> {
         self.package.refresh();

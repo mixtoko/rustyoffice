@@ -52,6 +52,7 @@ pub(super) mod paragraph;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;
+pub(super) use paste::LINKED_PICTURE;
 mod protect;
 mod validation;
 #[cfg(test)]
@@ -136,6 +137,9 @@ pub(super) enum Open {
     /// How the chosen picture is seen, and another one in its place.
     Picture,
     ReplacePicture,
+    /// A live picture of some cells, and one of those that were copied.
+    Camera,
+    PasteCamera,
     /// RustyWriter: an envelope, and sheets of labels or business cards.
     Envelope,
     Labels,
@@ -784,6 +788,8 @@ impl App {
                 Open::Picture => self.open_picture_form(),
                 // It asks for a file: `replace_sheet_image`.
                 Open::ReplacePicture => {}
+                Open::Camera => self.open_camera(),
+                Open::PasteCamera => self.paste_copied_camera(),
                 Open::Envelope => self.open_envelope(),
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),
