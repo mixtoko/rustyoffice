@@ -198,6 +198,10 @@ impl Content {
     }
 }
 impl crate::Object {
+    /// Whether it is a SmartArt, which is only seen.
+    pub fn is_art(&self) -> bool {
+        self.art
+    }
     /// The same, if it can be changed: the text of a SmartArt cannot.
     pub fn with_text(&self) -> Option<&Shape> {
         self.content.with_text().filter(|_| !self.art)

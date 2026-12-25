@@ -25,17 +25,28 @@ pub fn yes(n: Option<&Node>, k: &str) -> bool {
 }
 
 /// Where a shape goes, in points from its cell or from the corner of the sheet.
-pub struct Spot {
+pub struct Spot<'a> {
     pub at: (f64, f64),
     pub size: (f64, f64),
     /// Attributes with the cell where it ends.
     pub end: String,
     pub index: usize,
+    /// With the lines that are glued to it.
+    pub glued: &'a super::connectors::Glued,
+    /// Those of its drawing, with where its links lead.
+    pub rels: &'a ooxml::Relationships,
 }
 
 /// Whether a shape is a line with no bends, that may have no height or no width.
 pub fn is_line(x: &Node) -> bool {
     matches!(x.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")), Some("line" | "straightConnector1"))
+}
+/// How wide the outline of a shape is, in points, if it has one.
+pub fn outline(x: &Node, theme: &Theme) -> Option<f64> {
+    let ln = x.path(&["spPr", "ln"]);
+    let r = x.path(&["style", "lnRef"]);
+    let some = if ln.is_some_and(|l| l.child("noFill").is_some()) { false } else { ln.is_some() || r.is_some_and(|r| r.attr("idx") != Some("0")) };
+    some.then(|| ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(r).map(f64::from)).filter(|w| w.is_finite()).unwrap_or(1.).clamp(0., 200.))
 }
 /// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
 /// `gradients`: those of the letters, by name, for the common styles.
@@ -46,9 +57,7 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
     let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
     let gradient = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| theme.color_dml(f));
-    // One with bends whose ends are level has none.
-    let straight = is_line(x) || x.is("cxnSp") && (p.size.0 == 0. || p.size.1 == 0.);
-    let line = x.is("cxnSp") || straight;
+    let line = x.is("cxnSp") || is_line(x);
     let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
     let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };
     let width = ln.and_then(|l| l.num::<f64>("w")).map(|w| w / EMU).or_else(|| theme.line_width(x.path(&["style", "lnRef"])).map(f64::from)).unwrap_or(1.).clamp(0., 200.);
@@ -179,7 +188,19 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
             }
             let _ = write!(text, "<text:span text:style-name=\"sh{id}p{n}\">");
             match t {
-                Some(t) => super::write_ods::odf_text(&mut text, t),
+                Some(t) => match r.path(&["rPr", "hlinkClick"]).and_then(|h| Some((h, p.rels.get(h.rel("id")?)?))).filter(|h| h.1.external || h.1.target.starts_with('#')) {
+                    // Inside of the span: LibreOffice only keeps the bare text of a link.
+                    Some((h, to)) => {
+                        let _ = write!(text, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"", escaped(&super::write_ods::link_target(&to.target)));
+                        if let Some(tip) = h.attr("tooltip").filter(|t| !t.is_empty()) {
+                            let _ = write!(text, " office:title=\"{}\"", escaped(tip));
+                        }
+                        text.push('>');
+                        super::write_ods::odf_text(&mut text, t);
+                        text += "</text:a>";
+                    }
+                    None => super::write_ods::odf_text(&mut text, t),
+                },
                 None => text += "<text:line-break/>",
             }
             text += "</text:span>";
@@ -197,9 +218,13 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
     let xfrm = sp.and_then(|s| s.child("xfrm"));
     let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
     let ((x0, y0), (w, h)) = (p.at, p.size);
-    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{}", escaped(name), p.end);
+    let (named, points) = p.glued.named(Some(x));
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{named}{}", escaped(name), p.end);
     let rot = xfrm.and_then(|f| f.num::<f64>("rot")).filter(|r| r.is_finite()).map_or(0., |r| r / 60_000. % 360.);
-    if line && straight {
+    if let Some(c) = p.glued.connector(x, &who, p.at, p.size, rot) {
+        return (c, styles);
+    }
+    if line {
         let (xa, xb) = if fh { (x0 + w, x0) } else { (x0, x0 + w) };
         let (ya, yb) = if fv { (y0 + h, y0) } else { (y0, y0 + h) };
         // Turned around its centre.
@@ -224,7 +249,8 @@ pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot, gradients: &mut BTreeM
             geometry
         }
     };
-    (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
+    let geometry = p.glued.in_geometry(x, geometry);
+    (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{points}{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
 }
 
 /// Where a box goes, turned that many degrees about its centre.
@@ -256,6 +282,10 @@ pub struct Read {
     /// In degrees.
     pub turn: f64,
     pub xml: String,
+    /// How wide its outline is, in points.
+    pub line: Option<f64>,
+    /// Where the links of its text lead, by the number they have in it.
+    pub links: Vec<(String, String)>,
 }
 /// Finds a property of a style and its parents: family, name, element and attribute. With no element, whether it
 /// comes from a named style. Of a `font`, its family.
@@ -368,11 +398,12 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
     );
     if is_line {
-        return Some(Read { at, size, turn, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
+        return Some(Read { at, size, turn, line: None, links: vec![], xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
     }
     let inner = m.child("text-box").unwrap_or(m);
     let no_wrap = m.is("custom-shape") && g("wrap-option").as_deref() == Some("no-wrap");
     let mut body = String::new();
+    let mut links = vec![];
     let mut found = vec![];
     shape_letters::paragraphs(inner, None, &mut found);
     for (p, list) in found {
@@ -394,13 +425,20 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
             shape_letters::read_letters(tag, &of, paint.as_deref(), usual, find)
         };
         let mut some = false;
-        runs(p, None, &mut |span, t| {
+        runs(p, None, None, &mut |span, link, t| {
+            let mut leads = String::new();
+            if let Some((to, tip)) = link.and_then(|a| Some((link_from(a.attr("href")?)?, a.attr("title")))) {
+                let id = format!("link{:016x}", ooxml::fingerprint(to.as_bytes()));
+                // Its letters are already of the colour that the file says.
+                let _ = write!(leads, "<a:hlinkClick r:id=\"{id}\"{}>{}</a:hlinkClick>", tip.filter(|t| !t.is_empty()).map_or(String::new(), |t| format!(" tooltip=\"{}\"", escaped(t))), ooxml::link::keeps_colour("a"));
+                links.push((id, to));
+            }
             for (i, part) in t.split('\n').enumerate() {
                 if i > 0 {
                     let _ = write!(body, "<a:br>{}</a:rPr></a:br>", look("rPr", span));
                 }
                 if !part.is_empty() {
-                    let _ = write!(body, "<a:r>{}</a:rPr><a:t>{}</a:t></a:r>", look("rPr", span), escaped(part));
+                    let _ = write!(body, "<a:r>{}{leads}</a:rPr><a:t>{}</a:t></a:r>", look("rPr", span), escaped(part));
                     some = true;
                 }
             }
@@ -448,23 +486,33 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         }
     };
     let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody>{inside}<a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
-    Some(Read { at, size, turn, xml })
+    Some(Read { at, size, turn, xml, line: stroke.as_ref().map(|_| width), links })
 }
-/// The pieces of a paragraph with the style of their `span`.
-fn runs<'a>(p: &'a Node, span: Option<&'a str>, f: &mut dyn FnMut(Option<&str>, &str)) {
+/// Where a link leads, as a workbook says it, if it can be kept.
+fn link_from(to: &str) -> Option<String> {
+    let to = match to.strip_prefix('#') {
+        // `#Sheet2.A1` or `#Sheet2!A1`.
+        Some(d) => format!("#{}", super::formulas::address_to_excel(d).unwrap_or_else(|_| d.to_string())),
+        None => to.to_string(),
+    };
+    ooxml::link::kept_target(&to)
+}
+/// The pieces of a paragraph with the style of their `span` and the link they are in.
+fn runs<'a>(p: &'a Node, span: Option<&'a str>, link: Option<&'a Node>, f: &mut dyn FnMut(Option<&str>, Option<&Node>, &str)) {
     let mixed = p.children.iter().any(|h| h.is("#"));
     for h in &p.children {
         match &*h.name {
-            "#" => f(span, &h.text),
-            "s" => f(span, &" ".repeat(h.num::<usize>("c").unwrap_or(1).min(1000))),
-            "tab" => f(span, "\t"),
-            "line-break" => f(span, "\n"),
-            "span" => runs(h, h.attr("style-name").or(span), f),
-            _ => runs(h, span, f),
+            "#" => f(span, link, &h.text),
+            "s" => f(span, link, &" ".repeat(h.num::<usize>("c").unwrap_or(1).min(1000))),
+            "tab" => f(span, link, "\t"),
+            "line-break" => f(span, link, "\n"),
+            "span" => runs(h, h.attr("style-name").or(span), link, f),
+            "a" => runs(h, span, Some(h), f),
+            _ => runs(h, span, link, f),
         }
     }
     if !mixed && !p.text.trim().is_empty() {
-        f(span, &p.text);
+        f(span, link, &p.text);
     }
 }
 /// Rotation in radians and movement in points of a `draw:transform`.

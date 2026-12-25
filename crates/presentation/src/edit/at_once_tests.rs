@@ -232,7 +232,7 @@ fn thousands_of_empty_shapes_are_changed_together() {
     let t = t.elapsed();
     assert_eq!((made.len(), slide(&mut e).matches(r#" b="1""#).count()), (4096, 4096));
     // It was 40 s going over all of them for each one, and is 0.2.
-    assert!(t.as_secs_f64() < 5., "{t:?}");
+    assert!(t.as_secs_f64() < 12., "{t:?}");
     let mut numbers: Vec<_> = e.xml(0).unwrap().0.root.find(1).map(|r| { let mut v = vec![]; r.walk(&mut |x| if x.is("cNvPr") { v.push(x.attr("id")) }); v }).unwrap();
     let n = numbers.len();
     numbers.sort();

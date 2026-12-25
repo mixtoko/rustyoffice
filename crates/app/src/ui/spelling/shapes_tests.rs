@@ -101,3 +101,44 @@ fn f7_goes_through_the_shapes() {
     assert_eq!(word(&b), Some("casaa"));
     assert_eq!(view(&mut b).selected, Some(1));
 }
+/// In all that is seen, without going into any: also turned, in a group and from right to left.
+#[test]
+fn in_the_shapes_that_are_not_being_written() {
+    for rtl in [false, true] {
+        let mut b = with_spelling(&["hola camion", "hola", "camion mundo", "mundo camion"]);
+        b.app.edit(|e, v| {
+            e.right_to_left(&mut v.workbook, 0, rtl)?;
+            e.turn_shape(&mut v.workbook, 0, 0, 90.)?;
+            e.group_items(&mut v.workbook, 0, &[2, 3]).map(|_| ())
+        });
+        b.paint();
+        let seen = |b: &mut Bench| view(b).spell.seen_in_shapes.borrow().clone();
+        let v = seen(&mut b);
+        let mut found: Vec<_> = v.iter().map(|x| (x.1.object, x.1.member, x.1.a.i, x.2.as_str())).collect();
+        found.sort();
+        assert_eq!(found, [(0, 0, 5, "camion"), (2, 0, 0, "camion"), (2, 1, 6, "camion")], "{rtl}");
+        for (c, ..) in &v {
+            // Its line is under it, at the side that is down for its letters.
+            let at = |p: (f32, f32)| (if rtl { view(&mut b).mirror_x(p.0) } else { p.0 }, p.1);
+            let mut at = at;
+            let (p, q) = (at(((c[0].0 + c[1].0) / 2., (c[0].1 + c[1].1) / 2.)), at(((c[2].0 + c[3].0) / 2., (c[2].1 + c[3].1) / 2.)));
+            let red = |x: f32, y: f32| matches!(b.pixel(x as usize, y as usize).to_le_bytes(), [blue, green, red, _] if red > 200 && green < 160 && blue < 160);
+            let near = |k: f32| (-3..=3).any(|d| (-3..=3).any(|e| red(p.0 + (q.0 - p.0) * k + d as f32, p.1 + (q.1 - p.1) * k + e as f32)));
+            assert!(near(0.92) && !near(0.3), "{rtl}: {c:?}");
+        }
+        // The right button on one of them, and it is changed in its place.
+        let c = v.iter().find(|x| x.1.object == 0).unwrap().0;
+        let p = ((c[0].0 + c[2].0) / 2., (c[0].1 + c[2].1) / 2.);
+        let x = if rtl { view(&mut b).mirror_x(p.0) } else { p.0 };
+        b.app.right_click(x, p.1);
+        assert_eq!(word(&b), Some("camion"));
+        choose(&mut b, "camión");
+        b.paint();
+        assert!(!view(&mut b).is_writing() && seen(&mut b).len() == 2);
+        // Off, there is none; and a picture of them has none either.
+        assert!(!view(&mut b).drawn_object(2, 200., 100., &mut Fonts::default()).iter().any(|c| matches!(c, Command::Polygon { color, .. } if *color >> 16 > 200 && *color & 0xFF < 160)));
+        b.key(Key::Char('z'), true);
+        b.paint();
+        assert_eq!(seen(&mut b).len(), 3);
+    }
+}

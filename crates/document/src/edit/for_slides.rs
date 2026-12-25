@@ -24,6 +24,8 @@ pub struct SlideShapes {
 struct Making {
     ns: Vec<(String, String)>,
     count: usize,
+    /// The numbers that the shapes had, and those they have now.
+    numbers: Vec<(String, String)>,
     /// Those of the text, which are not relationships of the document.
     links: Vec<(String, String)>,
     theme: ooxml::theme::Theme,
@@ -73,7 +75,7 @@ impl Editor {
         self.q.refresh();
         let part = self.part_at(v.first()?.0);
         let rels = self.q.relationships(&part);
-        let mut m = Making { ns: vec![], count: 1, links: vec![], theme: self.theme() };
+        let mut m = Making { ns: vec![], count: 1, numbers: vec![], links: vec![], theme: self.theme() };
         let mut all = with("x", vec![]);
         for (id, bbox) in v {
             let root = self.root(*id);
@@ -84,7 +86,16 @@ impl Editor {
             let holder = frame(d)?;
             let f = figure(holder)?;
             m.ns = namespaces(root, f.id);
+            m.numbers.clear();
             let mut o = self.figure_for_slides(f, holder.child("docPr"), &mut m, 0)?;
+            // The lines go on ending in the shapes that come with them.
+            let numbers: std::collections::HashMap<String, String> = m.numbers.drain(..).collect();
+            o.walk_mut(&mut |e| if e.is("cNvCxnSpPr") {
+                e.children.retain_mut(|c| match c {
+                    Child::E(e) => e.attr("id").and_then(|id| numbers.get(&id)).map(|id| e.set_attr("id", id)).is_some(),
+                    _ => true,
+                });
+            });
             // Its place is that of the drawing.
             let x = o.elems_mut().find(|e| matches!(e.local(), "spPr" | "grpSpPr"))?;
             if x.child("xfrm").is_none() {
@@ -140,6 +151,7 @@ impl Editor {
         }
         let who = who.or_else(|| f.child("cNvPr")).or_else(|| f.child("nvPicPr").and_then(|n| n.child("cNvPr")));
         let mut named = Elem::new(0, "p:cNvPr");
+        m.numbers.extend(who.and_then(|w| w.attr("id")).map(|id| (id, m.count.to_string())));
         named.set_attr("id", &m.count.to_string());
         named.set_attr("name", &who.and_then(|w| w.attr("name")).unwrap_or_default());
         for k in ["descr", "title", "hidden"] {
@@ -188,6 +200,9 @@ impl Editor {
                 let mut own = Elem::new(0, own);
                 if f.child("cNvSpPr").and_then(|c| c.attr("txBox")).as_deref() == Some("1") {
                     own.set_attr("txBox", "1");
+                }
+                if let Some(c) = f.child("cNvCnPr").filter(|_| line) {
+                    own.children = c.elems().filter(|e| e.is("stCxn") || e.is("endCxn")).filter_map(|e| drawing_ml(e, &m.ns)).map(Child::E).collect();
                 }
                 let mut o = with(name, vec![head(nv, own, named), same(f.child("spPr")?, "p:spPr")]);
                 if let Some(s) = f.child("style") {
@@ -348,5 +363,21 @@ mod tests {
         // With what a slide would not have, it is a picture.
         assert!(made("", r#"<w:tbl><w:tblGrid><w:gridCol w:w="900"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>"#).is_none());
         assert!(made("", r#"<w:p><w:r><w:t>page </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#).is_none());
+    }
+    /// A line of a group is still glued to the shapes that go with it.
+    #[test]
+    fn a_line_glued_in_a_group() {
+        let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let part = q.primary().unwrap();
+        let one = |id: u32, nv: &str| format!(r#"<wps:wsp><wps:cNvPr id="{id}" name="s{id}"/>{nv}<wps:spPr><d:xfrm><d:off x="0" y="0"/><d:ext cx="9" cy="9"/></d:xfrm><d:prstGeom prst="rect"><d:avLst/></d:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp>"#);
+        let line = one(23, r#"<wps:cNvCnPr><d:stCxn id="21" idx="3"/><d:endCxn id="99" idx="1"/></wps:cNvCnPr>"#);
+        let d = format!(r#"<w:drawing><wp:inline><wp:extent cx="1270000" cy="635000"/><wp:docPr id="7" name="G"/><d:graphic><d:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"><wpg:wgp xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"><wpg:cNvGrpSpPr/><wpg:grpSpPr><d:xfrm><d:off x="0" y="0"/><d:ext cx="9" cy="9"/><d:chOff x="0" y="0"/><d:chExt cx="9" cy="9"/></d:xfrm></wpg:grpSpPr>{line}{}</wpg:wgp></d:graphicData></d:graphic></wp:inline></w:drawing>"#, one(21, "<wps:cNvSpPr/>"));
+        q.set(&part, format!("<w:document {NS}><w:body><w:p><w:r>{d}</w:r></w:p></w:body></w:document>").into_bytes());
+        let mut e = Editor::from_package(q).unwrap();
+        let mut id = 0;
+        e.tree.root.walk(&mut |x| if x.is("drawing") { id = x.id });
+        let x = e.for_slides(&[(id, [0., 0., 100., 50.])]).unwrap().xml;
+        let to = x.split("<a:stCxn id=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or_else(|| panic!("{x}"));
+        assert!(x.contains(&format!("<p:cNvPr id=\"{to}\" name=\"s21\"")) && !x.contains("endCxn"), "{x}");
     }
 }
