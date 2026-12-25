@@ -397,7 +397,7 @@ mod tests {
         assert_eq!((f.h, f.v.0, f.distance), ((RelativeTo::Text, Place::Aligned(1.)), RelativeTo::Text, [0., 6., 0., 6.]));
         assert_eq!(e.table_props(id(&e, "t")).unwrap().width, Some(150.));
         let h = crate::export::html(&e.doc, "x");
-        assert!(h.contains("border-collapse:collapse;float:right;margin:0pt 6pt 0pt 6pt\""), "{h}");
+        assert!(h.contains("border-collapse:collapse;float:right;margin:0pt 6pt 0pt 6pt;width:150pt\""), "{h}");
         // An RTF says it in each row.
         let end = e.ids.iter().copied().find(|p| e.logical(*p).contains("round")).unwrap();
         let r = e.excerpt((e.start(), at(end).1)).rtf();

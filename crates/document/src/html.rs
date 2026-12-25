@@ -69,6 +69,28 @@ pub enum HtmlBlock {
     /// Rows of cells, one for each column, and its place if the text goes round it.
     Table(Vec<Vec<HtmlCell>>, Option<HtmlFloat>),
 }
+impl HtmlFloat {
+    /// What it measures across, in points: what it says, or what its text needs. `longest`: the
+    /// letters of the longest cell of each column.
+    pub(crate) fn wide(&self, room: f32, longest: impl Iterator<Item = usize>) -> f32 {
+        let w = match self.width {
+            Some((v, part)) => if part { v * room } else { v },
+            None => longest.map(|n| n.min(100) as f32 * 6. + 12.).sum::<f32>().min(room * 0.6),
+        };
+        w.clamp(10., room.max(10.))
+    }
+    pub(crate) fn css(&self) -> String {
+        let [top, right, bottom, left] = self.distance.map(|v| (v * 10.).round() / 10.);
+        let width = self.width.map_or(String::new(), |(v, part)| if part { format!(";width:{}%", (v * 100.).round()) } else { format!(";width:{}pt", v.round()) });
+        format!("float:{};margin:{top}pt {right}pt {bottom}pt {left}pt{width}", if self.right { "right" } else { "left" })
+    }
+    /// How a DOCX says it.
+    pub(crate) fn place(&self) -> String {
+        let [top, right, bottom, left] = self.distance.map(|v| (v * 20.) as i32);
+        let side = if self.right { "right" } else { "left" };
+        format!("<w:tblpPr w:leftFromText=\"{left}\" w:rightFromText=\"{right}\" w:topFromText=\"{top}\" w:bottomFromText=\"{bottom}\" w:vertAnchor=\"text\" w:horzAnchor=\"text\" w:tblpXSpec=\"{side}\" w:tblpY=\"1\"/>")
+    }
+}
 /// A table at a side, with the text round it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HtmlFloat {
@@ -206,7 +228,7 @@ fn side(tag: &str, st: &str) -> Option<crate::Align> {
 }
 /// The place of a table with the text round it, as `align` or `float` say. One as wide as the page has
 /// nothing round it.
-fn float(tag: &str) -> Option<HtmlFloat> {
+pub(crate) fn float(tag: &str) -> Option<HtmlFloat> {
     let st = attribute(tag, "style").unwrap_or_default().to_lowercase();
     let st = |k: &str| st.split(';').filter_map(|p| p.split_once(':')).rfind(|p| p.0.trim() == k).map(|p| p.1.trim().to_string());
     let own = |k: &str| attribute(tag, k).map(|v| v.trim().to_lowercase());

@@ -166,20 +166,11 @@ impl Editor {
                     // All go to the same place: it is measured once.
                     let width = *room.get_or_insert_with(|| self.text_width(a.p).max(72.));
                     // One at a side is as wide as it says, or as what it has.
-                    let own = float.map(|f| match f.width {
-                        Some((v, part)) => if part { v * width } else { v },
-                        None => {
-                            let longest = |k: usize| rows.iter().filter_map(|f| f.get(k)).map(|c| c.chunks.iter().map(|r| r.text.chars().take(100).count()).sum::<usize>()).max().unwrap_or(0);
-                            (0..cols).map(|k| longest(k) as f32 * 6. + 12.).sum::<f32>().min(width * 0.6)
-                        }
-                    });
-                    let w = (own.unwrap_or(width).clamp(10., width) * 20. / cols as f32) as i32;
+                    let longest = |k: usize| rows.iter().filter_map(|f| f.get(k)).map(|c| c.chunks.iter().map(|r| r.text.chars().take(100).count()).sum()).max().unwrap_or(0);
+                    let own = float.map(|f| f.wide(width, (0..cols).map(longest)));
+                    let w = (own.unwrap_or(width) * 20. / cols as f32) as i32;
                     let (place, says) = match float {
-                        Some(f) => {
-                            let d = f.distance.map(|v| (v * 20.) as i32);
-                            let side = if f.right { "right" } else { "left" };
-                            (format!("<w:tblpPr w:leftFromText=\"{}\" w:rightFromText=\"{}\" w:topFromText=\"{}\" w:bottomFromText=\"{}\" w:vertAnchor=\"text\" w:horzAnchor=\"text\" w:tblpXSpec=\"{side}\" w:tblpY=\"1\"/>", d[3], d[1], d[0], d[2]), format!("w:w=\"{}\" w:type=\"dxa\"", w * cols as i32))
-                        }
+                        Some(f) => (f.place(), format!("w:w=\"{}\" w:type=\"dxa\"", w * cols as i32)),
                         None => (String::new(), "w:w=\"5000\" w:type=\"pct\"".into()),
                     };
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
