@@ -12,6 +12,7 @@ mod navigator;
 mod objects;
 pub(crate) use objects::angle_to;
 mod page;
+mod cover_ui;
 pub(super) mod paragraph_extra;
 mod tables;
 mod typography_ui;

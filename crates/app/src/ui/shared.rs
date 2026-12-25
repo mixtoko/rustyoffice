@@ -14,6 +14,8 @@ mod mail;
 mod page_image;
 pub(super) mod master;
 mod qr;
+mod filter;
+mod points;
 mod recolor;
 mod signature_line;
 mod versions;
@@ -49,6 +51,8 @@ pub(super) enum Cmd {
     ImageMap,
     /// Some colours of the chosen picture turned into others.
     Recolor,
+    /// An effect over the pixels of the chosen picture.
+    Filter,
     /// An object with a document inside.
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
@@ -123,6 +127,7 @@ impl App {
             Cmd::Zoom(o) => self.zoom_op(o),
             Cmd::ImageMap => self.open_image_map(),
             Cmd::Recolor => self.open_recolor(),
+            Cmd::Filter => self.open_effects(),
             Cmd::FullScreen => return self.toggle_full(),
             Cmd::File(o) => return self.files_op(o),
             Cmd::Recent(o) => self.recent_op(o),

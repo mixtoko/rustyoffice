@@ -1,0 +1,84 @@
+use super::*;
+use crate::edit_tests::{editor_with, texts};
+use crate::layout_tests::{p, reread};
+
+fn said(v: [&str; 4]) -> CoverText {
+    v.map(String::from)
+}
+fn last(e: &Editor) -> TextPos {
+    let p = *e.ids.last().unwrap();
+    TextPos { p, i: e.len(p) }
+}
+fn all() -> CoverText {
+    said(["Informe anual", "Ventas & compras", "Ana", "3 de mayo"])
+}
+
+#[test]
+fn a_cover_goes_first_and_is_changed_and_taken_away() {
+    let mut e = editor_with(&p("Texto"));
+    let sel = (e.start(), e.start());
+    assert!(e.put_cover(sel, 0, &said(["", " ", "", ""])).is_err() && e.undo(false).is_none());
+    let before = texts(&e);
+    for k in 0..COVERS.len() {
+        let s = e.put_cover(sel, k, &all()).unwrap();
+        assert_eq!(s.1.p, sel.1.p);
+        assert_eq!(e.cover_text(), Some(all()));
+        let t = texts(&e);
+        assert_eq!((t.len(), t[0].as_str(), t[1].as_str(), t[5].as_str()), (6, "Informe anual", "Ventas & compras", "Texto"), "{k}");
+        let (f, x) = reread(&mut e, "word/document.xml");
+        assert!(f.has_cover() && x.matches("Cover Pages").count() == 1);
+        testdir::package::check("cover", &e.bytes().unwrap());
+    }
+    // Without all of them only the title is known.
+    e.put_cover(sel, 1, &said(["Uno", "", "Dos", ""])).unwrap();
+    assert_eq!(e.cover_text(), Some(said(["Uno", "", "", ""])));
+    e.remove_cover(sel).unwrap();
+    assert!(!e.has_cover() && e.remove_cover(sel).is_err());
+    assert_eq!(texts(&e), before);
+    // Each one is a step.
+    for _ in 0..COVERS.len() + 1 {
+        assert!(e.undo(false).is_some());
+        assert!(e.has_cover());
+    }
+    e.undo(false);
+    assert!(!e.has_cover() && e.undo(false).is_none());
+}
+#[test]
+fn the_header_of_the_document_is_not_on_its_cover() {
+    let mut e = editor_with(&p("Texto"));
+    let sel = (e.start(), e.start());
+    e.put_cover(sel, 0, &all()).unwrap();
+    assert!(!e.doc.sections[0].title_page);
+    e.undo(false);
+    e.set_header_text(sel, false, &crate::edit::header_text::HeaderText { zones: ["Arriba".into(), String::new(), String::new()], more: false }).unwrap();
+    {
+        e.put_cover(sel, 0, &all()).unwrap();
+        assert!(e.doc.sections[0].title_page);
+        e.undo(false);
+        assert!(!e.doc.sections[0].title_page && !e.has_cover());
+    }
+}
+#[test]
+fn with_tracked_changes_it_is_accepted_or_rejected() {
+    for accept in [true, false] {
+        let mut e = editor_with(&p("Texto"));
+        e.doc.track_changes = true;
+        let sel = (e.start(), e.start());
+        e.put_cover(sel, 2, &all()).unwrap();
+        assert!(e.doc.has_changes);
+        e.decide((e.start(), last(&e)), accept).unwrap();
+        assert_eq!(texts(&e).len(), if accept { 6 } else { 1 });
+    }
+}
+#[test]
+fn a_blank_page_is_undone_at_once() {
+    let mut e = editor_with(&p("Uno dos"));
+    let a = TextPos { i: 3, ..e.start() };
+    let s = e.blank_page((a, a)).unwrap();
+    let t = texts(&e);
+    assert_eq!(t.iter().filter(|x| x.contains('\u{c}')).count(), 2, "{t:?}");
+    assert_eq!((t.first().unwrap().trim_end(), t.last().unwrap().trim_start()), ("Uno", "dos"));
+    assert_eq!(s.1.p, last(&e).p);
+    e.undo(false);
+    assert_eq!(texts(&e), ["Uno dos"]);
+}

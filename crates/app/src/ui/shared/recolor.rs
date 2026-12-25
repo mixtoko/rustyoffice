@@ -1,9 +1,9 @@
-//! «Reemplazar colores…»: up to four colours of a picture of a slide or a drawing turned into others, seen as
+//! «Reemplazar colores…»: up to four colours of the chosen picture turned into others, seen as
 //! they are chosen.
 use super::image_map::{Board, BOARD};
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
-use ::image::RgbaImage;
+use super::points::Points;
 use render::recolor::{self, Change, MOST};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,15 +14,9 @@ const TOLERANCE: u8 = 20;
 const TO: u8 = 30;
 const EMPTY: u8 = 40;
 const USUAL: &str = "10";
-/// Pixels of a side of what is seen in the dialog.
-const SEEN: u32 = 1_040;
 
 struct Recolor {
-    slide: usize,
-    id: u32,
-    data: Vec<u8>,
-    /// The picture as it was, with the pixels that are seen.
-    small: RgbaImage,
+    points: Points,
     rows: [(Option<u32>, Option<u32>); MOST],
     board: Rc<RefCell<Board>>,
     shown: Vec<Change>,
@@ -33,29 +27,11 @@ impl App {
         op("Reemplazar colores…", "", Action::Shared(Cmd::Recolor))
     }
     pub(super) fn open_recolor(&mut self) {
-        if let Err(e) = self.prepare_slides() {
-            return self.notify(e);
-        }
-        let picture = |v: &mut crate::ui::impress::SlidesView| {
-            let ([id], i) = (&v.sel[..], v.current) else { return None };
-            let id = *id;
-            let f = v.shape(id)?;
-            let (size, clip) = ((f.bbox[2], f.bbox[3]), f.look.crop?);
-            Some((i, id, v.editor.as_mut()?.image_data(i, id)?.0, clip, size))
-        };
-        let found = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Slides(v)) => picture(v),
-            _ => None,
-        };
-        let Some((slide, id, data, clip, size)) = found else { return self.notify("Elige antes una imagen") };
-        let Some(im) = render::image_read::decode(&data) else { return self.notify("Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG") };
-        let k = (SEEN as f32 / im.width().max(im.height()).max(1) as f32).min(1.);
-        let [w, h] = [im.width(), im.height()].map(|n| ((n as f32 * k) as u32).max(1));
-        let small = if k < 1. { render::image_write::resized(im, w, h) } else { im }.into_rgba8();
-        let board = Rc::new(RefCell::new(Board::to_pick(data.clone(), clip, size)));
+        let Some(points) = self.picture_points() else { return };
+        let board = Rc::new(RefCell::new(Board::to_pick(points.data.clone(), points.clip, points.size)));
         self.shared.board = Some(board.clone());
         let fields = (0..MOST as u8).map(|k| (TOLERANCE + k, USUAL.to_string())).collect();
-        self.open_dialog(Box::new(Recolor { slide, id, data, small, rows: [(None, Some(0xFFFFFF)); MOST], board, shown: vec![] }), fields, TOLERANCE);
+        self.open_dialog(Box::new(Recolor { points, rows: [(None, Some(0xFFFFFF)); MOST], board, shown: vec![] }), fields, TOLERANCE);
     }
 }
 
@@ -74,7 +50,7 @@ impl Recolor {
         if c == self.shown {
             return;
         }
-        let mut im = self.small.clone();
+        let mut im = self.points.small.clone();
         recolor::apply(&mut im, &c);
         if let Some(b) = render::image_write::fast_png(&im, im.width(), im.height()) {
             self.board.borrow_mut().data = Arc::new(b);
@@ -84,7 +60,7 @@ impl Recolor {
     /// The colour of a place of the picture, as it was.
     fn color_at(&self, [x, y]: [f32; 2]) -> Option<u32> {
         let at = |v: f32, n: u32| ((v.clamp(0., 1.) * n as f32) as u32).min(n - 1);
-        let p = self.small.get_pixel(at(x, self.small.width()), at(y, self.small.height())).0;
+        let p = self.points.small.get_pixel(at(x, self.points.small.width()), at(y, self.points.small.height())).0;
         (p[3] > 0).then(|| u32::from_be_bytes([0, p[0], p[1], p[2]]))
     }
 }
@@ -142,9 +118,8 @@ impl Content for Recolor {
         if c.is_empty() {
             return Err("Elige antes algún color de la imagen".into());
         }
-        let (b, ext) = recolor::replace(&self.data, &c)?.ok_or("La imagen no tiene esos colores")?;
-        let (i, id) = (self.slide, self.id);
-        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.recolor_image(i, id, b, ext));
+        let (b, ext) = recolor::replace(&self.points.data, &c)?.ok_or("La imagen no tiene esos colores")?;
+        app.put_points(&self.points, b, ext);
         app.shared.board = None;
         Ok(())
     }
@@ -154,6 +129,7 @@ impl Content for Recolor {
 mod tests {
     use super::super::super::tests::Bench;
     use super::*;
+    use ::image::RgbaImage;
 
     #[test]
     fn a_color_taken_from_the_picture_turns_into_another() {
