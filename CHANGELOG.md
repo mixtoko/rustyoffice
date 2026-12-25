@@ -69,8 +69,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
-- RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.
   language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
+- RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.
 - **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
   the sheet without a row.
 - **RustyCalc: a workbook saved with a whole column or row selected opens at its first cell**, also in Excel and LibreOffice. It opened in row 1,048,576, or in column XFD.
