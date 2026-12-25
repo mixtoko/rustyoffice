@@ -1019,6 +1019,33 @@ pub fn sheet_equations() -> Option<Vec<Vec<u8>>> {
     let b = e.bytes(&l).ok()?;
     Some(vec![odf::sheets::from_xlsx(&b).ok()?.bytes, b])
 }
+/// A sheet with a chart whose parts point at themselves and at each other many times, in a ring and in a fan: a copy
+/// of the sheet has each one once.
+pub fn knotted_drawings() -> Option<Vec<Vec<u8>>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Data");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    e.write(&mut l, 0, (0..3).map(|f| (f, 0, (f + 1).to_string())).collect()).ok()?;
+    e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 2, c1: 0 }, 0).ok()?;
+    let b = e.bytes(&l).ok()?;
+    let knot = |links: &[(&str, &str)]| {
+        let mut q = ooxml::Package::from_bytes(b.clone()).ok()?;
+        for (from, to) in links {
+            let rels = ooxml::parts::rels_path(from);
+            let t = q.part(&rels).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or_else(|| "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>".into());
+            let more: String = (0..20).map(|k| format!("<Relationship Id=\"k{k}\" Type=\"{R}/{}\" Target=\"/{to}\"/>", if to.contains("chart") { "chart" } else { "drawing" })).collect();
+            q.set(&rels, t.replace("</Relationships>", &format!("{more}</Relationships>")).into_bytes());
+            if !q.exists(to) {
+                q.set(to, b"<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\"/>".to_vec());
+            }
+        }
+        q.write().ok()
+    };
+    let (d, c) = ("xl/drawings/drawing1.xml", "xl/charts/chart1.xml");
+    let more = ["xl/drawings/drawing2.xml", "xl/drawings/drawing3.xml", "xl/drawings/drawing4.xml"];
+    Some(vec![knot(&[(d, d), (c, c)])?, knot(&[(d, c), (c, d)])?, knot(&[(d, more[0]), (more[0], more[1]), (more[1], more[2]), (more[2], c)])?])
+}
 /// The charts of Office 2016: a sheet with one of each kind, a text and a slide with one, and all of them in ODF.
 pub fn modern_charts() -> Option<Vec<Vec<u8>>> {
     use ooxml::chart::{carry, modern, preset};

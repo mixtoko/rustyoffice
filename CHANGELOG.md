@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the sheets inserted from another file come with all they have**: pictures, shapes, charts, notes, validations, conditional formats, sparklines, what is
+  printed and how, from XLSX, ODS and XLS, and with the colours they had. Only the cells and their formats came. A chart of a sheet that is not brought keeps the
+  values it had. Tables and pivot tables come as cells.
 - **RustyCalc: commands over whole columns of a million rows take tenths of a second**: formats, filling, pasting and clearing. Text to columns takes about one, and
   sorting ten columns a few. They go now over any number of cells, and undoing them is immediate. A million copied formulas are computed at once, in several threads: filling a column with them takes a fifth of what it did.
 - **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
@@ -76,6 +79,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyCalc: duplicating a sheet of a damaged file does not take all the memory. The parts of a drawing that point at each other were copied again and again, and now once
+  each, shared as in the original. What does not fit is said, and nothing changes.
 - **RustyCalc: columns can be inserted and deleted inside a list with a filter**, also in a table and with an advanced filter. Each condition follows its column; the one of a
   deleted column goes with it, and the rows that only it hid are seen again. It asked for the filter to be removed first.
 - **RustyCalc: the average, the count and the sum of the status bar leave out the rows that are not seen**, filtered or hidden. With a filter on they were those of the whole list.
