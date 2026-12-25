@@ -63,6 +63,18 @@ impl Gradient {
         }
         (stops.len() > 1).then_some(Gradient { stops, kind })
     }
+    /// As a page on the web has it.
+    pub fn css(&self) -> String {
+        let mut o = match self.kind {
+            // From the bottom to the top is 0 there.
+            Kind::Linear(a) => format!("linear-gradient({}deg", (a + 90.).rem_euclid(360.)),
+            Kind::Round(x, y) | Kind::Square(x, y) => format!("radial-gradient(circle at {}% {}%", x * 100., y * 100.),
+        };
+        for (p, c) in &self.stops {
+            let _ = write!(o, ", #{c:06X} {}%", (p * 1000.).round() / 10.);
+        }
+        o + ")"
+    }
     /// The colour that stands for all of them: the mean along the gradient.
     pub fn mean(&self) -> u32 {
         let (first, last) = (self.stops[0], self.stops[self.stops.len() - 1]);
@@ -81,9 +93,10 @@ mod tests {
     fn it_is_read_as_it_is_written() {
         let g = Gradient::new(vec![(0., 0xFF0000), (0.25, 0x00FF00), (1., 0x0000FF)], Kind::Linear(90.)).unwrap();
         assert_eq!(Gradient::from_word(&g.word()), Some(g.clone()));
-        let r = Gradient { kind: Kind::Round(0.25, 0.5), ..g };
-        assert_eq!(Gradient::from_word(&r.word()), Some(r));
+        let r = Gradient { kind: Kind::Round(0.25, 0.5), ..g.clone() };
+        assert_eq!(Gradient::from_word(&r.word()), Some(r.clone()));
         assert_eq!(Gradient::new(vec![(0., 0xFF0000), (1., 0x0000FF)], Kind::Linear(0.)).unwrap().mean(), 0x800080);
+        assert_eq!((g.css(), r.css()), ("linear-gradient(180deg, #FF0000 0%, #00FF00 25%, #0000FF 100%)".into(), "radial-gradient(circle at 25% 50%, #FF0000 0%, #00FF00 25%, #0000FF 100%)".into()));
         // Out of order, they are put in it; what makes no sense is not one.
         assert_eq!(Gradient::from_word("linear 0 0.5:000000 0.2:FFFFFF").unwrap().stops[1].0, 0.5);
         for bad in ["", "linear", "linear 0", "linear 0 0:000000", "linear NaN 0:000000 1:000000", "round 1 0:000000 1:000000", "linear 0 0:000000 1:1000000", "linear 0 x 1:000000", "other 0 0:000000 1:000000"] {

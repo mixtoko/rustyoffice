@@ -420,7 +420,7 @@ pub struct Shape {
     /// Own glue points: identifier and place, from 0 to 1 of the box as it is seen.
     pub glue: Vec<(u32, f64, f64)>,
     /// A picture that is the poster frame of a video or sound.
-    pub clip: Option<super::media::Clip>,
+    pub clip: Option<Box<super::media::Clip>>,
     /// A picture that is that of an embedded object: index into `Pres::objects`, and it.
     pub object: Option<(usize, std::sync::Arc<crate::objects::Object>)>,
     pub look: super::look::Look,

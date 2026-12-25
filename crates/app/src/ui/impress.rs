@@ -16,6 +16,7 @@ mod transition_options;
 mod sections;
 mod sorter;
 pub(super) mod deck;
+pub(super) mod previews;
 pub(super) mod object_pane;
 pub(super) mod pdf_form;
 mod shape_search;
@@ -1535,6 +1536,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.ensure(f);
         let s = v.position;
+        let master = v.in_master();
         let mut o = vec![];
         if inside(s.panel, x, y) {
             if let Some(of) = Self::section_options(v, x, y) {
@@ -1593,6 +1595,9 @@ impl App {
             o.splice(0..0, self.diagram_choice());
             o.splice(0..0, self.object_choices());
             o.extend(self.slide_link_menu());
+            if master {
+                o = App::for_master(o);
+            }
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);
         }

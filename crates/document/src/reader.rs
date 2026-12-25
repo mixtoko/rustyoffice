@@ -1901,6 +1901,7 @@ impl Document {
             add_spacing: compat("doNotUseHTMLParagraphAutoSpacing"),
             no_expand_break: compat("doNotExpandShiftReturn"),
             grid_in_tables: compat("adjustLineHeightInTable") || setting("AdjustTableLineHeightsToGridHeight") == Some(1),
+            grid_plus_text: setting("MsWordCompGridMetrics") == Some(0),
             hyphenation: aj.as_deref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
             hyphen_options: aj.as_deref().map(crate::typography::hyphen_options).unwrap_or_default(),
             default_tab: aj

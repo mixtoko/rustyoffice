@@ -351,3 +351,73 @@ fn lists_inside_of_lists() {
     e.import_slides(&mut o, &[0], 1, true).unwrap();
     testdir::package::check("relationships inside of others", &e.bytes().unwrap());
 }
+/// A slide that names the same chart thousands of times: a copy of it has one, whatever way it is made.
+#[test]
+fn a_chart_named_many_times_is_copied_once() {
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::RING, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    e.insert_chart(0, &g, book, &mut f).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let (slide, rels) = ("ppt/slides/slide1.xml", "ppt/slides/_rels/slide1.xml.rels");
+    let (x, r) = (text(&mut q, slide), text(&mut q, rels));
+    // As many frames, each one with its relationship.
+    let frame = &x[x.find("<p:graphicFrame").unwrap()..x.find("</p:graphicFrame>").unwrap() + 17];
+    let id = frame.split("r:id=\"").nth(1).unwrap().split('"').next().unwrap();
+    let rel = r.split("<Relationship ").find(|t| t.contains(&format!("Id=\"{id}\""))).unwrap().split("/>").next().unwrap();
+    let number = frame.split("<p:cNvPr id=\"").nth(1).unwrap().split('"').next().unwrap();
+    let (mut frames, mut more) = (String::new(), String::new());
+    for k in 0..400 {
+        frames += &frame.replace(&format!("r:id=\"{id}\""), &format!("r:id=\"k{k}\"")).replace(&format!("<p:cNvPr id=\"{number}\""), &format!("<p:cNvPr id=\"{}\"", 1000 + k));
+        more += &format!("<Relationship {}/>", rel.replace(&format!("Id=\"{id}\""), &format!("Id=\"k{k}\"")));
+    }
+    q.set(slide, x.replace("</p:spTree>", &format!("{frames}</p:spTree>")).into_bytes());
+    q.set(rels, r.replace("</Relationships>", &format!("{more}</Relationships>")).into_bytes());
+    let b = q.write().unwrap();
+    let charts = |e: &mut Editor| sound(&e.bytes().unwrap()).iter().filter(|n| n.starts_with("ppt/charts/chart") && n.ends_with(".xml")).count();
+    let open = || Editor::new(b.clone()).unwrap();
+
+    let mut e = open();
+    e.duplicate(0).unwrap();
+    assert_eq!(charts(&mut e), 2);
+    e.undo(false);
+    assert_eq!(charts(&mut e), 1);
+    // Several slides at once count together.
+    e.duplicate_slides(&[0]).unwrap();
+    e.duplicate_slides(&[0, 1]).unwrap();
+    assert_eq!((e.num(), charts(&mut e)), (4, 4));
+
+    let mut e = open();
+    let shapes: Vec<_> = e.draw(0, &mut f).unwrap().1.iter().map(|s| (s.id, s.bbox)).collect();
+    assert!(shapes.len() > 400);
+    let c = e.copy(0, &shapes).unwrap();
+    e.paste(0, &c).unwrap();
+    assert_eq!(charts(&mut e), 2);
+    e.undo(false);
+    assert_eq!(charts(&mut e), 1);
+
+    let mut other = Editor::blank();
+    other.import_slides(&mut open(), &[0], 1, true).unwrap();
+    assert_eq!(charts(&mut other), 1);
+}
+/// Past what fits, nothing is copied and nothing is left behind.
+#[test]
+fn copies_that_do_not_fit() {
+    let mut e = Editor::blank();
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::RING, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    e.insert_chart(0, &g, book, &mut Fonts::default()).unwrap();
+    let names = |e: &mut Editor| sound(&e.bytes().unwrap()).into_iter().collect::<HashSet<_>>();
+    let before = names(&mut e);
+    for (parts, bytes, fits) in [(0, 0, true), (MAX_PARTS, 0, false), (0, MAX_BYTES, false)] {
+        let mut c = Copied { parts, bytes, ..Default::default() };
+        assert_eq!(e.duplicate_within(0, &mut c).is_ok(), fits);
+        if fits {
+            e.undo(false);
+        }
+        assert_eq!(e.num(), 1);
+        assert_eq!(names(&mut e), before);
+    }
+}
