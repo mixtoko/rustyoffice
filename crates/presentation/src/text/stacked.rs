@@ -59,6 +59,17 @@ impl Slide<'_, '_> {
                             c.high += first.0;
                         }
                     }
+                    // Laid down, what it says in a line.
+                    Piece::Equation(letter, e) => {
+                        let high = size(p.letters.get(*letter)).0;
+                        if wrap && columns.last().is_some_and(|c| !c.v.is_empty() && c.high + high > a + 0.1) {
+                            columns.push(new(0.));
+                        }
+                        if let Some(c) = columns.last_mut() {
+                            (c.high, c.wide) = (c.high + high, c.wide.max(high));
+                            c.v.push(One { para: k, letter: *letter, text: e.said.clone(), begin: e.begin, end: e.end, high });
+                        }
+                    }
                     Piece::Word { letter, text, begin, end, .. } => {
                         let high = size(p.letters.get(*letter)).0 + p.letters.get(*letter).map_or(0., |l| l.spacing);
                         let mut v: Vec<One> = vec![];

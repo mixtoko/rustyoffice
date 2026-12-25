@@ -110,6 +110,8 @@ enum Piece {
     /// Text, width without the trailing spaces, full width and whether it can be broken after it.
     /// `begin` and `end` are bytes of the paragraph's logical text, for the cursor.
     Word { letter: usize, text: String, useful: f32, width: f32, short: bool, begin: usize, end: usize },
+    /// An equation, with the letters whose size and colour it has.
+    Equation(usize, crate::equation::Placed),
     Tab,
     Break,
 }
@@ -381,6 +383,16 @@ impl Slide<'_, '_> {
             let rpr = r.child("rPr");
             // What counts for the cursor, which is not always what is shown.
             let base = logical.len();
+            if let Some(m) = ooxml::math_run::of_node(r) {
+                if edit {
+                    logical.push(ooxml::math_run::MARK);
+                }
+                let mut l = self.letter(ooxml::math_run::letters(m), h, &lvl, own_items, scale.0);
+                (l.run, l.computed) = (ri as u32, true);
+                pieces.push(Piece::Equation(letters.len(), crate::equation::place(&crate::equation::read(m), l.size, l.color, base, self.m.fonts)));
+                letters.push(l);
+                continue;
+            }
             let original = match &*r.name {
                 "r" | "fld" => r.child("t").map_or("", |t| t.text.as_str()),
                 "br" => "\n",
@@ -411,7 +423,7 @@ impl Slide<'_, '_> {
                     continue;
                 }
                 _ => {
-                    // Formulas: at least their text.
+                    // What is not known: at least its text.
                     let mut s = String::new();
                     if !matches!(&*r.name, "pPr" | "endParaRPr") {
                         r.walk(&mut |x| if x.is("t") { s.push_str(&x.text) });
@@ -493,7 +505,7 @@ impl Slide<'_, '_> {
         // Bullet: the first layer that says something wins.
         let bullet = all_items.iter().find_map(|d| d.children.iter().find(|x| matches!(&*x.name, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
         let bullet_node = bullet;
-        let with_text = pieces.iter().any(|p| matches!(p, Piece::Word { .. }));
+        let with_text = pieces.iter().any(|p| matches!(p, Piece::Word { .. } | Piece::Equation(..)));
         let bullet_kind = match bullet.map(|v| &*v.name) {
             Some("buAutoNum") => 2,
             Some("buChar" | "buBlip") => 1,
@@ -569,12 +581,13 @@ impl Slide<'_, '_> {
         // Where each stops, and which part of the text up to the next one goes before it.
         let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("dec") => DECIMAL, Some("r") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
         let tab = Some(length("defTabSz")).filter(|t| *t > 1.).unwrap_or(72.);
-        let align = match all_items.iter().find_map(|d| d.attr("algn")) {
+        let own_align = crate::equation::alignment(p);
+        let align = own_align.unwrap_or_else(|| match all_items.iter().find_map(|d| d.attr("algn")) {
             Some("ctr") => 1,
             Some("r") => 2,
             Some("just" | "dist") => 3,
             _ => 0,
-        };
+        });
         let info = edit.then(|| {
             let space = |k: &str, d: f32| match child(k).and_then(ratio) {
                 Some(Ok(p)) => Spacing::Lines(p),
@@ -621,15 +634,25 @@ impl Slide<'_, '_> {
                 l.asc = l.asc.max(up * x.size + x.rise.max(0.));
                 l.desc = l.desc.max(down * x.size - x.rise.min(0.));
             };
-            let mut any = false;
+            let (mut any, mut equations) = (false, false);
             for (_, i, _) in &l.pieces {
-                if let Piece::Word { letter, .. } = &q.pieces[*i] {
-                    measure(&q.letters[*letter]);
-                    any = true;
+                match &q.pieces[*i] {
+                    Piece::Word { letter, .. } => {
+                        measure(&q.letters[*letter]);
+                        any = true;
+                    }
+                    Piece::Equation(..) => equations = true,
+                    _ => {}
                 }
             }
-            if !any {
+            if !any && !equations {
                 measure(q.letters.first().unwrap_or(&final_));
+            }
+            for (_, i, _) in l.pieces.iter().filter(|_| equations) {
+                if let Piece::Equation(letter, e) = &q.pieces[*i] {
+                    let (up, down) = e.height(q.letters[*letter].size);
+                    (l.asc, l.desc) = (l.asc.max(up), l.desc.max(down));
+                }
             }
             l.over = match own {
                 Some(OdfLines::Added(v)) => v,
@@ -665,6 +688,12 @@ impl Slide<'_, '_> {
                         chars += text.len();
                         let l = &q.letters[*letter];
                         let shape = self.m.fonts.shape_text(&l.face, text);
+                        line.push(crate::fontwork::Piece { shape, size: l.size, color: l.color, para: k, run: l.run });
+                    }
+                    Piece::Equation(letter, e) if chars < render::fontwork::MAX_CHARS => {
+                        chars += e.said.len();
+                        let l = &q.letters[*letter];
+                        let shape = self.m.fonts.shape_text(&l.face, &e.said);
                         line.push(crate::fontwork::Piece { shape, size: l.size, color: l.color, para: k, run: l.run });
                     }
                     Piece::Tab => {
@@ -825,7 +854,7 @@ impl Slide<'_, '_> {
             if j == 0 {
                 began = (d.cmds.len(), yy);
             }
-            p.paint(l, (j == 0, k, self.m.edit), xc, wc, yy, al, &mut self.m.fonts, &mut d);
+            p.paint(l, (j == 0, k, self.m.edit, self.m.layers.no_marks), xc, wc, yy, al, &mut self.m.fonts, &mut d);
             if j + 1 == p.lines.len() {
                 if let Some(t) = d.texts.last_mut() {
                     t.following = After::Paragraph;
@@ -944,6 +973,16 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
     }
 }
 
+impl Piece {
+    /// How wide it is without its trailing spaces, and with them.
+    fn widths(&self) -> (f32, f32) {
+        match self {
+            Piece::Word { useful, width, .. } => (*useful, *width),
+            Piece::Equation(_, e) => (e.drawn.width, e.drawn.width),
+            Piece::Tab | Piece::Break => (0., 0.),
+        }
+    }
+}
 impl Paragraph {
     fn distribute(&mut self, width: f32, (tabs, tab): (&[(f32, f32)], f32), points: &[Option<f32>]) {
         let v = self.bullet.as_ref().map_or(0., |(l, f)| self.picture.as_ref().map_or(f.width * l.size + l.size * 0.25, |p| p.1));
@@ -966,7 +1005,10 @@ impl Paragraph {
                     if before > 0. {
                         let (mut all, mut text) = (0., 0.);
                         for (k, p) in self.pieces.iter().enumerate().skip(i + 1) {
-                            let Piece::Word { useful, width, .. } = p else { break };
+                            if !matches!(p, Piece::Word { .. } | Piece::Equation(..)) {
+                                break;
+                            }
+                            let (useful, width) = p.widths();
                             // What goes after the separator is on the other side of the stop.
                             if let Some(whole) = points.get(k).copied().flatten().filter(|_| before == DECIMAL) {
                                 text = all + whole;
@@ -979,10 +1021,11 @@ impl Paragraph {
                     l.pieces.push((x, i, a - x));
                     x = a;
                 }
-                Piece::Word { useful, width: w, .. } => {
+                Piece::Word { .. } | Piece::Equation(..) => {
+                    let (useful, w) = p.widths();
                     if x + useful > width + 0.1 && !is_blank {
                         // Go back from the last place where it can be broken.
-                        let cut = l.pieces.iter().rposition(|q| matches!(self.pieces[q.1], Piece::Word { short: true, .. } | Piece::Tab));
+                        let cut = l.pieces.iter().rposition(|q| matches!(self.pieces[q.1], Piece::Word { short: true, .. } | Piece::Equation(..) | Piece::Tab));
                         let queue = cut.map_or(vec![], |c| l.pieces.split_off(c + 1));
                         self.lines.push(std::mem::take(&mut l));
                         x = left;
@@ -991,7 +1034,7 @@ impl Paragraph {
                             x += w;
                         }
                     }
-                    l.pieces.push((x, i, *w));
+                    l.pieces.push((x, i, w));
                     x += w;
                     is_blank = false;
                 }
@@ -1000,11 +1043,14 @@ impl Paragraph {
         l.end = true;
         self.lines.push(l);
         for l in &mut self.lines {
-            l.width = l.pieces.last().map_or(0., |q| q.0 + if let Piece::Word { useful, .. } = &self.pieces[q.1] { *useful } else { q.2 });
+            l.width = l.pieces.last().map_or(0., |q| q.0 + match &self.pieces[q.1] {
+                Piece::Tab | Piece::Break => q.2,
+                p => p.widths().0,
+            });
         }
     }
     #[allow(clippy::too_many_arguments)]
-    fn paint(&self, l: &Line, (first_line, nl, edit): (bool, usize, bool), x: f32, w: f32, y: f32, al: f32, f: &mut Fonts, o: &mut Batch) {
+    fn paint(&self, l: &Line, (first_line, nl, edit, no_marks): (bool, usize, bool, bool), x: f32, w: f32, y: f32, al: f32, f: &mut Fonts, o: &mut Batch) {
         let base = y + al - l.desc * self.inter.map_or(1., |k| if k < 1. { k } else { 1. });
         let begin = l.pieces.first().map_or(0., |q| q.0);
         let w = w - self.right;
@@ -1032,12 +1078,17 @@ impl Paragraph {
             // Copied with the text, but without getting in the way when searching.
             o.texts.push(PageText { turn: 0, angle: 0., x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
         }
-        if edit && !l.pieces.iter().any(|q| matches!(self.pieces[q.1], Piece::Word { .. })) {
+        if edit && !l.pieces.iter().any(|q| matches!(self.pieces[q.1], Piece::Word { .. } | Piece::Equation(..))) {
             // Empty line: the cursor must be able to be here too.
             let e = self.letters.first().or(self.is_blank.as_ref());
             let (size, info) = e.map_or((18., Default::default()), |e| (e.size, e.info()));
             let face = e.map_or_else(|| f.find("Carlito", false, false), |e| e.face.clone());
-            let begin = self.pieces.iter().filter_map(|p| if let Piece::Word { end, .. } = p { Some(*end) } else { None }).next_back().unwrap_or(0);
+            let ends = |p: &Piece| match p {
+                Piece::Word { end, .. } => Some(*end),
+                Piece::Equation(_, e) => Some(e.end),
+                _ => None,
+            };
+            let begin = self.pieces.iter().filter_map(ends).next_back().unwrap_or(0);
             let begin = if l.end && begin == 0 { self.logical.len() } else { begin };
             let px = if l.pieces.is_empty() && align == 0 { (self.left + if first_line { self.indent } else { 0. }).max(0.) } else { start_x(l) };
             let px = dx + if self.rtl { w - px } else { px };
@@ -1049,6 +1100,10 @@ impl Paragraph {
             let seen = visual.get(i).copied();
             let (px, k, w0) = seen.map_or_else(|| l.pieces[i], |p| (p.x, p.k, p.w));
             i += 1;
+            if let Piece::Equation(letter, q) = &self.pieces[k] {
+                self.paint_equation(&self.letters[*letter], q, (dx + px + more, base), (y, al, nl), o, (edit, no_marks));
+                continue;
+            }
             let Piece::Word { letter, text, .. } = &self.pieces[k] else {
                 if let Some(t) = o.texts.last_mut() {
                     t.following = After::Tab;
@@ -1134,6 +1189,26 @@ impl Paragraph {
             o.texts.push(PageText { turn: 0, angle: 0., x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: e.source() });
         }
     }
+    /// An equation at a place of the base of its line, whose top, height and number are `line`.
+    fn paint_equation(&self, l: &Char, q: &crate::equation::Placed, (x, base): (f32, f32), (y, h, line): (f32, f32, usize), o: &mut Batch, (edit, no_marks): (bool, bool)) {
+        let w = q.drawn.width;
+        o.cmds.extend(q.drawn.commands.iter().map(|c| {
+            let mut c = c.clone();
+            layout::translate(&mut c, x, base);
+            c
+        }));
+        if let Some(u) = &l.link {
+            o.links.push(PageLink { turn: 0., bbox: [x, y, w, h], target: u.clone() });
+        }
+        if edit {
+            let shape = q.letter("\u{1}", &l.face, l.size);
+            o.checkpoints.push(Checkpoint { para: self.para, begin: q.begin, end: q.end, line, x, y, h, size: l.size, shape, log: ooxml::math_run::MARK.into(), letter: l.info() });
+        }
+        // Its letters are not one after another: what is hidden is all of it, as in what is drawn with figures.
+        let turn = if no_marks { layout::DRAWN } else { 0 };
+        let source = layout::SourcePos { fixed: true, ..l.source() };
+        o.texts.push(PageText { turn, angle: 0., x, y, w, h, size: l.size, shape: q.letter(&q.said, &l.face, l.size), following: After::Nothing, source });
+    }
     /// The text of some pieces, and where each one starts in it.
     fn text_of(&self, pieces: impl Iterator<Item = usize>) -> (String, Vec<usize>) {
         let (mut s, mut at) = (String::new(), vec![]);
@@ -1141,6 +1216,8 @@ impl Paragraph {
             at.push(s.len());
             s.push_str(match &self.pieces[k] {
                 Piece::Word { text, .. } => text.as_str(),
+                // An object, which goes the way of what is around it.
+                Piece::Equation(..) => "\u{FFFC}",
                 Piece::Tab => "\t",
                 Piece::Break => " ",
             });

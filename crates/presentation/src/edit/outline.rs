@@ -2,7 +2,7 @@
 //! write them from the outline view. Paragraphs whose text and level do not change are kept as
 //! they are, with all their formatting; a changed one takes the look of the one it replaces.
 use super::*;
-use crate::text_edit::logical;
+use ooxml::math_run;
 
 /// Deepest outline level (PowerPoint has nine, 0 to 8).
 pub const MAX_LEVEL: u8 = 8;
@@ -49,7 +49,7 @@ fn level(p: &Elem) -> u8 {
 }
 /// A paragraph as the outline shows it.
 pub(super) fn shown(p: &Elem) -> (u8, String) {
-    (level(p), logical(p).replace(['\n', '\u{b}'], " "))
+    (level(p), crate::equation::Told::of(p).text.replace(['\n', '\u{b}'], " "))
 }
 fn paragraphs(f: &Elem) -> Vec<(u8, String)> {
     let v: Vec<(u8, String)> = f.child("txBody").into_iter().flat_map(|t| t.elems()).filter(|e| e.is("p")).map(shown).collect();
@@ -92,6 +92,37 @@ fn paragraph(a: &mut Tree, pre: &str, model: Option<&Elem>, lvl: u8, s: &str) ->
     }
     p
 }
+/// A paragraph with equations with another text: only what is different is written again, so that those that
+/// are not touched stay.
+fn changed(a: &mut Tree, pre: &str, old: &Elem, lvl: u8, s: &str) -> Elem {
+    let before = shown(old).1;
+    let same = |v: &mut dyn Iterator<Item = (char, char)>| v.take_while(|(x, y)| x == y).map(|x| x.0.len_utf8()).sum::<usize>();
+    let first = same(&mut before.chars().zip(s.chars()));
+    let last = same(&mut before[first..].chars().rev().zip(s[first..].chars().rev()));
+    let (from, until, _) = crate::equation::Told::of(old).place(first, before.len() - last);
+    // Of one that is touched, the text that is left goes in its place.
+    let told = crate::equation::Told::of(old);
+    let (b, e) = (told.shown_at(from), told.shown_at(until));
+    let new = &s[b.min(s.len())..(s.len() + e).saturating_sub(before.len()).max(b.min(s.len()))];
+    let mut tx = a.new(&format!("{pre}:txBody"));
+    tx.children.push(Child::E(old.clone()));
+    let at = |i| BodyPos { p: 0, i };
+    text_edit::replace(a, &mut tx, at(from), at(until), new, &[], pre);
+    let Some(Child::E(mut p)) = tx.children.pop() else { return old.clone() };
+    if level(&p) != lvl {
+        if p.child("pPr").is_none() {
+            let q = a.new(&format!("{pre}:pPr"));
+            p.children.insert(0, Child::E(q));
+        }
+        if let Some(q) = p.child_mut("pPr") {
+            match lvl {
+                0 => q.remove_attr("lvl"),
+                l => q.set_attr("lvl", &l.to_string()),
+            }
+        }
+    }
+    p
+}
 /// Writes the lines into a text body, keeping the paragraphs that stay the same.
 fn write_lines(a: &mut Tree, tx: &mut Elem, pre: &str, lines: &[(u8, String)]) {
     let old: Vec<Elem> = tx.elems().filter(|e| e.is("p")).cloned().collect();
@@ -109,7 +140,10 @@ fn write_lines(a: &mut Tree, tx: &mut Elem, pre: &str, lines: &[(u8, String)]) {
         }
         // Replaces the next paragraph not kept, or follows the last one.
         let model = old.get(j).or(old.last());
-        new_ones.push(paragraph(a, pre, model, lvl, &s));
+        new_ones.push(match model.filter(|m| !s.is_empty() && old.get(j) == Some(m) && m.elems().any(|r| math_run::of_elem(r).is_some())) {
+            Some(m) => changed(a, pre, m, lvl, &s),
+            None => paragraph(a, pre, model, lvl, &s),
+        });
         if j < old.len() && !used[j] {
             used[j] = true;
             j += 1;
