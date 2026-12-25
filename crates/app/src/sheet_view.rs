@@ -1839,13 +1839,14 @@ impl SheetView {
         let mut last = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
-        // Rows that are not seen do not count, as in other programs.
+        // Rows and columns that are not seen do not count, as in other programs.
         let mut row = (u32::MAX, true);
+        let gone: Vec<bool> = (0..h.used.1).map(|c| h.width.size(c) <= 0.).collect();
         for (f, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             if row.0 != f {
                 row = (f, h.height.size(f) > 0.);
             }
-            if !row.1 {
+            if !row.1 || gone.get(c.col as usize) == Some(&true) {
                 continue;
             }
             n += (c.kind != Kind::Blank) as u64;

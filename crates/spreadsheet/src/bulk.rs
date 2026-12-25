@@ -637,7 +637,7 @@ mod tests {
                         4 => e.fill_side(l, 0, r, Side::Down),
                         5 => e.fill_side(l, 0, r, Side::Up),
                         6 => e.fill_in(l, 0, Range { f1: r.f0 + (text.len() as u32 - 1), ..r }, r),
-                        7 => e.text_to_columns(l, 0, Range { f1: r.f0 + 60, c1: r.c0, ..r }, &[' '], false).map(drop),
+                        7 => e.text_to_columns(l, 0, Range { f1: r.f0 + 60, c1: r.c0, ..r }, &crate::data::Split::By(vec![' '], false)).map(drop),
                         // Whole columns, and the sheet.
                         8 if text.len() == 1 || text.ends_with(['4', '5', '6']) => {
                             let r = Range { f0: 0, c0: if text.len() == 1 { 0 } else { r.c0 }, f1: MAX_ROWS - 1, c1: if text.len() == 1 { MAX_COLS - 1 } else { r.c1 } };

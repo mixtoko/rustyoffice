@@ -104,6 +104,31 @@ fn cut<'a>(t: &'a str, separates: &dyn Fn(char) -> bool) -> Vec<std::borrow::Cow
     v
 }
 
+/// How a text is split into columns.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Split {
+    /// By any of those separators, or by spaces if there are none, and whether several in a row are one.
+    By(Vec<char>, bool),
+    /// After that many letters, in order.
+    At(Vec<u32>),
+}
+impl Split {
+    pub fn pieces<'a>(&self, t: &'a str) -> Vec<std::borrow::Cow<'a, str>> {
+        let at = match self {
+            Split::By(separators, join) => return in_fields(t, separators, *join),
+            Split::At(at) => at,
+        };
+        let (mut v, mut rest, mut done) = (vec![], t, 0);
+        for p in at {
+            let Some((n, _)) = rest.char_indices().nth(p.saturating_sub(done) as usize).filter(|x| x.0 > 0) else { continue };
+            v.push(rest[..n].into());
+            (rest, done) = (&rest[n..], *p);
+        }
+        v.push(rest.into());
+        v
+    }
+}
+
 impl Editor {
     /// Fills the range with a series that starts in its first row (or column).
     pub fn fill_series(&mut self, l: &mut Workbook, i: usize, r: Range, in_rows: bool, kind: Series, step: f64, limit: Option<f64>) -> R<Range> {
@@ -282,11 +307,11 @@ impl Editor {
         Ok(n)
     }
 
-    /// Splits the text of a column into the columns on its right. Empty `separators`: by spaces.
-    pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<Range> {
+    /// Splits the text of a column into the columns on its right.
+    pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, by: &Split) -> R<Range> {
         if r.c0 == r.c1 && l.sheets[i].tables.is_empty() && self.in_bulk(l, i, r, true) {
             let used = Range { f1: r.f1.min(l.sheets[i].used.0.max(1) - 1).max(r.f0), ..r };
-            let pieces = |l: &Workbook, h: &Sheet, f: u32| Self::pieces(l, h, f, r.c0, separators, join);
+            let pieces = |l: &Workbook, h: &Sheet, f: u32| Self::pieces(l, h, f, r.c0, by);
             let h = &l.sheets[i];
             let mut width = 0;
             for f in used.f0..=used.f1 {
@@ -304,26 +329,26 @@ impl Editor {
                 return Ok(to);
             }
         }
-        let (v, r) = Self::in_columns(l, i, r, separators, join)?;
+        let (v, r) = Self::in_columns(l, i, r, by)?;
         // Written as if typed: numbers and dates become so.
         self.write(l, i, v)?;
         Ok(r)
     }
     /// Whether that would write over something that is not in the column itself.
-    pub fn columns_taken(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> bool {
+    pub fn columns_taken(l: &Workbook, i: usize, r: Range, by: &Split) -> bool {
         let h = &l.sheets[i];
         let taken = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.formula || !l.raw(h, x).is_empty());
         // Nearly always there is nothing on its right, and what each text is cut in is of no use.
         let any = |f: u32| h.row(f).iter().any(|x| x.col as u32 > r.c0 && (x.formula || x.kind != crate::Kind::Blank));
-        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| any(f) && (1..Self::pieces(l, h, f, r.c0, separators, join).len() as u32).any(|k| taken(f, r.c0 + k)))
+        r.c0 == r.c1 && (r.f0..=r.f1.min(h.used.0.max(1) - 1)).any(|f| any(f) && (1..Self::pieces(l, h, f, r.c0, by).len() as u32).any(|k| taken(f, r.c0 + k)))
     }
     /// What a cell is cut in. Nothing: it stays as it is.
-    fn pieces(l: &Workbook, h: &Sheet, f: u32, c: u32, separators: &[char], join: bool) -> Vec<String> {
+    fn pieces(l: &Workbook, h: &Sheet, f: u32, c: u32, by: &Split) -> Vec<String> {
         if h.cell(f, c).is_none_or(|x| x.formula) {
             return vec![];
         }
         let t = l.visible(h, f, c);
-        let chunks = in_fields(&t, separators, join);
+        let chunks = by.pieces(&t);
         // One in quotes is left without them even if there is nothing else.
         if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
             return vec![];
@@ -337,7 +362,7 @@ impl Editor {
         (c..).zip(chunks).map(piece).collect()
     }
     /// What goes in each cell, and the range they take.
-    fn in_columns(l: &Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<(Vec<(u32, u32, String)>, Range)> {
+    fn in_columns(l: &Workbook, i: usize, r: Range, by: &Split) -> R<(Vec<(u32, u32, String)>, Range)> {
         if r.c0 != r.c1 {
             return Err("Elige una sola columna".into());
         }
@@ -347,7 +372,7 @@ impl Editor {
         let mut width = 0;
         for f in r.f0..=r.f1 {
             crate::apart::go_on_at(f)?;
-            let chunks = Self::pieces(l, h, f, r.c0, separators, join);
+            let chunks = Self::pieces(l, h, f, r.c0, by);
             width = width.max(chunks.len() as u32);
             v.extend((r.c0..).zip(chunks).map(|(c, s)| (f, c, s)));
             if v.len() as u64 > MAX_CELLS {
@@ -415,6 +440,24 @@ mod tests {
     }
 
     #[test]
+    fn columns_of_a_fixed_width() {
+        let by = Split::At(vec![5, 9]);
+        assert_eq!(by.pieces("Ana  0012cañón"), ["Ana  ", "0012", "cañón"]);
+        assert_eq!(by.pieces("ñandú"), ["ñandú"]);
+        assert_eq!(by.pieces(""), [""]);
+        assert_eq!(Split::At(vec![0, 2, 2]).pieces("abc"), ["ab", "c"]);
+        let (mut l, mut e) = workbook(&[("A1", "Ana  0012 3,5"), ("A2", "Eva  7"), ("A3", "Luz"), ("C2", "there")]);
+        let r = Range::read("A1:A3").unwrap();
+        assert!(!Editor::columns_taken(&l, 0, r, &by));
+        assert!(Editor::columns_taken(&l, 0, r, &Split::At(vec![1, 3])));
+        assert_eq!(e.text_to_columns(&mut l, 0, r, &by).unwrap().a1(), "A1:C3");
+        assert_eq!(col(&l, "A1:C3"), ["Ana", "0012", "3,5", "Eva", "7", "there", "Luz", "", ""]);
+        assert_eq!(l.number(l.sheets[0].cell(0, 2).unwrap()), Some(3.5));
+        e.undo(&mut l, false);
+        assert_eq!(col(&l, "A1:C1"), ["Ana  0012 3,5", "", ""]);
+        assert!(e.text_to_columns(&mut l, 0, r, &Split::At(vec![40])).is_err());
+    }
+    #[test]
     fn duplicates_and_text_to_columns() {
         let (mut l, mut e) = workbook(&[("A1", "x"), ("A2", "Ana"), ("B2", "1"), ("A3", "ana"), ("B3", "1"), ("A4", "Eva"), ("B4", "2"), ("A5", "Ana"), ("B5", "3")]);
         assert_eq!(e.remove_duplicates(&mut l, 0, Range::read("A1:B5").unwrap(), &[0], true).unwrap(), 2);
@@ -423,14 +466,14 @@ mod tests {
         assert_eq!(e.remove_duplicates(&mut l, 0, Range::read("A1:B5").unwrap(), &[0, 1], true).unwrap(), 1);
         assert_eq!(col(&l, "A2:B5"), ["Ana", "1", "Eva", "2", "Ana", "3", "", ""]);
         let (mut l, mut e) = workbook(&[("A1", "García;Ana;30"), ("A2", "Pérez;;7")]);
-        assert!(!Editor::columns_taken(&l, 0, Range::read("A1:A2").unwrap(), &[';'], false));
-        let r = e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &[';'], false).unwrap();
+        assert!(!Editor::columns_taken(&l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false)));
+        let r = e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false)).unwrap();
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
         // Postal codes and long numbers are left as they are.
         let (mut l, mut e) = workbook(&[("A1", "Ana;08002;0;0,5"), ("A2", "Eva;28001;1234567890123456789;7")]);
-        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &[';'], false).unwrap();
+        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &Split::By(vec![';'], false)).unwrap();
         assert_eq!(col(&l, "A1:D2"), ["Ana", "08002", "0", "0,5", "Eva", "28001", "1234567890123456789", "7"]);
         assert_eq!([1, 2].map(|c| l.sheets[0].cell(0, c).unwrap().kind == crate::Kind::Num), [false, true]);
         // The same when they are many, and are not written one by one.
@@ -439,7 +482,7 @@ mod tests {
         let seen = |one_by_one: bool| {
             let (mut l, mut e) = workbook(&v);
             e.one_by_one = one_by_one;
-            e.text_to_columns(&mut l, 0, Range::read("A1:A60").unwrap(), &[';'], false).unwrap();
+            e.text_to_columns(&mut l, 0, Range::read("A1:A60").unwrap(), &Split::By(vec![';'], false)).unwrap();
             (col(&l, "A1:C60"), l.sheets[0].cells.iter().map(|c| (c.kind, l.styles.style(c.style).clone())).map(|x| format!("{x:?}")).collect::<Vec<_>>())
         };
         assert_eq!(seen(false), seen(true));
@@ -454,7 +497,7 @@ mod tests {
         assert_eq!(comma("\"a\"\"b\",\"\",,\"c\"d,"), ["a\"b", "", "", "cd", ""]);
         assert_eq!(comma("5\" x,\"sin cerrar,\"\"y"), ["5\" x", "\"sin cerrar", "y"]);
         let (mut l, mut e) = workbook(&[("A1", "Ana,\"Vigo, Lugo\",7"), ("A2", "\"solo, uno\""), ("A3", "nada")]);
-        e.text_to_columns(&mut l, 0, Range::read("A1:A3").unwrap(), &[','], false).unwrap();
+        e.text_to_columns(&mut l, 0, Range::read("A1:A3").unwrap(), &Split::By(vec![','], false)).unwrap();
         assert_eq!(col(&l, "A1:C3"), ["Ana", "Vigo, Lugo", "7", "solo, uno", "", "", "nada", "", ""]);
     }
 }

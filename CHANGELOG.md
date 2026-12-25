@@ -7,6 +7,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Changed
 - **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
   filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
+- **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
+  takes it away, or the arrows, Shift and the space bar. Their places can be typed too.
+- RustyCalc: a conditional format compared with a date shows the date when it is opened again, not its number.
+- RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
+- RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.
+- RustyCalc: screen readers call the box of the cell styles by its name; it was that of the paragraphs.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
   letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
 - **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under

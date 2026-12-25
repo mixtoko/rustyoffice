@@ -674,6 +674,8 @@ enum Drag {
     Panel { by: (f32, f32) },
     /// Something over the picture of a dialog.
     Board,
+    /// A cut of a text of a fixed width.
+    Cut,
     /// The tab of a sheet.
     SheetTab(usize),
     /// The thumb of a bar over the cells, held this far from its beginning.
@@ -2678,6 +2680,10 @@ impl App {
                 self.board_drag(x, y);
                 return (true, Cursor::Cell);
             }
+            Drag::Cut => {
+                self.cuts_drag(x);
+                return (true, Cursor::ColResize);
+            }
             Drag::No => {}
         }
         let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
@@ -2863,6 +2869,10 @@ impl App {
         if self.pointer_press(a, x, y, m) {
             return None;
         }
+        if self.prompt.is_none() && self.cuts_press(a, x, times) {
+            self.dnd = Drag::Cut;
+            return None;
+        }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
             self.dnd = Drag::Board;
             return None;
@@ -3027,6 +3037,7 @@ impl App {
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
             Drag::Board => self.board_release(),
+            Drag::Cut => self.cuts_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {

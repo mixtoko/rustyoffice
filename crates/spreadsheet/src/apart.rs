@@ -70,7 +70,7 @@ mod tests {
         type Change = fn(&mut Editor, &mut Workbook) -> R<()>;
         let changes: [(&str, Change); 8] = [
             ("sort", |e, l| e.sort_by(l, 0, Range::read("A1:C200").unwrap(), &[(0, true)], false)),
-            ("split", |e, l| e.text_to_columns(l, 0, Range::read("C1:C200").unwrap(), &[';'], false).map(drop)),
+            ("split", |e, l| e.text_to_columns(l, 0, Range::read("C1:C200").unwrap(), &crate::data::Split::By(vec![';'], false)).map(drop)),
             ("duplicates", |e, l| e.remove_duplicates(l, 0, Range::read("A1:C200").unwrap(), &[1], false).map(drop)),
             ("series", |e, l| e.fill_series(l, 0, Range::read("A1:A200").unwrap(), false, Series::Linear, 2., None).map(drop)),
             ("fill", |e, l| e.fill_side(l, 0, Range::read("A1:E200").unwrap(), crate::cells::Side::Down)),

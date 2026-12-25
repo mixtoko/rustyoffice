@@ -907,7 +907,8 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return };
         let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
-        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };
+        // Pointing at another sheet, what the function takes is still seen, under the bar.
+        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return self.paint_formula_help(o, t, None) };
         let (f, col) = c.pos;
         let b = v.seen(v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col))));
         let z = v.body();
