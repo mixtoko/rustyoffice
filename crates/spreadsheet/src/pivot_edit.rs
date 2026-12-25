@@ -493,7 +493,7 @@ impl Editor {
             edit(&mut s.package, &g.part, |a| {
                 crate::pivot_look::put(a, &style);
                 let pre = a.root.prefix().to_string();
-                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (&o.names, &o.item_names, &o.by_hand, &o.subtotals, o.on_rows, o.position, o.values_shape) == (&d.names, &d.item_names, &d.by_hand, &d.subtotals, d.on_rows, d.position, d.values_shape) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
+                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (&o.names, &o.item_names, (&o.by_hand, o.lists, &o.by_letters), &o.subtotals, o.on_rows, o.position, o.values_shape) == (&d.names, &d.item_names, (&d.by_hand, d.lists, &d.by_letters), &d.subtotals, d.on_rows, d.position, d.values_shape) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
                 if let Some(c) = counted.as_ref().filter(|_| g.def.as_ref().is_ok_and(same)) {
                     hide_items(a, d, &calc, c);
                     if let Some(x) = a.root.child_mut("location") {
@@ -1031,6 +1031,9 @@ fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], titles: &
     if !d.total_columns {
         o.push_str(" colGrandTotals=\"0\"");
     }
+    if !d.lists {
+        o.push_str(" customListSort=\"0\"");
+    }
     let _ = write!(o, "><location ref=\"{}\" firstHeaderRow=\"{}\" firstDataRow=\"{}\" firstDataCol=\"{}\"", u.a1(), calc.header.0, calc.header.1, calc.header.2);
     if calc.page_idx > 0 {
         let _ = write!(o, " rowPageCount=\"{}\" colPageCount=\"1\"", calc.page_idx - 1);
@@ -1197,6 +1200,7 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition
     d.total_rows = !matches!(t.attr("rowGrandTotals"), Some("0" | "false"));
     d.total_columns = !matches!(t.attr("colGrandTotals"), Some("0" | "false"));
     crate::pivot::read_forms(&mut d, t, &table_fields);
+    d.lists = !matches!(t.attr("customListSort"), Some("0" | "false"));
     crate::pivot::read_names(&mut d, &table_fields, &names, &items);
     d.style = crate::pivot_look::PivotStyle::read(t);
     for (i, p) in table_fields.iter().enumerate() {

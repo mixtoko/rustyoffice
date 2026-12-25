@@ -374,6 +374,13 @@ mod tests {
     }
     /// With many points only some are seen, but what is chosen is by all of them, and all are put.
     #[test]
+    fn months_go_in_their_order() {
+        let rows = ["Mes;Uds", "abr;4", "feb;2", "mar;3", "ene;1", "feb;2", "abr;1", "mar;5", "ene;9"];
+        let (l, _) = crate::pivot::tests::workbook(&rows);
+        let v = l.advised_charts(0, &[Range::read("A1:B9").unwrap()]).unwrap();
+        assert!(v.iter().any(|a| a.chart.series().any(|s| s.categories == ["ene", "feb", "mar", "abr"])), "{:?}", v.iter().map(|a| a.chart.series().map(|s| s.categories.clone()).collect::<Vec<_>>()).collect::<Vec<_>>());
+    }
+    #[test]
     fn many_points() {
         let mut rows = vec!["Day;One;Two".to_string()];
         rows.extend((0..3000).map(|i| format!("{};{};{}", { let (y, m, d, _) = ooxml::format::date(40000 + i, false); format!("{y}-{m:02}-{d:02}") }, i % 7, if i == 1501 { -900 } else { i % 5 })));

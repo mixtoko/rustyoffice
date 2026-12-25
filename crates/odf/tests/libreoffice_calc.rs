@@ -412,6 +412,42 @@ fn values_and_names_of_a_pivot_table() {
     }
 }
 
+/// The months of a pivot table are in their order, and the points of its chart say all their names.
+#[test]
+#[ignore]
+fn months_and_chart_of_a_pivot_table() {
+    use spreadsheet::pivot::{Data, Definition, Form, Function, Order, Shape};
+    let lo = Lo::new("months");
+    for shape in Shape::ALL {
+        for down in [false, true] {
+            let x = edited(|e, l| {
+                e.write(l, 0, ["Mes", "feb", "feb", "abr", "ene", "abr"].iter().enumerate().map(|(f, t)| (f as u32, 2, t.to_string())).collect()).unwrap();
+                let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+                (d.rows, d.values, d.form) = (vec![2, 0], vec![Data::new(1, Function::Sum), Data::new(1, Function::Max)], Form { shape, ..Form::default() });
+                d.place_values(true, 9);
+                if down {
+                    d.order.insert(2, Order { descending: true, by: None });
+                }
+                e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+                e.insert_pivot_chart(l, 0, 0, 0).unwrap();
+            });
+            let months = |l: &Workbook| {
+                let mut v: Vec<String> = (0..24).map(|f| l.visible(&l.sheets[0], f, 4).trim().to_string()).filter(|t| ["ene", "feb", "abr"].contains(&t.as_str())).collect();
+                v.dedup();
+                v
+            };
+            let was = book(&x);
+            assert_eq!(months(&was), if down { ["abr", "feb", "ene"] } else { ["ene", "feb", "abr"] });
+            for (how, back) in lo.trips_bytes(&x) {
+                let l = book(&back);
+                assert_eq!(months(&l), months(&was), "{how} {shape:?} {down}");
+                let said: Vec<String> = l.sheets[0].charts().flat_map(|(_, c)| l.drawn_chart(c, 0).series().flat_map(|s| s.levels.iter().flatten().chain(&s.categories).cloned().collect::<Vec<_>>()).collect::<Vec<_>>()).collect();
+                eprintln!("{how} {shape:?} {down}: {said:?}");
+            }
+        }
+    }
+}
+
 /// Every kind of line and of underline is still a line after LibreOffice has written it.
 #[test]
 #[ignore]

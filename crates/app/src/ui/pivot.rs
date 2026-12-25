@@ -592,7 +592,9 @@ impl App {
         }
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let mut d = d.clone();
-            d.order.insert(field, Order { descending: v.on(2), by: v.choice(1).checked_sub(1) });
+            let new = Order { descending: v.on(2), by: v.choice(1).checked_sub(1) };
+            let changed = new != order;
+            d.order.insert(field, new);
             d.top.remove(&field);
             if v.choice(3) > 0 {
                 let count = v.number(4)?;
@@ -600,6 +602,11 @@ impl App {
                     return Err("Escribe cuántos elementos quieres, de 1 en adelante".into());
                 }
                 d.top.insert(field, Top { count: count as u32, smallest: v.choice(3) == 2, by: v.choice(5) });
+            }
+            // Asked for by its name, it no longer goes as somebody put it.
+            if new.by.is_none() && (changed || d.top.get(&field) == top.as_ref()) {
+                d.by_hand.remove(&field);
+                d.by_letters.remove(&field);
             }
             app.set_pivot(d)
         };
