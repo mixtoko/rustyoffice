@@ -5553,3 +5553,20 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Grabazioa gord
 Queda sitio para {} de voz	{} ahotserako lekua geratzen da
 no cabe más en la presentación	ez da gehiago sartzen aurkezpenean
 no se ha podido guardar la grabación	ezin izan da grabazioa gorde
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windowsek ez du Media Foundation: multimedia-eginbideen paketearekin instalatzen da
+no se puede cargar AVFoundation	ezin da AVFoundation kargatu
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer-i AAC soinu-kodetzailea falta zaio: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer-i H.264 bideo-kodetzailea falta zaio: x264enc («ugly» pluginak) edo openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer-i MP4 fitxategiak idazten dituena falta zaio: mp4mux («good» pluginak)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer-i WebM fitxategiak idazten dituena falta zaio: webmmux («good» pluginak)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer-i WebM kodetzaileak falta zaizkio: vp8enc eta opusenc
+el codificador del sistema ha fallado: {}	sistemaren kodetzaileak huts egin du: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	bideoak lau ordu baino gehiago iraungo luke: aukeratu diapositiba gutxiago
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	bideoak 8 GB baino gehiago hartzen du: aukeratu diapositiba gutxiago edo tamaina txikiagoa
+falta GStreamer, que es lo que escribe los vídeos	GStreamer falta da, bideoak idazten dituena
+Exportar como vídeo…	Esportatu bideo gisa…
+Exportar como vídeo	Esportatu bideo gisa
+Exportado el vídeo {}	{} bideoa esportatu da
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	{} bideoa esportatu da, {} diapositibaren ahotsik gabe: ezin izan da irakurri
+Vídeo MP4	MP4 bideoa
+Vídeo WebM	WebM bideoa

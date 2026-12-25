@@ -5553,3 +5553,20 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Opname bewaard
 Queda sitio para {} de voz	Nog ruimte voor {} spraak
 no cabe más en la presentación	er past niet meer in de presentatie
 no se ha podido guardar la grabación	de opname kon niet worden bewaard
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows heeft geen Media Foundation: het wordt geïnstalleerd met het Media Feature Pack
+no se puede cargar AVFoundation	AVFoundation kan niet worden geladen
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer mist de AAC-geluidscodeerder: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer mist de H.264-videocodeerder: x264enc (‘ugly’-plug-ins) of openh264enc (‘bad’)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer mist wat MP4-bestanden schrijft: mp4mux (‘good’-plug-ins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer mist wat WebM-bestanden schrijft: webmmux (‘good’-plug-ins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer mist de WebM-codeerders: vp8enc en opusenc
+el codificador del sistema ha fallado: {}	de codeerder van het systeem is mislukt: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	de video zou langer dan vier uur duren: kies minder dia's
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	de video neemt meer dan 8 GB in: kies minder dia's of een kleiner formaat
+falta GStreamer, que es lo que escribe los vídeos	GStreamer ontbreekt, dat de video's schrijft
+Exportar como vídeo…	Exporteren als video…
+Exportar como vídeo	Exporteren als video
+Exportado el vídeo {}	Video {} geëxporteerd
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} geëxporteerd, zonder de stem van {} dia's: die kon niet worden gelezen
+Vídeo MP4	MP4-video
+Vídeo WebM	WebM-video

@@ -75,6 +75,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   pause, one slide again, and a way to take away what was recorded. The microphone is open only while it records, and it is seen that it does. Without one, the times
   are recorded alone. It is saved in PPTX as PowerPoint does, and in ODP, and plays with the show; Slide Show Settings says whether the voice is heard.
   Up to two hours of voice, or what fits in the file, and it says when little is left. Closing the program halfway keeps what was recorded.
+- **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
+  the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
+  if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
 - **RustyDraw and RustyImpress: a gallery of drawings** (Insert > Gallery): 24 plain ones that go in as shapes to be changed, and the pictures and SVG files of the folders
   you add to it.
 - **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and

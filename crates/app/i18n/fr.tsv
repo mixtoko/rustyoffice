@@ -5617,3 +5617,20 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Enregistrement
 Queda sitio para {} de voz	Il reste de la place pour {} de voix
 no cabe más en la presentación	la présentation ne peut pas en contenir davantage
 no se ha podido guardar la grabación	l’enregistrement n’a pas pu être gardé
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows n’a pas Media Foundation : il s’installe avec le pack de fonctionnalités multimédias
+no se puede cargar AVFoundation	impossible de charger AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	il manque à GStreamer l’encodeur de son AAC : avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	il manque à GStreamer l’encodeur vidéo H.264 : x264enc (greffons « ugly ») ou openh264enc (« bad »)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	il manque à GStreamer ce qui écrit les fichiers MP4 : mp4mux (greffons « good »)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	il manque à GStreamer ce qui écrit les fichiers WebM : webmmux (greffons « good »)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	il manque à GStreamer les encodeurs WebM : vp8enc et opusenc
+el codificador del sistema ha fallado: {}	l’encodeur du système a échoué : {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	la vidéo durerait plus de quatre heures : choisissez moins de diapositives
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	la vidéo occupe plus de 8 Go : choisissez moins de diapositives ou une taille plus petite
+falta GStreamer, que es lo que escribe los vídeos	il manque GStreamer, qui est ce qui écrit les vidéos
+Exportar como vídeo…	Exporter en vidéo…
+Exportar como vídeo	Exporter en vidéo
+Exportado el vídeo {}	Vidéo {} exportée
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vidéo {} exportée, sans la voix de {} diapositives : elle n’a pas pu être lue
+Vídeo MP4	Vidéo MP4
+Vídeo WebM	Vidéo WebM

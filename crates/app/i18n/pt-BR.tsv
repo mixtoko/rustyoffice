@@ -1938,3 +1938,20 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravação sal
 Queda sitio para {} de voz	Resta espaço para {} de voz
 no cabe más en la presentación	não cabe mais na apresentação
 no se ha podido guardar la grabación	não foi possível salvar a gravação
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	O Windows não tem o Media Foundation: ele é instalado com o pacote de recursos de mídia
+no se puede cargar AVFoundation	não é possível carregar o AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	falta ao GStreamer o codificador de som AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	falta ao GStreamer o codificador de vídeo H.264: x264enc (plug-ins “ugly”) ou openh264enc (“bad”)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	falta ao GStreamer o que grava arquivos MP4: mp4mux (plug-ins “good”)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	falta ao GStreamer o que grava arquivos WebM: webmmux (plug-ins “good”)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	faltam ao GStreamer os codificadores de WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	o codificador do sistema falhou: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	o vídeo duraria mais de quatro horas: escolha menos slides
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	o vídeo ocupa mais de 8 GB: escolha menos slides ou um tamanho menor
+falta GStreamer, que es lo que escribe los vídeos	falta o GStreamer, que é o que grava os vídeos
+Exportar como vídeo…	Exportar como vídeo…
+Exportar como vídeo	Exportar como vídeo
+Exportado el vídeo {}	Vídeo {} exportado
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Vídeo {} exportado, sem a voz de {} slides: não foi possível lê-la
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM

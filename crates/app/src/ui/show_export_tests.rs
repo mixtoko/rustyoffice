@@ -21,7 +21,7 @@ fn film(to: As, slides: Vec<usize>) -> Film {
 const GIF: As = As::Gif { rate: 10, again: true };
 fn made(e: &Editor, f: &Film, d: &testdir::TempDir) -> Vec<(image::RgbaImage, u32)> {
     let path = d.path().join("a.gif");
-    run(e.fork().unwrap(), f, &path, &AtomicBool::new(false), &|_, _| {}).unwrap();
+    run(e.fork().unwrap(), f, &path, &Arc::new(AtomicBool::new(false)), &|_, _| {}).unwrap();
     assert!(!d.path().join("a.gif.tmp").exists());
     let b = std::fs::read(&path).unwrap();
     let d = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(b)).unwrap();
@@ -83,7 +83,7 @@ fn a_picture_for_each_step() {
     e.set_effect(0, &[id], Some((Effect::Fade, false))).unwrap();
     let names = |to: As| {
         let f = Film { width: 320, ..film(to, vec![0, 2]) };
-        let n = run(e.fork().unwrap(), &f, &d.path().join(format!("p.{}", f.extension())), &AtomicBool::new(false), &|_, _| {}).unwrap();
+        let n = run(e.fork().unwrap(), &f, &d.path().join(format!("p.{}", f.extension())), &Arc::new(AtomicBool::new(false)), &|_, _| {}).unwrap();
         let mut v: Vec<String> = std::fs::read_dir(d.path()).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).filter(|x| x.ends_with(f.extension())).collect();
         v.sort();
         assert_eq!(v.len(), n);
@@ -99,7 +99,7 @@ fn a_picture_for_each_step() {
     for f in std::fs::read_dir(d.path()).unwrap() {
         std::fs::remove_file(f.unwrap().path()).unwrap();
     }
-    run(e.fork().unwrap(), &Film { width: 320, ..film(As::Pictures { jpg: None }, vec![0]) }, &d.path().join("p.png"), &AtomicBool::new(false), &|_, _| {}).unwrap();
+    run(e.fork().unwrap(), &Film { width: 320, ..film(As::Pictures { jpg: None }, vec![0]) }, &d.path().join("p.png"), &Arc::new(AtomicBool::new(false)), &|_, _| {}).unwrap();
     assert!(std::fs::read_dir(d.path()).unwrap().count() == 1 && open("p-1.png") == b);
 }
 
@@ -111,11 +111,11 @@ fn an_export_that_ends_badly_leaves_the_file_that_was_there() {
     let (e, _) = deck();
     let path = d.path().join("a.gif");
     std::fs::write(&path, b"before").unwrap();
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(AtomicBool::new(false));
     let r = run(e.fork().unwrap(), &film(GIF, vec![0, 1]), &path, &stop, &|k, _| stop.store(k == 2, Relaxed));
     assert_eq!(r, Err(STOPPED.to_string()));
     assert!(std::fs::read(&path).unwrap() == b"before" && std::fs::read_dir(d.path()).unwrap().count() == 1);
-    assert!(run(e.fork().unwrap(), &film(GIF, vec![0]), &d.path().join("no/a.gif"), &AtomicBool::new(false), &|_, _| {}).is_err());
+    assert!(run(e.fork().unwrap(), &film(GIF, vec![0]), &d.path().join("no/a.gif"), &Arc::new(AtomicBool::new(false)), &|_, _| {}).is_err());
 }
 
 /// What a file says of its times is not believed beyond reason.
@@ -157,7 +157,7 @@ fn memory_of_200_slides() {
             let f = Film { width: 960, ..film(to, (0..n).collect()) };
             let _ = std::fs::write("/proc/self/clear_refs", "5");
             let (base, t) = (mem("VmRSS:"), std::time::Instant::now());
-            run(e.fork().unwrap(), &f, &d.path().join(format!("m.{}", f.extension())), &AtomicBool::new(false), &|_, _| {}).unwrap();
+            run(e.fork().unwrap(), &f, &d.path().join(format!("m.{}", f.extension())), &Arc::new(AtomicBool::new(false)), &|_, _| {}).unwrap();
             println!("{n} slides, {to:?}: {:.1?}, +{:.0} MB, {:.1} MB written", t.elapsed(), mem("VmHWM:") - base, std::fs::read_dir(d.path()).unwrap().map(|f| f.unwrap().metadata().unwrap().len()).sum::<u64>() as f64 / 1e6);
         }
     }
@@ -186,4 +186,49 @@ fn a_gif_of_a_morph() {
     let on: Vec<u32> = at.iter().flatten().copied().collect();
     assert!(at[0].is_none() && on[0].abs_diff(10) < 2 && on.last().unwrap().abs_diff(120) < 2, "{at:?}");
     assert!(on.windows(2).all(|w| w[0] <= w[1]) && on.iter().filter(|x| (20..110).contains(*x)).count() >= 4, "{at:?}");
+}
+
+#[test]
+fn a_video_goes_as_it_was_recorded() {
+    use presentation::edit::{Recorded, Voice};
+    let d = testdir::TempDir::new("film-video");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let (mut e, id) = deck();
+    e.set_effect(0, &[id], Some((Effect::Appear, false))).unwrap();
+    let wav = crate::recorder::wav(&vec![500; crate::recorder::RATE as usize]);
+    let icon = b"\x89PNG\r\n\x1a\n".to_vec();
+    e.set_recorded(0, &Recorded { ms: 2000, clicks: vec![500], voice: Some(Voice { wav, icon }) }).unwrap();
+    let path = d.path().join("a.mp4");
+    let make = |voice: bool, timings: bool| {
+        let f = Film { timings, ..film(As::Video { rate: 10, voice, webm: false }, vec![1, 0, 2]) };
+        assert_eq!(run(e.fork().unwrap(), &f, &path, &Arc::new(AtomicBool::new(false)), &|_, _| {}), Ok(0));
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1);
+        crate::movie::tests::read(&path)
+    };
+    let colors = |n: u64| [(10, "802010".to_string()), (n, "204060".to_string()), (10, "108020".to_string())];
+    let (frames, sounds) = make(true, true);
+    assert_eq!(frames, colors(20));
+    let heard: u64 = sounds.iter().filter(|s| s.1 == 500).map(|s| s.0).sum();
+    assert_eq!((sounds.iter().map(|s| s.0).sum::<u64>(), sounds[0].1), (4 * 48_000, 0));
+    assert!((43_000..=60_000).contains(&heard), "{sounds:?}");
+    // Without the voice there is no sound at all; without its times, a second before the click and another one after it.
+    assert_eq!(make(false, true), (colors(20).to_vec(), vec![]));
+    assert_eq!(make(false, false).0, colors(20));
+}
+/// Without an encoder it says which one is missing; too long, it does not begin. Neither leaves anything.
+#[test]
+fn a_video_that_cannot_be() {
+    let d = testdir::TempDir::new("film-none");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let (mut e, _) = deck();
+    let go = |e: &Editor, name: &str, stop: &Arc<AtomicBool>| run(e.fork().unwrap(), &film(As::Video { rate: 10, voice: true, webm: false }, vec![0, 1]), &d.path().join(name), stop, &|k, _| if name == "stop.mp4" { stop.store(k == 2, Relaxed) });
+    let never = Arc::new(AtomicBool::new(false));
+    assert!(go(&e, "none.mp4", &never).unwrap_err().contains("H.264"));
+    assert_eq!(go(&e, "stop.mp4", &Arc::new(AtomicBool::new(false))), Err(STOPPED.to_string()));
+    for k in 0..2 {
+        e.set_recorded(k, &presentation::edit::Recorded { ms: 3_600_000, clicks: vec![], voice: None }).unwrap();
+    }
+    let long = Film { slides: vec![0; 5], ..film(As::Video { rate: 10, voice: false, webm: false }, vec![0]) };
+    assert_eq!(run(e.fork().unwrap(), &long, &d.path().join("long.mp4"), &never, &|_, _| {}), Err(movie::TOO_LONG.to_string()));
+    assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0);
 }

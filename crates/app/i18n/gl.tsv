@@ -5553,3 +5553,20 @@ Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravación gar
 Queda sitio para {} de voz	Queda sitio para {} de voz
 no cabe más en la presentación	non cabe máis na presentación
 no se ha podido guardar la grabación	non se puido gardar a gravación
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows non ten Media Foundation: instálase co paquete de características multimedia
+no se puede cargar AVFoundation	non se pode cargar AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	a GStreamer fáltalle o codificador de son AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	a GStreamer fáltalle o codificador de vídeo H.264: x264enc (complementos «ugly») ou openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	a GStreamer fáltalle o que escribe ficheiros MP4: mp4mux (complementos «good»)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	a GStreamer fáltalle o que escribe ficheiros WebM: webmmux (complementos «good»)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	a GStreamer fáltanlle os codificadores de WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	o codificador do sistema fallou: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	o vídeo duraría máis de catro horas: escolle menos diapositivas
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	o vídeo ocupa máis de 8 GB: escolle menos diapositivas ou un tamaño menor
+falta GStreamer, que es lo que escribe los vídeos	falta GStreamer, que é o que escribe os vídeos
+Exportar como vídeo…	Exportar como vídeo…
+Exportar como vídeo	Exportar como vídeo
+Exportado el vídeo {}	Exportado o vídeo {}
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Exportado o vídeo {}, sen a voz de {} diapositivas: non se puido ler
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
