@@ -841,3 +841,45 @@ fn a_book_saved_with_a_column_selected_opens_at_its_top() {
         assert_eq!(l.sheets[0].cursor, Some(at), "{of}");
     }
 }
+
+/// With a formula half written, a click on the tab of a sheet and Shift on that of another take the
+/// reference from one to the other.
+#[test]
+fn pointing_at_several_sheets() {
+    let tab = |b: &mut Bench, i: usize, shift: bool| {
+        b.paint();
+        let r = b.app.areas.iter().find(|z| z.1 == Action::Sheet(i)).unwrap().0;
+        let (x, y) = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        b.app.press(x, y, Mods { shift, ..Mods::default() }, 1);
+        b.app.release(x, y);
+        b.paint();
+    };
+    let mut b = Bench::with_data();
+    b.action(Action::NewSheet);
+    b.enter("5");
+    b.action(Action::NewSheet);
+    b.enter("7");
+    b.action(Action::NewSheet);
+    // The cell first and the sheets after, and the other way round.
+    b.write("=SUMA(");
+    tab(&mut b, 0, false);
+    b.go_to("A1");
+    tab(&mut b, 2, true);
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=SUMA(Hoja1:Hoja3!A1");
+    b.write("+");
+    tab(&mut b, 1, false);
+    b.go_to("A1");
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=SUMA(Hoja1:Hoja3!A1+Hoja2!A1");
+    b.key(Key::Esc, false);
+    b.write("=SUMA(");
+    tab(&mut b, 0, false);
+    tab(&mut b, 2, true);
+    b.go_to("A1");
+    b.enter(")");
+    assert_eq!((b.sheet().idx, b.sheet().grouped(), b.value("A1").as_str()), (3, 0, "22"));
+    // What is typed after goes to one sheet only.
+    b.enter("x");
+    assert_eq!(b.value("A2"), "x");
+    tab(&mut b, 0, false);
+    assert_eq!(b.value("A2"), "20");
+}

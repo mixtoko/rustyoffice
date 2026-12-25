@@ -29,7 +29,7 @@ fn line(p: &Paragraph) -> String {
 }
 /// The slides of a document: one for each of its main headings, with the headings under it and
 /// the lists as bullets. The rest of the text stays in the document. True if some were left out.
-fn slides_of(e: &::document::edit::Editor) -> (Vec<Lines>, bool) {
+pub(super) fn slides_of(e: &::document::edit::Editor) -> (Vec<Lines>, bool) {
     let blocks = || e.doc.sections.iter().flat_map(|s| &s.blocks).filter_map(|b| if let Block::Paragraph(p) = b { Some(p) } else { None });
     // A document may begin at the second level.
     let Some(main) = blocks().filter(|p| !line(p).is_empty()).filter_map(|p| p.prop.outline).min() else { return (vec![], false) };
