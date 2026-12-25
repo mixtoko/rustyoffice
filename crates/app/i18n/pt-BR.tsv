@@ -1838,7 +1838,7 @@ Cinta de opciones	Faixa de Opções
 Contraer la cinta	Recolher a faixa de opções
 Mostrar siempre la cinta	Mostrar sempre a faixa de opções
 cinta::Diapositiva	Slide
-cinta::Índice	Sumário
+cinta::Índice	Índice remissivo
 Acerca de…	Sobre…
 Al guardar como CSV…	Ao salvar como CSV…
 Autocorrección	Autocorreção
@@ -1908,3 +1908,16 @@ Repetir la diapositiva (T)	Repetir o slide (T)
 Seguir grabando (R)	Continuar gravando (R)
 Sin voz: {}. Se pueden grabar solo los tiempos.	Sem voz: {}. É possível gravar só os tempos.
 Narración	Narração
+Administrar fuentes	Gerenciar fontes
+Diseño de gráfico	Layout do gráfico
+Finalizar y combinar	Concluir e mesclar
+Iniciar combinación	Iniciar mala direta
+Insertar campo combinado	Inserir campo de mesclagem
+Registro anterior	Registro anterior
+Registro siguiente	Próximo registro
+Sangría y espaciado	Recuo e espaçamento
+Series y letra	Séries e fonte
+Tabla de contenido	Sumário
+Tabla de ilustraciones	Lista de ilustrações
+Tamaño de diapositiva	Tamanho do slide
+cinta::Desvanecer a negro	Esmaecer em preto

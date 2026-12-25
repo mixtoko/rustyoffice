@@ -261,6 +261,13 @@ impl Content for FunctionWizard {
 }
 
 impl App {
+    /// The wizard with the functions of a kind, by its place in the list of the dialog.
+    pub(in super::super) fn open_functions_of(&mut self, kind: usize) {
+        self.open_function_wizard();
+        if self.dialog.is_some() {
+            self.dialog_action(Act::Choose(CATEGORY, kind as u16));
+        }
+    }
     /// Opens the wizard on the active cell: with the function of the cell (or of what is
     /// being typed) when it is a single call, its arguments already filled in.
     pub(in super::super) fn open_function_wizard(&mut self) {

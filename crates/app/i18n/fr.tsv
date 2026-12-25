@@ -5390,7 +5390,7 @@ Menús	Menus
 Contraer la cinta	Réduire le ruban
 Mostrar siempre la cinta	Toujours afficher le ruban
 cinta::Diapositiva	Diapositive
-cinta::Índice	Table des matières
+cinta::Índice	Index
 cinta::Filtros	Filtres
 cinta::Campo	Champ
 cinta::Mostrar	Afficher
@@ -5503,6 +5503,41 @@ Seguir con los menús	Garder les menus
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ce sont ceux de LibreOffice. Ceux qui vont d'habitude avec un ruban sont Ctrl+G ou Ctrl+S pour enregistrer, Ctrl+N pour le gras et Ctrl+K pour l'italique.
 Cambiarlos	Les changer
 Dejar los que hay	Les laisser
+Título del gráfico…	Titre du graphique…
+Títulos de los ejes…	Titres des axes…
+Valores en los puntos	Valeurs sur les points
+Administrar fuentes	Gérer les sources
+Agregar elemento	Ajouter un élément
+Ajustar a la página	Ajuster à la page
+Ajustar área de impresión	Mise à l'échelle
+Cambiar entre filas y columnas	Intervertir lignes et colonnes
+Cambiar tipo de gráfico	Modifier le type de graphique
+Citas y bibliografía	Citations et bibliographie
+Colores de las series	Couleurs des séries
+Datos y tipo	Données et type
+Diseño de gráfico	Disposition du graphique
+Finalizar	Terminer
+Finalizar y combinar	Terminer et fusionner
+Iniciar combinación	Démarrer le publipostage
+Insertar campo combinado	Insérer un champ de fusion
+Insertar cita	Insérer une citation
+Insertar índice	Insérer un index
+Marcar entrada	Marquer une entrée
+Más comprobaciones	Autres vérifications
+Más funciones	Autres fonctions
+Registro anterior	Enregistrement précédent
+Registro siguiente	Enregistrement suivant
+Sangría y espaciado	Retrait et espacement
+Seleccionar datos	Sélectionner les données
+Seleccionar destinatarios	Sélectionner les destinataires
+Series y letra	Séries et police
+Tabla de contenido	Table des matières
+Tabla de ilustraciones	Table des illustrations
+Tamaño de diapositiva	Taille des diapositives
+Variantes	Variantes
+Personalizar…	Personnaliser…
+cinta::Desvanecer a negro	Fondu au noir
+cinta::Columnas	Colonnes
 Combinar formas	Combiner des formes
 Fragmentar	Fragmenter
 Elige dos formas	Sélectionnez deux formes
