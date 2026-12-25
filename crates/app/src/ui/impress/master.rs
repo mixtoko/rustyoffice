@@ -447,11 +447,28 @@ impl App {
         if !self.slides().is_some_and(|v| v.in_master()) {
             return false;
         }
-        let slide_level = matches!(o, Op::Master(OpP::Footer) | Op::NewSlideMenu | Op::New(_) | Op::Duplicate | Op::DeleteSlide | Op::Hide | Op::TransitionMenu | Op::Transition(_) | Op::TransitionAll | Op::Notes | Op::LayoutMenu | Op::Layout(_) | Op::AnimationMenu | Op::Effect(..));
+        let slide_level = Self::of_slides(o);
         if slide_level {
             self.notify("Esto se hace en las diapositivas: cierra antes la vista de patrón");
         }
         slide_level
+    }
+    /// What a master or a layout has not.
+    fn of_slides(o: Op) -> bool {
+        matches!(o, Op::Master(OpP::Footer) | Op::NewSlideMenu | Op::New(_) | Op::Duplicate | Op::DeleteSlide | Op::Hide | Op::TransitionMenu | Op::Transition(_) | Op::TransitionAll | Op::Notes | Op::LayoutMenu | Op::Layout(_) | Op::AnimationMenu | Op::Effect(..))
+    }
+    /// A menu without it.
+    pub(super) fn for_master(mut o: Vec<bar::Choice>) -> Vec<bar::Choice> {
+        o.retain(|c| match c.order {
+            Some(Action::Impress(o)) => !Self::of_slides(o),
+            Some(a) => a != super::deck::deck(super::deck::DeckCmd::Properties),
+            None => true,
+        });
+        o.dedup_by(|a, b| a.order.is_none() && b.order.is_none());
+        if o.last().is_some_and(|c| c.order.is_none()) {
+            o.pop();
+        }
+        o
     }
     /// Mouse down in the master panel. None if the canvas should answer.
     pub(super) fn press_master(&mut self, x: f32, y: f32) -> Option<()> {

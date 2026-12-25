@@ -81,6 +81,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.
 - RustyWriter: a line with a picture or a box in it follows the grid of the page, and what a multiple line spacing adds to it is of its letters and not of the mark at the end
   of the paragraph. In a text made with LibreOffice, a multiple spacing on a grid adds what it adds there: some 5 points less in each line.
 - ODP: the part of a video or a sound that plays, its fades, its bookmarks and its subtitles are kept when a PPTX is saved as ODP, and are there again in a PPTX. LibreOffice
