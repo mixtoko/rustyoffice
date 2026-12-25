@@ -3,12 +3,12 @@ use crate::typography::{LineNumbers, LineRestart};
 use crate::*;
 use ooxml::Package;
 
-fn with(body: &str) -> Editor {
+pub(crate) fn with(body: &str) -> Editor {
     let mut q = crate::blank::template();
     q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
     Editor::new(q.write().unwrap()).unwrap()
 }
-fn part(e: &mut Editor, name: &str) -> String {
+pub(crate) fn part(e: &mut Editor, name: &str) -> String {
     let b = e.bytes().unwrap();
     String::from_utf8(Package::from_bytes(b).unwrap().part(name).unwrap().to_vec()).unwrap()
 }

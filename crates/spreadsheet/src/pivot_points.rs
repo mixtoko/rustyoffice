@@ -195,8 +195,8 @@ impl Workbook {
                     s.name = crate::labels::total().into();
                 }
             } else if p.heads > 1 || over() {
-                let k = heads.iter().position(|x| std::ptr::eq(x.0, p)).unwrap_or_else(|| {
-                    heads.push((p, p.heads(h, &mut left)));
+                let k = heads.iter().position(|x| std::ptr::eq(x.0, &**p)).unwrap_or_else(|| {
+                    heads.push((&**p, p.heads(h, &mut left)));
                     heads.len() - 1
                 });
                 s.name = name(self, h, &heads[k].1, r.c0);

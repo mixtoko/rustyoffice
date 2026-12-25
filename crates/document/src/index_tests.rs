@@ -227,8 +227,8 @@ fn table_properties_styles_split_and_join() {
     let mut e = editor_with(&format!("{}{}", table_xml(&[&["A", "B"], &["1", "2"], &["3", "4"]]), p("fin")));
     let c = cells(&e);
     let props = e.table_props(c[0]).unwrap();
-    assert_eq!(props, TableProps { width: None, share: None, align: crate::Align::Left, indent: 0., header: 0, rows_split: true, whole: false, with_next: false });
-    let new = TableProps { width: Some(300.), share: None, align: crate::Align::Center, indent: 0., header: 2, rows_split: false, whole: true, with_next: true };
+    assert_eq!(props, TableProps { width: None, share: None, align: crate::Align::Left, indent: 0., header: 0, rows_split: true, whole: false, with_next: false, float: None });
+    let new = TableProps { width: Some(300.), share: None, align: crate::Align::Center, indent: 0., header: 2, rows_split: false, whole: true, with_next: true, float: None };
     e.set_table_props(at(c[2], 0), &new).unwrap();
     assert_eq!(e.table_props(c[2]).unwrap(), new);
     // The columns follow the width: 2000 + 2000 twips become 3000 + 3000.

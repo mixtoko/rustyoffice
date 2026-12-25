@@ -185,9 +185,16 @@ const FEATURES: &[Feature] = &[
         let props = CellProps { shading: Some(Some(0xDDEEFF)), vertical: Some(Vertical::Center), header: Some(true), cant_split: Some(true), borders: None };
         e.cell_props(s, &props)?;
         e.cell_borders(s, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, Some(CellLine { kind: LineKind::Double, width: 1.5, color: 0xAA0000 }))?;
-        e.set_table_props(s, &TableProps { width: Some(300.), share: None, align: Align::Center, indent: 0., header: 1, rows_split: false, whole: false, with_next: false })?;
+        e.set_table_props(s, &TableProps { width: Some(300.), share: None, align: Align::Center, indent: 0., header: 1, rows_split: false, whole: false, with_next: false, float: None })?;
         e.set_rows_height(s, false, Some((30., true)))?;
         Ok(())
+    }),
+    ("table-with-its-own-place", &[("<table:table ", 1), ("<draw:frame ", 1), ("style:wrap=\"parallel\"", 1)], &["celda3", "alrededor"], |e| {
+        let s = table(e, 2, 2)?;
+        let place = typography::TableFloat { h: (RelativeTo::Margin, Place::Offset(120.)), v: (RelativeTo::Text, Place::Offset(20.)), distance: [0., 7., 0., 7.], overlap: true };
+        let was = e.table_props(s.1.p).ok_or("no hay tabla")?;
+        e.set_table_props(s, &TableProps { width: Some(150.), share: None, float: Some(place), ..was })?;
+        line(e, &"El texto va alrededor de la tabla. ".repeat(12)).map(drop)
     }),
     ("tables", &[("<table:table ", 3), ("table:number-rows-spanned=\"3\"", 1), ("table:number-columns-spanned=\"4\"", 1)], &["celda19", "Tabla", "Primera tabla", "dentro3"], |e| {
         // A title over the whole width, a group down several rows and a table inside of a cell.

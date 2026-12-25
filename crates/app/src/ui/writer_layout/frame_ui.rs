@@ -5,21 +5,26 @@ use super::*;
 use document::edit::FramePosition;
 use document::{Place, RelativeTo, WrapSide};
 
-const ACROSS: [(&str, RelativeTo); 3] = [("Página", RelativeTo::Page), ("Margen", RelativeTo::Margin), ("Columna", RelativeTo::Text)];
-const DOWN: [(&str, RelativeTo); 3] = [("Página", RelativeTo::Page), ("Margen", RelativeTo::Margin), ("Párrafo", RelativeTo::Text)];
+pub(super) const ACROSS: [(&str, RelativeTo); 3] = [("Página", RelativeTo::Page), ("Margen", RelativeTo::Margin), ("Columna", RelativeTo::Text)];
+pub(super) const DOWN: [(&str, RelativeTo); 3] = [("Página", RelativeTo::Page), ("Margen", RelativeTo::Margin), ("Párrafo", RelativeTo::Text)];
 const PLACES: [[&str; 4]; 2] = [["A una distancia", "A la izquierda", "Centrado", "A la derecha"], ["A una distancia", "Arriba", "Centrado", "Abajo"]];
 const SIDES: [(&str, WrapSide); 4] = [("A ambos lados", WrapSide::Both), ("Solo antes (a la izquierda)", WrapSide::Left), ("Solo después (a la derecha)", WrapSide::Right), ("En el lado más ancho", WrapSide::Largest)];
 
-fn choose<T: PartialEq + Copy>(list: &[(&str, T)], v: T) -> Value {
+pub(super) fn choose<T: PartialEq + Copy>(list: &[(&str, T)], v: T) -> Value {
     Value::Choose(list.iter().position(|x| x.1 == v).unwrap_or(0), list.iter().map(|x| crate::lang::tr(x.0).to_string()).collect())
 }
 
 /// The place in the list and the distance of what is at `p`.
-fn place(p: Place) -> (usize, f32) {
+pub(super) fn place(p: Place) -> (usize, f32) {
     match p {
         Place::Offset(v) => (0, v),
         Place::Aligned(a) => (1 + (a * 2.).round() as usize, 0.),
     }
+}
+
+/// Where to put it across (0) or down (1).
+pub(super) fn places(k: usize, at: usize) -> Value {
+    Value::Choose(at, PLACES[k].iter().map(|x| crate::lang::tr(x).to_string()).collect())
 }
 
 impl App {
@@ -30,7 +35,6 @@ impl App {
             return self.notify(crate::lang::tr("El objeto va en línea con el texto: elige antes otro ajuste"));
         };
         let (h, v) = (place(f.h.1), place(f.v.1));
-        let places = |k: usize, at: usize| Value::Choose(at, PLACES[k].iter().map(|x| crate::lang::tr(x).to_string()).collect());
         let fields = vec![
             ("Horizontal: desde", choose(&ACROSS, f.h.0)),
             ("Distancia horizontal (cm)", length(h.1)),
@@ -76,6 +80,7 @@ impl App {
                     }
                 }
             }
+            Target::TableProps => super::float_table::follow_place(d),
             Target::Size(..) => super::objects::follow_size(d),
             Target::Fill(_) if !d.is_same(0) && d.fields.len() > 1 => d.fields[1].1 = Value::Check(false),
             _ => {}
