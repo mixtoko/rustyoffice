@@ -157,7 +157,8 @@ pub fn system_date(n: &Node) -> Option<u32> {
             "day" => seen.push('d'),
             "month" if p.attr("number:textual") != Some("true") => seen.push('m'),
             "year" if long => seen.push('y'),
-            "hours" => seen.push('h'),
+            // With two figures it is a chosen one, that LibreOffice also marks.
+            "hours" if !long => seen.push('h'),
             "minutes" => seen.push('n'),
             _ => return None,
         }
@@ -1052,6 +1053,7 @@ mod tests {
         let read = |x: &str| system_date(&Node::read(x.as_bytes()).unwrap());
         let of = |id, code| of_system(id, style("N", code).unwrap());
         assert_eq!((read(&of(14, "m/d/yyyy")), read(&of(14, "dd.mm.yyyy")), read(&of(22, "dd/mm/yyyy h:mm"))), (Some(14), Some(14), Some(22)));
+        assert_eq!(read(&of(22, "dd/mm/yyyy hh:mm")), None);
         assert_eq!((read(&style("N", "dd/mm/yyyy").unwrap()), read(&of(14, "dd-mmm-yy")), read(&of(14, "d/m/yy"))), (None, None, None));
         assert_eq!(of(9, "0%"), style("N", "0%").unwrap());
     }
