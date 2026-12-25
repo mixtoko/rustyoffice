@@ -302,7 +302,7 @@ const EDIT_CALC: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
     CUT, COPY, PASTE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
-    FIND, REPLACE, Line,
+    FIND, REPLACE, Always("Ir a celdas especiales…", "", more(More::Special)), Line,
     Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
@@ -462,7 +462,7 @@ const FORMAT_CALC: &[Row] = &[
         FONT, SIZE, BIGGER, SMALLER, TEXT_COLOR, Line,
         Always("minúsculas", "", more(More::Case(LetterCase::Lower))), Always("MAYÚSCULAS", "", more(More::Case(LetterCase::Upper))), Always("Tipo oración", "", more(More::Case(LetterCase::Sentence))), Always("Poner En Mayúsculas Cada Palabra", "", more(More::Case(LetterCase::Title))), Always("iNVERTIR mAYÚSCULAS y minúsculas", "", more(More::Case(LetterCase::Toggle))),
     ], &[]),
-    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
+    Sub("Alinear", &[LEFT, CENTER, RIGHT, JUSTIFY, Line, Always("Alinear arriba", "", Action::VAlign(0)), Always("Centrar en vertical", "", Action::VAlign(1)), Always("Alinear abajo", "", Action::VAlign(2)), Line, Always("Ajustar el texto a la celda", "", Action::WrapText)], &[]),
     Always("Párrafo…", "", obj(OpO::Paragraph)), Always("Formato de número", "", Action::FormatMenu), Always("Más decimales", "", Action::Decimals(1)), Always("Menos decimales", "", Action::Decimals(-1)), Line,
     BRUSH, CLEAR, Line,
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
@@ -532,10 +532,10 @@ const SHEET_CALC: &[Row] = &[
     Sub("Filas", &[Always("Insertar filas encima", "", Action::Rows(1)), Always("Insertar filas debajo", "", Action::Rows(2)), Always("Eliminar filas", "", Action::Rows(-1))], &[]),
     Sub("menú::Columnas", &[Always("Insertar columnas a la izquierda", "", Action::Columns(1)), Always("Insertar columnas a la derecha", "", Action::Columns(2)), Always("Eliminar columnas", "", Action::Columns(-1))], &[]),
     Always("Saltos de página", "", dt(Dt::Menu(Group::Breaks))), Line,
-    Always("Insertar hoja", "Mayús+F11", Action::NewSheet), Do("Insertar hojas de un archivo…", more(More::FromFile)), Do("Eliminar hoja", Action::RemoveSheet(0)), Do("Cambiar nombre…", Action::RenameSheet(0)), Do("Mover o copiar…", opens(Open::MoveSheet(0))), Do("Color de pestaña…", opens(Open::SheetColor(0))), Do("Ocultar hoja", Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), Own("Mostrar hojas ocultas…", opens(Open::ShowSheets)), Own("Hoja de derecha a izquierda", cells(CellsOp::RightToLeft)), Line,
+    Always("Insertar hoja", "Mayús+F11", Action::NewSheet), Do("Insertar hojas de un archivo…", more(More::FromFile)), Do("Eliminar hoja", Action::RemoveSheet(0)), Do("Cambiar nombre…", Action::RenameSheet(0)), Always("Duplicar hoja", "", crate::ui::habits::habit(crate::ui::habits::Habit::DuplicateSheet)), Do("Mover o copiar…", opens(Open::MoveSheet(0))), Do("Color de pestaña…", opens(Open::SheetColor(0))), Do("Ocultar hoja", Action::Dialog(Act::DoSheet(SheetOp::Hide(0)))), Own("Mostrar hojas ocultas…", opens(Open::ShowSheets)), Own("Hoja de derecha a izquierda", cells(CellsOp::RightToLeft)), Line,
     Sub("Rellenar celdas", &[
         Do("Rellenar hacia abajo", cells(CellsOp::Fill(Side::Down))), Do("Rellenar hacia la derecha", cells(CellsOp::Fill(Side::Right))), Do("Rellenar hacia arriba", cells(CellsOp::Fill(Side::Up))), Do("Rellenar hacia la izquierda", cells(CellsOp::Fill(Side::Left))), Line,
-        Do("Rellenar serie…", cells(CellsOp::Series)), Always("Series con opciones…", "", opens(Open::Series)), Always("Números al azar…", "", more(More::Random)), Always("Desordenar las filas", "", more(More::Shuffle)),
+        Do("Rellenar serie…", cells(CellsOp::Series)), Always("Series con opciones…", "", opens(Open::Series)), Always("Relleno rápido", "Ctrl+Alt+E", more(More::FlashFill)), Always("Números al azar…", "", more(More::Random)), Always("Desordenar las filas", "", more(More::Shuffle)),
     ], &[Menu(cells(CellsOp::Menu))]), Rest, Line,
     Do("Volver a calcular", cells(CellsOp::Recalculate)), Do("Opciones de cálculo…", cells(CellsOp::Calculation)),
 ];

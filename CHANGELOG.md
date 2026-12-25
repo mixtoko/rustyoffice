@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: Flash Fill** (Sheet > Fill Cells, Ctrl+Alt+E): with one or two examples typed next to the data, the rest of the column is filled the same way. When
+  the examples can be understood in more than one way it fills nothing, and goes to the cell that would settle it.
+- RustyCalc: Edit > Go to Special Cells selects the empty ones, those with formulas, errors, comments, validation or conditional formatting, the visible ones, those not
+  protected or the last one.
+- RustyCalc: a formula can be evaluated step by step, and a panel with watched cells shows their value from any sheet; both are with the arrows that trace formulas.
+- RustyCalc: Fourier analysis and its inverse, and "Duplicate Sheet" and "Align Bottom" in the menus.
 - **On a system in a language that the interface does not have (Swedish, Danish, Czech, Greek, Russian, Turkish…)**, RustyCalc follows the numbers, dates and
   currency of the country with the names in English, instead of those of the United States. It can be chosen in Preferences as English (Europe).
 - RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,

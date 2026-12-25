@@ -1742,3 +1742,18 @@ Ajustar el alto al texto	Ajustar a altura ao texto
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto não cabe na caixa: aumente a altura ou marque “Ajustar a altura ao texto” no tamanho
 Añadido a cada línea	Adicionado a cada linha
 En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços não separáveis antes de : ; ! ? e dentro de « »
+1 celda rellena. Con Ctrl+Z se quita	1 célula preenchida. Ctrl+Z desfaz
+{} celdas rellenas. Con Ctrl+Z se quitan	{} células preenchidas. Ctrl+Z desfaz
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} células preenchidas; {} ficam vazias porque falta o que os exemplos pedem
+Aquí se ve su valor desde cualquier hoja	Aqui se vê o valor delas de qualquer planilha
+Con datos escritos	Com dados digitados
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Com uma só célula escolhida, procura-se em toda a planilha; com mais, só entre elas.
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Digite primeiro um ou dois exemplos na coluna, ao lado dos dados
+Evaluar la fórmula	Avaliar fórmula
+Evaluar la fórmula…	Avaliar fórmula…
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Há células demais: só as primeiras estão selecionadas, {} grupos de células
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Os exemplos podem ser entendidos de mais de uma forma. Digite também {} e tente de novo
+No queda nada que rellenar en esta columna	Não resta nada a preencher nesta coluna
+Se pueden vigilar hasta {} celdas	É possível vigiar até {} células
+Ya no está	Não está mais
+Relleno rápido	Preenchimento relâmpago

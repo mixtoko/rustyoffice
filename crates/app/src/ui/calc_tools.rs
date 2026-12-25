@@ -54,6 +54,8 @@ pub(super) struct CalcState {
     /// The list of tracked changes, and the last one gone to.
     pub changes: Option<super::calc_changes::Panel>,
     pub change_here: Option<u32>,
+    /// The cells watched from any sheet.
+    pub watching: super::calc_audit::Watching,
 }
 
 impl CalcState {

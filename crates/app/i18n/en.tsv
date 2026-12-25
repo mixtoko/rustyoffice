@@ -5120,3 +5120,41 @@ Ajustar el alto al texto	Fit height to text
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	The text does not fit in the box: make it taller or check “Fit height to text” in its size
 Añadido a cada línea	Added to each line
 En francés, espacios de no separación ante : ; ! ? y en « »	In French, no-break spaces before : ; ! ? and inside « »
+1 celda rellena. Con Ctrl+Z se quita	1 cell filled. Ctrl+Z takes it away
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cells filled. Ctrl+Z takes them away
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cells filled; {} left empty because they lack what the examples ask for
+Aquí se ve su valor desde cualquier hoja	Their values are seen here from any sheet
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Each line is the formula with one more part worked out. Choose one to see which.
+Celdas vigiladas	Watched Cells
+Con comentario	With a comment
+Con datos escritos	With typed data
+Con errores	With errors
+Con formato condicional	With conditional formatting
+Con fórmulas	With formulas
+Con números	With numbers
+Con texto	With text
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	With a single cell chosen, the whole sheet is searched; with more, only those.
+Con validación de datos	With data validation
+Elige una celda con una fórmula	Choose a cell with a formula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	First type one or two examples in the column, next to the data
+Esta fórmula no se puede calcular paso a paso	This formula cannot be worked out step by step
+Evaluar la fórmula	Evaluate Formula
+Evaluar la fórmula…	Evaluate Formula…
+Fórmula de {}	Formula of {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	There are too many: only the first ones are selected, {} groups of cells
+Ir a celdas especiales	Go to Special Cells
+Ir a celdas especiales…	Go to Special Cells…
+La última con datos	The last one with data
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	The examples do not follow a rule that can be used in the other rows
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	The examples can be understood in more than one way. Type {} too and try again
+No hay ninguna celda así	There are no cells like that
+No queda nada que rellenar en esta columna	There is nothing left to fill in this column
+Se pueden vigilar hasta {} celdas	Up to {} cells can be watched
+Sin proteger	Not protected
+Vacías	Empty
+Vigilar las celdas elegidas	Watch the selected cells
+Visibles, sin las ocultas	Visible, without the hidden ones
+Ya no está	No longer there
+Relleno rápido	Flash Fill
+Análisis de Fourier	Fourier analysis
+Inversa de Fourier	Inverse Fourier

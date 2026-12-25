@@ -5119,3 +5119,41 @@ Ajustar el alto al texto	Ajustar a altura ao texto
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto não cabe na caixa: torne-a mais alta ou marque «Ajustar a altura ao texto» no tamanho
 Añadido a cada línea	Adicionado a cada linha
 En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços inseparáveis antes de : ; ! ? e dentro de « »
+1 celda rellena. Con Ctrl+Z se quita	1 célula preenchida. Ctrl+Z anula
+{} celdas rellenas. Con Ctrl+Z se quitan	{} células preenchidas. Ctrl+Z anula
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} células preenchidas; {} ficam vazias porque lhes falta o que os exemplos pedem
+Aquí se ve su valor desde cualquier hoja	Aqui vê-se o seu valor de qualquer folha
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada linha é a fórmula com mais uma parte já calculada. Escolha uma para ver qual.
+Celdas vigiladas	Células vigiadas
+Con comentario	Com comentário
+Con datos escritos	Com dados escritos
+Con errores	Com erros
+Con formato condicional	Com formatação condicional
+Con fórmulas	Com fórmulas
+Con números	Com números
+Con texto	Com texto
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Com uma só célula escolhida procura-se em toda a folha; com mais, só entre elas.
+Con validación de datos	Com validação de dados
+Elige una celda con una fórmula	Escolha uma célula com uma fórmula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Escreva primeiro um ou dois exemplos na coluna, junto aos dados
+Esta fórmula no se puede calcular paso a paso	Esta fórmula não pode ser calculada passo a passo
+Evaluar la fórmula	Avaliar a fórmula
+Evaluar la fórmula…	Avaliar a fórmula…
+Fórmula de {}	Fórmula de {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Há demasiadas: só estão selecionadas as primeiras, {} grupos de células
+Ir a celdas especiales	Ir para células especiais
+Ir a celdas especiales…	Ir para células especiais…
+La última con datos	A última com dados
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Os exemplos não seguem uma regra que se possa aplicar às outras linhas
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Os exemplos podem entender-se de mais de uma forma. Escreva também {} e tente de novo
+No hay ninguna celda así	Não há nenhuma célula assim
+No queda nada que rellenar en esta columna	Não resta nada para preencher nesta coluna
+Se pueden vigilar hasta {} celdas	Podem vigiar-se até {} células
+Sin proteger	Sem proteção
+Vacías	Vazias
+Vigilar las celdas elegidas	Vigiar as células escolhidas
+Visibles, sin las ocultas	Visíveis, sem as ocultas
+Ya no está	Já não está
+Relleno rápido	Preenchimento automático rápido
+Análisis de Fourier	Análise de Fourier
+Inversa de Fourier	Inversa de Fourier

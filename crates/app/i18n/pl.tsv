@@ -5055,3 +5055,41 @@ Ajustar el alto al texto	Dopasuj wysokość do tekstu
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Tekst nie mieści się w polu: zwiększ jego wysokość lub zaznacz „Dopasuj wysokość do tekstu” w jego rozmiarze
 Añadido a cada línea	Dodane do każdego wiersza
 En francés, espacios de no separación ante : ; ! ? y en « »	W języku francuskim twarde spacje przed : ; ! ? oraz wewnątrz « »
+1 celda rellena. Con Ctrl+Z se quita	Wypełniono 1 komórkę. Ctrl+Z to cofa
+{} celdas rellenas. Con Ctrl+Z se quitan	Wypełnione komórki: {}. Ctrl+Z to cofa
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	Wypełnione komórki: {}; puste pozostają: {}, bo brakuje w nich tego, czego wymagają przykłady
+Aquí se ve su valor desde cualquier hoja	Tu widać ich wartość z każdego arkusza
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Każdy wiersz to formuła z kolejną obliczoną częścią. Wybierz wiersz, aby zobaczyć którą.
+Celdas vigiladas	Obserwowane komórki
+Con comentario	Z komentarzem
+Con datos escritos	Z wpisanymi danymi
+Con errores	Z błędami
+Con formato condicional	Z formatowaniem warunkowym
+Con fórmulas	Z formułami
+Con números	Z liczbami
+Con texto	Z tekstem
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Przy jednej wybranej komórce przeszukiwany jest cały arkusz; przy kilku tylko one.
+Con validación de datos	Ze sprawdzaniem poprawności danych
+Elige una celda con una fórmula	Wybierz komórkę z formułą
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Najpierw wpisz jeden lub dwa przykłady w kolumnie obok danych
+Esta fórmula no se puede calcular paso a paso	Tej formuły nie można obliczyć krok po kroku
+Evaluar la fórmula	Szacuj formułę
+Evaluar la fórmula…	Szacuj formułę…
+Fórmula de {}	Formuła z {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Jest ich za dużo: zaznaczono tylko pierwsze, grupy komórek: {}
+Ir a celdas especiales	Przejdź do komórek specjalnych
+Ir a celdas especiales…	Przejdź do komórek specjalnych…
+La última con datos	Ostatnia z danymi
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Przykłady nie tworzą reguły, którą można zastosować w pozostałych wierszach
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Przykłady można rozumieć na kilka sposobów. Wpisz też {} i spróbuj ponownie
+No hay ninguna celda así	Nie ma takich komórek
+No queda nada que rellenar en esta columna	W tej kolumnie nie ma już nic do wypełnienia
+Se pueden vigilar hasta {} celdas	Można obserwować najwyżej tyle komórek: {}
+Sin proteger	Niechronione
+Vacías	Puste
+Vigilar las celdas elegidas	Obserwuj wybrane komórki
+Visibles, sin las ocultas	Widoczne, bez ukrytych
+Ya no está	Już jej nie ma
+Relleno rápido	Wypełnianie błyskawiczne
+Análisis de Fourier	Analiza Fouriera
+Inversa de Fourier	Odwrotna Fouriera

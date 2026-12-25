@@ -165,6 +165,8 @@ pub struct Editor {
     gathering: bool,
     /// While the same is done on several sheets: what moved in each of them.
     pub(crate) in_group: Option<Vec<(usize, crate::structure::Op)>>,
+    /// Somebody follows some cells: where the last changes took them (see `watch`).
+    pub(crate) followed: Option<Vec<(String, crate::structure::Op)>>,
     /// Changes, undone ones included, that may have moved cells to another place.
     moves: u64,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
@@ -315,7 +317,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, followed: None, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -1839,6 +1841,7 @@ impl Editor {
             renaming: false,
             restyled: Default::default(),
             gathering: false,
+            followed: None,
             in_group: None,
             late: Default::default(),
             computing: false,

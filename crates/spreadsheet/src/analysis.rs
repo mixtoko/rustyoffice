@@ -35,6 +35,8 @@ pub enum Analysis {
     /// With the variances of the two groups, if known.
     ZTest { difference: f64, variances: [Option<f64>; 2] },
     Independence,
+    /// Of each column or, the inverse, of one with the real part and another with the imaginary one.
+    Fourier(bool),
 }
 /// Cells read at most.
 const MAX: u64 = 10_000_000;
@@ -464,7 +466,7 @@ impl Editor {
             .collect();
         // What is not a number is missing.
         let mut cols: Vec<Vec<f64>> = (r.c0..=r.c1).map(|c| (top..=r.f1).map(|f| l.number_at(sheet, f, c).unwrap_or(f64::NAN)).collect()).collect();
-        let whole_rows = matches!(what, Analysis::Regression { .. } | Analysis::AnovaTwo | Analysis::Independence | Analysis::TTest { kind: Tails::Paired, .. });
+        let whole_rows = matches!(what, Analysis::Regression { .. } | Analysis::AnovaTwo | Analysis::Independence | Analysis::Fourier(true) | Analysis::TTest { kind: Tails::Paired, .. });
         if whole_rows {
             let good: Vec<bool> = (0..cols[0].len()).map(|f| cols.iter().all(|c| c[f].is_finite())).collect();
             cols.iter_mut().for_each(|c| {
@@ -501,6 +503,7 @@ impl Editor {
             }
             Analysis::Smoothing(alpha) => ("Suavizado", more::smoothing(&names, &cols, *alpha)?),
             Analysis::ZTest { difference, variances } => ("Prueba z", more::z_test(&names, &cols[0], &cols[1], *difference, *variances)?),
+            Analysis::Fourier(inverse) => ("Fourier", more::fourier(&names, &cols, *inverse)?),
             Analysis::Independence => ("Ji cuadrado", more::independence(&names, &cols)?),
             Analysis::Sample { .. } => return Err("No existe esa hoja".into()),
             Analysis::Histogram(bins) => {

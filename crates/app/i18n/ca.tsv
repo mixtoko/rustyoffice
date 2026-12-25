@@ -5119,3 +5119,41 @@ Ajustar el alto al texto	Ajusta l'alçària al text
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	El text no cap en el quadre: fes-lo més alt o marca «Ajusta l'alçària al text» a la seua mida
 Añadido a cada línea	Afegit a cada línia
 En francés, espacios de no separación ante : ; ! ? y en « »	En francès, espais no separables davant de : ; ! ? i dins de « »
+1 celda rellena. Con Ctrl+Z se quita	1 cel·la emplenada. Amb Ctrl+Z es treu
+{} celdas rellenas. Con Ctrl+Z se quitan	{} cel·les emplenades. Amb Ctrl+Z es treuen
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} cel·les emplenades; {} queden buides perquè els falta el que demanen els exemples
+Aquí se ve su valor desde cualquier hoja	Aquí se'n veu el valor des de qualsevol full
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Cada línia és la fórmula amb una part més ja calculada. Tria'n una per veure quina.
+Celdas vigiladas	Cel·les vigilades
+Con comentario	Amb comentari
+Con datos escritos	Amb dades escrites
+Con errores	Amb errors
+Con formato condicional	Amb formatació condicional
+Con fórmulas	Amb fórmules
+Con números	Amb nombres
+Con texto	Amb text
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Amb una sola cel·la triada es busca a tot el full; amb més, només entre elles.
+Con validación de datos	Amb validació de dades
+Elige una celda con una fórmula	Tria una cel·la amb una fórmula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Escriu primer un o dos exemples a la columna, al costat de les dades
+Esta fórmula no se puede calcular paso a paso	Aquesta fórmula no es pot calcular pas a pas
+Evaluar la fórmula	Avalua la fórmula
+Evaluar la fórmula…	Avalua la fórmula…
+Fórmula de {}	Fórmula de {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	N'hi ha massa: només estan seleccionades les primeres, {} grups de cel·les
+Ir a celdas especiales	Ves a cel·les especials
+Ir a celdas especiales…	Ves a cel·les especials…
+La última con datos	L'última amb dades
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Els exemples no segueixen cap regla que es pugui aplicar a les altres files
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Els exemples es poden entendre de més d'una manera. Escriu també {} i torna-ho a provar
+No hay ninguna celda así	No hi ha cap cel·la així
+No queda nada que rellenar en esta columna	No queda res per emplenar en aquesta columna
+Se pueden vigilar hasta {} celdas	Es poden vigilar fins a {} cel·les
+Sin proteger	Sense protegir
+Vacías	Buides
+Vigilar las celdas elegidas	Vigila les cel·les triades
+Visibles, sin las ocultas	Visibles, sense les amagades
+Ya no está	Ja no hi és
+Relleno rápido	Emplenament ràpid
+Análisis de Fourier	Anàlisi de Fourier
+Inversa de Fourier	Inversa de Fourier

@@ -137,6 +137,8 @@ impl App {
                 op("Quitar las flechas", "", cmd(Tool::ClearTraces)),
                 rule(),
                 op("Errores de la hoja…", "", cmd(Tool::Errors)),
+                op("Evaluar la fórmula…", "", super::calc_more::order(super::calc_more::More::Steps)),
+                op("Celdas vigiladas", "", super::calc_more::order(super::calc_more::More::Watch(super::calc_audit::Look::Panel))),
             ],
             Group::Shapes => {
                 let mut v: Vec<bar::Choice> = dialog::drawings::SHAPES.iter().enumerate().map(|(k, s)| op(s.0, "", cmd(Tool::Shape(k as u8)))).collect();
