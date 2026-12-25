@@ -74,6 +74,10 @@ fn function_help_in_the_interface_language() {
         (Lang::Pt, "Arredonda para o número", "núm_casas_decimais"),
         (Lang::PtBr, "Arredonda para o número", "núm_casas_decimais"),
         (Lang::Ca, "Arrodoneix als decimals", "núm_decimals"),
+        (Lang::Gl, "Arredonda ás cifras", "núm_decimais"),
+        (Lang::Eu, "Adierazitako digitu kopurura", "digitu_kopurua"),
+        (Lang::Nl, "Rondt af op het opgegeven", "aantal-decimalen"),
+        (Lang::Pl, "Zaokrągla do podanej liczby", "liczba_cyfr"),
         (Lang::Es, "Redondea a los decimales", "núm_decimales"),
     ] {
         set_global(l);
