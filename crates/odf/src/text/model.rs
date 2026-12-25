@@ -5,6 +5,7 @@
 //! Tab positions count from the page margin, as in Word.
 use ooxml::light_sort::LightSort as _;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 pub use super::deletions::DeletedBreak;
 pub use super::kept::Kept;
 pub use super::typography::{DropCap, LineNumbering};
@@ -127,6 +128,8 @@ pub enum Align {
     Just,
     /// The last line too.
     JustAll,
+    /// The same as `Just`, as Word has it for Thai.
+    JustThai,
     /// The last line in the centre.
     JustCenter,
 }
@@ -198,6 +201,8 @@ pub struct PropP {
     pub contextual: Option<bool>,
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
+    /// The gradient whose mean is `background`: they go together.
+    pub gradient: Option<Arc<ooxml::shade::Gradient>>,
     pub borders: Option<Borders>,
     /// Between paragraphs with the same borders.
     pub between: Option<Option<Border>>,
@@ -226,11 +231,17 @@ impl PropP {
         if o.drop_cap.is_some() {
             self.cap.clone_from(&o.cap);
         }
+        if o.background.is_some() {
+            self.gradient.clone_from(&o.gradient);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropP, said: &[&PropP]) {
+        if self.background.is_none() && said.iter().all(|s| s.background.is_none()) {
+            self.gradient.clone_from(&o.gradient);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
         m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
@@ -1031,6 +1042,8 @@ pub struct Doc {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
     pub no_expand_break: bool,
+    /// The lines of the tables follow the grid of the page too.
+    pub grid_in_tables: bool,
     /// The endnotes start a page of their own (LibreOffice's `ContinuousEndnotes` off).
     pub endnotes_apart: bool,
     /// Room for the line above the footnotes, with its spaces.
@@ -1400,10 +1413,12 @@ pub fn pt(v: f32) -> String {
 /// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
 /// the border, as ODF does and we write them.
 pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
+/// Whether the grid of the page is that of its tables too (`Doc::grid_in_tables`).
+pub const GRID_IN_TABLES: &str = "AdjustTableLineHeightsToGridHeight";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
 /// from Word and in one of its own.
 #[rustfmt::skip]
-pub const RULES: [(&str, bool, bool); 49] = [
+pub const RULES: [(&str, bool, bool); 48] = [
     ("PropLineSpacingShrinksFirstLine", true, true),
     ("AddParaSpacingToTableCells", true, true),
     ("AddParaLineSpacingToTableCells", true, true),
@@ -1449,7 +1464,6 @@ pub const RULES: [(&str, bool, bool); 49] = [
     ("IgnoreFirstLineIndentInNumbering", false, false),
     ("OutlineLevelYieldsNumbering", false, false),
     ("UseOldNumbering", false, false),
-    ("AdjustTableLineHeightsToGridHeight", false, true),
     ("DoNotCaptureDrawObjsOnPage", false, false),
     ("SmallCapsPercentage66", false, false),
     ("DoNotResetParaAttrsForNumFont", false, false),

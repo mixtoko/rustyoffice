@@ -69,14 +69,14 @@ fn read(path: &Path, mut here: Editor, stop: &AtomicBool) -> Result<Found, Strin
     let comparison = here.compare(&mut from, &|| stop.load(Relaxed))?;
     Ok(Found { from, comparison, titles })
 }
-/// What happened to a slide, in words.
+/// What is different in a slide, in words. Who added it or took it away is not known: any of the two may be the newer one.
 fn what(d: &Difference) -> String {
     let t = crate::lang::tr;
     if d.there.is_none() {
-        return t("Quitada").into();
+        return t("Solo está aquí").into();
     }
     if d.here.is_none() {
-        return t("Añadida").into();
+        return t("Solo está en la otra").into();
     }
     let c = &d.changes;
     let v: Vec<&str> = [(c.text, "texto"), (c.look, "objetos o aspecto"), (c.notes, "notas"), (c.motion, "transición o animación"), (c.comments, "comentarios"), (c.hidden, "mostrada u oculta"), (c.layout, "diseño")].into_iter().filter(|x| x.0).map(|x| t(x.1)).collect();
@@ -221,7 +221,7 @@ impl Content for Versus {
             vec![Control::List { id: LIST, width: WIDTH - 32., rows: 8, options, selected: self.at }],
             vec![side("Aquí", here, row.here.is_some()), side("En la otra", there, row.there.is_some())],
             vec![
-                Control::Checkbox { id: BRING, text: if row.there.is_none() { "Quitarla también aquí" } else { "Traer este cambio" }.into(), on: self.chosen[self.at] },
+                Control::Checkbox { id: BRING, text: if row.there.is_none() { "Quitarla de aquí" } else { "Traer este cambio" }.into(), on: self.chosen[self.at] },
                 Control::Button { id: ALL, text: if n == c.rows.len() { "Desmarcar todas" } else { "Marcar todas" }.into() },
                 Control::Muted(trf!("{} de {}", n, c.rows.len())),
             ],

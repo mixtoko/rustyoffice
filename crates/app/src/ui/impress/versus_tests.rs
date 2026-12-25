@@ -50,7 +50,7 @@ fn from_the_menu_to_the_slides_that_are_chosen() {
     };
     let l = list(&b);
     assert_eq!(l.len(), 3, "{l:?}");
-    assert!(l[0].contains("→ 1.") && l[0].contains("Añadida") && l[1].contains("1 → 2. First — Cambiada: notas") && l[2].contains("3. Third — Quitada"), "{l:?}");
+    assert!(l[0].contains("→ 1.") && l[0].contains("Solo está en la otra") && l[1].contains("1 → 2. First — Cambiada: notas") && l[2].contains("3. Third — Solo está aquí"), "{l:?}");
     // How it looks in both, or in the one that has it.
     let seen = |b: &mut Bench| {
         b.paint();

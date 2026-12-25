@@ -1763,8 +1763,15 @@ impl App {
                     o.push(Command::Image { x: px, y: py, w: pw, h: ph, data, clip: [0.; 4] });
                     o.extend(render::frame(px, py, pw, ph, 1., t.line));
                 } else {
-                    o.extend(render::frame(xx, yy, w, h, 1., t.line));
+                    // Not an empty page: only the place of one, crossed out.
+                    o.push(Command::Rect { x: xx, y: yy, w, h, color: t.over });
+                    let line = render::Stroke { thickness: 1., color: t.handle, alpha: 1., dash: render::Dash::Solid, cap: Default::default(), join: Default::default() };
+                    let cross = [((0., 0.), (w, h)), ((0., h), (w, 0.))].map(|(a, b)| (vec![(xx + a.0, yy + a.1), (xx + b.0, yy + b.1)], false));
+                    o.push(Command::Figure(render::Figure { contours: cross.to_vec(), fill: None, stroke: Some(line) }.into()));
                     let long = self.width(none, SIZE, false);
+                    if !none.is_empty() {
+                        o.push(Command::Rect { x: xx + (w - long) / 2. - 10., y: yy + h / 2. - 13., w: long + 20., h: 26., color: t.over });
+                    }
                     self.label(o, none, xx + (w - long) / 2., yy + h / 2., SIZE, t.muted, false);
                 }
                 w + 8.

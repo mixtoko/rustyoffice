@@ -632,6 +632,11 @@ impl<'a> Engine<'a> {
     pub(crate) fn stack_waiting(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
+        let grid = self.grid;
+        // The grid is of the text of the body, and of its tables if they say so: not of notes, headers or boxes.
+        if !(cell && self.doc.grid_in_tables) {
+            self.grid = 0.;
+        }
         let room = std::mem::replace(&mut self.room, f32::INFINITY);
         let (mut used, mut counted) = (0f32, 0);
         let mut v: Vec<Piece> = vec![];
@@ -689,6 +694,7 @@ impl<'a> Engine<'a> {
             }
         }
         self.depth -= 1;
+        self.grid = grid;
         v
     }
 
@@ -738,13 +744,18 @@ impl<'a> Engine<'a> {
         let from = v.len();
         // Those that hang from the lines and are already drawn.
         let mut done = drawn.len();
+        // A gradient goes over all the lines, and each one is drawn on its own.
+        let whole: f32 = if p.prop.gradient.is_some() { ls.iter().map(|l| l.height).sum() } else { 0. };
+        let mut above = 0.;
         for (k, l) in ls.into_iter().enumerate() {
+            let part = if whole > 0. { (above, (whole - above - l.height).max(0.)) } else { (0., 0.) };
+            above += l.height;
             if let Some(height) = gaps.get(k).copied().filter(|g| *g > 0.) {
                 // It goes with the line under it, so what ties the one above ties it too.
                 let tied = k > 0 && v.last().is_some_and(|z| z.tied);
                 v.push(Piece { height, tied, ..Default::default() });
             }
-            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, &mut done, v);
+            self.stack_line(p, l, &e, (k == 0, k + 1 == n), part, w, &mut done, v);
         }
         if !drawn.is_empty() {
             if let Some(z) = v.get_mut(from) {
@@ -787,10 +798,10 @@ impl<'a> Engine<'a> {
     /// A line of `p` in a stack of width `w`, with the floating objects that hang from it: whether
     /// it is the first and the last one. The first `done` that the text goes round are already drawn.
     #[allow(clippy::too_many_arguments)]
-    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, done: &mut usize, v: &mut Vec<Piece>) {
+    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), part: (f32, f32), w: f32, done: &mut usize, v: &mut Vec<Piece>) {
         let (a, d) = (if first { e.before } else { 0. }, if last { e.after } else { 0. });
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
-        decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last));
+        decorations(p, &mut z.d.cmds, 0., a, w, l.height, e.borders.cut(first, last), part);
         z.d.put(l.d, 0., a);
         for (o, prop, source) in &l.floats {
             let Some(an) = &o.anchor else { continue };
@@ -1294,7 +1305,7 @@ impl<'a> Engine<'a> {
                 let (y0, y1) = (ls[0].1, ls[..n].iter().fold(0f32, |m, l| m.max(l.1 + l.0.height)));
                 let x = self.x_col();
                 let mut cmds = vec![];
-                decorations(p, &mut cmds, x, y0, w, y1 - y0, ends.cut(beginning, para_end));
+                decorations(p, &mut cmds, x, y0, w, y1 - y0, ends.cut(beginning, para_end), (0., 0.));
                 self.page_idx().body.cmds.append(&mut cmds);
                 let letter_bottom = if self.drop.is_some() {
                     let v: Vec<(f32, f32)> = ls.iter().map(|(l, yy, _)| (*yy, yy + l.base)).collect();
@@ -1968,6 +1979,7 @@ impl<'a> Engine<'a> {
             let (x, y) = (self.x_col(), self.y);
             self.page_idx().body.cmds.push(Command::Line { x0: x, y0: y, x1: x + 144., y1: y, thickness: 0.5, color: 0, dash: Dash::Solid });
             self.y += 6.;
+            self.grid = 0.;
             for n in endnotes {
                 self.body(&n.blocks);
             }
@@ -2078,12 +2090,6 @@ impl<'a> Engine<'a> {
     }
     /// Its floating objects are placed relative to the page, in `background`.
     fn painted_area(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
-        let of_body = std::mem::replace(&mut self.grid, s.grid);
-        let r = self.painted_on_grid(z, s, left, footer, w, background);
-        self.grid = of_body;
-        r
-    }
-    fn painted_on_grid(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
         let (mut clean, floating) = apart(z);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
@@ -2269,7 +2275,9 @@ fn border_room(p: &Paragraph, e: &Ends) -> (f32, f32) {
     (of(e.top), of(e.bottom) + shadow)
 }
 
-fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, ends: Ends) {
+/// `part` is how tall what is above and under this piece is, if it is not drawn all at once.
+#[allow(clippy::too_many_arguments)]
+fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, ends: Ends, part: (f32, f32)) {
     let pr = &p.prop;
     if pr.background.is_none() && pr.border_between.is_none() && pr.borders.iter().all(Option::is_none) {
         return;
@@ -2292,7 +2300,15 @@ fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f
         }
     }
     if let Some(color) = pr.background {
-        o.push(Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
+        o.push(match &pr.gradient {
+            Some(g) => {
+                let (above, below) = part;
+                let up = if above > 0. { above + e(p.prop.borders[0]) } else { 0. };
+                let down = if below > 0. { below + e(p.prop.borders[2]) } else { 0. };
+                crate::art::shade(g, [x0, y0, x1 - x0, y1 - y0], up, up + y1 - y0 + down)
+            }
+            None => Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color },
+        });
     }
     let drawn = |b: Option<Side>| b.filter(|b| b.thickness > 0.);
     side(o, &drawn(ends.top), x0, y0, x1, y0);

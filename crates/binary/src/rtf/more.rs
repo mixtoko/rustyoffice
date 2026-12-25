@@ -197,7 +197,7 @@ impl Reader<'_> {
             "nosnaplinegrid" => self.para_flag(OFF_GRID, true),
             "sectlinegrid" => self.section.grid = v.clamp(0, 31_680),
             "sectdefaultcl" => self.section.on_grid = false,
-            "sectspecifyl" | "sectspecifycl" | "sectspecifygen" => self.section.on_grid = true,
+            "sectspecifyl" | "sectspecifycl" | "sectspecifygen" => (self.section.on_grid, self.gridded) = (true, true),
             "noline" => self.para_flag(NO_LINES, true),
             "hyphpar" => self.para_flag(NO_HYPHENS, !on),
             "dropcapli" => self.para().drop.0 = v.clamp(0, 10) as u8,

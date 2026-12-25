@@ -159,6 +159,8 @@ struct OdtWriter<'a> {
     drawings: shapes::Drawings,
     /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
     frame_style: bool,
+    /// Some style has a gradient behind its paragraphs.
+    shaded: bool,
     /// The styles by their kind and by their name as an ODT writes it.
     encoded: std::cell::OnceCell<HashMap<(String, String), String>>,
     /// Whether some style says how the last line of its paragraphs is.
@@ -223,7 +225,7 @@ pub const LABEL: &str = "Number_5f_label_5f_";
 /// Word, Word's. All are
 /// said: with only some, the others are taken as in its oldest files.
 fn settings(d: &Doc, marks: bool) -> String {
-    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
+    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break), (super::model::GRID_IN_TABLES, d.grid_in_tables)];
     let mut o = String::new();
     let mut put = |k: &str, v: bool| {
         let v = v && k != super::model::TO_THE_TEXT;
@@ -277,6 +279,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         object: None,
         drawings: Default::default(),
         frame_style: false,
+        shaded: d.styles.iter().any(|s| s.pp.gradient.is_some()),
         encoded: Default::default(),
         last_lines: Default::default(),
         variables: Default::default(),
@@ -648,13 +651,23 @@ impl OdtWriter<'_> {
     fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
         let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
         // The style under it may say something else of its last line.
-        if p.align == Some(Align::Just) && *self.last_lines.get_or_init(|| self.d.styles.iter().any(|s| matches!(s.pp.align, Some(Align::JustAll | Align::JustCenter)))) {
+        if matches!(p.align, Some(Align::Just | Align::JustThai)) && *self.last_lines.get_or_init(|| self.d.styles.iter().any(|s| matches!(s.pp.align, Some(Align::JustAll | Align::JustCenter)))) {
             a.push_str(" fo:text-align-last=\"start\"");
         }
         p.kept.put(super::kept::PARAGRAPH, &mut a);
         let c = paragraph_children(p);
         let c = self.with_names(c, CAP_STYLE, StyleKind::Character);
         (a, c)
+    }
+
+    /// The gradient behind a paragraph, which LibreOffice has beside its other properties.
+    fn shade(&mut self, p: &PropP) -> String {
+        match (&p.gradient, &p.background) {
+            (Some(g), Some(_)) => format!("<loext:graphic-properties{}/>", crate::slides::write_odp::in_text::shade(g, &mut self.drawings.definitions)),
+            // That of its style is no longer seen.
+            (None, Some(f)) if self.shaded => format!("<loext:graphic-properties draw:fill=\"solid\" draw:fill-color=\"#{f}\"/>"),
+            _ => String::new(),
+        }
     }
 
     fn common(&mut self) -> String {
@@ -717,7 +730,9 @@ impl OdtWriter<'_> {
             }
             o.push('>');
             if s.kind == StyleKind::Paragraph {
-                let (a, h) = self.para_props(&self.indents.style(d, s), None);
+                let pp = self.indents.style(d, s);
+                let (a, h) = self.para_props(&pp, None);
+                o.push_str(&self.shade(&pp));
                 if !a.is_empty() || !h.is_empty() {
                     let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
                 }
@@ -1135,7 +1150,8 @@ impl OdtWriter<'_> {
             return style;
         }
         let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
-        self.pool().set("paragraph", "P", Some(&style), "", &format!("<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"))
+        let fill = self.shade(&pp);
+        self.pool().set("paragraph", "P", Some(&style), "", &format!("{fill}<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"))
     }
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
         let ends_followed = std::mem::take(&mut self.followed);
@@ -1163,7 +1179,7 @@ impl OdtWriter<'_> {
             if off {
                 mp.push_str(" style:list-style-name=\"\"");
             }
-            let mut c = String::new();
+            let mut c = self.shade(pp);
             if !a.is_empty() || !h.is_empty() {
                 let _ = write!(c, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
             }
@@ -2341,13 +2357,13 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
             Align::Left => "start",
             Align::Center => "center",
             Align::Right => "end",
-            Align::Just => "justify",
+            Align::Just | Align::JustThai => "justify",
             Align::JustAll => "justify\" fo:text-align-last=\"justify",
             Align::JustCenter => "justify\" fo:text-align-last=\"center",
         };
         let _ = write!(o, " fo:text-align=\"{v}\"");
         // LibreOffice looks at the paragraph for how much the spaces may shrink.
-        if matches!(a, Align::Just | Align::JustAll | Align::JustCenter) && !no_shrink {
+        if matches!(a, Align::Just | Align::JustThai | Align::JustAll | Align::JustCenter) && !no_shrink {
             o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
         }
     }

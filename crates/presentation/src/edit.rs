@@ -18,6 +18,7 @@ pub mod accessibility;
 #[cfg(test)]
 mod at_once_tests;
 mod animations;
+mod arts;
 mod animation_copy;
 pub use animation_copy::AnimationCopy;
 pub mod mend;
@@ -254,6 +255,8 @@ pub struct Editor {
     q: Package,
     /// Text of the notes that are as they were in the file, by their part: for looking in them.
     note_texts: std::collections::HashMap<String, Arc<str>>,
+    /// The same of the SmartArts.
+    art_said: std::collections::HashMap<String, Arc<Vec<ooxml::smartart::Text>>>,
     /// What the notes master says, and the one it was read from.
     notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
     reader: Reader,
@@ -562,6 +565,7 @@ impl Editor {
             active_layer: None,
             own_sizes: false,
             note_texts: Default::default(),
+            art_said: Default::default(),
             inside: None,
             pres_part,
             pres,
@@ -1190,7 +1194,7 @@ impl Editor {
         let mut r = rels.clone();
         let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
-        let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "slide", "tags", "vmlDrawing"];
+        let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "track", "slide", "tags", "vmlDrawing"];
         let mut changes = vec![];
         for (id, x) in list_rels(&r, dir) {
             if !x.external && !shared.contains(&x.kind.as_str()) && self.q.exists(&x.target) {
@@ -1473,7 +1477,7 @@ impl Editor {
             if !asked.contains(&*ooxml::tree::escape(id)) {
                 continue;
             }
-            if !x.external && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
+            if !x.external && !["image", "hyperlink", "media", "video", "audio", "track", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
                 copies.push((id.clone(), self.copy_part(&x.target)?));
             }
         }
@@ -1803,6 +1807,7 @@ impl Editor {
         Some(Editor {
             q: self.q.fork()?,
             note_texts: Default::default(),
+            art_said: Default::default(),
             notes_look: None,
             reader,
             active_layer: self.active_layer.clone(),
@@ -1867,6 +1872,7 @@ impl Editor {
     }
     fn made(&mut self) -> R<Vec<u8>> {
         self.note_texts.clear();
+        self.art_said.clear();
         self.q.refresh();
         self.clean_up();
         // Edited masters, layouts and themes are already in the package, as they are drawn.

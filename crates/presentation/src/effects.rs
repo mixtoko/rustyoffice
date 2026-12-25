@@ -29,7 +29,7 @@ pub(crate) struct Effects {
     pub soft: Option<f32>,
     pub inner: Option<Inner>,
     /// The light and the dark side of an edge that stands out.
-    pub bevel: Option<[Inner; 2]>,
+    pub bevel: Option<Bevel>,
     pub mirror: Option<Mirror>,
 }
 /// A shadow of the edge of the shape on itself. Lengths in points.
@@ -39,6 +39,13 @@ pub(crate) struct Inner {
     opacity: f32,
     blur: f32,
     by: (f32, f32),
+}
+/// How wide it is, how far each side falls, away from the light, and the opacity of the light one and of the dark one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Bevel {
+    wide: f32,
+    by: (f32, f32),
+    opacity: [f32; 2],
 }
 /// What the shape leaves on the floor: opacity and place, as a part of its height, where it starts
 /// and where it ends fading, how tall it is, and how far it falls.
@@ -57,6 +64,7 @@ enum Kind {
     Shade(Color, f32),
     Soft,
     Inner(Inner),
+    Bevel(Bevel),
     Mirror(Mirror),
 }
 impl Kind {
@@ -66,6 +74,7 @@ impl Kind {
             Kind::Glow(c, a) | Kind::Shade(c, a) => (c, a.to_bits()).hash(s),
             Kind::Soft => {}
             Kind::Inner(i) => (i.color, [i.opacity, i.by.0, i.by.1].map(f32::to_bits)).hash(s),
+            Kind::Bevel(b) => [b.by.0, b.by.1, b.opacity[0], b.opacity[1]].map(f32::to_bits).hash(s),
             // How tall it is and where it falls change its place, not its pixels.
             Kind::Mirror(m) => [m.from.0, m.from.1, m.until.0, m.until.1].map(f32::to_bits).hash(s),
         }
@@ -133,7 +142,7 @@ impl Slide<'_, '_> {
     }
     /// The bevel of the front of a shape, its own or of its style, seen from the front: whatever its profile, as
     /// wide as it says and with the light where it comes from.
-    fn bevel(&self, sp: &[&Node], s: &Node) -> Option<[Inner; 2]> {
+    fn bevel(&self, sp: &[&Node], s: &Node) -> Option<Bevel> {
         let own = |k: &str| sp.iter().find_map(|p| p.child(k));
         let style = || self.format("effectStyleLst", s.path(&["style", "effectRef"])?.num::<usize>("idx")?.checked_sub(1)?);
         let solid = own("sp3d").or_else(|| style()?.child("sp3d"))?;
@@ -159,8 +168,7 @@ impl Slide<'_, '_> {
         let (x, y) = (from - turn).to_radians().sin_cos();
         // The steeper it is, the more it shows.
         let k = (tall / wide).min(1.).sqrt();
-        let side = |color, opacity: f32, d: f32| Inner { color, opacity: opacity * k, blur: wide, by: (-x * wide * d, y * wide * d) };
-        Some([side(0xFF_FFFF, 0.6, 0.6), side(0, 0.45, -0.6)])
+        Some(Bevel { wide, by: (-x * wide * 0.6, y * wide * 0.6), opacity: [0.6 * k, 0.45 * k] })
     }
 }
 impl Slide<'_, '_> {
@@ -197,11 +205,9 @@ impl Effects {
     }
     /// The inner shadow of what is drawn from `begin` on, over it.
     pub(crate) fn inner(&self, begin: usize, made: &mut Made, o: &mut Vec<Command>) {
-        let end = o.len();
-        for i in self.bevel.into_iter().flatten().chain(self.inner) {
-            let c = made.picture(&o[begin..end], i.blur, Kind::Inner(i));
-            o.extend(c);
-        }
+        let bevel = self.bevel.and_then(|b| made.picture(&o[begin..], b.wide, Kind::Bevel(b)));
+        let inner = self.inner.and_then(|i| made.picture(&o[begin..], i.blur, Kind::Inner(i)));
+        o.extend(bevel.into_iter().chain(inner));
     }
     /// The reflection of what is drawn from `begin` on, for a shape turned `rotation` degrees
     /// afterwards. One that stays level while its shape turns is not drawn.
@@ -395,6 +401,7 @@ fn make(cmds: &[Command], b: [f32; 4], radius: f32, kind: Kind, left: usize) -> 
         Kind::Shade(c, a) => render::blur::shade(&px, pw, ph, radius * scale, c, a),
         Kind::Soft => render::blur::soft(&px, pw, ph, radius * scale),
         Kind::Inner(i) => render::blur::inner(&px, pw, ph, radius * scale, (i.by.0 * scale, i.by.1 * scale), i.color, i.opacity),
+        Kind::Bevel(b) => render::blur::bevel(&px, pw, ph, radius * scale, (b.by.0 * scale, b.by.1 * scale), b.opacity),
         Kind::Mirror(m) => render::blur::mirrored(&px, pw, ph, |k| {
             let (a, b) = (m.from, m.until);
             if k <= a.1 { a.0 } else if k >= b.1 { b.0 } else { a.0 + (b.0 - a.0) * (k - a.1) / (b.1 - a.1) }

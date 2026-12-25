@@ -312,7 +312,9 @@ pub struct PropP {
     /// Between paragraphs with the same borders, that share a box.
     pub border_between: Option<Side>,
     pub border_shadow: bool,
+    /// With a gradient, the mean of its colours.
     pub background: Option<Color>,
+    pub gradient: Option<Arc<ooxml::shade::Gradient>>,
     pub num: Option<(i64, usize)>,
     /// Outline level (0 is that of the main headings), for the table of contents.
     pub outline: Option<u8>,
@@ -351,6 +353,7 @@ impl Default for PropP {
             border_between: None,
             border_shadow: false,
             background: None,
+            gradient: None,
             num: None,
             outline: None,
             drop_cap: None,
@@ -966,6 +969,8 @@ pub struct Document {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched (`w:doNotExpandShiftReturn`).
     pub no_expand_break: bool,
+    /// The lines of the tables follow the grid of the page too (`w:adjustLineHeightInTable`).
+    pub grid_in_tables: bool,
     /// The spaces of a justified line may be shrunk so that one more word fits (Word 2013 and later).
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.

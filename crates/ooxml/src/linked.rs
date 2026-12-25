@@ -15,9 +15,9 @@ const TYPES: &str = "[Content_Types].xml";
 
 /// The relationships that mean nothing unless their part names them. The others (styles, notes, the
 /// layout of a slide...) are found by their type.
-const NAMED: [&str; 27] = [
+const NAMED: [&str; 28] = [
     "aFChunk", "audio", "chart", "chartEx", "chartUserShapes", "control", "ctrlProp", "diagramColors", "diagramData", "diagramLayout", "diagramQuickStyle", "drawing", "externalLink", "font", "footer",
-    "header", "hyperlink", "image", "media", "oleObject", "package", "slicer", "slicerCache", "table", "tags", "timeline", "video",
+    "header", "hyperlink", "image", "media", "oleObject", "package", "slicer", "slicerCache", "table", "tags", "timeline", "track", "video",
 ];
 
 /// How two names of the same part are compared: capitals and `%20` make no difference.

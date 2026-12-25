@@ -7,7 +7,7 @@ use crate::xml::Node;
 use std::fmt::Write;
 
 mod words;
-pub use words::{agree, replace, Found};
+pub use words::{agree, changed, replace, texts, Changed, Found, Text};
 
 const EMU: f32 = 12_700.;
 const MAX_POINTS: usize = 200;

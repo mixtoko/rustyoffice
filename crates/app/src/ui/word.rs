@@ -445,11 +445,19 @@ impl App {
         if de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
             return;
         }
+        let before = match self.view() {
+            Some(View::Word(v)) if !all && v.match_in_art().is_some() => Some(v.matches.len()),
+            _ => None,
+        };
         let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, &look, all)) else { return };
         if all {
             self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            v.next_after_cursor();
+            match before {
+                // The next one took its place, unless it is still a result.
+                Some(n) => v.next((v.matches.len() >= n) as i32),
+                None => v.next_after_cursor(),
+            }
         }
     }
 }

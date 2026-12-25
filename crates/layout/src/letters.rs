@@ -8,6 +8,7 @@ use render::{Command, Dash, Face, Fonts, Shape};
 use std::sync::Arc;
 
 /// The letters of a run, with the features of its font that it asks for.
+#[inline]
 pub(crate) fn shaped(f: &mut Fonts, face: &Arc<Face>, prop: &PropC, t: &str, rtl: bool) -> Arc<Shape> {
     match &prop.features {
         None => f.shape_dir(face, t, kerned(prop), rtl),
@@ -63,7 +64,10 @@ impl Engine<'_> {
             }
             let level = piece[0].level;
             let (face, source) = (piece[0].face.clone(), piece[0].source);
+            // The line it is in follows the grid of the page, not this one.
+            let grid = std::mem::take(&mut self.grid);
             let (mut l, _) = self.line(&p, &mut piece, 0, 0., length + 100., length + 100.);
+            self.grid = grid;
             if changed {
                 // The bar in the margin is that of the line it is in.
                 l.d.cmds.pop();
