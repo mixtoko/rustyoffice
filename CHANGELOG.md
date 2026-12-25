@@ -70,6 +70,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyCalc: tables of a web page (HTML) and of XML files.** Data > From HTML or XML, from a file or from an `https` address, lists the tables of the page, or the elements that repeat in the XML, shows the
+  first rows of each and brings the one chosen to the active cell or to a new sheet, with its numbers and dates; codes keep their leading zeros. Data > Update All reads
+  the files again, in one step to undo, and asks before writing over other cells. Nothing is read when a workbook is opened, and it shows the whole path of each file
+  and each address before reading it. Kept in XLSX as web queries of Excel.
 - **RustyDraw and RustyImpress: a gallery of drawings** (Insert > Gallery): 24 plain ones that go in as shapes to be changed, and the pictures and SVG files of the folders
   you add to it.
 - **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and

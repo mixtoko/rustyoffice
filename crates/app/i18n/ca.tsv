@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Presentacions i esquemes
 Haga clic para añadir un gráfico	Feu clic per a afegir un gràfic
 Haga clic para añadir una tabla	Feu clic per a afegir una taula
 Haga clic para añadir audio o vídeo	Feu clic per a afegir àudio o vídeo
+1 tabla actualizada	1 taula actualitzada
+{} tablas actualizadas	{} taules actualitzades
+Actualizar los datos traídos	Actualitza les dades importades
+Después se preguntará por {} más.	Després es preguntarà per {} més.
+El archivo es muy grande: solo se ha traído una parte	El fitxer és molt gran: només se n’ha importat una part
+El archivo es muy grande: solo se ve una parte.	El fitxer és molt gran: només se’n veu una part.
+En la celda {}	A la cel·la {}
+En una hoja nueva	En un full nou
+Este libro va a leer estos archivos:	Aquest llibre llegirà aquests fitxers:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Desa al llibre la ruta del fitxer, per poder actualitzar les dades
+Leer y actualizar	Llegeix i actualitza
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Les dades són al full, però no es podran actualitzar: el fitxer és en un altre equip de la xarxa
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Les dades externes d’aquest llibre són d’un tipus que RustyCalc no sap actualitzar: es conserven com estan
+Los datos que se traen no caben sin escribir encima de otros.	Les dades que s’importen no hi caben sense escriure damunt d’altres.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Les dades importades a {} ara ocupen més, i al costat hi ha altres cel·les escrites.
+No es un archivo HTML ni XML	No és un fitxer HTML ni XML
+No hay datos traídos de un archivo HTML o XML	No hi ha dades importades d’un fitxer HTML o XML
+Páginas web y XML	Pàgines web i XML
+Traer	Importa
+Traer datos de {}	Importa dades de {}
+Traer datos de HTML o XML	Importa dades d’HTML o XML
+Traer datos de HTML o XML…	Importa dades d’HTML o XML…
+Ya se está leyendo otro archivo	Ja s’està llegint un altre fitxer
+{}: {} filas y {} columnas	{}: {} files i {} columnes
+¿Sobrescribir las celdas que hay al lado?	Vols sobreescriure les cel·les del costat?
+¿Sobrescribir las celdas que ya están escritas?	Vols sobreescriure les cel·les que ja estan escrites?
+Se tarda demasiado en leer todos los archivos	Es triga massa a llegir tots els fitxers
+La ruta es demasiado larga para enseñarla entera	La ruta és massa llarga per mostrar-la sencera
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les ordres poden ser en menús o en una cinta amb pestanyes i botons.
 Se cambia cuando quieras en el menú Ver.	Es canvia quan vulgueu al menú Visualitza.
 Usar la cinta	Fes servir la cinta
@@ -5558,6 +5586,19 @@ Inclinar…	Inclina…
 La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
 El lado derecho hacia abajo (°)	El costat dret cap avall (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
+Acepta solo si lo reconoces y te fías del libro.	Accepta-ho només si ho reconeixes i et refies del llibre.
+Se van a descargar estas direcciones de internet:	Es baixaran aquestes adreces d’internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Desa al llibre l’adreça, per poder actualitzar les dades
+Traer datos de una dirección web	Importa dades d’una adreça web
+Traer datos de una dirección web…	Importa dades d’una adreça web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Es baixa una sola vegada, ara. Després només quan ho demanis i ho acceptis.
+Solo se leen direcciones que empiezan por https://	Només es llegeixen adreces que comencen per https://
+La dirección no es válida	L’adreça no és vàlida
+El servidor tarda demasiado	El servidor triga massa
+Descargando…	S’està baixant…
+Dirección:	Adreça:
+Son demasiados datos de una vez	Són massa dades de cop
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les dades encara s’estan llegint. Si cancel·les, el full es queda com està.
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Avís

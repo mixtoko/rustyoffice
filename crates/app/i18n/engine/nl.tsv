@@ -1282,9 +1282,19 @@ Otro campo de la tabla dinámica ya se llama así	Een ander veld van de draaitab
 Otro elemento del campo ya se llama así	Een ander item van het veld heet al zo
 La última línea centrada de un párrafo justificado no se guarda en RTF.	De gecentreerde laatste regel van een uitgevulde alinea wordt niet in RTF opgeslagen.
 la tabla no puede ir ahí	de tabel kan daar niet staan
+El XML no tiene datos que traer	De XML heeft geen gegevens om te importeren
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	De XML bevat eigen declaraties (DOCTYPE): voor de veiligheid wordt die niet gelezen
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Het bestand heeft een codering die RustyCalc niet kan lezen: sla het eerst op als UTF-8
+El archivo ya no tiene esa tabla	Het bestand heeft die tabel niet meer
+El archivo ya no tiene esos elementos	Het bestand heeft die elementen niet meer
+La página no tiene ninguna tabla	De pagina heeft geen tabellen
+La tabla está vacía	De tabel is leeg
+El libro ha cambiado mientras se leía	De werkmap is tijdens het lezen veranderd
+La ruta del archivo es demasiado larga	Het pad van het bestand is te lang
 no hay nada que fragmentar: las formas no se tocan	er valt niets te fragmenteren: de vormen raken elkaar niet
 no hay nada que fragmentar: las formas tienen que ser cerradas	er valt niets te fragmenteren: de vormen moeten gesloten zijn
 elige dos formas	selecteer twee vormen
 tienen que ser dos formas cerradas o dos líneas	het moeten twee gesloten vormen of twee lijnen zijn
 ese ángulo no vale	die hoek is niet geldig
 solo se pueden inclinar formas, no imágenes ni tablas	alleen vormen kunnen worden schuingezet, geen afbeeldingen of tabellen
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Gegevens uit andere bestanden worden in ODS opgeslagen zonder hun herkomst: ze kunnen niet worden bijgewerkt.

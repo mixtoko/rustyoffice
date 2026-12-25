@@ -774,13 +774,66 @@ fn is_block(name: &str) -> bool {
     )
 }
 fn read(html: &str, page: bool) -> Option<Pasted> {
-    let cut = std::cell::Cell::new(html.len() > MAX_HTML);
-    let html = &html[..html.len().min(MAX_HTML)];
-    let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
+    let cut = html.len() > MAX_HTML;
+    let html = within(html);
     let lower = html.to_ascii_lowercase();
     // Styles before the table (Excel puts its classes in the head).
     let mut rules = HashMap::new();
     let start = first_table(html, &lower, &mut rules)?;
+    let p = read_from(html, &lower, &rules, start, page).map(|x| x.0).filter(|p| !p.rows.is_empty())?;
+    Some(Pasted { cut: p.cut || cut, ..p })
+}
+/// As much of it as is read.
+pub(crate) fn within(html: &str) -> &str {
+    let n = html.len().min(MAX_HTML);
+    &html[..(0..=n).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)]
+}
+/// Where the next table starts, from `from` on.
+pub(crate) fn next_table(html: &str, lower: &str, from: usize) -> Option<usize> {
+    let mut from = from;
+    loop {
+        let k = from + first_table(&html[from..], &lower[from..], &mut HashMap::new())?;
+        // `<tablet>` is not one.
+        if !lower.as_bytes().get(k + 6).is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b':')) {
+            return Some(k);
+        }
+        from = k + 6;
+    }
+}
+/// The table that starts at `start`, without its colours, and where it ends.
+pub(crate) fn table_from(html: &str, lower: &str, start: usize) -> (Option<Pasted>, usize) {
+    read_from(html, lower, &HashMap::new(), start, false).map_or((None, html.len()), |(p, e)| ((!p.rows.is_empty()).then_some(p), e))
+}
+/// Bytes of a title that are looked at, with its tags: in a file it may never end.
+const MAX_TITLE: usize = 4096;
+/// The `id` of the table whose tag starts there, and where that tag ends.
+pub(crate) fn table_id(html: &str, start: usize) -> (Option<String>, usize) {
+    let end = html[start..].find('>').map_or(html.len(), |k| start + k);
+    (attr(&attributes(&html[start + 1..end]), "id").map(str::trim).filter(|s| !s.is_empty()).map(String::from), end)
+}
+/// The text of the title of the table whose tag ends at `end`, and how much has been looked at.
+pub(crate) fn table_title(html: &str, lower: &str, end: usize) -> (Option<String>, usize) {
+    let most = (0..=lower.len().min(end + MAX_TITLE)).rev().find(|k| lower.is_char_boundary(*k)).unwrap_or(0).max(end);
+    let lower = &lower[..most];
+    let rest = most - lower[end..].trim_start_matches(|c: char| c == '>' || c.is_whitespace()).len();
+    if !lower[rest..].starts_with("<caption") {
+        return (None, rest - end);
+    }
+    let stop = lower[rest..].find("</table").map_or(most, |k| rest + k);
+    let to = lower[rest..stop].find("</caption").map_or(rest, |k| rest + k);
+    let mut o = String::new();
+    for part in html[rest..to].split('<').skip(1) {
+        o += part.split_once('>').map_or("", |x| x.1);
+        if o.len() > 1000 {
+            break;
+        }
+    }
+    let title = unescape(&o).split_whitespace().collect::<Vec<_>>().join(" ");
+    (Some(title).filter(|s| !s.is_empty()), stop - end)
+}
+/// What there is from there on, and where it ends: a table or, with `page`, everything.
+fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: usize, page: bool) -> Option<(Pasted, usize)> {
+    let cut = std::cell::Cell::new(false);
     let mut looks_of_classes = HashMap::new();
     let mut grid: Vec<Vec<Option<PastedCell>>> = vec![];
     // For each column, the first row not covered by a span from above.
@@ -992,7 +1045,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 }
                 inline.clear();
                 let a = attributes(tag);
-                let mut look = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), name == "th");
+                let mut look = classes_look(&mut looks_of_classes, rules, attr(&a, "class").unwrap_or(""), name == "th");
                 if let Some(c) = attr(&a, "bgcolor").and_then(color) {
                     look.fill = Some(c);
                 }
@@ -1048,7 +1101,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
             (n, false) if cell.is_some() && !tag.ends_with('/') && inline.len() < 256 => {
                 let a = attributes(tag);
                 // Classes first: the element's own style wins over them, as in CSS.
-                let mut l = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), false);
+                let mut l = classes_look(&mut looks_of_classes, rules, attr(&a, "class").unwrap_or(""), false);
                 match n {
                     "b" | "strong" => l.bold = true,
                     "i" | "em" => l.italic = true,
@@ -1102,7 +1155,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    (!grid.is_empty()).then_some(Pasted { rows: grid, cut: cut.get() })
+    Some((Pasted { rows: grid, cut: cut.get() }, i.min(b.len())))
 }
 
 impl Pasted {

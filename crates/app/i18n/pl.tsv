@@ -5438,6 +5438,34 @@ Presentaciones y esquemas	Prezentacje i konspekty
 Haga clic para añadir un gráfico	Kliknij, aby dodać wykres
 Haga clic para añadir una tabla	Kliknij, aby dodać tabelę
 Haga clic para añadir audio o vídeo	Kliknij, aby dodać dźwięk lub wideo
+1 tabla actualizada	Zaktualizowano 1 tabelę
+{} tablas actualizadas	Zaktualizowane tabele: {}
+Actualizar los datos traídos	Odśwież zaimportowane dane
+Después se preguntará por {} más.	Następnie pojawi się pytanie o kolejne: {}.
+El archivo es muy grande: solo se ha traído una parte	Plik jest bardzo duży: zaimportowano tylko część
+El archivo es muy grande: solo se ve una parte.	Plik jest bardzo duży: widać tylko część.
+En la celda {}	W komórce {}
+En una hoja nueva	W nowym arkuszu
+Este libro va a leer estos archivos:	Ten skoroszyt odczyta następujące pliki:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Zapisz w skoroszycie ścieżkę pliku, aby móc odświeżać dane
+Leer y actualizar	Odczytaj i odśwież
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Dane są w arkuszu, ale nie będzie można ich odświeżyć: plik jest na innym komputerze w sieci
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Dane zewnętrzne tego skoroszytu są typu, którego RustyCalc nie potrafi odświeżyć: pozostają bez zmian
+Los datos que se traen no caben sin escribir encima de otros.	Importowane dane nie zmieszczą się bez nadpisania innych.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Dane zaimportowane do {} zajmują teraz więcej miejsca, a obok są inne zapisane komórki.
+No es un archivo HTML ni XML	To nie jest plik HTML ani XML
+No hay datos traídos de un archivo HTML o XML	Brak danych zaimportowanych z pliku HTML lub XML
+Páginas web y XML	Strony internetowe i XML
+Traer	Importuj
+Traer datos de {}	Importuj dane z {}
+Traer datos de HTML o XML	Importuj dane z HTML lub XML
+Traer datos de HTML o XML…	Importuj dane z HTML lub XML…
+Ya se está leyendo otro archivo	Trwa już odczyt innego pliku
+{}: {} filas y {} columnas	{}: wiersze: {}, kolumny: {}
+¿Sobrescribir las celdas que hay al lado?	Nadpisać sąsiednie komórki?
+¿Sobrescribir las celdas que ya están escritas?	Nadpisać zapisane już komórki?
+Se tarda demasiado en leer todos los archivos	Odczyt wszystkich plików trwa zbyt długo
+La ruta es demasiado larga para enseñarla entera	Ścieżka jest za długa, aby pokazać ją w całości
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Polecenia mogą być w menu albo na wstążce z kartami i przyciskami.
 Se cambia cuando quieras en el menú Ver.	Można to zmienić w każdej chwili w menu Widok.
 Usar la cinta	Użyj wstążki
@@ -5494,6 +5522,19 @@ Inclinar…	Pochyl…
 La parte de arriba hacia la derecha (°)	Góra w prawo (°)
 El lado derecho hacia abajo (°)	Prawy bok w dół (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Także myszą: przeciągnij z Ctrl uchwyt pośrodku boku
+Acepta solo si lo reconoces y te fías del libro.	Zaakceptuj tylko wtedy, gdy to rozpoznajesz i ufasz skoroszytowi.
+Se van a descargar estas direcciones de internet:	Zostaną pobrane te adresy internetowe:
+Guardar en el libro la dirección, para poder actualizar los datos	Zapisz adres w skoroszycie, aby móc odświeżać dane
+Traer datos de una dirección web	Importuj dane z adresu internetowego
+Traer datos de una dirección web…	Importuj dane z adresu internetowego…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Pobierane tylko raz, teraz. Później tylko na twoje żądanie i za twoją zgodą.
+Solo se leen direcciones que empiezan por https://	Odczytywane są tylko adresy zaczynające się od https://
+La dirección no es válida	Adres jest nieprawidłowy
+El servidor tarda demasiado	Serwer odpowiada zbyt długo
+Descargando…	Pobieranie…
+Dirección:	Adres:
+Son demasiados datos de una vez	Za dużo danych naraz
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Dane są nadal odczytywane. Po anulowaniu arkusz pozostanie bez zmian.
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Ostrzeżenie
