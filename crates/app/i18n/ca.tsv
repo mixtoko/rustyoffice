@@ -926,6 +926,8 @@ Neerlandés	Neerlandès
 No está en el diccionario:	No és al diccionari:
 No hay diccionarios instalados	No hi ha cap diccionari instal·lat
 No quedan palabras por revisar.	S'ha completat la verificació ortogràfica.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	No hi ha regles de partició de mots per a {}: baixeu-les a Eines > Idioma
+No hay un diccionario de este idioma.	No hi ha cap diccionari d'aquesta llengua.
 Ortografía	Ortografia
 Ortografía…	Ortografia…
 Portugal	Portugal
@@ -2073,6 +2075,7 @@ Español (México)	Espanyol (Mèxic)
 Inglés (Australia)	Anglès (Austràlia)
 Inglés (Canadá)	Anglès (Canadà)
 Inglés (India)	Anglès (Índia)
+Inglés (Europa)	Anglès (Europa)
 Del sistema: {}	Del sistema: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Elimina de la llista
@@ -5115,3 +5118,4 @@ Guías para un tríptico	Guies per a un tríptic
 Ajustar el alto al texto	Ajusta l'alçària al text
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	El text no cap en el quadre: fes-lo més alt o marca «Ajusta l'alçària al text» a la seua mida
 Añadido a cada línea	Afegit a cada línia
+En francés, espacios de no separación ante : ; ! ? y en « »	En francès, espais no separables davant de : ; ! ? i dins de « »

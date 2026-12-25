@@ -1054,7 +1054,7 @@ impl Slide<'_, '_> {
             Some(b) => match self.single_fill(b, None, bbox, rels) {
                 Some(None) => {
                     let mut d = vec![];
-                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, "Imagen no compatible");
+                    render::stub(&mut d, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Imagen no compatible"));
                     o.cmds.append(&mut d);
                     return;
                 }
@@ -1424,7 +1424,7 @@ impl Slide<'_, '_> {
         if d.find("oleObj").is_none() {
             self.m.warnings.insert("objeto incrustado, no visible".into());
         }
-        render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, "Objeto no compatible");
+        render::stub(&mut o.cmds, self.m.fonts, g.x, g.y, g.w, g.h, ooxml::word("Objeto no compatible"));
     }
 }
 

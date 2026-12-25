@@ -51,6 +51,11 @@ fn dates() -> &'static [&'static str; 10] {
     super::super::locale_ui::cell_dates(&DATES, &DATES_US, &DATES_GB)
 }
 const HOURS: [&str; 8] = ["h:mm", "h:mm:ss", "hh:mm", "h:mm AM/PM", "h:mm:ss AM/PM", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
+const HOURS_12: [&str; 8] = ["h:mm AM/PM", "h:mm:ss AM/PM", "h:mm", "h:mm:ss", "hh:mm", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
+/// Time formats, first those of the locale.
+fn hours() -> &'static [&'static str; 8] {
+    if ooxml::regional::current().twelve_hours() { &HOURS_12 } else { &HOURS }
+}
 const FRACTIONS: [&str; 9] = ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];
 const HORIZONTAL: [(&str, HAlign); 7] = [
     ("General", HAlign::General),
@@ -180,7 +185,7 @@ fn generate(v: &Values, dec: usize, own: &str) -> String {
             format!("_-{a}* #,##0{d}{b}_-;\\-{a}* #,##0{d}{b}_-;_-{a}* {zero}{b}_-;_-@_-")
         }
         4 => dates()[v.date % DATES.len()].into(),
-        5 => HOURS[v.time % HOURS.len()].into(),
+        5 => hours()[v.time % hours().len()].into(),
         6 => format!("0{d}%"),
         7 => FRACTIONS[v.fraction % FRACTIONS.len()].into(),
         8 => format!("0{d}E+00"),
@@ -201,7 +206,7 @@ fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
             2 => (0..=10, 2 * CURRENCIES.len()),
             3 => (0..=10, CURRENCIES.len()),
             4 => (0..=0, DATES.len()),
-            5 => (0..=0, HOURS.len()),
+            5 => (0..=0, hours().len()),
             6 | 8 => (0..=10, 1),
             7 => (0..=0, FRACTIONS.len()),
             _ => (0..=0, 1),
@@ -299,7 +304,7 @@ impl Format {
                         right.push(dec());
                         right.push(vec![rot("Cifras enteras como mínimo"), Control::TextField { id: LEADING, width: 60. }]);
                         right.push(vec![bbox(11, "Separador de miles", v.thousands)]);
-                        right.push(vec![rot("Negativos"), list(12, 170., &NEGATIVES, v.negatives)]);
+                        right.push(vec![rot("Negativos"), Control::Dropdown { id: 12, width: 170., options: NEGATIVES.iter().map(|s| crate::regional::sample(crate::lang::tr(s))).collect(), selected: v.negatives }]);
                     }
                     2 => {
                         right.push(dec());
@@ -313,7 +318,7 @@ impl Format {
                     4 | 5 | 7 => {
                         let (id, lv, e): (u8, &[&str], usize) = match v.category {
                             4 => (14, dates(), v.date),
-                            5 => (15, &HOURS, v.time),
+                            5 => (15, hours(), v.time),
                             _ => (16, &FRACTIONS, v.fraction),
                         };
                         let x = if v.category == 7 { 1.25 } else { self.value.filter(|x| *x >= 0.).unwrap_or_else(|| ::spreadsheet::eval::today(self.f1904) + 0.5625) };

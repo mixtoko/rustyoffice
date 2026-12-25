@@ -410,6 +410,7 @@ impl App {
                     return false;
                 }
                 self.note_typing(&s);
+                self.direction_of_typed(&s);
                 self.in_word(|v, f| v.write(f, &s));
                 if !self.auto_list(&s) {
                     self.autocorrect(&s);

@@ -52,6 +52,14 @@ impl App {
             Am::Hyphenation => {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.hyphenation));
                 self.edit_in_background(|e, s| e.set_hyphenation(s, !on));
+                // Without its rules nothing would change, and nobody would know why.
+                let lang = match self.view() {
+                    Some(View::Word(v)) if !on => v.document().and_then(document::lang::main_language).unwrap_or_else(|| ::spellcheck::hyphen::default_language().to_string()),
+                    _ => return,
+                };
+                if ::spellcheck::hyphen::for_language(&lang).is_none() {
+                    self.notify(trf!("No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma", crate::ui::spelling::lang_name(&lang)));
+                }
             }
             Am::ParagraphHyphenation => {
                 let no = self.paragraph_flags().0;
@@ -144,7 +152,7 @@ impl App {
             list = ::spellcheck::thesaurus::synonyms(&lang, &word.to_lowercase(), MAX_SYNONYMS);
         }
         if list.is_empty() {
-            let msg = if ::spellcheck::thesaurus::for_language(&lang).is_none() { trf!("No hay diccionario de sinónimos para {}", lang) } else { trf!("No hay sinónimos de «{}»", word) };
+            let msg = if ::spellcheck::thesaurus::for_language(&lang).is_none() { trf!("No hay diccionario de sinónimos para {}", crate::ui::spelling::lang_name(&lang)) } else { trf!("No hay sinónimos de «{}»", word) };
             return self.notify(msg);
         }
         // The synonym is written with the word's capital letter.

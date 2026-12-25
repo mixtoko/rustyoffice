@@ -349,12 +349,16 @@ impl Editor {
 
     /// A field at the cursor, with its value of now as the saved result.
     pub fn insert_field_of_kind(&mut self, sel: Selection, k: FieldKind, page: usize, pages: usize) -> R<Selection> {
-        let lang = crate::lang::name(self.paragraph(sel.1.p).and_then(|p| p.chunks.first()).map_or(0, |t| t.prop.lang)).map(|s| s.to_string()).unwrap_or_else(|| "es-ES".into());
+        let lang = self.language_here(sel.1);
+        let picture = |time| format!("{} \\@ \"{}\"", if time { "TIME" } else { "DATE" }, crate::fields::default_picture(&lang, time));
+        let own;
         let instr = match k {
             FieldKind::Page => return self.insert_field(sel, NewField::Page, page, pages),
             FieldKind::Pages => return self.insert_field(sel, NewField::Pages, page, pages),
-            FieldKind::Date => "DATE \\@ \"dd/MM/yyyy\"",
-            FieldKind::Time => "TIME \\@ \"H:mm\"",
+            FieldKind::Date | FieldKind::Time => {
+                own = picture(k == FieldKind::Time);
+                &own
+            }
             FieldKind::Author => "AUTHOR",
             FieldKind::Title => "TITLE",
             FieldKind::Subject => "SUBJECT",

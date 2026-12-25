@@ -224,7 +224,7 @@ impl App {
         };
         v.push(rule());
         let here = (now * 100.).round() as u16;
-        v.extend(PRESETS.iter().map(|n| op(mark(*n == here, &format!("{n} %")), "", set(Choice::Percent(*n)))));
+        v.extend(PRESETS.iter().map(|n| op(mark(*n == here, &crate::regional::percent(n)), "", set(Choice::Percent(*n)))));
         v.push(op(mark(!PRESETS.contains(&here), "Otro porcentaje…"), "", Action::Shared(Cmd::Zoom(Op::Ask))));
         let own = self.areas.iter().find(|z| z.1 == Action::Shared(Cmd::Zoom(Op::Menu))).map(|z| z.0);
         let (x, y) = own.map_or(self.menu_pos, |c| (c[0], c[1]));

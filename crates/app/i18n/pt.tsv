@@ -256,7 +256,7 @@ Duplicados o únicos	Duplicados ou únicos
 Editar regla	Editar regra
 Esa fórmula no se entiende	Essa fórmula não é válida
 Escala de colores	Escala de cores
-Escribe cuántos, de 1 a 1000 (o a 100 %)	Introduza quantos, de 1 a 1000 (ou até 100 %)
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Introduza quantos, de 1 a 1000 (ou até 100%)
 Escribe el texto que se busca	Introduza o texto a procurar
 Escribe una fórmula que dé VERDADERO o FALSO	Introduza uma fórmula que devolva VERDADEIRO ou FALSO
 Ese rango no vale: escríbelo como A1:B10	Esse intervalo não é válido: escreva-o como A1:B10
@@ -784,7 +784,7 @@ Ordenar toda la tabla	Ordenar a tabela inteira
 Pegado especial…	Colar especial…
 Pegar	Colar
 Pegar sin formato	Colar texto não formatado
-Porcentaje  12,50 %	Percentagem  12,50 %
+Porcentaje  12,50 %	Percentagem  12,50%
 Quitar el filtro	Remover filtro automático
 Quitar formato	Limpar formatação direta
 Selecciona solo las filas o columnas que quieras cambiar	Selecione só as linhas ou colunas que quer alterar
@@ -926,6 +926,8 @@ Neerlandés	Neerlandês
 No está en el diccionario:	Não consta do dicionário:
 No hay diccionarios instalados	Não há dicionários instalados
 No quedan palabras por revisar.	A verificação ortográfica está concluída.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Não há regras de hifenização para {}: transfira-as em Ferramentas > Idioma
+No hay un diccionario de este idioma.	Não há dicionário deste idioma.
 Ortografía	Ortografia
 Ortografía…	Ortografia…
 Portugal	Portugal
@@ -1859,8 +1861,8 @@ Las formas se quedan donde están	As formas ficam onde estão
 Pantalla 16:9	Ecrã 16:9
 Página	Página
 Sin transparencia	Sem transparência
-Transparencia del 50 %	Transparência de 50 %
-Transparencia del 75 %	Transparência de 75 %
+Transparencia del 50 %	Transparência de 50%
+Transparencia del 75 %	Transparência de 75%
 Estilo de relleno…	Estilo de preenchimento…
 Página…	Página…
 Líneas horizontales	Linhas horizontais
@@ -2073,6 +2075,7 @@ Español (México)	Espanhol (México)
 Inglés (Australia)	Inglês (Austrália)
 Inglés (Canadá)	Inglês (Canadá)
 Inglés (India)	Inglês (Índia)
+Inglés (Europa)	Inglês (Europa)
 Del sistema: {}	Do sistema: {}
 # Screen reader names (accessibility)
 Quitar de la lista	Remover da lista
@@ -2128,7 +2131,7 @@ Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi tran
 Extensión de LibreOffice	Extensão do LibreOffice
 Idiomas que se pueden revisar	Idiomas que podem ser verificados
 Instalado: {}	Instalado: {}
-Instalando {}… {} %	A instalar {}… {} %
+Instalando {}… {} %	A instalar {}… {}%
 Instalar desde un archivo .oxt…	Instalar a partir de um ficheiro .oxt…
 Instalar diccionarios	Instalar dicionários
 Licencia ({}): {}	Licença ({}): {}
@@ -4284,7 +4287,7 @@ Buscar solo en lo elegido (Alt+X)	Procurar só na seleção (Alt+X)
 Elegir todos	Selecionar todos
 No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
 Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
-El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+El ancho va del 1 al 100 %	A largura vai de 1 a 100%
 Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
 Junto al párrafo siguiente	Manter com o parágrafo seguinte
 Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
@@ -4362,7 +4365,7 @@ Ladrillos en diagonal	Tijolos na diagonal
 Llenar sin deformar	Preencher sem deformar
 Ondas	Ondas
 Posición (%)	Posição (%)
-Puntos al {} %	Pontos a {} %
+Puntos al {} %	Pontos a {}%
 Rectangular	Retangular
 Reflejado	Refletido
 Rejilla de puntos	Grelha de pontos
@@ -4644,11 +4647,11 @@ Anchura (%)	Largura (%)
 Relieve	Relevo
 Realzado	Em relevo
 Grabado	Gravado
-La anchura de las letras va del 1 al 600 %	A largura das letras vai de 1 a 600 %
+La anchura de las letras va del 1 al 600 %	A largura das letras vai de 1 a 600%
 Línea de las notas al pie…	Linha das notas de rodapé…
 Línea de las notas al pie	Linha das notas de rodapé
 Largo (% del texto)	Comprimento (% do texto)
-El largo de la línea va del 1 al 100 %	O comprimento da linha vai de 1 a 100 %
+El largo de la línea va del 1 al 100 %	O comprimento da linha vai de 1 a 100%
 El grosor de la línea va de 0,25 a 12 pt	A espessura da linha vai de 0,25 a 12 pt
 Signo delante del número	Sinal antes do número
 Signo detrás del número	Sinal depois do número
@@ -5115,3 +5118,4 @@ Guías para un tríptico	Guias para um tríptico
 Ajustar el alto al texto	Ajustar a altura ao texto
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto não cabe na caixa: torne-a mais alta ou marque «Ajustar a altura ao texto» no tamanho
 Añadido a cada línea	Adicionado a cada linha
+En francés, espacios de no separación ante : ; ! ? y en « »	Em francês, espaços inseparáveis antes de : ; ! ? e dentro de « »

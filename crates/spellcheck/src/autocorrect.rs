@@ -20,14 +20,16 @@ pub struct Options {
     pub complete: bool,
     /// «- » or «1. » start a list, and «---» draws a line (only in text documents).
     pub lists: bool,
+    /// In French, no-break spaces inside « » and before `: ; ! ?` (only in text documents).
+    pub french_spaces: bool,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true }
+        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true, french_spaces: true }
     }
 }
 /// Settings keys, in the order the options dialog lists them, with their labels.
-pub const KEYS: [(&str, &str); 10] = [
+pub const KEYS: [(&str, &str); 11] = [
     ("mayuscula_frase", "Poner en mayúscula la primera letra de cada frase"),
     ("dos_mayusculas", "Corregir DOs MAyúsculas iniciales"),
     ("reemplazar", "Usar la tabla de reemplazo"),
@@ -38,6 +40,7 @@ pub const KEYS: [(&str, &str); 10] = [
     ("enlaces", "Reconocer direcciones web y de correo"),
     ("completar", "Completar palabras"),
     ("listas", "Empezar una lista con «- » o «1. », y trazar una línea con «---»"),
+    ("espacios_frances", "En francés, espacios de no separación ante : ; ! ? y en « »"),
 ];
 /// Written with two capitals on purpose: units, protocols and German taxes.
 const TWO_CAPS: [&str; 14] = ["MHz", "GHz", "THz", "KHz", "MWh", "GWh", "TWh", "IPv", "USt", "ESt", "KSt", "GSt", "VSt", "LSt"];
@@ -54,6 +57,7 @@ impl Options {
             "enlaces" => &mut self.links,
             "completar" => &mut self.complete,
             "listas" => &mut self.lists,
+            "espacios_frances" => &mut self.french_spaces,
             _ => return None,
         })
     }
@@ -305,9 +309,16 @@ impl Table {
 
 /// Opening and closing typographic quotes of a language: double, then single.
 pub fn quotes(lang: &str) -> [char; 4] {
+    let swiss = lang.to_ascii_uppercase().ends_with("CH");
     match language(lang).as_str() {
-        "de" => ['„', '“', '‚', '‘'],
-        "fr" => ['«', '»', '‹', '›'],
+        "de" | "fr" | "it" if swiss => ['«', '»', '‹', '›'],
+        "de" | "cs" | "sk" | "sl" | "bg" | "lt" | "et" | "is" => ['„', '“', '‚', '‘'],
+        "fr" | "nb" | "nn" | "no" | "el" => ['«', '»', '‘', '’'],
+        "ru" | "uk" | "be" => ['«', '»', '„', '“'],
+        "pl" | "hr" => ['„', '”', '‚', '’'],
+        "hu" => ['„', '”', '»', '«'],
+        "ro" => ['„', '”', '«', '»'],
+        "sv" | "fi" => ['”', '”', '’', '’'],
         // es-ES in LibreOffice uses the English ones too.
         _ => ['“', '”', '‘', '’'],
     }
@@ -476,13 +487,26 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
         let [ad, cd, single_open, cs] = quotes(lang);
         let ([ad, cd], [single_open, cs]) = (table.double.unwrap_or([ad, cd]), table.single.unwrap_or([single_open, cs]));
         let opener = before.is_none_or(|c| c.is_whitespace() || "([{¿¡-–—/\u{a0}".contains(c) || [ad, single_open, '«', '“', '‘'].contains(&c));
+        if last_ch == '"' && text_french(op, lang, place) && [ad, cd] == ['«', '»'] {
+            // «« oui »», also when the space was typed.
+            let open = s.chars().rev().skip(1).find_map(|c| (c == ad || c == cd).then_some(c == ad)).unwrap_or(false);
+            return match (opener, open, before) {
+                (_, true, Some(c)) if c != ad => {
+                    let space = if c == ' ' { 2 } else { 1 };
+                    change(s.len() - space, s.len(), if c == '\u{a0}' { cd.to_string() } else { format!("\u{a0}{cd}") })
+                }
+                (true, ..) => change(s.len() - 1, s.len(), format!("{ad}\u{a0}")),
+                _ => change(s.len() - 1, s.len(), format!("\u{a0}{cd}")),
+            };
+        }
         let q = match (last_ch, opener) {
             ('"', true) => ad,
             ('"', false) => cd,
-            // Apostrophe and closing single quote are the same character.
+            // Apostrophe and closing single quote are the same character, but where they are not it closes what is open.
             (_, true) => single_open,
             (_, false) => {
-                if before.is_some_and(char::is_alphanumeric) {
+                let open = || s.chars().rev().skip(1).find_map(|c| (c == single_open || c == cs).then_some(c == single_open)).unwrap_or(false);
+                if before.is_some_and(char::is_alphanumeric) && (cs == '’' || !open()) {
                     '’'
                 } else {
                     cs
@@ -497,6 +521,10 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     let body = &s[..s.len() - last_ch.len_utf8()];
     if body.is_empty() {
         return None;
+    }
+    if last_ch == ' ' && body.ends_with("«\u{a0}") && text_french(op, lang, place) {
+        // It is already there.
+        return change(body.len(), s.len(), String::new());
     }
     let text = place == Place::Text;
     // *bold* and _underline_, possibly over several words.
@@ -600,6 +628,19 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
             }
         }
     }
+    if text_french(op, lang, place) {
+        let signs = fresh.trim_end_matches([':', ';', '!', '?']).len();
+        if signs == 0 && previous.is_empty() {
+            // Alone, after a usual space.
+            let pre = &body[..begin];
+            if pre.ends_with(' ') && pre[..pre.len() - 1].chars().next_back().is_some_and(|c| !c.is_whitespace()) {
+                begin -= 1;
+                previous = "\u{a0}".to_string();
+            }
+        } else if signs < fresh.len() && fresh[..signs].chars().next_back().is_some_and(|c| c.is_alphanumeric() || ")]%»".contains(c)) {
+            fresh.insert(signs, '\u{a0}');
+        }
+    }
     let old = &body[begin..];
     let new = format!("{previous}{fresh}");
     if old == new {
@@ -610,6 +651,11 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
     let (vr, nr) = (&old[pre..], &new[pre..]);
     let suf = vr.chars().rev().zip(nr.chars().rev()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum::<usize>();
     change(begin + pre, begin + old.len() - suf, new[pre..new.len() - suf].to_string())
+}
+
+/// Whether the spaces of French are put: not in Switzerland, where they are not written, nor in Canada.
+fn text_french(op: &Options, lang: &str, place: Place) -> bool {
+    op.french_spaces && place == Place::Text && language(lang) == "fr" && !["CH", "CA"].iter().any(|c| lang.to_ascii_uppercase().ends_with(c))
 }
 
 /// `*text*` (or `_text_`) that ends `s`: the change that leaves only `text`.
@@ -755,11 +801,27 @@ mod tests {
         assert_eq!(type_chars("dijo \"hola\" y (\"no\") ", &o, "es-ES", Place::Text).0, "dijo “hola” y (“no”) ");
         assert_eq!(type_chars("\"ja\" ", &o, "de-DE", Place::Text).0, "„ja“ ");
         assert_eq!(type_chars("\"oui\" ", &o, "fr", Place::Text).0, "«oui» ");
+        assert_eq!(type_chars("\"tak\" ", &o, "pl-PL", Place::Text).0, "„tak” ");
+        assert_eq!(type_chars("\"ja\" ", &o, "de-CH", Place::Text).0, "«ja» ");
         let o = only("comillas_simples");
+        assert_eq!(type_chars("er sagt 'gut' und 'ja', Peter's ", &o, "de-DE", Place::Text).0, "er sagt ‚gut‘ und ‚ja‘, Peter’s ");
+        assert_eq!(type_chars("l'été d'or ", &o, "fr-FR", Place::Text).0, "l’été d’or ");
         assert_eq!(type_chars("it's 'so' l'home ", &o, "en", Place::Text).0, "it’s ‘so’ l’home ");
         // Off: straight quotes stay.
         let o = only("guiones");
         assert_eq!(type_chars("\"a\" 'b' ", &o, "es", Place::Text).0, "\"a\" 'b' ");
+    }
+
+    #[test]
+    fn spaces_of_french() {
+        let f = |t: &str, l: &str, p| type_chars(t, &Options::default(), l, p).0.replace('\u{a0}', "~");
+        let fr = |t: &str| f(t, "fr-FR", Place::Text);
+        assert_eq!(fr("Bonjour ! Ça va? Oui : \"très bien\" et \" non \". Fin!? "), "Bonjour~! Ça va~? Oui~: «~très bien~» et «~non~». Fin~!? ");
+        // Times, addresses and what is right already.
+        assert_eq!(fr("À 10:30 sur http://a.fr/x?y=1 : ici\u{a0}! "), "À 10:30 sur http://a.fr/x?y=1~: ici~! ");
+        assert_eq!(fr("\"\" "), "«~» ");
+        assert_eq!(fr("Il dit \"oui\"; bien "), "Il dit «~oui~»~; bien ");
+        assert_eq!((f("Va! ", "fr-CH", Place::Text), f("Va! ", "fr-FR", Place::Cell), f("Go! ", "en-US", Place::Text)), ("Va! ".into(), "Va! ".into(), "Go! ".into()));
     }
 
     #[test]

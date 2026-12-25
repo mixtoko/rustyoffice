@@ -76,6 +76,8 @@ struct Panel {
     roundtrip: bool,
     selected: usize,
     message: Option<&'static str>,
+    /// The language of the document, if it could not be checked.
+    unchecked: Option<String>,
 }
 
 pub(super) struct Spelling {
@@ -152,7 +154,30 @@ pub(super) fn lang_name(c: &str) -> String {
         "pl" => "Polaco",
         "ast" => "Asturiano",
         "an" => "Aragonés",
-        _ => return n,
+        other => {
+            let l = match other {
+                "cs" => "Checo",
+                "da" => "Danés",
+                "el" => "Griego",
+                "hr" => "Croata",
+                "hu" => "Húngaro",
+                "nb" | "no" => "Noruego (bokmål)",
+                "nn" => "Noruego (nynorsk)",
+                "oc" => "Occitano",
+                "ro" => "Rumano",
+                "ru" => "Ruso",
+                "sk" => "Eslovaco",
+                "sl" => "Esloveno",
+                "sv" => "Sueco",
+                "uk" => "Ucraniano",
+                "tr" => "Turco",
+                "fi" => "Finés",
+                "ar" => "Árabe",
+                "he" | "iw" => "Hebreo",
+                _ => return n,
+            };
+            return crate::lang::tr(l).into();
+        }
     };
     let country = match p.next() {
         Some("ES") => "España",
@@ -528,7 +553,7 @@ impl App {
             Some(View::Word(_)) => self.word_view().and_then(|v| v.cursor_spot()).unwrap_or_default(),
             _ => self.other_start(),
         };
-        self.spell.panel = Some(Panel { from: start, start, roundtrip: start == (0, 0, 0), selected: 0, message: None });
+        self.spell.panel = Some(Panel { from: start, start, roundtrip: start == (0, 0, 0), selected: 0, message: None, unchecked: None });
         self.find_in_panel();
     }
     fn move_panel(&mut self, from: (usize, usize, usize)) {
@@ -551,6 +576,23 @@ impl App {
             }
             _ => self.next_other(from, until),
         }
+    }
+    /// The language of the document (that of most of it, or of the text at the cursor) if there
+    /// is no dictionary for it: without one, nothing it says is right.
+    fn without_dictionary(&mut self) -> Option<String> {
+        let mut langs: Vec<String> = self.chosen_lang().flatten().into_iter().collect();
+        if langs.is_empty() {
+            if let Some(v) = self.word_view() {
+                let at = v.cursor_pos().and_then(|p| v.editor()?.language_at(p));
+                langs.extend(v.document().and_then(document::lang::main_language));
+                langs.extend(at.map(|l| l.to_string()));
+            }
+        }
+        if langs.is_empty() {
+            langs.push(crate::word_view::spelling::default_lang().to_string());
+        }
+        let r = self.rev();
+        langs.into_iter().find(|l| r.lacks(l))
     }
     /// Looks for the next unknown word and selects it in the document.
     fn find_in_panel(&mut self) {
@@ -577,8 +619,11 @@ impl App {
             Ok(None) => (None, Some(FINISHED)),
             Err(()) => (None, Some(LOADING_MSG)),
         };
+        let unchecked = if message == Some(FINISHED) { self.without_dictionary() } else { None };
+        let message = if unchecked.is_some() { Some(UNCHECKED) } else { message };
         if let Some(p) = &mut self.spell.panel {
             p.message = message;
+            p.unchecked = unchecked;
             p.roundtrip |= wrapped;
             if wrapped {
                 p.from = (0, 0, 0);
@@ -656,7 +701,7 @@ impl App {
             return;
         }
         let Some(p) = &self.spell.panel else { return };
-        let (selected, message) = (p.selected, p.message);
+        let (selected, message, unchecked) = (p.selected, p.message, p.unchecked.clone());
         let word = self.spell.word.as_ref().map(|p| (p.word.clone(), p.lang.clone(), p.sugg.clone()));
         let c = self.content;
         // Under the find box.
@@ -669,8 +714,8 @@ impl App {
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
         o.push(Command::Rect { x, y, w: WIDTH, h: height, color: t.bar });
         o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
-        let title = match &word {
-            Some((_, i, _)) => trf!("Ortografía: {}", lang_name(i)),
+        let title = match word.as_ref().map(|w| &w.1).or(unchecked.as_ref()) {
+            Some(i) => trf!("Ortografía: {}", lang_name(i)),
             None => "Ortografía".into(),
         };
         self.clipped(o, &title, x + 12., y + 18., WIDTH - 50., SIZE, t.text);
@@ -682,6 +727,9 @@ impl App {
         self.areas.push((q, Action::Spell(Oo::Close)));
         let Some((w, _, sugg)) = word else {
             self.label(o, message.unwrap_or(FINISHED), x + 12., y + 50., SIZE, t.muted, false);
+            if unchecked.is_some() {
+                self.framed_button(o, "Idiomas y diccionarios…", x + 12., y + 62., 28., Action::Spell(Oo::Dictionaries), t);
+            }
             self.framed_button(o, "Cerrar", x + WIDTH - 80., y + 62., 28., Action::Spell(Oo::Close), t);
             return;
         };
@@ -760,6 +808,7 @@ const SHAPES: usize = 1 << 50;
 
 const LOADING_MSG: &str = "Cargando el diccionario…";
 const FINISHED: &str = "No quedan palabras por revisar.";
+const UNCHECKED: &str = "No hay un diccionario de este idioma.";
 
 #[cfg(test)]
 mod tests {
@@ -893,6 +942,24 @@ mod tests {
         b.action(Action::Spell(Oo::Tools));
         let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
         assert!(v.iter().any(|o| o.text.ends_with("Revisar al escribir") && !o.text.starts_with('✓')));
+    }
+
+    #[test]
+    fn a_language_without_dictionary_is_said() {
+        let mut b = bench();
+        b.app.spell.rev.lock().unwrap().without_dictionary("de-DE");
+        typed(&mut b, "Das ist Quatsch ");
+        b.app.choose_lang(Some("de-DE".into()));
+        b.paint();
+        b.key(Key::F7, false);
+        b.paint();
+        assert_eq!(b.app.spell.panel.as_ref().and_then(|p| p.message), Some(UNCHECKED));
+        assert!(b.app.areas.iter().any(|z| z.1 == Action::Spell(Oo::Dictionaries)));
+        b.app.choose_lang(Some("es-ES".into()));
+        b.paint();
+        b.key(Key::F7, false);
+        assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("Das"));
+        assert_eq!((lang_name("sv-SE"), lang_name("ar_EG")), ("Sueco".into(), "Árabe".into()));
     }
 
     #[test]

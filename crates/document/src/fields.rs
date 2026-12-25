@@ -268,10 +268,11 @@ impl Field {
 fn names(language: &str) -> &'static Conventions {
     Regional::from_code(language).unwrap_or(Regional::EnUs).conventions()
 }
-fn default_picture(language: &str, time: bool) -> String {
+/// How a date, or a time, is written with numbers in a language, as a Word's picture.
+pub fn default_picture(language: &str, time: bool) -> String {
     let l = language.to_ascii_lowercase().replace('_', "-");
     match (Regional::from_code(&l), time) {
-        (_, true) if l == "en-us" => "h:mm am/pm".into(),
+        (_, true) if l == "en-us" => "h:mm AM/PM".into(),
         (_, true) => "H:mm".into(),
         (_, false) if l == "en-us" => "M/d/yyyy".into(),
         (None | Some(Regional::EnUs), false) => "dd/MM/yyyy".into(),
@@ -298,7 +299,7 @@ pub fn date_pictures(language: &str) -> Vec<String> {
         _ => "MMMM yyyy".into(),
     };
     let abbreviated = if month_first { "MMM d, yyyy" } else if year_first { "yyyy MMM d" } else { "d MMM yyyy" };
-    let time = if language.to_ascii_lowercase().replace('_', "-") == "en-us" { "h:mm am/pm" } else { "H:mm" };
+    let time = if language.to_ascii_lowercase().replace('_', "-") == "en-us" { "h:mm AM/PM" } else { "H:mm" };
     let day_and_month = match &long {
         l if year_first => l.split_once("'M").map_or_else(|| "MMMM d".into(), |x| format!("M{}", x.1)),
         l => l.trim_end_matches('y').trim_end_matches(' ').trim_end_matches(',').trim_end_matches("' de '").to_string(),
@@ -471,7 +472,7 @@ mod tests {
         let t = 20_809 * 86_400 + 9 * 3600 + 5 * 60;
         let all = |l: &str| date_pictures(l).iter().map(|p| format_date(t, p, l)).collect::<Vec<_>>().join(" | ");
         assert_eq!(all("es-ES"), "22/12/2026 | 22/12/26 | 22 de diciembre de 2026 | martes, 22 de diciembre de 2026 | 22 de diciembre | diciembre de 2026 | 22 dic 2026 | 2026-12-22 | 22/12/2026 9:05");
-        assert_eq!(all("en-US"), "12/22/2026 | 12/22/26 | December 22, 2026 | Tuesday, December 22, 2026 | December 22 | December 2026 | Dec 22, 2026 | 2026-12-22 | 12/22/2026 9:05 am");
+        assert_eq!(all("en-US"), "12/22/2026 | 12/22/26 | December 22, 2026 | Tuesday, December 22, 2026 | December 22 | December 2026 | Dec 22, 2026 | 2026-12-22 | 12/22/2026 9:05 AM");
         assert_eq!(all("de-DE"), "22.12.2026 | 22.12.26 | 22. Dezember 2026 | Dienstag, 22. Dezember 2026 | 22. Dezember | Dezember 2026 | 22 Dez 2026 | 2026-12-22 | 22.12.2026 9:05");
         assert_eq!(all("fr-FR"), "22/12/2026 | 22/12/26 | 22 décembre 2026 | mardi 22 décembre 2026 | 22 décembre | décembre 2026 | 22 déc. 2026 | 2026-12-22 | 22/12/2026 9:05");
         assert_eq!(all("pl-PL"), "22.12.2026 | 22.12.26 | 22 grudnia 2026 | wtorek, 22 grudnia 2026 | 22 grudnia | grudzień 2026 | 22 gru 2026 | 2026-12-22 | 22.12.2026 9:05");

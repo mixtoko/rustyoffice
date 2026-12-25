@@ -906,6 +906,8 @@ Neerlandés	Nederlandera
 No está en el diccionario:	Ez dago hiztegian:
 No hay diccionarios instalados	Ez dago hiztegirik instalatuta
 No quedan palabras por revisar.	Ez da hitzik geratzen egiaztatzeko.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Ez dago silaba-banaketarako araurik honetarako: {}. Deskargatu Tresnak > Hizkuntza menuan
+No hay un diccionario de este idioma.	Ez dago hizkuntza honen hiztegirik.
 Ortografía	Ortografia
 Ortografía…	Ortografia…
 Portugal	Portugal
@@ -2046,6 +2048,7 @@ Español (México)	Gaztelania (Mexiko)
 Inglés (Australia)	Ingelesa (Australia)
 Inglés (Canadá)	Ingelesa (Kanada)
 Inglés (India)	Ingelesa (India)
+Inglés (Europa)	Ingelesa (Europa)
 Del sistema: {}	Sistemarena: {}
 Australia	Australia
 Austria	Austria
@@ -5051,3 +5054,4 @@ Guías para un tríptico	Triptiko baterako gidak
 Ajustar el alto al texto	Doitu altuera testura
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Testua ez da koadroan sartzen: egin altuagoa edo markatu «Doitu altuera testura» bere tamainan
 Añadido a cada línea	Lerro bakoitzari gehitua
+En francés, espacios de no separación ante : ; ! ? y en « »	Frantsesez, zuriune zatiezinak : ; ! ? aurretik eta « » barruan

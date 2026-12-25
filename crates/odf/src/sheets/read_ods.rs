@@ -1529,7 +1529,9 @@ impl Ods {
         let b = border.clone().map_or(0, |s| self.x.intern(b'b', s));
         let code = p.data.as_deref().and_then(|d| numbers::code(d, &self.data));
         let kept = p.data.as_deref().and_then(|d| numbers::whole::kept(d, &self.data));
+        let system = p.data.as_deref().and_then(|d| numbers::system_date(self.data.get(d)?));
         let nf = match (code, kept) {
+            _ if system.is_some() => system.unwrap_or(0),
             (None, None) => 0,
             (c, k) => self.x.format_with(c.as_deref().unwrap_or("General"), k),
         };

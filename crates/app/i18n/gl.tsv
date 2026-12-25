@@ -906,6 +906,8 @@ Neerlandés	Neerlandés
 No está en el diccionario:	Non está no dicionario:
 No hay diccionarios instalados	Non hai dicionarios instalados
 No quedan palabras por revisar.	Non quedan palabras por revisar.
+No hay reglas de separación silábica para {}: descárgalas en Herramientas > Idioma	Non hai regras de separación silábica para {}: descárgaas en Ferramentas > Idioma
+No hay un diccionario de este idioma.	Non hai un dicionario desta lingua.
 Ortografía	Ortografía
 Ortografía…	Ortografía…
 Portugal	Portugal
@@ -2046,6 +2048,7 @@ Español (México)	Español (México)
 Inglés (Australia)	Inglés (Australia)
 Inglés (Canadá)	Inglés (Canadá)
 Inglés (India)	Inglés (India)
+Inglés (Europa)	Inglés (Europa)
 Del sistema: {}	Do sistema: {}
 Australia	Australia
 Austria	Austria
@@ -5051,3 +5054,4 @@ Guías para un tríptico	Guías para un tríptico
 Ajustar el alto al texto	Axustar o alto ao texto
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	O texto non cabe no cadro: faino máis alto ou marca «Axustar o alto ao texto» no seu tamaño
 Añadido a cada línea	Engadido a cada liña
+En francés, espacios de no separación ante : ; ! ? y en « »	En francés, espazos de non separación ante : ; ! ? e en « »

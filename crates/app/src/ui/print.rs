@@ -506,7 +506,7 @@ impl Dialog {
                     pdf::Zoom::Reader => crate::lang::tr("El del lector").to_string(),
                     pdf::Zoom::Page => crate::lang::tr("La página entera").to_string(),
                     pdf::Zoom::Width => crate::lang::tr("El ancho de la página").to_string(),
-                    pdf::Zoom::Percent(k) => format!("{k} %"),
+                    pdf::Zoom::Percent(k) => crate::regional::percent(k),
                 }).collect(),
                 self.zoom,
             ),
@@ -525,7 +525,7 @@ impl Dialog {
             Row::Paper => (Paper::ALL.iter().map(|p| p.name().to_string()).collect(), Paper::ALL.iter().position(|p| *p == self.paper).unwrap_or(0)),
             Row::Fit if self.class != Class::Sheet => {
                 let mut all = v(&["Ajustar al papel", "Tamaño real"]);
-                all.extend(SCALES.map(|n| format!("{n} %")));
+                all.extend(SCALES.map(|n| crate::regional::percent(n)));
                 let now = match self.scale {
                     0 => 0,
                     n => SCALES.iter().position(|x| *x == n).map_or(1, |i| i + 2),
@@ -536,7 +536,7 @@ impl Dialog {
                 let p = self.workbook.as_ref().and_then(|w| w.0.sheets.get(if self.what == 2 { 0 } else { w.2 }).map(|h| (h.print.fit, h.print.scale)));
                 let mut v = v(&["Tamaño real", "Ajustar las columnas a una página", "Ajustar la hoja a una página"]);
                 let own = v.len() + SCALES.len();
-                v.extend(SCALES.map(|n| format!("{n} %")));
+                v.extend(SCALES.map(|n| crate::regional::percent(n)));
                 let looks: Vec<_> = self.workbook.iter().flat_map(|w| w.0.sheets.iter().enumerate()).filter(|(i, _)| self.what == 2 || self.what == 0 && self.group.contains(i)).map(|(_, h)| (h.print.fit, h.print.scale)).collect();
                 let several = looks.windows(2).any(|p| p[0] != p[1]);
                 let now = match p {
@@ -551,7 +551,7 @@ impl Dialog {
                     // Something else that the sheet has: it is seen, and stays until another is chosen.
                     Some((None, k)) if SCALES.iter().any(|n| (k * 100. - *n as f32).abs() < 0.01) => 3 + SCALES.iter().position(|n| (k * 100. - *n as f32).abs() < 0.01).unwrap_or(0),
                     Some((fit, scale)) => {
-                        v.push(if fit.is_some() { crate::lang::tr("Ajustar a páginas").into() } else { format!("{} %", (scale * 100.).round()) });
+                        v.push(if fit.is_some() { crate::lang::tr("Ajustar a páginas").into() } else { crate::regional::percent((scale * 100.).round()) });
                         own
                     }
                 };
@@ -569,7 +569,7 @@ impl Dialog {
                 (v, self.poster.map_or(0, |p| if p.wide == 0 { 1 } else { p.wide as usize }))
             }
             Row::Overlap => (OVERLAPS.iter().map(|n| format!("{n} mm")).collect(), self.poster.and_then(|p| OVERLAPS.iter().position(|n| *n == p.overlap)).unwrap_or(0)),
-            Row::Images => (QUALITIES.iter().map(|c| c.map_or("Sin pérdidas".into(), |q| format!("JPEG {q} %"))).collect(), self.quality),
+            Row::Images => (QUALITIES.iter().map(|c| c.map_or("Sin pérdidas".into(), |q| format!("JPEG {}", crate::regional::percent(q)))).collect(), self.quality),
             Row::Resolution => (RESOLUTIONS.iter().map(|d| trf!("{} ppp", d)).collect(), RESOLUTIONS.iter().position(|d| *d == self.dpi).unwrap_or(1)),
             _ => return None,
         })

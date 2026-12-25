@@ -925,12 +925,17 @@ impl Xlsx {
 
     /// Format code of an `xf`.
     fn code(&self, id: u32) -> Option<String> {
-        self.formats.get(&id).cloned().or_else(|| ooxml::format::builtin(id).map(String::from)).filter(|c| !c.eq_ignore_ascii_case("general"))
+        // The currency and the dates of the country, as they are seen here.
+        let built_in = || ooxml::regional::local_builtin(id, ooxml::regional::selected()).filter(|_| ooxml::regional::depends(id)).or_else(|| ooxml::format::builtin(id));
+        self.formats.get(&id).cloned().or_else(|| built_in().map(String::from)).filter(|c| !c.eq_ignore_ascii_case("general"))
     }
 
     /// Its data style with that name, as the ODS it comes from had it if that is known.
     fn data_xml(&self, name: &str, id: u32) -> Option<String> {
-        self.whole.get(&id).and_then(|k| numbers::whole::back(name, k)).or_else(|| numbers::style(name, &self.code(id)?))
+        self.whole.get(&id).and_then(|k| numbers::whole::back(name, k)).or_else(|| {
+            let x = numbers::style(name, &self.code(id)?)?;
+            Some(if self.formats.contains_key(&id) { x } else { numbers::of_system(id, x) })
+        })
     }
 
     fn class(&mut self, s: usize) -> (Class, bool) {

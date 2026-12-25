@@ -50,10 +50,10 @@ const LANGUAGES: [&str; 13] = ["es-ES", "en-US", "en-GB", "fr-FR", "de-DE", "it-
 const NOT_CHECKED: &str = "zxx";
 const NO_CURSOR: &str = "Pon el cursor en el texto del documento";
 
-/// Languages for a text: those with a dictionary and the usual ones.
+/// Languages for a text: that of who writes, those with a dictionary and the usual ones.
 pub(in crate::ui) fn languages(installed: &[String]) -> Vec<String> {
     let mut v: Vec<String> = vec![];
-    for l in installed.iter().map(|c| c.replace('_', "-")).chain(LANGUAGES.iter().map(|c| c.to_string())) {
+    for l in std::iter::once(crate::word_view::spelling::default_lang().to_string()).chain(installed.iter().map(|c| c.replace('_', "-"))).chain(LANGUAGES.iter().map(|c| c.to_string())) {
         if !v.contains(&l) {
             v.push(l);
         }
@@ -327,7 +327,7 @@ impl App {
                     q += c.content.len() as u32;
                     q >= p.i
                 });
-                here.map(|c| c.prop.lang)
+                Some(here.map_or(x.end.lang, |c| c.prop.lang))
             })?
         });
         let mark = |on: bool, s: String| format!("{}{s}", if on { "✓ " } else { "     " });
@@ -338,7 +338,10 @@ impl App {
             let on = !off && name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(l));
             v.push(op(mark(on, crate::ui::spelling::lang_name(l)), "", tool(Tool::Language(i as u8 + 2))));
         }
-        self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
+        // From the button of the status bar, over it, also without the mouse.
+        let own = self.areas.iter().find(|z| z.1 == tool(Tool::LanguageMenu)).map(|z| z.0);
+        let (x, y) = own.filter(|c| c[1] > self.content[1]).map_or(self.menu_pos, |c| (c[0], c[1]));
+        self.open_menu(x, y, v);
     }
     fn flip(&mut self, upside_down: bool) {
         let Some(id) = self.refreshed_selection().map(|o| o.id) else { return };

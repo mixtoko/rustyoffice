@@ -293,6 +293,14 @@ impl SpellService {
             Verdict::Wrong
         }
     }
+    /// Whether a language was looked for and has no dictionary.
+    pub fn lacks(&self, code: &str) -> bool {
+        match self.alias.get(code) {
+            Some(Some(key)) => matches!(self.dicts.get(key.as_str()), Some(State::Missing)),
+            Some(None) => true,
+            None => false,
+        }
+    }
     /// For tests: an already loaded dictionary for a code.
     #[cfg(test)]
     pub fn with_dictionary(&mut self, code: &str, d: Dictionary) {

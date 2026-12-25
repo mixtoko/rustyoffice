@@ -915,32 +915,33 @@ impl Editor {
         // In a percentage cell, «5» is 5 %.
         if let Some((v, k)) = input::number(s, crate::eval::today(l.f1904), l.f1904) {
             use input::Class::*;
-            let code = match k {
-                Number if s.contains(['e', 'E']) => "0.00E+00",
-                Number => "",
-                Percent(0) => "0%",
-                Percent(_) => "0.00%",
-                Currency(0, '€') => "#,##0\\ \"€\"",
-                Currency(_, '€') => "#,##0.00\\ \"€\"",
-                Currency(0, '£') => "\"£\"#,##0",
-                Currency(_, '£') => "\"£\"#,##0.00",
-                Currency(0, '$') => "\"$\"#,##0",
-                Currency(_, '$') => "\"$\"#,##0.00",
-                Currency(d, _) => local_currency(cv, d > 0),
-                Thousands(0) => "#,##0",
-                Thousands(_) => "#,##0.00",
-                Date => "dd/mm/yyyy",
-                DayMonth => "d-mmm",
-                MonthYear => "mmm-yy",
+            let code: std::borrow::Cow<'static, str> = match k {
+                Number if s.contains(['e', 'E']) => "0.00E+00".into(),
+                Number => "".into(),
+                Percent(0) => "0%".into(),
+                Percent(_) => "0.00%".into(),
+                Currency(_, '¤', _) => local_currency(cv, matches!(k, Currency(1.., ..))).into(),
+                Currency(d, x, before) => {
+                    let n = if d > 0 { "#,##0.00" } else { "#,##0" };
+                    if before { format!("\"{x}\"{n}").into() } else { format!("{n}\\ \"{x}\"").into() }
+                }
+                Thousands(0) => "#,##0".into(),
+                Thousands(_) => "#,##0.00".into(),
+                Date => "dd/mm/yyyy".into(),
+                DayMonth if cv.language == ooxml::regional::Language::De => "d. mmm".into(),
+                DayMonth => "d-mmm".into(),
+                MonthYear => "mmm-yy".into(),
                 // More than a day is not started again: «25:00».
-                Hour(false) if v >= 1. => "[h]:mm",
-                Hour(true) if v >= 1. => "[h]:mm:ss",
-                Hour(false) => "h:mm",
-                Hour(true) => "h:mm:ss",
-                DateTime => "dd/mm/yyyy h:mm",
+                Hour(false) if v >= 1. => "[h]:mm".into(),
+                Hour(true) if v >= 1. => "[h]:mm:ss".into(),
+                Hour(false) => "h:mm".into(),
+                Hour(true) => "h:mm:ss".into(),
+                Hour12(false) => "h:mm AM/PM".into(),
+                Hour12(true) => "h:mm:ss AM/PM".into(),
+                DateTime => "dd/mm/yyyy h:mm".into(),
             };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
-            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code.into())));
+            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
         }
         txt(t)
     }
