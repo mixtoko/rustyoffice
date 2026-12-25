@@ -412,6 +412,14 @@ pub(super) fn link_target(to: &str) -> String {
         None => to.to_string(),
     }
 }
+/// A shape inside of the link it has, if it leads somewhere. `who`: its `cNvPr`.
+fn leading(who: Option<&Node>, rels: &ooxml::Relationships, xml: String) -> String {
+    let link = who.and_then(|w| w.child("hlinkClick")).filter(|h| h.attr("action").is_none_or(|a| a.trim().is_empty()));
+    let to = link.and_then(|h| Some((h, rels.get(h.rel("id")?)?))).filter(|h| h.1.kind == "hyperlink" && (h.1.external || h.1.target.starts_with('#')));
+    let Some((h, to)) = to else { return xml };
+    let tip = h.attr("tooltip").filter(|t| !t.is_empty()).map_or(String::new(), |t| format!(" office:title=\"{}\"", escaped(t)));
+    format!("<draw:a xlink:type=\"simple\" xlink:href=\"{}\"{tip}>{xml}</draw:a>", escaped(&link_target(&to.target)))
+}
 pub(super) fn odf_text(o: &mut String, t: &str) {
     let mut spaces = 0;
     let mut prev_space = true;
@@ -2807,7 +2815,9 @@ impl Xlsx {
             };
             let own_place = own_place;
             let put = |frames: &mut BTreeMap<(u32, u32), String>, c: (u32, u32), xml: &str| {
-                let name = xml.find(' ').filter(|_| !own_place.is_empty()).unwrap_or(0);
+                // Of the shape, that may be inside of a link.
+                let inside = if xml.starts_with("<draw:a ") { xml.find('>').map_or(0, |i| i + 1) } else { 0 };
+                let name = xml[inside..].find(' ').filter(|_| !own_place.is_empty()).map_or(0, |i| inside + i);
                 let (tag, rest) = xml.split_at(name);
                 let to = frames.entry(c).or_default();
                 [tag, if name > 0 { &own_place } else { "" }, rest].iter().for_each(|x| to.push_str(x));
@@ -2945,6 +2955,7 @@ impl Xlsx {
                     let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
                     let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.placed + self.charts.len() + self.shapes, glued, rels }, &mut self.gradients);
                     self.auto.push_str(&styles);
+                    let xml = leading(shape.find("cNvPr"), rels, xml);
                     match (&mut together, cell) {
                         (Some(g), _) => g.push_str(&xml),
                         (None, Some(c)) => put(frames, c, &xml),
@@ -2967,6 +2978,7 @@ impl Xlsx {
                     cm(h),
                     super::shapes::spot((x, y), (w, h), turn)
                 );
+                let frame = leading(who, rels, frame);
                 match (&mut together, cell) {
                     (Some(g), _) => g.push_str(&frame),
                     (None, Some(c)) => put(frames, c, &frame),
@@ -2979,6 +2991,7 @@ impl Xlsx {
                 let description = who("descr").map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let g = format!("<draw:g draw:z-index=\"{}\" draw:name=\"{}\"{end}>{description}{inside}</draw:g>", self.placed + self.charts.len() + self.shapes, escaped(name));
+                let g = leading(a.child("grpSp").and_then(|g| g.child("nvGrpSpPr")?.child("cNvPr")), rels, g);
                 match cell {
                     Some(c) => put(frames, c, &g),
                     None => o.push_str(&g),

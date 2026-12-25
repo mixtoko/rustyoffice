@@ -60,6 +60,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
         if cut {
             l.doc.warn(crate::CUT);
         }
+        l.settle_lines();
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
@@ -103,6 +104,7 @@ pub fn read_changed(b: &[u8], change: &mut dyn FnMut(&mut E)) -> Result<Doc, Str
     if macros {
         l.doc.warn(crate::macros::NOTICE);
     }
+    l.settle_lines();
     Ok(l.doc)
 }
 
@@ -155,6 +157,8 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// Some line is glued to a shape.
+    joined: bool,
     /// The boxes whose text goes on in others, once there is a box.
     chains: Option<super::linked::Chains>,
     styles: &'a E,
@@ -316,6 +320,7 @@ impl<'a> Reader<'a> {
             q,
             bytes: None,
             shapes: None,
+            joined: false,
             content,
             meta,
             fonts: HashMap::new(),

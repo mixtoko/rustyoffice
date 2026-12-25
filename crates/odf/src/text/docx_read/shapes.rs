@@ -1,11 +1,14 @@
 //! Drawing shapes of a DOCX, read by the reader of presentations: `wps:wsp` and `wpg:wgp` are the
 //! shapes and groups of a slide with other names. Their text is read as the rest of the document.
 use super::*;
+use crate::slides::model::Link;
 use crate::slides::read_pptx::in_text;
 
 /// Most shapes of a group, and most depth.
 const MAX_IN_GROUP: usize = 20_000;
 const MAX_DEPTH: usize = 30;
+/// Marks what the file itself calls a shape, until all of them have been read.
+pub(super) const RAW: u32 = 1 << 31;
 
 fn is_rich(n: &str) -> bool {
     matches!(n, "a:gradFill" | "a:blipFill" | "a:pattFill")
@@ -39,27 +42,29 @@ pub(super) fn is_text_box(w: &E) -> bool {
 }
 
 /// The shape with the names of a slide; the text of each one is left apart, numbered.
-fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
+fn slide<'e>(e: &'e E, texts: &mut Vec<(u32, &'e E)>, own: &mut Vec<(u32, u32)>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
     *n += 1;
+    let number = *n;
     if *n as usize > MAX_IN_GROUP || depth > MAX_DEPTH {
         *lost = true;
         return None;
     }
     let new = |n: &str, h: Vec<H>| E { n: n.into(), a: vec![], h };
-    let id = |e: Option<&E>, k: usize| {
-        let mut a = vec![("id".to_string(), k.to_string())];
+    let mut id = |e: Option<&E>| {
+        own.extend(e.and_then(|e| e.attr("id")?.parse().ok()).map(|i: u32| (i, number)));
+        let mut a = vec![("id".to_string(), number.to_string())];
         a.extend(e.into_iter().flat_map(|e| &e.a).filter(|x| matches!(x.0.as_str(), "name" | "descr")).cloned());
         H::E(E { n: "p:cNvPr".into(), a, h: vec![] })
     };
     match e.n.as_str() {
         "wpg:wgp" | "wpg:grpSp" => {
-            let mut r = new("p:grpSp", vec![H::E(new("p:nvGrpSpPr", vec![id(e.child("wpg:cNvPr"), 0)]))]);
+            let mut r = new("p:grpSp", vec![H::E(new("p:nvGrpSpPr", vec![id(e.child("wpg:cNvPr"))]))]);
             for c in e.elems() {
                 if c.is("wpg:grpSpPr") {
                     let mut c = c.clone();
                     c.n = "p:grpSpPr".into();
                     r.h.push(H::E(c));
-                } else if let Some(c) = slide(c, texts, n, lost, depth + 1) {
+                } else if let Some(c) = slide(c, texts, own, n, lost, depth + 1) {
                     r.h.push(H::E(c));
                 }
             }
@@ -69,9 +74,13 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
             let line = e.child("wps:cNvCnPr").is_some();
             let text = e.path(&["wps:txbx", "w:txbxContent"]);
             if let Some(t) = text {
-                texts.push(t);
+                texts.push((number, t));
             }
-            let mut r = new(if line && text.is_none() { "p:cxnSp" } else { "p:sp" }, vec![H::E(new("p:nvSpPr", vec![id(e.child("wps:cNvPr"), text.map_or(0, |_| texts.len()))]))]);
+            let mut r = new(if line && text.is_none() { "p:cxnSp" } else { "p:sp" }, vec![H::E(new("p:nvSpPr", vec![id(e.child("wps:cNvPr"))]))]);
+            // What it is glued to, as the file calls it.
+            if let (Some(c), Some(H::E(nv))) = (e.child("wps:cNvCnPr").filter(|c| c.elems().any(|x| x.n.ends_with("Cxn"))), r.h.first_mut()) {
+                nv.h.push(H::E(E { n: "p:cNvCxnSpPr".into(), ..c.clone() }));
+            }
             for (from, to) in [("wps:spPr", "p:spPr"), ("wps:style", "p:style")] {
                 if let Some(c) = e.child(from) {
                     let mut c = c.clone();
@@ -92,20 +101,19 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
             Some(r)
         }
         "pic:pic" => {
-            // The numbers of the pictures would be taken for those of the texts.
             let mut r = e.clone();
             for h in &mut r.h {
                 if let H::E(c) = h {
                     if c.is("pic:nvPicPr") {
-                        *c = new("p:nvPicPr", vec![id(c.child("pic:cNvPr"), 0)]);
+                        *c = new("p:nvPicPr", vec![id(c.child("pic:cNvPr"))]);
                     }
                 }
             }
             Some(r)
         }
-        "mc:AlternateContent" => choose(e, |_| false)?.elems().find_map(|c| slide(c, texts, n, lost, depth + 1)),
+        "mc:AlternateContent" => choose(e, |_| false)?.elems().find_map(|c| slide(c, texts, own, n, lost, depth + 1)),
         "wpg:graphicFrame" if e.path(&["a:graphic", "a:graphicData"]).is_some_and(|g| g.child("c:chart").is_some()) => {
-            let mut r = new("p:graphicFrame", vec![H::E(new("p:nvGraphicFramePr", vec![id(e.child("wpg:cNvPr"), 0)]))]);
+            let mut r = new("p:graphicFrame", vec![H::E(new("p:nvGraphicFramePr", vec![id(e.child("wpg:cNvPr"))]))]);
             for (from, to) in [("wpg:xfrm", "p:xfrm"), ("a:graphic", "a:graphic")] {
                 if let Some(c) = e.child(from) {
                     let mut c = c.clone();
@@ -146,8 +154,8 @@ impl L<'_, '_> {
 
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
-        let (mut texts, mut n, mut lost) = (vec![], 0, false);
-        let mut tree = slide(e, &mut texts, &mut n, &mut lost, 0)?;
+        let (mut texts, mut names, mut n, mut lost) = (vec![], vec![], 0, false);
+        let mut tree = slide(e, &mut texts, &mut names, &mut n, &mut lost, 0)?;
         // Without a box of its own, it is that of the drawing.
         let points = |v: f32| ((v as f64 * 12_700.) as i64).to_string();
         for p in tree.h.iter_mut().filter_map(|h| if let H::E(c) = h { Some(c) } else { None }).filter(|c| c.is("p:spPr") && c.child("a:xfrm").is_none()) {
@@ -193,17 +201,30 @@ impl L<'_, '_> {
         super::super::odt_read::remap(&mut shape, &|i| own.get(&i).copied().unwrap_or(usize::MAX));
         shape.name = name.to_string();
         shape.description = Some(description).filter(|d| !d.is_empty());
-        let mut with_text = vec![];
+        // Its numbers go after those of the shapes before.
+        let before = self.numbered;
+        self.numbered = before.saturating_add(n).min(RAW / 2);
+        names.extend(self.number.take().map(|i| (i, 1)));
+        let mut mine = HashMap::new();
+        for (i, k) in names {
+            self.numbers.entry(i).or_insert(before + k);
+            mine.entry(i).or_insert(before + k);
+        }
+        let (mut with_text, mut joined) = (vec![], false);
         super::super::odt_read::each(&mut shape, &mut |f| {
-            f.link = None;
-            f.id = f.id.filter(|i| *i > 0 && f.text.is_some());
+            // In this one or, if it is not, in the rest of the document.
+            let there = |id: u32| mine.get(&id).copied().unwrap_or(id | RAW);
+            f.link = f.link.map(|l| Link { begin: l.begin.map(|e| (there(e.0), e.1)), end: l.end.map(|e| (there(e.0), e.1)) });
+            joined |= f.link.is_some();
             if let Some(t) = &mut f.text {
                 t.paragraphs.clear();
+                with_text.extend(f.id);
             }
-            with_text.extend(f.id);
+            f.id = f.id.map(|i| before + i);
         });
+        self.joined |= joined;
         let fields = std::mem::take(&mut self.fields);
-        let texts = with_text.into_iter().filter_map(|i| Some((i, self.blocks(texts.get(i as usize - 1)?)))).collect();
+        let texts = with_text.into_iter().filter_map(|i| Some((before + i, self.blocks(texts[texts.binary_search_by_key(&i, |t| t.0).ok()?].1)))).collect();
         self.fields = fields;
         let mut room = empty_room(e, &shape.bbox);
         let mut anchor = anchor;

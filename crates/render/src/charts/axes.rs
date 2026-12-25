@@ -862,19 +862,32 @@ fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option
             if marked {
                 dots.push((i, p));
             }
-            if plain {
+            if plain && !one_color {
                 if let Some(a) = ant {
-                    if (a.0 - p.0).abs() < 0.3 && (a.1 - p.1).abs() < 0.3 {
+                    if near(a, p) {
                         continue;
                     }
-                    d.line(a.0, a.1, p.0, p.1, wide, if one_color { c } else { own(i) });
+                    d.line(a.0, a.1, p.0, p.1, wide, own(i));
                 }
             } else if let Some(r) = runs.last_mut() {
                 r.push(p);
             }
             ant = Some(p);
         }
-        if !plain {
+        runs.iter_mut().for_each(thin);
+        if plain {
+            for r in runs {
+                let mut ant = None;
+                for p in r {
+                    match ant {
+                        Some((x, y)) if near((x, y), p) => continue,
+                        Some((x, y)) => d.line(x, y, p.0, p.1, wide, c),
+                        None => {}
+                    }
+                    ant = Some(p);
+                }
+            }
+        } else {
             let runs = runs.into_iter().filter(|r| r.len() > 1).map(|r| (if stepped { steps(&r, q.step) } else if s.smooth { curve(&r) } else { r }, false)).collect();
             d.path(runs, wide, c, if s.dashed { Dash::Dashed } else { Dash::Solid });
         }
@@ -885,13 +898,49 @@ fn line(d: &mut D, g: &Chart, q: &Group, (s, nth): (&Series, usize), v: &[Option
         let dot = Series { marker: Some(Marker { symbol: Symbol::Circle, ..Default::default() }), ..Default::default() };
         let mut ant = (f32::MIN, f32::MIN);
         for (i, p) in dots {
-            if (ant.0 - p.0).abs() < 0.3 && (ant.1 - p.1).abs() < 0.3 {
+            if near(ant, p) {
                 continue;
             }
             ant = p;
             d.mark((if lone { &dot } else { s }, nth), marks, i, p, own(i));
         }
     }
+}
+
+/// How near two points are for what is drawn at them to be one.
+const NEAR: f32 = 0.3;
+fn near(a: (f32, f32), b: (f32, f32)) -> bool {
+    (a.0 - b.0).abs() < NEAR && (a.1 - b.1).abs() < NEAR
+}
+
+/// Leaves, of the points that follow each other on the same upright line, the first, the highest, the
+/// lowest and the last: a line through them all covers the same.
+fn thin(v: &mut Vec<(f32, f32)>) {
+    let (mut i, mut kept) = (0, 0);
+    while i < v.len() {
+        let x = v[i].0;
+        let n = 1 + v[i + 1..].iter().take_while(|p| (p.0 - x).abs() < NEAR).count();
+        let (mut low, mut high) = (i, i);
+        for k in i..i + n {
+            if v[k].1 < v[low].1 {
+                low = k;
+            }
+            if v[k].1 > v[high].1 {
+                high = k;
+            }
+        }
+        let end = i + n - 1;
+        let mut last = None;
+        for k in [i, low.min(high), low.max(high), end] {
+            if last != Some(k) {
+                v[kept] = v[k];
+                kept += 1;
+            }
+            last = Some(k);
+        }
+        i = end + 1;
+    }
+    v.truncate(kept);
 }
 
 /// A line that goes from each point to the next by steps.
@@ -1083,6 +1132,27 @@ mod tests {
         // It may swell a little where it is steep.
         let back = v.iter().filter(|w| w.1 < 30. && w.0 > 90.).fold((0f32, 0f32), |(far, most), w| (far.max(w.0), most.max(far - w.0))).1;
         assert!(back < 3., "{back} {v:?}");
+    }
+
+    #[test]
+    fn a_line_through_many_points_goes_as_far_with_few() {
+        let v: Vec<(f32, f32)> = (0..50_000).map(|i| (i as f32 * 0.01, ((i * 7919) % 10_007) as f32 * 0.02)).collect();
+        let mut few = v.clone();
+        thin(&mut few);
+        assert!(few.len() <= 4 * 1700 && few.first() == v.first() && few.last() == v.last(), "{}", few.len());
+        assert!(few.windows(2).all(|w| w[0].0 < w[1].0));
+        for k in 0..50 {
+            let far = |p: &[(f32, f32)]| p.iter().filter(|p| (p.0 / 10.) as usize == k).fold((f32::MAX, f32::MIN), |m, p| (m.0.min(p.1), m.1.max(p.1)));
+            let (a, b) = (far(&v), far(&few));
+            assert!((a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5, "{a:?} {b:?}");
+        }
+        // Those that are apart stay, and nothing goes wrong with none or with what is not a number.
+        for v in [vec![], vec![(1., 1.)], vec![(0., 0.), (1., 5.), (2., 1.)], vec![(0., 1.), (0.1, 3.), (0.2, 0.), (0.25, 2.)]] {
+            let mut same = v.clone();
+            thin(&mut same);
+            assert_eq!(same, v);
+        }
+        thin(&mut vec![(f32::NAN, 0.), (0., f32::NAN), (f32::INFINITY, 1.)]);
     }
 
     #[test]

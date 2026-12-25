@@ -15,6 +15,7 @@ mod forms;
 mod header_height;
 mod table_gaps;
 mod indents;
+mod joints;
 pub(crate) mod kept;
 mod odf_fields;
 mod header_back;
