@@ -884,6 +884,7 @@ pub fn main() {
         },
         _ => open(&program, a, start),
     };
+    ui::wait_for_the_last();
     platform::at_exit();
     if let Err(e) = r {
         eprintln!("{}: {}", Component::Office.id(), lang::message(&e));

@@ -3,7 +3,6 @@
 //! Where a frame goes, `play::Scene` knows: the shape of the clip is drawn once with a hole.
 use super::*;
 use crate::player::{self, Order, Said};
-use crate::ui::impress::media_file;
 use presentation::animation::Call;
 use presentation::edit::{MediaClip, MediaPlay};
 use render::film::Hole;
@@ -580,13 +579,13 @@ impl App {
         let scale = if p.films.scale > 0. { p.films.scale } else { 1. };
         let e = self.show_view().and_then(|v| v.editor.as_mut()).ok_or("no se puede leer el vídeo o sonido")?;
         let b = e.media_bytes(&c.part).ok_or("no se puede leer el vídeo o sonido")?;
-        let file = media_file::write_clip(&c.part, &b)?;
         let s = e.media_sound(k, c.shape);
         let (sw, sh) = self.show_view().map_or((1., 1.), |v| v.size_of(k));
         let z = (points.0 / sw.max(1.)).min(points.1 / sh.max(1.)) * scale;
         let px = |v: f32| (v * z).round().clamp(2., 1e5) as u32;
         let wake = self.sender.clone();
         let Some(p) = self.show.as_mut() else { return Ok(true) };
+        let file = p.clips.write(&c.part, &b)?;
         let (volume, mute) = p.films.loud.get(&c.part).copied().unwrap_or((s.volume, s.mute));
         let o = player::Options { file: (&file).into(), size: (px(c.bbox[2]), px(c.bbox[3])), from: s.from.into(), to: s.to.map(u64::from), volume: power(volume), mute, looping: how.looping, silent };
         #[cfg(not(test))]

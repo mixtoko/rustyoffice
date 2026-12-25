@@ -1,8 +1,9 @@
 //! Sounds of effects and transitions in the show. They are WAV files from the document, checked by
-//! their content and written to the private folder of clips, played by a small program of the
+//! their content and written to the folder of the show, played by a small program of the
 //! system (on Windows, by the system itself). Only a real window plays them: never a test or a
 //! screenshot.
 use super::*;
+use crate::ui::impress::clip_files::Clips;
 #[cfg(not(windows))]
 use std::process::{Child, Command as Program, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -119,7 +120,7 @@ pub(super) struct Voice {
     /// Slides it still has, with the one in view.
     pub slides: u32,
     /// Its file, and whether somebody clicked on the clip itself.
-    file: String,
+    pub file: String,
     clicked: bool,
     begun: std::time::Instant,
     line: Playing,
@@ -218,13 +219,13 @@ impl Drop for Playing {
     }
 }
 impl Player {
-    fn play(&mut self, wav: &[u8]) {
+    fn play(&mut self, files: &mut Clips, wav: &[u8]) {
         self.asked += 1;
         if !audible() {
             return;
         }
         self.effect = None;
-        let Ok(f) = crate::ui::impress::media_file::write_clip("sound.wav", wav) else { return };
+        let Ok(f) = files.write("sound.wav", wav) else { return };
         self.effect = Playing::begin(Line::default(), f, false).ok();
     }
     /// Whether that clip is playing.
@@ -250,10 +251,10 @@ impl Player {
         some.then(|| std::time::Instant::now() + std::time::Duration::from_millis(200))
     }
     /// Plays a clip, from its beginning if it already was.
-    pub fn clip(&mut self, part: &str, bytes: &[u8], looping: bool, slides: u32, clicked: bool) -> Result<(), String> {
+    pub fn clip(&mut self, files: &mut Clips, part: &str, bytes: &[u8], looping: bool, slides: u32, clicked: bool) -> Result<(), String> {
         self.hush(part);
         // Refused here, before anything else, if it is not what it says.
-        let f = crate::ui::impress::media_file::write_clip(part, bytes)?;
+        let f = files.write(part, bytes)?;
         if self.voices.len() >= MAX_VOICES {
             self.voices.remove(0);
         }
@@ -295,7 +296,7 @@ impl App {
     pub(super) fn effect_sound(&mut self, k: usize, rel: &str) {
         let Some(b) = self.show_view().and_then(|v| v.editor.as_mut()?.sound(k, rel)) else { return };
         if let Some(p) = self.show.as_mut() {
-            p.sound.play(&b);
+            p.sound.play(&mut p.clips, &b);
         }
     }
     /// Plays the sound slide `k` comes in with, if it has one.

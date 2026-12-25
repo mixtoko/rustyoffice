@@ -130,6 +130,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
+  when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video
+  that was opened in another program is kept for some hours.
 - RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
   ODT from a Word file was moved here.
 - RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.

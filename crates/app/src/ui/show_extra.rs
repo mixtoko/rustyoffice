@@ -83,9 +83,9 @@ impl SlideShow {
 impl App {
     /// Applies the presentation's show settings to the show just started.
     pub(super) fn setup_show(&mut self, from_here: bool) {
-        // Clips handed to the player by earlier shows go.
+        // What earlier shows could not remove goes.
         #[cfg(not(test))]
-        crate::ui::impress::media_file::clear_clips();
+        crate::ui::impress::clip_files::clean_old();
         let Some(v) = self.show_view() else { return };
         let n = v.num();
         let Some(s) = v.editor.as_mut().map(|e| e.show_settings()) else { return };
@@ -219,7 +219,14 @@ impl App {
         }
         let p = self.show.as_mut()?;
         if !p.media.open.is_empty() {
-            return Some(WindowCommand::OpenExternal(p.media.open.remove(0)));
+            let f = p.media.open.remove(0);
+            return match p.clips.hand_over(&f) {
+                Ok(f) => Some(WindowCommand::OpenExternal(f)),
+                Err(e) => {
+                    self.notify(e);
+                    None
+                }
+            };
         }
         match p.extra.pending.take()? {
             true => Some(WindowCommand::Fullscreen(true)),
