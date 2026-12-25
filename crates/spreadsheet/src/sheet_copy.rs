@@ -22,7 +22,7 @@ const DEPTH: usize = 6;
 pub(crate) fn free_name(q: &Package, part: &str) -> String {
     free_name_after(q, part, &mut HashMap::new())
 }
-/// The same without looking again at the numbers that were taken, by the name without its own.
+/// The same without looking again at the numbers that were taken or given, by the name without its own.
 pub(crate) fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String, usize>) -> String {
     let (dir, name) = part.rsplit_once('/').unwrap_or(("", part));
     let (stem, ext) = name.split_once('.').unwrap_or((name, "xml"));
@@ -32,7 +32,10 @@ pub(crate) fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String
     while q.exists(&name(*k)) {
         *k += 1;
     }
-    name(*k)
+    let free = name(*k);
+    // Whoever asks may put them all at the end: the same one is not given twice.
+    *k += 1;
+    free
 }
 /// What each part holds, by its name in small letters.
 fn content_types(q: &mut Package) -> HashMap<String, String> {
