@@ -5025,3 +5025,8 @@ Perspectiva (°)	Perspektiba (°)
 Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, gelaxkan; Esc teklak bertan behera uzten du.
+Más bordes…	Ertz gehiago…
+Al incluirlas, también cuentan a partir de ahora.	Sartuz gero, hemendik aurrera ere kontatuko dira.
+Dejar fuera	Kanpoan utzi
+Hay una fila más debajo de los datos de la tabla dinámica	Errenkada bat gehiago dago taula dinamikoaren datuen azpian
+Hay {} filas más debajo de los datos de la tabla dinámica	{} errenkada gehiago daude taula dinamikoaren datuen azpian

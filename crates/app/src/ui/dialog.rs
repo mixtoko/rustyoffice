@@ -95,6 +95,8 @@ fn swatch(n: usize) -> f32 {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Open {
     Format,
+    /// The same, at its borders.
+    Borders,
     Conditional,
     NewConditional,
     Validation,
@@ -672,7 +674,8 @@ impl App {
         }
         if let Act::Open(x) = a {
             match x {
-                Open::Format => self.open_format(),
+                Open::Format => self.open_format(0),
+                Open::Borders => self.open_format(3),
                 Open::Conditional => self.open_conditional(false),
                 Open::NewConditional => self.open_conditional(true),
                 Open::Validation => self.open_validation(),

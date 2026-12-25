@@ -450,7 +450,7 @@ impl App {
                     e.as_one(|e| {
                         let s = e.object_size(s, id, w, hh)?;
                         match (target, page_idx) {
-                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object(s, id, px - left, d.p, py - top),
+                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object_to(s, id, px - left, d, py - top),
                             _ => Ok(s),
                         }
                     })
@@ -509,7 +509,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, id) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    s = e.move_object(s, id, x, d.p, y)?;
+                    s = e.move_object_to(s, id, x, d, y)?;
                     ids.push(id);
                 }
                 Ok(s)
@@ -597,12 +597,12 @@ impl App {
     pub(super) fn drop_object(&mut self, id: u32, copy: bool, mouse: (usize, f32, f32), to: (usize, f32, f32)) -> Option<u32> {
         const TRIES: usize = 4;
         // How far it was left, and what it was hung from.
-        let mut best: Option<(f32, u32, [f32; 2])> = None;
+        let mut best: Option<(f32, TextPos, [f32; 2])> = None;
         for k in 0..=TRIES {
             let Some(v) = self.vw_layout() else { return None };
             let at = v.to_screen(mouse.0, [mouse.1, mouse.2, 0., 0.]);
             let Some((d, [left, top])) = v.paragraph_at(at[0], at[1]) else { return None };
-            let (mut p, mut y) = (d.p, [to.1 - left, to.2 - top]);
+            let (mut p, mut y) = (d, [to.1 - left, to.2 - top]);
             if let Some(b) = best {
                 // The last one is the best there was.
                 if k == TRIES || (b.1, b.2) == (p, y) {
@@ -621,7 +621,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, left) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    e.move_object(s, left, y[0], p, y[1])
+                    e.move_object_to(s, left, y[0], p, y[1])
                 })
             });
             let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return None };
@@ -660,17 +660,21 @@ impl App {
             self.put_shape_at(None, NewShape { x, y, ..usual(p.kind) });
         }
     }
-    /// Puts a new shape in the paragraph of that place, or in that of the cursor. It is left chosen, and
-    /// a text box with the cursor inside.
-    fn put_shape_at(&mut self, at: Option<TextPos>, f: NewShape) {
+    /// Puts a new shape in the paragraph of that place, on that page, or in that of the cursor. It is left
+    /// chosen, and a text box with the cursor inside.
+    fn put_shape_at(&mut self, at: Option<(TextPos, usize)>, f: NewShape) {
         let mut new = None;
         self.edit_word(|e, s| {
-            let s = e.insert_shape(at.map_or(s, |at| (at, at)), &f)?;
+            let s = e.insert_shape(at.map_or(s, |(at, _)| (at, at)), &f)?;
             new = e.object_at(TextPos { p: s.1.p, i: s.1.i.saturating_sub(1) });
             Ok(s)
         });
-        let Some(id) = new else { return };
-        self.choose_object(id);
+        let tab = self.layout_tab();
+        let Some(v) = self.vw_layout() else { return };
+        let Some(ov) = new.and_then(|id| v.find_object(id, at.map_or(0, |at| at.1))) else { return };
+        // The view may have moved to where it hangs from.
+        v.reveal_object(ov);
+        self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
         if f.kind == ShapeKind::TextBox {
             self.write_in_chosen(None);
         }
@@ -695,8 +699,8 @@ impl App {
         let (x0, y0) = if click { a } else { (a.0.min(x), a.1.min(y)) };
         // A line that goes up.
         let rises = line && !click && (x - a.0) * (y - a.1) < 0.;
-        let (Some((at, [left, top])), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
-        self.put_shape_at(Some(at), NewShape { x: Some(px - left), y: py - top, width: w, height: if rises { -h } else { h }, ..new });
+        let (Some((at, [left, top])), Some((page_idx, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
+        self.put_shape_at(Some((at, page_idx)), NewShape { x: Some(px - left), y: py - top, width: w, height: if rises { -h } else { h }, ..new });
     }
     fn paint_pen(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let area = self.content;

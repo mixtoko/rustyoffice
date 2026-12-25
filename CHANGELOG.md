@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
+  sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
+- RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
 - **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
   data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
   Alt draws it from its centre. It is left chosen, and a text box ready to be written in. The dialog is still in Edit the Shape.
@@ -64,6 +67,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
+  on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
+- RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
+- RustyWriter: a click on the number of a list leaves the cursor at the start of its text, where it writes.
+- RustyCalc: the source of a list of allowed values can be a range or a name without the `=`; it became the only value of the list.
+- RustyCalc: completing what is typed stops at an empty row (the title over a table is not proposed), merging cells that say the same does not ask, dates of
+  one year are grouped only by month, and the old text of a cell is not seen past the one being typed.
 - RustyCalc and RustyImpress: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
 - Pasting in a slide or in a shape of a sheet, a line break is a line break and not a space.
 - RustyImpress: the prompt of an empty placeholder is behind what is put over it, and not on top of a pasted table.

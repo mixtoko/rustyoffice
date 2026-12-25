@@ -5025,3 +5025,8 @@ Perspectiva (°)	Perspektywa (°)
 Con la tabla de datos se dibuja plano.	Z tabelą danych jest rysowany płasko.
 {} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Przeciągnij po arkuszu, aby narysować. Kliknięcie wstawia w zwykłym rozmiarze; Enter wstawia na komórce; Esc anuluje.
+Más bordes…	Więcej krawędzi…
+Al incluirlas, también cuentan a partir de ahora.	Po uwzględnieniu będą liczone także od teraz.
+Dejar fuera	Pomiń
+Hay una fila más debajo de los datos de la tabla dinámica	Pod danymi tabeli przestawnej jest jeszcze jeden wiersz
+Hay {} filas más debajo de los datos de la tabla dinámica	Dodatkowe wiersze pod danymi tabeli przestawnej: {}

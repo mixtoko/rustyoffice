@@ -378,7 +378,11 @@ impl WordView {
         self.exit_preview();
         self.touch_story(x, y, times);
         let slipped = self.slipped(times);
-        let Some(p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
+        let Some(mut p) = slipped.or_else(|| self.page_pos_at(x, y)) else { return };
+        // On the number of a list, the cursor is seen where it writes.
+        if self.editing.is_some() && self.pages[p.page_idx].texts.get(p.txt).is_some_and(|t| t.source.p == 0) {
+            p = self.past_marker(p).unwrap_or(p);
+        }
         self.cursor_moved();
         self.sel = Some(match (extend, self.sel) {
             (true, Some((a, _))) => (a, p),

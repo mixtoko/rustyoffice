@@ -5089,3 +5089,8 @@ Perspectiva (°)	Perspektive (°)
 Con la tabla de datos se dibuja plano.	Mit der Datentabelle wird es flach gezeichnet.
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Zum Zeichnen auf dem Blatt ziehen. Ein Klick fügt es in üblicher Größe ein, die Eingabetaste auf der Zelle; Esc bricht ab.
+Más bordes…	Weitere Rahmen…
+Al incluirlas, también cuentan a partir de ahora.	Wenn sie einbezogen werden, zählen sie ab jetzt mit.
+Dejar fuera	Weglassen
+Hay una fila más debajo de los datos de la tabla dinámica	Unter den Daten der Pivot-Tabelle steht eine weitere Zeile
+Hay {} filas más debajo de los datos de la tabla dinámica	Unter den Daten der Pivot-Tabelle stehen {} weitere Zeilen

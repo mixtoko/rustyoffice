@@ -60,7 +60,7 @@ impl App {
     /// Sheet shortcuts that open dialogs.
     pub(in super::super) fn sheet_shortcut(&mut self, k: Key, m: Mods) -> bool {
         match k {
-            Key::Char('1') if m.ctrl && !m.alt => self.open_format(),
+            Key::Char('1') if m.ctrl && !m.alt => self.open_format(0),
             // Ctrl+K is italic, as in Calc and Excel in Spanish.
             Key::Char('k') if m.ctrl && m.alt => self.open_link(),
             Key::Char('c') if m.ctrl && m.alt => self.open_note(),

@@ -633,3 +633,5 @@ Ese tamaño de papel no es válido	Esse tamanho de papel não é válido
 Los márgenes no dejan sitio para las celdas	As margens não deixam espaço para as células
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Um gráfico é grande demais para ODS e será salvo como um dos tipos comuns.
 ese tipo de gráfico no puede ir dentro de un grupo	esse tipo de gráfico não pode ficar dentro de um grupo
+no se encuentra el encabezado	o cabeçalho não foi encontrado
+no se puede leer el encabezado	não é possível ler o cabeçalho

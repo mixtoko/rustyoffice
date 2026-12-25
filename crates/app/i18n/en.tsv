@@ -5090,3 +5090,8 @@ Perspectiva (°)	Perspective (°)
 Con la tabla de datos se dibuja plano.	With the data table it is drawn flat.
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Drag on the sheet to draw it. A click puts it at its usual size; Enter puts it on the cell; Esc cancels.
+Más bordes…	More borders…
+Al incluirlas, también cuentan a partir de ahora.	If you include them, they also count from now on.
+Dejar fuera	Leave out
+Hay una fila más debajo de los datos de la tabla dinámica	There is one more row below the data of the pivot table
+Hay {} filas más debajo de los datos de la tabla dinámica	There are {} more rows below the data of the pivot table

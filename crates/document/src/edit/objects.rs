@@ -325,6 +325,17 @@ impl Editor {
     /// Moves a floating object to another position: `x` from the edge of the page, or from that
     /// of the text of its cell or its footnote, and `y` from the start of paragraph `target`, which becomes its anchor.
     pub fn move_object(&mut self, sel: Selection, id: u32, x: f32, target: u32, y: f32) -> R<Selection> {
+        self.move_object_to(sel, id, x, TextPos { p: target, i: 0 }, y)
+    }
+    /// Where the part of a paragraph that a position is in begins: after the last page or column break before it.
+    fn part_start(&self, s: TextPos) -> u32 {
+        let t = self.logical(s.p);
+        t.bytes().take(s.i as usize).rposition(|b| matches!(b, 0xB | 0xC)).map_or(0, |k| k as u32 + 1)
+    }
+    /// Like `move_object`, to hang from the part of the paragraph where `to` is: after a page break in
+    /// it, the object goes to the page that part is in.
+    pub fn move_object_to(&mut self, sel: Selection, id: u32, x: f32, to: TextPos, y: f32) -> R<Selection> {
+        let target = to.p;
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let current = {
             let root = self.root(id);
@@ -352,12 +363,14 @@ impl Editor {
             }
             Ok(())
         };
-        if target == current || target == 0 {
+        let old = runs(&self.fonts(current)).find(|(_, r)| r.id == id).map(|r| r.0);
+        let part = if target == 0 { 0 } else { self.part_start(to) };
+        if target == 0 || target == current && old.is_none_or(|i| self.part_start(TextPos { p: current, i }) == part) {
             return self.with_drawing(sel, id, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?));
         }
-        // To another paragraph: the drawing's run goes to the start of that one.
+        // To another paragraph: the drawing's run goes to the start of that one, or of that part of it.
         if self.doc.track_changes {
-            self.move_drawing_tracked(sel, id, current, TextPos { p: target, i: 0 }, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
+            self.move_drawing_tracked(sel, id, current, TextPos { p: target, i: part }, |e, d| fit(e, frame_mut(d).ok_or("dibujo no válido")?))?;
             return self.near(sel.1, None);
         }
         self.step(sel, false, |e| {
@@ -385,9 +398,18 @@ impl Editor {
                 }
             }
             e.set_paragraph(pa, ia, xa);
+            if part > 0 {
+                e.reread()?;
+            }
             let (pb, ib, mut xb) = e.place(target)?;
-            let k = after_ppr(&xb);
-            xb.children.insert(k, Child::E(run));
+            if part > 0 {
+                let i = if target == current && old.is_some_and(|i| i < part) { part - 1 } else { part };
+                let mut f = e.fonts(target);
+                e.put_new(&mut xb, &mut f, i, vec![run]);
+            } else {
+                let k = after_ppr(&xb);
+                xb.children.insert(k, Child::E(run));
+            }
             e.set_paragraph(pb, ib, xb);
             e.near(sel.1, None)
         })
