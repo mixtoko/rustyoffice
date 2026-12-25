@@ -255,6 +255,23 @@ fn a_group_is_copied_with_its_charts() {
         }
     }
 }
+/// Several charts copied at once are each its own, also in the file.
+#[test]
+fn each_chart_copied_is_its_own() {
+    let (mut l, mut e) = workbook(&["1;2;3", "4;5;6"]);
+    for c in 0..3 {
+        e.insert_chart(&mut l, 0, Range { f0: 0, c0: c, f1: 1, c1: c }, 0).unwrap();
+    }
+    let read = |l: &Workbook| -> Vec<Vec<Option<f64>>> { l.sheets[0].charts().map(|g| g.1.series().flat_map(|s| s.values.clone()).collect()).collect() };
+    let items: Vec<Item> = (0..3).map(Item::Object).collect();
+    let (new, out) = e.duplicate_items(&mut l, 0, &items, (9., 9.)).unwrap();
+    assert_eq!((new.len(), out), (3, 0));
+    let shown = read(&l);
+    assert!(shown[..3] == shown[3..] && shown[0] != shown[1] && shown[1] != shown[2], "{shown:?}");
+    let b = e.bytes(&l).unwrap();
+    assert_eq!(ooxml::Package::from_bytes(b).unwrap().names().filter(|n| n.starts_with("xl/charts/chart")).count(), 6);
+    assert_eq!(read(&reread(&mut e, &l)), shown);
+}
 /// With hundreds of them it does not take hundreds of times as long.
 #[test]
 fn many_charts_of_a_group() {

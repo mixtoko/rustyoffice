@@ -2884,6 +2884,9 @@ impl App {
                 if let Action::Sheet(i) = a {
                     return self.make(Action::RenameSheet(i));
                 }
+                if let Some(a) = self.pivot_double(a) {
+                    return self.make(a);
+                }
                 if a == Action::Letters(letters::Op::Brush) {
                     self.lock_brush();
                     return None;
@@ -3135,6 +3138,7 @@ impl App {
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
             }
+            Some(Action::Data(data::DataAction::DField(i))) => self.pivot_field_menu(i, x, y),
             // A comment in the margin has the same menu with either button.
             Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
                 self.make(a);

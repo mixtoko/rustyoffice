@@ -45,7 +45,7 @@ impl Before {
                 match k.as_str() {
                     // Up is how those without anything said come, but then new items go in their place.
                     "sortType" => {
-                        let on = |d: &Definition| (d.rows.contains(&i) || d.columns.contains(&i), d.order.get(&i).copied(), d.by_hand.get(&i).cloned());
+                        let on = |d: &Definition| (d.rows.contains(&i) || d.columns.contains(&i), d.order.get(&i).copied(), (d.by_hand.get(&i).cloned(), d.by_lists(i)));
                         if v == "ascending" && e.attr(k).is_none() && on(d).0 && on(was) == on(d) {
                             e.set_attr(k, v);
                         }

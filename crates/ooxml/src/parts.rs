@@ -38,13 +38,24 @@ pub fn free_number(used: impl IntoIterator<Item = i64>, first: i64, last: i64) -
 /// Says what a part holds. A damaged file may say it already of a part that nothing points to:
 /// twice, other programs would not open it.
 pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error> {
+    add_types(q, &[(part.to_string(), content.to_string())])
+}
+/// The same of many parts, with the list read and written a single time.
+pub fn add_types(q: &mut Package, new: &[(String, String)]) -> Result<(), Error> {
+    if new.is_empty() {
+        return Ok(());
+    }
+    let names: HashSet<String> = new.iter().map(|n| n.0.to_ascii_lowercase()).collect();
     edit(q, "[Content_Types].xml", |a| {
-        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| n.trim_start_matches('/').eq_ignore_ascii_case(part))));
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| names.contains(&n.trim_start_matches('/').to_ascii_lowercase()))));
         let pre = a.root.prefix().to_string();
-        let mut e = a.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
-        e.set_attr("PartName", &format!("/{part}"));
-        e.set_attr("ContentType", content);
-        a.root.children.push(Child::E(e));
+        let tag = if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") };
+        for (part, content) in new {
+            let mut e = a.new(&tag);
+            e.set_attr("PartName", &format!("/{part}"));
+            e.set_attr("ContentType", content);
+            a.root.children.push(Child::E(e));
+        }
         Ok(())
     })
 }
@@ -56,22 +67,44 @@ pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str,
     q.set(part, b);
     Ok(id)
 }
+/// Many new parts of one other: its name, what it has, the kind of its relationship and its content
+/// type. The same as [`add_part`] for each one, but the lists are read and written a single time.
+pub fn add_parts(q: &mut Package, from: &str, new: Vec<(String, Vec<u8>, &str, &str)>) -> Result<Vec<String>, Error> {
+    let types = q.part("[Content_Types].xml")?;
+    let all: Vec<(String, String)> = new.iter().map(|n| (n.0.clone(), n.3.to_string())).collect();
+    let related: Vec<(&str, &str)> = new.iter().map(|n| (&*n.0, n.2)).collect();
+    let ids = add_types(q, &all).and_then(|_| add_relationships(q, from, &related)).inspect_err(|_| q.set("[Content_Types].xml", types))?;
+    for (part, b, ..) in new {
+        q.set(&part, b);
+    }
+    Ok(ids)
+}
 /// Relationship from a part to another one that is there. Returns its id. The kind is the last
 /// piece of its type, or all of it for those that are not of the standard.
 pub fn add_relationship(q: &mut Package, from: &str, part: &str, kind: &str) -> Result<String, Error> {
+    add_relationships(q, from, &[(part, kind)]).map(|v| v.into_iter().next().unwrap_or_default())
+}
+fn add_relationships(q: &mut Package, from: &str, new: &[(&str, &str)]) -> Result<Vec<String>, Error> {
     let r = rels_path(from);
     if !q.exists(&r) {
         q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
     }
     edit(q, &r, |a| {
-        let id = free_id(&a.root);
+        let used = used_ids(&a.root);
+        let mut free = (1..).map(|i| format!("rId{i}")).filter(|i| !used.contains(i));
         let pre = a.root.prefix().to_string();
-        let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
-        e.set_attr("Id", &id);
-        e.set_attr("Type", &if kind.contains("://") { kind.to_string() } else { format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}") });
-        e.set_attr("Target", &format!("/{part}"));
-        a.root.children.push(Child::E(e));
-        Ok(id)
+        let tag = if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") };
+        let mut ids = vec![];
+        for (part, kind) in new {
+            let id = free.next().unwrap_or_default();
+            let mut e = a.new(&tag);
+            e.set_attr("Id", &id);
+            e.set_attr("Type", &if kind.contains("://") { kind.to_string() } else { format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}") });
+            e.set_attr("Target", &format!("/{part}"));
+            a.root.children.push(Child::E(e));
+            ids.push(id);
+        }
+        Ok(ids)
     })
 }
 /// Adds the SVG that a picture was made from, next to `from`; returns what goes inside the `a:blip`
