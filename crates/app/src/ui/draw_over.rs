@@ -162,7 +162,9 @@ impl App {
     fn put_shape(&mut self, k: usize, to: Ends) {
         let mut s = new_shape(k);
         if s.line {
-            s.flip = (to.1.0 < to.0.0, to.1.1 < to.0.1);
+            // The place of a shape is mirrored in a right-to-left sheet, and what it has inside is not.
+            let rtl = self.sheet_view().is_some_and(|v| v.rtl());
+            s.flip = ((to.1.0 < to.0.0) != rtl, to.1.1 < to.0.1);
         }
         let Some(n) = self.edit(|e, v| e.insert_shape(&mut v.workbook, v.idx, box_of(to), &s)) else { return };
         if let Some(v) = self.sheet_view() {
