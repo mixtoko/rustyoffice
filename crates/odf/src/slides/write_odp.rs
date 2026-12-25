@@ -336,6 +336,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if let Some((m, _)) = &t.sound {
                 sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
             }
+            // LibreOffice sees it as a fade.
+            if t.name == "morph" {
+                let _ = write!(dp, " ro:morph=\"{}\"", xml_escape(t.attrs.iter().find(|a| a.0 == "option").map_or("byObject", |a| &a.1)));
+            }
             // A cut is no transition at all, unless it is through black.
             if !t.name.is_empty() && (t.name != "cut" || !t.attrs.is_empty()) {
                 let (mut kind, mut sub, mut reverse) = smil_from_transition(t);

@@ -44,6 +44,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and
+  the points of its shape, by objects, by words or by letters (Transition > Morph, and its options). It is read and saved in PPTX, with a fade for the programs that do not
+  know it; in ODP LibreOffice sees that fade. It is in the show, the presenter console, the preview and the animated GIF. It was shown as a fade.
 - **RustyCalc: page layout** (View menu): the sheet on the pages it is printed on, with their margins, headers and footers, and edited there. The cells keep their size and the paper follows the print scale.
   It is kept in the file, and in the custom views, as Excel does. A file that Excel left in that view opens in it.
 - RustyWriter: web view (View menu), the text without pages and as wide as the window. What is printed, exported or asks for a page number still goes by pages.

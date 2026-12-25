@@ -19,6 +19,7 @@ pub mod redact;
 mod measure;
 mod link;
 pub mod loose;
+pub mod morph;
 use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
