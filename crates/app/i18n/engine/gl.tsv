@@ -222,8 +222,8 @@ El archivo no es una hoja de cálculo.	O ficheiro non é unha folla de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Algúns nomes de folla acurtáronse ou perderon signos que Excel non admite.
 Alguna hoja llega a la última fila.	Algunha folla chega á última fila.
 Se omitió el formato de algunas celdas vacías.	Omitiuse o formato dalgunhas celas baleiras.
-La hoja es demasiado grande: faltan celdas.	A folla é grande de máis: faltan celas.
-La hoja es demasiado grande: faltan filas.	A folla é grande de máis: faltan filas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folla é grande de máis e faltan celas: para telas todas, divídea en varios ficheiros co programa que a fixo.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folla é grande de máis e faltan filas: para telas todas, divídea en varios ficheiros co programa que a fixo.
 No se conservan algunas filas ocultas vacías.	Non se conservan algunhas filas agochadas baleiras.
 Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas filas baleiras.
 Las formas y dibujos de LibreOffice no se ven.	As formas e debuxos de LibreOffice non se ven.
@@ -251,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	As táboas de Excel gárdan
 Las tablas de datos de Excel se guardan como valores.	As táboas de datos de Excel gárdanse como valores.
 Algún formato condicional no se pudo guardar en ODS.	Algún formato condicional non se puido gardar en ODS.
 Las formas de Excel no se guardan en ODS.	As formas de Excel non se gardan en ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Non se puideron ler algunhas notas: non están no ODS.
 Algún gráfico no se pudo guardar en ODS.	Algunha gráfica non se puido gardar en ODS.
 un dibujo no tiene páginas ocultas: se ven todas	un debuxo non ten páxinas agochadas: vense todas
 las transiciones no se guardan en un dibujo	as transicións non se gardan nun debuxo
@@ -426,7 +427,7 @@ la hoja no tiene celdas	a folla non ten celas
 codificación no compatible para editar	codificación non compatible para editar
 hoja no válida	folla non válida
 regla de formato condicional no compatible	regra de formato condicional non compatible
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV supera o tamaño dunha folla e móstrase cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV supera o tamaño dunha folla e móstrase cortado: para telo enteiro, divídeo en varios ficheiros
 El archivo es demasiado grande	O ficheiro é grande de máis
 El incremento no vale	O incremento non vale
 Son demasiadas celdas: elige hasta dónde o pon un límite	Son demasiadas celas: escolla ata onde ou poña un límite
@@ -562,7 +563,7 @@ no se pudieron leer las imágenes y gráficos	non se puideron ler as imaxes e gr
 flechas y líneas no visibles	frechas e liñas non visibles
 formato de número no reconocido	formato numérico non recoñecido
 no se pudieron leer todos los textos	non se puideron ler todos os textos
-hoja demasiado grande: se muestra incompleta	folla grande de máis: móstrase incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folla grande de máis: móstrase incompleta. Para tela enteira, divídea en varios ficheiros co programa que a fixo
 hoja dañada, se muestra lo que se pudo leer ({})	folla danada, móstrase o que se puido ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sen resultado gardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sen resultado gardado: móstrase a fórmula
@@ -1238,3 +1239,8 @@ Imagen con texto	Imaxe con texto
 Objeto con texto	Obxecto con texto
 Elige antes una forma o una imagen	Escolle antes unha forma ou unha imaxe
 hacen falta dos cuadros de texto o más	fan falta dous cadros de texto ou máis
+escribe al menos el título	escribe polo menos o título
+el documento no tiene portada	o documento non ten portada
+no se puede leer el tema	non se pode ler o tema
+son demasiados efectos para una diapositiva	son demasiados efectos para unha diapositiva
+El libro tendría demasiadas celdas: repártelas en varios archivos	O libro tería demasiadas celas: repárteas en varios ficheiros

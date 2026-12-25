@@ -71,6 +71,7 @@ fn the_list_chooses_hides_and_orders() {
 #[test]
 fn a_picture_of_them_in_their_place() {
     let (mut b, ids) = squares(3);
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().write(0, ids[0], 0, Default::default(), Default::default(), "Said by it", &[]).map(|_| ()));
     choose(&mut b, &ids[..2]);
     run(&mut b, ObjectCmd::ToPicture);
     let v = b.app.slides().unwrap();
@@ -79,6 +80,8 @@ fn a_picture_of_them_in_their_place() {
     assert!(s.len() == 2 && s[1].id == ids[2] && v.sel == [s[0].id]);
     let [x, y, w, h] = s[0].bbox;
     assert!((x + w / 2. - 140.).abs() < 1. && (y + h / 2. - 80.).abs() < 1. && w > 180. && w < 200., "{:?}", s[0].bbox);
+    let id = s[0].id;
+    assert_eq!(v.editor.as_mut().unwrap().labels(0, id).unwrap()[2], "Said by it");
     b.app.make(Action::Undo);
     b.paint();
     assert_eq!(seen(&mut b), ids);
@@ -157,4 +160,23 @@ fn its_shortcut_and_no_changes_by_looking() {
     b.paint();
     assert!(!b.app.listed().is_empty());
     assert!(!b.app.slides().unwrap().editor.as_ref().unwrap().can().0, "nothing to undo");
+    // Its key, with nothing chosen and while writing.
+    let alt = Mods { alt: true, ..Default::default() };
+    b.app.key(Key::F10, alt, None);
+    b.paint();
+    assert!(!b.app.has_object_pane());
+    let v = b.app.slides().unwrap();
+    let f = v.shapes().iter().find(|f| f.text.is_some()).unwrap();
+    let (id, [x, y, w, h]) = (f.id, f.bbox);
+    let (x, y) = v.to_screen(None, (x + w / 2., y + h / 2.));
+    for _ in 0..2 {
+        b.click(x, y);
+        b.paint();
+    }
+    assert!(b.app.slides().unwrap().text.as_ref().is_some_and(|t| t.shape == id), "it is being written");
+    for on in [true, false] {
+        b.app.key(Key::F10, alt, None);
+        b.paint();
+        assert_eq!(b.app.has_object_pane(), on);
+    }
 }

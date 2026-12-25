@@ -293,3 +293,25 @@ fn a_connector_at_a_point_without_a_name_begins_where_it_did() {
         assert!(part(&pptx, "ppt/slides/slide1.xml").contains("idx=\"1\""));
     }
 }
+
+/// Glued to one of the eight sites of an ellipse that is made a rectangle, which has four.
+#[test]
+fn a_connector_of_a_shape_that_is_another_one() {
+    use presentation::edit::{Editor, Union};
+    let mut e = Editor::blank_drawing();
+    let [a, b] = [50., 300.].map(|x| e.insert_shape(0, 0, [x, 50., 100., 100.]).unwrap());
+    e.change_outline(0, &[a], "ellipse").unwrap();
+    let to = |shape, position| Some(Union { shape, position });
+    e.insert_line(0, (150., 100.), (300., 100.), ["none", "none"], [to(a, 3), to(b, 1)]).unwrap();
+    for prst in ["ellipse", "rect"] {
+        e.change_outline(0, &[a], prst).unwrap();
+        let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        let c = part(&odp, "content.xml");
+        let c = c.split_once("<draw:connector").unwrap().1.split('>').next().unwrap();
+        let point = c.split_once("draw:start-glue-point=\"").unwrap().1.split('"').next().unwrap().parse::<u8>().unwrap();
+        assert!(c.contains("draw:start-shape=") && (point < 4 || prst == "ellipse"), "{prst} {c}");
+        let slide = part(&to_pptx(&odp).unwrap().bytes, "ppt/slides/slide1.xml");
+        let idx = slide.split_once("<a:stCxn").unwrap().1.split_once("idx=\"").unwrap().1.split('"').next().unwrap().to_string();
+        assert_eq!(idx, if prst == "rect" { "3" } else { "6" }, "{slide}");
+    }
+}

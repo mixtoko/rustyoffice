@@ -559,6 +559,14 @@ impl<'a> Reader<'a> {
         Ok(o)
     }
 
+    /// The tree of an element that is not going to be kept: it does not count for those that are, but whoever
+    /// keeps something of it has to count that.
+    pub fn passing_node(&mut self) -> Result<Node, Error> {
+        let kept = self.nodes;
+        let n = self.node();
+        self.nodes = kept;
+        n
+    }
     /// After an `Open`, builds the tree of that element.
     pub fn node(&mut self) -> Result<Node, Error> {
         let mut gathered = std::mem::take(&mut self.gathered);

@@ -1,7 +1,7 @@
 //! Videos and sounds in the show: the ones that start by themselves or among the effects of a
 //! slide, and the ones clicked. A sound is played without a window (`sound::Player`), so that it
-//! can stop with its slide, go on over the next ones or start again; a video is opened by the
-//! system's player.
+//! can stop with its slide, go on over the next ones or start again; a video plays inside its
+//! slide (`film`) or, where that cannot be, is opened by the system's player.
 use ooxml::light_sort::LightSort;
 use super::*;
 use crate::ui::impress::{media_file, media_view};
@@ -32,7 +32,7 @@ pub(super) struct Media {
     /// Starts used up, and when that was counted.
     used: Option<(f32, Instant)>,
     /// Something was left out, and it has been told.
-    excess: bool,
+    pub excess: bool,
     told: bool,
     due: Vec<Order>,
     /// Position in the show of the slide in view, as last seen.
@@ -41,7 +41,7 @@ pub(super) struct Media {
     here: usize,
     total: usize,
     /// Videos already opened by themselves.
-    opened: HashSet<String>,
+    pub opened: HashSet<String>,
     /// Files the window has to open with the system's player.
     pub open: Vec<String>,
 }
@@ -77,7 +77,7 @@ impl Media {
         self.excess |= !may;
         may
     }
-    fn open_by_itself(&mut self, f: String) {
+    pub fn open_by_itself(&mut self, f: String) {
         if self.may_open() {
             self.here += 1;
             self.total += 1;
@@ -105,9 +105,16 @@ pub(super) fn hidden(v: &mut SlidesView, k: usize, triggers: &[(u32, Steps)]) ->
     }).collect()
 }
 
+/// Whether a point of the show is on a clip, given with its centre and its size, as it is turned.
+pub(super) fn on_clip((c, cx, cy, w, h): &(MediaClip, f32, f32, f32, f32), x: f32, y: f32) -> bool {
+    let (sin, cos) = c.turn.to_radians().sin_cos();
+    let (x, y) = (x - cx, y - cy);
+    (x * cos + y * sin).abs() <= w / 2. && (y * cos - x * sin).abs() <= h / 2.
+}
+
 impl App {
     /// Clips of the slide shown and their place on screen (centre and size).
-    fn clips_shown(&mut self) -> Vec<(MediaClip, f32, f32, f32, f32)> {
+    pub(super) fn clips_shown(&mut self) -> Vec<(MediaClip, f32, f32, f32, f32)> {
         let Some(p) = self.show.as_ref() else { return vec![] };
         let (Some(k), (tw, th)) = (p.order.get(p.i).copied(), p.size) else { return vec![] };
         let Some(v) = self.show_view() else { return vec![] };
@@ -131,6 +138,10 @@ impl App {
             return;
         }
         for (c, x, y, w, h) in self.clips_shown() {
+            // One that plays inside has its own controls.
+            if self.has_film(c.shape) {
+                continue;
+            }
             media_view::play_mark(o, x, y, media_view::mark_radius(w, h), c.video);
         }
     }
@@ -140,7 +151,7 @@ impl App {
             return None;
         }
         // The one on top is the last one.
-        let (c, ..) = self.clips_shown().into_iter().rfind(|(_, cx, cy, w, h)| (x - cx).abs() <= w / 2. && (y - cy).abs() <= h / 2.)?;
+        let (c, ..) = self.clips_shown().into_iter().rfind(|c| on_clip(c, x, y))?;
         let k = *self.show.as_ref()?.order.get(self.show.as_ref()?.i)?;
         Some(match self.clip_order(k, &c, Call::Toggle, true) {
             Ok(f) => f.map(WindowCommand::OpenExternal),
@@ -152,6 +163,12 @@ impl App {
     }
     /// Does what is asked of a clip of slide `k`. A video gives the file to open.
     fn clip_order(&mut self, k: usize, c: &MediaClip, call: Call, clicked: bool) -> Result<Option<String>, String> {
+        if c.video {
+            let how = self.show_view().and_then(|v| v.editor.as_mut()).ok_or("no se puede leer el vídeo o sonido")?.media_play(k, c.shape);
+            if self.film_order(k, c, &how, call, clicked)? {
+                return Ok(None);
+            }
+        }
         let plays = self.show.as_mut().is_some_and(|p| p.sound.plays(&c.part));
         if call == Call::Stop || plays && call == Call::Toggle {
             if let Some(p) = self.show.as_mut() {
@@ -173,6 +190,7 @@ impl App {
     /// Stops what was only for the slides before, and starts the clips whose time has come.
     pub(super) fn media_tick(&mut self) {
         self.start_due();
+        self.film_tick();
         let Some(p) = self.show.as_mut() else { return };
         // Sounds that only the desktop's program knows.
         for (f, clicked) in p.sound.refused() {
@@ -188,6 +206,8 @@ impl App {
         if p.media.seen != Some(i) {
             if p.media.seen.replace(i).is_some() {
                 p.sound.next_slide();
+                let k = p.order.get(i).copied();
+                p.films.next_slide(k);
             }
             p.media.here = 0;
         }
@@ -214,11 +234,12 @@ impl App {
             if o.call != Call::Stop {
                 let Some(p) = self.show.as_mut() else { return };
                 // A show that starts again does not open one more player each time.
-                let again = c.video && p.extra.looping && p.media.opened.contains(&c.part);
-                if again || c.video && !p.media.may_open() || !p.media.may_start() {
+                let outside = c.video && !p.films.plays_here(&c.part);
+                let again = outside && p.extra.looping && p.media.opened.contains(&c.part);
+                if again || outside && !p.media.may_open() || !p.media.may_start() {
                     continue;
                 }
-                if c.video {
+                if outside {
                     p.media.opened.insert(c.part.clone());
                 }
             }

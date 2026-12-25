@@ -530,6 +530,32 @@ fn a_text_or_slides_cut_short_are_left_alone() {
     }
 }
 
+/// A CSV with more than what a sheet takes is seen, but what is not there would be lost on saving it.
+#[test]
+fn a_csv_that_does_not_fit_stays_as_it_is() {
+    let d = testdir::TempDir::new("csv-cut");
+    let wide = |n: usize| format!("{}end\n1;2\n", "1;".repeat(n));
+    // The second one is asked about, as its lines have different separators.
+    for (n, text, fits) in [("a.csv", wide(17_000), false), ("b.csv", wide(17_000) + "a;b,c\n1,2;3\n\"x;y\n", false), ("c.csv", wide(300), true)] {
+        let p = d.join(n);
+        std::fs::write(&p, &text).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p.clone());
+        b.wait();
+        b.app.accept_csv();
+        b.wait();
+        assert!(matches!(b.app.tabs[0].view, View::Sheet(_)), "{n}");
+        assert_eq!(b.app.can_edit(), fits, "{n}");
+        edited(&mut b);
+        b.app.make(Action::Save);
+        b.wait();
+        assert_eq!(std::fs::read_to_string(&p).unwrap() == text, !fits, "{n}");
+        let to = d.join(format!("{n}.xlsx"));
+        assert_eq!(crate::convert(&p, &to, false).is_ok(), fits, "{n}");
+        assert_eq!(to.exists(), fits, "{n}");
+    }
+}
+
 /// What was said of a format is not known of another one that loses the same.
 #[test]
 fn what_is_lost_is_said_again_in_another_format() {

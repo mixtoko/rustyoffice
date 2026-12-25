@@ -425,10 +425,17 @@ impl Editor {
     }
     /// Another picture in the place of one: as wide as it was, with its own proportion.
     #[allow(clippy::too_many_arguments)]
-    pub fn replace_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, (w, h): (u32, u32)) -> R<()> {
+    pub fn replace_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, size: (u32, u32)) -> R<()> {
+        self.swap_picture(l, i, k, (b, svg, ext), Some(size))
+    }
+    /// The same picture with other colours: its box and its crop stay.
+    pub fn repaint_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, ext: &str) -> R<()> {
+        self.swap_picture(l, i, k, (b, None, ext), None)
+    }
+    fn swap_picture(&mut self, l: &mut Workbook, i: usize, k: usize, (b, svg, ext): (Vec<u8>, Option<Vec<u8>>, &str), size: Option<(u32, u32)>) -> R<()> {
         let old = Self::picture(l, i, k).ok_or("eso no es una imagen")?.clone();
         let kind = picture_type(ext)?;
-        if w == 0 || h == 0 {
+        if size.is_some_and(|(w, h)| w == 0 || h == 0) {
             return Err("La imagen está vacía".into());
         }
         if l.sheets[i].forbids(crate::protection::Permission::Objects) {
@@ -443,17 +450,22 @@ impl Editor {
                     let new = (!svg.is_empty()).then(|| t.from_text(&svg.replacen("<a:extLst", &format!("<a:extLst xmlns:a=\"{DML}/main\""), 1)));
                     let f = t.root.elems_mut().nth(n)?.child_mut("pic")?.child_mut("blipFill")?;
                     // The crop was that of the old one, and so were the other forms of it.
-                    f.remove("srcRect");
+                    if size.is_some() {
+                        f.remove("srcRect");
+                    }
                     let b = f.child_mut("blip")?;
                     let name = b.attributes().into_iter().map(|a| a.0).find(|a| a.ends_with(":embed")).unwrap_or_else(|| "r:embed".into());
                     b.attributes().iter().filter(|a| a.0.ends_with(":link")).for_each(|a| b.remove_attr(&a.0));
                     b.set_attr(&name, &rel);
                     b.remove("extLst");
                     b.children.extend(new.map(ooxml::tree::Child::E));
-                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: [0.; 4], ..old });
+                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: if size.is_some() { [0.; 4] } else { old.crop }, ..old });
                     Some(())
                 })?;
-                s.move_object(l, i, k, [x, y, bw, bw * h as f64 / w as f64])
+                match size {
+                    Some((w, h)) => s.move_object(l, i, k, [x, y, bw, bw * h as f64 / w as f64]),
+                    None => Ok(()),
+                }
             })
         })
     }

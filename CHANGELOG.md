@@ -5,6 +5,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress: videos play inside their slide during a show**, with their crop, their turn and what is over them, instead of opening another program.
+  A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
+  a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
+  Linux, Media Foundation on Windows and AVFoundation on macOS): a broken file cannot stop the show, and without them the player of the system opens as before.
+  One that takes long to open, or that stops, says so on the slide.
+- The Flatpak package has permission to play sounds: those of a slide show were not heard.
+- **RustyWriter: cover pages** (Insert > Cover Page): five designs with the colours of the document, shown while they are chosen, and written and removed like any other
+  text. Also a blank page.
+- **RustyWriter: the colours and the fonts of a whole document are changed at once** (Format > Colors and Fonts), as in the design of a presentation.
+- Pictures: nine effects (blur, sharpen, remove noise, sepia, negative, few colours, mosaic, pencil and relief) in the four programs, and "Replace Colors" in RustyWriter and RustyCalc too.
 - **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
   those that are under others.
 - RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into
@@ -21,6 +31,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or on their own, and not as a picture. Insert > Equation, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
   the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
   Those of LibreOffice, in ODP and ODG, are the same, also when a file goes from one format to the other, and they are copied between RustyWriter and the slides.
+  Copied to other programs they go as Word writes them, with the letters they say for those that do not know them; those copied from Word are pasted as
+  equations, and those of a web page that also draws them are pasted once.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
@@ -121,6 +133,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Files with many or big charts open much sooner**, above all ODS, and with less memory. All the charts of a file are read, and not only the first 500: what counts is
   what they take. One that is too much, or of a kind that is not known, goes back to the ODS, ODT or ODP as it was when it is saved, and it is said.
 - A chart with thousands of bars as tall as those next to them makes a much smaller PDF.
+- RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
+  ODT from a Word file was moved here.
+- RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
+- **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
+- In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
+- RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.
+- ODS: a picture or a shape that begins in a hidden row or column is no longer some millimetres lower or further, here nor in LibreOffice.
+- Closing everything after a long session gives back more memory: what the system's font library keeps was scattered among it (90 to 57 MB after 5,000 changes in
+  200 slides), and something of each font looked for was never let go.
+- With a screen reader in use, the program woke up twice a second with nothing to do.
+- **RustyCalc: a CSV with more rows or columns than a sheet takes lost the rest when it was edited and saved**, or converted, and only the notice on opening it said
+  that it was cut. Now it is seen but not edited, as any other file that cannot be read whole, and converting it says why it is not done.
+- RustyCalc: sheets of hundreds of thousands of rows are saved, up to the 1,048,576 that fit, in XLSX and ODS, and those of other programs are opened. Before, those that took
+  more than 512 MB inside the file were not. If a workbook has too many cells it is said on opening it, or when more are pasted, with what to do.
 - **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
   (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
 - **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
@@ -205,6 +231,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 
 ### Faster
+- RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each

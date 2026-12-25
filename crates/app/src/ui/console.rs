@@ -32,7 +32,7 @@ pub(super) struct Console {
     thumbnails: HashMap<(usize, u64), Map>,
     mini_px: (usize, usize),
     /// Current slide as shown, and the next one: (slide, clicks, version, w, h).
-    current: Option<((usize, usize, u64, usize, usize), Map)>,
+    pub(super) current: Option<((usize, usize, u64, usize, usize), Map)>,
     next: Option<((usize, usize, u64, usize, usize), Map)>,
     /// Where the strip and the notes were last drawn, for the wheel.
     pub(super) strip: Rect,
@@ -216,7 +216,8 @@ impl App {
             let show = self.show_view().map_or(0, |v| v.show(k));
             let (wp, hp) = px(current_box);
             let key = (k, click, show, wp, hp);
-            if self.show.as_ref().and_then(|p| p.console.current.as_ref()).is_none_or(|c| c.0 != key) {
+            let filmed = self.console_film(k, key);
+            if !filmed && self.show.as_ref().and_then(|p| p.console.current.as_ref()).is_none_or(|c| c.0 != key) {
                 let mut m = self.show_page(k, click).map(|g| Map::from_page(&g, wp, hp, 0xFFFFFF, &mut self.painter));
                 if let Some(m) = &mut m {
                     self.ink_on_map(k, m);
@@ -231,8 +232,14 @@ impl App {
             if let Some(p) = self.show.as_mut() {
                 p.console.slide = current_box;
             }
+            if let Some(p) = self.show.as_ref().filter(|_| filmed) {
+                o.extend(p.extra.ink.on(k).iter().map(|t| super::slides::ink::figure(t, current_box[2] / sw.max(1.), current_box[0], current_box[1])));
+            }
             if let Some(t) = self.show.as_ref().and_then(|p| p.extra.ink.current(true)) {
                 o.push(super::slides::ink::figure(t, current_box[2] / sw.max(1.), current_box[0], current_box[1]));
+            }
+            if filmed {
+                self.console_film_bar(l, current_box, (sw, sh), e);
             }
             if screen.is_some() {
                 l.overlay(current_box[0] * e, current_box[1] * e, current_box[2] * e, current_box[3] * e, screen.unwrap_or(0), 0.75);

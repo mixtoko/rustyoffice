@@ -31,6 +31,7 @@ mod pdf_open;
 mod master;
 mod templates;
 mod platform;
+mod player;
 mod recent;
 mod recovery;
 mod regional;
@@ -847,6 +848,10 @@ fn listen(p: instance::Paper, em: EventSender) {
 pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
+    let mut own = std::env::args_os().skip(1);
+    if own.next().is_some_and(|s| s == player::OPTION) {
+        player::main(&own.collect::<Vec<_>>());
+    }
     let _ = presentation::TRANSLATE.set(lang::tr);
     regional::apply();
     let mut a = std::env::args_os();

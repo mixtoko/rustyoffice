@@ -364,6 +364,12 @@ impl Engine<'_> {
                     self.varies = true;
                     let s = match &c.kind {
                         document::fields::LiveField::StyleRef(r) => self.heading_shown(c, r),
+                        document::fields::LiveField::PageAt { after: 0, format } => self.page_at(0, *format),
+                        document::fields::LiveField::PageTotal(format) => {
+                            self.uses_total |= self.in_body;
+                            self.shows_total = true;
+                            self.page_total(format)
+                        }
                         document::fields::LiveField::PageAt { after, format } => {
                             self.uses_total |= self.in_body;
                             self.shows_total = true;

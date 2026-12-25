@@ -387,7 +387,10 @@ impl Slide<'_, '_> {
                 if edit {
                     logical.push(ooxml::math_run::MARK);
                 }
+                // Its own font is always that of the equations, and they are drawn with the one there is.
+                let missing = self.m.fonts.substituted.clone();
                 let mut l = self.letter(ooxml::math_run::letters(m), h, &lvl, own_items, scale.0);
+                self.m.fonts.substituted = missing;
                 (l.run, l.computed) = (ri as u32, true);
                 pieces.push(Piece::Equation(letters.len(), crate::equation::place(&crate::equation::read(m), l.size, l.color, base, self.m.fonts)));
                 letters.push(l);

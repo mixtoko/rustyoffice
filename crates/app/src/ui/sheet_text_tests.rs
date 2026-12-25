@@ -648,7 +648,7 @@ fn an_equation_says_what_it_is() {
     let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
     assert_eq!(s, "Area x^2 end");
     let html = crate::clip::Source::html(&mut crate::clip::Memory(Some(crate::clip::Offer::new(s, b.app.take_extra())))).unwrap();
-    assert!(html.contains("<math") && !html.contains('\u{1}'), "{html}");
+    assert!(html.contains("<m:sSup>") && html.contains("]>x^2<!") && !html.contains('\u{1}'), "{html}");
     let x = ::spreadsheet::shape_words::InShape { a: ooxml::text_edit::BodyPos { p: 0, i: 7 }, b: ooxml::text_edit::BodyPos { p: 0, i: 10 }, ..Default::default() };
     assert_eq!(view(&mut b).told_around(&x), Some(("Area x^2 end".into(), [9, 12])));
     let before = view(&mut b).writing.as_ref().unwrap().plain();

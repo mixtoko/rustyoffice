@@ -6,10 +6,13 @@ use ooxml::xml::{number, Ev, Reader, Node};
 use ooxml::{Package, Relationships};
 use std::path::Path;
 
+/// Said when it is opened: it cannot be saved over what is not shown.
+const TOO_LARGE: &str = "hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo";
 const EMU: f64 = 9525.;
 /// Cells of all the arrays of a sheet that are computed.
 const MAX_FILLED: u64 = 8 << 20;
-const MAX_TEXTS: usize = u32::MAX as usize;
+/// Text that is kept: of the list of all, and of the cells of each sheet.
+const MAX_TEXTS: usize = 1 << 30;
 
 fn large_range() -> Error {
     Error::Large
@@ -27,7 +30,10 @@ pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts
                     t.push_str(&x);
                 }
                 b"r" => {
-                    let n = l.node()?;
+                    if !fonts.1.one_more() {
+                        return Err(large_range());
+                    }
+                    let n = l.passing_node()?;
                     let p = n.child("rPr");
                     if p.is_some() || !v.is_empty() {
                         // Without its own formatting the cell's one is used.
@@ -55,7 +61,7 @@ pub(crate) fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts
 }
 
 fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<SharedStrings, Error> {
-    p.with_part(part, |r| {
+    p.with_rows(part, |r| {
         let mut l = Reader::new(r)?;
         let mut t = SharedStrings::default();
         let mut fonts = Default::default();
@@ -63,7 +69,7 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
             match l.next()? {
                 Ev::Open if l.name() == b"si" => {
                     let (s, v) = read_si(&mut l, e, &mut fonts)?;
-                    if t.arena.len() + s.len() > MAX_TEXTS {
+                    if t.arena.len() + s.len() > MAX_TEXTS || t.end.len() as u64 >= ooxml::MAX_CELLS {
                         return Err(large_range());
                     }
                     t.arena.push_str(&s);
@@ -168,6 +174,8 @@ struct ReadState<'a> {
     pictures: &'a std::cell::RefCell<Pictures>,
     /// The pivot tables already read, by their part.
     pivots: &'a std::cell::RefCell<std::collections::HashMap<String, PivotPart>>,
+    /// Cells that still fit in the workbook.
+    left: &'a std::cell::Cell<u64>,
 }
 
 /// What a sheet keeps of the part of a pivot table. In a damaged file many sheets can have the
@@ -279,6 +287,7 @@ impl ReadState<'_> {
         let mut value: Vec<u8> = vec![];
         // Cells of the arrays: too many are only in a file made to be slow.
         let mut filled = 0u64;
+        let mut rows = 0;
         // The XML of the last row, if the next one may say the same, the height of its letters and
         // whether it shows anything.
         let (mut same, mut look, mut auto, mut shown) = (vec![], true, 0f32, false);
@@ -287,6 +296,10 @@ impl ReadState<'_> {
                 Ev::Open if l.name() == b"row" => {
                     let [r, custom_format, s, hidden, custom_height, ht, level, collapsed] =
                         l.attrs([b"r", b"customFormat", b"s", b"hidden", b"customHeight", b"ht", b"outlineLevel", b"collapsed"]);
+                    rows += 1;
+                    if rows > 2 * MAX_ROWS {
+                        return Err(Error::Large);
+                    }
                     let n = match r.and_then(number::<u32>) {
                         Some(r) if r >= 1 => r - 1,
                         _ => f.map_or(0, |f| f.saturating_add(1)),
@@ -309,10 +322,12 @@ impl ReadState<'_> {
                     }
                     let row = Row::new(n, h.cells.len() as u32, style);
                     let valid = n < MAX_ROWS;
+                    let mut cells = 0;
                     let mut col = 0u32;
                     let repeated = valid && !same.is_empty() && l.skip_if(&same)?;
                     if repeated {
                         h.repeat_row(n, style);
+                        cells = h.rows.last().map_or(0, |r| r.len()) as u64;
                         if shown {
                             h.used.0 = h.used.0.max(n + 1);
                         }
@@ -426,6 +441,9 @@ impl ReadState<'_> {
                                     let a = h.texts.len();
                                     let s = if s.len() >= 1 << 24 { ooxml::word("(texto demasiado largo)") } else { s };
                                     h.texts.push_str(s);
+                                    if h.texts.len() > MAX_TEXTS {
+                                        return Err(Error::Large);
+                                    }
                                     Ok((Kind::Inline, (a as u64) << 24 | s.len() as u64))
                                 };
                                 let (kind, datum) = if let Some(x) = &own {
@@ -483,7 +501,8 @@ impl ReadState<'_> {
                                 if kind == Kind::Blank && style == 0 && !with_formula && h.style_in(h.rows.last(), c) == 0 {
                                     continue;
                                 }
-                                if h.cells.len() >= u32::MAX as usize {
+                                cells += 1;
+                                if cells > self.left.get() {
                                     return Err(Error::Large);
                                 }
                                 let cell = Cell { datum, col: c as u16, style, kind, formula: with_formula };
@@ -504,6 +523,13 @@ impl ReadState<'_> {
                             Ev::Text => {}
                         }
                     }
+                    if cells > self.left.get() {
+                        if repeated {
+                            h.rows.pop();
+                        }
+                        return Err(Error::Large);
+                    }
+                    self.left.set(self.left.get() - cells);
                     if h.formulas.len() > formulas || self.rich.borrow().len() > rich {
                         same.clear();
                     }
@@ -826,6 +852,7 @@ impl ReadState<'_> {
             }
             if let Some(old) = kept {
                 h.adopt(old);
+                self.left.set(self.left.get().saturating_sub(h.num_cells() as u64));
                 self.retry.borrow_mut().extend(h.arrays.iter().filter(|a| a.is_dynamic()).map(|a| a.anchor()).filter(|p| h.cell(p.0, p.1).is_some_and(|c| c.kind == Kind::Error)));
                 return Ok(());
             }
@@ -838,7 +865,7 @@ impl ReadState<'_> {
         };
         match head {
             Some(b) => read(&mut b.as_bytes())?,
-            None => p.with_part(part, read)?,
+            None => p.with_rows(part, read)?,
         }
         conditional::sort(&mut h.conditional);
         if let Some(id) = logos {
@@ -1260,6 +1287,7 @@ impl Workbook {
     }
     /// The same when the cells of some sheets are already known.
     pub(crate) fn read_again(q: &mut Package, advance: &mut dyn FnMut(&Workbook), mut kept: crate::in_place::Kept<'_>) -> Result<Workbook, Error> {
+        q.rows_again();
         let part = q.primary()?;
         let n = q.xml(&part)?;
         if !n.is("workbook") {
@@ -1331,11 +1359,12 @@ impl Workbook {
         let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
         let pictures = std::cell::RefCell::new(Pictures { before: kept.charts.as_deref_mut().map(std::mem::take).unwrap_or_default(), ..Pictures::new(MAX_PICTURES) });
         let pivots = Default::default();
+        let left = std::cell::Cell::new(ooxml::MAX_CELLS);
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures, pivots: &pivots, left: &left };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h, kept.sheets.remove(part)) };
             h.truncated = r.is_err();
             if let Some(k) = h.warnings.iter().position(|a| a == crate::DAMAGED) {
@@ -1346,7 +1375,7 @@ impl Workbook {
             }
             match r {
                 Ok(()) => {}
-                Err(Error::Large) => h.warnings.push("hoja demasiado grande: se muestra incompleta".into()),
+                Err(Error::Large) => h.warnings.push(TOO_LARGE.into()),
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
             if h.advanced.take().is_some() && h.filter.is_none() {

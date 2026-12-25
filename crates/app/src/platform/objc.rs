@@ -40,6 +40,18 @@ pub unsafe fn rect(o: Id, s: &CStr) -> Rect {
     let send = objc_msgSend as unsafe extern "C" fn();
     std::mem::transmute::<unsafe extern "C" fn(), unsafe extern "C" fn(Id, Sel) -> Rect>(send)(o, sel(s))
 }
+/// A message without arguments that answers with something bigger than 16 bytes.
+///
+/// # Safety
+/// `o` is an object, not null, with that method, which answers with a `T`.
+pub unsafe fn large<T>(o: Id, s: &CStr) -> T {
+    const { assert!(std::mem::size_of::<T>() > 16) };
+    #[cfg(target_arch = "x86_64")]
+    let send = objc_msgSend_stret as unsafe extern "C" fn();
+    #[cfg(not(target_arch = "x86_64"))]
+    let send = objc_msgSend as unsafe extern "C" fn();
+    std::mem::transmute::<unsafe extern "C" fn(), unsafe extern "C" fn(Id, Sel) -> T>(send)(o, sel(s))
+}
 pub fn sel(n: &CStr) -> Sel {
     // SAFETY: the name is a valid C string.
     unsafe { sel_registerName(n.as_ptr()) }
@@ -56,7 +68,7 @@ macro_rules! message {
         f($o, $crate::platform::objc::sel($s) $(, $a)*)
     }};
 }
-pub(super) use message;
+pub(crate) use message;
 
 /// An autoreleased NSString.
 ///
