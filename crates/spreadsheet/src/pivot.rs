@@ -16,7 +16,7 @@ pub(crate) use pivot_form::{field_attrs, field_ext, put_lines, NO_VALUES_ROW, re
 use pivot_form::{Kind as LineKind, Line};
 #[path = "pivot_names.rs"]
 mod pivot_names;
-pub(crate) use pivot_names::{read as read_names, Named};
+pub(crate) use pivot_names::{in_order, is_sorted, read as read_names, Named};
 #[path = "pivot_calculated.rs"]
 mod pivot_calculated;
 #[path = "pivot_values.rs"]
@@ -120,6 +120,10 @@ pub struct Definition {
     pub item_names: BTreeMap<usize, BTreeMap<String, String>>,
     /// Fields whose items somebody put in order, by their keys. Those that are not there go last.
     pub by_hand: BTreeMap<usize, Vec<String>>,
+    /// The items that are of a list, as the months, go as in it, but for those of some fields that
+    /// the file has by their letters.
+    pub lists: bool,
+    pub by_letters: BTreeSet<usize>,
     pub style: crate::pivot_look::PivotStyle,
 }
 impl Definition {
@@ -140,11 +144,15 @@ impl Definition {
         (r.f1 + 1..crate::MAX_ROWS).take_while(full).count() as u32
     }
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
-        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, on_rows: false, values_shape: None, position: None, subtotals: Default::default(), names: Default::default(), item_names: Default::default(), by_hand: Default::default(), style: Default::default() }
+        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, on_rows: false, values_shape: None, position: None, subtotals: Default::default(), names: Default::default(), item_names: Default::default(), by_hand: Default::default(), lists: true, by_letters: Default::default(), style: Default::default() }
     }
     /// Fields in rows, columns or filters: they need their list of items.
     pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
         self.rows.iter().chain(&self.columns).chain(&self.filters).copied()
+    }
+    /// Whether a field is somewhere of the table.
+    pub fn on_any(&self, c: usize) -> bool {
+        self.on_axes().any(|x| x == c) || self.values.iter().any(|v| v.field == c)
     }
     /// Removes the field from wherever it is.
     pub fn remove(&mut self, c: usize) {
@@ -545,7 +553,8 @@ pub fn items(l: &Workbook, d: &Definition, field: usize) -> Vec<Item> {
     if d.by(field).is_some() {
         return items_with_data(l, d, field).into_iter().filter(|x| x.1.is_some()).map(|x| x.0).collect();
     }
-    raw_items(l, d, field, 10_000)
+    let v = raw_items(l, d, field, 10_000);
+    if d.by_lists(field) { pivot_names::sorted(v, true) } else { v }
 }
 /// All of them, also the groups without data.
 pub(crate) fn all_items(l: &Workbook, d: &Definition, field: usize) -> Vec<Item> {

@@ -1059,7 +1059,12 @@ Quitar el esquema	Kendu eskema
 Quitar la tabla dinámica	Kendu taula dinamikoa
 Subtotales…	Subtotalak…
 Tabla dinámica…	Taula dinamikoa…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arrastatu eremuak koadroetara, edo hautatu bat eta sakatu 1etik 4ra. Egin klik koadro bateko eremu batean haren elementuak aukeratzeko.
+Añadir a Filas	Gehitu errenkadetan
+Añadir a Columnas	Gehitu zutabeetan
+Añadir a Valores	Gehitu balioetan
+Añadir a Filtros	Gehitu iragazkietan
+Quitar de la tabla	Kendu taulatik
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Egin klik bikoitza eremu batean jartzeko edo kentzeko, arrastatu koadro batera, edo hautatu eta sakatu koadroaren zenbakia. Egin klik koadro bateko eremu batean bere elementuak aukeratzeko.
 Cambiar la tabla dinámica	Aldatu taula dinamikoa
 Campos	Eremuak
 Dónde:	Non:

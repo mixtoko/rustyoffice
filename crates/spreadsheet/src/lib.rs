@@ -76,6 +76,7 @@ mod pivot_edit;
 mod pivot_kept;
 mod pivot_details;
 mod pivot_layout;
+mod pivot_points;
 mod pivot_styles;
 mod places;
 mod plain;
@@ -629,6 +630,8 @@ pub struct Sheet {
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
     /// How each pivot table is painted, in the same order; nothing if it has no built-in style.
     pub(crate) pivot_looks: Vec<Option<Arc<pivot_styles::PivotLook>>>,
+    /// What the charts of each pivot table draw of it, in the same order.
+    pub(crate) pivot_points: Vec<Option<Arc<pivot_points::Points>>>,
     /// Part, name and field buttons of each pivot table, for its charts.
     pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
@@ -695,6 +698,7 @@ impl Default for Sheet {
             pivot_parts: vec![],
             pivot_layouts: vec![],
             pivot_looks: vec![],
+            pivot_points: vec![],
             pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],
@@ -1117,6 +1121,9 @@ impl Workbook {
             if let Some(v) = read(&s.label_ref) {
                 s.label_cells = txt(v);
             }
+        }
+        if g.pivot.is_some() {
+            self.name_pivot_points(&mut g, sheet, false);
         }
         g
     }

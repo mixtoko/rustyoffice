@@ -727,6 +727,8 @@ impl Ods {
         let sort_mode = sort.and_then(|s| s.attr("sort-mode")).unwrap_or("name");
         if !matches!(sort_mode, "manual" | "none") {
             let _ = write!(o, " sortType=\"{}\"", if sort.and_then(|s| s.attr("order")) == Some("descending") { "descending" } else { "ascending" });
+        } else if sort_mode == "manual" && sort.is_some_and(|s| s.attr("ro:order") == Some("descending")) {
+            o.push_str(" sortType=\"descending\"");
         }
         if let Some(d) = sub("data-pilot-display-info").filter(|d| yes(d, "enabled") && matches!(axis, Some("axisRow" | "axisCol")) && !values.is_empty()) {
             let small = if d.attr("display-member-mode") == Some("from-bottom") { " top=\"0\"" } else { "" };
