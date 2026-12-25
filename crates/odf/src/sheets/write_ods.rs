@@ -260,6 +260,7 @@ struct Xlsx {
     /// To give other names to the scenarios.
     table_names: crate::names::Names,
     validations: String,
+    custom_views: super::custom_views::Written,
     nval: usize,
     names: String,
     bases: String,
@@ -711,6 +712,7 @@ impl Xlsx {
         self.books = super::books::Targets::read(q, &w, &rels);
         self.structured = super::tables_kept::Formulas::read(q);
         self.changes = super::changes::Written::read(q);
+        self.custom_views.workbook(&w);
         self.table_columns = super::tables_kept::MAX_COLUMNS;
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         // An XLS says two ranges between parentheses.
@@ -743,6 +745,12 @@ impl Xlsx {
                     continue;
                 }
                 _ if slicers && f == "#N/A" => continue,
+                _ if super::custom_views::is_own_name(n) => {
+                    if let Some(i) = local {
+                        self.custom_views.name(i, n, f);
+                    }
+                    continue;
+                }
                 // The charts say it themselves here.
                 _ if ooxml::chart::modern::is_own_name(n) => {
                     self.chart_names.insert(n.to_lowercase(), f.trim_start_matches('=').to_string());
@@ -1761,6 +1769,9 @@ impl Xlsx {
             t.push_str(&super::sparklines::odf(e, name, &|c| self.color(c)));
         }
         t.push_str("</table:table>");
+        if self.custom_views.sheet(index, name, &w) {
+            self.warning("En las vistas personalizadas, los filtros por color no se guardan en ODS.");
+        }
         if let Some(e) = w.child("scenarios") {
             let tables = super::scenarios::odf(e, name, &mut self.table_names);
             if !tables.is_empty() && !self.auto.contains("\"ta_scenario\"") {
@@ -3197,7 +3208,7 @@ impl Xlsx {
             self.views,
             escaped(&self.active),
             if self.breaks { "<config:config-item config:name=\"ShowPageBreakPreview\" config:type=\"boolean\">true</config:config-item>" } else { "" }.to_string() + &self.hides,
-            if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }
+            if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }.to_string() + &self.custom_views.settings()
         );
         let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>");
         for (n, _) in &self.images {

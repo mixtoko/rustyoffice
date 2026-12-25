@@ -13,7 +13,7 @@ pub(crate) const WORKBOOK: &[&str] = &[
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
 /// What a sheet copy does not take along: it points to parts that cannot be shared.
-const NOT_COPIED: &[&str] = &["controls", "tableParts", "webPublishItems"];
+const NOT_COPIED: &[&str] = &["controls", "tableParts", "webPublishItems", "customSheetViews"];
 const AREA: &str = "_xlnm.Print_Area";
 
 /// The attributes of the first `sheetView`, from the end of its name.

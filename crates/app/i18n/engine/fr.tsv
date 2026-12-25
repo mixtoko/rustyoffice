@@ -1288,3 +1288,9 @@ Son demasiados datos para una previsión	Il y a trop de données pour une prévi
 aquí no hay ningún campo	il n’y a pas de champ ici
 escribe el código del campo	saisissez le code du champ
 el cursor no está en una lista	le curseur n’est pas dans une liste
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	Dans les affichages personnalisés, les filtres par couleur ne sont pas enregistrés en ODS.
+Escribe un nombre para la vista	Saisissez un nom pour l'affichage
+Ese nombre no vale para una vista	Ce nom n'est pas valable pour un affichage
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Il y a trop de lignes ou de colonnes masquées isolées pour les garder dans un affichage
+No existe esa vista	Cet affichage n'existe pas
+Ya hay demasiadas vistas	Il y a déjà trop d'affichages
