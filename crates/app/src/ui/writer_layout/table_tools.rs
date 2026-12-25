@@ -6,11 +6,21 @@ use document::edit::TableProps;
 use document::Align;
 
 /// Number pictures offered for a formula: what the list shows and Word's picture.
-const PICTURES: [(&str, &str); 6] = [("General", ""), ("0", "0"), ("0,00", "0.00"), ("#.##0", "#,##0"), ("#.##0,00", "#,##0.00"), ("#.##0,00 €", "#,##0.00 €")];
+const PICTURES: [(&str, &str); 6] = [("General", ""), ("0", "0"), ("0,00", "0.00"), ("#.##0", "#,##0"), ("#.##0,00", "#,##0.00"), ("#.##0,00", "#,##0.00")];
+/// They as the locale writes them, the last one with its currency.
+fn pictures() -> Vec<(String, String)> {
+    let c = ooxml::regional::current();
+    let money = |s: &str, i: usize| match i {
+        5 if c.currency_first => format!("{}{s}", c.currency),
+        5 => format!("{s} {}", c.currency),
+        _ => s.to_string(),
+    };
+    PICTURES.iter().enumerate().map(|(i, p)| (money(&crate::regional::sample(p.0), i), money(p.1, i))).collect()
+}
 
 /// The width of a table as a share of the text, with a decimal if it has one.
 fn share_text(k: f32) -> String {
-    crate::regional::decimal(format!("{} %", (k * 1000.).round() / 10.))
+    crate::regional::decimal(crate::regional::percent((k * 1000.).round() / 10.))
 }
 
 impl App {
@@ -118,7 +128,7 @@ impl App {
         }
         let fields = vec![
             ("Fórmula", Value::Text(TextField::new("=SUM(ABOVE)"))),
-            ("Formato del número", Value::Choose(0, PICTURES.iter().map(|p| p.0.to_string()).collect())),
+            ("Formato del número", Value::Choose(0, pictures().into_iter().map(|p| p.0).collect())),
         ];
         let tab = self.layout_tab();
         self.open_layout_dialog(Dialog::new("Fórmula", Target::TableFormula, fields, tab));
@@ -129,8 +139,8 @@ impl App {
         if f.trim().trim_start_matches('=').trim().is_empty() {
             return Err(crate::lang::tr("Escribe la fórmula").into());
         }
-        let pic = PICTURES[d.selected(1).min(PICTURES.len() - 1)].1;
-        let pic = (!pic.is_empty()).then_some(pic);
+        let pic = pictures().swap_remove(d.selected(1).min(PICTURES.len() - 1)).1;
+        let pic = (!pic.is_empty()).then_some(pic.as_str());
         // A wrong formula leaves the dialog open with the reason.
         let check = match self.view() {
             Some(View::Word(v)) => v.current_selection().and_then(|s| v.with_editor(|e| e.formula_value(s.1, f.trim().trim_start_matches('='), pic)).map(|r| r.map(|_| ()))),

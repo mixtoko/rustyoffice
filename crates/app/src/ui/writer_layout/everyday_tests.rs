@@ -32,6 +32,19 @@ fn letters(b: &mut Bench) -> String {
     texts(b).concat()
 }
 
+/// A paragraph that begins in Hebrew runs from right to left, and the next ones like it; one that
+/// has something written stays as it was.
+#[test]
+fn hebrew_runs_from_right_to_left() {
+    let mut b = bench("");
+    write(&mut b, "a \u{5e9}\n\u{5e9}\u{5dc}.\nword");
+    let mut rtl = vec![];
+    for s in &vw(&mut b).document().unwrap().sections {
+        document::paragraphs(&s.blocks, &mut |p| rtl.push(p.prop.rtl));
+    }
+    assert_eq!(rtl, [false, true, true]);
+}
+
 #[test]
 fn whole_cells() {
     let mut b = table();

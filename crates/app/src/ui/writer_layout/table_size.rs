@@ -61,7 +61,7 @@ impl App {
                 let fields = vec![
                     ("Lados", Value::Choose(0, SIDES.iter().map(|x| x.0.to_string()).collect())),
                     ("Línea", Value::Choose(line, LINES.iter().map(|x| x.0.to_string()).collect())),
-                    ("Grosor (puntos)", Value::Choose(width, THICKNESS.iter().map(|x| x.to_string()).collect())),
+                    ("Grosor (puntos)", Value::Choose(width, THICKNESS.iter().map(|x| crate::regional::sample(x)).collect())),
                     ("Color", pick_color(Some(now.map_or(0, |l| l.color)))),
                     ("En toda la tabla", Value::Check(s.0 == s.1)),
                 ];
