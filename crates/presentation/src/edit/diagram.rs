@@ -112,7 +112,8 @@ mod tests {
         let ids = e.ungroup(0, id).unwrap();
         let v = e.draw(0, &mut f).unwrap().1;
         let at = |v: &[ShapeView], id: u32| v.iter().find(|s| s.id == id).unwrap().bbox;
-        let (line, one) = (ids[0], ids[2]);
+        // The first one is what makes the group as large as its box.
+        let (line, one) = (ids[1], ids[3]);
         assert!(e.joins(0, line).iter().all(Option::is_some));
         let (was, mut c) = (at(&v, line), at(&v, one));
         c[1] += 100.;
