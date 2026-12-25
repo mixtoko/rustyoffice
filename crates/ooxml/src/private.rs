@@ -15,10 +15,15 @@ const NO_DATE: &str = "1970-01-01T00:00:00";
 const NO_DATE_Z: &str = "1970-01-01T00:00:00Z";
 /// Documents inside others, and versions.
 const DEPTH: usize = 2;
-/// What may be decompressed, all together at each depth: the deepest first, and the file itself last.
-const MOST: [u64; DEPTH + 1] = [64 << 20, 256 << 20, 2 << 30];
-/// Comments of scenarios looked at for names: further on they just go.
-const MOST_LOOKS: usize = 200_000;
+/// What may be decompressed in each look, all together at each depth: the deepest first, and the file itself last.
+const MOST: [u64; DEPTH + 1] = [32 << 20, 128 << 20, 1 << 30];
+/// Letters of the comments of scenarios looked at, once for each name: further on they stay.
+const MOST_LOOKS: usize = 1 << 28;
+/// Where the root of a part is looked for.
+const HEAD: usize = 64 << 10;
+/// Attributes of an element, and elements one inside another: with more it is not a document, but takes much more memory than the file.
+const MOST_ATTRS: usize = 1000;
+const MOST_NESTED: usize = 10_000;
 
 /// Whether the file itself asks for it on every saving, and then whether with the dates too.
 pub fn asked(q: &mut Package) -> Option<bool> {
@@ -46,7 +51,7 @@ pub struct People {
     gone: BTreeSet<String>,
     dates: bool,
     looks: usize,
-    /// What has been decompressed at each depth.
+    /// What has been decompressed at each depth in this look, of use or not.
     read: [u64; DEPTH + 1],
     /// A part of the file itself could not be looked at, or a document inside: they keep what they have.
     pub failed: bool,
@@ -59,25 +64,44 @@ impl People {
     }
     /// The file without them. `None`: there was nothing to take out.
     pub fn remove(&mut self, b: &Arc<Vec<u8>>) -> Option<Vec<u8>> {
-        let r = self.reserve(b, DEPTH).and_then(|()| self.inside(b, DEPTH));
+        self.read = Default::default();
+        let r = self.reserve(b, DEPTH).and_then(|()| {
+            self.read = Default::default();
+            self.inside(b, DEPTH)
+        });
         self.failed |= r.is_none();
         r.flatten()
     }
     fn open(&mut self, b: &Arc<Vec<u8>>, depth: usize) -> Option<(Package, Vec<String>)> {
+        if self.read[depth] >= MOST[depth] {
+            return None;
+        }
         let mut q = Package::from_shared(b.clone()).ok()?;
-        q.limit(MOST[depth].saturating_sub(self.read[depth]));
         // In order, or the numbers would be others each time; those that say whose it is, first.
-        let core = crate::properties::core_path(&mut q).map(|c| c.to_ascii_lowercase());
+        let core = self.reading(&mut q, depth, crate::properties::core_path).map(|c| c.to_ascii_lowercase());
         let mut names: Vec<String> = q.names().map(str::to_string).collect();
         names.sort_by_cached_key(|n| (Some(n) != core.as_ref() && n != "meta.xml", n.clone()));
         names.retain(|n| Some(n) == core.as_ref() || [".xml", ".rels", ".psmdcp"].iter().any(|e| n.ends_with(e)) || may_be_document(n));
         Some((q, names))
     }
-    fn part(&mut self, q: &mut Package, n: &str, depth: usize) -> Option<Arc<Vec<u8>>> {
+    /// Reads something within what is left at that depth. All of it counts, also if it was for nothing.
+    fn reading<T>(&mut self, q: &mut Package, depth: usize, f: impl FnOnce(&mut Package) -> T) -> T {
         q.limit(MOST[depth].saturating_sub(self.read[depth]));
-        let b = q.shared(n).ok()?;
-        self.read[depth] += b.len() as u64;
-        Some(b)
+        let before = q.left();
+        let r = f(q);
+        self.read[depth] += before - q.left();
+        r
+    }
+    fn part(&mut self, q: &mut Package, n: &str, depth: usize) -> Option<Arc<Vec<u8>>> {
+        if self.read[depth] >= MOST[depth] {
+            return None;
+        }
+        let r = self.reading(q, depth, |q| q.shared(n));
+        if matches!(r, Err(crate::Error::Large)) && depth < DEPTH {
+            // One inside that does not fit: no more of them are looked at.
+            self.read[depth] = MOST[depth];
+        }
+        r.ok()
     }
     /// The numbers that the file already has, which nobody else can get.
     fn reserve(&mut self, b: &Arc<Vec<u8>>, depth: usize) -> Option<()> {
@@ -162,14 +186,38 @@ impl People {
             self.gone.insert(name.trim().to_string());
         }
     }
-    /// Whether a comment that the program made («Created by…») names somebody.
-    fn named_in(&mut self, raw: &str) -> bool {
-        self.looks += self.known.len() + self.gone.len();
-        if raw.len() > 4000 || self.looks > MOST_LOOKS {
-            return true;
+    /// A comment that the program starts («Created by Ana on…») and somebody may have gone on with, with
+    /// other names for the people: only whole names, and nothing else of what it says. `None`: it stays.
+    fn renamed_in(&mut self, raw: &str) -> Option<String> {
+        self.looks = self.looks.saturating_add((self.known.len() + self.gone.len()).saturating_mul(raw.len() + 64));
+        if self.looks > MOST_LOOKS {
+            self.failed = true;
+            return None;
         }
-        let t = unescape(raw.as_bytes());
-        self.known.keys().chain(&self.gone).any(|n| t.contains(n.as_str()))
+        let mut found = vec![];
+        for n in self.known.keys().chain(&self.gone).filter(|n| n.chars().nth(1).is_some()) {
+            let in_text = n.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+            let quoted = in_text.contains(['"', '\'']).then(|| in_text.replace('"', "&quot;").replace('\'', "&apos;"));
+            for t in [Some(in_text), quoted].into_iter().flatten() {
+                let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+                found.extend(memchr::memmem::find_iter(raw.as_bytes(), t.as_bytes()).map(|a| (a, a + t.len())).filter(|(a, b)| {
+                    // Nor what is the name of a character, as in `&amp;`.
+                    let before = &raw[..*a];
+                    !word(before.chars().next_back()) && !word(raw[*b..].chars().next()) && !before.ends_with('&') && !before.ends_with("&#")
+                }));
+            }
+        }
+        // The longest first, of those that start at the same place.
+        found.sort_by_key(|(a, b)| (*a, std::cmp::Reverse(*b)));
+        let (mut o, mut done) = (String::new(), 0);
+        for (a, b) in found {
+            if let Some(new) = (a >= done).then(|| self.of(&raw[a..b])).flatten() {
+                o.push_str(&raw[done..a]);
+                o.push_str(&new);
+                done = b;
+            }
+        }
+        (done > 0).then(|| o + &raw[done..])
     }
 }
 /// The number of `Author7`.
@@ -212,6 +260,19 @@ impl Wide {
         let mark = self.mark.then_some(0xFEFF);
         mark.into_iter().chain(x.encode_utf16()).flat_map(|c| if self.big { c.to_be_bytes() } else { c.to_le_bytes() }).collect()
     }
+    /// The text, and whether all of it could be read.
+    fn text(self, b: &[u8]) -> (String, bool) {
+        let l = b.chunks_exact(2).skip(self.mark as usize).map(|c| if self.big { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) });
+        let mut exact = b.len() % 2 == 0;
+        let x = char::decode_utf16(l).map(|c| {
+            c.unwrap_or_else(|_| {
+                exact = false;
+                '\u{FFFD}'
+            })
+        });
+        let x = x.collect();
+        (x, exact)
+    }
 }
 /// What a part is and its text, which is an error if it cannot be read. `None`: there is nothing of anybody in it.
 #[allow(clippy::type_complexity)]
@@ -223,31 +284,32 @@ fn known<'a>(b: &'a [u8], name: &str) -> Option<(Root, Option<Wide>, Result<Cow<
         [0, b'<', ..] => Some(Wide { big: true, mark: false }),
         _ => None,
     };
-    let (seen, exact) = match wide {
-        Some(w) => {
-            let l = b.chunks_exact(2).skip(w.mark as usize).map(|c| if w.big { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) });
-            let mut exact = b.len() % 2 == 0;
-            let x: String = char::decode_utf16(l).map(|c| c.unwrap_or_else(|_| {
-                exact = false;
-                '\u{FFFD}'
-            })).collect();
-            (Cow::Owned(x), exact)
-        }
-        None => match std::str::from_utf8(b) {
-            Ok(x) => (Cow::Borrowed(x), true),
-            Err(_) => (String::from_utf8_lossy(b), false),
-        },
+    // The root first: of the parts of others nothing more is looked at.
+    let head = &b[..b.len().min(HEAD)];
+    let first = wide.map_or_else(|| String::from_utf8_lossy(head), |w| w.text(head).0.into());
+    let root = match first_tag(&first) {
+        Some((n, a)) => root_of(n, &a)?,
+        // One of a document has it there.
+        None if b.len() > HEAD && !name.starts_with("customxml/") => return Some((Root::Custom, wide, Err(()))),
+        None => return None,
     };
-    let root = first_tag(&seen).and_then(|(n, a)| root_of(n, &a))?;
     // What others keep in there is theirs, whatever it is called.
     if name.starts_with("customxml/") && !matches!(root, Root::Track | Root::Library) {
         return None;
     }
+    let seen = match wide {
+        Some(w) => {
+            let (x, exact) = w.text(b);
+            exact.then_some(Cow::Owned(x))
+        }
+        None => std::str::from_utf8(b).ok().map(Cow::Borrowed),
+    };
     let marks = root.marks();
-    if !marks.is_empty() && !marks.iter().any(|w| memchr::memmem::find(seen.as_bytes(), w.as_bytes()).is_some()) {
+    let all = seen.as_ref().map_or(b, |x| x.as_bytes());
+    if !marks.is_empty() && (wide.is_none() || seen.is_some()) && !marks.iter().any(|w| memchr::memmem::find(all, w.as_bytes()).is_some()) {
         return None;
     }
-    Some((root, wide, if exact { Ok(seen) } else { Err(()) }))
+    Some((root, wide, seen.ok_or(())))
 }
 /// The root, past what may go before it.
 fn first_tag(x: &str) -> Option<(&str, Vec<Attr<'_>>)> {
@@ -289,6 +351,9 @@ fn tag(x: &str, a: usize, end: usize) -> Option<(&str, Vec<Attr<'_>>)> {
         }
         if stop(i) {
             return Some((name, attrs));
+        }
+        if attrs.len() == MOST_ATTRS {
+            return None;
         }
         let eq = i + memchr::memchr(b'=', &b[i..end])?;
         let mut q = eq + 1;
@@ -399,9 +464,10 @@ fn root_of(name: &str, attrs: &[Attr]) -> Option<Root> {
         _ => return None,
     })
 }
-/// Properties that Office writes by itself among those of the user, with the address of somebody.
+/// Properties that Office and SharePoint write by themselves among those of the user, with the name or the address of somebody.
 fn of_office(name: &str) -> bool {
-    matches!(name, "_AuthorEmail" | "_AuthorEmailDisplayName" | "_EmailSubject" | "_PreviousAdHocReviewCycleID") || name.starts_with("MSIP_Label_") && name.ends_with("_Owner")
+    const SURE: [&str; 5] = ["_AuthorEmail", "_AuthorEmailDisplayName", "SharedWithUsers", "LastSharedByUser", "display_urn:schemas-microsoft-com:office:office#Author"];
+    SURE.contains(&name) || name.starts_with("MSIP_Label_") && name.ends_with("_Owner")
 }
 /// What has the element of a name, up to its first child. Something odd there is somebody too.
 fn leaf(text: &str) -> &str {
@@ -459,12 +525,11 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
         Root::Versions if n == "version-entry" => person(&mut v, who, "creator"),
         Root::Odf | Root::Meta => match (parent, n) {
             ("annotation" | "change-info", "creator") => return text_of(who),
-            ("annotation" | "change-info", "date") if dates && leaf(text) != NO_DATE => return Do::Text(NO_DATE.into()),
+            ("annotation" | "change-info", "date") if dates && !matches!(leaf(text).trim(), "" | NO_DATE) => return Do::Text(NO_DATE.into()),
             ("annotation", "creator-initials" | "sender-initials") if !leaf(text).trim().is_empty() => return Do::Drop,
             (_, "scenario") => {
-                if let Some(i) = attrs.iter().position(|a| local(a.name) == "comment").filter(|i| who.named_in(attrs[*i].value)) {
-                    v.push((i, None));
-                }
+                let i = attrs.iter().position(|a| local(a.name) == "comment");
+                v.extend(i.and_then(|i| Some((i, Some(who.renamed_in(attrs[i].value)?)))));
             }
             _ => {}
         },
@@ -482,7 +547,8 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
         Root::Track if n == "c" && parent == "track" => set(&mut v, "t", Some(NO_DATE)),
         Root::Threads if n == "threadedComment" => set(&mut v, "dT", None),
         Root::People if n == "person" => person(&mut v, who, "displayName"),
-        Root::Library if (parent, n) == ("UserInfo", "DisplayName") || n == "LastSharedByUser" => return text_of(who),
+        // The other people in it are in columns of the library, that somebody made and the document may show.
+        Root::Library if n == "LastSharedByUser" || n == "DisplayName" && up.len() > 1 && local(up[up.len() - 2]) == "SharedWithUsers" => return text_of(who),
         Root::Tasks | Root::Threads | Root::SlideComments if value("userName").is_some() || value("userId").is_some() => person(&mut v, who, "userName"),
         Root::Tasks | Root::Threads if n == "Event" => set(&mut v, "time", Some(NO_DATE_Z)),
         Root::SlideAuthors if n == "presenceInfo" => return if held { Do::DropHeld } else { Do::Drop },
@@ -516,9 +582,8 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
         Root::Workbook if n == "absPath" => return if held { Do::DropHeld } else { Do::Drop },
         Root::Sheet if n == "scenario" => {
             person(&mut v, who, "user");
-            if let Some(i) = attrs.iter().position(|a| a.name == "comment").filter(|i| who.named_in(attrs[*i].value)) {
-                v.push((i, None));
-            }
+            let i = attrs.iter().position(|a| a.name == "comment");
+            v.extend(i.and_then(|i| Some((i, Some(who.renamed_in(attrs[i].value)?)))));
         }
         Root::Pivot if up.is_empty() => person(&mut v, who, "refreshedBy"),
         Root::Revisions => match n {
@@ -631,6 +696,9 @@ fn rewritten(x: &str, kind: Root, who: &mut People) -> Option<Option<String>> {
                 }
             }
             if !empty {
+                if up.len() == MOST_NESTED {
+                    return None;
+                }
                 up.push(name);
             }
             end
@@ -716,8 +784,8 @@ mod tests {
             ("word/commentsExtensible.xml", "<w16cex:commentsExtensible xmlns:w16cex=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"><w16cex:commentExtensible w16cex:dateUtc=\"2026-05-01T10:00:00Z\"><cr:reaction><cr:reactionInfo dateUtc=\"2026-05-01T10:00:00Z\"><cr:user userId=\"S::zutana@x\" userProvider=\"AD\" userName=\"Zutana Gil\"/></cr:reactionInfo></cr:reaction></w16cex:commentExtensible></w16cex:commentsExtensible>".into()),
             ("word/documenttasks/documenttasks1.xml", "<t:Tasks xmlns:t=\"http://schemas.microsoft.com/office/tasks/2019/documenttasks\"><t:Task><t:History><t:Event time=\"2026-05-01T10:00:00Z\"><t:Attribution userId=\"S::zutana@x\" userName=\"Zutana Gil\" userProvider=\"AD\"/></t:Event></t:History></t:Task></t:Tasks>".into()),
             ("word/document.xml", format!("<w:document {W}><w:ins w:author=\"Zutana Gil\" w:date=\"2026-05-01T10:00:00Z\" w16du:dateUtc=\"2026-05-01T09:00:00Z\"/></w:document>")),
-            ("docProps/custom.xml", "<Properties xmlns=\"http://x/custom-properties\"><property name=\"_AuthorEmail\"><vt:lpwstr>zutana@x</vt:lpwstr></property><property name=\"Cliente\"><vt:lpwstr>ACME</vt:lpwstr></property></Properties>".into()),
-            ("customXml/item2.xml", "<p:properties xmlns:p=\"http://schemas.microsoft.com/office/2006/metadata/properties\"><documentManagement><S><UserInfo><DisplayName>Zutana Gil</DisplayName></UserInfo></S></documentManagement></p:properties>".into()),
+            ("docProps/custom.xml", "<Properties xmlns=\"http://x/custom-properties\"><property name=\"_AuthorEmail\"><vt:lpwstr>zutana@x</vt:lpwstr></property><property name=\"SharedWithUsers\"><vt:lpwstr>7;#Zutana Gil</vt:lpwstr></property><property name=\"display_urn:schemas-microsoft-com:office:office#Author\"><vt:lpwstr>Zutana Gil</vt:lpwstr></property><property name=\"_EmailSubject\"><vt:lpwstr>Asunto</vt:lpwstr></property><property name=\"Cliente\"><vt:lpwstr>ACME</vt:lpwstr></property></Properties>".into()),
+            ("customXml/item2.xml", "<p:properties xmlns:p=\"http://schemas.microsoft.com/office/2006/metadata/properties\"><documentManagement><SharedWithUsers><UserInfo><DisplayName>Zutana Gil</DisplayName></UserInfo></SharedWithUsers><LastSharedByUser>Zutana Gil</LastSharedByUser></documentManagement></p:properties>".into()),
             ("VersionList.xml", "<VL:version-list xmlns:VL=\"http://openoffice.org/2001/versions-list\"><VL:version-entry VL:title=\"Version1\" VL:creator=\"Zutana Gil\"/></VL:version-list>".into()),
             ("content.xml", format!("<office:document-content {odf}><table:scenario table:comment=\"Creado por Zutana Gil\"/><office:annotation><dc:creator><![CDATA[Zutana Gil]]></dc:creator></office:annotation></office:document-content>")),
             ("xl/pivotCache/pivotCacheDefinition1.xml", format!("<pivotCacheDefinition {X} refreshedBy=\"Zutana Gil\" refreshedDate=\"46000\"/>")),
@@ -735,7 +803,7 @@ mod tests {
             let o = Arc::new(who.remove(&b).expect(n));
             let t = all(&o);
             assert!(!who.failed && !who.unseen && !t.to_lowercase().contains("zutana") && !t.contains("2026-05"), "{n}: {t}");
-            assert!(["ACME", "Cliente", "Imprimir", "Mejor", "Version1"].iter().all(|k| x.contains(k) == t.contains(k)), "{t}");
+            assert!(["ACME", "Cliente", "Asunto", "Imprimir", "Mejor", "Version1"].iter().all(|k| x.contains(k) == t.contains(k)), "{t}");
             // Again, by somebody that knows nothing: it is as it was.
             assert!(People::new(true).remove(&o).is_none(), "{n}");
         }
@@ -805,6 +873,97 @@ mod tests {
         let mut who = People::new(true);
         assert!(!all(&who.remove(&b).unwrap()).contains("Zutana") && who.unseen);
         assert!(who.read[DEPTH - 1] <= MOST[DEPTH - 1], "{:?}", who.read);
+    }
+    /// They do not fit: what was read for nothing counts, and no more of them are looked at.
+    #[test]
+    fn documents_inside_that_do_not_fit_are_read_once() {
+        let mut heavy = Package::new(&[]);
+        heavy.set("word/document.xml", vec![b' '; (MOST[0] + (1 << 20)) as usize]);
+        let heavy = heavy.write().unwrap();
+        let mut inner = Package::new(&[]);
+        (0..4).for_each(|i| inner.set(&format!("word/embeddings/{i}.docx"), heavy.clone()));
+        let inner = inner.write().unwrap();
+        let mut q = Package::new(&[("docProps/core.xml", CORE)]);
+        (0..6).for_each(|i| q.set(&format!("word/embeddings/{i}.docx"), inner.clone()));
+        let b = Arc::new(q.write().unwrap());
+        let mut who = People::new(true);
+        let before = crate::READ.get();
+        let o = who.remove(&b).unwrap();
+        let read = crate::READ.get() - before;
+        assert!(who.unseen && !who.failed && !all(&o).contains("Zutana"));
+        // Once for the numbers and another one to take them out.
+        assert!(read < 2 * MOST[0] + (8 << 20), "{} MB", read >> 20);
+        // Nor what says where the properties are.
+        let mut heavy = Package::new(&[]);
+        heavy.set("_rels/.rels", vec![b' '; (MOST[1] + (1 << 20)) as usize]);
+        let heavy = heavy.write().unwrap();
+        let mut q = Package::new(&[("docProps/core.xml", CORE)]);
+        (0..4).for_each(|i| q.set(&format!("word/embeddings/{i}.docx"), heavy.clone()));
+        let b = Arc::new(q.write().unwrap());
+        let before = crate::READ.get();
+        assert!(People::new(true).remove(&b).is_some());
+        let read = crate::READ.get() - before;
+        assert!(read < 2 * MOST[1] + (8 << 20), "{} MB", read >> 20);
+    }
+    /// What somebody wrote stays: only whole names are others.
+    #[test]
+    fn comments_of_scenarios_are_kept() {
+        let sheet = |user: &str, c: &str| format!("<worksheet {X}><scenarios><scenario user=\"{user}\" comment=\"{c}\"/></scenarios></worksheet>");
+        let long = format!("Creado por Admin&#10;{}", "más ".repeat(3000));
+        for (user, was, now) in [
+            ("Admin", "Administración propone subir un 2 %", None),
+            ("Ana", "Analizar con proveedores: Anabel, Susana, _Ana", None),
+            ("Ana", "Creado por Ana el 3/5&#10;Ana: &quot;subir&quot; (Ana)", Some("Creado por Author1 el 3/5&#10;Author1: &quot;subir&quot; (Author1)")),
+            ("Admin", &long, Some(&long.replace("Admin", "Author1"))),
+            ("Ñu &amp; Co", "De Ñu &amp; Co, no de Ñu", Some("De Author1, no de Ñu")),
+            ("amp", "a &amp; b, amp", Some("a &amp; b, Author1")),
+            ("O'Hara", "de O&apos;Hara y O'Hara", Some("de Author1 y Author1")),
+            // Too short to tell it from a word.
+            ("A", "A favor", None),
+        ] {
+            assert_eq!(one(&sheet(user, was), true), sheet("Author1", now.unwrap_or(was)));
+        }
+        // The longest of the names that are there.
+        let x = format!("<worksheet {X}><scenario user=\"Ana\"/><scenario user=\"Ana Gil\" comment=\"Ana Gil y Ana\"/></worksheet>");
+        assert!(one(&x, true).contains("comment=\"Author2 y Author1\""));
+        // The author is not elsewhere, and gets a number.
+        let b = package(&[("docProps/core.xml", CORE), ("xl/worksheets/sheet1.xml", &sheet("", "Creado por Zutana Gil, Zutanas"))]);
+        assert!(all(&People::new(true).remove(&b).unwrap()).contains(&sheet("", "Creado por Author1, Zutanas")));
+        // Too many to look at them all: they stay, and it is told.
+        let mut who = People { looks: MOST_LOOKS, ..People::new(true) };
+        let x = sheet("Ana", "de Ana");
+        assert!(rewritten(&x, Root::Sheet, &mut who).unwrap().unwrap().contains("\"de Ana\"") && who.failed);
+    }
+    /// The columns of a library are of the user, and the document may show them.
+    #[test]
+    fn columns_with_people_are_kept() {
+        let x = "<p:properties xmlns:p=\"http://schemas.microsoft.com/office/2006/metadata/properties\"><documentManagement><Aprobador><UserInfo><DisplayName>Ana</DisplayName></UserInfo></Aprobador>@</documentManagement></p:properties>";
+        let shared = |n: &str| x.replace('@', &format!("<SharedWithUsers><UserInfo><DisplayName>{n}</DisplayName><AccountId>7</AccountId></UserInfo></SharedWithUsers>"));
+        assert_eq!(one(&shared("Ana"), true), shared("Author1"));
+        assert_eq!(one(&x.replace('@', ""), true), x.replace('@', ""));
+    }
+    #[test]
+    fn an_empty_date_stays_so() {
+        for d in ["<dc:date/>", "<dc:date></dc:date>"] {
+            let x = format!("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"><office:annotation>{d}<text:p>a</text:p></office:annotation></office:document-content>");
+            assert_eq!(one(&x, true), x);
+        }
+    }
+    /// The root is looked for only at the start, and elements have a limit.
+    #[test]
+    fn odd_roots() {
+        let far = format!("<!--{}--><w:document {W}/>", " ".repeat(HEAD));
+        assert!(matches!(known(far.as_bytes(), "word/document.xml"), Some((_, _, Err(())))) && known(far.as_bytes(), "customxml/item1.xml").is_none());
+        let many = format!("<w:p {W}{}/>", " a=\"\"".repeat(MOST_ATTRS));
+        assert!(known(many.as_bytes(), "word/document.xml").is_none());
+        assert!(go(&format!("<w:document {W}><w:p author=\"\"{}/></w:document>", " a=\"\"".repeat(MOST_ATTRS)), true).is_none());
+        // Letters of two bytes cut in the middle.
+        for n in 0..4 {
+            let x = format!("<w:document {W}>{}{}<w:ins w:author=\"Ana\"/></w:document>", " ".repeat(n), "ñ€😀".repeat(HEAD / 4));
+            assert!(one(&x, true).contains("Author1"));
+            let w = Wide { big: false, mark: true }.bytes(&x);
+            assert!(matches!(known(&w, "word/document.xml"), Some((Root::Word, Some(_), Ok(y))) if y == x));
+        }
     }
     #[test]
     fn many_containers_are_not_read_again_and_again() {

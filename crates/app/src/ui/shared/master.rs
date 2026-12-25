@@ -17,7 +17,7 @@ pub(in crate::ui) enum Op {
     Open,
     Reread,
 }
-pub type Made = Result<(PathBuf, usize), String>;
+pub type Made = Result<(PathBuf, usize, Vec<String>), String>;
 
 const LEVEL: u8 = 1;
 const LIST: u8 = 1;
@@ -77,8 +77,8 @@ impl App {
         let levels = self.shared.master_levels.clamp(1, 9);
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         let View::Word(v) = &mut p.view else { return };
-        let cut = match v.with_editor_mut(|e| e.cut_in_chapters(levels)) {
-            Some(Ok(c)) => c,
+        let text = match v.with_editor_mut(|e| e.bytes()) {
+            Some(Ok(b)) => b,
             Some(Err(e)) => {
                 p.note = Some(e);
                 return;
@@ -88,19 +88,20 @@ impl App {
         p.note = Some("Creando el documento maestro…".into());
         let send = self.sender.clone();
         std::thread::spawn(move || {
-            let r = catch_unwind(AssertUnwindSafe(|| crate::master::make(&path, cut))).unwrap_or_else(|_| Err("no se ha podido crear el documento maestro".into()));
-            send(Event::Shared(Message::Master(id, r.map(|n| (path, n)))));
+            let r = catch_unwind(AssertUnwindSafe(|| crate::master::make_from(&path, text, levels))).unwrap_or_else(|_| Err("no se ha podido crear el documento maestro".into()));
+            send(Event::Shared(Message::Master(id, r.map(|(n, lost)| (path, n, lost)))));
         });
     }
     pub(super) fn master_done(&mut self, id: u64, r: Made) {
         let note = match r {
-            Ok((path, n)) => {
+            Ok((path, n, lost)) => {
                 self.open(path);
-                match n {
+                let said = match n {
                     0 => "Documento maestro creado sin capítulos: no hay títulos por los que cortar".to_string(),
                     1 => "Documento maestro creado, con 1 capítulo".into(),
                     n => trf!("Documento maestro creado, con {} capítulos", n),
-                }
+                };
+                if lost.is_empty() { said } else { format!("{}. {}", crate::lang::message(&said), trf!("Puede faltar algo: {}", crate::formats::joined(&lost))) }
             }
             Err(e) => trf!("No se ha creado el documento maestro: {}", crate::lang::message(&e)),
         };
@@ -229,9 +230,12 @@ impl Content for Chapters {
             return Err("Al guardarlo se quitan las firmas digitales".into());
         }
         let new: Vec<Put> = self.list.iter().map(|x| x.0.clone()).collect();
-        let b = crate::ui::outgoing_or_none(odf::text::arranged(&self.bytes, &new)?)?;
+        let (b, lost) = crate::ui::outgoing_or_none(odf::text::arranged(&self.bytes, &new)?)?;
         ooxml::save_atomic(&self.path, &b).map_err(|e| e.to_string())?;
         app.shared.chosen = Some(Action::Shared(Cmd::Master(Op::Reread)));
+        if !lost.is_empty() {
+            app.notify(trf!("Puede faltar algo: {}", crate::formats::joined(&lost)));
+        }
         Ok(())
     }
 }
