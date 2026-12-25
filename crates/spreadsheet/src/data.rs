@@ -263,8 +263,15 @@ impl Editor {
 
     /// Splits the text of a column into the columns on its right. Empty `separators`: by spaces.
     pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<Range> {
-        let (v, r) = Self::in_columns(l, i, r, separators, join)?;
-        // Written as if typed: numbers and dates become so.
+        let (mut v, r) = Self::in_columns(l, i, r, separators, join)?;
+        // Written as if typed: numbers and dates become so, but not the codes that would lose
+        // zeros or figures, as when a CSV is read.
+        for (f, c, t) in &mut v {
+            let code = t.len() > 15 || t.len() > 1 && t.starts_with('0');
+            if code && t.bytes().all(|b| b.is_ascii_digit()) && self.csv.is_none() && !l.styles.format(l.sheets[i].style(*f, *c)).is_text() {
+                t.insert(0, '\'');
+            }
+        }
         self.write(l, i, v)?;
         Ok(r)
     }
@@ -377,6 +384,11 @@ mod tests {
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
+        // Postal codes and long numbers are left as they are.
+        let (mut l, mut e) = workbook(&[("A1", "Ana;08002;0;0,5"), ("A2", "Eva;28001;1234567890123456789;7")]);
+        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &[';'], false).unwrap();
+        assert_eq!(col(&l, "A1:D2"), ["Ana", "08002", "0", "0,5", "Eva", "28001", "1234567890123456789", "7"]);
+        assert_eq!([1, 2].map(|c| l.sheets[0].cell(0, c).unwrap().kind == crate::Kind::Num), [false, true]);
     }
 
     /// As LibreOffice and Excel do.

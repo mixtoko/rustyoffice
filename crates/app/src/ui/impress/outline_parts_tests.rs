@@ -99,6 +99,24 @@ fn chosen_lines_are_copied_cut_and_typed_over() {
 }
 
 #[test]
+fn an_outline_pasted_in_a_text_goes_after_its_slide() {
+    let mut b = bench();
+    b.app.paste_slides("Uno\n\ta\n\tb\nDos", false);
+    b.paint();
+    // At the end of the first line of "Uno".
+    b.app.slides().unwrap().extra.outline.go((1, 1), false);
+    b.app.paste_slides("X\n\tx\nY\n\ty\n", false);
+    b.paint();
+    assert_eq!(all(&mut b), slides(&[("Uno", &[(0, "a"), (0, "b")]), ("X", &[(0, "x")]), ("Y", &[(0, "y")]), ("Dos", &[])]));
+    b.app.key(Key::Char('z'), Mods::default(), Some("z"));
+    assert_eq!(all(&mut b)[2].1[0].1, "yz");
+    // A list is more points of the slide, under the one of the cursor.
+    b.app.slides().unwrap().extra.outline.go((1, 1), false);
+    b.app.paste_slides("\n- c\n  - d\n- e", false);
+    assert_eq!(all(&mut b)[0].1, [(0, "ac".to_string()), (1, "d".into()), (0, "e".into()), (0, "b".into())]);
+}
+
+#[test]
 fn an_outline_from_a_file() {
     let dir = testdir::TempDir::new("outline-file");
     let path = dir.path().join("clase.txt");

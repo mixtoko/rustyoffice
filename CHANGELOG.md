@@ -108,6 +108,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: in Data Validation, choosing a kind takes the keyboard to what has to be typed for it. The menu no longer has the dialog of the series twice.
 - RustyImpress: a click on the empty place of a picture, a chart, a table or a video asks for it. That of a picture let one write in it, and the others were not seen.
 - RustyCalc: the band that says how a CSV was read is over its sheet only, and not over the ones added beside it.
+- RustyCalc: Text to Columns keeps the zeros in front of a postal code and all the figures of a long number.
+- RustyImpress: an outline with titles pasted in the middle of a slide in the Outline view becomes slides after it, instead of more points in it.
 - The spelling panel goes to another corner when it would cover the word it asks about.
 - The presenter console, the thumbnails and the exported pictures have no light line at the edge of a dark slide.
 

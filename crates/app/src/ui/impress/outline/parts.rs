@@ -69,6 +69,12 @@ pub(super) fn pieces_of(s: &str) -> Vec<Piece> {
     let least = v.iter().map(|p| p.0).min().unwrap_or(0);
     v.into_iter().map(|(d, t)| ((d - least).min(MAX_OUTLINE_LEVEL as usize + 1) as u8, t)).collect()
 }
+/// Whether those lines have titles of slides, with text under them, and not only the points of one:
+/// that is a list with bullets, or lines that are all as deep.
+fn has_titles(s: &str, v: &[Piece]) -> bool {
+    let first = s.lines().find(|l| !l.trim().is_empty()).unwrap_or_default();
+    v.iter().any(|p| p.0 > 0) && !first.starts_with(char::is_whitespace) && without_bullet(first).is_none()
+}
 /// The slides of those lines.
 fn slides_of(v: Vec<Piece>) -> Vec<Lines> {
     let mut slides: Vec<Lines> = vec![];
@@ -272,6 +278,19 @@ impl SlidesView {
         self.current = s.min(self.num().saturating_sub(1));
         Ok(())
     }
+    /// Slides with those lines after slide `s`, with the cursor at the end of the last one.
+    fn outline_after(&mut self, f: &mut Fonts, s: usize, slides: &[Lines]) -> Result<(), String> {
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        e.close_group();
+        let last = insert_outline(e, f, s, slides)? + slides.len() - 1;
+        self.extra.outline.built.clear();
+        self.outline_ready();
+        let o = &mut self.extra.outline;
+        let k = o.lines.iter().rposition(|l| l.slide == last).unwrap_or(0);
+        o.go((k, chars(&o.lines[k].text)), false);
+        self.current = last;
+        Ok(())
+    }
     /// One level more or less for the lines chosen that are not titles.
     pub(super) fn outline_shift(&mut self, up: bool) -> Result<(), String> {
         let Some((a, b)) = self.extra.outline.range() else { return Ok(()) };
@@ -355,13 +374,22 @@ impl App {
         if pieces.is_empty() {
             return;
         }
+        let titles = has_titles(s, &pieces);
         // A piece of a line keeps its spaces.
         let pieces = if s.contains(['\n', '\r']) { pieces } else { vec![(0, s.replace(|c: char| c.is_control(), " "))] };
         let Some((v, f)) = self.outline_and_fonts() else { return };
         v.outline_ready();
         let o = &v.extra.outline;
         let r = o.range().unwrap_or((o.cur, o.cur));
-        if let Err(e) = v.outline_replace(f, r, &pieces, s.ends_with(['\n', '\r'])) {
+        let Some(l) = o.lines.get(r.0 .0) else { return };
+        // Whole slides do not go in the middle of another one, but after it. In an empty title or
+        // before one, they begin there.
+        let done = if titles && r.0 == r.1 && !(l.title && (r.0 .1 == 0 || l.text.is_empty())) {
+            v.outline_after(f, l.slide, &slides_of(pieces))
+        } else {
+            v.outline_replace(f, r, &pieces, titles || s.ends_with(['\n', '\r']))
+        };
+        if let Err(e) = done {
             self.notify(e);
         }
     }
