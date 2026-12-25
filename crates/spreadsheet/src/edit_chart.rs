@@ -509,6 +509,26 @@ mod tests {
         g.y.format = Some("General".into());
         assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
     }
+    /// Also what is kept of the cells says how they are written, after changing which ones they are.
+    #[test]
+    fn the_numbers_kept_are_written_as_the_cells_are() {
+        let (mut l, mut e) = book();
+        e.style(&mut l, 0, Range::read("B2:C5").unwrap(), &|_, _| vec![crate::Restyle::Format("#,##0.0".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:B5").unwrap(), 2).unwrap();
+        let codes = |e: &mut Editor, l: &Workbook| {
+            let b = e.bytes(l).unwrap();
+            let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("xl/charts/chart1.xml").unwrap()).unwrap();
+            x.split("<c:formatCode>").skip(1).map(|t| t.split('<').next().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(codes(&mut e, &l), ["#,##0.0"]);
+        for (r, by, n) in [("A1:C5", None, 2), ("A1:C4", Some(true), 3)] {
+            let g = with_data(&l, &of(&l, k), 0, Range::read(r).unwrap(), by).unwrap();
+            e.set_chart(&mut l, 0, k, &g).unwrap();
+            assert_eq!(codes(&mut e, &l), vec!["#,##0.0"; n], "{r}");
+        }
+        e.style(&mut l, 0, Range::read("B2:C5").unwrap(), &|_, _| vec![crate::Restyle::Format("0%".into())]).unwrap();
+        assert_eq!(codes(&mut e, &l), ["0%"; 3]);
+    }
     /// The cells of the chart have formulas, and what changes is what they ask for: opened again, so
     /// that nothing is known to be of this session.
     #[test]
