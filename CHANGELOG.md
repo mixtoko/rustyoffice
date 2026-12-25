@@ -115,6 +115,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
 - RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.
 - ODS: a picture or a shape that begins in a hidden row or column is no longer some millimetres lower or further, here nor in LibreOffice.
+- Closing everything after a long session gives back more memory: what the system's font library keeps was scattered among it (90 to 57 MB after 5,000 changes in
+  200 slides), and something of each font looked for was never let go.
 - With a screen reader in use, the program woke up twice a second with nothing to do.
 - **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
   (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
