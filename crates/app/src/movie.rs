@@ -34,9 +34,10 @@ mod asset_writer;
 pub const OPTION: &str = "--media-writer";
 /// Samples a second of the sound of a video, of one channel: what every encoder takes.
 pub const HZ: u32 = 48_000;
-/// How long a video may be, in milliseconds: four hours. No more is kept of a sound either.
+/// How long a video may be, in milliseconds: four hours.
 pub const MAX_LONG: u64 = 4 * 3_600_000;
-const LONGEST: usize = HZ as usize / 1000 * MAX_LONG as usize;
+/// The most samples of a sound, and of all those of a slide: an hour, which is what a slide lasts at most.
+pub const LONGEST: usize = HZ as usize * 3600;
 /// The most bytes of its file.
 const MAX_FILE: u64 = 8 << 30;
 pub const TOO_LONG: &str = "el vídeo duraría más de cuatro horas: elige menos diapositivas";

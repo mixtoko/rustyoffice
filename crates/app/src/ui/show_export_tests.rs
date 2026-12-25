@@ -232,3 +232,27 @@ fn a_video_that_cannot_be() {
     assert_eq!(run(e.fork().unwrap(), &long, &d.path().join("long.mp4"), &never, &|_, _| {}), Err(movie::TOO_LONG.to_string()));
     assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0);
 }
+/// A narration of PowerPoint may be an MP4: its file is not the one of the video that is being written.
+#[test]
+fn a_sound_does_not_take_the_place_of_the_video() {
+    let path = Path::new("/a/show.mp4");
+    let video = beside(path, "mp4");
+    for part in ["ppt/media/media1.mp4", "ppt/media/media1.m4a", "ppt/media/x", "ppt/media/a.../b"] {
+        let sound = sound_beside(path, part);
+        assert!(sound != video && sound != path && sound.parent() == video.parent(), "{sound:?}");
+    }
+    assert_eq!(sound_beside(path, "ppt/media/media1.m4a").extension().unwrap(), "m4a");
+}
+/// However many there are in a slide, and whatever each one lasts.
+#[test]
+fn the_sounds_of_a_slide_have_a_limit() {
+    let read = std::cell::Cell::new(0);
+    let many = (0..1000).map(|_| {
+        read.set(read.get() + 1);
+        Sound { hz: 48_000, samples: vec![1; 40] }
+    });
+    let v = within(many, 100);
+    assert_eq!(v.iter().map(|s| s.samples.len()).collect::<Vec<_>>(), [40, 40, 20]);
+    // The rest are not even read.
+    assert_eq!(read.get(), 3);
+}

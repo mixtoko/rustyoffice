@@ -139,7 +139,7 @@ impl Frames<'_> {
         if self.stop.load(Relaxed) {
             return Err(STOPPED.into());
         }
-        self.spent += ms;
+        self.spent = self.spent.saturating_add(ms);
         let gif = match &mut self.to {
             To::Video(w) => return w.put(px.unwrap_or(&self.px), ms),
             To::Gif(g) => g,
@@ -192,6 +192,25 @@ fn beside(path: &Path, ext: &str) -> PathBuf {
     t.push(format!(".{}.tmp.{ext}", std::process::id()));
     t.into()
 }
+/// The same for a sound of it, which may have the extension of the video too.
+fn sound_beside(path: &Path, part: &str) -> PathBuf {
+    let ext: String = part.rsplit('.').next().unwrap_or_default().chars().filter(char::is_ascii_alphanumeric).take(5).collect();
+    beside(path, &format!("sound.{ext}"))
+}
+/// Sounds that together have no more than `room` samples: they are in memory while the slide lasts, and a small
+/// file may have many hours of them. What does not fit is cut.
+fn within(v: impl Iterator<Item = Sound>, mut room: usize) -> Vec<Sound> {
+    let mut o = vec![];
+    for mut s in v {
+        s.samples.truncate(room);
+        room -= s.samples.len();
+        o.push(s);
+        if room == 0 {
+            break;
+        }
+    }
+    o
+}
 /// Writes the video. Returns how many slides have a narration that could not be read.
 fn video(e: Editor, f: &Film, (rate, voice, webm): (u32, bool, bool), path: &Path, stop: &Arc<AtomicBool>, tell: Tell) -> Result<usize, String> {
     let size = f.size(e.sizes());
@@ -221,17 +240,17 @@ fn narration(e: &mut Editor, k: usize, path: &Path, stop: &AtomicBool) -> (Vec<S
     let told = e.narration(k);
     let parts: Vec<String> = e.media(k).into_iter().filter(|c| told.contains(&c.shape)).map(|c| c.part).collect();
     let n = parts.len();
-    let v: Vec<Sound> = parts.into_iter().filter_map(|part| {
+    let sounds = parts.into_iter().filter_map(|part| {
         let b = e.media_bytes(&part)?;
         Sound::of_wav(&b).or_else(|| {
             // The libraries read files, and tell what they are by their extension.
-            let ext: String = part.rsplit('.').next()?.chars().filter(char::is_ascii_alphanumeric).take(5).collect();
-            let file = beside(path, &ext);
+            let file = sound_beside(path, &part);
             let r = std::fs::write(&file, &b).ok().and_then(|_| Sound::of_file(&file, stop));
             let _ = std::fs::remove_file(&file);
             r
         })
-    }).collect();
+    });
+    let v = within(sounds, movie::LONGEST);
     let lost = v.len() < n;
     (v, lost)
 }
