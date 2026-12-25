@@ -788,6 +788,11 @@ impl Sheet {
     pub(crate) fn weight(&self) -> usize {
         self.cells.len() * std::mem::size_of::<Cell>() + self.rows.len() * std::mem::size_of::<Row>() + self.fixed_heights.len() * 4 + self.texts.len() + self.formulas.len() * 40
     }
+    /// The bytes it may take in a file, at most.
+    pub(crate) fn longest(&self) -> u64 {
+        let formulas: usize = self.formulas.iter().map(|x| if let Formula::Own(t) = &x.2 { t.len() } else { 0 }).sum();
+        256 * (self.num_cells() + self.rows.len()) as u64 + 6 * (self.texts.len() + formulas) as u64
+    }
     /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
         self.rows.iter().map(|r| r.len()).sum()

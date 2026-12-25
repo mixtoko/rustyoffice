@@ -222,8 +222,8 @@ El archivo no es una hoja de cálculo.	Het bestand is geen werkblad.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Sommige werkbladnamen zijn ingekort of hebben tekens verloren die Excel niet toestaat.
 Alguna hoja llega a la última fila.	Een werkblad loopt door tot de laatste rij.
 Se omitió el formato de algunas celdas vacías.	De opmaak van sommige lege cellen is weggelaten.
-La hoja es demasiado grande: faltan celdas.	Het werkblad is te groot: er ontbreken cellen.
-La hoja es demasiado grande: faltan filas.	Het werkblad is te groot: er ontbreken rijen.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Het werkblad is te groot en er ontbreken cellen: splits het met het programma dat het heeft gemaakt in meerdere bestanden om ze allemaal te hebben.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Het werkblad is te groot en er ontbreken rijen: splits het met het programma dat het heeft gemaakt in meerdere bestanden om ze allemaal te hebben.
 No se conservan algunas filas ocultas vacías.	Sommige lege verborgen rijen worden niet bewaard.
 Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen is weggelaten.
 Las formas y dibujos de LibreOffice no se ven.	Vormen en tekeningen van LibreOffice worden niet weergegeven.
@@ -251,6 +251,7 @@ Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als g
 Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
 Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
 Las formas de Excel no se guardan en ODS.	Excel-vormen worden niet in ODS opgeslagen.
+Algunas notas no se han podido leer: no están en el ODS.	Sommige opmerkingen konden niet worden gelezen: ze staan niet in de ODS.
 Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden opgeslagen.
 un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
 las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen
@@ -426,7 +427,7 @@ la hoja no tiene celdas	het werkblad heeft geen cellen
 codificación no compatible para editar	codering niet ondersteund voor bewerken
 hoja no válida	ongeldig werkblad
 regla de formato condicional no compatible	regel voor voorwaardelijke opmaak niet ondersteund
-el CSV supera el tamaño de una hoja y se muestra cortado	de CSV is groter dan een werkblad en wordt afgekapt weergegeven
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	de CSV is groter dan een werkblad en wordt afgekapt weergegeven: splits hem in meerdere bestanden om alles te hebben
 El archivo es demasiado grande	Het bestand is te groot
 El incremento no vale	De toename is ongeldig
 Son demasiadas celdas: elige hasta dónde o pon un límite	Te veel cellen: selecteer tot waar of voer een eindwaarde in
@@ -562,7 +563,7 @@ no se pudieron leer las imágenes y gráficos	de afbeeldingen en diagrammen kond
 flechas y líneas no visibles	pijlen en lijnen niet weergegeven
 formato de número no reconocido	onbekende getalopmaak
 no se pudieron leer todos los textos	niet alle teksten konden worden gelezen
-hoja demasiado grande: se muestra incompleta	werkblad te groot: onvolledig weergegeven
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	werkblad te groot: onvolledig weergegeven. Splits het met het programma dat het heeft gemaakt in meerdere bestanden om alles te hebben
 hoja dañada, se muestra lo que se pudo leer ({})	beschadigd werkblad, wat kon worden gelezen wordt weergegeven ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formules zonder opgeslagen resultaat, berekend bij het openen
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formules zonder opgeslagen resultaat: de formule wordt weergegeven
@@ -1238,3 +1239,4 @@ Imagen con texto	Afbeelding met bijschrift
 Objeto con texto	Inhoud met bijschrift
 Elige antes una forma o una imagen	Selecteer eerst een vorm of een afbeelding
 hacen falta dos cuadros de texto o más	er zijn twee of meer tekstvakken nodig
+El libro tendría demasiadas celdas: repártelas en varios archivos	De werkmap zou te veel cellen hebben: verdeel ze over meerdere bestanden

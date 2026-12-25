@@ -37,6 +37,21 @@ impl Down {
     }
 }
 
+/// The letter of the key itself in a shortcut with Control and Alt. For Windows both are AltGr: on a
+/// Spanish keyboard they give the euro sign with E, and the shortcut would never be found. The real AltGr
+/// comes without them, so what it writes is not touched.
+#[cfg(windows)]
+pub(super) fn plain(c: char, e: &winit::event::KeyEvent, m: Mods) -> char {
+    use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+    match e.key_without_modifiers() {
+        winit::keyboard::Key::Character(s) if m.ctrl && m.alt => s.chars().next().unwrap_or(c),
+        _ => c,
+    }
+}
+#[cfg(not(windows))]
+pub(super) fn plain(c: char, _: &winit::event::KeyEvent, _: Mods) -> char {
+    c
+}
 /// The letter a shortcut goes by. With Control on a Greek, Cyrillic, Arabic or Hebrew keyboard it
 /// is the Latin one of the same key, as in any other program. Latin ones have theirs already.
 pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {

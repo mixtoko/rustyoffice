@@ -57,6 +57,7 @@ fn seen(blocks: &[Block], out: &mut Vec<String>) {
                         RunContent::LineBreak => "\n",
                         RunContent::Note(_) => "[note]",
                         RunContent::PageNum => "[page]",
+                        RunContent::Field(f) if matches!(f.kind, document::fields::LiveField::PageAt { .. }) => "[page]",
                         _ => "[?]",
                     };
                     s += &if c.prop.bold { format!("*{t}*") } else { t.to_string() };

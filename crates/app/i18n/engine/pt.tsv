@@ -228,8 +228,8 @@ El archivo no es una hoja de cálculo.	O ficheiro não é uma folha de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de folha foram encurtados ou perderam sinais que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma folha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	Omitiu-se a formatação de algumas células vazias.
-La hoja es demasiado grande: faltan celdas.	A folha é demasiado grande: faltam células.
-La hoja es demasiado grande: faltan filas.	A folha é demasiado grande: faltam linhas.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folha é demasiado grande e faltam células: para ter todas, divida-a em vários ficheiros com o programa que a criou.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	A folha é demasiado grande e faltam linhas: para ter todas, divida-a em vários ficheiros com o programa que a criou.
 No se conservan algunas filas ocultas vacías.	Algumas linhas ocultas vazias não são mantidas.
 Se omitió el formato de algunas filas vacías.	Omitiu-se a formatação de algumas linhas vazias.
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são mostrados.
@@ -257,6 +257,7 @@ Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são gu
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são guardadas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser guardada em ODS.
 Las formas de Excel no se guardan en ODS.	As formas do Excel não são guardadas em ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Não foi possível ler algumas notas: não estão no ODS.
 Algún gráfico no se pudo guardar en ODS.	Não foi possível guardar um gráfico em ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	um desenho não tem páginas ocultas: são mostradas todas
@@ -438,7 +439,7 @@ la hoja no tiene celdas	a folha não tem células
 codificación no compatible para editar	codificação não suportada para editar
 hoja no válida	folha inválida
 regla de formato condicional no compatible	regra de formatação condicional não suportada
-el CSV supera el tamaño de una hoja y se muestra cortado	o CSV excede o tamanho de uma folha e é mostrado cortado
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	o CSV excede o tamanho de uma folha e é mostrado cortado: para o ter inteiro, divida-o em vários ficheiros
 El archivo es demasiado grande	O ficheiro é demasiado grande
 El incremento no vale	O incremento não é válido
 Son demasiadas celdas: elige hasta dónde o pon un límite	São demasiadas células: escolha até onde ou ponha um limite
@@ -573,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	não foi possível ler as imagens 
 flechas y líneas no visibles	setas e linhas não mostradas
 formato de número no reconocido	formato de número desconhecido
 no se pudieron leer todos los textos	não foi possível ler todos os textos
-hoja demasiado grande: se muestra incompleta	folha demasiado grande: mostrada incompleta
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	folha demasiado grande: mostrada incompleta. Para a ter inteira, divida-a em vários ficheiros com o programa que a criou
 hoja dañada, se muestra lo que se pudo leer ({})	folha danificada, mostra-se o que foi possível ler ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado guardado, calculadas ao abrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado guardado: mostra-se a fórmula
@@ -1258,3 +1259,4 @@ Imagen con texto	Imagem com legenda
 Objeto con texto	Conteúdo com legenda
 Elige antes una forma o una imagen	Selecione primeiro uma forma ou uma imagem
 hacen falta dos cuadros de texto o más	são necessárias duas ou mais caixas de texto
+El libro tendría demasiadas celdas: repártelas en varios archivos	O livro teria demasiadas células: distribua-as por vários ficheiros

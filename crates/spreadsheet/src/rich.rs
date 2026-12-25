@@ -144,9 +144,21 @@ impl RunFont {
     }
 }
 
+/// Runs of all the rich texts of a workbook.
+const MAX_RUNS: usize = 8_000_000;
 /// The fonts seen while reading: there are few, and thousands of runs share them.
 #[derive(Default)]
-pub(crate) struct Fonts(HashMap<String, Arc<RunFont>>);
+pub(crate) struct Fonts(HashMap<String, Arc<RunFont>>, pub Runs);
+/// How many runs have been read with them, kept or not.
+#[derive(Default)]
+pub(crate) struct Runs(usize);
+impl Runs {
+    /// One more. `false`: there are too many.
+    pub fn one_more(&mut self) -> bool {
+        self.0 += 1;
+        self.0 <= MAX_RUNS
+    }
+}
 impl Fonts {
     /// The one of an `rPr`; without it, the letters of the cell.
     pub fn read(&mut self, n: Option<&Node>, e: &Styles) -> Arc<RunFont> {

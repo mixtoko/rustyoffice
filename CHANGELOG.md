@@ -120,6 +120,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
+- **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
+- In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.
+- RustyWriter: the number of pages, or that of the page, in Roman numerals or letters (`NUMPAGES \* ROMAN`) is shown so and not in digits, in DOCX, ODT and RTF.
+- ODS: a picture or a shape that begins in a hidden row or column is no longer some millimetres lower or further, here nor in LibreOffice.
+- Closing everything after a long session gives back more memory: what the system's font library keeps was scattered among it (90 to 57 MB after 5,000 changes in
+  200 slides), and something of each font looked for was never let go.
+- With a screen reader in use, the program woke up twice a second with nothing to do.
+- **RustyCalc: a CSV with more rows or columns than a sheet takes lost the rest when it was edited and saved**, or converted, and only the notice on opening it said
+  that it was cut. Now it is seen but not edited, as any other file that cannot be read whole, and converting it says why it is not done.
+- RustyCalc: sheets of hundreds of thousands of rows are saved, up to the 1,048,576 that fit, in XLSX and ODS, and those of other programs are opened. Before, those that took
+  more than 512 MB inside the file were not. If a workbook has too many cells it is said on opening it, or when more are pasted, with what to do.
 - **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
   (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
 - **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
@@ -129,6 +141,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and a picture that does not follow the cells does not shrink and move with each row put in.
 - ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
   to the nearest side, and LibreOffice finds it where it was too.
+- Windows: shortcuts with Ctrl+Alt work on the keyboards that write another character with that letter and AltGr, which keeps writing it.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
@@ -203,6 +216,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 
 ### Faster
+- RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each

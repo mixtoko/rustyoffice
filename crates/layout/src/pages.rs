@@ -528,7 +528,11 @@ impl<'a> Engine<'a> {
         // It does not look for the last one if some page of the document has a number of its own.
         let last = if self.doc.sections.iter().any(|s| s.page_num_start.is_some()) { i64::MAX } else { self.total as i64 };
         let n = now.saturating_add(after);
-        if n < 0 || n > last { String::new() } else { number(n, format.unwrap_or(&s.page_num_format)) }
+        if n < 0 || after != 0 && n > last { String::new() } else { number(n, format.unwrap_or(&s.page_num_format)) }
+    }
+    /// How many pages there are, in a format.
+    pub fn page_total(&self, format: &str) -> String {
+        number(self.total as i64, format)
     }
     fn new_page(&mut self) {
         self.close_columns();

@@ -227,8 +227,8 @@ El archivo no es una hoja de cálculo.	Le fichier n'est pas un classeur.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Certains noms de feuille ont été raccourcis ou ont perdu des caractères qu'Excel n'accepte pas.
 Alguna hoja llega a la última fila.	Une feuille atteint la dernière ligne.
 Se omitió el formato de algunas celdas vacías.	La mise en forme de certaines cellules vides a été omise.
-La hoja es demasiado grande: faltan celdas.	La feuille est trop grande : des cellules sont manquantes.
-La hoja es demasiado grande: faltan filas.	La feuille est trop grande : des lignes sont manquantes.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	La feuille est trop grande et des cellules sont manquantes : pour les avoir toutes, divisez-la en plusieurs fichiers avec le programme qui l'a créée.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	La feuille est trop grande et des lignes sont manquantes : pour les avoir toutes, divisez-la en plusieurs fichiers avec le programme qui l'a créée.
 No se conservan algunas filas ocultas vacías.	Certaines lignes vides masquées ne sont pas conservées.
 Se omitió el formato de algunas filas vacías.	La mise en forme de certaines lignes vides a été omise.
 Las formas y dibujos de LibreOffice no se ven.	Les formes et dessins de LibreOffice ne s'affichent pas.
@@ -256,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enr
 Las tablas de datos de Excel se guardan como valores.	Les tables de données Excel sont enregistrées comme des valeurs.
 Algún formato condicional no se pudo guardar en ODS.	Une mise en forme conditionnelle n'a pas pu être enregistrée en ODS.
 Las formas de Excel no se guardan en ODS.	Les formes Excel ne sont pas enregistrées en ODS.
+Algunas notas no se han podido leer: no están en el ODS.	Certaines notes n'ont pas pu être lues : elles ne sont pas dans l'ODS.
 Algún gráfico no se pudo guardar en ODS.	Un diagramme n'a pas pu être enregistré en ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un dessin n'a pas de pages masquées : toutes s'affichent
@@ -437,7 +438,7 @@ la hoja no tiene celdas	la feuille n'a aucune cellule
 codificación no compatible para editar	encodage non pris en charge pour la modification
 hoja no válida	feuille non valide
 regla de formato condicional no compatible	règle de mise en forme conditionnelle non prise en charge
-el CSV supera el tamaño de una hoja y se muestra cortado	le CSV dépasse la taille d'une feuille et s'affiche tronqué
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	le CSV dépasse la taille d'une feuille et s'affiche tronqué : pour l'avoir en entier, divisez-le en plusieurs fichiers
 El archivo es demasiado grande	Le fichier est trop volumineux
 El incremento no vale	L'incrément n'est pas valide
 Son demasiadas celdas: elige hasta dónde o pon un límite	Trop de cellules : choisissez jusqu'où aller ou fixez une limite
@@ -573,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	les images et diagrammes n'ont pas
 flechas y líneas no visibles	flèches et lignes non affichées
 formato de número no reconocido	format de nombre inconnu
 no se pudieron leer todos los textos	tous les textes n'ont pas pu être lus
-hoja demasiado grande: se muestra incompleta	feuille trop grande : affichée de façon incomplète
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	feuille trop grande : affichée de façon incomplète. Pour l'avoir en entier, divisez-la en plusieurs fichiers avec le programme qui l'a créée
 hoja dañada, se muestra lo que se pudo leer ({})	feuille endommagée, affichage de ce qui a pu être lu ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formules sans résultat enregistré, calculées à l'ouverture
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formules sans résultat enregistré : la formule est affichée
@@ -1258,3 +1259,4 @@ Imagen con texto	Image avec légende
 Objeto con texto	Contenu avec légende
 Elige antes una forma o una imagen	Sélectionnez d’abord une forme ou une image
 hacen falta dos cuadros de texto o más	il faut au moins deux zones de texte
+El libro tendría demasiadas celdas: repártelas en varios archivos	Le classeur aurait trop de cellules : répartissez-les dans plusieurs fichiers
