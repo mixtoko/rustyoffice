@@ -8,6 +8,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a table with text around it is seen where Word puts it** (against the text, the margin or the page), with the text round it, also what comes before it
   on the page. It goes on in the next page if it is taller than the room left. It was drawn in its place of the text, which moved the whole page. The tables of an ODT
   that LibreOffice saves inside a frame are read as such tables, and in Word they are tables again and not boxes.
+- RustyWriter: the end of a paragraph after a column break has its line at the top of the next column, as in Word and LibreOffice. The text there began a line too high.
 - Replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Office shows it too. RustyCalc only found it; RustyWriter and
   RustyImpress did not see it.
 - The gradient behind a paragraph of an ODT is seen, printed and saved again, also through a DOCX, where Word sees the colour of its middle. It was lost.

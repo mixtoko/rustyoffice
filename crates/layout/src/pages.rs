@@ -1347,6 +1347,13 @@ impl<'a> Engine<'a> {
                 let g = self.page_idx();
                 i = ls[n - 1].2;
                 let brk = ls[n - 1].0.brk;
+                // The end of the paragraph goes after a column break, with a line of its own there. The
+                // one after a page break has none.
+                let mark = if brk == Some(Break::Column) && i >= at.len() { ls[n - 1].0.d.texts.last_mut() } else { None };
+                let mark = mark.map(|t| {
+                    t.following = After::Line;
+                    t.source.begin + 1
+                });
                 for (l, yy, _) in ls.into_iter().take(n) {
                     g.body.put(l.d, x, yy);
                 }
@@ -1359,12 +1366,25 @@ impl<'a> Engine<'a> {
                 self.is_blank = false;
                 beginning = false;
                 if i >= at.len() {
-                    self.y += after;
+                    if mark.is_none() {
+                        self.y += after;
+                    }
                     self.y_max = self.y_max.max(self.y);
                     match brk {
                         Some(Break::Page) => self.new_page(),
                         Some(Break::Column) => self.next_column(),
                         None => {}
+                    }
+                    if let Some(begin) = mark {
+                        let mut l = self.empty_line(p, w);
+                        l.d.texts.iter_mut().for_each(|t| t.source.begin = begin);
+                        let (x, y) = (self.x_col(), self.y);
+                        self.page_idx().body.put(l.d, x, y);
+                        self.y += l.height + after;
+                        self.y_max = self.y_max.max(self.y);
+                        self.is_blank = false;
+                        // The paragraph began before.
+                        self.began = None;
                     }
                     return;
                 }

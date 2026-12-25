@@ -960,3 +960,25 @@ fn a_gradient_goes_over_the_whole_paragraph() {
         }
     }
 }
+
+/// After a column break at the end of a paragraph there is the line of its end, as in LibreOffice;
+/// not after a page break.
+#[test]
+fn the_end_of_a_paragraph_after_a_column_break() {
+    let place = |brk: RunContent, text: &str| {
+        let mut p = super::tests::para("one");
+        p.prop.after = 20.;
+        p.chunks.push(Run { prop: p.end.clone(), content: brk });
+        if !text.is_empty() {
+            p.chunks.push(Run { prop: p.end.clone(), content: RunContent::Text(text.into()) });
+        }
+        let s = Section { width: 400., height: 400., margin: [40.; 4], columns: 2, column_gap: 20., blocks: vec![Block::Paragraph(p), Block::Paragraph(super::tests::para("two"))], ..Default::default() };
+        let v = layout(&Document { sections: vec![s], default_tab: 36., ..Default::default() }, &mut Fonts::default());
+        let t = v.last().unwrap().texts.iter().find(|t| &*t.shape.text == "two").unwrap().clone();
+        (v.len(), t.x, t.y, t.h)
+    };
+    let (n, x, y, h) = place(RunContent::ColumnBreak, "");
+    assert!((n, x) == (1, 210.) && (y - 60. - h).abs() < 0.1, "{y} {h}");
+    assert_eq!(place(RunContent::ColumnBreak, "more"), (n, x, y, h));
+    assert_eq!(place(RunContent::PageBreak, "").2, 40.);
+}
