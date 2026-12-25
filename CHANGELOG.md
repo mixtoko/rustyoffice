@@ -24,6 +24,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw have equations**: those of PowerPoint are read, drawn with their size and their colour and written as they came, in a paragraph
   or on their own, and not as a picture. Insert > Equation, or Alt+=, puts a new one among the letters or in a box of its own, and a double click opens it in
   the same editor as in RustyWriter, which has Alt+= too. They are found by what they say, and screen readers say it.
+  Those of LibreOffice, in ODP and ODG, are the same, also when a file goes from one format to the other, and they are copied between RustyWriter and the slides.
 - **RustyCalc: lines and connectors are glued to the shapes they join and follow them**, as in the slides: near a shape its sites are shown, the ends are dragged
   from one to another, and they move with it, turned, sized, in groups, copied and when the rows or columns under them change. There are elbow and
   curved connectors to draw. Kept in XLSX and ODS, and pasted in a text document they stay glued to what goes with them.
@@ -123,6 +124,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
   ODT from a Word file was moved here.
+- RustyCalc: sheets of hundreds of thousands of rows are saved, up to the 1,048,576 that fit, in XLSX and ODS, and those of other programs are opened. Before, those that took
+  more than 512 MB inside the file were not. If a workbook has too many cells it is said on opening it, or when more are pasted, with what to do.
 - **The program can stay open all day**: pictures that are pasted and then deleted stop taking memory once undo no longer needs them, in texts, slides and sheets
   (300 of them took 1.3 GB), closing the last document gives back what was kept of it, and what a session cut off left without anything to recover leaves the disk.
 - **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
@@ -132,6 +135,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and a picture that does not follow the cells does not shrink and move with each row put in.
 - ODP, ODG and ODS: a connector joined to a point of a shape that is not the middle of a side (as those of an ellipse of LibreOffice) stays there, instead of going
   to the nearest side, and LibreOffice finds it where it was too.
+- Windows: shortcuts with Ctrl+Alt work on the keyboards that write another character with that letter and AltGr, which keeps writing it.
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
@@ -206,6 +210,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
 
 ### Faster
+- RustyCalc: writing in new cells of a sheet with a million rows takes 1 ms each instead of 40, and saving it in XLSX half the memory.
 - RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each

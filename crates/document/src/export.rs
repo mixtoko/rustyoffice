@@ -202,7 +202,11 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             },
             RunContent::Equation(e) => {
                 w.lost.equations = true;
-                escape(&e.text())
+                // What is copied goes to a program that may know it.
+                match w.usual {
+                    Some(_) => equations::mathml::write_inside(e),
+                    None => escape(&e.text()),
+                }
             }
             RunContent::Object(o) => w.object(o, after),
             _ => continue,

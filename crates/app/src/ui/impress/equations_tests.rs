@@ -121,3 +121,46 @@ fn not_in_a_master() {
         assert!(says(&mut b).is_empty() && b.app.tabs[b.app.current].note.is_some());
     }
 }
+/// What a copy of all that is being written leaves in the clipboard.
+fn copied(b: &mut Bench) -> crate::clip::Memory {
+    b.paint();
+    b.app.make(Action::All);
+    let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+    crate::clip::Memory(Some(crate::clip::Offer::new(s, b.app.take_extra())))
+}
+#[test]
+fn from_a_document_to_a_slide_and_back() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    write(&mut b, "Sea ");
+    b.app.make(Action::Equation);
+    accept(&mut b, "sqrt{x} over 2");
+    write(&mut b, " fin");
+    let mut c = copied(&mut b);
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    b.app.impress_op(Op::TextBox);
+    b.app.paste_from(&mut c);
+    write(&mut b, "al");
+    assert_eq!(says(&mut b), ["{sqrt{x}} over 2"]);
+    let lines = |b: &mut Bench| {
+        let v = b.app.slides().unwrap();
+        let (i, body) = (v.current, v.text.as_ref().unwrap().body);
+        v.editor.as_mut().unwrap().lines_of(i, body).unwrap()
+    };
+    assert_eq!(lines(&mut b), ["Sea \u{1} final"]);
+    let mut c = copied(&mut b);
+    // It was a single step.
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert!(says(&mut b).is_empty());
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.app.paste_from(&mut c);
+    let again = copied(&mut b);
+    let html = crate::clip::Source::html(&mut { again }).unwrap();
+    assert!(html.contains("<math") && html.contains("{sqrt{x}} over 2") && html.contains("Sea ") && html.contains(" final"), "{html}");
+}

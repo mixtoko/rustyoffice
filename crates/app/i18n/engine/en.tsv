@@ -228,8 +228,8 @@ El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
 Alguna hoja llega a la última fila.	Some sheet reaches the last row.
 Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
-La hoja es demasiado grande: faltan celdas.	The sheet is too large: cells are missing.
-La hoja es demasiado grande: faltan filas.	The sheet is too large: rows are missing.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	The sheet is too large and cells are missing: to have them all, split it into several files with the program that made it.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	The sheet is too large and rows are missing: to have them all, split it into several files with the program that made it.
 No se conservan algunas filas ocultas vacías.	Some empty hidden rows are not kept.
 Se omitió el formato de algunas filas vacías.	The formatting of some empty rows was left out.
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice shapes and drawings are not shown.
@@ -438,7 +438,7 @@ la hoja no tiene celdas	the sheet has no cells
 codificación no compatible para editar	unsupported encoding for editing
 hoja no válida	invalid sheet
 regla de formato condicional no compatible	unsupported conditional formatting rule
-el CSV supera el tamaño de una hoja y se muestra cortado	the CSV is larger than a sheet and is shown cut
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	the CSV is larger than a sheet and is shown cut: to have all of it, split it into several files
 El archivo es demasiado grande	The file is too large
 El incremento no vale	The increment is not valid
 Son demasiadas celdas: elige hasta dónde o pon un límite	Too many cells: choose how far or set a limit
@@ -574,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	the pictures and charts could not 
 flechas y líneas no visibles	arrows and lines not shown
 formato de número no reconocido	unknown number format
 no se pudieron leer todos los textos	not all texts could be read
-hoja demasiado grande: se muestra incompleta	sheet too large: shown incomplete
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	sheet too large: shown incomplete. To have all of it, split it into several files with the program that made it
 hoja dañada, se muestra lo que se pudo leer ({})	damaged sheet, showing what could be read ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formulas without a saved result, calculated on opening
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formulas without a saved result: the formula is shown
@@ -1263,3 +1263,4 @@ escribe al menos el título	write at least the title
 el documento no tiene portada	the document has no cover page
 no se puede leer el tema	the theme cannot be read
 son demasiados efectos para una diapositiva	there are too many effects for a slide
+El libro tendría demasiadas celdas: repártelas en varios archivos	The workbook would have too many cells: spread them over several files

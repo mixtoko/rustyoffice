@@ -20,6 +20,26 @@ mod pivots;
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
 const MAX_WARNINGS: usize = 40;
+/// The text of a big sheet is read, and written, this much at a time.
+const PIECE: usize = 1 << 20;
+const MAX_AROUND: usize = 512 << 20;
+/// Runs of the rich texts of a workbook.
+const MAX_RUNS: usize = 8_000_000;
+/// The shared texts, one after another, and where each one ends.
+#[derive(Default)]
+struct Texts {
+    arena: String,
+    end: Vec<usize>,
+}
+impl Texts {
+    fn get(&self, i: usize) -> Option<&str> {
+        let begin = i.checked_sub(1).map_or(Some(&0), |i| self.end.get(i))?;
+        self.arena.get(*begin..*self.end.get(i)?)
+    }
+}
+/// Bytes of the texts of a workbook.
+const MAX_TEXTS: usize = 1 << 30;
+
 
 const PALETTE: [Color; 64] = [
     0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF, 0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF,
@@ -161,6 +181,13 @@ struct PageStyle {
     master: String,
 }
 
+/// The sheets written: compressed as they are made, the text of a big one takes many times what it does.
+struct Tables(ooxml::Packer);
+impl Default for Tables {
+    fn default() -> Self {
+        Tables(ooxml::Packer::new(1))
+    }
+}
 #[derive(Default)]
 struct Xlsx {
     /// The looks of the default style and of the named ones.
@@ -196,7 +223,9 @@ struct Xlsx {
     used: Vec<bool>,
     /// Kind and format of each `xf`, computed when it is used.
     classes: Vec<Option<(Class, Option<Format>, String)>>,
-    texts: Vec<String>,
+    texts: Texts,
+    /// See `Run::left`.
+    copies: Option<u64>,
     /// Sheet being written, and the arrays of all of them if any is dynamic.
     current: String,
     /// Formulas that name tables, and how many columns of them may still be written.
@@ -222,7 +251,7 @@ struct Xlsx {
     /// The page style of the sheet before, and what makes it so, without its first number.
     page_before: Option<(String, String)>,
     pages: Vec<PageStyle>,
-    tables: String,
+    tables: Tables,
     /// Other workbooks that the formulas read.
     books: super::books::Targets,
     /// To give other names to the scenarios.
@@ -500,6 +529,10 @@ struct Run {
     n: u32,
     /// Before this row nothing over the cells changes, so equal cells give equal text.
     quiet: u32,
+    /// Columns that the row has something in, and how many more cells the copies of all the runs may add: whoever
+    /// reads it, this program included, takes so many.
+    wide: u64,
+    left: u64,
     /// Hidden, own height or not, height and style.
     attrs: (bool, bool, Option<f64>, Option<usize>),
 }
@@ -512,8 +545,9 @@ impl Run {
         // What has one place, or refers to one, is not repeated.
         let alone = ["table:formula=", "-spanned=", "<office:annotation", "<draw:", "table-header-rows>"];
         let (old, new) = t.split_at(begin);
-        if self.n > 0 && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !new.starts_with(Self::GROUP) && !alone.iter().any(|x| new.contains(x)) {
+        if self.n > 0 && self.wide <= self.left && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !new.starts_with(Self::GROUP) && !alone.iter().any(|x| new.contains(x)) {
             t.truncate(begin);
+            self.left -= self.wide;
             self.n += 1;
             return true;
         }
@@ -618,7 +652,7 @@ impl Xlsx {
         self.classes = vec![None; self.xfs.len()];
         if let Some(r) = rels.values().find(|r| r.kind == "sharedStrings") {
             let d = r.target.clone();
-            q.with_part(&d, |r| self.shared_strings(r))?;
+            q.with_rows(&d, |r| self.shared_strings(r))?;
         }
         let sheets: Vec<(String, u8, Option<String>)> = w
             .child("sheets")
@@ -707,7 +741,7 @@ impl Xlsx {
         if q.names().any(|n| n.eq_ignore_ascii_case("xl/metadata.xml")) {
             for (name, _, path) in &sheets {
                 if let Some(p) = path {
-                    self.arrays.insert(name.to_lowercase(), super::arrays::ranges(&q.part(p)?));
+                    self.arrays.insert(name.to_lowercase(), q.with_rows(p, |r| super::arrays::ranges(r))?);
                 }
             }
         }
@@ -725,9 +759,8 @@ impl Xlsx {
             }
             self.current = name.clone();
             self.structured.sheet(name);
-            let b = q.part(path)?;
             let rels_h = q.relationships(path);
-            self.sheet(q, i, name, *hidden, &b, &rels_h, areas.get(&i), titles.get(&i), locals.get(&i).map(|s| s.as_str()).unwrap_or(""))?;
+            self.sheet(q, i, name, *hidden, path, &rels_h, areas.get(&i), titles.get(&i), locals.get(&i).map(|s| s.as_str()).unwrap_or(""))?;
         }
         Ok(())
     }
@@ -866,17 +899,20 @@ impl Xlsx {
 
     fn shared_strings(&mut self, r: &mut dyn std::io::Read) -> Result<(), ooxml::Error> {
         let mut l = Reader::new(r)?;
+        let mut runs = 0;
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"si" => {
-                    let n = l.node()?;
-                    let i = self.texts.len() as u32;
+                    let n = l.passing_node()?;
+                    let i = self.texts.end.len() as u32;
                     let (t, rich) = self.si(&n);
-                    self.texts.push(t);
+                    self.texts.arena.push_str(&t);
+                    self.texts.end.push(self.texts.arena.len());
                     if let Some(r) = rich {
+                        runs += r.len();
                         self.rich_runs.insert(i, r);
                     }
-                    if self.texts.len() > 20_000_000 {
+                    if self.texts.end.len() > ooxml::MAX_CELLS as usize || self.texts.arena.len() > MAX_TEXTS || runs > MAX_RUNS {
                         return Err(ooxml::Error::Large);
                     }
                 }
@@ -1220,14 +1256,13 @@ impl Xlsx {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn sheet(&mut self, q: &mut Package, index: usize, name: &str, hidden: u8, b: &[u8], rels: &ooxml::Relationships, area: Option<&String>, titles: Option<&String>, locals: &str) -> Result<(), ooxml::Error> {
+    fn sheet(&mut self, q: &mut Package, index: usize, name: &str, hidden: u8, path: &str, rels: &ooxml::Relationships, area: Option<&String>, titles: Option<&String>, locals: &str) -> Result<(), ooxml::Error> {
         // Not even in the list of hidden sheets.
         let (hidden, buried) = (hidden > 0, hidden == 2);
         // `sheetData` separately; the rest, as a tree.
-        let (begin, end) = find_sheet_data(b);
-        let mut rest = Vec::with_capacity(b.len() - (end - begin));
-        rest.extend_from_slice(&b[..begin]);
-        rest.extend_from_slice(&b[end..]);
+        q.rows_again();
+        let (rest, data) = q.with_rows(path, |r| Around::read(r, PIECE))?;
+        let data = &data;
         let w = Node::read(&rest)?;
         drop(rest);
         let mut d = Deco::default();
@@ -1404,7 +1439,7 @@ impl Xlsx {
             ));
         }
         self.view(name, view);
-        let mut t = String::with_capacity(b.len() / 2);
+        let mut t = String::with_capacity((data.end - data.begin).min(2 * PIECE as u64) as usize);
         t.push_str(&format!("<table:table table:name=\"{}\" table:style-name=\"{ta}\"", escaped(name)));
         if buried {
             t.push_str(" ro:very-hidden=\"true\"");
@@ -1467,15 +1502,15 @@ impl Xlsx {
         cols.light_sort_by_key(|c| c.0);
         let mut shapes = String::new();
         if let Some(drawing) = w.child("drawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)) {
-            let path = drawing.target.clone();
-            let heights = row_heights(&b[begin..end], default_height, default_hidden);
-            shapes = self.drawing(q, &path, name, &mut d.frames, &cols, default_width_pt, &heights);
+            let drawing = drawing.target.clone();
+            let heights = row_heights(q, path, data, default_height, default_hidden);
+            shapes = self.drawing(q, &drawing, name, &mut d.frames, &cols, default_width_pt, &heights);
         }
         if let Some(r) = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external) {
             let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls").or_else(|| w.all_items("AlternateContent").find(|a| a.find("controls").is_some()))).unwrap_or_default();
             let lines: Vec<_> = v.extract_if(.., |c| c.signature.is_some()).collect();
             if !lines.is_empty() {
-                let heights = row_heights(&b[begin..end], default_height, default_hidden);
+                let heights = row_heights(q, path, data, default_height, default_hidden);
                 for (i, c) in lines.iter().enumerate() {
                     let (cell, place) = over_cells(c, name, 30_000 + i, &cols, default_width_pt, &heights);
                     let x = self.signature_line(c);
@@ -1486,7 +1521,7 @@ impl Xlsx {
                 self.controls += 1;
                 let id = format!("control{}", self.controls);
                 t.push_str(&super::controls::forms(&mut v, name, &id));
-                let heights = row_heights(&b[begin..end], default_height, default_hidden);
+                let heights = row_heights(q, path, data, default_height, default_hidden);
                 for (i, c) in v.iter().enumerate() {
                     let (cell, place) = over_cells(c, name, i, &cols, default_width_pt, &heights);
                     let n = i + 1;
@@ -1500,7 +1535,7 @@ impl Xlsx {
             if missed || unseen {
                 self.warning(crate::objects::UNSEEN);
             }
-            let heights = row_heights(&b[begin..end], default_height, default_hidden);
+            let heights = row_heights(q, path, data, default_height, default_hidden);
             for (i, c) in v.iter().enumerate() {
                 let (cell, place) = over_cells(c, name, 20_000 + i, &cols, default_width_pt, &heights);
                 if let Some(x) = self.object(q, c) {
@@ -1611,15 +1646,20 @@ impl Xlsx {
             titles_open: false,
             filters,
             styled_cols: vec![],
-            groups: super::outline::Groups::of_rows(&b[begin..end]),
+            groups: if data.outlined {
+                q.rows_again();
+                q.with_rows(path, |r| Ok(super::outline::Groups::of_rows(&mut data.of(r)?)))?
+            } else {
+                Default::default()
+            },
         };
         let styled_cols: Vec<(u32, u32, usize)> =
             w.child("cols").iter().flat_map(|c| c.all_items("col")).filter_map(|c| Some((c.num::<u32>("min")?.checked_sub(1)?, c.num::<u32>("max")?, c.num::<usize>("style").filter(|s| *s > 0)?))).collect();
         e.styled_cols = styled_cols.iter().map(|c| (c.0, c.1)).collect();
-        let data = &b[begin..end];
         let mut next = 0u32;
-        if !data.is_empty() {
-            self.rows(data, &mut t, &mut e, &mut next, default_height, &styled_cols)?;
+        if data.begin < data.end {
+            q.rows_again();
+            q.with_rows(path, |r| self.rows(&mut data.of(r)?, &mut t, &mut e, &mut next, default_height, &styled_cols))?;
         }
         // What is left of merged ranges, validations and comments after the last row.
         let close_deco = d
@@ -1661,12 +1701,7 @@ impl Xlsx {
             }
             t.push_str(&tables);
         }
-        if self.tables.is_empty() {
-            self.tables = t;
-        } else {
-            self.tables.push_str(&t);
-        }
-        Ok(())
+        self.tables.0.push(t.as_bytes())
     }
 
     fn view(&mut self, name: &str, v: Option<&Node>) {
@@ -1759,14 +1794,14 @@ impl Xlsx {
         self.views.push_str(&o);
     }
 
-    fn rows(&mut self, data: &[u8], t: &mut String, e: &mut WriteState, next: &mut u32, default_height: f64, styled_cols: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
+    fn rows(&mut self, data: &mut dyn std::io::Read, t: &mut String, e: &mut WriteState, next: &mut u32, default_height: f64, styled_cols: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
         let mut l = Reader::new(data)?;
         // Shared formulas: index → (row, column, text).
         let mut shared: HashMap<u32, (u32, u32, String)> = HashMap::new();
         let mut multiple: Vec<super::data_tables::Table> = vec![];
         let mut cells: Vec<C> = vec![];
         let mut auto_row = 0u32;
-        let mut run = Run::default();
+        let mut run = Run { left: self.copies.unwrap_or(super::read_ods::MAX_REPEATED_CELLS), ..Default::default() };
         // The XML inside the last row, if the next one may say the same: only without references.
         let (mut same, mut look) = (vec![], true);
         loop {
@@ -1785,7 +1820,8 @@ impl Xlsx {
                     let height = l.attr_num::<f64>("ht").filter(|h| *h >= 0. && *h < 410.);
                     let style = if si(l.attr_bool(b"customFormat")) { l.attr_num::<usize>("s") } else { None };
                     let attrs = (hidden, fixed, height, style);
-                    if f == *next && f < run.quiet && attrs == run.attrs && !same.is_empty() && l.skip_if(&same)? {
+                    if f == *next && f < run.quiet && attrs == run.attrs && !same.is_empty() && run.wide <= run.left && l.skip_if(&same)? {
+                        run.left -= run.wide;
                         run.n += 1;
                         *next = f + 1;
                         continue;
@@ -1860,7 +1896,7 @@ impl Xlsx {
                                                 }
                                             }
                                             b"is" => {
-                                                let n = l.node()?;
+                                                let n = l.passing_node()?;
                                                 c.rich = Some(n);
                                             }
                                             _ => {
@@ -1903,17 +1939,26 @@ impl Xlsx {
                     // Without format, that is not the one of its columns.
                     e.row_style = style.and_then(|s| self.cell_style(s).or((s == 0 && !e.styled_cols.is_empty()).then_some(0)));
                     let begin = t.len();
+                    let wide = cells.last().map_or(0, |c| c.col as u64 + 1);
                     self.row(t, e, f, 1, height_style.as_deref(), hidden, &mut cells);
+                    run.wide = wide;
                     let quiet = run.add(t, begin) && !hidden && multiple.is_empty() && e.d.links.is_empty();
                     run.quiet = if quiet { Self::same_until(e, f, MAX_ROWS) } else { 0 };
                     e.row_style = None;
                     *next = f + 1;
+                    // Nobody looks at what is before the last row.
+                    if t.len() >= PIECE {
+                        self.tables.0.push(&t.as_bytes()[..run.begin])?;
+                        t.drain(..run.begin);
+                        run.begin = 0;
+                    }
                 }
                 Ev::End => break,
                 _ => {}
             }
         }
         run.end(t);
+        self.copies = Some(run.left);
         Ok(())
     }
 
@@ -2185,7 +2230,7 @@ impl Xlsx {
             b's' => {
                 if let Ok(i) = c.v.trim().parse::<u32>() {
                     rich = self.rich_runs.get(&i).cloned();
-                    text = self.texts.get(i as usize).map(|s| s.as_str().into());
+                    text = self.texts.get(i as usize).map(|s| s.into());
                 }
                 t.push_str(" office:value-type=\"string\"");
             }
@@ -2935,7 +2980,7 @@ impl Xlsx {
         fonts.light_sort();
         fonts.dedup();
         let decl: String = fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", escaped(f), escaped(&format!("'{f}'")))).collect();
-        let mut content = String::with_capacity(self.tables.len() + self.auto.len() + 4096);
+        let mut content = String::with_capacity(self.auto.len() + 4096);
         content.push_str(X);
         content.push_str(&format!("<office:document-content {NS} office:version=\"1.3\"><office:scripts/><office:font-face-decls>{decl}</office:font-face-decls><office:automatic-styles>"));
         content.push_str(&self.auto);
@@ -2963,7 +3008,7 @@ impl Xlsx {
         if !self.validations.is_empty() {
             content.push_str(&format!("<table:content-validations>{}</table:content-validations>", self.validations));
         }
-        let tables = std::mem::take(&mut self.tables);
+        let tables = std::mem::take(&mut self.tables).0;
         let end = format!(
             "{}{}{}{}</office:spreadsheet></office:body></office:document-content>",
             self.books.tables,
@@ -3087,23 +3132,34 @@ impl Xlsx {
         manifest.push_str("</manifest:manifest>");
         let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
-        let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(tables.len() / 6 + (1 << 16))));
+        let mut whole = ooxml::Packer::new(1);
+        let packed = whole.push(content.as_bytes()).and_then(|()| whole.append(tables)).and_then(|()| whole.push(end.as_bytes()));
+        packed.map_err(|e| e.to_string())?;
+        let sum = whole.fingerprint();
+        let packed = whole.finish("content.xml").map_err(|e| e.to_string())?;
+        let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(1 << 16)));
         let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");
         let saved = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         let compressed = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1));
         // `mimetype` first and uncompressed, as the standard requires.
         z.start_file("mimetype", saved).map_err(|e| bad(&e))?;
         z.write_all(b"application/vnd.oasis.opendocument.spreadsheet").map_err(|e| bad(&e))?;
-        z.start_file("content.xml", compressed).map_err(|e| bad(&e))?;
-        z.write_all(content.as_bytes()).map_err(|e| bad(&e))?;
-        z.write_all(tables.as_bytes()).map_err(|e| bad(&e))?;
-        z.write_all(end.as_bytes()).map_err(|e| bad(&e))?;
+        match packed {
+            ooxml::Packed::Text(b) => {
+                z.start_file("content.xml", compressed).map_err(|e| bad(&e))?;
+                z.write_all(&b).map_err(|e| bad(&e))?;
+            }
+            ooxml::Packed::Zip(a) => {
+                let mut a = ooxml::archive(&a).map_err(|e| bad(&e))?;
+                z.raw_copy_file(a.by_index_raw(0).map_err(|e| bad(&e))?).map_err(|e| bad(&e))?;
+            }
+        }
         for (n, b) in [("styles.xml", styles.as_bytes()), ("settings.xml", settings.as_bytes()), ("meta.xml", meta.as_bytes()), ("META-INF/manifest.xml", manifest.as_bytes())] {
             z.start_file(n, compressed).map_err(|e| bad(&e))?;
             z.write_all(b).map_err(|e| bad(&e))?;
         }
         if self.changes.are_some() {
-            if let Some(x) = self.changes.file(ooxml::fingerprint_of(&[content.as_bytes(), tables.as_bytes(), end.as_bytes()])) {
+            if let Some(x) = self.changes.file(sum) {
                 z.start_file(super::changes::FILE, compressed).map_err(|e| bad(&e))?;
                 z.write_all(x.as_bytes()).map_err(|e| bad(&e))?;
             }
@@ -3189,9 +3245,18 @@ impl RowHeights {
     }
 }
 /// Only for sheets with drawings: it goes through the rows once more.
-fn row_heights(data: &[u8], default: f64, hidden: bool) -> RowHeights {
+fn row_heights(q: &mut Package, path: &str, data: &Around, default: f64, hidden: bool) -> RowHeights {
     let mut h = RowHeights { rows: vec![], default: if hidden { 0. } else { default } };
-    let Ok(mut l) = Reader::new(data) else { return h };
+    q.rows_again();
+    // What could be read of them.
+    let _ = q.with_rows(path, |r| {
+        heights_of(&mut data.of(r)?, &mut h, default, hidden);
+        Ok(())
+    });
+    h
+}
+fn heights_of(data: &mut dyn std::io::Read, h: &mut RowHeights, default: f64, hidden: bool) {
+    let Ok(mut l) = Reader::new(data) else { return };
     let mut auto = 0;
     loop {
         match l.next() {
@@ -3207,7 +3272,7 @@ fn row_heights(data: &[u8], default: f64, hidden: bool) -> RowHeights {
                     h.rows.push((f, top, x));
                 }
             }
-            Ok(Ev::End) | Err(_) => return h,
+            Ok(Ev::End) | Err(_) => return,
             _ => {}
         }
     }
@@ -3225,13 +3290,95 @@ pub(super) fn skip_ooxml(l: &mut Reader) -> Result<(), ooxml::Error> {
     Ok(())
 }
 
+/// Where the `sheetData` of a part is. What is around it is read as a tree; the rows, as they come.
+struct Around {
+    begin: u64,
+    end: u64,
+    /// Some row says its level.
+    outlined: bool,
+}
+impl Around {
+    /// What is not the rows, and where they are. The part is read by pieces of `size`.
+    fn read(r: &mut dyn std::io::Read, size: usize) -> Result<(Vec<u8>, Around), ooxml::Error> {
+        use std::io::Read;
+        let mut more = |b: &mut Vec<u8>| {
+            // What goes in a tree is not the rows: it has the limit of any other part.
+            if b.len() > MAX_AROUND {
+                return Err(ooxml::Error::Large);
+            }
+            // Twice as much each time: what is there is looked at again.
+            (&mut *r).take(size.max(b.len()) as u64).read_to_end(b).map_err(ooxml::Error::from_io)
+        };
+        let mut b = vec![];
+        while more(&mut b)? > 0 && find_sheet_data(&b).0 == b.len() {}
+        let level = memchr::memmem::Finder::new(b"outlineLevel");
+        let (begin, _) = find_sheet_data(&b);
+        let mut after = b.split_off(begin);
+        let Some(tag) = memchr::memchr(b'>', &after).filter(|k| after[k - 1] != b'/') else {
+            let end = find_sheet_data(&after).1;
+            let rest = after.split_off(end);
+            b.extend_from_slice(&rest);
+            while more(&mut b)? > 0 {}
+            return Ok((b, Around { begin: begin as u64, end: (begin + end) as u64, outlined: false }));
+        };
+        let name = after[1..tag].split(|c| c.is_ascii_whitespace()).next().unwrap_or_default();
+        let closing = [b"</", name].concat();
+        // What there is after the last closing one, if any has been seen, and how much there was before `after`.
+        let (mut at, mut end, mut outlined) = (begin as u64, None, false);
+        let mut seen = 0;
+        loop {
+            // Whole, with its `>`: the last ones are looked at again with what comes. There may be thousands,
+            // as in a comment, and what is before them is taken out once.
+            let mut cut = 0;
+            while let Some(k) = memchr::memmem::find(&after[seen..], &closing).map(|k| k + seen) {
+                let Some(z) = memchr::memchr(b'>', &after[k..]) else { break };
+                cut = k + z + 1;
+                seen = cut;
+            }
+            if cut > 0 {
+                outlined = outlined || level.find(&after[..cut]).is_some();
+                at += cut as u64;
+                end = Some(at);
+                after.drain(..cut);
+            }
+            if end.is_none() {
+                outlined = outlined || level.find(&after).is_some();
+                let keep = after.len().min(closing.len() + 16);
+                at += (after.len() - keep) as u64;
+                after.drain(..after.len() - keep);
+            } else {
+                seen = after.len().saturating_sub(closing.len() + 16);
+            }
+            if more(&mut after)? == 0 {
+                break;
+            }
+        }
+        let end = match end {
+            Some(end) => {
+                b.append(&mut after);
+                end
+            }
+            None => at + after.len() as u64,
+        };
+        Ok((b, Around { begin: begin as u64, end, outlined }))
+    }
+    /// The rows, from the whole part.
+    fn of<'a>(&self, r: &'a mut dyn std::io::Read) -> Result<impl std::io::Read + 'a, ooxml::Error> {
+        use std::io::Read;
+        std::io::copy(&mut (&mut *r).take(self.begin), &mut std::io::sink()).map_err(ooxml::Error::from_io)?;
+        Ok(r.take(self.end - self.begin))
+    }
+}
+
+/// Longest prefix of a namespace that is looked for.
+const MAX_PREFIX: usize = 100;
 /// Position of the `sheetData` element in a sheet's XML: (start of its tag, end of its closing tag).
 fn find_sheet_data(b: &[u8]) -> (usize, usize) {
     let mut from = 0;
     while let Some(i) = memchr::memmem::find(&b[from..], b"sheetData").map(|i| i + from) {
         // Backwards up to the `<` (with an optional namespace prefix).
         let mut a = i;
-        while a > 0 && (b[a - 1].is_ascii_alphanumeric() || b[a - 1] == b':' || b[a - 1] == b'_') {
+        while a > 0 && i - a < MAX_PREFIX && (b[a - 1].is_ascii_alphanumeric() || b[a - 1] == b':' || b[a - 1] == b'_') {
             a -= 1;
         }
         let next = b.get(i + 9).copied();
@@ -3471,6 +3618,38 @@ fn duration(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The rows of a part are found the same whole and by pieces, wherever these are cut.
+    #[test]
+    fn where_the_rows_are() {
+        let rows = "<row r=\"1\" outlineLevel=\"1\"><c><v>1</v></c></row><row/>";
+        for (name, x) in [
+            ("usual", format!("<worksheet><cols/><sheetData>{rows}</sheetData><mergeCells/></worksheet>")),
+            ("prefix", format!("<x:worksheet><x:sheetData a='b'>{rows}</x:sheetData ><x:a/></x:worksheet>")),
+            ("twice", format!("<a><sheetData>{rows}</sheetData><b/><sheetData>{rows}</sheetData><c/></a>")),
+            ("in a comment", format!("<a><sheetData>{rows}</sheetData><!-- </sheetData></sheetData> --></a>")),
+            ("empty", "<a><sheetData/><c/></a>".into()),
+            ("nothing in it", "<a><sheetData></sheetData><c/></a>".into()),
+            ("never closed", format!("<a><sheetData>{rows}")),
+            ("another name", "<a><sheetDataX/><xsheetData>".into()),
+            ("cut", "<a><sheetData".into()),
+            ("", String::new()),
+        ] {
+            let b = x.as_bytes();
+            let (begin, end) = find_sheet_data(b);
+            for size in 1..x.len() + 2 {
+                let (rest, at) = Around::read(&mut &*b, size).unwrap();
+                assert_eq!((at.begin as usize, at.end as usize), (begin, end), "{name} {size}");
+                assert_eq!(String::from_utf8(rest).unwrap(), format!("{}{}", &x[..begin], &x[end..]), "{name} {size}");
+                assert_eq!(at.outlined, x[begin..end].contains("outlineLevel"), "{name} {size}");
+            }
+        }
+        // What would take minutes if each one looked at the rest again.
+        let clock = testdir::CpuTimer::start();
+        for x in [format!("<a><sheetData></sheetData><!--{}--></a>", "</sheetData>".repeat(1_000_000)), format!("<a>{}</a>", "sheetData".repeat(1_000_000)), format!("<a><sheetData>{}", "</sheetData ".repeat(1_000_000))] {
+            Around::read(&mut x.as_bytes(), PIECE).unwrap();
+        }
+        assert!(clock.elapsed().as_secs() < 3, "{:?}", clock.elapsed());
+    }
     #[test]
     fn dates() {
         assert_eq!(iso_date(45366., false), "2024-03-15");

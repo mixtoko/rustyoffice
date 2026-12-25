@@ -222,8 +222,8 @@ El archivo no es una hoja de cálculo.	Fitxategia ez da kalkulu-orri bat.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Orri-izen batzuk laburtu egin dira edo Excel-ek onartzen ez dituen zeinuak galdu dituzte.
 Alguna hoja llega a la última fila.	Orriren bat azken errenkadara iristen da.
 Se omitió el formato de algunas celdas vacías.	Gelaxka huts batzuen formatua alde batera utzi da.
-La hoja es demasiado grande: faltan celdas.	Orria handiegia da: gelaxkak falta dira.
-La hoja es demasiado grande: faltan filas.	Orria handiegia da: errenkadak falta dira.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Orria handiegia da eta gelaxkak falta dira: denak izateko, zatitu hainbat fitxategitan egin zuen programarekin.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Orria handiegia da eta errenkadak falta dira: denak izateko, zatitu hainbat fitxategitan egin zuen programarekin.
 No se conservan algunas filas ocultas vacías.	Ezkutuko errenkada huts batzuk ez dira gordetzen.
 Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua alde batera utzi da.
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-ren formak eta marrazkiak ez dira ikusten.
@@ -426,7 +426,7 @@ la hoja no tiene celdas	orriak ez du gelaxkarik
 codificación no compatible para editar	editatzeko kodeketa bateraezina
 hoja no válida	orri baliogabea
 regla de formato condicional no compatible	baldintzapeko formatuaren arau bateraezina
-el CSV supera el tamaño de una hoja y se muestra cortado	CSVak orri baten tamaina gainditzen du eta moztuta erakusten da
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	CSVa orri bat baino handiagoa da eta moztuta erakusten da: osorik izateko, zatitu hainbat fitxategitan
 El archivo es demasiado grande	Fitxategia handiegia da
 El incremento no vale	Gehikuntzak ez du balio
 Son demasiadas celdas: elige hasta dónde o pon un límite	Gelaxka gehiegi dira: aukeratu noraino edo jarri muga bat
@@ -562,7 +562,7 @@ no se pudieron leer las imágenes y gráficos	ezin izan dira irudiak eta diagram
 flechas y líneas no visibles	geziak eta marrak ez dira ikusten
 formato de número no reconocido	zenbaki-formatu ezezaguna
 no se pudieron leer todos los textos	ezin izan dira testu guztiak irakurri
-hoja demasiado grande: se muestra incompleta	orri handiegia: osatu gabe erakusten da
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	orria handiegia da: osatu gabe erakusten da. Osorik izateko, zatitu hainbat fitxategitan egin zuen programarekin
 hoja dañada, se muestra lo que se pudo leer ({})	orri hondatua, irakurri ahal izan dena erakusten da ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	gordetako emaitzarik gabeko {} formula, irekitzean kalkulatuak
 {} fórmulas sin resultado guardado: se muestra la fórmula	gordetako emaitzarik gabeko {} formula: formula erakusten da
@@ -1242,3 +1242,4 @@ escribe al menos el título	idatzi titulua gutxienez
 el documento no tiene portada	dokumentuak ez du azalik
 no se puede leer el tema	ezin da gaia irakurri
 son demasiados efectos para una diapositiva	efektu gehiegi dira diapositiba baterako
+El libro tendría demasiadas celdas: repártelas en varios archivos	Liburuak gelaxka gehiegi izango lituzke: banatu hainbat fitxategitan

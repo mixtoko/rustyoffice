@@ -1,6 +1,6 @@
 //! Text of the slides to the clipboard and from it with what the other programs say of it too:
 //! bold and the like, colours, links, bullets and their levels.
-use super::super::prose::{page, read_prose, to_write};
+use super::super::prose::{equations, page, read_prose, to_write};
 use super::*;
 use crate::clip::{self, Ready, Source};
 #[cfg(test)]
@@ -13,7 +13,13 @@ impl App {
         let Some(t) = v.current_text_view().filter(|t| t.body == body).cloned() else { return };
         let i = v.current;
         let Some((lines, own)) = v.editor.as_mut().and_then(|e| Some((e.lines_of(i, body)?, e.own_looks(i, body)))) else { return };
-        let html = page(&t, &lines, &own, from, until);
+        let e = v.editor.as_mut();
+        let mut equations = e.map(|e| t.checkpoints.iter().filter(|h| h.is_equation()).filter_map(|h| {
+            let at = BodyPos { p: h.para, i: h.begin };
+            Some((at, document::equations::mathml::write_inside(&e.equation_at(i, body, at)?)))
+        }).collect::<Vec<_>>()).unwrap_or_default();
+        equations.sort_by_key(|e| (e.0.p, e.0.i));
+        let html = page(&t, &lines, &own, &equations, from, until);
         self.offer(Ready(clip::HTML, Arc::new(html.into_bytes())));
     }
     /// Text of another program with its bold, its links and its lists. False if it is not that,
@@ -41,8 +47,15 @@ impl App {
         let here = self.slides().and_then(|v| v.current_text_view()).and_then(|x| x.paragraphs.get(t.range().0.p)).map_or((0, 0), |p| (p.level, p.bullet));
         self.in_text(|e, i, t| {
             let (from, until) = t.range();
+            let maths = if e.takes_equations(i) { equations(&v, from) } else { vec![] };
             let v = to_write(&v, here, from.i == 0, e.is_title(i, t.shape));
-            e.write_paragraphs(i, t.shape, t.body, from, until, &v, &t.pending)
+            if maths.is_empty() {
+                return e.write_paragraphs(i, t.shape, t.body, from, until, &v, &t.pending);
+            }
+            e.group(|e| {
+                let (body, end) = e.write_paragraphs(i, t.shape, t.body, from, until, &v, &t.pending)?;
+                e.insert_equations(i, t.shape, body, &maths, end)
+            })
         });
         true
     }

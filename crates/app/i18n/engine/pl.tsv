@@ -222,8 +222,8 @@ El archivo no es una hoja de cálculo.	Plik nie jest arkuszem kalkulacyjnym.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Niektóre nazwy arkuszy skrócono lub usunięto z nich znaki, których Excel nie dopuszcza.
 Alguna hoja llega a la última fila.	Jeden z arkuszy sięga ostatniego wiersza.
 Se omitió el formato de algunas celdas vacías.	Pominięto formatowanie niektórych pustych komórek.
-La hoja es demasiado grande: faltan celdas.	Arkusz jest za duży: brakuje komórek.
-La hoja es demasiado grande: faltan filas.	Arkusz jest za duży: brakuje wierszy.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Arkusz jest za duży i brakuje komórek: aby mieć wszystkie, podziel go na kilka plików w programie, w którym powstał.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Arkusz jest za duży i brakuje wierszy: aby mieć wszystkie, podziel go na kilka plików w programie, w którym powstał.
 No se conservan algunas filas ocultas vacías.	Niektóre puste ukryte wiersze nie są zachowywane.
 Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektórych pustych wierszy.
 Las formas y dibujos de LibreOffice no se ven.	Kształty i rysunki LibreOffice nie są wyświetlane.
@@ -426,7 +426,7 @@ la hoja no tiene celdas	arkusz nie ma komórek
 codificación no compatible para editar	kodowanie nieobsługiwane przy edycji
 hoja no válida	nieprawidłowy arkusz
 regla de formato condicional no compatible	nieobsługiwana reguła formatowania warunkowego
-el CSV supera el tamaño de una hoja y se muestra cortado	plik CSV jest większy niż arkusz i jest wyświetlany w skróconej postaci
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	plik CSV jest większy niż arkusz i jest wyświetlany w skróconej postaci: aby mieć całość, podziel go na kilka plików
 El archivo es demasiado grande	Plik jest za duży
 El incremento no vale	Przyrost jest nieprawidłowy
 Son demasiadas celdas: elige hasta dónde o pon un límite	Za dużo komórek: wybierz zasięg lub podaj wartość końcową
@@ -562,7 +562,7 @@ no se pudieron leer las imágenes y gráficos	nie udało się odczytać obrazów
 flechas y líneas no visibles	strzałki i linie niewidoczne
 formato de número no reconocido	nierozpoznany format liczb
 no se pudieron leer todos los textos	nie udało się odczytać wszystkich tekstów
-hoja demasiado grande: se muestra incompleta	arkusz jest za duży: wyświetlany jest niekompletny
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	arkusz jest za duży: wyświetlany jest niekompletny. Aby mieć całość, podziel go na kilka plików w programie, w którym powstał
 hoja dañada, se muestra lo que se pudo leer ({})	arkusz uszkodzony, wyświetlana jest odczytana część ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	formuły bez zapisanego wyniku, obliczone przy otwieraniu: {}
 {} fórmulas sin resultado guardado: se muestra la fórmula	formuły bez zapisanego wyniku, wyświetlane jako formuły: {}
@@ -1242,3 +1242,4 @@ escribe al menos el título	wpisz co najmniej tytuł
 el documento no tiene portada	dokument nie ma strony tytułowej
 no se puede leer el tema	nie można odczytać motywu
 son demasiados efectos para una diapositiva	jest za dużo efektów na jeden slajd
+El libro tendría demasiadas celdas: repártelas en varios archivos	Skoroszyt miałby zbyt wiele komórek: rozdziel je na kilka plików

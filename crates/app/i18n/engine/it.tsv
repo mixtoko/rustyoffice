@@ -227,8 +227,8 @@ El archivo no es una hoja de cálculo.	Il file non è un foglio elettronico.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alcuni nomi di foglio sono stati accorciati o hanno perso caratteri non ammessi da Excel.
 Alguna hoja llega a la última fila.	Un foglio arriva all'ultima riga.
 Se omitió el formato de algunas celdas vacías.	È stata omessa la formattazione di alcune celle vuote.
-La hoja es demasiado grande: faltan celdas.	Il foglio è troppo grande: mancano delle celle.
-La hoja es demasiado grande: faltan filas.	Il foglio è troppo grande: mancano delle righe.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Il foglio è troppo grande e mancano celle: per averle tutte, dividilo in più file con il programma che l'ha creato.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	Il foglio è troppo grande e mancano righe: per averle tutte, dividilo in più file con il programma che l'ha creato.
 No se conservan algunas filas ocultas vacías.	Alcune righe nascoste vuote non vengono conservate.
 Se omitió el formato de algunas filas vacías.	È stata omessa la formattazione di alcune righe vuote.
 Las formas y dibujos de LibreOffice no se ven.	Le forme e i disegni di LibreOffice non vengono mostrati.
@@ -437,7 +437,7 @@ la hoja no tiene celdas	il foglio non ha celle
 codificación no compatible para editar	codifica non supportata per la modifica
 hoja no válida	foglio non valido
 regla de formato condicional no compatible	regola di formattazione condizionale non supportata
-el CSV supera el tamaño de una hoja y se muestra cortado	il CSV supera le dimensioni di un foglio e viene mostrato tagliato
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	il CSV supera la dimensione di un foglio e viene mostrato troncato: per averlo intero, dividilo in più file
 El archivo es demasiado grande	Il file è troppo grande
 El incremento no vale	L'incremento non è valido
 Son demasiadas celdas: elige hasta dónde o pon un límite	Troppe celle: scegli fin dove arrivare o imposta un limite
@@ -573,7 +573,7 @@ no se pudieron leer las imágenes y gráficos	le immagini e i grafici non sono s
 flechas y líneas no visibles	frecce e linee non mostrate
 formato de número no reconocido	formato numerico sconosciuto
 no se pudieron leer todos los textos	non è stato possibile leggere tutti i testi
-hoja demasiado grande: se muestra incompleta	foglio troppo grande: mostrato incompleto
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	foglio troppo grande: mostrato incompleto. Per averlo intero, dividilo in più file con il programma che l'ha creato
 hoja dañada, se muestra lo que se pudo leer ({})	foglio danneggiato, viene mostrato ciò che è stato possibile leggere ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} formule senza risultato salvato, calcolate all'apertura
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} formule senza risultato salvato: viene mostrata la formula
@@ -1262,3 +1262,4 @@ escribe al menos el título	scrivere almeno il titolo
 el documento no tiene portada	il documento non ha una copertina
 no se puede leer el tema	impossibile leggere il tema
 son demasiados efectos para una diapositiva	ci sono troppi effetti per una diapositiva
+El libro tendría demasiadas celdas: repártelas en varios archivos	La cartella di lavoro avrebbe troppe celle: distribuiscile in più file
