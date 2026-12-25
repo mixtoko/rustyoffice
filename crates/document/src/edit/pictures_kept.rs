@@ -42,6 +42,7 @@ impl Editor {
                 }
             }
         }
+        self.old_copies.values().for_each(|e| note(e, Need::Now));
         for id in &self.copied_ids {
             ids.get(id).into_iter().flatten().for_each(|k| need[*k] = Need::Now);
         }

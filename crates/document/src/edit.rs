@@ -235,6 +235,51 @@ struct Step {
     within: Vec<find_format::Moved>,
     /// Bytes that `changes` takes.
     weight: usize,
+    /// What nothing before it had touched.
+    touched: Vec<u32>,
+}
+/// What is no longer as it was in the file.
+#[derive(Default)]
+struct Touched {
+    ids: HashSet<u32>,
+    /// Since the last step.
+    fresh: Vec<u32>,
+}
+impl Touched {
+    fn insert(&mut self, id: u32) {
+        if self.ids.insert(id) {
+            self.fresh.push(id);
+        }
+    }
+    /// A box with something touched loses its copy for old programs, which would say something else.
+    /// It has it again when all of that is undone. Says whether there was something to do.
+    fn old_copies(&self, root: &mut Elem, kept: &mut HashMap<u32, Elem>) -> bool {
+        let mut done = false;
+        if self.ids.is_empty() && kept.is_empty() {
+            return done;
+        }
+        root.walk_mut(&mut |x| {
+            if !x.is("AlternateContent") {
+                return;
+            }
+            let mut changed = false;
+            x.walk(&mut |y| changed |= self.ids.contains(&y.id));
+            let old = x.child("Fallback");
+            if changed {
+                if let Some(f) = old.cloned() {
+                    x.remove("Fallback");
+                    kept.insert(x.id, f);
+                    done = true;
+                }
+            } else if old.is_none() {
+                if let Some(f) = kept.remove(&x.id) {
+                    x.children.push(Child::E(f));
+                    done = true;
+                }
+            }
+        });
+        done
+    }
 }
 fn weight(v: &[Subst]) -> usize {
     v.iter().flat_map(|s| &s.new_ones).map(Child::weight).sum()
@@ -328,7 +373,9 @@ pub struct Editor {
     saved: u64,
     /// Whether the file says that changes are tracked: turning it on is something to save.
     tracking_saved: bool,
-    touched: HashSet<u32>,
+    touched: Touched,
+    /// The copies for old programs that were taken out, by what they were in.
+    old_copies: HashMap<u32, Elem>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
     /// Those of the objects with a document inside: their contents and their pictures.
@@ -1323,7 +1370,8 @@ impl Editor {
             base: 0,
             saved: 0,
             tracking_saved: false,
-            touched: HashSet::new(),
+            touched: Touched::default(),
+            old_copies: HashMap::new(),
             charts: vec![],
             embedded: vec![],
             copied_ids: Default::default(),
@@ -2485,6 +2533,7 @@ impl Editor {
                 }
                 let within = self.follow_within(vec![]);
                 let changes = std::mem::take(&mut self.in_progress);
+                let touched = std::mem::take(&mut self.touched.fresh);
                 self.undone.clear();
                 // Consecutive letters are undone together.
                 if let Some(u) = self.done.last_mut().filter(|u| typed && u.opened && u.after == sel && changes.len() == 1 && (u.changes.len() == 1 || u.id == self.first_words)) {
@@ -2494,18 +2543,22 @@ impl Editor {
                             self.first_words = self.next;
                         }
                         u.after = d;
+                        u.touched.extend(touched);
                         u.id = self.next;
                         self.next += 1;
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, within });
+                self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, within, touched });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
                 Ok(d)
             }
             Err(e) => {
                 self.undo_in_progress();
+                for id in std::mem::take(&mut self.touched.fresh) {
+                    self.touched.ids.remove(&id);
+                }
                 self.forget_moved();
                 self.reread()?;
                 Err(e)
@@ -2539,6 +2592,13 @@ impl Editor {
         let sel = if redo { p.after } else { p.before };
         // Back to where it was, or to where it was left.
         let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
+        for id in &p.touched {
+            if redo {
+                self.touched.ids.insert(*id);
+            } else {
+                self.touched.ids.remove(id);
+            }
+        }
         let q = Step { weight: weight(&other_ones), changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
@@ -4356,6 +4416,7 @@ impl Editor {
             tree: _,
             others: _,
             touched: _,
+            old_copies: _,
             pre: _,
             forms_only: _,
             // What the file has says it again.
@@ -4420,15 +4481,12 @@ impl Editor {
     /// Moves what has changed into the package.
     fn put_parts(&mut self) {
         self.mend();
-        // The alternative version for old programs of a changed box is no longer valid.
-        let touched = &self.touched;
+        self.touched.old_copies(&mut self.tree.root, &mut self.old_copies);
+        for p in &mut self.others {
+            p.dirty |= self.touched.old_copies(&mut p.tree.root, &mut self.old_copies);
+        }
         let mut ours = false;
-        self.tree.root.walk_mut(&mut |x| {
-            ours = ours || is_ours(x);
-            if x.is("AlternateContent") && touched.iter().any(|t| x.find(*t).is_some()) {
-                x.remove("Fallback");
-            }
-        });
+        self.tree.root.walk(&mut |x| ours = ours || is_ours(x));
         if ours {
             ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
         }
