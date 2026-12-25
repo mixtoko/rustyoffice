@@ -5630,3 +5630,9 @@ La galería tiene como mucho {} carpetas	The gallery has {} folders at most
 Quitar de la galería	Remove from the Gallery
 Elegir una carpeta para la galería	Choose a Folder for the Gallery
 Ordenador	Computer
+no hay diapositivas	there are no slides
+«{}» no es un número de diapositiva	“{}” is not a slide number
+las diapositivas empiezan en 1	slides start at 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	enter slides between 1 and {}, like 1-3, 5
+no hay diapositivas impares entre las elegidas	there are no odd slides among the chosen ones
+no hay diapositivas pares entre las elegidas	there are no even slides among the chosen ones

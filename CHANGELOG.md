@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
+- RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
+- RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.
+- RustyWriter: after inserting the caption of a picture, the cursor is at its end and what is typed goes there. The picture stayed chosen, and the first letter replaced it.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
   letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
 - **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under

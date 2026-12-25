@@ -292,7 +292,7 @@ pub(super) enum Gesture {
     Slant { handle: u8, box0: [f32; 4], from: (f32, f32), s: presentation::edit::Slant },
 }
 /// Where each thing ended up in the last drawing.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct TextPos {
     pub panel: Rect,
     pub canvas: Rect,
@@ -1628,6 +1628,8 @@ impl App {
         let k = paint::notes_byte_at(v, n, x, y, f);
         let mut c = TextField::new(&s);
         c.set(k, false);
+        // What is typed from here is told from what was typed in other notes.
+        v.extra.notes_seen = (c.clone(), None);
         v.notes_field = Some(c);
     }
 }

@@ -104,7 +104,7 @@ pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};
-pub use page::Layer;
+pub use page::{Layer, MEASURE_AWAY};
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub(crate) use footer::civil;
 pub use footer::{date_shown, today_date, FooterDate, Footer};

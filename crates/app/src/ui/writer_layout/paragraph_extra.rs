@@ -104,7 +104,12 @@ impl App {
                 return Err(crate::lang::tr("Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»").into());
             }
             let object = self.refreshed_selection().map(|o| o.position.p);
+            let before = self.vw_layout().and_then(|v| v.version());
             self.edit_word(|e, s| e.insert_caption_with(s, object, &tag, &text, &look));
+            // The cursor is in the caption now: what is typed goes on there.
+            if self.vw_layout().and_then(|v| v.version()) != before {
+                self.writer_layout.deselect();
+            }
             return Ok(());
         }
         let title = if tag == crate::lang::tr("Tabla") { crate::lang::tr("Índice de tablas") } else { crate::lang::tr("Índice de ilustraciones") }.to_string();

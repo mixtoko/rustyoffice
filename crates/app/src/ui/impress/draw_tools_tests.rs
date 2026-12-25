@@ -136,6 +136,25 @@ fn several_shapes_are_sized_and_turned_together() {
 }
 
 #[test]
+fn a_dimension_line_goes_beside_the_shape_it_touches() {
+    use crate::ui::impress::stroke::DrawCmd as T;
+    let mut b = drawing();
+    let r = vd(&mut b).editor.as_mut().unwrap().insert_shape(0, 0, [100., 200., 200., 120.]).unwrap();
+    b.paint();
+    let away = |b: &mut Bench, from, until| {
+        b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::MeasureTool))));
+        drag_with(b, from, until, Mods::default());
+        let id = vd(b).sel[0];
+        assert_ne!(id, r);
+        shape(b, id).measure.unwrap().distance.round()
+    };
+    // Whichever way each side is gone along, outside; with nothing there, above.
+    for (from, until, d) in [((100., 200.), (300., 200.), 23.), ((300., 200.), (100., 200.), -23.), ((100., 320.), (300., 320.), -23.), ((300., 320.), (100., 320.), 23.), ((100., 200.), (100., 320.), -23.), ((300., 200.), (300., 320.), 23.), ((100., 500.), (300., 500.), 23.)] {
+        assert_eq!(away(&mut b, from, until), d, "{from:?} {until:?}");
+    }
+}
+
+#[test]
 fn a_dimension_line_and_the_finish_of_a_line() {
     use crate::ui::dialog::Act;
     use crate::ui::impress::stroke::DrawCmd as T;

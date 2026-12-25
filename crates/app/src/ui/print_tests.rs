@@ -419,6 +419,12 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     assert_eq!(d2.chosen().unwrap(), [1, 2]);
     d2.page_range = TextField::new("2");
     assert!(d2.chosen().is_err());
+    // What is wrong is said of slides, and not of pages.
+    for t in ["9-", "x", "0"] {
+        d2.page_range = TextField::new(t);
+        let e = d2.chosen().unwrap_err();
+        assert!(e.contains("diapositiva") && !e.contains("página"), "{e}");
+    }
     d2.scope = Scope::All;
     let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
     press(&mut b, Action::PrintDialog(Press::Toggle(row)));

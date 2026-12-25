@@ -652,11 +652,12 @@ impl App {
                     }
                 }
                 let text = herr == Herr::Text;
+                let away = if measure { v.measure_side(a, b) } else { 0. };
                 self.with_slides(|v, _| {
                     let i = v.current;
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
                     let id = match herr {
-                        Herr::Line if measure => e.insertar_cota(i, a, b)?,
+                        Herr::Line if measure => e.insert_dimension(i, a, b, away)?,
                         Herr::Line => e.insert_line(i, a, b, ["none", "none"], [None, None])?,
                         Herr::Arrow => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
                         Herr::Connector => e.insertar_conector(i, a, b, ["none", "triangle"], joins, connector)?,
