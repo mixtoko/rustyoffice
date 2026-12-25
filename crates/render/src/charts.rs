@@ -12,6 +12,7 @@ mod dates;
 pub mod fit;
 mod net;
 mod round;
+mod solid;
 mod surface;
 mod tree;
 mod under;
@@ -489,7 +490,10 @@ fn make(of: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Com
             Some(q) => round::draw(&mut d, g, q, a),
             None if g.groups.iter().any(|q| matches!(q.kind, Kind::Radar { .. })) => net::draw(&mut d, g, a),
             None if surface::of(g).is_some() => surface::draw(&mut d, g, surface::of(g).expect("it is one"), a),
-            None => axes::draw(&mut d, g, a),
+            None => match solid::of(g) {
+                Some(s) => solid::draw(&mut d, g, s, a),
+                None => axes::draw(&mut d, g, a),
+            },
         }
     }
     d.o.push(Command::EndClip);
@@ -551,7 +555,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
         if s.unlisted {
             continue;
         }
-        let shown = if q.kind.is_line() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else if s.hollow {
+        let shown = if q.kind.is_line() && q.solid.is_none() { Sample::Line(c, Some((s, i, q.markers)), s.dashed) } else if s.hollow {
             Sample::Nothing
         } else { Sample::Box(c) };
         e.push((label, shown));

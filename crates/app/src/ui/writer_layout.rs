@@ -122,8 +122,7 @@ pub(super) enum Am {
     LinkBox,
     UnlinkBox,
     ShapesMenu,
-    /// A shape with its data in a dialog, or drawn on the page.
-    Shape(u8),
+    /// A shape is drawn on the page.
     Draw(u8),
     // Tables.
     TableBefore(bool),

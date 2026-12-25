@@ -17,6 +17,8 @@ pub(super) struct Shapes<'a> {
     elements: Vec<&'a E>,
     /// Index in `Doc::media` of each picture; `usize::MAX` if it could not be read.
     media: Vec<usize>,
+    /// Taken by the group that has them.
+    charts: Vec<Option<Chart>>,
 }
 
 /// Is it a drawing shape? Frames are not, except inside a group.
@@ -61,6 +63,8 @@ fn drawing<'a>(e: &'a E, elements: &mut Vec<&'a E>) -> El {
                     r.h.push(Node::E(p));
                 }
             }
+            // A chart of a flat file is inside, with its table.
+            H::E(c) if c.is("draw:object") => r.h.push(Node::E(copy(c))),
             H::E(c) if elements.len() < MAX_SHAPES || !is_shape(&c.n) => r.h.push(Node::E(drawing(c, elements))),
             _ => {}
         }
@@ -191,6 +195,7 @@ impl<'a> Reader<'a> {
             };
             found.media.push(i);
         }
+        found.charts = r.charts.into_iter().map(|c| Some(c.into())).collect();
         for w in r.warnings {
             let mut c = w.chars();
             let w: String = c.next().into_iter().flat_map(|f| f.to_uppercase()).chain(c).chain(['.']).collect();
@@ -224,8 +229,14 @@ impl<'a> Reader<'a> {
         };
         turned_group(&mut shape);
         let elements = std::mem::take(&mut self.shapes.get_or_insert_default().elements);
-        let mut with_text = vec![];
+        let mut own = std::mem::take(&mut self.shapes.get_or_insert_default().charts);
+        let (mut with_text, mut charts) = (vec![], vec![]);
         each(&mut shape, &mut |f| {
+            if let Kind::Chart(i) = &mut f.kind {
+                let c = own.get_mut(*i).and_then(Option::take);
+                *i = charts.len();
+                charts.push(c.unwrap_or_default());
+            }
             if let Some(i) = f.id.take().filter(|_| f.text.is_some()) {
                 if let Some(e) = elements.get(i as usize) {
                     f.id = Some(i);
@@ -241,7 +252,7 @@ impl<'a> Reader<'a> {
             }
         });
         if let Some(s) = &mut self.shapes {
-            s.elements = elements;
+            (s.elements, s.charts) = (elements, own);
         }
         let texts = with_text.into_iter().map(|(i, e)| (i, self.shape_text(e))).collect();
         let mut anchor = self.anchor_of(e);
@@ -259,7 +270,7 @@ impl<'a> Reader<'a> {
             let margin = |k: &str| styles.iter().find_map(|s| s.child("style:graphic-properties")?.attr(k)).and_then(length);
             room = ["top", "right", "bottom", "left"].map(|k| margin(&format!("fo:margin-{k}")).or_else(|| margin("fo:margin")).unwrap_or(0.).clamp(0., 500.));
         }
-        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room, kept: Default::default() })))
+        Some(Ins::Figure(Box::new(Figure { shape, charts, texts, anchor, room, kept: Default::default() })))
     }
 
     /// The graphic style of a shape and those it comes from.

@@ -317,7 +317,11 @@ impl App {
             let (x, y) = self.mouse;
             self.objects_drag(grip, self.sheet_x(x, y), y);
         }
-        matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout)
+        if self.dnd == Drag::Draw {
+            let (x, y) = self.mouse;
+            self.draw_over_drag(self.sheet_x(x, y), y);
+        }
+        matches!(self.dnd, Drag::Impress | Drag::Object { .. } | Drag::WriterLayout | Drag::Draw)
     }
 
     // ---------- Menu and keys ----------
@@ -373,7 +377,7 @@ impl App {
         if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::Text | Drag::Impress) {
             return x;
         }
-        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::Marquee { .. } | Drag::ShapeText | Drag::ArrowHead | Drag::Split { .. } | Drag::Break | Drag::Control { .. });
+        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::Marquee { .. } | Drag::Draw | Drag::ShapeText | Drag::ArrowHead | Drag::Split { .. } | Drag::Break | Drag::Control { .. });
         if v.rtl() && (dragging || inside(v.body(), x, y) || inside(v.view_area(), x, y)) { v.mirror_x(x) } else { x }
     }
     /// Sizes and hiding, for the right button on the headers.

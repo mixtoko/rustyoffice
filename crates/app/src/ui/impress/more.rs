@@ -77,6 +77,8 @@ pub(in crate::ui) struct Extra {
     pub notes_pending: ((usize, usize, usize), Vec<TextFormat>),
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
+    /// The keys are for something else than the text that is open.
+    pub elsewhere: bool,
     /// Shift, Alt and Ctrl during a drag.
     pub mods: Mods,
     /// A shape clicked with Shift that was already chosen: if it is not dragged, it is left out.

@@ -10,6 +10,8 @@ pub const PRESET: &str = "preset-";
 pub struct Found {
     pub shapes: Vec<Option<Shape>>,
     pub media: Vec<Medium>,
+    /// By the number that their shapes say.
+    pub charts: Vec<ChartPart>,
     pub warnings: Vec<String>,
 }
 
@@ -37,5 +39,5 @@ pub fn read(content: &El, styles: &El, jobs: &[(El, bool)], z: &mut Zip) -> Foun
         }
     }
     shapes.iter_mut().flatten().for_each(|f| renumber(f, &numbers));
-    Found { shapes, media: p.media, warnings: p.warnings.into_iter().collect() }
+    Found { shapes, media: p.media, charts: p.charts, warnings: p.warnings.into_iter().collect() }
 }

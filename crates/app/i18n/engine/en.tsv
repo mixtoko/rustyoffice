@@ -1154,7 +1154,7 @@ el objeto ya no está en el documento	the object is no longer in the document
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	SmartArt diagrams are saved in ODS as groups of shapes.
 Elige antes dos objetos o más	Select two or more objects first
 Elige antes un grupo pulsando en él	Select a group first by clicking it
-Solo se pueden agrupar formas, líneas e imágenes	Only shapes, lines and pictures can be grouped
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Only shapes, lines, pictures and charts can be grouped
 este grupo no se puede separar	this group cannot be ungrouped
 los comentarios solo se ponen en el texto del documento	comments can only go in the document text
 hay demasiadas excepciones	there are too many exceptions
@@ -1248,3 +1248,6 @@ Los márgenes no dejan sitio para las celdas	The margins leave no room for the c
 Este gráfico no está disponible en esta versión de Excel.	This chart isn't available in this version of Excel.
 Proyección solar	Sunburst
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	A chart is too big for ODS and is saved as one of the usual types.
+ese tipo de gráfico no puede ir dentro de un grupo	that kind of chart cannot go inside a group
+no se encuentra el encabezado	the header cannot be found
+no se puede leer el encabezado	the header cannot be read

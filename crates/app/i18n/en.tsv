@@ -1520,7 +1520,6 @@ Este fondo en todas las páginas	This Background on All Pages
 Sin fondo propio	No Background of Its Own
 Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
 No se ha puesto el fondo: {}	The background was not set: {}
-esta diapositiva no tiene un color de fondo propio	this slide has no background color of its own
 la presentación no tiene patrón	the presentation has no master
 esto no tiene fondo	this has no background
 no existe ese diseño	that design does not exist
@@ -4149,7 +4148,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Space
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter puts it at the cursor; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	the font {} of the PDF does not have “{}”: that line is written with {}, which looks like it
@@ -4167,7 +4166,7 @@ Copiar la dirección del enlace	Copy Link Address
 Insertar leyenda…	Insert Caption…
 Color de fondo de la celda…	Cell Background Color…
 Sombreado: otro color…	Shading: Other Color…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Drag it into place, and click outside it to start using it
+Pulsa fuera de él para empezar a usarlo	Click outside it to start using it
 Barra de desplazamiento	Scroll bar
 Botón de opción	Option button
 Casilla de verificación	Check box
@@ -5077,4 +5076,22 @@ Que los nuevos empiecen con ella	Start new ones from it
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4 macro sheets do not belong in this format, and Excel may not open the file: save it as .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 macro sheets are saved as ordinary sheets
 Ajustar al papel	Fit to paper
+En 3D	In 3D
+Prismas	Boxes
+Cilindros	Cylinders
+Conos	Cones
+Conos hasta el máximo	Cones up to the maximum
+Pirámides	Pyramids
+Pirámides hasta el máximo	Pyramids up to the maximum
+Series una detrás de otra	Series one behind another
+Ejes en ángulo recto	Right-angle axes
+Inclinación (°)	Tilt (°)
+Perspectiva (°)	Perspective (°)
+Con la tabla de datos se dibuja plano.	With the data table it is drawn flat.
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Drag on the sheet to draw it. A click puts it at its usual size; Enter puts it on the cell; Esc cancels.
+Más bordes…	More borders…
+Al incluirlas, también cuentan a partir de ahora.	If you include them, they also count from now on.
+Dejar fuera	Leave out
+Hay una fila más debajo de los datos de la tabla dinámica	There is one more row below the data of the pivot table
+Hay {} filas más debajo de los datos de la tabla dinámica	There are {} more rows below the data of the pivot table

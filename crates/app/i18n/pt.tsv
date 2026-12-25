@@ -1518,7 +1518,6 @@ Este fondo en todas las páginas	Este fundo em todas as páginas
 Sin fondo propio	Sem fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faz-se nos diapositivos: feche primeiro a vista de modelo global
 No se ha puesto el fondo: {}	O fundo não foi definido: {}
-esta diapositiva no tiene un color de fondo propio	este diapositivo não tem uma cor de fundo própria
 la presentación no tiene patrón	a apresentação não tem modelo global
 esto no tiene fondo	isto não tem fundo
 no existe ese diseño	esse design não existe
@@ -4149,7 +4148,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Espaço
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter permite escrever o tamanho; Esc cancela.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arraste na página para a desenhar. Um clique coloca-a com o tamanho normal; Enter, onde está o cursor; Esc cancela.
 Aquí no se puede dibujar: empieza dentro de la página	Não é possível desenhar aqui: comece dentro da página
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para um gráfico, escolha colunas com as mesmas linhas, ou linhas com as mesmas colunas
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	o tipo de letra {} do PDF não tem «{}»: essa linha é escrita com {}, que é parecido
@@ -4167,7 +4166,7 @@ Copiar la dirección del enlace	Copiar o endereço da ligação
 Insertar leyenda…	Inserir legenda…
 Color de fondo de la celda…	Cor de fundo da célula…
 Sombreado: otro color…	Sombreado: outra cor…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arraste-o para o seu lugar e clique fora dele para começar a usá-lo
+Pulsa fuera de él para empezar a usarlo	Clique fora dele para começar a usá-lo
 Barra de desplazamiento	Barra de deslocamento
 Botón de opción	Botão de opção
 Casilla de verificación	Caixa de verificação
@@ -5076,4 +5075,22 @@ Que los nuevos empiecen con ella	Os novos começam com ele
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	as folhas de macros do Excel 4 não são deste formato, e o Excel pode não abrir o ficheiro: guarde-o como .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	as folhas de macros do Excel 4 são guardadas como folhas normais
 Ajustar al papel	Ajustar ao papel
+En 3D	Em 3D
+Prismas	Prismas
+Cilindros	Cilindros
+Conos	Cones
+Conos hasta el máximo	Cones até ao máximo
+Pirámides	Pirâmides
+Pirámides hasta el máximo	Pirâmides até ao máximo
+Series una detrás de otra	Séries umas atrás das outras
+Ejes en ángulo recto	Eixos em ângulo reto
+Inclinación (°)	Inclinação (°)
+Perspectiva (°)	Perspetiva (°)
+Con la tabla de datos se dibuja plano.	Com a tabela de dados é desenhado plano.
 {} de {}: el resto no se puede cambiar	{} de {}: o resto não pode ser alterado
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na folha para o desenhar. Um clique coloca-o com o tamanho normal; Enter, na célula; Esc cancela.
+Más bordes…	Mais contornos…
+Al incluirlas, también cuentan a partir de ahora.	Ao incluí-las, também contam a partir de agora.
+Dejar fuera	Deixar de fora
+Hay una fila más debajo de los datos de la tabla dinámica	Há mais uma linha abaixo dos dados da tabela dinâmica
+Hay {} filas más debajo de los datos de la tabla dinámica	Há mais {} linhas abaixo dos dados da tabela dinâmica

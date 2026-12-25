@@ -3768,8 +3768,8 @@ impl Editor {
             Ok(())
         })
     }
-    /// Puts a new header or footer, with these paragraphs, in the section at the cursor.
-    pub(super) fn put_header(&mut self, sel: Selection, footer: bool, paragraphs: &str) -> R<Selection> {
+    /// Puts a new header or footer, with these paragraphs, in the section at the cursor, for a kind of page.
+    pub(super) fn put_header(&mut self, sel: Selection, footer: bool, pages: header_text::Pages, paragraphs: &str) -> R<Selection> {
         let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
@@ -3788,17 +3788,17 @@ impl Editor {
                 m.set_attr(&format!("{}:{kind}", e.pre), &(margin / 2).min(708).to_string());
             }
             let which = format!("{kind}Reference");
-            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
-            let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));
+            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && pages.are(x.attr("type").as_deref())));
+            let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"{}\" r:id=\"{rel}\"/>", pages.name()));
             s.children.insert(0, Child::E(x));
             Ok(())
         })
     }
-    /// The section at the cursor takes its usual header or footer from the one before.
-    pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool) -> R<Selection> {
+    /// The section at the cursor takes its header or footer for a kind of page from the one before.
+    pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool, pages: header_text::Pages) -> R<Selection> {
         let which = if footer { "footerReference" } else { "headerReference" };
         self.in_section(sel, |_, s| {
-            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
+            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(which) && pages.are(x.attr("type").as_deref())));
             Ok(())
         })
     }

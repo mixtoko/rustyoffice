@@ -11,6 +11,12 @@ permissions:
   contents: read
 env:
   CARGO_TERM_COLOR: always
+  # Nobody debugs here, and a failed test says its file and line without it: compiling the tests
+  # with debug information was half of the time on macOS.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  # That it builds and starts. The program as it is given out is built and tried in packages.yml.
+  CARGO_PROFILE_RELEASE_LTO: 'off'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
 jobs:
   test:
     name: Test (${{ matrix.name }})
@@ -37,7 +43,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # All the failures at once: a macOS run takes half an hour.
+      # All the failures at once: a macOS run takes about an hour.
       - run: cargo test --workspace --locked --no-fail-fast
         env:
           # Windows measures the time that passes, with what the other tests take at the same time.

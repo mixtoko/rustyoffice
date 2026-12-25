@@ -68,9 +68,21 @@ pub fn set_kind(g: &mut Chart, kind: usize) {
     if g.modern.take().is_some() {
         g.y2 = Axis::default();
     }
+    let had = g.groups.iter().find(|q| q.solid.is_some() || q.is_cake()).map(|q| (q.solid.clone(), q.tilt, q.angle));
     let old: Vec<(Kind, Series)> = std::mem::take(&mut g.groups).into_iter().flat_map(|q| q.series.into_iter().map(move |s| (q.kind, s))).collect();
-    let first = group(kind);
+    let mut first = group(kind);
     let new = first.kind;
+    if let Some((solid, tilt, angle)) = had {
+        if Solid::fits(new) && kind != COMBINED {
+            (first.tilt, first.angle) = if solid.is_some() { (tilt, angle) } else { (Some(Solid::SEEN.0), Solid::SEEN.1) };
+            let bars = matches!(new, Kind::Bars { .. }) && old.iter().all(|x| matches!(x.0, Kind::Bars { .. }));
+            let solid = solid.unwrap_or_default();
+            first.solid = Some(Solid { deep: if bars { solid.deep } else { new == Kind::Lines }, ..solid });
+        } else if kind == PIE {
+            (first.tilt, first.angle) = if solid.is_some() { (Some(30.), 0.) } else { (tilt, angle) };
+        }
+    }
+    let flat = first.solid.is_none();
     if new.is_round() || new.is_xy() || matches!(new, Kind::Radar { .. } | Kind::Surface { .. }) {
         g.table = None;
     }
@@ -110,7 +122,7 @@ pub fn set_kind(g: &mut Chart, kind: usize) {
         if !write::has_smooth(new) {
             s.smooth = false;
         }
-        if !write::has_trends(new) {
+        if !write::has_trends(new) || !flat {
             s.trends.clear();
             s.errors.clear();
         }
@@ -200,7 +212,7 @@ pub fn set_secondary(g: &mut Chart, k: usize, on: bool) -> usize {
     let Some((i, j)) = place(g, k) else { return k };
     // One series at least has to stay on the main axis.
     let q = &g.groups[i];
-    if q.secondary == on || q.kind.is_round() || matches!(q.kind, Kind::Radar { .. } | Kind::Stock | Kind::Surface { .. }) || on && g.groups.iter().filter(|q| !q.secondary).map(|q| q.series.len()).sum::<usize>() < 2 {
+    if q.secondary == on || q.solid.is_some() || q.kind.is_round() || matches!(q.kind, Kind::Radar { .. } | Kind::Stock | Kind::Surface { .. }) || on && g.groups.iter().filter(|q| !q.secondary).map(|q| q.series.len()).sum::<usize>() < 2 {
         return k;
     }
     let model = Group { series: vec![], secondary: on, ..q.clone() };
@@ -213,7 +225,7 @@ pub fn set_series_kind(g: &mut Chart, k: usize, kind: Kind) -> usize {
     let mixes = |k: Kind| matches!(k, Kind::Bars { horizontal: false } | Kind::Lines | Kind::Area);
     let Some((i, j)) = place(g, k) else { return k };
     let (was, secondary) = (g.groups[i].kind, g.groups[i].secondary);
-    if was == kind || !mixes(was) || !mixes(kind) {
+    if was == kind || g.groups[i].solid.is_some() || !mixes(was) || !mixes(kind) {
         return k;
     }
     let s = &mut g.groups[i].series[j];

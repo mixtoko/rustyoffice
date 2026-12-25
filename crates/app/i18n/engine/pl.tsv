@@ -1133,7 +1133,7 @@ el objeto ya no está en el documento	obiektu nie ma już w dokumencie
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	Diagramy SmartArt są zapisywane w ODS jako grupy kształtów.
 Elige antes dos objetos o más	Najpierw wybierz co najmniej dwa obiekty
 Elige antes un grupo pulsando en él	Najpierw wybierz grupę, klikając ją
-Solo se pueden agrupar formas, líneas e imágenes	Grupować można tylko kształty, linie i obrazy
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Grupować można tylko kształty, linie, obrazy i wykresy
 este grupo no se puede separar	tej grupy nie można rozdzielić
 los comentarios solo se ponen en el texto del documento	komentarze można wstawiać tylko w tekście dokumentu
 hay demasiadas excepciones	jest za dużo wyjątków
@@ -1227,3 +1227,6 @@ Los márgenes no dejan sitio para las celdas	Marginesy nie zostawiają miejsca n
 Este gráfico no está disponible en esta versión de Excel.	Ten wykres nie jest dostępny w tej wersji programu Excel.
 Proyección solar	Pierścieniowy wielopoziomowy
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Jeden z wykresów jest zbyt duży dla ODS i zostanie zapisany jako jeden ze zwykłych typów.
+ese tipo de gráfico no puede ir dentro de un grupo	ten typ wykresu nie może być wewnątrz grupy
+no se encuentra el encabezado	nie znaleziono nagłówka
+no se puede leer el encabezado	nie można odczytać nagłówka

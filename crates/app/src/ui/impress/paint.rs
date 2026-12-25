@@ -171,43 +171,21 @@ impl SlidesView {
         moved.light_sort();
         let cmds = &page_idx.commands;
         let group = self.group_range().filter(|g| g.0 <= g.1 && g.1 <= cmds.len());
-        let mut marks = if moved.is_empty() { self.underline(&page_idx, ke / e) } else { vec![] };
-        if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0), group) {
+        let mut prompts = self.prompts(&page_idx, !moved.is_empty());
+        let marks = if moved.is_empty() { self.underline(&page_idx, ke / e) } else { vec![] };
+        if !self.paint_dragging(l, painter, &page_idx, &moved, &prompts, d, (ke, x0, y0), group) {
             let mut a = 0;
             let mut cmds = &cmds[..];
             if let Some(g) = group {
                 group_edit::surroundings(l, painter, cmds, g, (sw, sh), (ke, x0, y0));
                 (a, cmds) = (g.0, &cmds[..g.1]);
             }
+            // The red lines go with their text, and the prompts with their placeholder: under what covers them.
+            prompts.still.extend(marks.into_iter().filter(|m| m.0 > a && m.0 <= cmds.len()));
             // What is being moved, in its place in the stack and offset.
-            for (i0, i1) in moved {
-                let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));
-                painter.paint(l, &cmds[a..i0], ke, x0, y0);
-                painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
-                a = i1;
-            }
-            // The red lines go with their text: under what covers it.
-            marks.retain(|m| m.0 > a && m.0 <= cmds.len());
-            if marks.is_empty() {
-                painter.paint(l, &cmds[a..], ke, x0, y0);
-            } else {
-                // All at once: what clips the page starts before the text and ends after it.
-                let mut all = Vec::with_capacity(cmds.len() - a + marks.len());
-                for (i, v) in marks {
-                    all.extend_from_slice(&cmds[a..i]);
-                    all.extend(v);
-                    a = i;
-                }
-                all.extend_from_slice(&cmds[a..]);
-                painter.paint(l, &all, ke, x0, y0);
-            }
-        }
-        // Sample text of empty placeholders, except where text is being typed.
-        let type_text = self.text.as_ref().map(|t| t.shape);
-        for (k, fv) in self.shapes().iter().enumerate() {
-            if !fv.track.is_empty() && Some(fv.id) != type_text && !covered(&self.shapes()[k..]) {
-                let dd = if d != (0., 0.) && self.sel.contains(&fv.id) { d } else { (0., 0.) };
-                painter.paint(l, &fv.track, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
+            for s in prompts::stretches(cmds, a, &moved, &prompts.still, &prompts.moving) {
+                let d = if s.moves { d } else { (0., 0.) };
+                s.with(|c| painter.paint(l, c, ke, x0 + d.0 * ke, y0 + d.1 * ke));
             }
         }
         l.pop_clip();
@@ -341,7 +319,8 @@ impl SlidesView {
                 o.push(Command::Overlay { x: p.0, y: p.1, w: w * k, h: h * k, color: INK, alpha: 0.3 });
             }
         }
-        if let Some((x, y, h)) = text_moves::cursor_pos(tv, t.cur) {
+        // The box of the search, for example, has the only cursor while the keys are for it.
+        if let Some((x, y, h)) = text_moves::cursor_pos(tv, t.cur).filter(|_| !self.extra.elsewhere) {
             let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
             let (a, b) = (on((x, y)), on((x, y + h)));
             o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
@@ -604,15 +583,6 @@ impl App {
     }
 }
 
-/// Whether the first shape has another in front over its middle, a picture put on an empty
-/// placeholder for example: its prompt would be read through it.
-fn covered(v: &[ShapeView]) -> bool {
-    let Some((f, rest)) = v.split_first() else { return false };
-    let [x, y, w, h] = f.bbox;
-    let (cx, cy) = (x + w / 2., y + h / 2.);
-    rest.iter().any(|g| !g.line && g.track.is_empty() && cx > g.bbox[0] && cx < g.bbox[0] + g.bbox[2] && cy > g.bbox[1] && cy < g.bbox[1] + g.bbox[3])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -641,14 +611,5 @@ mod tests {
         v.sel = vec![v.shapes()[0].id];
         v.gesture = Gesture::Move { from: (0., 0.), d: (300., 0.), shift: false, write: None };
         assert_eq!(at(&mut b, (-6., 100.)), empty);
-    }
-    #[test]
-    fn prompts_do_not_show_through_what_covers_them() {
-        let f = |bbox, line| ShapeView { bbox, line, ..Default::default() };
-        let hole = f([0., 0., 100., 100.], false);
-        assert!(covered(&[hole.clone(), f([20., 20., 60., 60.], false)]));
-        assert!(!covered(&[hole.clone(), f([60., 60., 60., 60.], false)]));
-        assert!(!covered(&[hole.clone(), f([0., 0., 100., 100.], true)]));
-        assert!(!covered(&[hole]));
     }
 }

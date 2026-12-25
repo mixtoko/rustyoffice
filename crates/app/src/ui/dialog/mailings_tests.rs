@@ -126,6 +126,11 @@ fn fields_from_a_list() {
     assert!(!notice(&b).is_empty());
     act(&mut b, Act::Choose(FIELD, 1));
     assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "«Who»");
+    // Those of the document it was asked from go to the new one.
+    let tabs = b.app.tabs.len();
+    act(&mut b, Act::Accept);
+    b.wait_for(|e| matches!(e, Event::Merge(crate::ui::mail_merge::Message::Data { .. })));
+    assert_eq!((b.app.tabs.len(), b.app.merge_names()), (tabs + 1, vec!["Who".to_string(), "Town".to_string()]));
 }
 
 #[test]
@@ -148,7 +153,7 @@ fn labels_with_a_record_each() {
     let data = dir.join("gente.csv");
     let rows: String = (1..=25).map(|i| format!("Persona{i}.;Ciudad{i}.\n")).collect();
     std::fs::write(&data, format!("Nombre;Ciudad\n{rows}")).unwrap();
-    b.app.load_labels_data(data);
+    b.app.load_labels_data(document::merge::Origin { path: data, sheet: None });
     b.wait();
     // From the panel, the first label again on all of them: nothing changes.
     b.paint();

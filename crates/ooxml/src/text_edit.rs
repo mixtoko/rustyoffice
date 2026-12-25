@@ -597,17 +597,78 @@ fn with_body_at<T>(a: &mut Tree, path: &[usize], f: impl FnOnce(&mut Tree, &mut 
     Some(r)
 }
 
+/// Line breaks in a paragraph, at some places of its text in order, without going over it for each one.
+fn break_lines(a: &mut Tree, p: &mut Elem, places: &[usize], pre: &str) {
+    let empty = !p.elems().any(is_run);
+    let end = if empty { Some(end_rpr_of(a, p, pre)) } else { None };
+    let (mut at, mut left) = (0, places);
+    let put = |a: &mut Tree, v: &mut Vec<Child>, look: Option<&Elem>| {
+        let mut b = a.new(&name(pre, "br"));
+        b.children.extend(look.map(|r| Child::E(a.copy(r))));
+        v.push(Child::E(b));
+    };
+    let old = std::mem::take(&mut p.children);
+    let mut look = end;
+    for h in old {
+        let Child::E(e) = h else {
+            p.children.push(h);
+            continue;
+        };
+        let (n, last) = (child_len(&e), e.is("endParaRPr"));
+        if n > 0 || last {
+            while left.first().is_some_and(|c| *c <= at) {
+                put(a, &mut p.children, look.as_ref().or(e.child("rPr")));
+                left = &left[1..];
+            }
+        }
+        if is_run(&e) {
+            look = e.child("rPr").cloned();
+        }
+        let inside = left.iter().take_while(|c| **c < at + n).count();
+        if inside > 0 && e.is("r") {
+            let t = e.child("t").map_or(String::new(), |t| t.text());
+            let mut done = 0;
+            for c in &left[..inside] {
+                let c = whole(&t, c - at);
+                if done < c {
+                    let mut r = a.copy(&e);
+                    set_t(&mut r, &t[done..c]);
+                    p.children.push(Child::E(r));
+                }
+                put(a, &mut p.children, look.as_ref());
+                done = c;
+            }
+            let mut r = e;
+            set_t(&mut r, &t[done..]);
+            p.children.push(Child::E(r));
+            left = &left[inside..];
+        } else {
+            p.children.push(Child::E(e));
+        }
+        at += n;
+    }
+    for _ in left {
+        put(a, &mut p.children, look.as_ref());
+    }
+}
+/// Writes at a place. A vertical tab is a line break.
 pub fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
-    let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n").replace('\u{b}', " ");
+    let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n");
     let mut pos = between(tx, pos);
     for (k, line) in s.split('\n').enumerate() {
         if k > 0 {
             pos = split(a, tx, pos, pre);
         }
-        let line: String = line.chars().filter(|c| *c == '\t' || !c.is_control()).collect();
+        let line: String = line.chars().filter(|c| matches!(c, '\t' | '\u{b}') || !c.is_control()).collect();
         let Some(p) = para_mut(tx, pos.p) else { break };
         let mut p2 = p.clone();
-        insert_at(a, &mut p2, pos.i, &line, format, pre);
+        if line.contains('\u{b}') {
+            insert_at(a, &mut p2, pos.i, &line.replace('\u{b}', ""), format, pre);
+            let places: Vec<usize> = line.match_indices('\u{b}').enumerate().map(|(k, x)| pos.i + x.0 - k).collect();
+            break_lines(a, &mut p2, &places, pre);
+        } else {
+            insert_at(a, &mut p2, pos.i, &line, format, pre);
+        }
         *para_mut(tx, pos.p).expect("párrafo") = p2;
         pos.i += line.len();
     }
@@ -879,23 +940,64 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
 pub fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
     format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
 }
-/// Writes over a range a text with letters of several looks: each piece goes from its byte to the next one.
-pub fn write_pieces(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, pieces: &[(usize, Vec<TextFormat>)], pre: &str) -> BodyPos {
+/// A paragraph that comes from another program.
+#[derive(Clone, Debug, Default)]
+pub struct NewParagraph {
+    /// Its letters: what each piece says, its look and the web page it leads to. A `\n` is a line break.
+    pub pieces: Vec<(String, Vec<TextFormat>, Option<String>)>,
+    /// Each change with the level and the list that it has then.
+    pub changes: Vec<(ParaFormat, (usize, u8))>,
+}
+/// Writes them over a range, going over the text once however many there are. `link` says how a link to a
+/// web page is there, if there can be one. Returns where they end.
+#[allow(clippy::too_many_arguments)]
+pub fn write_paragraphs(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, v: &[NewParagraph], link: &mut dyn FnMut(&str) -> Option<TextFormat>, format: &[TextFormat], pre: &str) -> BodyPos {
+    let clean = |s: &str| s.replace(['\r', '\u{2029}'], " ").replace('\n', "\u{b}").chars().filter(|c| matches!(c, '\t' | '\u{b}') || !c.is_control()).collect::<String>();
+    let lines: Vec<Vec<String>> = v.iter().map(|p| p.pieces.iter().map(|x| clean(&x.0)).collect()).collect();
+    let text = lines.iter().map(|l| l.concat()).collect::<Vec<_>>().join("\n");
     let (from, until) = ordered(tx, from, until);
-    let end = replace(a, tx, from, until, s, &[], pre);
-    // Where a byte of the text is now, going on from the one before.
-    let (mut at, mut done) = (from, 0);
-    let mut place = |i: usize| {
-        for c in s.get(done..i).unwrap_or_default().chars() {
-            at = if c == '\n' { BodyPos { p: at.p + 1, i: 0 } } else { BodyPos { p: at.p, i: at.i + c.len_utf8() } };
+    let end = if from != until { replace(a, tx, from, until, &text, format, pre) } else { write(a, tx, from, &text, format, pre) };
+    let mut found = vec![];
+    for (k, (line, para)) in lines.iter().zip(v).enumerate() {
+        let mut at = if k == 0 { from.i } else { 0 };
+        for (s, (_, looks, to)) in line.iter().zip(&para.pieces) {
+            let (a, b) = (at, at + s.len());
+            at = b;
+            let mut looks = looks.clone();
+            looks.extend(to.as_ref().filter(|l| a < b && crate::is_safe_link(l)).and_then(|l| link(l)));
+            found.push((BodyPos { p: from.p + k, i: a }, BodyPos { p: from.p + k, i: b }, looks));
         }
-        done = done.max(i);
-        at
-    };
-    let starts: Vec<BodyPos> = pieces.iter().map(|x| place(x.0)).collect();
-    let found: Vec<_> = pieces.iter().enumerate().map(|(k, x)| (starts[k], starts.get(k + 1).copied().unwrap_or(end), x.1.clone())).collect();
+    }
     format_pieces(a, tx, &found, pre);
+    for (k, para) in v.iter().enumerate() {
+        for (f, now) in &para.changes {
+            paragraphs_with(a, tx, from.p + k, from.p + k, f.clone(), &[*now], pre);
+        }
+    }
     end
+}
+/// What a stretch of a paragraph says itself of its letters, and not what it inherits.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OwnLook {
+    pub begin: usize,
+    pub end: usize,
+    pub size: Option<f32>,
+    pub font: bool,
+    pub color: bool,
+    pub highlight: bool,
+}
+/// Of each paragraph, whether it says how it is aligned and what its letters say.
+pub fn own_looks(tx: &Elem) -> Vec<(bool, Vec<OwnLook>)> {
+    let of = |p: &Elem| {
+        let v = runs(p).into_iter().filter(|(_, a, b)| a < b).filter_map(|(k, begin, end)| {
+            let r = elem(p, k)?.child("rPr")?;
+            let font = r.child("latin").and_then(|l| l.attr("typeface")).is_some_and(|t| !t.starts_with('+'));
+            let size = r.attr("sz").and_then(|s| s.parse::<f32>().ok()).map(|s| s / 100.).filter(|s| (1. ..=409.).contains(s));
+            Some(OwnLook { begin, end, size, font, color: r.child("solidFill").is_some(), highlight: r.child("highlight").is_some() })
+        });
+        (p.child("pPr").is_some_and(|q| q.attr("algn").is_some()), v.collect())
+    };
+    tx.elems().filter(|e| e.is("p")).map(of).collect()
 }
 /// Changes the case of the letters between two places, each one with its format. Returns where
 /// they end now. `case` gives how a stretch of a text is then.
@@ -1235,6 +1337,26 @@ mod tests {
     }
     const P: &str = "<a:p><a:r><a:rPr lang='es-ES' b='1'/><a:t>Hola </a:t></a:r><a:r><a:rPr lang='es-ES'/><a:t>mundo</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
 
+    #[test]
+    fn a_vertical_tab_breaks_the_line() {
+        let says = |a: &Tree| logical(a.root.elems().find(|e| e.is("p")).unwrap());
+        for (at, text, now) in [(5, "a\u{b}\u{b}b", "Hola a\n\nbmundo"), (0, "\u{b}", "\nHola mundo"), (10, "x\u{b}", "Hola mundox\n"), (2, "\u{b}ñ\u{b}", "Ho\nñ\nla mundo")] {
+            let mut a = body(P);
+            let end = in_body(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: at }, text, &[], p));
+            assert_eq!((says(&a).as_str(), end.i), (now, at + text.len()));
+            // They look as the letters around them.
+            assert!(xml(&a).contains("<a:br><a:rPr") && xml(&a).ends_with("<a:endParaRPr lang='es-ES'/></a:p>"), "{}", xml(&a));
+        }
+        let mut a = body("<a:p/>");
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), "\u{b}", &[], p));
+        assert_eq!(says(&a), "\n");
+        // Many go at once: as text and as pieces.
+        let mut a = body(P);
+        let lines = "ab\u{b}".repeat(20_000);
+        let t0 = testdir::CpuTimer::start();
+        in_body(&mut a, |a, t, p| write(a, t, BodyPos::default(), &lines, &[], p));
+        assert!(t0.elapsed().as_secs_f64() < 2. && says(&a).matches('\n').count() == 20_000);
+    }
     #[test]
     fn what_replaces_a_text_looks_like_it() {
         let whole = "<a:p><a:r><a:rPr lang='es-ES' b='1' sz='2400'/><a:t>Hola</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";

@@ -1111,8 +1111,7 @@ impl Editor {
             return Ok(true);
         }
         for (j, h) in l.sheets.iter().enumerate() {
-            for o in &h.objects {
-                let crate::Content::Chart(g) = &o.content else { continue };
+            for (_, g) in h.charts() {
                 if g.groups.iter().flat_map(|g| &g.series).flat_map(|s| &s.refs).flatten().any(|r| touches(r, j == i)) {
                     return Ok(true);
                 }

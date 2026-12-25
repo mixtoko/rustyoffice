@@ -13,6 +13,7 @@ pub(super) struct Drawings {
 struct Host<'w, 'd> {
     w: &'w mut OdtWriter<'d>,
     texts: &'w [(u32, Vec<Block>)],
+    charts: &'w [Chart],
     /// How the text goes around the outer shape, for its style.
     around: String,
 }
@@ -47,6 +48,11 @@ impl in_text::Host for Host<'_, '_> {
         }
         o += "/>";
         Some(o)
+    }
+    fn chart(&mut self, i: usize) -> Option<String> {
+        let c = self.charts.get(i).filter(|c| !c.xml.is_empty())?;
+        self.w.charts.push((c.xml.clone(), c.styles.clone()));
+        Some(super::super::charts::object(self.w.charts.len(), ""))
     }
     fn style(&mut self, properties: &str, inside: &str, top: bool, text: bool) -> String {
         // A shape that comes from `Frame` has the text of the document: styles, fields, lists.
@@ -185,7 +191,7 @@ impl OdtWriter<'_> {
         }
         let _ = write!(attrs, " draw:z-index=\"{}\"", self.z_index(f.anchor.as_ref(), self.next_frame));
         self.next_frame += 1;
-        in_text::shape(o, &shape, &attrs, &mut all.definitions, &all.media, &mut Host { w: self, texts: &f.texts, around });
+        in_text::shape(o, &shape, &attrs, &mut all.definitions, &all.media, &mut Host { w: self, texts: &f.texts, charts: &f.charts, around });
         self.drawings = all;
     }
 }

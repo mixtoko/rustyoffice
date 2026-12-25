@@ -18,7 +18,14 @@ pub(crate) fn is_drawn(e: &Elem) -> bool {
 /// same that were read: those of a group of that size.
 pub(crate) fn places(x: &Elem, size: (f32, f32)) -> Vec<Option<u32>> {
     if x.is("grpSp") {
-        return ooxml::smartart::members(&x.to_node(), size, false).iter().map(|m| m.1.is("sp").then_some(m.1.id)).collect();
+        // One that is there in two ways would say two things.
+        let mut twice = std::collections::HashSet::new();
+        x.walk(&mut |e| {
+            if e.is("AlternateContent") {
+                e.walk(&mut |y| if y.is("sp") { twice.extend([y.id]) });
+            }
+        });
+        return ooxml::smartart::members(&x.to_node(), size, false).iter().map(|m| (m.1.is("sp") && !twice.contains(&m.1.id)).then_some(m.1.id)).collect();
     }
     vec![x.is("sp").then_some(x.id)]
 }

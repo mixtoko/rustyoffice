@@ -1480,7 +1480,6 @@ Este fondo en todas las páginas	To tło na wszystkich stronach
 Sin fondo propio	Bez własnego tła
 Esto se hace en las diapositivas: cierra antes la vista de patrón	To robi się na slajdach: najpierw zamknij widok wzorca
 No se ha puesto el fondo: {}	Nie ustawiono tła: {}
-esta diapositiva no tiene un color de fondo propio	ten slajd nie ma własnego koloru tła
 la presentación no tiene patrón	prezentacja nie ma wzorca
 esto no tiene fondo	to nie ma tła
 no existe ese diseño	taki układ nie istnieje
@@ -4085,7 +4084,7 @@ tecla::Inicio	Home
 tecla::Fin	End
 tecla::Retroceso	Backspace
 tecla::Espacio	Spacja
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter wstawia go przy kursorze; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	czcionka {} z pliku PDF nie zawiera „{}”: ten wiersz jest pisany podobną czcionką {}
@@ -4103,7 +4102,7 @@ Copiar la dirección del enlace	Kopiuj adres łącza
 Insertar leyenda…	Wstaw podpis…
 Color de fondo de la celda…	Kolor tła komórki…
 Sombreado: otro color…	Cieniowanie: inny kolor…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Przeciągnij go na miejsce i kliknij poza nim, aby zacząć go używać
+Pulsa fuera de él para empezar a usarlo	Kliknij poza nim, aby zacząć go używać
 Barra de desplazamiento	Pasek przewijania
 Botón de opción	Przycisk opcji
 Casilla de verificación	Pole wyboru
@@ -5012,4 +5011,22 @@ Que los nuevos empiecen con ella	Zaczynaj z nim nowe
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	arkusze makr Excel 4 nie należą do tego formatu i Excel może nie otworzyć pliku: zapisz go jako .xlsm
 las hojas de macros de Excel 4 se guardan como hojas normales	arkusze makr Excel 4 są zapisywane jako zwykłe arkusze
 Ajustar al papel	Dopasuj do papieru
+En 3D	W 3D
+Prismas	Prostopadłościany
+Cilindros	Walce
+Conos	Stożki
+Conos hasta el máximo	Stożki do maksimum
+Pirámides	Ostrosłupy
+Pirámides hasta el máximo	Ostrosłupy do maksimum
+Series una detrás de otra	Serie jedna za drugą
+Ejes en ángulo recto	Osie pod kątem prostym
+Inclinación (°)	Nachylenie (°)
+Perspectiva (°)	Perspektywa (°)
+Con la tabla de datos se dibuja plano.	Z tabelą danych jest rysowany płasko.
 {} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Przeciągnij po arkuszu, aby narysować. Kliknięcie wstawia w zwykłym rozmiarze; Enter wstawia na komórce; Esc anuluje.
+Más bordes…	Więcej krawędzi…
+Al incluirlas, también cuentan a partir de ahora.	Po uwzględnieniu będą liczone także od teraz.
+Dejar fuera	Pomiń
+Hay una fila más debajo de los datos de la tabla dinámica	Pod danymi tabeli przestawnej jest jeszcze jeden wiersz
+Hay {} filas más debajo de los datos de la tabla dinámica	Dodatkowe wiersze pod danymi tabeli przestawnej: {}

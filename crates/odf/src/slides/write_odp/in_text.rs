@@ -14,6 +14,10 @@ pub trait Host {
     fn letter(&mut self, _id: u32) -> Option<String> {
         None
     }
+    /// The object of the chart with that number.
+    fn chart(&mut self, _i: usize) -> Option<String> {
+        None
+    }
 }
 
 /// Gradients, dashes, arrowheads and pictures that the shapes name.
@@ -82,7 +86,12 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             let p = |v: f64| cm(v.round() as Emu);
             let _ = write!(o, "<draw:line{name} draw:style-name=\"{st}\"{attrs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{description}<text:p/></draw:line>", p(x1), p(y1), p(x2), p(y2));
         }
-        Kind::Table(_) | Kind::Chart(_) => {}
+        Kind::Chart(i) => {
+            let Some(object) = h.chart(*i) else { return };
+            let st = h.style(" draw:ole-draw-aspect=\"1\"", "", top, false);
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}>{object}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }));
+        }
+        Kind::Table(_) => {}
         k => {
             // The insets that OOXML supposes; ODF has none.
             let margins = f.text.as_ref().map(|t| t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]));

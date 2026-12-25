@@ -79,7 +79,8 @@ pub struct SheetView {
     e: f32,
     /// Charts already prepared, by sheet, number and size.
     /// What was drawn of each object: its size, the commands and the chart, that others may show too.
-    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
+    /// By sheet, object and, in a group, its place in it from 1.
+    charts: HashMap<(usize, usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
     letters: shapes::Letters,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
@@ -129,6 +130,8 @@ pub struct SheetView {
     entry: Option<entry::Entry>,
     /// The cells that were selected when one of them began to be typed, if there were several.
     pub typed_over: Vec<Range>,
+    /// The cell being written in: its own text is not seen under it, nor past it.
+    pub under_field: Option<(usize, u32, u32)>,
     /// Columns widened by the program to fit a number: they can be widened again.
     grown: std::collections::HashSet<(usize, u32)>,
 }
@@ -223,7 +226,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), letters: Default::default(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -381,6 +384,22 @@ impl SheetView {
             return None;
         }
         self.bboxes.iter().rev().find(|c| c.holds(x, y)).map(|c| c.1)
+    }
+    /// The chart under the mouse, also one inside a group.
+    pub fn chart_at(&self, x: f32, y: f32) -> Option<spreadsheet::ChartAt> {
+        let object = self.object_at(x, y)?;
+        let h = self.workbook.sheets.get(self.idx)?;
+        match &h.objects.get(object)?.content {
+            Content::Chart(_) => Some(object.into()),
+            Content::Group(v) => {
+                let (b, _) = self.object_boxes(object).find(|b| inside(b.1, x, y))?;
+                // From right to left the group is drawn the other way round in its box.
+                let x = if h.rtl { 2. * b[0] + b[2] - x } else { x };
+                let over = v.placed(b).enumerate().filter(|(_, (b, c))| matches!(&**c, Content::Chart(_)) && inside(*b, x, y)).last()?;
+                Some(spreadsheet::ChartAt { object, member: Some(over.0) })
+            }
+            _ => None,
+        }
     }
     /// Where object `i` is on screen, if it is in view.
     pub fn object_box(&self, i: usize) -> Option<Rect> {
@@ -992,6 +1011,9 @@ impl SheetView {
 
     #[allow(clippy::too_many_arguments)]
     fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, mut lim: (f32, f32), button: f32, z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
+        if !self.paper && self.under_field == Some((self.idx, fi, c.col as u32)) {
+            return;
+        }
         let l = &self.workbook;
         let est = l.styles.style(c.style);
         let fu = l.styles.font(est);
@@ -1357,6 +1379,25 @@ impl SheetView {
         }
         o
     }
+    #[allow(clippy::too_many_arguments)]
+    fn chart(&mut self, i: usize, member: usize, g: &std::sync::Arc<ooxml::chart::Chart>, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+        // Kept while it measures the same.
+        let k = (self.idx, i, member);
+        if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
+            // With what the cells say: the copy in the file may be older.
+            let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
+            let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
+            if self.charts.len() > 60 {
+                self.charts.clear();
+            }
+            self.charts.insert(k, (w, h, v, g.clone()));
+        }
+        if let Some(g) = self.charts.get(&k) {
+            let mut v = g.2.clone();
+            v.iter_mut().for_each(|q| layout::translate(q, x, y));
+            o.extend(v);
+        }
+    }
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
@@ -1364,24 +1405,7 @@ impl SheetView {
                 let c = render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look));
                 o.push(if d.turn == 0. && d.flip == (false, false) { c } else { leaning(c, b, d.turn, d.flip) });
             }
-            Content::Chart(g) => {
-                // Kept while it measures the same.
-                let k = (self.idx, i);
-                if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
-                    // With what the cells say: the copy in the file may be older.
-                    let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
-                    let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
-                    if self.charts.len() > 60 {
-                        self.charts.clear();
-                    }
-                    self.charts.insert(k, (w, h, v, g.clone()));
-                }
-                if let Some(g) = self.charts.get(&k) {
-                    let mut v = g.2.clone();
-                    v.iter_mut().for_each(|q| layout::translate(q, x, y));
-                    o.extend(v);
-                }
-            }
+            Content::Chart(g) => self.chart(i, 0, g, b, z, f, o),
             Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}
             Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
             Content::Group(v) => {
@@ -1391,6 +1415,7 @@ impl SheetView {
                         Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
                         // Its own shape, and not the one of the group with that place.
                         Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
+                        Content::Chart(g) => self.chart(i, k + 1, g, b, z, f, o),
                         c => self.object(i, c, b, z, f, o),
                     }
                 }
@@ -1428,21 +1453,36 @@ impl SheetView {
     /// Cell under the mouse. `None` on an axis means the header.
     pub fn place(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
         let h = self.sheet()?;
-        let g = self.geo(&h);
+        let (px, py) = self.point_of(&h, x, y);
+        Some((py.map(|p| h.height.index(p, MAX_ROWS)), px.map(|p| h.width.index(p, MAX_COLS))))
+    }
+    /// The same in pixels of the sheet, across and down; what is over the headers has none.
+    fn point_of(&self, h: &Sheet, x: f32, y: f32) -> (Option<f64>, Option<f64>) {
+        let g = self.geo(h);
         let s = &self.est[self.idx];
         let z = g.z as f64;
-        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, max: u32, begin: f64| {
+        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, begin: f64| {
             if p < header {
                 return None;
             }
             let q = p - header;
-            let v = if q < fixed { begin + q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z };
-            Some(e.index(v, max))
+            Some(if q < fixed { begin + q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z })
         };
-        Some((
-            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, MAX_ROWS, g.begin.1),
-            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, MAX_COLS, g.begin.0),
-        ))
+        (
+            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, g.begin.0),
+            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, g.begin.1),
+        )
+    }
+    /// Where a point of the window is in the sheet, in its pixels. Over the headers, where it begins.
+    pub fn sheet_point(&self, x: f32, y: f32) -> Option<(f64, f64)> {
+        let h = self.sheet()?;
+        let g = self.geo(&h);
+        let p = self.point_of(&h, x.max(self.area[0] + g.header.0), y.max(self.area[1] + g.header.1));
+        p.0.zip(p.1)
+    }
+    /// Whether there are cells under a point, not headers nor the bars of a split window.
+    pub fn over_cells(&self, x: f32, y: f32) -> bool {
+        inside(self.body(), x, y) && self.split_at(x, y).is_none() && self.place(x, y).is_some_and(|p| p.0.is_some() && p.1.is_some())
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {
         self.selected = None;
@@ -2011,11 +2051,11 @@ mod chart_tests {
         let mut v = SheetView::fresh(l);
         let h = v.sheet().unwrap();
         v.on_paper(&h, Range { f0: 0, c0: 0, f1: 60, c1: 20 }, (None, None), 1., &mut Fonts::default());
-        let text = |k: usize| format!("{:?}", v.charts[&(0, k)].2);
+        let text = |k: usize| format!("{:?}", v.charts[&(0, k, 0)].2);
         assert_eq!(v.charts.len(), 4);
         assert_eq!(text(0), text(1));
         assert_eq!(text(0), text(2));
-        assert_ne!((v.charts[&(0, 0)].0, text(0)), (v.charts[&(0, 3)].0, text(3)));
-        assert!(Arc::ptr_eq(&v.charts[&(0, 0)].3, &v.charts[&(0, 1)].3));
+        assert_ne!((v.charts[&(0, 0, 0)].0, text(0)), (v.charts[&(0, 3, 0)].0, text(3)));
+        assert!(Arc::ptr_eq(&v.charts[&(0, 0, 0)].3, &v.charts[&(0, 1, 0)].3));
     }
 }

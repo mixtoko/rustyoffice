@@ -305,6 +305,10 @@ impl App {
                     return Some(None);
                 }
                 let what = w.chosen();
+                let html = w.chosen_page();
+                if let Some(h) = html {
+                    self.offer(crate::clip::Ready(crate::clip::HTML, Arc::new(h.into_bytes())));
+                }
                 self.calc.text_copy = Some(TextCopy { said: said.clone(), what });
                 if a == Action::Cut {
                     self.on_writing(|w| w.erase(true, false));
