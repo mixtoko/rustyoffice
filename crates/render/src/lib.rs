@@ -17,6 +17,7 @@ pub mod svg;
 pub mod tiles;
 pub mod charts;
 pub mod canvas;
+pub mod clear;
 pub mod image_read;
 pub mod image_write;
 mod jpeg_turn;

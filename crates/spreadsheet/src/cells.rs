@@ -182,11 +182,13 @@ impl Editor {
         let r = if used || l.changes.is_some() && !self.untracked {
             self.whole(l, (i, focus), |s, l| {
                 s.track_op(l, i, op)?;
+                s.note_move(l, i, op);
                 s.change_unrecorded(l, all)?;
                 s.carry(l, i, op, touched)
             })
         } else {
             self.change_unrecorded(l, all).map(|photos| {
+                self.note_move(l, i, op);
                 // A cell can come up twice: its first snapshot wins.
                 let mut seen = std::collections::HashSet::with_capacity(photos.len());
                 self.record_cells(photos.into_iter().filter(|f| seen.insert(f.pos)).collect(), (i, focus));

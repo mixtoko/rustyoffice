@@ -1,5 +1,6 @@
 //! More of the slide editor: zoom, the animation, layout and view menus, groups, rotation,
 //! table rows and columns, find and replace, and exporting a slide or page as PNG or SVG.
+use super::object_pane::{object, ObjectCmd};
 use super::*;
 use presentation::animation::{Animation, EFFECTS};
 use presentation::edit::{Match, Table};
@@ -95,6 +96,9 @@ pub(in crate::ui) struct Extra {
     pub fill_ask: Option<bool>,
     /// The shapes that go in front of, or behind, the next one clicked.
     pub beside: Option<(Vec<u32>, bool)>,
+    pub objects: super::object_pane::Objects,
+    /// The rulers of a presentation; a drawing has its own say.
+    pub rulers: bool,
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
@@ -342,7 +346,13 @@ impl App {
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
                     op("Alejar", "Ctrl+−", Action::Zoom(-1)),
                     op("Ajustar a la ventana", "Ctrl+0", Action::Zoom(0)),
+                    op("Ver de cerca lo elegido", "", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::ZoomSelection)))),
                 ];
+                if mode == Mode::Normal || mode == Mode::Master {
+                    let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
+                    let (rulers, pane) = (self.slides().is_some_and(|v| v.shows_rulers()), self.object_pane);
+                    v.splice(7..7, [op(mark(rulers, "Reglas"), "Ctrl+Mayús+R", Action::Impress(Op::Drawing(super::OpD::Tool(super::stroke::draw_cmds::DrawCmd::Rulers)))), op(mark(pane, "Panel de objetos"), "Alt+F10", object(ObjectCmd::Pane))]);
+                }
                 v.extend(self.view_options());
                 self.menu_op(o, v);
             }
@@ -407,7 +417,7 @@ impl App {
         } else {
             v.pop();
         }
-        v.extend([rule(), panel]);
+        v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), panel]);
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.
@@ -590,8 +600,8 @@ impl App {
         if h.is_empty() {
             return;
         }
-        // The text of a box with an equation is not changed: on to the next one.
-        if !all && h[0].fixed {
+        // What an equation says is not changed: on to the next one.
+        if !all && h[0].kept() {
             self.next_slides_match(1);
             return self.notify("no se puede editar");
         }

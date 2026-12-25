@@ -1,7 +1,8 @@
 //! Personal data taken out of a package of either kind on saving, as LibreOffice and Office do:
 //! who wrote it and who saved it last, the names (and, if wanted, the dates) of comments and tracked
 //! changes, accounts, and paths of folders. Each person becomes `Author1`, `Author2`… all over the
-//! file, so that who says what is still known. Everything else stays byte for byte. What is
+//! file, so that who says what is still known. The notes of the tracked changes of
+//! an ODT, that are not seen here, go whole. Everything else stays byte for byte. What is
 //! written in the document itself (a signature, a field with the name) is not touched, nor pictures, the
 //! dates of the file, the properties of the user, the printer, or the paths of links and of the data of a merge.
 use crate::xml::unescape;
@@ -563,6 +564,8 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
             ("annotation" | "change-info", "creator") => return text_of(who),
             ("annotation" | "change-info", "date") if dates && !matches!(leaf(text).trim(), "" | NO_DATE) => return Do::Text(NO_DATE.into()),
             ("annotation", "creator-initials" | "sender-initials") if !leaf(text).trim().is_empty() => return Do::Drop,
+            // The note of a change in a text goes: it is not seen here, so nobody would know that it is still there.
+            ("change-info", "p" | "list") if up.iter().any(|u| local(u) == "changed-region") => return Do::Drop,
             (_, "scenario") => {
                 let i = attrs.iter().position(|a| local(a.name) == "comment");
                 v.extend(i.and_then(|i| Some((i, Some(who.renamed_in(attrs[i].value)?)))));
@@ -577,6 +580,8 @@ fn what(root: Root, up: &[&str], name: &str, attrs: &[Attr], text: &str, held: b
             person(&mut v, who, "author");
             set(&mut v, "date", None);
             set(&mut v, "dateUtc", None);
+            // As in an ODT.
+            v.extend(attrs.iter().position(|a| a.name == "ro:note").map(|i| (i, None)));
         }
         Root::Notes if n == "author" && parent == "authors" => return text_of(who),
         Root::Track if n == "author" && up.len() == 1 => return text_of(who),

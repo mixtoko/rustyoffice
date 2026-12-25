@@ -941,6 +941,7 @@ impl App {
                                 v.after_edit(&before);
                             }
                             e.receive_graph(v.graph.take());
+                            e.watch_those_of(&v.workbook, super::calc_audit::MAX_WATCHED);
                         }
                         p.editor = Some(e)
                     }

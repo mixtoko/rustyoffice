@@ -1252,3 +1252,10 @@ Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos c
 ese tipo de gráfico no puede ir dentro de un grupo	that kind of chart cannot go inside a group
 no se encuentra el encabezado	the header cannot be found
 no se puede leer el encabezado	the header cannot be read
+las ecuaciones van en las diapositivas, no en su patrón	equations go on the slides, not on their master
+Para la inversa elige una columna con la parte real y, si la hay, otra con la imaginaria	For the inverse, choose a column with the real part and, if there is one, another with the imaginary part
+El resultado tiene más filas o columnas que una hoja	The result has more rows or columns than a sheet
+Imagen con texto	Picture with Caption
+Objeto con texto	Content with Caption
+Elige antes una forma o una imagen	Select a shape or a picture first
+hacen falta dos cuadros de texto o más	two or more text boxes are needed

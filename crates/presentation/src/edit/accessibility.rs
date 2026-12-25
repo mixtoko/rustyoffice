@@ -246,9 +246,9 @@ impl Editor {
                 Some(x) if x.0 == look => {
                     x.2 = k.end;
                     x.3.push(' ');
-                    x.3.push_str(&k.log);
+                    x.3.push_str(k.said());
                 }
-                _ => put(c, last.replace((look, k.begin, k.end, k.log.clone()))),
+                _ => put(c, last.replace((look, k.begin, k.end, k.said().to_string()))),
             }
         }
         put(c, last);
@@ -262,7 +262,7 @@ impl Editor {
             }
             let Some((ClickAction::Web(target), a, b)) = self.link_range(place.slide, t.body, at) else { continue };
             seen = Some((a, b));
-            let text: String = t.checkpoints.iter().filter(|q| q.para == a.p && q.begin >= a.i && q.end <= b.i).map(|q| q.log.as_str()).collect();
+            let text: String = t.checkpoints.iter().filter(|q| q.para == a.p && q.begin >= a.i && q.end <= b.i).map(|q| q.said()).collect();
             c.add(Item::Link { place: Place { text: Some((t.body, a, b)), ..place }, text: &text, target: &target });
         }
     }

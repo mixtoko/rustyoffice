@@ -253,6 +253,10 @@ impl App {
             return None;
         }
         v.extra.cells = None;
+        if times == 2 && !m.shift && self.equation_click((sx, sy)) {
+            return None;
+        }
+        let (v, _) = self.slides_view()?;
         // While typing: the cursor is placed or text is selected.
         if let Some(t) = v.text.clone() {
             // Another cell of the same table.
@@ -294,6 +298,10 @@ impl App {
             self.drop_empty_box();
         }
         let (v, _) = self.slides_view()?;
+        if v.extra.objects.dropper.is_some() {
+            self.drop_color((sx, sy));
+            return None;
+        }
         if v.extra.beside.is_some() {
             self.put_beside((sx, sy));
             return None;

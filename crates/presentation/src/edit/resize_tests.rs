@@ -14,7 +14,7 @@ fn letters(e: &mut Editor, i: usize) -> Vec<i32> {
 fn to_four_thirds_and_back() {
     let mut e = Editor::blank();
     assert_eq!(e.sizes(), (960., 540.));
-    let blank = e.layouts().len() - 1;
+    let blank = e.layouts().iter().position(|n| n == "En blanco").unwrap();
     e.new_slide(Some(0), blank).unwrap();
     let circle = e.insert_shape(1, 2, [430., 220., 100., 100.]).unwrap();
     e.insert_shape(1, 0, [0., 500., 960., 40.]).unwrap();

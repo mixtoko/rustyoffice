@@ -108,6 +108,7 @@ mod calc_tools;
 mod calc_cells;
 mod cell_list;
 mod calc_more;
+mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
 mod calc_tables;
@@ -699,6 +700,8 @@ pub struct App {
     /// Buttons of the format bar that do not fit in the window, and if they are pressed.
     hidden: Vec<(Action, bool)>,
     picker: picker::State,
+    /// The list of objects of the slides is in view.
+    object_pane: bool,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
@@ -985,6 +988,7 @@ impl App {
             menu: None,
             hidden: vec![],
             picker: Default::default(),
+            object_pane: false,
             brush: None,
             filter: None,
             equation: None,
@@ -1234,6 +1238,10 @@ impl App {
         self.fonts.forget_closed();
         self.painter.clear_images();
         self.summary = None;
+        if self.tabs.is_empty() {
+            self.fonts.forget_texts();
+            self.painter.forget_all();
+        }
         crate::platform::release_memory();
         self.sheet_name = None;
         self.current = if i < self.current { self.current - 1 } else { self.current };
@@ -3212,6 +3220,10 @@ impl App {
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
         }
+        if self.asks_for_equation(k, m) {
+            self.open_equation(false);
+            return None;
+        }
         if self.writer.dialog.is_some() {
             return self.writer_dialog_key(k, m, text);
         }
@@ -3502,6 +3514,8 @@ pub(crate) mod sweep;
 #[cfg(test)]
 #[path = "ui/habits_tests.rs"]
 mod habits_tests;
+#[cfg(test)]
+mod long_session_tests;
 #[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]

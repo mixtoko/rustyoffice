@@ -707,6 +707,11 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
             b.set_attr("id", &without_rows(v, i).to_string());
         }
     }
+    if custom && e.is("cellWatch") {
+        if let Some(r) = e.attr("r").and_then(|t| Range::read(&t)) {
+            e.set_attr("r", &place(op, r.f0, r.c0).map(|p| Range::single(p.0, p.1).a1()).unwrap_or_default());
+        }
+    }
     for h in e.elems_mut() {
         fix_tree(h, custom, sheet, op)?;
     }
@@ -720,9 +725,10 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
         matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
             || matches!(x.local(), "conditionalFormatting" | "dataValidation") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
             || x.is("mergeCell") && x.attr("ref").is_some_and(|r| !r.contains(':'))
+            || x.is("cellWatch") && x.attr("r").as_deref() == Some("")
     };
     e.children.retain(|h| !matches!(h, Child::E(x) if sin(x)));
-    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "mergeCells" | "hyperlinks" | "dataValidations" | "ignoredErrors" | "protectedRanges") && x.elems().next().is_none()));
+    e.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "mergeCells" | "hyperlinks" | "dataValidations" | "ignoredErrors" | "protectedRanges" | "cellWatches") && x.elems().next().is_none()));
     for x in e.elems_mut().filter(|x| matches!(x.local(), "mergeCells" | "dataValidations")) {
         if x.attr("count").is_some() {
             let n = x.elems().count();
@@ -986,6 +992,7 @@ impl Editor {
     /// Inserts or removes rows or columns, and leaves the workbook as it would be read afterwards.
     fn perform(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
         self.note_moved(i, op);
+        self.note_move(l, i, op);
         if self.only_cells(l, i) {
             self.move_cells(l, op);
             return Ok(());
@@ -1138,7 +1145,7 @@ impl Editor {
         for (j, part) in self.parts.iter().enumerate() {
             let s = text(&self.package.part(part).map_err(err)?).map_err(err)?;
             let has = |v: &[&str]| v.iter().any(|x| s.contains(x));
-            if !has(&["conditionalFormatting", "dataValidation"]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter"])) {
+            if !has(&["conditionalFormatting", "dataValidation"]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter", "cellWatch"])) {
                 continue;
             }
             let mut this_one = false;

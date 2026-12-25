@@ -5119,4 +5119,65 @@ Ajustar el alto al texto	Adatta l'altezza al testo
 El texto no cabe en el cuadro: hazlo más alto o marca «Ajustar el alto al texto» en su tamaño	Il testo non entra nel riquadro: aumentane l'altezza o seleziona «Adatta l'altezza al testo» nelle dimensioni
 Añadido a cada línea	Aggiunto a ogni riga
 En francés, espacios de no separación ante : ; ! ? y en « »	In francese, spazi unificatori prima di : ; ! ? e dentro « »
+1 celda rellena. Con Ctrl+Z se quita	1 cella riempita. Ctrl+Z la annulla
+{} celdas rellenas. Con Ctrl+Z se quitan	{} celle riempite. Ctrl+Z le annulla
+{} celdas rellenas; {} se quedan vacías porque les falta lo que piden los ejemplos	{} celle riempite; {} restano vuote perché manca ciò che chiedono gli esempi
+Aquí se ve su valor desde cualquier hoja	Qui si vede il loro valore da ogni foglio
+Cada línea es la fórmula con una parte más ya calculada. Elige una para ver cuál.	Ogni riga è la formula con una parte in più già calcolata. Scegline una per vedere quale.
+Celdas vigiladas	Celle controllate
+Con comentario	Con commento
+Con datos escritos	Con dati digitati
+Con errores	Con errori
+Con formato condicional	Con formattazione condizionale
+Con fórmulas	Con formule
+Con números	Con numeri
+Con texto	Con testo
+Con una sola celda elegida se busca en toda la hoja; con más, solo entre ellas.	Con una sola cella scelta si cerca in tutto il foglio; con più celle, solo tra quelle.
+Con validación de datos	Con convalida dati
+Elige una celda con una fórmula	Scegli una cella con una formula
+Escribe primero uno o dos ejemplos en la columna, junto a los datos	Scrivi prima uno o due esempi nella colonna, accanto ai dati
+Esta fórmula no se puede calcular paso a paso	Questa formula non si può calcolare passo per passo
+Evaluar la fórmula	Valuta formula
+Evaluar la fórmula…	Valuta formula…
+Fórmula de {}	Formula di {}
+Hay demasiadas: solo están seleccionadas las primeras, {} grupos de celdas	Sono troppe: sono selezionate solo le prime, {} gruppi di celle
+Ir a celdas especiales	Vai a celle speciali
+Ir a celdas especiales…	Vai a celle speciali…
+La última con datos	L'ultima con dati
+Los ejemplos no siguen una regla que se pueda aplicar a las demás filas	Gli esempi non seguono una regola applicabile alle altre righe
+Los ejemplos se pueden entender de más de una forma. Escribe también {} y vuelve a probar	Gli esempi si possono intendere in più modi. Scrivi anche {} e riprova
+No hay ninguna celda así	Non c'è nessuna cella così
+No queda nada que rellenar en esta columna	Non resta nulla da riempire in questa colonna
+Se pueden vigilar hasta {} celdas	Si possono controllare fino a {} celle
+Sin proteger	Non protette
+Vacías	Vuote
+Vigilar las celdas elegidas	Controlla le celle scelte
+Visibles, sin las ocultas	Visibili, senza quelle nascoste
+Ya no está	Non c'è più
+Relleno rápido	Anteprima suggerimenti
+Análisis de Fourier	Analisi di Fourier
+Inversa de Fourier	Fourier inversa
 Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Nel frattempo è cambiato, e ciò che stavi scrivendo non è stato inserito: «{}»
+Cambiar la forma…	Cambia forma…
+Cambiar la forma	Cambia forma
+Convertir en imagen	Converti in immagine
+Panel de objetos	Riquadro Selezione
+Unir los textos en un cuadro	Unisci i testi in una casella
+Copiar la animación	Copia animazione
+Pegar la animación	Incolla animazione
+Animación copiada: elige otros objetos y pégala en ellos	Animazione copiata: seleziona altri oggetti e incollala
+Copia antes la animación de otro objeto	Copia prima l’animazione di un altro oggetto
+Ese objeto no tiene animación	Quell’oggetto non ha animazioni
+Aquí no hay objetos	Qui non ci sono oggetti
+Objetos	Oggetti
+Ocultar todo	Nascondi tutto
+Pulsa en la diapositiva el color que quieres; Esc para dejarlo	Fai clic sul colore che vuoi nella pagina; Esc per annullare
+Sin nombre	Senza nome
+Recortar a una forma…	Ritaglia in base a forma…
+Cuentagotas	Contagocce
+Comparación	Confronto
+Cuatro objetos	Quattro oggetti
+Imagen con texto	Immagine con didascalia
+Objeto con texto	Contenuto con didascalia
+panel::Adelante	Avanti
+panel::Atrás	Indietro

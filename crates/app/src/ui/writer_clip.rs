@@ -91,7 +91,7 @@ pub(super) struct Copied {
 }
 
 impl App {
-    fn writer_editor<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> Option<T> {
+    pub(super) fn writer_editor<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> Option<T> {
         let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
         v.with_editor_mut(f)
     }
@@ -162,6 +162,7 @@ impl App {
     }
     fn keep_copy(&mut self, clip: Clip, named: Vec<(String, u64)>, w: Carried, partial: bool, others: Arc<dyn Render>) {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
+        self.writer_editor(|e| e.keep_for(&clip));
         let key = new_key();
         let parts = w.parts.map(|q| Arc::new(Mutex::new(q)));
         self.writer_copy = Some(Copied { tab, key, clip, parts: parts.clone(), named });

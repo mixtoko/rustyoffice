@@ -45,7 +45,8 @@ impl SlidesView {
         // Lines as drawn, and where each piece starts in them.
         let mut lines: Vec<(String, bool)> = vec![];
         let mut keys: Vec<(usize, usize)> = vec![];
-        let mut pieces: Vec<(usize, usize, usize, usize)> = vec![];
+        // The last is how long an equation is, which is a single letter for the cursor.
+        let mut pieces: Vec<(usize, usize, usize, usize, Option<usize>)> = vec![];
         if let Some(t) = &v.text {
             for c in &t.checkpoints {
                 if keys.last() != Some(&(c.para, c.line)) {
@@ -56,8 +57,8 @@ impl SlidesView {
                     lines.push((String::new(), false));
                 }
                 let l = lines.len() - 1;
-                pieces.push((c.para, c.begin, l, lines[l].0.len()));
-                lines[l].0 += &c.log;
+                pieces.push((c.para, c.begin, l, lines[l].0.len(), c.is_equation().then(|| c.said().len())));
+                lines[l].0 += c.said();
             }
         }
         let sel = self.text.as_ref().filter(|t| t.shape == id).map(|t| {
@@ -66,8 +67,8 @@ impl SlidesView {
                     .iter()
                     .rev()
                     .find(|x| x.0 == pp && x.1 <= pi)
-                    .map(|&(_, begin, l, at)| {
-                        let mut i = (at + pi - begin).min(lines[l].0.len());
+                    .map(|&(_, begin, l, at, equation)| {
+                        let mut i = (at + equation.filter(|_| pi > begin).unwrap_or(pi - begin)).min(lines[l].0.len());
                         while !lines[l].0.is_char_boundary(i) {
                             i -= 1;
                         }
