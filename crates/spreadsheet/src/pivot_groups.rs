@@ -281,8 +281,7 @@ fn steps(by: &By, raw: &[Item], f1904: bool) -> Result<Steps, String> {
 /// groups that can still be made.
 pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool, room: &mut usize) -> Result<(Vec<Item>, Vec<u32>), String> {
     let sorted = |v: &[Item]| {
-        let mut idx: Vec<usize> = (0..v.len()).collect();
-        ooxml::light_sort::sort_positions(&mut idx, &mut |a, b| v[a].compare(&v[b]));
+        let idx = super::pivot_names::in_order(v, d.by_lists(field));
         let mut rank = vec![0; v.len()];
         idx.iter().enumerate().for_each(|(p, i)| rank[*i] = p as u32);
         (idx.iter().map(|i| v[*i].clone()).collect::<Vec<_>>(), rank)

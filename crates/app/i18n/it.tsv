@@ -1083,7 +1083,12 @@ Quitar el esquema	Rimuovi struttura
 Quitar la tabla dinámica	Elimina tabella pivot
 Subtotales…	Subtotali…
 Tabla dinámica…	Tabella pivot…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Trascina i campi nei riquadri, o selezionane uno e premi da 1 a 4. Fai clic su un campo in un riquadro per sceglierne gli elementi.
+Añadir a Filas	Aggiungi a Righe
+Añadir a Columnas	Aggiungi a Colonne
+Añadir a Valores	Aggiungi a Valori
+Añadir a Filtros	Aggiungi a Filtri
+Quitar de la tabla	Rimuovi dalla tabella
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Fai doppio clic su un campo per aggiungerlo o toglierlo, trascinalo in un riquadro, oppure selezionalo e premi il numero del riquadro. Fai clic su un campo di un riquadro per scegliere i suoi elementi.
 Cambiar la tabla dinámica	Modifica tabella pivot
 Campos	Campi
 Dónde:	Dove:
@@ -5554,3 +5559,33 @@ La parte de arriba hacia la derecha (°)	La parte superiore verso destra (°)
 El lado derecho hacia abajo (°)	Il lato destro verso il basso (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Anche con il mouse: trascina con Ctrl la maniglia al centro di un lato
 Lo copiado no se puede pegar aquí	Quanto copiato non può essere incollato qui
+Galería…	Galleria…
+Galería	Galleria
+Aviso	Avviso
+Calendario	Calendario
+Carpeta	Cartella
+Casa	Casa
+Coche	Automobile
+Correcto	Corretto
+Incorrecto	Errato
+Grupo de personas	Gruppo di persone
+Gráfico de barras	Grafico a barre
+Idea	Idea
+Informática	Informatica
+Móvil	Cellulare
+Oficina	Ufficio
+Persona	Persona
+Personas y lugares	Persone e luoghi
+Portátil	Computer portatile
+Reloj	Orologio
+Servidor	Server
+Señales	Segnali
+Árbol	Albero
+Añadir una carpeta…	Aggiungi una cartella…
+En esta carpeta no hay imágenes	In questa cartella non ci sono immagini
+Esa carpeta no se puede usar	Quella cartella non può essere usata
+Ese archivo ya no está	Quel file non c'è più
+La galería tiene como mucho {} carpetas	La galleria ha al massimo {} cartelle
+Quitar de la galería	Rimuovi dalla galleria
+Elegir una carpeta para la galería	Scegli una cartella per la galleria
+Ordenador	Computer

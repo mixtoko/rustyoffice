@@ -479,3 +479,34 @@ fn values_and_names_through_ods() {
         }
     }
 }
+
+/// The items of a list go as in it, up and down, and by their letters if the file has them so.
+#[test]
+fn order_of_a_list_through_ods() {
+    use spreadsheet::pivot::Order;
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Mes;Uds", "abr;4", "feb;2", "mar;3", "ene;1"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:B5").unwrap());
+    (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).unwrap();
+    let months = |l: &spreadsheet::Workbook| (1..5).map(|f| l.visible(&l.sheets[0], f, 4)).collect::<Vec<_>>().join(" ");
+    for (letters, down, seen, new) in [(false, false, "ene feb mar abr", "feb mar abr dic"), (false, true, "abr mar feb ene", "dic abr mar feb"), (true, false, "abr ene feb mar", "abr dic feb mar"), (true, true, "mar feb ene abr", "mar feb dic abr")] {
+        d.by_letters = if letters { [0].into() } else { Default::default() };
+        d.order = if down { [(0, Order { descending: true, by: None })].into() } else { Default::default() };
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        assert_eq!(months(&l), seen);
+        let ods = from_xlsx(&spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap()).unwrap();
+        let back = to_xlsx(&ods.bytes).unwrap().bytes;
+        let mut l2 = workbook(&back);
+        let mut e2 = Editor::new(back, false).unwrap();
+        assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+        e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+        assert_eq!(months(&l2), seen);
+        e2.write(&mut l2, 0, vec![(4, 0, "dic".into())]).unwrap();
+        e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+        assert_eq!(months(&l2), new);
+    }
+}

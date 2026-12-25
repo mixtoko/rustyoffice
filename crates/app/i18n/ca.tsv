@@ -1083,7 +1083,12 @@ Quitar el esquema	Suprimeix l'esquema
 Quitar la tabla dinámica	Suprimeix la taula dinàmica
 Subtotales…	Subtotals…
 Tabla dinámica…	Taula dinàmica…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arrossegueu els camps a les caixes, o seleccioneu-ne un i premeu de l'1 al 4. Feu clic en un camp d'una caixa per a triar-ne els elements.
+Añadir a Filas	Afegeix a Files
+Añadir a Columnas	Afegeix a Columnes
+Añadir a Valores	Afegeix a Valors
+Añadir a Filtros	Afegeix a Filtres
+Quitar de la tabla	Treu de la taula
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Feu doble clic en un camp per posar-lo o treure’l, arrossegueu-lo a una caixa, o trieu-lo i premeu el número de la caixa. Feu clic en un camp d’una caixa per a triar-ne els elements.
 Cambiar la tabla dinámica	Edita la taula dinàmica
 Campos	Camps
 Dónde:	On:
@@ -5554,3 +5559,33 @@ La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
 El lado derecho hacia abajo (°)	El costat dret cap avall (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
 Lo copiado no se puede pegar aquí	El que s’ha copiat no es pot enganxar aquí
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Avís
+Calendario	Calendari
+Carpeta	Carpeta
+Casa	Casa
+Coche	Cotxe
+Correcto	Correcte
+Incorrecto	Incorrecte
+Grupo de personas	Grup de persones
+Gráfico de barras	Gràfic de barres
+Idea	Idea
+Informática	Informàtica
+Móvil	Mòbil
+Oficina	Oficina
+Persona	Persona
+Personas y lugares	Persones i llocs
+Portátil	Portàtil
+Reloj	Rellotge
+Servidor	Servidor
+Señales	Senyals
+Árbol	Arbre
+Añadir una carpeta…	Afegeix una carpeta…
+En esta carpeta no hay imágenes	En aquesta carpeta no hi ha imatges
+Esa carpeta no se puede usar	Aquesta carpeta no es pot fer servir
+Ese archivo ya no está	Aquest fitxer ja no hi és
+La galería tiene como mucho {} carpetas	La galeria té com a màxim {} carpetes
+Quitar de la galería	Treu de la galeria
+Elegir una carpeta para la galería	Trieu una carpeta per a la galeria
+Ordenador	Ordinador

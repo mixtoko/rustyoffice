@@ -1,6 +1,6 @@
 //! Charts leave out what is in hidden rows and columns, also those a filter hides, unless they
-//! are asked to show it. Those of a pivot table also leave out its subtotals and headings, that
-//! would count the same twice.
+//! are asked to show it. The points of those of a pivot table are never its subtotals and headings,
+//! that would count the same twice.
 use crate::{parse, Range, Sheet, Workbook};
 use ooxml::chart::{Chart, Series};
 
@@ -10,7 +10,7 @@ pub type Gone = Vec<Option<Vec<bool>>>;
 impl Workbook {
     /// The points that chart leaves out, series by series. Nothing if it leaves out none.
     pub fn hidden_points(&self, g: &Chart, sheet: usize) -> Gone {
-        if g.hidden_cells && g.pivot.is_none() {
+        if g.hidden_cells {
             return vec![];
         }
         let of = |r: &Option<String>| -> Option<Vec<bool>> {
@@ -20,11 +20,12 @@ impl Workbook {
                 None => sheet,
             };
             let (h, r) = (&self.sheets[h], Range::read(r)?);
-            let a = if g.hidden_cells { None } else { hidden(h, r) };
-            match (a, g.pivot.as_ref().and_then(|_| not_data(h, r))) {
-                (Some(a), Some(b)) => Some(a.iter().zip(&b).map(|(a, b)| a | b).collect()),
-                (a, b) => a.or(b),
+            let mut v = hidden(h, r)?;
+            // What is not data is not among its points.
+            if let Some(out) = g.pivot.as_ref().and_then(|_| not_data(h, r)) {
+                keep(&mut v, &out);
             }
+            v.contains(&true).then_some(v)
         };
         let v: Gone = g.series().map(|s| of(&s.refs[2])).collect();
         if v.iter().any(Option::is_some) { v } else { vec![] }
@@ -90,52 +91,40 @@ fn hidden(h: &Sheet, r: Range) -> Option<Vec<bool>> {
 
 /// Which rows of a column of a pivot table are not of its innermost items: headings, subtotals and
 /// empty ones. One of an item that is folded is.
-fn not_data(h: &Sheet, r: Range) -> Option<Vec<bool>> {
-    if r.c0 != r.c1 || r.f1 - r.f0 >= 20_000 {
+pub(crate) fn not_data(h: &Sheet, r: Range) -> Option<Vec<bool>> {
+    if r.f1 - r.f0 >= 20_000 {
         return None;
     }
-    let v: Vec<bool> = if let Some(l) = h.pivot_layouts.iter().find(|l| l.range.contains(r.f0, r.c0)) {
-        let (lines, depth) = (&l.rows.lines, l.rows.fields.len());
-        let out = |i: usize| {
-            if lines[i].head {
-                return true;
-            }
-            let a = &lines[i].items;
-            let inside = |k: Option<usize>| k.and_then(|k| lines.get(k)).map(|b| &b.items).filter(|b| b.starts_with(a));
-            a.len() < depth && (inside(i.checked_sub(1)).is_some() || inside(Some(i + 1)).is_some_and(|b| b.len() > a.len()))
-        };
-        (r.f0..=r.f1).map(|f| f.checked_sub(l.data.0).is_some_and(|i| (i as usize) < lines.len() && out(i as usize))).collect()
-    } else {
-        let look = h.pivots.iter().zip(&h.pivot_looks).find(|p| p.0.contains(r.f0, r.c0))?.1.as_ref()?;
-        (r.f0..=r.f1).map(|f| look.is_subtotal(f)).collect()
-    };
-    (v.contains(&true) && v.contains(&false)).then_some(v)
+    h.pivot_points.iter().flatten().find(|p| p.has(r))?.others(r)
 }
 
-fn leave_out(s: &mut Series, gone: &[bool]) {
-    let out = |i: usize| gone.get(i).copied().unwrap_or(false);
-    fn keep<T>(v: &mut Vec<T>, out: &impl Fn(usize) -> bool) {
-        let mut i = 0;
-        v.retain(|_| {
-            i += 1;
-            !out(i - 1)
-        });
-    }
-    keep(&mut s.values, &out);
-    keep(&mut s.categories, &out);
-    keep(&mut s.dates, &out);
-    keep(&mut s.label_cells, &out);
+fn keep<T>(v: &mut Vec<T>, gone: &[bool]) {
+    let mut i = 0;
+    v.retain(|_| {
+        i += 1;
+        !gone.get(i - 1).copied().unwrap_or(false)
+    });
+}
+/// Leaves out what is of some points, but for what is said of the others by their number.
+pub(crate) fn leave_cells_out(s: &mut Series, gone: &[bool]) {
+    keep(&mut s.values, gone);
+    keep(&mut s.categories, gone);
+    keep(&mut s.dates, gone);
+    keep(&mut s.label_cells, gone);
     for l in &mut s.levels {
         // The name of a group goes on to the first of it that is seen.
         for i in 0..l.len().saturating_sub(1) {
-            if out(i) && l[i + 1].is_empty() {
+            if gone.get(i).copied().unwrap_or(false) && l[i + 1].is_empty() {
                 l[i + 1] = std::mem::take(&mut l[i]);
             }
         }
-        keep(l, &out);
+        keep(l, gone);
     }
-    keep(&mut s.xs, &out);
-    keep(&mut s.sizes, &out);
+    keep(&mut s.xs, gone);
+    keep(&mut s.sizes, gone);
+}
+fn leave_out(s: &mut Series, gone: &[bool]) {
+    leave_cells_out(s, gone);
     // The new number of each point.
     let mut n = 0;
     let places: Vec<Option<usize>> = gone.iter().map(|x| (!x).then(|| { n += 1; n - 1 })).collect();
@@ -147,8 +136,8 @@ fn leave_out(s: &mut Series, gone: &[bool]) {
     s.point_labels = std::mem::take(&mut s.point_labels).into_iter().filter_map(|p| Some((place(p.0)?, p.1))).collect();
     for e in &mut s.errors {
         if let ooxml::chart::ErrorSize::Custom(a, b) = &mut e.size {
-            keep(a, &out);
-            keep(b, &out);
+            keep(a, gone);
+            keep(b, gone);
         }
     }
 }

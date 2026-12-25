@@ -1488,6 +1488,10 @@ impl SheetView {
             self.charts.retain(|_, g| now.wrapping_sub(g.4) <= 2);
         }
     }
+    /// The height that the field buttons of a pivot chart take from it.
+    pub fn buttons_room(&self, g: &ooxml::chart::Chart, i: usize) -> f32 {
+        if g.pivot.is_some() && self.workbook.pivot_chart_fields(self.idx, i).is_some_and(|x| !x.1.is_empty()) { 24. } else { 0. }
+    }
     #[allow(clippy::too_many_arguments)]
     fn chart(&mut self, i: usize, member: usize, g: &std::sync::Arc<ooxml::chart::Chart>, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         // Kept while it measures the same.
@@ -1495,7 +1499,7 @@ impl SheetView {
         if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
             // With what the cells say: the copy in the file may be older.
             let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
-            let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
+            let v = same.unwrap_or_else(|| render::charts::draw_under(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., self.buttons_room(g, i), f));
             self.charts.insert(k, (w, h, v, g.clone(), self.turn));
         }
         if let Some(g) = self.charts.get_mut(&k) {

@@ -161,6 +161,11 @@ pub(crate) fn root_attrs(e: &mut Elem, d: &Definition) {
         Some(p) => e.set_attr("dataPosition", &p.to_string()),
         None => e.remove_attr("dataPosition"),
     }
+    match (d.lists, e.attr("customListSort").as_deref()) {
+        (false, None | Some("1" | "true")) => e.set_attr("customListSort", "0"),
+        (true, Some("0" | "false")) => e.remove_attr("customListSort"),
+        _ => {}
+    }
     for (k, v) in CAPTIONS.iter().zip([&d.captions.rows, &d.captions.columns, &d.captions.total]) {
         match v {
             Some(v) => e.set_attr(k, v),

@@ -259,8 +259,9 @@ impl Editor {
     /// Shapes on the way from one to another, in front of the one behind. Returns them all, or the
     /// group they are in.
     pub fn blend_shapes(&mut self, i: usize, ids: [(u32, [f32; 4]); 2], s: &Steps) -> R<Vec<u32>> {
+        self.free(i, &ids.map(|d| d.0))?;
         let steps = s.steps.clamp(1, blend::MAX_STEPS);
-        self.group(|e| {
+        self.at_once(|e| {
             let (ends, new) = e.make(None, |e| {
                 let x = e.touch(i)?;
                 let pa = prefix(&mut x.0.root, A, "a");
@@ -491,6 +492,80 @@ mod tests {
         let was = (xml(&mut e), e.done.len());
         assert!(e.blend_shapes(0, [(a, c[0]), (l, [0.; 4])], &Steps { steps: 3, ..Default::default() }).is_err());
         assert_eq!((xml(&mut e), e.done.len()), was);
+    }
+    #[test]
+    fn a_protected_shape_is_not_blended() {
+        let mut e = Editor::blank_drawing();
+        let c = [[100., 100., 100., 100.], [400., 200., 50., 60.]];
+        let v = c.map(|c| e.insert_geometry(0, "a", "rect", c).unwrap());
+        e.set_lock(0, &[v[1]], Some(true), None).unwrap();
+        let (was, n) = (xml(&mut e), e.done.len());
+        for grouped in [false, true] {
+            let said = e.blend_shapes(0, [(v[0], c[0]), (v[1], c[1])], &Steps { steps: 3, grouped, ..Default::default() }).unwrap_err();
+            assert_eq!(said, e.fragment_shapes(0, &v).unwrap_err());
+        }
+        assert_eq!((xml(&mut e), e.done.len()), (was, n));
+    }
+    /// The effects stay in the piece with the number of the shape; those of one that is gone go too.
+    #[test]
+    fn effects_of_what_is_cut() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [100., 100., 100., 100.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [150., 150., 100., 100.]).unwrap();
+        // All of it behind the other one: nothing of it is left.
+        let c = e.insert_geometry(0, "c", "rect", [300., 100., 20., 20.]).unwrap();
+        let d = e.insert_geometry(0, "d", "rect", [290., 90., 50., 50.]).unwrap();
+        for id in [a, b, c] {
+            e.set_color(0, &[id], false, Some(0xFF0000)).unwrap();
+            e.make(None, |e| crate::animation::add(&mut e.touch(0)?.0, &[id], crate::animation::Effect::Fade, false)).unwrap();
+        }
+        e.set_color(0, &[d], false, Some(0x0000FF)).unwrap();
+        let was = xml(&mut e);
+        // Those of the file, which are not those of here.
+        let numbers = |x: &str, of: &str| x.split(of).skip(1).map(|s| s.split('"').next().unwrap().parse().unwrap()).collect::<std::collections::BTreeSet<u32>>();
+        let (moved, all) = (numbers(&was, "spTgt spid=\""), numbers(&was, "cNvPr id=\""));
+        assert!(moved.len() == 3 && moved.is_subset(&all));
+        let v = e.fragment_shapes(0, &[a, b, c, d]).unwrap();
+        let now = xml(&mut e);
+        assert!(v.len() == 5 && !v.contains(&c) && v.contains(&d), "{v:?}");
+        // The last one was that of the shape that is gone.
+        let left: std::collections::BTreeSet<u32> = moved.iter().copied().take(2).collect();
+        assert_eq!(numbers(&now, "spTgt spid=\""), left);
+        assert!(left.is_subset(&numbers(&now, "cNvPr id=\"")) && !numbers(&now, "cNvPr id=\"").contains(moved.last().unwrap()));
+        assert_eq!(e.animation_list(0).len(), 2);
+        assert!(e.undo(false));
+        assert_eq!(xml(&mut e), was);
+        assert!(e.undo(true));
+        assert_eq!(xml(&mut e), now);
+    }
+    /// The largest there may be.
+    #[test]
+    fn as_much_as_is_allowed() {
+        let mut e = Editor::blank_drawing();
+        let mut ids: Vec<u32> = vec![];
+        for k in 0..40 {
+            let (s, c) = (k as f32 * std::f32::consts::TAU / 40.).sin_cos();
+            ids.push(e.insert_geometry(0, "a", "ellipse", [300. + 90. * c, 300. + 90. * s, 200., 200.]).unwrap());
+        }
+        let t = testdir::CpuTimer::start();
+        let v = e.fragment_shapes(0, &ids).unwrap();
+        println!("{} pieces {:?}", v.len(), t.elapsed());
+        assert!(v.len() > 1500 && t.elapsed().as_secs_f32() < 3., "{} {:?}", v.len(), t.elapsed());
+        // Two with as many points as fit in a hundred steps.
+        let ring = |x: f64, turn: f64| {
+            let p = |k: usize| {
+                let (s, c) = (k as f64 * std::f64::consts::TAU / 1000. + turn).sin_cos();
+                let r = if k % 2 == 0 { 100. } else { 80. };
+                Node::corner((x + r * c, 200. + r * s))
+            };
+            Curve { contours: vec![Contour { nodes: (0..1000).map(p).collect(), closed: true, part: 0 }], parts: vec![(true, true)] }
+        };
+        let (a, b) = (e.insert_curve(0, &ring(200., 0.)).unwrap(), e.insert_curve(0, &ring(600., 1.)).unwrap());
+        let look = |c| StepLook { fill: FillLook::Solid(c), transparency: 0., line: Some(LineLook { width: 1., color: 0, transparency: 0. }) };
+        let t = testdir::CpuTimer::start();
+        e.blend_shapes(0, [(a, [0.; 4]), (b, [0.; 4])], &Steps { steps: 100, looks: Some([look(0xFF0000), look(0x0000FF)]), grouped: true }).unwrap();
+        println!("100 steps {:?}", t.elapsed());
+        assert!(t.elapsed().as_secs_f32() < 3., "{:?}", t.elapsed());
     }
     #[test]
     fn combining_keeps_the_back_one() {

@@ -4,6 +4,7 @@ use crate::edit::{Content, Editor};
 use crate::eval::Value;
 use crate::edit::MAX_CELLS;
 use ooxml::format;
+use std::collections::HashMap;
 use crate::{functions, Workbook, Range};
 
 /// Lists that the fill handle continues and that sorting can follow.
@@ -97,9 +98,14 @@ pub fn find(text: &str, only: Option<usize>) -> Option<(usize, usize)> {
 }
 /// The lists, those of the user first and then those of the language in use: "abril" goes on differently in each one.
 fn order() -> Vec<usize> {
+    let own = spoken();
+    let user = self::own().map_or(0, |v| v.len());
+    (LISTS.len()..LISTS.len() + user).chain(own.clone()).chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
+}
+/// Those of the language in use.
+fn spoken() -> std::ops::Range<usize> {
     use ooxml::regional::Language::*;
-    let c = ooxml::regional::current();
-    let own = match c.language {
+    match ooxml::regional::current().language {
         Es => 0..4,
         En => 4..8,
         Fr => 8..10,
@@ -111,9 +117,48 @@ fn order() -> Vec<usize> {
         Eu => 21..23,
         Nl => 23..25,
         Pl => 25..27,
-    };
-    let user = self::own().map_or(0, |v| v.len());
-    (LISTS.len()..LISTS.len() + user).chain(own.clone()).chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
+    }
+}
+
+/// The lists of the program each word is in, and its place there.
+static WORDS: std::sync::LazyLock<HashMap<&'static str, Vec<(usize, u32)>>> = std::sync::LazyLock::new(|| {
+    let mut m: HashMap<&'static str, Vec<(usize, u32)>> = HashMap::new();
+    for (i, l) in LISTS.iter().enumerate() {
+        l.iter().enumerate().for_each(|(k, w)| m.entry(w).or_default().push((i, k as u32)));
+    }
+    m
+});
+/// Where each text is in the list that most of them are of, or nothing if there is none. Of the
+/// lists of other languages, only one where all of them are.
+pub(crate) fn places(texts: &[Option<&str>]) -> Option<Vec<Option<u32>>> {
+    let own = own();
+    let mine: HashMap<&str, Vec<(usize, u32)>> = own.iter().flat_map(|v| v.iter().enumerate()).fold(HashMap::new(), |mut m, (i, l)| {
+        l.iter().enumerate().for_each(|(k, w)| m.entry(w.1.as_str()).or_default().push((LISTS.len() + i, k as u32)));
+        m
+    });
+    // No word is longer, in bytes and in lower case.
+    let most = own.iter().flat_map(|v| v.iter().flatten()).map(|w| w.1.len()).max().unwrap_or(0).max(16);
+    let mut count = vec![0usize; LISTS.len() + own.as_ref().map_or(0, |v| v.len())];
+    let all = texts.iter().flatten().count();
+    let of: Vec<Vec<(usize, u32)>> = texts
+        .iter()
+        .map(|t| {
+            let Some(t) = t.map(str::trim).filter(|t| !t.is_empty() && t.len() <= most * 2) else { return vec![] };
+            let t = t.to_lowercase();
+            let v: Vec<_> = WORDS.get(&*t).into_iter().chain(mine.get(&*t)).flatten().copied().collect();
+            v.iter().for_each(|x| count[x.0] += 1);
+            v
+        })
+        .collect();
+    let near = own.as_ref().map_or(0, |v| v.len()) + spoken().len();
+    let mut best: Option<usize> = None;
+    for (n, i) in order().into_iter().enumerate() {
+        if count[i] > best.map_or(0, |b| count[b]) && (n < near || count[i] == all && all > 1) {
+            best = Some(i);
+        }
+    }
+    let best = best?;
+    Some(of.into_iter().map(|v| v.into_iter().find(|x| x.0 == best).map(|x| x.1)).collect())
 }
 
 /// Writes `word` with the capitalisation of `like`.
