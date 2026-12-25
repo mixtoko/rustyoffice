@@ -86,6 +86,8 @@ impl App {
             op("Ensayar los tiempos", "", Action::Impress(Op::Extra(OpX::Rehearse))),
             op("Grabar desde el principio", "", Action::Impress(Op::Extra(OpX::Record(false)))),
             op("Grabar desde la diapositiva actual", "", Action::Impress(Op::Extra(OpX::Record(true)))),
+            op("Borrar la grabación de esta diapositiva", "", Action::Impress(Op::Extra(OpX::ClearRecorded(false)))),
+            op("Borrar la grabación de todas las diapositivas", "", Action::Impress(Op::Extra(OpX::ClearRecorded(true)))),
             op("Configuración de la presentación…", "", Action::Impress(Op::Extra(OpX::ShowSettings))),
             op("Presentaciones personalizadas…", "", Action::Impress(Op::Extra(OpX::CustomShows))),
         ]);

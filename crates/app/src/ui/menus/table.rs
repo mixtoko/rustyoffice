@@ -595,7 +595,7 @@ const SHOW_IMPRESS: &[Row] = &[
     Sub("Grabar", &[
         Do("Grabar desde el principio", show(OpX::Record(false))), Do("Grabar desde la diapositiva actual", show(OpX::Record(true))), Line,
         Do("Borrar la grabación de esta diapositiva", show(OpX::ClearRecorded(false))), Do("Borrar la grabación de todas las diapositivas", show(OpX::ClearRecorded(true))),
-    ], &[]), Line,
+    ], &[Menu(show(OpX::MenuShow))]), Line,
     Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[
