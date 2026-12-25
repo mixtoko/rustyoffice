@@ -77,6 +77,12 @@ impl Editor {
         let own = r.child("color").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok());
         r.remove("textFill");
         let c = own.or(color);
+        if c.is_none() {
+            // As Word does: LibreOffice does not draw faded letters whose colour is automatic.
+            r.remove("color");
+            let e = self.e("color", &[("val", "000000"), ("themeColor", "text1")]);
+            insert(r, e, R_ORDER);
+        }
         let mut x = self.w14(if c.is_some() { "srgbClr" } else { "schemeClr" });
         x.set_attr("w14:val", &c.map_or("tx1".into(), |c| format!("{c:06X}")));
         if opacity < 100 {
