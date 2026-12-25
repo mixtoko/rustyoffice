@@ -5583,3 +5583,20 @@ La galería tiene como mucho {} carpetas	Die Galerie hat höchstens {} Ordner
 Quitar de la galería	Aus der Galerie entfernen
 Elegir una carpeta para la galería	Ordner für die Galerie wählen
 Ordenador	Computer
+Leer en voz alta	Laut vorlesen
+Voz	Sprache
+Pausar o seguir leyendo	Vorlesen anhalten oder fortsetzen
+Párrafo anterior	Vorheriger Absatz
+Párrafo siguiente	Nächster Absatz
+Velocidad de la voz	Sprechgeschwindigkeit
+Voz que lee	Vorlesestimme
+Dejar de leer	Vorlesen beenden
+Voz del sistema	Stimme des Systems
+Buscando las voces…	Stimmen werden gesucht…
+Aquí no hay texto que leer	Hier gibt es keinen Text zum Vorlesen
+La voz del sistema ha dejado de funcionar	Die Stimme des Systems funktioniert nicht mehr
+La voz del sistema no contesta	Die Stimme des Systems antwortet nicht
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Für diese Sprache ({}) gibt es keine Stimme: Die übliche liest vor
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Es gibt keine Stimme zum Vorlesen: Fügen Sie unter Einstellungen, Zeit und Sprache, Spracherkennung eine hinzu
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Es gibt keine Stimme zum Vorlesen: Fügen Sie unter Systemeinstellungen, Bedienungshilfen, Gesprochene Inhalte eine hinzu
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Es gibt keine Stimme zum Vorlesen: Installieren Sie speech-dispatcher und eine Stimme wie espeak-ng

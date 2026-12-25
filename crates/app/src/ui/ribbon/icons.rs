@@ -154,6 +154,7 @@ pub(in crate::ui) const SPELL: Icon = "t 6 4.5 11 abc a 5 11.5 8 14.5 14 8";
 pub(in crate::ui) const WAVY: Icon = "t 7.5 5 11 abc a 1 12.5 3 11 5 12.5 7 11 9 12.5 11 11 13 12.5 15 11";
 pub(in crate::ui) const BOOK: Icon = "r 3 1.5 10 13 a 5.5 1.7 5.5 14.3 u 9.2 7.5 9 A";
 pub(in crate::ui) const COUNT: Icon = "u 3 4 9 1 u 8 4 9 2 u 13 4 9 3 m 1 9.5 15 9.5 m 1 13 10 13";
+pub(in crate::ui) const ALOUD: Icon = "p 1 6 3.5 6 7 2.8 7 13.2 3.5 10 1 10 a 9.3 5.5 10.5 8 9.3 10.5 a 11.8 3.3 14 8 11.8 12.7";
 pub(in crate::ui) const PERSON: Icon = "d 8 2.8 1.8 m 2.5 6 13.5 6 m 6 6 6 10 5 15 m 10 6 10 10 11 15 m 6 10 10 10";
 pub(in crate::ui) const GLOBE: Icon = "o 8 8 6.5 a 1.5 8 14.5 8 a 8 1.5 5.2 4.5 5.2 11.5 8 14.5 10.8 11.5 10.8 4.5 8 1.5";
 pub(in crate::ui) const FLASH: Icon = "q 9.5 1 3 9 7.2 9 6 15 13 6.5 8.5 6.5";

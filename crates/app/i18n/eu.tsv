@@ -5519,3 +5519,20 @@ La galería tiene como mucho {} carpetas	Galeriak gehienez {} karpeta ditu
 Quitar de la galería	Kendu galeriatik
 Elegir una carpeta para la galería	Aukeratu karpeta bat galeriarako
 Ordenador	Ordenagailua
+Leer en voz alta	Irakurri ozen
+Voz	Ahotsa
+Pausar o seguir leyendo	Eten edo jarraitu irakurketa
+Párrafo anterior	Aurreko paragrafoa
+Párrafo siguiente	Hurrengo paragrafoa
+Velocidad de la voz	Ahotsaren abiadura
+Voz que lee	Irakurtzen duen ahotsa
+Dejar de leer	Utzi irakurtzeari
+Voz del sistema	Sistemaren ahotsa
+Buscando las voces…	Ahotsak bilatzen…
+Aquí no hay texto que leer	Hemen ez dago irakurtzeko testurik
+La voz del sistema ha dejado de funcionar	Sistemaren ahotsak funtzionatzeari utzi dio
+La voz del sistema no contesta	Sistemaren ahotsak ez du erantzuten
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Ez dago ahotsik hizkuntza honetan ({}): ohikoarekin irakurtzen da
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Ez dago irakurtzeko ahotsik: gehitu bat Ezarpenak, Ordua eta hizkuntza, Hizketa atalean
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Ez dago irakurtzeko ahotsik: gehitu bat Sistemaren ezarpenak, Irisgarritasuna, Ahozko edukia atalean
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Ez dago irakurtzeko ahotsik: instalatu speech-dispatcher eta ahots bat, espeak-ng adibidez

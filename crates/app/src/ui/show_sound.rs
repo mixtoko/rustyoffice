@@ -87,7 +87,7 @@ impl Drop for Closing {
     }
 }
 /// Whether there is somebody to hear it.
-pub(super) fn audible() -> bool {
+pub(crate) fn audible() -> bool {
     AUDIBLE.load(Ordering::Relaxed)
 }
 

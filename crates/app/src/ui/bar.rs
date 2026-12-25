@@ -447,7 +447,7 @@ impl App {
         }
         let Some((c, a)) = self.areas.iter().rev().find(|z| inside(z.0, self.mouse.0, self.mouse.1)).copied() else { return };
         let name = matches!(a, Action::Dialog(super::dialog::Act::Name(_)));
-        if name || matches!(a, Action::Close(_) | Action::TabList | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
+        if name || matches!(a, Action::Close(_) | Action::TabList | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_) | super::shared::Cmd::Aloud(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
             let y = c[1] + c[3];
             // Those at the foot of the window have it above.
             self.help = Some((super::access::tooltip(a), c[0], if y + 32. > ah { c[1] - 34. } else { y }));

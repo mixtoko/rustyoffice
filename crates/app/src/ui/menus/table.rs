@@ -16,7 +16,7 @@ use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, Op
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
 use crate::ui::lists::Op as Li;
-use crate::ui::shared::{files::Op as Fi, forms::Op as Fo, reading::ReadOp, zoom::Op as Zo, Cmd};
+use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, zoom::Op as Zo, Cmd};
 use crate::ui::spelling::Oo;
 use crate::ui::tools::Hr;
 use crate::ui::windows::Win;
@@ -340,7 +340,7 @@ const INTERFACE: Row = Sub("Interfaz", &[Always("Menús", "", Action::Ribbon(cra
 const VIEW_WRITER: &[Row] = &[
     Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Line,
     Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
-    Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
+    Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Always("Leer en voz alta", "Ctrl+Alt+Espacio", Action::Shared(Cmd::Aloud(AloudOp::Read))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];
 const VIEW_CALC: &[Row] = &[
     Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Always("Diseño de página", "", dt(Dt::PageView)), Line,

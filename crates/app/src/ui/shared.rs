@@ -3,6 +3,7 @@
 //! the interface only has short hooks to this module.
 use super::*;
 
+pub(super) mod aloud;
 mod file_links;
 pub(super) use file_links::lines as file_link_lines;
 mod diagram;
@@ -74,6 +75,8 @@ pub(super) enum Cmd {
     Button(u8),
     /// The pages to be read, without bars.
     Reading(reading::ReadOp),
+    /// The document read by the voice of the system.
+    Aloud(aloud::AloudOp),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -104,6 +107,7 @@ pub(super) struct State {
     /// How the last document that was read was seen, and what the wheel has gone since the last page.
     reads_wide: bool,
     read_wheel: f64,
+    pub(super) aloud: aloud::State,
     pub files: files::State,
     recent: Option<recents::Panel>,
     pub repeat: repeat::State,
@@ -170,6 +174,7 @@ impl App {
             Cmd::Split => self.split_document(),
             Cmd::Divider => {}
             Cmd::Reading(o) => self.reading_op(o),
+            Cmd::Aloud(o) => self.aloud_op(o),
             Cmd::Buttons => self.buttons_menu(6.),
             Cmd::Button(i) => self.toggle_button(i),
         }

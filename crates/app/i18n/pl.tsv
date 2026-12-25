@@ -5519,3 +5519,20 @@ La galería tiene como mucho {} carpetas	Galeria ma co najwyżej {} folderów
 Quitar de la galería	Usuń z galerii
 Elegir una carpeta para la galería	Wybierz folder do galerii
 Ordenador	Komputer
+Leer en voz alta	Czytaj na głos
+Voz	Mowa
+Pausar o seguir leyendo	Wstrzymaj lub wznów czytanie
+Párrafo anterior	Poprzedni akapit
+Párrafo siguiente	Następny akapit
+Velocidad de la voz	Szybkość głosu
+Voz que lee	Głos czytający
+Dejar de leer	Zakończ czytanie
+Voz del sistema	Głos systemowy
+Buscando las voces…	Wyszukiwanie głosów…
+Aquí no hay texto que leer	Nie ma tu tekstu do przeczytania
+La voz del sistema ha dejado de funcionar	Głos systemowy przestał działać
+La voz del sistema no contesta	Głos systemowy nie odpowiada
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Brak głosu dla tego języka ({}): czyta zwykły głos
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Brak głosu do czytania: dodaj go w Ustawieniach, Czas i język, Mowa
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Brak głosu do czytania: dodaj go w Ustawieniach systemowych, Dostępność, Treść mówiona
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Brak głosu do czytania: zainstaluj speech-dispatcher i głos, na przykład espeak-ng

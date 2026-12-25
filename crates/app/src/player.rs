@@ -388,8 +388,8 @@ pub fn wanted(window: bool) -> Option<bool> {
     let silent = std::env::var_os(SILENT).is_some();
     (window || silent).then_some(silent)
 }
-/// The command that plays a file.
-pub fn command(o: &Options) -> std::process::Command {
+/// The command that starts this program again, for one of its parts that has no window.
+pub fn itself() -> std::process::Command {
     // Also when the program has been replaced by a new version since it started.
     #[cfg(target_os = "linux")]
     let exe = Path::new("/proc/self/exe").to_path_buf();
@@ -397,7 +397,13 @@ pub fn command(o: &Options) -> std::process::Command {
     let exe = std::env::current_exe().unwrap_or_else(|_| Path::new("rustyoffice").to_path_buf());
     let mut c = std::process::Command::new(exe);
     // Without a display it cannot open a window, whatever the file or a plugin wants.
-    c.args(o.args()).env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
+    c.env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").env_remove("WAYLAND_SOCKET");
+    c
+}
+/// The command that plays a file.
+pub fn command(o: &Options) -> std::process::Command {
+    let mut c = itself();
+    c.args(o.args());
     system::environment(&mut c);
     c
 }

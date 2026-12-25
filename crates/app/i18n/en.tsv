@@ -5584,3 +5584,20 @@ La galería tiene como mucho {} carpetas	The gallery has {} folders at most
 Quitar de la galería	Remove from the Gallery
 Elegir una carpeta para la galería	Choose a Folder for the Gallery
 Ordenador	Computer
+Leer en voz alta	Read Aloud
+Voz	Speech
+Pausar o seguir leyendo	Pause or resume reading
+Párrafo anterior	Previous paragraph
+Párrafo siguiente	Next paragraph
+Velocidad de la voz	Voice speed
+Voz que lee	Reading voice
+Dejar de leer	Stop reading
+Voz del sistema	System voice
+Buscando las voces…	Looking for voices…
+Aquí no hay texto que leer	There is no text to read here
+La voz del sistema ha dejado de funcionar	The system voice has stopped working
+La voz del sistema no contesta	The system voice does not respond
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	There is no voice for this language ({}): the usual one reads it
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	There is no voice to read with: add one in Settings, Time and language, Speech
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	There is no voice to read with: add one in System Settings, Accessibility, Spoken Content
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	There is no voice to read with: install speech-dispatcher and a voice, such as espeak-ng

@@ -5583,3 +5583,20 @@ La galería tiene como mucho {} carpetas	La galerie a au plus {} dossiers
 Quitar de la galería	Retirer de la galerie
 Elegir una carpeta para la galería	Choisir un dossier pour la galerie
 Ordenador	Ordinateur
+Leer en voz alta	Lire à voix haute
+Voz	Voix
+Pausar o seguir leyendo	Suspendre ou reprendre la lecture
+Párrafo anterior	Paragraphe précédent
+Párrafo siguiente	Paragraphe suivant
+Velocidad de la voz	Vitesse de la voix
+Voz que lee	Voix de lecture
+Dejar de leer	Arrêter la lecture
+Voz del sistema	Voix du système
+Buscando las voces…	Recherche des voix…
+Aquí no hay texto que leer	Il n'y a pas de texte à lire ici
+La voz del sistema ha dejado de funcionar	La voix du système a cessé de fonctionner
+La voz del sistema no contesta	La voix du système ne répond pas
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Il n'y a aucune voix pour cette langue ({}) : la voix habituelle la lit
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Aucune voix pour lire : ajoutez-en une dans Paramètres, Heure et langue, Voix
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Aucune voix pour lire : ajoutez-en une dans Réglages Système, Accessibilité, Contenu énoncé
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Aucune voix pour lire : installez speech-dispatcher et une voix, comme espeak-ng

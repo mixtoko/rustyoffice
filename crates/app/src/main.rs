@@ -47,6 +47,7 @@ mod window;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod x11_clipboard;
 mod sheet_view;
+mod speaker;
 mod word_view;
 #[cfg(feature = "typing")]
 pub use ui::typing;
@@ -864,8 +865,10 @@ pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
     let mut own = std::env::args_os().skip(1);
-    if own.next().is_some_and(|s| s == player::OPTION) {
-        player::main(&own.collect::<Vec<_>>());
+    match own.next() {
+        Some(s) if s == player::OPTION => player::main(&own.collect::<Vec<_>>()),
+        Some(s) if s == speaker::OPTION => speaker::main(),
+        _ => {}
     }
     let _ = presentation::TRANSLATE.set(lang::tr);
     sheet_view::equations::paint_for_others();
