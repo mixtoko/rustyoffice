@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Présentations et plans
 Haga clic para añadir un gráfico	Cliquez pour ajouter un graphique
 Haga clic para añadir una tabla	Cliquez pour ajouter un tableau
 Haga clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo
+1 tabla actualizada	1 tableau actualisé
+{} tablas actualizadas	{} tableaux actualisés
+Actualizar los datos traídos	Actualiser les données importées
+Después se preguntará por {} más.	La question sera ensuite posée pour {} de plus.
+El archivo es muy grande: solo se ha traído una parte	Le fichier est très volumineux : seule une partie a été importée
+El archivo es muy grande: solo se ve una parte.	Le fichier est très volumineux : seule une partie est affichée.
+En la celda {}	Dans la cellule {}
+En una hoja nueva	Dans une nouvelle feuille
+Este libro va a leer estos archivos:	Ce classeur va lire ces fichiers :
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Enregistrer le chemin du fichier dans le classeur, pour pouvoir actualiser les données
+Leer y actualizar	Lire et actualiser
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Les données sont dans la feuille, mais ne pourront pas être actualisées : le fichier est sur un autre ordinateur du réseau
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Les données externes de ce classeur sont d’un type que RustyCalc ne sait pas actualiser : elles sont conservées telles quelles
+Los datos que se traen no caben sin escribir encima de otros.	Les données importées ne tiennent pas sans écraser d’autres cellules.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Les données importées dans {} prennent maintenant plus de place, et d’autres cellules à côté sont remplies.
+No es un archivo HTML ni XML	Ce n’est pas un fichier HTML ni XML
+No hay datos traídos de un archivo HTML o XML	Aucune donnée importée d’un fichier HTML ou XML
+Páginas web y XML	Pages web et XML
+Traer	Importer
+Traer datos de {}	Importer des données de {}
+Traer datos de HTML o XML	Importer des données HTML ou XML
+Traer datos de HTML o XML…	Importer des données HTML ou XML…
+Ya se está leyendo otro archivo	Un autre fichier est déjà en cours de lecture
+{}: {} filas y {} columnas	{} : {} lignes et {} colonnes
+¿Sobrescribir las celdas que hay al lado?	Écraser les cellules voisines ?
+¿Sobrescribir las celdas que ya están escritas?	Écraser les cellules déjà remplies ?
+Se tarda demasiado en leer todos los archivos	La lecture de tous les fichiers prend trop de temps
+La ruta es demasiado larga para enseñarla entera	Le chemin est trop long pour être affiché en entier
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les commandes peuvent être dans des menus ou dans un ruban avec des onglets et des boutons.
 Se cambia cuando quieras en el menú Ver.	Vous pouvez en changer quand vous voulez dans le menu Affichage.
 Usar la cinta	Utiliser le ruban
@@ -5568,6 +5596,19 @@ Añadir a la barra de acceso rápido	Ajouter à la barre d'accès rapide
 Más órdenes…	Autres commandes…
 Personalizar la barra de acceso rápido	Personnaliser la barre d'accès rapide
 Quitar de la barra de acceso rápido	Retirer de la barre d'accès rapide
+Acepta solo si lo reconoces y te fías del libro.	N’acceptez que si vous le reconnaissez et faites confiance au classeur.
+Se van a descargar estas direcciones de internet:	Ces adresses Internet vont être téléchargées :
+Guardar en el libro la dirección, para poder actualizar los datos	Enregistrer l’adresse dans le classeur, pour pouvoir actualiser les données
+Traer datos de una dirección web	Importer des données d’une adresse web
+Traer datos de una dirección web…	Importer des données d’une adresse web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Téléchargé une seule fois, maintenant. Ensuite, seulement quand vous le demandez et l’acceptez.
+Solo se leen direcciones que empiezan por https://	Seules les adresses commençant par https:// sont lues
+La dirección no es válida	L’adresse n’est pas valide
+El servidor tarda demasiado	Le serveur met trop de temps
+Descargando…	Téléchargement…
+Dirección:	Adresse :
+Son demasiados datos de una vez	Cela fait trop de données à la fois
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les données sont encore en cours de lecture. Si vous annulez, la feuille reste telle quelle.
 Galería…	Galerie…
 Galería	Galerie
 Aviso	Avertissement

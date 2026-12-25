@@ -418,7 +418,7 @@ MIDB|texto;posição_inicial;núm_bytes|Como EXT.TEXTO, contando os caracteres a
 LENB|texto|Como NÚM.CARACT, contando os caracteres asiáticos como dois.
 REPLACEB|texto_original;posição_inicial;núm_bytes;texto_novo|Como SUBSTITUIR, contando os caracteres asiáticos como dois.
 REGEX|texto;expressão;[substituição];[opções_ou_ocorrência]|Procura ou substitui com uma expressão regular.
-REGEXTEST|texto;padrão;[ignorar_maiúsculas]|Se o texto contém uma expressão regular.
+REGEXTEST|texto;padrão;[ignorar_maiúsculas]|Se algo no texto corresponde a uma expressão regular.
 REGEXEXTRACT|texto;padrão;[modo_devolução];[ignorar_maiúsculas]|O que corresponde a uma expressão regular.
 REGEXREPLACE|texto;padrão;substituição;[ocorrência];[ignorar_maiúsculas]|Substitui o que corresponde a uma expressão regular.
 ROT13|texto|Desloca cada letra treze posições.

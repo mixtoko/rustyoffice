@@ -1890,12 +1890,54 @@ forma::Combinar	Combinar sem a sobreposição
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para “{}”
+1 tabla actualizada	1 tabela atualizada
+{} tablas actualizadas	{} tabelas atualizadas
+Actualizar los datos traídos	Atualizar os dados importados
+Actualizar todo	Atualizar tudo
+Después se preguntará por {} más.	Depois será perguntado sobre mais {}.
+El archivo es muy grande: solo se ha traído una parte	O arquivo é muito grande: só uma parte foi importada
+El archivo es muy grande: solo se ve una parte.	O arquivo é muito grande: só uma parte é mostrada.
+En la celda {}	Na célula {}
+En una hoja nueva	Em uma nova planilha
+Este libro va a leer estos archivos:	Esta pasta de trabalho vai ler estes arquivos:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Salvar na pasta de trabalho o caminho do arquivo, para poder atualizar os dados
+Leer y actualizar	Ler e atualizar
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Os dados estão na planilha, mas não poderão ser atualizados: o arquivo está em outro computador da rede
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Os dados externos desta pasta de trabalho são de um tipo que o RustyCalc não sabe atualizar: são mantidos como estão
+Los datos que se traen no caben sin escribir encima de otros.	Os dados importados não cabem sem escrever por cima de outros.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Os dados importados para {} agora ocupam mais espaço, e ao lado há outras células preenchidas.
+No es un archivo HTML ni XML	Não é um arquivo HTML nem XML
+No hay datos traídos de un archivo HTML o XML	Não há dados importados de um arquivo HTML ou XML
+Páginas web y XML	Páginas web e XML
+Traer	Importar
+Traer datos de {}	Importar dados de {}
+Traer datos de HTML o XML	Importar dados de HTML ou XML
+Traer datos de HTML o XML…	Importar dados de HTML ou XML…
+Ya se está leyendo otro archivo	Outro arquivo já está sendo lido
+{}: {} filas y {} columnas	{}: {} linhas e {} colunas
+¿Sobrescribir las celdas que hay al lado?	Substituir as células que estão ao lado?
+¿Sobrescribir las celdas que ya están escritas?	Substituir as células que já estão preenchidas?
+Se tarda demasiado en leer todos los archivos	Ler todos os arquivos demora demais
+La ruta es demasiado larga para enseñarla entera	O caminho é longo demais para ser mostrado inteiro
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem ficar em menus ou em uma faixa com guias e botões.
 Se cambia cuando quieras en el menú Ver.	Mude quando quiser no menu Exibir.
 Usar la cinta	Usar a faixa
 ¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
 Cambiarlos	Mudar
+Acepta solo si lo reconoces y te fías del libro.	Aceite somente se reconhecer e confiar na pasta de trabalho.
+Se van a descargar estas direcciones de internet:	Estes endereços da internet serão baixados:
+Guardar en el libro la dirección, para poder actualizar los datos	Salvar na pasta de trabalho o endereço, para poder atualizar os dados
+Traer datos de una dirección web	Importar dados de um endereço da web
+Traer datos de una dirección web…	Importar dados de um endereço da web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	É baixado uma só vez, agora. Depois, só quando você pedir e aceitar.
+Solo se leen direcciones que empiezan por https://	Só são lidos endereços que começam com https://
+La dirección no es válida	O endereço não é válido
+El servidor tarda demasiado	O servidor demora demais
+Descargando…	Baixando…
+Dirección:	Endereço:
+Son demasiados datos de una vez	São dados demais de uma só vez
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os dados ainda estão sendo lidos. Se cancelar, a planilha fica como está.
 Administrar fuentes	Gerenciar fontes
 Diseño de gráfico	Layout do gráfico
 Finalizar y combinar	Concluir e mesclar

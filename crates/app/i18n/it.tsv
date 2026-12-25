@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Presentazioni e strutture
 Haga clic para añadir un gráfico	Fai clic per aggiungere un grafico
 Haga clic para añadir una tabla	Fai clic per aggiungere una tabella
 Haga clic para añadir audio o vídeo	Fai clic per aggiungere audio o video
+1 tabla actualizada	1 tabella aggiornata
+{} tablas actualizadas	{} tabelle aggiornate
+Actualizar los datos traídos	Aggiorna i dati importati
+Después se preguntará por {} más.	Poi verrà chiesto di altri {}.
+El archivo es muy grande: solo se ha traído una parte	Il file è molto grande: ne è stata importata solo una parte
+El archivo es muy grande: solo se ve una parte.	Il file è molto grande: se ne vede solo una parte.
+En la celda {}	Nella cella {}
+En una hoja nueva	In un nuovo foglio
+Este libro va a leer estos archivos:	Questa cartella di lavoro leggerà questi file:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Salva nella cartella di lavoro il percorso del file, per poter aggiornare i dati
+Leer y actualizar	Leggi e aggiorna
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	I dati sono nel foglio, ma non si potranno aggiornare: il file è su un altro computer della rete
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	I dati esterni di questa cartella di lavoro sono di un tipo che RustyCalc non sa aggiornare: restano come sono
+Los datos que se traen no caben sin escribir encima de otros.	I dati importati non ci stanno senza scrivere sopra altri.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	I dati importati in {} ora occupano di più, e accanto ci sono altre celle scritte.
+No es un archivo HTML ni XML	Non è un file HTML né XML
+No hay datos traídos de un archivo HTML o XML	Non ci sono dati importati da un file HTML o XML
+Páginas web y XML	Pagine web e XML
+Traer	Importa
+Traer datos de {}	Importa dati da {}
+Traer datos de HTML o XML	Importa dati da HTML o XML
+Traer datos de HTML o XML…	Importa dati da HTML o XML…
+Ya se está leyendo otro archivo	Si sta già leggendo un altro file
+{}: {} filas y {} columnas	{}: {} righe e {} colonne
+¿Sobrescribir las celdas que hay al lado?	Sovrascrivere le celle accanto?
+¿Sobrescribir las celdas que ya están escritas?	Sovrascrivere le celle già scritte?
+Se tarda demasiado en leer todos los archivos	Ci vuole troppo tempo per leggere tutti i file
+La ruta es demasiado larga para enseñarla entera	Il percorso è troppo lungo per essere mostrato per intero
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	I comandi possono stare nei menu o in una barra multifunzione con schede e pulsanti.
 Se cambia cuando quieras en el menú Ver.	Si cambia quando vuoi nel menu Visualizza.
 Usar la cinta	Usa la barra multifunzione
@@ -5568,6 +5596,19 @@ Añadir a la barra de acceso rápido	Aggiungi alla barra di accesso rapido
 Más órdenes…	Altri comandi…
 Personalizar la barra de acceso rápido	Personalizza la barra di accesso rapido
 Quitar de la barra de acceso rápido	Rimuovi dalla barra di accesso rapido
+Acepta solo si lo reconoces y te fías del libro.	Accetta solo se lo riconosci e ti fidi della cartella di lavoro.
+Se van a descargar estas direcciones de internet:	Verranno scaricati questi indirizzi internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Salva nella cartella di lavoro l’indirizzo, per poter aggiornare i dati
+Traer datos de una dirección web	Importa dati da un indirizzo web
+Traer datos de una dirección web…	Importa dati da un indirizzo web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Si scarica una sola volta, ora. Poi solo quando lo chiedi e lo accetti.
+Solo se leen direcciones que empiezan por https://	Si leggono solo indirizzi che iniziano con https://
+La dirección no es válida	L’indirizzo non è valido
+El servidor tarda demasiado	Il server impiega troppo tempo
+Descargando…	Scaricamento…
+Dirección:	Indirizzo:
+Son demasiados datos de una vez	Sono troppi dati in una volta
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	I dati sono ancora in lettura. Se annulli, il foglio resta com’è.
 Galería…	Galleria…
 Galería	Galleria
 Aviso	Avviso
