@@ -44,6 +44,7 @@ pub mod text_changes;
 pub mod text_edit;
 mod text_language;
 mod words;
+pub mod diagram;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;

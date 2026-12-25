@@ -873,7 +873,7 @@ impl App {
         });
     }
     /// Shapes a change affects: the one with the text, or the selected ones.
-    fn affected(&mut self) -> Vec<u32> {
+    pub(super) fn affected(&mut self) -> Vec<u32> {
         let Some(v) = self.slides() else { return vec![] };
         match &v.text {
             Some(t) => vec![t.shape],
@@ -1060,6 +1060,7 @@ impl App {
                 v.splice(5..5, comments::menu());
                 v.insert(2, op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)));
                 v.insert(1, op("Fontwork…", "", Action::Shared(super::shared::Cmd::Fontwork)));
+                v.insert(2, op("Diagrama…", "", Action::Shared(super::shared::Cmd::Diagram)));
                 v.extend(curve_edit::PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve_edit::curve(curve_edit::CurveCmd::Pen(k as u8)))));
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", place_shape::draw(k as u8))));
                 v.push(op("Más formas…", "", deck::deck(deck::DeckCmd::Shapes)));
@@ -1098,6 +1099,7 @@ impl App {
                     op("Cambiar la forma…", "", object_pane::object(object_pane::ObjectCmd::ChangeShape)),
                     op("Unir los textos en un cuadro", "", object_pane::object(object_pane::ObjectCmd::JoinTexts)),
                     op("Convertir en imagen", "", object_pane::object(object_pane::ObjectCmd::ToPicture)),
+                    op("Convertir en diagrama…", "", Action::Shared(super::shared::Cmd::ToDiagram)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ];
@@ -1105,6 +1107,7 @@ impl App {
                 let can = |a: Option<Action>| match a {
                     Some(Action::Impress(Op::Group)) => n > 1,
                     Some(Action::Impress(Op::Ungroup)) => groups,
+                    Some(Action::Shared(super::shared::Cmd::ToDiagram)) => n == 1 && !groups,
                     Some(a) if a == obj(OpO::EnterGroup) => groups,
                     Some(a) if a == obj(OpO::LeaveGroup) => within,
                     Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,
@@ -1557,6 +1560,7 @@ impl App {
             if self.chosen_chart() {
                 o.splice(0..0, [super::dialog::edit_chart(), super::save_picture::chart_entry()]);
             }
+            o.splice(0..0, self.diagram_choice());
             o.splice(0..0, self.object_choices());
             o.extend(self.slide_link_menu());
             self.menu_pos = (x, y);

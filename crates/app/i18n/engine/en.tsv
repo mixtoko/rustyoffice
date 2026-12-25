@@ -1265,3 +1265,13 @@ el documento no tiene portada	the document has no cover page
 no se puede leer el tema	the theme cannot be read
 son demasiados efectos para una diapositiva	there are too many effects for a slide
 El libro tendría demasiadas celdas: repártelas en varios archivos	The workbook would have too many cells: spread them over several files
+los textos no caben en el diagrama	the texts do not fit in the diagram
+Diagrama de ciclo	Cycle Diagram
+Diagrama de lista	List Diagram
+Diagrama de pirámide	Pyramid Diagram
+Diagrama de proceso	Process Diagram
+Organigrama	Org Chart
+cada texto tiene como mucho 500 letras	each text has at most 500 letters
+escribe al menos un texto	write at least one text
+un diagrama tiene como mucho 60 textos	a diagram has at most 60 texts
+esa forma ya no está	that shape is no longer there

@@ -376,7 +376,7 @@ impl WordView {
         best.map(|m| m.1)
     }
     /// What is selected. From the text to inside a table, or the other way round, all the table.
-    pub(super) fn selection(&self) -> Result<Selection, String> {
+    pub(crate) fn selection(&self) -> Result<Selection, String> {
         let s = self.ends()?;
         Ok(self.editing.as_ref().map_or(s, |e| e.ed.spread(s)))
     }
