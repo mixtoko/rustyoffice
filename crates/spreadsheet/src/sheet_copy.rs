@@ -3,10 +3,10 @@
 use ooxml::light_sort::LightSort as _;
 use crate::structure::{fix, fix_tree, Op};
 use ooxml::form_controls::{has_controls, well_formed};
-use ooxml::parts::{add_type, rels_path};
+use ooxml::parts::{edit, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
 use ooxml::{Error, Package};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Parts that belong to a single one, by the kind of the relationship.
 const OWN: &[&str] = &[
@@ -20,15 +20,51 @@ const DEPTH: usize = 6;
 
 /// `xl/charts/chart3.xml` → the first `xl/charts/chartN.xml` that is not there.
 pub(crate) fn free_name(q: &Package, part: &str) -> String {
+    free_name_after(q, part, &mut HashMap::new())
+}
+/// The same without looking again at the numbers that were taken, by the name without its own.
+fn free_name_after(q: &Package, part: &str, seen: &mut HashMap<String, usize>) -> String {
     let (dir, name) = part.rsplit_once('/').unwrap_or(("", part));
     let (stem, ext) = name.split_once('.').unwrap_or((name, "xml"));
     let stem = stem.trim_end_matches(|c: char| c.is_ascii_digit());
-    (1..).map(|k| format!("{dir}/{stem}{k}.{ext}")).find(|p| !q.exists(p)).unwrap_or_default()
+    let name = |k: usize| format!("{dir}/{stem}{k}.{ext}");
+    let k = seen.entry(name(0)).or_insert(1);
+    while q.exists(&name(*k)) {
+        *k += 1;
+    }
+    name(*k)
 }
-fn content_type(q: &mut Package, part: &str) -> Option<String> {
-    let t = q.xml("[Content_Types].xml").ok()?;
-    let r = t.all_items("Override").find(|o| o.attr("PartName").is_some_and(|p| p.trim_start_matches('/').eq_ignore_ascii_case(part)));
-    r.and_then(|o| o.attr("ContentType").map(String::from))
+/// What each part holds, by its name in small letters.
+fn content_types(q: &mut Package) -> HashMap<String, String> {
+    let mut v = HashMap::new();
+    if let Ok(t) = q.xml("[Content_Types].xml") {
+        for o in t.all_items("Override") {
+            if let (Some(p), Some(c)) = (o.attr("PartName"), o.attr("ContentType")) {
+                v.entry(p.trim_start_matches('/').to_ascii_lowercase()).or_insert_with(|| c.to_string());
+            }
+        }
+    }
+    v
+}
+/// Says what many parts hold at once: the list is read and written a single time.
+fn add_types(q: &mut Package, new: &[(String, String)]) -> Result<(), Error> {
+    if new.is_empty() {
+        return Ok(());
+    }
+    let names: HashSet<String> = new.iter().map(|n| n.0.to_ascii_lowercase()).collect();
+    edit(q, "[Content_Types].xml", |a| {
+        // A damaged file may say it already of a part that nothing points to.
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| names.contains(&n.trim_start_matches('/').to_ascii_lowercase()))));
+        let pre = a.root.prefix().to_string();
+        let tag = if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") };
+        for (part, content) in new {
+            let mut e = a.new(&tag);
+            e.set_attr("PartName", &format!("/{part}"));
+            e.set_attr("ContentType", content);
+            a.root.children.push(Child::E(e));
+        }
+        Ok(())
+    })
 }
 /// Slicers and timelines are of the original: their boxes do not go to the copy.
 fn without_slicers(root: &mut Elem) -> bool {
@@ -42,6 +78,15 @@ fn without_slicers(root: &mut Elem) -> bool {
     before != root.children.len()
 }
 
+/// What is looked up for each part, so that a sheet with thousands of them is not read as many times.
+#[derive(Default)]
+pub(crate) struct Known {
+    types: Option<HashMap<String, String>>,
+    /// The types of the copies, that are written at the end.
+    new: Vec<(String, String)>,
+    /// The first number that may be free for each kind of name.
+    free: HashMap<String, usize>,
+}
 pub(crate) struct Copier<'a> {
     pub q: &'a mut Package,
     /// The sheet and its copy.
@@ -50,12 +95,17 @@ pub(crate) struct Copier<'a> {
     pub own: HashMap<String, String>,
     /// The charts that were copied, and what they are called: many frames may show the same.
     pub charts: HashMap<String, String>,
+    pub known: Known,
     /// Something of the original does not go.
     pub lost: bool,
 }
 impl Copier<'_> {
     /// The relationships that `part` keeps from `from`, with copies of what is its own.
     pub fn relationships(&mut self, from: &str, part: &str, keeps: &dyn Fn(&str) -> bool, depth: usize) -> Result<(), Error> {
+        self.follow(from, part, keeps, depth)?;
+        add_types(self.q, &std::mem::take(&mut self.known.new))
+    }
+    fn follow(&mut self, from: &str, part: &str, keeps: &dyn Fn(&str) -> bool, depth: usize) -> Result<(), Error> {
         let rels = self.q.relationships(from);
         let mut ids: Vec<&String> = rels.iter().filter(|r| r.1.external || keeps(&r.1.kind)).map(|r| r.0).collect();
         if ids.is_empty() {
@@ -131,12 +181,12 @@ impl Copier<'_> {
                 b = a.write();
             }
         }
-        let new = free_name(self.q, from);
+        let new = free_name_after(self.q, from, &mut self.known.free);
         self.q.set(&new, b);
-        if let Some(t) = content_type(self.q, from) {
-            add_type(self.q, &new, &t)?;
+        if let Some(t) = self.known.types.get_or_insert_with(|| content_types(self.q)).get(&from.to_ascii_lowercase()) {
+            self.known.new.push((new.clone(), t.clone()));
         }
-        self.relationships(from, &new, &|_| true, depth)?;
+        self.follow(from, &new, &|_| true, depth)?;
         if chart {
             self.charts.insert(from.into(), new.clone());
         }
@@ -267,5 +317,78 @@ mod tests {
         assert_eq!(n.sheets.iter().map(|h| h.objects.len()).collect::<Vec<_>>(), [1, 1, 1]);
         let charts: Vec<String> = q.names().filter(|n| n.starts_with("xl/charts/chart")).map(String::from).collect();
         assert_eq!(charts.len(), 3);
+    }
+}
+
+#[cfg(test)]
+mod many_tests {
+    use crate::edit::Editor;
+    use crate::{Range, Workbook};
+
+    /// A sheet with `n` charts, each one in its part.
+    fn many_charts(n: usize) -> (Workbook, Editor) {
+        let (mut l, mut e) = crate::pivot::tests::workbook(&["1", "2", "3", "4", "5"]);
+        e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 4, c1: 0 }, 0).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let get = |q: &mut ooxml::Package, p: &str| String::from_utf8(q.part(p).unwrap()).unwrap();
+        let (d, r, t, c) = (get(&mut q, "xl/drawings/drawing1.xml"), get(&mut q, "xl/drawings/_rels/drawing1.xml.rels"), get(&mut q, "[Content_Types].xml"), get(&mut q, "xl/charts/chart1.xml"));
+        let (a, z) = (d.find("<xdr:oneCellAnchor").or(d.find("<xdr:twoCellAnchor")).unwrap(), d.rfind("</xdr:wsDr>").unwrap());
+        let (ra, rz) = (r.find("<Relationship ").unwrap(), r.rfind("</Relationships>").unwrap());
+        let id = d[a..z].split("r:id=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+        let (mut dd, mut rr, mut tt) = (String::new(), String::new(), String::new());
+        for i in 1..=n {
+            dd += &d[a..z].replace(&format!("r:id=\"{id}\""), &format!("r:id=\"q{i}\""));
+            rr += &r[ra..rz].replace(&format!("Id=\"{id}\""), &format!("Id=\"q{i}\"")).replace("chart1.xml", &format!("chart{i}.xml"));
+            if i > 1 {
+                tt += &format!("<Override PartName=\"/xl/charts/chart{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+                q.set(&format!("xl/charts/chart{i}.xml"), c.clone().into_bytes());
+            }
+        }
+        q.set("xl/drawings/drawing1.xml", format!("{}{dd}{}", &d[..a], &d[z..]).into_bytes());
+        q.set("xl/drawings/_rels/drawing1.xml.rels", format!("{}{rr}{}", &r[..ra], &r[rz..]).into_bytes());
+        q.set("[Content_Types].xml", t.replace("</Types>", &format!("{tt}</Types>")).into_bytes());
+        let b = q.write().unwrap();
+        let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(l.sheets[0].charts().count(), n);
+        (l, Editor::new(b, false).unwrap())
+    }
+
+    #[test]
+    fn copies_every_chart_with_its_type() {
+        let (mut l, mut e) = many_charts(12);
+        let (k, lost) = e.copy_sheet(&mut l, 0).unwrap();
+        assert!(!lost);
+        let b = e.bytes(&l).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(l.sheets[k].charts().count(), 12);
+        let t = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+        for i in 1..=24 {
+            assert!(q.exists(&format!("xl/charts/chart{i}.xml")));
+            assert_eq!(t.matches(&format!("\"/xl/charts/chart{i}.xml\"")).count(), 1, "{i}");
+        }
+        assert_eq!(t.matches("\"/xl/drawings/drawing2.xml\"").count(), 1);
+    }
+
+    /// `cargo test --release -p spreadsheet time_many_charts -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn time_many_charts() {
+        for n in [500, 1000, 2000, 4000] {
+            let (mut l, mut e) = many_charts(n);
+            let mut line = format!("{n:5}");
+            let mut time = |name: &str, f: &mut dyn FnMut()| {
+                let t = std::time::Instant::now();
+                f();
+                line += &format!("  {name} {:.0}", t.elapsed().as_secs_f64() * 1000.);
+            };
+            time("rows", &mut || e.insert(&mut l, 0, crate::edit::Axis2::Rows, 2, 1).unwrap());
+            time("save", &mut || drop(e.bytes(&l).unwrap()));
+            time("undo", &mut || assert!(e.undo(&mut l, false).is_some()));
+            time("chart", &mut || assert!(e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 2, c1: 0 }, 0).is_ok()));
+            time("copy", &mut || assert!(e.copy_sheet(&mut l, 0).is_ok()));
+            time("save", &mut || drop(e.bytes(&l).unwrap()));
+            println!("{line}");
+        }
     }
 }
