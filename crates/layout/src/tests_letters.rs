@@ -177,3 +177,34 @@ fn no_grid_in_headers_notes_and_what_ends_the_document() {
     let (free, on) = (lines(0.), lines(30.));
     assert!((0..3).all(|i| (free[i] - on[i]).abs() < 0.06) && (on[3] - 30.).abs() < 0.06, "{free:?} {on:?}");
 }
+
+/// What a multiple line spacing adds is of the letters of the line, whatever the size of the mark at
+/// the end of the paragraph, and never of the picture.
+#[test]
+fn multiple_lines_with_an_object_and_on_a_grid() {
+    let gap = |grid: f32, plus: bool, m: f32, object: f32| {
+        let big = with(|c| c.size = 16.);
+        let object = Object { around: [0.; 4], map: None, alt: String::new(), drawing: Drawing::Stub("x".into()), width: 30., height: object, anchor: None };
+        let mut d = doc(vec![run("a", big.clone())], Align::Left);
+        d.sections[0].grid = grid;
+        d.grid_plus_text = plus;
+        let Block::Paragraph(p) = d.sections[0].blocks[0].clone() else { panic!() };
+        let mut q = p.clone();
+        q.prop.line_spacing = LineRule::Multiple(m);
+        q.chunks.push(Run { prop: Arc::new(big), content: RunContent::Object(Arc::new(object)) });
+        d.sections[0].blocks = vec![Block::Paragraph(q), Block::Paragraph(p)];
+        let v = lay(&d);
+        let rows: Vec<_> = v[0].texts.iter().filter(|t| &*t.shape.text == "a").map(|t| t.y).collect();
+        rows[1] - rows[0]
+    };
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 0.06, "{a} {b}");
+    let letters = gap(0., false, 1., 5.);
+    assert!(letters > 15. && letters < 20.);
+    near(gap(0., false, 1.5, 5.) - letters, letters / 2.);
+    near(gap(0., false, 1.5, 60.) - gap(0., false, 1., 60.), letters / 2.);
+    for plus in [false, true] {
+        near(gap(20., plus, 1., 5.), 20.);
+        near(gap(20., plus, 1., 50.) % 20., 0.);
+        near(gap(20., plus, 1.5, 50.) - gap(20., plus, 1., 50.), if plus { letters / 2. } else { 10. });
+    }
+}

@@ -1154,7 +1154,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     // A video or sound: LibreOffice's plugin next to its poster frame.
                     if let Some((x, c)) = e.child("draw:plugin").and_then(|x| Some((x, internal_part(x.attr("xlink:href")?, &self.zip.borrow().names)?))) {
                         let middle = p.middle(&c);
-                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x) });
+                        let more = super::media::More::from_odp(x, &mut |h| internal_part(h, &self.zip.borrow().names).filter(|h| h.to_ascii_lowercase().ends_with(".vtt")).map(|h| p.middle(&h)));
+                        f.clip = Some(Box::new(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x), more }));
                     }
                     if e.child("draw:image-map").is_some() {
                         let own = self.zip.borrow_mut().natural_size(&h).map(|(w, h)| (w as f64 / 12_700., h as f64 / 12_700.));

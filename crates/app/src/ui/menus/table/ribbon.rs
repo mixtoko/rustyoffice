@@ -835,7 +835,7 @@ const PICTURE_SLIDES: &[Set] = &[
     EVERYTHING,
 ];
 const SHAPE_SLIDES: &[Set] = &[
-    set("Insertar formas", ic::SHAPES, 4, &[Big(ic::SHAPES, "Más formas…", deck(DeckCmd::Shapes)), Small(ic::POINTS, "Curvas y puntos", curve(CurveCmd::Menu)), Small(ic::CHANGE_SHAPE, "Cambiar la forma…", thing(ObjectCmd::ChangeShape)), SmallList(ic::SHAPES, "Combinar formas", &[Inside("Formato/Combinar formas")])]),
+    set("Insertar formas", ic::SHAPES, 4, &[Big(ic::SHAPES, "Más formas…", deck(DeckCmd::Shapes)), Small(ic::POINTS, "Curvas y puntos", curve(CurveCmd::Menu)), Small(ic::CHANGE_SHAPE, "Cambiar la forma…", thing(ObjectCmd::ChangeShape)), SmallList(ic::COMBINE, "Combinar formas", &[Inside("Formato/Combinar formas")])]),
     cornered(
         "Estilos de forma",
         ic::AREA,

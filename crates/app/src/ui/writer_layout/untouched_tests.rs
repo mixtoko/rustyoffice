@@ -208,6 +208,43 @@ fn paragraph_lines_and_leaders_that_are_not_all_the_same() {
 }
 
 #[test]
+fn a_gradient_behind_a_paragraph() {
+    use crate::ui::dialog::paragraph as pa;
+    let mut b = opened("<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p/>");
+    let was = xml(&mut b);
+    let open = |b: &mut Bench, v: &[Act]| {
+        b.app.open_para_form(3);
+        b.paint();
+        for a in v {
+            b.app.dialog_action(*a);
+            b.paint();
+        }
+    };
+    open(&mut b, &[Act::Color(pa::FILL, Some(0xFF0000)), Act::Choose(pa::SHADE, 2), Act::Color(pa::SECOND, Some(0x0000FF))]);
+    accept(&mut b);
+    let now = xml(&mut b);
+    let new = only(&now, &was).concat();
+    assert!(new.contains("fill=\"800080") && new.contains("ro:gradient=\"linear 0 0:FF0000 1:0000FF"), "{new}");
+    // Nothing is touched: nothing changes.
+    open(&mut b, &[]);
+    accept(&mut b);
+    assert_eq!(xml(&mut b), now);
+    // Another shape keeps the colours; and one colour alone is its first one.
+    open(&mut b, &[Act::Choose(pa::SHADE, 4)]);
+    accept(&mut b);
+    assert!(only(&xml(&mut b), &now).concat().contains("round 0.5,0.5 0:FF0000 1:0000FF"));
+    open(&mut b, &[Act::Choose(pa::SHADE, 0)]);
+    accept(&mut b);
+    let new = only(&xml(&mut b), &was).concat();
+    assert!(new.contains("fill=\"FF0000") && !new.contains("gradient"), "{new}");
+    for _ in 0..3 {
+        b.app.make(Action::Undo);
+    }
+    let left = only(&xml(&mut b), &was);
+    assert!(left.iter().all(|t| t.trim_start().starts_with("<w:document ")), "{left:?}");
+}
+
+#[test]
 fn table_borders_start_from_those_of_the_cell() {
     let mut b = opened(TABLE);
     b.app.writer_layout_cmd(Am::TableBorders);

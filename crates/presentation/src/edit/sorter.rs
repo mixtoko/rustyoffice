@@ -32,10 +32,11 @@ impl Editor {
         let mut p: Vec<usize> = picked.iter().copied().filter(|i| *i < self.num()).collect();
         p.light_sort();
         p.dedup();
+        let mut c = Default::default();
         self.at_once(|e| {
             // From the end, so the earlier positions stay put.
             for i in p.iter().rev() {
-                e.duplicate(*i)?;
+                e.duplicate_within(*i, &mut c)?;
             }
             Ok(p.iter().enumerate().map(|(k, i)| i + k + 1).collect())
         })
