@@ -5,6 +5,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: inserting and deleting rows and columns in a sheet with a million rows is done at once**: 0.02 seconds a row and 0.1 a column, where it took 0.7, with a
+  third of the memory. With two million formulas, a quarter of a second. Any number of rows can be deleted together, and as many inserted as fit: it was 100,000.
 - RustyCalc: hiding the rows from one down to the end of the sheet hides them all, as in Excel, and the file does not grow; it was only some way below the data.
   Rows put in a sheet like that, one of Excel too, are seen: they came out hidden, and the ones that were shown again were one pixel tall.
 - Replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Office shows it too. RustyCalc only found it; RustyWriter and

@@ -9,6 +9,8 @@ use std::ops::Range;
 
 const BLOCK: usize = 64 * 1024;
 const MAX_TOKEN: usize = 64 << 20;
+/// More than this is not kept: see `Reader::keep`.
+const MAX_KEPT: usize = 256 << 10;
 pub const MAX_DEPTH: usize = 256;
 /// Why something is corrupt: it closes more than it opens.
 pub const UNBALANCED: &str = "XML mal cerrado";
@@ -78,6 +80,10 @@ pub struct Reader<'a> {
     gathered: Vec<(Box<str>, Box<str>)>,
     /// Whether the points of a chart go together: see `Node::points`.
     together: bool,
+    /// Bytes that have already left `buf`.
+    passed: u64,
+    /// What there has been since `keep`.
+    kept: Option<Vec<u8>>,
 }
 
 /// What ends the position of a point, and its value, where they go together. XML has neither.
@@ -235,6 +241,8 @@ impl<'a> Reader<'a> {
             nodes: 0,
             gathered: vec![],
             together: false,
+            passed: 0,
+            kept: None,
         };
         if !eof {
             l.read_more()?;
@@ -259,6 +267,8 @@ impl<'a> Reader<'a> {
         }
         let u: Vec<u16> = self.buf[2..].chunks_exact(2).map(|c| f([c[0], c[1]])).collect();
         self.buf = String::from_utf16_lossy(&u).into_bytes();
+        // It is not what there is in the file.
+        self.passed = 1;
         Ok(())
     }
 
@@ -285,7 +295,30 @@ impl<'a> Reader<'a> {
             }
         }
         self.buf.truncate(n + read);
+        if self.kept.as_ref().is_some_and(|k| k.len() > MAX_KEPT) {
+            self.kept = None;
+        }
+        if let Some(k) = &mut self.kept {
+            k.extend_from_slice(&self.buf[n..]);
+        }
         Ok(())
+    }
+
+    /// How many bytes come before what is next. Only of what is not converted when it is read.
+    pub fn place(&self) -> u64 {
+        self.passed + self.pos as u64
+    }
+    /// All that has been read, while it is still here: the beginning of what is not very long.
+    pub fn so_far(&self) -> Option<&[u8]> {
+        (self.passed == 0).then(|| &self.buf[..self.pos])
+    }
+    /// What comes from here on is kept as it is, as well as being read: see `take_kept`.
+    pub fn keep(&mut self) {
+        self.kept = Some(self.buf[self.pos..].to_vec());
+    }
+    /// What has been read since `keep`.
+    pub fn take_kept(&mut self) -> Option<Vec<u8>> {
+        self.kept.take()
     }
 
     fn find(&mut self, from: usize, needle: &[u8]) -> Result<usize, Error> {
@@ -348,6 +381,7 @@ impl<'a> Reader<'a> {
                 self.buf.copy_within(p.., 0);
                 self.buf.truncate(self.buf.len() - p);
                 self.pos = 0;
+                self.passed += p as u64;
             }
             while self.buf.len() - self.pos < 9 && !self.eof {
                 self.read_more()?;

@@ -96,6 +96,8 @@ mod formula_steps;
 pub mod functions;
 mod reader;
 mod row;
+mod shared;
+use shared::Shared;
 pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
@@ -535,9 +537,11 @@ pub struct Sheet {
     pub name: String,
     pub hidden: bool,
     pub loaded: bool,
-    pub(crate) rows: Vec<Row>,
-    pub(crate) cells: Vec<Cell>,
-    pub(crate) texts: String,
+    pub(crate) rows: Shared<Vec<Row>>,
+    pub(crate) cells: Shared<Vec<Cell>>,
+    pub(crate) texts: Shared<String>,
+    /// What is around its rows in the part it was read from, if they are many.
+    pub(crate) shell: Option<Arc<later::Shell>>,
     /// Formulas that cannot be computed: they show their text.
     pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
     /// Formulas that fill several cells at once.
@@ -545,7 +549,7 @@ pub struct Sheet {
     /// Multiple operations.
     pub data_tables: Vec<data_table::DataTable>,
     pub scenarios: Vec<scenarios::Scenario>,
-    pub(crate) formulas: Vec<(u32, u16, Formula)>,
+    pub(crate) formulas: Shared<Vec<(u32, u16, Formula)>>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
     pub height: Axis,
@@ -627,15 +631,16 @@ impl Default for Sheet {
             name: String::new(),
             hidden: false,
             loaded: false,
-            rows: vec![],
-            cells: vec![],
-            texts: String::new(),
+            rows: Default::default(),
+            cells: Default::default(),
+            texts: Default::default(),
+            shell: None,
             no_value: Default::default(),
             arrays: Default::default(),
             data_tables: vec![],
             controls: Default::default(),
             scenarios: vec![],
-            formulas: vec![],
+            formulas: Default::default(),
             bases: Default::default(),
             col_styles: vec![],
             height: Axis::new(20., vec![]),

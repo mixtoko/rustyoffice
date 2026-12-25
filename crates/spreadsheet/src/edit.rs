@@ -498,6 +498,7 @@ impl Editor {
         if self.within == 0 && !self.gathering {
             self.package.let_go_of_unnamed();
         }
+        l.share();
         let before = self.state(l);
         self.late.moved();
         let (i, drawn) = (focus.0, self.drawn);
@@ -636,6 +637,7 @@ impl Editor {
             }
             What::All(e) => {
                 self.moves += 1;
+                l.share();
                 let now = self.state(l);
                 self.set_state(l, *e);
                 What::All(Box::new(now))
@@ -1885,6 +1887,7 @@ impl Editor {
             return Ok(());
         }
         self.before_writing(l, i)?;
+        self.bring_rows(i).map_err(err)?;
         let n = match self.in_pieces(l, i) {
             Some(n) => n,
             None => {
@@ -2227,7 +2230,7 @@ impl Editor {
         {
             let h = Arc::make_mut(&mut h);
             h.warnings.clear();
-            for c in &mut h.cells {
+            for c in h.cells.iter_mut() {
                 c.style = styles.get(c.style as usize).copied().unwrap_or(0);
             }
             h.print = n.sheets[0].print.clone();
