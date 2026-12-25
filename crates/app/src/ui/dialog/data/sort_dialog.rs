@@ -54,7 +54,7 @@ pub(super) fn row_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, labels
         .take(MAX_COLUMNS)
         .map(|f| {
             let t = if labels { l.visible(h, f, r.c0) } else { String::new() };
-            if t.trim().is_empty() { trf!("Fila {}", f + 1) } else { crate::lang::own(&t.chars().take(30).collect::<String>()) }
+            if t.trim().is_empty() { trf!("Fila {}", f + 1) } else { t.chars().take(30).collect() }
         })
         .collect()
 }
@@ -173,7 +173,7 @@ impl Content for Sort {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
+        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().map(|n| crate::lang::own(n)));
         let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
         let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
         for (k, mut row) in key_rows(&cols, &self.keys).into_iter().enumerate() {

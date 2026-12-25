@@ -102,10 +102,11 @@ fn names_of_the_document_are_not_translated() {
     use super::dialog::{Act, Open};
     let _en = InEnglish::set();
     let mut b = Bench::new();
-    b.open("a.csv", "Fecha;Cantidad\nuno;2\ndos;3\n".as_bytes());
-    if let View::Sheet(v) = &mut b.app.tabs[0].view {
-        std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).name = "Guardar".into();
-    }
+    b.action(Action::New);
+    let cells = [["Fecha", "Cantidad"], ["uno", "2"], ["dos", "3"]];
+    let cells = (0..).zip(cells).flat_map(|(r, l)| (0..).zip(l).map(move |(c, t)| (r, c, t.to_string()))).collect();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells)).unwrap();
+    b.app.edit(|e, v| e.rename(&mut v.workbook, 0, "Guardar")).unwrap();
     b.paint();
     for (o, name, translated) in [
         (Action::Dialog(Act::Open(Open::Sort)), "Fecha", "Date"),
@@ -126,6 +127,26 @@ fn names_of_the_document_are_not_translated() {
         assert!(times(translated) <= behind(translated), "{translated} in {o:?}: {d:?}");
         b.app.dialog = None;
         b.app.data.panel = None;
+    }
+    // Chosen in those dialogs, nothing of the mark goes to the file or to the names of the sheets.
+    b.app.make(Action::Dialog(Act::Open(Open::Sort)));
+    b.app.dialog_action(Act::Accept);
+    b.app.make(Action::Dialog(Act::Open(Open::MoveSheet(0))));
+    b.app.dialog_action(Act::Accept);
+    b.app.make(Action::Dialog(Act::Open(Open::Standard(u32::MAX))));
+    b.app.dialog.as_mut().unwrap().set(60, "2");
+    b.app.dialog_action(Act::Accept);
+    b.app.make(Action::Data(data::DataAction::Subtotals));
+    b.app.make(Action::Data(data::DataAction::Accept));
+    assert!(b.app.dialog.is_none() && b.app.data.panel.is_none());
+    let file = b.app.tabs[0].bytes().unwrap();
+    let View::Sheet(v) = &b.app.tabs[0].view else { panic!() };
+    assert!(v.workbook.sheets.len() == 2 && v.workbook.sheets.iter().all(|h| h.name.starts_with("Guardar")));
+    let mut p = ooxml::Package::from_bytes(file).unwrap();
+    let parts: Vec<String> = p.names().map(String::from).collect();
+    for n in parts {
+        let text = String::from_utf8_lossy(&p.part(&n).unwrap()).into_owned();
+        assert!(!text.contains('\u{2060}'), "{n}");
     }
     // One that is no text of the interface has no mark, nor has it in Spanish.
     assert_eq!(crate::lang::own("Mi capa"), "Mi capa");

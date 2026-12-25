@@ -66,7 +66,7 @@ fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) 
         .take(MAX_COLUMNS)
         .map(|c| {
             let t = if header { l.visible(h, r.f0, c) } else { String::new() };
-            if t.trim().is_empty() { trf!("Columna {}", letters(c)) } else { crate::lang::own(&t.chars().take(30).collect::<String>()) }
+            if t.trim().is_empty() { trf!("Columna {}", letters(c)) } else { t.chars().take(30).collect() }
         })
         .collect()
 }
@@ -346,7 +346,7 @@ impl Content for Duplicates {
             vec![Control::Muted("Una fila se repite si coincide en estas columnas:".into())],
         ];
         let n = &self.names[self.header as usize];
-        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).cloned().unwrap_or_default(), on: *on }]);
+        let mut boxes = self.marked.iter().enumerate().map(|(k, on)| vec![Control::Checkbox { id: 20 + k as u8, text: n.get(k).map(|s| crate::lang::own(s)).unwrap_or_default(), on: *on }]);
         // In two columns, down the first one and then the other.
         let left = boxes.by_ref().take(self.marked.len().div_ceil(2)).collect();
         f.push(vec![Control::Column(240., left), Control::Column(240., boxes.collect())]);

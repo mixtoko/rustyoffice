@@ -129,7 +129,7 @@ impl App {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };
         match a {
             DataAction::SBy => {
-                let (v, now) = (p.names.iter().enumerate().take(500).map(|(i, s)| op(s.clone(), "", Action::Data(DataAction::SByIs(i as u16)))).collect(), p.by);
+                let (v, now) = (p.names.iter().enumerate().take(500).map(|(i, s)| op(crate::lang::own(s), "", Action::Data(DataAction::SByIs(i as u16)))).collect(), p.by);
                 self.open_below(Action::Data(a), v, now);
             }
             DataAction::SByIs(i) => p.by = (i as usize).min(p.names.len() - 1),

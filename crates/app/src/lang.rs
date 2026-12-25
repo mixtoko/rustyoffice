@@ -336,7 +336,8 @@ fn translate(l: Lang, s: &str) -> &str {
 /// Goes before a name of the document that is also a text of the interface; [`tr`] takes it away.
 const OWN: char = '\u{2060}';
 /// A name that somebody gave (a layer, a sheet, the title of a column), to go among the texts of
-/// the interface: a column called «Fecha» is not «Datum» in German. Only to be shown.
+/// the interface: a column called «Fecha» is not «Datum» in German. Only where the control or the
+/// menu that shows it is made: never kept, compared or written, as it can have a mark in front.
 pub fn own(s: &str) -> String {
     match lang() {
         Lang::Es => s.into(),
@@ -510,6 +511,7 @@ thread_local! {
 /// Every string drawn on this thread, as drawn, so tests can check what was translated.
 #[cfg(test)]
 pub fn drawn(s: &str) {
+    assert!(!s.contains(OWN), "the mark of a name is drawn: {s:?}");
     DRAWN.with(|d| d.borrow_mut().push(s.to_string()));
 }
 #[cfg(test)]
