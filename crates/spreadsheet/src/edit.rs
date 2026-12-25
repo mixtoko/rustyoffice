@@ -61,8 +61,12 @@ pub(crate) struct State {
 impl State {
     /// Bytes that `o`, the next one kept, does not have.
     fn weight_without(&self, o: Option<&State>) -> usize {
-        let other = |i: usize, h: &Arc<Sheet>| !o.and_then(|o| o.workbook.sheets.get(i)).is_some_and(|x| Arc::ptr_eq(x, h));
-        let sheets: usize = self.workbook.sheets.iter().enumerate().filter(|(i, h)| other(*i, h)).map(|(_, h)| h.weight()).sum();
+        let sheet = |(i, h): (usize, &Arc<Sheet>)| match o.and_then(|o| o.workbook.sheets.get(i)) {
+            Some(x) if Arc::ptr_eq(x, h) => 0,
+            Some(x) => h.weight_without(x),
+            None => h.weight(),
+        };
+        let sheets: usize = self.workbook.sheets.iter().enumerate().map(sheet).sum();
         // What is noted of each cell written since the file was opened.
         let noted: usize = self.k.iter().map(|k| k.cells.len() * 12 + k.rows.len() * 24 + k.cols.len() * 24).sum();
         // The changes that were recorded: their list is another one after each step.
@@ -498,6 +502,7 @@ impl Editor {
         if self.within == 0 && !self.gathering {
             self.package.let_go_of_unnamed();
         }
+        l.share();
         let before = self.state(l);
         self.late.moved();
         let (i, drawn) = (focus.0, self.drawn);
@@ -636,6 +641,7 @@ impl Editor {
             }
             What::All(e) => {
                 self.moves += 1;
+                l.share();
                 let now = self.state(l);
                 self.set_state(l, *e);
                 What::All(Box::new(now))
@@ -1892,6 +1898,7 @@ impl Editor {
             return Ok(());
         }
         self.before_writing(l, i)?;
+        self.bring_rows(i).map_err(err)?;
         let n = match self.in_pieces(l, i) {
             Some(n) => n,
             None => {
@@ -2234,7 +2241,7 @@ impl Editor {
         {
             let h = Arc::make_mut(&mut h);
             h.warnings.clear();
-            for c in &mut h.cells {
+            for c in h.cells.iter_mut() {
                 c.style = styles.get(c.style as usize).copied().unwrap_or(0);
             }
             h.print = n.sheets[0].print.clone();
