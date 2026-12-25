@@ -1,5 +1,6 @@
 //! Text of the shapes of slides and sheets: typing, deleting, splitting and formatting on top of the
 //! original XML. The work is done on a copy of the `txBody`, which is then put back in its place.
+use crate::math_run;
 use crate::odf_lines::{stamp, tall, OdfLines};
 use crate::tree::{insert, Tree, Elem, Child};
 
@@ -128,7 +129,7 @@ pub fn child_len(e: &Elem) -> usize {
     match e.local() {
         "r" | "fld" => e.child("t").map_or(0, |t| t.text().len()),
         "br" => 1,
-        _ => 0,
+        _ => math_run::of_elem(e).is_some() as usize,
     }
 }
 pub fn logical(p: &Elem) -> String {
@@ -137,7 +138,7 @@ pub fn logical(p: &Elem) -> String {
         match e.local() {
             "r" | "fld" => s.push_str(&e.child("t").map_or(String::new(), |t| t.text())),
             "br" => s.push('\n'),
-            _ => {}
+            _ => s.extend(math_run::of_elem(e).map(|_| math_run::MARK)),
         }
     }
     s
@@ -222,7 +223,7 @@ fn runs(p: &Elem) -> Vec<(usize, usize, usize)> {
     v
 }
 fn is_run(e: &Elem) -> bool {
-    matches!(e.local(), "r" | "br" | "fld")
+    matches!(e.local(), "r" | "br" | "fld") || math_run::of_elem(e).is_some()
 }
 fn elem(p: &Elem, k: usize) -> Option<&Elem> {
     match p.children.get(k) {
@@ -356,6 +357,25 @@ pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id)
     f.set_attr("type", kind);
     p.children.insert(k, Child::E(f));
     BodyPos { p: at.p, i: i + s.len() }
+}
+
+/// Puts at a place what is not letters: what `make` gives for the look of those next to it.
+pub fn write_object(a: &mut Tree, tx: &mut Elem, at: BodyPos, pre: &str, make: impl FnOnce(&mut Tree, Elem) -> Elem) -> BodyPos {
+    let Some(p) = para_mut(tx, at.p) else { return at };
+    let i = whole(&logical(p), at.i);
+    let k = isolate(a, p, i);
+    let near = p.children[..k].iter().rev().chain(&p.children[k..]).find_map(|h| match h {
+        Child::E(e) if e.is("r") || e.is("fld") => e.child("rPr"),
+        _ => None,
+    });
+    let look = match near {
+        Some(r) => a.copy(r),
+        None => end_rpr_of(a, p, pre),
+    };
+    let e = make(a, look);
+    let n = child_len(&e);
+    p.children.insert(k, Child::E(e));
+    BodyPos { p: at.p, i: i + n }
 }
 
 /// Deletes `a..b` from a paragraph. If it is left with no text, the format moves to the paragraph end.
@@ -745,6 +765,8 @@ pub fn said(tx: &xml::Node) -> impl Iterator<Item = Said> + '_ {
         for e in &p.children {
             if e.is("br") {
                 s.text.push('\n');
+            } else if math_run::of_node(e).is_some() {
+                s.text.push(math_run::MARK);
             } else if e.is("r") || e.is("fld") {
                 let from = s.text.len();
                 s.text.push_str(e.child("t").map_or("", |t| &t.text));
@@ -1042,7 +1064,14 @@ pub fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, p
             isolate(a, &mut p2, i0);
             let inside: Vec<usize> = runs(&p2).into_iter().filter(|(_, s, e)| *s >= i0 && *e <= i1 && e > s).map(|t| t.0).collect();
             for k in inside {
-                let Some(x) = elem_mut(&mut p2, k).filter(|x| x.is("r") || x.is("fld")) else { continue };
+                let Some(x) = elem_mut(&mut p2, k) else { continue };
+                if math_run::of_elem(x).is_some() {
+                    math_run::dress(a, x, f);
+                    continue;
+                }
+                if !(x.is("r") || x.is("fld")) {
+                    continue;
+                }
                 if x.child("rPr").is_none() {
                     let r = a.new(&name(pre, "rPr"));
                     x.children.insert(0, Child::E(r));
@@ -1103,6 +1132,9 @@ fn format_in(a: &mut Tree, p: &mut Elem, pieces: &[(usize, usize, &[TextFormat])
         at = end;
         while pieces.get(k).is_some_and(|x| x.1 <= from) {
             k += 1;
+        }
+        if let Some(x) = pieces.get(k).filter(|x| x.0 <= from && from < end && end <= x.1 && math_run::of_elem(&e).is_some()) {
+            math_run::dress(a, &mut e, &mut |a, r| x.2.iter().for_each(|f| apply(a, r, f, pre)));
         }
         if from == end || !(e.is("r") || e.is("fld")) || pieces.get(k).is_none_or(|x| x.0 >= end) {
             p.children.push(Child::E(e));
