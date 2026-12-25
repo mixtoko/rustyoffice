@@ -5298,6 +5298,8 @@ Ej.: {}	Adib.: {}
 Ir a «{}»	Joan hona: «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalera itzuli da
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalean ikusiko dira berriro
+Transformación	Eraldaketa
+Qué se mueve	Zer mugitzen den
 # Ribbon
 cinta::Inicio	Hasiera
 cinta::Diseño	Diseinua
@@ -5497,3 +5499,33 @@ Añadir a la barra de acceso rápido	Gehitu sarbide bizkorreko barran
 Más órdenes…	Agindu gehiago…
 Personalizar la barra de acceso rápido	Pertsonalizatu sarbide bizkorreko barra
 Quitar de la barra de acceso rápido	Kendu sarbide bizkorreko barratik
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Abisua
+Calendario	Egutegia
+Carpeta	Karpeta
+Casa	Etxea
+Coche	Autoa
+Correcto	Zuzena
+Incorrecto	Okerra
+Grupo de personas	Pertsona taldea
+Gráfico de barras	Barra-diagrama
+Idea	Ideia
+Informática	Informatika
+Móvil	Mugikorra
+Oficina	Bulegoa
+Persona	Pertsona
+Personas y lugares	Pertsonak eta lekuak
+Portátil	Eramangarria
+Reloj	Erlojua
+Servidor	Zerbitzaria
+Señales	Seinaleak
+Árbol	Zuhaitza
+Añadir una carpeta…	Gehitu karpeta bat…
+En esta carpeta no hay imágenes	Karpeta honetan ez dago irudirik
+Esa carpeta no se puede usar	Karpeta hori ezin da erabili
+Ese archivo ya no está	Fitxategi hori ez dago jada
+La galería tiene como mucho {} carpetas	Galeriak gehienez {} karpeta ditu
+Quitar de la galería	Kendu galeriatik
+Elegir una carpeta para la galería	Aukeratu karpeta bat galeriarako
+Ordenador	Ordenagailua

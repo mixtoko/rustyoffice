@@ -5362,6 +5362,8 @@ Ej.: {}	Es.: {}
 Ir a «{}»	Vai a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si è tornati alla vista normale
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si rivedranno nella vista normale
+Transformación	Trasformazione
+Qué se mueve	Che cosa si muove
 # Ribbon
 cinta::Inicio	Home
 cinta::Diseño	Progettazione
@@ -5561,3 +5563,33 @@ Añadir a la barra de acceso rápido	Aggiungi alla barra di accesso rapido
 Más órdenes…	Altri comandi…
 Personalizar la barra de acceso rápido	Personalizza la barra di accesso rapido
 Quitar de la barra de acceso rápido	Rimuovi dalla barra di accesso rapido
+Galería…	Galleria…
+Galería	Galleria
+Aviso	Avviso
+Calendario	Calendario
+Carpeta	Cartella
+Casa	Casa
+Coche	Automobile
+Correcto	Corretto
+Incorrecto	Errato
+Grupo de personas	Gruppo di persone
+Gráfico de barras	Grafico a barre
+Idea	Idea
+Informática	Informatica
+Móvil	Cellulare
+Oficina	Ufficio
+Persona	Persona
+Personas y lugares	Persone e luoghi
+Portátil	Computer portatile
+Reloj	Orologio
+Servidor	Server
+Señales	Segnali
+Árbol	Albero
+Añadir una carpeta…	Aggiungi una cartella…
+En esta carpeta no hay imágenes	In questa cartella non ci sono immagini
+Esa carpeta no se puede usar	Quella cartella non può essere usata
+Ese archivo ya no está	Quel file non c'è più
+La galería tiene como mucho {} carpetas	La galleria ha al massimo {} cartelle
+Quitar de la galería	Rimuovi dalla galleria
+Elegir una carpeta para la galería	Scegli una cartella per la galleria
+Ordenador	Computer

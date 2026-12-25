@@ -3,6 +3,8 @@
 //! them the sheet there was is kept.
 use crate::dump::{CONTENT, STYLE};
 use crate::edit::{Clipboard, Editor, R};
+use crate::eval::Value;
+use crate::fill::Line;
 use crate::functions::shift;
 use crate::plain::Original;
 use crate::recalc::{Graph, Pos};
@@ -25,6 +27,8 @@ pub(crate) fn area(r: &Range) -> u64 {
 pub(crate) enum Gets {
     /// What there is in that one of the source; `None`, its look stays.
     Copy(u32, u32, Option<u16>),
+    /// This number or this text, and this look.
+    Is(Value, u16),
     /// Nothing, and this look.
     Empty(Option<u16>),
     /// It stays as it is.
@@ -39,6 +43,13 @@ pub(crate) struct Laying<'a> {
     had: usize,
 }
 impl Laying<'_> {
+    /// What a cell has now that its letters changed with its look.
+    fn restyled(&mut self, t: &crate::rich::After) -> (Kind, u64) {
+        match t {
+            crate::rich::After::Shared(d) => (Kind::SharedStr, *d),
+            crate::rich::After::Plain(t) => (Kind::Inline, self.text(t)),
+        }
+    }
     pub fn text(&mut self, t: &str) -> u64 {
         let a = self.had + self.new.len();
         self.new.push_str(t);
@@ -241,6 +252,9 @@ impl Editor {
                         }
                         continue;
                     }
+                    Gets::Is(Value::Num(x), s) => (Some((Kind::Num, x.to_bits(), false)), s),
+                    Gets::Is(Value::Txt(t), s) => (Some((Kind::Inline, o.text(&t), false)), s),
+                    Gets::Is(_, s) => (None, s),
                     Gets::Empty(s) => (None, look(s)),
                     Gets::Copy(sf, sc, s) => {
                         if source.0 != sf {
@@ -323,10 +337,7 @@ impl Editor {
                 let style = new(s, l, mine.map_or(under, |x| x.style), f, c)?;
                 let mut x = Cell { style, ..mine.copied().unwrap_or(Cell { datum: 0, col: c as u16, style, kind: Kind::Blank, formula: false }) };
                 if let Some(t) = restyled.get(&(i, f, c)) {
-                    (x.kind, x.datum) = match t {
-                        crate::rich::After::Shared(d) => (Kind::SharedStr, *d),
-                        crate::rich::After::Plain(t) => (Kind::Inline, o.text(t)),
-                    };
+                    (x.kind, x.datum) = o.restyled(t);
                 }
                 if x.kind != Kind::Blank || x.formula || style != 0 || under != 0 {
                     o.out.push(x);
@@ -336,6 +347,24 @@ impl Editor {
         });
         self.restyled = restyled;
         self.styles_written(l);
+        done
+    }
+
+    /// The same for the cells that there are in whole columns: the others take the style of their column.
+    pub(crate) fn lay_styles_in_columns(&mut self, l: &mut Workbook, i: usize, r: Range, new: &mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>) -> R<()> {
+        let restyled = std::mem::take(&mut self.restyled);
+        let done = self.lay_rect(l, i, r, STYLE | if restyled.is_empty() { 0 } else { CONTENT }, &mut |s, l, f, own, o| {
+            for x in own {
+                let c = x.col as u32;
+                let mut x = Cell { style: new(s, l, x.style, f, c)?, ..*x };
+                if let Some(t) = restyled.get(&(i, f, c)) {
+                    (x.kind, x.datum) = o.restyled(t);
+                }
+                o.out.push(x);
+            }
+            Ok(())
+        });
+        self.restyled = restyled;
         done
     }
 
@@ -371,7 +400,6 @@ impl Editor {
                             }
                         },
                     };
-                    use crate::eval::Value;
                     let (kind, datum) = match x.value {
                         Value::Num(n) => (Kind::Num, n.to_bits()),
                         Value::Log(b) => (Kind::Bool, b as u64),
@@ -421,14 +449,22 @@ impl Editor {
 
     /// Repeats the rows of `from` along the rest of `to`, which has them, with their rules.
     pub(crate) fn fill_repeating(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> R<()> {
+        self.fill_lines(l, i, from, to, &[])
+    }
+    /// The same with those columns that go on in another way.
+    fn fill_lines(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range, lines: &[Line]) -> R<()> {
         let h = l.sheets[i].clone();
         let n = from.f1 - from.f0 + 1;
         let rules = self.filled_rules(l, i, &[crate::carried_rules::Spread { from, to, transpose: false }]);
         self.whole(l, (i, to), |s, l| {
             // Those of the first ones stay.
             let mut gets = |f: u32, c: u32| {
-                let s = from.f0 + (f as i64 - from.f0 as i64).rem_euclid(n as i64) as u32;
-                Gets::Copy(s, c, Some(h.style(s, c)))
+                let d = f as i64 - from.f0 as i64;
+                let s = from.f0 + d.rem_euclid(n as i64) as u32;
+                match lines.get((c - from.c0) as usize).and_then(|x| x.at(d)) {
+                    Some(x) => Gets::Is(x, h.style(s, c)),
+                    None => Gets::Copy(s, c, Some(h.style(s, c))),
+                }
             };
             for r in [Range { f1: from.f0.wrapping_sub(1), ..to }, Range { f0: from.f1 + 1, ..to }] {
                 if r.f0 <= r.f1 && r.f1 <= to.f1 {
@@ -441,32 +477,25 @@ impl Editor {
         Ok(())
     }
 
-    /// The same as `fill_in`, down or up, if all its columns are formulas or what is only repeated.
-    pub(crate) fn fill_copies(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> R<bool> {
-        let h = &l.sheets[i];
-        let repeats = (from.c0..=from.c1).all(|c| {
-            let v: Vec<Option<&Cell>> = (from.f0..=from.f1).map(|f| h.cell(f, c)).collect();
-            if v.iter().any(|x| x.is_some_and(|x| x.formula)) {
-                // With something else among them, only if it is nothing that counts.
-                return v.iter().all(|x| x.is_none_or(|x| x.formula || x.kind == Kind::Blank));
-            }
-            match v[..] {
-                [None] => true,
-                [Some(x)] => match x.kind {
-                    Kind::Blank | Kind::Bool | Kind::Error => true,
-                    Kind::Num => !l.styles.format(x.style).is_date(),
-                    _ => {
-                        let t = [Some(l.raw(h, x))];
-                        crate::fill::Series::of(&t).is_none() && crate::fill::Counted::of(&t).is_none()
-                    }
-                },
-                _ => v.iter().all(|x| x.is_none_or(|x| x.kind == Kind::Blank)),
-            }
-        });
-        if repeats {
-            self.fill_repeating(l, i, from, to)?;
-        }
-        Ok(repeats)
+    /// The same as `fill_in`, down or up.
+    pub(crate) fn fill_down(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> R<()> {
+        let cell = |f, c| (Self::copied(l, i, Range::single(f, c), f, c), l.sheets[i].style(f, c));
+        let lines: Vec<Line> = (from.c0..=from.c1).map(|c| Line::of(l, &(from.f0..=from.f1).map(|f| cell(f, c)).collect::<Vec<_>>())).collect();
+        self.fill_lines(l, i, from, to, &lines)
+    }
+
+    /// Those numbers, in order, go in their cells of `r` with their looks. The others stay.
+    pub(crate) fn lay_numbers(&mut self, l: &mut Workbook, i: usize, r: Range, v: &[crate::cells::Change]) -> R<()> {
+        let h = l.sheets[i].clone();
+        let mut v = v.iter().peekable();
+        self.whole(l, (i, r), |s, l| {
+            s.lay_copies(l, i, r, &h, false, &mut |f, c| match v.next_if(|x| (x.0, x.1) == (f, c)) {
+                Some((_, _, Some(x), Some(style))) => Gets::Is(x.value.clone(), *style),
+                _ => Gets::Stays,
+            })
+        })?;
+        self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
+        Ok(())
     }
 
     /// The sheet and the cells that a copy takes, if they can be laid without looking at each one.
@@ -526,7 +555,15 @@ mod tests {
     /// What there is in a sheet, without where it is kept.
     fn seen(l: &Workbook) -> Vec<String> {
         let one = |h: &Sheet| {
-            let mut v = vec![format!("{:?} {:?}", h.used, h.col_styles)];
+            // Those together with the same look are one in the file.
+            let mut looks: Vec<(u32, u32, u16)> = vec![];
+            for x in &h.col_styles {
+                match looks.last_mut() {
+                    Some(y) if (y.1 + 1, y.2) == (x.0, x.2) => y.1 = x.1,
+                    _ => looks.push(*x),
+                }
+            }
+            let mut v = vec![format!("{:?} {looks:?}", h.used)];
             for r in h.rows.iter() {
                 for c in h.row(r.num) {
                     let c1 = c.col as u32;
@@ -550,7 +587,7 @@ mod tests {
     fn as_one_by_one() {
         let from: u64 = std::env::var("SEED").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
         let to = from + std::env::var("SEEDS").ok().and_then(|x| x.parse().ok()).unwrap_or(120);
-        let mut laid = [0; 9];
+        let mut laid = [0; 11];
         for seed in from..to {
             let mut n = seed * 7919;
             let (mut l, mut e) = open(&crate::blank::template("Uno").write().unwrap());
@@ -563,7 +600,7 @@ mod tests {
                     let t = match roll(&mut n, 12) {
                         0..=3 => roll(&mut n, 90).to_string(),
                         4 => format!("K{}", roll(&mut n, 25)),
-                        5 => "uno dos 3".into(),
+                        5 => ["uno dos 3", "uno dos 5", "Lunes", "01/02/2024", "31/01/2024", "11:00"][roll(&mut n, 6) as usize].into(),
                         6 => format!("=B{}+1", f + 2),
                         7 => format!("=SUMA($A$1:A{})", f + 1),
                         8 => format!("=BUSCARV(\"K3\";{}!$A$1:$B$20;2;FALSO)", l.sheets[1].name),
@@ -584,7 +621,7 @@ mod tests {
             for _ in 0..1 + roll(&mut n, 5) {
                 let (f0, c0) = (roll(&mut n, rows), roll(&mut n, 8));
                 let r = Range { f0, c0, f1: f0 + 12 + roll(&mut n, 40), c1: c0 + roll(&mut n, 5) };
-                let (kind, to) = (roll(&mut n, 9), Range::single(roll(&mut n, 40), roll(&mut n, 12)));
+                let (kind, to) = (roll(&mut n, 11), Range::single(roll(&mut n, 40), roll(&mut n, 12)));
                 let text = roll(&mut n, 90).to_string();
                 let mut act = |l: &mut Workbook, e: &mut Editor| -> String {
                     let before = e.moves();
@@ -600,6 +637,16 @@ mod tests {
                         5 => e.fill_side(l, 0, r, Side::Up),
                         6 => e.fill_in(l, 0, Range { f1: r.f0 + (text.len() as u32 - 1), ..r }, r),
                         7 => e.text_to_columns(l, 0, Range { f1: r.f0 + 60, c1: r.c0, ..r }, &[' '], false).map(drop),
+                        // Whole columns, and the sheet.
+                        8 if text.len() == 1 || text.ends_with(['4', '5', '6']) => {
+                            let r = Range { f0: 0, c0: if text.len() == 1 { 0 } else { r.c0 }, f1: MAX_ROWS - 1, c1: if text.len() == 1 { MAX_COLS - 1 } else { r.c1 } };
+                            e.style(l, 0, r, &|_, _| vec![Restyle::Bold(true)])
+                        }
+                        8 => e.style_many(l, 0, &[r, Range { f0: r.f0 + 5, c0: r.c0 + 1, f1: r.f1 + 9, c1: r.c1 + 1 }], &|k, _, _| vec![if k == 0 { Restyle::Bold(true) } else { Restyle::Italic(true) }]),
+                        9 => {
+                            let (side, limit) = (if text.len() == 1 { Side::Up } else { Side::Down }, text.ends_with('7').then_some(45.));
+                            e.series(l, 0, r, side, crate::data::Series::Linear, 1.5, limit, text.ends_with('2').then_some(4.)).map(drop)
+                        }
                         _ => e.write(l, 0, vec![(r.f0, r.c0, text.clone())]),
                     };
                     laid[kind as usize] += (e.moves() > before) as u32;
@@ -631,6 +678,6 @@ mod tests {
         }
         // Writing one is never at once.
         eprintln!("{laid:?} {}", crate::recalc::runs::DONE.get());
-        assert!(laid[..8].iter().all(|n| *n > 3) && laid[8] == 0 || to - from != 120, "{laid:?}");
+        assert!(laid[..10].iter().all(|n| *n > 3) && laid[10] == 0 || to - from != 120, "{laid:?}");
     }
 }

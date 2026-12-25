@@ -35,6 +35,8 @@ pub(super) mod export;
 mod ask;
 #[path = "transitions.rs"]
 mod transitions;
+#[path = "show_morph.rs"]
+mod morph;
 #[cfg(test)]
 pub(super) use transitions::frame;
 #[cfg(test)]
@@ -208,8 +210,8 @@ struct Step {
 }
 enum Run {
     /// From (slide, clicks shown; `None` is black) to the step's slide. Both images and the start
-    /// time are made on the first paint.
-    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)> },
+    /// time are made on the first paint. With `morph`, that is what is drawn, and they are empty.
+    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)>, morph: Option<Box<presentation::morph::Morph>> },
     /// The effects of a click, and its scene, made on the first paint.
     Effects { plays: Vec<play::Playing>, scene: Option<Box<play::Scene>> },
 }
@@ -440,7 +442,7 @@ impl App {
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
                 let seed = p.moved_at.elapsed().subsec_micros() as usize + a;
-                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None } }
+                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None, morph: None } }
             }),
             None => None,
         };
@@ -842,17 +844,26 @@ impl App {
             Run::Transition { maps: Some(m), .. } if !window::resized(&m.0, w, h) => return true,
             // A video that has begun or ended since then has its own place in it.
             Run::Effects { scene: Some(s), .. } if s.films == self.films_on(a.0) && !window::resized(&s.base, w, h) => return true,
-            Run::Transition { de, .. } => {
-                let de = *de;
-                let m0 = match de {
-                    Some((k, c)) => self.show_bitmap(k, c, w, h),
-                    None => Some(Map { w, h, px: vec![0; w * h] }),
+            Run::Transition { de, t, .. } => {
+                let (de, kind) = (*de, t.kind);
+                let made = match (kind, de) {
+                    (Kind::Morph(by), Some(de)) => self.morph(de, a, by, w, h),
+                    _ => None,
                 };
-                let m1 = self.show_bitmap(a.0, a.1, w, h);
+                let (m0, m1) = if made.is_some() {
+                    (Some(Map { w, h, px: vec![] }), Some(Map { w, h, px: vec![] }))
+                } else {
+                    let m0 = match de {
+                        Some((k, c)) => self.show_bitmap(k, c, w, h),
+                        None => Some(Map { w, h, px: vec![0; w * h] }),
+                    };
+                    (m0, self.show_bitmap(a.0, a.1, w, h))
+                };
                 match (m0.zip(m1), self.show.as_mut().and_then(|p| p.step.as_mut()).map(|s| &mut s.run)) {
-                    (Some((m0, m1)), Some(Run::Transition { maps, .. })) => {
+                    (Some((m0, m1)), Some(Run::Transition { maps, morph, .. })) => {
                         let began = maps.as_ref().map_or_else(Instant::now, |m| m.2);
                         *maps = Some((m0, m1, began));
+                        *morph = made;
                         true
                     }
                     _ => false,
@@ -897,10 +908,12 @@ impl App {
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
         let Some((films, Step { a, run })) = self.show.as_mut().and_then(|p| Some((&p.films, p.step.as_mut()?))) else { return true };
         match run {
-            Run::Transition { t, maps: Some((m0, m1, t0)), .. } => {
+            Run::Transition { t, maps: Some((m0, m1, t0)), morph, .. } => {
                 let k = t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32;
-                if k < 1. {
-                    transitions::frame(l, m0, m1, t, k);
+                match morph {
+                    _ if k >= 1. => {}
+                    Some(m) => m.draw(l, k, &mut self.painter),
+                    None => transitions::frame(l, m0, m1, t, k),
                 }
                 k >= 1.
             }

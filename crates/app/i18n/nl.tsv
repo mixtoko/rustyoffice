@@ -5298,6 +5298,8 @@ Ej.: {}	Bijv. {}
 Ir a «{}»	Ga naar ‘{}’
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: terug naar de normale weergave
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Pagina-indeling gaat niet samen met geblokkeerde deelvensters of een gesplitst venster: ze komen terug in de normale weergave
+Transformación	Morphen
+Qué se mueve	Wat beweegt
 # Ribbon
 cinta::Inicio	Start
 cinta::Diseño	Ontwerpen
@@ -5497,3 +5499,33 @@ Añadir a la barra de acceso rápido	Toevoegen aan werkbalk Snelle toegang
 Más órdenes…	Meer opdrachten…
 Personalizar la barra de acceso rápido	Werkbalk Snelle toegang aanpassen
 Quitar de la barra de acceso rápido	Verwijderen van werkbalk Snelle toegang
+Galería…	Galerij…
+Galería	Galerij
+Aviso	Waarschuwing
+Calendario	Kalender
+Carpeta	Map
+Casa	Huis
+Coche	Auto
+Correcto	Goed
+Incorrecto	Fout
+Grupo de personas	Groep mensen
+Gráfico de barras	Staafdiagram
+Idea	Idee
+Informática	Computers
+Móvil	Mobiele telefoon
+Oficina	Kantoor
+Persona	Persoon
+Personas y lugares	Mensen en plaatsen
+Portátil	Laptop
+Reloj	Klok
+Servidor	Server
+Señales	Borden
+Árbol	Boom
+Añadir una carpeta…	Map toevoegen…
+En esta carpeta no hay imágenes	Er zijn geen afbeeldingen in deze map
+Esa carpeta no se puede usar	Die map kan niet worden gebruikt
+Ese archivo ya no está	Dat bestand is er niet meer
+La galería tiene como mucho {} carpetas	De galerij heeft hoogstens {} mappen
+Quitar de la galería	Uit de galerij verwijderen
+Elegir una carpeta para la galería	Een map voor de galerij kiezen
+Ordenador	Computer

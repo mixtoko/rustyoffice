@@ -113,3 +113,24 @@ fn the_effect_of_a_shape_is_not_the_transition_of_its_slide() {
     let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
     assert_eq!(Editor::new(to_pptx(&odp).unwrap().bytes).unwrap().transition(0).kind, Kind::Push);
 }
+
+/// LibreOffice sees a fade, and it is still the one it was when it comes back.
+#[test]
+fn morph_is_a_fade_that_says_so() {
+    for (by, name, _) in presentation::transition::By::ALL {
+        let t = Transition { kind: Kind::Morph(by), dir: Direction::Left, ms: 2000 };
+        let mut e = Editor::blank();
+        e.set_transition(0, t).unwrap();
+        let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+        let content = part(&odp, "content.xml");
+        assert_eq!(content.matches("smil:type=\"fade\" smil:subtype=\"crossfade\"").count(), 2, "{content}");
+        assert!(content.contains(&format!("ro:morph=\"{name}\"")), "{content}");
+        let back = to_pptx(&odp).unwrap().bytes;
+        let slide = part(&back, SLIDE);
+        assert!(slide.contains(&format!("<p159:morph option=\"{name}\"/>")) && slide.contains("<mc:Fallback><p:transition spd=\"slow\"><p:fade/>"), "{slide}");
+        assert_eq!(Editor::new(back).unwrap().transition(0), t);
+        // Another one was chosen in LibreOffice: it is that one.
+        let other = changed(&odp, "content.xml", "smil:type=\"fade\" smil:subtype=\"crossfade\"", "smil:type=\"random\"");
+        assert_eq!(Editor::new(to_pptx(&other).unwrap().bytes).unwrap().transition(0).kind, Kind::Random);
+    }
+}

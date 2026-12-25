@@ -112,6 +112,9 @@ impl App {
         if std::mem::take(&mut v.extra.link_file) {
             return Some(WindowCommand::Files(p.id, FilesFor::Link));
         }
+        if std::mem::take(&mut v.extra.art_folder) {
+            return Some(WindowCommand::Files(p.id, FilesFor::Gallery));
+        }
         if v.extra.fill_ask == Some(true) {
             v.extra.fill_ask = Some(false);
             return Some(WindowCommand::Image(p.id));

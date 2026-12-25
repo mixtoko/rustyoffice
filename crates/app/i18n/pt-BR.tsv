@@ -1824,6 +1824,8 @@ Permitir superposición con otras tablas	Permitir sobreposição com outras tabe
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nenhum parágrafo em que a tabela possa ser ancorada começa nessa página
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+Transformación	Transformar
+Qué se mueve	O que se move
 # Ribbon
 cinta::Inicio	Página Inicial
 cinta::Diseño	Design
@@ -1876,6 +1878,9 @@ El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é s
 una presentación admite hasta {} diapositivas desde un esquema	uma apresentação aceita até {} slides a partir de um esquema
 Número de formas intermedias	Número de formas intermediárias
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o mouse: arraste com Ctrl a alça do meio de um lado
+Móvil	Celular
+Portátil	Notebook
+Ese archivo ya no está	Esse arquivo não está mais lá
 forma::Combinar	Combinar sem a sobreposição
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}

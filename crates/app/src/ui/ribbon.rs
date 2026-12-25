@@ -1269,7 +1269,7 @@ impl App {
         let (main, accent) = if p.off { (off, off) } else { (t.text, if leaves { t.muted } else { t.accent }) };
         self.draw_icon(o, icon, (c[0] + c[2] / 2., c[1] + 19.), 26., &Paint { main, accent, pale: t.muted, paper: t.field, given: None });
         let said = match p.order {
-            Some(Action::Impress(impress::Op::Transition(2))) => menus::named("cinta::Desvanecer a negro").into(),
+            Some(Action::Impress(impress::Op::Transition(k))) if k as usize == presentation::transition::Kind::Black.index() => menus::named("cinta::Desvanecer a negro").into(),
             _ => menus::named_text(&p.text),
         };
         let (one, two) = two_lines(&said);

@@ -5363,6 +5363,8 @@ Ej.: {}	E.g. {}
 Ir a «{}»	Go to “{}”
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view
+Transformación	Morph
+Qué se mueve	What moves
 # Ribbon
 cinta::Inicio	Home
 cinta::Diseño	Design
@@ -5562,3 +5564,33 @@ Añadir a la barra de acceso rápido	Add to Quick Access Toolbar
 Más órdenes…	More Commands…
 Personalizar la barra de acceso rápido	Customize Quick Access Toolbar
 Quitar de la barra de acceso rápido	Remove from Quick Access Toolbar
+Galería…	Gallery…
+Galería	Gallery
+Aviso	Warning sign
+Calendario	Calendar
+Carpeta	Folder
+Casa	House
+Coche	Car
+Correcto	Right
+Incorrecto	Wrong
+Grupo de personas	Group of people
+Gráfico de barras	Bar chart
+Idea	Idea
+Informática	Computing
+Móvil	Mobile phone
+Oficina	Office
+Persona	Person
+Personas y lugares	People and places
+Portátil	Laptop
+Reloj	Clock
+Servidor	Server
+Señales	Signs
+Árbol	Tree
+Añadir una carpeta…	Add a Folder…
+En esta carpeta no hay imágenes	There are no pictures in this folder
+Esa carpeta no se puede usar	That folder cannot be used
+Ese archivo ya no está	That file is no longer there
+La galería tiene como mucho {} carpetas	The gallery has {} folders at most
+Quitar de la galería	Remove from the Gallery
+Elegir una carpeta para la galería	Choose a Folder for the Gallery
+Ordenador	Computer
