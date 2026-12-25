@@ -587,7 +587,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	R
 Son demasiadas de una vez	Too many at once
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	The sheet is protected: there are locked cells in what would be deleted
 No cabe en la hoja	It does not fit in the sheet
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Remove the filter first: columns cannot be inserted or deleted inside it
 El nombre de la hoja debe tener entre 1 y 31 caracteres	The sheet name must have 1 to 31 characters
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	The sheet name cannot contain [ ] : * ? / \\ or start or end with an apostrophe
 Ya hay una hoja con ese nombre	There is already a sheet with that name

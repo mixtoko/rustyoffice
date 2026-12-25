@@ -315,7 +315,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	E
 Son demasiadas de una vez	São demais de uma vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A planilha está protegida: há células bloqueadas no que seria excluído
 No cabe en la hoja	Não cabe na planilha
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Remova primeiro o filtro: com colunas filtradas não é possível inserir nem excluir colunas dentro
 El nombre de la hoja debe tener entre 1 y 31 caracteres	O nome da planilha deve ter entre 1 e 31 caracteres
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	O nome da planilha não pode conter [ ] : * ? / \\ nem começar ou terminar com apóstrofo
 Ya hay una hoja con ese nombre	Já existe uma planilha com esse nome

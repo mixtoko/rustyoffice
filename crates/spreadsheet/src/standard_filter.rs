@@ -221,7 +221,7 @@ impl Editor {
             }
         }
         if old.is_some_and(|g| g.criteria.iter().any(|(c, x)| kept.contains(c) && *x == Criterion::Other)) {
-            return Err("Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar".into());
+            return Err(crate::filter::SPECIAL.into());
         }
         let g = l.filter_of(h, r, lines, old, kept);
         if let Destination::Copy(j, f, c) = to {
