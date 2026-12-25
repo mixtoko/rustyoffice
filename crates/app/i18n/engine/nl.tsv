@@ -1298,6 +1298,23 @@ tienen que ser dos formas cerradas o dos líneas	het moeten twee gesloten vormen
 ese ángulo no vale	die hoek is niet geldig
 solo se pueden inclinar formas, no imágenes ni tablas	alleen vormen kunnen worden schuingezet, geen afbeeldingen of tabellen
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Gegevens uit andere bestanden worden in ODS opgeslagen zonder hun herkomst: ze kunnen niet worden bijgewerkt.
+Sin cuadrícula	Zonder rasterlijnen
+Cuadrícula completa	Volledig raster
+Área de datos gris	Grijs tekengebied
+Fondo gris	Grijze achtergrond
+Fondo del color principal	Achtergrond in de hoofdkleur
+Fondo de color intenso	Sterk gekleurde achtergrond
+Fondo oscuro	Donkere achtergrond
+Colores del documento	Documentkleuren
+Colores alternos	Afwisselende kleuren
+Colores alternos al revés	Afwisselende kleuren, omgekeerd
+Colores al revés	Omgekeerde kleuren
+Tonos del color 1	Tinten van kleur 1
+Tonos del color 2	Tinten van kleur 2
+Tonos del color 3	Tinten van kleur 3
+Tonos del color 4	Tinten van kleur 4
+Tonos del color 5	Tinten van kleur 5
+Tonos del color 6	Tinten van kleur 6
 ahí no hay ninguna guía fonética	daar staat geen fonetische aanduiding
 ahí no se puede poner una guía fonética	daar kan geen fonetische aanduiding komen
 con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	met een aanduiding per letter zijn er evenveel nodig als letters, gescheiden door spaties: {} voor {}

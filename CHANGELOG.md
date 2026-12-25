@@ -99,6 +99,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
+  time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
+- **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
+  Windows and macOS. The word being said is highlighted and the page follows it, and a small bar pauses, goes to the next paragraph or the one before, and changes the speed and
+  the voice. Each paragraph is read in its language, tables go cell by cell, and a note is read after the sentence that cites it. The text does not leave the computer.
+- **The styles and the colors of a chart are chosen in the ribbon**, each one drawn with the colors of the document, in the three applications: eight looks for its background, its
+  grid and its letters, and eleven palettes for its series, slices or branches. Each one is one step to undo, and the data stay as they were.
+- **RustyImpress: an animation effect is seen in the slide itself**, without starting the show: one from the Animation Pane, those of the chosen shapes from the ribbon and the
+  menu, or all those of the slide one after another. A key or a click stops it. It makes no sound.
 - **RustyImpress: a slide show is exported as a video** (File > Export as Video…): with its transitions, its animations, its times and the voice recorded, in the size and
   the frames per second that you choose. It is written by what the system brings (GStreamer, AVFoundation or Media Foundation), as MP4 or, on Linux, also as WebM;
   if something is missing, it says what. It goes on in the background, and can be cancelled. A video inside a slide shows its poster, and its sound is not in the file.
@@ -164,6 +173,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
+- The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
 - The help of a button goes away when it is clicked or when something is typed; it stayed over the text.
 - RustyWriter: with a picture chosen, the text cursor is no longer drawn beside it, as tall as the picture.
 - RustyWriter: what the mail merge has to say is read whole, in as many lines as it needs.

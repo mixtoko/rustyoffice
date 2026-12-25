@@ -726,6 +726,12 @@ pub struct Branch {
     pub point: Option<usize>,
     pub inside: Vec<Branch>,
 }
+impl Branch {
+    /// The colour of its point or, if it has several inside, of the first of them with one.
+    pub fn own_color(&self, s: &Series) -> Option<Color> {
+        self.point.and_then(|p| s.point_color(p)).or_else(|| self.inside.iter().find_map(|b| b.own_color(s)))
+    }
+}
 /// The categories by levels, as a tree. Each level says a name only where it changes.
 pub fn tree(s: &Series) -> Vec<Branch> {
     let mut out: Vec<Branch> = vec![];
@@ -796,7 +802,7 @@ fn sunburst(g: &mut Chart, s: &Series) {
             }
         }
     }
-    let first = |i: usize, b: &Branch| b.point.and_then(|p| s.point_color(p)).unwrap_or_else(|| g.palette(i));
+    let first = |i: usize, b: &Branch| b.own_color(s).unwrap_or_else(|| g.palette(i));
     go(&t, 0, &first, None, &mut rings);
     rings.retain(|r| r.iter().any(|x| x.2.is_some()));
     let label = |i: usize, name: &str, size: f64| {

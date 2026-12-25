@@ -4047,7 +4047,6 @@ Al acabar la presentación	When the slide show ends
 Al pasar de diapositiva	When the slide changes
 Al pulsar sobre él	When it is clicked
 Elige antes un audio o un vídeo	Choose an audio or a video first
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos open in the system's player, which decides when to stop and whether to repeat.
 Ocultarlo durante la presentación	Hide it during the slide show
 Repetir hasta que se pare	Repeat until it is stopped
 Reproducción del audio	Audio Playback
@@ -5664,6 +5663,23 @@ La galería tiene como mucho {} carpetas	The gallery has {} folders at most
 Quitar de la galería	Remove from the Gallery
 Elegir una carpeta para la galería	Choose a Folder for the Gallery
 Ordenador	Computer
+Leer en voz alta	Read Aloud
+Voz	Speech
+Pausar o seguir leyendo	Pause or resume reading
+Párrafo anterior	Previous paragraph
+Párrafo siguiente	Next paragraph
+Velocidad de la voz	Voice speed
+Voz que lee	Reading voice
+Dejar de leer	Stop reading
+Voz del sistema	System voice
+Buscando las voces…	Looking for voices…
+Aquí no hay texto que leer	There is no text to read here
+La voz del sistema ha dejado de funcionar	The system voice has stopped working
+La voz del sistema no contesta	The system voice does not respond
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	There is no voice for this language ({}): the usual one reads it
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	There is no voice to read with: add one in Settings, Time and language, Speech
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	There is no voice to read with: add one in System Settings, Accessibility, Spoken Content
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	There is no voice to read with: install speech-dispatcher and a voice, such as espeak-ng
 el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	the microphone does not open: the system may not allow it, which is changed in its privacy settings
 la versión snap de RustyOffice no puede usar el micrófono	the snap version of RustyOffice cannot use the microphone
 otro programa está usando el micrófono	another program is using the microphone
@@ -5688,6 +5704,19 @@ Exportado el vídeo {}	Video {} exported
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exported, without the voice of {} slides: it could not be read
 Vídeo MP4	MP4 video
 Vídeo WebM	WebM video
+no hay diapositivas	there are no slides
+«{}» no es un número de diapositiva	“{}” is not a slide number
+las diapositivas empiezan en 1	slides start at 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	enter slides between 1 and {}, like 1-3, 5
+no hay diapositivas impares entre las elegidas	there are no odd slides among the chosen ones
+no hay diapositivas pares entre las elegidas	there are no even slides among the chosen ones
+Ver este efecto	See this effect
+Ver los efectos aquí	See the Effects Here
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	See the effects of the chosen shape, or all those of the slide, without presenting it
+Colores del gráfico	Chart Colors
+Estilos de gráfico	Chart Styles
+Esos efectos no se pueden ver aquí: preséntala para verlos	Those effects cannot be seen here: present the slide to see them
+La forma elegida no tiene efectos	The chosen shape has no effects
 Guía fonética…	Phonetic Guide…
 Guía fonética	Phonetic guide
 Guía de «{}»	Guide for “{}”
@@ -5715,12 +5744,8 @@ Navegación	Navigation
 Opciones de estilo	Style Options
 Borde derecho	Right Border
 Borde izquierdo	Left Border
-no hay diapositivas	there are no slides
-«{}» no es un número de diapositiva	“{}” is not a slide number
-las diapositivas empiezan en 1	slides start at 1
-escribe diapositivas entre 1 y {}, como 1-3, 5	enter slides between 1 and {}, like 1-3, 5
-no hay diapositivas impares entre las elegidas	there are no odd slides among the chosen ones
-no hay diapositivas pares entre las elegidas	there are no even slides among the chosen ones
+Leyendo el vídeo…	Reading the video…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	If the video cannot be shown here, it opens in the system player, which decides when to stop and whether to repeat.
 Cambiando…	Changing…
 Cancelado: la hoja se queda como estaba	Cancelled: the sheet stays as it was
 Cancelando…	Cancelling…
@@ -5754,3 +5779,4 @@ Borrar las reglas de la hoja	Clear Rules from Sheet
 Administrar reglas…	Manage Rules…
 Ahí no hay reglas de formato condicional	There are no conditional formatting rules there
 Formato automático…	AutoFormat…
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	The videos in the slides come out as their first picture, still and without sound.

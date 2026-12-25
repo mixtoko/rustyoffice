@@ -1298,6 +1298,23 @@ tienen que ser dos formas cerradas o dos líneas	bi forma itxi edo bi marra izan
 ese ángulo no vale	angelu horrek ez du balio
 solo se pueden inclinar formas, no imágenes ni tablas	formak bakarrik okertu daitezke, ez irudiak edo taulak
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Beste fitxategietatik ekarritako datuak nondik datozen esan gabe gordetzen dira ODSn: ezin izango dira eguneratu.
+Sin cuadrícula	Saretarik gabe
+Cuadrícula completa	Sareta osoa
+Área de datos gris	Datu-area grisa
+Fondo gris	Atzeko plano grisa
+Fondo del color principal	Atzeko planoa kolore nagusian
+Fondo de color intenso	Kolore biziko atzeko planoa
+Fondo oscuro	Atzeko plano iluna
+Colores del documento	Dokumentuaren koloreak
+Colores alternos	Kolore txandakatuak
+Colores alternos al revés	Kolore txandakatuak alderantziz
+Colores al revés	Koloreak alderantziz
+Tonos del color 1	1. kolorearen tonuak
+Tonos del color 2	2. kolorearen tonuak
+Tonos del color 3	3. kolorearen tonuak
+Tonos del color 4	4. kolorearen tonuak
+Tonos del color 5	5. kolorearen tonuak
+Tonos del color 6	6. kolorearen tonuak
 ahí no hay ninguna guía fonética	hor ez dago gida fonetikorik
 ahí no se puede poner una guía fonética	hor ezin da gida fonetikorik jarri
 con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	letra bakoitzeko gida batekin, letra adina behar dira, zuriunez bereizita: {} / {}

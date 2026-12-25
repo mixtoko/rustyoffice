@@ -1,6 +1,7 @@
 //! View of a Word document: separate pages with continuous scrolling.
 mod edit;
 pub mod access;
+pub(crate) mod aloud;
 pub mod more;
 mod cells;
 mod drop;
@@ -106,6 +107,7 @@ pub struct WordView {
     /// Being read page by page, and how it was before.
     reading: Option<Box<reading::Reading>>,
     seen: screen::Seen,
+    aloud: aloud::Aloud,
 }
 
 impl WordView {
@@ -291,6 +293,7 @@ impl WordView {
             if self.marks {
                 marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
             }
+            self.paint_aloud(g, &mut overlays);
             let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
                 overlays.push(layout::turned_box(t.part(xa, xb), t.angle, color, alpha));

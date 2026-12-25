@@ -11,6 +11,8 @@ use ooxml::light_sort::LightSort;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 
 pub(super) mod icons;
+mod chart_looks;
+pub(super) use chart_looks::Dress;
 mod kept;
 pub(super) mod table_looks;
 mod tips;
@@ -227,6 +229,9 @@ enum Look {
     Pick(u16),
     /// One of the designs of a presentation.
     Design(u16),
+    /// A style of the chosen chart, and some colours for it.
+    ChartStyle(u16),
+    ChartColors(u16),
     /// One of the styles of a table.
     Table(u16),
 }
@@ -284,6 +289,8 @@ pub(super) struct State {
     looks: Option<(u64, Vec<String>, Vec<Option<Letters>>)>,
     /// What each gallery has now.
     galleries: Vec<(Action, Vec<Choice>)>,
+    /// What the chosen chart wears, while its styles are in view.
+    dress: Option<chart_looks::Dress>,
     /// Which tabs of those that come and go are there.
     now: Vec<When>,
     /// The styles of the table of the cursor, and a count that grows when they may look different.
@@ -333,7 +340,7 @@ fn two_lines(s: &str) -> (String, Option<String>) {
 }
 /// It opens something under it.
 fn drops(a: Action) -> bool {
-    menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
+    menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements | dialog::OfChart::Styles | dialog::OfChart::Palettes))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
 }
 
 impl App {
@@ -742,6 +749,10 @@ impl App {
                 }
                 Item::Gallery(a, n) => {
                     x = self.lay_pile(&mut v, &mut pile, x, level);
+                    if a == chart_looks::STYLES || a == chart_looks::PALETTES {
+                        x = chart_looks::lay(&mut v, x, (n as u16).saturating_sub(level as u16 * 2).max(2), a);
+                        continue;
+                    }
                     let name = self.ribbon_order(k, "", a).0;
                     x = lay_gallery(&mut v, x, (n as u16).saturating_sub(level as u16 * 3).max(2), a, name);
                     continue;
@@ -1028,6 +1039,9 @@ impl App {
             }
             self.ribbon.galleries.push((b.a, v));
         }
+        if l.buttons.iter().any(|b| matches!(b.look, Look::ChartStyle(0) | Look::ChartColors(0))) {
+            self.ribbon.dress = self.chart_dress();
+        }
         let rows: Vec<(Action, menus::Found)> = l.buttons.iter().filter_map(|b| Some((b.a, b.row.filter(|r| !matches!(r.row, Row::Always(..)))?))).collect();
         self.ribbon.states = self.ask_rows(l.key.0, &rows);
         // Asking the menus is not doing anything.
@@ -1210,6 +1224,9 @@ impl App {
             }
             on = Some(e.and_then(|e| e.paragraph.as_ref()) == style);
         }
+        if let (Look::ChartStyle(i) | Look::ChartColors(i), Some(d)) = (b.look, &self.ribbon.dress) {
+            on = Some(if matches!(b.look, Look::ChartStyle(_)) { d.style } else { d.palette } == Some(i as usize));
+        }
         let mut pick = None;
         let mut a = b.a;
         if let Look::Pick(i) = b.look {
@@ -1280,12 +1297,13 @@ impl App {
                 }
                 self.raw_clipped(o, &s, c[0] + 6. + icon, middle, c[2] - 20. - icon, SIZE, color);
             }
-            Look::Style(_) | Look::Pick(_) | Look::Design(_) | Look::Table(_) => {
+            Look::Style(_) | Look::Pick(_) | Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_) => {
                 let current = on == Some(true);
                 if let Look::Design(i) = b.look {
                     self.paint_design_slide(o, i as usize, c);
                 }
-                let edge = if current || over && matches!(b.look, Look::Design(_) | Look::Table(_)) { t.accent } else { t.line };
+                self.paint_chart_look(o, b.look, c);
+                let edge = if current || over && matches!(b.look, Look::Design(_) | Look::ChartStyle(_) | Look::ChartColors(_) | Look::Table(_)) { t.accent } else { t.line };
                 o.extend(render::frame(c[0], c[1], c[2], c[3], if current { 1.5 } else { 1. / self.e }, edge));
                 if let (Look::Style(i), Some(s)) = (b.look, style) {
                     self.paint_style(o, s, i as usize, c, t);

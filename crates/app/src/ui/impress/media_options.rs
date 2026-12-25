@@ -84,7 +84,7 @@ impl Content for MediaOptions {
         v.push(vec![Control::Checkbox { id: LOOP, text: "Repetir hasta que se pare".into(), on: self.play.looping }]);
         v.push(vec![Control::Checkbox { id: HIDE, text: "Ocultarlo durante la presentación".into(), on: self.play.hide }]);
         if self.video {
-            v.push(vec![Control::Muted("Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.".into())]);
+            v.push(vec![Control::Muted("Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.".into())]);
         } else if self.play.hide && self.play.start == MediaStart::OnIt {
             v.push(vec![Control::Muted("Se verá mientras solo empiece al pulsar sobre él.".into())]);
         }
