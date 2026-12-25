@@ -724,6 +724,11 @@ impl Fonts {
     /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
     /// kept here (one reference each) and by `own`.
     pub fn forget_closed(&mut self) {
+        // The names of the last document laid out keep its fonts.
+        if self.of_document.as_ref().is_some_and(|d| d.is_closed()) {
+            self.of_document = None;
+            self.recent = Default::default();
+        }
         let Fonts { own, shapes, fast, num_shapes, shapes_weight, .. } = self;
         own.retain(|c| {
             let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
@@ -1086,6 +1091,19 @@ mod tests {
         assert_eq!(closed.iter().filter(|c| c.strong_count() > 0).count(), 1);
         assert_eq!((f.own.len(), f.fast.len(), f.num_shapes), (2, 1, 7));
         assert!(Arc::ptr_eq(&kept, &f.shape_text(&open, "still open")));
+    }
+    /// The table of a document has the fonts it carries: it goes with the document.
+    #[test]
+    fn the_table_of_a_closed_document_is_let_go() {
+        let mut f = Fonts::default();
+        let t = Arc::new(ooxml::font_table::FontTable::default());
+        f.of_document(Some(&t)).find("Carlito", false, false);
+        f.forget_closed();
+        assert_eq!(Arc::strong_count(&t), 2, "still open");
+        let gone = Arc::downgrade(&t);
+        drop(t);
+        f.forget_closed();
+        assert!(gone.upgrade().is_none());
     }
     #[test]
     fn included_symbols() {

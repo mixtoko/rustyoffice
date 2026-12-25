@@ -6,7 +6,7 @@ use pixels::{argb, red, Glyph, Rect, Scaled};
 use ooxml::fast_hash::FastMap;
 use ooxml::stand_in;
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Weak};
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Format, Transform, Vector};
 
@@ -24,7 +24,9 @@ pub struct Painter {
     cx: ScaleContext,
     glyphs: FastMap<GlyphKey, Glyph>,
     bits: Vec<u8>,
-    images: HashMap<ImageKey, Option<Scaled>>,
+    /// With the bytes each one comes from, held weakly: while the entry is here, no other picture
+    /// can be at the same address and be taken for it.
+    images: HashMap<ImageKey, (Weak<Vec<u8>>, Option<Scaled>)>,
     usage: u64,
     /// For the text of metafiles; made when the first one is painted.
     fonts: Option<Box<crate::Fonts>>,
@@ -382,12 +384,14 @@ impl Painter {
                 scale_cmd(d, w, h, r, first)
             };
             let new = n.as_ref().map_or(0, |n| n.px.len() * 4);
-            let mut total: usize = self.images.values().flatten().map(|i| i.px.len() * 4).sum();
+            // First those nobody has any more.
+            self.images.retain(|_, i| i.0.strong_count() > 0);
+            let mut total: usize = self.images.values().filter_map(|i| i.1.as_ref()).map(|i| i.px.len() * 4).sum();
             while total + new > MAX_IMAGES {
                 let Some(v) = self
                     .images
                     .iter()
-                    .filter_map(|(k, i)| i.as_ref().map(|i| (i.usage, *k, i.px.len() * 4)))
+                    .filter_map(|(k, i)| i.1.as_ref().map(|i| (i.usage, *k, i.px.len() * 4)))
                     .min_by_key(|x| x.0)
                 else {
                     break;
@@ -395,10 +399,10 @@ impl Painter {
                 self.images.remove(&v.1);
                 total -= v.2;
             }
-            self.images.insert(k, n);
+            self.images.insert(k, (Arc::downgrade(d), n));
         }
         let usage = self.usage;
-        self.images.get_mut(&k)?.as_mut().map(|i| {
+        self.images.get_mut(&k)?.1.as_mut().map(|i| {
             i.usage = usage;
             &*i
         })
@@ -522,6 +526,24 @@ mod tests {
         let im = |d: Vec<u8>| Command::Image { x: 0., y: 0., w: 10., h: 10., data: Arc::new(d), clip: [0.; 4] };
         p.paint(&mut l, &[im(png), im(vec![1, 2, 3])], 2., 40., 0.);
         assert!(px[45 + 500] != 0xFFFFFF);
+    }
+    /// Pictures that go and others that come, all of one size: in a long session one of them ends up
+    /// where another was.
+    #[test]
+    fn a_picture_is_not_taken_for_one_that_is_gone() {
+        let mut p = Painter::default();
+        for i in 0..200u8 {
+            let mut bmp = b"BM".to_vec();
+            for n in [58u32, 0, 54, 40, 1, 1, 24 << 16 | 1, 0, 0, 0, 0, 0, 0] {
+                bmp.extend(n.to_le_bytes());
+            }
+            bmp.extend([0, 0, i, 0]);
+            let mut px = vec![0u32; 4];
+            let c = [Command::Image { x: 0., y: 0., w: 2., h: 2., data: Arc::new(bmp), clip: [0.; 4] }];
+            p.paint(&mut Canvas::new(&mut px, 2, 2), &c, 1., 0., 0.);
+            assert_eq!(px[0] & 0xFFFFFF, (i as u32) << 16);
+        }
+        assert_eq!(p.images.len(), 1, "those that are gone are let go");
     }
     #[test]
     fn looks_of_one_picture_are_painted_once_each() {
