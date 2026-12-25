@@ -2,7 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::stylize::{Restyle, Sheets};
 use crate::eval::Value;
-use crate::recalc::{complete_with, Snapshot, Graph, PendingGraph, Pos};
+use crate::recalc::{complete_with, runs::Were, Snapshot, Graph, PendingGraph, Pos};
 use crate::dump::{self, Changes, CONTENT, STYLE, VALUE};
 use crate::{csv, input, functions, Cell, Error, Row, Formula, Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
 use crate::bulk::area;
@@ -125,6 +125,8 @@ pub(crate) enum What {
     Widths(usize, Vec<(u32, u32, f32)>),
     /// The same with the heights of rows.
     Heights(usize, Vec<(u32, f32)>),
+    /// The results of long columns of formulas that another change made different.
+    Results(Vec<Were>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -195,6 +197,8 @@ pub struct Editor {
     pub(crate) moving: bool,
     /// The results of the multiple operations are being computed.
     pub(crate) in_tables: bool,
+    /// How the results of long columns were before the change being made, if it wants them apart.
+    were: Option<Vec<Were>>,
     /// Some table may differ from its part.
     pub(crate) tables_dirty: bool,
     /// Some link to another workbook may differ from its part.
@@ -366,7 +370,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, unselected: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, #[cfg(test)] one_by_one: false, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, were: None, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -436,6 +440,7 @@ impl Editor {
             What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::Widths(..) => 100,
+            What::Results(v) => v.iter().map(Were::weight).sum(),
             What::Heights(_, v) => v.len() * 8 + 100,
             What::All(e) => {
                 // What the one before has and this one does not is only there for it.
@@ -663,6 +668,15 @@ impl Editor {
             }
             What::Widths(i, v) => What::Widths(i, self.swap_widths(l, i, &v)),
             What::Heights(i, v) => What::Heights(i, self.swap_heights(l, i, &v)),
+            What::Results(mut v) => {
+                v.iter_mut().for_each(|w| w.swap(l));
+                self.computed_cells(l, v.iter().map(Were::range), &[], &[]);
+                if l.calculation.manual {
+                    let all: Vec<Pos> = v.iter().map(Were::range).flat_map(|(i, r)| (r.f0..=r.f1).map(move |f| (i, f, r.c0))).collect();
+                    self.late_after(l, &all);
+                }
+                What::Results(v)
+            }
         }
     }
     /// Gives columns those widths. Returns the ones they had.
@@ -742,10 +756,14 @@ impl Editor {
         if self.id == before {
             return;
         }
-        if let Some(p) = self.done.last_mut() {
-            if let What::Cells(v) = std::mem::replace(&mut p.what, What::Cells(vec![])) {
-                p.what = What::Tables(v, i, old);
-            }
+        let Some(mut p) = self.done.last_mut().map(|p| &mut p.what) else { return };
+        // With what followed from it, it is the first one.
+        while let What::Several(v) = p {
+            let Some(first) = v.first_mut() else { return };
+            p = &mut first.what;
+        }
+        if let What::Cells(v) = p {
+            *p = What::Tables(std::mem::take(v), i, old);
         }
     }
     /// The last step changed more of the record than its list of changes: `areas`, as they were.
@@ -765,9 +783,17 @@ impl Editor {
     }
     /// Changes contents and styles, computes whatever depends on them and records it as a single step.
     pub(crate) fn change(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, Option<Content>, Option<u16>)>, focus: Range) -> R<()> {
-        let photos = self.change_unrecorded(l, vec![(i, v)])?;
+        // The multiple operations look for what they read among all that changed.
+        self.were = l.sheets.iter().all(|h| h.data_tables.is_empty()).then(Vec::new);
+        let photos = self.change_unrecorded(l, vec![(i, v)]);
+        let were = self.were.take().unwrap_or_default();
+        let photos = photos?;
         if !photos.is_empty() {
             self.record(What::Cells(photos), (i, focus));
+            if !were.is_empty() {
+                let weight = were.iter().map(Were::weight).sum();
+                self.follows(What::Results(were), weight);
+            }
         }
         Ok(())
     }
@@ -906,7 +932,14 @@ impl Editor {
         if what.is_empty() {
             return;
         }
-        let (new, more) = complete_with(l, what, self.graph.as_ref());
+        let (new, more) = match &mut self.were {
+            Some(were) if !l.calculation.iterate => {
+                let (new, more, changed) = crate::recalc::complete_apart(l, what, self.graph.as_ref(), were);
+                self.computed_cells(l, changed.iter().copied(), &[], &[]);
+                (new, more)
+            }
+            _ => complete_with(l, what, self.graph.as_ref()),
+        };
         self.mark_arrays(l, &new);
         self.computed_cells(l, new.iter().map(|f| (f.pos.0, Range::single(f.pos.1, f.pos.2))), what, &more);
         if photos.is_empty() {
@@ -2032,6 +2065,7 @@ impl Editor {
             within: 0,
             moving: false,
             in_tables: false,
+            were: None,
             cut: vec![],
             renaming: false,
             restyled: Default::default(),

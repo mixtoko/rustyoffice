@@ -7,6 +7,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Changed
 - **RustyCalc: commands over whole columns of a million rows take tenths of a second**: formats, filling, pasting and clearing. Text to columns takes about one, and
   sorting ten columns a few. They go now over any number of cells, and undoing them is immediate. A million copied formulas are computed at once, in several threads: filling a column with them takes a fifth of what it did.
+- RustyCalc: a series can fill a column down to the last row of the sheet; it was refused beyond a million cells. It takes a quarter of what it did, and undoing it is
+  immediate.
+- RustyCalc: typing a value that a million formulas use takes a third of the time, and undoing it needs a fraction of the memory.
 - **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
   Table Properties says whether the text goes round it, where it is from the page, the margins or the text, the space on each side and whether it may be over other
   tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
