@@ -725,6 +725,7 @@ los encabezados, pies y notas no se editan aquí	kopteksten, voetteksten en note
 sin cambios	geen wijzigingen
 sin resultados	geen resultaten
 el documento no se puede leer para exportarlo	het document kan niet worden gelezen om te exporteren
+{} y 1 carácter elegidos, de {}	{} en 1 teken geselecteerd, van {}
 {} y {} caracteres elegidos, de {}	{} en {} tekens geselecteerd, van {}
 {}, {} caracteres	{}, {} tekens
 palabra	woord
@@ -5285,3 +5286,4 @@ Gráficos recomendados	Aanbevolen grafieken
 Columnas apiladas	Gestapelde kolommen
 Columnas y líneas, con dos ejes	Kolommen en lijnen, met twee assen
 Diseño de página	Pagina-indeling
+Está aquí	Staat hier

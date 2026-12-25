@@ -111,3 +111,49 @@ fn what_cannot_be_compared_is_said() {
     assert!(b.app.dialog.as_ref().unwrap().note.is_some());
     assert_eq!(titles(&mut b).len(), 4);
 }
+
+/// The space key and a double click mark the line of the list, which keeps the keyboard.
+#[test]
+fn lines_are_marked_from_the_list() {
+    let d = testdir::TempDir::new("versus-marks");
+    let (mut b, path) = two(&d);
+    compare(&mut b, &path);
+    b.paint();
+    let marks = |b: &Bench| {
+        let d = b.app.dialog.as_ref().unwrap();
+        let l = d.content().rows(d).into_iter().flatten().find_map(|c| if let Control::List { options, .. } = c { Some(options) } else { None }).unwrap();
+        l.iter().map(|t| t.starts_with('✓')).collect::<Vec<_>>()
+    };
+    let space = |b: &mut Bench| b.app.key(Key::Char(' '), Mods::default(), Some(" "));
+    space(&mut b);
+    b.key(Key::Down, false);
+    b.key(Key::Down, false);
+    space(&mut b);
+    b.paint();
+    assert_eq!((marks(&b), b.app.dialog.as_ref().unwrap().focus), (vec![true, false, true], LIST));
+    let at = b.app.areas.iter().find(|z| z.1 == Action::Dialog(Act::Choose(LIST, 0))).unwrap().0;
+    for times in [1, 2] {
+        b.app.press(at[0] + 9., at[1] + 9., Mods::default(), times);
+        b.app.release(at[0] + 9., at[1] + 9.);
+        b.paint();
+    }
+    assert_eq!(marks(&b), [false, false, true]);
+}
+/// All four sides, also with the mouse on it, which is where it is after pressing it.
+#[test]
+fn the_button_with_the_keyboard_is_framed_under_the_mouse() {
+    let d = testdir::TempDir::new("versus-frame");
+    let (mut b, path) = two(&d);
+    compare(&mut b, &path);
+    b.paint();
+    b.app.dialog.as_mut().unwrap().focus = ALL;
+    let [x, y, w, h] = b.app.areas.iter().find(|z| z.1 == Action::Dialog(Act::Button(ALL))).unwrap().0;
+    for mouse in [(1., 1.), (x + 5., y + 5.)] {
+        b.app.mouse = mouse;
+        b.paint();
+        let accent = b.app.theme().accent;
+        let on = |x: f32, y: f32| (-1..=1).any(|d| [(d, 0), (0, d)].iter().any(|k| b.pixel((x.round() as i32 + k.0) as usize, (y.round() as i32 + k.1) as usize) & 0xFFFFFF == accent));
+        let (cx, cy) = (x + w / 2., y + h / 2.);
+        assert_eq!([on(cx, y), on(cx, y + h), on(x, cy), on(x + w, cy)], [true; 4], "{mouse:?}");
+    }
+}

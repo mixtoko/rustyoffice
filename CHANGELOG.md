@@ -58,6 +58,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
+  the sheet without a row.
+- RustyWriter: letters with transparency and no colour of their own are seen in LibreOffice too when saved as DOCX. They were there and nobody could see them.
+- The list of the buttons of the toolbar stays in its place while they are chosen. Each click opened another list beside it, and Esc went back to the old one.
+- RustyImpress: in Compare with Another Presentation, the space bar and a double click mark a change to be brought.
+- RustyDraw: the layers say which one the selected shapes are in, and offer to move them only to the others.
+- The button of a dialog that has the keyboard keeps its whole frame with the mouse over it.
+- RustyWriter: with a single character selected, the status bar says so in the singular.
 - RustyCalc: undoing Split Window left the first rows and columns out of view, and redoing it took the cursor to A1.
 - RustyCalc: a chart whose file says no number format for its axes got one when the format of its cells was changed and undone.
 - Three damaged files that were saved badly or slowly: an ODF object with a part that nobody can read inside a PPTX no longer spoils the ODP or ODT that it is saved
