@@ -643,6 +643,7 @@ impl<P: Screen> Frame<P> {
                         }
                         crate::ui::FilesFor::Object => d.set_title(crate::lang::tr("Elegir un archivo")).add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Gallery => d.set_title(crate::lang::tr("Elegir una carpeta para la galería")).pick_folder().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {

@@ -1083,7 +1083,12 @@ Quitar el esquema	Gliederung entfernen
 Quitar la tabla dinámica	Pivot-Tabelle löschen
 Subtotales…	Teilergebnisse…
 Tabla dinámica…	Pivot-Tabelle…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Ziehen Sie die Felder in die Kästen oder wählen Sie eines und drücken Sie 1 bis 4. Klicken Sie auf ein Feld in einem Kasten, um seine Elemente zu wählen.
+Añadir a Filas	Zu Zeilen hinzufügen
+Añadir a Columnas	Zu Spalten hinzufügen
+Añadir a Valores	Zu Werten hinzufügen
+Añadir a Filtros	Zu Filtern hinzufügen
+Quitar de la tabla	Aus der Tabelle entfernen
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Doppelklicken Sie auf ein Feld, um es hinzuzufügen oder zu entfernen, ziehen Sie es in einen Kasten, oder wählen Sie es aus und drücken Sie die Nummer des Kastens. Klicken Sie auf ein Feld in einem Kasten, um seine Elemente auszuwählen.
 Cambiar la tabla dinámica	Pivot-Tabelle bearbeiten
 Campos	Felder
 Dónde:	Wo:
@@ -5563,3 +5568,33 @@ Se pone en la celda	Einfügen in Zelle
 Grosor del borde	Rahmenstärke
 Imagen vinculada	Verknüpftes Bild
 Imagen vinculada a celdas…	Mit Zellen verknüpftes Bild…
+Galería…	Galerie…
+Galería	Galerie
+Aviso	Warnung
+Calendario	Kalender
+Carpeta	Ordner
+Casa	Haus
+Coche	Auto
+Correcto	Richtig
+Incorrecto	Falsch
+Grupo de personas	Personengruppe
+Gráfico de barras	Balkendiagramm
+Idea	Idee
+Informática	Computer
+Móvil	Handy
+Oficina	Büro
+Persona	Person
+Personas y lugares	Menschen und Orte
+Portátil	Laptop
+Reloj	Uhr
+Servidor	Server
+Señales	Schilder
+Árbol	Baum
+Añadir una carpeta…	Ordner hinzufügen…
+En esta carpeta no hay imágenes	In diesem Ordner sind keine Bilder
+Esa carpeta no se puede usar	Dieser Ordner kann nicht verwendet werden
+Ese archivo ya no está	Diese Datei ist nicht mehr da
+La galería tiene como mucho {} carpetas	Die Galerie hat höchstens {} Ordner
+Quitar de la galería	Aus der Galerie entfernen
+Elegir una carpeta para la galería	Ordner für die Galerie wählen
+Ordenador	Computer

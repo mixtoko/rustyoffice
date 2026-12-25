@@ -1083,7 +1083,12 @@ Quitar el esquema	Supprimer le plan
 Quitar la tabla dinámica	Supprimer la table dynamique
 Subtotales…	Sous-totaux…
 Tabla dinámica…	Table dynamique…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Glissez les champs dans les zones, ou sélectionnez-en un et appuyez sur 1 à 4. Cliquez sur un champ d'une zone pour choisir ses éléments.
+Añadir a Filas	Ajouter aux lignes
+Añadir a Columnas	Ajouter aux colonnes
+Añadir a Valores	Ajouter aux valeurs
+Añadir a Filtros	Ajouter aux filtres
+Quitar de la tabla	Retirer du tableau
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Double-cliquez sur un champ pour l’ajouter ou le retirer, faites-le glisser dans une zone, ou sélectionnez-le et appuyez sur le numéro de la zone. Cliquez sur un champ d’une zone pour choisir ses éléments.
 Cambiar la tabla dinámica	Éditer la table dynamique
 Campos	Champs
 Dónde:	Où :
@@ -5563,3 +5568,33 @@ Se pone en la celda	Placée dans la cellule
 Grosor del borde	Épaisseur de la bordure
 Imagen vinculada	Image liée
 Imagen vinculada a celdas…	Image liée à des cellules…
+Galería…	Galerie…
+Galería	Galerie
+Aviso	Avertissement
+Calendario	Calendrier
+Carpeta	Dossier
+Casa	Maison
+Coche	Voiture
+Correcto	Correct
+Incorrecto	Incorrect
+Grupo de personas	Groupe de personnes
+Gráfico de barras	Graphique à barres
+Idea	Idée
+Informática	Informatique
+Móvil	Téléphone mobile
+Oficina	Bureau
+Persona	Personne
+Personas y lugares	Personnes et lieux
+Portátil	Ordinateur portable
+Reloj	Horloge
+Servidor	Serveur
+Señales	Panneaux
+Árbol	Arbre
+Añadir una carpeta…	Ajouter un dossier…
+En esta carpeta no hay imágenes	Il n'y a pas d'images dans ce dossier
+Esa carpeta no se puede usar	Ce dossier ne peut pas être utilisé
+Ese archivo ya no está	Ce fichier n'est plus là
+La galería tiene como mucho {} carpetas	La galerie a au plus {} dossiers
+Quitar de la galería	Retirer de la galerie
+Elegir una carpeta para la galería	Choisir un dossier pour la galerie
+Ordenador	Ordinateur

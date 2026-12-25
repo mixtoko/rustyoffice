@@ -1083,7 +1083,12 @@ Quitar el esquema	Remover esquema
 Quitar la tabla dinámica	Eliminar tabela dinâmica
 Subtotales…	Subtotais…
 Tabla dinámica…	Tabela dinâmica…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arraste os campos para as caixas, ou selecione um e prima 1 a 4. Clique num campo de uma caixa para escolher os seus elementos.
+Añadir a Filas	Adicionar às linhas
+Añadir a Columnas	Adicionar às colunas
+Añadir a Valores	Adicionar aos valores
+Añadir a Filtros	Adicionar aos filtros
+Quitar de la tabla	Remover da tabela
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Faça duplo clique num campo para o adicionar ou remover, arraste-o para uma caixa, ou selecione-o e prima o número da caixa. Clique num campo de uma caixa para escolher os seus elementos.
 Cambiar la tabla dinámica	Editar tabela dinâmica
 Campos	Campos
 Dónde:	Onde:
@@ -5563,3 +5568,33 @@ Se pone en la celda	Colocada na célula
 Grosor del borde	Espessura do contorno
 Imagen vinculada	Imagem ligada
 Imagen vinculada a celdas…	Imagem ligada a células…
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Aviso
+Calendario	Calendário
+Carpeta	Pasta
+Casa	Casa
+Coche	Carro
+Correcto	Correto
+Incorrecto	Incorreto
+Grupo de personas	Grupo de pessoas
+Gráfico de barras	Gráfico de barras
+Idea	Ideia
+Informática	Informática
+Móvil	Telemóvel
+Oficina	Escritório
+Persona	Pessoa
+Personas y lugares	Pessoas e lugares
+Portátil	Portátil
+Reloj	Relógio
+Servidor	Servidor
+Señales	Sinais
+Árbol	Árvore
+Añadir una carpeta…	Adicionar uma pasta…
+En esta carpeta no hay imágenes	Não há imagens nesta pasta
+Esa carpeta no se puede usar	Essa pasta não pode ser usada
+Ese archivo ya no está	Esse ficheiro já não está lá
+La galería tiene como mucho {} carpetas	A galeria tem no máximo {} pastas
+Quitar de la galería	Remover da galeria
+Elegir una carpeta para la galería	Escolher uma pasta para a galeria
+Ordenador	Computador

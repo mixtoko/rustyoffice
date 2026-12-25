@@ -2,6 +2,14 @@
 //! `odf::slides::svg_import`), centred on the page and shrunk to fit it, as one undo step.
 use super::*;
 
+pub(in crate::ui) fn is_svg(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"))
+}
+pub(in crate::ui) fn read(path: &Path) -> Result<Vec<u8>, String> {
+    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if m.len() > 20 << 20 { Err("el SVG es demasiado grande".into()) } else { std::fs::read(path).map_err(|e| e.to_string()) }
+}
+
 impl App {
     /// Imports `path` if it is an SVG. Says whether it was one.
     pub(in crate::ui) fn import_svg(&mut self, path: &Path) -> bool {
@@ -9,16 +17,19 @@ impl App {
     }
     /// The same, centred on a point of the slide if it is given.
     pub(in crate::ui) fn import_svg_at(&mut self, path: &Path, at: Option<(f32, f32)>) -> bool {
-        if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) {
+        if !is_svg(path) {
             return false;
         }
-        let read = std::fs::metadata(path).map_err(|e| e.to_string()).and_then(|m| if m.len() > 20 << 20 { Err("el SVG es demasiado grande".into()) } else { std::fs::read(path).map_err(|e| e.to_string()) });
+        self.put_svg(read(path), at, None);
+        true
+    }
+    /// The shapes of an SVG, as one with a name if `whole` gives it.
+    pub(in crate::ui) fn put_svg(&mut self, read: Result<Vec<u8>, String>, at: Option<(f32, f32)>, whole: Option<String>) {
         let r = read.and_then(|b| odf::slides::svg_import::import(&b)).and_then(|im| Ok((odf::slides::to_pptx(&im.odg).map_err(|e| e.to_string())?.bytes, im.skipped)));
         let (pptx, skipped) = match r {
             Ok(x) => x,
             Err(e) => {
-                self.notify(trf!("No se ha insertado: {}", e));
-                return true;
+                return self.notify(trf!("No se ha insertado: {}", e));
             }
         };
         let done = self.with_slides(|v, f| {
@@ -38,7 +49,10 @@ impl App {
                 let [ox, oy, ..] = super::placing::centred([0., 0., w * k, h * k], at.unwrap_or((sw / 2., sh / 2.)), (sw, sh));
                 let bboxes: Vec<(u32, [f32; 4])> = ids.iter().zip(&shapes).map(|(id, (_, c))| (*id, [ox + (c[0] - b[0]) * k, oy + (c[1] - b[1]) * k, c[2] * k, c[3] * k])).collect();
                 e.set_boxes(i, &bboxes)?;
-                Ok(ids)
+                let Some(name) = whole else { return Ok(ids) };
+                let id = if ids.len() > 1 { e.group_shapes(i, &bboxes)? } else { ids[0] };
+                e.set_labels(i, id, &[name, String::new(), String::new()])?;
+                Ok(vec![id])
             })?;
             v.sel = ids;
             Ok(())
@@ -46,6 +60,5 @@ impl App {
         if done.is_some() && skipped > 0 {
             self.notify(trf!("Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar", skipped));
         }
-        true
     }
 }

@@ -63,6 +63,8 @@ impl Editor {
             t.root.elems().enumerate().filter(|e| all.contains(&e.0)).flat_map(|e| crate::shape_copy::ids(e.1)).collect()
         });
         let with = with.unwrap_or_default();
+        let charts: Vec<usize> = v.iter().filter_map(|x| x.object()).filter(|k| matches!(h.objects.get(*k).map(|o| &o.content), Some(Content::Chart(_)))).collect();
+        let mut parts = self.chart_sources(l, i, &charts);
         for x in v {
             let Some(at) = h.item_box(x) else { continue };
             let (hold, what) = match x {
@@ -77,7 +79,7 @@ impl Editor {
                 Item::Object(k) => {
                     let o = &h.objects[k];
                     let what = match &o.content {
-                        Content::Chart(g) => self.chart_source(l, i, k).and_then(|(name, part)| {
+                        Content::Chart(g) => parts.remove(&k).and_then(|p| self.chart_bytes(l, p)).and_then(|(name, part)| {
                             let (alone, _) = ooxml::chart::carry::detached(Some(&part), &l.drawn_chart(g, i), &l.styles.theme).ok()?;
                             let named = tree.as_ref().and_then(|t| t.root.elems().nth(o.n)).and_then(|e| crate::accessibility::labels(e)?.attr("descr"));
                             Some(What::Chart { part, name: Some(name), alone, description: named })
@@ -173,20 +175,33 @@ impl Editor {
                         rest = &rest[n..];
                         continue;
                     }
+                    // And the charts that go on reading here.
+                    if let (true, What::Chart { .. }) = (here, &p.what) {
+                        let n = rest.iter().take_while(|p| matches!(p.what, What::Chart { .. })).count();
+                        s.takes_charts(l, i)?;
+                        let mut some = vec![];
+                        for p in &rest[..n] {
+                            let What::Chart { part, name: own, description, .. } = &p.what else { break };
+                            // As it is now, if it is still there: rows may have gone in above its data.
+                            let now = own.as_ref().and_then(|o| s.chart_now(l, o, part));
+                            let Some(xml) = l.chart_that_reads_here(now.as_ref().unwrap_or(part)) else { break };
+                            some.push(crate::objects::NewChart { at: crate::objects::corner((0, 0)), size: (p.at[2], p.at[3]), xml, description: description.as_deref() });
+                        }
+                        if !some.is_empty() {
+                            let new = s.place_charts(l, i, Range::single(0, 0), some)?;
+                            for (p, k) in rest.iter().zip(&new) {
+                                moved.push((Item::Object(*k), place(p.at)));
+                                held[p.hold as usize].push(*k);
+                                out.push(Item::Object(*k));
+                            }
+                            rest = &rest[new.len()..];
+                            continue;
+                        }
+                    }
                     rest = &rest[1..];
                     match &p.what {
-                        What::Chart { part, name: own, alone, description } => {
-                            let (size, descr) = ((p.at[2], p.at[3]), description.as_deref());
-                            let mut k = None;
-                            if here {
-                                // As it is now, if it is still there: rows may have gone in above its data.
-                                let now = own.as_ref().and_then(|p| s.chart_now(l, p, part));
-                                k = s.copy_of_chart(l, i, (0, 0), size, now.as_ref().unwrap_or(part), descr)?;
-                            }
-                            let k = match k {
-                                Some(k) => k,
-                                None => s.paste_chart(l, i, (0, 0), size, alone, name, descr)?.0,
-                            };
+                        What::Chart { alone, description, .. } => {
+                            let k = s.paste_chart(l, i, (0, 0), (p.at[2], p.at[3]), alone, name, description.as_deref())?.0;
                             moved.push((Item::Object(k), place(p.at)));
                             held[p.hold as usize].push(k);
                             out.push(Item::Object(k));

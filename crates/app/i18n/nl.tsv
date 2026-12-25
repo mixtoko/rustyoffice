@@ -1059,7 +1059,12 @@ Quitar el esquema	Overzicht verwijderen
 Quitar la tabla dinámica	Draaitabel verwijderen
 Subtotales…	Subtotalen…
 Tabla dinámica…	Draaitabel…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Sleep de velden naar de vakken, of kies er een en druk op 1 tot 4. Klik op een veld in een vak om de items te kiezen.
+Añadir a Filas	Toevoegen aan rijen
+Añadir a Columnas	Toevoegen aan kolommen
+Añadir a Valores	Toevoegen aan waarden
+Añadir a Filtros	Toevoegen aan filters
+Quitar de la tabla	Uit de tabel verwijderen
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Dubbelklik op een veld om het toe te voegen of te verwijderen, sleep het naar een vak, of selecteer het en druk op het nummer van het vak. Klik op een veld in een vak om de items te kiezen.
 Cambiar la tabla dinámica	Draaitabel bewerken
 Campos	Velden
 Dónde:	Waar:
@@ -5499,3 +5504,33 @@ Se pone en la celda	Geplaatst in cel
 Grosor del borde	Randdikte
 Imagen vinculada	Gekoppelde afbeelding
 Imagen vinculada a celdas…	Aan cellen gekoppelde afbeelding…
+Galería…	Galerij…
+Galería	Galerij
+Aviso	Waarschuwing
+Calendario	Kalender
+Carpeta	Map
+Casa	Huis
+Coche	Auto
+Correcto	Goed
+Incorrecto	Fout
+Grupo de personas	Groep mensen
+Gráfico de barras	Staafdiagram
+Idea	Idee
+Informática	Computers
+Móvil	Mobiele telefoon
+Oficina	Kantoor
+Persona	Persoon
+Personas y lugares	Mensen en plaatsen
+Portátil	Laptop
+Reloj	Klok
+Servidor	Server
+Señales	Borden
+Árbol	Boom
+Añadir una carpeta…	Map toevoegen…
+En esta carpeta no hay imágenes	Er zijn geen afbeeldingen in deze map
+Esa carpeta no se puede usar	Die map kan niet worden gebruikt
+Ese archivo ya no está	Dat bestand is er niet meer
+La galería tiene como mucho {} carpetas	De galerij heeft hoogstens {} mappen
+Quitar de la galería	Uit de galerij verwijderen
+Elegir una carpeta para la galería	Een map voor de galerij kiezen
+Ordenador	Computer

@@ -71,6 +71,8 @@ pub(super) mod place_shape;
 mod many_tests;
 mod curve_edit;
 mod shape_tools;
+mod art_drawings;
+mod art_gallery;
 mod drag_cache;
 mod group_edit;
 pub(super) mod units;
@@ -1078,8 +1080,8 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::InsertMenu => {
-                let mut v = vec![op("Cuadro de texto", "", place_shape::draw(place_shape::TEXT_BOX)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), super::dialog::new_chart(), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
-                v.splice(5..5, comments::menu());
+                let mut v = vec![op("Cuadro de texto", "", place_shape::draw(place_shape::TEXT_BOX)), op("Imagen…", "", Action::Image), op("Galería…", "", deck::deck(deck::DeckCmd::Gallery)), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), super::dialog::new_chart(), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                v.splice(6..6, comments::menu());
                 v.insert(2, op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)));
                 v.insert(1, op("Fontwork…", "", Action::Shared(super::shared::Cmd::Fontwork)));
                 v.insert(2, op("Diagrama…", "", Action::Shared(super::shared::Cmd::Diagram)));
@@ -1506,10 +1508,17 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.change_picture_from(&path) || self.picture_fill_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
+        if self.change_picture_from(&path) || self.picture_fill_from(&path) || self.background_image_from(&path) {
             return;
         }
-        match super::pictures::plain_image(&path) {
+        self.insert_picture_file(&path, None);
+    }
+    /// The picture of a file, or the shapes of an SVG: loose, or as one with a name.
+    fn insert_picture_file(&mut self, path: &Path, whole: Option<String>) {
+        if stroke::draw_svg::is_svg(path) {
+            return self.put_svg(stroke::draw_svg::read(path), None, whole);
+        }
+        match super::pictures::plain_image(path) {
             Ok((b, w, h, ext)) => {
                 self.with_slides(|v, f| v.insert_object(f, placing::Fit::pixels(w, h), |e, i, _| e.insert_image(i, b, ext, w, h)));
             }
