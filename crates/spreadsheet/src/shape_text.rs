@@ -10,6 +10,7 @@ use ooxml::text_edit::{self as text, BodyPos, ParaFormat, TextFormat};
 use ooxml::theme::Theme;
 use ooxml::tree::{insert, Child, Elem, Tree};
 use ooxml::xml::Node;
+use std::ops::Range;
 
 const ORDER: &[&str] = &["nvSpPr", "spPr", "style", "txBody", "extLst"];
 
@@ -29,15 +30,21 @@ fn shown(e: &Elem) -> String {
 fn all_shown(tx: &Elem) -> String {
     tx.elems().filter(|e| e.is("p")).map(shown).collect::<Vec<_>>().join("\n")
 }
-/// Where in the paragraphs a byte of the whole text is.
-fn place(tx: &Elem, mut at: usize) -> BodyPos {
+/// Where in the paragraphs a byte of the whole text is. If there it goes on with what says nothing, such as an
+/// equation that is empty, it is before that or, with `after`, behind it.
+fn place(tx: &Elem, mut at: usize, after: bool) -> BodyPos {
     let mut last = BodyPos::default();
     for (p, e) in tx.elems().filter(|e| e.is("p")).enumerate() {
         let mut i = 0;
-        for c in e.elems() {
+        let mut rest = e.elems();
+        while let Some(c) = rest.next() {
             let (n, own) = (shown(c).len(), text::child_len(c));
             if at <= n {
-                return BodyPos { p, i: i + if own == n { at } else { 0 } };
+                i += if own == n { at } else if at == n { own } else { 0 };
+                if after && at == n {
+                    i += rest.take_while(|c| shown(c).is_empty()).map(text::child_len).sum::<usize>();
+                }
+                return BodyPos { p, i };
             }
             at -= n;
             i += own;
@@ -50,6 +57,44 @@ fn place(tx: &Elem, mut at: usize) -> BodyPos {
     }
     last
 }
+/// Where in the whole text there is something that is not letters, as an equation: it is changed as a whole or
+/// not at all.
+fn closed(tx: &Elem) -> Vec<Range<usize>> {
+    let (mut v, mut at) = (vec![], 0);
+    for e in tx.elems().filter(|e| e.is("p")) {
+        for c in e.elems() {
+            let n = shown(c).len();
+            if n > 0 && (text::child_len(c) != n || ooxml::math_run::of_elem(c).is_some()) {
+                v.push(at..at + n);
+            }
+            at += n;
+        }
+        at += 1;
+    }
+    v
+}
+/// What changes in the text, from the end. What is changed only in a part of what cannot be written in here is
+/// left as it was.
+fn changes_outside(tx: &Elem, old: &str, new: &str) -> Vec<(Range<usize>, Range<usize>)> {
+    let closed = closed(tx);
+    let mut v = changes(old, new);
+    v.reverse();
+    v.retain_mut(|(a, b)| {
+        let k = closed.partition_point(|c| c.end <= a.start);
+        let near = &closed[k..];
+        if near.first().is_none_or(|c| c.start >= a.end.max(a.start + 1)) {
+            return true;
+        }
+        // By letters: a word may be of both.
+        let same = |v: &mut dyn Iterator<Item = (char, char)>| v.take_while(|(x, y)| x == y).map(|x| x.0.len_utf8()).sum::<usize>();
+        let first = same(&mut old[a.clone()].chars().zip(new[b.clone()].chars()));
+        (a.start, b.start) = (a.start + first, b.start + first);
+        let last = same(&mut old[a.clone()].chars().rev().zip(new[b.clone()].chars().rev()));
+        (a.end, b.end) = (a.end - last, b.end - last);
+        near.iter().take_while(|c| c.start < a.end).all(|c| c.end <= a.start || a.start <= c.start && c.end <= a.end)
+    });
+    v
+}
 /// Writes `new` where it said `old`.
 fn set_text(t: &mut Tree, tx: &mut Elem, old: &str, new: &str) {
     let pre = text::pre(tx);
@@ -58,13 +103,14 @@ fn set_text(t: &mut Tree, tx: &mut Elem, old: &str, new: &str) {
         let p = t.new(&name);
         tx.children.push(Child::E(p));
     }
-    if all_shown(tx) != old {
+    // Without any letter there is nothing left, not even an equation.
+    if new.is_empty() || all_shown(tx) != old {
         text::replace(t, tx, BodyPos::default(), last_place(tx), new, &[], &pre);
         return;
     }
     // From the end, so that the places before stay the same.
-    for (a, b) in changes(old, new).into_iter().rev() {
-        let (from, until) = (place(tx, a.start), place(tx, a.end));
+    for (a, b) in changes_outside(tx, old, new) {
+        let (from, until) = (place(tx, a.start, !a.is_empty()), place(tx, a.end, false));
         if b.is_empty() {
             text::delete(t, tx, from, until, &pre);
         } else if a.is_empty() {
@@ -316,9 +362,36 @@ mod tests {
         assert_eq!(shape(&l, 0).text, s.text);
         let x = xml(&mut e, &l);
         assert!(x.contains("<a:rPr b=\"1\"/><a:t>when </a:t>") && x.contains("<m:t>x+y</m:t>") && x.contains("<a:t> then stop</a:t>"), "{x}");
-        s.text.clear();
-        e.change_shape(&mut l, 0, 0, &s).unwrap();
-        assert!(xml(&mut e, &l).contains("<m:t>x+y</m:t>"));
+        // Changed only in a part, and what is written against it.
+        for (said, left) in [("when x+z then stop", "when x+y then stop"), ("when x*y then", "when x+y then"), ("so x+y!", "so x+y!"), ("x+y", "x+y"), ("x+y z", "x+y z"), ("ax+y z", "ax+y z"), ("ax2+y z", "ax+y z")] {
+            s.text = said.into();
+            e.change_shape(&mut l, 0, 0, &s).unwrap();
+            assert_eq!(shape(&l, 0).text, left, "{said}");
+            assert!(xml(&mut e, &l).contains("<m:t>x+y</m:t>"), "{said}");
+            s.text = left.into();
+        }
+        // Taken out by itself, as any other letter, or with all the rest.
+        let before = xml(&mut e, &l);
+        for said in ["a z", ""] {
+            s.text = said.into();
+            e.change_shape(&mut l, 0, 0, &s).unwrap();
+            assert_eq!(shape(&l, 0).text, said);
+            assert!(!xml(&mut e, &l).contains("oMath"), "{said}");
+            e.undo(&mut l, false);
+            assert_eq!(xml(&mut e, &l), before);
+        }
+    }
+    /// One that says nothing does not go with the words beside it.
+    #[test]
+    fn an_empty_equation_stays() {
+        let odd = "<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>ab </a:t></a:r><a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"/></a14:m><a:r><a:t>cd</a:t></a:r></a:p>";
+        for said in ["ab x", "x cd", "ab cd e", "ab xcd", "ab ", "cd"] {
+            let (mut l, mut e) = sheet(&[odd]);
+            let s = shape(&l, 0);
+            e.change_shape(&mut l, 0, 0, &Shape { text: said.into(), ..s }).unwrap();
+            assert_eq!(shape(&l, 0).text, said);
+            assert!(xml(&mut e, &l).contains("oMath"), "{said}");
+        }
     }
     #[test]
     fn several_at_once_and_groups() {

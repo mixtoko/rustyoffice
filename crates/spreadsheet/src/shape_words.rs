@@ -54,7 +54,8 @@ impl Workbook {
             let Some(w) = s.text_written() else { continue };
             for (k, said) in text::said(&w.body).enumerate() {
                 let at = |i| BodyPos { p: k, i };
-                v.extend(p.find_matches_up_to(&said.text, most - v.len()).into_iter().map(|(a, b)| InShape { sheet: i, object, member, a: at(a), b: at(b) }));
+                // An equation is not written over.
+                v.extend(p.find_matches_up_to(&said.text, most - v.len()).into_iter().filter(|x| !said.text[x.0..x.1].contains(ooxml::math_run::MARK)).map(|(a, b)| InShape { sheet: i, object, member, a: at(a), b: at(b) }));
                 if v.len() >= most {
                     return v;
                 }

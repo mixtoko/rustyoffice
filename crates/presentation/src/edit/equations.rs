@@ -100,6 +100,10 @@ fn omath(a: &mut Tree, old: Option<&Elem>, f: &Row, near: Option<&Elem>, pa: &st
         Some(v) => v.childless(),
         None => a.from_text(&empty),
     };
+    // What is new is written with the usual prefix.
+    if pre != "m" {
+        root.set_attr("xmlns:m", omml::SPACE_M);
+    }
     let had: Vec<&Elem> = old.map(|v| v.elems().collect()).unwrap_or_default();
     let plan = old.map_or_else(|| vec![None; f.len()], |v| omml::preserve(&omml::pieces(&v.to_node()), f));
     let look = letters(near, pa);
@@ -108,10 +112,7 @@ fn omath(a: &mut Tree, old: Option<&Elem>, f: &Row, near: Option<&Elem>, pa: &st
             root.children.push(Child::E((*x).clone()));
             continue;
         }
-        let mut s = format!("<m:oMath xmlns:m=\"{}\">{}</m:oMath>", omml::SPACE_M, omml::write_with(&vec![e.clone()], &look));
-        if pre != "m" {
-            s = s.replace("<m:", &format!("<{pre}:")).replace("</m:", &format!("</{pre}:")).replace(" m:", &format!(" {pre}:"));
-        }
+        let s = format!("<m:oMath xmlns:m=\"{}\">{}</m:oMath>", omml::SPACE_M, omml::write_with(&vec![e.clone()], &look));
         root.children.extend(a.from_text(&s).children);
     }
     root

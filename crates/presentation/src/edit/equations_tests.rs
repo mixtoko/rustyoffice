@@ -217,3 +217,62 @@ fn a_hundred_and_hostile_ones() {
         }
     }
 }
+/// One that says nothing is not taken along with what is next to it.
+#[test]
+fn an_empty_one_is_not_lost_with_the_words_beside_it() {
+    let mut e = with(&pair(9, &shape(9, 0, &inline("<m:unknown/>"))));
+    let v = e.find("Area ", false);
+    assert_eq!(v.iter().map(|m| (m.from.i, m.until.i, m.kept())).collect::<Vec<_>>(), [(0, 5, false)]);
+    e.replace(&v, "Size ").unwrap();
+    let v = e.find(" of", false);
+    e.replace(&v, " in").unwrap();
+    assert_eq!(e.lines_of(0, v[0].body).unwrap(), ["Size \u{1} in it"]);
+    // Through it, it is of it.
+    assert!(e.find("Size  in", false).is_empty());
+    // In the outline.
+    let mut a = Tree::read(format!("<a:p xmlns:a=\"{A}\" xmlns:a14=\"{SPACE_A14}\"><a:r><a:t>ab</a:t></a:r><a14:m><m:oMath xmlns:m=\"{M}\"/></a14:m><a:r><a:t>cd</a:t></a:r></a:p>").as_bytes()).unwrap();
+    let p = a.root.clone();
+    for (s, left) in [("a□cd", "a\u{1}cd"), ("ab x□cd", "ab x\u{1}cd"), ("ab□xd", "ab\u{1}xd"), ("□", "\u{1}"), ("x□y", "x\u{1}y"), ("abcd", "abcd")] {
+        assert_eq!(text_edit::logical(&outline::changed(&mut a, "a", &p, 0, s)), left, "{s}");
+    }
+}
+/// What was seen of one that is changed or deleted does not stay in the file.
+#[test]
+fn the_old_picture_goes() {
+    let mut e = with("");
+    let new = |s: &str| crate::equation::read_syntax(s);
+    let (id, body, _) = e.insert_equation_box(0, &new("a over b"), &mut Fonts::default()).unwrap();
+    let pictures = |b: &[u8]| -> Vec<Vec<u8>> {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        assert_eq!(String::from_utf8(q.part("ppt/slides/_rels/slide1.xml.rels").unwrap()).unwrap().matches("/image\"").count(), q.names().filter(|n| n.contains("media/")).count());
+        let v: Vec<String> = q.names().filter(|n| n.contains("media/")).map(String::from).collect();
+        v.iter().map(|n| q.part(n).unwrap()).collect()
+    };
+    let first = e.bytes().unwrap();
+    let old = pictures(&first);
+    assert_eq!(old.len(), 1);
+    for again in [false, true] {
+        let mut e = if again { Editor::new(first.clone()).unwrap() } else { std::mem::replace(&mut e, Editor::blank()) };
+        let (id, body) = if again { let (id, t) = texts(&mut e).remove(0); (id, t.body) } else { (id, body) };
+        e.change_equation(0, id, body, at(0, 0), &new("c over d")).unwrap();
+        let now = pictures(&e.bytes().unwrap());
+        assert!(now.len() == 1 && now != old, "{again}");
+        e.delete_shapes(0, &[id]).unwrap();
+        assert!(pictures(&e.bytes().unwrap()).is_empty(), "{again}");
+    }
+}
+/// With another prefix, what is written in it is not changed.
+#[test]
+fn another_prefix() {
+    let m = format!("<a:p><a14:m><q:oMath xmlns:q=\"{M}\">{}</q:oMath></a14:m></a:p>", run("a").replace("m:", "q:"));
+    let mut e = with(&pair(9, &shape(9, 0, &m)));
+    let (id, t) = texts(&mut e).remove(0);
+    let row = crate::equation::read_syntax("a + \"see m:t and <m: \" over b");
+    e.change_equation(0, id, t.body, at(0, 0), &row).unwrap();
+    let b = e.bytes().unwrap();
+    assert!(slide(&b).contains("see m:t and &lt;m: "), "{}", slide(&b));
+    let mut o = Editor::new(b).unwrap();
+    let t = texts(&mut o).remove(0).1;
+    let q = o.equation_at(0, t.body, at(0, 0)).unwrap();
+    assert_eq!(syntax::write(&q.root), syntax::write(&row));
+}
