@@ -362,11 +362,12 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
                 x.0.replace_range(begin + i..begin + i + "<a:lstStyle/>".len(), &own.0);
             }
             // Its levels, to be chosen there: nothing else says how they are.
-            if m.class == Class::Body {
+            if matches!(m.class, Class::Body | Class::Title | Class::CenteredTitle) {
+                let text = if m.class == Class::Body { ooxml::body_levels() } else { ooxml::title_line() };
                 let mut empty = Xml(String::new(), x.1, None);
                 empty_paragraph(&mut empty);
                 if let Some(i) = x.0[begin..].rfind(&empty.0) {
-                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(ooxml::body_levels()));
+                    x.0.replace_range(begin + i..begin + i + empty.0.len(), &ooxml::in_text_language(text));
                 }
             }
         } else {
