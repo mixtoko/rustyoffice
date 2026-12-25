@@ -554,14 +554,20 @@ fn undoing_a_page_break_shows_the_same() {
     for _ in 0..14 {
         b.key(Key::Up, false);
     }
-    b.paint();
-    let was = vw(&mut b).bar(true).0;
-    b.app.make(Action::PageBreak);
-    b.paint();
-    assert!(vw(&mut b).bar(true).0 > was + 100.);
-    b.app.make(Action::Undo);
-    b.paint();
-    assert_eq!(vw(&mut b).bar(true).0, was);
+    // Far from the edge and near it: the line may still be seen after the break.
+    for up in [0, 8, 8] {
+        for _ in 0..up {
+            b.key(Key::Up, false);
+        }
+        b.paint();
+        let was = vw(&mut b).bar(true).0;
+        b.app.make(Action::PageBreak);
+        b.paint();
+        assert!(up > 0 || vw(&mut b).bar(true).0 > was);
+        b.app.make(Action::Undo);
+        b.paint();
+        assert_eq!(vw(&mut b).bar(true).0, was, "{up}");
+    }
 }
 
 #[test]

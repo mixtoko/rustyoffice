@@ -94,8 +94,8 @@ pub(super) struct EditState {
     pending: Vec<CharFormat>,
     /// Column kept when moving up and down.
     column: Option<f32>,
-    /// What was seen when each undo step was begun, by its number.
-    seen_from: std::collections::BTreeMap<u64, f64>,
+    /// What was seen when each undo step was begun, by its number, and where the cursor took the view then.
+    seen_from: std::collections::BTreeMap<u64, (f64, f64)>,
     checkpoints: layout::Checkpoints,
     /// Layout in another thread and changes for the navigator.
     background: writer_layout::Background,
@@ -145,6 +145,18 @@ pub(super) fn rtl_byte_at(t: &PageText, d: f32) -> usize {
 fn sign(e: &mut Editor, name: &str) {
     if !name.trim().is_empty() {
         e.author = name.trim().into();
+    }
+}
+
+impl EditState {
+    /// After a change that was begun with that step to come, and with the view at `y`.
+    fn note_seen(&mut self, mark: u64, y: f64) {
+        // Several steps made one have the number of any of them.
+        let Some(k) = self.ed.last_step().filter(|k| *k >= mark) else { return };
+        self.seen_from.insert(k, (y, y));
+        if self.seen_from.len() > MOST_SEEN {
+            self.seen_from.pop_first();
+        }
     }
 }
 
@@ -473,6 +485,12 @@ impl WordView {
         } else if x > ax + aw - 8. {
             self.shift((x - ax - aw + 40.) as f64, 0.);
         }
+        let y = self.y;
+        if let Some(e) = &mut self.editing {
+            if let Some(f) = e.ed.last_step().and_then(|k| e.seen_from.get_mut(&k)) {
+                f.1 = y;
+            }
+        }
     }
 
     // ---------- Changes ----------
@@ -488,13 +506,11 @@ impl WordView {
         let op = self.in_hollow(op);
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
-        e.seen_from.insert(e.ed.step_mark(), self.y);
-        if e.seen_from.len() > MOST_SEEN {
-            e.seen_from.pop_first();
-        }
+        let mark = e.ed.step_mark();
         e.ed.lend_ranges(s, &more);
         let r = op(&mut e.ed, s);
         e.ed.drop_ranges(r.as_ref().ok().copied());
+        e.note_seen(mark, self.y);
         let r = r?;
         self.redo(f, r);
         if r == s {
@@ -671,16 +687,17 @@ impl WordView {
         Ok(())
     }
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
+        // Before the text is shorter and the view comes up with it.
+        let y = self.y;
         let Some(e) = &mut self.editing else { return false };
         let from = e.ed.last_step().filter(|_| !redo).and_then(|k| e.seen_from.get(&k).copied());
         let Some(s) = e.ed.undo(redo) else { return false };
         // A format for the letters to come was for where the cursor was.
         (e.column, e.pending) = (None, vec![]);
         self.redo(f, s);
-        // If it has to move, to what was seen then.
-        let y = self.y;
+        // To what was seen then, unless who scrolled since sees the cursor where it is.
         self.reveal_cursor();
-        if let Some(from) = from.filter(|_| self.y != y) {
+        if let Some((from, _)) = from.filter(|f| self.y != y || f.1 == y) {
             self.scroll_to(true, from);
             self.reveal_cursor();
         }

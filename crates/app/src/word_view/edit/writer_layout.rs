@@ -392,9 +392,11 @@ impl WordView {
         let mut more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
+        let mark = e.ed.step_mark();
         e.ed.lend_ranges(s, &more);
         let r = op(&mut e.ed, s);
         e.ed.drop_ranges(r.as_ref().ok().copied());
+        e.note_seen(mark, self.y);
         let r = r?;
         if r != s {
             more.clear();
