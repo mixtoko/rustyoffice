@@ -3887,7 +3887,6 @@ Propiedades de celda	Zelleigenschaften
 Reducir la sangría	Einzug verkleinern
 Rellenar celdas	Zellen ausfüllen
 Seleccionar	Auswählen
-Series con opciones…	Reihen mit Optionen…
 Tipo de conector	Verbindertyp
 Insertar tabla	Tabelle einfügen
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Die Formel hängt von ihrer eigenen Zelle ab (Zirkelbezug) und kann nicht berechnet werden
@@ -5360,3 +5359,12 @@ Está aquí	Ist hier
 {} por {} y {}	{} nach {} und {}
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: zurück zur normalen Ansicht
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Das Seitenlayout geht nicht mit fixierten Bereichen oder geteiltem Fenster: in der normalen Ansicht sind sie wieder da
+Diapositivas traídas de {}: {}	Aus {} übernommene Folien: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Diese Datei hat keine Gliederung: Jede Überschrift 1 ist eine Folie oder, in einer Textdatei, jede Zeile ohne Einzug
+El esquema es solo texto: el formato se cambia en la vista Normal	Die Gliederung ist reiner Text: Die Formatierung wird in der Ansicht Normal geändert
+Entre lo elegido no hay líneas que puedan cambiar de nivel	In der Auswahl gibt es keine Zeile, deren Ebene sich ändern lässt
+una presentación admite hasta {} diapositivas desde un esquema	eine Präsentation nimmt bis zu {} Folien aus einer Gliederung auf
+Presentaciones y esquemas	Präsentationen und Gliederungen
+Haga clic para añadir un gráfico	Diagramm durch Klicken hinzufügen
+Haga clic para añadir una tabla	Tabelle durch Klicken hinzufügen
+Haga clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen

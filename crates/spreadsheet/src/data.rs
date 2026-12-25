@@ -59,6 +59,15 @@ fn key(v: &Value) -> String {
     }
 }
 
+/// What Text to Columns makes of a text: by spaces if there are no `separators`, and without empty
+/// fields if they are joined.
+pub fn in_fields<'a>(t: &'a str, separators: &[char], join: bool) -> Vec<std::borrow::Cow<'a, str>> {
+    let mut v = cut(t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
+    if join {
+        v.retain(|s| !s.is_empty());
+    }
+    v
+}
 /// The fields of a text. What goes in quotes, from the start of a field, is one of them even with
 /// separators inside, and a double quote there is a single one; quotes that do not close are letters.
 fn cut<'a>(t: &'a str, separates: &dyn Fn(char) -> bool) -> Vec<std::borrow::Cow<'a, str>> {
@@ -263,8 +272,15 @@ impl Editor {
 
     /// Splits the text of a column into the columns on its right. Empty `separators`: by spaces.
     pub fn text_to_columns(&mut self, l: &mut Workbook, i: usize, r: Range, separators: &[char], join: bool) -> R<Range> {
-        let (v, r) = Self::in_columns(l, i, r, separators, join)?;
-        // Written as if typed: numbers and dates become so.
+        let (mut v, r) = Self::in_columns(l, i, r, separators, join)?;
+        // Written as if typed: numbers and dates become so, but not the codes that would lose
+        // zeros or figures, as when a CSV is read.
+        for (f, c, t) in &mut v {
+            let code = t.len() > 15 || t.len() > 1 && t.starts_with('0');
+            if code && t.bytes().all(|b| b.is_ascii_digit()) && self.csv.is_none() && !l.styles.format(l.sheets[i].style(*f, *c)).is_text() {
+                t.insert(0, '\'');
+            }
+        }
         self.write(l, i, v)?;
         Ok(r)
     }
@@ -287,10 +303,7 @@ impl Editor {
                 continue;
             }
             let t = l.visible(h, f, r.c0);
-            let mut chunks = cut(&t, &|c| if separators.is_empty() { c == ' ' } else { separators.contains(&c) });
-            if join {
-                chunks.retain(|s| !s.is_empty());
-            }
+            let chunks = in_fields(&t, separators, join);
             // One in quotes is left without them even if there is nothing else.
             if chunks.len() < 2 && chunks.first().is_none_or(|s| *s == t) {
                 continue;
@@ -377,6 +390,11 @@ mod tests {
         assert_eq!(r, Range::read("A1:C2").unwrap());
         assert_eq!(col(&l, "A1:C2"), ["García", "Ana", "30", "Pérez", "", "7"]);
         assert_eq!(l.sheets[0].cell(0, 2).map(|c| c.kind), Some(crate::Kind::Num));
+        // Postal codes and long numbers are left as they are.
+        let (mut l, mut e) = workbook(&[("A1", "Ana;08002;0;0,5"), ("A2", "Eva;28001;1234567890123456789;7")]);
+        e.text_to_columns(&mut l, 0, Range::read("A1:A2").unwrap(), &[';'], false).unwrap();
+        assert_eq!(col(&l, "A1:D2"), ["Ana", "08002", "0", "0,5", "Eva", "28001", "1234567890123456789", "7"]);
+        assert_eq!([1, 2].map(|c| l.sheets[0].cell(0, c).unwrap().kind == crate::Kind::Num), [false, true]);
     }
 
     /// As LibreOffice and Excel do.
