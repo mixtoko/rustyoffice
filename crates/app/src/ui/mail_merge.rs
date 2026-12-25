@@ -648,7 +648,8 @@ impl App {
         }
         y += 6.;
         let Some(d) = data.filter(|_| !loading) else {
-            self.merge_footer(o, note, xi, wi, y0 + height, t);
+            let foot = self.merge_foot(note, wi);
+            self.merge_footer(o, &foot, xi, wi, y0 + height, t);
             return;
         };
         // Fields: clicking one inserts it at the cursor.
@@ -705,8 +706,9 @@ impl App {
         }
         self.areas.push((c, Action::TextField(FieldId::Merge)));
         y += 30.;
-        // Fixed at the bottom: preview and generate.
-        let bottom = 182. + if work.is_some() { 28. } else { 0. } + if note.is_some() { 20. } else { 0. };
+        // Fixed at the bottom: preview and generate, and what there is to say.
+        let foot = self.merge_foot(note, wi);
+        let bottom = 182. + if work.is_some() { 28. } else { 0. } + foot.len() as f32 * 18. + if foot.is_empty() { 0. } else { 4. };
         let list_end = (y0 + height - bottom).max(y + 3. * ROW_H + 28.);
         let rows = ((list_end - 28. - y) / ROW_H).floor().max(1.) as usize;
         let list = [xi, y, wi, rows as f32 * ROW_H];
@@ -790,11 +792,15 @@ impl App {
             let s = if h >= total { "Componiendo las páginas…".to_string() } else { trf!("{} de {}", h, total) };
             self.clipped(o, &s, xi, y + 22., wi - bw, 12., t.muted);
         }
-        self.merge_footer(o, note, xi, wi, y0 + height, t);
+        self.merge_footer(o, &foot, xi, wi, y0 + height, t);
     }
-    fn merge_footer(&mut self, o: &mut Vec<Command>, note: Option<String>, xi: f32, wi: f32, bottom: f32, t: &Theme) {
-        if let Some(n) = note {
-            self.clipped(o, &crate::lang::message(&n), xi, bottom - 12., wi, 13., t.text);
+    /// A message, in as many lines as it takes.
+    fn merge_foot(&mut self, note: Option<String>, w: f32) -> Vec<String> {
+        note.map_or(vec![], |n| self.lines(&crate::lang::message(&n), w, 13., 3))
+    }
+    fn merge_footer(&mut self, o: &mut Vec<Command>, lines: &[String], xi: f32, wi: f32, bottom: f32, t: &Theme) {
+        for (i, s) in lines.iter().rev().enumerate() {
+            self.clipped(o, s, xi, bottom - 12. - i as f32 * 18., wi, 13., t.text);
         }
     }
 }

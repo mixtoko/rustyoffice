@@ -4047,7 +4047,6 @@ Al acabar la presentación	Alla fine della presentazione
 Al pasar de diapositiva	Al cambio di diapositiva
 Al pulsar sobre él	Facendo clic su di esso
 Elige antes un audio o un vídeo	Scegli prima un audio o un video
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	I video si aprono nel lettore del sistema, che decide quando fermarsi e se ripetere.
 Ocultarlo durante la presentación	Nascondilo durante la presentazione
 Repetir hasta que se pare	Ripeti finché non viene fermato
 Reproducción del audio	Riproduzione dell'audio
@@ -5747,6 +5746,14 @@ Al aceptar cambia: {}	Con OK cambia: {}
 De otra versión, se guarda sin usarse: {}	Di un'altra versione, conservato senza usarlo: {}
 El archivo no cambia nada	Il file non cambia nulla
 Líneas que no caben y se quedan fuera: {}	Righe in eccesso, lasciate fuori: {}
+Cerrar encabezado y pie	Chiudi intestazione e piè di pagina
+Diseño de impresión	Layout di stampa
+Navegación	Navigazione
+Opciones de estilo	Opzioni stile
+Borde derecho	Bordo destro
+Borde izquierdo	Bordo sinistro
+Leyendo el vídeo…	Lettura del video…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se il video non può essere mostrato qui, si apre nel lettore del sistema, che decide quando fermarsi e se ripetere.
 Cambiando…	Modifica in corso…
 Cancelado: la hoja se queda como estaba	Annullato: il foglio resta com'era
 Cancelando…	Annullamento…
@@ -5760,3 +5767,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Taglia dopo le lettere:
 Pon algún corte entre las letras	Metti un taglio tra le lettere
 Cortes sobre las primeras líneas	Tagli sulle prime righe
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dei video delle diapositive resta la prima immagine, ferma e senza audio.

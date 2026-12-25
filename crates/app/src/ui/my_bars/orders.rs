@@ -63,7 +63,7 @@ fn icons() -> Vec<(Result<Action, &'static str>, Icon)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Icon(ic, a) => say(Ok(menus::whole(a)), ic),
+                            Mini::Icon(ic, a) | Mini::Named(ic, _, a) => say(Ok(menus::whole(a)), ic),
                             Mini::List(ic, _, v) => {
                                 if let Some(p) = only_path(v) {
                                     say(Err(p), ic);
@@ -73,7 +73,7 @@ fn icons() -> Vec<(Result<Action, &'static str>, Icon)> {
                         }
                     }
                 }
-                Item::Styles | Item::Gallery(..) => {}
+                Item::Styles | Item::Gallery(..) | Item::Tables(..) => {}
             }
         }
     }
@@ -112,6 +112,7 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
+                            Mini::Named(_, s, a) => v.push((s, a)),
                             Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => v.push(("", a)),
                             Mini::List(_, _, l) => list(l, &mut v),
                             Mini::Gap | Mini::Measure(..) => {}
@@ -120,6 +121,7 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                 }
                 Item::Styles => v.push(("", Action::StylesMenu)),
                 Item::Gallery(a, _) => v.push(("", a)),
+                Item::Tables(a) => v.push(("Estilo de tabla…", a)),
             }
         }
         all.extend(v.into_iter().map(|(s, a)| (s, tab, a)));

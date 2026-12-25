@@ -4047,7 +4047,6 @@ Al acabar la presentación	Am Ende der Präsentation
 Al pasar de diapositiva	Beim Folienwechsel
 Al pulsar sobre él	Beim Klicken darauf
 Elige antes un audio o un vídeo	Wählen Sie zuerst ein Audio oder Video aus
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos öffnen sich im Player des Systems; dieser bestimmt, wann sie enden und ob sie sich wiederholen.
 Ocultarlo durante la presentación	Während der Präsentation ausblenden
 Repetir hasta que se pare	Bis zum Anhalten wiederholen
 Reproducción del audio	Audiowiedergabe
@@ -5747,6 +5746,14 @@ Al aceptar cambia: {}	OK ändert: {}
 De otra versión, se guarda sin usarse: {}	Aus einer anderen Version, wird unbenutzt behalten: {}
 El archivo no cambia nada	Die Datei ändert nichts
 Líneas que no caben y se quedan fuera: {}	Zeilen, die nicht hineinpassen und wegfallen: {}
+Cerrar encabezado y pie	Kopf- und Fußzeile schließen
+Diseño de impresión	Seitenlayout
+Navegación	Navigation
+Opciones de estilo	Formatoptionen
+Borde derecho	Rahmenlinie rechts
+Borde izquierdo	Rahmenlinie links
+Leyendo el vídeo…	Video wird gelesen…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Wenn das Video hier nicht gezeigt werden kann, öffnet es sich im Player des Systems, der entscheidet, wann er anhält und ob er wiederholt.
 Cambiando…	Wird geändert…
 Cancelado: la hoja se queda como estaba	Abgebrochen: Das Blatt bleibt, wie es war
 Cancelando…	Wird abgebrochen…
@@ -5760,3 +5767,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Trennen nach Buchstaben:
 Pon algún corte entre las letras	Setzen Sie einen Schnitt zwischen die Buchstaben
 Cortes sobre las primeras líneas	Schnitte über den ersten Zeilen
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Von den Videos auf den Folien erscheint ihr erstes Bild, unbewegt und ohne Ton.

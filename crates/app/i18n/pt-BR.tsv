@@ -1173,7 +1173,6 @@ Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
 Se cerrará cuando esté terminado	Fechará quando estiver concluído
 Se cerrará cuando esté firmado	Fechará quando estiver assinado
 Al pasar de diapositiva	Ao mudar de slide
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
 Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
 Tras varias diapositivas	Após vários slides
 escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
@@ -2044,6 +2043,8 @@ Una para cada letra, separadas por espacios	Um para cada letra, separados por es
 Cinta	Faixa de opções
 Pestaña nueva	Nova aba
 Tiene que quedar alguna pestaña	É preciso que reste alguma aba
+Leyendo el vídeo…	Lendo o vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se não for possível mostrar o vídeo aqui, ele abre no reprodutor do sistema, que decide quando parar e se repete.
 Cambiando…	Alterando…
 Cancelado: la hoja se queda como estaba	Cancelado: a planilha fica como estava
 Cancelando…	Cancelando…
@@ -2057,3 +2058,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Cortar depois das letras:
 Pon algún corte entre las letras	Ponha algum corte entre as letras
 Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos slides fica a primeira imagem, parada e sem som.

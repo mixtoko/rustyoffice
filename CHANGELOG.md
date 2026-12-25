@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- The ribbon goes where the work is: what is inserted brings its own tab, and writing in a header or a footer has one, with the page number, the date, the jump from one
+  to the other and the way out. The tab there was comes back afterwards. A chart put in a text stays chosen, as a picture does.
+- **The styles of a table are in the ribbon, each one drawn**, with its header, its totals and its bands one click away, in the four programs. They were in a dialog.
+- RustyWriter: the borders of a paragraph have a list in the ribbon, one side at a time; the page number goes to the header or the footer in one click; and the zoom to one
+  page, to two or to the width of the page is in the View tab.
+- **More of the shortcuts that people bring from Microsoft Office**, only where a language leaves them free: Ctrl+Alt+1, 2 and 3 for headings, Ctrl+Alt+M for a comment,
+  Ctrl+Shift+E to track changes, Ctrl+Shift+G to count words, Ctrl+Alt+V to paste without format, Shift+F2, Shift+F3 and Ctrl+9 in sheets, Ctrl+G to group in slides. F4
+  does the last command again where it has nothing else to do.
+- RustyCalc: a table made with the whole sheet or whole columns selected takes only what has something. It said that it did not fit.
 - **RustyCalc: the window no longer stops while many cells change.** Sorting, splitting into columns, removing duplicates, filling, pasting, replacing, inserting cells and the
   filters with criteria go on their own from 100,000 cells: if they take a while, a dialog says so and Cancel leaves the sheet as it was. It is still one step to undo.
 - **RustyCalc: Text to Columns also splits texts of a fixed width**, with the cuts proposed where every line has a gap: a click puts one, dragging moves it and a double click
@@ -88,6 +97,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
   are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
 - RustyCalc: the border and the background of a picture are seen, and changed in Format Picture.
+- **RustyImpress: a video that is inserted shows its first frame**, with its own proportions, where the system can play videos. It is asked of a separate process, with a limit of
+  time and of size, and the window goes on meanwhile. Without it there is a card with a strip of film and its name.
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
   Windows and macOS. The word being said is highlighted and the page follows it, and a small bar pauses, goes to the next paragraph or the one before, and changes the speed and
   the voice. Each paragraph is read in its language, tables go cell by cell, and a note is read after the sentence that cites it. The text does not leave the computer.
@@ -160,7 +171,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: a video hidden while it does not play leaves its poster in the animated GIF and in the pictures of a show. There was nothing in its place.
 - The color of the grid of a chart that already had one is saved when it changes. It kept the old one in the file.
+- The help of a button goes away when it is clicked or when something is typed; it stayed over the text.
+- RustyWriter: with a picture chosen, the text cursor is no longer drawn beside it, as tall as the picture.
+- RustyWriter: what the mail merge has to say is read whole, in as many lines as it needs.
+- The styles in the ribbon have a name for screen readers.
 - RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
 - RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.

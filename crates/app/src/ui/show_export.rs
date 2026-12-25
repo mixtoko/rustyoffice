@@ -98,7 +98,8 @@ impl Player {
             (self.editor, self.painter, self.made) = (copy(&self.source)?, Painter::default(), 0);
         }
         self.made += 1;
-        let clips: Vec<u32> = self.editor.media(k).iter().map(|c| c.shape).collect();
+        // A video that is only seen while it plays leaves its poster: here it does not play.
+        let clips: Vec<u32> = self.editor.media(k).iter().filter(|c| !c.video).map(|c| c.shape).collect();
         if let Some(a) = Anim::of(&mut self.editor, k, &clips, &[], None, &mut self.fonts) {
             return Ok((Some(a), None));
         }
@@ -235,20 +236,34 @@ fn video(e: Editor, f: &Film, (rate, voice, webm): (u32, bool, bool), path: &Pat
     w.finish(path)?;
     Ok(mute)
 }
+/// The part of a sound that is heard, coming and going as it says.
+fn cut_and_faded(mut s: Sound, m: &presentation::edit::MediaSound) -> Sound {
+    let at = |ms: u32| (ms as u64 * s.hz as u64 / 1000) as usize;
+    let end = m.to.map_or(s.samples.len().saturating_sub(at(m.cut)), at);
+    let (from, come, go) = (at(m.from), at(m.fade.0), at(m.fade.1));
+    s.samples.truncate(end);
+    s.samples.drain(..from.min(s.samples.len()));
+    let n = s.samples.len();
+    let turn = |x: &mut i16, i: usize, of: usize| *x = (*x as f32 * i as f32 / of as f32) as i16;
+    s.samples.iter_mut().take(come).enumerate().for_each(|(i, x)| turn(x, i, come));
+    s.samples.iter_mut().rev().take(go.min(n)).enumerate().for_each(|(i, x)| turn(x, i, go));
+    s
+}
 /// What is told on a slide, and whether something of it could not be read.
 fn narration(e: &mut Editor, k: usize, path: &Path, stop: &AtomicBool) -> (Vec<Sound>, bool) {
     let told = e.narration(k);
-    let parts: Vec<String> = e.media(k).into_iter().filter(|c| told.contains(&c.shape)).map(|c| c.part).collect();
+    let parts: Vec<(String, u32)> = e.media(k).into_iter().filter(|c| told.contains(&c.shape)).map(|c| (c.part, c.shape)).collect();
     let n = parts.len();
-    let sounds = parts.into_iter().filter_map(|part| {
+    let sounds = parts.into_iter().filter_map(|(part, shape)| {
         let b = e.media_bytes(&part)?;
-        Sound::of_wav(&b).or_else(|| {
+        let s = Sound::of_wav(&b).or_else(|| {
             // The libraries read files, and tell what they are by their extension.
             let file = sound_beside(path, &part);
             let r = std::fs::write(&file, &b).ok().and_then(|_| Sound::of_file(&file, stop));
             let _ = std::fs::remove_file(&file);
             r
-        })
+        })?;
+        Some(cut_and_faded(s, &e.media_sound(k, shape)))
     });
     let v = within(sounds, movie::LONGEST);
     let lost = v.len() < n;

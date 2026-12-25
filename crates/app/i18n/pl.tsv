@@ -3983,7 +3983,6 @@ Al acabar la presentación	Po zakończeniu pokazu
 Al pasar de diapositiva	Przy zmianie slajdu
 Al pulsar sobre él	Po kliknięciu na nim
 Elige antes un audio o un vídeo	Najpierw wybierz dźwięk lub wideo
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Wideo otwiera się w odtwarzaczu systemowym, który decyduje o zatrzymaniu i powtarzaniu.
 Ocultarlo durante la presentación	Ukryj podczas pokazu
 Repetir hasta que se pare	Powtarzaj do zatrzymania
 Reproducción del audio	Odtwarzanie dźwięku
@@ -5683,6 +5682,14 @@ Al aceptar cambia: {}	OK zmieni: {}
 De otra versión, se guarda sin usarse: {}	Z innej wersji, zachowane bez użycia: {}
 El archivo no cambia nada	Plik niczego nie zmienia
 Líneas que no caben y se quedan fuera: {}	Wiersze, które się nie mieszczą i są pominięte: {}
+Cerrar encabezado y pie	Zamknij nagłówek i stopkę
+Diseño de impresión	Układ wydruku
+Navegación	Nawigacja
+Opciones de estilo	Opcje stylu
+Borde derecho	Krawędź prawa
+Borde izquierdo	Krawędź lewa
+Leyendo el vídeo…	Odczytywanie filmu…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Jeśli filmu nie można pokazać tutaj, otwiera się w odtwarzaczu systemowym, który decyduje, kiedy zatrzymać i czy powtarzać.
 Cambiando…	Zmienianie…
 Cancelado: la hoja se queda como estaba	Anulowano: arkusz pozostaje taki, jaki był
 Cancelando…	Anulowanie…
@@ -5696,3 +5703,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Tnij po literach:
 Pon algún corte entre las letras	Wstaw cięcie między literami
 Cortes sobre las primeras líneas	Cięcia na pierwszych wierszach
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Z filmów na slajdach widać pierwszy obraz, nieruchomy i bez dźwięku.

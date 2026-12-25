@@ -228,7 +228,7 @@ impl App {
                 if self.object_selected() {
                     self.object_cmd(Am::Size);
                 } else {
-                    self.notify("Elige antes un objeto");
+                    return self.make(Action::Shared(shared::Cmd::Repeat));
                 }
             }
             Habit::LastColumn(extend) => {

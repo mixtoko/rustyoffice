@@ -4047,7 +4047,6 @@ Al acabar la presentación	En acabar la presentació
 Al pasar de diapositiva	En passar de diapositiva
 Al pulsar sobre él	En fer-hi clic
 Elige antes un audio o un vídeo	Tria abans un àudio o un vídeo
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Els vídeos s'obren al reproductor del sistema, que decideix quan parar i si repeteix.
 Ocultarlo durante la presentación	Amaga'l durant la presentació
 Repetir hasta que se pare	Repeteix fins que s'aturi
 Reproducción del audio	Reproducció de l'àudio
@@ -5747,6 +5746,14 @@ Al aceptar cambia: {}	En acceptar canvia: {}
 De otra versión, se guarda sin usarse: {}	D'una altra versió, es desa sense fer-se servir: {}
 El archivo no cambia nada	El fitxer no canvia res
 Líneas que no caben y se quedan fuera: {}	Línies que no hi caben i en queden fora: {}
+Cerrar encabezado y pie	Tanca la capçalera i el peu
+Diseño de impresión	Disposició d’impressió
+Navegación	Navegació
+Opciones de estilo	Opcions d’estil
+Borde derecho	Vora dreta
+Borde izquierdo	Vora esquerra
+Leyendo el vídeo…	S’està llegint el vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Si el vídeo no es pot veure aquí, s’obre al reproductor del sistema, que decideix quan parar i si el repeteix.
 Cambiando…	Canviant…
 Cancelado: la hoja se queda como estaba	Cancel·lat: el full es queda com estava
 Cancelando…	Cancel·lant…
@@ -5760,3 +5767,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Talla després de les lletres:
 Pon algún corte entre las letras	Posa algun tall entre les lletres
 Cortes sobre las primeras líneas	Talls sobre les primeres línies
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dels vídeos de les diapositives en surt la primera imatge, quieta i sense so.

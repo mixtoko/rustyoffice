@@ -32,6 +32,18 @@ pub(in crate::ui) enum Part {
     Generate(What),
     /// One of the designs of a presentation, by its place.
     Design(u8),
+    /// To the header of the page or, with `true`, to its footer: they are written in their place.
+    Edge(bool),
+    /// The number of the page, there.
+    PageNumber(bool),
+    /// The lines around the paragraph: the list, and one of `LINES`.
+    Borders,
+    Border(u8),
+    /// The pages as they are printed, out of the other views of a text.
+    PrintView,
+    /// One of the styles in view for the table of the cursor, and one of its parts.
+    TableStyle(u8),
+    TablePart(u8),
     /// The usual sizes of a slide, and one of them.
     SlideSizes,
     SlideSize(u8),
@@ -43,6 +55,15 @@ pub(in crate::ui) enum Side {
     Before,
     After,
 }
+/// The lines of a paragraph that are chosen at once: above, at the right, below and at the left.
+const LINES: [(&str, [bool; 4]); 6] = [
+    ("Borde inferior", [false, false, true, false]),
+    ("Borde superior", [true, false, false, false]),
+    ("Borde izquierdo", [false, false, false, true]),
+    ("Borde derecho", [false, true, false, false]),
+    ("Sin bordes", [false; 4]),
+    ("Borde exterior", [true; 4]),
+];
 pub(in crate::ui) const fn part(p: Part) -> Action {
     Action::Ribbon(Op::Part(p))
 }
@@ -150,9 +171,84 @@ impl App {
                 v.extend([rule(), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Personalizar…")), "", menus::table::ribbon::SLIDE_PROPERTIES)]);
                 self.open_menu(x, y, v);
             }
+            Part::Edge(footer) => _ = self.to_edge(footer),
+            Part::PageNumber(footer) => {
+                if self.to_edge(footer) {
+                    // Alone in the middle; with something else, where the cursor is.
+                    let empty = matches!(self.view(), Some(View::Word(v)) if v.current_selection().zip(v.editor()).is_some_and(|(s, e)| e.paragraph(s.1.p).is_some_and(|p| p.text().is_empty())));
+                    if empty {
+                        self.make(Action::HAlign(1));
+                    }
+                    self.make(Action::Writer(writer::Extra::TextField(0)));
+                }
+            }
+            Part::Borders => {
+                let now = self.lines_now();
+                let mut v = vec![];
+                for (i, (s, l)) in LINES.iter().enumerate() {
+                    if i == 4 {
+                        v.push(rule());
+                    }
+                    let on = now.is_some_and(|n| if l.contains(&true) && *l != [true; 4] { (0..4).all(|j| !l[j] || n[j]) } else { n == *l });
+                    v.push(entry(on, crate::lang::tr(s).to_string(), Part::Border(i as u8)));
+                }
+                let row = |a| menus::row_of(Kind::Writer, a).and_then(|f| f.row.name()).map_or("", menus::named);
+                let line = Action::WriterLayout(Am::Tool(crate::ui::writer_layout::tools::Tool::Line));
+                v.extend([rule(), op(format!("{}{}", bar::NO_MARK, row(line)), "", line), op(format!("{}{}", bar::NO_MARK, crate::lang::tr("Más bordes…")), "", Action::Writer(writer::Extra::Paragraph))]);
+                self.open_menu(x, y, v);
+            }
+            Part::Border(i) => {
+                let (Some((_, l)), now) = (LINES.get(i as usize), self.lines_now().unwrap_or_default()) else { return None };
+                // One side is put or taken away; the others stay.
+                let one = l.contains(&true) && *l != [true; 4];
+                let want: [bool; 4] = std::array::from_fn(|j| if one { now[j] != l[j] } else { l[j] });
+                self.edit_word(|e, s| {
+                    let was = e.paragraph(s.1.p).map(|p| p.prop.borders).unwrap_or_default();
+                    let new = was.into_iter().flatten().next().unwrap_or(document::Side { thickness: 0.5, color: 0, style: document::BorderStyle::Simple, space: 1. });
+                    let borders = std::array::from_fn(|j| want[j].then(|| was[j].unwrap_or(document::Side { space: if j % 2 == 0 { 1. } else { 4. }, ..new })));
+                    e.paragraph_format(s, &ParaChange { borders: Some(borders), ..ParaChange::default() }, None)
+                });
+            }
+            Part::PrintView => {
+                if matches!(self.view(), Some(View::Word(v)) if v.is_web()) {
+                    return self.make(Action::WriterLayout(Am::WebView));
+                }
+            }
+            Part::TableStyle(_) | Part::TablePart(_) => self.put_table_look(p),
             Part::SlideSize(i) => self.put_slide_size(i as usize),
         }
         None
+    }
+    /// Goes to the header or the footer, from the text or from the other.
+    fn to_edge(&mut self, footer: bool) -> bool {
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
+            return false;
+        }
+        if matches!(self.view(), Some(View::Word(v)) if v.editing_story()) {
+            self.make(Action::Writer(writer::Extra::ExitHeaderFooter));
+        }
+        self.enter_edge(footer, true);
+        matches!(self.view(), Some(View::Word(v)) if v.editing_story())
+    }
+    /// Which sides of the paragraph have a line.
+    fn lines_now(&self) -> Option<[bool; 4]> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let at = v.current_selection()?.1.p;
+        v.with_editor(|e| e.paragraph(at).map(|p| p.prop.borders.map(|b| b.is_some()))).flatten()
+    }
+    /// Whether what a button does is on, for those that stay on.
+    pub(super) fn part_on(&self, p: Part) -> Option<bool> {
+        if let Part::TablePart(k) = p {
+            return Some(self.table_part_on(k));
+        }
+        let Some(View::Word(v)) = self.view() else { return None };
+        match p {
+            Part::Preview => Some(v.preview_row().is_some()),
+            Part::PrintView => Some(!v.is_web()),
+            Part::Borders => Some(self.lines_now().is_some_and(|l| l.contains(&true))),
+            _ => None,
+        }
     }
     fn measure_now(&self, s: Side) -> Option<f32> {
         let Some(View::Word(v)) = self.view() else { return None };
@@ -166,5 +262,5 @@ impl App {
 }
 /// It opens a list under it.
 pub(super) fn drops(p: Part) -> bool {
-    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes)
+    matches!(p, Part::Margins | Part::Turned | Part::Paper | Part::Columns | Part::Fit | Part::Measure(_) | Part::Fields | Part::Finish | Part::SlideSizes | Part::Borders)
 }

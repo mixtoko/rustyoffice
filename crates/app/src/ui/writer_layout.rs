@@ -60,6 +60,7 @@ pub(super) mod tools;
 mod everyday_tests;
 pub(super) mod direction;
 pub(super) use typography_ui::MORE_FIELDS;
+pub(super) use table_look::{kind_name, looks};
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
