@@ -346,7 +346,7 @@ impl RtfWriter<'_> {
                 open = !p.iter().any(|p| p.fill);
                 o += &free_form(p);
             }
-            Kind::Table(_) | Kind::Chart(_) => {
+            Kind::Table(_) | Kind::Chart(_) | Kind::Formula(_) => {
                 self.warn("Algún objeto de un grupo no se guarda en RTF.");
                 return o + &property("shapeType", 1) + &property("fFilled", 0);
             }

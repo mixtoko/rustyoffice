@@ -40,6 +40,18 @@ impl Editor {
         let mut o: Vec<Child> = vec![];
         let mut link: Option<(String, Elem)> = None;
         for t in v {
+            if let Some(e) = &t.equation {
+                o.extend(link.take().map(|l| Child::E(l.1)));
+                let mut m = self.omath(None, &e.root, None);
+                if v.len() == 1 && !cell {
+                    let mut p = self.tree.from_text(&format!("<m:oMathPara xmlns:m=\"{}\"/>", equations::omml::SPACE_M));
+                    m.remove_attr("xmlns:m");
+                    p.children.push(Child::E(m));
+                    m = p;
+                }
+                o.push(Child::E(m));
+                continue;
+            }
             let mut r = self.run(&t.text, base);
             let mut f = vec![];
             for (on, x) in [(t.bold, CharFormat::Bold(true)), (t.italic, CharFormat::Italic(true)), (t.underline, CharFormat::Underline(true)), (t.strike, CharFormat::Strike(true)), (t.overline, CharFormat::Overline(Some((Underline::Simple, None))))] {
