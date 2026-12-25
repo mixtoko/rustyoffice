@@ -84,6 +84,10 @@ impl Anim {
     fn holder(&self, p: Part) -> Option<Part> {
         if p.1.is_some() { Some((p.0, None)) } else { self.within.get(&p.0).map(|g| (*g, None)) }
     }
+    /// Whether a shape has come in after `click` clicks, and the groups it is in too.
+    pub(super) fn shows(&self, id: u32, click: usize) -> bool {
+        std::iter::successors(Some(id), |g| self.within.get(g).copied()).all(|g| animation::visible(&self.steps, g, click))
+    }
     /// What `click` clicks have made of a part; `going`: and what the next one does as it comes.
     fn look(&self, part: Part, click: usize, going: bool) -> Look {
         let b = self.ranges.get(&part).map_or([0.; 4], |r| r.1);
