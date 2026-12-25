@@ -5643,13 +5643,6 @@ Al aceptar cambia: {}	Onartzean aldatuko da: {}
 De otra versión, se guarda sin usarse: {}	Beste bertsio batekoa, erabili gabe gordetzen da: {}
 El archivo no cambia nada	Fitxategiak ez du ezer aldatzen
 Líneas que no caben y se quedan fuera: {}	Sartzen ez diren eta kanpoan geratzen diren lerroak: {}
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	mikrofonoa ez da irekitzen: agian sistemak ez du uzten erabiltzen, eta hori bere pribatutasun-ezarpenetan aldatzen da
-la versión snap de RustyOffice no puede usar el micrófono	RustyOfficeren snap bertsioak ezin du mikrofonoa erabili
-otro programa está usando el micrófono	beste programa bat mikrofonoa erabiltzen ari da
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Grabazioa gordeta {} diapositibatan, baina ez hauetan: {} ({})
-Queda sitio para {} de voz	{} ahotserako lekua geratzen da
-no cabe más en la presentación	ez da gehiago sartzen aurkezpenean
-no se ha podido guardar la grabación	ezin izan da grabazioa gorde
 no hay diapositivas	ez dago diapositibarik
 «{}» no es un número de diapositiva	«{}» ez da diapositiba-zenbaki bat
 las diapositivas empiezan en 1	diapositibak 1etik hasten dira

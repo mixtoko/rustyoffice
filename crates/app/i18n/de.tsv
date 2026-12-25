@@ -5707,13 +5707,6 @@ Al aceptar cambia: {}	OK ändert: {}
 De otra versión, se guarda sin usarse: {}	Aus einer anderen Version, wird unbenutzt behalten: {}
 El archivo no cambia nada	Die Datei ändert nichts
 Líneas que no caben y se quedan fuera: {}	Zeilen, die nicht hineinpassen und wegfallen: {}
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
-la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
-otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
-Queda sitio para {} de voz	Noch Platz für {} Ton
-no cabe más en la presentación	mehr passt nicht in die Präsentation
-no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
 no hay diapositivas	es gibt keine Folien
 «{}» no es un número de diapositiva	„{}“ ist keine Foliennummer
 las diapositivas empiezan en 1	Folien beginnen bei 1
