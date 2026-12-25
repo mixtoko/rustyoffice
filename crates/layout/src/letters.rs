@@ -8,6 +8,7 @@ use render::{Command, Dash, Face, Fonts, Shape};
 use std::sync::Arc;
 
 /// The letters of a run, with the features of its font that it asks for.
+#[inline]
 pub(crate) fn shaped(f: &mut Fonts, face: &Arc<Face>, prop: &PropC, t: &str, rtl: bool) -> Arc<Shape> {
     match &prop.features {
         None => f.shape_dir(face, t, kerned(prop), rtl),

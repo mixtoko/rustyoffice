@@ -759,11 +759,19 @@ impl Fonts {
         self.shape_kern(face, text, true)
     }
     /// The same, bringing pairs of letters closer (`kern`) or not, as text documents may ask.
+    #[inline]
     pub fn shape_kern(&mut self, face: &Arc<Face>, text: &str, kern: bool) -> Arc<Shape> {
         let key = if kern { face.key } else { !face.key };
         if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
             return f.clone();
         }
+        self.new_shape(key, face, text, kern)
+    }
+    /// The first time that it is asked for. Apart, so that finding the others is a few instructions
+    /// where each word is laid out.
+    #[cold]
+    #[inline(never)]
+    fn new_shape(&mut self, key: u64, face: &Arc<Face>, text: &str, kern: bool) -> Arc<Shape> {
         let f = Arc::new(self.shape_text_uncached(face, text, kern));
         if text.len() <= 64 {
             self.keep_shape(key, face, text, &f);
@@ -887,10 +895,12 @@ impl Fonts {
 
     /// `text` at an odd embedding level: right to left as a whole, mirrored brackets, glyphs in
     /// visual order. Cached like `shape_kern`.
+    #[inline]
     pub fn shape_dir(&mut self, face: &Arc<Face>, text: &str, kern: bool, rtl: bool) -> Arc<Shape> {
-        if !rtl {
-            return self.shape_kern(face, text, kern);
-        }
+        if rtl { self.shape_rtl(face, text, kern) } else { self.shape_kern(face, text, kern) }
+    }
+    #[inline(never)]
+    fn shape_rtl(&mut self, face: &Arc<Face>, text: &str, kern: bool) -> Arc<Shape> {
         let key = if kern { face.key } else { !face.key } ^ RTL;
         if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
             return f.clone();
