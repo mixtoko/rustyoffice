@@ -58,3 +58,17 @@ fn a_document_without_a_theme_gets_one() {
     let Block::Paragraph(p) = &e.doc.sections[0].blocks[0] else { panic!() };
     assert_eq!(&*p.chunks[0].prop.font, "Verdana");
 }
+/// What the text takes from the theme is also written for the programs that do not look at it.
+#[test]
+fn the_colours_written_in_the_text_follow_too() {
+    let mut e = editor_with(&(p("Uno") + &p("Dos").replace("<w:r>", "<w:r><w:rPr><w:rFonts w:ascii=\"Old\" w:asciiTheme=\"majorHAnsi\"/><w:color w:val=\"111111\" w:themeColor=\"accent1\"/></w:rPr>") + &p("Tres")));
+    let sel = (e.start(), e.start());
+    let (before, texts) = (reread(&mut e, "word/document.xml").1, crate::edit_tests::texts(&e));
+    e.put_cover(sel, 1, &["A", "", "", ""].map(String::from)).unwrap();
+    e.set_colors_and_fonts(sel, "Rojo", RED, "Georgia", "Arial").unwrap();
+    let x = reread(&mut e, "word/document.xml").1;
+    assert!(!x.contains("111111") && !x.contains("Old") && x.contains("w:fill=\"CC0000\"") && x.contains("w:ascii=\"Georgia\""), "{x}");
+    e.undo(false);
+    e.undo(false);
+    assert_eq!((reread(&mut e, "word/document.xml").1, crate::edit_tests::texts(&e)), (before, texts));
+}

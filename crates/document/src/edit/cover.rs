@@ -23,7 +23,7 @@ struct Line {
     around: &'static str,
 }
 const NONE: &str = "";
-const BAND: &str = "<w:pBdr><w:top @ w:sz=\"48\" w:space=\"8\"/><w:left @ w:sz=\"48\" w:space=\"4\"/><w:bottom @ w:sz=\"48\" w:space=\"8\"/><w:right @ w:sz=\"48\" w:space=\"4\"/></w:pBdr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"#\" w:themeFill=\"accent1\"/>";
+const BAND: &str = "<w:pBdr><w:top @ w:sz=\"4\" w:space=\"14\"/><w:left @ w:sz=\"4\" w:space=\"10\"/><w:bottom @ w:sz=\"4\" w:space=\"14\"/><w:right @ w:sz=\"4\" w:space=\"10\"/></w:pBdr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"#\" w:themeFill=\"accent1\"/>";
 const SIDE: &str = "<w:pBdr><w:left @ w:sz=\"96\" w:space=\"18\"/></w:pBdr>";
 const OVER: &str = "<w:pBdr><w:top @ w:sz=\"24\" w:space=\"12\"/></w:pBdr>";
 const UNDER: &str = "<w:pBdr><w:bottom @ w:sz=\"24\" w:space=\"12\"/></w:pBdr>";
@@ -127,8 +127,10 @@ impl Editor {
             let (font, bold) = (if i < 2 { "major" } else { "minor" }, if l.bold { "<w:b/><w:bCs/>" } else { "" });
             let name = if i < 2 { &theme.major } else { &theme.minor };
             let name = ooxml::tree::escape(name);
+            // Its borders are outside of the text: they are kept within the margins.
+            let (left, right) = if l.around == BAND { (210, 210) } else if l.around == SIDE { (600, 0) } else { (0, 0) };
             let x = self.xml(&format!(
-                "<w:p><w:pPr>{around}<w:spacing w:before=\"{before}\" w:after=\"{}\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"0\" w:right=\"0\" w:firstLine=\"0\"/><w:jc w:val=\"{}\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:asciiTheme=\"{font}HAnsi\" w:hAnsiTheme=\"{font}HAnsi\"/>{bold}<w:color w:val=\"{}\" w:themeColor=\"{}\"/><w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
+                "<w:p><w:pPr>{around}<w:spacing w:before=\"{before}\" w:after=\"{}\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"{left}\" w:right=\"{right}\" w:firstLine=\"0\"/><w:jc w:val=\"{}\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:asciiTheme=\"{font}HAnsi\" w:hAnsiTheme=\"{font}HAnsi\"/>{bold}<w:color w:val=\"{}\" w:themeColor=\"{}\"/><w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
                 if around.is_empty() { 120 } else { 0 }, l.side, hex(l.color), l.color, l.size, l.size, ooxml::tree::escape(&t)
             ));
             out.push(x);

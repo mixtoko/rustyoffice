@@ -49,6 +49,10 @@ impl Editor {
             return Ok(sel);
         }
         let (t, s) = (self.theme_part()?, self.styles_part()?);
+        self.load_parts();
+        if let Some(p) = self.part_of("numbering") {
+            self.load_part(&p);
+        }
         self.step(sel, false, |e| {
             e.not_recorded();
             e.change_theme(t, name, colors, heading, body)?;
@@ -66,8 +70,31 @@ impl Editor {
             for (i, x) in changed {
                 e.subst(id, i, 1, vec![Child::E(x)]);
             }
+            e.rewrite_theme_values(&[t, s], &new);
             Ok(sel)
         })
+    }
+    /// The colours and the letters written beside those of the theme, everywhere but in the `done` parts.
+    fn rewrite_theme_values(&mut self, done: &[usize], new: &Theme) {
+        let body = self.tree.root.child("body");
+        let parts = self.others.iter().enumerate().filter(|(k, _)| !done.contains(k)).map(|(_, p)| &p.tree.root);
+        let mut changes = vec![];
+        for r in body.into_iter().chain(parts) {
+            // As one stretch: a long document has them in every paragraph.
+            let stale = |h: &Child| matches!(h, Child::E(x) if { let mut some = false; x.walk(&mut |y| some = some || !theme_values(y, new).is_empty()); some });
+            let Some(a) = r.children.iter().position(stale) else { continue };
+            let b = r.children.iter().rposition(stale).unwrap_or(a) + 1;
+            let mut v = r.children[a..b].to_vec();
+            for h in &mut v {
+                if let Child::E(x) = h {
+                    x.walk_mut(&mut |y| theme_values(y, new).into_iter().for_each(|(k, v)| y.set_attr(&k, &v)));
+                }
+            }
+            changes.push((r.id, a, b - a, v));
+        }
+        for (id, at, n, v) in changes {
+            self.subst(id, at, n, v);
+        }
     }
     fn change_theme(&mut self, t: usize, name: &str, colors: [u32; 12], heading: &str, body: &str) -> R<()> {
         const DAMAGED: &str = "el tema está dañado";
@@ -113,6 +140,29 @@ pub(super) fn of_the_theme(paragraph: &str, letters: &str, t: &Theme) -> String 
     let s = letters.replace(&format!("w:val=\"{OWN_HEADING}\""), &format!("w:val=\"{dark:06X}\" w:themeColor=\"accent1\" w:themeShade=\"{DARK}\""));
     let heading = paragraph.contains("outlineLvl") && t.major != t.minor;
     if heading { format!("<w:rFonts w:asciiTheme=\"majorHAnsi\" w:hAnsiTheme=\"majorHAnsi\"/>{s}") } else { s }
+}
+
+/// What an element that takes something from the theme has to have written beside it, if it is not
+/// so already: the programs that do not look at the theme go by that.
+fn theme_values(y: &Elem, new: &Theme) -> Vec<(String, String)> {
+    let pre = y.prefix();
+    let n = |l: &str| if pre.is_empty() { l.to_string() } else { format!("{pre}:{l}") };
+    let mut v = vec![];
+    let mut put = |k: &str, s: String| if y.attr(k).as_deref() != Some(&s) { v.push((n(k), s)) };
+    if y.is("rFonts") {
+        for (own, themed) in [("ascii", "asciiTheme"), ("hAnsi", "hAnsiTheme")] {
+            match y.attr(themed) {
+                // Without a name written there is nothing to be wrong.
+                Some(t) if y.attr(own).is_some() => put(own, if t.starts_with("major") { new.major.clone() } else { new.minor.clone() }),
+                _ => {}
+            }
+        }
+    }
+    for (c, tint, shade, own) in [("themeColor", "themeTint", "themeShade", if y.is("color") { "val" } else { "color" }), ("themeFill", "themeFillTint", "themeFillShade", "fill")] {
+        let Some(k) = y.attr(c).and_then(|t| new.by_name(&t)) else { continue };
+        put(own, format!("{:06X}", crate::styles::vary(k, y.attr(tint).as_deref(), y.attr(shade).as_deref())));
+    }
+    v
 }
 
 /// A style, or what they all start from, with the letters and the colours of the new theme.
@@ -167,12 +217,7 @@ fn restyle(x: &mut Elem, old: &ColorsAndFonts, new: &Theme, split: bool) {
             }
             _ => {}
         }
-        // The programs that do not look at the theme go by the colour that is written.
-        for (c, tint, shade, own) in [("themeColor", "themeTint", "themeShade", if y.is("color") { "val" } else { "color" }), ("themeFill", "themeFillTint", "themeFillShade", "fill")] {
-            let Some(k) = y.attr(c).and_then(|t| new.by_name(&t)) else { continue };
-            let k = crate::styles::vary(k, y.attr(tint).as_deref(), y.attr(shade).as_deref());
-            y.set_attr(&n(own), &format!("{k:06X}"));
-        }
+        theme_values(y, new).into_iter().for_each(|(k, v)| y.set_attr(&k, &v));
     });
 }
 

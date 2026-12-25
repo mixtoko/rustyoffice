@@ -594,7 +594,9 @@ impl<'a> Reader<'a> {
                 s.list = None;
             }
         }
-        let indents = Indents::new(&self.doc, To::Word);
+        // Ours said it by mistake up to 0.9, with the indents to the border.
+        let to_the_text = !ours && self.doc.rules.contains(&(super::model::TO_THE_TEXT, true));
+        let indents = Indents::new(&self.doc, if to_the_text { To::Same } else { To::Word });
         let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
         let mut base = self.doc.default_pp.clone();
         indents.base(&self.doc, &mut base);

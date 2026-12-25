@@ -195,6 +195,7 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("text-ways", "odp odg", "text", "turned letters are not found one by one in its PDF"),
     ("watermark", "docx odt rtf", "text look", "nor those of a watermark, which RTF places higher"),
     ("picture-watermark", "rtf", "look", "it is placed higher"),
+    ("cover", "rtf", "look", "it measures the indents of a paragraph with borders to them in RTF, and to the text in DOCX, as Word does in both"),
     ("report", "odt", "text", "some points of difference take a row to the next page"),
     ("report", "rtf", "text look", "RTF has no way to say that the spaces of justified lines may shrink"),
     ("changes", "html", "text", "the changes are written as accepted"),
