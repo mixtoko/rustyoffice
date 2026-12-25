@@ -882,14 +882,14 @@ fn as_it_is(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let mut cnv = cnv;
     if let (Some(c), Kind::Image { .. }) = (&f.clip, &f.kind) {
         if c.play != Default::default() {
-            ctx.clips.extend(id.parse().ok().map(|id| (id, *c)));
+            ctx.clips.extend(id.parse().ok().map(|id| (id, c.clone())));
         }
         let d = ctx.media.get(c.middle).cloned().unwrap_or_default();
         let link = ctx.rels.set(if c.video { "video" } else { "audio" }, &d, false);
         let media = ctx.rels.set(super::media::REL_MEDIA, &d, false);
         // One extLst: the carried ODF attributes go next to the media's own extension.
         let carried = ext.strip_prefix("<p:extLst>").and_then(|e| e.strip_suffix("</p:extLst>")).unwrap_or("");
-        nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
+        nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media, &mut |i, kind| ctx.rels.set(kind, ctx.media.get(i).map_or("", |m| m.as_str()), false)).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
         cnv = match cnv.strip_suffix("</p:cNvPr>").and_then(|c| c.split_once('>')) {
             // Before the extensions.
             Some((tag, inside)) => format!("{tag}>{}{inside}</p:cNvPr>", super::media::PPTX_CLICK),

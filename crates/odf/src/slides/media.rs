@@ -3,12 +3,146 @@
 //! `p14:media`), LibreOffice puts a `draw:plugin` next to the `draw:image` in the frame.
 use ooxml::xml::Node;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Clip {
     /// The media file, among the presentation's media.
     pub middle: usize,
     pub video: bool,
     pub play: Play,
+    /// What only PowerPoint knows of it.
+    pub more: Option<std::sync::Arc<More>>,
+}
+/// The part of a clip that plays, how it fades, its bookmarks and its subtitles.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct More {
+    /// What is left out at the start and at the end, in milliseconds.
+    pub trim: (f64, f64),
+    pub fade: (f64, f64),
+    pub marks: Vec<(f64, String)>,
+    pub tracks: Vec<Track>,
+    /// The `uri` of the extension that the subtitles were in.
+    pub uri: String,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Track {
+    /// Its file, among the presentation's media.
+    pub middle: usize,
+    pub label: String,
+    pub lang: String,
+}
+/// Most bookmarks and subtitles of a clip, and the longest name of one.
+const MOST: usize = 500;
+const LONGEST: usize = 300;
+/// A week: nothing plays for that long.
+const LAST: f64 = 604_800_000.;
+fn time(s: Option<&str>) -> f64 {
+    s.and_then(|s| s.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).map_or(0., |v| (v.clamp(0., LAST) * 1000.).round() / 1000.)
+}
+/// `{8-4-4-4-12}`.
+fn is_uri(s: &str) -> bool {
+    s.len() == 38 && s.starts_with('{') && s.ends_with('}') && s[1..37].bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+}
+fn name(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).take(LONGEST).collect()
+}
+impl More {
+    fn some(self) -> Option<std::sync::Arc<More>> {
+        (self != More::default()).then(|| self.into())
+    }
+    /// By the `p14:media` of a picture's `p:nvPr`; `file` finds a relationship among the media.
+    pub fn of_nvpr(nvpr: &Node, file: &mut dyn FnMut(&str) -> Option<usize>) -> Option<std::sync::Arc<More>> {
+        let m = nvpr.find("media")?;
+        let two = |n: &str, a: &str, b: &str| m.child(n).map_or((0., 0.), |x| (time(x.attr(a)), time(x.attr(b))));
+        let mut o = More { trim: two("trim", "st", "end"), fade: two("fade", "in", "out"), ..Default::default() };
+        for b in m.child("bmkLst").into_iter().flat_map(|l| l.all_items("bmk")).take(MOST) {
+            o.marks.push((time(b.attr("time")), name(b.attr("name").unwrap_or_default())));
+        }
+        m.walk(&mut |t| {
+            if let Some(u) = t.attr("uri").filter(|u| t.is("ext") && t.child("tracksInfo").is_some() && is_uri(u)) {
+                o.uri = u.to_string();
+            }
+            if t.is("track") && o.tracks.len() < MOST {
+                if let Some(middle) = t.rel("embed").and_then(&mut *file) {
+                    o.tracks.push(Track { middle, label: name(t.attr("label").unwrap_or_default()), lang: name(t.attr("lang").unwrap_or_default()) });
+                }
+            }
+        });
+        o.some()
+    }
+    /// By the parameters of a `draw:plugin`; `file` finds an address among the media.
+    pub fn from_odp(plugin: &super::dom::El, file: &mut dyn FnMut(&str) -> Option<usize>) -> Option<std::sync::Arc<More>> {
+        let mut o = More::default();
+        for x in plugin.all_items("draw:param").take(3 * MOST) {
+            let v = x.attr("draw:value").unwrap_or_default();
+            let two = || v.split_once(' ').map_or((0., 0.), |(a, b)| (time(Some(a)), time(Some(b))));
+            match x.attr("draw:name") {
+                Some(TRIM) => o.trim = two(),
+                Some(FADE) => o.fade = two(),
+                Some(BOOKMARK) if o.marks.len() < MOST => {
+                    let (at, n) = v.split_once(' ').unwrap_or((v, ""));
+                    o.marks.push((time(Some(at)), name(n)));
+                }
+                Some(SUBTITLES_IN) if is_uri(v) => o.uri = v.to_string(),
+                Some(SUBTITLES) if o.tracks.len() < MOST => {
+                    // Its address, which has no spaces, its language and what it is called.
+                    let mut p = v.splitn(3, ' ');
+                    let (Some(h), lang, label) = (p.next(), p.next().unwrap_or_default(), p.next().unwrap_or_default()) else { continue };
+                    if let Some(middle) = file(h) {
+                        o.tracks.push(Track { middle, label: name(label), lang: name(lang) });
+                    }
+                }
+                _ => {}
+            }
+        }
+        o.some()
+    }
+    /// What goes in the `p14:media`; `rel` gives the relationship of a file of subtitles.
+    fn pptx(&self, rel: &mut dyn FnMut(usize) -> String) -> String {
+        use std::fmt::Write;
+        let e = super::dom::xml_escape;
+        let mut o = String::new();
+        if self.trim != (0., 0.) {
+            let _ = write!(o, "<p14:trim st=\"{}\" end=\"{}\"/>", self.trim.0, self.trim.1);
+        }
+        if self.fade != (0., 0.) {
+            let _ = write!(o, "<p14:fade in=\"{}\" out=\"{}\"/>", self.fade.0, self.fade.1);
+        }
+        if !self.marks.is_empty() {
+            o += "<p14:bmkLst>";
+            for (at, n) in &self.marks {
+                let _ = write!(o, "<p14:bmk name=\"{}\" time=\"{at}\"/>", e(n));
+            }
+            o += "</p14:bmkLst>";
+        }
+        if !self.tracks.is_empty() {
+            let _ = write!(o, "<p14:extLst><p:ext uri=\"{}\"><p173:tracksInfo xmlns:p173=\"{P173}\" displayLoc=\"media\"><p173:trackLst>", if self.uri.is_empty() { TRACKS_EXT } else { &self.uri });
+            for (k, t) in self.tracks.iter().enumerate() {
+                let _ = write!(o, "<p173:track id=\"{{6D3A2E10-5C1B-4B7E-9F00-{:012X}}}\" label=\"{}\" lang=\"{}\" r:embed=\"{}\"/>", k + 1, e(&t.label), e(&t.lang), rel(t.middle));
+            }
+            o += "</p173:trackLst></p173:tracksInfo></p:ext></p14:extLst>";
+        }
+        o
+    }
+    /// The parameters that say it in a `draw:plugin`, with the address of each medium.
+    fn odp(&self, address: &dyn Fn(usize) -> Option<String>) -> String {
+        let mut o = String::new();
+        let mut put = |n: &str, v: String| o += &format!("<draw:param draw:name=\"{n}\" draw:value=\"{}\"/>", super::dom::xml_escape(&v));
+        for (n, (a, b)) in [(TRIM, self.trim), (FADE, self.fade)] {
+            if (a, b) != (0., 0.) {
+                put(n, format!("{a} {b}"));
+            }
+        }
+        self.marks.iter().for_each(|(at, n)| put(BOOKMARK, format!("{at} {n}")));
+        if !self.uri.is_empty() {
+            put(SUBTITLES_IN, self.uri.clone());
+        }
+        for t in &self.tracks {
+            if let Some(a) = address(t.middle) {
+                put(SUBTITLES, format!("{a} {} {}", t.lang.replace(' ', "-"), t.label));
+            }
+        }
+        o
+    }
 }
 /// How a clip plays, besides when it starts (that is an effect).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +166,11 @@ const VOLUME: f64 = 80_000.;
 /// Parameters of `draw:plugin` for what ODF has no name for; other programs leave them alone.
 const SLIDES: &str = "org.rustyoffice.Slides";
 const HIDE: &str = "org.rustyoffice.HideInShow";
+const TRIM: &str = "org.rustyoffice.Trim";
+const FADE: &str = "org.rustyoffice.Fade";
+const BOOKMARK: &str = "org.rustyoffice.Bookmark";
+const SUBTITLES: &str = "org.rustyoffice.Subtitles";
+const SUBTITLES_IN: &str = "org.rustyoffice.SubtitlesIn";
 
 impl Play {
     fn of_node(m: &Node) -> Play {
@@ -108,6 +247,10 @@ pub fn pptx_node(c: &Clip, spid: u32, id: u32) -> String {
 }
 
 const P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+const P173: &str = "http://schemas.microsoft.com/office/powerpoint/2017/3/main";
+/// For subtitles that do not say which one they were in.
+const TRACKS_EXT: &str = "{6D3A2E10-5C1B-4B7E-9F00-000000000000}";
+const REL_TRACK: &str = "http://schemas.microsoft.com/office/2017/06/relationships/track";
 pub const REL_MEDIA: &str = "http://schemas.microsoft.com/office/2007/relationships/media";
 
 /// Relationship ids of the media in a picture's `p:nvPr`, and whether it is a video.
@@ -123,17 +266,21 @@ pub fn pptx_ids(nvpr: &Node) -> Option<(Vec<String>, bool)> {
     }
     Some((ids, link.is_none_or(|e| !e.is("audioFile"))))
 }
-/// What goes into a clip picture's `p:nvPr`, with the relationships of the link and the media.
-pub fn pptx_nvpr(c: &Clip, link: &str, media: &str) -> String {
+/// What goes into a clip picture's `p:nvPr`, with the relationships of the link and the media; `rel` gives that
+/// of another of the media, by its type.
+pub fn pptx_nvpr(c: &Clip, link: &str, media: &str, rel: &mut dyn FnMut(usize, &str) -> String) -> String {
+    let more = c.more.as_ref().map_or(String::new(), |m| m.pptx(&mut |i| rel(i, REL_TRACK)));
+    let more = if more.is_empty() { "/>".into() } else { format!(">{more}</p14:media>") };
     let k = if c.video { "videoFile" } else { "audioFile" };
-    format!("<a:{k} r:link=\"{link}\"/><p:extLst><p:ext uri=\"{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}\"><p14:media xmlns:p14=\"{P14}\" r:embed=\"{media}\"/></p:ext></p:extLst>")
+    format!("<a:{k} r:link=\"{link}\"/><p:extLst><p:ext uri=\"{{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}}\"><p14:media xmlns:p14=\"{P14}\" r:embed=\"{media}\"{more}</p:ext></p:extLst>")
 }
 /// Click on the picture plays it in PowerPoint.
 pub const PPTX_CLICK: &str = "<a:hlinkClick r:id=\"\" action=\"ppaction://media\"/>";
 
 /// The `draw:plugin` LibreOffice writes for a clip.
-pub fn odp_plugin(href: &str, p: &Play) -> String {
-    let mut more = String::new();
+pub fn odp_plugin(href: &str, c: &Clip, address: &dyn Fn(usize) -> Option<String>) -> String {
+    let p = &c.play;
+    let mut more = c.more.as_ref().map_or(String::new(), |m| m.odp(address));
     if p.slides > 1 {
         more += &format!("<draw:param draw:name=\"{SLIDES}\" draw:value=\"{}\"/>", p.slides);
     }
@@ -173,6 +320,7 @@ pub fn mime(ext: &str) -> Option<&'static str> {
         "wma" => "audio/x-ms-wma",
         "mid" | "midi" => "audio/midi",
         "aif" | "aiff" => "audio/aiff",
+        "vtt" => "text/vtt",
         _ => return None,
     })
 }
