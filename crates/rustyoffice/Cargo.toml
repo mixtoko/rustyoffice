@@ -7,3 +7,5 @@ repository.workspace=true
 # The program; the code is in crates/app (see build.rs).
 [dependencies]
 app={path="../app"}
+[dev-dependencies]
+testdir.workspace=true

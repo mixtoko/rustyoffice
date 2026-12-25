@@ -191,6 +191,8 @@ pub enum Event {
     Fonts,
     /// The picture of an embedded object has been painted.
     Painted,
+    /// A video of the show has a new frame, or something to say.
+    Film,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// A file written in another thread is ready.
@@ -1394,6 +1396,8 @@ impl App {
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
+            // Painting looks at it.
+            Event::Film => {}
             Event::Saved => self.receive_saved(),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
@@ -2888,7 +2892,7 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
-        if self.ink_release() {
+        if self.film_release() || self.ink_release() {
             return None;
         }
         if self.data_release(x, y) {
