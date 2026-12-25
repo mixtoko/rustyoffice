@@ -236,6 +236,10 @@ impl Content for LayersDialog {
             d.note = Some(e);
         }
     }
+    /// The name of a layer is written, and after it that of the next one.
+    fn enter(&self, d: &Dialog) -> Option<u8> {
+        (d.focus == NEW && !d.text(NEW).trim().is_empty()).then_some(ADD)
+    }
     /// What is written and was not added, or given to its layer, is not lost.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         if self.layers.get(self.which).is_some_and(|l| l.name != d.text(NAME) && !d.text(NAME).trim().is_empty()) {
