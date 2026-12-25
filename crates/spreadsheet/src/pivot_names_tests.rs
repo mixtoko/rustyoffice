@@ -1,0 +1,312 @@
+use super::super::tests::{grid, workbook, SALES};
+use super::super::{compute, Data, Form, Function, Shape, Show};
+use super::*;
+use crate::edit::Editor;
+use crate::pivot_edit::Target;
+use crate::{Range, Workbook};
+
+const TABLE: &str = "xl/pivotTables/pivotTable1.xml";
+
+fn def(rows: &[usize], columns: &[usize]) -> Definition {
+    let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+    (d.rows, d.columns) = (rows.to_vec(), columns.to_vec());
+    d.values = vec![Data::new(2, Function::Sum), Data::new(3, Function::Count)];
+    d
+}
+fn rows(l: &Workbook, d: &Definition) -> Vec<String> {
+    grid(&compute(l, d).unwrap()).iter().map(|r| r.join("|")).collect()
+}
+fn reread(e: &mut Editor, l: &Workbook) -> (Workbook, Editor) {
+    let b = e.bytes(l).unwrap();
+    let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    (l, Editor::new(b, false).unwrap())
+}
+fn part(e: &mut Editor) -> String {
+    String::from_utf8(e.package.part(TABLE).unwrap()).unwrap()
+}
+/// Changes the text of the file of a table.
+fn altered(e: &mut Editor, l: &Workbook, f: impl Fn(String) -> String) -> (Workbook, Editor) {
+    let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+    let x = f(String::from_utf8(q.part(TABLE).unwrap()).unwrap());
+    q.set(TABLE, x.into_bytes());
+    let b = q.write().unwrap();
+    (Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap(), Editor::new(b, false).unwrap())
+}
+
+#[test]
+fn values_in_the_rows() {
+    let (l, _) = workbook(SALES);
+    let mut d = def(&[0], &[]);
+    d.on_rows = true;
+    assert_eq!(rows(&l, &d)[..5], ["Región|Valores|", "Este|Suma de Ventas|7", "|Cuenta de Unidades|", "Norte|Suma de Ventas|16", "|Cuenta de Unidades|3"]);
+    assert_eq!(rows(&l, &d)[7..], ["Total Suma de Ventas||46", "Total Cuenta de Unidades||5"]);
+    // Before the field, each value has its items.
+    d.position = Some(0);
+    assert_eq!(rows(&l, &d), ["Valores|Región|", "Suma de Ventas|Este|7", "|Norte|16", "|Sur|23", "Cuenta de Unidades|Este|", "|Norte|3", "|Sur|2", "Total Suma de Ventas||46", "Total Cuenta de Unidades||5"]);
+    // In one column, each value under its item.
+    (d.form.shape, d.position) = (Shape::Compact, None);
+    assert_eq!(rows(&l, &d)[..4], ["Etiquetas de fila|", "Este|", "Suma de Ventas|7", "Cuenta de Unidades|"]);
+    // The subtotals have one row for each value, below.
+    d.rows = vec![0, 1];
+    assert_eq!(rows(&l, &d)[5..15], ["Este Suma de Ventas|7", "Este Cuenta de Unidades|", "Norte|", "Peras|", "Suma de Ventas|11", "Cuenta de Unidades|2", "Uvas|", "Suma de Ventas|5", "Cuenta de Unidades|1", "Norte Suma de Ventas|16"]);
+    // Between both fields, and folded.
+    (d.form.shape, d.position) = (Shape::Tabular, Some(1));
+    d.collapsed.insert(0, ["norte".to_string()].into());
+    assert_eq!(rows(&l, &d)[..7], ["Región|Valores|Producto|", "Este|Suma de Ventas|Uvas|7", "|Cuenta de Unidades|Uvas|", "Este Suma de Ventas|||7", "Este Cuenta de Unidades|||", "Norte|Suma de Ventas||16", "|Cuenta de Unidades||3"]);
+    // Without any field, and with some in the columns.
+    d.collapsed.clear();
+    (d.rows, d.position) = (vec![], None);
+    assert_eq!(rows(&l, &d), ["Valores|", "Suma de Ventas|46", "Cuenta de Unidades|5"]);
+    d.columns = vec![0];
+    assert_eq!(rows(&l, &d), ["|Región|||", "Valores|Este|Norte|Sur|Total general", "Suma de Ventas|7|16|23|46", "Cuenta de Unidades||3|2|5"]);
+    // In the columns, before its field.
+    (d.on_rows, d.position) = (false, Some(0));
+    d.rows = vec![1];
+    assert_eq!(rows(&l, &d)[..4], ["|Valores|Región||||||", "|Suma de Ventas|||Cuenta de Unidades|||Total Suma de Ventas|Total Cuenta de Unidades", "Producto|Este|Norte|Sur|Este|Norte|Sur||", "Kiwis|||3|||1|3|1"]);
+}
+
+/// Each value is a part of its own total, wherever it is.
+#[test]
+fn parts_of_values_in_the_rows() {
+    let (l, _) = workbook(SALES);
+    let mut d = def(&[0], &[]);
+    for (v, show) in d.values.iter_mut().zip([Show::OfTotal, Show::OfColumn]) {
+        v.show = show;
+    }
+    let far = |d: &Definition| {
+        let c = compute(&l, d).unwrap();
+        let mut v: Vec<i64> = c.cells.iter().filter_map(|x| if let crate::eval::Value::Num(n) = x.2 { Some((n * 1000.).round() as i64) } else { None }).collect();
+        v.sort_unstable();
+        v
+    };
+    let was = far(&d);
+    d.on_rows = true;
+    assert_eq!(far(&d), was);
+    d.position = Some(0);
+    assert_eq!(far(&d), was);
+}
+
+#[test]
+fn values_in_the_rows_are_saved() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_pivot(&mut l, &def(&[0, 1], &[]), Target::Cell(0, 0, 6)).unwrap();
+    let seen = |l: &Workbook| (0..40).map(|f| (6..16).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let mut undo = vec![];
+    for shape in Shape::ALL {
+        for (r, c) in [(&[0, 1][..], &[][..]), (&[0], &[1]), (&[][..], &[0, 1])] {
+            for (on_rows, position) in [(true, None), (true, Some(0)), (true, Some(1)), (false, Some(0)), (false, Some(1))] {
+                let mut d = def(r, c);
+                d.form = Form { shape, blank: true, ..Form::default() };
+                d.collapsed.insert(0, ["sur".to_string()].into());
+                d.collapsed.retain(|_, _| r.len() + c.len() > 1 && (r.len() > 1 || c.len() > 1));
+                d.place_values(on_rows, position.unwrap_or(9));
+                e.change_pivot(&mut l, 0, 0, &d).unwrap();
+                undo.push(d.clone());
+                let was = seen(&l);
+                let (mut l2, mut e2) = reread(&mut e, &l);
+                assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+                e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+                assert_eq!(seen(&l2), was);
+                assert!(part(&mut e) == part(&mut e2) && part(&mut e).contains("<rowItems "), "{d:?}");
+                for l in [&l, &l2] {
+                    let ask = |f: &str| crate::eval::Ctx::new(l, &l.sheets[0], (0, 20), (0, 20)).compute(&crate::parse::compile(&format!("GETPIVOTDATA({f})")).unwrap()).unwrap();
+                    let n = crate::eval::Value::Num;
+                    if on_rows {
+                        assert_eq!((ask("\"Ventas\",G2,\"Región\",\"Norte\""), ask("\"Unidades\",G2,\"Región\",\"Norte\",\"Producto\",\"Uvas\"")), (n(16.), n(1.)), "{d:?} {was:?}");
+                    }
+                }
+                // Behind each number are the rows it comes from.
+                let p = l.sheets[0].pivots[0];
+                let total = l.visible(&l.sheets[0], p.f1, p.c1);
+                if total == "5" {
+                    let (i, _) = e.pivot_details(&mut l, 0, p.f1, p.c1).unwrap();
+                    assert_eq!(l.sheets[i].used.0, 7);
+                    e.undo(&mut l, false).unwrap();
+                }
+            }
+        }
+    }
+    for d in undo.iter().rev().skip(1) {
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(&e.read_pivot(&l, 0, 0).unwrap(), d);
+    }
+}
+
+#[test]
+fn names_written_over_the_cells() {
+    let (mut l, mut e) = workbook(SALES);
+    let mut d = def(&[0, 1], &[]);
+    d.filters = vec![3];
+    d.values.truncate(1);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let see = |l: &Workbook, a: &str| crate::cell_ref(a).map(|p| l.visible(&l.sheets[0], p.0, p.1)).unwrap();
+    let put = |e: &mut Editor, l: &mut Workbook, a: &str, t: &str| crate::cell_ref(a).map(|p| e.write(l, 0, vec![(p.0, p.1, t.into())])).unwrap();
+    assert_eq!(["G1", "G3", "H3", "I3", "G4", "H4", "G5"].map(|a| see(&l, a)), ["Unidades", "Región", "Producto", "Suma de Ventas", "Este", "Uvas", "Este Total"]);
+    for (a, t) in [("G1", "Uds"), ("G3", "Zona"), ("I3", "Importe"), ("G4", "Levante"), ("H4", "Uva blanca")] {
+        put(&mut e, &mut l, a, t).unwrap();
+    }
+    let was = ["Uds", "Zona", "Producto", "Importe", "Levante", "Uva blanca", "Levante Total"];
+    let named = |l: &Workbook| ["G1", "G3", "H3", "I3", "G4", "H4", "G5"].map(|a| see(l, a));
+    assert_eq!(named(&l), was);
+    // The numbers, the subtotals and two with the same name cannot be.
+    for (a, t) in [("I4", "3"), ("G5", "Algo"), ("H3", "zona"), ("H3", "importe"), ("G6", "levante"), ("G4", "=1")] {
+        assert!(put(&mut e, &mut l, a, t).is_err(), "{a} {t}");
+    }
+    let x = part(&mut e);
+    assert!(x.contains(" name=\"Zona\"") && x.contains("n=\"Levante\""), "{x}");
+    // They stay when it is saved, refreshed, asked and changed.
+    let (mut l2, mut e2) = reread(&mut e, &l);
+    let d2 = e2.read_pivot(&l2, 0, 0).unwrap();
+    assert_eq!((d2.names.len(), d2.item_names.len(), d2.clone()), (2, 2, e.read_pivot(&l, 0, 0).unwrap()));
+    e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+    assert_eq!(named(&l2), was);
+    let ask = |l: &Workbook, f: &str| crate::eval::Ctx::new(l, &l.sheets[0], (0, 20), (0, 20)).compute(&crate::parse::compile(f).unwrap()).unwrap();
+    let mut n = d2.clone();
+    (n.rows, n.columns, n.form.shape) = (vec![1], vec![0], Shape::Compact);
+    e2.change_pivot(&mut l2, 0, 0, &n).unwrap();
+    assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), n);
+    assert_eq!((see(&l2, "H4"), see(&l2, "G7")), ("Levante".into(), "Uva blanca".into()));
+    for q in ["GETPIVOTDATA(\"Importe\",G3,\"Zona\",\"Levante\")", "GETPIVOTDATA(\"Ventas\",G3,\"Región\",\"Levante\")"] {
+        assert_eq!(ask(&l2, q), crate::eval::Value::Num(7.), "{q}");
+    }
+    // The titles of the compact form too.
+    put(&mut e2, &mut l2, "G4", "Fruta").unwrap();
+    put(&mut e2, &mut l2, "H3", "Sitio").unwrap();
+    put(&mut e2, &mut l2, "G8", "Todo").unwrap();
+    assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap().captions, crate::pivot::Captions { rows: Some("Fruta".into()), columns: Some("Sitio".into()), total: Some("Todo".into()) });
+    // Without a name it has its own again, and undoing goes back.
+    put(&mut e, &mut l, "G4", "").unwrap();
+    put(&mut e, &mut l, "G3", "Región").unwrap();
+    assert_eq!((see(&l, "G3"), see(&l, "G4"), e.read_pivot(&l, 0, 0).unwrap().names.len()), ("Región".into(), "Este".into(), 1));
+    for _ in 0..7 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!(e.read_pivot(&l, 0, 0).unwrap(), d);
+    assert_eq!(see(&l, "G1"), "Unidades");
+}
+
+/// The order that somebody gave to the items, or that of the lists of Excel, stays.
+#[test]
+fn items_in_order_by_hand() {
+    let (mut l, mut e) = workbook(&["Mes;Uds", "ene;1", "feb;2", "mar;3", "abr;4"]);
+    let mut d = Definition::fresh(0, Range::read("A1:B5").unwrap());
+    (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).unwrap();
+    let months = |l: &Workbook| (1..6).map(|f| l.visible(&l.sheets[0], f, 4)).collect::<Vec<_>>().join(" ");
+    assert_eq!(months(&l), "abr ene feb mar Total general");
+    // In the cache they are abr, ene, feb, mar.
+    let sorted = "<item x=\"0\"/><item x=\"1\"/><item x=\"2\"/><item x=\"3\"/>";
+    for kind in ["", " sortType=\"ascending\""] {
+        let (mut l, mut e) = altered(&mut e, &l, |x| x.replacen(sorted, "<item x=\"1\"/><item x=\"2\"/><item x=\"3\"/><item x=\"0\"/>", 1).replacen(" axis=\"axisRow\"", &format!(" axis=\"axisRow\"{kind}"), 1));
+        e.refresh_pivot(&mut l, 0, 0).unwrap();
+        assert_eq!(months(&l), "ene feb mar abr Total general");
+        let mut d = e.read_pivot(&l, 0, 0).unwrap();
+        d.form.shape = Shape::Compact;
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        assert_eq!(months(&l), "ene feb mar abr Total general");
+        assert_eq!(part(&mut e).contains("sortType=\"ascending\""), !kind.is_empty());
+        // A new one goes last.
+        e.write(&mut l, 0, vec![(1, 0, "dic".into())]).unwrap();
+        e.refresh_pivot(&mut l, 0, 0).unwrap();
+        assert_eq!(months(&l), "feb mar abr dic Total general");
+        d.order.insert(0, crate::pivot::Order { descending: true, by: None });
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        assert_eq!(months(&l), "dic abr mar feb Total general");
+        let (l2, mut e2) = reread(&mut e, &l);
+        assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap().order, d.order);
+        d.by_hand.clear();
+        d.order.clear();
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        assert_eq!(months(&l), "abr dic feb mar Total general");
+    }
+}
+
+#[test]
+fn subtotals_of_their_own() {
+    let (mut l, mut e) = workbook(SALES);
+    let mut d = def(&[0, 1], &[]);
+    d.values.truncate(1);
+    d.form.shape = Shape::Outline;
+    d.subtotals.insert(0, vec![Function::Average, Function::Max]);
+    assert_eq!(rows(&l, &d)[5..10], ["Norte||", "|Peras|11", "|Uvas|5", "Norte Promedio||5,333333333", "Norte Máx.||10"]);
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let x = part(&mut e);
+    assert!(x.contains(" defaultSubtotal=\"0\" avgSubtotal=\"1\" maxSubtotal=\"1\"") && x.contains("<item t=\"avg\"/><item t=\"max\"/>") && x.contains("<i t=\"avg\">"), "{x}");
+    let (mut l2, mut e2) = reread(&mut e, &l);
+    assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+    d.form.shape = Shape::Compact;
+    e2.change_pivot(&mut l2, 0, 0, &d).unwrap();
+    assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap(), d);
+}
+
+/// What the file says of a part of the table goes with it, if that part is still in its place.
+#[test]
+fn formats_of_the_parts() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_pivot(&mut l, &def(&[0, 1], &[]), Target::Cell(0, 0, 6)).unwrap();
+    // Of the item «Norte» (1), of the second value, of the whole table, and of the product «Uvas» (2).
+    let area = |f: u32, x: u32| format!("<pivotArea dataOnly=\"0\" fieldPosition=\"0\"><references count=\"1\"><reference field=\"{f}\" count=\"1\"><x v=\"{x}\"/></reference></references></pivotArea>");
+    let formats = format!("<formats count=\"4\"><format dxfId=\"0\">{}</format><format dxfId=\"1\">{}</format><format dxfId=\"2\"><pivotArea type=\"all\"/></format><format dxfId=\"3\">{}</format></formats><conditionalFormats count=\"1\"><conditionalFormat priority=\"1\"><pivotAreas count=\"2\">{0}{2}</pivotAreas></conditionalFormat></conditionalFormats>", area(0, 1), area(4_294_967_294, 1), area(1, 2));
+    let (mut l, mut e) = altered(&mut e, &l, |x| x.replacen("<pivotTableStyleInfo", &format!("{formats}<pivotTableStyleInfo"), 1).replacen("<pivotField axis", "<pivotField includeNewItemsInFilter=\"1\" axis", 1));
+    let mut d = e.read_pivot(&l, 0, 0).unwrap();
+    // Another form: all of them stay as they were.
+    d.form.shape = Shape::Compact;
+    assert!(e.change_pivot(&mut l, 0, 0, &d).unwrap().is_empty());
+    assert!(part(&mut e).contains(&formats), "{}", part(&mut e));
+    // «Este» goes away, the values change places and the product goes to the columns.
+    e.write(&mut l, 0, vec![(4, 0, "Sur".into())]).unwrap();
+    d.values.swap(0, 1);
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    assert_eq!(e.change_pivot(&mut l, 0, 0, &d).unwrap().len(), 1);
+    let x = part(&mut e);
+    let left = |f: u32, v: &str| area(f, 0).replace("<x v=\"0\"/>", &format!("<x v=\"{v}\"/>"));
+    assert!(x.contains(&format!("<formats count=\"3\"><format dxfId=\"0\">{}</format><format dxfId=\"1\">{}</format><format dxfId=\"2\"><pivotArea type=\"all\"/></format></formats>", left(0, "0"), left(4_294_967_294, "0"))), "{x}");
+    assert!(x.contains(&format!("<pivotAreas count=\"1\">{}</pivotAreas>", left(0, "0"))) && x.contains("includeNewItemsInFilter=\"1\""), "{x}");
+    e.undo(&mut l, false).unwrap();
+    assert!(part(&mut e).contains(&formats));
+}
+
+/// A table whose source is called by its name goes on calling it so, and grows with it.
+#[test]
+fn source_by_its_name() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 6)).unwrap();
+    const CACHE: &str = "xl/pivotCache/pivotCacheDefinition1.xml";
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(q.part(CACHE).unwrap()).unwrap().replacen("ref=\"A1:D7\" sheet=\"Datos\"", "name=\"Ventas\"", 1);
+    q.set(CACHE, x.into_bytes());
+    let w = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap().replacen("<pivotCaches>", "<definedNames><definedName name=\"Ventas\">Datos!$A$1:$D$7</definedName></definedNames><pivotCaches>", 1);
+    q.set("xl/workbook.xml", w.into_bytes());
+    let b = q.write().unwrap();
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let cache = |e: &mut Editor| String::from_utf8(e.package.part(CACHE).unwrap()).unwrap();
+    let mut d = e.read_pivot(&l, 0, 0).unwrap();
+    d.form.shape = Shape::Compact;
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    assert!(cache(&mut e).contains("<worksheetSource name=\"Ventas\"/>"), "{}", cache(&mut e));
+    d.origin.f1 -= 1;
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    assert!(cache(&mut e).contains("ref=\"A1:D6\""));
+}
+
+/// A chart of a table has neither the totals of its values nor their subtotals, wherever they are.
+#[test]
+fn charts_with_the_values_in_the_rows() {
+    let (mut l, mut e) = workbook(SALES);
+    e.create_pivot(&mut l, &def(&[0], &[]), Target::Cell(0, 0, 6)).unwrap();
+    let k = e.insert_pivot_chart(&mut l, 0, 0, 0).unwrap();
+    let mut plotted = |rows: &[usize], columns: &[usize], on_rows: bool, position: usize| {
+        let mut d = def(rows, columns);
+        d.place_values(on_rows, position);
+        e.change_pivot(&mut l, 0, 0, &d).unwrap();
+        let g = l.drawn_chart(l.sheets[0].chart(k).unwrap(), 0);
+        g.series().map(|s| s.values.iter().flatten().sum::<f64>()).collect::<Vec<_>>()
+    };
+    assert_eq!(plotted(&[0], &[], false, 9), [46., 5.]);
+    assert_eq!(plotted(&[0], &[], true, 9), [51.]);
+    assert_eq!(plotted(&[0, 1], &[], true, 0), [51.]);
+    assert_eq!(plotted(&[1], &[0], true, 9).iter().sum::<f64>(), 51.);
+    assert_eq!(plotted(&[1], &[0], false, 0).iter().sum::<f64>(), 51.);
+    assert_eq!(plotted(&[], &[1, 0], false, 1).iter().sum::<f64>(), 51.);
+}

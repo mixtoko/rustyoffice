@@ -19,6 +19,8 @@ pub(super) enum DataAction {
     DBox(u8),
     DRemove(u8, u16),
     DFunction(u16),
+    /// The names of the values, among the rows or the columns: they are grabbed.
+    DValues,
     /// Item of a field: shown or not. Without a number, all of them.
     DItem(Option<u16>),
     DBack,
@@ -115,7 +117,7 @@ impl App {
             DataAction::Behind => {
                 self.pivot_details(true);
             }
-            DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
+            DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DValues | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
             DataAction::DGroups(on) => self.pivot_groups(on),
             DataAction::DOrder => self.pivot_order(),
             DataAction::DFormula(true) => self.pivot_formula(),
@@ -287,8 +289,16 @@ impl App {
             return false;
         }
         match target {
-            Some(Action::Data(DataAction::DBox(k) | DataAction::DRemove(k, _))) => p.set(c, k),
-            Some(Action::Data(DataAction::DField(_))) => p.def.remove(c),
+            Some(Action::Data(DataAction::DBox(k) | DataAction::DRemove(k, _))) => p.drop_at(c, k, None),
+            Some(Action::Data(DataAction::DFunction(_))) => p.drop_at(c, 3, None),
+            // Over another one, it goes before it.
+            Some(Action::Data(DataAction::DValues)) => p.drop_at(c, 1 + p.def.on_rows as u8, Some(super::pivot::VALUES)),
+            Some(Action::Data(DataAction::DItem(Some(x)))) => {
+                let x = x as usize;
+                let k = if p.def.rows.contains(&x) { 2 } else { p.def.columns.contains(&x) as u8 };
+                p.drop_at(c, k, Some(x));
+            }
+            Some(Action::Data(DataAction::DField(_))) if c != super::pivot::VALUES => p.def.remove(c),
             _ => {}
         }
         true

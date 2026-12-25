@@ -51,3 +51,29 @@ fn recommended_charts() {
     b.action(Action::Data(DataAction::Advised));
     assert_eq!(b.app.dialog.as_ref().map(|d| d.content().title()), None);
 }
+/// A list that repeats its names: its sums come first, with their pivot table in another sheet.
+#[test]
+fn sums_of_a_list() {
+    let mut b = Bench::table();
+    for (c, title, n) in [(0, "Zona", 3), (1, "Mes", 4), (2, "Ventas", 0)] {
+        b.app.sheet_view().unwrap().go_to_cell(0, c);
+        b.type_chars(title);
+        for i in 0..24 {
+            b.type_chars(&if n > 0 { format!("{title} {}", i % n) } else { (i + 1).to_string() });
+        }
+    }
+    b.app.sheet_view().unwrap().go_to_cell(1, 1);
+    b.action(Action::Data(DataAction::Advised));
+    b.paint();
+    assert_eq!(names(&b)[..2], ["Suma de Ventas por Zona", "Suma de Ventas por Mes y Zona"]);
+    b.app.dialog_action(Act::Choose(CHART, 1));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!((v.idx, v.workbook.sheets.len(), v.selected), (1, 2, Some(0)));
+    assert!(v.sheet().unwrap().chart(0).is_some_and(|g| g.pivot.is_some() && g.series().count() == 3));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.app.sheet_view().unwrap().workbook.sheets.len(), 1);
+}

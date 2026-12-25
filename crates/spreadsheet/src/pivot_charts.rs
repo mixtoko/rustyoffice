@@ -19,15 +19,19 @@ const SPACE: &[&str] = &["date1904", "lang", "roundedCorners", "AlternateContent
 fn plotted(h: &Sheet, at: Range, d: &Definition, data: (u32, u32)) -> (Range, Vec<u32>) {
     let (f, c) = (at.f0 + data.0.clamp(1, at.f1 - at.f0 + 1), at.c0 + data.1.clamp(1, at.c1 - at.c0 + 1));
     let mut r = Range { f0: f - 1, c0: c - 1, ..at };
-    if d.total_rows && !d.rows.is_empty() && r.f1 > f {
-        r.f1 -= 1;
+    // Each value has its totals, in the axis where they are.
+    let (rows, cols) = d.levels();
+    let several = |axis: &[Option<usize>]| if axis.contains(&None) { d.values.len() as u32 } else { 1 };
+    let (m, n) = (several(&rows), several(&cols));
+    if d.total_rows && !d.rows.is_empty() && r.f1 >= f + m {
+        r.f1 -= m;
     }
-    let n = d.values.len().max(1) as u32;
     if d.total_columns && !d.columns.is_empty() && r.c1 >= c + n {
         r.c1 -= n;
     }
     // A subtotal has nothing in the row of the innermost field.
-    let names = r.f0.saturating_sub((n > 1) as u32);
+    let last = cols.last() == Some(&None);
+    let (names, n) = (r.f0.saturating_sub(last as u32), if last { n } else { 1 });
     let mut own: Vec<u32> = (c..=r.c1).filter(|x| d.columns.len() < 2 || h.cell(names, x - (x - c) % n).is_some_and(|x| x.kind != crate::Kind::Blank)).collect();
     if own.is_empty() {
         own = (c..=r.c1).collect();

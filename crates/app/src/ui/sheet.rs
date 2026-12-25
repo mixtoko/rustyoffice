@@ -564,10 +564,13 @@ impl App {
     pub(super) fn sheet_undo(&mut self, redo: bool) {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading) else { return };
         let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return };
-        let before = v.names();
+        let (before, splits, was) = (v.names(), v.splits(), e.version());
         let Some((sheet, r)) = e.undo(&mut v.workbook, redo) else { return };
         v.after_edit(&before);
-        if redo || !v.go_back_to(e.version()) {
+        v.split_undone(sheet, &splits);
+        // What is of the whole sheet says its first cell: also when done again, where the order was given.
+        let place = if !redo { Some(e.version()) } else { Some(was).filter(|w| r == Range::single(0, 0) && v.sheet_of_place(*w) == Some(sheet)) };
+        if !place.is_some_and(|k| v.go_back_to(k)) {
             if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
                 v.go_to_sheet(sheet);
             }
@@ -763,6 +766,7 @@ impl App {
                 self.edit(|e, v| e.page(&mut v.workbook, sheet, q));
             }
             Action::Freeze => {
+                self.leave_pages();
                 let (f, c) = if h.frozen != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
                 self.edit(|e, v| e.freeze(&mut v.workbook, sheet, f, c));
             }

@@ -452,6 +452,14 @@ pub fn goes_on(mut rest: &str) -> bool {
     }
 }
 
+/// Most have only one, and a vector starts with room for four.
+fn give(p: &mut Elem, h: Child) {
+    if p.children.is_empty() {
+        p.children.reserve_exact(1);
+    }
+    p.children.push(h);
+}
+
 impl Tree {
     pub fn read(b: &[u8]) -> Result<Tree, Error> {
         let damaged = |s: &str| Error::Corrupt(s.into());
@@ -462,6 +470,8 @@ impl Tree {
         };
         let mut next = 1u32;
         let mut stack: Vec<Elem> = vec![];
+        // How deep each open list that is one with its parent is.
+        let mut lists: Vec<usize> = vec![];
         let mut before = String::new();
         let mut i = 0;
         while i < s.len() {
@@ -494,6 +504,10 @@ impl Tree {
                 i += f + 1;
                 let t = &r[1..f];
                 let closed = if let Some(n) = t.strip_prefix('/') {
+                    if lists.last() == Some(&stack.len()) && stack.last().is_some_and(|p| *p.name == *n.trim()) {
+                        lists.pop();
+                        continue;
+                    }
                     let e = stack.pop().ok_or_else(|| damaged("XML mal cerrado"))?;
                     if *e.name != *n.trim() {
                         return Err(damaged("XML mal cerrado"));
@@ -502,6 +516,14 @@ impl Tree {
                 } else {
                     let (t, is_blank) = t.strip_suffix('/').map_or((t, false), |t| (t, true));
                     let k = t.find(|c: char| c.is_ascii_whitespace()).unwrap_or(t.len());
+                    // The lists of a package inside of themselves, as damaged files have: they are one, for
+                    // whoever looks in them and for whoever adds to them, however many there are.
+                    if matches!(local(t[..k].as_bytes()), b"Relationships" | b"Types") && stack.last().is_some_and(|p| *p.name == t[..k]) {
+                        if !is_blank {
+                            lists.push(stack.len());
+                        }
+                        continue;
+                    }
                     let e = Elem { id: next, name: t[..k].into(), attrs: t[k..].trim_end().into(), children: vec![] };
                     next += 1;
                     if stack.len() >= MAX_DEPTH || next > 20_000_000 {
@@ -516,15 +538,8 @@ impl Tree {
                 };
                 if let Some(e) = closed {
                     match stack.last_mut() {
-                        // The lists of a package inside of themselves, as damaged files have: they
-                        // are one, for whoever looks in them and for whoever adds to them.
-                        Some(p) if p.name == e.name && (p.is("Relationships") || p.is("Types")) => p.children.extend(e.children),
                         Some(p) => {
-                            // Most have only one, and a vector starts with room for four.
-                            if p.children.is_empty() {
-                                p.children.reserve_exact(1);
-                            }
-                            p.children.push(Child::E(e));
+                            give(p, Child::E(e));
                         }
                         // What goes on after its end would be lost on writing it. The lists of a
                         // package are read as far as they go, as everywhere else.
@@ -535,7 +550,7 @@ impl Tree {
                 continue;
             };
             match stack.last_mut() {
-                Some(p) => p.children.push(Child::T(r[..n].into())),
+                Some(p) => give(p, Child::T(r[..n].into())),
                 None if r.starts_with("<?xml") => before = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n".into(),
                 None => {}
             }
@@ -589,16 +604,21 @@ impl Tree {
     /// Copy with its own identifiers.
     pub fn copy(&mut self, e: &Elem) -> Elem {
         let mut c = e.clone();
-        c.walk_mut(&mut |x| {
+        self.number(&mut c);
+        c
+    }
+    /// Gives an element made elsewhere, and all it has inside, identifiers of this tree.
+    fn number(&mut self, e: &mut Elem) {
+        e.walk_mut(&mut |x| {
             x.id = self.next;
             self.next += 1;
         });
-        c
     }
     /// Standalone XML fragment with a single element.
     pub fn from_text(&mut self, s: &str) -> Elem {
-        let a = Tree::read(s.as_bytes()).expect("XML propio");
-        self.copy(&a.root)
+        let mut e = Tree::read(s.as_bytes()).expect("XML propio").root;
+        self.number(&mut e);
+        e
     }
     pub fn write(&self) -> Vec<u8> {
         let mut o = self.before.to_string();
@@ -747,6 +767,10 @@ mod tests {
         for s in ["<p><p><r/></p></p>", "<Types><Default><Types/></Default></Types>"] {
             assert_eq!(one(s), s);
         }
+        // However deep: whoever has to take something out of them could not.
+        let deep = |n: usize| format!("{}<Default/><Types/><Override><Types/></Override>{}<Default/></Types>", "<Types>".repeat(n), "</Types>".repeat(n - 1));
+        assert_eq!(one(&deep(5000)), "<Types><Default/><Override><Types/></Override><Default/></Types>");
+        assert!(Tree::read(&deep(3).as_bytes()[..60]).is_err());
     }
     #[test]
     fn lossless() {

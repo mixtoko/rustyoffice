@@ -551,6 +551,65 @@ mod tests {
             assert_eq!(all(&o).len(), 4);
         }
     }
+    /// The gradient behind each paragraph, as it is written.
+    fn gradients(e: &Editor) -> Vec<Option<String>> {
+        e.doc.sections[0].blocks.iter().filter_map(|b| if let Block::Paragraph(p) = b { Some(p.prop.gradient.as_ref().map(|g| g.word())) } else { None }).collect()
+    }
+    #[test]
+    fn a_gradient_goes_with_its_paragraph() {
+        const G: &str = "linear 90 0:FF0000 1:0000FF";
+        let shaded = |t: &str| p(t).replacen("<w:p>", &format!("<w:p><w:pPr><w:shd xmlns:ro=\"{}\" w:val=\"clear\" w:color=\"auto\" w:fill=\"800080\" ro:gradient=\"{G}\"/></w:pPr>", ooxml::chart::ODF_URI), 1);
+        let (g, no) = (Some(G.to_string()), None);
+        let e = &mut open(&doc(&[shaded(&[r("abcd"), shape(1)].concat()), p(&r("plain"))].concat(), PNG));
+        assert_eq!(gradients(e), [g.clone(), no.clone()]);
+        let start = e.start();
+        // In two, and one again.
+        let at = TextPos { p: start.p, i: 2 };
+        let s = e.split((at, at)).unwrap();
+        assert_eq!(gradients(e), [g.clone(), g.clone(), no.clone()]);
+        e.delete_forward(s.1, -1, false).unwrap();
+        assert_eq!(gradients(e), [g.clone(), no.clone()]);
+        // The next one takes the look of the one it joins.
+        let last = e.final_().p;
+        e.delete_forward(TextPos { p: last, i: 0 }, -1, false).unwrap();
+        assert_eq!(gradients(e), [g.clone()]);
+        for n in [2, 3, 2] {
+            e.undo(false).unwrap();
+            assert_eq!(gradients(e).len(), n);
+            assert!(gradients(e).iter().take(n - 1).all(|x| *x == g) && gradients(e)[n - 1] == no);
+        }
+        for n in [3, 2, 1] {
+            e.undo(true).unwrap();
+            assert_eq!(gradients(e).iter().filter(|x| **x == g).count(), [0, 1, 1, 2][n]);
+        }
+        e.undo(false).unwrap();
+        // Another colour is instead of it, until it is undone.
+        let s = (e.start(), e.start());
+        let plain = ParaFormat::Change(Box::new(paragraph::ParaChange { background: Some(Some(0x00FF00)), ..Default::default() }));
+        e.paragraphs_with(s, &plain).unwrap();
+        assert_eq!(gradients(e), [no.clone(), no.clone()]);
+        e.undo(false).unwrap();
+        assert_eq!(gradients(e), [g.clone(), no.clone()]);
+        // Copied here and to another document, and there undone and done again.
+        let c = e.copy((e.start(), e.final_())).unwrap();
+        // In an empty line: in one with text, the text that comes is of that one.
+        let s = e.split(end(e)).unwrap();
+        e.paste(s, &c).unwrap();
+        assert_eq!(gradients(e).iter().filter(|x| **x == g).count(), 2);
+        let mut parts = e.carry(&c, &[]).unwrap().parts.unwrap().whole().unwrap();
+        let mut o = open(&doc(&[p(&r("other")), p("")].concat(), b"\x89PNG another"));
+        let q = Package::from_bytes(parts.write().unwrap()).unwrap();
+        o.paste_carried(end(&o), q, false).unwrap();
+        assert!(gradients(&o).contains(&g));
+        let there = gradients(&o);
+        o.undo(false).unwrap();
+        assert!(!gradients(&o).contains(&g));
+        o.undo(true).unwrap();
+        assert_eq!(gradients(&o), there);
+        let b = o.bytes().unwrap();
+        testdir::package::check("a gradient from another document", &b);
+        assert_eq!(gradients(&open(&b)), there);
+    }
     #[test]
     fn keep_the_place_among_them() {
         let e = &mut open(&doc(&[p(&shape(1)), p(&shape(2)), p(&r("x"))].concat(), PNG));

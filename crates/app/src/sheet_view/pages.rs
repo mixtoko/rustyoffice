@@ -121,8 +121,8 @@ impl SheetPages {
             }
         }
         cut |= plan.len() >= MAX_PAGES;
-        let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
-        let inner = Inner { plan, workbook, file: file.to_string(), date: local(now, 14), time: local(now, 20), artist: Mutex::new(artist) };
+        let (date, time) = clock();
+        let inner = Inner { plan, workbook, file: file.to_string(), date, time, artist: Mutex::new(artist) };
         SheetPages { inner: Arc::new(inner), ahead: Mutex::new(None), first, cut }
     }
     /// Asking for them in another order is slower and nothing else.
@@ -201,72 +201,81 @@ impl Inner {
         Some(page)
     }
     fn header_footer(&self, p: &Planned, h: &Sheet, page: &mut Page, f: &mut Fonts) {
-        let im = &h.print;
         let fields = spreadsheet::header_footer::Fields { page: p.number, pages: self.plan.len(), date: &self.date, time: &self.time, file: &self.file, sheet: &h.name };
-        // The first one is that of each sheet; even or odd, by its number.
-        let (header, footer) = im.header_footer(p.first, p.number);
-        let kind = if p.first && im.first.is_some() { 2 } else { usize::from(im.even.is_some() && p.number.is_multiple_of(2)) };
-        // Smaller or larger with the page.
-        let scale = if im.header_unscaled { 1. } else { p.z / 0.75 };
-        let usual = self.workbook.styles.font(self.workbook.styles.style(0)).name.to_string();
-        for (s, foot) in [(header, false), (footer, true)] {
-            for (k, runs) in spreadsheet::header_footer::printed_runs(s, &fields).into_iter().enumerate() {
-                let logo = im.logos.get(spreadsheet::logos::place(kind, foot, k)).filter(|_| runs.iter().any(|r| r.picture));
-                if logo.is_none() && runs.iter().all(|r| r.text.trim().is_empty()) {
+        letterhead(&self.workbook.styles, &h.print, &fields, p.first, p.z, f, &mut page.commands);
+    }
+}
+/// The date and the time, as headers and footers say them.
+pub(super) fn clock() -> (String, String) {
+    let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
+    (local(now, 14), local(now, 20))
+}
+/// The header and the footer of a page of the paper that `im` says, at the scale `z`. The first one is
+/// that of its sheet.
+pub(super) fn letterhead(styles: &spreadsheet::styles::Styles, im: &spreadsheet::Print, fields: &spreadsheet::header_footer::Fields, first: bool, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+    // The first one is that of each sheet; even or odd, by its number.
+    let (header, footer) = im.header_footer(first, fields.page);
+    let kind = if first && im.first.is_some() { 2 } else { usize::from(im.even.is_some() && fields.page.is_multiple_of(2)) };
+    // Smaller or larger with the page.
+    let scale = if im.header_unscaled { 1. } else { z / 0.75 };
+    let usual = styles.font(styles.style(0)).name.to_string();
+    for (s, foot) in [(header, false), (footer, true)] {
+        for (k, runs) in spreadsheet::header_footer::printed_runs(s, fields).into_iter().enumerate() {
+            let logo = im.logos.get(spreadsheet::logos::place(kind, foot, k)).filter(|_| runs.iter().any(|r| r.picture));
+            if logo.is_none() && runs.iter().all(|r| r.text.trim().is_empty()) {
+                continue;
+            }
+            // Shaped and by lines: height, width and pieces of each one.
+            let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
+            // The picture: its line, and how far in it.
+            let mut picture = None;
+            for r in &runs {
+                if let (true, Some(g)) = (r.picture, logo) {
+                    if lines.is_empty() {
+                        lines.push((0., 0., vec![]));
+                    }
+                    let n = lines.len() - 1;
+                    let size = (g.size.0 * scale, g.size.1 * scale);
+                    picture = Some((n, lines[n].1, g, size));
+                    lines[n].1 += size.0;
+                }
+                if r.text.is_empty() {
                     continue;
                 }
-                // Shaped and by lines: height, width and pieces of each one.
-                let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
-                // The picture: its line, and how far in it.
-                let mut picture = None;
-                for r in &runs {
-                    if let (true, Some(g)) = (r.picture, logo) {
-                        if lines.is_empty() {
-                            lines.push((0., 0., vec![]));
-                        }
-                        let n = lines.len() - 1;
-                        let size = (g.size.0 * scale, g.size.1 * scale);
-                        picture = Some((n, lines[n].1, g, size));
-                        lines[n].1 += size.0;
+                let size = r.size.unwrap_or(10.) * scale;
+                let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
+                for (j, l) in r.text.split('\n').enumerate() {
+                    if j > 0 || lines.is_empty() {
+                        lines.push((size, 0., vec![]));
                     }
-                    if r.text.is_empty() {
-                        continue;
-                    }
-                    let size = r.size.unwrap_or(10.) * scale;
-                    let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
-                    for (j, l) in r.text.split('\n').enumerate() {
-                        if j > 0 || lines.is_empty() {
-                            lines.push((size, 0., vec![]));
-                        }
-                        let shape = f.shape_text(&face, l.trim_end_matches('\r'));
-                        let line = lines.last_mut().expect("just added");
-                        let x = line.1;
-                        line.0 = line.0.max(size);
-                        line.1 += shape.width * size;
-                        line.2.push((x, size, r, shape));
-                    }
+                    let shape = f.shape_text(&face, l.trim_end_matches('\r'));
+                    let line = lines.last_mut().expect("just added");
+                    let x = line.1;
+                    line.0 = line.0.max(size);
+                    line.1 += shape.width * size;
+                    line.2.push((x, size, r, shape));
                 }
-                lines.truncate(6);
-                // The header hangs from its margin and the footer stands on its own.
-                // A picture stands on the line of the text, and makes room for itself above it.
-                let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.3.1 - height * 0.8).max(0.));
-                let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().enumerate().map(|(n, l)| l.0 * 1.2 + above(n, l.0)).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
-                for (n, (height, wide, pieces)) in lines.into_iter().enumerate() {
-                    y += height * 1.2 + above(n, height);
-                    let x0 = match k {
-                        0 => im.margin[0],
-                        1 => (im.paper.0 - wide) / 2.,
-                        _ => im.paper.0 - im.margin[1] - wide,
-                    };
-                    if let Some((_, x, g, (w, h))) = picture.filter(|g| g.0 == n) {
-                        page.commands.push(Command::Image { x: x0 + x, y: y - h, w, h, data: g.data.clone(), clip: [0.; 4] });
-                    }
-                    for (x, size, r, shape) in pieces {
-                        let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
-                        page.commands.push(Command::Text { x, y, size, color, shape, rotation: 0. });
-                        if r.underline {
-                            page.commands.push(Command::Rect { x, y: y + size * 0.1, w, h: size * 0.06, color });
-                        }
+            }
+            lines.truncate(6);
+            // The header hangs from its margin and the footer stands on its own.
+            // A picture stands on the line of the text, and makes room for itself above it.
+            let above = |n: usize, height: f32| picture.filter(|g| g.0 == n).map_or(0., |g| (g.3.1 - height * 0.8).max(0.));
+            let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().enumerate().map(|(n, l)| l.0 * 1.2 + above(n, l.0)).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
+            for (n, (height, wide, pieces)) in lines.into_iter().enumerate() {
+                y += height * 1.2 + above(n, height);
+                let x0 = match k {
+                    0 => im.margin[0],
+                    1 => (im.paper.0 - wide) / 2.,
+                    _ => im.paper.0 - im.margin[1] - wide,
+                };
+                if let Some((_, x, g, (w, h))) = picture.filter(|g| g.0 == n) {
+                    o.push(Command::Image { x: x0 + x, y: y - h, w, h, data: g.data.clone(), clip: [0.; 4] });
+                }
+                for (x, size, r, shape) in pieces {
+                    let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
+                    o.push(Command::Text { x, y, size, color, shape, rotation: 0. });
+                    if r.underline {
+                        o.push(Command::Rect { x, y: y + size * 0.1, w, h: size * 0.06, color });
                     }
                 }
             }
@@ -334,7 +343,7 @@ impl Artist {
         let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, self.view.wider, &mut self.fonts) else { return false };
         let z = k * 0.75;
         // A page with nothing but backgrounds is not printed, as in LibreOffice.
-        let solid = if h.print.gridlines || h.print.headings { None } else { Some(self.view.content_range(&h, &mut self.fonts, true, self.view.wider)) };
+        let solid = self.view.solid_range(&h, &mut self.fonts);
         let used = solid.and_then(|_| rows_that_show(&self.view.workbook, &h));
         let mut blank = 0;
         for (_, mut rows, cols) in areas {
@@ -351,16 +360,11 @@ impl Artist {
                     }
                     let range = Range { f0: *f0, c0: *c0, f1: *f1, c1: *c1 };
                     let titles = (titles.filter(|t| t.1 < *f0), title_cols.filter(|t| t.1 < *c0));
-                    if solid.is_some_and(|s| s.is_none_or(|s| *f0 > s.f1 || *c0 > s.c1)) {
+                    if out_of(solid, range) {
                         continue;
                     }
                     // Pages that would be blank are not used.
-                    if shows_something(&self.view.workbook, &h, range, &self.view.lookups) || {
-                        let background = solid.is_some() && !has_solid(&self.view.workbook, &h, range, self.view.wider);
-                        let titles = if background { (None, None) } else { titles };
-                        let p = self.view.on_paper(&h, range, titles, z, &mut self.fonts);
-                        p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
-                    } {
+                    if self.view.prints(&h, range, titles, z, solid, &mut self.fonts) {
                         plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false, comments: vec![] });
                     } else {
                         blank += 1;
@@ -369,6 +373,49 @@ impl Artist {
             }
         }
         false
+    }
+}
+
+/// Up to where there is more than backgrounds; the outer `None` when it does not matter.
+type Solid = Option<Option<Range>>;
+fn out_of(solid: Solid, r: Range) -> bool {
+    solid.is_some_and(|s| s.is_none_or(|s| r.f0 > s.f1 || r.c0 > s.c1))
+}
+impl SheetView {
+    fn solid_range(&self, h: &Arc<Sheet>, f: &mut Fonts) -> Solid {
+        (!h.print.gridlines && !h.print.headings).then(|| self.content_range(h, f, true, self.wider))
+    }
+    /// Whether a page has something to print.
+    fn prints(&mut self, h: &Arc<Sheet>, range: Range, titles: (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, solid: Solid, f: &mut Fonts) -> bool {
+        shows_something(&self.workbook, h, range, &self.lookups) || {
+            let background = solid.is_some() && !has_solid(&self.workbook, h, range, self.wider);
+            let titles = if background { (None, None) } else { titles };
+            let p = self.on_paper(h, range, titles, z, f);
+            p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip) && !(background && matches!(o, Command::Rect { .. })))
+        }
+    }
+    /// Which of these pages, in the order they are printed, are not, for they would be blank.
+    pub(super) fn blank_pages(&self, h: &Arc<Sheet>, pages: &[Range], titles: [Option<(u32, u32)>; 2], z: f32, wider: f64, f: &mut Fonts) -> Vec<usize> {
+        // Those with a doubt are drawn, in a view of their own: this one keeps what is on the screen.
+        let mut paper: Option<(SheetView, Arc<Sheet>)> = None;
+        let mut blank = |r: Range| {
+            if shows_something(&self.workbook, h, r, &self.lookups) {
+                return false;
+            }
+            let (v, h) = paper.get_or_insert_with(|| {
+                let mut l = self.workbook.clone();
+                l.on_paper();
+                let mut v = SheetView::fresh(l);
+                (v.paper, v.edited, v.wider, v.e) = (true, self.edited, wider, 96. / 72.);
+                v.go_to_sheet(self.idx);
+                let h = v.sheet().unwrap_or_else(|| h.clone());
+                (v, h)
+            });
+            // Where the last thing is would only save drawing some of them, and costs more to find.
+            let solid = (!h.print.gridlines && !h.print.headings).then_some(Some(r));
+            !v.prints(h, r, (titles[0].filter(|t| t.1 < r.f0), titles[1].filter(|t| t.1 < r.c0)), z, solid, f)
+        };
+        pages.iter().enumerate().filter(|p| blank(*p.1)).map(|p| p.0).collect()
     }
 }
 
