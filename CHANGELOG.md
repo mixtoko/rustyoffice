@@ -68,6 +68,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODT: a connector with an elbow or a curve bends where the file says. It always did halfway.
 - RustyImpress and RustyDraw: the bevel of a shape is seen, as a light and a dark edge. It was only kept.
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
+- The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
 
 ### Added
 - **RustyImpress: a slide show is recorded with your voice** (Slide Show > Record): how long each slide lasts, when each click comes and what the microphone hears, with
