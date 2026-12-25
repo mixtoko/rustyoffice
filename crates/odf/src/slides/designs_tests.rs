@@ -15,7 +15,7 @@ pub fn sample() -> (Vec<u8>, u32) {
     let third = e.new_master(false).unwrap();
     e.rename_master(third, "Without slides").unwrap();
     // The second slide, with the second master.
-    e.new_slide(Some(0), 7).unwrap();
+    e.new_slide(Some(0), 11).unwrap();
     e.set_guides(vec![Guide { vertical: true, at: 100. }, Guide { vertical: false, at: 300. }]).unwrap();
     let a = e.insert_geometry(1, "a", "rect", [100., 100., 100., 100.]).unwrap();
     let b = e.insert_geometry(1, "b", "ellipse", [400., 300., 100., 100.]).unwrap();
