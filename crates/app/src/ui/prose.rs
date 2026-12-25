@@ -145,7 +145,21 @@ fn same_text(v: &[Paragraph], text: &str) -> bool {
     let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     let all = bare(text);
     let (mut rest, mut signs) = (all.as_str(), 0);
+    // Of an equation each program says what it can, or nothing: so much may be other letters.
+    let mut free = 0;
     for x in v {
+        if free > 0 || x.chunks.iter().any(|r| r.equation.is_some()) {
+            for r in &x.chunks {
+                let p = bare(&r.text);
+                if r.equation.is_some() {
+                    free = (free + p.len() * 8 + 64).min(4096);
+                } else if !p.is_empty() {
+                    let Some(r) = rest.char_indices().map(|c| c.0).take_while(|k| *k <= free).find_map(|k| rest[k..].strip_prefix(p.as_str())) else { return false };
+                    (rest, free) = (r, 0);
+                }
+            }
+            continue;
+        }
         let p: String = x.chunks.iter().map(|r| bare(&r.text)).collect();
         if let Some(r) = rest.strip_prefix(p.as_str()).filter(|_| !p.is_empty()) {
             rest = r;
@@ -159,7 +173,7 @@ fn same_text(v: &[Paragraph], text: &str) -> bool {
         (rest, signs) = (r, signs + 1);
     }
     // A tab of the text itself is not in the page.
-    rest.is_empty() && text.trim_end().matches('\t').count() <= signs
+    rest.len() <= free && text.trim_end().matches('\t').count() <= signs
 }
 
 /// The cells of a column of a spreadsheet, as paragraphs. Their background stays there, and with it the

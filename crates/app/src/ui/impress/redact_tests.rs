@@ -483,11 +483,13 @@ fn an_equation_under_a_mark_goes_whole() {
     let row = |s: &str| presentation::equation::read_syntax(s);
     b.app.with_slides(|v, f| v.editor.as_mut().unwrap().insert_equation_box(0, &row("Zoraida over 7351"), f).map(|_| ())).unwrap();
     b.paint();
-    assert!(plain(&mut b).contains("Zoraida"));
+    // Its letters are those of equations.
+    let t = plain(&mut b);
+    assert!(t.contains('\u{1D44D}') && t.contains("7351"), "{t}");
     search(&mut b, "zoraida");
     assert_eq!(marks(&mut b), [1]);
     for whole in [false, true] {
         let s = said(&pdf(&mut b, whole).0);
-        assert!(!s.contains("Zoraida") && !s.contains("7351"), "{s}");
+        assert!(!s.contains("Zoraida") && !s.contains('\u{1D44D}') && !s.contains("7351"), "{s}");
     }
 }

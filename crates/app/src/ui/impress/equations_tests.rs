@@ -144,7 +144,7 @@ fn from_a_document_to_a_slide_and_back() {
     b.app.impress_op(Op::TextBox);
     b.app.paste_from(&mut c);
     write(&mut b, "al");
-    assert_eq!(says(&mut b), ["sqrt{x} over 2"]);
+    assert_eq!(says(&mut b), ["{sqrt{x}} over 2"]);
     let lines = |b: &mut Bench| {
         let v = b.app.slides().unwrap();
         let (i, body) = (v.current, v.text.as_ref().unwrap().body);
@@ -162,5 +162,5 @@ fn from_a_document_to_a_slide_and_back() {
     b.app.paste_from(&mut c);
     let again = copied(&mut b);
     let html = crate::clip::Source::html(&mut { again }).unwrap();
-    assert!(html.contains("<math") && html.contains("sqrt{x} over 2") && html.contains("Sea ") && html.contains(" final"), "{html}");
+    assert!(html.contains("<math") && html.contains("{sqrt{x}} over 2") && html.contains("Sea ") && html.contains(" final"), "{html}");
 }

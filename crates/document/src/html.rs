@@ -379,8 +379,8 @@ struct Reader {
 }
 impl Reader {
     fn equation(&mut self, e: equations::Equation) {
-        let said = e.text().replace(['\n', '\r', '\t'], " ");
-        if self.hidden.is_some() || said.trim().is_empty() {
+        let said = e.said();
+        if self.hidden.is_some() {
             return;
         }
         let style = self.stack.last().cloned().unwrap_or_default();
