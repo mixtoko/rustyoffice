@@ -35,6 +35,7 @@ fn pieces(d: &mut Dice, n: usize, deep: usize) -> String {
             6 => "<w:bookmarkStart w:id=\"3\" w:name=\"s\"/><w:r><w:br/></w:r><w:bookmarkEnd w:id=\"3\"/>".into(),
             7 => format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{}</mc:Choice><mc:Fallback>{run}</mc:Fallback></mc:AlternateContent>", run),
             8 => "<w:proofErr w:type=\"spellStart\"/>".into(),
+            10 if deep > 0 => format!("<w:r><w:ruby><w:rubyPr/><w:rt><w:r><w:t>g</w:t></w:r></w:rt><w:rubyBase>{run}{run}</w:rubyBase></w:ruby></w:r>"),
             _ => run,
         };
     }

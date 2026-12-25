@@ -118,6 +118,7 @@ pub(in crate::ui) const FOOTER: Icon = "z 3 1.5 10 13 g 4.7 10.4 6.6 2.4 w 5 4.5
 pub(in crate::ui) const FIELD: Icon = "r 1 4.5 14 7 u 5 8 9 1 m 8.5 6 8.5 10 a 11 8 13 8";
 pub(in crate::ui) const FONTWORK: Icon = "t 6.5 8 16 A a 11 4.5 14.5 8 11 11.5";
 pub(in crate::ui) const DROP_CAP: Icon = "u 4.5 5.5 14 A m 9.5 2.5 15 2.5 m 9.5 6 15 6 m 1 10.5 15 10.5 m 1 14 15 14";
+pub(in crate::ui) const RUBY: Icon = "u 8 9.5 11 A m 3 2.5 5 2.5 m 7 2.5 9 2.5 m 11 2.5 13 2.5";
 pub(in crate::ui) const SIGN: Icon = "m 1 13.5 15 13.5 a 2 11 4 6 6 5 6 8 4.5 11 7 9 9 8 9.5 10.5 12 9 14 9.5 m 1.5 3 4 5.5 m 4 3 1.5 5.5";
 pub(in crate::ui) const OBJECT: Icon = "z 1.5 1.5 9 11 y 6 7 8.5 7.5 a 8 10 12.5 10";
 pub(in crate::ui) const DOCUMENT_IN: Icon = "r 2 1.5 9 12 m 4 4.5 9 4.5 m 4 7 7 7 a 15 11 8 11 a 10.4 8.6 8 11 10.4 13.4";

@@ -1318,3 +1318,13 @@ tienen que ser dos formas cerradas o dos líneas	es müssen zwei geschlossene Fo
 ese ángulo no vale	dieser Winkel ist nicht gültig
 solo se pueden inclinar formas, no imágenes ni tablas	nur Formen können schräggestellt werden, keine Bilder oder Tabellen
 Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Aus anderen Dateien importierte Daten werden in ODS ohne ihre Herkunft gespeichert: Sie können nicht aktualisiert werden.
+ahí no hay ninguna guía fonética	dort gibt es keine phonetischen Leitzeichen
+ahí no se puede poner una guía fonética	dort können keine phonetischen Leitzeichen stehen
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	mit einem Leitzeichen für jeden Buchstaben sind so viele wie Buchstaben nötig, durch Leerzeichen getrennt: {} für {}
+el tamaño de la guía va de 1 a 200 puntos	die Größe der Leitzeichen liegt zwischen 1 und 200 Punkt
+es demasiado texto para una guía fonética	das ist zu viel Text für phonetische Leitzeichen
+escribe la guía fonética	gib die phonetischen Leitzeichen ein
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	die phonetischen Leitzeichen müssen über zusammenhängendem Text stehen, ohne einen Teil eines Links, eines Feldes oder einer Änderung
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	wähle ein Wort oder einige Buchstaben eines Absatzes aus, um ihnen phonetische Leitzeichen zu geben
+una guía fonética solo va sobre texto	phonetische Leitzeichen stehen nur über Text
+Las guías fonéticas que van debajo del texto se ponen encima.	Die phonetischen Leitzeichen unter dem Text werden darüber gesetzt.

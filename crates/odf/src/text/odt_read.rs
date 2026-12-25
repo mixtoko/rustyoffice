@@ -2062,7 +2062,22 @@ impl<'a> Reader<'a> {
             }
             "text:ruby" => {
                 if let Some(b) = x.child("text:ruby-base") {
-                    self.inline(b, ctx, o, spacing);
+                    let mut v = vec![];
+                    self.inline(b, ctx, &mut v, spacing);
+                    let look = x.attr("text:style-name").and_then(|n| self.style_el("ruby", n)).and_then(|s| s.child("style:ruby-properties"));
+                    if look.and_then(|l| l.attr("style:ruby-position")) == Some("below") {
+                        self.doc.warn("Las guías fonéticas que van debajo del texto se ponen encima.");
+                    }
+                    let align = super::ruby::RubyAlign::from_odf(look.and_then(|l| l.attr("style:ruby-align")));
+                    let mut over = vec![];
+                    if let Some(t) = x.child("text:ruby-text") {
+                        // Its size is not that of the text.
+                        let mut c = ctx.clone();
+                        c.pc.size = None;
+                        let c = self.ctx_span(&c, t.attr("text:style-name"));
+                        self.inline(t, &c, &mut over, &mut false);
+                    }
+                    o.extend(super::ruby::under(super::ruby::guide(&over, None, align), v));
                 }
             }
             "text:alphabetical-index-mark" => {

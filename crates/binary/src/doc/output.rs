@@ -19,6 +19,18 @@ const EXTENDED: &str = "http://schemas.microsoft.com/office/2011/relationships/c
 /// Relationships of a part: type and target.
 pub(super) type Rels = Vec<(&'static str, String)>;
 
+/// The phonetic guide of the field that begins at `k`, and where it ends.
+fn ruby_field(text: &[u16], k: usize) -> Option<(ooxml::ruby::Eq, usize)> {
+    let s = &text[k + 1..text.len().min(k + 1000)];
+    let n = s.iter().position(|c| matches!(c, 0x13..=0x15))?;
+    // With the separator, if it has one, the result is empty.
+    let end = n + s[n..].iter().position(|c| *c == 0x15)?;
+    if s[n] == 0x13 || s[n..end].len() > 1 {
+        return None;
+    }
+    let i = String::from_utf16_lossy(&s[..n]);
+    Some((ooxml::ruby::Eq::read(&i)?, k + end + 2))
+}
 pub(super) struct Writer<'d, 'a> {
     pub(super) d: &'d Doc<'a>,
     ids: Vec<String>,
@@ -34,6 +46,8 @@ pub(super) struct Writer<'d, 'a> {
     pub(super) warnings: Vec<String>,
     /// State of the open fields: has the separator already been passed?
     pub(super) fields: Vec<bool>,
+    /// Where the field with a phonetic guide that has already been written ends.
+    guided: u32,
 }
 
 pub fn docx(d: &Doc) -> ConvResult {
@@ -49,6 +63,7 @@ pub fn docx(d: &Doc) -> ConvResult {
         drawings: 0,
         warnings: d.warnings.clone(),
         fields: vec![],
+        guided: 0,
     };
     for (k, notes) in d.notes.iter().enumerate() {
         for (i, (cp, _)) in notes.iter().enumerate() {
@@ -708,7 +723,17 @@ impl Writer<'_, '_> {
             let instr = |s: &Writer| s.fields.last() == Some(&false);
             for k in cp..end {
                 let ch = d.text[k as usize];
+                if k < self.guided {
+                    continue;
+                }
                 match ch {
+                    0x13 if !instr(self) && ruby_field(&d.text, k as usize).is_some() => {
+                        opener(x, &mut t);
+                        if let Some((q, n)) = ruby_field(&d.text, k as usize) {
+                            let _ = write!(x, "<w:r>{rpr}{}</w:r>", q.word(&rpr));
+                            self.guided = n as u32;
+                        }
+                    }
                     0x13 => {
                         opener(x, &mut t);
                         open_ins(x, &mut ins);

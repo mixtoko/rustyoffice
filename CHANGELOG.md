@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
   letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
 - **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under
@@ -70,6 +71,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: phonetic guides** (ruby), the small letters over a text that say how it is read. Those of DOCX, ODT, DOC, RTF and web pages are seen and kept; only the text
+  under them was, and saving a DOCX as ODT or RTF lost that one too. "Phonetic Guide…", next to the
+  drop cap, puts them, changes them and takes them away: one for a word or one for each letter.
 - **RustyCalc: tables of a web page (HTML) and of XML files.** Data > From HTML or XML, from a file or from an `https` address, lists the tables of the page, or the elements that repeat in the XML, shows the
   first rows of each and brings the one chosen to the active cell or to a new sheet, with its numbers and dates; codes keep their leading zeros. Data > Update All reads
   the files again, in one step to undo, and asks before writing over other cells. Nothing is read when a workbook is opened, and it shows the whole path of each file

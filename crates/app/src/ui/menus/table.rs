@@ -468,7 +468,7 @@ const FORMAT_WRITER: &[Row] = &[
         MORE_INDENT, LESS_INDENT,
     ], &[]), Line,
     BRUSH, CLEAR, Line,
-    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Line,
+    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Guía fonética…", "", wl(Am::Ruby)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Line,
     Always("Formato de página…", "", wl(Am::PageFormat)), Always("Configurar página…", "", Action::PageMenu), Always("Columnas…", "", wr(Wr::ColumnsMenu)), Always("Marca de agua…", "", wl(Am::Watermark)), Always("Colores y fuentes…", "", wt(Wt::Colors)),
 ];
 const FORMAT_CALC: &[Row] = &[

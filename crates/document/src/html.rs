@@ -4,6 +4,7 @@
 
 mod looks;
 pub mod maths;
+use crate::ruby::HtmlRuby;
 pub use looks::from_office;
 
 const MAX: usize = 4 << 20;
@@ -34,12 +35,14 @@ pub struct HtmlRun {
     pub size: Option<f32>,
     /// The equation (`math`) that these letters say.
     pub equation: Option<Box<equations::Equation>>,
+    /// The phonetic guide over it. One with no text is none.
+    pub ruby: Option<std::sync::Arc<HtmlRuby>>,
 }
 impl HtmlRun {
     /// All but its text is the same.
     fn alike(&self, o: &HtmlRun) -> bool {
         let look = |r: &HtmlRun| (r.bold, r.italic, r.underline, r.strike, r.overline, r.raised, r.code, r.color, r.highlight, r.size);
-        self.equation.is_none() && o.equation.is_none() && look(self) == look(o) && self.link == o.link && self.font == o.font
+        self.equation.is_none() && o.equation.is_none() && look(self) == look(o) && self.link == o.link && self.font == o.font && HtmlRuby::same(&self.ruby, &o.ruby)
     }
 }
 /// Longest `math` that is read.
@@ -138,7 +141,7 @@ struct Style {
 impl Style {
     fn run(&self, text: String) -> HtmlRun {
         let e = self.clone();
-        HtmlRun { text, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code, color: e.color, highlight: e.highlight, font: e.font, size: e.size, equation: None }
+        HtmlRun { text, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code, color: e.color, highlight: e.highlight, font: e.font, size: e.size, equation: None, ruby: None }
     }
     /// The font, the size and what is behind the letters, of a tag that is not a block.
     fn dress_letters(&mut self, tag: &str, st: &str) {
@@ -367,7 +370,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None, ruby: Default::default() };
     let mut r = html;
     // How much was left after the end of a `math` that could not be read: those inside it cannot either.
     let mut tried = usize::MAX;
@@ -491,6 +494,7 @@ struct Reader {
     /// Where the letters that draw an equation begin, if it comes after them, and once it is known that it does.
     drawn: Option<Mark>,
     drawn_over: Option<Mark>,
+    ruby: crate::ruby::HtmlReader,
 }
 /// A place in what is read: whether it is in a cell, its block, its run and how long that one was.
 type Mark = (bool, usize, usize, usize);
@@ -530,7 +534,7 @@ impl Reader {
         target.push(HtmlRun { equation: Some(Box::new(e)), ..style.run(said) });
     }
     fn text(&mut self, s: &str) {
-        if s.is_empty() || self.hidden.is_some() {
+        if s.is_empty() || self.hidden.is_some() || self.ruby.takes(s) {
             return;
         }
         if self.pre && self.cell.is_none() {
@@ -580,7 +584,7 @@ impl Reader {
             return;
         }
         let e = self.stack.last().cloned().unwrap_or_default();
-        let new = e.run(x);
+        let new = HtmlRun { ruby: self.ruby.open.clone(), ..e.run(x) };
         match d.last_mut() {
             Some(u) if u.alike(&new) => u.text.push_str(&new.text),
             _ => d.push(new),
@@ -645,6 +649,13 @@ impl Reader {
             self.on_drawn(n, tag);
         }
         let block = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
+        if block {
+            self.ruby.leave();
+        }
+        let runs = self.cell.as_mut().unwrap_or(&mut self.current).iter_mut().rev().map(|r| &mut r.ruby);
+        if self.ruby.on_tag(n, tag, closes, runs) {
+            return;
+        }
         if block && self.cell.is_none() {
             self.close_paragraph();
             self.side = if closes { None } else { side(tag, &style_of(tag)).or(self.side) };

@@ -493,7 +493,7 @@ const INSERT_IN_WRITER: &[Set] = &[
         "Texto",
         ic::TEXT_BOX,
         3,
-        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
+        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::RUBY, "", wl(Am::Ruby)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];

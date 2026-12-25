@@ -1,9 +1,17 @@
 //! Drop caps, automatic hyphenation, line numbering and the thesaurus (Ctrl+F7) in RustyWriter.
 use super::dialog::{length, Dialog, Target, Value};
 use super::*;
-use document::edit::{DropCapSettings, FieldKind};
+use document::edit::{DropCapSettings, FieldKind, RubySettings};
+use document::ruby::RubyAlign;
 use document::typography::{LineNumbers, LineRestart};
 
+const RUBY_ALIGNS: [(RubyAlign, &str); 5] = [
+    (RubyAlign::Center, "Centrada"),
+    (RubyAlign::Letters, "Repartida de lado a lado"),
+    (RubyAlign::Spaces, "Repartida, con aire en los extremos"),
+    (RubyAlign::Left, "Izquierda"),
+    (RubyAlign::Right, "Derecha"),
+];
 const RESTARTS: [&str; 3] = ["Cada página", "Cada sección", "Continua"];
 /// Fields of Insert > Field, after the three that were there (page, pages, date).
 pub(in crate::ui) const MORE_FIELDS: [(&str, FieldKind); 5] =
@@ -49,6 +57,7 @@ impl App {
     pub(super) fn typography_order(&mut self, a: Am) {
         match a {
             Am::DropCap => self.drop_cap_dialog(),
+            Am::Ruby => self.ruby_dialog(),
             Am::Hyphenation => {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.hyphenation));
                 self.edit_in_background(|e, s| e.set_hyphenation(s, !on));
@@ -97,6 +106,37 @@ impl App {
         ];
         let tab = self.layout_tab();
         self.open_layout_dialog(Dialog::new("Letra capital", Target::DropCap, fields, tab));
+    }
+
+    /// The phonetic guide of what is chosen, or of the word at the cursor.
+    fn ruby_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.view() else { return };
+        let Some(s) = v.current_selection() else { return };
+        let Some(p) = v.with_editor(|e| e.ruby_at(s)).flatten() else {
+            return self.notify(crate::lang::message("selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética"));
+        };
+        let there = p.now.is_some();
+        let r = p.now.unwrap_or(RubySettings { text: String::new(), each: false, align: RubyAlign::Center, size: p.usual_size });
+        let mut base: String = p.base.chars().take(24).collect();
+        if base.len() < p.base.len() {
+            base.push('…');
+        }
+        let kinds = RUBY_ALIGNS.iter().map(|a| crate::lang::tr(a.1).to_string()).collect();
+        let over = trf!("Guía de «{}»", base);
+        let mut fields = vec![
+            (over.as_str(), text(r.text)),
+            ("Una para cada letra, separadas por espacios", Value::Check(r.each)),
+            ("Alineación", Value::Choose(RUBY_ALIGNS.iter().position(|a| a.0 == r.align).unwrap_or(0), kinds)),
+            ("Tamaño (pt)", text(crate::regional::decimal(format!("{}", (r.size * 10.).round() / 10.)))),
+        ];
+        if there {
+            fields.push(("Quitar la guía", Value::Check(false)));
+        }
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Guía fonética", Target::Ruby(there), fields, tab));
     }
 
     fn line_numbering_dialog(&mut self) {
@@ -193,6 +233,20 @@ impl App {
                     None
                 };
                 self.edit_word(|e, sel| e.set_drop_cap(sel, s));
+            }
+            Target::Ruby(there) => {
+                let s = if *there && d.is_checked(4) {
+                    None
+                } else {
+                    let align = RUBY_ALIGNS.get(d.selected(2)).map(|a| a.0).unwrap_or_default();
+                    Some(RubySettings { text: d.text(0), each: d.is_checked(1), align, size: num(3, "Tamaño (pt)")? as f32 })
+                };
+                let mut why = None;
+                self.edit_word(|e, sel| e.set_ruby(sel, s).inspect_err(|m| why = Some(m.clone())));
+                if let Some(m) = why {
+                    self.tabs[self.current].note = None;
+                    return Err(m);
+                }
             }
             Target::LineNumbering => {
                 let l = if d.is_checked(0) {
