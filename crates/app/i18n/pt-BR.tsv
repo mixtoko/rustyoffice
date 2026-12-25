@@ -1824,3 +1824,7 @@ Permitir superposición con otras tablas	Permitir sobreposição com outras tabe
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nenhum parágrafo em que a tabela possa ser ancorada começa nessa página
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+Diapositivas traídas de {}: {}	Slides trazidos de {}: {}
+Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse arquivo não tem um esquema: cada Título 1 é um slide ou, em um arquivo de texto, cada linha sem recuo
+El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: a formatação é alterada na exibição Normal
+una presentación admite hasta {} diapositivas desde un esquema	uma apresentação aceita até {} slides a partir de um esquema

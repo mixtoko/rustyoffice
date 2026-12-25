@@ -549,3 +549,16 @@ fn up_and_down_among_letters_of_several_bytes() {
         b.paint();
     }
 }
+
+#[test]
+fn a_page_as_a_picture_has_no_edge_of_the_background() {
+    let p = Page { width: 960., height: 540., commands: vec![Command::Rect { x: 0., y: 0., w: 960., h: 540., color: 0x0B3C5D }], ..Default::default() };
+    for w in 100..180usize {
+        let h = (w as f32 * 540. / 960.).round() as usize;
+        let m = Map::from_page(&p, w, h, 0xFFFFFF, &mut Painter::default());
+        assert!(m.px.iter().all(|c| c & 0xFFFFFF == 0x0B3C5D), "{w} × {h}");
+    }
+    // Another shape keeps its margins.
+    let m = Map::from_page(&p, 100, 100, 0xFFFFFF, &mut Painter::default());
+    assert_eq!((m.px[50] & 0xFFFFFF, m.px[50 * 100 + 50] & 0xFFFFFF), (0xFFFFFF, 0x0B3C5D));
+}

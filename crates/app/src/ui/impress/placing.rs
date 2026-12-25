@@ -20,6 +20,16 @@ impl Fit {
 }
 
 /// A placeholder that shows its hint.
+/// The order that fills an empty placeholder that is not for text.
+pub(super) fn asks_for(kind: &str) -> Option<Action> {
+    Some(match kind {
+        "pic" | "clipArt" => Action::Image,
+        "chart" => Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::NewChart)),
+        "tbl" => Action::TableMenu,
+        "media" => Action::Impress(Op::Extra(OpX::InsertMedia)),
+        _ => return None,
+    })
+}
 fn is_empty(f: &ShapeView) -> bool {
     f.placeholder.is_some() && !f.track.is_empty()
 }
@@ -186,6 +196,19 @@ mod tests {
         v(b).shapes().iter().map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text)).flat_map(|t| &t.checkpoints).map(|h| h.log.to_string()).collect::<Vec<_>>().join("|")).collect()
     }
 
+    #[test]
+    fn a_click_on_the_place_of_a_picture_asks_for_it() {
+        let mut b = deck();
+        let k = v(&mut b).editor.as_ref().unwrap().layouts().iter().position(|n| n.contains("Imagen con texto")).unwrap();
+        b.app.impress_op(Op::New(k as u8));
+        b.paint();
+        let w = v(&mut b);
+        let f = w.shapes().iter().find(|f| f.placeholder.as_deref() == Some("pic")).unwrap().clone();
+        let s = w.position;
+        let c = (s.ox + (f.bbox[0] + f.bbox[2] / 2.) * s.k, s.oy + (f.bbox[1] + f.bbox[3] / 2.) * s.k);
+        assert!(matches!(b.app.press(c.0, c.1, Mods::default(), 1), Some(WindowCommand::Image(_))));
+        assert!(v(&mut b).text.is_none() && v(&mut b).sel == [f.id], "it is not written in");
+    }
     #[test]
     fn objects_take_the_empty_placeholder() {
         let mut b = deck();

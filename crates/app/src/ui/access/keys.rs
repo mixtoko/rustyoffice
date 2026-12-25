@@ -153,6 +153,9 @@ impl App {
                 inside(centre(v.bbox(::spreadsheet::Range { f0: f, c0: k, f1: f, c1: k })))
             }
             Some(View::Slides(v)) => {
+                if let Some(b) = v.chosen_text_box() {
+                    return inside((b[0] + b[2], b[1] + b[3] / 2.));
+                }
                 let s = v.access_slide();
                 inside(centre(s.shape.map_or(s.rect, |f| f.rect)))
             }

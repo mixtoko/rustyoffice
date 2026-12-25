@@ -350,6 +350,11 @@ impl App {
                 let f = v.shape(id)?;
                 let empty = !f.track.is_empty();
                 let already = v.sel == [id];
+                // An empty place for a picture asks for it, as it says: it is not for writing.
+                if let Some(a) = f.placeholder.as_deref().filter(|_| empty && !v.in_master()).and_then(super::placing::asks_for) {
+                    v.sel = vec![id];
+                    return self.make(a);
+                }
                 let cell = v.cell_at(id, sx, sy).map(|c| c.text.body);
                 if let Some(c) = cell.filter(|_| already || times >= 2) {
                     v.write_cell(id, c, BodyPos::default());

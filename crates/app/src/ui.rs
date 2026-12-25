@@ -1320,6 +1320,7 @@ impl App {
                 let mut seen = std::collections::HashSet::new();
                 self.tabs[i].warnings = a.into_iter().filter(|x| seen.insert(x.clone())).collect();
                 self.tabs[i].is_loading = false;
+                csv_band::name_sheet(&mut self.tabs[i]);
                 self.password_read(i);
                 let p = &mut self.tabs[i];
                 if let (View::Sheet(v), None) = (&mut p.view, &p.editor) {
