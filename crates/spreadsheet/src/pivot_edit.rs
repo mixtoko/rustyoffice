@@ -42,6 +42,8 @@ struct Saved {
     def: Result<Definition, String>,
     /// The items of each field, by their keys, as its cache has them.
     items: Shared,
+    /// The name of its source, if it goes by it.
+    named: Option<String>,
     /// Some title of its source is another one now, and its cache does not know.
     renamed: bool,
 }
@@ -94,19 +96,21 @@ impl Editor {
         let c = self.package.xml(&cache).map_err(err)?;
         let (def, items) = match definition(l, &t, &c) {
             Ok((d, items)) => {
-                let axes: Vec<usize> = d.rows.iter().chain(&d.columns).copied().collect();
+                let axes: Vec<usize> = d.on_axes().collect();
                 let items = ooxml::light_sort::small_map(axes.into_iter().filter_map(|f| Some((f, items.get(f)?.iter().map(Item::key).collect()))));
                 (Ok(d), items)
             }
             Err(m) => (Err(m), Shared::new()),
         };
+        let ws = c.child("cacheSource").and_then(|s| s.child("worksheetSource"));
+        let named = ws.filter(|w| w.attr("ref").is_none()).and_then(|w| w.attr("name")).map(String::from);
         let renamed = def.as_ref().is_ok_and(|d| {
             let cfs: Vec<&Node> = c.child("cacheFields").map(|x| x.all_items("cacheField").collect()).unwrap_or_default();
             let mut names = fields(l, d);
             names.truncate(d.width());
             !renamed(&cfs, &names).is_some_and(|v| v.is_empty())
         });
-        Ok(Saved { part, cache, page_idx, location, def, items, renamed })
+        Ok(Saved { part, cache, page_idx, location, def, items, named, renamed })
     }
     /// What a table already in place summarizes, to change it.
     pub fn read_pivot(&mut self, l: &Workbook, sheet: usize, k: usize) -> R<Definition> {
@@ -265,7 +269,7 @@ impl Editor {
             let location = s.set_cells(l, i, anchor, None, &calc, d)?;
             let base = crate::labels::label("TablaDinámica");
             let name = (1..).map(|n| format!("{base}{n}")).find(|n| !s.pivot_names().contains(n)).unwrap_or_default();
-            let (cache, id) = s.new_cache(l, d, &calc)?;
+            let (cache, id) = s.new_cache(l, d, &calc, None)?;
             let part = free(&s.package, "xl/pivotTables/pivotTable");
             let x = table_xml(&name, id, d, &fields(l, d), &crate::pivot::titles(l, d), &calc, location);
             let sheet = s.parts[i].clone();
@@ -274,6 +278,7 @@ impl Editor {
             let style = s.pivot_style_made(l, &d.style)?;
             edit(&mut s.package, &part, |a| {
                 crate::pivot_look::put(a, &style);
+                table_root(&mut a.root, d);
                 Ok(())
             })
             .map_err(err)?;
@@ -293,7 +298,7 @@ impl Editor {
         parts.iter().filter_map(|p| self.package.xml(p).ok()?.attr("name").map(String::from)).collect()
     }
     /// New cache with its entry in the workbook. Returns its part and its number.
-    fn new_cache(&mut self, l: &Workbook, d: &Definition, calc: &Calc) -> R<(String, u32)> {
+    fn new_cache(&mut self, l: &Workbook, d: &Definition, calc: &Calc, named: Option<&str>) -> R<(String, u32)> {
         let workbook = self.workbook_part.clone();
         let part = free(&self.package, "xl/pivotCache/pivotCacheDefinition");
         let records = free(&self.package, "xl/pivotCache/pivotCacheRecords");
@@ -302,7 +307,7 @@ impl Editor {
         add_part(&mut self.package, &workbook, &part, Vec::new(), "pivotCacheDefinition", &format!("{KIND}.pivotCacheDefinition+xml")).map_err(err)?;
         let rid = self.package.relationships(&workbook).iter().find(|(_, r)| r.target.eq_ignore_ascii_case(&part)).map(|(k, _)| k.clone()).unwrap_or_default();
         let rr = add_part(&mut self.package, &part, &records, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?;
-        self.package.set(&part, xml_cache(l, d, calc, &rr)?.into_bytes());
+        self.package.set(&part, xml_cache(l, d, calc, &rr, named)?.into_bytes());
         edit(&mut self.package, &workbook, |a| {
             let pre = a.root.prefix().to_string();
             let n = |x: &str| if pre.is_empty() { x.to_string() } else { format!("{pre}:{x}") };
@@ -335,7 +340,7 @@ impl Editor {
         let g = self.saved(l, sheet, k)?;
         let d = g.def.clone()?;
         if g.renamed || !self.sliced(l, &g.part, &d).is_empty() {
-            return self.write_pivot(l, sheet, k, &d, &[]);
+            return self.write_pivot(l, sheet, k, &d, &[]).map(|_| ());
         }
         check(l, &d)?;
         let calc = compute(l, &d)?;
@@ -345,7 +350,7 @@ impl Editor {
             now.iter().any(|x| !was.contains_key(x.key().as_str()))
         });
         if d.shaped() && d.rows.iter().chain(&d.columns).any(new) {
-            return self.write_pivot(l, sheet, k, &d, &[]);
+            return self.write_pivot(l, sheet, k, &d, &[]).map(|_| ());
         }
         let before = Range { f0: g.location.f0.saturating_sub(g.page_idx), ..g.location };
         self.whole(l, (sheet, g.location), |s, l| {
@@ -402,13 +407,14 @@ impl Editor {
         .map_err(err)
     }
     /// Changes the fields of a table already in place.
-    pub fn change_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition) -> R<()> {
+    /// Returns what could not be kept, to be said.
+    pub fn change_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition) -> R<Vec<&'static str>> {
         self.write_pivot(l, sheet, k, d, &[])
     }
     /// The same, with the items of the fields that have a slicer, or are going to (`extra`), also
     /// when they are on no axis. Then the cache stays as it was, which other tables, slicers and
     /// formats of this one count its items by their place, and gets only the items it lacked.
-    pub(crate) fn write_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition, extra: &[usize]) -> R<()> {
+    pub(crate) fn write_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition, extra: &[usize]) -> R<Vec<&'static str>> {
         crate::protection::allowed(l.sheets.get(sheet).ok_or("No existe esa hoja")?, crate::protection::Permission::PivotTables)?;
         let g = self.saved(l, sheet, k)?;
         let mut d = d.clone();
@@ -435,10 +441,11 @@ impl Editor {
         let none = (BTreeMap::new(), vec![]);
         let regrouped = (&d.grouped, &d.extra) != g.def.as_ref().map_or((&none.0, &none.1), |o| (&o.grouped, &o.extra));
         self.keep_slicers(l, &g, d, shared && regrouped)?;
+        let named = g.named.as_deref().filter(|_| g.def.as_ref().is_ok_and(|o| (o.sheet, o.origin) == (d.sheet, d.origin)));
         self.whole(l, (sheet, g.location), |s, l| {
             let location = s.set_cells(l, sheet, (before.f0, before.c0), Some((k, before)), &calc, d)?;
             let (names, titles) = (fields(l, d), crate::pivot::titles(l, d));
-            let mut counted = None;
+            let (mut counted, mut lost) = (None, 0);
             if !sliced.is_empty() && !(shared && regrouped) {
                 let was = s.group_lists(&g.cache, d);
                 let now = s.extend_cache(l, &g.cache, d, &calc, &s.timed(l, &g.part, d))?;
@@ -447,7 +454,7 @@ impl Editor {
                 }
                 counted = Some(now);
             } else if shared {
-                let (c, id) = s.new_cache(l, d, &calc)?;
+                let (c, id) = s.new_cache(l, d, &calc, named)?;
                 edit(&mut s.package, &g.part, |a| {
                     a.root.set_attr("cacheId", &id.to_string());
                     Ok(())
@@ -478,13 +485,13 @@ impl Editor {
                         add_part(&mut s.package, &g.cache, &p, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?
                     }
                 };
-                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid)?.into_bytes());
+                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid, named)?.into_bytes());
             }
             let style = s.pivot_style_made(l, &d.style)?;
             edit(&mut s.package, &g.part, |a| {
                 crate::pivot_look::put(a, &style);
                 let pre = a.root.prefix().to_string();
-                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
+                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (&o.names, &o.item_names, &o.by_hand, &o.subtotals, o.on_rows, o.position) == (&d.names, &d.item_names, &d.by_hand, &d.subtotals, d.on_rows, d.position) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
                 if let Some(c) = counted.as_ref().filter(|_| g.def.as_ref().is_ok_and(same)) {
                     hide_items(a, d, &calc, c);
                     if let Some(x) = a.root.child_mut("location") {
@@ -492,7 +499,8 @@ impl Editor {
                     }
                     return Ok(());
                 }
-                for n in ["pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "filters", "rowHierarchiesUsage", "colHierarchiesUsage"] {
+                let kept = g.def.as_ref().ok().map(|was| (was, crate::pivot_kept::before(a, &|f, k| g.items.get(&f)?.get(k).cloned())));
+                for n in ["pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "filters"] {
                     while a.root.remove(n) {}
                 }
                 let x = xml_fields(d, &names, &titles, &calc, counted.as_ref()) + &crate::pivot::filters_xml(d);
@@ -504,6 +512,13 @@ impl Editor {
                     }
                 }
                 table_root(&mut a.root, d);
+                if let Some((was, kept)) = kept {
+                    let key = |f: usize, k: usize| match counted.as_ref().and_then(|c| c.get(&f)) {
+                        Some(c) => c.get(k).cloned(),
+                        None => calc.items.get(&f)?.get(k).map(Item::key),
+                    };
+                    lost = kept.put(a, was, d, &key, ORDER);
+                }
                 if let Some(x) = a.root.child_mut("location") {
                     locate(x, location, &calc);
                 }
@@ -515,7 +530,8 @@ impl Editor {
             s.paint_pivot(l, sheet, k);
             s.sync_spans(l, &g.part, d)?;
             s.sync_slicers(l, sheet, k, d)?;
-            s.follow_pivot(l, sheet, k)
+            s.follow_pivot(l, sheet, k)?;
+            Ok(if lost > 0 { vec!["Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado"] } else { vec![] })
         })
     }
     /// A slicer of a field that is going to stop being there, or that would have to filter tables
@@ -608,7 +624,25 @@ impl Editor {
         if !s.remove(&key) {
             s.insert(key);
         }
-        self.change_pivot(l, sheet, k, &d)
+        self.change_pivot(l, sheet, k, &d).map(|_| ())
+    }
+    /// Gives a name to what that cell of a table names: a field, an item, a value, or a title. Nothing
+    /// if it is not one of those.
+    pub(crate) fn rename_in_pivot(&mut self, l: &mut Workbook, sheet: usize, f: u32, c: u32, name: &str) -> Option<R<()>> {
+        let h = l.sheets.get(sheet)?;
+        // The filters are above.
+        let k = h.pivots.iter().position(|r| r.contains(f, c) || c == r.c0 && f < r.f0 && r.f0 - f <= crate::pivot::MAX_FIELDS)?;
+        let g = self.saved(l, sheet, k).ok()?;
+        let mut d = g.def.ok()?;
+        let at = (f.checked_sub(g.location.f0.saturating_sub(g.page_idx))?, c.checked_sub(g.location.c0)?);
+        let calc = compute(l, &d).ok()?;
+        let done = if let Some(what) = calc.texts.get(&at) {
+            d.rename(&fields(l, &d), &crate::pivot::titles(l, &d), what, name)
+        } else {
+            let (field, key) = calc.labels.get(&at)?;
+            d.rename_item(*field, &calc.items[field], key, name)
+        };
+        Some(done.and_then(|_| self.change_pivot(l, sheet, k, &d)).map(|_| ()))
     }
     /// The field that a cell of a table is of: one of its items, or its title.
     pub fn pivot_field_at(&mut self, l: &Workbook, sheet: usize, f: u32, c: u32) -> R<Option<usize>> {
@@ -621,7 +655,7 @@ impl Editor {
             return Ok(Some(x.0));
         }
         let text = l.visible(&l.sheets[sheet], f, c).to_string();
-        let names = fields(l, &d);
+        let names = crate::pivot::shown_fields(l, &d);
         let field = d.on_axes().find(|x| names.get(*x).is_some_and(|n| !n.is_empty() && *n == text));
         Ok(field)
     }
@@ -747,7 +781,6 @@ fn table_root(e: &mut ooxml::tree::Elem, d: &Definition) {
         }
     }
     crate::pivot::root_attrs(e, d);
-    e.remove_attr("dataOnRows");
     e.set_attr("dataCaption", &e.attr("dataCaption").unwrap_or_else(|| crate::labels::label("Valores").into()));
 }
 /// Puts a prefix on the tags of a piece of XML made here.
@@ -793,6 +826,7 @@ fn hide_items(a: &mut Tree, d: &Definition, calc: &Calc, counted: &Shared) {
         if e.attr("axis").as_deref() == Some("axisPage") {
             e.set_attr("multipleItemSelectionAllowed", "1");
         }
+        let e_descending = e.attr("sortType").as_deref() == Some("descending");
         let Some(list) = e.child_mut("items") else { continue };
         if d.by(i).is_some() {
             // The groups may be others: all of them are written again, in their order.
@@ -825,9 +859,11 @@ fn hide_items(a: &mut Tree, d: &Definition, calc: &Calc, counted: &Shared) {
         }
         let place = places(keys);
         let end = list.children.iter().position(|x| matches!(x, Child::E(x) if x.attr("t").is_some_and(|t| t != "data"))).unwrap_or(list.children.len());
-        let fresh: Vec<Child> = items
+        let own: Vec<String> = items.iter().map(Item::key).collect();
+        let fresh: Vec<(usize, Child)> = items
             .iter()
-            .filter_map(|x| {
+            .enumerate()
+            .filter_map(|(n, x)| {
                 let key = x.key();
                 let k = *place.get(key.as_str())?;
                 seen.insert(k).then(|| {
@@ -836,11 +872,22 @@ fn hide_items(a: &mut Tree, d: &Definition, calc: &Calc, counted: &Shared) {
                     if hidden(&key) {
                         e.set_attr("h", "1");
                     }
-                    Child::E(e)
+                    (n, Child::E(e))
                 })
             })
             .collect();
-        list.children.splice(end..end, fresh);
+        if d.by_hand.contains_key(&i) {
+            list.children.splice(end..end, fresh.into_iter().map(|x| x.1));
+        } else {
+            // Without an order of their own, each one goes where it would.
+            let at: HashMap<&str, usize> = own.iter().enumerate().map(|(n, k)| (k.as_str(), n)).collect();
+            let back = e_descending;
+            for (n, x) in fresh {
+                let after = |x: &Child| matches!(x, Child::E(x) if x.attr("t").is_some_and(|t| t != "data") || x.attr("x").and_then(|k| at.get(keys.get(k.parse::<usize>().ok()?)?.as_str())).is_some_and(|m| (*m > n) != back));
+                let to = list.children.iter().position(after).unwrap_or(list.children.len());
+                list.children.insert(to, x);
+            }
+        }
         let n = list.elems().count();
         list.set_attr("count", &n.to_string());
     }
@@ -869,6 +916,9 @@ fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, 
             None
         };
         o.push_str("<pivotField");
+        if let Some(n) = d.names.get(&i) {
+            let _ = write!(o, " name=\"{}\"", escape(n));
+        }
         if let Some(e) = axis {
             let _ = write!(o, " axis=\"{e}\"");
         }
@@ -889,14 +939,18 @@ fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, 
         if sorted {
             o.push_str(crate::pivot::sort_attrs(d, i));
         }
-        let items = calc.items.get(&i).filter(|_| axis.is_some() || counted.is_some() || d.hidden.get(&i).is_some_and(|h| !h.is_empty()));
+        let items = calc.items.get(&i).filter(|_| axis.is_some() || counted.is_some() || d.hidden.get(&i).is_some_and(|h| !h.is_empty()) || d.item_names.contains_key(&i));
         let sub = form.subtotal && axis != Some("axisPage");
-        if (items.is_some() || axis.is_none()) && !sub {
+        let own = d.subtotals.get(&i).filter(|_| sub && sorted).map_or(&[][..], |v| v);
+        if (items.is_some() || axis.is_none()) && (!sub || !own.is_empty()) {
             o.push_str(" defaultSubtotal=\"0\"");
         }
+        own.iter().for_each(|f| {
+            let _ = write!(o, " {}=\"1\"", f.subtotal().0);
+        });
         match items {
             Some(v) => {
-                let _ = write!(o, "><items count=\"{}\">", v.len() + sub as usize);
+                let _ = write!(o, "><items count=\"{}\">", v.len() + if sub { own.len().max(1) } else { 0 });
                 let place = counted.and_then(|c| c.get(&i)).map(|c| places(c));
                 let back = sorted && d.order.get(&i).is_some_and(|o| o.descending && o.by.is_none());
                 for n in 0..v.len() {
@@ -905,6 +959,9 @@ fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, 
                     let k = place.as_ref().and_then(|p| p.get(it.key().as_str()).copied()).unwrap_or(k);
                     let _ = write!(o, "<item x=\"{k}\"");
                     let c = it.key();
+                    if let Some(n) = d.item_name(i, it) {
+                        let _ = write!(o, " n=\"{}\"", escape(n));
+                    }
                     if d.hidden.get(&i).is_some_and(|s| s.contains(&c)) {
                         o.push_str(" h=\"1\"");
                     }
@@ -913,7 +970,10 @@ fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, 
                     }
                     o.push_str("/>");
                 }
-                if sub {
+                own.iter().for_each(|f| {
+                    let _ = write!(o, "<item t=\"{}\"/>", f.subtotal().1);
+                });
+                if sub && own.is_empty() {
                     o.push_str("<item t=\"default\"/>");
                 }
                 o.push_str("</items>");
@@ -936,12 +996,10 @@ fn xml_fields(d: &Definition, names: &[String], titles: &[String], calc: &Calc, 
             let _ = write!(o, "</{n}>");
         }
     };
-    list(&mut o, "rowFields", &d.rows.iter().map(|x| *x as i64).collect::<Vec<_>>());
-    let mut cols: Vec<i64> = d.columns.iter().map(|x| *x as i64).collect();
-    if d.values.len() > 1 {
-        cols.push(-2);
+    let (rows, cols) = d.levels();
+    for (n, v) in [("rowFields", rows), ("colFields", cols)] {
+        list(&mut o, n, &v.iter().map(|x| x.map_or(-2, |x| x as i64)).collect::<Vec<_>>());
     }
-    list(&mut o, "colFields", &cols);
     if !d.filters.is_empty() {
         let _ = write!(o, "<pageFields count=\"{}\">", d.filters.len());
         for f in &d.filters {
@@ -1014,12 +1072,16 @@ pub(crate) fn shared_attrs(v: &[Item]) -> Vec<(&'static str, String)> {
 }
 
 /// Cache without records: Excel rebuilds it on opening, and LibreOffice reads the source.
-fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> R<String> {
+fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str, named: Option<&str>) -> R<String> {
     let names = fields(l, d);
     let sheet = &l.sheets[d.sheet].name;
     let mut o = String::from(HEADER);
     let _ = write!(o, "<pivotCacheDefinition xmlns=\"{M}\" xmlns:r=\"{RNS}\" r:id=\"{records}\" refreshOnLoad=\"1\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" recordCount=\"0\">");
-    let _ = write!(o, "<cacheSource type=\"worksheet\"><worksheetSource ref=\"{}\" sheet=\"{}\"/></cacheSource>", d.origin.a1(), escape(sheet));
+    // One called by its name goes on so: it grows with its table.
+    let _ = match named {
+        Some(n) => write!(o, "<cacheSource type=\"worksheet\"><worksheetSource name=\"{}\"/></cacheSource>", escape(n)),
+        None => write!(o, "<cacheSource type=\"worksheet\"><worksheetSource ref=\"{}\" sheet=\"{}\"/></cacheSource>", d.origin.a1(), escape(sheet)),
+    };
     let _ = write!(o, "<cacheFields count=\"{}\">", names.len());
     for (i, n) in names.iter().enumerate() {
         let dates = !d.units(i).is_empty();
@@ -1132,6 +1194,7 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<(Definition
     d.total_rows = !matches!(t.attr("rowGrandTotals"), Some("0" | "false"));
     d.total_columns = !matches!(t.attr("colGrandTotals"), Some("0" | "false"));
     crate::pivot::read_forms(&mut d, t, &table_fields);
+    crate::pivot::read_names(&mut d, &table_fields, &names, &items);
     d.style = crate::pivot_look::PivotStyle::read(t);
     for (i, p) in table_fields.iter().enumerate() {
         let on_axis = d.rows.contains(&i) || d.columns.contains(&i);

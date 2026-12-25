@@ -77,13 +77,29 @@ impl Definition {
             self.forms = ooxml::light_sort::small_map(all.into_iter().filter(|x| x.1 != self.form));
         }
     }
-    /// Column of each field of the rows, and how far in it goes there.
+    /// The names of the values follow the form of the table, and have no subtotals.
+    pub(crate) fn values_form(&self) -> Form {
+        Form { shape: self.form.shape, repeat: self.form.repeat, subtotal: false, top: false, blank: false }
+    }
+    /// The levels of the rows and of the columns: their fields, and nothing for the names of the
+    /// values, if there are several.
+    pub(crate) fn levels(&self) -> (Vec<Option<usize>>, Vec<Option<usize>>) {
+        let all = |v: &[usize], here: bool| {
+            let mut v: Vec<Option<usize>> = v.iter().copied().map(Some).collect();
+            if here && self.values.len() > 1 {
+                v.insert(self.position.unwrap_or(v.len()).min(v.len()), None);
+            }
+            v
+        };
+        (all(&self.rows, self.on_rows), all(&self.columns, !self.on_rows))
+    }
+    /// Column of each level of the rows, and how far in it goes there.
     pub(crate) fn places(&self) -> Vec<(u32, u8)> {
         let (mut at, mut depth) = (0, 0u8);
         let mut v = vec![];
-        for f in &self.rows {
+        for f in self.levels().0 {
             v.push((at, depth));
-            if self.form_of(*f).shape == Shape::Compact {
+            if f.map_or(self.form.shape, |f| self.form_of(f).shape) == Shape::Compact {
                 depth = depth.saturating_add(1);
             } else {
                 (at, depth) = (at + 1, 0);
@@ -93,7 +109,7 @@ impl Definition {
     }
     /// Something in the rows is not as in a plain table, where the cells tell what they are of.
     pub(crate) fn shaped(&self) -> bool {
-        self.rows.iter().map(|f| self.form_of(*f)).any(|f| f.heads() || f.repeat || f.blank)
+        self.on_rows && self.values.len() > 1 || self.rows.iter().map(|f| self.form_of(*f)).any(|f| f.heads() || f.repeat || f.blank)
     }
 }
 
@@ -134,9 +150,16 @@ pub(crate) fn root_attrs(e: &mut Elem, d: &Definition) {
         e.set_attr("outline", "1");
         e.set_attr("outlineData", "1");
     }
+    // One value alone keeps the place that several would have.
+    if d.on_rows { e.set_attr("dataOnRows", "1") } else { e.remove_attr("dataOnRows") }
+    match d.position {
+        Some(p) => e.set_attr("dataPosition", &p.to_string()),
+        None => e.remove_attr("dataPosition"),
+    }
     for (k, v) in CAPTIONS.iter().zip([&d.captions.rows, &d.captions.columns, &d.captions.total]) {
-        if let Some(v) = v {
-            e.set_attr(k, v);
+        match v {
+            Some(v) => e.set_attr(k, v),
+            None => e.remove_attr(k),
         }
     }
 }
@@ -147,11 +170,13 @@ pub(crate) fn read(d: &mut Definition, t: &Node, fields: &[&Node]) {
     let (no, yes) = (["0", "false"], ["1", "true"]);
     let form = |n: &Node| Form {
         shape: if is(n, "outline", no) { Shape::Tabular } else if is(n, "compact", no) { Shape::Outline } else { Shape::Compact },
-        subtotal: !is(n, "defaultSubtotal", no),
+        subtotal: !is(n, "defaultSubtotal", no) || super::Function::all().any(|f| is(n, f.subtotal().0, yes)),
         top: !is(n, "subtotalTop", no),
         repeat: n.child("extLst").and_then(|e| e.find("pivotField")).is_some_and(|p| is(p, "fillDownLabels", yes)),
         blank: is(n, "insertBlankRow", yes),
     };
+    let own = |n: &Node| super::Function::all().filter(|f| is(n, f.subtotal().0, yes)).collect::<Vec<_>>();
+    d.subtotals = ooxml::light_sort::small_map(d.rows.iter().chain(&d.columns).filter_map(|i| Some((*i, own(fields.get(*i)?)))).filter(|x| !x.1.is_empty()));
     d.forms = ooxml::light_sort::small_map(d.on_axes().filter_map(|i| Some((i, form(fields.get(i)?)))));
     // The filters have neither rows nor subtotals.
     let first = d.rows.first().or(d.columns.first()).or(d.filters.first()).copied();
@@ -164,6 +189,12 @@ pub(crate) fn read(d: &mut Definition, t: &Node, fields: &[&Node]) {
     let text = |k: &str| t.attr(k).map(String::from);
     let [rows, columns, total] = CAPTIONS.map(text);
     d.captions = Captions { rows, columns, total };
+    // Where the values go: as one more field, or as the table says if there is only one.
+    let place = |n: &str| t.child(n).and_then(|x| x.all_items("field").position(|f| f.attr("x") == Some("-2")));
+    let (rows, columns) = (place("rowFields"), place("colFields"));
+    d.on_rows = rows.is_some() || columns.is_none() && is(t, "dataOnRows", yes);
+    let at = rows.or(columns).or(t.num("dataPosition"));
+    d.place_values(d.on_rows, at.unwrap_or(usize::MAX));
     // Only Excel 2010 and later say it, and hide it in the tables they make.
     d.values_row = !t.child("extLst").and_then(|e| e.find("pivotTableDefinition")).is_some_and(|x| is(x, "hideValuesRow", yes));
 }
@@ -179,7 +210,10 @@ pub(crate) enum Kind {
 #[derive(Clone, Debug)]
 pub(crate) struct Line {
     pub kind: Kind,
-    /// Items from the outermost field, by their place among those of the field.
+    /// The function of a subtotal, if it is not that of the value.
+    pub by: Option<super::Function>,
+    /// Items from the outermost level, by their place among those of the field, or `SKIPPED`; and
+    /// which value, at the level of their names.
     pub path: Box<[u32]>,
     pub value: u32,
 }
@@ -206,22 +240,24 @@ pub(crate) fn put_lines(a: &mut Tree, d: &Definition, calc: &Calc, place: &dyn F
             spots.insert(i, items.filter_map(|(k, e)| Some((e.attr("x")?.parse().ok()?, k as u32))).collect());
         }
     }
-    let values = d.values.len() > 1;
-    let mut list = |name: &str, fields: &[usize], lines: &[Line], values: bool| -> Option<Elem> {
+    let mut list = |name: &str, levels: &[Option<usize>], lines: &[Line]| -> Option<Elem> {
         let mut before: Vec<u32> = vec![];
         let mut list = a.new(&format!("{pre}{name}"));
         list.set_attr("count", &lines.len().to_string());
         let (i, x) = (a.new(&format!("{pre}i")), a.new(&format!("{pre}x")));
         for l in lines {
-            let mut path = l.path.iter().zip(fields).map(|(k, f)| spots.get(f)?.get(&place(*f, *k)?).copied()).collect::<Option<Vec<u32>>>()?;
+            let of = |(k, f): (&u32, &Option<usize>)| match f {
+                Some(f) if *k != SKIPPED => spots.get(f)?.get(&place(*f, *k)?).copied(),
+                _ => Some(*k),
+            };
+            let mut path = l.path.iter().zip(levels).map(of).collect::<Option<Vec<u32>>>()?;
             let mut e = i.clone();
             if l.kind == Kind::Total {
                 path = vec![0];
-            } else if values && l.kind == Kind::Data {
-                path.resize(fields.len(), SKIPPED);
-                path.push(l.value);
             }
-            if let Some(t) = [(Kind::Subtotal, "default"), (Kind::Blank, "blank"), (Kind::Total, "grand")].iter().find(|x| x.0 == l.kind) {
+            if let Some(f) = l.by {
+                e.set_attr("t", f.subtotal().1);
+            } else if let Some(t) = [(Kind::Subtotal, "default"), (Kind::Blank, "blank"), (Kind::Total, "grand")].iter().find(|x| x.0 == l.kind) {
                 e.set_attr("t", t.1);
             }
             let same = before.iter().zip(&path).take_while(|(a, b)| a == b).count().min(path.len().saturating_sub(1));
@@ -244,7 +280,8 @@ pub(crate) fn put_lines(a: &mut Tree, d: &Definition, calc: &Calc, place: &dyn F
         }
         Some(list)
     };
-    let (Some(rows), Some(cols)) = (list("rowItems", &d.rows, &calc.row_lines, false), list("colItems", &d.columns, &calc.col_lines, values)) else { return false };
+    let (rows, cols) = d.levels();
+    let (Some(rows), Some(cols)) = (list("rowItems", &rows, &calc.row_lines), list("colItems", &cols, &calc.col_lines)) else { return false };
     if calc.row_lines.is_empty() || calc.col_lines.is_empty() {
         return false;
     }

@@ -14,6 +14,9 @@ mod pivot_form;
 pub use pivot_form::{Captions, Form, Shape};
 pub(crate) use pivot_form::{field_attrs, field_ext, put_lines, NO_VALUES_ROW, read as read_forms, root_attrs, MAX_LINES};
 use pivot_form::{Kind as LineKind, Line};
+#[path = "pivot_names.rs"]
+mod pivot_names;
+pub(crate) use pivot_names::{read as read_names, Named};
 #[path = "pivot_calculated.rs"]
 mod pivot_calculated;
 #[path = "pivot_values.rs"]
@@ -50,7 +53,13 @@ const FUNCTIONS: [(Function, &str, &str); 11] = [
     (Var, "var", "Var"),
     (VarP, "varp", "VarP"),
 ];
+/// The same as subtotals of a field: attribute of `pivotField` and `t` of its item.
+const SUBTOTALS: [(&str, &str); 11] = [("sumSubtotal", "sum"), ("countASubtotal", "countA"), ("avgSubtotal", "avg"), ("maxSubtotal", "max"), ("minSubtotal", "min"), ("productSubtotal", "product"), ("countSubtotal", "count"), ("stdDevSubtotal", "stdDev"), ("stdDevPSubtotal", "stdDevP"), ("varSubtotal", "var"), ("varPSubtotal", "varP")];
 impl Function {
+    /// How a field says that its subtotals are of this one, and the item for them.
+    pub(crate) fn subtotal(self) -> (&'static str, &'static str) {
+        FUNCTIONS.iter().zip(SUBTOTALS).find(|f| f.0.0 == self).map_or(SUBTOTALS[0], |f| f.1)
+    }
     pub fn all() -> impl Iterator<Item = Function> {
         FUNCTIONS.iter().map(|f| f.0)
     }
@@ -98,6 +107,17 @@ pub struct Definition {
     pub captions: Captions,
     /// With several values and nothing in columns, the row over them that says so.
     pub values_row: bool,
+    /// With several values, their names are in the rows and not in the columns.
+    pub on_rows: bool,
+    /// Which place they have among the fields there; none is after all of them.
+    pub position: Option<usize>,
+    /// Fields whose subtotals are not of what the values do, but of these functions.
+    pub subtotals: BTreeMap<usize, Vec<Function>>,
+    /// Fields and items with a name of their own in the table; the items, by their key.
+    pub names: BTreeMap<usize, String>,
+    pub item_names: BTreeMap<usize, BTreeMap<String, String>>,
+    /// Fields whose items somebody put in order, by their keys. Those that are not there go last.
+    pub by_hand: BTreeMap<usize, Vec<String>>,
     pub style: crate::pivot_look::PivotStyle,
 }
 impl Definition {
@@ -118,7 +138,7 @@ impl Definition {
         (r.f1 + 1..crate::MAX_ROWS).take_while(full).count() as u32
     }
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
-        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, style: Default::default() }
+        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, on_rows: false, position: None, subtotals: Default::default(), names: Default::default(), item_names: Default::default(), by_hand: Default::default(), style: Default::default() }
     }
     /// Fields in rows, columns or filters: they need their list of items.
     pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
@@ -126,6 +146,7 @@ impl Definition {
     }
     /// Removes the field from wherever it is.
     pub fn remove(&mut self, c: usize) {
+        self.leave_axis(c);
         self.rows.retain(|x| *x != c);
         self.columns.retain(|x| *x != c);
         self.filters.retain(|x| *x != c);
@@ -304,6 +325,8 @@ pub struct Calc {
     pub raw: BTreeMap<usize, Vec<Item>>,
     /// Item in each label cell, to collapse it.
     pub labels: HashMap<(u32, u32), (usize, String)>,
+    /// The other texts that can have a name of their own.
+    pub(crate) texts: HashMap<(u32, u32), Named>,
     /// Rows of the source behind the value that was asked about.
     pub behind: Vec<u32>,
     /// What each row and column of the data is of; nothing if they are too many.
@@ -311,17 +334,137 @@ pub struct Calc {
     pub(crate) col_lines: Vec<Line>,
 }
 
-/// What is visible of an axis: path of items and how far it reaches in the leaves of the tree.
-#[derive(Clone, Debug)]
-enum Node {
-    Sheet(usize),
-    /// Subtotal or collapsed item: level, first leaf and end.
-    Group { level: usize, de: usize, a: usize, folded: bool },
+/// What a row or a column of the table is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum What {
+    Leaf,
+    Folded,
     /// Item over its detail, with its subtotal or without it.
-    Head { level: usize, de: usize, a: usize, sums: bool },
+    Head(bool),
+    /// With which one of its functions, if it has any of its own.
+    Subtotal(Option<Function>),
     /// Empty row after an item.
-    Blank { level: usize, de: usize },
-    General,
+    Blank,
+    Total,
+}
+/// What is visible of an axis: how many of its levels it is of, the leaves it takes, and which
+/// value it has if they are on that axis.
+#[derive(Clone, Copy, Debug)]
+struct Node {
+    what: What,
+    levels: usize,
+    from: usize,
+    to: usize,
+    value: Option<usize>,
+}
+/// The levels of an axis: its fields, and nothing where the names of the values are.
+type Levels = [Option<usize>];
+struct Axis<'a> {
+    levels: &'a Levels,
+    forms: Vec<Form>,
+    paths: &'a [Box<[u32]>],
+    /// How many values there are.
+    values: usize,
+    subtotals: &'a BTreeMap<usize, Vec<Function>>,
+    /// The place of the values, or after all the levels if they are not there.
+    place: usize,
+    /// Fields after which there are no more.
+    last: Option<usize>,
+}
+impl Axis<'_> {
+    fn new<'a>(levels: &'a Levels, forms: Vec<Form>, paths: &'a [Box<[u32]>], d: &'a Definition) -> Axis<'a> {
+        let place = levels.iter().position(Option::is_none).unwrap_or(levels.len());
+        Axis { place, last: levels.iter().rposition(Option::is_some), levels, forms, paths, values: d.values.len(), subtotals: &d.subtotals }
+    }
+    /// The item at a level of a leaf; at that of the values, which one.
+    fn at(&self, leaf: usize, level: usize, value: Option<usize>) -> u32 {
+        match level.cmp(&self.place) {
+            Ordering::Less => self.paths[leaf][level],
+            Ordering::Equal => value.unwrap_or(0) as u32,
+            Ordering::Greater => self.paths[leaf][level - 1],
+        }
+    }
+    fn path(&self, n: &Node) -> Vec<u32> {
+        (0..n.levels).map(|j| self.at(n.from, j, n.value)).collect()
+    }
+    fn nodes(&self, total: bool, folded: &dyn Fn(usize, u32) -> bool) -> Vec<Node> {
+        let mut v = vec![];
+        self.descend(&mut v, 0, (0, self.paths.len()), None, folded);
+        if total && self.last.is_some() && !self.paths.is_empty() {
+            self.each_value(0, None, |value| v.push(Node { what: What::Total, levels: 0, from: 0, to: self.paths.len(), value }));
+        }
+        v
+    }
+    /// Once for each value if their names come after that level, and once if not.
+    fn each_value(&self, level: usize, value: Option<usize>, mut f: impl FnMut(Option<usize>)) {
+        if value.is_none() && self.place < self.levels.len() && self.place >= level {
+            (0..self.values).for_each(|k| f(Some(k)));
+        } else {
+            f(value);
+        }
+    }
+    fn descend(&self, v: &mut Vec<Node>, level: usize, (from, to): (usize, usize), value: Option<usize>, folded: &dyn Fn(usize, u32) -> bool) {
+        let more = level + 1 < self.levels.len();
+        match self.levels.get(level) {
+            None if level > 0 => v.push(Node { what: What::Leaf, levels: level, from, to, value }),
+            None => {}
+            Some(None) => {
+                for k in 0..self.values {
+                    if more && self.forms[level].heads() {
+                        v.push(Node { what: What::Head(false), levels: level + 1, from, to, value: Some(k) });
+                    }
+                    self.descend(v, level + 1, (from, to), Some(k), folded);
+                }
+            }
+            Some(Some(field)) => {
+                let j = level - (level > self.place) as usize;
+                let form = self.forms[level];
+                let own = self.subtotals.get(field).map_or(&[][..], |v| v);
+                // There is another field after it, and the values are.
+                let (inner, split) = (self.last > Some(level), self.place > level && self.place < self.levels.len());
+                let mut i = from;
+                while i < to {
+                    let x = self.paths[i][j];
+                    let end = i + self.paths[i..to].partition_point(|c| c[j] == x);
+                    let node = |what, value| Node { what, levels: level + 1, from: i, to: end, value };
+                    if inner && folded(*field, x) {
+                        self.each_value(level, value, |k| v.push(node(What::Folded, k)));
+                    } else {
+                        // One row has no room for the subtotals of several values.
+                        let over = form.on_top() && !split && own.is_empty();
+                        if more && form.heads() {
+                            v.push(node(What::Head(inner && form.subtotal && over), value));
+                        }
+                        self.descend(v, level + 1, (i, end), value, folded);
+                        if form.subtotal && !over && inner {
+                            for f in own.iter().copied().map(Some).chain(own.is_empty().then_some(None)) {
+                                self.each_value(level, value, |k| v.push(node(What::Subtotal(f), k)));
+                            }
+                        }
+                    }
+                    if form.blank && more {
+                        v.push(node(What::Blank, value));
+                    }
+                    i = end;
+                }
+            }
+        }
+    }
+    /// What a row or a column is of, for the file.
+    fn line(&self, n: &Node, value: usize) -> Line {
+        let kind = match n.what {
+            What::Leaf | What::Folded | What::Head(_) => LineKind::Data,
+            What::Subtotal(_) => LineKind::Subtotal,
+            What::Blank => LineKind::Blank,
+            What::Total => LineKind::Total,
+        };
+        let mut path = self.path(n);
+        if let Some(k) = n.value.filter(|_| n.what == What::Folded && n.levels <= self.place) {
+            path.resize(self.place, crate::pivot_layout::SKIPPED);
+            path.push(k as u32);
+        }
+        Line { kind, by: if let What::Subtotal(f) = n.what { f } else { None }, path: path.into(), value: n.value.unwrap_or(value) as u32 }
+    }
 }
 
 const MAX_OUTPUT: u64 = 4_000_000;
@@ -334,6 +477,13 @@ pub fn fields(l: &Workbook, d: &Definition) -> Vec<String> {
     let h = &l.sheets[d.sheet];
     let columns = d.origin.c0..d.origin.c0 + d.width() as u32;
     columns.map(|c| l.visible(h, d.origin.f0, c).trim().to_string()).chain(d.extra.iter().map(|x| x.name.trim().to_string())).collect()
+}
+
+/// The same with the names they have in the table.
+pub fn shown_fields(l: &Workbook, d: &Definition) -> Vec<String> {
+    let mut v = fields(l, d);
+    d.names.iter().for_each(|(f, n)| v.get_mut(*f).into_iter().for_each(|x| x.clone_from(n)));
+    v
 }
 
 /// What is in the cell, as an item.
@@ -517,7 +667,9 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     }
     let program = pivot_calculated::Program::new(l, d, d.values.iter().map(|v| v.field))?;
     let names = fields(l, d);
+    let shown = shown_fields(l, d);
     let (r, cn, kn) = (d.rows.len(), d.columns.len(), d.values.len());
+    let (row_levels, col_levels) = d.levels();
     // What is added up: the values, and after them the columns that the calculated ones use.
     let kt = kn + program.columns.len();
     // Fields that have to be read as items: those on the axes and those with hidden items; and
@@ -570,9 +722,10 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     let mut room = pivot_groups::MAX_IN_ALL;
     for c in &used {
         let x = columns.lens(l, d, *c, &mut room)?;
+        let (list, rank) = d.sorted_by_hand(*c, x.items, x.rank);
         place.push(x.j);
-        range.push(x.rank);
-        items.insert(*c, x.items);
+        range.push(rank);
+        items.insert(*c, list);
     }
     // What is left out of each column, by its items: seen once, and not in each row.
     let mut out: Vec<Vec<bool>> = (0..mu).map(|j| columns.outside(d, j).unwrap_or_else(|| vec![false; columns.list[j].len()])).collect();
@@ -628,13 +781,14 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
         }
     }
     // What a value is with all that was added up for it.
-    let value_of = |k: usize, sum: &dyn Fn(usize) -> Acc| -> Value {
+    let value_by = |k: usize, by: Option<Function>, sum: &dyn Fn(usize) -> Acc| -> Value {
         let v = &d.values[k];
         if d.calculated(v.field).is_none() {
-            return sum(k).value(v.function);
+            return sum(k).value(by.unwrap_or(v.function));
         }
         program.value(l, d.sheet, v.field, &|i| sum(kn + i).sum)
     };
+    let value_of = |k: usize, sum: &dyn Fn(usize) -> Acc| value_by(k, None, sum);
     // The leaves, in order.
     let sort = |m: HashMap<Box<[u32]>, u32>, axis: &[usize], pages: &mut HashMap<(u32, u32), usize>, of: fn(&(u32, u32)) -> u32| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
@@ -680,58 +834,32 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     }
     let item_of = |field: usize, rk: u32| &items[&field][rk as usize];
     let folded = |field: usize, rk: u32| d.collapsed.get(&field).is_some_and(|s| s.contains(&item_of(field, rk).key()));
-    let tree = |paths: &[Box<[u32]>], fields: &[usize], total: bool, rows: bool| -> Vec<Node> {
-        let mut v = vec![];
-        let forms: Vec<Form> = fields.iter().map(|f| if rows { d.form_of(*f) } else { Form { shape: Shape::Tabular, blank: false, ..d.form_of(*f) } }).collect();
-        fn descend(v: &mut Vec<Node>, cam: &[Box<[u32]>], fields: &[usize], (de, a): (usize, usize), level: usize, forms: &[Form], folded: &dyn Fn(usize, u32) -> bool) {
-            if level == fields.len() {
-                v.extend((de..a).map(Node::Sheet));
-                return;
-            }
-            let mut i = de;
-            while i < a {
-                let x = cam[i][level];
-                let j = i + cam[i..a].partition_point(|c| c[level] == x);
-                let (last, form) = (level + 1 == fields.len(), forms[level]);
-                if !last && folded(fields[level], x) {
-                    v.push(Node::Group { level, de: i, a: j, folded: true });
-                } else {
-                    if !last && form.heads() {
-                        v.push(Node::Head { level, de: i, a: j, sums: form.subtotal && form.top });
-                    }
-                    descend(v, cam, fields, (i, j), level + 1, forms, folded);
-                    if form.subtotal && !form.on_top() && !last {
-                        v.push(Node::Group { level, de: i, a: j, folded: false });
-                    }
-                }
-                if form.blank && !last {
-                    v.push(Node::Blank { level, de: i });
-                }
-                i = j;
-            }
-        }
-        descend(&mut v, paths, fields, (0, paths.len()), 0, &forms, &folded);
-        if total && !fields.is_empty() && !paths.is_empty() {
-            v.push(Node::General);
-        }
-        v
-    };
-    let vf = tree(&row_paths, &d.rows, d.total_rows, true);
-    let vc = tree(&col_paths, &d.columns, d.total_columns, false);
-    let side = |n: &Node, total: usize| match n {
-        Node::Sheet(i) => (*i, *i + 1),
-        Node::Group { de, a, .. } | Node::Head { de, a, .. } => (*de, *a),
-        Node::Blank { .. } => (0, 0),
-        Node::General => (0, total),
-    };
-    let col_levels = cn + (kn > 1) as usize;
-    let col_axis = col_levels > 0;
+    let forms = |levels: &Levels| -> Vec<Form> { levels.iter().map(|f| f.map_or_else(|| d.values_form(), |f| d.form_of(f))).collect() };
+    let rows = Axis::new(&row_levels, forms(&row_levels), &row_paths, d);
+    let flat = |f: Form| Form { shape: Shape::Tabular, blank: false, ..f };
+    let cols = Axis::new(&col_levels, forms(&col_levels).into_iter().map(flat).collect(), &col_paths, d);
+    let mut vf = rows.nodes(d.total_rows, &folded);
+    let mut vc = cols.nodes(d.total_columns, &folded);
+    // Without fields there is one of everything.
+    let alone = |to: usize| Node { what: What::Leaf, levels: 0, from: 0, to, value: None };
+    if row_levels.is_empty() {
+        vf.push(alone(row_paths.len()));
+    }
+    let leaves = col_paths.len().max(1);
+    let col_axis = !col_levels.is_empty();
+    if vc.is_empty() {
+        cols.each_value(0, None, |value| vc.push(Node { what: if value.is_some() { What::Folded } else { What::Leaf }, value, ..alone(leaves) }));
+    }
     // Where the label of each field of the rows goes.
     let places = d.places();
     let lab = places.last().map_or(col_axis as usize, |p| p.0 as usize + 1);
-    let data_width = vc.len().max(1) * kn.max(1);
+    // With the values nowhere, each column has all of them.
+    if kn > 0 && kn < 2 {
+        vc.iter_mut().for_each(|n| n.value = Some(0));
+    }
+    let data_width = if kn > 0 { vc.len() } else { 1 };
     let data_height = vf.len().max(1);
-    if (lab + data_width) as u64 * (data_height + col_levels + 1) as u64 > MAX_OUTPUT || lab + data_width > crate::MAX_COLS as usize {
+    if (lab + data_width) as u64 * (data_height + col_levels.len() + 1) as u64 > MAX_OUTPUT || lab + data_width > crate::MAX_COLS as usize {
         return Err("La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas".into());
     }
     let raw = columns.which.iter().zip(&columns.list).filter(|(c, _)| d.grouped.contains_key(c) || d.extra.iter().any(|x| d.column(x.base) == **c));
@@ -745,16 +873,17 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     let p = d.filters.len() as u32;
     c.page_idx = if p > 0 { p + 1 } else { 0 };
     // The names of the values may be alone in the first row.
-    let above = (cn > 0 || kn < 2 || d.values_row) as u32;
-    let header = if col_axis { col_levels as u32 + above - 1 } else { 0 };
+    let above = (cn > 0 || !col_axis || d.values_row) as u32;
+    let header = if col_axis { col_levels.len() as u32 + above - 1 } else { 0 };
     c.header = (above, 1 + header, lab as u32);
-    c.height = 1 + header + if kn > 0 || r > 0 { vf.len().max((r == 0) as usize) as u32 } else { 0 };
-    c.width = (lab + if kn > 0 { vc.len().max(1) * kn } else { 0 }) as u32;
+    c.height = 1 + header + if kn > 0 || r > 0 { vf.len() as u32 } else { 0 };
+    c.width = (lab + if kn > 0 { vc.len() } else { 0 }) as u32;
     let y0 = c.page_idx;
     let mut put = |f: u32, col: u32, v: Value, m: Mark| c.cells.push((f, col, v, m));
     // Filters.
     for (i, field) in d.filters.iter().enumerate() {
-        put(i as u32, 0, Value::Txt(names[*field].clone()), STRONG);
+        put(i as u32, 0, Value::Txt(shown[*field].clone()), STRONG);
+        c.texts.insert((i as u32, 0), Named::Field(*field));
         // The groups that no row is of do not count.
         let mut any = vec![d.by(*field).is_none(); items[field].len()];
         range[used_pos(*field)].iter().for_each(|k| any[*k as usize] = true);
@@ -762,7 +891,7 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
         let seen: Vec<&Item> = all_items.iter().copied().filter(|x| !d.hidden.get(field).is_some_and(|s| s.contains(&x.key()))).collect();
         let t = match seen.len() {
             _ if seen.len() == all_items.len() => crate::labels::label("(Todo)").into(),
-            1 => seen[0].text(),
+            1 => d.item_name(*field, seen[0]).map_or_else(|| seen[0].text(), String::from),
             _ => crate::labels::label("(Varios elementos)").into(),
         };
         put(i as u32, 1, Value::Txt(t), NORMAL);
@@ -772,139 +901,147 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     // Headers.
     if kn == 1 {
         // Without a column axis, the value title goes above its column.
-        put(y0, if col_axis { 0 } else { lab as u32 }, Value::Txt(title(0)), STRONG);
+        let x = if col_axis { 0 } else { lab as u32 };
+        put(y0, x, Value::Txt(title(0)), STRONG);
+        c.texts.insert((y0, x), Named::Value(0));
     }
     let compact = |f: Option<&usize>| f.is_some_and(|f| d.form_of(*f).shape == Shape::Compact);
+    let name_of = |f: Option<usize>| f.map_or_else(|| crate::labels::label("Valores").to_string(), |f| shown[f].clone());
     let caption = |own: &Option<String>, usual: &'static str| own.clone().unwrap_or_else(|| usual.into());
     if compact(d.columns.first()) {
         put(y0, lab as u32, Value::Txt(caption(&d.captions.columns, crate::labels::label("Etiquetas de columna"))), STRONG);
-    } else if col_axis && above > 0 {
-        for j in 0..col_levels {
-            let t = if j < cn { names[d.columns[j]].clone() } else { crate::labels::label("Valores").into() };
-            put(y0, (lab + j) as u32, Value::Txt(t), STRONG);
+        c.texts.insert((y0, lab as u32), Named::Columns);
+    } else if above > 0 {
+        for (x, field) in (lab as u32..).zip(&col_levels) {
+            put(y0, x, Value::Txt(name_of(*field)), STRONG);
+            c.texts.extend(field.map(|f| ((y0, x), Named::Field(f))));
         }
     }
     let names_row = y0 + header;
     // The first name of each column: those in compact form share one for all.
-    for (j, field) in d.rows.iter().enumerate().filter(|(j, _)| places[*j].1 == 0) {
-        let t = if j == 0 && compact(Some(field)) { caption(&d.captions.rows, crate::labels::label("Etiquetas de fila")) } else { names[*field].clone() };
+    for (j, field) in row_levels.iter().enumerate().filter(|(j, _)| places[*j].1 == 0) {
+        let whole = j == 0 && rows.forms[0].shape == Shape::Compact;
+        let t = if whole { caption(&d.captions.rows, crate::labels::label("Etiquetas de fila")) } else { name_of(*field) };
         put(names_row, places[j].0, Value::Txt(t), STRONG);
+        let named = if whole { Some(Named::Rows) } else { field.map(Named::Field) };
+        c.texts.extend(named.map(|n| ((names_row, places[j].0), n)));
     }
     let fmt_item = |field: usize, rk: u32| {
         let i = item_of(field, rk);
+        if let Some(n) = d.item_name(field, i) {
+            return (Value::Txt(n.into()), NORMAL);
+        }
         (i.value(), Mark { format: matches!(i, Item::Num(_)).then(|| d.column(field)), ..NORMAL })
     };
-    // Columns: each node for each value.
-    let mut columns: Vec<(usize, usize)> = vec![];
-    if kn > 0 {
-        for (ni, _) in vc.iter().enumerate() {
-            for k in 0..kn {
-                columns.push((ni, k));
-            }
-        }
-        if vc.is_empty() {
-            columns.extend((0..kn).map(|k| (usize::MAX, k)));
-        }
-    }
+    let item_text = |field: usize, rk: u32| d.item_text(field, item_of(field, rk));
+    // The title of the subtotal of an item.
+    let subtotal = |item: &str, by: Option<Function>, value: Option<usize>| match (by, value) {
+        (None, None) => format!("{item} Total"),
+        (None, Some(k)) => format!("{item} {}", title(k)),
+        (Some(f), None) => format!("{item} {}", crate::labels::label(f.name())),
+        (Some(f), Some(k)) => format!("{item} {}", crate::labels::label_for(f.name(), &names[d.values[k].field])),
+    };
     if let Some((f, col)) = ask {
         let place = f.checked_sub(names_row + 1).zip(col.checked_sub(lab as u32)).map(|(f, c)| (f as usize, c as usize));
-        if let Some((f, (ni, _))) = place.filter(|p| p.0 < data_height).and_then(|(f, c)| Some((f, columns.get(c)?))) {
-            let rows = vf.get(f).map_or((0, usize::MAX), |n| side(n, row_paths.len()));
-            let cols = vc.get(*ni).map_or((0, usize::MAX), |n| side(n, col_paths.len()));
+        if let Some((row, col)) = place.filter(|_| kn > 0).and_then(|(f, c)| Some((vf.get(f)?, vc.get(c)?))) {
             // Those taken away are nowhere.
-            let inside = |new: &[u32], k: u32, s: (usize, usize)| new.get(k as usize).is_some_and(|p| *p != u32::MAX && (s.0..s.1).contains(&(*p as usize)));
-            c.behind = from.iter().filter(|x| inside(&nf, x.1, rows) && inside(&nc, x.2, cols)).map(|x| x.0).collect();
+            let inside = |new: &[u32], k: u32, n: &Node| new.get(k as usize).is_some_and(|p| *p != u32::MAX && (n.from..n.to).contains(&(*p as usize)));
+            if !matches!(row.what, What::Blank | What::Head(false)) {
+                c.behind = from.iter().filter(|x| inside(&nf, x.1, row) && inside(&nc, x.2, col)).map(|x| x.0).collect();
+            }
         }
     }
-    if col_axis {
-        let mut before: Option<&[u32]> = None;
-        for (x, (ni, k)) in columns.iter().enumerate() {
-            let col = (lab + x) as u32;
-            let node = vc.get(*ni);
-            match node {
-                Some(Node::Sheet(i)) => {
-                    let cam = &col_paths[*i];
-                    let common = before.map_or(0, |a| a.iter().zip(cam.iter()).take_while(|(a, b)| a == b).count());
-                    for j in (if *k == 0 { common } else { cn })..cn {
-                        let (v, m) = fmt_item(d.columns[j], cam[j]);
-                        put(y0 + 1 + j as u32, col, v, m);
-                        c.labels.insert((y0 + 1 + j as u32, col), (d.columns[j], item_of(d.columns[j], cam[j]).key()));
-                    }
-                    before = Some(cam);
-                }
-                Some(Node::Group { level, de, folded, .. }) => {
-                    let cam = &col_paths[*de];
-                    let common = before.map_or(0, |a| a.iter().zip(cam.iter()).take_while(|(a, b)| a == b).count());
-                    let it = item_of(d.columns[*level], cam[*level]);
-                    if *folded {
-                        for j in (if *k == 0 { common.min(*level) } else { cn })..=*level {
-                            let (v, m) = fmt_item(d.columns[j], cam[j]);
-                            put(y0 + 1 + j as u32, col, v, m);
-                            c.labels.insert((y0 + 1 + j as u32, col), (d.columns[j], item_of(d.columns[j], cam[j]).key()));
+    if kn > 0 && col_axis {
+        let mut before: Vec<u32> = vec![];
+        for (col, node) in (lab as u32..).zip(&vc) {
+            let cam = cols.path(node);
+            let common = before.iter().zip(&cam).take_while(|(a, b)| a == b).count();
+            // The value comes after what it says of the items.
+            let split = node.value.filter(|_| cols.place < col_levels.len() && cols.place >= node.levels);
+            match node.what {
+                What::Leaf | What::Folded => {
+                    for j in common..cam.len() {
+                        let at = (y0 + above + j as u32, col);
+                        match col_levels[j] {
+                            Some(field) => {
+                                let (v, m) = fmt_item(field, cam[j]);
+                                put(at.0, at.1, v, m);
+                                c.labels.insert(at, (field, item_of(field, cam[j]).key()));
+                            }
+                            None => {
+                                put(at.0, at.1, Value::Txt(title(cam[j] as usize)), STRONG);
+                                c.texts.insert(at, Named::Value(cam[j] as usize));
+                            }
                         }
-                        before = Some(&cam[..=*level]);
-                    } else if *k == 0 {
-                        let t = if kn > 1 { format!("{} {}", it.text(), title(*k)) } else { format!("{} Total", it.text()) };
-                        put(y0 + 1 + *level as u32, col, Value::Txt(t), STRONG);
-                        before = Some(&cam[..*level]);
-                    } else {
-                        put(y0 + 1 + *level as u32, col, Value::Txt(format!("{} {}", it.text(), title(*k))), STRONG);
+                    }
+                    if let Some(k) = split {
+                        let at = (y0 + above + cols.place as u32, col);
+                        put(at.0, at.1, Value::Txt(title(k)), STRONG);
+                        c.texts.insert(at, Named::Value(k));
+                    }
+                    before = cam;
+                }
+                What::Subtotal(by) => {
+                    let level = node.levels - 1;
+                    let t = col_levels[level].map(|f| item_text(f, cam[level])).unwrap_or_default();
+                    put(y0 + 1 + level as u32, col, Value::Txt(subtotal(&t, by, split)), STRONG);
+                    before = cam[..level].to_vec();
+                }
+                What::Total => {
+                    let t = split.map_or_else(|| caption(&d.captions.total, crate::labels::label("Total general")), |k| format!("Total {}", title(k)));
+                    put(y0 + 1, col, Value::Txt(t), STRONG);
+                    if split.is_none() {
+                        c.texts.insert((y0 + 1, col), Named::Total);
                     }
                 }
-                Some(Node::General) => {
-                    let t = if kn > 1 { format!("Total {}", title(*k)) } else { caption(&d.captions.total, crate::labels::label("Total general")) };
-                    put(y0 + 1, col, Value::Txt(t), STRONG);
-                }
-                Some(Node::Head { .. } | Node::Blank { .. }) | None => {}
-            }
-            if kn > 1 && !matches!(node, Some(Node::General) | Some(Node::Group { folded: false, .. })) {
-                put(y0 + above + cn as u32, col, Value::Txt(title(*k)), STRONG);
+                What::Head(_) | What::Blank => {}
             }
         }
     }
     // Rows.
     let y1 = y0 + 1 + header;
-    let nrows = if vf.is_empty() && r == 0 { 1 } else { vf.len() };
     let mut before: Option<Vec<u32>> = None;
-    let repeats = |j: usize| Some(d.form_of(d.rows[j])).is_some_and(|f| f.repeat && f.shape != Shape::Compact);
-    let indents = d.rows.iter().any(|f| d.form_of(*f).shape == Shape::Compact);
-    let mut row_acc: Vec<Acc> = vec![ACC; col_paths.len().max(1) * kt];
+    let repeats = |j: usize| rows.forms[j].repeat && rows.forms[j].shape != Shape::Compact;
+    let indents = rows.forms.iter().any(|f| f.shape == Shape::Compact);
+    let mut row_acc: Vec<Acc> = vec![ACC; leaves * kt];
+    // Which leaves of the rows it is of, and whether there is something in each one of the columns.
+    let mut added = None;
+    let mut any = vec![false; leaves];
     // What the parts are of: the whole of each column leaf, and of the table.
-    let leaves = col_paths.len();
     let mut whole: Vec<Acc> = vec![];
     if d.values.iter().any(|v| v.show != Show::Plain) {
-        whole = vec![ACC; leaves.max(1) * kt];
+        whole = vec![ACC; leaves * kt];
         for (hc, k) in by_row.iter().flatten() {
             for v in 0..kt {
                 whole[*hc as usize * kt + v].join(&accs[k + v]);
             }
         }
     }
-    let all = (0, leaves.max(1));
-    let across = |list: &[Acc], (a, b): (usize, usize), k: usize| {
-        value_of(k, &|j| {
+    let all = (0, leaves);
+    let across_by = |list: &[Acc], (a, b): (usize, usize), k: usize, by: Option<Function>| {
+        value_by(k, by, &|j| {
             let mut t = ACC;
             (a..b).for_each(|hc| t.join(&list[hc * kt + j]));
             t
         })
     };
+    let across = |list: &[Acc], at: (usize, usize), k: usize| across_by(list, at, k, None);
     const NONE: Value = Value::Num(0.);
-    let span = |ni: usize| vc.get(ni).map_or(all, |n| side(n, leaves));
-    // The same in all the rows: what each column is compared with, unless it is its row.
+    // The same in all the rows: what each value of a column is compared with, unless it is its row.
+    // With the values in the rows, each column has them all.
+    let each = if row_levels.contains(&None) { kn } else { 1 };
     let of_column: Vec<Value> = {
         let general: Vec<Value> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfTotal { across(&whole, all, k) } else { NONE }).collect();
-        columns.iter().map(|(ni, k)| match d.values[*k].show {
-            Show::OfTotal => general[*k].clone(),
-            Show::OfColumn => across(&whole, span(*ni), *k),
+        vc.iter().filter(|_| kn > 0).flat_map(|n| (0..each).map(move |k| (n, n.value.unwrap_or(k)))).map(|(n, k)| match d.values[k].show {
+            Show::OfTotal => general[k].clone(),
+            Show::OfColumn => across(&whole, (n.from, n.to), k),
             Show::Plain | Show::OfRow => NONE,
         }).collect()
     };
     let formats: Vec<Option<usize>> = d.values.iter().map(|v| d.format_of(&names, v.field)).collect();
-    for y in 0..nrows {
-        let row = y1 + y as u32;
-        let node = vf.get(y);
-        let (fa, fb) = node.map_or((0, row_paths.len()), |n| side(n, row_paths.len()));
-        let bold = matches!(node, Some(Node::General | Node::Group { folded: false, .. } | Node::Head { .. }));
+    for (row, node) in (y1..).zip(&vf) {
+        let bold = matches!(node.what, What::Total | What::Subtotal(_) | What::Head(_));
+        let split = node.value.filter(|_| rows.place < row_levels.len() && rows.place >= node.levels);
         // The labels of an item and of those it is in, if they are not there from the row before.
         // Without `own`, only those that are repeated.
         let mut labels = |cam: &[u32], strong: bool, own: bool| {
@@ -914,43 +1051,75 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
                 if j < common && !repeats(j) {
                     continue;
                 }
-                let (v, m) = fmt_item(d.rows[j], *x);
                 let bold = strong && j + 1 == cam.len();
-                put(row, places[j].0, v, Mark { bold, indent: indents.then_some(places[j].1), ..m });
-                c.labels.insert((row, places[j].0), (d.rows[j], item_of(d.rows[j], *x).key()));
+                let (at, indent) = ((row, places[j].0), indents.then_some(places[j].1));
+                match row_levels[j] {
+                    Some(field) => {
+                        let (v, m) = fmt_item(field, *x);
+                        put(at.0, at.1, v, Mark { bold, indent, ..m });
+                        c.labels.insert(at, (field, item_of(field, *x).key()));
+                    }
+                    None => {
+                        put(at.0, at.1, Value::Txt(title(*x as usize)), Mark { bold, indent, ..NORMAL });
+                        c.texts.insert(at, Named::Value(*x as usize));
+                    }
+                }
             }
             before = Some(cam.to_vec());
         };
-        match node {
-            Some(Node::Sheet(i)) if r > 0 => labels(&row_paths[*i], false, true),
-            Some(Node::Group { level, de, folded: true, .. }) => labels(&row_paths[*de][..=*level], false, true),
-            Some(Node::Head { level, de, .. }) => labels(&row_paths[*de][..=*level], true, true),
-            Some(Node::Group { level, de, .. }) => {
-                // The outer ones go on below it.
-                labels(&row_paths[*de][..*level], false, false);
-                let it = item_of(d.rows[*level], row_paths[*de][*level]);
-                put(row, places[*level].0, Value::Txt(format!("{} Total", it.text())), Mark { indent: indents.then_some(places[*level].1), ..STRONG });
+        let cam = rows.path(node);
+        let level = node.levels.saturating_sub(1);
+        match node.what {
+            What::Leaf if cam.is_empty() => {
+                if lab > 0 {
+                    put(row, 0, Value::Txt(if kn == 1 { title(0) } else { "Total".into() }), STRONG);
+                }
             }
-            Some(Node::General) => put(row, 0, Value::Txt(caption(&d.captions.total, crate::labels::label("Total general"))), STRONG),
-            Some(Node::Blank { level, de }) => {
+            What::Leaf | What::Folded => {
+                labels(&cam, false, true);
+                // The value of a folded item goes where it would with its detail.
+                if let Some(k) = split.filter(|_| places[rows.place].0 > places[level].0) {
+                    put(row, places[rows.place].0, Value::Txt(title(k)), Mark { indent: indents.then_some(places[rows.place].1), ..NORMAL });
+                    c.texts.insert((row, places[rows.place].0), Named::Value(k));
+                } else if let Some((k, field)) = split.zip(row_levels[level]) {
+                    // Or with its name, if that is its place.
+                    put(row, places[level].0, Value::Txt(format!("{} {}", item_text(field, cam[level]), title(k))), Mark { indent: indents.then_some(places[level].1), ..NORMAL });
+                    before = None;
+                }
+            }
+            What::Head(_) => labels(&cam, true, true),
+            What::Subtotal(by) => {
+                // The outer ones go on below it.
+                labels(&cam[..level], false, false);
+                let t = row_levels[level].map(|f| item_text(f, cam[level])).unwrap_or_default();
+                let t = subtotal(&t, by, split);
+                put(row, places[level].0, Value::Txt(t), Mark { indent: indents.then_some(places[level].1), ..STRONG });
+            }
+            What::Total => {
+                let t = split.map_or_else(|| caption(&d.captions.total, crate::labels::label("Total general")), |k| format!("Total {}", title(k)));
+                put(row, 0, Value::Txt(t), STRONG);
+                if split.is_none() {
+                    c.texts.insert((row, 0), Named::Total);
+                }
+            }
+            What::Blank => {
                 // As LibreOffice does.
-                labels(&row_paths[*de][..*level], false, false);
+                labels(&cam[..level], false, false);
                 continue;
             }
-            None if lab > 0 => put(row, 0, Value::Txt(if kn == 1 { title(0) } else { "Total".into() }), STRONG),
-            Some(Node::Sheet(_)) | None => {}
         }
-        if matches!(node, Some(Node::Head { sums: false, .. })) {
+        if node.what == What::Head(false) {
             continue;
         }
         if kn == 0 {
             continue;
         }
-        // The data of these rows, per column leaf.
-        row_acc.iter_mut().for_each(|a| *a = ACC);
-        let mut any = vec![false; col_paths.len().max(1)];
-        for hf in fa..fb {
-            for (hc, k) in &by_row[hf] {
+        // The data of these rows, per column leaf. The one before may be of the same ones, with another value.
+        if added != Some((node.from, node.to)) {
+            added = Some((node.from, node.to));
+            row_acc.iter_mut().for_each(|a| *a = ACC);
+            any.iter_mut().for_each(|a| *a = false);
+            for (hc, k) in by_row.get(node.from..node.to).into_iter().flatten().flatten() {
                 any[*hc as usize] = true;
                 for v in 0..kt {
                     row_acc[*hc as usize * kt + v].join(&accs[k + v]);
@@ -959,44 +1128,36 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
         }
         // The whole row, for the values that are a part of it.
         let of_row: Vec<Value> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfRow { across(&row_acc, all, k) } else { NONE }).collect();
-        for (x, (ni, k)) in columns.iter().enumerate() {
-            let (ca, cb) = span(*ni);
+        for (x, n) in vc.iter().enumerate() {
+            let (ca, cb) = (n.from, n.to);
             if !any[ca..cb].contains(&true) {
                 continue;
             }
+            let k = &node.value.or(n.value).unwrap_or(0);
             let of = &d.values[*k];
-            let f = of.function;
-            let mut v = across(&row_acc, (ca, cb), *k);
+            // That of the row goes first: where two cross, one of them has to.
+            let by = [node.what, n.what].into_iter().find_map(|w| if let What::Subtotal(f) = w { f } else { None });
+            let f = by.unwrap_or(of.function);
+            let mut v = across_by(&row_acc, (ca, cb), *k, by);
             // A calculated one is always worth its formula.
             let counts = f == Count && d.calculated(of.field).is_none();
             if counts && v == NONE {
                 continue;
             }
-            let strong = bold || matches!(vc.get(*ni), Some(Node::General) | Some(Node::Group { folded: false, .. }));
+            let strong = bold || matches!(n.what, What::Total | What::Subtotal(_));
             match of.show {
                 Show::Plain => {}
                 Show::OfRow => v = pivot_values::part(v, &of_row[*k]),
-                Show::OfTotal | Show::OfColumn => v = pivot_values::part(v, &of_column[x]),
+                Show::OfTotal | Show::OfColumn => v = pivot_values::part(v, &of_column[x * each + if each > 1 { *k } else { 0 }]),
             }
             let number = of.number_format();
             let fmt = formats[*k].filter(|_| number.is_none() && !matches!(f, Count | CountNums));
             put(row, (lab + x) as u32, v, Mark { bold: strong, format: fmt, number, indent: None });
         }
     }
-    let line = |n: Option<&Node>, paths: &[Box<[u32]>], value: usize| {
-        let (kind, path) = match n {
-            Some(Node::Sheet(i)) => (LineKind::Data, &paths[*i][..]),
-            Some(Node::Group { level, de, folded: false, .. }) => (LineKind::Subtotal, &paths[*de][..=*level]),
-            Some(Node::Group { level, de, .. } | Node::Head { level, de, .. }) => (LineKind::Data, &paths[*de][..=*level]),
-            Some(Node::Blank { level, de }) => (LineKind::Blank, &paths[*de][..=*level]),
-            Some(Node::General) => (LineKind::Total, &[][..]),
-            None => (LineKind::Data, &[][..]),
-        };
-        Line { kind, path: path.into(), value: value as u32 }
-    };
-    if ask.is_none() && nrows <= MAX_LINES && columns.len() <= MAX_LINES {
-        c.row_lines = (0..nrows).map(|y| line(vf.get(y), &row_paths, 0)).collect();
-        c.col_lines = columns.iter().map(|(ni, k)| line(vc.get(*ni), &col_paths, *k)).collect();
+    if ask.is_none() && vf.len() <= MAX_LINES && vc.len() <= MAX_LINES {
+        c.row_lines = vf.iter().map(|n| rows.line(n, 0)).collect();
+        c.col_lines = vc.iter().filter(|_| kn > 0).map(|n| cols.line(n, 0)).collect();
     }
     // Labels also count from the corner of the filters.
     Ok(c)

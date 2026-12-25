@@ -1036,6 +1036,13 @@ impl Editor {
         if v.len() as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
+        if let [(f, c, t)] = &v[..] {
+            if !t.starts_with('=') {
+                if let Some(r) = self.rename_in_pivot(l, i, *f, *c, t) {
+                    return r;
+                }
+            }
+        }
         self.name_books(l, v.iter().map(|x| &*x.2))?;
         if let Some(r) = self.write_in_tables(l, i, &v) {
             return r;
