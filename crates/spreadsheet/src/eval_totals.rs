@@ -3,15 +3,23 @@
 //! give is, bit by bit, what adding all the cells in order would.
 use super::cache::{key, num_key, Cache, Key, MOST, SHORT};
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Most indexes of conditions: a summary has one for each column and total.
-const MANY: usize = 1024;
 /// Most numbers kept in lists.
 const MAX_LISTED: usize = 4_000_000;
-/// About how many bytes the indexes of conditions may take together. One alone may take more.
-const MAX_BYTES: usize = if cfg!(test) { 1 << 20 } else { 96 << 20 };
+/// About how many bytes the indexes of conditions may take together, while those that make room are
+/// not asked for again. One alone may take more.
+const USUAL_BYTES: usize = if cfg!(test) { 1 << 20 } else { 96 << 20 };
+/// The same for those that are used by turns: past this, the rest go without an index.
+const MAX_BYTES: usize = if cfg!(test) { 8 << 20 } else { 1 << 30 };
+/// What each index counts for, besides what it has: every cell written looks at all of them.
+const EACH: usize = if cfg!(test) { 1 << 10 } else { 32 << 10 };
+/// An index is made when its range is asked for again before so many others. The columns of a table are;
+/// a window that moves, only when another column goes over the same ones.
+const SOON: u64 = 1024;
+/// Most totals kept when they are used by turns.
+const MAX_RUNNING: usize = 1024;
 /// Most marks of a total: with more, every other one goes.
 const MAX_MARKS: usize = 4096;
 
@@ -75,6 +83,8 @@ struct Running {
     /// The same every few rows, for those that end further up.
     marks: Vec<(u32, Total)>,
     step: u32,
+    /// When it was asked for.
+    used: u64,
 }
 impl Running {
     /// Keeps the total down to that row, if the last one kept is far enough.
@@ -120,24 +130,67 @@ impl Group {
             t
         };
         let n = self.rows.partition_point(|r| *r <= row);
-        while self.marks.len() <= n / STEP {
+        while self.marks.len() < n / STEP {
             let k = self.marks.len();
-            self.marks.push(self.marks.last().map_or_else(Total::default, |t| add(*t, &self.values[(k - 1) * STEP..k * STEP])));
+            self.marks.push(add(self.marks.last().copied().unwrap_or_default(), &self.values[k * STEP..(k + 1) * STEP]));
         }
-        let mut t = add(self.marks[n / STEP], &self.values[n / STEP * STEP..n]);
+        let whole = (n / STEP).checked_sub(1).map_or_else(Total::default, |k| self.marks[k]);
+        let mut t = add(whole, &self.values[n / STEP * STEP..n]);
         t.error = self.error.filter(|e| e.0 <= row).map(|e| e.1);
         t
     }
+}
+impl Slot for Group {
+    // The numbers and rows of a value of its own, as they are reserved.
+    const HEAP: usize = 80;
+}
+/// Row, from the first one of the range, and column.
+type Spot = (u32, u32);
+/// Where a value is: nearly always, in one place.
+enum Spots {
+    One([Spot; 1]),
+    Many(Vec<Spot>),
+}
+impl Default for Spots {
+    fn default() -> Spots {
+        Spots::Many(vec![])
+    }
+}
+impl Slot for Spots {
+    const HEAP: usize = 0;
+}
+impl Spots {
+    fn push(&mut self, x: Spot) {
+        match self {
+            Spots::Many(v) if v.is_empty() => *self = Spots::One([x]),
+            Spots::Many(v) => v.push(x),
+            Spots::One([first]) => *self = Spots::Many(vec![*first, x]),
+        }
+    }
+    /// Those that are not below a range.
+    fn until(&self, g: Range) -> &[Spot] {
+        let v = match self {
+            Spots::One(v) => &v[..],
+            Spots::Many(v) => v,
+        };
+        &v[..v.partition_point(|x| x.0 <= g.f1 - g.f0)]
+    }
+}
+trait Slot: Default {
+    /// The bytes that it takes elsewhere with one thing in it.
+    const HEAP: usize;
 }
 /// Something of each value in the rows of a range already looked at.
 struct Grown<T> {
     next: u32,
     of: HashMap<Key, T>,
     bytes: usize,
+    /// When it was asked for.
+    used: u64,
 }
-impl<T: Default> Grown<T> {
+impl<T: Slot> Grown<T> {
     fn new(next: u32) -> Grown<T> {
-        Grown { next, of: HashMap::new(), bytes: 0 }
+        Grown { next, of: HashMap::new(), bytes: EACH, used: 0 }
     }
     /// What there is of a value, to put there something that takes `each` bytes.
     fn of(&mut self, k: Key, each: usize) -> &mut T {
@@ -145,7 +198,8 @@ impl<T: Default> Grown<T> {
         self.bytes += each;
         let bytes = &mut self.bytes;
         self.of.entry(k).or_insert_with(|| {
-            *bytes += 96 + std::mem::size_of::<T>() + text;
+            // A table has room to spare.
+            *bytes += std::mem::size_of::<(Key, T)>() * 3 / 2 + T::HEAP + text;
             T::default()
         })
     }
@@ -154,6 +208,14 @@ impl<T: Default> Grown<T> {
 type Start = (usize, u32, u32, u32);
 /// The same, and the sheet and the first cell of what is added.
 type GroupsStart = (Start, (usize, u32, u32));
+/// In place of what is added, for the index of where the values are.
+const PLACES: (usize, u32, u32) = (usize::MAX, 0, 0);
+/// When an index was asked for the time before, and whether that was not the first one.
+#[derive(Clone, Copy)]
+struct Before {
+    at: u64,
+    often: bool,
+}
 
 /// The numbers of a range.
 pub(super) struct Numbers {
@@ -185,31 +247,124 @@ impl Numbers {
     }
 }
 
-#[derive(Default)]
 pub(super) struct Totals {
     running: RefCell<HashMap<RunningKey, Running>>,
+    /// How many of them are kept, and those that were not.
+    most: Cell<usize>,
+    lost: RefCell<HashSet<RunningKey>>,
     groups: RefCell<HashMap<GroupsStart, Grown<Group>>>,
-    /// Where each value is: row, from the first one, and column.
-    positions: RefCell<HashMap<Start, Grown<Vec<(u32, u32)>>>>,
-    /// The bytes of both.
+    /// Where each value is.
+    positions: RefCell<HashMap<Start, Grown<Spots>>>,
+    /// The bytes of both, and how many they may be.
     bytes: Cell<usize>,
-    /// The groups asked for once: the second time it pays to make them. A window that moves starts
+    limit: Cell<usize>,
+    /// When each index was asked for: the second time it pays to make it. A window that moves starts
     /// each time at another row, and none of its indexes would be used again.
-    asked: RefCell<std::collections::HashSet<GroupsStart>>,
+    asked: RefCell<HashMap<GroupsStart, Before>>,
+    /// Those that do not fit with the others.
+    left_out: RefCell<HashSet<GroupsStart>>,
+    clock: Cell<u64>,
     numbers: RefCell<HashMap<(usize, (u32, u32, u32, u32)), Result<Arc<Numbers>, u8>>>,
+    #[cfg(test)]
+    made: Cell<usize>,
 }
-impl Totals {
-    /// An index has grown: if all together take too much, the others go.
-    fn grown(&self, by: usize, keep: impl FnOnce()) {
-        self.bytes.set(self.bytes.get() + by);
-        if self.bytes.get() > MAX_BYTES {
-            keep();
-            self.weigh();
+impl Default for Totals {
+    fn default() -> Totals {
+        Totals {
+            running: Default::default(),
+            most: Cell::new(MOST),
+            lost: Default::default(),
+            groups: Default::default(),
+            positions: Default::default(),
+            bytes: Default::default(),
+            limit: Cell::new(USUAL_BYTES),
+            asked: Default::default(),
+            left_out: Default::default(),
+            clock: Default::default(),
+            numbers: Default::default(),
+            #[cfg(test)]
+            made: Default::default(),
         }
     }
-    fn weigh(&self) {
-        let positions = self.positions.borrow().values().map(|x| x.bytes).sum::<usize>();
-        self.bytes.set(positions + self.groups.borrow().values().map(|x| x.bytes).sum::<usize>());
+}
+impl Totals {
+    fn tick(&self) -> u64 {
+        self.clock.set(self.clock.get() + 1);
+        self.clock.get()
+    }
+    /// An index is asked for. When it was the time before, if it is there or it is worth making it.
+    fn ask(&self, k: GroupsStart) -> Option<Before> {
+        let at = self.tick();
+        let there = if k.1 == PLACES { self.positions.borrow().contains_key(&k.0) } else { self.groups.borrow().contains_key(&k) };
+        let mut asked = self.asked.borrow_mut();
+        let before = asked.get(&k).copied().filter(|x| there || at - x.at <= SOON);
+        asked.insert(k, Before { at, often: before.is_some() });
+        before.filter(|_| there || !self.left_out.borrow().contains(&k))
+    }
+    /// The one used the longest ago, but for that one.
+    fn oldest(&self, but: &GroupsStart) -> Option<(u64, GroupsStart)> {
+        let (groups, positions) = (self.groups.borrow(), self.positions.borrow());
+        let all = groups.iter().map(|(k, x)| (x.used, *k)).chain(positions.iter().map(|(k, x)| (x.used, (*k, PLACES))));
+        all.filter(|x| x.1 != *but).min()
+    }
+    fn forget(&self, k: &GroupsStart) {
+        let bytes = if k.1 == PLACES { self.positions.borrow_mut().remove(&k.0).map(|x| x.bytes) } else { self.groups.borrow_mut().remove(k).map(|x| x.bytes) };
+        self.bytes.set(self.bytes.get() - bytes.unwrap_or(0));
+    }
+    /// An index has grown. If all together take too much, those that nobody asks for any more go. One
+    /// that has been asked for since this one was is used by turns with it: taking it out would be
+    /// making it again for each formula, so both stay, and when that is too much, this one does not.
+    /// It takes three times to tell: twice may be two formulas over the same window.
+    fn grown(&self, k: &GroupsStart, by: usize, before: Before) {
+        self.bytes.set(self.bytes.get() + by);
+        while by > 0 && self.bytes.get() > self.limit.get() {
+            let Some((used, old)) = self.oldest(k) else { return };
+            if used < before.at || !before.often {
+                self.forget(&old);
+            } else if self.limit.get() < MAX_BYTES {
+                self.limit.set((self.limit.get() * 2).min(MAX_BYTES));
+            } else {
+                self.forget(k);
+                self.left_out.borrow_mut().insert(*k);
+                return;
+            }
+        }
+    }
+    /// The index of a range, out of those that are kept while it grows, or a new one.
+    fn take<K: Eq + std::hash::Hash, T: Slot>(&self, all: &RefCell<HashMap<K, Grown<T>>>, k: &K, first: u32) -> Grown<T> {
+        let x = all.borrow_mut().remove(k);
+        #[cfg(test)]
+        self.made.set(self.made.get() + x.is_none() as usize);
+        self.bytes.set(self.bytes.get() - x.as_ref().map_or(0, |x| x.bytes));
+        x.unwrap_or_else(|| Grown::new(first))
+    }
+    /// Puts it back, `had` bytes having been its size.
+    fn put<K: Eq + std::hash::Hash, T: Slot>(&self, all: &RefCell<HashMap<K, Grown<T>>>, k: K, mut x: Grown<T>, had: usize, name: GroupsStart, before: Before) {
+        x.used = self.clock.get();
+        let (all_of_it, by) = (x.bytes, x.bytes - had);
+        let is_new = all.borrow_mut().insert(k, x).is_none();
+        debug_assert!(is_new);
+        self.bytes.set(self.bytes.get() + all_of_it - by);
+        self.grown(&name, by, before);
+    }
+    /// Keeps a total. Those of a window that moves start each time at another row and are not asked for
+    /// again: when there are many, the one used the longest ago goes. If they are, there is room for more.
+    fn keep_running(&self, k: RunningKey, mut x: Running) {
+        x.used = self.tick();
+        let mut all = self.running.borrow_mut();
+        if all.len() >= self.most.get() {
+            let mut lost = self.lost.borrow_mut();
+            if lost.remove(&k) && self.most.get() < MAX_RUNNING {
+                self.most.set(self.most.get() * 2);
+            } else if let Some(old) = all.iter().min_by_key(|x| x.1.used).map(|x| x.0.clone()) {
+                all.remove(&old);
+                if lost.len() >= 4 * MAX_RUNNING {
+                    lost.clear();
+                }
+                lost.insert(old);
+            }
+        }
+        all.insert(k, x);
     }
     /// Some cells have changed: what included them is no longer valid.
     pub(super) fn invalidate(&self, h: usize, r: Range) {
@@ -224,27 +379,25 @@ impl Totals {
             });
         }
         let within = |k: &Start, next: u32| k.0 == h && columns(k.2, k.3) && k.1 <= r.f1 && r.f0 < next;
-        let mut gone = false;
+        let mut gone = 0;
         let mut x = self.positions.borrow_mut();
         if !x.is_empty() {
-            let n = x.len();
-            x.retain(|k, x| !within(k, x.next));
-            gone = x.len() < n;
+            x.retain(|k, x| {
+                let stays = !within(k, x.next);
+                gone += if stays { 0 } else { x.bytes };
+                stays
+            });
         }
-        drop(x);
         let mut x = self.groups.borrow_mut();
-        let n = x.len();
         if !x.is_empty() {
             x.retain(|(k, s), x| {
                 let added = (s.0, s.1, s.2, s.2.saturating_add(k.3 - k.2));
-                !within(k, x.next) && !within(&added, s.1.saturating_add(x.next - k.1))
+                let stays = !within(k, x.next) && !within(&added, s.1.saturating_add(x.next - k.1));
+                gone += if stays { 0 } else { x.bytes };
+                stays
             });
         }
-        gone |= x.len() < n;
-        drop(x);
-        if gone {
-            self.weigh();
-        }
+        self.bytes.set(self.bytes.get() - gone);
         let mut x = self.numbers.borrow_mut();
         if !x.is_empty() {
             x.retain(|(s, k), _| !(*s == h && k.0 <= r.f1 && k.2 >= r.f0 && columns(k.1, k.3)));
@@ -282,7 +435,7 @@ impl<'a> Ctx<'a> {
         let k = (self.index_of(h), g.f0, g.c0, g.c1, which);
         let short = g.f1 - g.f0 < SHORT;
         let kept = if short { None } else { c.totals.running.borrow_mut().remove(&k) };
-        let mut x = kept.unwrap_or(Running { tip: (g.f0, Total::default()), marks: vec![], step: SHORT });
+        let mut x = kept.unwrap_or(Running { tip: (g.f0, Total::default()), marks: vec![], step: SHORT, used: 0 });
         let end = g.f1 + 1;
         let (from, mut t) = if x.tip.0 <= end { x.tip } else { x.marks[..x.marks.partition_point(|m| m.0 <= end)].last().copied().unwrap_or((g.f0, Total::default())) };
         for (y, c) in h.in_range(Range { f0: from, ..g }) {
@@ -320,12 +473,7 @@ impl<'a> Ctx<'a> {
             if end > x.tip.0 {
                 x.tip = (end, t);
             }
-            let mut all = c.totals.running.borrow_mut();
-            if all.len() >= MOST {
-                // Totals of a window that moves: each one starts at a different row.
-                all.clear();
-            }
-            all.insert(k, x);
+            c.totals.keep_running(k, x);
         }
         Ok(t)
     }
@@ -374,24 +522,19 @@ impl<'a> Ctx<'a> {
         }
         r
     }
-    /// Whether there is an index of where the values of a range are, or it is worth making it: another
-    /// range that starts at the same place has been asked for.
-    fn has_positions(&self, c: &Cache, h: &Sheet, g: Range) -> bool {
-        let k = (self.index_of(h), g.f0, g.c0, g.c1);
-        c.totals.positions.borrow().contains_key(&k) || self.again(c, (k.0, (g.f0, g.c0, u32::MAX, g.c1)))
+    /// Asks for the index of where the values of a range are: when it was the time before, if it can be used.
+    fn ask_positions(&self, c: &Cache, h: &Sheet, g: Range) -> Option<Before> {
+        c.totals.ask(((self.index_of(h), g.f0, g.c0, g.c1), PLACES))
     }
     /// Does something with where the values of a range are: also those of the rows below, if others
-    /// have asked for them.
-    fn with_positions<T>(&self, c: &Cache, h: &Sheet, g: Range, f: impl FnOnce(&HashMap<Key, Vec<(u32, u32)>>) -> T) -> Result<T, u8> {
+    /// have asked for them. `before` is what `ask_positions` said.
+    fn with_positions<T>(&self, c: &Cache, h: &Sheet, g: Range, before: Before, f: impl FnOnce(&HashMap<Key, Spots>) -> T) -> Result<T, u8> {
         let k = (self.index_of(h), g.f0, g.c0, g.c1);
-        let mut all = c.totals.positions.borrow_mut();
-        let mut p = all.remove(&k).unwrap_or_else(|| Grown::new(g.f0));
-        let before = p.bytes;
+        let mut p = c.totals.take(&c.totals.positions, &k, g.f0);
+        let had = p.bytes;
         if p.next <= g.f1 {
             for (y, x) in h.in_range(Range { f0: p.next, ..g }) {
                 if !self.spend(1) {
-                    drop(all);
-                    c.totals.weigh();
                     return Err(VALUE);
                 }
                 for q in keys(&value(self.workbook, h, x)) {
@@ -402,16 +545,7 @@ impl<'a> Ctx<'a> {
         }
         self.spend(1);
         let r = f(&p.of);
-        if all.len() >= MANY {
-            all.clear();
-        }
-        let by = p.bytes - before;
-        all.insert(k, p);
-        drop(all);
-        c.totals.grown(by, || {
-            c.totals.positions.borrow_mut().retain(|x, _| *x == k);
-            c.totals.groups.borrow_mut().clear();
-        });
+        c.totals.put(&c.totals.positions, k, p, had, (k, PLACES), before);
         Ok(r)
     }
     /// CONTAR.SI, SUMAR.SI, PROMEDIO.SI, MAX.SI.CONJUNTO… with a single equality criterion.
@@ -442,25 +576,22 @@ impl<'a> Ctx<'a> {
                 Ok(t)
             };
             if n == "COUNT" {
-                if !self.has_positions(c, h, g) {
-                    return walked(None).map(|t| Num(t.filled as f64));
-                }
-                return self.with_positions(c, h, g, |p| Num(p.get(&q).map_or(0, |v| until(v, g).len()) as f64));
+                return match self.ask_positions(c, h, g) {
+                    Some(before) => self.with_positions(c, h, g, before, |p| Num(p.get(&q).map_or(0, |v| v.until(g).len()) as f64)),
+                    None => walked(None).map(|t| Num(t.filled as f64)),
+                };
             }
             let (h2, s) = self.range(what.unwrap_or(range)).ok_or(VALUE)??;
             let k = ((self.index_of(h), g.f0, g.c0, g.c1), (self.index_of(h2), s.f0, s.c0));
-            let mut all = c.totals.groups.borrow_mut();
-            if !all.contains_key(&k) && c.totals.asked.borrow_mut().insert(k) {
+            let Some(before) = c.totals.ask(k) else {
                 let t = walked(Some((h2, s)))?;
                 return t.error.map_or_else(|| t.result(n), Err);
-            }
-            let mut p = all.remove(&k).unwrap_or_else(|| Grown::new(g.f0));
-            let before = p.bytes;
+            };
+            let mut p = c.totals.take(&c.totals.groups, &k, g.f0);
+            let had = p.bytes;
             if p.next <= g.f1 {
                 for (f, x) in h.in_range(Range { f0: p.next, ..g }) {
                     if !self.spend(1) {
-                        drop(all);
-                        c.totals.weigh();
                         return Err(VALUE);
                     }
                     let y = cell_value(self.workbook, h2, s.f0.saturating_add(f - g.f0), s.c0.saturating_add(x.col as u32 - g.c0));
@@ -480,16 +611,7 @@ impl<'a> Ctx<'a> {
             }
             self.spend(1);
             let t = p.of.get_mut(&q).map_or_else(Total::default, |x| x.until(g.f1));
-            if all.len() >= MANY {
-                all.clear();
-            }
-            let by = p.bytes - before;
-            all.insert(k, p);
-            drop(all);
-            c.totals.grown(by, || {
-                c.totals.groups.borrow_mut().retain(|x, _| *x == k);
-                c.totals.positions.borrow_mut().clear();
-            });
+            c.totals.put(&c.totals.groups, k, p, had, k, before);
             t.error.map_or_else(|| t.result(n), Err)
         })();
         Some(r)
@@ -501,9 +623,7 @@ impl<'a> Ctx<'a> {
         if !criteria.is_plain() || matches!(criteria.val, Empty | Error(_)) {
             return None;
         }
-        if !self.has_positions(c, h, g) {
-            return None;
-        }
+        let before = self.ask_positions(c, h, g)?;
         let mut wanted = vec![key(&criteria.val)?];
         if let Num(x) = criteria.val {
             // Numbers that differ in the last bits are equal, and may round to another key.
@@ -513,8 +633,8 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
-        let v = self.with_positions(c, h, g, |all| {
-            let mut found = wanted.iter().filter_map(|k| all.get(k)).map(|v| until(v, g));
+        let v = self.with_positions(c, h, g, before, |all| {
+            let mut found = wanted.iter().filter_map(|k| all.get(k)).map(|v| v.until(g));
             let mut v = found.next().unwrap_or_default().to_vec();
             let one = v.len();
             found.for_each(|x| v.extend(x));
@@ -529,11 +649,6 @@ impl<'a> Ctx<'a> {
         Some(v)
     }
 }
-/// The positions that are not below a range.
-fn until(v: &[(u32, u32)], g: Range) -> &[(u32, u32)] {
-    &v[..v.partition_point(|x| x.0 <= g.f1 - g.f0)]
-}
-
 #[cfg(test)]
 #[path = "eval_totals_tests.rs"]
 mod tests;

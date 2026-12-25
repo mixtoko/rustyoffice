@@ -128,9 +128,8 @@ fn what_is_kept_has_a_limit() {
             }
             let t = &cache.totals;
             let kept = t.bytes.get();
-            t.weigh();
-            assert_eq!(t.bytes.get(), kept);
-            assert!(kept <= MAX_BYTES, "{kept}");
+            assert_eq!(kept, weight(t));
+            assert!(kept <= USUAL_BYTES && t.limit.get() == USUAL_BYTES, "{kept}");
         }
     };
     // Nothing asks for the same one twice, but the count with two criteria for that of the other.
@@ -145,7 +144,8 @@ fn what_is_kept_has_a_limit() {
         assert_eq!(compute(&l, &big, Some(&cache), "COUNTIF(A1:A60000,0.3)"), compute(&l, &big, None, "COUNTIF(A1:A60000,0.3)"));
         assert_eq!(compute(&l, &big, Some(&cache), "SUMIF(A1:C60000,0.3)"), compute(&l, &big, None, "SUMIF(A1:C60000,0.3)"));
     }
-    assert!(cache.totals.bytes.get() > MAX_BYTES && cache.totals.groups.borrow().len() + cache.totals.positions.borrow().len() == 1);
+    assert!(cache.totals.bytes.get() > USUAL_BYTES && cache.totals.bytes.get() == weight(&cache.totals));
+    assert_eq!(cache.totals.groups.borrow().len() + cache.totals.positions.borrow().len(), 2);
     // The marks of a long total are further apart, and give the same.
     let long = sheet(300_000, &[]);
     for to in [300_000, 299_999, 150_001, 131_072, 77, 260_000] {
@@ -154,4 +154,53 @@ fn what_is_kept_has_a_limit() {
     }
     assert!(cache.totals.running.borrow().values().all(|x| x.marks.len() <= MAX_MARKS && x.step >= SHORT));
     assert!(cache.totals.running.borrow().values().any(|x| x.step > SHORT));
+}
+fn weight(t: &Totals) -> usize {
+    t.groups.borrow().values().map(|x| x.bytes).sum::<usize>() + t.positions.borrow().values().map(|x| x.bytes).sum::<usize>()
+}
+
+/// Columns asked by turns, as when looking for repeated values in all of them: together they take more
+/// than is usual, and each index is still made twice at most. When they do not fit in any way, those that
+/// are there stay, and the rest go without one.
+#[test]
+fn columns_by_turns() {
+    const ROWS: usize = 8000;
+    let mut h = Sheet::default();
+    for i in 0..ROWS {
+        h.rows.push(Row::new(i as u32, h.cells.len() as u32, None));
+        // The last column is short of different values.
+        h.cells.extend((0..24).map(|c| Cell { col: c, style: 0, kind: Kind::Num, datum: (if c == 23 { i % 5 } else { i * 24 + c as usize } as f64).to_bits(), formula: false }));
+        h.end_row();
+    }
+    let l = Workbook::default();
+    let name = |c: usize| (b'A' + c as u8) as char;
+    for (columns, kinds) in [(2, 1), (4, 1), (10, 1), (2, 2), (23, 1), (23, 2)] {
+        let cache = Cache::default();
+        for i in 1..=12 {
+            for c in (0..columns).chain([23]) {
+                let (x, y) = (name(c), name((c + 1) % 23));
+                for f in &[format!("COUNTIF({x}$1:{x}${ROWS},{x}{i})"), format!("SUMIF({x}$1:{x}${ROWS},{x}{i},{y}$1:{y}${ROWS})")][..kinds] {
+                    assert!(same(&compute(&l, &h, Some(&cache), f), &compute(&l, &h, None, f)), "{f}");
+                }
+            }
+        }
+        let t = &cache.totals;
+        let indexes = if columns == 23 { 24 } else { columns + 1 } * kinds;
+        assert!((indexes..=2 * indexes).contains(&t.made.get()), "{columns} {kinds}: {}", t.made.get());
+        assert_eq!(t.bytes.get(), weight(t));
+        assert!(t.bytes.get() > USUAL_BYTES && t.bytes.get() <= MAX_BYTES, "{columns} {kinds}: {}", t.bytes.get());
+        assert_eq!(t.left_out.borrow().is_empty(), columns < 23, "{columns} {kinds}");
+    }
+    // The same with more totals than are usually kept.
+    let cache = Cache::default();
+    for to in [ROWS, ROWS - 1, ROWS - 2, ROWS] {
+        for c in 0..23 {
+            for from in [1, 2, 3, 4] {
+                let f = format!("SUM({x}{from}:{x}{to})", x = name(c));
+                assert!(same(&compute(&l, &h, Some(&cache), &f), &compute(&l, &h, None, &f)), "{f}");
+            }
+        }
+    }
+    let t = &cache.totals;
+    assert_eq!((t.running.borrow().len(), t.most.get()), (92, 128));
 }
