@@ -188,3 +188,48 @@ fn long_presentations_do_not_take_long() {
     assert!(t.elapsed().as_secs_f32() < 10.);
     assert!(c.same == 299 && c.rows.len() == 1 && c.rows[0].moved, "{:?}", short(&c));
 }
+
+/// Slides of 400 words out of `all`, no two of the same presentation alike.
+fn prints(n: usize, all: u64, from: u64) -> Vec<Print> {
+    (0..n as u64)
+        .map(|k| {
+            let k = k + from;
+            let mut words: Vec<u64> = if all == 0 { (0..400).map(|w| hash(&(k, w))).collect() } else { (0..400).map(|w| hash(&((w * 7919 + k * (w % 13 + 1)) % all))).collect() };
+            words.sort_unstable();
+            Print { sid: k as u32, title: format!("{k}"), words, text: k, look: 0, notes: 0, motion: 0, comments: 0, hidden: false, layout: String::new(), design: 0 }
+        })
+        .collect()
+}
+#[test]
+#[ignore = "a measure"]
+fn time_of_the_most_slides() {
+    for all in [0, 400, 1000, 20_000] {
+        let (a, b) = (prints(5000, all, 0), prints(5000, all, 1_000_000));
+        let t = testdir::CpuTimer::start();
+        let n = pair(&a, &b, &|| false).unwrap().len();
+        eprintln!("{all}: {n} pairs, {:.1} s", t.elapsed().as_secs_f32());
+    }
+}
+
+#[test]
+fn words_are_counted_the_same_at_once() {
+    let mut v: Vec<Print> = [0, 30, 400, 1000].iter().flat_map(|all| prints(6, *all, 5)).collect();
+    v[3].words.clear();
+    let mut free = vec![true; v.len()];
+    free[7] = false;
+    let index = Index::of(&v, &free);
+    let mut n = vec![9; v.len()];
+    for a in &v {
+        index.common(&a.words, &mut n);
+        for (j, b) in v.iter().enumerate() {
+            assert_eq!(part(n[j] as usize, &a.words, &b.words), if free[j] { a.alike(b) } else { 0. });
+        }
+    }
+}
+#[test]
+fn it_can_be_stopped_while_pairing() {
+    let (a, b) = (prints(20, 0, 0), prints(20, 1000, 100));
+    let n = std::cell::Cell::new(0);
+    let stop = || n.replace(n.get() + 1) == 30;
+    assert_eq!(pair(&a, &b, &stop).unwrap_err(), "cancelado");
+}

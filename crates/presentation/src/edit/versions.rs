@@ -8,6 +8,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 const MAX_WORDS: usize = 400;
 /// The most alike that are kept for each slide while looking for its pair.
 const MAX_ALIKE: usize = 8;
+/// Slides here times slides there that are put in order at once.
+const MAX_TABLE: usize = 50_000_000;
+const STOPPED: &str = "cancelado";
 
 /// What is different in a slide that is in both.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -89,8 +92,43 @@ impl Print {
                 std::cmp::Ordering::Equal => (i, j, n) = (i + 1, j + 1, n + 1),
             }
         }
-        if n == 0 { 0. } else { 2. * n as f32 / (a.len() + b.len()) as f32 }
+        part(n, a, b)
     }
+}
+/// How much of what two slides say is the words that both have.
+fn part(common: usize, a: &[u64], b: &[u64]) -> f32 {
+    if common == 0 { 0. } else { 2. * common as f32 / (a.len() + b.len()) as f32 }
+}
+/// Which slides have each word: what one has in common with thousands is counted at once.
+#[derive(Default)]
+struct Index {
+    words: Vec<u64>,
+    slides: Vec<u32>,
+}
+impl Index {
+    /// Of the ones that are free.
+    fn of(v: &[Print], free: &[bool]) -> Index {
+        let mut all: Vec<(u64, u32)> = v.iter().enumerate().filter(|x| free[x.0]).flat_map(|(j, p)| each(&p.words).map(move |w| (w, j as u32))).collect();
+        all.sort_unstable();
+        Index { words: all.iter().map(|x| x.0).collect(), slides: all.iter().map(|x| x.1).collect() }
+    }
+    /// How many of these words each slide has.
+    fn common(&self, words: &[u64], n: &mut [u16]) {
+        n.fill(0);
+        for w in each(words) {
+            let from = self.words.partition_point(|x| *x < w);
+            let many = self.words[from..].iter().take_while(|x| **x == w).count();
+            self.slides[from..from + many].iter().for_each(|j| n[*j as usize] += 1);
+        }
+    }
+}
+/// The words, in order, with the second time that one is said as another word, and so on.
+fn each(words: &[u64]) -> impl Iterator<Item = u64> + '_ {
+    let mut last = (0, 0u32);
+    words.iter().map(move |w| {
+        last = if last.0 == *w { (*w, last.1 + 1) } else { (*w, 1) };
+        if last.1 == 1 { *w } else { hash(&last) }
+    })
 }
 fn hash(x: &(impl Hash + ?Sized)) -> u64 {
     let mut h = DefaultHasher::new();
@@ -258,10 +296,10 @@ impl Editor {
     pub fn compare(&mut self, other: &mut Editor, stop: &dyn Fn() -> bool) -> R<Comparison> {
         let prints = |e: &mut Editor| {
             let mut seen = Parts::default();
-            (0..e.num()).map(|i| if stop() { Err("cancelado".to_string()) } else { e.print_of(i, &mut seen) }).collect::<R<Vec<_>>>()
+            (0..e.num()).map(|i| if stop() { Err(STOPPED.to_string()) } else { e.print_of(i, &mut seen) }).collect::<R<Vec<_>>>()
         };
         let (a, b) = (prints(self)?, prints(other)?);
-        let pairs = pair(&a, &b);
+        let pairs = pair(&a, &b, stop)?;
         let still = in_order(&pairs);
         let there: HashMap<usize, usize> = pairs.iter().copied().collect();
         let mut rows = vec![];
@@ -400,8 +438,8 @@ impl Editor {
     }
 }
 
-/// Which slides are the same one, by their place here.
-fn pair(a: &[Print], b: &[Print]) -> Vec<(usize, usize)> {
+/// Which slides are the same one, by their place here. `stop` is asked before each slide too.
+fn pair(a: &[Print], b: &[Print], stop: &dyn Fn() -> bool) -> R<Vec<(usize, usize)>> {
     let mut there: Vec<Option<usize>> = vec![None; a.len()];
     let mut free = vec![true; b.len()];
     let join = |i: usize, j: usize, there: &mut [Option<usize>], free: &mut [bool]| {
@@ -412,7 +450,7 @@ fn pair(a: &[Print], b: &[Print]) -> Vec<(usize, usize)> {
     // The ones that did not change at all, in the same order as far as they are; then the rest.
     let whole = |v: &[Print]| v.iter().map(Print::whole).collect::<Vec<_>>();
     let (wa, wb) = (whole(a), whole(b));
-    for (i, j) in common(&wa, &wb) {
+    for (i, j) in common(&wa, &wb, stop)? {
         join(i, j, &mut there, &mut free);
     }
     let mut places: HashMap<u64, Vec<usize>> = HashMap::new();
@@ -436,12 +474,18 @@ fn pair(a: &[Print], b: &[Print]) -> Vec<(usize, usize)> {
     }
     // The most alike ones first.
     let mut alike: Vec<(f32, usize, usize)> = vec![];
+    let index = if there.contains(&None) { Index::of(b, &free) } else { Index::default() };
+    let mut common = vec![0; b.len()];
     for i in (0..a.len()).filter(|i| there[*i].is_none()) {
+        if stop() {
+            return Err(STOPPED.into());
+        }
         let mut v: Vec<(f32, usize, usize)> = vec![];
-        for (j, p) in b.iter().enumerate() {
+        index.common(&a[i].words, &mut common);
+        for (j, p) in b.iter().enumerate().filter(|x| free[x.0]) {
             let title = !p.title.is_empty() && p.title == a[i].title;
-            let s = a[i].alike(p).max(if title { 0.6 } else { 0. });
-            if s >= 0.5 && free[j] {
+            let s = part(common[j] as usize, &a[i].words, &p.words).max(if title { 0.6 } else { 0. });
+            if s >= 0.5 {
                 v.push((s, i, j));
             }
         }
@@ -463,16 +507,24 @@ fn pair(a: &[Print], b: &[Print]) -> Vec<(usize, usize)> {
             join(i, j, &mut there, &mut free);
         }
     }
-    there.into_iter().enumerate().filter_map(|(i, j)| Some((i, j?))).collect()
+    Ok(there.into_iter().enumerate().filter_map(|(i, j)| Some((i, j?))).collect())
 }
 /// The longest run of equal things in the same order in both.
-fn common(a: &[u64], b: &[u64]) -> Vec<(usize, usize)> {
+fn common(a: &[u64], b: &[u64], stop: &dyn Fn() -> bool) -> R<Vec<(usize, usize)>> {
     let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let mut v: Vec<(usize, usize)> = (0..start).map(|k| (k, k)).collect();
     let (a, b) = (&a[start..], &b[start..]);
     let w = b.len() + 1;
-    let mut t = vec![0u16; (a.len() + 1) * w];
+    let size = (a.len() + 1) * w;
+    let mut t = vec![0u16; if size > MAX_TABLE { 1 } else { size }];
+    // It takes the one times the other: with far more slides than anybody has, only the start counts.
+    if t.len() == 1 {
+        return Ok(v);
+    }
     for i in (0..a.len()).rev() {
+        if stop() {
+            return Err(STOPPED.into());
+        }
         for j in (0..b.len()).rev() {
             t[i * w + j] = if a[i] == b[j] { t[(i + 1) * w + j + 1] + 1 } else { t[(i + 1) * w + j].max(t[i * w + j + 1]) };
         }
@@ -488,7 +540,7 @@ fn common(a: &[u64], b: &[u64]) -> Vec<(usize, usize)> {
             j += 1;
         }
     }
-    v
+    Ok(v)
 }
 /// The slides here that did not have to be moved: the most that are in the same order in both.
 fn in_order(pairs: &[(usize, usize)]) -> HashSet<usize> {
