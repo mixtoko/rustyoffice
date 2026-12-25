@@ -131,8 +131,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
 - **Common abbreviations are not misspelled**, such as Mr., etc., Feb. or p., in the eleven languages, and the word after them does not get a capital.
-- ODT: the gradient, the picture or the hatch of a text frame is seen and kept: it was lost. The spacing added to each line is exactly what the
-  file says, whatever the size of the letters.
+- ODT: the gradient or the picture of a text frame is seen and kept, and its hatch is kept: they were lost. The gradient or the picture of a page is saved as
+  such, and not as a drawing in a header that moved the text down. The spacing added to each line is exactly what the file says, whatever the size of the letters.
 - ODP: bold, the size and the rest of the look given to an empty placeholder before writing are saved, and a line with text in a turned group comes back as it was.
 - RustyCalc: rejecting the changes gives back the format of the cells that were emptied and filled again, such as dates that came back as numbers.
 

@@ -663,6 +663,12 @@ fn the_page_has_its_background() {
     let again = from_docx(&to_docx(&picture).unwrap().bytes).unwrap().bytes;
     let (x, s) = shapes(&again);
     assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
+    // There it is of the page again, not a drawing in its header, which is not made for it.
+    let style = |b: &[u8]| part(&from_docx(&to_docx(b).unwrap().bytes).unwrap().bytes, "styles.xml");
+    let x = style(&picture);
+    assert!(x.contains(r#"draw:background-size="border""#) && x.contains(r#"draw:fill="bitmap""#) && x.contains("Cabecera") && !x.contains("<draw:custom-shape"), "{x}");
+    let x = style(&page("", "", r#"draw:fill="gradient" draw:fill-gradient-name="G" draw:background-size="full""#, ""));
+    assert!(x.contains(r#"draw:background-size="full" draw:fill="gradient""#) && !x.contains("<draw:custom-shape") && !x.contains("<style:header>"), "{x}");
 }
 
 /// The signs around the number of the notes and the line above them, from one format to the other.
