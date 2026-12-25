@@ -71,6 +71,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: a double click in a shape puts the cursor in its text, on the page**, also in one without text and in those of a group. Enter, F2 or just
   typing with the shape chosen do it too, Esc goes back to the shape, and a click outside leaves it. It was asked for in a dialog, which is still in the
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
+- **On a system in a language that the interface does not have (Swedish, Danish, Czech, Greek, Russian, Turkish…)**, RustyCalc follows the numbers, dates and
+  currency of the country with the names in English, instead of those of the United States. It can be chosen in Preferences as English (Europe).
+- RustyWriter: in French, no-break spaces before `: ; ! ?` and inside « » are put while typing (an option of AutoCorrect), and Polish, Swedish, Czech, Russian,
+  Swiss and other quotes are those of each language.
+- RustyWriter and RustyImpress: a paragraph that begins with an Arabic or a Hebrew letter runs from right to left without asking for it.
+- RustyCalc understands the names that Excel gives to functions in each language, as well as those of LibreOffice, times with AM and PM, dates with their
+  weekday and prices in another currency.
 
 ### Fixed
 - **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
@@ -127,6 +134,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyDraw: the selection is exported as PNG with nothing behind it, as in LibreOffice.
 - RustyImpress and RustyDraw: with the proportion kept, the height is seen to change as the width is typed. New dimension lines are away from what they
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
+- **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
+  follow the country where the file is opened, in both programs, as they do in Excel files.
+- Reviewing the spelling without a dictionary of the language said that there was nothing left to review: it now says that it is missing and leads to where it is
+  downloaded, and so does automatic hyphenation.
+- Dates and times put in a text, also in its header and footer, are written as in its language, and not always as in Spanish. Some names in Spanish no longer reach files
+  written in another language.
+- Percentages, the buttons of the decimals and the samples of the dialogs are written as in each language, and in a narrow window the box of styles shows the level of
+  a heading.
 
 ### Faster
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)

@@ -1605,6 +1605,26 @@ impl App {
         let s = format!("{}…", s[..b].trim_end());
         self.raw_label(o, &s, x, y, size, color, false);
     }
+    /// [`App::raw_clipped`] without what does not fit of the middle: «Heading 1» and «Heading 2»
+    /// are told apart by their end.
+    #[allow(clippy::too_many_arguments)]
+    fn middle_clipped(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, size: f32, color: u32) {
+        let c = self.fonts.find("Carlito", false, false);
+        let f = self.fonts.shape_text(&c, s);
+        let room = w / size - 0.8;
+        if f.width * size <= w || room < 3. || s.chars().count() > 300 || s.chars().any(char::is_control) {
+            return self.raw_clipped(o, s, x, y, w, size, color);
+        }
+        let (mut a, mut b) = (f.byte_at(room * 0.7).min(s.len()), f.byte_at(f.width - room * 0.3).min(s.len()));
+        while !s.is_char_boundary(a) {
+            a -= 1;
+        }
+        while !s.is_char_boundary(b) {
+            b += 1;
+        }
+        let s = format!("{}…{}", s[..a].trim_end(), s[b.max(a)..].trim_start());
+        self.raw_label(o, &s, x, y, size, color, false);
+    }
     #[allow(clippy::too_many_arguments)]
     fn button(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, h: f32, a: Action, t: &Theme) -> f32 {
         let s = crate::lang::tr(s);
@@ -1753,7 +1773,7 @@ impl App {
         o.push(Command::Rect { x: 0., y, w: aw, h: 1. / self.e, color: t.line });
         let mut right = aw - 6.;
         if let Some(z) = self.zoom_now() {
-            for (s, a) in [("+".to_string(), Action::Zoom(1)), (format!("{} %", (z * 100.).round()), Action::Shared(shared::Cmd::Zoom(shared::zoom::Op::Menu))), ("−".into(), Action::Zoom(-1))] {
+            for (s, a) in [("+".to_string(), Action::Zoom(1)), (crate::regional::percent((z * 100.).round()), Action::Shared(shared::Cmd::Zoom(shared::zoom::Op::Menu))), ("−".into(), Action::Zoom(-1))] {
                 right -= self.width(&s, SIZE, false) + 20.;
                 self.button(o, &s, right, y + 1., FOOTER_HEIGHT - 2., a, t);
             }

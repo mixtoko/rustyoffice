@@ -72,6 +72,7 @@ const DATES_PL: [&str; 10] = ["dd.mm.yyyy", "d.m.yy", "dd.mm.yy", "d mmm yy", "d
 const DATES_NL: [&str; 10] = ["dd-mm-yyyy", "d-m-yy", "dd-mm-yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd d mmmm yyyy", "yyyy-mm-dd", "dd-mm-yyyy hh:mm"];
 const DATES_EU: [&str; 10] = ["yyyy/mm/dd", "yy/m/d", "yy/mm/dd", "d-mmm-yy", "d-mmm", "mmm-yy", "yyyy\"(e)ko \"mmmm\"ren \"d\"(a)\"", "dddd, yyyy\"(e)ko \"mmmm\"ren \"d\"(a)\"", "yyyy-mm-dd", "yyyy/mm/dd hh:mm"];
 const DATES_CA: [&str; 10] = ["yyyy-mm-dd", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "dddd, mmmm d, yyyy", "m/d/yyyy", "yyyy-mm-dd h:mm"];
+const DATES_ISO: [&str; 10] = ["yyyy-mm-dd", "yy-mm-dd", "d/m/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "dd/mm/yyyy", "yyyy-mm-dd hh:mm"];
 /// The Format Cells date list for the locale: Spanish (also pt, ca, es-MX: "d de mmmm de yyyy"),
 /// US or UK given by the dialog, the rest here.
 pub(super) fn cell_dates(es: &'static [&'static str; 10], us: &'static [&'static str; 10], gb: &'static [&'static str; 10]) -> &'static [&'static str; 10] {
@@ -86,6 +87,12 @@ pub(super) fn cell_dates(es: &'static [&'static str; 10], us: &'static [&'static
         EuEs => &DATES_EU,
         NlNl => &DATES_NL,
         PlPl => &DATES_PL,
+        EnEu => match current().short_date {
+            "dd.mm.yyyy" => &DATES_PL,
+            "dd-mm-yyyy" => &DATES_NL,
+            "yyyy-mm-dd" => &DATES_ISO,
+            _ => gb,
+        },
     }
 }
 

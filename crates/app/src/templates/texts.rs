@@ -101,7 +101,7 @@ pub(super) fn sales_tax() -> (f64, Option<&'static str>) {
         Regional::EnGb | Regional::FrFr => (0.2, None),
         Regional::ItIt => (0.22, None),
         Regional::PtPt | Regional::PlPl => (0.23, None),
-        Regional::EsEs | Regional::CaEs | Regional::GlEs | Regional::EuEs | Regional::NlNl => (0.21, None),
+        Regional::EsEs | Regional::CaEs | Regional::GlEs | Regional::EuEs | Regional::NlNl | Regional::EnEu => (0.21, None),
     };
     (rate, name.filter(|_| lang::lang() == Lang::En))
 }

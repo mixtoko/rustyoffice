@@ -304,7 +304,7 @@ impl Format {
                         right.push(dec());
                         right.push(vec![rot("Cifras enteras como mínimo"), Control::TextField { id: LEADING, width: 60. }]);
                         right.push(vec![bbox(11, "Separador de miles", v.thousands)]);
-                        right.push(vec![rot("Negativos"), list(12, 170., &NEGATIVES, v.negatives)]);
+                        right.push(vec![rot("Negativos"), Control::Dropdown { id: 12, width: 170., options: NEGATIVES.iter().map(|s| crate::regional::sample(crate::lang::tr(s))).collect(), selected: v.negatives }]);
                     }
                     2 => {
                         right.push(dec());
