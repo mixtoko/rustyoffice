@@ -309,6 +309,9 @@ impl Rtf<'_> {
                 RunContent::ColumnBreak if !in_table => self.o.push_str("\\column "),
                 RunContent::PageNum => self.o.push_str("{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}"),
                 RunContent::PageCount => self.o.push_str("{\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 1}}"),
+                RunContent::Field(f) if f.page_instruction().is_some() => {
+                    let _ = write!(self.o, "{{\\field{{\\*\\fldinst{}}}{{\\fldrslt {}}}}}", f.page_instruction().unwrap_or_default().trim_end().replace("\\*", "\\\\*"), f.cached.trim().chars().filter(char::is_ascii_alphanumeric).collect::<String>());
+                }
                 RunContent::Field(f) => self.chunk(&t.prop, &f.value(self.d.map_or(&no_data, |d| &d.field_data), crate::lang::name(t.prop.lang).as_deref().unwrap_or("es-ES"))),
                 // Notes inside notes or too deep are left out.
                 RunContent::Note(i) if level == 0 => {

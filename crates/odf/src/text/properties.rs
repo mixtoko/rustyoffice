@@ -214,35 +214,7 @@ pub fn has_date(d: &Doc, saved: bool) -> bool {
     d.core.iter().any(|x| x.0 == k)
 }
 
-/// `\\* ROMAN` and the like, for the format of a page number.
-pub fn number_switch(instr: &str) -> Option<&'static str> {
-    let w = ooxml::word_fields::words(instr);
-    w.windows(2).filter(|p| p[0] == "\\*").find_map(|p| match p[1].as_str() {
-        "ROMAN" => Some("upperRoman"),
-        "roman" => Some("lowerRoman"),
-        "ALPHABETIC" => Some("upperLetter"),
-        "alphabetic" => Some("lowerLetter"),
-        x if x.eq_ignore_ascii_case("arabic") => Some("decimal"),
-        x if x.eq_ignore_ascii_case("ordinal") => Some("ordinal"),
-        x if x.eq_ignore_ascii_case("cardtext") => Some("cardinalText"),
-        x if x.eq_ignore_ascii_case("ordtext") => Some("ordinalText"),
-        _ => None,
-    })
-}
-/// `PAGE` or `NUMPAGES` with a format of its own.
-pub fn page_instruction(name: &str, format: &str) -> String {
-    let s = match format {
-        "upperRoman" => "ROMAN",
-        "lowerRoman" => "roman",
-        "upperLetter" => "ALPHABETIC",
-        "lowerLetter" => "alphabetic",
-        "ordinal" => "Ordinal",
-        "cardinalText" => "CardText",
-        "ordinalText" => "OrdText",
-        _ => "Arabic",
-    };
-    format!(" {name} \\* {s} ")
-}
+pub use ooxml::word_fields::{number_switch, page_instruction};
 /// `CREATEDATE` or `SAVEDATE`, with its picture.
 pub fn made_instruction(saved: bool, picture: Option<&str>) -> String {
     let p = picture.map(|p| format!(" \\@ \"{}\"", p.replace('"', ""))).unwrap_or_default();
