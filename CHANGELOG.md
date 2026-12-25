@@ -52,6 +52,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- RustyCalc: Alt+F1 inserts a column chart of the table the cursor is in, as in Excel.
 - **RustyImpress: an outline written somewhere else becomes slides.** Pasted in the Outline view, each line goes to its slide, with the levels its tabs, spaces, bullets or
   Markdown headings give it. Slide > Import Slides also takes a text file or a document. A paste went to a text box on the slide behind, where it was not seen.
 - RustyImpress: in the Outline view text can be chosen, with the mouse, Shift or Ctrl+A, also through several slides, to copy, cut, delete, type over or change its
@@ -82,6 +83,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
+  also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
+- RustyImpress: the layouts of a design from somebody else keep their names in other languages. Those that were also a word of the interface were translated, and the rest were not.
+- RustyCalc: a month or a day cut short that is alone in its cell, such as «Feb» over a column, is not underlined as a mistake.
 - RustyCalc: duplicating a sheet of a damaged file does not take all the memory. The parts of a drawing that point at each other were copied again and again, and now once
   each, shared as in the original. What does not fit is said, and nothing changes.
 - **RustyCalc: columns can be inserted and deleted inside a list with a filter**, also in a table and with an advanced filter. Each condition follows its column; the one of a
