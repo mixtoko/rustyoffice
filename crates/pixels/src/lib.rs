@@ -213,6 +213,11 @@ impl<'a> Canvas<'a> {
         self.stack.push(self.clip);
         self.clip = self.clip.cut(Rect { x0: red(x), y0: red(y), x1: red(x + w), y1: red(y + h) });
     }
+    /// The pixels of some whole rows, as they are now.
+    pub fn rows(&self, from: usize, to: usize) -> &[u32] {
+        let to = to.min(self.height);
+        &self.px[from.min(to) * self.width..to * self.width]
+    }
     /// How many clips there are inside each other.
     pub fn depth(&self) -> usize {
         self.stack.len()

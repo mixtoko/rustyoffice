@@ -5392,7 +5392,7 @@ Menús	Menüs
 Contraer la cinta	Menüband minimieren
 Mostrar siempre la cinta	Menüband immer anzeigen
 cinta::Diapositiva	Folie
-cinta::Índice	Inhaltsverzeichnis
+cinta::Índice	Index
 cinta::Filtros	Filter
 cinta::Campo	Feld
 cinta::Mostrar	Anzeigen
@@ -5505,6 +5505,41 @@ Seguir con los menús	Menüs behalten
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Jetzt gelten die von LibreOffice. Zu einem Menüband gehören meist Strg+G oder Strg+S zum Speichern, Strg+N für fett und Strg+K für kursiv.
 Cambiarlos	Ändern
 Dejar los que hay	Beibehalten
+Título del gráfico…	Diagrammtitel…
+Títulos de los ejes…	Achsentitel…
+Valores en los puntos	Werte an den Punkten
+Administrar fuentes	Quellen verwalten
+Agregar elemento	Element hinzufügen
+Ajustar a la página	An Seite anpassen
+Ajustar área de impresión	Anpassen
+Cambiar entre filas y columnas	Zeilen und Spalten tauschen
+Cambiar tipo de gráfico	Diagrammtyp ändern
+Citas y bibliografía	Zitate und Literaturverzeichnis
+Colores de las series	Farben der Reihen
+Datos y tipo	Daten und Typ
+Diseño de gráfico	Diagrammlayout
+Finalizar	Fertig stellen
+Finalizar y combinar	Fertig stellen und zusammenführen
+Iniciar combinación	Seriendruck starten
+Insertar campo combinado	Seriendruckfeld einfügen
+Insertar cita	Zitat einfügen
+Insertar índice	Index einfügen
+Marcar entrada	Eintrag festlegen
+Más comprobaciones	Weitere Prüfungen
+Más funciones	Weitere Funktionen
+Registro anterior	Vorheriger Datensatz
+Registro siguiente	Nächster Datensatz
+Sangría y espaciado	Einzug und Abstand
+Seleccionar datos	Daten auswählen
+Seleccionar destinatarios	Empfänger auswählen
+Series y letra	Reihen und Schrift
+Tabla de contenido	Inhaltsverzeichnis
+Tabla de ilustraciones	Abbildungsverzeichnis
+Tamaño de diapositiva	Foliengröße
+Variantes	Varianten
+Personalizar…	Anpassen…
+cinta::Desvanecer a negro	Über Schwarz blenden
+cinta::Columnas	Spalten
 Combinar formas	Formen kombinieren
 Fragmentar	In Einzelteile zerlegen
 Elige dos formas	Wählen Sie zwei Formen

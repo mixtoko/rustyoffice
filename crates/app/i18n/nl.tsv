@@ -5328,7 +5328,7 @@ Menús	Menu's
 Contraer la cinta	Lint verkleinen
 Mostrar siempre la cinta	Lint altijd weergeven
 cinta::Diapositiva	Dia
-cinta::Índice	Inhoudsopgave
+cinta::Índice	Index
 cinta::Filtros	Filters
 cinta::Campo	Veld
 cinta::Mostrar	Weergeven
@@ -5441,6 +5441,41 @@ Seguir con los menús	Menu's houden
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Nu zijn het die van LibreOffice. Bij een lint horen meestal Ctrl+G of Ctrl+S om op te slaan, Ctrl+N voor vet en Ctrl+K voor cursief.
 Cambiarlos	Wijzigen
 Dejar los que hay	Behouden
+Título del gráfico…	Grafiektitel…
+Títulos de los ejes…	Astitels…
+Valores en los puntos	Waarden bij de punten
+Administrar fuentes	Bronnen beheren
+Agregar elemento	Element toevoegen
+Ajustar a la página	Aanpassen aan pagina
+Ajustar área de impresión	Schalen
+Cambiar entre filas y columnas	Rijen en kolommen omwisselen
+Cambiar tipo de gráfico	Grafiektype wijzigen
+Citas y bibliografía	Citaten en bibliografie
+Colores de las series	Reekskleuren
+Datos y tipo	Gegevens en type
+Diseño de gráfico	Grafiekindeling
+Finalizar	Voltooien
+Finalizar y combinar	Voltooien en samenvoegen
+Iniciar combinación	Samenvoegen starten
+Insertar campo combinado	Samenvoegveld invoegen
+Insertar cita	Citaat invoegen
+Insertar índice	Index invoegen
+Marcar entrada	Item markeren
+Más comprobaciones	Meer controles
+Más funciones	Meer functies
+Registro anterior	Vorige record
+Registro siguiente	Volgende record
+Sangría y espaciado	Inspringing en afstand
+Seleccionar datos	Gegevens selecteren
+Seleccionar destinatarios	Adressen selecteren
+Series y letra	Reeksen en lettertype
+Tabla de contenido	Inhoudsopgave
+Tabla de ilustraciones	Lijst met afbeeldingen
+Tamaño de diapositiva	Diaformaat
+Variantes	Varianten
+Personalizar…	Aanpassen…
+cinta::Desvanecer a negro	Vervagen naar zwart
+cinta::Columnas	Kolommen
 Combinar formas	Vormen combineren
 Fragmentar	Fragmenteren
 Elige dos formas	Selecteer twee vormen

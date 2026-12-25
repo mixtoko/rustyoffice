@@ -23,7 +23,31 @@ fn error(app: &App) -> String {
     app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default()
 }
 
+/// Which of those offered it is, or how many there are.
+fn offered((w, h): (f32, f32)) -> usize {
+    let (a, b) = (w.max(h), w.min(h));
+    // The same screen comes in several sizes: PowerPoint also has a smaller 16:9.
+    SIZES.iter().position(|s| if s.0.starts_with("Pantalla") { (a / b - s.1 / s.2).abs() < 0.005 } else { (s.1 - a).abs() < 2. && (s.2 - b).abs() < 2. }).unwrap_or(SIZES.len())
+}
+
 impl App {
+    /// The size the slides have, by its place among those offered, and the names of these.
+    pub(in crate::ui) fn slide_sizes(&self) -> (usize, Vec<&'static str>) {
+        let now = match self.view() {
+            Some(View::Slides(v)) => offered(v.sizes()),
+            _ => SIZES.len(),
+        };
+        (now, SIZES.iter().map(|s| s.0).collect())
+    }
+    /// One of those, with what the slides have fitted to it.
+    pub(in crate::ui) fn put_slide_size(&mut self, k: usize) {
+        self.open_slide_properties();
+        for a in [Act::Choose(SIZE, k as u16), Act::Accept] {
+            if self.dialog.is_some() {
+                self.dialog_action(a);
+            }
+        }
+    }
     pub(super) fn open_slide_properties(&mut self) {
         if let Err(e) = self.prepare_slides() {
             return self.notify(e);
@@ -37,9 +61,7 @@ impl App {
         let i = v.current;
         let (w, h) = v.sizes();
         let Some(e) = v.editor.as_mut() else { return };
-        let (a, b) = (w.max(h), w.min(h));
-        // The same screen comes in several sizes: PowerPoint also has a smaller 16:9.
-        let size = SIZES.iter().position(|s| if s.0.starts_with("Pantalla") { (a / b - s.1 / s.2).abs() < 0.005 } else { (s.1 - a).abs() < 2. && (s.2 - b).abs() < 2. }).unwrap_or(SIZES.len());
+        let size = offered((w, h));
         let name = e.nombre_pagina(i).unwrap_or_default();
         let on = e.shows_master(i);
         let d = Properties { before: (w, h), size, landscape: w >= h, was: (size, w >= h), fit: true, master: (on, on), i, picked };

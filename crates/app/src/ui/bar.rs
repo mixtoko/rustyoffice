@@ -566,7 +566,7 @@ impl App {
         };
         self.open_menu(x, y, v);
     }
-    fn page_options(&mut self) -> Vec<Choice> {
+    pub(super) fn page_options(&mut self) -> Vec<Choice> {
         use ooxml::paper::{self, Page, MARGINS, PAPERS};
         if matches!(self.view(), Some(View::Word(_))) {
             if let Err(e) = self.prepare_word() {

@@ -5328,7 +5328,7 @@ Menús	Menu
 Contraer la cinta	Zwiń wstążkę
 Mostrar siempre la cinta	Zawsze pokazuj wstążkę
 cinta::Diapositiva	Slajd
-cinta::Índice	Spis treści
+cinta::Índice	Indeks
 cinta::Filtros	Filtry
 cinta::Campo	Pole
 cinta::Mostrar	Pokaż
@@ -5441,6 +5441,41 @@ Seguir con los menús	Pozostań przy menu
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Teraz są to skróty LibreOffice. Ze wstążką zwykle używa się Ctrl+G lub Ctrl+S do zapisu, Ctrl+N dla pogrubienia i Ctrl+K dla kursywy.
 Cambiarlos	Zmień
 Dejar los que hay	Zostaw obecne
+Título del gráfico…	Tytuł wykresu…
+Títulos de los ejes…	Tytuły osi…
+Valores en los puntos	Wartości przy punktach
+Administrar fuentes	Zarządzaj źródłami
+Agregar elemento	Dodaj element
+Ajustar a la página	Dopasuj do strony
+Ajustar área de impresión	Skalowanie
+Cambiar entre filas y columnas	Zamień wiersze i kolumny
+Cambiar tipo de gráfico	Zmień typ wykresu
+Citas y bibliografía	Cytaty i bibliografia
+Colores de las series	Kolory serii
+Datos y tipo	Dane i typ
+Diseño de gráfico	Układ wykresu
+Finalizar	Zakończ
+Finalizar y combinar	Zakończ i scal
+Iniciar combinación	Rozpocznij korespondencję
+Insertar campo combinado	Wstaw pole scalania
+Insertar cita	Wstaw cytat
+Insertar índice	Wstaw indeks
+Marcar entrada	Oznacz wpis
+Más comprobaciones	Więcej kontroli
+Más funciones	Więcej funkcji
+Registro anterior	Poprzedni rekord
+Registro siguiente	Następny rekord
+Sangría y espaciado	Wcięcie i odstępy
+Seleccionar datos	Zaznacz dane
+Seleccionar destinatarios	Wybierz adresatów
+Series y letra	Serie i czcionka
+Tabla de contenido	Spis treści
+Tabla de ilustraciones	Spis ilustracji
+Tamaño de diapositiva	Rozmiar slajdu
+Variantes	Warianty
+Personalizar…	Dostosuj…
+cinta::Desvanecer a negro	Zanikanie do czerni
+cinta::Columnas	Kolumny
 Combinar formas	Połącz kształty
 Fragmentar	Podziel na fragmenty
 Elige dos formas	Zaznacz dwa kształty
