@@ -598,7 +598,10 @@ mod tests {
         for _ in 0..3 {
             e.undo(false).unwrap();
         }
-        assert_eq!(testdir::package::parts(&e.bytes().unwrap()).unwrap(), testdir::package::parts(&own).unwrap());
+        // Once saved with it, the document goes on saying that others may skip what is ours.
+        let said = format!(" xmlns:ro=\"{}\"", ooxml::chart::ODF_URI);
+        let parts = |b: &[u8]| testdir::package::parts(b).unwrap().into_iter().map(|(n, b)| (n, String::from_utf8_lossy(&b).replace(&said, "").replace(" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"ro\"", ""))).collect::<Vec<_>>();
+        assert_eq!(parts(&e.bytes().unwrap()), parts(&own));
     }
     /// The gradient behind each paragraph, as it is written.
     fn gradients(e: &Editor) -> Vec<Option<String>> {

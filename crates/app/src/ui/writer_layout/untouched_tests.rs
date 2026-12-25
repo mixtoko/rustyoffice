@@ -240,7 +240,8 @@ fn a_gradient_behind_a_paragraph() {
     for _ in 0..3 {
         b.app.make(Action::Undo);
     }
-    assert_eq!(xml(&mut b), was);
+    let left = only(&xml(&mut b), &was);
+    assert!(left.iter().all(|t| t.starts_with("<w:document ")), "{left:?}");
 }
 
 #[test]

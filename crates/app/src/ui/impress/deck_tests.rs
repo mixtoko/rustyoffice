@@ -302,16 +302,16 @@ fn slides_to_choose_are_seen() {
         (v, o.iter().filter(|c| matches!(c, Command::Clip { .. })).count())
     };
     assert_eq!(pictures(&mut b).0.len(), 0, "the window does not wait for them");
-    let all = |b: &mut Bench| {
+    let all = |b: &mut Bench, n: usize| {
         for _ in 0..40 {
-            if pictures(b).0.len() >= 9 {
+            if pictures(b).0.len() >= n {
                 break;
             }
             b.wait_for(|e| matches!(e, Event::Painted));
         }
         pictures(b).0
     };
-    let first = all(&mut b);
+    let first = all(&mut b, 9);
     assert!(first.len() == 9, "{}: only those in view", first.len());
     assert!(first.iter().all(|p| p.starts_with(b"\x89PNG")));
     let key = |b: &mut Bench, k: Key| {
@@ -331,7 +331,7 @@ fn slides_to_choose_are_seen() {
     assert_eq!(b.app.dialog.as_ref().unwrap().text(RANGE), "1, 3-60");
     // Far away there are others, and the first ones are still there.
     key(&mut b, Key::End);
-    all(&mut b);
+    assert_eq!(all(&mut b, 6).len(), 6, "the last two rows");
     b.app.dialog.as_mut().unwrap().set(RANGE, "60");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());

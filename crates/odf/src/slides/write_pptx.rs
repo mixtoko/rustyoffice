@@ -882,7 +882,7 @@ fn as_it_is(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let mut cnv = cnv;
     if let (Some(c), Kind::Image { .. }) = (&f.clip, &f.kind) {
         if c.play != Default::default() {
-            ctx.clips.extend(id.parse().ok().map(|id| (id, c.clone())));
+            ctx.clips.extend(id.parse().ok().map(|id| (id, (**c).clone())));
         }
         let d = ctx.media.get(c.middle).cloned().unwrap_or_default();
         let link = ctx.rels.set(if c.video { "video" } else { "audio" }, &d, false);

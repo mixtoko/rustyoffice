@@ -846,7 +846,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 f.map = cnv.and_then(ooxml::image_map::ImageMap::read).map(Box::new);
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
-                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default(), more: None });
+                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| Box::new(super::media::Clip { middle, video, play: Default::default(), more: None }));
                     if let (Some(c), Some(n)) = (&mut f.clip, nv.child("nvPr")) {
                         c.more = super::media::More::of_nvpr(n, &mut |i| self.middle(&part.rels, i));
                     }

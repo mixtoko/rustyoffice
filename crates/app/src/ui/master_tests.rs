@@ -100,6 +100,7 @@ fn the_menu_of_a_master() {
     let only = ["Diapositiva nueva", "Transición…", "Diseño…", "Propiedades de la diapositiva…"];
     let slide = menu(&mut b, (0.02, 0.02));
     assert!(only.iter().all(|t| slide.iter().any(|x| x == t)), "{slide:?}");
+    b.app.make(Action::Impress(Op::Mode(2)));
     goes_to_master(&mut b);
     let master = menu(&mut b, (0.02, 0.02));
     assert_eq!(master, slide.into_iter().filter(|t| !only.contains(&&**t)).collect::<Vec<_>>());
