@@ -112,6 +112,8 @@ impl App {
     pub(super) fn table_click(&mut self, x: f32, y: f32) -> bool {
         self.writer_layout.table = None;
         let Some((t, _)) = self.shown_handle().filter(|h| inside(h.1, x, y)) else { return false };
+        // A paragraph of its own, and not of a table that is in its first cell.
+        let Some(t) = self.vw_layout().and_then(|v| v.table_box(t.p, t.page_idx)) else { return false };
         let p = t.p;
         let done = self.in_word(|v, _| {
             let s = v.editor().ok_or("sin editor")?.select_cells(p, TablePart::Table)?;
