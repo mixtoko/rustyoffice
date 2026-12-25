@@ -7,6 +7,7 @@ mod options;
 mod view;
 pub use view::{Arrangement, Entry, PageShow, Panel, View, Zoom};
 pub mod redact;
+mod run;
 mod fonts;
 pub mod tags;
 pub mod forms;
@@ -413,6 +414,7 @@ impl State<'_> {
         let mut tagger = self.tagger.take();
         let mut marks = tagger.as_ref().map(|t| t.begin_page(p, num));
         let mut only_screen = false;
+        let mut run = run::Run::default();
         for o in expanded.as_ref().unwrap_or(&p.commands) {
             if let Command::ScreenOnly(on) = o {
                 only_screen = *on;
@@ -422,7 +424,18 @@ impl State<'_> {
             }
             if let (Some(t), Some(m)) = (&mut tagger, &mut marks) {
                 let tag = t.tag_of(o, p, m, self.op.links);
+                if !run.is_empty() && m.open != tag {
+                    stroke(&mut s, &mut col, run.color);
+                    run.write(&mut s, h);
+                }
                 t.switch(&mut self.w, m, tag, &mut s);
+            }
+            if !run.is_empty() && !run.goes_on(o) {
+                stroke(&mut s, &mut col, run.color);
+                run.write(&mut s, h);
+            }
+            if run.take(o) {
+                continue;
             }
             match o {
                 Command::Rect { x, y, w, h: a, color } => {
@@ -442,8 +455,8 @@ impl State<'_> {
                 Command::Line { x0, y0, x1, y1, thickness, color, dash } => {
                     stroke(&mut s, &mut col, *color);
                     let g = thickness.max(0.25);
-                    let rule = dash.rhythm();
-                    if let Some(v) = rule {
+                    // Whole ones went to the run.
+                    if let Some(v) = dash.rhythm() {
                         // The dots of a very fine line could not be told apart.
                         let k = if *dash == Dash::Points { g.max(1.) } else { g };
                         s.push(b'[');
@@ -458,10 +471,7 @@ impl State<'_> {
                     s.digits(&[*x0, h - y0]);
                     s.push_str("m ");
                     s.digits(&[*x1, h - y1]);
-                    s.push_str("l S\n");
-                    if rule.is_some() {
-                        s += "[] 0 d\n";
-                    }
+                    s.push_str("l S\n[] 0 d\n");
                 }
                 Command::Polygon { points, color } if points.len() > 2 => {
                     fill(&mut s, &mut col, *color);
@@ -470,6 +480,13 @@ impl State<'_> {
                 }
                 Command::Polygon { .. } => {}
                 Command::Text { x, y, size, color, shape, rotation } => {
+                    let faint = shape.look.opacity < 100;
+                    if faint {
+                        for k in [shape.look.opacity as u32, 100] {
+                            overlays.insert(k, k as f32 / 100.);
+                        }
+                        let _ = writeln!(s, "/V{} gs", shape.look.opacity);
+                    }
                     if let Some((d, under)) = shape.look.under(*color) {
                         // Drawn twice and read once.
                         fill(&mut s, &mut col, under);
@@ -494,6 +511,9 @@ impl State<'_> {
                             s.push_str("h ");
                         }
                         s.push_str("S\n");
+                    }
+                    if faint {
+                        s.push_str("/V100 gs\n");
                     }
                 }
                 Command::Image { x, y, w, h: a, data, clip } if *w > 0. && *a > 0. => {
@@ -528,6 +548,10 @@ impl State<'_> {
                     }
                 }
             }
+        }
+        if !run.is_empty() {
+            stroke(&mut s, &mut col, run.color);
+            run.write(&mut s, h);
         }
         if let (Some(t), Some(m)) = (&mut tagger, marks.take()) {
             t.end_page(&mut self.w, m, &mut s);

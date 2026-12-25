@@ -28,6 +28,8 @@ struct Kept {
 }
 /// The size of raised and lowered letters when nobody says.
 const USUAL_RAISED: f32 = 0.66;
+/// How far a line goes over its baseline and under it when it does not depend on the font.
+const EVEN: (f32, f32) = (1., 0.2);
 impl Default for Kept {
     fn default() -> Kept {
         Kept { wide: 1., relief: 0, hollow: false, over: 0, raised: USUAL_RAISED, at: 0 }
@@ -630,10 +632,10 @@ impl Slide<'_, '_> {
             }
         }
         q.distribute((width - q.right).max(1.), (&tabs, tab), &points);
-        let as_it_is = self.m.font_lines;
+        let (as_it_is, even) = (self.m.font_lines, self.m.even_lines);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
-                let (up, down) = x.face.line(as_it_is);
+                let (up, down) = if even { EVEN } else { x.face.line(as_it_is) };
                 l.asc = l.asc.max(up * x.size + x.rise.max(0.));
                 l.desc = l.desc.max(down * x.size - x.rise.min(0.));
             };

@@ -42,6 +42,7 @@ fn letters_of(s: &Shape, theme: &OfficeTheme) -> Letters {
         raise: None,
         hidden: None,
         fx: None,
+        features: None,
         lang: None,
     }
 }

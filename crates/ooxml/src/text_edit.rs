@@ -939,6 +939,9 @@ pub fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
         (Some(r), _) if !new.elems().any(is_run) => {
             let mut c = a.copy(&r);
             c.name = name(pre, "endParaRPr").into();
+            // A link ends with its text.
+            c.remove("hlinkClick");
+            c.remove("hlinkMouseOver");
             Some(c)
         }
         (_, Some(e)) => Some(a.copy(e)),

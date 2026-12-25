@@ -1390,6 +1390,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 f.empty = true;
             }
         }
+        if f.text.is_some() && prop(&base.string, "style:paragraph-properties", "style:font-independent-line-spacing") == Some("true") {
+            f.extras.push((super::extras::EVEN.into(), "1".into()));
+        }
         if drawn && matches!(&f.kind, Kind::Geom { .. } | Kind::Custom(_)) {
             let path = matches!(&*e.n, "draw:polygon" | "draw:polyline" | "draw:path");
             let kept = super::frame::from_odf(&look, &f, e.is("draw:frame"), || prop(&base.string, "style:paragraph-properties", "fo:text-align").map(|v| v.trim().to_string()), || if path { super::write_odp::path_place(&f) } else { super::write_odp::place(&f) });

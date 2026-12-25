@@ -5232,6 +5232,102 @@ Escribe el código del campo	Scrivi il codice del campo
 Este campo solo se puede ver: {}	Questo campo si può solo vedere: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Metti il cursore in un campo: una data, un numero di pagina, un riferimento…
 Entrada sin número	Voce senza numero
+Vista de lectura	Vista di lettura
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	Questa è la vista di lettura: per modificare il documento, chiudila
+Páginas {} y {} de {}	Pagine {} e {} di {}
+Salir de la lectura	Esci dalla lettura
+Vistas personalizadas…	Visualizzazioni personalizzate…
+Vistas personalizadas	Visualizzazioni personalizzate
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Una visualizzazione conserva nel file l'aspetto attuale della cartella: lo zoom, la posizione, i riquadri bloccati e il foglio aperto.
+Filas y columnas ocultas, y filtros	Righe e colonne nascoste, e filtri
+Guardar la vista	Salva la visualizzazione
+Las hojas protegidas se quedan como estaban	I fogli protetti restano com'erano
+Botones de la barra…	Pulsanti della barra…
+Todos los botones	Tutti i pulsanti
+Justificada, también la última línea	Giustificato, anche l'ultima riga
+Justificada, la última línea centrada	Giustificato, ultima riga centrata
+Letra avanzada	Carattere avanzato
+Las habituales	Quelle abituali
+También las opcionales	Anche quelle facoltative
+También las históricas	Anche quelle storiche
+Las de la fuente	Quelle del carattere
+Alineadas	Allineate
+De estilo antiguo	Di stile antico
+El de la fuente	Quella del carattere
+Igual en todas	Uguale in tutte
+90° hacia arriba	90° verso l'alto
+270° hacia abajo	270° verso il basso
+Los conjuntos de estilo son números del 1 al 20	Gli insiemi stilistici sono numeri da 1 a 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Le funzioni del carattere hanno quattro lettere, come «frac» o «zero=1»
+La transparencia va del 0 al 100 %	La trasparenza va da 0 a 100 %
+Esta fuente no tiene funciones que elegir.	Questo carattere non ha funzioni da scegliere.
+Esta fuente tiene: {}	Questo carattere ha: {}
+Ajustar a la línea	Adatta alla riga
+Funciones de la fuente	Funzioni del carattere
+Ligaduras	Legature
+Cifras	Cifre
+Versalitas de la propia fuente	Maiuscoletto del carattere stesso
+Formas según el contexto	Forme contestuali
+Conjuntos de estilo	Insiemi stilistici
+Avanzado	Avanzate
+Otras	Altre
+Proporcional	Proporzionale
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Griglia delle righe ogni (pt; vuoto: nessuna)
+La altura de la cuadrícula va de 1 a 1584 puntos	L'altezza della griglia va da 1 a 1584 punti
+Ajustar las líneas a la cuadrícula de la página	Allinea le righe alla griglia della pagina
+Exportar como GIF o imágenes…	Esporta come GIF o immagini…
+Ancho (píxeles)	Larghezza (pixel)
+Con las transiciones	Con le transizioni
+Espera a que termine la exportación anterior	Attendi la fine dell'esportazione precedente
+Exportadas {} imágenes junto a {}	{} immagini esportate accanto a {}
+Exportar como GIF o imágenes	Esporta come GIF o immagini
+Fotogramas por segundo	Fotogrammi al secondo
+GIF animado	GIF animata
+JPG de cada paso	JPG di ogni passo
+PNG de cada paso	PNG di ogni passo
+Repetir sin fin	Ripeti all'infinito
+Segundos por diapositiva y por clic	Secondi per diapositiva e per clic
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Un'immagine di ogni diapositiva e un'altra dopo ogni clic che la cambia.
+hay algo en la presentación que no se puede dibujar	qualcosa nella presentazione non può essere disegnato
+En una ventana, sin ocupar toda la pantalla	In una finestra, senza occupare tutto lo schermo
+Aquí	Qui
+Añadida	Aggiunta
+Cambiada: {}	Modificata: {}
+Cambios traídos: {}	Modifiche importate: {}
+Comparar presentaciones	Confronta presentazioni
+Desmarcar todas	Deseleziona tutte
+En la otra	Nell'altra
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Le diapositive sono le stesse; cambia solo il design degli schemi
+Las dos presentaciones son iguales	Le due presentazioni sono uguali
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	Le presentazioni sono state confrontate, ma c'è altro di aperto: richiedilo di nuovo
+Marca antes lo que quieras traer	Seleziona prima ciò che vuoi importare
+Marcar todas	Seleziona tutte
+Movida	Spostata
+Movida y cambiada: {}	Spostata e modificata: {}
+No está	Assente
+Quitada	Rimossa
+Quitarla también aquí	Rimuovila anche qui
+También cambia el diseño de los patrones.	Cambia anche il design degli schemi.
+Traer este cambio	Importa questa modifica
+Traer lo marcado	Importa selezionate
+diseño	layout
+esa presentación no tiene diapositivas	quella presentazione non ha diapositive
+mostrada u oculta	mostrata o nascosta
+objetos o aspecto	oggetti o aspetto
+transición o animación	transizione o animazione
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Differenze: {}. Diapositive uguali: {}
+Exportando la diapositiva {} de {}…	Esportazione della diapositiva {} di {}…
+Comparar con otra presentación…	Confronta con un'altra presentazione…
+En una ventana	In una finestra
+Exportación cancelada	Esportazione annullata
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	la presentazione è troppo lunga per una GIF: scegli meno diapositive o una dimensione minore
+no se ha podido leer la presentación	non è stato possibile leggere la presentazione
+En una ventana (F11)	In una finestra (F11)
+Pantalla completa (F11)	Schermo intero (F11)
+Comparar con otra presentación	Confronta con un'altra presentazione
+Si los reemplazas, se pierde lo que tienen.	Se li sostituisci, il loro contenuto va perso.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Esiste già un file con uno di questi nomi accanto a {}. Sostituirlo?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Esistono già {} file con questi nomi accanto a {}. Sostituirli?
 Diseño de la tabla dinámica…	Struttura della tabella pivot…
 Diseño de la tabla dinámica	Struttura della tabella pivot
 Compacta	Compatta

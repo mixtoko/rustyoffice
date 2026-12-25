@@ -877,7 +877,7 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
+        let out = self.fit_bar(crate::ui::shared::buttons::Bar::Drawing, &widths, &what, aw, |_| false);
         let mut x = 6.;
         for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
@@ -1059,7 +1059,7 @@ mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
 #[path = "draw_image.rs"]
-pub(super) mod draw_image;
+pub(in crate::ui) mod draw_image;
 #[path = "draw_names.rs"]
 pub(super) mod draw_names;
 #[path = "draw_area.rs"]

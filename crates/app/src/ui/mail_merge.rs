@@ -159,7 +159,7 @@ impl App {
     }
     /// Width the panel takes to the right of the document.
     pub(super) fn mail_merge_width(&self, aw: f32) -> f32 {
-        if self.merge_here() { WIDTH.min(aw * 0.45).floor() } else { 0. }
+        if self.merge_here() && !self.is_reading() { WIDTH.min(aw * 0.45).floor() } else { 0. }
     }
     /// What stops the merge of a tab, if there is one under way.
     pub(super) fn merging(&self, id: u64) -> Option<Arc<AtomicBool>> {
@@ -562,7 +562,7 @@ impl App {
             return false;
         }
         if let Some(p) = &mut self.merge {
-            p.filter.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
+            p.filter.put(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
             p.refilter();
         }
         self.on_records_changed();
@@ -582,7 +582,7 @@ impl App {
             p.from = (p.from as i64 + dy.signum() as i64 * 3).clamp(0, max as i64) as usize;
             return true;
         }
-        x >= border && y >= self.content[1]
+        x >= border && y >= self.whole()[1]
     }
 
     // ---------- Drawing ----------
@@ -590,7 +590,7 @@ impl App {
     pub(super) fn paint_merge(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let w = self.mail_merge_width(aw);
         let Some(p) = self.merge.as_ref().filter(|_| w > 0.) else { return };
-        let y0 = self.content[1];
+        let y0 = self.whole()[1];
         let (x0, height) = (aw - w, (ah - FOOTER_HEIGHT - y0).max(0.));
         // What is needed, copied out of the panel so drawing can borrow self.
         let data = p.data.clone();

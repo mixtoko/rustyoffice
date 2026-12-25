@@ -6,6 +6,9 @@ use crate::tree::escape;
 use crate::xml::Node;
 use std::fmt::Write;
 
+mod words;
+pub use words::{agree, replace, Found};
+
 const EMU: f32 = 12_700.;
 const MAX_POINTS: usize = 200;
 /// What can be read of the diagrams of a file, in bytes, and what each one counts for at least.
@@ -391,15 +394,19 @@ fn placed(group: &Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {
 /// The shapes of a SmartArt of that size, in points, as [`members`], and the part they are in.
 pub fn shapes(ids: &Node, left: &mut Budget, q: &mut crate::Package, rels: &crate::Relationships, (w, h): (f32, f32)) -> Option<(Vec<([f32; 4], Node)>, Option<String>)> {
     let mut a = read(ids, left, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
-    settle(&mut a.tree);
-    let mut v = placed(&a.tree, (1., 1.));
+    Some((laid(&mut a.tree, (w, h)), a.part))
+}
+/// Its shapes, each with its box as parts of the whole.
+fn laid(tree: &mut Node, (w, h): (f32, f32)) -> Vec<([f32; 4], Node)> {
+    settle(tree);
+    let mut v = placed(tree, (1., 1.));
     // A tree without a box of its own is measured in EMU. It was drawn for a box as big as this
     // one, unless the cells below have changed: then it shrinks with them.
     let end = |k: usize| v.iter().map(|m| m.0[k] + m.0[k + 2]).fold(0f32, f32::max);
     let (w, h) = ((w * EMU).max(end(0)).max(1.), (h * EMU).max(end(1)).max(1.));
     v.iter_mut().for_each(|m| m.0 = [m.0[0] / w, m.0[1] / h, m.0[2] / w, m.0[3] / h]);
     v.retain(near);
-    Some((v, a.part))
+    v
 }
 
 /// The same drawing as a group of shapes of a text document (`wpg:wgp`), of `w` x `h` points.

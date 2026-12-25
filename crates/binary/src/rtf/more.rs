@@ -171,6 +171,10 @@ impl Reader<'_> {
             "accnone" | "accdot" | "acccomma" | "acccircle" | "accunderdot" => c.emphasis = output::EMPHASIS.iter().position(|e| e.0 == w).unwrap_or(0) as u8,
             "noproof" => self.char_flag(NO_PROOF, on),
             "charscalex" => c.scale = if v == 100 { 0 } else { v.clamp(0, 600) as u16 },
+            "horzvert" => c.turn = if v == 0 { 1 } else { 2 },
+            // Ours: nobody else has them, and they come after the one that all have.
+            "roturn" => c.turn = if v == 270 && c.turn > 0 { 3 + (c.turn - 1) % 2 } else { c.turn },
+            "rofaint" => c.faint = v.clamp(0, 100) as u8,
             "ulc" => c.under_color = v.clamp(0, 4095) as u16,
             "alang" => c.lang_complex = v.clamp(0, 65_535) as u16,
             // Whose the words that begin with an `a` are.
@@ -190,6 +194,10 @@ impl Reader<'_> {
             // ---- Paragraphs ----
             "rtlpar" => self.para_flag(RTL, true),
             "ltrpar" => self.para_flag(RTL, false),
+            "nosnaplinegrid" => self.para_flag(OFF_GRID, true),
+            "sectlinegrid" => self.section.grid = v.clamp(0, 31_680),
+            "sectdefaultcl" => self.section.on_grid = false,
+            "sectspecifyl" | "sectspecifycl" | "sectspecifygen" => self.section.on_grid = true,
             "noline" => self.para_flag(NO_LINES, true),
             "hyphpar" => self.para_flag(NO_HYPHENS, !on),
             "dropcapli" => self.para().drop.0 = v.clamp(0, 10) as u8,

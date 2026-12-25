@@ -16,8 +16,6 @@ pub(super) struct Auto {
     pub rules: Options,
     /// Replacement tables by language (`es`), read when first needed.
     tables: HashMap<String, Arc<Table>>,
-    /// Last correction in a text field (cell or notes): text before, cursor, text after.
-    undo: Option<(String, usize, String)>,
     /// Long words of each tab, for word completion.
     words: HashMap<u64, BTreeSet<String>>,
     /// Completion on offer: tab and the rest of the word.
@@ -58,17 +56,16 @@ fn save_table(language: &str, t: &Table) -> Result<(), String> {
     r.map_err(|e| trf!("no se ha podido guardar la tabla de reemplazo: {}", e))
 }
 
-/// Applies a change to a text field; returns what undoes it.
-fn in_field(c: &mut TextField, x: &Change, base: usize) -> Option<(String, usize, String)> {
+/// Applies a change to a text field.
+fn in_field(c: &mut TextField, x: &Change, base: usize) {
     let (a, b) = (base + x.from, base + x.until);
     if c.text.get(a..b).is_none() || c.cur != c.anchor {
-        return None;
+        return;
     }
-    let (before, cur) = (c.text.clone(), c.cur);
+    let cur = c.cur;
     c.text.replace_range(a..b, &x.text);
     let n = (cur as i64 + x.text.len() as i64 - (b - a) as i64).max(0) as usize;
     c.set(n, false);
-    Some((before, cur, c.text.clone()))
 }
 /// A separator or a quote was typed: the only keys that can correct anything.
 fn fires(written: &str) -> bool {
@@ -225,37 +222,17 @@ impl App {
         let base = c.text[..c.cur].rfind('\n').map_or(0, |i| i + 1);
         let line = &c.text[base..c.cur];
         if let Some(x) = ac::on_type(line, &r, &table, &lang, Place::Text, true) {
-            self.spell.auto.undo = in_field(c, &x, base);
-        }
-    }
-    /// Ctrl+Z right after a correction in a text field takes it back. Returns if it did.
-    pub(super) fn undo_field_autocorrect(&mut self) -> bool {
-        let Some((before, cur, after)) = self.spell.auto.undo.take() else { return false };
-        let c = match self.tabs.get_mut(self.current) {
-            Some(p) => match &mut p.view {
-                View::Slides(v) => v.notes_field.as_mut(),
-                _ => None,
-            },
-            None => None,
-        };
-        match c {
-            Some(c) if c.text == after => {
-                c.text = before;
-                c.set(cur, false);
-                true
-            }
-            _ => false,
+            in_field(c, &x, base);
         }
     }
     /// What is to be corrected in the text of a shape, before the cursor, after typing `written`: `\n`
-    /// when its paragraph is about to end.
-    pub(super) fn correction(&mut self, written: &str, before: &str) -> Option<ac::Change> {
+    /// when its paragraph is about to end. `links`: addresses can be links there.
+    pub(super) fn correction(&mut self, written: &str, before: &str, links: bool) -> Option<ac::Change> {
         if !fires(written) {
             return None;
         }
         let mut r = self.auto_rules(true)?;
-        // Shapes have no hyperlinks to write yet.
-        r.links = false;
+        r.links &= links;
         let lang = self.autocorrect_lang();
         let table = self.auto_table(&lang);
         let ended = if written == "\n" { format!("{before}\n") } else { String::new() };
@@ -272,11 +249,23 @@ impl App {
         let i = v.current;
         let Some(e) = v.editor.as_mut() else { return };
         let para = e.logical(i, t.body, t.cur.p);
-        let Some(x) = para.get(..t.cur.i).and_then(|before| self.correction(written, before)) else { return };
+        let Some(x) = para.get(..t.cur.i).and_then(|before| self.correction(written, before, true)) else { return };
         use presentation::edit::BodyPos;
         let format = format_of(&x);
         let d = x.text.len() as i64 - (x.until - x.from) as i64;
         let (a, b) = (BodyPos { p: t.cur.p, i: x.from }, BodyPos { p: t.cur.p, i: x.until });
+        if let Some(to) = &x.link {
+            let there = self.slides().and_then(|v| v.editor.as_mut()?.link_range(i, t.body, BodyPos { i: x.from + 1, ..a }));
+            if there.is_none() {
+                self.in_text(|e, i, t| {
+                    e.close_group();
+                    let body = e.link(i, t.shape, t.body, a, b, Some(&presentation::ClickAction::Web(to.clone())))?;
+                    e.close_group();
+                    Ok((body, t.cur))
+                });
+            }
+            return;
+        }
         self.in_text(|e, i, t| {
             // Its own undo step, apart from the typing around it.
             e.close_group();
@@ -680,7 +669,7 @@ mod tests {
         typed(&mut b, "z");
         assert_eq!(text(&mut b), "Hola que *tal* y – fin qeuz");
         b.key(Key::Esc, false);
-        // Speaker notes: a text field with its own undo of the last correction.
+        // Speaker notes: a text field.
         let n = b.app.slides().unwrap().position.notes;
         b.click(n[0] + 30., n[1] + 20.);
         typed(&mut b, "dijo qeu ");
@@ -688,6 +677,42 @@ mod tests {
         assert_eq!(notes(&mut b).as_deref(), Some("Dijo que "));
         b.key(Key::Char('z'), true);
         assert_eq!(notes(&mut b).as_deref(), Some("Dijo qeu "));
+    }
+
+    #[test]
+    fn addresses_typed_in_slides_are_links() {
+        use presentation::{edit::BodyPos, ClickAction};
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        with_auto(&mut b);
+        let v = b.app.slides().unwrap();
+        let f = v.shapes()[0].clone();
+        let c = v.to_screen(Some(&f), (f.bbox[0] + f.bbox[2] / 2., f.bbox[1] + f.bbox[3] / 2.));
+        b.click(c.0, c.1);
+        let link = |b: &mut Bench, p: usize, i: usize| {
+            let v = b.app.slides().unwrap();
+            let body = v.shape(f.id).and_then(|f| f.text.as_ref()).map(|t| t.body).unwrap();
+            let r = v.editor.as_mut().unwrap().link_range(0, body, BodyPos { p, i });
+            r.map(|(c, a, b)| (c, a.i, b.i))
+        };
+        let web = |s: &str, a, b| Some((ClickAction::Web(s.into()), a, b));
+        typed(&mut b, "Ve a www.ejemplo.com hoy");
+        assert_eq!(link(&mut b, 0, 8), web("https://www.ejemplo.com", 5, 20));
+        assert!(link(&mut b, 0, 3).is_none() && link(&mut b, 0, 23).is_none());
+        // What ends with the paragraph, whose next one is not a link.
+        typed(&mut b, " o ana@ejemplo.com\nmás");
+        assert_eq!(link(&mut b, 0, 30), web("mailto:ana@ejemplo.com", 27, 42));
+        assert!(link(&mut b, 1, 1).is_none());
+        // A step of its own: undone, the text stays.
+        for _ in 0..3 {
+            b.key(Key::Char('z'), true);
+        }
+        let v = b.app.slides().unwrap();
+        let body = v.shape(f.id).and_then(|f| f.text.as_ref()).map(|t| t.body).unwrap();
+        assert_eq!(v.editor.as_mut().unwrap().logical(0, body, 0), "Ve a www.ejemplo.com hoy o ana@ejemplo.com");
+        assert!(link(&mut b, 0, 30).is_none() && link(&mut b, 0, 8).is_some());
     }
 
     #[test]

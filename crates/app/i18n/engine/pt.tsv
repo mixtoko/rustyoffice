@@ -1288,4 +1288,13 @@ Son demasiados datos para una previsión	São demasiados dados para uma previsã
 aquí no hay ningún campo	não há nenhum campo aqui
 escribe el código del campo	escreva o código do campo
 el cursor no está en una lista	o cursor não está numa lista
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	Nas vistas personalizadas, os filtros por cor não são guardados em ODS.
+Escribe un nombre para la vista	Escreva um nome para a vista
+Ese nombre no vale para una vista	Esse nome não é válido para uma vista
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Há demasiadas linhas ou colunas ocultas soltas para as guardar numa vista
+No existe esa vista	Essa vista não existe
+Ya hay demasiadas vistas	Já há demasiadas vistas
+la altura de la cuadrícula va de 1 a 1584 puntos	a altura da grelha vai de 1 a 1584 pontos
+La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Só os programas do RustyOffice leem a transparência das letras de um RTF.
+la presentación ha cambiado: compárala otra vez	a apresentação mudou: compare-a outra vez
 No existe esa tabla dinámica	Essa tabela dinâmica não existe

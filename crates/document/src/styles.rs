@@ -94,7 +94,8 @@ pub fn align(v: &str) -> Align {
     match v {
         "center" => Align::Center,
         "right" | "end" => Align::Right,
-        "both" | "distribute" | "thaiDistribute" => Align::Justified,
+        "both" | "lowKashida" | "mediumKashida" | "highKashida" => Align::Justified,
+        "distribute" | "thaiDistribute" => Align::JustifiedAll,
         _ => Align::Left,
     }
 }
@@ -230,7 +231,7 @@ impl Styles {
                         .or_else(|| from_theme("hAnsiTheme"))
                         .or_else(|| x.attr("hAnsi").map(Into::into));
                     if let Some(f) = f.filter(|f| !f.is_empty()) {
-                        c.font = f.into();
+                        crate::letters::font(c, &f);
                     }
                     if let Some(f) = x.attr("cs").filter(|f| !f.is_empty()) {
                         c.cs_font = Some(f.into());
@@ -311,7 +312,7 @@ impl Styles {
                 "position" => c.raise = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(-200., 200.) / 2.,
                 "kern" => c.kern = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(0., 3276.) / 2.,
                 "spacing" => c.char_spacing = twips(x, "val").unwrap_or(0.).clamp(-20., 100.),
-                _ => {}
+                n => crate::letters::apply(c, n, x),
             }
         }
     }
@@ -320,7 +321,13 @@ impl Styles {
         for x in &n.children {
             let v = x.attr("val");
             match &*x.name {
-                "jc" => p.align = align(v.unwrap_or("")),
+                "jc" => {
+                    p.align = align(v.unwrap_or(""));
+                    // Word has no word for it.
+                    if p.align == Align::Justified && x.attr("last") == Some("center") {
+                        p.align = Align::JustifiedCenter;
+                    }
+                }
                 "ind" => {
                     if let Some(i) = twips(x, "left").or(twips(x, "start")) {
                         p.left = i;
@@ -371,6 +378,7 @@ impl Styles {
                 }
                 "suppressAutoHyphens" => p.no_hyphenation = x.active(),
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
+                "snapToGrid" => p.no_grid = !x.active(),
                 "bidi" => p.rtl = x.active(),
                 "shd" => p.background = shadow(x, &self.theme),
                 "pBdr" => {

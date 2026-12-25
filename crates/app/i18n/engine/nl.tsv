@@ -1268,4 +1268,13 @@ Son demasiados datos para una previsión	Te veel gegevens voor een voorspelling
 aquí no hay ningún campo	hier is geen veld
 escribe el código del campo	typ de code van het veld
 el cursor no está en una lista	de cursor staat niet in een lijst
+En las vistas personalizadas, los filtros por color no se guardan en ODS.	In aangepaste weergaven worden filters op kleur niet in ODS opgeslagen.
+Escribe un nombre para la vista	Typ een naam voor de weergave
+Ese nombre no vale para una vista	Die naam is niet geldig voor een weergave
+Hay demasiadas filas o columnas ocultas sueltas para guardarlas en una vista	Er zijn te veel losse verborgen rijen of kolommen om in een weergave te bewaren
+No existe esa vista	Die weergave bestaat niet
+Ya hay demasiadas vistas	Er zijn al te veel weergaven
+la altura de la cuadrícula va de 1 a 1584 puntos	de hoogte van het raster loopt van 1 tot 1584 punten
+La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Alleen de programma’s van RustyOffice lezen de transparantie van letters uit een RTF.
+la presentación ha cambiado: compárala otra vez	de presentatie is gewijzigd: vergelijk opnieuw
 No existe esa tabla dinámica	Die draaitabel bestaat niet

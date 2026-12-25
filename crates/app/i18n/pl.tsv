@@ -5168,6 +5168,102 @@ Escribe el código del campo	Wpisz kod pola
 Este campo solo se puede ver: {}	To pole można tylko obejrzeć: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Umieść kursor w polu: data, numer strony, odwołanie…
 Entrada sin número	Element bez numeru
+Vista de lectura	Widok do czytania
+Se está leyendo: para cambiar el documento, sal de la vista de lectura	To jest widok do czytania: aby zmienić dokument, opuść go
+Páginas {} y {} de {}	Strony {} i {} z {}
+Salir de la lectura	Zakończ czytanie
+Vistas personalizadas…	Widoki niestandardowe…
+Vistas personalizadas	Widoki niestandardowe
+Una vista guarda en el archivo cómo se ve el libro ahora: el zoom, el sitio, lo inmovilizado y la hoja abierta.	Widok zapisuje w pliku obecny wygląd skoroszytu: powiększenie, położenie, zablokowane okienka i otwarty arkusz.
+Filas y columnas ocultas, y filtros	Ukryte wiersze i kolumny oraz filtry
+Guardar la vista	Zapisz widok
+Las hojas protegidas se quedan como estaban	Chronione arkusze pozostają bez zmian
+Botones de la barra…	Przyciski paska…
+Todos los botones	Wszystkie przyciski
+Justificada, también la última línea	Wyjustowane, także ostatni wiersz
+Justificada, la última línea centrada	Wyjustowane, ostatni wiersz wyśrodkowany
+Letra avanzada	Czcionka, zaawansowane
+Las habituales	Zwykłe
+También las opcionales	Także opcjonalne
+También las históricas	Także historyczne
+Las de la fuente	Jak w czcionce
+Alineadas	Zwykłej wysokości
+De estilo antiguo	Nautyczne
+El de la fuente	Jak w czcionce
+Igual en todas	Jednakowa dla wszystkich
+90° hacia arriba	90° w górę
+270° hacia abajo	270° w dół
+Los conjuntos de estilo son números del 1 al 20	Zestawy stylistyczne to liczby od 1 do 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Funkcje czcionki mają cztery litery, np. „frac” lub „zero=1”
+La transparencia va del 0 al 100 %	Przezroczystość wynosi od 0 do 100%
+Esta fuente no tiene funciones que elegir.	Ta czcionka nie ma funkcji do wyboru.
+Esta fuente tiene: {}	Ta czcionka ma: {}
+Ajustar a la línea	Dopasuj do wiersza
+Funciones de la fuente	Funkcje czcionki
+Ligaduras	Ligatury
+Cifras	Cyfry
+Versalitas de la propia fuente	Kapitaliki z samej czcionki
+Formas según el contexto	Formy kontekstowe
+Conjuntos de estilo	Zestawy stylistyczne
+Avanzado	Zaawansowane
+Otras	Inne
+Proporcional	Proporcjonalna
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Siatka wierszy co (pt; puste: brak)
+La altura de la cuadrícula va de 1 a 1584 puntos	Wysokość siatki wynosi od 1 do 1584 punktów
+Ajustar las líneas a la cuadrícula de la página	Wyrównaj wiersze do siatki strony
+Exportar como GIF o imágenes…	Eksportuj jako GIF lub obrazy…
+Ancho (píxeles)	Szerokość (piksele)
+Con las transiciones	Z przejściami
+Espera a que termine la exportación anterior	Poczekaj na zakończenie poprzedniego eksportu
+Exportadas {} imágenes junto a {}	Wyeksportowane obrazy: {}, obok {}
+Exportar como GIF o imágenes	Eksportuj jako GIF lub obrazy
+Fotogramas por segundo	Klatki na sekundę
+GIF animado	Animowany GIF
+JPG de cada paso	JPG każdego kroku
+PNG de cada paso	PNG każdego kroku
+Repetir sin fin	Powtarzaj bez końca
+Segundos por diapositiva y por clic	Sekundy na slajd i na kliknięcie
+Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Jeden obraz każdego slajdu i kolejny po każdym kliknięciu, które go zmienia.
+hay algo en la presentación que no se puede dibujar	czegoś w prezentacji nie można narysować
+En una ventana, sin ocupar toda la pantalla	W oknie, bez zajmowania całego ekranu
+Aquí	Tutaj
+Añadida	Dodany
+Cambiada: {}	Zmieniony: {}
+Cambios traídos: {}	Przeniesione zmiany: {}
+Comparar presentaciones	Porównaj prezentacje
+Desmarcar todas	Odznacz wszystkie
+En la otra	W drugiej
+Las diapositivas son las mismas; solo cambia el diseño de los patrones	Slajdy są takie same; różni się tylko projekt wzorców
+Las dos presentaciones son iguales	Obie prezentacje są takie same
+Las presentaciones ya están comparadas, pero hay otra cosa abierta: vuelve a pedirlo	Prezentacje porównano, ale otwarte jest coś innego: poproś o to ponownie
+Marca antes lo que quieras traer	Najpierw zaznacz, co chcesz przenieść
+Marcar todas	Zaznacz wszystkie
+Movida	Przeniesiony
+Movida y cambiada: {}	Przeniesiony i zmieniony: {}
+No está	Brak
+Quitada	Usunięty
+Quitarla también aquí	Usuń także tutaj
+También cambia el diseño de los patrones.	Różni się także projekt wzorców.
+Traer este cambio	Przenieś tę zmianę
+Traer lo marcado	Przenieś zaznaczone
+diseño	układ
+esa presentación no tiene diapositivas	ta prezentacja nie ma slajdów
+mostrada u oculta	pokazany lub ukryty
+objetos o aspecto	obiekty lub wygląd
+transición o animación	przejście lub animacja
+{}. Diferencias: {}. Diapositivas iguales: {}	{}. Różnice: {}. Takie same slajdy: {}
+Exportando la diapositiva {} de {}…	Eksportowanie slajdu {} z {}…
+Comparar con otra presentación…	Porównaj z inną prezentacją…
+En una ventana	W oknie
+Exportación cancelada	Eksport anulowany
+la presentación es demasiado larga para un GIF: elige menos diapositivas o un tamaño menor	prezentacja jest za długa na GIF: wybierz mniej slajdów lub mniejszy rozmiar
+no se ha podido leer la presentación	nie udało się odczytać prezentacji
+En una ventana (F11)	W oknie (F11)
+Pantalla completa (F11)	Pełny ekran (F11)
+Comparar con otra presentación	Porównaj z inną prezentacją
+Si los reemplazas, se pierde lo que tienen.	Po zastąpieniu ich zawartość przepadnie.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Obok {} istnieje już plik o jednej z tych nazw. Zastąpić go?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Istnieją już pliki o tych nazwach ({}) obok {}. Zastąpić je?
 Diseño de la tabla dinámica…	Projekt tabeli przestawnej…
 Diseño de la tabla dinámica	Projekt tabeli przestawnej
 Compacta	Kompaktowy

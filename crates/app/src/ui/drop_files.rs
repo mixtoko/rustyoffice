@@ -5,6 +5,9 @@ use super::*;
 impl App {
     pub(super) fn dropped(&mut self, files: Vec<PathBuf>, at: Option<(f32, f32)>) {
         self.dropping = false;
+        if let Some((x, y)) = at {
+            self.enter_pane(x, y);
+        }
         let takes = self.takes_pictures() && at.is_none_or(|(x, y)| inside(self.content, x, y));
         let (pictures, others): (Vec<_>, Vec<_>) = files.into_iter().partition(|p| takes && pictures::is_picture(p) && p.is_file());
         if !pictures.is_empty() {

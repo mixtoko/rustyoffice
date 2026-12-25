@@ -76,6 +76,13 @@ struct L<'b, 'p> {
     diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
+    /// The number of each drawing shape, by the one it has in the file, and how many there are.
+    numbers: HashMap<u32, u32>,
+    numbered: u32,
+    /// That of the file of the next one.
+    number: Option<u32>,
+    /// Some line is glued to something.
+    joined: bool,
     theme: Option<ooxml::theme::Theme>,
     theme_fonts: (Option<String>, Option<String>),
     fields: Vec<OpenField>,
@@ -143,6 +150,10 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         signatures: Default::default(),
         diagrams: Default::default(),
         theme_path: None,
+        numbers: HashMap::new(),
+        numbered: 0,
+        number: None,
+        joined: false,
         theme: None,
         theme_fonts: (None, None),
         fields: vec![],
@@ -202,6 +213,10 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         for v in std::iter::once(&mut s.blocks).chain(zones) {
             super::frames::join(v, &l.doc.styles, l.doc.default_rp.size.unwrap_or(10.), width);
         }
+    }
+    if l.joined {
+        let numbers = std::mem::take(&mut l.numbers);
+        super::joints::settle(&mut l.doc, true, &|i| if i & shapes::RAW == 0 { Some(i) } else { numbers.get(&(i & !shapes::RAW)).copied() });
     }
     Ok(l.doc)
 }
@@ -484,6 +499,7 @@ impl L<'_, '_> {
                     c.font = self.font(x, "w:ascii", "w:asciiTheme").or_else(|| self.font(x, "w:hAnsi", "w:hAnsiTheme"));
                     c.font_east_asia = self.font(x, "w:eastAsia", "w:eastAsiaTheme");
                     c.font_complex = self.font(x, "w:cs", "w:cstheme");
+                    super::letter_features::from_name(&mut c);
                 }
                 "w:b" => c.bold = Some(active(x)),
                 "w:i" => c.italic = Some(active(x)),
@@ -543,6 +559,13 @@ impl L<'_, '_> {
                     }
                     c.lang_complex = x.attr("w:bidi").map(String::from);
                 }
+                "w14:textFill" => {
+                    let (v, color) = super::letter_features::fill(x);
+                    c.opacity = Some(v);
+                    c.color = color.or(c.color);
+                }
+                "w:eastAsianLayout" => c.turn = Some(super::letter_features::turned(x)),
+                _ if super::letter_features::read(x, &mut c.features) => {}
                 _ => {}
             }
         }
@@ -678,6 +701,9 @@ impl L<'_, '_> {
             p.col_separator = matches!(c.attr("w:sep"), Some("1" | "true" | "on"));
         }
         p.rtl = s.child("w:bidi").is_some_and(active);
+        if let Some(g) = s.child("w:docGrid").filter(|g| matches!(g.attr("w:type"), Some("lines" | "linesAndChars" | "snapToChars"))) {
+            p.grid = g.attr("w:linePitch").and_then(tw).filter(|v| GRID.contains(v)).unwrap_or(0.);
+        }
         p.layout = super::page_layout::Layout::from_word(s);
         if s.attr("ro:first").is_some() {
             p.first = super::page_layout::First::from_word(s).map(std::sync::Arc::new);
@@ -1568,9 +1594,11 @@ impl L<'_, '_> {
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
             }
+            self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
             return self.figure(w, (width, height), anchor, name, description);
         }
         if let Some(g) = gd.child("wpg:wgp") {
+            self.number = frame.child("wp:docPr").and_then(|d| d.attr("id")?.parse().ok());
             return self.figure(g, (width, height), anchor, name, description);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
@@ -2146,7 +2174,9 @@ pub fn para_props_of(p: &E) -> PropP {
                 r.align = x.attr("w:val").map(|v| match v {
                     "center" => Align::Center,
                     "right" | "end" => Align::Right,
-                    "both" | "distribute" | "thaiDistribute" => Align::Just,
+                    "both" if x.attr("ro:last") == Some("center") => Align::JustCenter,
+                    "both" | "lowKashida" | "mediumKashida" | "highKashida" => Align::Just,
+                    "distribute" | "thaiDistribute" => Align::JustAll,
                     _ => Align::Left,
                 })
             }
@@ -2206,6 +2236,7 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:keepLines" => r.keep_lines = Some(active(x)),
             "w:widowControl" => r.widow_control = Some(active(x)),
             "w:contextualSpacing" => r.contextual = Some(active(x)),
+            "w:snapToGrid" => r.grid = Some(active(x)),
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase()),

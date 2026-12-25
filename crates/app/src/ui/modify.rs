@@ -267,6 +267,9 @@ impl App {
     }
     /// Every edit starts here: refused in a tab opened read-only.
     pub(super) fn check_lock(&mut self) -> Result<(), String> {
+        if self.is_reading() {
+            return Err("Se está leyendo: para cambiar el documento, sal de la vista de lectura".into());
+        }
         let Some(p) = self.tabs.get(self.current).filter(|p| p.modify.locked) else { return Ok(()) };
         let (text, asked) = (p.lock_text(), p.modify.asked);
         // One that was read in another tab has not been asked about yet.

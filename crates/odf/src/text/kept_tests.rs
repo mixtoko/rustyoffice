@@ -29,7 +29,7 @@ fn letters_keep_what_word_does_not_have() {
         r#"style:text-line-through-style="solid" style:text-line-through-text="X""#,
         r#"fo:text-transform="capitalize""#,
         r#"style:text-position="33% 58%""#,
-        r##"fo:color="#ff0000" loext:opacity="40%""##,
+        r##"fo:color="#FF0000" loext:opacity="40%""##,
         r#"fo:font-size="10.3pt""#,
         r#"style:text-rotation-angle="90" style:text-rotation-scale="fixed""#,
         r#"style:text-combine="lines" style:text-combine-start-char="(""#,

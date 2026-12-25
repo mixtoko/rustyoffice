@@ -41,6 +41,11 @@ pub fn class(c: char) -> BidiClass {
     c.bidi_class()
 }
 
+/// A text at an odd level with its characters mirrored (rule L4). A pair whose halves differ in
+/// length is left alone.
+pub fn mirrored(text: &str) -> String {
+    text.chars().map(|c| mirror(c).filter(|m| m.len_utf8() == c.len_utf8()).unwrap_or(c)).collect()
+}
 /// The mirrored glyph of a character at an odd level (rule L4), if it has one.
 pub fn mirror(c: char) -> Option<char> {
     if c.is_ascii_alphanumeric() {

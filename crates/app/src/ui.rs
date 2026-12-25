@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod numbered;
 mod help;
 mod guide;
 mod bar;
@@ -226,6 +227,10 @@ pub enum Event {
     Signatures(u64, signing::Message),
     /// The form of a PDF, read or filled in (`ui::impress::pdf_form`).
     PdfForm(u64, impress::pdf_form::Message),
+    /// The show of a tab as a GIF or as pictures.
+    Filmed(u64, impress::film_dialog::Message),
+    /// Another presentation was compared with the one of a tab.
+    Versus(Box<impress::versus::Message>),
     /// A file to take pages from has been read: its name and what it has.
     Pages(u64, String, Box<Result<(::presentation::edit::Editor, Vec<String>), String>>),
 }
@@ -250,6 +255,8 @@ pub enum WindowCommand {
     Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
+    /// The slide show is seen in the window.
+    WindowShow,
     /// The same to edit: it has nothing to do with the slide show.
     WholeScreen(bool),
     /// Mail merge dialog.
@@ -396,6 +403,8 @@ pub struct Tab {
     cell: Option<sheet::CellEdit>,
     /// The conversion in progress is our own, not LibreOffice's.
     pdf: bool,
+    /// It is the show, as a GIF or as pictures: the slide it is at, of how many.
+    filming: Option<(usize, usize)>,
     /// And it is a print job: ending now would cut it short.
     printing: bool,
     /// Its form (a PDF) is being saved, or could not be and has something typed.
@@ -1118,6 +1127,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            filming: None,
             printing: false,
             filling: Default::default(),
             props: None,
@@ -1163,6 +1173,7 @@ impl App {
         }
         let id = self.program.number();
         // Whatever is being converted belongs to the previous version.
+        p.filming = None;
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
         // Those of a protected file come with its decryption (`password_read`): kept until then.
@@ -1370,6 +1381,7 @@ impl App {
                         self.following = After::Nothing;
                         (self.wants_pdf, self.pdf_saves) = (false, None);
                         self.forget_export();
+                        self.forget_pictures(id);
                         None
                     }
                 }
@@ -1405,6 +1417,8 @@ impl App {
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             // Painting looks at it.
             Event::Film => {}
+            Event::Filmed(id, m) => self.filmed(id, m),
+            Event::Versus(m) => self.versus_done(*m),
             Event::Saved => self.receive_saved(),
             Event::Recover => self.recovery_tick(),
             Event::RecoverNext => return self.recover_next(),
@@ -1463,9 +1477,10 @@ impl App {
         let side = self.mail_merge_width(aw);
         self.content = [0., y, (aw - SCROLLBAR_WIDTH - side).max(1.), (ah - y - footer - SCROLLBAR_WIDTH).max(1.)];
         self.reserve_layout();
+        self.share_out();
         self.first_zoom();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
-        let area = self.content;
+        let (area, other) = (self.content, self.other_pane());
         // A drawing failure only affects its own tab.
         self.tell_locked();
         self.straighten();
@@ -1480,9 +1495,12 @@ impl App {
                 v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
             }
             Some(View::Word(v)) => {
-                v.marks = self.writer_layout.marks();
-                v.cell_edges = self.writer_layout.cell_edges();
-                v.paint(&mut l, &mut self.painter, area, e, t)
+                v.marks = self.writer_layout.marks() && !v.is_reading();
+                v.cell_edges = self.writer_layout.cell_edges() && !v.is_reading();
+                v.paint(&mut l, &mut self.painter, area, e, t);
+                if let Some(area) = other {
+                    v.in_other(|v| v.paint(&mut l, &mut self.painter, area, e, t));
+                }
             }
             Some(View::Slides(v)) => {
                 v.extra.elsewhere = elsewhere;
@@ -1504,9 +1522,12 @@ impl App {
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
         self.paint_notes(&mut o, t);
+        let from = self.areas.len();
         self.paint_balloons(&mut o, t);
+        self.clip_areas(from);
         self.paint_writer_header_footer(&mut o, t);
         self.bars(&mut o, t);
+        self.paint_other_pane(&mut o, t);
         if full {
             self.paint_full(&mut o, aw, t);
         } else {
@@ -1525,14 +1546,16 @@ impl App {
             self.formula(&mut o, aw, t);
         }
         self.paint_notice(&mut o, aw, t);
-        if footer > 0. {
+        if self.is_reading() {
+            self.paint_reading_bar(&mut o, aw, ah, t);
+        } else if footer > 0. {
             self.footer(&mut o, aw, ah, t);
         }
         // Under every dialog and menu.
         self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
-            self.find_box(&mut o, aw, self.content[1], t);
+            self.find_box(&mut o, aw, self.whole()[1], t);
         }
         if self.show_warnings {
             self.warnings_list(&mut o, aw, ah, t);
@@ -2525,6 +2548,16 @@ impl App {
         if self.show.is_some() {
             return self.show_window_move(x, y);
         }
+        if self.dnd == Drag::Text {
+            // What is held can be let go in the other pane.
+            self.enter_pane(x, y);
+        }
+        match self.over_pane((x, y), |a| a.move_in_pane(x, y)) {
+            Some(r) => r,
+            None => self.move_in_pane(x, y),
+        }
+    }
+    fn move_in_pane(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let before = self.area(self.mouse.0, self.mouse.1);
         let was = std::mem::replace(&mut self.mouse, (x, y));
         if self.menu_hover(was) {
@@ -2585,8 +2618,10 @@ impl App {
             }
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
             Drag::Split { rows } => {
-                if let Some(v) = self.sheet_view() {
-                    v.split_drag(rows, x, y);
+                if !self.drag_divider(y, false) {
+                    if let Some(v) = self.sheet_view() {
+                        v.split_drag(rows, x, y);
+                    }
                 }
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
@@ -2616,6 +2651,8 @@ impl App {
             Cursor::Cell
         } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
             self.ruler_cursor(v, x, y)
+        } else if Self::is_divider(now) {
+            Cursor::RowResize
         } else if now.is_some() || !inside(self.content, x, y) {
             Cursor::Arrow
         } else {
@@ -2640,6 +2677,7 @@ impl App {
                         Cursor::Cell
                     }
                 }
+                Some(View::Word(v)) if v.is_reading() => if v.link_at(x, y).is_some() { Cursor::Hand } else if v.over_text(x, y) { Cursor::Text } else { Cursor::Arrow },
                 Some(View::Word(_)) if self.draws_shape() || self.links_box() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if object.is_none_or(|c| c == Cursor::Arrow) && v.link_at(x, y).is_some() => Cursor::Hand,
@@ -2702,6 +2740,7 @@ impl App {
             return self.show_window_click(x, y);
         }
         self.layout_before(false);
+        self.enter_pane(x, y);
         let m = self.extended_click(x, y, m);
         self.mouse = (x, y);
         self.pressed = (x, y);
@@ -2717,6 +2756,9 @@ impl App {
             self.show_warnings = false;
         }
         if self.in_place_press(a, m, x, y, times) {
+            return None;
+        }
+        if self.press_divider(a, times) {
             return None;
         }
         if let Some(Action::Bar(vertical)) = a {
@@ -2830,6 +2872,9 @@ impl App {
         let x = self.sheet_x(x, y);
         self.pressed.0 = x;
         if inside(self.content, x, y) {
+            if self.reading_press(x, y, m, times) {
+                return None;
+            }
             self.focus = None;
             if times == 2 && (self.double_click_chart(x, y) || self.double_click_object(x, y)) {
                 return None;
@@ -2917,7 +2962,11 @@ impl App {
                 return r;
             }
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
-            Drag::Split { rows } => self.release_split(rows, x, y),
+            Drag::Split { rows } => {
+                if !self.drag_divider(y, true) {
+                    self.release_split(rows, x, y)
+                }
+            }
             Drag::Break => self.release_break(x, y),
             // The brush is for cells.
             Drag::SheetTab(i) => {
@@ -2984,7 +3033,9 @@ impl App {
             Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => match v.link_at(x, y) {
                 Some(d) => d,
                 None => {
-                    self.form_click(x, y);
+                    if !self.is_reading() {
+                        self.form_click(x, y);
+                    }
                     return None;
                 }
             },
@@ -3006,9 +3057,13 @@ impl App {
             self.show_window_right_click(x, y);
             return;
         }
+        self.enter_pane(x, y);
         self.mouse = (x, y);
         self.leave_in_place();
         self.drop_drawing();
+        if !self.covered() && inside(self.content, x, y) && self.reading_menu(x, y) {
+            return;
+        }
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
         }
@@ -3023,6 +3078,10 @@ impl App {
         }
         self.menu = None;
         self.sheet_name = None;
+        if self.over_bar(y) {
+            self.buttons_menu(x);
+            return;
+        }
         match self.area(x, y) {
             Some(Action::Common(common::Op::Own(i))) => self.own_template_menu(i, x, y),
             Some(Action::Tab(i) | Action::Close(i)) => {
@@ -3087,13 +3146,18 @@ impl App {
         if self.merge_wheel(dy) || self.tools_wheel(dy) {
             return;
         }
+        if self.over_pane(self.mouse, |a| a.wheel_in_pane(dx, dy, m)).is_none() {
+            self.wheel_in_pane(dx, dy, m);
+        }
+    }
+    fn wheel_in_pane(&mut self, dx: f64, dy: f64, m: Mods) {
         if m.ctrl {
             if dy != 0. {
                 self.zoom(if dy < 0. { 1 } else { -1 });
             }
             return;
         }
-        if self.slicer_wheel(dy) {
+        if self.slicer_wheel(dy) || self.reading_wheel(dy) {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
@@ -3122,25 +3186,25 @@ impl App {
             return;
         }
         if let Some(c) = self.common_field() {
-            c.insert(&line());
+            c.put(&line());
         } else if let Some(p) = &mut self.equation {
-            p.field.insert(&line());
+            p.field.put(&line());
         } else if self.dialog.is_some() {
             self.paste_dialog(s);
         } else if self.data.opened() {
             self.paste_data(&line());
         } else if let Some(p) = &mut self.filter {
-            p.field.insert(&line());
+            p.field.put(&line());
             p.from = 0;
         } else if let Some((_, c)) = &mut self.sheet_name {
-            c.insert(&line());
+            c.put(&line());
         } else if self.writes_in_shape() {
             self.paste_in_shape(s, values);
         } else if self.is_editing() {
             self.type_in_cell(&s.replace('\r', ""));
         } else if let Some(c) = self.focus.filter(|_| self.query.is_some()) {
             if let Some(c) = self.field(c) {
-                c.insert(&line());
+                c.put(&line());
             }
             if c == FieldId::Search {
                 self.find_again();
@@ -3231,6 +3295,9 @@ impl App {
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
         }
+        if let Some(r) = self.reading_key(k, m) {
+            return r;
+        }
         if self.asks_for_equation(k, m) {
             self.open_equation(false);
             return None;
@@ -3270,10 +3337,6 @@ impl App {
                     c.key(k, m, text);
                 }
             }
-            return None;
-        }
-        // Ctrl+Z right after an AutoCorrect change in a text field undoes just that.
-        if m.ctrl && !m.shift && k == Key::Char('z') && self.undo_field_autocorrect() {
             return None;
         }
         if let Some(r) = self.layout_key(k, m, text) {
@@ -3374,7 +3437,7 @@ impl App {
                         return if k == Key::Char('c') { self.make(Action::Copy) } else { None };
                     }
                     if k == Key::Char('x') {
-                        c.insert("");
+                        c.put("");
                         self.find_again();
                     }
                     return Some(WindowCommand::Copy(s));

@@ -1410,7 +1410,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         if !ctx.in_master && !matches!(t.fitting, Some(Wrap::Shrink(..))) && !(f.empty && t.fitting.is_none()) && ctx.p.masters.get(ctx.master).is_some_and(|x| shrinks(x, m.class)) {
             g += " draw:fit-to-size=\"false\" style:shrink-to-fit=\"false\"";
         }
-        let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
+        let pp = super::extras::with_even(if t.vertical { vertical_text(t.upwards) } else { "" }, &f.extras);
         let est = if g.is_empty() && pp.is_empty() && glow.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
         let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&bbox), odf_class(m.class));
@@ -1596,7 +1596,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             super::curved::to_odf(&mut place, f);
             g += &place;
             g += &margins(&t);
-            let pp = if blank { CENTERED } else { side_of_all(f, &t, &place) };
+            let pp = super::extras::with_even(if blank { CENTERED } else { side_of_all(f, &t, &place) }, &f.extras);
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{glow}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
@@ -1633,6 +1633,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             } else {
                 ""
             };
+            let pp = super::extras::with_even(pp, &f.extras);
             // LibreOffice draws fontwork with the shape's own letter, not that of its text.
             let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),

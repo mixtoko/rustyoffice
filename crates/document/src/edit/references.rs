@@ -537,6 +537,10 @@ impl Editor {
     pub fn step_mark(&self) -> u64 {
         self.next
     }
+    /// The number of the step that would be undone now.
+    pub fn last_step(&self) -> Option<u64> {
+        self.done.last().map(|s| s.id)
+    }
     pub(super) fn steps_since(&self, mark: u64) -> usize {
         self.done.iter().rev().take_while(|s| s.id >= mark).count()
     }

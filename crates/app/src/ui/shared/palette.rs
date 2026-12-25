@@ -221,7 +221,7 @@ impl App {
         let a = self.shared.chosen.take()?;
         self.shared.palette = None;
         // A menu opens where the palette was.
-        self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.content[1] + 8.);
+        self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.whole()[1] + 8.);
         self.open_without_button(a)
     }
 }

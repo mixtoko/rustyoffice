@@ -229,7 +229,7 @@ pub(super) fn to_write(v: &[Paragraph], here: (usize, u8), whole: bool, title: b
                 changes.extend((here.1 != kind).then_some((ParaFormat::Bullet(kind), here)));
                 changes.extend((l.level > 0).then_some((ParaFormat::Level(l.level as i32), (here.0, kind))));
             }
-            changes.extend(x.align.map(|a| (ParaFormat::Align(match a { Align::Left => 0, Align::Center => 1, Align::Right => 2, Align::Justified => 3 }), here)));
+            changes.extend(x.align.map(|a| (ParaFormat::Align(match a { Align::Left => 0, Align::Center => 1, Align::Right => 2, _ => 3 }), here)));
         }
         NewParagraph { pieces: x.chunks.iter().map(|r| (r.text.clone(), formats(r), r.link.clone())).collect(), changes }
     }).collect()

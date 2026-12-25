@@ -159,6 +159,9 @@ impl App {
     }
     /// The user has changed the zoom: it is the one to remember.
     pub(in crate::ui) fn zoom_used(&mut self) {
+        if self.is_reading() {
+            return;
+        }
         if let (Some(k), Some(z)) = (self.zoom_key(), self.zoom_now()) {
             self.shared.zoom.set(k, Choice::Percent((z * 100.).round() as u16));
         }

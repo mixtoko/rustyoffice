@@ -16,7 +16,7 @@ pub enum After {
     CloseAll,
 }
 /// Answer to a file chosen to save to that another program has open.
-const OVER: Action = Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SaveOver));
+pub(super) const OVER: Action = Action::Shared(super::shared::Cmd::File(super::shared::files::Op::SaveOver));
 
 pub(super) struct Prompt {
     /// Tab the question is about.
@@ -139,6 +139,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            filming: None,
             printing: false,
             filling: Default::default(),
             props: None,
@@ -399,6 +400,9 @@ impl App {
     /// The name chosen gets an extension, and there is a file with it, which nobody has been asked about: asks. `true`: asked.
     fn asks_replaced(&mut self, id: u64, purpose: SavePurpose, asked: &Path) -> bool {
         use SavePurpose::*;
+        if let Some(there) = self.asks_numbered(id, purpose, asked) {
+            return there;
+        }
         let Some(p) = self.tabs.iter().find(|p| p.id == id) else { return false };
         let path = match purpose {
             Plain if self.wants_pdf && !asked.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) => {
@@ -407,6 +411,7 @@ impl App {
                 PathBuf::from(n)
             }
             Plain | SetPassword | RemovePassword | Unrestrict | Again | Copy | Lighter => named(p, asked),
+            Film => Self::film_name(p, asked),
             _ => return false,
         };
         if path == asked || !path.exists() {

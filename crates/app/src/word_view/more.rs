@@ -330,7 +330,11 @@ impl WordView {
 
     /// Comments column on the right, if any page has them.
     pub(super) fn measure_balloons(&mut self) {
-        self.extra = if !self.no_comments && self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
+        self.measure_balloons_here();
+        self.measure_other();
+    }
+    pub(super) fn measure_balloons_here(&mut self) {
+        self.extra = if !self.no_comments && self.reading.is_none() && self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
     }
     /// Comments of the visible pages, with their anchor on the screen.
     pub fn balloons(&self) -> Vec<BalloonView> {

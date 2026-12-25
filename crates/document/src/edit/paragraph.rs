@@ -14,6 +14,7 @@ pub struct ParaChange {
     pub line_spacing: Option<LineRule>,
     /// No space between paragraphs of the same style.
     pub contextual: Option<bool>,
+    pub no_grid: Option<bool>,
     pub keep_next: Option<bool>,
     pub keep_lines: Option<bool>,
     pub page_break_before: Option<bool>,
@@ -44,6 +45,7 @@ impl ParaChange {
             after: d(&a.after, &b.after),
             line_spacing: d(&a.line_spacing, &b.line_spacing),
             contextual: d(&a.contextual, &b.contextual),
+            no_grid: d(&a.no_grid, &b.no_grid),
             keep_next: d(&a.keep_next, &b.keep_next),
             keep_lines: d(&a.keep_lines, &b.keep_lines),
             page_break_before: d(&a.page_break_before, &b.page_break_before),
@@ -144,6 +146,15 @@ impl Editor {
         }
         x
     }
+    /// The `jc` of that alignment.
+    pub(super) fn aligned(&mut self, a: Align) -> Elem {
+        let mut x = self.e("jc", &[("val", a.word())]);
+        if a == Align::JustifiedCenter {
+            x.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+            x.set_attr("ro:last", "center");
+        }
+        x
+    }
     /// Writes a change in the properties of a paragraph (`pPr`); `now` is how it is seen.
     pub(super) fn change_ppr(&mut self, q: &mut Elem, d: &ParaChange, now: &PropP) {
         let pre = self.pre.clone();
@@ -198,17 +209,12 @@ impl Editor {
         }
         if let Some(v) = d.align {
             q.remove("jc");
-            let v = match v {
-                Align::Left => "left",
-                Align::Center => "center",
-                Align::Right => "right",
-                Align::Justified => "both",
-            };
-            let x = self.e("jc", &[("val", v)]);
+            let x = self.aligned(v);
             insert(q, x, PPR_ORDER);
         }
         let marks = [
             ("contextualSpacing", d.contextual),
+            ("snapToGrid", d.no_grid.map(|n| !n)),
             ("keepNext", d.keep_next),
             ("keepLines", d.keep_lines),
             ("pageBreakBefore", d.page_break_before),

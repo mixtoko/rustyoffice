@@ -25,6 +25,7 @@ pub(super) enum Tool {
     RemoveSparklines,
     Consolidate,
     Scenarios,
+    CustomViews,
     DataTable,
     Solver,
     Analysis,
@@ -88,7 +89,7 @@ fn cmd(t: Tool) -> Action {
 const ORDERS: &[&str] = &[
     "accion", "advanced-filter", "analysis", "area", "arrange-menu", "breaks", "calculation", "campo", "cards", "cells", "clasificador", "combinar-celdas",
     "combinar-formas", "combine=", "comentario", "comentarios", "compare=", "compute-menu", "conectar-lineas", "configurar-presentacion", "consolidate",
-    "controls-menu", "curva", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
+    "controls-menu", "curva", "custom-views", "data-table", "delante-de", "dependents", "desproteger-hoja", "detras-de", "dibujar-trayectoria", "dictionaries", "disenos",
     "dividir-celda", "dividir-lineas", "duplicar", "en-curva", "ensayar", "entrar-grupo", "envelope", "errors", "esquema", "expandir", "filtro-estandar",
     "fondo", "fondo-todas", "forecast", "form", "formas", "formato-objeto", "formato-tabla", "formulas", "function-wizard", "guardar-plantilla", "guia", "importar",
     "impresion-hoja", "insert-cells", "insert=", "insertar-medio", "ir-a", "labels", "linea", "menu-curvas", "menu-diseno", "menu-fondo", "menu-guias",
@@ -178,6 +179,7 @@ impl App {
             "sparklines" => Tool::Sparklines(false),
             "consolidate" => Tool::Consolidate,
             "scenarios" => Tool::Scenarios,
+            "custom-views" => Tool::CustomViews,
             "data-table" => Tool::DataTable,
             "solver" => Tool::Solver,
             "analysis" => Tool::Analysis,
@@ -228,6 +230,7 @@ impl App {
             }
             Tool::Consolidate => self.open_consolidate(),
             Tool::Scenarios => self.open_scenarios(),
+            Tool::CustomViews => self.open_custom_views(),
             Tool::DataTable => self.open_data_table(),
             Tool::Solver => self.open_solver(),
             Tool::Analysis => self.open_analysis(),

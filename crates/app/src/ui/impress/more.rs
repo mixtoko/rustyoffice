@@ -90,6 +90,10 @@ pub(in crate::ui) struct Extra {
     pub fresh: Option<(usize, u32, Option<u64>)>,
     /// A picture to export, chosen in its dialog.
     pub export: Option<super::stroke::draw_image::Job>,
+    /// The same, of the show.
+    pub film: Option<super::film_dialog::Chosen>,
+    /// Another presentation that is being compared with this one.
+    pub comparing: Option<super::versus::Comparing>,
     /// Shapes the next picture chosen will fill.
     pub fill_picture: Vec<u32>,
     /// The dialog of the area wants that picture: still to be asked for, or waiting.
@@ -100,6 +104,8 @@ pub(in crate::ui) struct Extra {
     /// The rulers of a presentation; a drawing has its own say.
     pub rulers: bool,
     pub last_copy: Option<super::arrange::LastCopy>,
+    /// The notes as they were given to the editor the last time, and what the last change was.
+    pub notes_seen: (TextField, Option<crate::typed_past::Made>),
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
     /// The curve being drawn, or whose points are shown.

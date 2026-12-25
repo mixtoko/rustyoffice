@@ -12,7 +12,7 @@ fn four() -> Editor {
 fn settings_and_custom_shows_are_saved_and_read_back() {
     let mut e = four();
     assert_eq!(e.show_settings(), ShowSettings::default());
-    let s = ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: None, by_click: false, pointer: Pointer::Never, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Al revés".into(), slides: vec![3, 1] }] };
+    let s = ShowSettings { looping: true, pause: 30, use_timings: false, kiosk: None, window: true, by_click: false, pointer: Pointer::Never, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Al revés".into(), slides: vec![3, 1] }] };
     e.set_show_settings(&s).unwrap();
     assert_eq!(e.show_settings(), s);
     let b = e.bytes().unwrap();
@@ -58,6 +58,10 @@ fn a_kiosk_is_read_and_written() {
     e.set_show_settings(&s).unwrap();
     let mut e = Editor::new(e.bytes().unwrap()).unwrap();
     assert_eq!(e.show_settings(), s);
+    // It fills the screen, whatever is asked.
+    e.set_show_settings(&ShowSettings { window: true, pause: 5, ..s.clone() }).unwrap();
+    assert!(!e.show_settings().window);
+    e.undo(false);
     // Taken away, it is a show like any other; and a wait out of all measure has a limit.
     e.set_show_settings(&ShowSettings { kiosk: None, ..s.clone() }).unwrap();
     assert_eq!(Editor::new(e.bytes().unwrap()).unwrap().show_settings(), ShowSettings { kiosk: None, ..s.clone() });

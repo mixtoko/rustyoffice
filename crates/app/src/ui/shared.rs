@@ -10,9 +10,11 @@ mod fontwork;
 mod find_format;
 pub(crate) use find_format::looks_of;
 pub(super) mod lighter;
+pub(super) mod buttons;
 pub(super) mod image_map;
 mod mail;
 mod page_image;
+mod panes;
 pub(super) mod master;
 mod qr;
 mod filter;
@@ -24,6 +26,7 @@ pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
 pub(super) mod palette;
+pub(super) mod reading;
 pub(super) mod recents;
 pub(super) mod repeat;
 pub(super) mod zoom;
@@ -62,6 +65,15 @@ pub(super) enum Cmd {
     Object(super::embedded::Op),
     /// Save what could not be put back in its document.
     ObjectLost,
+    /// Two panes of the same document, or one again.
+    Split,
+    /// The bar between them.
+    Divider,
+    /// The menu with the buttons of the toolbar, and one of them.
+    Buttons,
+    Button(u8),
+    /// The pages to be read, without bars.
+    Reading(reading::ReadOp),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -87,6 +99,11 @@ pub(super) struct State {
     slide_looks: find_format::SlideLooks,
     /// Editing without bars, on the whole screen.
     pub full: bool,
+    pub(super) panes: panes::State,
+    pub(super) buttons: buttons::State,
+    /// How the last document that was read was seen, and what the wheel has gone since the last page.
+    reads_wide: bool,
+    read_wheel: f64,
     pub files: files::State,
     recent: Option<recents::Panel>,
     pub repeat: repeat::State,
@@ -150,6 +167,11 @@ impl App {
             Cmd::Signature(new) => self.ask_signature(new),
             Cmd::Object(o) => return self.embedded_op(o),
             Cmd::ObjectLost => return self.lost_object(),
+            Cmd::Split => self.split_document(),
+            Cmd::Divider => {}
+            Cmd::Reading(o) => self.reading_op(o),
+            Cmd::Buttons => self.buttons_menu(6.),
+            Cmd::Button(i) => self.toggle_button(i),
         }
         None
     }

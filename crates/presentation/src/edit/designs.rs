@@ -29,6 +29,8 @@ pub(super) struct Entry {
 pub(super) struct Carried {
     pub map: std::collections::HashMap<String, String>,
     pub bytes: usize,
+    /// Slides that are not brought, because they are here already.
+    pub known: std::collections::HashMap<String, String>,
 }
 /// How the shapes of a page of another size are put in this one: scale and shift, in EMU.
 #[derive(Clone, Copy)]
@@ -122,7 +124,7 @@ impl Editor {
             if x.external {
                 continue;
             }
-            let to = match c.map.get(&key(&x.target)) {
+            let to = match c.map.get(&key(&x.target)).or_else(|| c.known.get(&key(&x.target))) {
                 Some(p) => p.clone(),
                 None if x.kind == "slide" => {
                     self.leads_nowhere = true;
@@ -196,7 +198,7 @@ impl Editor {
         q.relationships(layout).into_values().find(|r| r.kind == "slideMaster" && !r.external).map(|r| r.target)
     }
     /// What tells a master from another: its theme, shapes and text styles.
-    fn look_of_master(q: &mut Package, part: &str) -> Option<(Vec<u8>, String)> {
+    pub(super) fn look_of_master(q: &mut Package, part: &str) -> Option<(Vec<u8>, String)> {
         let theme = q.relationships(part).into_values().find(|r| r.kind == "theme" && !r.external)?.target;
         let t = Tree::read(&q.part(part).ok()?).ok()?;
         let mut s = String::new();
@@ -235,6 +237,10 @@ impl Editor {
     /// Brings slides of another presentation, from position `at` on: with its design, or with the
     /// one here. Returns where they are.
     pub fn import_slides(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool) -> R<Vec<usize>> {
+        self.import_known(from, picked, at, design, Default::default())
+    }
+    /// The same, with the slides of the other one that are here already, for the links to them.
+    pub(super) fn import_known(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool, known: std::collections::HashMap<String, String>) -> R<Vec<usize>> {
         let picked: Vec<usize> = picked.iter().copied().filter(|i| *i < from.num()).collect();
         if picked.is_empty() {
             return Err("no hay diapositivas que traer".into());
@@ -249,7 +255,7 @@ impl Editor {
         self.q.refresh();
         from.q.refresh();
         let fit = self.fit_from(from.sizes());
-        let mut c = Carried::default();
+        let mut c = Carried { known, ..Default::default() };
         let at = at.min(self.num());
         let new = at..at + picked.len();
         let done = self.all_or_nothing(|e| {

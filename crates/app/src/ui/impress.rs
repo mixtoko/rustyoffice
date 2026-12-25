@@ -28,6 +28,8 @@ pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
+pub(super) mod film_dialog;
+pub(super) mod versus;
 mod outline;
 mod notes_page;
 pub(super) mod page_sizes;
@@ -87,6 +89,7 @@ pub(super) use sections::SectionCmd;
 pub(super) use place_shape::TEXT_BOX;
 pub(super) use stroke::draw_shapes::frame as gallery_frame;
 pub(super) use stroke::draw_snap::SnapCmd;
+pub(super) use stroke::draw_image;
 pub(super) use stroke::{view_items, DrawCmd};
 
 /// Commands specific to presentations.
@@ -835,7 +838,9 @@ impl App {
         }
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
+        v.note_place(true);
         let r = catch_unwind(AssertUnwindSafe(|| f(v, &mut self.fonts))).unwrap_or_else(|_| Err("no se ha podido hacer".into()));
+        v.note_place(false);
         v.touched();
         match r {
             Ok(x) => {
@@ -1248,6 +1253,7 @@ impl App {
                     let s = c.selected().to_string();
                     if a == Action::Cut {
                         c.insert("");
+                        v.sync_notes();
                     }
                     return (!s.is_empty()).then_some(WindowCommand::Copy(s));
                 }
@@ -1430,6 +1436,7 @@ impl App {
         let Some(v) = self.slides() else { return };
         if let Some(c) = &mut v.notes_field {
             c.insert(&s);
+            v.sync_notes();
             return;
         }
         // What goes to the system clipboard also serves to recognise it when pasting.

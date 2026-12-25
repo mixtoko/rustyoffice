@@ -2,6 +2,7 @@
 use super::rich_text::Editing;
 use super::*;
 use crate::text_field::TextField;
+use crate::typed_past;
 use ::spreadsheet::rich::Rich;
 
 #[derive(Clone, Default)]
@@ -10,25 +11,9 @@ struct State {
     /// Its letters, when they have several formats, and whether these have been changed.
     rich: Option<(Rich, bool)>,
 }
-#[derive(Clone, Copy, PartialEq)]
-enum Made {
-    Typed,
-    /// A letter in place of what was selected: those after it are of the same step.
-    TypedOver,
-    Erased,
-    Other,
-}
-/// The oldest ones go.
-const MOST: usize = 200;
-
 #[derive(Default)]
 pub(super) struct Past {
-    /// As it was after the last key.
-    seen: State,
-    done: Vec<State>,
-    undone: Vec<State>,
-    /// What the last step was: letters typed one after another are a single one.
-    last: Option<Made>,
+    steps: typed_past::Past<State>,
     /// With the rest of a word of the column after the cursor, which nobody has typed yet.
     offered: Option<TextField>,
     /// Typed over what the cell had.
@@ -38,6 +23,14 @@ impl State {
     fn of(c: &sheet::CellEdit) -> State {
         State { field: c.field.clone(), rich: c.rich.as_ref().map(|e| e.kept()) }
     }
+}
+impl typed_past::State for State {
+    fn field(&self) -> &TextField {
+        &self.field
+    }
+    fn field_mut(&mut self) -> &mut TextField {
+        &mut self.field
+    }
     fn looks_like(&self, o: &State) -> bool {
         let rich = match (&self.rich, &o.rich) {
             (Some(a), Some(b)) => a.0.looks_like(&b.0),
@@ -46,69 +39,29 @@ impl State {
         };
         rich && self.field.text == o.field.text
     }
-    fn until(&self, now: &State) -> Made {
-        let (a, b) = (&self.field, &now.field);
-        let around = |x: &TextField, i: usize, j: usize| (x.text.get(..i).map(str::to_string), x.text.get(j..).map(str::to_string));
-        let few = |s: &str| (1..=2).contains(&s.chars().count());
-        if b.cur != b.anchor {
-            Made::Other
-        } else if a.cur != a.anchor {
-            let (x, y) = a.range();
-            let over = b.text.get(x..b.cur).is_some_and(few) && around(a, x, y) == around(b, x, b.cur);
-            if over { Made::TypedOver } else { Made::Other }
-        } else if a.cur < b.cur && b.text.get(a.cur..b.cur).is_some_and(few) && around(a, a.cur, a.cur) == around(b, a.cur, b.cur) {
-            Made::Typed
-        } else if let Some(n) = a.text.len().checked_sub(b.text.len()).filter(|n| *n > 0) {
-            // The letter before the cursor, or the one after it.
-            let one = a.text.get(b.cur..b.cur + n).is_some_and(|s| s.chars().count() == 1);
-            if one && around(a, b.cur, b.cur + n) == around(b, b.cur, b.cur) { Made::Erased } else { Made::Other }
-        } else {
-            Made::Other
-        }
-    }
 }
 impl Past {
     fn new(c: &sheet::CellEdit, over: bool) -> Past {
-        Past { seen: if over { State::default() } else { State::of(c) }, over, ..Default::default() }
+        Past { steps: typed_past::Past::new(if over { State::default() } else { State::of(c) }), over, ..Default::default() }
     }
     fn note(&mut self, now: State) {
         if self.offered.as_ref() == Some(&now.field) {
             return;
         }
         self.offered = None;
-        if now.looks_like(&self.seen) {
-            if now.field != self.seen.field {
-                self.last = None;
-            }
-            self.seen = now;
-            return;
-        }
-        self.undone.clear();
-        let made = self.seen.until(&now);
-        let before = std::mem::replace(&mut self.seen, now);
-        if matches!(made, Made::Other | Made::TypedOver) || self.last != Some(made) {
-            if self.done.len() == MOST {
-                self.done.remove(0);
-            }
-            self.done.push(before);
-        }
-        self.last = Some(if made == Made::TypedOver { Made::Typed } else { made });
+        self.steps.note(now);
     }
     fn go(&mut self, redo: bool) -> Option<State> {
-        let to = if redo { self.undone.pop() } else { self.done.pop() }?;
-        let mut now = std::mem::replace(&mut self.seen, to.clone());
-        // What was selected later is not of the step: writing on would take its place.
-        now.field.anchor = now.field.cur;
-        if redo { self.done.push(now) } else { self.undone.push(now) }
-        (self.last, self.offered) = (None, None);
+        let to = self.steps.go(redo)?;
+        self.offered = None;
         Some(to)
     }
     pub(super) fn can(&self) -> (bool, bool) {
-        (!self.done.is_empty(), !self.undone.is_empty())
+        self.steps.can()
     }
     /// All that was typed over a cell has been taken back: what it had stays.
     pub(super) fn taken_back(&self) -> bool {
-        self.over && self.done.is_empty() && !self.undone.is_empty()
+        self.over && self.can() == (false, true)
     }
 }
 impl App {

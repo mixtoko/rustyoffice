@@ -49,6 +49,9 @@ impl in_text::Host for Host<'_, '_> {
         o += "/>";
         Some(o)
     }
+    fn glued(&self) -> &HashMap<u32, Shape> {
+        &self.w.d.glued
+    }
     fn chart(&mut self, i: usize) -> Option<String> {
         let c = self.charts.get(i).filter(|c| !c.xml.is_empty())?;
         self.w.charts.push((c.xml.clone(), c.styles.clone()));

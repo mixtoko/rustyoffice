@@ -1,4 +1,5 @@
 //! Format bar, menus, questions and text fields.
+use super::shared::buttons::Bar;
 use super::*;
 use render::{Face, Dash};
 
@@ -346,7 +347,8 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |_| false);
+        let bar = if matches!(self.view(), Some(View::Sheet(_))) { Bar::Sheet } else { Bar::Text };
+        let out = self.fit_bar(bar, &widths, &what, aw, |_| false);
         for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             match b {
                 Separator => {
@@ -407,10 +409,11 @@ impl App {
         }
     }
     /// Which buttons of a bar do not fit, from the end: they are kept for its "»" menu, which takes
-    /// 30 points. Those that `stay` go last.
-    pub(super) fn fit_bar(&mut self, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32, stay: impl Fn(Action) -> bool) -> Vec<bool> {
-        let mut used: f32 = widths.iter().sum();
-        let mut out = vec![false; widths.len()];
+    /// 30 points. Those that `stay` go last. The ones that were taken out of it are not there either.
+    pub(super) fn fit_bar(&mut self, bar: Bar, widths: &[f32], what: &[Option<(Action, bool)>], aw: f32, stay: impl Fn(Action) -> bool) -> Vec<bool> {
+        let mut out = self.shared.buttons.without(bar, what);
+        let mut used: f32 = widths.iter().zip(&out).filter(|x| !x.1).map(|x| x.0).sum();
+        let gone = out.clone();
         self.hidden.clear();
         if used <= aw - 12. {
             return out;
@@ -427,7 +430,7 @@ impl App {
                 used -= widths[i];
             }
         }
-        self.hidden = (0..widths.len()).filter(|i| out[*i]).filter_map(|i| what[i]).collect();
+        self.hidden = (0..widths.len()).filter(|i| out[*i] && !gone[*i]).filter_map(|i| what[i]).collect();
         out
     }
     /// The "»" of a bar, if something did not fit.
@@ -505,7 +508,7 @@ impl App {
                 if self.is_current_drawing() {
                     v.extend(super::impress::drawing_file_menu());
                 } else if self.is_presentation() {
-                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
+                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar como GIF o imágenes…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::Film))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }

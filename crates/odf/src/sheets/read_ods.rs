@@ -352,6 +352,7 @@ struct Ods {
 
     sheets: Vec<Sheet>,
     sheet_names: crate::names::Names,
+    custom_views: super::custom_views::Kept,
     books: super::books::Books,
     logos: super::logos::Layouts,
     sst: Sst,
@@ -618,6 +619,8 @@ struct Floating {
     z: u32,
     /// What a connector needs to know of it.
     joint: Option<Box<super::connectors::Joint>>,
+    /// Where it leads: how its relationship is called, and what is read over it.
+    link: Option<Box<(String, String)>>,
 }
 enum Placed {
     /// Path in the XLSX.
@@ -1191,6 +1194,7 @@ impl Ods {
     }
 
     fn settings(&mut self, t: &Node) {
+        self.custom_views = super::custom_views::Kept::read(t);
         let auto = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:configuration-settings")).and_then(|s| s.all_items("config-item").find(|i| i.attr("name") == Some("AutoCalculate")));
         if auto.is_some_and(|i| i.text.trim() == "false") {
             self.calculation.push_str(" calcMode=\"manual\"");
@@ -2382,6 +2386,11 @@ impl Ods {
                         }
                         b"tab" => c.text.push('\t'),
                         b"line-break" => c.text.push('\n'),
+                        // Right in the cell it is of a shape, and not of the text.
+                        b"a" if depth == 2 => {
+                            c.frames.push(mixed_node(l)?);
+                            depth -= 1;
+                        }
                         b"a" => c.link = l.attr("xlink:href").map(|s| (s.into_owned(), l.attr("office:title").map(|t| t.into_owned()))),
                         b"annotation" => {
                             c.comment = Some(mixed_node(l)?);
@@ -2559,8 +2568,21 @@ impl Ods {
 
     /// Image or chart (`draw:frame`). `cell`: where it is anchored, if it sits in a cell.
     fn frame(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
+        let from = h.floating.len();
+        if m.is("a") {
+            for x in m.children.iter().filter(|x| !x.is("#")).take(500) {
+                self.frame(h, x, cell);
+            }
+            if let Some(to) = m.attr("href").filter(|_| h.floating.len() > from).and_then(super::shapes::link_from) {
+                let id = super::shapes::link_id(&to);
+                self.shape_links.insert(id.clone(), to);
+                let tip: String = m.attr("title").unwrap_or("").chars().take(255).collect();
+                // Of one inside of another, the nearest.
+                h.floating[from..].iter_mut().filter(|f| f.link.is_none()).for_each(|f| f.link = Some(Box::new((id.clone(), tip.clone()))));
+            }
+            return;
+        }
         if m.is("g") {
-            let from = h.floating.len();
             for x in m.children.iter().filter(|x| !x.is("#")).take(500) {
                 self.frame(h, x, cell);
             }
@@ -2575,7 +2597,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None, link: None });
             }
             return;
         }
@@ -2667,6 +2689,7 @@ impl Ods {
             content,
             z: m.num("z-index").unwrap_or(0),
             joint: super::connectors::read(m, None, None),
+            link: None,
         });
     }
     /// A control of a form, where it is seen.
@@ -2678,7 +2701,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None, link: None }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2770,6 +2793,7 @@ impl Ods {
             flip: Default::default(),
             clip: None,
             joint: super::connectors::read(m, Some(&r.xml), r.line),
+            link: None,
             content: if r.maths.is_empty() { Placed::Shape(r.xml) } else { Placed::Equation(Box::new(super::equations::Both::of(r.xml, &r.maths))) },
             z: m.num("z-index").unwrap_or(0),
         });
@@ -2905,7 +2929,14 @@ impl Ods {
         }
         let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) | Placed::Equation(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
-        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
+        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}", id + 1, escaped(&name));
+        let who = match m.link.as_deref() {
+            Some((to, tip)) => {
+                let tip = if tip.is_empty() { String::new() } else { format!(" tooltip=\"{}\"", escaped(tip)) };
+                who + &format!("><a:hlinkClick r:id=\"{to}\"{tip}/></xdr:cNvPr>")
+            }
+            None => who + "/>",
+        };
         if let Placed::Group(v) = &m.content {
             let inside: String = v.iter().enumerate().map(|(k, x)| self.inside(x, &format!("{rel}g{k}"), next, pictures, charts, true)).collect();
             let [x, y, w, h] = [m.x, m.y, m.w, m.h].map(e);
@@ -3367,7 +3398,9 @@ impl Ods {
             let mut rels = String::new();
             let mut nrel = 0;
             let mut xml = self.sheet_head(&h, i == active);
-            let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
+            let (views, own) = self.custom_views.sheet(i, &h.name);
+            names_xml.push_str(&own);
+            let queue = self.sheet_tail(&h, &views, &mut rels, &mut nrel);
             let mut extra = String::new();
             self.with_equations(&mut h.floating);
             let mut floating = self.settled(std::mem::take(&mut h.floating), &mut h.controls);
@@ -3569,12 +3602,13 @@ impl Ods {
         }
         kinds.push_str("</Types>");
         let workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}</workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
             if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") },
             self.calculation,
+            self.custom_views.workbook(),
             if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
         set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;
@@ -3776,7 +3810,7 @@ impl Ods {
         o
     }
 
-    fn sheet_tail(&mut self, h: &Sheet, rels: &mut String, nrel: &mut usize) -> String {
+    fn sheet_tail(&mut self, h: &Sheet, views: &str, rels: &mut String, nrel: &mut usize) -> String {
         let mut o = String::new();
         if h.protected {
             o.push_str(&super::protection::sheet_xlsx(&h.keys, h.permissions.as_ref()));
@@ -3798,6 +3832,7 @@ impl Ods {
                 o.push_str("</autoFilter>");
             }
         }
+        o.push_str(views);
         if !h.merged.is_empty() {
             o.push_str(&format!("<mergeCells count=\"{}\">", h.merged.len()));
             for (f0, c0, f1, c1) in &h.merged {
