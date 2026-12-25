@@ -42,6 +42,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **Undoing leaves the cursor, what was selected and what was seen as they were.** In a text, an order about the page, the section or the cover went to the beginning
+  or lost the selection; in a sheet it went to the cells or the sheet that changed, and the chosen objects were let go; in slides and drawings the place
+  was guessed from the text.
+- **Speaker notes and the text fields of the dialogs have undo and redo while they are typed**, by steps, as in the rest of the program.
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.

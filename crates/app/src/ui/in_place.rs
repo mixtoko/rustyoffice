@@ -306,7 +306,7 @@ impl App {
                 p.field.set(if k == Key::Home { a } else { last }, m.shift);
             }
             _ => {
-                if !p.field.key(k, m, text) && !matches!(k, Key::Char(_) if plain) {
+                if !p.field.plain_key(k, m, text) && !matches!(k, Key::Char(_) if plain) {
                     // Anything else is for the document, with this already in it.
                     self.leave_in_place();
                     return None;

@@ -399,6 +399,8 @@ pub struct Editor {
     change: Change,
     /// Several selections at once.
     ranges: ranges::Ranges,
+    /// What was selected before the operation going on, and the first step it makes.
+    came_from: Option<(Selection, u64)>,
     /// How the number of each page is written, for the indexes and references (`lend_page_labels`).
     page_labels: Vec<String>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
@@ -1399,6 +1401,7 @@ impl Editor {
             #[cfg(test)]
             cell_alone: false,
             ranges: Default::default(),
+            came_from: None,
             page_labels: vec![],
             last: Default::default(),
             wide: Default::default(),
@@ -2566,6 +2569,8 @@ impl Editor {
                         return Ok(d);
                     }
                 }
+                // Undoing it brings back what was selected, though the operation is about something else.
+                let sel = self.came_from.filter(|c| self.steps_since(c.1) == 0).map_or(sel, |c| c.0);
                 self.done.push(Step { id: self.next, weight: weight(&changes), changes, before: sel, after: d, opened: typed, erased: false, within, touched });
                 self.next += 1;
                 self.forget_old_steps(MAX_WEIGHT);
@@ -2620,7 +2625,7 @@ impl Editor {
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
         self.follow_within(moved);
-        self.exists(sel.1).then_some(sel).or_else(|| Some((self.start(), self.start())))
+        (self.exists(sel.0) && self.exists(sel.1)).then_some(sel).or_else(|| Some((self.start(), self.start())))
     }
     /// Container of a paragraph, its position in it and a copy.
     fn place(&self, p: u32) -> R<(u32, usize, Elem)> {
@@ -4503,6 +4508,7 @@ impl Editor {
             pending: _,
             change: _,
             ranges: _,
+            came_from: _,
             page_labels: _,
             last: _,
             wide: _,

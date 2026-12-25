@@ -15,13 +15,19 @@ impl Editor {
     /// The selections besides `main` for what comes next, until `drop_ranges`.
     pub fn lend_ranges(&mut self, main: Selection, more: &[Selection]) {
         self.ranges = Ranges::default();
+        self.came_from = Some((main, self.step_mark()));
         if !more.is_empty() {
             let all = self.in_order(std::iter::once(main).chain(more.iter().copied()));
             self.ranges = Ranges { main: Some(main), all };
         }
     }
-    pub fn drop_ranges(&mut self) {
+    /// The operation is over, and left `sel` selected.
+    pub fn drop_ranges(&mut self, sel: Option<Selection>) {
         self.ranges = Ranges::default();
+        let Some((_, mark)) = self.came_from.take() else { return };
+        if let (Some(s), Some(u)) = (sel, self.done.last_mut().filter(|u| u.id >= mark)) {
+            u.after = s;
+        }
     }
     /// Sorted, with those that touch made one, and without empty ones.
     fn in_order(&self, v: impl Iterator<Item = Selection>) -> Vec<Selection> {
@@ -147,7 +153,7 @@ impl Editor {
     /// Without the text of all of them, before writing or pasting where the first one was.
     pub(super) fn emptied(&mut self, s: Selection) -> R<Option<Selection>> {
         let Some(v) = self.ranges_of(s) else { return Ok(None) };
-        self.drop_ranges();
+        self.ranges = Ranges::default();
         self.step(s, false, |e| e.delete_ranges(&v).map(|x| (x, x))).map(Some)
     }
     /// Several selections, one after another.
@@ -213,9 +219,36 @@ mod tests {
         e.undo(false).unwrap();
         e.undo(false).unwrap();
         assert!(bold(&e).is_empty());
-        e.drop_ranges();
+        e.drop_ranges(None);
         e.format_value(s, &[CharFormat::Bold(true)]).unwrap();
         assert_eq!(bold(&e), ["dos"]);
+    }
+
+    /// What was selected comes back, though the order was about the section or the whole document.
+    #[test]
+    fn undoing_selects_what_was_selected() {
+        let ops: [fn(&mut Editor, Selection) -> R<Selection>; 3] = [
+            |e, s| e.page(s, ooxml::paper::Page::Margins(1)),
+            |e, s| e.as_one(|e| {
+                let a = e.start();
+                e.title_page((a, a), true)?;
+                e.format_value(s, &[CharFormat::Bold(true)])
+            }),
+            |e, _| {
+                let a = e.start();
+                e.write((a, a), "x", &[])
+            },
+        ];
+        for (k, op) in ops.into_iter().enumerate() {
+            let mut e = three();
+            let s = at(&e, &[(2, 0, 2, 5)])[0];
+            e.lend_ranges(s, &[]);
+            let after = op(&mut e, s).unwrap();
+            e.drop_ranges(Some(after));
+            assert_eq!(e.undo(false), Some(s), "{k}");
+            assert_eq!(e.undo(true), Some(after), "{k}");
+            assert!(!e.can().1);
+        }
     }
 
     #[test]

@@ -122,6 +122,7 @@ pub struct SheetView {
     /// The selected one.
     pub selected: Option<usize>,
     pub picked: picked::Picked,
+    places: places::Places,
     /// The box being drawn around some of them.
     pub ghost: Option<Rect>,
     /// Dependency graph built in the background once read, for the editor.
@@ -153,6 +154,7 @@ mod as_object;
 pub mod pages;
 pub mod picked;
 mod group;
+mod places;
 mod outline;
 mod entry;
 mod zoom;
@@ -237,7 +239,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { writing: None, workbook, idx, group: vec![], est, matches: vec![], in_shapes: vec![], everywhere: false, in_formulas: false, only: None, colors: false, changes: Default::default(), which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), turn: 0, letters: Default::default(), marking: false, slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, wider: 1., buttons: vec![], outline_buttons: vec![], control_boxes: vec![], held: Default::default(), bboxes: vec![], selected: None, picked: Default::default(), places: Default::default(), ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, typed_over: vec![], under_field: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -432,7 +434,8 @@ impl SheetView {
         for (vertical, a, len, begin) in [(false, c[0], c[2], h.width.pos(frozen.1)), (true, c[1], c[3], h.height.pos(frozen.0))] {
             let (pos, vis, _) = self.bar(vertical);
             let a = a - begin;
-            if a < pos || a + len > pos + vis {
+            // What starts in the frozen part is always seen.
+            if a >= 0. && (a < pos || a + len > pos + vis) {
                 self.scroll_to(vertical, (a + len + 24. - vis).min(a - 12.).max(0.));
             }
         }
