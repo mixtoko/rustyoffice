@@ -2,13 +2,17 @@
 use super::*;
 
 /// Where the text of `new` stops being different from `old`, in bytes. Nothing if they are equal.
-fn changed_until(old: &str, new: &str) -> Option<usize> {
+/// With the cursor of `old` after what made a correction (a space, or the next word), it is still after
+/// it: what is typed next goes there.
+fn changed_until(old: &str, new: &str, cur: usize) -> Option<usize> {
     if old == new {
         return None;
     }
     let same: usize = old.chars().zip(new.chars()).take_while(|(a, b)| a == b).map(|(c, _)| c.len_utf8()).sum();
     let tail: usize = old[same..].chars().rev().zip(new[same..].chars().rev()).take_while(|(a, b)| a == b).map(|(c, _)| c.len_utf8()).sum();
-    Some(new.len() - tail)
+    let between = old.get(old.len() - tail..cur).unwrap_or("");
+    let near = between.starts_with(|c: char| !c.is_alphanumeric()) && !between.contains('\n') && between.split_whitespace().count() < 2;
+    Some(new.len() - tail + if near { between.len() } else { 0 })
 }
 
 use presentation::edit::MASTER;
@@ -54,12 +58,16 @@ impl App {
             v.leave_text();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let (shown, picked) = (e.versions(), v.extra.picked.clone());
-            let before = text.as_ref().and_then(|t| e.lines_of(i, t.body)).map(|p| p.join("\n"));
+            let before = text.as_ref().and_then(|t| {
+                let p = e.lines_of(i, t.body)?;
+                let cur = p.iter().take(t.cur.p).map(|x| x.len() + 1).sum::<usize>() + t.cur.i;
+                Some((p.join("\n"), cur))
+            });
             let done = e.undo(redo);
-            if let (Some(t), Some(before)) = (&mut text, before) {
+            if let (Some(t), Some((before, cur))) = (&mut text, before) {
                 // Without it, the shape was undone too.
                 if let Some(p) = e.lines_of(i, t.body) {
-                    if let Some(mut k) = changed_until(&before, &p.join("\n")) {
+                    if let Some(mut k) = changed_until(&before, &p.join("\n"), cur) {
                         let mut at = 0;
                         while at + 1 < p.len() && k > p[at].len() {
                             k -= p[at].len() + 1;
@@ -76,7 +84,7 @@ impl App {
             if let Some((before, (from, until))) = notes {
                 let now = v.notes_of(i);
                 let mut c = TextField::new(&now);
-                match changed_until(&before, &now) {
+                match changed_until(&before, &now, 0) {
                     Some(k) => c.set(k, false),
                     None => {
                         c.set(from, false);
@@ -112,11 +120,17 @@ mod tests {
 
     #[test]
     fn where_two_texts_differ() {
-        assert_eq!(changed_until("uno dós", "uno dós"), None);
-        assert_eq!(changed_until("uno dós tres", "uno tres"), Some(4));
-        assert_eq!(changed_until("", "ñu"), Some(3));
-        assert_eq!(changed_until("aaa", "aa"), Some(2));
-        assert_eq!(changed_until("aé", "aè"), Some(3));
+        assert_eq!(changed_until("uno dós", "uno dós", 0), None);
+        assert_eq!(changed_until("uno dós tres", "uno tres", 0), Some(4));
+        assert_eq!(changed_until("", "ñu", 0), Some(3));
+        assert_eq!(changed_until("aaa", "aa", 0), Some(2));
+        assert_eq!(changed_until("aé", "aè", 0), Some(3));
+        // After the space, but not after a word.
+        assert_eq!(changed_until("la que ", "la qeu ", 7), Some(7));
+        assert_eq!(changed_until("la que ", "la qeu ", 6), Some(6));
+        assert_eq!(changed_until("la que y", "la qeu y", 8), Some(8));
+        assert_eq!(changed_until("la que y más", "la qeu y más", 13), Some(6));
+        assert_eq!(changed_until("la quede", "la qeude", 8), Some(6));
     }
 
     #[test]

@@ -831,10 +831,13 @@ impl App {
                 let (a, b) = t.range();
                 e.line_break(i, t.shape, t.body, a, b)
             }),
-            Key::Enter => self.in_text(|e, i, t| {
-                let (a, b) = t.range();
-                e.split(i, t.shape, t.body, a, b)
-            }),
+            Key::Enter => {
+                self.autocorrect_slides("\n");
+                self.in_text(|e, i, t| {
+                    let (a, b) = t.range();
+                    e.split(i, t.shape, t.body, a, b)
+                });
+            }
             Key::Tab => {
                 let has_bullet = v.current_text_view().and_then(|tv| tv.paragraphs.get(a.p)).is_some_and(|p| p.bullet > 0);
                 // A title has no levels: its second one would be in the small letters of any text.

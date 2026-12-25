@@ -67,6 +67,13 @@ pub(in crate::ui) fn languages(installed: &[String]) -> Vec<String> {
     v.truncate(200);
     v
 }
+/// Taken back, the dashes are there and writing goes on after them.
+fn dashes_to_line(e: &mut document::edit::Editor, s: document::edit::Selection) -> Result<document::edit::Selection, String> {
+    let mark = e.step_mark();
+    let r = e.dashes_to_line(s)?;
+    e.step_leaves_cursor(mark, (s.1, s.1), r);
+    Ok(r)
+}
 /// The list that what is written at the start of a paragraph asks for: numbered or not.
 fn list_mark(t: &str) -> Option<bool> {
     match t {
@@ -418,14 +425,16 @@ impl App {
             return false;
         }
         self.in_word(|v, f| {
-            v.edit(f, |e, s| {
+            v.edit(f, |e, was| {
                 e.close_group();
+                let mark = e.step_mark();
                 let r = e.as_one(|e| {
-                    let s = e.delete((document::edit::TextPos { i: 0, ..s.1 }, s.1))?;
+                    let s = e.delete((document::edit::TextPos { i: 0, ..was.1 }, was.1))?;
                     e.paragraphs_with(s, &ParaFormat::List(Some(numbers)))
-                });
+                })?;
                 e.close_group();
-                r
+                e.step_leaves_cursor(mark, (was.1, was.1), r);
+                Ok(r)
             })
         })
         .is_some()
@@ -438,7 +447,7 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return false };
         let Some(s) = v.current_selection().filter(|s| s.0 == s.1) else { return false };
         let dashes = v.editor().and_then(|e| e.paragraph(s.1.p)).is_some_and(|p| p.logical() == "---" && s.1.i == 3 && p.prop.num.is_none());
-        dashes && self.in_word(|v, f| v.edit(f, |e, s| e.dashes_to_line(s))).is_some()
+        dashes && self.in_word(|v, f| v.edit(f, dashes_to_line)).is_some()
     }
     fn auto_lists(&self) -> bool {
         self.auto_rules(true).is_some_and(|r| r.lists)
