@@ -142,6 +142,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: Descriptive Statistics and Consolidate with links write `STDEV.S`, `VAR.S` and the like with the name that Excel has for them in
+  its files, `_xlfn.STDEV.S`.
+- RustyCalc: `FORECAST.ETS` and its limits give a value when the first step of the season adds nothing to the trend, instead of `#NUM!`.
 - RustyCalc: a formula copied or sorted to where one end of its range is out of the sheet says `#REF!`, as in Excel, and so do those that use it. It was left as
   `SUM(#REF!:B1)`, which was shown instead of a result; the files that have it are read right too. Turning cells on their side (Paste Special) moves both ends
   of a range of another sheet.

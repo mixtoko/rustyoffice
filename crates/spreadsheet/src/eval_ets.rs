@@ -154,7 +154,9 @@ impl Model {
             let e = averages.iter().enumerate().map(|(i, a)| if self.additive { self.y[i * p + j] - (a + place) } else { self.y[i * p + j] / (a + place) });
             self.season[j] = e.sum::<f64>() / seasons as f64;
         }
-        self.base[0] = self.y[0] / self.season[0];
+        // LibreOffice divides also when seasons are added. The passes put it right, but not from nothing or almost.
+        let (y, s) = (self.y[0], self.season[0]);
+        self.base[0] = if self.additive && s.abs() <= 1e-9 * y.abs().max(1.) { y - s } else { y / s };
         Ok(())
     }
     /// One pass over the points with the current constants.
@@ -305,7 +307,7 @@ pub(crate) fn steps_after(x: &[f64], f1904: bool, count: usize) -> Option<Vec<f6
     let last = *m.x.last()?;
     let v = (1..=count).map(|k| {
         let t = last + m.step * k as f64;
-        let Some(day) = m.monthly else { return Some(t) };
+        let Some(day) = m.monthly else { return Some(t).filter(|t| t.is_finite()) };
         let (month, year) = ((t as i64 - 1).rem_euclid(12) as u32 + 1, (t as i64 - 1).div_euclid(12));
         // The 30th of February is its last day, but the timeline would no longer be even.
         series(year, month, day, f1904).filter(|s| *s < 2_958_466.)
@@ -466,5 +468,20 @@ mod tests {
         // The first of January, February, March and April 2024.
         let m = Model::new(&[45292., 45323., 45352., 45383.], &[1., 2., 3., 4.], &s, false).unwrap();
         assert_eq!((m.step, m.monthly), (1., Some(1)));
+    }
+    /// The first step of the season is worth nothing: the level starts at the first point.
+    #[test]
+    fn a_season_that_starts_at_zero() {
+        let s = Settings { season: 4, completes: true, gather: 1, additive: true };
+        let x: Vec<f64> = (1..=12).map(|i| i as f64).collect();
+        for (first, up) in [(0., 0.), (100., 0.), (100., 8.)] {
+            let y: Vec<f64> = (0..13).map(|i| first + (i / 4) as f64 * 4. * up + (i % 4) as f64 * up + [0., 5., 0., -5.][i % 4]).collect();
+            let mut m = Model::new(&x, &y[..12], &s, false);
+            if let Ok(m) = &mut m {
+                m.tune(0);
+                assert!((m.at(13.) - y[12]).abs() < 0.5 && m.mse.is_finite(), "{} {} {}", m.at(13.), y[12], m.mse);
+            }
+            assert!(m.is_ok() || first == 0., "{first}");
+        }
     }
 }

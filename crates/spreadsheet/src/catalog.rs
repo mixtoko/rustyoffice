@@ -733,6 +733,10 @@ fn local_names(l: Language) -> &'static LocalNames {
     })
 }
 
+/// A function as it is written in a file: `_xlfn.STDEV.S`. Excel does not know the newer ones by their name alone.
+pub fn in_file(n: &str) -> String {
+    format!("{}{n}", by_en_name(n).map_or("", |f| f.prefix))
+}
 /// By its name in the file, without prefixes and in upper case.
 pub fn by_en_name(n: &str) -> Option<&'static Function> {
     let i = index();

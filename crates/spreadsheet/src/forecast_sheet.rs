@@ -90,8 +90,8 @@ impl Editor {
             let f = n + 1 + k as u32;
             let row = f + 1;
             let data = format!("$B$2:$B${0},$A$2:$A${0}", n + 1);
-            let interval = format!("FORECAST.ETS.CONFINT(A{row},{data},{},{season},1)", o.confidence);
-            let formulas = [format!("FORECAST.ETS(A{row},{data},{season},1)"), format!("C{row}-{interval}"), format!("C{row}+{interval}")];
+            let interval = format!("_xlfn.FORECAST.ETS.CONFINT(A{row},{data},{},{season},1)", o.confidence);
+            let formulas = [format!("_xlfn.FORECAST.ETS(A{row},{data},{season},1)"), format!("C{row}-{interval}"), format!("C{row}+{interval}")];
             v.push((f, 0, number(*x), styles[0]));
             v.extend(formulas.into_iter().enumerate().map(|(c, t)| (f, c as u32 + 2, Some(Content { formula: Some(t), ..Content::empty() }), styles[1])));
         }
@@ -141,6 +141,8 @@ mod tests {
         assert_eq!(g.series().count(), 4);
         let n = Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap(), &mut |_| {}).unwrap();
         assert_eq!((n.sheets[i].objects.len(), n.number_at(i, 16, 2)), (1, l.number_at(i, 16, 2)));
+        // With the name that Excel and LibreOffice look for in a file.
+        assert!([2, 3].iter().all(|c| n.sheets[i].formula(16, *c).unwrap().contains("_xlfn.FORECAST.ETS")));
         assert_eq!(l.visible(&l.sheets[i], 13, 2).split(',').nth(1).map(str::len), Some(2));
         e.undo(&mut l, false).unwrap();
         assert_eq!((l.sheets.len(), l.season_of(0, r, true)), (1, None));
