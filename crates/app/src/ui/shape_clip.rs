@@ -3,7 +3,7 @@
 use super::clip_io::Picture;
 use super::*;
 use crate::clip::{self, Render};
-use ::spreadsheet::shape_copy::{LooseShape, Reference};
+use ::spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
 use presentation::edit::SheetShape;
 
 struct ShapeOut {
@@ -26,7 +26,8 @@ fn loose(b: &[u8]) -> Option<LooseShape> {
     use odf::slides::to_sheet;
     if let Some(s) = clip::guarded(|| SheetShape::read(b)) {
         let pictures = s.pictures.into_iter().map(|(id, ext, b)| (id, Reference::Picture(ext, b)));
-        let references = pictures.chain(s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)))).collect();
+        let charts = s.charts.into_iter().map(|(id, xml, book)| (id, Reference::Chart(ChartCopy::new(xml, book))));
+        let references = pictures.chain(s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)))).chain(charts).collect();
         return Some(LooseShape { xml: s.xml, references, size: (s.size.0 as f64 / 0.75, s.size.1 as f64 / 0.75) });
     }
     let q = clip::guarded(|| presentation::edit::Editor::clip_as_drawing(b).ok())?;
@@ -34,6 +35,7 @@ fn loose(b: &[u8]) -> Option<LooseShape> {
     let references: Vec<(String, Reference)> = s.references.into_iter().map(|(id, r)| (id, match r {
         to_sheet::Reference::Picture(ext, b) => Reference::Picture(ext, b),
         to_sheet::Reference::Link(to) => Reference::Link(to),
+        to_sheet::Reference::Chart(xml, book) => Reference::Chart(ChartCopy::new(xml, book)),
     })).collect();
     let shape = LooseShape { xml: s.xml, references, size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
     shape.is_sound().then_some(shape)
@@ -41,14 +43,15 @@ fn loose(b: &[u8]) -> Option<LooseShape> {
 
 /// A shape of a sheet as the programs of the suite give it to each other.
 pub(super) fn shared(s: LooseShape) -> SheetShape {
-    let (mut pictures, mut links) = (vec![], vec![]);
+    let (mut pictures, mut links, mut charts) = (vec![], vec![], vec![]);
     for (id, r) in s.references {
         match r {
             Reference::Picture(ext, b) => pictures.push((id, ext, b)),
             Reference::Link(to) => links.push((id, to)),
+            Reference::Chart(g) => charts.push((id, g.xml, g.book)),
         }
     }
-    SheetShape { xml: s.xml, pictures, links, size: (s.size.0 as f32 * 0.75, s.size.1 as f32 * 0.75) }
+    SheetShape { xml: s.xml, pictures, links, charts, size: (s.size.0 as f32 * 0.75, s.size.1 as f32 * 0.75) }
 }
 
 impl App {
@@ -89,6 +92,18 @@ impl App {
         }
         true
     }
+    pub(super) fn sheets(&mut self) -> usize {
+        self.sheet_view().map_or(0, |v| v.workbook.sheets.len())
+    }
+    /// Says where the data of the charts that have been pasted is, if there are more sheets than `before`.
+    pub(super) fn say_new_sheets(&mut self, before: usize) {
+        let new: Vec<String> = self.sheet_view().into_iter().flat_map(|v| v.workbook.sheets.iter().skip(before)).map(|h| h.name.clone()).collect();
+        match &new[..] {
+            [] => {}
+            [one] => self.notify(trf!("Los datos del gráfico están en la hoja «{}»", one)),
+            [first, .., last] => self.notify(trf!("Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»", first, last)),
+        }
+    }
     /// A shape copied from a sheet, in the one in view. False if that is not what there is.
     pub(super) fn paste_sheet_drawing(&mut self, b: &[u8]) -> bool {
         if !matches!(self.view(), Some(View::Sheet(_))) {
@@ -99,8 +114,10 @@ impl App {
             return true;
         }
         let Some((sheet, _, at)) = self.active() else { return true };
-        if let Some(k) = self.edit(|e, v| e.paste_shape(&mut v.workbook, sheet, at, &shape)) {
+        let (before, name) = (self.sheets(), crate::lang::tr("Datos del gráfico"));
+        if let Some(k) = self.edit(|e, v| e.paste_shape(&mut v.workbook, sheet, at, &shape, name)) {
             self.choose_picture(k);
+            self.say_new_sheets(before);
         }
         true
     }

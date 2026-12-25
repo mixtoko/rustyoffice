@@ -16,6 +16,8 @@ pub struct SlideShapes {
     /// Identifiers with the pictures they are of (extension and bytes) and with the links.
     pub pictures: Vec<(String, String, Vec<u8>)>,
     pub links: Vec<(String, String)>,
+    /// Identifiers with the charts they are of (their part and their workbook).
+    pub charts: Vec<(String, Vec<u8>, Vec<u8>)>,
     /// The part with the colours that they name.
     pub theme: Option<Vec<u8>>,
 }
@@ -105,7 +107,7 @@ impl Editor {
         all.walk(&mut |e| used.extend(e.attributes().into_iter().filter(|a| a.0.starts_with("r:") && !a.1.is_empty()).map(|a| a.1)));
         used.sort();
         used.dedup();
-        let (mut pictures, mut links) = (vec![], m.links);
+        let (mut pictures, mut links, mut charts) = (vec![], m.links, vec![]);
         for id in used.into_iter().filter(|id| !links.iter().any(|l| l.0 == *id)).collect::<Vec<_>>() {
             let r = rels.get(&id)?;
             match (r.kind.as_str(), r.external) {
@@ -119,13 +121,17 @@ impl Editor {
                     };
                     pictures.push((id, ext, b));
                 }
+                ("chart" | "chartEx", false) => {
+                    let (xml, book) = self.chart_alone(&r.target)?;
+                    charts.push((id, xml, book));
+                }
                 _ => return None,
             }
         }
         let mut xml = String::new();
         all.elems().for_each(|e| e.write(&mut xml));
         let theme = self.q.relationships(&self.part).into_values().find(|r| r.kind == "theme" && !r.external).and_then(|r| self.q.part(&r.target).ok());
-        Some(SlideShapes { xml, pictures, links, theme })
+        Some(SlideShapes { xml, pictures, links, charts, theme })
     }
     fn figure_for_slides(&self, f: &Elem, who: Option<&Elem>, m: &mut Making, depth: usize) -> Option<Elem> {
         m.count += 1;
@@ -152,6 +158,14 @@ impl Editor {
         };
         match f.local() {
             "pic" => Some(with("p:pic", vec![head("p:nvPicPr", Elem::new(0, "p:cNvPicPr"), named), same(f.child("blipFill")?, "p:blipFill"), same(f.child("spPr")?, "p:spPr")])),
+            "graphicFrame" => {
+                let chart = f.child("graphic")?.child("graphicData")?.child("chart")?.attr("id")?;
+                let data = ooxml::chart::parts::data_of(&Default::default(), &chart);
+                let read = Tree::read(format!("<x xmlns:a=\"{A}\"><a:graphic>{data}</a:graphic></x>").as_bytes()).ok()?;
+                let mut o = with("p:graphicFrame", vec![head("p:nvGraphicFramePr", Elem::new(0, "p:cNvGraphicFramePr"), named), same(f.child("xfrm")?, "p:xfrm")]);
+                o.children.extend(read.root.children);
+                Some(o)
+            }
             "wgp" | "grpSp" => {
                 let mut o = with("p:grpSp", vec![head("p:nvGrpSpPr", Elem::new(0, "p:cNvGrpSpPr"), named), same(f.child("grpSpPr")?, "p:grpSpPr")]);
                 for x in f.elems().filter(|x| !matches!(x.local(), "cNvPr" | "cNvGrpSpPr" | "grpSpPr" | "extLst")) {

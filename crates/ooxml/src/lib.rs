@@ -48,6 +48,7 @@ pub mod embedded;
 pub mod font_table;
 pub mod groups;
 pub mod link;
+pub mod private;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 pub use words::{body_levels, numbered, set_words, word};
@@ -75,6 +76,10 @@ pub fn without_needless_prefix(name: &str) -> Option<&str> {
 const MAX_PART: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
 
+// All that has been decompressed, of use or not.
+#[cfg(test)]
+thread_local!(static READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) });
+
 struct Limited<'a, R> {
     r: R,
     remaining: u64,
@@ -84,6 +89,8 @@ struct Limited<'a, R> {
 impl<R: Read> Read for Limited<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
         let n = self.r.read(b)?;
+        #[cfg(test)]
+        READ.set(READ.get() + n as u64);
         self.remaining = self
             .remaining
             .checked_sub(n as u64)
@@ -321,6 +328,14 @@ impl Package {
         Ok(z.finish().map_err(|e| bad(&e))?.into_inner())
     }
 
+    /// No more than this is read from now on, all the parts together.
+    pub fn limit(&mut self, bytes: u64) {
+        self.remaining = self.remaining.min(bytes);
+    }
+    /// What may still be read.
+    pub(crate) fn left(&self) -> u64 {
+        self.remaining
+    }
     /// Parts bigger than this are not read.
     pub fn limit_parts(&mut self, bytes: u64) {
         self.max_part = self.max_part.min(bytes);
@@ -404,6 +419,11 @@ impl Package {
             return Some(v);
         }
         self.with_part(n, |r| r.take(most as u64).read_to_end(&mut v).map_err(Error::from_io)).ok().map(|_| v)
+    }
+    /// Whether a part says that it has at most `most` bytes.
+    pub(crate) fn fits(&mut self, n: &str, most: u64) -> bool {
+        let i = self.index.get(&normal(n)).copied();
+        i.zip(self.zip.as_mut()).and_then(|(i, z)| z.by_index_raw(i).ok()).is_some_and(|e| e.size() <= most)
     }
     /// A part of at most `most` bytes. All that is read is taken from `left`, of use or not.
     pub fn small_part(&mut self, n: &str, most: usize, left: &mut usize) -> Option<Vec<u8>> {

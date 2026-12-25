@@ -76,7 +76,7 @@ fn it_goes_through_the_clipboard_and_to_an_epub() {
         o.paste_html((o.start(), o.start()), h).unwrap();
         assert_eq!(letters(&o.doc).into_iter().filter(|x| !x.0.trim().is_empty()).collect::<Vec<_>>(), simple, "{h}");
     }
-    let book = crate::epub::write(&e.doc, &crate::epub::EpubOptions { title: "t".into(), author: String::new(), lang: "en".into(), cover: false, modified: 0 }).unwrap();
+    let book = crate::epub::write(&e.doc, &crate::epub::EpubOptions { title: "t".into(), author: String::new(), nobody: false, lang: "en".into(), cover: false, modified: 0 }).unwrap();
     let mut q = ooxml::Package::from_bytes(book).unwrap();
     let x = String::from_utf8(q.part("EPUB/chapter0001.xhtml").unwrap().to_vec()).unwrap();
     assert!(x.contains("text-decoration: overline;text-decoration-style: double;text-decoration-color: #ff0000;\">one</span>"), "{x}");

@@ -171,3 +171,7 @@ Idatzi nonbait: ahaztuz gero, fitxategia ezin da ireki.
 * Ortografia egiaztatu | zuzentzailea, hiztegia, hizkuntza
 Hizkuntza falta bada, deskargatu.
 * Agindu bat aurkitu edo haren lasterbidea aldatu | teklatua pertsonalizatu
+* Datu pertsonalak kendu | egilea, pribatutasuna, metadatuak
+Markatu {}.
+Egilea eta iruzkinen eta aldaketen izenak eta datak kentzen dira.
+Gelditzen dira propietate pertsonalizatuak, Excel-en oharren barruan idatzitako izenak, PDF baten iruzkinak eta .bak kopia.

@@ -55,7 +55,7 @@ fn wsp(x: u32, more: &str) -> String {
 fn with_drawing(inside: &str, width: i64) -> Bench {
     let mut b = bench("Body");
     let graphic = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">{inside}</a:graphicData></a:graphic>");
-    b.app.edit_word(|e, s| e.insert_graphic(s, &NewGraphic { graphic: &graphic, size: (width, 1_270_000), name: "", description: None, pictures: vec![], names: "" }));
+    b.app.edit_word(|e, s| e.insert_graphic(s, &NewGraphic { graphic: &graphic, size: (width, 1_270_000), name: "", description: None, pictures: vec![], charts: vec![], names: "" }));
     b.paint();
     b
 }

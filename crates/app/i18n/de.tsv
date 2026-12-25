@@ -4016,7 +4016,6 @@ Se guarda como	Gespeichert als
 Si el campo	Wenn das Feld
 Solo cambiar su valor	Nur den Wert ändern
 Texto si no	Text andernfalls
-Texto si se cumple	Text, wenn erfüllt
 Valor (nada: vacío)	Wert (nichts: leer)
 es distinto de	ist nicht gleich
 Nueva ventana	Neues Fenster
@@ -4980,7 +4979,6 @@ Alto (%)	Höhe (%)
 Es solo un adorno: el lector de pantalla se lo salta	Nur dekorativ: Der Screenreader überspringt es
 Lo elegido no tiene texto	Das Ausgewählte enthält keinen Text
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Ein Objekt ist ausgewählt: Drücken Sie Esc, um die Zellen zu formatieren
-Circular en 3D	3D-Kreis
 Con un segundo círculo	Mit einem zweiten Kreis
 Con una barra al lado	Mit einem Balken daneben
 Porciones aparte	Ausgelagerte Stücke
@@ -5075,6 +5073,12 @@ Que los nuevos empiecen con ella	Neue damit beginnen
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel-4-Makroblätter gehören nicht in dieses Format, und Excel öffnet die Datei vielleicht nicht: als .xlsm speichern
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
 Ajustar al papel	An Papier anpassen
+Quitar los datos personales al guardar	Persönliche Daten beim Speichern entfernen
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Autor und Namen in Kommentaren und Änderungen; nicht Text und Fotos
+parte de los datos personales no se ha podido quitar: el archivo los lleva	ein Teil der persönlichen Daten konnte nicht entfernt werden: die Datei enthält sie
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	sie enthält Objekte, die nicht auf persönliche Daten geprüft werden konnten
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	die Namen der Autoren: die Datei selbst verlangt, sie beim Speichern zu entfernen
+Texto si se cumple (con «Campo» dentro si hace falta)	Text, wenn zutreffend (bei Bedarf mit «Feld» darin)
 En 3D	In 3D
 Prismas	Quader
 Cilindros	Zylinder
@@ -5088,6 +5092,16 @@ Inclinación (°)	Neigung (°)
 Perspectiva (°)	Perspektive (°)
 Con la tabla de datos se dibuja plano.	Mit der Datentabelle wird es flach gezeichnet.
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
+Exportar página como imagen…	Seite als Bild exportieren…
+Exportada la página {} de {} a {}	Seite {} von {} nach {} exportiert
+no hay ninguna página	es gibt keine Seite
+Intro en una hoja	Eingabetaste in Tabellen
+Baja una celda	Eine Zelle nach unten
+Va a la derecha	Nach rechts
+Sube una celda	Eine Zelle nach oben
+Va a la izquierda	Nach links
+Se queda en la celda	Bleibt in der Zelle
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Die Daten der Diagramme stehen in neuen Blättern, von „{}“ bis „{}“
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Zum Zeichnen auf dem Blatt ziehen. Ein Klick fügt es in üblicher Größe ein, die Eingabetaste auf der Zelle; Esc bricht ab.
 Más bordes…	Weitere Rahmen…
 Al incluirlas, también cuentan a partir de ahora.	Wenn sie einbezogen werden, zählen sie ab jetzt mit.

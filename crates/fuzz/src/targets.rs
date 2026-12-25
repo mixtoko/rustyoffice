@@ -687,6 +687,9 @@ impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        if matches!(t, Target::Slides | Target::Sheets | Target::Docx | Target::Odf) {
+            nobody(b);
+        }
         match t {
             Target::Svg => self.svg(b),
             Target::Encryption => encryption(b),
@@ -723,6 +726,14 @@ impl Runner {
         }
         if let Ok(q) = Editor::clip_as_drawing(b) {
             shapes_in_a_sheet(&q);
+            shapes_in_a_document(&q);
+        }
+        if let Some(s) = presentation::edit::SheetShape::read(b) {
+            use spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
+            let pictures = s.pictures.into_iter().map(|(id, ext, b)| (id, Reference::Picture(ext, b)));
+            let links = s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)));
+            let charts = s.charts.into_iter().map(|(id, xml, book)| (id, Reference::Chart(ChartCopy::new(xml, book))));
+            in_a_sheet(LooseShape { xml: s.xml, references: pictures.chain(links).chain(charts).collect(), size: (s.size.0 as f64, s.size.1 as f64) });
         }
         if let Some(c) = ClippedChart::read(b) {
             chart_everywhere(&c);
@@ -968,19 +979,36 @@ fn signatures(b: &[u8]) -> bool {
 /// The shapes of a slide over the cells of a workbook.
 fn shapes_in_a_sheet(pptx: &[u8]) {
     use odf::slides::to_sheet::{for_sheet, Reference as From};
-    use spreadsheet::shape_copy::{LooseShape, Reference};
+    use spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
     let Ok(s) = for_sheet(pptx) else { return };
     let references = s.references.into_iter().map(|(id, r)| (id, match r {
         From::Picture(ext, b) => Reference::Picture(ext, b),
         From::Link(to) => Reference::Link(to),
+        From::Chart(xml, book) => Reference::Chart(ChartCopy::new(xml, book)),
     }));
-    let shape = LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    in_a_sheet(LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) });
+}
+fn in_a_sheet(shape: spreadsheet::shape_copy::LooseShape) {
     let mut q = spreadsheet::blank::template("Data");
     let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("a new workbook is read");
     let mut e = spreadsheet::edit::Editor::from_package(q).expect("and edited");
-    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape).is_ok() {
+    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape, "Data").is_ok() {
         let b = e.bytes(&l).expect("a workbook with pasted shapes is saved");
         whole("shapes pasted in a sheet", None, &b);
+    }
+}
+
+/// The same in the line of a text.
+fn shapes_in_a_document(pptx: &[u8]) {
+    let Ok(d) = odf::slides::to_writer::for_writer(pptx, 5_000_000, 5_000_000) else { return };
+    let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
+    let g = document::edit::NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, charts: d.charts, names: odf::slides::to_writer::NAME };
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    if e.insert_graphic((at, at), &g).is_ok() {
+        let b = e.bytes().expect("a document with pasted shapes is saved");
+        whole("shapes pasted in a document", None, &b);
+        document::edit::Editor::new(b).expect("and read again");
     }
 }
 
@@ -1087,6 +1115,14 @@ fn restrictions(b: &[u8]) -> bool {
     m.any()
 }
 
+/// The personal data out of a file: it can still be read, and the second time there is nothing left.
+fn nobody(b: &[u8]) {
+    use ooxml::private::People;
+    let Some(x) = People::new(true).remove(&std::sync::Arc::new(b.to_vec())) else { return };
+    let x = std::sync::Arc::new(x);
+    assert!(Package::from_shared(x.clone()).is_ok(), "without names it is no longer a package");
+    assert!(People::new(true).remove(&x).is_none(), "there were names left");
+}
 /// Every conversion the file allows, twice: what is written must be read without surprises too.
 fn odf(b: &[u8]) -> bool {
     let to = |b: &[u8]| match odf::kind(b) {
