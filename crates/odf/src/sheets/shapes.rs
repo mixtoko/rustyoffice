@@ -422,7 +422,7 @@ pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
         body += &shape_letters::read_paragraph(&said, align, list.as_ref(), find);
         let look = |tag: &str, span: Option<&str>| {
             let of = |k: &str| span.and_then(|s| find("text", s, "text-properties", k)).or_else(|| find("paragraph", ps, "text-properties", k)).or_else(|| find("graphic", style, "text-properties", k));
-            shape_letters::read_letters(tag, &of, paint.as_deref(), usual, find)
+            shape_letters::read_letters(tag, &of, paint.as_deref(), usual)
         };
         let mut some = false;
         runs(p, None, None, &mut |span, link, t| {

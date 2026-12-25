@@ -220,37 +220,47 @@ pub fn write(e: &Equation) -> String {
     } else {
         let _ = write!(s, "<m:oMath xmlns:m=\"{SPACE_M}\">");
     }
-    row(&e.root, e.half_points, &mut s);
+    row(&e.root, &word_look(e.half_points), &mut s);
     s.push_str(if e.block { "</m:oMath></m:oMathPara>" } else { "</m:oMath>" });
     s
 }
 /// Only the content, to put inside an `m:oMath` that already exists.
 pub fn write_row(f: &Row, half_points: Option<u16>) -> String {
+    write_with(f, &word_look(half_points))
+}
+/// How the letters of a run of Word look: its font, and the size if the equation has one of its own.
+fn word_look(half_points: Option<u16>) -> impl Fn(Style) -> String {
+    let size = half_points.map(|t| format!("<w:sz w:val=\"{t}\"/><w:szCs w:val=\"{t}\"/>")).unwrap_or_default();
+    move |_| format!("<w:rPr><w:rFonts w:ascii=\"Cambria Math\" w:hAnsi=\"Cambria Math\"/>{size}</w:rPr>")
+}
+/// The content, with the properties that `look` gives to the letters of each run: each kind of document has its own.
+pub fn write_with(f: &Row, look: Look) -> String {
     let mut s = String::new();
-    row(f, half_points, &mut s);
+    row(f, look, &mut s);
     s
 }
+type Look<'a> = &'a dyn Fn(Style) -> String;
 
-fn row(f: &Row, size: Option<u16>, s: &mut String) {
+fn row(f: &Row, look: Look, s: &mut String) {
     for e in f {
-        elem(e, size, s);
+        elem(e, look, s);
     }
 }
-fn arg(k: &str, f: &Row, size: Option<u16>, s: &mut String) {
+fn arg(k: &str, f: &Row, look: Look, s: &mut String) {
     if f.is_empty() {
         let _ = write!(s, "<m:{k}/>");
         return;
     }
     let _ = write!(s, "<m:{k}>");
-    row(f, size, s);
+    row(f, look, s);
     let _ = write!(s, "</m:{k}>");
 }
 fn chr(k: &str, c: &str) -> String {
     format!("<m:{k} m:val=\"{}\"/>", escape(c))
 }
 
-fn elem(e: &Elem, size: Option<u16>, s: &mut String) {
-    let a = |k: &str, f: &Row, s: &mut String| arg(k, f, size, s);
+fn elem(e: &Elem, look: Look, s: &mut String) {
+    let a = |k: &str, f: &Row, s: &mut String| arg(k, f, look, s);
     match e {
         Elem::Text(t, est) => {
             s.push_str("<m:r>");
@@ -282,8 +292,7 @@ fn elem(e: &Elem, size: Option<u16>, s: &mut String) {
             if !pr.is_empty() {
                 let _ = write!(s, "<m:rPr>{pr}</m:rPr>");
             }
-            let size = size.map(|t| format!("<w:sz w:val=\"{t}\"/><w:szCs w:val=\"{t}\"/>")).unwrap_or_default();
-            let _ = write!(s, "<w:rPr><w:rFonts w:ascii=\"Cambria Math\" w:hAnsi=\"Cambria Math\"/>{size}</w:rPr>");
+            s.push_str(&look(*est));
             let spacing = if t.starts_with(' ') || t.ends_with(' ') { " xml:space=\"preserve\"" } else { "" };
             let _ = write!(s, "<m:t{spacing}>{}</m:t></m:r>", escape(t));
         }
@@ -307,7 +316,7 @@ fn elem(e: &Elem, size: Option<u16>, s: &mut String) {
                 (Some(_), Some(_)) => "sSubSup",
                 (Some(_), None) => "sSub",
                 (None, Some(_)) => "sSup",
-                (None, None) => return row(base, size, s),
+                (None, None) => return row(base, look, s),
             };
             let _ = write!(s, "<m:{k}>");
             a("e", base, s);

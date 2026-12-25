@@ -174,24 +174,7 @@ pub(super) fn save_clear(p: &Page, (w, h): (usize, usize), painter: &mut Painter
 pub(in crate::ui) fn clear_pixels(p: &Page, (w, h): (usize, usize), painter: &mut Painter) -> Vec<u8> {
     let mut over = |color: u32| Map::from_page(p, w, h, color, painter);
     let (light, dark) = (over(0xFFFFFF), over(0));
-    clear(&light.px, &dark.px)
-}
-/// Colour and opacity of each pixel, from the same drawing over white and over black.
-fn clear(white: &[u32], black: &[u32]) -> Vec<u8> {
-    let mut o = vec![0; white.len() * 4];
-    for ((d, w), b) in o.chunks_exact_mut(4).zip(white).zip(black) {
-        let c = |v: u32, s: u32| (v >> s & 0xFF) as i32;
-        // The channel that changes least says it best.
-        let see = [16, 8, 0].map(|s| c(*w, s) - c(*b, s)).into_iter().min().unwrap_or(0).clamp(0, 255);
-        let a = 255 - see;
-        if a > 0 {
-            for (k, s) in [16, 8, 0].into_iter().enumerate() {
-                d[k] = (c(*b, s) * 255 / a).clamp(0, 255) as u8;
-            }
-            d[3] = a as u8;
-        }
-    }
-    o
+    render::clear::pixels(&light.px, &dark.px)
 }
 /// Writes a drawing as PNG or, if the name says so, as JPG of that quality.
 pub(in crate::ui) fn save(m: &Map, path: &Path, quality: u8) -> Result<(), String> {
@@ -294,6 +277,6 @@ mod tests {
         let (w, h) = pixels((842., 595.), Measure::Resolution(1200.));
         assert!(w * h <= 40_100_000);
         // Nothing, opaque red, and half a black.
-        assert_eq!(clear(&[0xFFFFFF, 0xFF0000, 0x808080], &[0, 0xFF0000, 0x000000]), [0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 127]);
+        assert_eq!(render::clear::pixels(&[0xFFFFFF, 0xFF0000, 0x808080], &[0, 0xFF0000, 0x000000]), [0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 127]);
     }
 }

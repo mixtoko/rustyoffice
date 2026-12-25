@@ -152,6 +152,8 @@ pub struct Editor {
     pending_graph: Option<PendingGraph>,
     pub(crate) done: Vec<Step>,
     undone: Vec<Step>,
+    /// Whole changes being made, one inside another.
+    within: usize,
     id: u64,
     next: u64,
     saved: u64,
@@ -329,9 +331,10 @@ impl Editor {
     pub(crate) fn scratch(l: &Workbook) -> Editor {
         Self::from_parts(Package::new(&[]), vec![String::new(); l.sheets.len()], String::new())
     }
-    fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
+    fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        package.watch_media();
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -470,15 +473,22 @@ impl Editor {
     /// One copy of the code for the many changes there are.
     #[allow(clippy::type_complexity)]
     fn whole_boxed(&mut self, l: &mut Workbook, focus: (usize, Range), f: Box<dyn FnOnce(&mut Editor, &mut Workbook) -> R<()> + '_>) -> R<()> {
+        // Nothing is half done yet, and what is let go is still in the steps that need it.
+        if self.within == 0 && !self.gathering {
+            self.package.let_go_of_unnamed();
+        }
         let before = self.state(l);
         self.late.moved();
         let (i, drawn) = (focus.0, self.drawn);
         let (watching, moved) = (self.watching.clone(), self.moved.len());
+        self.within += 1;
         let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
             _ => Ok(()),
         });
-        match done.and_then(|_| self.track_sheets(l)) {
+        let done = done.and_then(|_| self.track_sheets(l));
+        self.within -= 1;
+        match done {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
@@ -1871,6 +1881,7 @@ impl Editor {
             pending_graph: None,
             done: vec![],
             undone: vec![],
+            within: 0,
             moving: false,
             in_tables: false,
             cut: vec![],

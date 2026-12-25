@@ -600,8 +600,8 @@ impl App {
         if h.is_empty() {
             return;
         }
-        // The text of a box with an equation is not changed: on to the next one.
-        if !all && h[0].fixed {
+        // What an equation says is not changed: on to the next one.
+        if !all && h[0].kept() {
             self.next_slides_match(1);
             return self.notify("no se puede editar");
         }

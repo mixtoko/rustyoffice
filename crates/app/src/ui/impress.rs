@@ -59,6 +59,7 @@ pub(super) mod letter_format;
 mod cells;
 mod cells_clip;
 mod prose_clip;
+mod equations;
 pub(super) mod action;
 mod comments;
 pub(super) mod place_shape;

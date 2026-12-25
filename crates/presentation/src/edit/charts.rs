@@ -196,7 +196,7 @@ impl Editor {
         let gone: Vec<_> = all.into_iter().filter(|(id, r)| !r.external && (matches!(r.kind.as_str(), "chart" | "chartEx") && !used.contains(id) || embedded::is_content(r) && !objects.contains(id))).collect();
         rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| gone.iter().any(|g| g.0 == i))));
         self.charts.extend(gone.into_iter().map(|g| g.1.target));
-        Ok(())
+        self.forget_picture_links(i)
     }
     /// Takes out of the package, just before writing it, the charts that are on no slide.
     pub(super) fn without_old_charts(&mut self) -> Had {

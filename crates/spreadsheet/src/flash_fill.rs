@@ -22,6 +22,8 @@ const COMPARED: usize = 2000;
 /// Places in the texts that are tried, and rules compared.
 const STEPS: usize = 4000;
 const RIVALS: usize = 300;
+/// Letters read to tell the pieces apart: with long texts, all alike, fewer rows are looked at.
+const READ: usize = 60_000_000;
 /// Costs are in tenths. Two rules this close are both likely.
 const MARGIN: u32 = 15;
 
@@ -243,9 +245,7 @@ struct Candidate {
 
 /// The pieces of the cells that are part of all the results.
 fn candidates(rows: &[Row], results: &[String], others: &[Row]) -> Vec<Candidate> {
-    let mut v: Vec<Candidate> = vec![];
-    // Two that give the same everywhere are one, the cheapest.
-    let mut seen: HashMap<(Vec<String>, u64), usize> = HashMap::new();
+    let mut found: Vec<(usize, Cut, Shape, Vec<String>)> = vec![];
     for c in 0..rows[0].len() {
         let s = &rows[0][c];
         if s.is_empty() {
@@ -282,29 +282,39 @@ fn candidates(rows: &[Row], results: &[String], others: &[Row]) -> Vec<Candidate
             for shape in SHAPES {
                 let p = Piece::Cell(c, k, shape);
                 let Some(gives) = rows.iter().zip(results).map(|(r, o)| p.of(r).filter(|t| o.contains(&**t))).collect::<Option<Vec<_>>>() else { continue };
-                let mut rest = std::hash::DefaultHasher::new();
-                let mut lacks = 0;
-                for r in others {
-                    let t = p.of(r);
-                    lacks += (t.is_none() && !r[c].is_empty()) as usize;
-                    t.hash(&mut rest);
+                found.push((c, k, shape, gives));
+            }
+        }
+    }
+    let letters: Vec<usize> = (0..rows[0].len()).map(|c| others.iter().map(|r| r[c].len() + 16).sum()).collect();
+    let every = found.iter().map(|x| letters[x.0]).sum::<usize>().div_ceil(READ).max(1);
+    let looked = others.len().div_ceil(every).max(1);
+    let mut v: Vec<Candidate> = vec![];
+    // Two that give the same everywhere are one, the cheapest.
+    let mut seen: HashMap<(Vec<String>, u64), usize> = HashMap::new();
+    for (c, k, shape, gives) in found {
+        let p = Piece::Cell(c, k, shape);
+        let mut rest = std::hash::DefaultHasher::new();
+        let mut lacks = 0;
+        for r in others.iter().step_by(every) {
+            let t = p.of(r);
+            lacks += (t.is_none() && !r[c].is_empty()) as usize;
+            t.hash(&mut rest);
+        }
+        // One that is not in many rows is hardly the rule.
+        // And a number is that, more than a word that happens to have only figures.
+        let loose = matches!(k, Cut::Token(Class::Mixed | Class::Solid, _)) && gives.iter().all(|t| t.bytes().all(|b| b.is_ascii_digit()));
+        let cost = 10 + k.cost() + shape.cost() + 14 * loose as u32 + (30 * lacks / looked) as u32;
+        let all = (gives.clone(), rest.finish());
+        match seen.get(&all) {
+            Some(&i) => {
+                if v[i].cost > cost {
+                    v[i] = Candidate { piece: p, cost, gives };
                 }
-                // One that is not in many rows is hardly the rule.
-                // And a number is that, more than a word that happens to have only figures.
-                let loose = matches!(k, Cut::Token(Class::Mixed | Class::Solid, _)) && gives.iter().all(|t| t.bytes().all(|b| b.is_ascii_digit()));
-                let cost = 10 + k.cost() + shape.cost() + 14 * loose as u32 + (30 * lacks / others.len().max(1)) as u32;
-                let all = (gives.clone(), rest.finish());
-                match seen.get(&all) {
-                    Some(&i) => {
-                        if v[i].cost > cost {
-                            v[i] = Candidate { piece: p, cost, gives };
-                        }
-                    }
-                    None => {
-                        seen.insert(all, v.len());
-                        v.push(Candidate { piece: p, cost, gives });
-                    }
-                }
+            }
+            None => {
+                seen.insert(all, v.len());
+                v.push(Candidate { piece: p, cost, gives });
             }
         }
     }
@@ -607,6 +617,12 @@ mod tests {
         // Long and with the same letter over and over.
         let long = "a".repeat(390);
         assert_eq!(fill(&[&[&long, &long, "b"]], &[(0, &long[..380])]).0, Flash::Done(1, 1));
+        // Many columns, all long and alike: nearly every piece of them is in the result.
+        let figures = "1234567890 ".repeat(30);
+        let column = vec![figures.trim_end(); 2500];
+        let t = testdir::CpuTimer::start();
+        assert_eq!(fill(&[&column[..]; 12], &[(0, &figures[..21])]).0, Flash::Done(2499, 0));
+        assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
     }
     #[test]
     fn what_is_made_is_not_a_formula() {

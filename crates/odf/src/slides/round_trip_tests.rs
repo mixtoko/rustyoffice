@@ -560,3 +560,19 @@ fn letters_given_to_an_empty_placeholder_are_kept() {
     // And the second time.
     assert!(part(&super::from_pptx(&back).unwrap().bytes, "content.xml").contains("fo:font-size=\"27pt\""));
 }
+
+/// What is typed later in an empty title is placed and made to fit as it says now.
+#[test]
+fn the_box_of_an_empty_placeholder_is_kept() {
+    let b = presentation::edit::Editor::blank().bytes().unwrap();
+    for end in ["<a:p/>", r#"<a:p><a:endParaRPr lang="en-US" sz="2700"/></a:p>"#] {
+        let place = format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="7" name="T"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr anchor="b"><a:normAutofit/></a:bodyPr><a:lstStyle/>{end}</p:txBody></p:sp>"#);
+        let mut b = relayout(&b, &|n, x| if n == "ppt/slides/slide1.xml" { x.replace("</p:spTree>", &format!("{place}</p:spTree>")) } else { x });
+        for turn in 0..3 {
+            b = super::to_pptx(&super::from_pptx(&b).unwrap().bytes).unwrap().bytes;
+            let slide = part(&b, "ppt/slides/slide1.xml");
+            let own = slide.split("name=\"T\"").nth(1).unwrap().split("</a:bodyPr>").next().unwrap();
+            assert!(own.contains("anchor=\"b\"") && own.contains("<a:normAutofit/>"), "{turn}: {own}");
+        }
+    }
+}

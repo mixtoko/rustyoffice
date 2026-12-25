@@ -140,6 +140,13 @@ impl SheetView {
         let s = said(&w.body).nth(x.a.p).map(|s| s.text);
         s
     }
+    /// The same with what its equations say, and where the piece is in it.
+    pub fn told_around(&self, x: &InShape) -> Option<(String, [usize; 2])> {
+        let h = self.workbook.sheets.get(x.sheet)?;
+        let w = readable(h, x.object).find(|s| (s.0, s.1) == (x.object, x.member))?.2.text_written()?;
+        let p = w.body.all_items("p").nth(x.a.p)?;
+        Some(presentation::equation::told_paragraph(p, [x.a.i, x.b.i]))
+    }
     /// Whether some result is in that object, and whether it is the current one.
     pub(super) fn hit_object(&self, k: usize) -> Option<bool> {
         let key = |x: &InShape| (x.sheet, x.object);

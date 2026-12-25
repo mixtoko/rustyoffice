@@ -1236,6 +1236,10 @@ impl App {
         self.fonts.forget_closed();
         self.painter.clear_images();
         self.summary = None;
+        if self.tabs.is_empty() {
+            self.fonts.forget_texts();
+            self.painter.forget_all();
+        }
         crate::platform::release_memory();
         self.sheet_name = None;
         self.current = if i < self.current { self.current - 1 } else { self.current };
@@ -3212,6 +3216,10 @@ impl App {
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
         }
+        if self.asks_for_equation(k, m) {
+            self.open_equation(false);
+            return None;
+        }
         if self.writer.dialog.is_some() {
             return self.writer_dialog_key(k, m, text);
         }
@@ -3502,6 +3510,8 @@ pub(crate) mod sweep;
 #[cfg(test)]
 #[path = "ui/habits_tests.rs"]
 mod habits_tests;
+#[cfg(test)]
+mod long_session_tests;
 #[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]

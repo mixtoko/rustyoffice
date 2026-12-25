@@ -27,7 +27,7 @@ fn letters(c: &CellView, plain: &str) -> String {
             let _ = write!(o, "<span style=\"color:#{:06X};font-family:'{}';font-size:{}pt\">", g.color & 0xFF_FFFF, escape(&g.font).replace('\'', ""), g.size);
             let tags: Vec<&str> = [(g.bold, "b"), (g.italic, "i"), (g.underline, "u"), (g.strike, "s")].iter().filter(|t| t.0).map(|t| t.1).collect();
             tags.iter().for_each(|t| o += &format!("<{t}>"));
-            o += &between(a, b);
+            o += &if h.is_equation() { escape(h.said()) } else { between(a, b) };
             tags.iter().rev().for_each(|t| o += &format!("</{t}>"));
             o += "</span>";
             at = b;
@@ -54,6 +54,8 @@ impl SlidesView {
             html += "<tr>";
             for c in here {
                 let plain = said.get(&c.text.body).map_or("", |s| s);
+                // Where its equations are, among the letters.
+                let logical = c.text.checkpoints.iter().any(|h| h.is_equation()).then(|| self.editor.as_mut().and_then(|e| e.lines_of(i, c.text.body))).flatten().map(|l| l.join("\n"));
                 html += "<td";
                 for (n, k) in [("rowspan", c.rows), ("colspan", c.cols)] {
                     if k > 1 {
@@ -65,7 +67,7 @@ impl SlidesView {
                 if let Some(f) = c.fill {
                     let _ = write!(html, ";background-color:#{:06X}", f & 0xFF_FFFF);
                 }
-                let _ = write!(html, "\">{}</td>", letters(c, plain));
+                let _ = write!(html, "\">{}</td>", letters(c, logical.as_deref().unwrap_or(plain)));
                 line[c.col - col] = plain.replace(['\n', '\t', '\u{b}'], " ");
             }
             html += "</tr>\n";

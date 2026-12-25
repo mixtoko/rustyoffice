@@ -39,7 +39,7 @@ fn same(name: &str) -> String {
 
 /// Takes from `ids` those that some attribute of the part is. When in doubt, it is. The part is gone over
 /// once, whatever they are: a sheet may have a link in each row.
-fn take_named(part: &[u8], ids: &mut HashSet<String>) {
+pub(crate) fn take_named(part: &[u8], ids: &mut HashSet<String>) {
     // What would have to be read to know.
     if part.starts_with(&[0xFE, 0xFF]) || part.starts_with(&[0xFF, 0xFE]) || part.iter().take(4).any(|c| *c == 0) {
         return ids.clear();

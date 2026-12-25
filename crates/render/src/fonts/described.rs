@@ -11,6 +11,13 @@ pub(super) struct OfDocument {
     now: bool,
 }
 
+impl OfDocument {
+    /// Nobody else has the table: the document is gone.
+    pub(super) fn is_closed(&self) -> bool {
+        !self.now && Arc::strong_count(&self.table) == 1
+    }
+}
+
 /// While it lives, the names of fonts are those of a document.
 pub struct WithTable<'a>(&'a mut Fonts);
 impl std::ops::Deref for WithTable<'_> {

@@ -437,9 +437,9 @@ impl App {
                     Some(Hit::Cell(i, f, c)) => (i, f, c),
                     Some(Hit::Shape(x)) => {
                         let kind = crate::lang::tr("Forma");
-                        let s = v.paragraph_of(&x).unwrap_or_default();
+                        let (s, [a, b]) = v.told_around(&x).unwrap_or_default();
                         let place = if v.everywhere { format!("{} {kind}", v.workbook.sheets[x.sheet].name) } else { kind.to_string() };
-                        return (place, context(&s, x.a.i, x.b.i));
+                        return (place, context(&s, a, b));
                     }
                     None => return outside,
                 };

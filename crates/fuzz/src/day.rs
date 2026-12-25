@@ -2,6 +2,8 @@
 //! with the program open (`rustyoffice::typing::Plan`), without a window, and what it uses all
 //! along: heap, memory of the process, threads, open files, and instructions of each kind of step.
 //!
+//! `day KIND --chore NAME [--in FILE_OR_FOLDER] [--steps N]` does only one thing, again and again.
+//!
 //! `--where` says, at the end, which code asked for the memory held after the first look, with the
 //! document open and closed; `--profile`, where the time goes. Both give addresses, for `addr2line`. Linux only.
 #[cfg(not(target_os = "linux"))]
@@ -16,7 +18,7 @@ fn main() {
 #[cfg(target_os = "linux")]
 mod linux {
     use fuzz::targets::Home;
-    use rustyoffice::typing::{Plan, Typist, Watch};
+    use rustyoffice::typing::{Chore, Plan, Typist, Watch, CHORES};
     use std::alloc::{GlobalAlloc, Layout, System};
     use std::cell::Cell;
     use std::collections::{BTreeMap, HashMap};
@@ -237,7 +239,7 @@ mod linux {
         }
         fn look(&mut self, step: usize, has: &str) {
             let files = std::fs::read_dir("/proc/self/fd").map_or(0, |d| d.count());
-            println!("{step:>7} heap {:>7.1} MB  process {:>4} MB  threads {:>2}  files {files:>3}  {has}", LIVE.load(Relaxed) as f64 / 1048576., status("VmRSS") >> 10, status("Threads"));
+            println!("{step:>7} heap {:>7.1} MB  process {:>4} MB (own {:>4})  threads {:>2}  files {files:>3}  {has}", LIVE.load(Relaxed) as f64 / 1048576., status("VmRSS") >> 10, status("RssAnon") >> 10, status("Threads"));
             let mut line = String::new();
             for (k, (n, i)) in std::mem::take(&mut self.steps) {
                 let each = i as f64 / n as f64 / 1e6;
@@ -275,7 +277,18 @@ mod linux {
         if profile {
             begin_samples();
         }
-        t.day(&p, &dir, &mut w);
+        if let Some(name) = at("--chore").and_then(|i| a.get(i + 1)) {
+            let usual = CHORES.iter().find(|c| c.0 == name).map_or(1, |c| c.1);
+            let times = number("--steps", usual);
+            w.last = times;
+            let c = Chore { name: name.clone(), file: at("--in").and_then(|i| a.get(i + 1)).map(Into::into), ext: ext.clone(), times, every: number("--every", (times / 10).max(1)) };
+            if !t.chore(&c, &dir, &mut w) {
+                eprintln!("the chores are: {}", CHORES.iter().map(|c| c.0).collect::<Vec<_>>().join(", "));
+                std::process::exit(2);
+            }
+        } else {
+            t.day(&p, &dir, &mut w);
+        }
         if profile {
             samples();
         }

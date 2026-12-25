@@ -49,7 +49,9 @@ pub mod embedded;
 pub mod font_table;
 pub mod groups;
 pub mod link;
+pub mod math_run;
 pub mod private;
+pub mod recent;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 pub use words::{body_levels, numbered, set_words, word};
@@ -181,6 +183,8 @@ pub struct Package {
     pub author: Option<String>,
     /// Its table of fonts once read, and the mark of the part it came from.
     fonts: Option<(u64, Arc<font_table::FontTable>)>,
+    /// The pictures put in since it began to be edited.
+    recent: Option<recent::Recent>,
     /// The last relationships read, by their file and what it had been changed to: those of a
     /// document are asked for with every letter typed.
     last_rels: Option<(String, Option<Arc<Vec<u8>>>, Relationships)>,
@@ -232,7 +236,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false };
+        let mut q = Package { zip: None, file: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -261,7 +265,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, last_rels: None, cut: false })
+        Ok(Package { zip: Some(zip), file: None, index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None, recent: None, last_rels: None, cut: false })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -271,11 +275,15 @@ impl Package {
         }
     }
     pub fn set(&mut self, n: &str, b: Vec<u8>) {
-        self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(Arc::new(b))));
+        self.set_shared(n, Arc::new(b));
     }
     /// The same without a copy.
     pub fn set_shared(&mut self, n: &str, b: Arc<Vec<u8>>) {
-        self.changes.insert(normal(n), (n.trim_start_matches('/').into(), Some(b)));
+        let k = normal(n);
+        if let Some(r) = &mut self.recent {
+            r.note(&k, b.len());
+        }
+        self.changes.insert(k, (n.trim_start_matches('/').into(), Some(b)));
     }
     pub fn delete(&mut self, n: &str) {
         self.changes.insert(normal(n), (n.into(), None));

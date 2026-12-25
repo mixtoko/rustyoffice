@@ -805,6 +805,18 @@ impl Runner {
                     let _ = e.move_animation(i, 0, list.len() - 1);
                     let _ = e.delete_animation(i, 0);
                 }
+                // Its equations, with one more thing in them.
+                if let Ok((_, v)) = e.draw(i, &mut self.fonts) {
+                    for (f, t) in v.iter().flat_map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text)).map(move |t| (f, t))).take(MAX_EACH) {
+                        for k in t.checkpoints.iter().filter(|k| k.is_equation()).take(MAX_EACH) {
+                            let at = presentation::edit::BodyPos { p: k.para, i: k.begin };
+                            let Some(q) = e.equation_at(i, t.body, at) else { continue };
+                            let mut row = presentation::equation::read_syntax(&presentation::equation::write_syntax(&q));
+                            row.extend(presentation::equation::read_syntax("+ x"));
+                            let _ = e.change_equation(i, f.id, t.body, at, &row);
+                        }
+                    }
+                }
                 // Groups edited from inside, as deep as they go.
                 for _ in 0..4 {
                     let Ok((_, v)) = e.draw(i, &mut self.fonts) else { break };

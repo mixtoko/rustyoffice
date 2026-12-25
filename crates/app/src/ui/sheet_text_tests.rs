@@ -627,3 +627,30 @@ fn pasted_from_another_program() {
     v.text.as_mut().unwrap().anchor = BodyPos { p: 0, i: 5 };
     assert!(b.app.appearance().unwrap().bold);
 }
+/// An equation in a text is a letter for the cursor, and what it says for who reads it.
+#[test]
+fn an_equation_says_what_it_is() {
+    let mut b = sheet(&["Area QQ end"]);
+    let mut q = ooxml::Package::from_bytes(bytes(&mut b)).unwrap();
+    let part = "xl/drawings/drawing1.xml";
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    let m = "</a:t></a:r><a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath></a14:m><a:r><a:t>";
+    q.set(part, x.replacen("QQ", m, 1).into_bytes());
+    let mut b = Bench::new();
+    let p = testdir::shared_file("sheet-with-an-equation.xlsx");
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    b.app.open(p);
+    b.wait();
+    b.paint();
+    let at = middle(&mut b, 0);
+    click(&mut b, at, 2);
+    b.app.make(Action::All);
+    let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+    assert_eq!(s, "Area x^2 end");
+    let html = crate::clip::Source::html(&mut crate::clip::Memory(Some(crate::clip::Offer::new(s, b.app.take_extra()))));
+    assert!(html.is_none_or(|h| !h.contains('\u{1}')));
+    let x = ::spreadsheet::shape_words::InShape { a: ooxml::text_edit::BodyPos { p: 0, i: 7 }, b: ooxml::text_edit::BodyPos { p: 0, i: 10 }, ..Default::default() };
+    assert_eq!(view(&mut b).told_around(&x), Some(("Area x^2 end".into(), [9, 12])));
+    let before = view(&mut b).writing.as_ref().unwrap().plain();
+    assert_eq!(before, "Area x^2 end");
+}
