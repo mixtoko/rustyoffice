@@ -4237,7 +4237,7 @@ movimiento::Dirección	Direção
 forma::Duplicar	Duplicar
 degradado::Radial	Radial
 menú::Líneas	Linhas
-forma::Combinar	Combinar
+forma::Combinar	Combinar sem a sobreposição
 vertical::Medio	Meio
 Enlazar con…	Ligar a…
 Quitar enlace	Remover ligação
@@ -5503,3 +5503,16 @@ Seguir con los menús	Continuar com os menus
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar um friso são Ctrl+G ou Ctrl+S para guardar, Ctrl+N para o negrito e Ctrl+K para o itálico.
 Cambiarlos	Alterá-los
 Dejar los que hay	Deixar como estão
+Combinar formas	Combinar formas
+Fragmentar	Fragmentar
+Elige dos formas	Selecione duas formas
+Agrupar el resultado	Agrupar o resultado
+Disolvencia	Transição entre formas
+Disolvencia…	Transição entre formas…
+Número de formas intermedias	Número de formas intermédias
+Pasar también del color y la línea de una a los de la otra	Passar também da cor e da linha de uma às da outra
+Inclinar	Inclinar
+Inclinar…	Inclinar…
+La parte de arriba hacia la derecha (°)	A parte de cima para a direita (°)
+El lado derecho hacia abajo (°)	O lado direito para baixo (°)
+También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o rato: arraste com Ctrl a pega do meio de um lado

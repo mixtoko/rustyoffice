@@ -32,6 +32,11 @@ pub(in crate::ui) enum CurveCmd {
     CombineMenu,
     /// `COMBINE`
     Combine(u8),
+    /// Cuts shapes where they overlap.
+    Fragment,
+    /// Asks for the shapes between two (`shape_tools`), or how much some lean.
+    Blend,
+    Slant,
     /// The width, the height or both of the first shape chosen.
     SameSize(bool, bool),
     /// Each segment a line of its own, and lines joined end to end.
@@ -94,6 +99,12 @@ pub(in crate::ui) struct Curves {
 /// Entries of the align menu that make shapes as big as the first one chosen.
 pub(super) fn size_items() -> Vec<bar::Choice> {
     vec![rule(), op("Igualar anchos", "", curve(CurveCmd::SameSize(true, false))), op("Igualar altos", "", curve(CurveCmd::SameSize(false, true))), op("Igualar anchos y altos", "", curve(CurveCmd::SameSize(true, true)))]
+}
+/// What makes other shapes of those chosen, that are `n`.
+fn combine_items(n: usize) -> Vec<bar::Choice> {
+    let mut v: Vec<bar::Choice> = COMBINE.iter().enumerate().map(|(k, o)| op(crate::lang::trc("forma", o.0), "", curve(CurveCmd::Combine(k as u8))).only_if(n > 1)).collect();
+    v.extend([op("Fragmentar", "", curve(CurveCmd::Fragment)).only_if(n > 0), rule(), op("Disolvencia…", "", curve(CurveCmd::Blend)).only_if(n == 2)]);
+    v
 }
 /// Toolbar icon: a curve with its two points.
 pub(super) fn icon(o: &mut Vec<Command>, x: f32, y: f32, t: &Theme) {
@@ -294,7 +305,7 @@ impl App {
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Curve(c))), v);
             }
             CurveCmd::CombineMenu => {
-                let v = COMBINE.iter().enumerate().map(|(k, n)| op(crate::lang::trc("forma", n.0), "", curve(CurveCmd::Combine(k as u8)))).collect();
+                let v = combine_items(ids.len());
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Curve(c))), v);
             }
             CurveCmd::Pen(kind) => {
@@ -343,6 +354,18 @@ impl App {
                     v.leave_text();
                     let id = v.editor.as_mut().ok_or("no se puede editar")?.combine_shapes(v.current, &ids, bool_op)?;
                     v.sel = vec![id];
+                    Ok(())
+                });
+            }
+            CurveCmd::Blend => self.open_blend(),
+            CurveCmd::Slant => self.open_slant(),
+            CurveCmd::Fragment => {
+                if ids.is_empty() {
+                    return self.notify("Elige dos formas o más");
+                }
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    v.sel = v.editor.as_mut().ok_or("no se puede editar")?.fragment_shapes(v.current, &ids)?;
                     Ok(())
                 });
             }
@@ -411,7 +434,7 @@ impl App {
         let on = self.slides().is_some_and(|v| v.editing_points());
         let mut v: Vec<bar::Choice> = PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve(CurveCmd::Pen(k as u8)))).collect();
         v.extend([rule(), op(if on { "Terminar de editar puntos" } else { "Editar puntos" }, "F8", curve(CurveCmd::Points)), op("Convertir en curva", "", curve(CurveCmd::ToCurve)), op("Dividir en líneas", "", curve(CurveCmd::Apart)), op("Conectar líneas", "", curve(CurveCmd::Together)), rule()]);
-        v.extend(COMBINE.iter().enumerate().map(|(k, n)| op(crate::lang::trc("forma", n.0), "", curve(CurveCmd::Combine(k as u8)))));
+        v.extend(combine_items(self.affected().len()));
         v
     }
     /// A change to the points in view, written in the shape as one step.

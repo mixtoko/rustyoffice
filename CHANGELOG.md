@@ -52,6 +52,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
+- **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
+  that of the second, and from its colour and line to those of the other.
+- **RustyDraw and RustyImpress: Slant** (Format, and the Arrange menu) makes shapes and groups lean, by degrees or with the mouse: Ctrl and the handle in the middle of a side.
+  Shift goes by 15 degrees. What is fragmented, faded or slanted is saved in PPTX, ODP and ODG as curves, which other programs show the same.
 - **A ribbon instead of the menus, for those who want it** (View > Interface, or Preferences): tabs with groups of buttons in the four programs, laid out as people who
   come from Microsoft Office know them, with all the commands of the menus, tabs of their own for tables, pictures, shapes, charts, pivot tables, slicers and SmartArt,
   and the letters of the keyboard with Alt. It fits in narrow windows and folds with Ctrl+F1. The menus are still what there is by default; the program asks once.
@@ -86,6 +91,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- The line around a shape has its thickness in thumbnails, exported pictures and screens with a scale. It was as wide as at 100%, and covered small shapes.
+- SVG files opened or inserted as shapes keep the round or square ends and corners of their lines.
 - RustyImpress: the numbers of a numbered list are in the letters of its text. They took the font of the bullets, Arial in the usual design,
   also when an ODP was opened. And there is room for two figures: from the tenth on, the text was not under that of the others.
 - RustyImpress: the layouts of a design from somebody else keep their names in other languages. Those that were also a word of the interface were translated, and the rest were not.

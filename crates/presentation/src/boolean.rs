@@ -1,4 +1,4 @@
-//! Merging, subtracting, intersecting and combining shapes.
+//! Merging, subtracting, intersecting and combining shapes, and cutting them where they overlap.
 //!
 //! The outlines are flattened on an integer grid, remembering the curve and the parameters each
 //! piece comes from, and split at every crossing until they only meet at their ends. A piece
@@ -29,6 +29,8 @@ pub const MAX_SHAPES: usize = 200;
 /// Most straight pieces before and after they are split.
 const MAX_EDGES: usize = 40_000;
 const MAX_SPLIT: usize = 200_000;
+/// Most pieces some shapes are cut into.
+pub const MAX_PIECES: usize = 2000;
 /// Units of the grid in a point.
 const GRID: f64 = 256.;
 /// How far the flattened outline may be from the curve, in points.
@@ -72,6 +74,11 @@ pub fn combine(shapes: &[Curve], op: BoolOp) -> Result<Curve, BoolError> {
 /// The same with at most `most` straight pieces, and a few times more once they are split.
 pub fn combine_within(shapes: &[Curve], op: BoolOp, most: usize) -> Result<Curve, BoolError> {
     let most = most.min(MAX_EDGES);
+    let contours = run(&filled_areas(shapes, most)?, op, most)?;
+    Ok(Curve { contours, parts: vec![(true, true)] })
+}
+/// The closed contours of each shape.
+fn filled_areas(shapes: &[Curve], most: usize) -> Result<Vec<Vec<Contour>>, BoolError> {
     if shapes.len() > MAX_SHAPES || !shapes.iter().all(|c| c.is_valid()) {
         return Err(BoolError::TooComplex);
     }
@@ -86,12 +93,68 @@ pub fn combine_within(shapes: &[Curve], op: BoolOp, most: usize) -> Result<Curve
             _ => whole.push(run(&filled.iter().take(MAX_SHAPES).map(|p| part(*p)).collect::<Vec<_>>(), BoolOp::Merge, most)?),
         }
     }
-    let contours = run(&whole, op, most)?;
-    Ok(Curve { contours, parts: vec![(true, true)] })
+    Ok(whole)
 }
 
-fn run(shapes: &[Vec<Contour>], op: BoolOp, most: usize) -> Result<Vec<Contour>, BoolError> {
-    let mut segs: Vec<([Pt; 4], bool)> = vec![];
+/// The closed contours of a shape, those of all its filled parts as one.
+pub fn outline(c: &Curve) -> Result<Vec<Contour>, BoolError> {
+    filled_areas(std::slice::from_ref(c), MAX_EDGES)?.pop().ok_or(BoolError::Empty)
+}
+
+/// One of the areas some shapes are cut into, in one piece and with its holes.
+#[derive(Clone, Debug)]
+pub struct Piece {
+    pub curve: Curve,
+    pub area: f64,
+    on: Set,
+}
+impl Piece {
+    /// Whether it is a part of the shape `k`.
+    pub fn is_of(&self, k: usize) -> bool {
+        self.on.get(k / 64).is_some_and(|b| b >> (k % 64) & 1 == 1)
+    }
+}
+/// Cuts shapes along the outlines of the others: together, the pieces cover what they did, and
+/// none is over another.
+pub fn fragment(shapes: &[Curve]) -> Result<Vec<Piece>, BoolError> {
+    let (e, segs) = pieces(&filled_areas(shapes, MAX_EDGES)?, MAX_EDGES)?;
+    let mut areas: std::collections::BTreeMap<Set, Vec<Edge>> = Default::default();
+    for (x, up) in e.iter().zip(above_all(&e)) {
+        let down = xor(up, x.own);
+        for (own, over) in [(up, true), (down, false)] {
+            if own != [0; 4] {
+                areas.entry(own).or_default().push(turned(x, over));
+            }
+        }
+    }
+    let mut o = vec![];
+    for (on, e) in areas {
+        let (outer, holes): (Vec<Loop>, Vec<Loop>) = chain(e).into_iter().partition(|l| l.area > 0.);
+        if o.len() + outer.len() > MAX_PIECES {
+            return Err(BoolError::TooComplex);
+        }
+        let mut own: Vec<Vec<&Loop>> = outer.iter().map(|l| vec![l]).collect();
+        let boxes: Vec<[i64; 4]> = outer.iter().map(Loop::bounds).collect();
+        for h in &holes {
+            // Contours meet at their points at most, so the middle of a side is not on another one.
+            let m = (h.edges[0].a.0 + h.edges[0].b.0, h.edges[0].a.1 + h.edges[0].b.1);
+            let around = |k: &usize| {
+                let b = boxes[*k];
+                2 * b[0] <= m.0 && m.0 <= 2 * b[2] && 2 * b[1] <= m.1 && m.1 <= 2 * b[3] && outer[*k].holds(m)
+            };
+            if let Some(k) = (0..outer.len()).filter(around).min_by(|a, b| outer[*a].area.abs().total_cmp(&outer[*b].area.abs())) {
+                own[k].push(h);
+            }
+        }
+        o.extend(own.into_iter().map(|v| Piece { area: v.iter().map(|l| l.area).sum(), curve: Curve { contours: v.iter().map(|l| contour(&l.edges, &segs)).collect(), parts: vec![(true, true)] }, on }));
+    }
+    if o.is_empty() { Err(BoolError::Empty) } else { Ok(o) }
+}
+
+type Segs = Vec<([Pt; 4], bool)>;
+/// The outlines of the shapes in pieces that only meet at their ends.
+fn pieces(shapes: &[Vec<Contour>], most: usize) -> Result<(Vec<Edge>, Segs), BoolError> {
+    let mut segs: Segs = vec![];
     let mut v: Vec<Edge> = vec![];
     for (s, contours) in shapes.iter().enumerate() {
         let mut own = [0; 4];
@@ -136,6 +199,20 @@ fn run(shapes: &[Vec<Contour>], op: BoolOp, most: usize) -> Result<Vec<Contour>,
         }
     }
     e.retain(|x| x.own != [0; 4]);
+    Ok((e, segs))
+}
+/// A piece turned so that the inside, above it or not, stays on the same hand.
+fn turned(x: &Edge, above: bool) -> Edge {
+    // `a` is at the left, or below if it is vertical and then "above" is its right side.
+    let mut x = *x;
+    if above == (x.a.0 == x.b.0) {
+        (x.a, x.b, x.ta, x.tb) = (x.b, x.a, x.tb, x.ta);
+    }
+    x
+}
+
+fn run(shapes: &[Vec<Contour>], op: BoolOp, most: usize) -> Result<Vec<Contour>, BoolError> {
+    let (e, segs) = pieces(shapes, most)?;
     let n = shapes.len() as u32;
     let inside = |s: Set| {
         let k: u32 = s.iter().map(|b| b.count_ones()).sum();
@@ -150,19 +227,11 @@ fn run(shapes: &[Vec<Contour>], op: BoolOp, most: usize) -> Result<Vec<Contour>,
     let mut keep: Vec<Edge> = vec![];
     for (x, up) in e.iter().zip(above) {
         let (u, d) = (inside(up), inside(xor(up, x.own)));
-        if u == d {
-            continue;
+        if u != d {
+            keep.push(turned(x, u));
         }
-        // `a` is at the left, or below if it is vertical and then "above" is its right side.
-        // They are all turned so that the inside stays on the same hand.
-        let vertical = x.a.0 == x.b.0;
-        let mut x = *x;
-        if u == vertical {
-            (x.a, x.b, x.ta, x.tb) = (x.b, x.a, x.tb, x.ta);
-        }
-        keep.push(x);
     }
-    let o = chain(keep, &segs);
+    let o: Vec<Contour> = chain(keep).iter().map(|l| contour(&l.edges, &segs)).collect();
     if o.is_empty() { Err(BoolError::Empty) } else { Ok(o) }
 }
 
@@ -287,8 +356,29 @@ fn above_all(e: &[Edge]) -> Vec<Set> {
         .collect()
 }
 
-/// Joins the pieces in closed contours and gives them back their curves.
-fn chain(e: Vec<Edge>, segs: &[([Pt; 4], bool)]) -> Vec<Contour> {
+/// Pieces that go round an area, or round a hole of it if `area` has the other sign.
+struct Loop {
+    edges: Vec<Edge>,
+    area: f64,
+}
+impl Loop {
+    fn bounds(&self) -> [i64; 4] {
+        self.edges.iter().fold([i64::MAX, i64::MAX, i64::MIN, i64::MIN], |b, e| [b[0].min(e.a.0), b[1].min(e.a.1), b[2].max(e.a.0), b[3].max(e.a.1)])
+    }
+    /// Whether a point is inside, given twice as far.
+    fn holds(&self, (x, y): Grid) -> bool {
+        let mut o = false;
+        for e in &self.edges {
+            let (a, b) = if e.a.1 < e.b.1 { (e.a, e.b) } else { (e.b, e.a) };
+            if 2 * a.1 <= y && y < 2 * b.1 {
+                o ^= (x - 2 * a.0) * (b.1 - a.1) < (b.0 - a.0) * (y - 2 * a.1);
+            }
+        }
+        o
+    }
+}
+/// Joins the pieces in closed contours.
+fn chain(e: Vec<Edge>) -> Vec<Loop> {
     let mut from: HashMap<Grid, Vec<u32>> = HashMap::with_capacity(e.len());
     for (i, x) in e.iter().enumerate() {
         from.entry(x.a).or_default().push(i as u32);
@@ -322,7 +412,7 @@ fn chain(e: Vec<Edge>, segs: &[([Pt; 4], bool)]) -> Vec<Contour> {
         let area: f64 = own.iter().map(|x| x.a.0 as f64 * x.b.1 as f64 - x.a.1 as f64 * x.b.0 as f64).sum::<f64>() / 2. / GRID / GRID;
         // What rounding leaves is thrown away.
         if own.len() > 2 && area.abs() > 0.02 && (closed || own.len() > 8) {
-            o.push(contour(&own, segs));
+            o.push(Loop { edges: own, area });
         }
     }
     o
@@ -456,6 +546,36 @@ mod tests {
         assert_eq!(combine(&[comb(false), comb(true)], BoolOp::Merge), Err(BoolError::TooComplex));
     }
     #[test]
+    fn cut_where_they_overlap() {
+        let sizes = |v: &[Curve]| {
+            let mut s: Vec<f64> = fragment(v).unwrap().iter().map(|p| p.area.round()).collect();
+            s.sort_by(f64::total_cmp);
+            s
+        };
+        assert_eq!(sizes(&[rect(0., 0., 100., 100.), rect(50., 50., 100., 100.)]), [2500., 7500., 7500.]);
+        // A cross: what is left of each bar is in two parts.
+        let cross = [rect(0., 40., 100., 20.), rect(40., 0., 20., 100.)];
+        assert_eq!(sizes(&cross), [400., 800., 800., 800., 800.]);
+        let v = fragment(&cross).unwrap();
+        assert_eq!(v.iter().map(|p| (p.is_of(0), p.is_of(1), p.curve.len())).filter(|p| *p == (true, true, 4)).count(), 1);
+        // One inside of the other: a ring and what it had in the middle.
+        let v = fragment(&[rect(0., 0., 100., 100.), rect(20., 20., 10., 10.)]).unwrap();
+        assert_eq!(v.iter().map(|p| (p.area.round(), p.curve.contours.len())).collect::<Vec<_>>(), [(9900., 2), (100., 1)]);
+        // Two frames far apart in the same shape: each hole goes with its own.
+        let mut frames = rect(0., 0., 100., 100.);
+        for r in [rect(20., 20., 10., 10.), rect(200., 0., 50., 50.), rect(210., 10., 20., 20.)] {
+            frames.contours.extend(r.contours);
+        }
+        let v = fragment(&[frames]).unwrap();
+        assert_eq!(v.iter().map(|p| p.curve.contours.len()).collect::<Vec<_>>(), [2, 2]);
+        assert_eq!(v.iter().map(|p| p.area.round() as i64).sum::<i64>(), 9900 + 2100);
+        // Too many pieces.
+        let bars = |t: bool| (0..60).map(move |i| if t { rect(0., i as f64 * 3., 200., 1.) } else { rect(i as f64 * 3., 0., 1., 200.) });
+        let v: Vec<Curve> = bars(false).chain(bars(true)).collect();
+        assert!(matches!(fragment(&v), Err(BoolError::TooComplex)));
+        assert!(matches!(fragment(&[]), Err(BoolError::Empty)));
+    }
+    #[test]
     fn random_shapes_against_samples() {
         let mut s = 12345u64;
         let mut rnd = move |n: u64| {
@@ -505,6 +625,24 @@ mod tests {
                 }
                 assert!(wrong <= 4, "turn {turn} {op:?}: {wrong}");
             }
+            // Each place is in one piece, of just the shapes that are there.
+            let v = fragment(&v).unwrap_or_default();
+            let drawn: Vec<_> = v.iter().map(|p| flats(&p.curve)).collect();
+            let mut wrong = 0;
+            for i in 0..40 {
+                for j in 0..40 {
+                    let p = (i as f64 * 3.1 + 0.137, j as f64 * 3.1 + 0.211);
+                    let m: Vec<bool> = w.iter().map(|c| inside(c, p)).collect();
+                    let there: Vec<usize> = (0..v.len()).filter(|k| inside(&drawn[*k], p)).collect();
+                    let right = match there[..] {
+                        [] => m.iter().all(|b| !b),
+                        [k] => (0..m.len()).all(|s| v[k].is_of(s) == m[s]),
+                        _ => false,
+                    };
+                    wrong += !right as usize;
+                }
+            }
+            assert!(wrong <= 4, "turn {turn}, in pieces: {wrong}");
         }
     }
 }
