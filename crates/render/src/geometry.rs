@@ -724,6 +724,12 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             p.line(w, h);
             return Some(vec![p.end(false, true)]);
         }
+        // Between two shapes that are almost level: a step that small only looks like a mistake.
+        "bentConnector3" if h < 1. && w > 4. && (0. ..=1.).contains(&a1(50000.)) => {
+            p.move_to(0., cy);
+            p.line(w, cy);
+            return Some(vec![p.end(false, true)]);
+        }
         "bentConnector3" | "bentConnector4" | "bentConnector5" => {
             let x = w * a1(50000.);
             p.move_to(0., 0.);
@@ -932,6 +938,15 @@ mod tests {
         assert!(rounded_corners(&[(0., 0.); 6]).is_none() && rounded_corners(&[(0., 0.); 2]).is_none() && rounded_corners(&[]).is_none());
         // One of four legs has only its corners.
         assert_eq!(preset("bentConnector4", &|_| None, 10., 10.).unwrap()[0].contours[0].0.len(), 5);
+    }
+    /// Between two shapes that are almost level, the elbow was a notch of one pixel.
+    #[test]
+    fn a_connector_that_is_almost_level_is_straight() {
+        let points = |h: f32, adj: Option<f32>| preset("bentConnector3", &|_| adj, 200., h).unwrap()[0].contours[0].0.clone();
+        assert_eq!(points(0.6, None), [(0., 0.3), (200., 0.3)]);
+        assert_eq!(points(3., None).len(), 4);
+        // One that goes out and comes back is not a mistake.
+        assert_eq!(points(0.6, Some(150_000.)).len(), 4);
     }
     #[test]
     fn presets_fit_their_box() {
