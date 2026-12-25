@@ -42,7 +42,7 @@ pub mod sounds;
 mod label;
 mod sorter;
 pub(crate) mod sections;
-pub use media::{MediaClip, MediaPlay, MediaStart, ALL_SLIDES};
+pub use media::{MediaClip, MediaPlay, MediaSound, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;

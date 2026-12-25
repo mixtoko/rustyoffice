@@ -61,6 +61,11 @@ pub(in crate::ui) struct Board {
     draft: Vec<[f32; 2]>,
 }
 impl Board {
+    /// Something that is only seen, no larger than `room`.
+    pub fn to_see(data: Vec<u8>, size: (f32, f32), room: (f32, f32)) -> Board {
+        let k = (room.0 / size.0.max(1.)).min(room.1 / size.1.max(1.));
+        Board { size: (size.0 * k, size.1 * k), ..Board::to_pick(data, [0.; 4], size) }
+    }
     pub fn to_pick(data: Vec<u8>, clip: [f32; 4], size: (f32, f32)) -> Board {
         Board { tool: Tool::Pick, ..Board::new(data, clip, size, ImageMap::default()) }
     }

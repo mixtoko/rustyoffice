@@ -164,7 +164,7 @@ impl App {
             o.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
             o.push(op("Recortar a una forma…", "", object(ObjectCmd::ChangeShape)));
             o.push(App::image_map_choice());
-            o.push(App::recolor_choice());
+            o.extend([App::recolor_choice(), App::filter_choice()]);
         }
         if v.is_clip(id) {
             o.push(op("Reproducción del audio o vídeo…", "", Action::Impress(Op::Extra(OpX::MediaOptions))));

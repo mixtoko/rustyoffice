@@ -19,6 +19,20 @@ pub struct MediaClip {
     /// Part with the media inside the package.
     pub part: String,
     pub video: bool,
+    /// Degrees it is turned, clockwise.
+    pub turn: f32,
+}
+/// What else the file says about how a clip plays: kept when it is saved, and followed in the show.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MediaSound {
+    /// From 0 to 1, as it is heard.
+    pub volume: f32,
+    pub mute: bool,
+    /// At its end it goes back to the beginning.
+    pub rewind: bool,
+    /// The part that plays, in milliseconds.
+    pub from: u32,
+    pub to: Option<u32>,
 }
 
 /// When a clip starts in the show.
@@ -152,7 +166,8 @@ impl Editor {
             let xf = f.child("spPr").and_then(|s| s.child("xfrm"));
             let (off, ext) = (xf.and_then(|x| x.child("off")), xf.and_then(|x| x.child("ext")));
             let bbox = [emu(off, "x"), emu(off, "y"), emu(ext, "cx"), emu(ext, "cy")];
-            v.push(MediaClip { shape: f.id, bbox, part, video: video || link.is_none() });
+            let turn = xf.and_then(|x| x.attr("rot")).and_then(|r| r.parse::<f32>().ok()).map_or(0., |r| r / 60_000. % 360.);
+            v.push(MediaClip { shape: f.id, bbox, part, video: video || link.is_none(), turn });
         }
         // Only parts inside the file: a link out of the package (or to nothing) is never a clip.
         v.retain(|c| self.q.exists(&c.part));
@@ -197,6 +212,38 @@ impl Editor {
         let Ok(x) = self.xml(i) else { return Default::default() };
         let root = &x.0.root;
         animation::own_ids(root, &[shape]).first().map(|s| play_of(root, s)).unwrap_or_default()
+    }
+    /// How loud clip `shape` is, which part of it plays, and what it does at its end.
+    pub fn media_sound(&mut self, i: usize, shape: u32) -> MediaSound {
+        let mut o = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None };
+        let Ok(x) = self.xml(i) else { return o };
+        let root = &x.0.root;
+        let Some(id) = animation::own_ids(root, &[shape]).into_iter().next() else { return o };
+        let list = root.child("timing").and_then(|t| t.child("tnLst")).and_then(|l| l.child("par")).and_then(animation::children_of);
+        if let Some(m) = list.and_then(|l| l.elems().find(|e| animation::clip_of(e).as_deref() == Some(&*id))).and_then(|e| e.child("cMediaNode")) {
+            // 80 % is what PowerPoint calls its loudest.
+            let v = m.attr("vol").and_then(|v| v.strip_suffix('%').map_or_else(|| v.parse::<f32>().ok(), |p| p.parse::<f32>().ok().map(|p| p * 1000.)));
+            o.volume = v.filter(|v| v.is_finite()).map_or(1., |v| (v / 80_000.).clamp(0., 1.));
+            o.mute = m.attr("mute").is_some_and(|v| matches!(v.as_str(), "1" | "true"));
+            o.rewind = m.child("cTn").and_then(|c| c.attr("fill")).is_some_and(|f| f == "remove");
+        }
+        let (mut cut, mut part) = ((0, 0), None);
+        let Some(t) = tree_of(root) else { return o };
+        for f in t.elems().filter(|f| f.is("pic") && f.id == shape) {
+            f.child("nvPicPr").into_iter().for_each(|n| n.walk(&mut |e| {
+                if e.is("trim") {
+                    let ms = |k| e.attr(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.).clamp(0., 1e9) as u32;
+                    cut = (ms("st"), ms("end"));
+                }
+            }));
+        }
+        o.from = cut.0;
+        if cut.1 > 0 {
+            part = self.media(i).into_iter().find(|c| c.shape == shape).map(|c| c.part);
+        }
+        // What is cut at the end is counted from there.
+        o.to = part.and_then(|p| self.media_bytes(&p)).and_then(|b| super::media_length::of(&b)).map(|n| n.saturating_sub(cut.1)).filter(|t| *t > cut.0);
+        o
     }
     pub fn set_media_play(&mut self, i: usize, shape: u32, p: &MediaPlay) -> R<()> {
         let clip = self.media(i).into_iter().find(|c| c.shape == shape).ok_or("elige un vídeo o un sonido")?;
@@ -309,8 +356,35 @@ mod tests {
         });
         e.set_media_play(0, film, &MediaPlay { start: MediaStart::Auto, looping: false, slides: 1, hide: true }).unwrap();
         let x = slide(&mut e);
+        assert_eq!(e.media_sound(0, film), MediaSound { volume: 0.4375, mute: true, rewind: false, from: 0, to: None });
         assert!(x.contains("fullScrn=\"1\"") && x.contains("mute=\"1\"") && x.contains("vol=\"35000\"") && !x.contains("repeatCount"), "{x}");
         // Not a clip, or not there.
         assert!(e.set_media_play(0, 9999, &MediaPlay::default()).is_err());
+    }
+    #[test]
+    fn a_turned_clip_that_is_cut_and_rewinds() {
+        let mut e = Editor::blank();
+        let film = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), "mp4", "video/mp4", "a.mp4", b"\x89PNG\r\n\x1a\n".to_vec(), (200., 120.)).unwrap();
+        let plain = MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None };
+        assert_eq!((e.media(0)[0].turn, e.media_sound(0, film), e.media_sound(0, 999)), (0., plain, plain));
+        e.set_media_play(0, film, &MediaPlay { looping: true, ..Default::default() }).unwrap();
+        e.touch(0).unwrap().0.root.walk_mut(&mut |x| {
+            if x.is("pic") {
+                let xf = x.child_mut("spPr").and_then(|s| s.child_mut("xfrm")).unwrap();
+                xf.set_attr("rot", "-5400000");
+            }
+            if x.is("cMediaNode") {
+                x.set_attr("vol", "40%");
+                x.child_mut("cTn").unwrap().set_attr("fill", "remove");
+            }
+            if x.is("media") {
+                let mut t = Elem::new(9_000, "p14:trim");
+                t.set_attr("st", "1500.5");
+                t.set_attr("end", "nonsense");
+                x.children.push(Child::E(t));
+            }
+        });
+        assert_eq!(e.media(0)[0].turn, -90.);
+        assert_eq!(e.media_sound(0, film), MediaSound { volume: 0.5, rewind: true, from: 1500, ..plain });
     }
 }

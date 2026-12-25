@@ -5,6 +5,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress: videos play inside their slide during a show**, with their crop, their turn and what is over them, instead of opening another program.
+  A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
+  a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
+  Linux, Media Foundation on Windows and AVFoundation on macOS): a broken file cannot stop the show, and without them the player of the system opens as before.
+  One that takes long to open, or that stops, says so on the slide.
+- The Flatpak package has permission to play sounds: those of a slide show were not heard.
+- **RustyWriter: cover pages** (Insert > Cover Page): five designs with the colours of the document, shown while they are chosen, and written and removed like any other
+  text. Also a blank page.
+- **RustyWriter: the colours and the fonts of a whole document are changed at once** (Format > Colors and Fonts), as in the design of a presentation.
+- Pictures: nine effects (blur, sharpen, remove noise, sepia, negative, few colours, mosaic, pencil and relief) in the four programs, and "Replace Colors" in RustyWriter and RustyCalc too.
 - **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
   those that are under others.
 - RustyImpress and RustyDraw: change a shape for another one keeping its text and format, crop a picture to a shape, join several text boxes in one, turn objects into
@@ -123,6 +133,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyWriter: a paragraph with borders saved in ODT was moved to the side in LibreOffice by what its border and padding take. And one that LibreOffice had saved in
+  ODT from a Word file was moved here.
 - RustyCalc: of the notes of a sheet, those after the first 100,000 were left out of an ODS without a word.
 - **A cell note that is moved or resized in LibreOffice stays there** when an ODS or an XLSX is saved here, instead of going back beside its cell.
 - In a presentation made here, the titles of a new slide added in LibreOffice had 18 points and not those of its design.

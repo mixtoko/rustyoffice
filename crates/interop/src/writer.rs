@@ -567,6 +567,11 @@ const FEATURES: &[Feature] = &[
         }
         Ok(())
     }),
+    ("cover", &[], &["Informe de ventas", "Primer trimestre"], |e| {
+        let s = e.start();
+        let s = e.put_cover((s, s), 1, &["Informe de ventas", "Primer trimestre", "Ana Pérez", "3 de abril"].map(String::from))?;
+        e.set_colors_and_fonts(s, "Propio", [0, 0xFFFFFF, 0x402000, 0xFFF4E0, 0xB04A00, 0x3A6EA5, 0x6A8E3A, 0xC09000, 0x7A4A8A, 0x409090, 0x0044AA, 0x703070], "Liberation Serif", "Liberation Sans").map(drop)
+    }),
 ];
 
 fn made(all: &[Feature]) -> Result<Vec<u8>, String> {

@@ -833,6 +833,7 @@ impl App {
     pub(in crate::ui) fn layout_insert_options(&self) -> Vec<bar::Choice> {
         let mut v = vec![op("Cuadro de texto", "", Action::WriterLayout(Am::Draw(0))), op("Forma…", "", Action::WriterLayout(Am::ShapesMenu))];
         let several = matches!(self.view(), Some(View::Word(w)) if !w.in_table() && w.with_editor(|_| ()).is_some() && w.cursor_pos().is_some());
+        v.extend(self.cover_options());
         if several {
             v.push(op("Convertir texto en tabla…", "", Action::WriterLayout(Am::TextToTable)));
         }

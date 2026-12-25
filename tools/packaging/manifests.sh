@@ -42,7 +42,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/mixtoko/rustyoffice"
 license=('MPL-2.0' 'OFL-1.1')
 depends=('fontconfig' 'gcc-libs' 'glibc' 'libxkbcommon' 'wayland')
-optdepends=('xdg-utils: open links and PDFs' 'libxkbcommon-x11: run on X11' 'libxcursor: run on X11' 'libxi: run on X11' 'libreoffice: view formats RustyOffice cannot read yet')
+optdepends=('xdg-utils: open links and PDFs' 'libxkbcommon-x11: run on X11' 'libxcursor: run on X11' 'libxi: run on X11' 'libreoffice: view formats RustyOffice cannot read yet' 'gst-plugins-good: play videos inside the slides of a show' 'gst-libav: play H.264 and other videos inside the slides of a show')
 provides=('rustyoffice')
 conflicts=('rustyoffice')
 # Already a stripped release build.
@@ -74,6 +74,7 @@ PKG
 # Flatpak: repackages the portable Linux build. Flathub prefers building from source;
 # that needs the crates vendored with flatpak-cargo-generator. Exported files must be
 # named after the app id, so the components become io.github.mixtoko.rustyoffice.<id>.
+# The runtime has GStreamer, for the videos and sounds of a slide show: they need the sound socket.
 cat > "$O/flatpak/io.github.mixtoko.rustyoffice.yml" <<YML
 app-id: io.github.mixtoko.rustyoffice
 runtime: org.freedesktop.Platform
@@ -84,6 +85,7 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --share=ipc
+  - --socket=pulseaudio
   - --filesystem=home
 modules:
   - name: rustyoffice

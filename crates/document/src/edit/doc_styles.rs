@@ -296,6 +296,7 @@ impl Editor {
             if pp.is_empty() || n.all_items("style").any(|s| s.attr("type") == Some("paragraph") && s.child("name").and_then(|m| m.attr("val")).is_some_and(|m| m.eq_ignore_ascii_case(k))) {
                 continue;
             }
+            let rp = theme_edit::of_the_theme(pp, rp, &e.theme);
             let sample = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"x\"><w:basedOn w:val=\"{}\"/><w:pPr>{pp}</w:pPr><w:rPr>{rp}</w:rPr></w:style>", ooxml::tree::escape(&default));
             let Ok(x) = Node::read(sample.as_bytes()) else { continue };
             let (mut p, mut c) = e.paragraph(Some(&default), &[]);

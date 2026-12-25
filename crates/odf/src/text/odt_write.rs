@@ -224,6 +224,7 @@ fn settings(d: &Doc, marks: bool) -> String {
     let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
     let mut o = String::new();
     let mut put = |k: &str, v: bool| {
+        let v = v && k != super::model::TO_THE_TEXT;
         let _ = write!(o, "<config:config-item config:name=\"{k}\" config:type=\"boolean\">{v}</config:config-item>");
     };
     own.into_iter().for_each(|(k, v)| put(k, v));
