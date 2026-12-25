@@ -3327,14 +3327,19 @@ impl Around {
         let (mut at, mut end, mut outlined) = (begin as u64, None, false);
         let mut seen = 0;
         loop {
-            // Whole, with its `>`: the last ones are looked at again with what comes.
+            // Whole, with its `>`: the last ones are looked at again with what comes. There may be thousands,
+            // as in a comment, and what is before them is taken out once.
+            let mut cut = 0;
             while let Some(k) = memchr::memmem::find(&after[seen..], &closing).map(|k| k + seen) {
-                let Some(z) = memchr::memchr(b'>', &after[k..]).map(|z| k + z + 1) else { break };
-                outlined = outlined || level.find(&after[..z]).is_some();
-                at += z as u64;
+                let Some(z) = memchr::memchr(b'>', &after[k..]) else { break };
+                cut = k + z + 1;
+                seen = cut;
+            }
+            if cut > 0 {
+                outlined = outlined || level.find(&after[..cut]).is_some();
+                at += cut as u64;
                 end = Some(at);
-                after.drain(..z);
-                seen = 0;
+                after.drain(..cut);
             }
             if end.is_none() {
                 outlined = outlined || level.find(&after).is_some();
@@ -3365,13 +3370,15 @@ impl Around {
     }
 }
 
+/// Longest prefix of a namespace that is looked for.
+const MAX_PREFIX: usize = 100;
 /// Position of the `sheetData` element in a sheet's XML: (start of its tag, end of its closing tag).
 fn find_sheet_data(b: &[u8]) -> (usize, usize) {
     let mut from = 0;
     while let Some(i) = memchr::memmem::find(&b[from..], b"sheetData").map(|i| i + from) {
         // Backwards up to the `<` (with an optional namespace prefix).
         let mut a = i;
-        while a > 0 && (b[a - 1].is_ascii_alphanumeric() || b[a - 1] == b':' || b[a - 1] == b'_') {
+        while a > 0 && i - a < MAX_PREFIX && (b[a - 1].is_ascii_alphanumeric() || b[a - 1] == b':' || b[a - 1] == b'_') {
             a -= 1;
         }
         let next = b.get(i + 9).copied();
@@ -3611,6 +3618,38 @@ fn duration(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The rows of a part are found the same whole and by pieces, wherever these are cut.
+    #[test]
+    fn where_the_rows_are() {
+        let rows = "<row r=\"1\" outlineLevel=\"1\"><c><v>1</v></c></row><row/>";
+        for (name, x) in [
+            ("usual", format!("<worksheet><cols/><sheetData>{rows}</sheetData><mergeCells/></worksheet>")),
+            ("prefix", format!("<x:worksheet><x:sheetData a='b'>{rows}</x:sheetData ><x:a/></x:worksheet>")),
+            ("twice", format!("<a><sheetData>{rows}</sheetData><b/><sheetData>{rows}</sheetData><c/></a>")),
+            ("in a comment", format!("<a><sheetData>{rows}</sheetData><!-- </sheetData></sheetData> --></a>")),
+            ("empty", "<a><sheetData/><c/></a>".into()),
+            ("nothing in it", "<a><sheetData></sheetData><c/></a>".into()),
+            ("never closed", format!("<a><sheetData>{rows}")),
+            ("another name", "<a><sheetDataX/><xsheetData>".into()),
+            ("cut", "<a><sheetData".into()),
+            ("", String::new()),
+        ] {
+            let b = x.as_bytes();
+            let (begin, end) = find_sheet_data(b);
+            for size in 1..x.len() + 2 {
+                let (rest, at) = Around::read(&mut &*b, size).unwrap();
+                assert_eq!((at.begin as usize, at.end as usize), (begin, end), "{name} {size}");
+                assert_eq!(String::from_utf8(rest).unwrap(), format!("{}{}", &x[..begin], &x[end..]), "{name} {size}");
+                assert_eq!(at.outlined, x[begin..end].contains("outlineLevel"), "{name} {size}");
+            }
+        }
+        // What would take minutes if each one looked at the rest again.
+        let clock = testdir::CpuTimer::start();
+        for x in [format!("<a><sheetData></sheetData><!--{}--></a>", "</sheetData>".repeat(1_000_000)), format!("<a>{}</a>", "sheetData".repeat(1_000_000)), format!("<a><sheetData>{}", "</sheetData ".repeat(1_000_000))] {
+            Around::read(&mut x.as_bytes(), PIECE).unwrap();
+        }
+        assert!(clock.elapsed().as_secs() < 3, "{:?}", clock.elapsed());
+    }
     #[test]
     fn dates() {
         assert_eq!(iso_date(45366., false), "2024-03-15");
