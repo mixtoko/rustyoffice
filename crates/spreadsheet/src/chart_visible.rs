@@ -1,5 +1,6 @@
 //! Charts leave out what is in hidden rows and columns, also those a filter hides, unless they
-//! are asked to show it.
+//! are asked to show it. Those of a pivot table also leave out its subtotals and headings, that
+//! would count the same twice.
 use crate::{parse, Range, Sheet, Workbook};
 use ooxml::chart::{Chart, Series};
 
@@ -9,7 +10,7 @@ pub type Gone = Vec<Option<Vec<bool>>>;
 impl Workbook {
     /// The points that chart leaves out, series by series. Nothing if it leaves out none.
     pub fn hidden_points(&self, g: &Chart, sheet: usize) -> Gone {
-        if g.hidden_cells {
+        if g.hidden_cells && g.pivot.is_none() {
             return vec![];
         }
         let of = |r: &Option<String>| -> Option<Vec<bool>> {
@@ -18,7 +19,12 @@ impl Workbook {
                 Some((n, _)) => self.sheet_index(&parse::sheet_name(&format!("{n}!")))?,
                 None => sheet,
             };
-            hidden(&self.sheets[h], Range::read(r)?)
+            let (h, r) = (&self.sheets[h], Range::read(r)?);
+            let a = if g.hidden_cells { None } else { hidden(h, r) };
+            match (a, g.pivot.as_ref().and_then(|_| not_data(h, r))) {
+                (Some(a), Some(b)) => Some(a.iter().zip(&b).map(|(a, b)| a | b).collect()),
+                (a, b) => a.or(b),
+            }
         };
         let v: Gone = g.series().map(|s| of(&s.refs[2])).collect();
         if v.iter().any(Option::is_some) { v } else { vec![] }
@@ -80,6 +86,27 @@ fn hidden(h: &Sheet, r: Range) -> Option<Vec<bool>> {
         }
     }
     any.then_some(v)
+}
+
+/// Which rows of a column of a pivot table are not of its innermost items: headings, subtotals and
+/// empty ones. One of an item that is folded is.
+fn not_data(h: &Sheet, r: Range) -> Option<Vec<bool>> {
+    if r.c0 != r.c1 || r.f1 - r.f0 >= 20_000 {
+        return None;
+    }
+    let v: Vec<bool> = if let Some(l) = h.pivot_layouts.iter().find(|l| l.range.contains(r.f0, r.c0)) {
+        let (lines, depth) = (&l.rows.lines, l.rows.fields.len());
+        let out = |i: usize| {
+            let a = &lines[i].items;
+            let inside = |k: Option<usize>| k.and_then(|k| lines.get(k)).map(|b| &b.items).filter(|b| b.starts_with(a));
+            a.len() < depth && (inside(i.checked_sub(1)).is_some() || inside(Some(i + 1)).is_some_and(|b| b.len() > a.len()))
+        };
+        (r.f0..=r.f1).map(|f| f.checked_sub(l.data.0).is_some_and(|i| (i as usize) < lines.len() && out(i as usize))).collect()
+    } else {
+        let look = h.pivots.iter().zip(&h.pivot_looks).find(|p| p.0.contains(r.f0, r.c0))?.1.as_ref()?;
+        (r.f0..=r.f1).map(|f| look.is_subtotal(f)).collect()
+    };
+    (v.contains(&true) && v.contains(&false)).then_some(v)
 }
 
 fn leave_out(s: &mut Series, gone: &[bool]) {

@@ -123,6 +123,13 @@ const FEATURES: &[Feature] = &[
         let d = Definition { rows: vec![0], columns: vec![1], values: vec![Data::new(2, Function::Sum)], ..Definition::fresh(i, r("A1:C5")) };
         e.create_pivot(l, &d, Target::Cell(i, 0, 5)).map(drop)
     }),
+    ("pivot-compact", &[("<table:data-pilot-table ", 1), (" loext:layout-mode=\"compact-layout\"", 2)], &["Norte"], |e, l, i| {
+        use spreadsheet::pivot::{Data, Definition, Form, Function, Shape};
+        put(e, l, i, SALES)?;
+        let mut d = Definition { rows: vec![0, 1], values: vec![Data::new(2, Function::Sum)], form: Form { shape: Shape::Compact, blank: true, ..Form::default() }, ..Definition::fresh(i, r("A1:C5")) };
+        d.style.paint = Some(("Style".into(), 0x336699));
+        e.create_pivot(l, &d, Target::Cell(i, 0, 5)).map(drop)
+    }),
     ("pivot-chart-slicers", &[("<table:data-pilot-table ", 1), ("<chart:chart ", 1)], &["Norte"], |e, l, i| {
         use spreadsheet::pivot::{Data, Definition, Function};
         put(e, l, i, SALES)?;

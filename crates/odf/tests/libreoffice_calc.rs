@@ -30,17 +30,20 @@ impl Lo {
     }
     /// The three ways a workbook of ours goes through LibreOffice.
     fn trips(&self, xlsx: &[u8]) -> Vec<(&'static str, Workbook)> {
+        self.trips_bytes(xlsx).into_iter().map(|(how, b)| (how, book(&b))).collect()
+    }
+    fn trips_bytes(&self, xlsx: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
         let ods = odf::sheets::from_xlsx(xlsx).unwrap().bytes;
-        let back = |b: &[u8]| book(&odf::sheets::to_xlsx(b).unwrap().bytes);
+        let back = |b: &[u8]| odf::sheets::to_xlsx(b).unwrap().bytes;
         if let Ok(d) = std::env::var("CALC_LO_KEEP") {
             std::fs::write(PathBuf::from(&d).join("ours.xlsx"), xlsx).unwrap();
             std::fs::write(PathBuf::from(&d).join("ours.ods"), &ods).unwrap();
             std::fs::write(PathBuf::from(&d).join("lo.ods"), self.convert(xlsx, "xlsx", "ods")).unwrap();
         }
         vec![
-            ("our xlsx, its xlsx", book(&self.convert(xlsx, "xlsx", "xlsx"))),
+            ("our xlsx, its xlsx", self.convert(xlsx, "xlsx", "xlsx")),
             ("our xlsx, its ods", back(&self.convert(xlsx, "xlsx", "ods"))),
-            ("our ods, its xlsx", book(&self.convert(&ods, "ods", "xlsx"))),
+            ("our ods, its xlsx", self.convert(&ods, "ods", "xlsx")),
             ("our ods, its ods", back(&self.convert(&ods, "ods", "ods"))),
         ]
     }
@@ -339,6 +342,33 @@ fn calculated_field() {
         // Each total from the sums, not adding its cells.
         let totals: Vec<String> = [4, 5, 6].map(|c| l.visible(&l.sheets[0], 6, c)).into();
         assert_eq!(totals[1..], ["75", "151"], "{how}: {totals:?}");
+    }
+}
+
+/// The forms of a pivot table are those LibreOffice reads and writes. In its compact form subtotals
+/// are always in the row of the item, and in XLSX it leaves out where they are and the empty rows.
+#[test]
+#[ignore]
+fn forms_of_a_pivot_table() {
+    use spreadsheet::pivot::{Data, Definition, Form, Function, Shape};
+    let lo = Lo::new("forms");
+    for shape in Shape::ALL {
+        for (top, blank) in [(true, false), (false, true)] {
+            let form = Form { shape, top, blank, ..Form::default() };
+            let x = edited(|e, l| {
+                e.write(l, 0, ["Mes", "a", "b", "a", "a", "b"].iter().enumerate().map(|(f, t)| (f as u32, 2, t.to_string())).collect()).unwrap();
+                let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+                (d.rows, d.values, d.form) = (vec![0, 2], vec![Data::new(1, Function::Sum)], form);
+                e.create_pivot(l, &d, spreadsheet::Target::Cell(0, 0, 4)).unwrap();
+            });
+            for (how, back) in lo.trips_bytes(&x).into_iter().filter(|w| top || w.0 == "our ods, its ods") {
+                let l = book(&back);
+                let d = Editor::new(back, false).unwrap().read_pivot(&l, 0, 0).unwrap();
+                let top = top || shape != Shape::Outline;
+                assert_eq!((d.form.shape, d.form.top, d.form.blank), (shape, top, blank), "{how}");
+                assert_eq!((d.rows, d.forms.len()), (vec![0, 2], 0), "{how}");
+            }
+        }
     }
 }
 

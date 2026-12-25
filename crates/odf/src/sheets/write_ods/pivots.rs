@@ -547,11 +547,19 @@ impl Xlsx {
             _ => write!(o, "<table:data-pilot-sort-info table:order=\"{order}\" table:sort-mode=\"{}\"/>", if by_hand { "manual" } else { "name" }),
         };
         let outline = !off(x, "outline");
+        // LibreOffice says it in its own attribute, and gives the others the tabular one; its
+        // subtotals are always in the row of the item.
+        let compact = match (outline && !off(x, "compact"), off(x, "subtotalTop")) {
+            (false, _) => "",
+            (true, false) => " loext:layout-mode=\"compact-layout\"",
+            (true, true) => " loext:layout-mode=\"compact-layout\" ro:subtotals=\"bottom\"",
+        };
+        let outline = outline && compact.is_empty();
         let mode = match (outline, off(x, "subtotalTop")) {
             (false, _) => "tabular-layout",
             (true, true) => "outline-subtotals-bottom",
             (true, false) => "outline-subtotals-top",
         };
-        let _ = write!(o, "<table:data-pilot-layout-info table:add-empty-lines=\"{}\" table:layout-mode=\"{mode}\"/></table:data-pilot-level>{}</table:data-pilot-field>", on(x, "insertBlankRow"), f.groups);
+        let _ = write!(o, "<table:data-pilot-layout-info table:add-empty-lines=\"{}\" table:layout-mode=\"{mode}\"{compact}/></table:data-pilot-level>{}</table:data-pilot-field>", on(x, "insertBlankRow"), f.groups);
     }
 }

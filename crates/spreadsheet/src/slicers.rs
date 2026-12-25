@@ -308,7 +308,7 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
                 let t = q.xml(&parts[0]).ok()?;
                 let cache = q.relationships(&parts[0]).into_values().find(|r| r.kind == "pivotCacheDefinition")?.target;
                 let c = q.xml(&cache).ok()?;
-                Some((crate::pivot_edit::definition(l, &t, &c).ok()?, cache))
+                Some((crate::pivot_edit::definition(l, &t, &c).ok()?.0, cache))
             });
             let Some((d, cache)) = d else { continue };
             let Some(c) = crate::pivot::fields(l, d).iter().position(|n| n.eq_ignore_ascii_case(field.trim())) else { continue };

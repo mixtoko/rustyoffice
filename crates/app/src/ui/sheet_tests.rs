@@ -34,7 +34,7 @@ impl Bench {
         self.app.release(b.0, b.1);
         self.paint();
     }
-    fn go_to(&mut self, a1: &str) {
+    pub(super) fn go_to(&mut self, a1: &str) {
         let (x, y) = self.center(a1);
         self.click(x, y);
     }

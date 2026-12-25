@@ -484,3 +484,68 @@ fn goal_seek_and_statistics() {
     assert_eq!((v.idx, v.workbook.sheets[v.idx].name.as_str()), (1, "Estadísticas"));
     assert_eq!((b.cell("C1"), b.cell("A2"), b.cell("C2")), ("Ventas".into(), "Media".into(), "10,5".into()));
 }
+
+/// The layout and the style of a pivot table, from its panel and from the menu.
+#[test]
+fn design_of_a_pivot_table() {
+    use super::dialog::Act;
+    use ::spreadsheet::pivot::Shape;
+    let mut b = Bench::table();
+    b.a("C1");
+    for s in ["Mes", "Ene", "Feb", "Feb", "Ene"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    // Region and Mes to the rows, Ventas to the values.
+    b.key(Key::Char('3'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('4'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('3'), false);
+    b.key(Key::Char('d'), false);
+    b.paint();
+    b.app.dialog_action(Act::Choose(2, 0));
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!(p.def.form.shape, Shape::Compact);
+    b.paint();
+    b.action(Action::Data(DataAction::Accept));
+    let column = |b: &Bench, c: &str| (1..14).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    assert_eq!(column(&b, "A"), "Etiquetas de fila|Este|Ene|Norte|Ene|Feb|Sur|Feb|Total general||||");
+    // From the menu: in outline, with an empty row after each region, and its subtotal under it.
+    let was = (column(&b, "A"), column(&b, "B"));
+    b.a("A3");
+    b.action(Action::Data(DataAction::DDesign));
+    b.paint();
+    for a in [Act::Choose(1, 1), Act::Choose(2, 1), Act::Choose(3, 1), Act::Toggle(5), Act::Toggle(8), Act::Color(11, Some(0x336699))] {
+        b.app.dialog_action(a);
+        b.paint();
+    }
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().map(|d| d.note.clone()));
+    assert_eq!((column(&b, "A"), column(&b, "B")), ("Region|Este||Este Total||Norte|||Norte Total||Sur||Sur Total".into(), "Mes||Ene||||Ene|Feb||||Feb|".into()));
+    let fill = |b: &Bench| b.data_workbook().sheet().unwrap().styled(&b.data_workbook().workbook.styles, 0, 0).and_then(|x| x.fill);
+    assert_eq!(fill(&b), Some(0x336699));
+    // Undone at once, with its style.
+    b.key(Key::Char('z'), true);
+    assert_eq!((column(&b, "A"), column(&b, "B")), was);
+    assert_ne!(fill(&b), Some(0x336699));
+    // Only the style: the data is not computed again.
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.paint();
+    b.a("B2");
+    b.type_chars("1000");
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.paint();
+    b.a("A3");
+    b.action(Action::Data(DataAction::DDesign));
+    b.paint();
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert_eq!((fill(&b), column(&b, "B")), (None, was.1));
+}
