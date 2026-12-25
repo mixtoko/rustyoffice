@@ -28,6 +28,8 @@ pub(crate) struct Effects {
     /// How wide the faded edge is.
     pub soft: Option<f32>,
     pub inner: Option<Inner>,
+    /// The light and the dark side of an edge that stands out.
+    pub bevel: Option<[Inner; 2]>,
     pub mirror: Option<Mirror>,
 }
 /// A shadow of the edge of the shape on itself. Lengths in points.
@@ -101,7 +103,8 @@ impl Slide<'_, '_> {
         Some((self.format("effectStyleLst", i - 1)?.child("effectLst")?, self.theme.color_dml(r)))
     }
     pub(crate) fn effects(&self, sp: &[&Node], s: &Node) -> Effects {
-        let Some((l, ph)) = self.effect_list(sp, s) else { return Effects::default() };
+        let bevel = self.bevel(sp, s);
+        let Some((l, ph)) = self.effect_list(sp, s) else { return Effects { bevel, ..Effects::default() } };
         let radius = |n: &Node| n.num::<f32>("rad").map(|v| v / crate::EMU).filter(|v| *v >= 0.5).map(|v| v.min(500.));
         let length = |n: &Node, k: &str| n.num::<f32>(k).filter(|v| v.is_finite()).map_or(0., |v| (v / crate::EMU).clamp(0., 1000.));
         let fall = |n: &Node| {
@@ -125,7 +128,39 @@ impl Slide<'_, '_> {
                 let m = Mirror { from: (part("stA", 1.), part("stPos", 0.)), until: (part("endA", 0.), part("endPos", 1.)), tall: tall.min(5.), by: fall(n), turns: is_true(n.attr("rotWithShape").or(Some("1"))) };
                 Some(m).filter(|m| m.tall > 0.01 && m.from.0.max(m.until.0) > 0.)
             }),
+            bevel,
         }
+    }
+    /// The bevel of the front of a shape, its own or of its style, seen from the front: whatever its profile, as
+    /// wide as it says and with the light where it comes from.
+    fn bevel(&self, sp: &[&Node], s: &Node) -> Option<[Inner; 2]> {
+        let own = |k: &str| sp.iter().find_map(|p| p.child(k));
+        let style = || self.format("effectStyleLst", s.path(&["style", "effectRef"])?.num::<usize>("idx")?.checked_sub(1)?);
+        let solid = own("sp3d").or_else(|| style()?.child("sp3d"))?;
+        let scene = own("scene3d").or_else(|| style()?.child("scene3d"));
+        let b = solid.child("bevelT")?;
+        let length = |k: &str| b.num::<f32>(k).filter(|v| v.is_finite()).map_or(6., |v| v / crate::EMU).clamp(0., 200.);
+        let (wide, tall) = (length("w"), length("h"));
+        if wide < 0.5 || tall < 0.25 {
+            return None;
+        }
+        // It stays where it is when the shape turns.
+        let turn = own("xfrm").and_then(|x| x.num::<f32>("rot")).filter(|v| v.is_finite()).unwrap_or(0.) / 60_000.;
+        let from: f32 = match scene.and_then(|x| x.child("lightRig")).and_then(|l| l.attr("dir")).unwrap_or("t") {
+            "tr" => 45.,
+            "r" => 90.,
+            "br" => 135.,
+            "b" => 180.,
+            "bl" => 225.,
+            "l" => 270.,
+            "tl" => 315.,
+            _ => 0.,
+        };
+        let (x, y) = (from - turn).to_radians().sin_cos();
+        // The steeper it is, the more it shows.
+        let k = (tall / wide).min(1.).sqrt();
+        let side = |color, opacity: f32, d: f32| Inner { color, opacity: opacity * k, blur: wide, by: (-x * wide * d, y * wide * d) };
+        Some([side(0xFF_FFFF, 0.6, 0.6), side(0, 0.45, -0.6)])
     }
 }
 impl Slide<'_, '_> {
@@ -162,8 +197,11 @@ impl Effects {
     }
     /// The inner shadow of what is drawn from `begin` on, over it.
     pub(crate) fn inner(&self, begin: usize, made: &mut Made, o: &mut Vec<Command>) {
-        let Some(i) = self.inner else { return };
-        o.extend(made.picture(&o[begin..], i.blur, Kind::Inner(i)));
+        let end = o.len();
+        for i in self.bevel.into_iter().flatten().chain(self.inner) {
+            let c = made.picture(&o[begin..end], i.blur, Kind::Inner(i));
+            o.extend(c);
+        }
     }
     /// The reflection of what is drawn from `begin` on, for a shape turned `rotation` degrees
     /// afterwards. One that stays level while its shape turns is not drawn.
@@ -367,7 +405,7 @@ fn make(cmds: &[Command], b: [f32; 4], radius: f32, kind: Kind, left: usize) -> 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn rect(x: f32, y: f32, w: f32, h: f32) -> Vec<Command> {
@@ -378,7 +416,7 @@ mod tests {
         let Some(Paint::Image { data, m, .. }) = &f.fill else { panic!("{f:?}") };
         (*m, image_of::read(data))
     }
-    mod image_of {
+    pub(crate) mod image_of {
         pub type Rgba = (usize, usize, Vec<u32>);
         /// Drawn over black and over white, as the screen does.
         pub fn read(d: &std::sync::Arc<Vec<u8>>) -> Rgba {
