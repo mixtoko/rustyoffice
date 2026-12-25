@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
+  Table Properties says whether the text goes round it, where it is from the page, the margins or the text, the space on each side and whether it may be over other
+  tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
+- ODT: the rows of a table are as high in LibreOffice as here. Each cell was saved with a line of its own, and every row came out half a point higher.
 - RustyCalc: with some cells already frozen, Freeze First Row or First Column changes to that; it only unfroze them.
 - **RustyCalc: changing a pivot table made in Excel no longer loses what it had**: the names given to fields and items, the order given to the items, the subtotals with a
   function of their own, the formats of its parts and the name of its source. If something cannot be kept, it says so. A name is changed by typing over its cell.
