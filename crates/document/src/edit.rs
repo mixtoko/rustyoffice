@@ -3158,7 +3158,8 @@ impl Editor {
         if self.erasing() {
             self.close_step();
         }
-        self.step(sel, typed, |e| {
+        let mark = self.step_mark();
+        let r = self.step(sel, typed, |e| {
             let (mut a, b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
@@ -3185,7 +3186,15 @@ impl Editor {
                 e.apply_format((a, d), format)?;
             }
             Ok((d, d))
-        })
+        })?;
+        // The letter that takes the place of what was selected is undone with those after it.
+        if sel.0 != sel.1 && format.is_empty() && s.chars().count() <= 2 && !s.contains(['\n', '\u{c}', '\u{b}']) {
+            if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+                u.opened = true;
+                self.first_words = u.id;
+            }
+        }
+        Ok(r)
     }
     /// Pastes text: each line is a paragraph.
     pub fn paste_text(&mut self, sel: Selection, s: &str) -> R<Selection> {

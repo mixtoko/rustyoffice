@@ -147,6 +147,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the signs that start a list or a line. In slides it went before the space.
 - **Undo**: what was erased with Backspace or Delete comes back on its own in RustyWriter, RustyImpress
   and RustyDraw. Until now undoing it also took what had been typed just before.
+- **Undo**: what is typed over a selection is undone at once in the four applications. Its first letter stayed.
 - AutoCorrect sees the last word of a line that ends with Enter in slides, drawings and the shapes of a sheet, as in RustyWriter: `--` before it stayed.
 - Home, End, Page Up and Page Down work in the lists of the dialogs, such as the kinds of chart.
 - Charts: the last date or number of an axis is no longer cut at the edge of the chart.

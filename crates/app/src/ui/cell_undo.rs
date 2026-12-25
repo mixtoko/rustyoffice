@@ -13,6 +13,8 @@ struct State {
 #[derive(Clone, Copy, PartialEq)]
 enum Made {
     Typed,
+    /// A letter in place of what was selected: those after it are of the same step.
+    TypedOver,
     Erased,
     Other,
 }
@@ -48,8 +50,12 @@ impl State {
         let (a, b) = (&self.field, &now.field);
         let around = |x: &TextField, i: usize, j: usize| (x.text.get(..i).map(str::to_string), x.text.get(j..).map(str::to_string));
         let few = |s: &str| (1..=2).contains(&s.chars().count());
-        if a.cur != a.anchor || b.cur != b.anchor {
+        if b.cur != b.anchor {
             Made::Other
+        } else if a.cur != a.anchor {
+            let (x, y) = a.range();
+            let over = b.text.get(x..b.cur).is_some_and(few) && around(a, x, y) == around(b, x, b.cur);
+            if over { Made::TypedOver } else { Made::Other }
         } else if a.cur < b.cur && b.text.get(a.cur..b.cur).is_some_and(few) && around(a, a.cur, a.cur) == around(b, a.cur, b.cur) {
             Made::Typed
         } else if let Some(n) = a.text.len().checked_sub(b.text.len()).filter(|n| *n > 0) {
@@ -80,17 +86,19 @@ impl Past {
         self.undone.clear();
         let made = self.seen.until(&now);
         let before = std::mem::replace(&mut self.seen, now);
-        if made == Made::Other || self.last != Some(made) {
+        if matches!(made, Made::Other | Made::TypedOver) || self.last != Some(made) {
             if self.done.len() == MOST {
                 self.done.remove(0);
             }
             self.done.push(before);
         }
-        self.last = Some(made);
+        self.last = Some(if made == Made::TypedOver { Made::Typed } else { made });
     }
     fn go(&mut self, redo: bool) -> Option<State> {
         let to = if redo { self.undone.pop() } else { self.done.pop() }?;
-        let now = std::mem::replace(&mut self.seen, to.clone());
+        let mut now = std::mem::replace(&mut self.seen, to.clone());
+        // What was selected later is not of the step: writing on would take its place.
+        now.field.anchor = now.field.cur;
         if redo { self.done.push(now) } else { self.undone.push(now) }
         (self.last, self.offered) = (None, None);
         Some(to)
@@ -187,6 +195,27 @@ mod tests {
         // The button does the same.
         b.app.make(Action::Undo);
         assert_eq!(text(&b).unwrap(), "one tx");
+    }
+    #[test]
+    fn typing_over_a_part_is_a_single_step() {
+        let mut b = bench();
+        typed(&mut b, "one two");
+        // Now the arrows move in the text.
+        b.app.key(Key::F2, Mods::default(), None);
+        for _ in 0..3 {
+            b.app.key(Key::Left, Mods { shift: true, ..Default::default() }, None);
+        }
+        typed(&mut b, "three");
+        assert_eq!(text(&b).unwrap(), "one three");
+        ctrl(&mut b, 'z');
+        assert_eq!(text(&b).unwrap(), "one two");
+        // Selected and undone, it comes back with only the cursor.
+        ctrl(&mut b, 'y');
+        ctrl(&mut b, 'a');
+        ctrl(&mut b, 'z');
+        ctrl(&mut b, 'y');
+        typed(&mut b, "s");
+        assert_eq!(text(&b).unwrap(), "one threes");
     }
     /// What the cell had is still there when all that was typed over it is taken back.
     #[test]
