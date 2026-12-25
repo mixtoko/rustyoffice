@@ -437,7 +437,7 @@ impl App {
                     e.as_one(|e| {
                         let s = e.object_size(s, id, w, hh)?;
                         match (target, page_idx) {
-                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object(s, id, px - left, d.p, py - top),
+                            (Some((d, [left, top])), Some((_, px, py))) => e.move_object_to(s, id, px - left, d, py - top),
                             _ => Ok(s),
                         }
                     })
@@ -496,7 +496,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, id) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    s = e.move_object(s, id, x, d.p, y)?;
+                    s = e.move_object_to(s, id, x, d, y)?;
                     ids.push(id);
                 }
                 Ok(s)
@@ -584,12 +584,12 @@ impl App {
     pub(super) fn drop_object(&mut self, id: u32, copy: bool, mouse: (usize, f32, f32), to: (usize, f32, f32)) -> Option<u32> {
         const TRIES: usize = 4;
         // How far it was left, and what it was hung from.
-        let mut best: Option<(f32, u32, [f32; 2])> = None;
+        let mut best: Option<(f32, TextPos, [f32; 2])> = None;
         for k in 0..=TRIES {
             let Some(v) = self.vw_layout() else { return None };
             let at = v.to_screen(mouse.0, [mouse.1, mouse.2, 0., 0.]);
             let Some((d, [left, top])) = v.paragraph_at(at[0], at[1]) else { return None };
-            let (mut p, mut y) = (d.p, [to.1 - left, to.2 - top]);
+            let (mut p, mut y) = (d, [to.1 - left, to.2 - top]);
             if let Some(b) = best {
                 // The last one is the best there was.
                 if k == TRIES || (b.1, b.2) == (p, y) {
@@ -608,7 +608,7 @@ impl App {
                         let (after, new) = e.duplicate_objects(s, &[id])?;
                         (s, left) = (after, *new.first().ok_or("no se encuentra el objeto")?);
                     }
-                    e.move_object(s, left, y[0], p, y[1])
+                    e.move_object_to(s, left, y[0], p, y[1])
                 })
             });
             let Some(v) = self.vw_layout().filter(|v| v.version() != before) else { return None };
@@ -657,7 +657,7 @@ impl App {
         let (x0, y0) = if click { a } else { (a.0.min(x), a.1.min(y)) };
         // A line that goes up.
         let rises = line && !click && (x - a.0) * (y - a.1) < 0.;
-        let (Some((at, [left, top])), Some((_, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
+        let (Some((at, [left, top])), Some((page_idx, px, py))) = (v.paragraph_at(x0, y0), v.in_page_at(x0, y0)) else { return self.notify("Aquí no se puede dibujar: empieza dentro de la página") };
         let f = NewShape {
             x: Some(px - left),
             y: py - top,
@@ -672,7 +672,11 @@ impl App {
         // It is left chosen, and a text box asks for its text.
         let tab = self.layout_tab();
         let Some(v) = self.vw_layout() else { return };
-        let Some(ov) = v.object_at_point(x0 + w * k / 2., y0 + h * k / 2.) else { return };
+        // The cursor is left after it. The view may have moved to where it hangs from.
+        let Some(at) = v.cursor_pos().filter(|s| s.i > 0) else { return };
+        let id = v.with_editor(|e| e.object_at(TextPos { i: at.i - 1, ..at })).flatten();
+        let Some(ov) = id.and_then(|id| v.find_object(id, page_idx)) else { return };
+        v.reveal_object(ov);
         self.writer_layout.object = Some(Selected { tab, ov, more: vec![] });
         if frame {
             self.write_in_chosen(None);

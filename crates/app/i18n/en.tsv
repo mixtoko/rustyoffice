@@ -5078,3 +5078,8 @@ las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 macro sheets are saved as ordinary sheets
 Ajustar al papel	Fit to paper
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed
+Más bordes…	More borders…
+Al incluirlas, también cuentan a partir de ahora.	If you include them, they also count from now on.
+Dejar fuera	Leave out
+Hay una fila más debajo de los datos de la tabla dinámica	There is one more row below the data of the pivot table
+Hay {} filas más debajo de los datos de la tabla dinámica	There are {} more rows below the data of the pivot table

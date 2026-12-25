@@ -1247,3 +1247,5 @@ Los márgenes no dejan sitio para las celdas	Die Ränder lassen keinen Platz fü
 Este gráfico no está disponible en esta versión de Excel.	Dieses Diagramm ist in dieser Excel-Version nicht verfügbar.
 Proyección solar	Sunburst
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Ein Diagramm ist zu groß für ODS und wird als einer der üblichen Typen gespeichert.
+no se encuentra el encabezado	die Kopfzeile wurde nicht gefunden
+no se puede leer el encabezado	die Kopfzeile kann nicht gelesen werden

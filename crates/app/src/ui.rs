@@ -1430,8 +1430,12 @@ impl App {
         // A drawing failure only affects its own tab.
         self.tell_locked();
         self.straighten();
+        let field = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).map(|c| (c.sheet, c.pos.0, c.pos.1));
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
+            Some(View::Sheet(v)) => {
+                v.under_field = field;
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+            }
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks();
                 v.cell_edges = self.writer_layout.cell_edges();

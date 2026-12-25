@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter: the header and footer dialog has a text for the first page and another for the even pages**, as in RustyCalc. With the same for all the
+  sections, the first page is that of the document. The even pages start with what the others have, also a picture, instead of empty.
+- RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
 - **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
@@ -50,6 +53,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
+  on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page, and the new ones grow with their text.
+- RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.
+- RustyWriter: a click on the number of a list leaves the cursor at the start of its text, where it writes.
+- RustyCalc: the source of a list of allowed values can be a range or a name without the `=`; it became the only value of the list.
+- RustyCalc: completing what is typed stops at an empty row (the title over a table is not proposed), merging cells that say the same does not ask, dates of
+  one year are grouped only by month, and the old text of a cell is not seen past the one being typed.
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
 - ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.

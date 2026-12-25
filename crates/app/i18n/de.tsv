@@ -5077,3 +5077,8 @@ las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel-4-Makroblätter werden als normale Blätter gespeichert
 Ajustar al papel	An Papier anpassen
 {} de {}: el resto no se puede cambiar	{} von {}: der Rest kann nicht geändert werden
+Más bordes…	Weitere Rahmen…
+Al incluirlas, también cuentan a partir de ahora.	Wenn sie einbezogen werden, zählen sie ab jetzt mit.
+Dejar fuera	Weglassen
+Hay una fila más debajo de los datos de la tabla dinámica	Unter den Daten der Pivot-Tabelle steht eine weitere Zeile
+Hay {} filas más debajo de los datos de la tabla dinámica	Unter den Daten der Pivot-Tabelle stehen {} weitere Zeilen

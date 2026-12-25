@@ -26,6 +26,25 @@ impl HeaderText {
     }
 }
 
+/// The pages of a section that a header or footer is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pages {
+    /// All of them, or the odd ones if the even ones have their own.
+    #[default]
+    Usual,
+    First,
+    Even,
+}
+impl Pages {
+    pub(super) fn name(self) -> &'static str {
+        ["default", "first", "even"][self as usize]
+    }
+    /// Whether a reference with this type is for them.
+    pub(super) fn are(self, kind: Option<&str>) -> bool {
+        kind.unwrap_or("default") == self.name()
+    }
+}
+
 /// The zone text goes to after a tab, from the stops of the paragraph: the next one that is not
 /// a left stop.
 fn zone_after(tabs: &[TabStop], n: usize) -> Option<usize> {
@@ -53,15 +72,19 @@ fn plain_format(x: &Elem, prefix: &str, o: &mut String) {
 }
 
 impl Editor {
-    fn story_blocks(&self, p: u32, footer: bool) -> Option<&Vec<Block>> {
+    fn story_blocks(&self, p: u32, footer: bool, pages: Pages) -> Option<&Vec<Block>> {
         let s = self.doc.sections.get(self.section_of(p))?;
-        (if footer { &s.footers } else { &s.headers })[0].as_deref()
+        (if footer { &s.footers } else { &s.headers })[pages as usize].as_deref()
     }
     /// The usual header or footer of the section of a paragraph.
     pub fn header_text(&self, p: u32, footer: bool) -> HeaderText {
+        self.header_text_of(p, footer, Pages::Usual)
+    }
+    /// That of a kind of page.
+    pub fn header_text_of(&self, p: u32, footer: bool, pages: Pages) -> HeaderText {
         let mut h = HeaderText::default();
         let mut lines: Vec<[String; 3]> = vec![];
-        for b in self.story_blocks(p, footer).into_iter().flatten() {
+        for b in self.story_blocks(p, footer, pages).into_iter().flatten() {
             let Block::Paragraph(p) = b else {
                 h.more = true;
                 continue;
@@ -115,13 +138,18 @@ impl Editor {
     /// Puts this text as the usual header or footer of the section at the cursor. The letters
     /// and the style are those of the one there was.
     pub fn set_header_text(&mut self, sel: Selection, footer: bool, h: &HeaderText) -> R<Selection> {
+        self.set_header_text_of(sel, footer, Pages::Usual, h)
+    }
+    /// That of a kind of page. One that had nothing gets the letters and the style of the usual one.
+    pub fn set_header_text_of(&mut self, sel: Selection, footer: bool, pages: Pages, h: &HeaderText) -> R<Selection> {
         let p = sel.1.p;
         let width = self.doc.sections.get(self.section_of(p)).map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
         let zones: [Vec<&str>; 3] = h.zones.each_ref().map(|z| z.trim_end().split('\n').collect());
         let count = zones.iter().map(Vec::len).max().unwrap_or(1).min(MAX_LINES);
         // How each paragraph there is looks: its style, its own stops and its first letters.
         let mut looks: Vec<(String, Vec<TabStop>, String)> = vec![];
-        for b in self.story_blocks(p, footer).into_iter().flatten().take(MAX_LINES) {
+        let had = !self.header_text_of(p, footer, pages).is_empty();
+        for b in self.story_blocks(p, footer, if had { pages } else { Pages::Usual }).into_iter().flatten().take(MAX_LINES) {
             let Block::Paragraph(q) = b else { continue };
             let x = (q.id != 0).then(|| self.root(q.id).find(q.id)).flatten();
             let style = x.and_then(|x| x.child("pPr")?.child("pStyle")?.attr("val")).unwrap_or_default();
@@ -177,10 +205,10 @@ impl Editor {
             }
             body += "</w:p>";
         }
-        self.put_header(sel, footer, &body)
+        self.put_header(sel, footer, pages, &body)
     }
     /// The first paragraph of each section.
-    fn section_starts(&self) -> Vec<u32> {
+    pub(super) fn section_starts(&self) -> Vec<u32> {
         let first = |b: &[Block]| {
             let mut id = 0;
             crate::paragraphs(b, &mut |p| if id == 0 { id = p.id });
@@ -189,22 +217,26 @@ impl Editor {
         self.doc.sections.iter().map(|s| first(&s.blocks)).filter(|p| *p != 0).collect()
     }
     /// Whether all the sections, of which there are several, show the same header or footer.
-    pub fn same_header_everywhere(&self, footer: bool) -> Option<bool> {
-        let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text(*p, footer)).collect();
+    pub fn same_header_everywhere(&self, footer: bool, pages: Pages) -> Option<bool> {
+        let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text_of(*p, footer, pages)).collect();
         (v.len() > 1).then(|| v.windows(2).all(|w| w[0] == w[1]))
     }
     /// Like `set_header_text`, in every section: one takes it from the one before unless its
     /// lines are of another width.
     pub fn set_header_everywhere(&mut self, sel: Selection, footer: bool, h: &HeaderText) -> R<Selection> {
+        self.set_header_everywhere_of(sel, footer, Pages::Usual, h)
+    }
+    /// That of a kind of page.
+    pub fn set_header_everywhere_of(&mut self, sel: Selection, footer: bool, pages: Pages, h: &HeaderText) -> R<Selection> {
         let width = |e: &Self, p: u32| e.doc.sections.get(e.section_of(p)).map_or(0., |s| s.width - s.margin[1] - s.margin[3]);
         let mut last = None;
         for p in self.section_starts() {
             let at = TextPos { p, i: 0 };
             let w = Some(width(self, p));
             if w == last {
-                self.inherit_header((at, at), footer)?;
+                self.inherit_header((at, at), footer, pages)?;
             } else {
-                self.set_header_text((at, at), footer, h)?;
+                self.set_header_text_of((at, at), footer, pages, h)?;
                 last = w;
             }
         }
@@ -270,12 +302,12 @@ mod tests {
         let s = e.section_break(s).unwrap();
         let s = e.write(s, "dos", &[]).unwrap();
         let s = e.section_break(s).unwrap();
-        assert_eq!(e.same_header_everywhere(true), Some(true));
+        assert_eq!(e.same_header_everywhere(true, Pages::Usual), Some(true));
         let of = |e: &Editor| e.section_starts().iter().map(|p| e.header_text(*p, true).zones[1].clone()).collect::<Vec<_>>();
         e.set_header_text(s, true, &text(["", "a", ""])).unwrap();
-        assert_eq!((of(&e), e.same_header_everywhere(true)), (vec!["".into(), "".into(), "a".into()], Some(false)));
+        assert_eq!((of(&e), e.same_header_everywhere(true, Pages::Usual)), (vec!["".into(), "".into(), "a".into()], Some(false)));
         e.set_header_everywhere(s, true, &text(["", "b", ""])).unwrap();
-        assert_eq!((of(&e), e.same_header_everywhere(true)), (vec!["b".to_string(); 3], Some(true)));
+        assert_eq!((of(&e), e.same_header_everywhere(true, Pages::Usual)), (vec!["b".to_string(); 3], Some(true)));
         let mut p = PageSetup::from_section(&e.doc.sections[2]);
         (p.width, p.height) = (p.height, p.width);
         e.page_format(s, &p).unwrap();
@@ -289,15 +321,41 @@ mod tests {
     fn letters_stay() {
         let mut e = editor();
         let s = e.start();
-        e.put_header((s, s), false, "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr><w:t>Acta</w:t></w:r></w:p>").unwrap();
+        e.put_header((s, s), false, Pages::Usual, "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"40\"/></w:rPr><w:t>Acta</w:t></w:r></w:p>").unwrap();
         let mut h = e.header_text(s.p, false);
         assert_eq!(h, text(["", "Acta", ""]));
         h.zones[1] = "Acta 2\nde la junta".into();
         e.set_header_text((s, s), false, &h).unwrap();
-        for b in e.story_blocks(s.p, false).unwrap() {
+        for b in e.story_blocks(s.p, false, Pages::Usual).unwrap() {
             let Block::Paragraph(p) = b else { panic!() };
             assert!(p.chunks.iter().all(|c| c.prop.bold && c.prop.size == 20.));
         }
+    }
+
+    /// The even pages start with what all of them had, in each section with its own, and each kind of
+    /// page is changed alone.
+    #[test]
+    fn each_kind_of_page_has_its_own() {
+        let mut e = editor();
+        let s = e.start();
+        let s = e.write((s, s), "uno", &[]).unwrap();
+        let s = e.section_break(s).unwrap();
+        let starts = e.section_starts();
+        let at = |k: usize| (TextPos { p: starts[k], i: 0 }, TextPos { p: starts[k], i: 0 });
+        for (k, t) in ["a", "b"].iter().enumerate() {
+            e.set_header_text(at(k), true, &text(["", t, ""])).unwrap();
+        }
+        e.even_and_odd_headers(s, true).unwrap();
+        e.title_page(at(0), true).unwrap();
+        let of = |e: &Editor, pages: Pages| [0, 1].map(|k| e.header_text_of(starts[k], true, pages).zones[1].clone());
+        assert_eq!((of(&e, Pages::Usual), of(&e, Pages::Even)), (["a".into(), "b".into()], ["a".into(), "b".into()]));
+        e.set_header_text_of(at(1), true, Pages::Even, &text(["", "par", ""])).unwrap();
+        e.set_header_text_of(at(0), true, Pages::First, &text(["", "portada", ""])).unwrap();
+        assert_eq!((of(&e, Pages::Usual), of(&e, Pages::Even)), (["a".into(), "b".into()], ["a".into(), "par".into()]));
+        assert_eq!(of(&e, Pages::First)[0], "portada");
+        let e = Editor::new(e.bytes().unwrap()).unwrap();
+        assert!(e.doc.even_and_odd_headers && e.doc.sections[0].title_page);
+        assert_eq!(e.header_text_of(e.section_starts()[1], true, Pages::Even).zones[1], "par");
     }
 
     /// LibreOffice writes a distance of zero when there is no header.

@@ -217,6 +217,30 @@ fn tables_from_menu_and_widths_by_dragging() {
 }
 
 /// A shape is drawn by dragging, from any corner, and left chosen; a click gives its usual size.
+/// A text box drawn on a page, with the cursor in another one, is where what is typed goes, and it
+/// grows with it.
+#[test]
+fn a_drawn_box_takes_what_is_typed() {
+    let mut b = bench();
+    typed(&mut b, "Portada");
+    key(&mut b, Key::Enter, Mods { ctrl: true, ..Default::default() });
+    vw(&mut b).scroll_to(true, 0.);
+    b.paint();
+    let a = vw(&mut b).to_screen(0, [150., 300., 100., 20.]);
+    b.app.writer_layout_cmd(Am::Draw(0));
+    b.app.press(a[0], a[1], Mods::default(), 1);
+    b.app.move_to(a[0] + a[2], a[1] + a[3]);
+    b.app.release(a[0] + a[2], a[1] + a[3]);
+    b.paint();
+    typed(&mut b, "unas palabras que no caben en una sola de sus lineas");
+    let g = &vw(&mut b).pages;
+    assert_eq!(g[0].objects.len(), 1);
+    let c = g[0].objects[0].bbox;
+    assert!((c[1] - 300.).abs() < 1. && c[3] > 40., "{c:?}");
+    let t: Vec<&layout::PageText> = g.iter().flat_map(|g| &g.texts).filter(|t| t.shape.text.contains("palabras")).collect();
+    assert!(t.len() == 1 && t[0].x > 150. && t[0].y > 300.);
+}
+
 #[test]
 fn shapes_are_drawn_on_the_page() {
     let mut b = bench();

@@ -253,7 +253,7 @@ struct LabelsDialog {
     exact: Exact,
     /// The names of the fields, and the file chosen for them, if they come from one.
     names: Vec<String>,
-    data: Option<PathBuf>,
+    data: Option<document::merge::Origin>,
     reading: bool,
     /// The line where a field goes: the last one written in.
     line: std::cell::Cell<u8>,
@@ -380,7 +380,7 @@ impl Content for LabelsDialog {
                 }
                 let from = match &self.data {
                     _ if self.reading => tr("Leyendo…"),
-                    Some(p) => p.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+                    Some(o) => o.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()),
                     None => String::new(),
                 };
                 if self.can_ask {
@@ -490,7 +490,7 @@ impl Content for LabelsDialog {
         let Ok(n) = x.downcast::<mail_merge::Names>() else { return };
         self.reading = false;
         match n.names {
-            Ok(v) => (self.names, self.data) = (v, Some(n.path)),
+            Ok(v) => (self.names, self.data) = (v, Some(document::merge::Origin { path: n.path, sheet: None })),
             Err(e) => d.note = Some(e),
         }
     }
@@ -550,7 +550,7 @@ impl App {
     pub(in super::super) fn open_labels(&mut self, cards: bool) {
         let a = crate::settings::current();
         let names = Some(self.merge_names()).filter(|v| !v.is_empty()).unwrap_or_else(|| USUAL_FIELDS.map(tr).to_vec());
-        let mut w = LabelsDialog { cards, sheet: if cards { 0 } else { 1 }, letter: false, fill: 0, edges: false, exact: vec![], names, data: None, reading: false, line: std::cell::Cell::new(if cards { CARD } else { TEXT }), can_ask: !self.tabs.is_empty() };
+        let mut w = LabelsDialog { cards, sheet: if cards { 0 } else { 1 }, letter: false, fill: 0, edges: false, exact: vec![], names, data: self.merge_origin(), reading: false, line: std::cell::Cell::new(if cards { CARD } else { TEXT }), can_ask: !self.tabs.is_empty() };
         let saved = a.value(sheet_key(cards)).unwrap_or("");
         let mut base = w.sheets()[w.sheet];
         if let Some(i) = w.sheets().iter().position(|s| s.name == saved) {

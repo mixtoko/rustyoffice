@@ -5013,3 +5013,8 @@ las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 makro-orriak orri arrunt gisa gordetzen dira
 Ajustar al papel	Doitu paperera
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Más bordes…	Ertz gehiago…
+Al incluirlas, también cuentan a partir de ahora.	Sartuz gero, hemendik aurrera ere kontatuko dira.
+Dejar fuera	Kanpoan utzi
+Hay una fila más debajo de los datos de la tabla dinámica	Errenkada bat gehiago dago taula dinamikoaren datuen azpian
+Hay {} filas más debajo de los datos de la tabla dinámica	{} errenkada gehiago daude taula dinamikoaren datuen azpian

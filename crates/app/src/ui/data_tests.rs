@@ -79,6 +79,35 @@ fn pivot_table_from_menu() {
     // Undo goes back to the old values.
     b.key(Key::Char('z'), true);
     assert_eq!(b.cell("B5"), "42");
+    // A row added under the source is asked about.
+    let on = |b: &mut Bench, i: usize| {
+        b.app.sheet_view().unwrap().go_to_sheet(i);
+        b.paint();
+    };
+    let write = |b: &mut Bench, v: [&str; 2]| {
+        on(b, 0);
+        for (a, s) in ["A6", "B6"].iter().zip(v) {
+            b.a(a);
+            b.type_chars(s);
+        }
+        on(b, 1);
+        b.a("B3");
+        b.action(Action::Data(DataAction::Refresh));
+    };
+    write(&mut b, ["Oeste", "1000"]);
+    assert!(b.app.prompt.is_some());
+    b.app.reply(Action::Data(DataAction::RefreshWith(true)));
+    assert_eq!((b.cell("A4"), b.cell("B4"), b.cell("B6")), ("Oeste".into(), "1000".into(), "1132".into()));
+    b.key(Key::Char('z'), true);
+    b.app.prompt = None;
+    b.action(Action::Data(DataAction::Refresh));
+    b.app.reply(Action::Data(DataAction::RefreshWith(false)));
+    assert_eq!(b.cell("B5"), "132");
+    for _ in 0..3 {
+        b.key(Key::Char('z'), true);
+    }
+    on(&mut b, 1);
+    assert_eq!(b.cell("B5"), "42");
     // A double click on a value shows its rows in a new sheet; on a label there is none.
     b.a("B3");
     b.app.press(b.app.mouse.0, b.app.mouse.1, Mods::default(), 2);

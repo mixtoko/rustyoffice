@@ -161,7 +161,7 @@ impl App {
         }
         let key = (p.id, c.sheet, c.pos.1, c.pos.0, e.version());
         if self.calc.index.as_ref().is_none_or(|x| x.0 != key) {
-            let x = ColumnIndex::build(&v.workbook, c.sheet, c.pos.1, c.pos.0);
+            let x = ColumnIndex::beside(&v.workbook, c.sheet, c.pos.1, c.pos.0);
             self.calc.index = Some((key, x));
         }
         let Some(full) = self.calc.index.as_ref().and_then(|x| x.1.complete(t)).and_then(|m| autoinput::extend(t, m)) else { return };
