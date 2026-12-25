@@ -377,7 +377,8 @@ fn turned_page_columns_notes_and_shapes() {
     b.app.writer_layout_cmd(Am::MoreShapes);
     b.paint();
     accept(&mut b);
-    assert!(b.app.writer_layout.dialog.is_none());
+    assert!(b.app.writer_layout.dialog.is_none() && b.app.draws_shape());
+    b.key(Key::Enter, false);
     let x = vw(&mut b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
     let x = ooxml::Package::from_bytes(x).unwrap().part("word/document.xml").unwrap();
     assert!(String::from_utf8_lossy(&x).contains("<a:prstGeom prst="));

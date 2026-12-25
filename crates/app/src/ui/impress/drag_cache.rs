@@ -1,5 +1,6 @@
 //! The slide as images while something is dragged over it: what stays, painted once, and what
 //! moves, as a sprite. So a drag costs the same on a page with three shapes or with thousands.
+use super::prompts::{stretches, Prompts};
 use super::*;
 use render::sprite::{sprite, Placement, Sprite};
 
@@ -30,7 +31,7 @@ pub(in crate::ui) struct DragCache {
 impl SlidesView {
     /// Paints the page under a drag with what moves shifted by `d` (slide points). `false` if
     /// there is no drag, or it is not worth it: then it is painted as usual.
-    pub(super) fn paint_dragging(&mut self, l: &mut Canvas, painter: &mut Painter, page: &Page, moved: &[(usize, usize)], d: (f32, f32), (ke, x0, y0): (f32, f32, f32), group: Option<(usize, usize)>) -> bool {
+    pub(super) fn paint_dragging(&mut self, l: &mut Canvas, painter: &mut Painter, page: &Page, moved: &[(usize, usize)], prompts: &Prompts, d: (f32, f32), (ke, x0, y0): (f32, f32, f32), group: Option<(usize, usize)>) -> bool {
         let busy = match self.gesture {
             Gesture::Nothing | Gesture::Text | Gesture::Mini { .. } | Gesture::Section { .. } | Gesture::Crop { .. } | Gesture::Comment { .. } => false,
             Gesture::Move { d, .. } => d != (0., 0.),
@@ -52,7 +53,7 @@ impl SlidesView {
         }
         let key = Key { show: self.show(self.current), sel: if moved.is_empty() { vec![] } else { self.sel.clone() }, group, region, at: [ke, x0, y0].map(f32::to_bits) };
         if self.extra.drag.as_ref().is_none_or(|k| k.key != key) {
-            self.extra.drag = Some(make(painter, page, moved, key, (ke, x0, y0)));
+            self.extra.drag = Some(make(painter, page, moved, prompts, key, (ke, x0, y0)));
         }
         let Some(k) = &self.extra.drag else { return false };
         l.dump(region[0], region[1], (region[2] - region[0]) as usize, (region[3] - region[1]) as usize, &k.under);
@@ -64,53 +65,39 @@ impl SlidesView {
     }
 }
 
-fn make(painter: &mut Painter, page: &Page, moved: &[(usize, usize)], key: Key, (ke, x0, y0): (f32, f32, f32)) -> DragCache {
+fn make(painter: &mut Painter, page: &Page, moved: &[(usize, usize)], prompts: &Prompts, key: Key, (ke, x0, y0): (f32, f32, f32)) -> DragCache {
     let cmds = &page.commands;
     let r = key.region;
     let (w, h) = ((r[2] - r[0]) as usize, (r[3] - r[1]) as usize);
     let mut under = vec![0xFFFFFF; w * h];
     let mut l = Canvas::new(&mut under, w, h);
-    // Stretches of the page, in order.
-    let mut parts: Vec<(bool, usize, usize)> = vec![];
     let mut a = 0;
     let mut cmds = &cmds[..];
     if let Some(g) = key.group {
         group_edit::surroundings(&mut l, painter, cmds, g, (page.width, page.height), (ke, x0 - r[0] as f32, y0 - r[1] as f32));
         (a, cmds) = (g.0, &cmds[..g.1]);
     }
-    for (i0, i1) in moved {
-        let (i0, i1) = ((*i0).clamp(a, cmds.len()), (*i1).clamp(a, cmds.len()));
-        for p in [(false, a, i0), (true, i0, i1)] {
-            match parts.last_mut() {
-                _ if p.1 == p.2 => {}
-                Some(l) if l.0 == p.0 => l.2 = p.2,
-                _ => parts.push(p),
-            }
-        }
-        a = i1;
-    }
-    if a < cmds.len() {
-        parts.push((false, a, cmds.len()));
-    }
+    // Stretches of the page, in order.
+    let parts = stretches(cmds, a, moved, &prompts.still, &prompts.moving);
     let mut over = vec![];
     // What moves may come from outside of the view.
     let far = [r[0] - w as i32, r[1] - h as i32, r[2] + w as i32, r[3] + h as i32];
     if parts.len() > MAX_LAYERS {
         let mut all = vec![];
-        for (moves, a, b) in &parts {
-            if *moves {
-                all.extend_from_slice(&cmds[*a..*b]);
+        for p in &parts {
+            if p.moves {
+                p.with(|c| all.extend_from_slice(c));
             } else {
-                painter.paint(&mut l, &cmds[*a..*b], ke, x0 - r[0] as f32, y0 - r[1] as f32);
+                p.with(|c| painter.paint(&mut l, c, ke, x0 - r[0] as f32, y0 - r[1] as f32));
             }
         }
         over.extend(sprite(painter, &all, ke, x0, y0, far).map(|s| (true, s)));
     } else {
-        for (k, (moves, a, b)) in parts.iter().enumerate() {
-            if k == 0 && !moves {
-                painter.paint(&mut l, &cmds[*a..*b], ke, x0 - r[0] as f32, y0 - r[1] as f32);
+        for (k, p) in parts.iter().enumerate() {
+            if k == 0 && !p.moves {
+                p.with(|c| painter.paint(&mut l, c, ke, x0 - r[0] as f32, y0 - r[1] as f32));
             } else {
-                over.extend(sprite(painter, &cmds[*a..*b], ke, x0, y0, if *moves { far } else { r }).map(|s| (*moves, s)));
+                over.extend(p.with(|c| sprite(painter, c, ke, x0, y0, if p.moves { far } else { r })).map(|s| (p.moves, s)));
             }
         }
     }

@@ -2,6 +2,9 @@
 //! bold, italic, underline, strikethrough, links, headings, lists and simple tables.
 //! It is untrusted data: limited size and depth, no scripts or styles.
 
+mod looks;
+pub use looks::from_office;
+
 const MAX: usize = 4 << 20;
 const MAX_BLOCKS: usize = 20_000;
 /// Cells of all the tables together, with the empty ones that even up their rows.
@@ -21,8 +24,20 @@ pub struct HtmlRun {
     pub raised: i8,
     /// Program text, in a fixed-width font.
     pub code: bool,
-    /// Only that of the cells of a table: the rest of a page is of the colour of the document.
+    /// Its look only says what somebody chose for these letters: see `looks`.
     pub color: Option<u32>,
+    /// Behind the letters.
+    pub highlight: Option<u32>,
+    pub font: Option<String>,
+    /// In points.
+    pub size: Option<f32>,
+}
+impl HtmlRun {
+    /// All but its text is the same.
+    fn alike(&self, o: &HtmlRun) -> bool {
+        let look = |r: &HtmlRun| (r.bold, r.italic, r.underline, r.strike, r.overline, r.raised, r.code, r.color, r.highlight, r.size);
+        look(self) == look(o) && self.link == o.link && self.font == o.font
+    }
 }
 /// Between two paragraphs of a cell.
 pub const PARAGRAPH: char = '\u{2029}';
@@ -42,6 +57,8 @@ pub enum HtmlBlock {
         /// Heading level: 0 is `h1`.
         title: Option<u8>,
         list: Option<HtmlList>,
+        /// Only of a page of an office program.
+        align: Option<crate::Align>,
         chunks: Vec<HtmlRun>,
     },
     /// Rows of cells, one for each column.
@@ -78,8 +95,31 @@ struct Style {
     raised: i8,
     code: bool,
     color: Option<u32>,
+    highlight: Option<u32>,
+    font: Option<String>,
+    size: Option<f32>,
 }
 impl Style {
+    fn run(&self, text: String) -> HtmlRun {
+        let e = self.clone();
+        HtmlRun { text, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code, color: e.color, highlight: e.highlight, font: e.font, size: e.size }
+    }
+    /// The font, the size and what is behind the letters, of a tag that is not a block.
+    fn dress_letters(&mut self, tag: &str, st: &str) {
+        if let Some(c) = said(st, "background-color").or_else(|| said(st, "background")) {
+            self.highlight = color(c);
+        }
+        self.dress_font(tag, st);
+    }
+    fn dress_font(&mut self, tag: &str, st: &str) {
+        self.size = said(st, "font-size").and_then(looks::points).or(self.size);
+        if st.contains("font-family:") {
+            // As it is written: with its capitals and its spaces.
+            let own = attribute(tag, "style").unwrap_or_default();
+            let name = own.split(';').filter_map(|p| p.split_once(':')).rfind(|p| p.0.trim().eq_ignore_ascii_case("font-family"));
+            self.font = name.and_then(|p| looks::family(p.1)).or(self.font.take());
+        }
+    }
     /// What a `style` says, without spaces and in lower case.
     fn dress(&mut self, st: &str) {
         if ["bold", "600", "700", "800"].iter().any(|w| st.contains(&format!("font-weight:{w}"))) {
@@ -235,6 +275,7 @@ pub(crate) fn attribute(tag: &str, name: &str) -> Option<String> {
 }
 
 pub fn read(html: &str) -> Vec<HtmlBlock> {
+    let page = looks::Page::of(html);
     let html = &html[..html.len().min(MAX)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
     // What is between the fragment markers, if there are any.
@@ -242,7 +283,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None };
     let mut r = html;
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
@@ -272,6 +313,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         l.on_tag(&name, tag, closes);
     }
     l.close_paragraph();
+    page.sift(&mut l.v);
     l.v
 }
 
@@ -315,6 +357,8 @@ struct Reader {
     pre: bool,
     /// Inside something not shown: its tag and how many of them are open.
     hidden: Option<(String, u32)>,
+    /// How the open paragraph says it is aligned.
+    side: Option<crate::Align>,
 }
 impl Reader {
     fn text(&mut self, s: &str) {
@@ -331,7 +375,7 @@ impl Reader {
                 }
                 if !l.is_empty() {
                     let e = self.stack.last().cloned().unwrap_or_default();
-                    self.current.push(HtmlRun { text: l.into(), bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: true, color: None });
+                    self.current.push(HtmlRun { code: true, ..e.run(l.into()) });
                 }
             }
             if s.ends_with('\n') {
@@ -368,9 +412,9 @@ impl Reader {
             return;
         }
         let e = self.stack.last().cloned().unwrap_or_default();
-        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, overline: e.overline, link: e.link, raised: e.raised, code: e.code, color: e.color.filter(|_| in_cell) };
+        let new = e.run(x);
         match d.last_mut() {
-            Some(u) if HtmlRun { text: String::new(), ..u.clone() } == HtmlRun { text: String::new(), ..new.clone() } => u.text.push_str(&new.text),
+            Some(u) if u.alike(&new) => u.text.push_str(&new.text),
             _ => d.push(new),
         }
     }
@@ -381,7 +425,7 @@ impl Reader {
         }
         let chunks = std::mem::take(&mut self.current);
         let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: n.0, level: (self.lists.len() - 1).min(8) as u8, index: self.count, start: self.lists[0].1 });
-        self.v.push(HtmlBlock::Paragraph { title: self.title, list, chunks });
+        self.v.push(HtmlBlock::Paragraph { title: self.title, list, align: self.side, chunks });
     }
     /// Whether the table may have a row of that width, or one row more.
     fn fits(&self, width: usize, more: bool) -> bool {
@@ -427,6 +471,7 @@ impl Reader {
         let block = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
         if block && self.cell.is_none() {
             self.close_paragraph();
+            self.side = if closes { None } else { side(tag, &style_of(tag)).or(self.side) };
         } else if block && self.cell.as_ref().is_some_and(|c| !c.is_empty()) {
             self.next_paragraph = true;
         } else if block && !closes && self.cell.is_some() && self.look.1.is_none() {
@@ -505,8 +550,7 @@ impl Reader {
                         let merge = if end > k + 1 || rows > 1 { Merge::First((end - k) as u16, rows > 1) } else { Merge::Alone };
                         let (fill, align) = std::mem::take(&mut self.look);
                         // On the paper, letters for a dark background that is not here are not seen.
-                        let pale = |c: u32| [16, 8, 0].iter().all(|k| c >> k & 255 > 200);
-                        c.iter_mut().filter(|r| fill.is_none() && r.color.is_some_and(pale)).for_each(|r| r.color = None);
+                        c.iter_mut().filter(|r| fill.is_none() && r.color.is_some_and(looks::pale)).for_each(|r| r.color = None);
                         f.push(HtmlCell { chunks: c, merge, fill, align });
                         f.resize(end, HtmlCell { merge: Merge::Left, ..Default::default() });
                         if self.down.len() < end {
@@ -530,6 +574,7 @@ impl Reader {
                     let mut e = self.stack.last().cloned().unwrap_or_default();
                     e.bold |= n == "th";
                     e.dress(&st);
+                    e.dress_font(tag, &st);
                     if self.stack.len() < 200 {
                         self.stack.push(e);
                     }
@@ -557,14 +602,18 @@ impl Reader {
             "s" | "strike" | "del" => e.strike = true,
             "sup" => e.raised = 1,
             "sub" => e.raised = -1,
+            "mark" => e.highlight = Some(0xFF_FF00),
             "code" | "kbd" | "samp" | "tt" => e.code = true,
             "a" => e.link = attribute(tag, "href").filter(|h| crate::edit::is_valid_target(h).is_some()),
             _ => {}
         }
         if n == "font" {
             e.color = attribute(tag, "color").and_then(|c| color(&c.trim().to_lowercase())).or(e.color);
+            e.font = attribute(tag, "face").and_then(|f| looks::family(&f)).or(e.font);
         }
-        e.dress(&style_of(tag));
+        let st = style_of(tag);
+        e.dress(&st);
+        e.dress_letters(tag, &st);
         // What is not closed (or closed badly) must not grow without limit.
         if self.stack.len() < 200 {
             self.stack.push(e);

@@ -314,6 +314,8 @@ struct ChartDialog {
     place: Place,
     was: Chart,
     g: Chart,
+    /// The colour of the grid of a new one, that depends on what it is over.
+    grid: Option<u32>,
     /// In documents and slides. Without it, there is too much data to type it here.
     typed: Option<Typed>,
     tab: usize,
@@ -644,7 +646,7 @@ impl App {
             }
             _ => None,
         };
-        let mut g = sample(preset::COLUMNS, &theme.unwrap_or_default().colors[4..10]);
+        let mut g = sample(preset::COLUMNS, &theme.unwrap_or_default());
         g.font.size = matches!(place, Place::Slide(..)).then_some(SLIDE_SIZE);
         self.chart_dialog(place, g, None, 0);
     }
@@ -675,7 +677,7 @@ impl App {
         };
         // As wide as a new one, more or less.
         let real = real.filter(|w| *w > 1.).unwrap_or(if matches!(place, Place::Slide(..)) { 504. } else { 432. });
-        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
+        let d = ChartDialog { place, was: g.clone(), grid: g.y.grid_color, g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, more: false, gone: vec![], by_rows: rows, text: 0, real, here, loaded: vec![] };
         self.open_dialog(Box::new(d), vec![], KIND);
         self.dialog_action(Act::Choose(TAB, tab as u16));
         if let Some(d) = &mut self.dialog {
@@ -684,10 +686,10 @@ impl App {
     }
 }
 
-fn sample(kind: usize, colors: &[u32]) -> Chart {
+fn sample(kind: usize, theme: &ooxml::theme::Theme) -> Chart {
     let series = [1, 2, 3].map(|i| trf!("Serie {}", i));
     let categories = [1, 2, 3, 4].map(|i| trf!("Categoría {}", i));
-    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], &theme_of(colors))
+    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], theme)
 }
 fn theme_of(colors: &[u32]) -> ooxml::theme::Theme {
     let mut t = ooxml::theme::Theme::default();
@@ -1354,7 +1356,11 @@ impl ChartDialog {
                 let kind = i as usize % (CHARTS.len() + MODERN.len());
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
-                    self.g = Chart { font: self.g.font.clone(), ..sample(kind, &self.g.colors) };
+                    let mut new = Chart { font: self.g.font.clone(), ..sample(kind, &theme_of(&self.g.colors)) };
+                    if new.y.grid {
+                        new.y.grid_color = self.grid;
+                    }
+                    self.g = new;
                     self.was = self.g.clone();
                     self.typed = Typed::new(&self.g, None);
                 } else {
@@ -1412,8 +1418,9 @@ impl ChartDialog {
             }
             Act::Choose(PIE_AS, i) => {
                 for q in self.g.groups.iter_mut().filter(|q| q.kind == ChartKind::Circular { stub: false }) {
-                    q.tilt = (i == 1).then(|| q.tilt.unwrap_or(30.));
-                    q.split = (i > 1).then(|| Split { bar: i == 3, ..q.split.take().unwrap_or_default() });
+                    // With part of it aside it is always flat.
+                    q.tilt = q.tilt.filter(|_| i == 0);
+                    q.split = (i > 0).then(|| Split { bar: i == 2, ..q.split.take().unwrap_or_default() });
                     q.counterclockwise &= i == 0;
                 }
             }
@@ -1812,11 +1819,11 @@ impl ChartDialog {
             }
             ChartKind::Circular { stub } => {
                 if !stub {
-                    let options = ["Circular", "Circular en 3D", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
-                    v.push(vec![drop(PIE_AS, options, match &q.split {
-                        Some(s) => 2 + s.bar as usize,
-                        None => q.is_cake() as usize,
-                    })]);
+                    let options = ["Circular", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
+                    v.push(vec![drop(PIE_AS, options, q.split.as_ref().map_or(0, |s| 1 + s.bar as usize))]);
+                    if q.is_cake() || self.g.can_be_solid() {
+                        v.push(vec![check(SOLID, "En 3D", q.is_cake())]);
+                    }
                 }
                 if q.split.is_some() {
                     v.push(vec![label("Porciones aparte"), field(SPLIT_N)]);

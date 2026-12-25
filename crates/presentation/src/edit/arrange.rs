@@ -93,7 +93,8 @@ pub(super) fn step_aside(x: &mut Tree, new: &[u32]) {
         Some((s.local().to_string(), [n("off", "x")?, n("off", "y")?, n("ext", "cx")?, n("ext", "cy")?]))
     };
     let Some(t) = scoped(x) else { return };
-    let (pasted, there): (Vec<&Elem>, Vec<&Elem>) = t.elems().filter(|e| xfrm_of(e).is_some()).partition(|e| new.contains(&e.id));
+    let ours: std::collections::HashSet<u32> = new.iter().copied().collect();
+    let (pasted, there): (Vec<&Elem>, Vec<&Elem>) = t.elems().filter(|e| xfrm_of(e).is_some()).partition(|e| ours.contains(&e.id));
     let there: std::collections::HashSet<_> = there.into_iter().filter_map(place).collect();
     let pasted: Vec<_> = pasted.into_iter().filter_map(place).collect();
     if pasted.is_empty() {
@@ -164,7 +165,8 @@ impl Editor {
         // As pasted: those that are still there, in the same order.
         let found: Vec<&(u32, [f32; 4], f32)> = {
             let t = scoped(&self.xml(i)?.0).ok_or("diapositiva sin formas")?;
-            shapes.iter().filter(|s| t.elems().any(|e| e.id == s.0)).collect()
+            let there: std::collections::HashSet<u32> = t.elems().map(|e| e.id).collect();
+            shapes.iter().filter(|s| there.contains(&s.0)).collect()
         };
         // They grow as one: from the corner of all of them.
         let edge = |k: usize| (found.iter().map(|s| s.1[k]).fold(f32::MAX, f32::min), found.iter().map(|s| s.1[k] + s.1[k + 2]).fold(f32::MIN, f32::max));

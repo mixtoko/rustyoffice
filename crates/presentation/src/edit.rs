@@ -2,7 +2,7 @@
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
 pub use crate::text::number_sample;
-pub use crate::text_edit::{number_kind, whole, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
+pub use crate::text_edit::{number_kind, whole, NewParagraph, ParaFormat, TextFormat, BodyPos, MAX_STOPS, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -82,7 +82,7 @@ mod arrange;
 pub use arrange::{Look, Series};
 mod links;
 mod text_clip;
-pub use text_clip::{NewParagraph, TextClip};
+pub use text_clip::TextClip;
 pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
@@ -1263,9 +1263,10 @@ impl Editor {
 
     fn shape_mut(x: &mut Tree, id: u32) -> R<&mut Elem> {
         // What is changed for the whole slide, such as its layout, is out of the group entered.
-        let within = scoped(x).is_some_and(|t| t.elems().any(|e| e.id == id));
-        let t = if within { scoped_mut(x) } else { tree_mut(&mut x.root) };
-        t.and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
+        let within = scoped(x).and_then(|t| t.child_at(id));
+        let at = within.or_else(|| tree_of(&x.root)?.child_at(id));
+        let t = if within.is_some() { scoped_mut(x) } else { tree_mut(&mut x.root) };
+        t.and_then(|t| t.at_path_mut(&[at?])).ok_or_else(|| "la forma ya no está".into())
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
@@ -1394,7 +1395,7 @@ impl Editor {
         let mut a = x.clone();
         let pa = a.root.namespace(A).unwrap_or("a".into());
         for (id, bbox) in shapes {
-            let Some(f) = t.elems().find(|e| e.id == *id) else { continue };
+            let Some(f) = t.child_at(*id).and_then(|k| t.at_path(&[k])) else { continue };
             let mut c = f.clone();
             // Any other namespace may not be declared where it goes.
             c.declare_from(&x.root, &[P, A, RNS]);
@@ -1443,7 +1444,9 @@ impl Editor {
             let mut new_ones = vec![];
             let mut numbers: Vec<(String, String)> = vec![];
             let mut rels = ManyRels::of(&x.1, dir_of(&part));
-            for f in &r.shapes {
+            let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
+            let end = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
+            for (at, f) in (end..).zip(&r.shapes) {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
                 let prefixes = reference_prefixes(&c, &rp);
@@ -1474,15 +1477,18 @@ impl Editor {
                 }
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
-                let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
-                t.children.insert(k, Child::E(c));
+                t.children.insert(at.min(t.children.len()), Child::E(c));
             }
             arrange::step_aside(&mut x.0, &new_ones);
             // Connectors copied with what they join, join the copies. What was not copied may not be here, or
             // be something else with its number.
+            let mut renamed = std::collections::HashMap::new();
+            for (old, new) in numbers {
+                renamed.entry(old).or_insert(new);
+            }
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
-                    let new = |id: &Option<String>| numbers.iter().find(|n| id.as_ref() == Some(&n.0)).map(|n| n.1.clone());
+                    let new = |id: &Option<String>| renamed.get(id.as_ref()?).cloned();
                     el.children.retain_mut(|h| match h {
                         Child::E(u) if matches!(u.local(), "stCxn" | "endCxn") => new(&u.attr("id")).map(|n| u.set_attr("id", &n)).is_some(),
                         _ => true,

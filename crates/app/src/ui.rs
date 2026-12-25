@@ -6,6 +6,7 @@ mod bar;
 mod note;
 mod menus;
 mod objects;
+mod draw_over;
 mod picker;
 mod keys;
 mod letters;
@@ -55,6 +56,7 @@ mod equation;
 mod embedded;
 mod save_picture;
 mod sheet;
+pub(crate) mod prose;
 mod rich_text;
 mod csv_band;
 mod object_clip;
@@ -618,6 +620,8 @@ enum Drag {
     Object { grip: crate::sheet_view::picked::Grip, item: ::spreadsheet::objects_many::Item, then: objects::Then, copies: bool },
     /// A box drawn around some of them.
     Marquee { add: bool },
+    /// Drawing a shape or a control over the cells.
+    Draw,
     /// Choosing in the text of a shape of a sheet.
     ShapeText,
     /// A range is being pointed at for a formula.
@@ -1431,14 +1435,25 @@ impl App {
         // A drawing failure only affects its own tab.
         self.tell_locked();
         self.straighten();
+        let elsewhere = self.focus.is_some() || self.covered();
+        let field = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).map(|c| (c.sheet, c.pos.0, c.pos.1));
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
+            Some(View::Sheet(v)) => {
+                v.under_field = field;
+                if let Some(w) = &mut v.writing {
+                    w.elsewhere = elsewhere;
+                }
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+            }
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks();
                 v.cell_edges = self.writer_layout.cell_edges();
                 v.paint(&mut l, &mut self.painter, area, e, t)
             }
-            Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
+            Some(View::Slides(v)) => {
+                v.extra.elsewhere = elsewhere;
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+            }
             _ => {}
         }));
         if r.is_err() {
@@ -1778,7 +1793,7 @@ impl App {
         let word = match self.view() {
             Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) }),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
-            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
+            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.layer_status() + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {
@@ -2218,6 +2233,7 @@ impl App {
             self.finish_saving();
         }
         self.note_order(a);
+        self.drawing_order(a);
         if let Some(r) = self.shape_text_order(a) {
             self.menu = None;
             return r;
@@ -2495,6 +2511,7 @@ impl App {
             }
             Drag::Object { grip, .. } => return self.objects_drag(grip, x, y),
             Drag::Marquee { .. } => return self.marquee_drag(x, y),
+            Drag::Draw => return self.draw_over_drag(x, y),
             Drag::ShapeText => {
                 self.shape_text_drag(x, y);
                 return (true, Cursor::Text);
@@ -2536,6 +2553,7 @@ impl App {
             Cursor::Arrow
         } else {
             match self.view() {
+                Some(View::Sheet(v)) if self.draws_over() && v.over_cells(x, y) => Cursor::Crosshair,
                 Some(View::Sheet(v)) => {
                     if let Some(rows) = v.split_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
@@ -2689,6 +2707,9 @@ impl App {
             self.dnd = Drag::Board;
             return None;
         }
+        if self.prompt.is_none() && self.draw_over_press(a, x, y) {
+            return None;
+        }
         if self.prompt.is_none() && self.shape_text_press(a, m, x, y, times) {
             return None;
         }
@@ -2840,6 +2861,7 @@ impl App {
             }
             Drag::Object { grip, item, then, copies } => self.objects_release(grip, (item, then), copies, x, y),
             Drag::Marquee { add } => self.marquee_release(add, x, y),
+            Drag::Draw => self.draw_over_release(x, y),
             Drag::Fill(de) => {
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
@@ -2899,6 +2921,7 @@ impl App {
             return;
         }
         self.mouse = (x, y);
+        self.drop_drawing();
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
         }
@@ -3120,6 +3143,9 @@ impl App {
         }
         if self.data.opened() {
             return self.data_key(k, m, text);
+        }
+        if self.draw_over_key(k) {
+            return None;
         }
         if self.sheet_name.is_none() && self.filter.is_none() {
             if let Some(r) = self.shape_text_key(k, m, text) {
@@ -3406,6 +3432,8 @@ mod data_tools_tests;
 mod books_tests;
 #[cfg(test)]
 mod controls_tests;
+#[cfg(test)]
+mod draw_over_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]

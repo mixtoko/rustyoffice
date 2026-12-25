@@ -322,36 +322,62 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Different headers and footers on even pages, in the whole document. Turning it on makes
-    /// empty even ones in the sections that have none, as LibreOffice and Word do.
+    /// Different headers and footers on even pages, in the whole document. If there are none yet for
+    /// them, turning it on gives them a copy of the usual ones, as LibreOffice does.
     pub fn even_and_odd_headers(&mut self, sel: Selection, on: bool) -> R<Selection> {
         let settings = self.setup_settings_part()?;
         let mut new_items = vec![];
-        if on && self.doc.sections.first().is_some_and(|s| s.headers[2].is_none() || s.footers[2].is_none()) {
-            for footer in [false, true] {
-                let is_missing = self.doc.sections.first().is_some_and(|s| (if footer { &s.footers } else { &s.headers })[2].is_none());
-                if is_missing {
-                    new_items.push((footer, self.empty_story(footer)?));
-                }
+        for footer in [false, true] {
+            if !on || self.doc.sections.iter().any(|s| (if footer { &s.footers } else { &s.headers })[2].is_some()) {
+                continue;
+            }
+            for (k, p) in self.section_starts().into_iter().enumerate() {
+                // One that takes the usual ones from the section before takes these too.
+                let rel = match self.usual_story(p, footer) {
+                    Some(r) => self.copied_story(footer, &r)?,
+                    None if k == 0 => self.empty_story(footer)?,
+                    None => continue,
+                };
+                new_items.push((p, footer, rel));
             }
         }
-        let first_line = self.first_section();
-        self.step(sel, false, |e| {
-            e.switch_setting(settings, "evenAndOddHeaders", on, |n| !AFTER_EVEN_AND_ODD.contains(&n));
-            Ok(sel)
-        })?;
-        if !new_items.is_empty() {
-            self.in_section((first_line, first_line), |e, s| {
-                for (footer, rel) in new_items {
+        self.as_one(|e| {
+            e.step(sel, false, |e| {
+                e.switch_setting(settings, "evenAndOddHeaders", on, |n| !AFTER_EVEN_AND_ODD.contains(&n));
+                Ok(sel)
+            })?;
+            for (p, footer, rel) in new_items {
+                let at = TextPos { p, i: 0 };
+                e.in_section((at, at), |e, s| {
                     let kind = if footer { "footer" } else { "header" };
                     let x = e.xml(&format!("<w:{kind}Reference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"even\" r:id=\"{rel}\"/>"));
                     s.children.insert(0, Child::E(x));
-                }
-                Ok(())
-            })?;
-            self.merge_undo_steps();
-        }
-        Ok(sel)
+                    Ok(())
+                })?;
+            }
+            Ok(sel)
+        })
+    }
+    /// The relation of the usual header or footer that the section of a paragraph has of its own.
+    fn usual_story(&self, p: u32, footer: bool) -> Option<String> {
+        let from = self.tree.root.path(self.of_body(p))?.get(1).copied()?;
+        let body = self.tree.root.child("body")?;
+        let s = body.children.iter().skip(from).find_map(|h| match h {
+            Child::E(x) if x.is("sectPr") => Some(x),
+            Child::E(x) if x.is("p") => x.child("pPr")?.child("sectPr"),
+            _ => None,
+        })?;
+        let which = if footer { "footerReference" } else { "headerReference" };
+        s.elems().find(|x| x.is(which) && matches!(x.attr("type").as_deref(), None | Some("default")))?.attr("id")
+    }
+    /// A new header or footer part with all that another one has; returns its relation.
+    fn copied_story(&mut self, footer: bool, rel: &str) -> R<String> {
+        let part = self.part.clone();
+        let from = self.q.relationships(&part).get(rel).filter(|r| !r.external).map(|r| r.target.clone()).ok_or("no se encuentra el encabezado")?;
+        let i = self.load_part(&from).ok_or("no se puede leer el encabezado")?;
+        let x = self.others[i].tree.write();
+        let rels = self.q.part(&ooxml::parts::rels_path(&from)).ok().map(|b| b.to_vec());
+        self.new_story(footer, x, rels)
     }
 
     /// The tab stops of the chosen paragraphs become exactly `tabs` (those of the style that
@@ -549,15 +575,23 @@ impl Editor {
 
     /// A new, empty header or footer part; returns its relation.
     pub(super) fn empty_story(&mut self, footer: bool) -> R<String> {
-        let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
+        let root = if footer { "ftr" } else { "hdr" };
+        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\"><w:p/></w:{root}>");
+        self.new_story(footer, x.into_bytes(), None)
+    }
+    /// A new header or footer part with this XML and its relations; returns that of the document with it.
+    fn new_story(&mut self, footer: bool, x: Vec<u8>, rels: Option<Vec<u8>>) -> R<String> {
+        let (name, kind) = if footer { ("pie", "footer") } else { ("encabezado", "header") };
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
-        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\"><w:p/></w:{root}>");
         self.q.refresh();
         let part = self.part.clone();
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml");
         let name = format!("{dir}/{name}{n}.xml");
-        let rel = ooxml::parts::add_part(&mut self.q, &part, &name, x.into_bytes(), kind, &mime).map_err(err)?;
+        if let Some(r) = rels {
+            self.q.set(&ooxml::parts::rels_path(&name), r);
+        }
+        let rel = ooxml::parts::add_part(&mut self.q, &part, &name, x, kind, &mime).map_err(err)?;
         self.load_part(&name);
         Ok(rel)
     }

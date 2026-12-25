@@ -150,7 +150,8 @@ impl Elem {
         Elem { id: self.id, name: self.name.clone(), attrs: self.attrs.clone(), children: vec![] }
     }
     pub fn local(&self) -> &str {
-        self.name.rsplit(':').next().unwrap_or("")
+        // Names are short, and this is asked of every element: a search for longer texts takes more.
+        self.name.bytes().rposition(|c| c == b':').map_or(&*self.name, |i| &self.name[i + 1..])
     }
     pub fn prefix(&self) -> &str {
         self.name.split_once(':').map_or("", |p| p.0)
@@ -297,8 +298,15 @@ impl Elem {
     fn guess(&self, id: u32) -> Option<Vec<usize>> {
         self.halves(id).or_else(|| self.children_one_by_one(id))
     }
-    /// The same if those of each element are in order too, without looking at all of them.
-    fn halves(&self, id: u32) -> Option<Vec<usize>> {
+    /// Which of its children has this number, without going one by one if they are in order.
+    pub fn child_at(&self, id: u32) -> Option<usize> {
+        let has = |i: usize| matches!(self.children.get(i), Some(Child::E(e)) if e.id == id);
+        let quick = self.halves(id).and_then(|p| p.first().copied()).filter(|i| has(*i));
+        quick.or_else(|| (0..self.children.len()).find(|i| has(*i)))
+    }
+    /// Where an element is, only if those of each one down to it are in order: without looking at all
+    /// of them, and with no answer when it would take that.
+    pub fn halves(&self, id: u32) -> Option<Vec<usize>> {
         let (mut e, mut path) = (self, vec![]);
         while e.id != id {
             let (mut from, mut to, mut last) = (0, e.children.len(), None);
@@ -331,7 +339,11 @@ impl Elem {
         }
         Some(path)
     }
+    /// Zero, which nothing has, is what is asked for when there is no element: a text not made yet.
     pub fn find(&self, id: u32) -> Option<&Elem> {
+        if id == 0 {
+            return None;
+        }
         match self.guess(id) {
             Some(p) => self.at_path(&p),
             None => self.search(id),
@@ -346,6 +358,9 @@ impl Elem {
         self.elems().find_map(|e| e.search(id))
     }
     pub fn find_mut(&mut self, id: u32) -> Option<&mut Elem> {
+        if id == 0 {
+            return None;
+        }
         match self.guess(id) {
             Some(p) => self.at_path_mut(&p),
             None => self.search_mut(id),
@@ -359,6 +374,9 @@ impl Elem {
     }
     /// Child positions from here down to the element.
     pub fn path(&self, id: u32) -> Option<Vec<usize>> {
+        if id == 0 {
+            return None;
+        }
         self.guess(id).or_else(|| self.search_path(id))
     }
     fn search_path(&self, id: u32) -> Option<Vec<usize>> {

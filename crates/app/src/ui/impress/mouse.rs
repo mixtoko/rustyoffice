@@ -658,6 +658,11 @@ impl App {
         if v.text.is_some() {
             return self.text_key(k, m, text);
         }
+        // With a tool in the hand, one of a usual size in the middle.
+        if let Some(at) = v.middle().filter(|_| k == Key::Enter && !(m.ctrl || m.shift || m.alt)) {
+            self.drawing_release(Gesture::Create { from: at, until: at });
+            return true;
+        }
         if !v.sel.is_empty() {
             // With Alt, a dot of the screen; with Ctrl, a point.
             let step = if m.alt { 1. / v.position.k.max(0.01) } else if m.ctrl { 1. } else if m.shift { 10. * STEP } else { STEP };

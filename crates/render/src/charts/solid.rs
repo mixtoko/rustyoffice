@@ -624,17 +624,22 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
     }
     if !series_names.is_empty() {
         let c = if horizontal { [0., high - back_v] } else { [across - back_c, 0.] };
-        let mut last: Option<(f32, f32)> = None;
-        for (i, name) in series_names.iter().enumerate() {
-            let p = s.at([c[0], c[1], (i as f32 + 0.5) * row]);
-            if last.is_some_and(|l| (l.1 - p.1).abs() < names_ink.t * 1.05) {
-                continue;
-            }
-            last = Some(p);
+        let at: Vec<(f32, f32)> = (0..series_names.len()).map(|i| s.at([c[0], c[1], (i as f32 + 0.5) * row])).collect();
+        for i in spread(&at.iter().map(|p| p.1).collect::<Vec<_>>(), names_ink.t * 1.05) {
+            let (p, name) = (at[i], &series_names[i]);
             let name = d.crop(name, &names_ink, if to_right { beside } else { left } - t * 0.6);
             d.text(&name, p.0 + if to_right { t * 0.5 } else { -t * 0.5 }, p.1 + names_ink.t * 0.6, &names_ink, if to_right { 0. } else { 1. });
         }
     }
+}
+
+/// Which of some names, one after another at those heights, are written so that none touches the
+/// next: as many as fit, evenly, with the first and the last among them.
+fn spread(at: &[f32], least: f32) -> Vec<usize> {
+    let [first, .., last] = at else { return (0..at.len()).collect() };
+    let most = ((last - first).abs() / least).min(at.len() as f32) as usize + 1;
+    let of = |m: usize| (0..m).map(move |k| (k * (at.len() - 1) + (m - 1) / 2) / (m - 1));
+    (2..=most.min(at.len())).rev().find(|m| of(*m).zip(of(*m).skip(1)).all(|(a, b)| (at[a] - at[b]).abs() >= least)).map_or(vec![0], |m| of(m).collect())
 }
 
 /// A line with depth: a ribbon through its points.
@@ -761,6 +766,26 @@ mod tests {
         assert!(b < a, "{a:?} {b:?}");
         let [a, b] = of(true, (15., 200.), false);
         assert!(a.is_some() && a < b, "{a:?} {b:?}");
+    }
+    /// Of the names of the series, the first and the last are always there if two fit.
+    #[test]
+    fn names_that_do_not_fit_are_spread() {
+        assert_eq!(spread(&[0., 10., 20.], 10.), [0, 1, 2]);
+        assert_eq!(spread(&[20., 10., 0.], 11.), [0, 2]);
+        assert_eq!(spread(&[0., 10., 20., 30., 40., 50., 60.], 20.), [0, 2, 4, 6]);
+        assert_eq!((spread(&[0., 1., 2.], 5.), spread(&[3.], 5.), spread(&[], 5.)), (vec![0], vec![0], vec![]));
+        assert_eq!(spread(&[f32::NAN; 3], 5.), [0]);
+        let mut fewer = false;
+        for kind in [Kind::Lines, KINDS[0], Kind::Area] {
+            for h in (120..600).step_by(20) {
+                let g = Chart { legend: None, ..chart(kind, Grouping::No, vec![vec![Some(3.), Some(4.)]; 7], Solid { deep: true, ..Default::default() }, (15., 20.)) };
+                let v = draw_new(&g, 0., 0., 1.4 * h as f32, h as f32, &mut Fonts::default());
+                let said: Vec<String> = v.iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).filter(|t| t.starts_with('s')).collect();
+                assert!(said.first().is_some_and(|t| t == "s0") && said.last().is_some_and(|t| t == "s6"), "{kind:?} {h}: {said:?}");
+                fewer |= said.len() < 7;
+            }
+        }
+        assert!(fewer);
     }
     #[test]
     fn many_points_and_series() {

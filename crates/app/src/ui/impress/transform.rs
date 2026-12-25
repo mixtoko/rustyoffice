@@ -28,7 +28,7 @@ fn carried(c: [f32; 4], rotation: f32, a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
     [cx - w / 2., cy - h / 2., w, h]
 }
 /// Where a drag ends with Shift: a square box, or a line in steps of 45 degrees.
-pub(super) fn straight(from: (f32, f32), p: (f32, f32), linear: bool) -> (f32, f32) {
+pub(in crate::ui) fn straight(from: (f32, f32), p: (f32, f32), linear: bool) -> (f32, f32) {
     let (dx, dy) = (p.0 - from.0, p.1 - from.1);
     if linear {
         let step = std::f32::consts::FRAC_PI_4;

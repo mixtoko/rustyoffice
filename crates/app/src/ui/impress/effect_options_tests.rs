@@ -83,6 +83,18 @@ fn a_path_is_drawn_with_the_mouse() {
     assert_eq!((l[0].shape, l[0].effect), (Some(id), Some(Effect::Path(0))));
     let v = b.app.slides().unwrap();
     assert!(v.extra.path.is_none() && v.sel == [id]);
+    // It is seen with the shape picked, and only then.
+    let lines = |b: &mut Bench| {
+        let (mut o, t) = (vec![], b.app.theme());
+        b.app.slides().unwrap().motion_layer(&mut o, &t);
+        o.len()
+    };
+    let with = lines(&mut b);
+    assert!(with > 3);
+    b.app.slides().unwrap().sel.clear();
+    assert_eq!(lines(&mut b), 0);
+    b.app.slides().unwrap().sel = vec![id];
+    assert_eq!(lines(&mut b), with);
     // Esc drops it.
     b.app.make(Action::Impress(Op::Extra(OpX::DrawPath)));
     b.app.key(Key::Esc, Mods { ctrl: false, shift: false, alt: false }, None);

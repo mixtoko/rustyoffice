@@ -726,6 +726,14 @@ impl Runner {
         }
         if let Ok(q) = Editor::clip_as_drawing(b) {
             shapes_in_a_sheet(&q);
+            shapes_in_a_document(&q);
+        }
+        if let Some(s) = presentation::edit::SheetShape::read(b) {
+            use spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
+            let pictures = s.pictures.into_iter().map(|(id, ext, b)| (id, Reference::Picture(ext, b)));
+            let links = s.links.into_iter().map(|(id, to)| (id, Reference::Link(to)));
+            let charts = s.charts.into_iter().map(|(id, xml, book)| (id, Reference::Chart(ChartCopy::new(xml, book))));
+            in_a_sheet(LooseShape { xml: s.xml, references: pictures.chain(links).chain(charts).collect(), size: (s.size.0 as f64, s.size.1 as f64) });
         }
         if let Some(c) = ClippedChart::read(b) {
             chart_everywhere(&c);
@@ -971,19 +979,36 @@ fn signatures(b: &[u8]) -> bool {
 /// The shapes of a slide over the cells of a workbook.
 fn shapes_in_a_sheet(pptx: &[u8]) {
     use odf::slides::to_sheet::{for_sheet, Reference as From};
-    use spreadsheet::shape_copy::{LooseShape, Reference};
+    use spreadsheet::shape_copy::{ChartCopy, LooseShape, Reference};
     let Ok(s) = for_sheet(pptx) else { return };
     let references = s.references.into_iter().map(|(id, r)| (id, match r {
         From::Picture(ext, b) => Reference::Picture(ext, b),
         From::Link(to) => Reference::Link(to),
+        From::Chart(xml, book) => Reference::Chart(ChartCopy::new(xml, book)),
     }));
-    let shape = LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    in_a_sheet(LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) });
+}
+fn in_a_sheet(shape: spreadsheet::shape_copy::LooseShape) {
     let mut q = spreadsheet::blank::template("Data");
     let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("a new workbook is read");
     let mut e = spreadsheet::edit::Editor::from_package(q).expect("and edited");
-    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape).is_ok() {
+    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape, "Data").is_ok() {
         let b = e.bytes(&l).expect("a workbook with pasted shapes is saved");
         whole("shapes pasted in a sheet", None, &b);
+    }
+}
+
+/// The same in the line of a text.
+fn shapes_in_a_document(pptx: &[u8]) {
+    let Ok(d) = odf::slides::to_writer::for_writer(pptx, 5_000_000, 5_000_000) else { return };
+    let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
+    let g = document::edit::NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, charts: d.charts, names: odf::slides::to_writer::NAME };
+    let mut e = document::edit::Editor::blank();
+    let at = e.start();
+    if e.insert_graphic((at, at), &g).is_ok() {
+        let b = e.bytes().expect("a document with pasted shapes is saved");
+        whole("shapes pasted in a document", None, &b);
+        document::edit::Editor::new(b).expect("and read again");
     }
 }
 
@@ -1429,7 +1454,8 @@ fn shape_texts(e: &mut spreadsheet::edit::Editor, l: &mut spreadsheet::Workbook,
             let looks = [ParaFormat::Level(1), ParaFormat::Bullet(1), ParaFormat::Align(3)];
             spreadsheet::shape_text::set_paragraphs(&mut t, &mut x, 0, end.p, &looks, &now, &pre);
             let to = BodyPos { p: 0, i: 1 };
-            text::write_pieces(&mut t, &mut x, BodyPos::default(), to, "b\nñc", &[(0, vec![TextFormat::Italic(true)]), (3, vec![])], &pre);
+            let new = |s: &str| text::NewParagraph { pieces: vec![(s.into(), vec![TextFormat::Italic(true)], None), ("c".into(), vec![], Some("https://example.org".into()))], changes: vec![(ParaFormat::Bullet(1), (0, 0)), (ParaFormat::Align(1), (0, 1))] };
+            text::write_paragraphs(&mut t, &mut x, BodyPos::default(), to, &[new("b"), new("ñ\nñ")], &mut |_| None, &[], &pre);
             assert!(e.put_text(l, i, k, member, &x).is_err() || e.take_text(l, i, k, member).is_ok(), "the text of a shape is not there after writing it");
         }
     }
@@ -1688,7 +1714,9 @@ fn sheets(b: &[u8]) -> bool {
             let v = testdir::package::problems(&c.bytes);
             // Of a ZIP with a part that cannot be read no more than that is said.
             let unread = testdir::package::parts(b).is_err();
-            !v.is_empty() && v.iter().all(|p| p.starts_with("Embedded ") && (unread || before.contains(&said(p))))
+            // So does a chart that nobody changed, with the styles that it said wrong.
+            let kept = |p: &str| p.starts_with("Embedded ") || p.starts_with("Chart ") && p.contains(" style");
+            !v.is_empty() && v.iter().all(|p| kept(p) && (unread || before.contains(&said(p))))
         };
         if odf::kind(b).is_none() || !known() {
             whole("XLSX to ODS", Some(&xlsx), &c.bytes);

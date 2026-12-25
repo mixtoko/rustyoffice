@@ -102,9 +102,7 @@ impl App {
             }
             _ => {
                 let items = shapes().enumerate().map(|(i, x)| (i as u32, crate::lang::tr(x.0).to_string())).collect();
-                let mut fields = vec![("Forma", Value::List(Listing::new(items)))];
-                fields.extend(Self::shape_fields(false, false));
-                Dialog::new("Insertar una forma", Target::AnyShape, fields, tab)
+                Dialog::new("Insertar una forma", Target::AnyShape, vec![("Forma", Value::List(Listing::new(items)))], tab)
             }
         };
         self.open_layout_dialog(d);
@@ -234,7 +232,7 @@ impl App {
             _ => {
                 let i = d.listed(0).ok_or_else(|| crate::lang::tr("Elige una forma").to_string())?;
                 let geometry = shapes().nth(i as usize).map_or("rect", |x| x.1);
-                return self.accept_shape(d, ShapeKind::Preset(geometry), 1);
+                self.take_pen(ShapeKind::Preset(geometry));
             }
         }
         Ok(())

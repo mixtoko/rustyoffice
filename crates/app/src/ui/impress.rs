@@ -43,6 +43,7 @@ mod more;
 mod master;
 mod footer;
 pub(super) mod paint;
+mod prompts;
 mod hit;
 mod mouse;
 mod svg;
@@ -68,7 +69,7 @@ mod group_edit;
 pub(super) mod units;
 mod beside;
 mod fontwork;
-mod transform;
+pub(super) mod transform;
 mod protect;
 use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
@@ -304,6 +305,8 @@ pub struct SlidesView {
     pub current: usize,
     sheet: Option<Sheet>,
     pub(super) sel: Vec<u32>,
+    /// Where `shape` found the last one.
+    last_shape: std::cell::Cell<usize>,
     pub(super) text: Option<InText>,
     pub(super) gesture: Gesture,
     pub(super) scroll_off: f32,
@@ -344,6 +347,7 @@ impl SlidesView {
             current: 0,
             sheet: None,
             sel: vec![],
+            last_shape: Default::default(),
             text: None,
             gesture: Gesture::Nothing,
             scroll_off: 0.,
@@ -497,7 +501,10 @@ impl SlidesView {
             _ => None,
         };
         let h = self.sheet.as_ref();
-        self.sel.retain(|id| h.is_some_and(|h| h.shapes.iter().any(|f| f.id == *id)));
+        if !self.sel.is_empty() {
+            let there: std::collections::HashSet<u32> = h.iter().flat_map(|h| h.shapes.iter().map(|f| f.id)).collect();
+            self.sel.retain(|id| there.contains(id));
+        }
         // In a table, the cell has to be there still.
         let valid = |f: &ShapeView, t: &InText| if f.cells.is_empty() { f.text.is_some() } else { f.cells.iter().any(|c| c.text.body == t.body) };
         if self.text.as_ref().is_some_and(|t| h.is_none_or(|h| !h.shapes.iter().any(|f| f.id == t.shape && valid(f, t)))) {
@@ -508,7 +515,12 @@ impl SlidesView {
         self.sheet.as_ref().map_or(&[], |h| &h.shapes)
     }
     pub(super) fn shape(&self, id: u32) -> Option<&ShapeView> {
-        self.shapes().iter().find(|f| f.id == id)
+        // Those chosen are asked for one after another, and they are usually in the order of the slide.
+        let v = self.shapes();
+        let from = self.last_shape.get().min(v.len());
+        let at = (from..v.len()).chain(0..from).find(|i| v[*i].id == id)?;
+        self.last_shape.set(at);
+        Some(&v[at])
     }
     /// Lays out a single shape again after typing in it.
     fn relayout(&mut self, id: u32, f: &mut Fonts) {

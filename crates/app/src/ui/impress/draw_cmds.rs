@@ -45,6 +45,8 @@ pub(super) fn help(c: DrawCmd) -> &'static str {
     match c {
         DrawCmd::ConnectorMenu => "Tipo de conector: estándar, recto o curvo",
         DrawCmd::FillMenu => "Estilo de relleno: degradado, trama o transparencia",
+        DrawCmd::Gallery(g) => draw_shapes::LIBRARY.get(g as usize).map_or("", |g| g.0),
+        DrawCmd::Shape(g, k) => draw_shapes::entry(g, k).map_or("", |e| e.0),
         DrawCmd::MeasureTool => "Línea de cota: mide lo que va de un punto a otro",
         _ => "",
     }

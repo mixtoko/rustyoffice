@@ -321,8 +321,13 @@ impl App {
         }
     }
     /// The data for the document that the labels dialog has just made.
-    pub(super) fn load_labels_data(&mut self, path: PathBuf) {
-        self.load_merge(path, None);
+    pub(super) fn load_labels_data(&mut self, from: Origin) {
+        self.load_merge(from.path, from.sheet);
+    }
+    /// Where the data chosen for the current document come from.
+    pub(super) fn merge_origin(&self) -> Option<Origin> {
+        let tab = self.tabs.get(self.current).map(|p| p.id);
+        self.merge.as_ref().filter(|p| Some(p.tab) == tab && p.data.is_some())?.origin.clone()
     }
     /// Reads the names of the fields of a file for the dialog that is open, in another thread.
     pub(super) fn read_field_names(&mut self, path: PathBuf) -> bool {

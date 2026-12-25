@@ -136,11 +136,10 @@ fn table_formula_properties_and_styles_from_menu() {
 fn text_box_position_and_side() {
     let mut b = bench("Texto");
     // A text box from Insert > Text box, which is wrapped around.
-    b.app.writer_layout_cmd(Am::Shape(0));
-    if let Some((_, Value::Lines(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(0) {
-        *c = TextField::new("nota");
-    }
-    accept(&mut b);
+    b.app.writer_layout_cmd(Am::Draw(0));
+    b.key(Key::Enter, false);
+    b.app.key(Key::Char('n'), Mods::default(), Some("nota"));
+    b.key(Key::Esc, false);
     let id = {
         let e = vw(&mut b).editor().unwrap();
         let p = e.start().p;

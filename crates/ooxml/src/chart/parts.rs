@@ -3,7 +3,7 @@
 use super::write::CONTENT_TYPE;
 use super::{data, edit, modern, read, write, Chart};
 use crate::parts::rels_path;
-use crate::theme::Theme;
+use crate::theme::{Theme, GREYS};
 use crate::tree::{escape, Tree};
 use crate::{Error, Package, Relationship};
 use std::collections::HashSet;
@@ -43,9 +43,7 @@ pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Op
     let xml = match old.filter(|_| same) {
         Some(o) => edit::update(&q.part(o)?, g, theme)?,
         None => {
-            let new = if g.modern.is_some() { modern::write(g) } else { write::write(g, None) };
-            // Without a theme there is nothing to take them from: other programs draw them black.
-            if q.names().any(|n| n.contains("/theme/")) { in_theme(new, theme).into_bytes() } else { new.into_bytes() }
+            made(q, g, theme).into_bytes()
         }
     };
     put_xml(q, folder, old, xml, book, free)
@@ -106,10 +104,51 @@ pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8
     Ok(Placed { part, kind, types })
 }
 
-/// The accents of the theme by their name, so that a new chart follows a change of colours.
-fn in_theme(mut xml: String, theme: &Theme) -> String {
+/// The part of a chart that is new in a package, with the colours of its theme by their name.
+pub fn made(q: &Package, g: &Chart, theme: &Theme) -> String {
+    let new = if g.modern.is_some() { modern::write(g) } else { write::write(g, None) };
+    // Without a theme there is nothing to take them from: other programs draw them black.
+    if q.names().any(|n| n.contains("/theme/")) { in_theme(new, theme) } else { new }
+}
+/// What a chart that comes from somewhere else is here. One made in a workbook without a theme says
+/// the usual colours one by one: with them by their name it takes those of where it goes.
+pub fn arriving<'a>(q: &Package, xml: &'a [u8]) -> std::borrow::Cow<'a, [u8]> {
+    let Some(s) = std::str::from_utf8(xml).ok().filter(|s| s.len() <= super::carry::MAX_XML && !s.contains("schemeClr") && q.names().any(|n| n.contains("/theme/"))) else { return xml.into() };
+    in_theme(s.to_string(), &Theme::default()).into_bytes().into()
+}
+/// The accents, the letters and the grid by their name, so that a new chart follows a change of
+/// colours, and is read on whatever background it is pasted over.
+fn in_theme(xml: String, theme: &Theme) -> String {
+    const GRID: &str = "majorGridlines>";
+    let plain = |c: u32| format!("<a:srgbClr val=\"{c:06X}\"/>");
+    let grey = |k: usize| {
+        let (_, name, by, more) = GREYS[k];
+        format!("<a:schemeClr val=\"{name}\"><a:lumMod val=\"{by}\"/><a:lumOff val=\"{more}\"/></a:schemeClr>")
+    };
+    let greys = theme.chart_greys();
+    let (letters, lines) = ((plain(greys[0]), grey(0)), (plain(greys[1]), grey(1)));
+    let mut o = String::with_capacity(xml.len() + xml.len() / 4);
+    for (i, p) in xml.split(GRID).enumerate() {
+        if i > 0 {
+            o += GRID;
+        }
+        // What is between the two ends of a grid is every other one.
+        let p = if i % 2 == 1 { p.replace(&lines.0, &lines.1).into() } else { std::borrow::Cow::Borrowed(p) };
+        // Of the rest, only the letters: their colour may be that of something else.
+        let mut rest = &*p;
+        while let Some(a) = rest.find("<a:defRPr") {
+            let end = rest[a..].find('>').map_or(rest.len(), |b| a + b + 1);
+            // With nothing in it, it has no end of its own.
+            let b = if rest[..end].ends_with("/>") { end } else { rest[end..].find("</a:defRPr>").map_or(rest.len(), |b| end + b) };
+            o += &rest[..a];
+            o += &rest[a..b].replace(&letters.0, &letters.1);
+            rest = &rest[b..];
+        }
+        o += rest;
+    }
+    let mut xml = o;
     for (k, c) in theme.colors[4..10].iter().enumerate() {
-        xml = xml.replace(&format!("<a:srgbClr val=\"{c:06X}\"/>"), &format!("<a:schemeClr val=\"accent{}\"/>", k + 1));
+        xml = xml.replace(&plain(*c), &format!("<a:schemeClr val=\"accent{}\"/>", k + 1));
     }
     xml
 }

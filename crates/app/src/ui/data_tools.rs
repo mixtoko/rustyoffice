@@ -215,7 +215,7 @@ impl App {
             Tool::TraceError => self.trace_error(),
             Tool::ClearTraces => self.clear_traces(),
             Tool::Errors => self.open_errors(),
-            Tool::Shape(k) => self.insert_shape(k as usize),
+            Tool::Shape(k) => self.start_drawing(super::draw_over::What::Shape(k)),
             Tool::EditShape => self.edit_shape(),
             Tool::Sparklines(change) => self.open_sparklines(change),
             Tool::RemoveSparklines => {

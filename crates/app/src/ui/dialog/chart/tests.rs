@@ -732,11 +732,27 @@ fn the_other_pies() {
     write(&mut b, RANGE, "A1:B6");
     act(&mut b, Act::Choose(TAB, 0));
     act(&mut b, Act::Choose(KIND, preset::PIE as u16));
-    act(&mut b, Act::Choose(PIE_AS, 1));
+    fn offers(v: &[Vec<Control>]) -> bool {
+        v.iter().flatten().any(|c| match c {
+            Control::Checkbox { id, .. } => *id == SOLID,
+            Control::Column(_, v) => offers(v),
+            _ => false,
+        })
+    }
+    let offered = |b: &Bench| offers(&dialog(b).what.rows(dialog(b)));
+    assert!(offered(&b));
+    act(&mut b, Act::Toggle(SOLID));
+    assert!(offered(&b));
     act(&mut b, Act::Accept);
     assert!(drawings(&mut b)[0].groups[0].is_cake());
     act(&mut b, Act::Open(Open::Chart));
-    act(&mut b, Act::Choose(PIE_AS, 3));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Accept);
+    assert!(!drawings(&mut b)[0].groups[0].is_cake());
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Toggle(SOLID));
+    act(&mut b, Act::Choose(PIE_AS, 2));
+    assert!(!offered(&b));
     assert_eq!(dialog(&b).text(SPLIT_N), "2");
     write(&mut b, SPLIT_N, "3");
     write(&mut b, SPLIT_SIZE, "60");

@@ -9,6 +9,8 @@ pub(in crate::ui) enum OpX {
     AddEffect,
     /// The next line drawn with the mouse is the path of the shape picked.
     DrawPath,
+    /// The text of the shapes picked comes paragraph by paragraph, or all at once.
+    ByParagraphs(bool),
     /// Kind, direction, length and sound of the slide's transition.
     TransitionOptions,
     /// The Slide Show menu of the toolbar.
@@ -93,6 +95,10 @@ impl App {
             OpX::AnimationPane => self.open_animation_pane(),
             OpX::AddEffect => self.open_add_effect(),
             OpX::DrawPath => self.draw_path(None),
+            OpX::ByParagraphs(on) => {
+                let ids = self.affected();
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_by_paragraphs(v.current, &ids, on));
+            }
             OpX::TransitionOptions => self.open_transition_options(),
             OpX::MediaOptions => self.open_media_options(),
             OpX::MenuShow => self.menu_show(),

@@ -897,3 +897,22 @@ fn automatic_letters_are_seen_over_what_is_behind() {
         }
     }
 }
+
+/// What hangs from the text after a break goes to its page, and what comes before the break stays.
+#[test]
+fn an_object_after_a_break_goes_with_the_text_after_it() {
+    let mut p = para("antes");
+    push_run(&mut p, floating(30., 20., 0., Wrap::Square));
+    push_run(&mut p, RunContent::PageBreak);
+    push_run(&mut p, floating(40., 20., 0., Wrap::Square));
+    push_run(&mut p, RunContent::Text("después".into()));
+    push_run(&mut p, RunContent::PageBreak);
+    push_run(&mut p, floating(50., 20., 0., Wrap::Square));
+    let d = doc(vec![Block::Paragraph(para("uno")), Block::Paragraph(p)]);
+    let g = build(&d);
+    let v: Vec<Vec<f32>> = g.iter().map(|p| p.objects.iter().map(|o| o.bbox[2]).collect()).collect();
+    assert_eq!(v, [vec![30.], vec![40.], vec![50.]]);
+    // It is beside the text, at the top of the page.
+    let top = d.sections[0].margin[0];
+    assert!((g[1].objects[0].bbox[1] - top).abs() < 0.1 && word(&g[1], "después").x > 50.);
+}

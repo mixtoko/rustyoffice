@@ -322,13 +322,22 @@ impl WordView {
         cells.light_sort_by(|a, b| (a[2] * a[3]).total_cmp(&(b[2] * b[3])));
         let cell = cells.into_iter().find(|c| g.texts.iter().any(|t| t.source.p != 0 && own(c, t) && outside(t)));
         let around = |t: &PageText| cell.is_some_and(|c| !own(&c, t));
-        let (txt, t) = g.texts.iter().enumerate().filter(|t| t.1.source.p != 0 && outside(t.1)).min_by(|(_, a), (_, b)| {
+        let near = g.texts.iter().enumerate().filter(|t| t.1.source.p != 0 && outside(t.1)).min_by(|(_, a), (_, b)| {
             let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
             around(a).cmp(&around(b)).then(d(a).total_cmp(&d(b)))
-        })?;
-        let p = Pos { page_idx, txt, byte: self.byte_at(t, px, py) };
+        });
+        let Some((txt, t)) = near else { return self.after_break(page_idx) };
+        // What hangs from a break is on its page; from after it, on the next one.
+        let p = Pos { page_idx, txt, byte: if t.source.brk { 0 } else { self.byte_at(t, px, py) } };
         let s = self.position(p)?;
         Some((s, [self.hung_left(g, s.p).unwrap_or(0.), self.hung_top(g, s.p)]))
+    }
+    /// The place after the page break that a paragraph ends with, on the page still without text that
+    /// comes after it, and where that part starts.
+    fn after_break(&self, page_idx: usize) -> Option<(TextPos, [f32; 2])> {
+        let before = &self.pages.get(page_idx.checked_sub(1)?)?.texts;
+        let t = before.iter().rev().find(|t| t.source.p != 0 && self.with_editor(|e| e.in_body(t.source.p)).unwrap_or(false)).filter(|t| t.source.brk)?;
+        Some((TextPos { p: t.source.p, i: t.until() }, [0., self.pages[page_idx].margin[0]]))
     }
     /// The top of a paragraph: that of its first line on the page, unless what hangs from it pushed it down.
     fn hung_top(&self, g: &layout::Page, p: u32) -> f32 {

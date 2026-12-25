@@ -1480,7 +1480,6 @@ Este fondo en todas las páginas	Atzeko plano hau orri guztietan
 Sin fondo propio	Atzeko plano propiorik ez
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Hau diapositibetan egiten da: itxi lehenik maisu-ikuspegia
 No se ha puesto el fondo: {}	Ez da atzeko planoa jarri: {}
-esta diapositiva no tiene un color de fondo propio	diapositiba honek ez du atzeko planoaren kolore propiorik
 la presentación no tiene patrón	aurkezpenak ez du maisurik
 esto no tiene fondo	honek ez du atzeko planorik
 no existe ese diseño	diseinu hori ez da existitzen
@@ -4085,7 +4084,7 @@ tecla::Inicio	Hasiera
 tecla::Fin	Amaiera
 tecla::Retroceso	Atzera-tekla
 tecla::Espacio	Zuriunea
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, kurtsorea dagoen lekuan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	PDFaren {} letra-tipoak ez dauka «{}»: lerro hori {} letra-tipoarekin idazten da, antzekoa baita
@@ -4103,7 +4102,7 @@ Copiar la dirección del enlace	Kopiatu estekaren helbidea
 Insertar leyenda…	Txertatu epigrafea…
 Color de fondo de la celda…	Gelaxkaren atzeko planoaren kolorea…
 Sombreado: otro color…	Itzaldura: beste kolore bat…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrastatu bere lekura eta egin klik kanpoan erabiltzen hasteko
+Pulsa fuera de él para empezar a usarlo	Egin klik kanpoan erabiltzen hasteko
 Barra de desplazamiento	Korritze-barra
 Botón de opción	Aukera-botoia
 Casilla de verificación	Kontrol-laukia
@@ -4917,7 +4916,6 @@ Alto (%)	Altuera (%)
 Es solo un adorno: el lector de pantalla se lo salta	Apaingarria baino ez da: pantaila-irakurleak saltatu egiten du
 Lo elegido no tiene texto	Hautatutakoak ez du testurik
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Objektu bat dago hautatuta: sakatu Esc gelaxkei formatua emateko
-Circular en 3D	Sektore-diagrama 3Dn
 Con un segundo círculo	Bigarren zirkulu batekin
 Con una barra al lado	Barra batekin alboan
 Porciones aparte	Aparteko zatiak
@@ -5031,3 +5029,14 @@ Inclinación (°)	Inklinazioa (°)
 Perspectiva (°)	Perspektiba (°)
 Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Grafikoen datuak orri berrietan daude, «{}» orritik «{}» orrira
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, gelaxkan; Esc teklak bertan behera uzten du.
+Más bordes…	Ertz gehiago…
+Al incluirlas, también cuentan a partir de ahora.	Sartuz gero, hemendik aurrera ere kontatuko dira.
+Dejar fuera	Kanpoan utzi
+Hay una fila más debajo de los datos de la tabla dinámica	Errenkada bat gehiago dago taula dinamikoaren datuen azpian
+Hay {} filas más debajo de los datos de la tabla dinámica	{} errenkada gehiago daude taula dinamikoaren datuen azpian
+Hacer aparecer el texto de una vez	Agerrarazi testua aldi berean
+Hacer aparecer el texto párrafo a párrafo	Agerrarazi testua paragrafoz paragrafo
+Capa: {}	Geruza: {}
+Guías para un tríptico	Triptiko baterako gidak

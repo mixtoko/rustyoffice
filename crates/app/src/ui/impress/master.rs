@@ -366,12 +366,7 @@ impl App {
             OpP::BackgroundAll => {
                 self.with_slides(|v, _| {
                     let i = v.current;
-                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let f = match e.background_look(i) {
-                        presentation::FillLook::Nothing | presentation::FillLook::Other => return Err("esta diapositiva no tiene un color de fondo propio".into()),
-                        f => f,
-                    };
-                    background_on_all(e, i, Background::Fill(f))
+                    v.editor.as_mut().ok_or("no se puede editar")?.background_on_all(i)
                 });
             }
             OpP::Colors => {
@@ -517,24 +512,3 @@ impl App {
     }
 }
 
-/// Puts a background on the master of slide `i` and takes away every slide's own, as one step.
-fn background_on_all(e: &mut Editor, i: usize, f: Background) -> Result<(), String> {
-    let k = e.master_of(i).ok_or("la presentación no tiene patrón")?;
-    let master = e.masters().get(k - MASTER).map(|p| MASTER + p.master).ok_or("la presentación no tiene patrón")?;
-    e.group(|e| {
-        e.set_background(master, f.clone())?;
-        // The layouts and slides with a background of their own would hide it.
-        let layouts: Vec<usize> = (0..e.masters().len()).filter(|j| e.masters()[*j].class == MasterKind::Layout && MASTER + e.masters()[*j].master == master).map(|j| MASTER + j).collect();
-        for d in layouts {
-            if e.has_background(d) {
-                e.set_background(d, Background::Inherited)?;
-            }
-        }
-        for j in 0..e.num() {
-            if e.has_background(j) {
-                e.set_background(j, Background::Inherited)?;
-            }
-        }
-        Ok(())
-    })
-}

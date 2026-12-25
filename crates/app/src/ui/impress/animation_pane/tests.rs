@@ -193,3 +193,54 @@ fn a_click_on_the_trigger_plays_its_effect() {
     assert_eq!(b.app.show.as_ref().map(|p| (p.i, p.click)), Some((k + 1, 0)));
     key(&mut b, Key::Esc, false);
 }
+
+#[test]
+fn a_list_comes_point_by_point_from_the_menu() {
+    let (mut b, k, body, star, _) = list_slide();
+    let menu = |b: &mut Bench| {
+        b.app.make(Action::Impress(Op::AnimationMenu));
+        let bar::List::Options(m) = &b.app.menu.as_ref().unwrap().what else { panic!() };
+        let v: Vec<Action> = m.iter().filter_map(|o| o.order.clone()).collect();
+        b.app.menu = None;
+        v
+    };
+    let by = |on: bool| Action::Impress(Op::Extra(super::super::OpX::ByParagraphs(on)));
+    assert!(menu(&mut b).contains(&by(true)));
+    b.app.make(by(true));
+    let l: Vec<PaneEffect> = list_of(&mut b, k).into_iter().filter(|e| e.shape == Some(body)).collect();
+    assert_eq!(l.iter().map(|e| (e.para, e.effect)).collect::<Vec<_>>(), [0, 1, 2].map(|p| (Some(p), Some(Effect::Fade))));
+    assert!(menu(&mut b).contains(&by(false)));
+    b.app.make(by(false));
+    assert_eq!(list_of(&mut b, k).iter().filter(|e| e.shape == Some(body)).count(), 1);
+    // Without an entrance it just appears, and it is all one step.
+    let ed = b.app.slides().unwrap().editor.as_mut().unwrap();
+    ed.set_effect(k, &[body], None).unwrap();
+    b.app.make(by(true));
+    let l: Vec<PaneEffect> = list_of(&mut b, k).into_iter().filter(|e| e.shape == Some(body)).collect();
+    assert_eq!(l.iter().map(|e| e.effect).collect::<Vec<_>>(), [Some(Effect::Appear); 3]);
+    b.app.make(Action::Undo);
+    assert!(list_of(&mut b, k).iter().all(|e| e.shape != Some(body)));
+    // What has no list says nothing of it.
+    b.app.slides().unwrap().sel = vec![star];
+    assert!(!menu(&mut b).contains(&by(true)));
+}
+#[test]
+fn the_triggers_say_what_is_written_in_them() {
+    let (mut b, k, body, _, button) = list_slide();
+    let names = b.app.slides().unwrap().editor.as_mut().unwrap().shape_names(k);
+    let of = |id: u32| names.iter().find(|n| n.0 == id).unwrap().1.clone();
+    assert!(of(body).ends_with(": Uno Uno a Dos"), "{}", of(body));
+    assert!(!of(button).contains(':'));
+}
+#[test]
+fn a_name_with_spaces_is_spelled_in_a_list() {
+    let mut s = crate::ui::dialog::Spelled::default();
+    let v = ["Una página", "Una diapositiva", "Otra"];
+    let mut now = 2;
+    assert!(!s.going_on(1));
+    for c in ["u", "n", "a", " ", "d"] {
+        now = s.find(1, c, &v, now).unwrap();
+        assert!(s.going_on(1) && !s.going_on(2));
+    }
+    assert_eq!(now, 1);
+}

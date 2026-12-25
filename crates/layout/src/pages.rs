@@ -316,6 +316,10 @@ fn free_beside(boxes: &[Excluded], mut y: f32, height: f32, w: f32) -> (f32, f32
     }
     (y, 0., w)
 }
+/// Where the part of a paragraph that starts at `i` ends: after its page or column break, or at its end.
+fn until_break(at: &[Atom], i: usize) -> usize {
+    at[i..].iter().position(|a| matches!(a.kind, Kind::PageBreak | Kind::ColumnBreak)).map_or(at.len(), |k| i + k + 1)
+}
 /// Boxes relative to which floating objects are placed.
 struct Frame {
     page: [f32; 4],
@@ -1128,7 +1132,7 @@ impl<'a> Engine<'a> {
         let has_floating = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_some()));
         if has_floating {
             // If the paragraph does not fit here, its objects go with it.
-            if !self.is_blank && self.y + before + self.under_objects(&at) + self.empty_height(p) > self.background() {
+            if !self.is_blank && self.y + before + self.under_objects(&at[..until_break(&at, 0)]) + self.empty_height(p) > self.background() {
                 self.next_column();
                 before = room.0;
             }
@@ -1136,7 +1140,7 @@ impl<'a> Engine<'a> {
             if !self.is_blank && self.y + before + 4. * self.empty_height(p) > self.background() || p.prop.keep_lines {
                 without_floats = self.page_list.last().cloned();
             }
-            self.floats(&at, self.y + before);
+            self.floats(&at[..until_break(&at, 0)], self.y + before);
         }
         let mut w;
         let mut i = 0;
@@ -1297,14 +1301,14 @@ impl<'a> Engine<'a> {
                     return;
                 }
                 match brk {
-                    Some(Break::Page) => {
-                        self.new_page();
+                    Some(k) => {
+                        match k {
+                            Break::Page => self.new_page(),
+                            Break::Column => self.next_column(),
+                        }
                         y = self.y;
-                        continue;
-                    }
-                    Some(Break::Column) => {
-                        self.next_column();
-                        y = self.y;
+                        // What hangs from the text after the break goes there with it.
+                        self.floats(&at[i..until_break(&at, i)], y);
                         continue;
                     }
                     None => {}
@@ -1322,7 +1326,7 @@ impl<'a> Engine<'a> {
             self.next_column();
             y = self.y;
             if again {
-                self.floats(&at, y);
+                self.floats(&at[..until_break(&at, 0)], y);
             }
         }
     }
