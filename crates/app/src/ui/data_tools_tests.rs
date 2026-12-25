@@ -314,6 +314,32 @@ fn consolidate_analysis_and_look() {
     assert_eq!(b.app.sheet_view().unwrap().overlay.arrows.len(), 1);
 }
 
+/// A forecast from its dialog, and the groups that its formulas ask for.
+#[test]
+fn forecast_and_automatic_outline() {
+    let mut b = Bench::table();
+    let v: Vec<(u32, u32, String)> = (0..8).flat_map(|f| [(f, 5, format!("{}", 2001 + f)), (f, 6, format!("{}", 10 + f * 3))]).collect();
+    write(&mut b, &v.iter().map(|x| (x.0, x.1, x.2.as_str())).collect::<Vec<_>>());
+    write(&mut b, &[(8, 6, "=G1+G2+G3+G4+G5+G6+G7+G8")]);
+    b.app.make(Action::Data(DataAction::AutoOutline));
+    b.paint();
+    assert_eq!(sheet(&mut b).outline.rows.level(3), 1);
+    choose(&mut b, "F1:G8");
+    tool(&mut b, Tool::Forecast);
+    b.paint();
+    set(&mut b, 3, "0");
+    dialog(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_some());
+    set(&mut b, 3, "2");
+    accept(&mut b);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    assert_eq!((number(&mut b, 9, 0), sheet(&mut b).objects.len()), (2009., 1));
+    assert!((number(&mut b, 10, 2) - 37.).abs() < 1.);
+    b.key(Key::Char('z'), true);
+    assert_eq!(number(&mut b, 0, 5), 2001.);
+}
+
 /// The picture of a header: put, sized, seen on the page and taken out.
 #[test]
 fn header_picture() {

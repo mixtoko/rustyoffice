@@ -5,6 +5,7 @@ use super::form::{range, range_text, Form, Item, Values};
 use super::*;
 use ::spreadsheet::analysis::{Analysis, Tails};
 use ::spreadsheet::autoformat::Look;
+use ::spreadsheet::forecast_sheet::Forecast;
 use ::spreadsheet::consolidate::{Consolidation, FUNCTIONS};
 use ::spreadsheet::solver::{Goal, Limit, Method, Model, Relation, Side};
 use ::spreadsheet::{Range, TableStyleIntensity};
@@ -327,6 +328,35 @@ impl App {
             _ => true,
         };
         self.open_form(f, vec![(2, r.a1()), (6, String::new()), (7, "3".into()), (8, String::new()), (9, String::new()), (10, String::new()), (11, ::spreadsheet::functions::to_local("0.3")), (13, "10".into())]);
+    }
+
+    pub(in super::super) fn open_forecast(&mut self) {
+        let Some((r, titles)) = self.data_here() else { return };
+        let items = vec![
+            Item::Text(1, "Fechas y valores", 200., "Dos columnas"),
+            Item::Check(2, "La primera fila tiene títulos", titles),
+            Item::Text(3, "Periodos que prever", 100., ""),
+            Item::Text(4, "Confianza (%)", 100., ""),
+            Item::Text(5, "Periodos por temporada", 100., "Vacío: los que convengan"),
+            Item::Note("Crea una hoja con los datos, la previsión con sus límites y un gráfico. Con 12 periodos por temporada se repite cada año lo que va por meses; con 0 no hay temporadas."),
+        ];
+        let apply = |app: &mut App, v: &Values| -> Result<(), String> {
+            let (j, r) = v.range(app, 1)?;
+            let whole = |id: u8| v.number(id).and_then(|x| if x.fract() == 0. && (0. ..1e6).contains(&x) { Ok(x as usize) } else { Err("Escribe un número entero".to_string()) });
+            let season = if v.text(5).is_empty() { None } else { Some(whole(5)?) };
+            // One step is no season: it is what the formula takes as finding it out.
+            let o = Forecast { titles: v.on(2), ahead: whole(3)?, confidence: v.number(4)? / 100., season: season.map(|k| if k == 1 { 0 } else { k }) };
+            let n = app.dialog_edit(|e, w| e.forecast_sheet(&mut w.workbook, j, r, &o))?;
+            app.go_to_new_sheet(n);
+            Ok(())
+        };
+        let mut f = Form::new("Hoja de previsión", items, Box::new(apply));
+        f.cells = &[(1, Points::Range)];
+        f.labels = 180.;
+        let rows = (r.f1 - r.f0 + 1).saturating_sub(titles as u32);
+        let sheet = self.active().map_or(0, |a| a.0);
+        let season = self.sheet_view().and_then(|v| v.workbook.season_of(sheet, r, titles)).map(|k| k.to_string()).unwrap_or_default();
+        self.open_form(f, vec![(1, r.a1()), (3, (rows / 4).clamp(3, 60).to_string()), (4, "95".into()), (5, season)]);
     }
 
     pub(in super::super) fn open_autoformat(&mut self) {

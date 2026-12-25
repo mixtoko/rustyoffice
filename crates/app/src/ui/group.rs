@@ -68,6 +68,10 @@ impl App {
         let Some((rows, i)) = self.outline_axis() else { return self.notify("Pon el cursor en un grupo o en su fila de total") };
         self.edit(|e, v| e.detail(&mut v.workbook, sheet, rows, i, show));
     }
+    pub(super) fn auto_outline(&mut self) {
+        let Some((sheet, _, _)) = self.active() else { return };
+        self.edit(|e, v| e.auto_outline(&mut v.workbook, sheet));
+    }
     pub(super) fn remove_outline(&mut self) {
         let Some((sheet, _, _)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };

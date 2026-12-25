@@ -37,6 +37,7 @@ pub(crate) use algebra::transform;
 mod words;
 #[path = "eval_ets.rs"]
 mod ets;
+pub(crate) use ets::{steps_after, usual_season};
 #[path = "eval_lambda.rs"]
 mod lambda;
 #[path = "eval_pivotdata.rs"]

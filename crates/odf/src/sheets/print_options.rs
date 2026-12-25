@@ -27,6 +27,9 @@ pub(super) fn odf(setup: Option<&Node>) -> (bool, String) {
 }
 const ERRORS: [&str; 3] = ["blank", "dash", "NA"];
 
+/// What is printed or not in `style:print`, and in `ro:without` when it is not.
+pub(super) const SEEN: [(&str, &str); 4] = [("charts", "charts"), ("drawings", "drawings"), ("objects", "images"), ("zero-values", "zeros")];
+
 /// The attributes of `pageSetup` for a `style:page-layout-properties`.
 pub(super) fn xlsx(p: &Node) -> String {
     let mut o = String::new();
@@ -38,6 +41,12 @@ pub(super) fn xlsx(p: &Node) -> String {
     }
     if p.attr("print").is_some_and(|v| v.split_whitespace().any(|x| x == "annotations")) {
         o.push_str(if p.attr("ro:comments") == Some("as-displayed") { " cellComments=\"asDisplayed\"" } else { " cellComments=\"atEnd\"" });
+    }
+    if let Some(v) = p.attr("print") {
+        let without: Vec<&str> = SEEN.iter().filter(|k| !v.split_whitespace().any(|x| x == k.0)).map(|k| k.1).collect();
+        if !without.is_empty() {
+            o.push_str(&format!(" ro:without=\"{}\"", without.join(" ")));
+        }
     }
     if let Some(e) = ERRORS.iter().find(|e| p.attr("ro:errors") == Some(e)) {
         o.push_str(&format!(" errors=\"{e}\""));

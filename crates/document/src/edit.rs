@@ -90,6 +90,8 @@ mod cell_formulas;
 mod table_tools;
 mod cell_text;
 mod user_fields;
+mod field_code;
+pub use field_code::FieldCode;
 mod frames;
 mod find_format;
 mod cell_block;

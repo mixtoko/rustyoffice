@@ -56,7 +56,11 @@ impl SheetView {
     fn overlay_layout(&mut self, h: &Arc<Sheet>, f: &mut Fonts) {
         if self.overlay.breaks && self.overlay.layout.is_none() {
             let wider = self.on_print(f);
-            self.overlay.layout = Some(self.page_layout(h, None, wider, f));
+            let mut h = h.clone();
+            if h.print.without != [false; 4] {
+                Arc::make_mut(&mut h).on_paper();
+            }
+            self.overlay.layout = Some(self.page_layout(&h, None, wider, f));
         }
     }
     /// The columns of each page across, as its lines are drawn on the sheet.

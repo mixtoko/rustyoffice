@@ -287,6 +287,32 @@ impl Model {
     }
 }
 
+/// How many steps a season usually has, if there are at least two: a year of months or quarters, a
+/// week of days. It is better than looking for one in few points.
+pub(crate) fn usual_season(x: &[f64], f1904: bool) -> Option<usize> {
+    let m = Model::new(x, &vec![0.; x.len()], &Settings { season: 0, completes: true, gather: 1, additive: true }, f1904).ok()?;
+    let k = match m.monthly {
+        Some(_) if [1., 2., 3., 4., 6.].contains(&m.step) => (12. / m.step) as usize,
+        None if m.step == 1. => 7,
+        _ => return None,
+    };
+    (m.y.len() >= 2 * k).then_some(k)
+}
+/// The next steps of some days or numbers, if they go at even steps and few are missing. Those of
+/// the same day of each month go on by months.
+pub(crate) fn steps_after(x: &[f64], f1904: bool, count: usize) -> Option<Vec<f64>> {
+    let m = Model::new(x, &vec![0.; x.len()], &Settings { season: 0, completes: true, gather: 1, additive: true }, f1904).ok()?;
+    let last = *m.x.last()?;
+    let v = (1..=count).map(|k| {
+        let t = last + m.step * k as f64;
+        let Some(day) = m.monthly else { return Some(t) };
+        let (month, year) = ((t as i64 - 1).rem_euclid(12) as u32 + 1, (t as i64 - 1).div_euclid(12));
+        // The 30th of February is its last day, but the timeline would no longer be even.
+        series(year, month, day, f1904).filter(|s| *s < 2_958_466.)
+    });
+    v.collect()
+}
+
 /// What a model was made from: the points and how they are read.
 type Source = (Vec<f64>, Vec<f64>, Settings, bool);
 thread_local! {
