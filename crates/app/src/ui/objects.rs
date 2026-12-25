@@ -544,11 +544,14 @@ impl App {
     }
     /// What the menu of the right button over an object has besides what is its own.
     pub(super) fn arrange_entries(&mut self) -> Vec<bar::Choice> {
-        vec![
+        let mut v = vec![
             op(format!("{} ▸", crate::lang::tr("Organizar")), "", Action::Data(data::DataAction::Tool(Tool::Menu(Group::Arrange)))),
             op("Posición y tamaño…", "F4", ask(Ask::Place)),
             op("Duplicar", "Ctrl+D", ask(Ask::Duplicate)),
-        ]
+        ];
+        self.load_editing();
+        v.splice(0..0, self.diagram_choice());
+        v
     }
     /// Exact place and size, in the unit of the preferences.
     fn open_place(&mut self, picks: Vec<Item>, b: [f64; 4]) {

@@ -572,6 +572,17 @@ const FEATURES: &[Feature] = &[
         let s = e.put_cover((s, s), 1, &["Informe de ventas", "Primer trimestre", "Ana Pérez", "3 de abril"].map(String::from))?;
         e.set_colors_and_fonts(s, "Propio", [0, 0xFFFFFF, 0x402000, 0xFFF4E0, 0xB04A00, 0x3A6EA5, 0x6A8E3A, 0xC09000, 0x7A4A8A, 0x409090, 0x0044AA, 0x703070], "Liberation Serif", "Liberation Sans").map(drop)
     }),
+    ("diagrams", &[("<draw:g ", 5), ("<svg:desc", 5)], &["Dirección", "Ventas & más"], |e| {
+        use ooxml::diagram::{from_lines, Diagram, Kind};
+        for kind in Kind::ALL {
+            let s = line(e, "Un diagrama:")?;
+            let s = e.split(s)?;
+            let (d, size) = (Diagram { kind, items: from_lines(crate::LIST) }, e.diagram_room(s));
+            let drawn = d.lay_out(size, 14., &mut crate::width);
+            e.put_diagram(s, None, &d, &drawn, size)?;
+        }
+        Ok(())
+    }),
 ];
 
 fn made(all: &[Feature]) -> Result<Vec<u8>, String> {

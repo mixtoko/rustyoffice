@@ -49,3 +49,10 @@ fn gather(v: Vec<What>, make: &dyn Fn(Option<usize>) -> Result<Vec<u8>, String>)
     o.push(Sample { name: "everything", ooxml: done(None), expect, words: v.iter().flat_map(|f| f.2).copied().collect() });
     o
 }
+
+/// What the diagrams say.
+const LIST: &str = "Dirección\n    Compras\n    Ventas & más\nTaller\nCalidad";
+/// The width of a text at size 1, that of a wide letter: no fonts are needed to make the samples.
+fn width(s: &str, _bold: bool) -> f32 {
+    s.chars().count() as f32 * 0.6
+}

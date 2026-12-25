@@ -106,6 +106,19 @@ pub(crate) fn paint_png(commands: &[Command], area: [f32; 4], ppi: f32) -> Optio
     clip::png_from_two_backgrounds(&black, &white, pw, ph).map(|b| clip::with_resolution(b, ppi * k))
 }
 
+/// A small picture of what is drawn, on white, for a preview of at most `room`: with twice its points and no more.
+pub(crate) fn paint_preview(commands: &[Command], area: [f32; 4], room: (f32, f32)) -> Option<Vec<u8>> {
+    let [x, y, w, h] = area;
+    if !(w > 0. && h > 0. && w.is_finite() && h.is_finite()) {
+        return None;
+    }
+    let k = 2. * (room.0 / w).min(room.1 / h);
+    let (pw, ph) = (((w * k).ceil() as usize).clamp(1, 4096), ((h * k).ceil() as usize).clamp(1, 4096));
+    let mut px = vec![0xFFFFFF; pw * ph];
+    Painter::default().paint(&mut Canvas::new(&mut px, pw, ph), commands, k, -x * k, -y * k);
+    clip::png_from_two_backgrounds(&px, &px, pw, ph)
+}
+
 /// The text looks like an address or a file, as programs that copy an image often add.
 fn just_a_link(t: &str) -> bool {
     let t = t.trim();

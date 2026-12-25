@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Diagrams in the four programs** (Insert > Diagram): a list, a process, a cycle, an org chart or a pyramid from a list of texts with levels, seen while it is typed. They
+  are shapes in a group with the colours of the document and glued connectors, which other programs open too, and they open again as a list to be changed.
+  In slides and drawings, "Convert to Diagram" makes one from the text of a box.
 - **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
   touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Equation puts a new one in the text that is
   being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.
@@ -133,6 +136,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- Connectors glued inside of a group are no longer far from it when an ODS is opened.
 - **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
   when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video
   that was opened in another program is kept for some hours.

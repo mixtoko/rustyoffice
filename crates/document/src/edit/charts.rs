@@ -62,7 +62,7 @@ fn is_ours(r: &ooxml::Relationship) -> bool {
 }
 
 impl Editor {
-    pub(super) fn theme(&mut self) -> ooxml::theme::Theme {
+    pub fn theme(&mut self) -> ooxml::theme::Theme {
         let rels = self.q.relationships(&self.part);
         self.q.theme(&rels)
     }

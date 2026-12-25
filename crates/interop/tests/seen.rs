@@ -188,7 +188,7 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("cells", "xlsx", "text", "a space before the percent sign"),
     ("outline", "xlsx ods", "text", "a text that does not fit is cut at another letter"),
     ("page", "xlsx ods", "look", "the lines of the grid are printed black"),
-    ("pictures", "ods", "look", "the height of the rows is fitted again"),
+    ("diagrams pictures", "ods", "look", "the height of the rows is fitted again"),
     ("shapes", "xlsx", "text", "the turned text that does not fit is cut"),
     ("pivot pivot-chart-slicers", "xlsx", "text look pages", "the pivot table is made again, with its own words and borders"),
     ("slicers pivot-chart-slicers", "xlsx", "text look", "there are no slicers"),
@@ -203,7 +203,7 @@ const KNOWN: &[(&str, &str, &str, &str)] = &[
     ("header-picture page report", "html", "text", "without pages there are no headers, nor numbers in the table of contents"),
     ("fields", "html", "text", "nor the number of the page, and the name of the file is that of the document"),
     ("letters", "html", "text", "the capitals and the spaced letters are in its style, and LibreOffice shows some of them"),
-    ("group shapes object-tools", "rtf", "text look pages", "a shape is made as small as its text"),
+    ("group shapes object-tools diagrams", "rtf", "text look pages", "a shape is made as small as its text"),
 ];
 
 /// The same, of what we show once LibreOffice has opened it and saved it again.
@@ -214,12 +214,13 @@ const KNOWN_AGAIN: &[(&str, &str, &str, &str)] = &[
     ("more-looks", "pptx", "look", "it has not all the patterns, and puts another"),
     ("charts", "xlsx", "look", "the columns are saved a little narrower"),
     ("surface", "xlsx ods", "text look", "there are no surfaces: they are saved as what they were shown as"),
-    ("charts pictures", "ods", "text look", "the rows of height fitted again move what goes below"),
+    ("diagrams", "xlsx", "look", "the elbows and the curves of its connectors go another way"),
+    ("charts diagrams pictures", "ods", "text look", "the rows of height fitted again move what goes below"),
     ("pivot pivot-chart-slicers slicers", "xlsx", "text look", "the pivot table is made again and there are no slicers"),
     ("text-box", "docx", "look", "it is saved as high as its text, as it is shown there"),
     ("envelope", "docx odt", "pages text look", "the last line of the envelope is no longer the smallest, and does not fit"),
     ("envelope sections page", "rtf", "pages text look", "the columns and the background are lost, and RTF has no paper as large as that envelope"),
-    ("shapes group object-tools", "rtf", "pages text look", "the text of a shape is saved as that of a WordArt, with its size"),
+    ("shapes group object-tools diagrams", "rtf", "pages text look", "the text of a shape is saved as that of a WordArt, with its size"),
     ("notes report", "rtf", "pages text look", "the notes at the end have a page of their own, and the headings of a table are not repeated"),
     ("picture-looks picture-watermark watermark", "rtf", "look", "a picture is no longer washed out or mirrored, and a watermark is in another place"),
 ];

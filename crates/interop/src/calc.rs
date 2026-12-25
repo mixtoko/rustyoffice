@@ -289,6 +289,14 @@ const FEATURES: &[Feature] = &[
         e.width(l, i, 0, 0, 240.)?;
         e.width(l, i, 1, 3, 110.)
     }),
+    ("diagrams", &[("<draw:connector ", 6), ("<draw:g ", 5)], &["Dirección", "Ventas & más"], |e, l, i| {
+        use ooxml::diagram::{from_lines, Diagram, Kind};
+        for (k, kind) in Kind::ALL.into_iter().enumerate() {
+            let d = Diagram { kind, items: from_lines(crate::LIST) };
+            e.put_diagram(l, i, None, &d, &d.lay_out((390., 210.), 16., &mut crate::width), [20., [20., 320., 620., 1100., 1400.][k], 520., 280.])?;
+        }
+        Ok(())
+    }),
 ];
 
 fn made(all: &[Feature]) -> Result<Vec<u8>, String> {

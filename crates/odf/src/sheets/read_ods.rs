@@ -2861,9 +2861,9 @@ impl Ods {
             for m in v {
                 let way = ways.next().flatten();
                 if let (Some(w), Placed::Shape(x)) = (way, &mut m.content) {
-                    *x = w.put(x);
                     let (left, top) = m.cell.map_or((0., 0.), |(f, c)| (Ods::column_x(h, c), Ods::row_y(h, f)));
                     [m.x, m.y, m.w, m.h] = [w.at[0] - left, w.at[1] - top, w.at[2], w.at[3]];
+                    *x = w.put(x, (m.x, m.y));
                     m.turn = Some((w.turn, m.turn.is_some_and(|t| t.1)));
                     m.end = None;
                 }

@@ -11,6 +11,7 @@ pub mod logos;
 pub mod controls;
 mod carried_rules;
 mod controls_edit;
+mod diagram_edit;
 mod controls_move;
 mod embedded_edit;
 pub mod signature_line;
