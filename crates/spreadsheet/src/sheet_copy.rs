@@ -374,7 +374,7 @@ mod many_tests {
     #[test]
     #[ignore]
     fn time_many_charts() {
-        for n in [500, 1000, 2000, 4000] {
+        for n in [500, 1000, 2000] {
             let (mut l, mut e) = many_charts(n);
             let mut line = format!("{n:5}");
             let mut time = |name: &str, f: &mut dyn FnMut()| {

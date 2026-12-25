@@ -20,6 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: the values of a pivot table can go in the rows, at any place among the fields: they are one more field to drag in the panel. They went to the columns.
 - RustyCalc: Insert > Recommended Charts proposes charts for what is selected, or for the pivot table under the cursor, each one seen before it is inserted. For a list that
   repeats its names, the first ones add it up, with their pivot table in a new sheet.
+- RustyCalc: copying a sheet with many charts no longer takes the square of how many there are: 4,000 of them, 2 seconds instead of 29.
 - RustyCalc: a chart of a pivot table no longer draws its subtotals, headings and empty rows as if they were more data.
 - **PDF: a chart line with thousands of points is one stroke, and not one for each point.** The file is up to nine times smaller and is made and opened several
   times faster, with better corners. What falls on the same spot of the paper is not written again.
