@@ -509,6 +509,9 @@ impl DocxWriter<'_> {
         if self.d.no_expand_break {
             o.push_str("<w:doNotExpandShiftReturn/>");
         }
+        if self.d.grid_in_tables {
+            o.push_str("<w:adjustLineHeightInTable/>");
+        }
         if self.d.add_spacing {
             o.push_str("<w:doNotUseHTMLParagraphAutoSpacing/>");
         }
@@ -781,6 +784,7 @@ impl DocxWriter<'_> {
                 Align::Right => "right",
                 Align::Just => "both",
                 Align::JustAll => "distribute",
+                Align::JustThai => "thaiDistribute",
                 Align::JustCenter => "both\" ro:last=\"center",
             };
             let _ = write!(o, "<w:jc w:val=\"{v}\"/>");

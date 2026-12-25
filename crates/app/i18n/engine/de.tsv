@@ -1297,3 +1297,4 @@ Ya hay demasiadas vistas	Es gibt bereits zu viele Ansichten
 la altura de la cuadrícula va de 1 a 1584 puntos	die Rasterhöhe geht von 1 bis 1584 Punkt
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Die Transparenz der Buchstaben lesen aus einer RTF-Datei nur die Programme von RustyOffice.
 la presentación ha cambiado: compárala otra vez	die Präsentation hat sich geändert: bitte erneut vergleichen
+La última línea centrada de un párrafo justificado no se guarda en RTF.	Die zentrierte letzte Zeile eines Absatzes im Blocksatz wird in RTF nicht gespeichert.

@@ -223,7 +223,7 @@ pub const LABEL: &str = "Number_5f_label_5f_";
 /// Word, Word's. All are
 /// said: with only some, the others are taken as in its oldest files.
 fn settings(d: &Doc, marks: bool) -> String {
-    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
+    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break), (super::model::GRID_IN_TABLES, d.grid_in_tables)];
     let mut o = String::new();
     let mut put = |k: &str, v: bool| {
         let v = v && k != super::model::TO_THE_TEXT;
@@ -648,7 +648,7 @@ impl OdtWriter<'_> {
     fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
         let mut a = paragraph_attrs(p, page_num, self.d.no_shrink);
         // The style under it may say something else of its last line.
-        if p.align == Some(Align::Just) && *self.last_lines.get_or_init(|| self.d.styles.iter().any(|s| matches!(s.pp.align, Some(Align::JustAll | Align::JustCenter)))) {
+        if matches!(p.align, Some(Align::Just | Align::JustThai)) && *self.last_lines.get_or_init(|| self.d.styles.iter().any(|s| matches!(s.pp.align, Some(Align::JustAll | Align::JustCenter)))) {
             a.push_str(" fo:text-align-last=\"start\"");
         }
         p.kept.put(super::kept::PARAGRAPH, &mut a);
@@ -2341,13 +2341,13 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
             Align::Left => "start",
             Align::Center => "center",
             Align::Right => "end",
-            Align::Just => "justify",
+            Align::Just | Align::JustThai => "justify",
             Align::JustAll => "justify\" fo:text-align-last=\"justify",
             Align::JustCenter => "justify\" fo:text-align-last=\"center",
         };
         let _ = write!(o, " fo:text-align=\"{v}\"");
         // LibreOffice looks at the paragraph for how much the spaces may shrink.
-        if matches!(a, Align::Just | Align::JustAll | Align::JustCenter) && !no_shrink {
+        if matches!(a, Align::Just | Align::JustThai | Align::JustAll | Align::JustCenter) && !no_shrink {
             o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
         }
     }

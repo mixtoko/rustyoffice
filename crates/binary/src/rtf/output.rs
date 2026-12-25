@@ -488,7 +488,7 @@ impl Reader<'_> {
         // And justified lines do not shrink their spaces in one.
         let apart = "<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/><w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>";
         let [first, tabs, notes] = self.settings();
-        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{apart}{}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" }, ooxml::WORD_NOW);
+        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{}{apart}{}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if !self.no_grid_in_tables && self.gridded { "<w:adjustLineHeightInTable/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" }, ooxml::WORD_NOW);
         part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
         if !self.lists.is_empty() {
             part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;

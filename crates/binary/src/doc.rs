@@ -144,6 +144,8 @@ pub(crate) struct Doc<'a> {
     pub even_pages: bool,
     /// The spaces between two paragraphs add up instead of the larger one counting.
     pub add_spacing: bool,
+    /// The grid of the page is that of its tables too.
+    pub grid_in_tables: bool,
     pub tab: u16,
     pub warnings: Vec<String>,
 }
@@ -195,6 +197,7 @@ impl<'a> Doc<'a> {
             around: Default::default(),
             even_pages: false,
             add_spacing: false,
+            grid_in_tables: false,
             tab: 720,
             warnings: vec![],
         };
@@ -238,6 +241,7 @@ impl<'a> Doc<'a> {
         d.even_pages = dop.first().is_some_and(|b| b & 1 != 0);
         // Word 97 did not have the option: its spaces always add up.
         d.add_spacing = dop.get(512).is_none_or(|b| b & 4 != 0);
+        d.grid_in_tables = dop.get(512).is_none_or(|b| b & 8 == 0) && d.sections.iter().any(|s| s.2.on_grid);
         d.tab = Some(u16_(dop, 10)).filter(|t| (36..=4320).contains(t)).unwrap_or(720);
         d.around = drawing::Around::read(t, &d.fib);
         Ok(d)

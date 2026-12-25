@@ -95,7 +95,8 @@ pub fn align(v: &str) -> Align {
         "center" => Align::Center,
         "right" | "end" => Align::Right,
         "both" | "lowKashida" | "mediumKashida" | "highKashida" => Align::Justified,
-        "distribute" | "thaiDistribute" => Align::JustifiedAll,
+        "distribute" => Align::JustifiedAll,
+        "thaiDistribute" => Align::Justified,
         _ => Align::Left,
     }
 }

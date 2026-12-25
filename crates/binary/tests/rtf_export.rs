@@ -199,4 +199,9 @@ fn letters_with_features_transparent_and_turned() {
 fn the_grid_of_the_page() {
     let body = "<w:p><w:pPr><w:snapToGrid w:val=\"0\"/><w:spacing w:after=\"100\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:docGrid w:type=\"lines\" w:linePitch=\"360\"/></w:sectPr>";
     back(&docx(body, &[])).has("document", &["<w:snapToGrid w:val=\"0\"/><w:spacing ", "<w:docGrid w:type=\"lines\" w:linePitch=\"360\"/>"]);
+    // RTF says it when its tables do not follow it.
+    let on = "<w:adjustLineHeightInTable/>";
+    assert!(!back(&docx(body, &[])).part("settings").contains(on));
+    back(&docx(body, &[("settings", &format!("<w:compat>{on}</w:compat>"))])).has("settings", &[on]);
+    back(&docx("<w:p><w:pPr><w:jc w:val=\"thaiDistribute\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>", &[])).has("document", &["<w:jc w:val=\"thaiDistribute\"/>"]);
 }

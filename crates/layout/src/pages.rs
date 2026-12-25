@@ -620,6 +620,11 @@ impl<'a> Engine<'a> {
     pub(crate) fn stack_waiting(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
+        let grid = self.grid;
+        // The grid is of the text of the body, and of its tables if they say so: not of notes, headers or boxes.
+        if !(cell && self.doc.grid_in_tables) {
+            self.grid = 0.;
+        }
         let room = std::mem::replace(&mut self.room, f32::INFINITY);
         let (mut used, mut counted) = (0f32, 0);
         let mut v: Vec<Piece> = vec![];
@@ -677,6 +682,7 @@ impl<'a> Engine<'a> {
             }
         }
         self.depth -= 1;
+        self.grid = grid;
         v
     }
 
@@ -1954,6 +1960,7 @@ impl<'a> Engine<'a> {
             let (x, y) = (self.x_col(), self.y);
             self.page_idx().body.cmds.push(Command::Line { x0: x, y0: y, x1: x + 144., y1: y, thickness: 0.5, color: 0, dash: Dash::Solid });
             self.y += 6.;
+            self.grid = 0.;
             for n in endnotes {
                 self.body(&n.blocks);
             }
@@ -2062,12 +2069,6 @@ impl<'a> Engine<'a> {
     }
     /// Its floating objects are placed relative to the page, in `background`.
     fn painted_area(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
-        let of_body = std::mem::replace(&mut self.grid, s.grid);
-        let r = self.painted_on_grid(z, s, left, footer, w, background);
-        self.grid = of_body;
-        r
-    }
-    fn painted_on_grid(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
         let (mut clean, floating) = apart(z);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();

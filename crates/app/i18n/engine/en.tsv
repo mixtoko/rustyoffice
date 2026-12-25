@@ -1298,3 +1298,4 @@ Ya hay demasiadas vistas	There are already too many views
 la altura de la cuadrícula va de 1 a 1584 puntos	the height of the grid goes from 1 to 1584 points
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Only the programs of RustyOffice read the transparency of letters from an RTF.
 la presentación ha cambiado: compárala otra vez	the presentation has changed: compare it again
+La última línea centrada de un párrafo justificado no se guarda en RTF.	The centred last line of a justified paragraph is not saved in RTF.
