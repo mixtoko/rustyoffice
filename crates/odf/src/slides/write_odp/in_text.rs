@@ -180,3 +180,16 @@ fn geometry_in_text(f: &Shape, text: bool) -> String {
     }
     x
 }
+
+/// The gradient behind a paragraph, as the attributes of its style.
+pub fn shade(g: &ooxml::shade::Gradient, definitions: &mut Definitions) -> String {
+    use ooxml::shade::Kind;
+    let stops = g.stops.iter().map(|s| (s.0, Color { rgb: s.1, alpha: 1., auto: false })).collect();
+    let (angle, center) = match g.kind {
+        Kind::Linear(a) => (a, (0.5, 0.5)),
+        Kind::Round(x, y) | Kind::Square(x, y) => (0., (x, y)),
+    };
+    let g = Gradient { stops, angle, radial: !matches!(g.kind, Kind::Linear(_)), square: matches!(g.kind, Kind::Square(..)), center, stays: false };
+    let (p, media) = Default::default();
+    gradient_attrs(&g, None, &mut context(&p, definitions, &media))
+}

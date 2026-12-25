@@ -380,7 +380,10 @@ impl Styles {
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
                 "snapToGrid" => p.no_grid = !x.active(),
                 "bidi" => p.rtl = x.active(),
-                "shd" => p.background = shadow(x, &self.theme),
+                "shd" => {
+                    p.background = shadow(x, &self.theme);
+                    p.gradient = x.attr("gradient").filter(|_| p.background.is_some()).and_then(ooxml::shade::Gradient::from_word).map(Arc::new);
+                }
                 "pBdr" => {
                     for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
                         if let Some(l) = side(x.child(k), &self.theme) {

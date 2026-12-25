@@ -71,6 +71,7 @@ mod fontwork;
 mod for_slides;
 pub use for_slides::SlideShapes;
 pub use fontwork::NewFontwork;
+mod arts;
 mod charts;
 mod page_layout;
 mod part_columns;
@@ -389,6 +390,8 @@ pub struct Editor {
     old_copies: HashMap<u32, Elem>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
+    /// Those of the SmartArts that were changed, before and after.
+    arts_made: Vec<String>,
     /// Those of the objects with a document inside: their contents and their pictures.
     embedded: Vec<String>,
     /// The relationships that what was last copied names.
@@ -1392,6 +1395,7 @@ impl Editor {
             touched: Touched::default(),
             old_copies: HashMap::new(),
             charts: vec![],
+            arts_made: vec![],
             embedded: vec![],
             copied_ids: Default::default(),
             pending: Pending { all: true, ..Default::default() },
@@ -3645,6 +3649,10 @@ impl Editor {
                 }
                 n -= again;
             }
+            // Where the look or the place of what is found matters, only the text is looked at.
+            if only.is_none() && !pattern.no_text() && e.format.empty() && e.within.is_none() {
+                n += e.replace_in_arts(&pattern, a, &locked)?;
+            }
             if only.is_none() {
                 // The cursor stays in the text where it was.
                 e.reread()?;
@@ -4460,6 +4468,7 @@ impl Editor {
             q,
             part,
             charts,
+            arts_made,
             embedded,
             doc,
             // Already in the package.
@@ -4513,7 +4522,7 @@ impl Editor {
             last: _,
             wide: _,
         } = self;
-        Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
+        Some(Held { q: q.fork()?, part: part.clone(), charts: charts.clone(), arts_made: arts_made.clone(), embedded: embedded.clone(), comments: doc.comments.clone(), texts })
     }
     /// The whole document, for this program and for what turns it into other formats: its notes and
     /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
@@ -4587,6 +4596,7 @@ pub struct Held {
     q: Package,
     part: String,
     charts: Vec<String>,
+    arts_made: Vec<String>,
     embedded: Vec<String>,
     comments: Vec<crate::Comment>,
     texts: Vec<String>,
@@ -4598,7 +4608,7 @@ impl Held {
             return Err("el documento está dañado".into());
         }
         e.load_parts();
-        (e.charts, e.embedded, e.doc.comments) = (self.charts, self.embedded, self.comments);
+        (e.charts, e.arts_made, e.embedded, e.doc.comments) = (self.charts, self.arts_made, self.embedded, self.comments);
         Ok((e, self.texts))
     }
     /// What [`Editor::held_bytes`] would have given.

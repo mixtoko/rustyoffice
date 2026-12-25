@@ -106,6 +106,18 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
         }
     }
 }
+/// What is seen from `from` to `from + h` of the gradient behind a paragraph whose box is `w` × `whole`.
+pub(crate) fn shade(g: &ooxml::shade::Gradient, [x, y, w, h]: [f32; 4], from: f32, whole: f32) -> Command {
+    use ooxml::shade::Kind;
+    let stops = g.stops.iter().map(|s| (s.0, s.1, 1.)).collect();
+    let fill = match g.kind {
+        Kind::Linear(angle) => paint(&Fill::Gradient { stops, angle, radial: false }, w, whole),
+        Kind::Round(cx, cy) | Kind::Square(cx, cy) => Paint::Radial { center: (w * cx, whole * cy), radio: w.hypot(whole) / 2., stops },
+    };
+    let mut q = Figure { contours: vec![(vec![(0., from), (w, from), (w, from + h), (0., from + h)], true)], fill: Some(fill), stroke: None };
+    q.transform(&|p| (p.0 + x, p.1 + y - from));
+    Command::Figure(q.into())
+}
 /// The same, with a picture that is to be repeated as many times as it takes.
 fn repeated(f: &Fill, w: f32, h: f32) -> Paint {
     let one = paint(f, w, h);

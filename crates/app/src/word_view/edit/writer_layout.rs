@@ -165,7 +165,7 @@ impl WordView {
 
     // ---------- Objects ----------
 
-    fn seen(&self, page_idx: usize, o: &layout::PageObject) -> Option<ObjectView> {
+    pub(in crate::word_view) fn seen(&self, page_idx: usize, o: &layout::PageObject) -> Option<ObjectView> {
         let e = self.editing.as_ref()?;
         let position = TextPos { p: o.source.p, i: o.source.begin };
         let id = e.ed.object_at(position)?;

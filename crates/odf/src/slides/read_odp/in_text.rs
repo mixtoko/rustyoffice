@@ -41,3 +41,11 @@ pub fn read(content: &El, styles: &El, jobs: &[(El, bool)], z: &mut Zip) -> Foun
     shapes.iter_mut().flatten().for_each(|f| renumber(f, &numbers));
     Found { shapes, media: p.media, charts: p.charts, warnings: p.warnings.into_iter().collect() }
 }
+
+/// The gradient behind a paragraph.
+pub fn shade(g: &El) -> Option<ooxml::shade::Gradient> {
+    use ooxml::shade::Kind;
+    let g = gradient(g, 1.);
+    let kind = if !g.radial { Kind::Linear(g.angle) } else if g.square { Kind::Square(g.center.0, g.center.1) } else { Kind::Round(g.center.0, g.center.1) };
+    ooxml::shade::Gradient::new(g.stops.into_iter().map(|s| (s.0, s.1.rgb)).collect(), kind)
+}
