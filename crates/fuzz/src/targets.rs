@@ -221,6 +221,10 @@ impl Target {
                 "mimetype",
             ],
             Target::Slides => &[
+                "p159:morph",
+                "byWord",
+                "byChar",
+                "!!a",
                 "indefinite",
                 "0s",
                 "-1s",
@@ -831,6 +835,7 @@ impl Runner {
         lighter(&pptx);
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
             taken_to_another(&mut e, testdir::package::problems(&pptx).is_empty());
+            morph(&mut e, &mut self.fonts, b.len());
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
                 let list = e.animation_list(i);
@@ -1881,5 +1886,20 @@ fn fill_form(b: &[u8], password: Option<&str>) {
         }
         // What was filled in can be filled in again.
         assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+    }
+}
+
+/// A slide going into another one, in either order, whatever the file says.
+fn morph(e: &mut presentation::edit::Editor, f: &mut render::Fonts, seed: usize) {
+    use presentation::transition::By;
+    let last = e.num().min(MAX_EACH).saturating_sub(1);
+    let (Ok(a), Ok(b)) = (e.morph_side(0, f), e.morph_side(last, f)) else { return };
+    let mut painter = render::Painter::default();
+    let mut px = vec![0; 160 * 90];
+    for (a, b, by) in [(&a, &b, By::ALL[seed % 3].0), (&b, &a, By::Object)] {
+        let Some(mut m) = presentation::morph::Morph::new(a, b, by, (160, 90), &mut painter) else { continue };
+        for k in [0., 0.3, 0.8, 1.] {
+            m.draw(&mut render::Canvas::new(&mut px, 160, 90), k, &mut painter);
+        }
     }
 }

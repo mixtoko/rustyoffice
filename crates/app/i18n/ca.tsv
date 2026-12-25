@@ -5362,6 +5362,8 @@ Ej.: {}	Ex.: {}
 Ir a «{}»	Ves a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: s'ha tornat a la vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	El disseny de pàgina no admet panells immobilitzats ni la finestra dividida: es tornaran a veure a la vista normal
+Transformación	Transformació
+Qué se mueve	Què es mou
 # Ribbon
 cinta::Inicio	Inici
 cinta::Diseño	Disseny
@@ -5531,6 +5533,41 @@ Seguir con los menús	Continua amb els menús
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ara són les del LibreOffice. Les que solen anar amb una cinta són Ctrl+G o Ctrl+S per a desar, Ctrl+N per a la negreta i Ctrl+K per a la cursiva.
 Cambiarlos	Canvia-les
 Dejar los que hay	Deixa-les
+Título del gráfico…	Títol del gràfic…
+Títulos de los ejes…	Títols dels eixos…
+Valores en los puntos	Valors als punts
+Administrar fuentes	Gestiona les fonts
+Agregar elemento	Afegeix un element
+Ajustar a la página	Ajusta a la pàgina
+Ajustar área de impresión	Ajusta la impressió
+Cambiar entre filas y columnas	Intercanvia files i columnes
+Cambiar tipo de gráfico	Canvia el tipus de gràfic
+Citas y bibliografía	Citacions i bibliografia
+Colores de las series	Colors de les sèries
+Datos y tipo	Dades i tipus
+Diseño de gráfico	Disposició del gràfic
+Finalizar	Finalitza
+Finalizar y combinar	Finalitza i combina
+Iniciar combinación	Inicia la combinació
+Insertar campo combinado	Insereix un camp de combinació
+Insertar cita	Insereix una citació
+Insertar índice	Insereix un índex
+Marcar entrada	Marca una entrada
+Más comprobaciones	Més comprovacions
+Más funciones	Més funcions
+Registro anterior	Registre anterior
+Registro siguiente	Registre següent
+Sangría y espaciado	Sagnat i espaiat
+Seleccionar datos	Selecciona les dades
+Seleccionar destinatarios	Selecciona els destinataris
+Series y letra	Sèries i lletra
+Tabla de contenido	Taula de continguts
+Tabla de ilustraciones	Taula d'il·lustracions
+Tamaño de diapositiva	Mida de la diapositiva
+Variantes	Variants
+Personalizar…	Personalitza…
+cinta::Desvanecer a negro	Esvaïment a negre
+cinta::Columnas	Columnes
 Combinar formas	Combina formes
 Fragmentar	Fragmenta
 Elige dos formas	Trieu dues formes
@@ -5557,3 +5594,33 @@ Descargando…	S’està baixant…
 Dirección:	Adreça:
 Son demasiados datos de una vez	Són massa dades de cop
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les dades encara s’estan llegint. Si cancel·les, el full es queda com està.
+Galería…	Galeria…
+Galería	Galeria
+Aviso	Avís
+Calendario	Calendari
+Carpeta	Carpeta
+Casa	Casa
+Coche	Cotxe
+Correcto	Correcte
+Incorrecto	Incorrecte
+Grupo de personas	Grup de persones
+Gráfico de barras	Gràfic de barres
+Idea	Idea
+Informática	Informàtica
+Móvil	Mòbil
+Oficina	Oficina
+Persona	Persona
+Personas y lugares	Persones i llocs
+Portátil	Portàtil
+Reloj	Rellotge
+Servidor	Servidor
+Señales	Senyals
+Árbol	Arbre
+Añadir una carpeta…	Afegeix una carpeta…
+En esta carpeta no hay imágenes	En aquesta carpeta no hi ha imatges
+Esa carpeta no se puede usar	Aquesta carpeta no es pot fer servir
+Ese archivo ya no está	Aquest fitxer ja no hi és
+La galería tiene como mucho {} carpetas	La galeria té com a màxim {} carpetes
+Quitar de la galería	Treu de la galeria
+Elegir una carpeta para la galería	Trieu una carpeta per a la galeria
+Ordenador	Ordinador

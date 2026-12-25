@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- RustyCalc: a series can fill a column down to the last row of the sheet; it was refused beyond a million cells. It takes a quarter of what it did, and undoing it is
+  immediate.
+- RustyCalc: typing a value that a million formulas use takes a third of the time, and undoing it needs a fraction of the memory. A format given to whole columns, or to the
+  whole sheet, no longer goes cell by cell.
 - **RustyWriter: the colour behind a paragraph can be a gradient**, across, down, along the diagonal or from the middle (Format > Paragraph), with its preview. Copy
   Formatting takes it, and it goes to HTML and EPUB; RTF, which has none, takes the colour of its middle.
 - **RustyImpress: the slides of another file are seen before importing them**, in small and as they come into view, with a click or the space to mark each one, and the
@@ -60,6 +64,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   first rows of each and brings the one chosen to the active cell or to a new sheet, with its numbers and dates; codes keep their leading zeros. Data > Update All reads
   the files again, in one step to undo, and asks before writing over other cells. Nothing is read when a workbook is opened, and it shows the whole path of each file
   and each address before reading it. Kept in XLSX as web queries of Excel.
+- **RustyDraw and RustyImpress: a gallery of drawings** (Insert > Gallery): 24 plain ones that go in as shapes to be changed, and the pictures and SVG files of the folders
+  you add to it.
+- **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and
+  the points of its shape, by objects, by words or by letters (Transition > Morph, and its options). It is read and saved in PPTX, with a fade for the programs that do not
+  know it; in ODP LibreOffice sees that fade. It is in the show, the presenter console, the preview and the animated GIF. It was shown as a fade.
 - **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
 - **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
   that of the second, and from its colour and line to those of the other.
@@ -67,7 +76,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Shift goes by 15 degrees. What is fragmented, faded or slanted is saved in PPTX, ODP and ODG as curves, which other programs show the same.
 - **A ribbon instead of the menus, for those who want it** (View > Interface, or Preferences): tabs with groups of buttons in the four programs, laid out as people who
   come from Microsoft Office know them, with all the commands of the menus, tabs of their own for tables, pictures, shapes, charts, pivot tables, slicers and SmartArt,
-  and the letters of the keyboard with Alt. It fits in narrow windows and folds with Ctrl+F1. The menus are still what there is by default; the program asks once.
+  and the letters of the keyboard with Alt. Styles are shown with their own letters; designs, transitions and effects, with a drawing. It fits in narrow windows and folds with Ctrl+F1. The menus are still what there is by default; the program asks once.
 - RustyCalc: Alt+F1 inserts a column chart of the table the cursor is in, as in Excel.
 - **RustyImpress: an outline written somewhere else becomes slides.** Pasted in the Outline view, each line goes to its slide, with the levels its tabs, spaces, bullets or
   Markdown headings give it. Slide > Import Slides also takes a text file or a document. A paste went to a text box on the slide behind, where it was not seen.

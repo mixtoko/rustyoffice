@@ -342,7 +342,7 @@ mod tests {
                 assert!((x - whole(&a)).abs() < 3. && (y - whole(&b)).abs() < 3., "{p} {q}: {x} {y}");
                 assert!(v.at(0.5).is_valid() && m > x.min(y) * 0.6 && m < x.max(y) * 1.25, "{p} {q}: {x} {m} {y}");
                 let c = v.at(0.5).bounds();
-// A corner may go to somewhere else than the edge of a round one.
+                // A corner may go to somewhere else than the edge of a round one.
                 assert!(c.iter().zip([100., 25., 180., 125.]).all(|(a, b)| (a - b).abs() < 20.), "{p} {q}: {c:?}");
             }
         }

@@ -5,6 +5,7 @@ use super::play::{self, Playing, Scene};
 use super::*;
 use crate::ui::{impress::draw_image, numbered};
 use presentation::edit::Editor;
+use presentation::morph::Morph;
 use render::gif::Gif;
 use std::io::BufWriter;
 
@@ -160,6 +161,8 @@ fn gif(e: Editor, f: &Film, rate: u32, again: bool, path: &Path, stop: &AtomicBo
 }
 fn film(mut p: Player, f: &Film, o: &mut Frames, tell: Tell) -> Result<(), String> {
     let mut before: Option<Map> = None;
+    // The last slide taken apart, if the next one comes from it.
+    let mut from: Option<presentation::morph::Side> = None;
     for (n, &k) in f.slides.iter().enumerate() {
         tell(n + 1, f.slides.len());
         let slide = p.slide(k)?;
@@ -168,7 +171,14 @@ fn film(mut p: Player, f: &Film, o: &mut Frames, tell: Tell) -> Result<(), Strin
         if let Some(m0) = before.take().filter(|_| f.transitions && t.kind != Kind::Nothing && t.ms > 0) {
             let t = transitions::chosen(t, n);
             let ms = (t.ms as f32).min(MAX_MOVE);
-            o.moving(0., ms, &mut |l, at| transitions::frame(l, &m0, &first, &t, at / ms))?;
+            let morph = match (t.kind, from.take()) {
+                (Kind::Morph(by), Some(a)) => morph::side(&mut p.editor, k, slide.0.as_ref(), 0, &mut p.fonts).and_then(|b| Morph::new(&a, &b, by, o.size, &mut p.painter)),
+                _ => None,
+            };
+            match morph {
+                Some(mut m) => o.moving(0., ms, &mut |l, at| m.draw(l, at / ms, &mut p.painter))?,
+                None => o.moving(0., ms, &mut |l, at| transitions::frame(l, &m0, &first, &t, at / ms))?,
+            }
         }
         let clicks = slide.0.as_ref().map_or(0, Anim::main);
         let mut now = first;
@@ -196,6 +206,8 @@ fn film(mut p: Player, f: &Film, o: &mut Frames, tell: Tell) -> Result<(), Strin
         let own = p.editor.advance(k).filter(|_| f.timings);
         wait(o, &now, scene.as_mut(), own.unwrap_or(f.hold).min((MAX_HOLD * 1000.) as u32))?;
         before = Some(now);
+        let next = f.slides.get(n + 1).filter(|_| f.transitions).map(|k| p.editor.transition(*k).kind);
+        from = if matches!(next, Some(Kind::Morph(_))) { morph::side(&mut p.editor, k, slide.0.as_ref(), clicks, &mut p.fonts) } else { None };
     }
     Ok(())
 }

@@ -177,7 +177,12 @@ impl Editor {
                 Side::Left => until.c0 = far.min().unwrap_or(r.c1),
             }
         }
-        self.change(l, i, v, until)?;
+        if !in_rows && self.in_bulk(l, i, until, true) {
+            v.sort_unstable_by_key(|x| (x.0, x.1));
+            self.lay_numbers(l, i, until, &v)?;
+        } else {
+            self.change(l, i, v, until)?;
+        }
         Ok(until)
     }
 

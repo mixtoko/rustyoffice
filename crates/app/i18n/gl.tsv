@@ -5298,6 +5298,8 @@ Ej.: {}	Ex.: {}
 Ir a «{}»	Ir a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	O deseño de páxina non admite paneis inmobilizados nin a xanela dividida: volveuse á vista normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	O deseño de páxina non admite paneis inmobilizados nin a xanela dividida: volveranse ver na vista normal
+Transformación	Transformación
+Qué se mueve	Que se move
 # Ribbon
 cinta::Inicio	Inicio
 cinta::Diseño	Deseño
@@ -5467,6 +5469,41 @@ Seguir con los menús	Seguir cos menús
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora son os do LibreOffice. Os que adoitan ir cunha cinta son Ctrl+G ou Ctrl+S para gardar, Ctrl+N para a negra e Ctrl+K para a cursiva.
 Cambiarlos	Cambialos
 Dejar los que hay	Deixar os que hai
+Título del gráfico…	Título da gráfica…
+Títulos de los ejes…	Títulos dos eixes…
+Valores en los puntos	Valores nos puntos
+Administrar fuentes	Xestionar fontes
+Agregar elemento	Engadir elemento
+Ajustar a la página	Axustar á páxina
+Ajustar área de impresión	Axustar a impresión
+Cambiar entre filas y columnas	Cambiar filas e columnas
+Cambiar tipo de gráfico	Cambiar tipo de gráfica
+Citas y bibliografía	Citas e bibliografía
+Colores de las series	Cores das series
+Datos y tipo	Datos e tipo
+Diseño de gráfico	Deseño da gráfica
+Finalizar	Finalizar
+Finalizar y combinar	Finalizar e combinar
+Iniciar combinación	Iniciar combinación
+Insertar campo combinado	Inserir campo combinado
+Insertar cita	Inserir cita
+Insertar índice	Inserir índice
+Marcar entrada	Marcar entrada
+Más comprobaciones	Máis comprobacións
+Más funciones	Máis funcións
+Registro anterior	Rexistro anterior
+Registro siguiente	Rexistro seguinte
+Sangría y espaciado	Sangría e espazamento
+Seleccionar datos	Seleccionar datos
+Seleccionar destinatarios	Seleccionar destinatarios
+Series y letra	Series e letra
+Tabla de contenido	Táboa de contido
+Tabla de ilustraciones	Táboa de ilustracións
+Tamaño de diapositiva	Tamaño da diapositiva
+Variantes	Variantes
+Personalizar…	Personalizar…
+cinta::Desvanecer a negro	Esvaecer a negro
+cinta::Columnas	Columnas
 Combinar formas	Combinar formas
 Fragmentar	Fragmentar
 Elige dos formas	Escolle dúas formas
@@ -5493,3 +5530,33 @@ Descargando…	Descargando…
 Dirección:	Enderezo:
 Son demasiados datos de una vez	Son demasiados datos dunha vez
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os datos aínda se están lendo. Se cancelas, a folla queda como está.
+Galería…	Galería…
+Galería	Galería
+Aviso	Aviso
+Calendario	Calendario
+Carpeta	Cartafol
+Casa	Casa
+Coche	Coche
+Correcto	Correcto
+Incorrecto	Incorrecto
+Grupo de personas	Grupo de persoas
+Gráfico de barras	Gráfico de barras
+Idea	Idea
+Informática	Informática
+Móvil	Móbil
+Oficina	Oficina
+Persona	Persoa
+Personas y lugares	Persoas e lugares
+Portátil	Portátil
+Reloj	Reloxo
+Servidor	Servidor
+Señales	Sinais
+Árbol	Árbore
+Añadir una carpeta…	Engadir un cartafol…
+En esta carpeta no hay imágenes	Neste cartafol non hai imaxes
+Esa carpeta no se puede usar	Ese cartafol non se pode usar
+Ese archivo ya no está	Ese ficheiro xa non está
+La galería tiene como mucho {} carpetas	A galería ten como máximo {} cartafoles
+Quitar de la galería	Quitar da galería
+Elegir una carpeta para la galería	Escoller un cartafol para a galería
+Ordenador	Ordenador

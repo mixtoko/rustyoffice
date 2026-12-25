@@ -228,6 +228,26 @@ fn legacy_encrypted() -> Vec<Vec<u8>> {
     v
 }
 
+/// Two slides with nearly the same things, that come in with Morph.
+fn morph() -> Option<Vec<u8>> {
+    use presentation::edit::{BodyPos, Editor};
+    use presentation::transition::{By, Direction, Kind, Transition};
+    let mut e = Editor::blank();
+    let start = BodyPos::default();
+    let boxes = [0, 1, 2, 3].map(|k| [40. + 150. * k as f32, 200., 120., 80.]);
+    let ids: Vec<u32> = boxes.iter().enumerate().filter_map(|(k, b)| e.insert_shape(0, k, *b).ok()).collect();
+    for (k, id) in ids.iter().enumerate().take(2) {
+        e.write(0, *id, 0, start, start, ["some words", "words of others"][k], &[]).ok()?;
+    }
+    let i = e.duplicate(0).ok()?;
+    let now: Vec<(u32, [f32; 4])> = e.draw(i, &mut render::Fonts::default()).ok()?.1.iter().filter(|f| f.placeholder.is_none()).map(|f| (f.id, f.bbox)).collect();
+    let moved: Vec<(u32, [f32; 4])> = now.iter().map(|(id, b)| (*id, [b[1], b[0] / 2., b[3] * 2., b[2]])).collect();
+    e.set_boxes(i, &moved).ok()?;
+    e.rotate_shapes(i, &[(moved.first()?.0, moved[0].1, 40.)]).ok()?;
+    e.flip_shapes(i, &[moved.last()?.0], true).ok()?;
+    e.set_transition(i, Transition { kind: Kind::Morph(By::Word), dir: Direction::Left, ms: 2000 }).ok()?;
+    e.bytes().ok()
+}
 /// Every animation effect the editor writes, with starts, delays, lengths and transitions, as
 /// PPTX and as ODP, plus the test files of `odf`.
 pub fn slides() -> Vec<Vec<u8>> {
@@ -319,6 +339,7 @@ pub fn slides() -> Vec<Vec<u8>> {
     v.extend(fontwork_slides());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
+    v.extend(morph());
     v
 }
 

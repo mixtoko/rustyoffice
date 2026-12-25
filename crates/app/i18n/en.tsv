@@ -5363,6 +5363,8 @@ Ej.: {}	E.g. {}
 Ir a «{}»	Go to “{}”
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Page layout does not go with frozen panes or a split window: back to the normal view
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Page layout does not go with frozen panes or a split window: they will be back in the normal view
+Transformación	Morph
+Qué se mueve	What moves
 # Ribbon
 cinta::Inicio	Home
 cinta::Diseño	Design
@@ -5391,7 +5393,7 @@ Menús	Menus
 Contraer la cinta	Collapse the ribbon
 Mostrar siempre la cinta	Always show the ribbon
 cinta::Diapositiva	Slide
-cinta::Índice	Table of Contents
+cinta::Índice	Index
 cinta::Filtros	Filters
 cinta::Campo	Field
 cinta::Mostrar	Show
@@ -5532,6 +5534,41 @@ Seguir con los menús	Keep the menus
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	They are LibreOffice's now. The ones that usually go with a ribbon are Ctrl+G or Ctrl+S to save, Ctrl+N for bold and Ctrl+K for italics.
 Cambiarlos	Change Them
 Dejar los que hay	Leave Them
+Título del gráfico…	Chart Title…
+Títulos de los ejes…	Axis Titles…
+Valores en los puntos	Values on the Points
+Administrar fuentes	Manage Sources
+Agregar elemento	Add Element
+Ajustar a la página	Fit to Page
+Ajustar área de impresión	Scale to Fit
+Cambiar entre filas y columnas	Switch Rows and Columns
+Cambiar tipo de gráfico	Change Chart Type
+Citas y bibliografía	Citations and Bibliography
+Colores de las series	Series Colors
+Datos y tipo	Data and Type
+Diseño de gráfico	Chart Layout
+Finalizar	Finish
+Finalizar y combinar	Finish and Merge
+Iniciar combinación	Start Mail Merge
+Insertar campo combinado	Insert Merge Field
+Insertar cita	Insert Citation
+Insertar índice	Insert Index
+Marcar entrada	Mark Entry
+Más comprobaciones	More Checks
+Más funciones	More Functions
+Registro anterior	Previous Record
+Registro siguiente	Next Record
+Sangría y espaciado	Indent and Spacing
+Seleccionar datos	Select Data
+Seleccionar destinatarios	Select Recipients
+Series y letra	Series and Font
+Tabla de contenido	Table of Contents
+Tabla de ilustraciones	Table of Figures
+Tamaño de diapositiva	Slide Size
+Variantes	Variants
+Personalizar…	Customize…
+cinta::Desvanecer a negro	Fade Through Black
+cinta::Columnas	Columns
 Combinar formas	Combine Shapes
 Fragmentar	Fragment
 Elige dos formas	Select two shapes
@@ -5558,3 +5595,33 @@ Descargando…	Downloading…
 Dirección:	Address:
 Son demasiados datos de una vez	It is too much data at once
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	The data is still being read. If you cancel, the sheet stays as it is.
+Galería…	Gallery…
+Galería	Gallery
+Aviso	Warning sign
+Calendario	Calendar
+Carpeta	Folder
+Casa	House
+Coche	Car
+Correcto	Right
+Incorrecto	Wrong
+Grupo de personas	Group of people
+Gráfico de barras	Bar chart
+Idea	Idea
+Informática	Computing
+Móvil	Mobile phone
+Oficina	Office
+Persona	Person
+Personas y lugares	People and places
+Portátil	Laptop
+Reloj	Clock
+Servidor	Server
+Señales	Signs
+Árbol	Tree
+Añadir una carpeta…	Add a Folder…
+En esta carpeta no hay imágenes	There are no pictures in this folder
+Esa carpeta no se puede usar	That folder cannot be used
+Ese archivo ya no está	That file is no longer there
+La galería tiene como mucho {} carpetas	The gallery has {} folders at most
+Quitar de la galería	Remove from the Gallery
+Elegir una carpeta para la galería	Choose a Folder for the Gallery
+Ordenador	Computer

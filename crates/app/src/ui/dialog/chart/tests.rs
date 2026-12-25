@@ -857,3 +857,37 @@ fn with_volume() {
     act(&mut b, Act::Accept);
     assert!(!drawings(&mut b)[0].is_solid());
 }
+/// What the ribbon does to the chosen chart is done at once, in one step and without the dialog.
+#[test]
+fn changed_from_the_ribbon() {
+    use super::quick::OfChart;
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    act(&mut b, Act::Open(Open::NewChart));
+    act(&mut b, Act::Accept);
+    b.paint();
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let c = v.to_screen(0, v.pages[0].objects[0].bbox);
+    b.click(c[0] + c[2] / 2., c[1] + 40.);
+    let first = doc_chart(&mut b).unwrap().0;
+    let now = |b: &mut Bench, o: OfChart| {
+        b.app.of_chart(o);
+        assert!(b.app.dialog.is_none(), "{o:?}: {:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+        b.paint();
+        doc_chart(b).unwrap().0
+    };
+    assert_eq!(preset::kind_of(&now(&mut b, OfChart::Kind(preset::BARS as u8))), preset::BARS);
+    assert_eq!(now(&mut b, OfChart::Legend(0)).legend, None);
+    let grid = first.y.grid;
+    assert_eq!(now(&mut b, OfChart::Gridlines).y.grid, !grid);
+    assert!(now(&mut b, OfChart::Labels).series().all(|s| s.labels.value));
+    let turned = now(&mut b, OfChart::Swap);
+    assert_ne!(turned.series().count(), first.series().count());
+    // Its lists, with what it has marked.
+    for o in [OfChart::Kinds, OfChart::Elements] {
+        b.app.of_chart(o);
+        let Some(bar::List::Options(v)) = b.app.menu.take().map(|m| m.what) else { panic!("{o:?}") };
+        assert!(v.iter().any(|c| c.text.starts_with("✓ ")), "{o:?}");
+    }
+}

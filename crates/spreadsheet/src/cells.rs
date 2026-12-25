@@ -348,7 +348,7 @@ impl Editor {
         match v {
             [] => Ok(()),
             [r] => self.style(l, i, *r, &|f, c| what(0, f, c)),
-            _ if v.iter().any(|r| is_row(*r) || is_column(*r)) => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
+            _ if v.iter().any(|r| is_row(*r) || is_column(*r) || self.in_bulk(l, i, *r, false)) => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
             _ => {
                 self.table_styles()?;
                 let h = l.sheets[i].clone();

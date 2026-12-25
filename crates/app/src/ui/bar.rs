@@ -566,7 +566,7 @@ impl App {
         };
         self.open_menu(x, y, v);
     }
-    fn page_options(&mut self) -> Vec<Choice> {
+    pub(super) fn page_options(&mut self) -> Vec<Choice> {
         use ooxml::paper::{self, Page, MARGINS, PAPERS};
         if matches!(self.view(), Some(View::Word(_))) {
             if let Err(e) = self.prepare_word() {
@@ -679,9 +679,17 @@ impl App {
             .collect();
         let h: f32 = v.iter().map(row_height).sum::<f32>() + 8.;
         // In two columns if it does not fit vertically.
-        let cols = (h / (ah - top - 6.)).ceil().max(1.);
-        let by = ((v.len() as f32 / cols).ceil() as usize).max(1);
-        let h = v.chunks(by).map(|c| c.iter().map(row_height).sum::<f32>()).fold(0., f32::max) + 8.;
+        let room = ah - top - 6.;
+        let mut cols = (h / room).ceil().max(1.);
+        let (by, h) = loop {
+            let by = ((v.len() as f32 / cols).ceil() as usize).max(1);
+            let h = v.chunks(by).map(|c| c.iter().map(row_height).sum::<f32>()).fold(0., f32::max) + 8.;
+            // The lines are not as high as the entries: with few of them, a column is higher than the others.
+            if h <= room || by == 1 || cols >= 4. {
+                break (by, h);
+            }
+            cols += 1.;
+        };
         let columns = |widths: &[f32]| -> Vec<f32> { widths.chunks(by).map(|c| c.iter().copied().fold(120., f32::max)).collect() };
         let mut ws = columns(&widths);
         // Wider than the window: without the shortcuts and, if that is not enough, squeezed.

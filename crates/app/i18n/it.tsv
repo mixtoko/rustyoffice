@@ -5362,6 +5362,8 @@ Ej.: {}	Es.: {}
 Ir a «{}»	Vai a «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si è tornati alla vista normale
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Il layout di pagina non ammette riquadri bloccati né la finestra divisa: si rivedranno nella vista normale
+Transformación	Trasformazione
+Qué se mueve	Che cosa si muove
 # Ribbon
 cinta::Inicio	Home
 cinta::Diseño	Progettazione
@@ -5390,7 +5392,7 @@ Menús	Menu
 Contraer la cinta	Riduci la barra multifunzione
 Mostrar siempre la cinta	Mostra sempre la barra multifunzione
 cinta::Diapositiva	Diapositiva
-cinta::Índice	Sommario
+cinta::Índice	Indice analitico
 cinta::Filtros	Filtri
 cinta::Campo	Campo
 cinta::Mostrar	Mostra
@@ -5531,6 +5533,41 @@ Seguir con los menús	Mantieni i menu
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ora sono quelle di LibreOffice. Con una barra multifunzione di solito si usano Ctrl+G o Ctrl+S per salvare, Ctrl+N per il grassetto e Ctrl+K per il corsivo.
 Cambiarlos	Cambiale
 Dejar los que hay	Lasciale
+Título del gráfico…	Titolo del grafico…
+Títulos de los ejes…	Titoli degli assi…
+Valores en los puntos	Valori sui punti
+Administrar fuentes	Gestisci fonti
+Agregar elemento	Aggiungi elemento
+Ajustar a la página	Adatta alla pagina
+Ajustar área de impresión	Adatta alla stampa
+Cambiar entre filas y columnas	Scambia righe e colonne
+Cambiar tipo de gráfico	Cambia tipo di grafico
+Citas y bibliografía	Citazioni e bibliografia
+Colores de las series	Colori delle serie
+Datos y tipo	Dati e tipo
+Diseño de gráfico	Layout del grafico
+Finalizar	Fine
+Finalizar y combinar	Finalizza e unisci
+Iniciar combinación	Inizia stampa unione
+Insertar campo combinado	Inserisci campo unione
+Insertar cita	Inserisci citazione
+Insertar índice	Inserisci indice
+Marcar entrada	Segna voce
+Más comprobaciones	Altri controlli
+Más funciones	Altre funzioni
+Registro anterior	Record precedente
+Registro siguiente	Record successivo
+Sangría y espaciado	Rientro e spaziatura
+Seleccionar datos	Seleziona dati
+Seleccionar destinatarios	Seleziona destinatari
+Series y letra	Serie e carattere
+Tabla de contenido	Sommario
+Tabla de ilustraciones	Indice delle figure
+Tamaño de diapositiva	Dimensioni diapositiva
+Variantes	Varianti
+Personalizar…	Personalizza…
+cinta::Desvanecer a negro	Dissolvenza in nero
+cinta::Columnas	Colonne
 Combinar formas	Combina forme
 Fragmentar	Frammenta
 Elige dos formas	Seleziona due forme
@@ -5557,3 +5594,33 @@ Descargando…	Scaricamento…
 Dirección:	Indirizzo:
 Son demasiados datos de una vez	Sono troppi dati in una volta
 Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	I dati sono ancora in lettura. Se annulli, il foglio resta com’è.
+Galería…	Galleria…
+Galería	Galleria
+Aviso	Avviso
+Calendario	Calendario
+Carpeta	Cartella
+Casa	Casa
+Coche	Automobile
+Correcto	Corretto
+Incorrecto	Errato
+Grupo de personas	Gruppo di persone
+Gráfico de barras	Grafico a barre
+Idea	Idea
+Informática	Informatica
+Móvil	Cellulare
+Oficina	Ufficio
+Persona	Persona
+Personas y lugares	Persone e luoghi
+Portátil	Computer portatile
+Reloj	Orologio
+Servidor	Server
+Señales	Segnali
+Árbol	Albero
+Añadir una carpeta…	Aggiungi una cartella…
+En esta carpeta no hay imágenes	In questa cartella non ci sono immagini
+Esa carpeta no se puede usar	Quella cartella non può essere usata
+Ese archivo ya no está	Quel file non c'è più
+La galería tiene como mucho {} carpetas	La galleria ha al massimo {} cartelle
+Quitar de la galería	Rimuovi dalla galleria
+Elegir una carpeta para la galería	Scegli una cartella per la galleria
+Ordenador	Computer
