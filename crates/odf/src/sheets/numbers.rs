@@ -127,6 +127,48 @@ pub fn to_excel(name: &str, styles: &HashMap<String, Node>) -> Option<String> {
     Some(code)
 }
 
+/// What a data style says when its date has the order of the country where it is seen.
+const OF_SYSTEM: &str = " number:automatic-order=\"true\"";
+
+/// The data style `x` of a built-in format, marked if it is one of the dates that change with the
+/// country, so that other programs also write it as there.
+pub fn of_system(id: u32, x: String) -> String {
+    match x.find('>') {
+        // LibreOffice only takes it for that of the country with two figures for the day and the month.
+        Some(i) if matches!(id, 14 | 22) && x.starts_with("<number:date-style") => {
+            let rest = x[i..].replace("<number:day/>", "<number:day number:style=\"long\"/>").replace("<number:month/>", "<number:month number:style=\"long\"/>");
+            format!("{}{OF_SYSTEM}{rest}", &x[..i])
+        }
+        _ => x,
+    }
+}
+
+/// The built-in format of a short date marked so, alone (14) or with its hour (22).
+pub fn system_date(n: &Node) -> Option<u32> {
+    let own = n.attr("number:language").is_some() || n.attr("number:format-source").is_some();
+    if !n.is("date-style") || own || n.attr("number:automatic-order") != Some("true") {
+        return None;
+    }
+    let mut seen = String::new();
+    for p in &n.children {
+        let long = p.attr("number:style") == Some("long");
+        match &*p.name {
+            "text" => {}
+            "day" => seen.push('d'),
+            "month" if p.attr("number:textual") != Some("true") => seen.push('m'),
+            "year" if long => seen.push('y'),
+            "hours" => seen.push('h'),
+            "minutes" => seen.push('n'),
+            _ => return None,
+        }
+    }
+    match seen.as_str() {
+        "dmy" | "mdy" | "ymd" => Some(14),
+        "dmyhn" | "mdyhn" | "ymdhn" => Some(22),
+        _ => None,
+    }
+}
+
 fn color_excel(c: &str) -> Option<&'static str> {
     let c = ooxml::theme::hex(c)?;
     let (r, g, b) = ((c >> 16) as i32, (c >> 8 & 255) as i32, (c & 255) as i32);
@@ -1004,6 +1046,14 @@ mod tests {
     fn ida(xml: &str) -> String {
         let e = styles(xml);
         to_excel("N", &e).unwrap_or_default()
+    }
+    #[test]
+    fn the_date_of_the_system() {
+        let read = |x: &str| system_date(&Node::read(x.as_bytes()).unwrap());
+        let of = |id, code| of_system(id, style("N", code).unwrap());
+        assert_eq!((read(&of(14, "m/d/yyyy")), read(&of(14, "dd.mm.yyyy")), read(&of(22, "dd/mm/yyyy h:mm"))), (Some(14), Some(14), Some(22)));
+        assert_eq!((read(&style("N", "dd/mm/yyyy").unwrap()), read(&of(14, "dd-mmm-yy")), read(&of(14, "d/m/yy"))), (None, None, None));
+        assert_eq!(of(9, "0%"), style("N", "0%").unwrap());
     }
     #[test]
     fn odf_to_excel() {
