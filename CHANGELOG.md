@@ -56,6 +56,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyCalc: undoing Split Window left the first rows and columns out of view, and redoing it took the cursor to A1.
+- RustyCalc: a chart whose file says no number format for its axes got one when the format of its cells was changed and undone.
 - Three damaged files that were saved badly or slowly: an ODF object with a part that nobody can read inside a PPTX no longer spoils the ODP or ODT that it is saved
   as, a list of content types inside itself no longer leaves in it parts that are gone, and changing a chart with hundreds of long series takes about half the memory and the time.
 - The gradient behind the paragraphs of a style comes with it from another document.
