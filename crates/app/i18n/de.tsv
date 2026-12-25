@@ -3444,14 +3444,14 @@ Gráfico dinámico	PivotChart
 Más órdenes de celdas	Weitere Zellbefehle
 1 celda no cumple su validación: está seleccionada	1 Zelle erfüllt ihre Gültigkeit nicht: Sie ist ausgewählt
 1 fórmula convertida en valor	1 Formel in einen Wert umgewandelt
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Etwas ist nicht mit den Tabellen gekommen: Diagramme, Bilder, Tabellenbereiche oder Formeln, die andere Tabellen dieser Mappe verwenden (ihr Ergebnis ist da)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Tabellenbereiche und alles, was andere Tabellen dieser Mappe verwendet, sind nicht mitgekommen (von den Formeln das Ergebnis)
 Borrar parte del contenido…	Teil des Inhalts löschen…
 Con decimales	Mit Dezimalstellen
 Con la columna de la derecha	Aus der rechten Spalte
 Con la columna de la izquierda	Aus der linken Spalte
 Con la fila de abajo	Aus der unteren Zeile
 Con la fila de arriba	Aus der oberen Zeile
-Con sus fórmulas y formatos, detrás de la hoja actual.	Mit ihren Formeln und Formaten, hinter der aktuellen Tabelle.
+Con todo lo que tienen, detrás de la hoja actual.	Mit allem, was sie enthalten, hinter der aktuellen Tabelle.
 Convertir fórmulas en valores	Formeln in Werte umwandeln
 Crear nombres con los títulos	Namen aus Beschriftungen erstellen
 Crear nombres con los títulos…	Namen aus Beschriftungen erstellen…

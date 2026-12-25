@@ -3444,14 +3444,14 @@ Gráfico dinámico	Pivot Chart
 Más órdenes de celdas	More Cell Commands
 1 celda no cumple su validación: está seleccionada	1 cell does not meet its validation: it is selected
 1 fórmula convertida en valor	1 formula converted to a value
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Something did not come with the sheets: charts, images, tables or formulas that use other sheets of that workbook (their result comes)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Tables and whatever uses other sheets of that workbook have not come (of the formulas, their result)
 Borrar parte del contenido…	Clear Part of the Contents…
 Con decimales	With decimals
 Con la columna de la derecha	From the right column
 Con la columna de la izquierda	From the left column
 Con la fila de abajo	From the bottom row
 Con la fila de arriba	From the top row
-Con sus fórmulas y formatos, detrás de la hoja actual.	With their formulas and formats, after the current sheet.
+Con todo lo que tienen, detrás de la hoja actual.	With everything they have, after the current sheet.
 Convertir fórmulas en valores	Convert Formulas to Values
 Crear nombres con los títulos	Create Names from Titles
 Crear nombres con los títulos…	Create Names from Titles…

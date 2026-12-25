@@ -410,7 +410,7 @@ fn small_things_are_kept_too() {
     // The size of a bullet in points; the colour and the size of a number.
     let p = |b: &str| shape("", RECT, "", &format!("<a:pPr marL=\"342900\" indent=\"-342900\">{b}</a:pPr><a:r><a:rPr sz=\"2400\"/><a:t>a</a:t></a:r>"));
     kept(&p("<a:buSzPts val=\"1200\"/><a:buChar char=\"-\"/>"), &["fo:font-size=\"50%\" ro:size=\"12pt\""], &["<a:buSzPts val=\"1200\"/>"]);
-    kept(&p("<a:buClr><a:srgbClr val=\"CC0011\"/></a:buClr><a:buSzPct val=\"150000\"/><a:buAutoNum type=\"arabicPeriod\"/>"), &["fo:color=\"#cc0011\"", "fo:font-size=\"150%\""], &["<a:buClr><a:srgbClr val=\"CC0011\"", "<a:buSzPct val=\"150000\"/>"]);
+    kept(&p("<a:buClr><a:srgbClr val=\"CC0011\"/></a:buClr><a:buSzPct val=\"150000\"/><a:buAutoNum type=\"arabicPeriod\"/>"), &["fo:color=\"#cc0011\"", "fo:font-size=\"150%\""], &["<a:buClr><a:srgbClr val=\"CC0011\"", "<a:buSzPct val=\"150000\"/><a:buFontTx/><a:buAutoNum"]);
 }
 
 #[test]

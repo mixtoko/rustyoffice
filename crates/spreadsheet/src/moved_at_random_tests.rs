@@ -339,6 +339,8 @@ fn parts_of(e: &mut Editor, l: &Workbook) -> std::collections::BTreeMap<String, 
                     formula = l.sheets[i].formula(f, c).is_some() || l.sheets[i].arrays.covering(f, c).is_some();
                 }
                 match at {
+                    // What an array fills is a result: a file without it does not have the cell.
+                    Some((f, c)) if formula && l.sheets[i].formula(f, c).is_none() && !x.contains(" s=") => None,
                     Some(_) if formula => Some(format!("{}\n", ["/", " t=\"e\"", " t=\"str\"", " t=\"b\""].iter().fold(x.to_string(), |x, t| x.replace(t, "")))),
                     _ => (!formula || !x.starts_with("<v>") && x != "</c>").then(|| format!("{x}\n")),
                 }

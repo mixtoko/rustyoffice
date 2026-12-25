@@ -1044,7 +1044,7 @@ impl Editor {
             if bare > h.no_value.len() {
                 any = true;
                 for (f, c, _) in &h.formulas {
-                    *self.k[i].cells.entry((*f, *c as u32)).or_default() |= crate::dump::VALUE;
+                    self.k[i].cells.add((*f, *c as u32), crate::dump::VALUE);
                 }
             }
         }
@@ -1822,6 +1822,8 @@ impl Editor {
             }
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
+            // The workbook says now another one, that does not know it.
+            s.unselected = true;
             s.drop_caches(l, &caches)?;
             s.reread(l)?;
             // And those of its tables on other sheets.

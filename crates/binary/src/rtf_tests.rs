@@ -352,3 +352,25 @@ fn what_would_be_missed_is_said_before_writing_it_again() {
     assert_eq!(lost("{\\*\\invented{\\*\\another a}\\posx3}a").len(), 1);
     assert!(losses(b"junk").is_empty());
 }
+/// The words of a table with its own place are of each row, and rows with another are another table.
+#[test]
+fn tables_with_text_around() {
+    let row = |more: &str, t: &str| format!("\\trowd{more}\\trgaph108\\cellx1500\\pard\\intbl {t}\\cell\\row");
+    let one = "\\tdfrmtxtLeft141\\tdfrmtxtRight200\\tdfrmtxtTop60\\tdfrmtxtBottom80\\tpvpara\\tphmrg\\tposx-300\\tposnegx-300\\tposy200\\tabsnoovrlp1";
+    let two = "\\tpvpg\\tphpg\\tposxr\\tposyb";
+    let (d, w) = read(&format!("{{\\rtf1\\pard before\\par{}{}{}{}\\pard around\\par{}\\pard end\\par}}", row(one, "a"), row(one, "b"), row(two, "c"), row("", "d"), row("\\tposnegx300\\tposnegy40", "e")));
+    assert!(w.is_empty(), "{w:?}");
+    let v: Vec<_> = blocks(&d).into_iter().filter_map(|b| if let Block::Table(t) = b { Some((t.rows.len(), t.float.as_deref().copied())) } else { None }).collect();
+    assert_eq!(v.iter().map(|t| t.0).collect::<Vec<_>>(), [2, 1, 1, 1]);
+    use document::{Place, RelativeTo::*};
+    let a = v[0].1.unwrap();
+    // The place is that of the letters, and here that of the edge.
+    assert_eq!((a.h, a.v, a.distance, a.overlap), ((Margin, Place::Offset(-20.4)), (Text, Place::Offset(10.)), [3., 10., 4., 7.05], false));
+    let b = v[1].1.unwrap();
+    assert_eq!((b.h, b.v, b.overlap), ((Page, Place::Aligned(1.)), (Page, Place::Aligned(1.)), true));
+    assert!(v[2].1.is_none());
+    let c = v[3].1.unwrap();
+    assert_eq!((c.h, c.v), ((Text, Place::Offset(-20.4)), (Margin, Place::Offset(-2.))));
+    // Nothing breaks with what makes no sense.
+    read(&format!("{{\\rtf1{}{}\\par}}", row("\\tposx-2147483648\\tposy2147483647\\tdfrmtxtTop-99999999\\tposnegx-2147483648", "a"), row("\\tposx\\tposnegy\\tphpg", "b")));
+}
