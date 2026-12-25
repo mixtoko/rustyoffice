@@ -34,6 +34,12 @@ pub(in crate::ui) enum Tool {
     // Styles.
     UpdateStyle,
     LoadStyles,
+    // The whole document.
+    Cover,
+    RemoveCover,
+    BlankPage,
+    /// The colours and the letters of the theme.
+    Colors,
     // Review.
     DeleteComments,
     HideComments,
@@ -150,7 +156,7 @@ impl App {
         }
         if image {
             v.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
-            v.push(App::image_map_choice());
+            v.extend([App::recolor_choice(), App::filter_choice(), App::image_map_choice()]);
             v.extend([op("Reemplazar imagen…", "", tool(Tool::ReplacePicture)), op("Guardar imagen…", "", tool(Tool::SavePicture))]);
         }
         v
@@ -225,6 +231,10 @@ impl App {
                 self.writer_layout.replacing = Some((tab, self.refreshed_selection()?.id));
                 return Some(WindowCommand::Image(tab));
             }
+            Tool::Cover => self.open_cover(),
+            Tool::RemoveCover => self.edit_word(|e, s| e.remove_cover(s)),
+            Tool::BlankPage => self.edit_word(|e, s| e.blank_page(s)),
+            Tool::Colors => self.open_word_colors(),
             Tool::SavePicture => return self.ask_picture_name(),
             Tool::LoadStyles => return self.ask_styles(),
             Tool::UpdateStyle => {

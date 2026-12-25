@@ -79,6 +79,10 @@ pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
 mod watermark_edit;
+mod cover;
+pub use cover::{CoverText, COVERS};
+mod theme_edit;
+pub use theme_edit::ColorsAndFonts;
 mod alpha_index;
 mod hyphen_options;
 mod cell_formulas;
@@ -4005,8 +4009,9 @@ impl Editor {
         while in_use(a, &id) {
             id.push('x');
         }
+        let letters = theme_edit::of_the_theme(e.2, e.3, &self.theme());
         let name = if n.starts_with("heading") { n.to_string() } else { format!("{}{}", n[..1].to_uppercase(), &n[1..]) };
-        let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
+        let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{letters}</w:rPr></w:style>", e.2);
         self.insert_style(&s)?;
         self.number_new_heading(n, &id)?;
         Ok(id)

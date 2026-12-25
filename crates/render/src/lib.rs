@@ -27,6 +27,7 @@ pub mod look;
 pub mod orientation;
 pub mod pattern;
 pub mod presets;
+pub mod filters;
 pub mod recolor;
 pub mod sprite;
 
