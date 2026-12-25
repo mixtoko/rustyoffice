@@ -11,12 +11,18 @@ const NAMES: [&str; 10] = ["leftFromText", "rightFromText", "topFromText", "bott
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Float {
     said: [Option<String>; 10],
-    /// What the table goes further left, for the margin of its cells.
-    shift: f32,
 }
 impl Float {
+    /// `shift` is what the table goes further left before Word 2013, for the margin of its cells: what
+    /// is written is newer.
     pub fn from_word(p: &E, shift: f32) -> Float {
-        Float { said: NAMES.map(|n| p.attr(&format!("w:{n}")).filter(|v| fits(v)).map(String::from)), shift }
+        let mut f = Float { said: NAMES.map(|n| p.attr(&format!("w:{n}")).filter(|v| fits(v)).map(String::from)) };
+        let aligned = matches!(f.said[6].as_deref(), Some("left" | "inside" | "center" | "right" | "outside"));
+        if shift != 0. && !aligned {
+            let x = f.said[7].as_deref().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
+            f.said[7] = Some(((x - shift * 20.).round() as i32).to_string()).filter(|v| fits(v));
+        }
+        f
     }
     pub fn word(&self) -> String {
         let mut o = String::from("<w:tblpPr");
@@ -45,21 +51,56 @@ impl Float {
         }
         Some((f, percent))
     }
+    /// What says it in Word, if it can, of a frame with only a table.
+    pub fn from_anchor(a: &Anchor) -> Option<Float> {
+        if a.fitting != Wrap::Square {
+            return None;
+        }
+        let across = match a.rel_h {
+            RelH::Page => "page",
+            RelH::Margin => "margin",
+            RelH::Column => "text",
+            RelH::Character => return None,
+        };
+        let down = match a.rel_v {
+            RelV::Page => "page",
+            RelV::Margin => "margin",
+            RelV::Paragraph => "text",
+            RelV::Line => return None,
+        };
+        let twips = |v: f32| Some(((v * 20.).round() as i32).to_string());
+        let [top, bottom, left, right] = a.margin.map(|v| twips(v.max(0.)).filter(|v| v != "0"));
+        let x = a.h_align.map(|h| match h {
+            HAlign::Left => "left",
+            HAlign::Center => "center",
+            HAlign::Right => "right",
+        });
+        let y = a.v_align.filter(|_| down != "text").map(|v| match v {
+            VAlign::Top => "top",
+            VAlign::Center => "center",
+            VAlign::Bottom => "bottom",
+        });
+        // Word takes a place of 0 for one that is not said.
+        let at = |v: f32| twips(v).map(|v| if v == "0" { "1".into() } else { v });
+        let said = [left, right, top, bottom, Some(down.into()), Some(across.into()), x.map(String::from), at(a.x).filter(|_| x.is_none()), y.map(String::from), at(a.y).filter(|_| y.is_none())];
+        Some(Float { said })
+    }
     pub fn anchor(&self) -> Anchor {
         let said = |n: &str| NAMES.iter().position(|m| *m == n).and_then(|k| self.said[k].as_deref());
         let twips = |n: &str| said(n).and_then(|v| v.parse::<f32>().ok()).map_or(0., |v| (v / 20.).clamp(-5000., 5000.));
         Anchor {
-            x: twips("tblpX") - self.shift,
+            x: twips("tblpX"),
             y: twips("tblpY"),
             rel_h: match said("horzAnchor") {
-                Some("text") => RelH::Column,
+                Some("page") => RelH::Page,
                 Some("margin") => RelH::Margin,
-                _ => RelH::Page,
+                // The one Word does not say.
+                _ => RelH::Column,
             },
             rel_v: match said("vertAnchor") {
                 Some("text") => RelV::Paragraph,
-                Some("margin") => RelV::Margin,
-                _ => RelV::Page,
+                Some("page") => RelV::Page,
+                _ => RelV::Margin,
             },
             h_align: match said("tblpXSpec") {
                 Some("left" | "inside") => Some(HAlign::Left),
@@ -96,9 +137,10 @@ pub fn stranded(v: &[Block]) -> bool {
         _ => false,
     })
 }
-/// The table of a frame that only holds one with text around it. Others stay as text boxes, which
-/// are seen in their place.
+/// The table of a frame that only holds one with text around it: ours, or one that LibreOffice cuts
+/// at the end of a page. Others stay as text boxes, which are seen in their place.
 pub fn inside(frame: &E) -> Option<&E> {
     let mut v = frame.child("draw:text-box")?.elems();
-    v.next().filter(|t| t.is("table:table") && t.attr("ro:float").is_some() && v.next().is_none())
+    let cut = frame.attr("loext:may-break-between-pages") == Some("true");
+    v.next().filter(|t| t.is("table:table") && (cut || t.attr("ro:float").is_some()) && v.next().is_none())
 }

@@ -182,3 +182,39 @@ fn what_is_over_the_document_is_of_no_pane() {
     b.click(f[0] + 20., f[1] + 20.);
     assert!(doc(&b).is_below());
 }
+/// The scroll that is kept with each step may be of the other pane and of another zoom.
+#[test]
+fn what_was_done_in_one_is_undone_from_the_other() {
+    for zoom in [false, true] {
+        let mut b = split(200);
+        let ctrl = Mods { ctrl: true, ..Default::default() };
+        b.app.key(Key::End, ctrl, None);
+        b.paint();
+        let far = places(&mut b).0;
+        b.action(Action::PageBreak);
+        b.paint();
+        b.app.key(Key::F6, Mods::default(), None);
+        if zoom {
+            let (x, y) = (b.app.content[0] + 50., b.app.content[1] + 50.);
+            b.app.move_to(x, y);
+            b.app.wheel(0., -1., ctrl);
+        }
+        b.paint();
+        assert!(doc(&b).is_below());
+        let (here, there) = places(&mut b);
+        assert!(here < far, "{here} {far}");
+        b.action(Action::Undo);
+        b.paint();
+        // The one with the keyboard goes to what was undone, just enough to see it, and the other stays.
+        let (_, c) = doc(&b).cursor().unwrap();
+        let v = doc(&b);
+        let y = v.origin(v.cursor().unwrap().0).1 + c[1] * v.k();
+        let area = b.app.content;
+        assert!(y > area[1] && y < area[1] + area[3], "{zoom} {y} {area:?}");
+        assert!((places(&mut b).1 - there).abs() < 400., "{zoom} {there} {:?}", places(&mut b));
+        b.action(Action::Redo);
+        b.paint();
+        b.action(Action::Undo);
+        assert!(doc(&b).is_below());
+    }
+}

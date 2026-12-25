@@ -150,7 +150,7 @@ fn replaces_for_preview() {
     assert_eq!(n.logical(), "Hola a\nb\tc\t«C»!");
     // Inside a table, by paragraph id.
     let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(Paragraph { id: 7, ..p.clone() })], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })];
+    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None })];
     replace_blocks(&mut b, &[(7, vec![(5, 15, "Eva".to_string())])].into_iter().collect());
     let mut v = vec![];
     paragraphs(&b, &mut |p| v.push(p.logical()));
@@ -236,7 +236,7 @@ fn a_line_with_only_empty_fields_goes_from_the_preview() {
     assert!(!comes_out_empty(&line(7, "xxxxx,yyyyy"), &c) && !comes_out_empty(&line(8, "xxxxx yyyyy"), &c) && !comes_out_empty(&line(7, "xxxxx yyyyy\t"), &c));
     let cell = |v: Vec<Paragraph>| Cell { columns: 1, union: UnionV::No, blocks: v.into_iter().map(Block::Paragraph).collect(), background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
     let cells = vec![cell(vec![line(7, "xxxxx yyyyy"), line(8, "fin")]), cell(vec![line(8, "a"), line(7, "xxxxx yyyyy")])];
-    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells, ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })];
+    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells, ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None })];
     replace_blocks(&mut b, &c);
     let mut v = vec![];
     paragraphs(&b, &mut |p| v.push(p.logical()));

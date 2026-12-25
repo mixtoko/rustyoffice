@@ -327,7 +327,8 @@ impl Editor {
                 let Ok(b) = self.package.part(&part) else { continue };
                 let Ok(mut m) = Node::read_chart(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
                 for (axis, x) in [&mut m.x, &mut m.y, &mut m.y2].into_iter().zip(new) {
-                    if let Some((_, code)) = x {
+                    // One that says nothing says General: it was written, and undone.
+                    if let Some((_, code)) = x.filter(|x| axis.format.is_some() || x.1 != "General") {
                         axis.linked = code != "General";
                         axis.format = Some(code);
                     }
@@ -510,6 +511,28 @@ mod tests {
         assert_eq!(of(&saved(&l, &mut e), 0).groups[0].series[3].values, [Some(50.), Some(15.)]);
         assert!(with_data(&l, &g, 0, Range::read("H1:I5").unwrap(), None).is_err());
         assert!(with_data(&l, &g, 7, Range::read("A1:B5").unwrap(), None).is_err());
+    }
+    #[test]
+    fn what_is_undone_in_the_cells_leaves_the_axis_as_it_was() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
+        // Of a file that does not say the format of its axes.
+        let part = e.chart_part(&l, 0, k).unwrap();
+        let b = String::from_utf8(e.package.part(&part).unwrap().to_vec()).unwrap();
+        let b = b.split("<c:numFmt ").enumerate().map(|(i, x)| if i == 0 { x } else { x.split_once("/>").unwrap().1 }).collect::<String>();
+        e.package.set(&part, b.clone().into_bytes());
+        let mut l = saved(&l, &mut e);
+        let mut e = Editor::new(e.bytes(&l).unwrap(), false).unwrap();
+        let now = |e: &mut Editor, l: &Workbook| of(&saved(l, e), 0).y.format.clone();
+        let cells = Range::read("B2:B5").unwrap();
+        e.style(&mut l, 0, cells, &|_, _| vec![crate::Restyle::Format("0.00".into())]).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(now(&mut e, &l), None);
+        // Saved in between with the other format, it does have to say it.
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(now(&mut e, &l).as_deref(), Some("0.00"));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(now(&mut e, &l).as_deref(), Some("General"));
     }
     #[test]
     fn an_axis_writes_its_numbers_as_the_cells_do() {

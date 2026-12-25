@@ -366,6 +366,25 @@ mod tests {
         v
     }
 
+    /// What was above and to the left came into view again only by scrolling.
+    #[test]
+    fn undoing_a_split_shows_the_same_as_before() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        go(&mut b, 6, 2);
+        b.paint();
+        let at = |b: &mut Bench| (b.app.bar(true).unwrap().0, b.app.bar(false).unwrap().0);
+        let was = at(&mut b);
+        b.app.calc_act(CalcAct::Split);
+        b.paint();
+        let split = at(&mut b);
+        assert_ne!(split, was);
+        for (redo, there) in [(false, was), (true, split), (false, was)] {
+            b.action(if redo { Action::Redo } else { Action::Undo });
+            b.paint();
+            assert_eq!(at(&mut b), there, "{redo}");
+        }
+    }
     #[test]
     fn split_window_drag_and_remove() {
         let mut b = Bench::new();

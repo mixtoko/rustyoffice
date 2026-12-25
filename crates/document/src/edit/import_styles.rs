@@ -43,6 +43,11 @@ fn clean(e: &Elem, pre: &str, theme: &Theme) -> Elem {
             o.set_attr(&format!("w:{k}"), &v);
         }
     }
+    // The gradient behind a paragraph is ours, and says all of its colours.
+    if let Some(g) = e.attr("gradient").filter(|_| e.is("shd")).and_then(|g| ooxml::shade::Gradient::from_word(&g)) {
+        o.set_attr("xmlns:ro", ooxml::chart::ODF_URI);
+        o.set_attr("ro:gradient", &g.word());
+    }
     if e.attributes().iter().any(|a| a.0.contains("theme") || a.0.contains("Theme")) {
         let n = e.to_node();
         let hex = |c: Option<u32>| c.map(|c| format!("{c:06X}"));
@@ -389,5 +394,25 @@ mod tests {
         e.undo(false).unwrap();
         assert_eq!(e.paragraph(s.0.p).unwrap().chunks[0].prop.size, 11.);
         assert!(e.import_styles(s, &f, &[99], true).is_err());
+    }
+    #[test]
+    fn the_gradient_of_a_style_comes_with_it() {
+        let mut from = editor_with("<w:p><w:pPr><w:pStyle w:val=\"G\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>");
+        let mut q = Package::from_bytes(from.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+        let style = format!("<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"G\"><w:name w:val=\"Shaded\"/><w:pPr><w:shd xmlns:ro=\"{}\" w:val=\"clear\" w:color=\"auto\" w:fill=\"800080\" ro:gradient=\"linear 90 0:FF0000 1:0000FF\"/></w:pPr></w:style></w:styles>", ooxml::chart::ODF_URI);
+        q.set("word/styles.xml", x.replace("</w:styles>", &style).into_bytes());
+        let f = ForeignStyles::read(q).unwrap();
+        let k = f.list.iter().position(|s| s.name == "Shaded").unwrap();
+        let mut e = editor_with("<w:p><w:r><w:t>uno</w:t></w:r></w:p>");
+        let s = (e.start(), e.start());
+        e.import_styles(s, &f, &[k], false).unwrap();
+        let id = named(&mut e, "Shaded").id;
+        e.paragraphs_with(s, &ParaFormat::Style(id)).unwrap();
+        let b = e.bytes().unwrap();
+        testdir::package::check("a style with a gradient", &b);
+        for e in [e, Editor::new(b).unwrap()] {
+            assert_eq!(e.paragraph(e.start().p).unwrap().prop.gradient.as_ref().map(|g| g.word()).as_deref(), Some("linear 90 0:FF0000 1:0000FF"));
+        }
     }
 }

@@ -19,7 +19,7 @@ fn they_are_seen_and_move_nothing() {
     let long = "AVATAR Toledo fijo, ".repeat(40);
     let cell = |b: Block| {
         let c = Cell { columns: 1, union: UnionV::No, blocks: vec![b], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None };
-        Block::Table(Table { grid: vec![], rows: vec![Row { cells: vec![c], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })
+        Block::Table(Table { grid: vec![], rows: vec![Row { cells: vec![c], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None })
     };
     let plain = build(vec![para(&[(&format!("{long}AVATAR, Tos fin"), None)], None), cell(para(&[("la celda", None)], None)), para(&[], None)], para(&[("el encabezado", None)], None), 0);
     let with = build(

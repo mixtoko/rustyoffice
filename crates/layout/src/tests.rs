@@ -1,7 +1,7 @@
 use super::*;
 use document::*;
 
-fn para(t: &str) -> Paragraph {
+pub(crate) fn para(t: &str) -> Paragraph {
     let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
     let mut p = Paragraph { end: prop.clone(), ..Default::default() };
     if !t.is_empty() {
@@ -30,7 +30,7 @@ pub(crate) fn cell(b: Vec<Block>) -> Cell {
     Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None }
 }
 pub(crate) fn table(rows: Vec<Row>) -> Table {
-    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }
+    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None }
 }
 
 #[test]
