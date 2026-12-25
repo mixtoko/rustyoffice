@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod numbered;
 mod help;
 mod guide;
 mod bar;
@@ -1378,6 +1379,7 @@ impl App {
                         self.following = After::Nothing;
                         (self.wants_pdf, self.pdf_saves) = (false, None);
                         self.forget_export();
+                        self.forget_pictures(id);
                         None
                     }
                 }

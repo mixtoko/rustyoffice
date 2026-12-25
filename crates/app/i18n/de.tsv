@@ -5282,3 +5282,6 @@ no se ha podido leer la presentación	die Präsentation konnte nicht gelesen wer
 En una ventana (F11)	In einem Fenster (F11)
 Pantalla completa (F11)	Vollbild (F11)
 Comparar con otra presentación	Mit einer anderen Präsentation vergleichen
+Si los reemplazas, se pierde lo que tienen.	Beim Ersetzen geht ihr Inhalt verloren.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Neben {} gibt es schon eine Datei mit einem dieser Namen. Ersetzen?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Es gibt schon {} Dateien mit diesen Namen neben {}. Ersetzen?

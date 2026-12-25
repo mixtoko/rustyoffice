@@ -5218,3 +5218,6 @@ no se ha podido leer la presentación	nie udało się odczytać prezentacji
 En una ventana (F11)	W oknie (F11)
 Pantalla completa (F11)	Pełny ekran (F11)
 Comparar con otra presentación	Porównaj z inną prezentacją
+Si los reemplazas, se pierde lo que tienen.	Po zastąpieniu ich zawartość przepadnie.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Obok {} istnieje już plik o jednej z tych nazw. Zastąpić go?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Istnieją już pliki o tych nazwach ({}) obok {}. Zastąpić je?

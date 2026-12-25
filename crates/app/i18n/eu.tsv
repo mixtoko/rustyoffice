@@ -5218,3 +5218,6 @@ no se ha podido leer la presentación	ezin izan da aurkezpena irakurri
 En una ventana (F11)	Leiho batean (F11)
 Pantalla completa (F11)	Pantaila osoa (F11)
 Comparar con otra presentación	Konparatu beste aurkezpen batekin
+Si los reemplazas, se pierde lo que tienen.	Ordezten badituzu, dutena galduko da.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Badago izen horietako bat duen fitxategi bat {} fitxategiaren ondoan. Ordeztu?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Badaude izen horiek dituzten {} fitxategi {} fitxategiaren ondoan. Ordeztu?

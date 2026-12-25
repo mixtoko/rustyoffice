@@ -4,6 +4,7 @@ use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::super::slides::export::{self, As, Film, MAX_HOLD, MAX_SIDE, RATES, WIDTHS};
 use super::show_settings::{format_slides, parse_slides};
 use super::*;
+use crate::ui::numbered::Numbered;
 
 const WHAT: u8 = 10;
 const SLIDES: u8 = 11;
@@ -123,6 +124,15 @@ impl Content for FilmDialog {
     }
 }
 
+impl SlidesView {
+    /// The pictures of the export chosen, if it is not a GIF.
+    pub(in crate::ui) fn film_pictures(&self, asked: &Path) -> Option<Numbered> {
+        let f = &self.extra.film.as_ref()?.film;
+        let pictures = matches!(f.to, export::As::Pictures { .. });
+        pictures.then(|| Numbered { path: asked.into(), ext: f.extension().into(), pages: f.slides.clone(), clicks: true })
+    }
+}
+
 impl App {
     pub(super) fn open_film_dialog(&mut self) {
         // One that cannot be edited cannot say what moves in it either.
@@ -156,7 +166,7 @@ impl App {
         n.push(format!(".{ext}"));
         n.into()
     }
-    /// Makes what was chosen, in another thread.
+    /// Makes what was chosen, in another thread. What it writes over has been asked about.
     pub(in crate::ui) fn export_film(&mut self, id: u64, asked: &Path) {
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         let path = Self::film_name(p, asked);

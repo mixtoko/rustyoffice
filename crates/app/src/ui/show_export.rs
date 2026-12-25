@@ -3,7 +3,7 @@
 //! keeps does not depend on how many slides there are.
 use super::play::{self, Playing, Scene};
 use super::*;
-use crate::ui::impress::draw_image;
+use crate::ui::{impress::draw_image, numbered};
 use presentation::edit::Editor;
 use render::gif::Gif;
 use std::io::BufWriter;
@@ -208,12 +208,6 @@ fn wait(o: &mut Frames, now: &Map, scene: Option<&mut (Scene, f32)>, ms: u32) ->
     Ok(())
 }
 
-/// Where the picture of a slide after some clicks goes: `name-3.png`, and `name-3-2.png` with the second.
-fn picture(path: &Path, k: usize, click: usize, ext: &str) -> PathBuf {
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let step = if click == 0 { String::new() } else { format!("-{click}") };
-    path.with_file_name(format!("{stem}-{}{step}.{ext}", k + 1))
-}
 fn pictures(e: Editor, f: &Film, jpg: Option<u8>, path: &Path, stop: &AtomicBool, tell: Tell) -> Result<usize, String> {
     let mut p = Player::new(e, (1, 1))?;
     let mut made = 0;
@@ -234,14 +228,14 @@ fn pictures(e: Editor, f: &Film, jpg: Option<u8>, path: &Path, stop: &AtomicBool
             if last.as_ref().is_some_and(|l| l.px == m.px) {
                 continue;
             }
-            draw_image::save(&m, &picture(path, k, step, f.extension()), jpg.unwrap_or(90))?;
+            draw_image::save(&m, &numbered::name(path, k, step, f.extension()), jpg.unwrap_or(90))?;
             made += 1;
             last = Some(m);
         }
     }
     Ok(made)
 }
-/// How many files it writes, and those that are there already.
+/// Writes it. Returns how many files it made.
 pub(in crate::ui) fn run(e: Editor, f: &Film, path: &Path, stop: &AtomicBool, tell: Tell) -> Result<usize, String> {
     match f.to {
         As::Gif { rate, again } => gif(e, f, rate.clamp(1, 50), again, path, stop, tell),

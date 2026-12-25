@@ -5282,3 +5282,6 @@ no se ha podido leer la presentación	la présentation n'a pas pu être lue
 En una ventana (F11)	Dans une fenêtre (F11)
 Pantalla completa (F11)	Plein écran (F11)
 Comparar con otra presentación	Comparer avec une autre présentation
+Si los reemplazas, se pierde lo que tienen.	Si vous les remplacez, leur contenu est perdu.
+Ya hay un archivo con uno de esos nombres junto a {}. ¿Reemplazarlo?	Il y a déjà un fichier avec un de ces noms à côté de {}. Le remplacer ?
+Ya hay {} archivos con esos nombres junto a {}. ¿Reemplazarlos?	Il y a déjà {} fichiers avec ces noms à côté de {}. Les remplacer ?

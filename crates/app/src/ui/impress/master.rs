@@ -254,6 +254,13 @@ impl SlidesView {
     }
 }
 
+/// The name proposed for every slide ends in the number of one: that goes.
+pub(super) fn unnumbered(path: &Path) -> PathBuf {
+    let base = path.file_stem().unwrap_or_default().to_string_lossy();
+    let base = base.rsplit_once('-').filter(|x| x.1.parse::<usize>().is_ok()).map_or(&*base, |x| x.0);
+    path.with_file_name(format!("{base}.png"))
+}
+
 impl App {
     /// Writes every slide as `name-1.png`, `name-2.png`… next to the name chosen. True if it
     /// was asked for (instead of only the slide in view).
@@ -262,10 +269,8 @@ impl App {
         if !std::mem::take(&mut v.extra.png_all) {
             return false;
         }
-        let base = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        // The name proposed ends in the slide number: that goes.
-        let base = base.rsplit_once('-').filter(|x| x.1.parse::<usize>().is_ok()).map_or(base.clone(), |x| x.0.to_string());
-        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let path = unnumbered(path);
+        let base = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return true };
         let n = v.num();
@@ -274,7 +279,7 @@ impl App {
         for i in 0..n {
             let Some(p) = v.page(i, fonts) else { continue };
             let h = ((super::more::PNG_WIDTH as f32 * p.height / p.width.max(1.)).round() as usize).clamp(1, 8000);
-            let target = dir.join(format!("{base}-{}.png", i + 1));
+            let target = crate::ui::numbered::name(&path, i, 0, "png");
             match super::more::save_png(&Map::from_page(&p, super::more::PNG_WIDTH, h, 0xFFFFFF, &mut self.painter), &target) {
                 Ok(()) => finished += 1,
                 Err(e) => {
