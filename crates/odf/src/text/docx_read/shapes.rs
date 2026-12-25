@@ -96,6 +96,17 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
             Some(r)
         }
         "mc:AlternateContent" => choose(e, |_| false)?.elems().find_map(|c| slide(c, texts, n, lost, depth + 1)),
+        "wpg:graphicFrame" if e.path(&["a:graphic", "a:graphicData"]).is_some_and(|g| g.child("c:chart").is_some()) => {
+            let mut r = new("p:graphicFrame", vec![H::E(new("p:nvGraphicFramePr", vec![id(e.child("wpg:cNvPr"), 0)]))]);
+            for (from, to) in [("wpg:xfrm", "p:xfrm"), ("a:graphic", "a:graphic")] {
+                if let Some(c) = e.child(from) {
+                    let mut c = c.clone();
+                    c.n = to.into();
+                    r.h.push(H::E(c));
+                }
+            }
+            Some(r)
+        }
         "wpg:graphicFrame" | "wpg:contentPart" => {
             *lost = true;
             None
@@ -138,6 +149,7 @@ impl L<'_, '_> {
         let s = self.shapes.as_mut()?;
         let read = s.read(node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
         let notes = s.warnings();
+        let charts = s.charts().into_iter().map(Chart::from).collect();
         for w in notes {
             let mut c = w.chars();
             let w: String = c.next().into_iter().flat_map(|f| f.to_uppercase()).chain(c).chain(['.']).collect();
@@ -184,6 +196,6 @@ impl L<'_, '_> {
             a.y += if a.v_align.is_none() { top } else { 0. };
             a.margin = [a.margin[0] + top, a.margin[1] + bottom, a.margin[2] + left, a.margin[3] + right];
         }
-        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor, room, kept: Default::default() })))
+        Some(Ins::Figure(Box::new(Figure { shape, charts, texts, anchor, room, kept: Default::default() })))
     }
 }

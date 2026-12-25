@@ -22,7 +22,7 @@ fn behind(mut shape: Shape, page: &Page, e: Edges) -> Option<Ins> {
     shape.bbox = Rect { x: emu(e[3]), y: emu(e[0]), w: emu(w), h: emu(h), ..Default::default() };
     shape.id = None;
     let anchor = Anchor { x: e[3], y: e[0], rel_h: RelH::Page, rel_v: RelV::Page, h_align: None, v_align: None, fitting: Wrap::Behind, side: Default::default(), margin: [0.; 4], depth: Some(0) };
-    Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor: Some(anchor), room: [0.; 4], kept: Default::default() })))
+    Some(Ins::Figure(Box::new(Figure { shape, charts: vec![], texts: vec![], anchor: Some(anchor), room: [0.; 4], kept: Default::default() })))
 }
 
 /// Puts it in the first paragraph, which is made if there is none.

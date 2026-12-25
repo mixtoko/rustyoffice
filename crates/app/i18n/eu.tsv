@@ -5018,4 +5018,16 @@ parte de los datos personales no se ha podido quitar: el archivo los lleva	ezin 
 lleva dentro objetos en los que no se ha podido mirar si hay datos personales	barruan dituen objektu batzuetan ezin izan da begiratu datu pertsonalik dagoen
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	egileen izenak: fitxategiak berak eskatzen du gordetzean kentzeko
 Texto si se cumple (con «Campo» dentro si hace falta)	Testua betetzen bada (barruan «Eremua» behar bada)
+En 3D	3Dn
+Prismas	Prismak
+Cilindros	Zilindroak
+Conos	Konoak
+Conos hasta el máximo	Konoak maximoraino
+Pirámides	Piramideak
+Pirámides hasta el máximo	Piramideak maximoraino
+Series una detrás de otra	Serieak bata bestearen atzean
+Ejes en ángulo recto	Ardatzak angelu zuzenean
+Inclinación (°)	Inklinazioa (°)
+Perspectiva (°)	Perspektiba (°)
+Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu

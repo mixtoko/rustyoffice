@@ -1268,6 +1268,13 @@ impl Slide<'_, '_> {
                     None => text_box(geo, bbox),
                 },
             };
+            // Of a shape turned over, on its other side.
+            let bbox = if s.child("txXfrm").is_some() {
+                bbox
+            } else {
+                let [x, y, w, h] = bbox;
+                [if g.fh { 2. * g.x + g.w - x - w } else { x }, if g.fv { 2. * g.y + g.h - y - h } else { y }, w, h]
+            };
             if let Some(Paint::Solid(c, _)) = fill {
                 self.background = c;
             }

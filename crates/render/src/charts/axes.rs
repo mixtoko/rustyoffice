@@ -36,7 +36,7 @@ fn reach(m: Marks, long: f32) -> (f32, f32) {
 }
 
 /// Room for texts of that width and size under the plot area, turned that much.
-fn depth(long: f32, t: f32, turn: f32) -> f32 {
+pub(super) fn depth(long: f32, t: f32, turn: f32) -> f32 {
     let (sn, cs) = turn.to_radians().sin_cos();
     if turn == 0. { t * 1.5 } else { long * sn.abs() + t * (0.7 + 0.7 * cs) }
 }
@@ -45,7 +45,7 @@ fn depth(long: f32, t: f32, turn: f32) -> f32 {
 type Written = (String, f32, f32, f32, Ink);
 
 /// Start and end values of each point, already stacked.
-fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
+pub(super) fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
     let stacked = g.grouping != Grouping::No && g.kind.stacks();
     let tot: Vec<f64> = if stacked { (0..n).map(|i| g.series.iter().filter_map(|s| s.values.get(i).copied().flatten()).map(f64::abs).sum()).collect() } else { vec![] };
     let (mut pos, mut neg) = (vec![0f64; n], vec![0f64; n]);

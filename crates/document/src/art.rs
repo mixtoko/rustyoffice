@@ -281,6 +281,9 @@ pub(crate) fn text_margin(shape: &str, mut m: [f32; 4], sp: &Node, letters: Lett
     let [l, t, r, b] = if has(sp, "custGeom") { [0.; 4] } else { ooxml::shapes::text_area(shape) };
     let mut more = [t * h, r * w, b * h, l * w];
     let (turn, flip) = placed(Some(sp));
+    if flip.0 {
+        more.swap(1, 3);
+    }
     if flip.1 {
         more.swap(0, 2);
     }

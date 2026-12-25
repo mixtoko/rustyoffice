@@ -5083,4 +5083,16 @@ parte de los datos personales no se ha podido quitar: el archivo los lleva	part 
 lleva dentro objetos en los que no se ha podido mirar si hay datos personales	it has objects inside that could not be checked for personal data
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	the names of its authors: the file itself asks to remove them when saving
 Texto si se cumple (con «Campo» dentro si hace falta)	Text if true (with «Field» inside if needed)
+En 3D	In 3D
+Prismas	Boxes
+Cilindros	Cylinders
+Conos	Cones
+Conos hasta el máximo	Cones up to the maximum
+Pirámides	Pyramids
+Pirámides hasta el máximo	Pyramids up to the maximum
+Series una detrás de otra	Series one behind another
+Ejes en ángulo recto	Right-angle axes
+Inclinación (°)	Tilt (°)
+Perspectiva (°)	Perspective (°)
+Con la tabla de datos se dibuja plano.	With the data table it is drawn flat.
 {} de {}: el resto no se puede cambiar	{} of {}: the rest cannot be changed

@@ -5018,4 +5018,16 @@ parte de los datos personales no se ha podido quitar: el archivo los lleva	nie u
 lleva dentro objetos en los que no se ha podido mirar si hay datos personales	zawiera obiekty, w których nie udało się sprawdzić, czy są dane osobowe
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	nazwiska autorów: sam plik wymaga ich usunięcia przy zapisie
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst, gdy spełniony (w razie potrzeby z «Pole» w środku)
+En 3D	W 3D
+Prismas	Prostopadłościany
+Cilindros	Walce
+Conos	Stożki
+Conos hasta el máximo	Stożki do maksimum
+Pirámides	Ostrosłupy
+Pirámides hasta el máximo	Ostrosłupy do maksimum
+Series una detrás de otra	Serie jedna za drugą
+Ejes en ángulo recto	Osie pod kątem prostym
+Inclinación (°)	Nachylenie (°)
+Perspectiva (°)	Perspektywa (°)
+Con la tabla de datos se dibuja plano.	Z tabelą danych jest rysowany płasko.
 {} de {}: el resto no se puede cambiar	{} z {}: reszty nie można zmienić

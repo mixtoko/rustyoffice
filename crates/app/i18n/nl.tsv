@@ -5018,4 +5018,16 @@ parte de los datos personales no se ha podido quitar: el archivo los lleva	een d
 lleva dentro objetos en los que no se ha podido mirar si hay datos personales	het bevat objecten waarin niet kon worden nagegaan of er persoonsgegevens zijn
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	de namen van de auteurs: het bestand zelf vraagt ze bij opslaan te verwijderen
 Texto si se cumple (con «Campo» dentro si hace falta)	Tekst indien waar (zo nodig met «Veld» erin)
+En 3D	In 3D
+Prismas	Balken
+Cilindros	Cilinders
+Conos	Kegels
+Conos hasta el máximo	Kegels tot het maximum
+Pirámides	Piramides
+Pirámides hasta el máximo	Piramides tot het maximum
+Series una detrás de otra	Reeksen achter elkaar
+Ejes en ángulo recto	Assen in rechte hoek
+Inclinación (°)	Kanteling (°)
+Perspectiva (°)	Perspectief (°)
+Con la tabla de datos se dibuja plano.	Met de gegevenstabel wordt het plat getekend.
 {} de {}: el resto no se puede cambiar	{} van {}: de rest kan niet worden gewijzigd

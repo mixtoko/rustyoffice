@@ -79,7 +79,8 @@ pub struct SheetView {
     e: f32,
     /// Charts already prepared, by sheet, number and size.
     /// What was drawn of each object: its size, the commands and the chart, that others may show too.
-    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
+    /// By sheet, object and, in a group, its place in it from 1.
+    charts: HashMap<(usize, usize, usize), (f32, f32, Vec<Command>, std::sync::Arc<ooxml::chart::Chart>)>,
     letters: shapes::Letters,
     slicers: slicers::Slicers,
     pub timelines: timelines::Timelines,
@@ -381,6 +382,22 @@ impl SheetView {
             return None;
         }
         self.bboxes.iter().rev().find(|c| c.holds(x, y)).map(|c| c.1)
+    }
+    /// The chart under the mouse, also one inside a group.
+    pub fn chart_at(&self, x: f32, y: f32) -> Option<spreadsheet::ChartAt> {
+        let object = self.object_at(x, y)?;
+        let h = self.workbook.sheets.get(self.idx)?;
+        match &h.objects.get(object)?.content {
+            Content::Chart(_) => Some(object.into()),
+            Content::Group(v) => {
+                let (b, _) = self.object_boxes(object).find(|b| inside(b.1, x, y))?;
+                // From right to left the group is drawn the other way round in its box.
+                let x = if h.rtl { 2. * b[0] + b[2] - x } else { x };
+                let over = v.placed(b).enumerate().filter(|(_, (b, c))| matches!(&**c, Content::Chart(_)) && inside(*b, x, y)).last()?;
+                Some(spreadsheet::ChartAt { object, member: Some(over.0) })
+            }
+            _ => None,
+        }
     }
     /// Where object `i` is on screen, if it is in view.
     pub fn object_box(&self, i: usize) -> Option<Rect> {
@@ -1357,6 +1374,25 @@ impl SheetView {
         }
         o
     }
+    #[allow(clippy::too_many_arguments)]
+    fn chart(&mut self, i: usize, member: usize, g: &std::sync::Arc<ooxml::chart::Chart>, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+        // Kept while it measures the same.
+        let k = (self.idx, i, member);
+        if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
+            // With what the cells say: the copy in the file may be older.
+            let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
+            let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
+            if self.charts.len() > 60 {
+                self.charts.clear();
+            }
+            self.charts.insert(k, (w, h, v, g.clone()));
+        }
+        if let Some(g) = self.charts.get(&k) {
+            let mut v = g.2.clone();
+            v.iter_mut().for_each(|q| layout::translate(q, x, y));
+            o.extend(v);
+        }
+    }
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
@@ -1364,24 +1400,7 @@ impl SheetView {
                 let c = render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look));
                 o.push(if d.turn == 0. && d.flip == (false, false) { c } else { leaning(c, b, d.turn, d.flip) });
             }
-            Content::Chart(g) => {
-                // Kept while it measures the same.
-                let k = (self.idx, i);
-                if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
-                    // With what the cells say: the copy in the file may be older.
-                    let same = self.charts.iter().find(|(q, e)| q.0 == k.0 && (e.0, e.1) == (w, h) && std::sync::Arc::ptr_eq(&e.3, g)).map(|(_, e)| e.2.clone());
-                    let v = same.unwrap_or_else(|| render::charts::draw_at(&self.workbook.drawn_chart(g, self.idx), [0., 0., w, h], z * 96. / 72., f));
-                    if self.charts.len() > 60 {
-                        self.charts.clear();
-                    }
-                    self.charts.insert(k, (w, h, v, g.clone()));
-                }
-                if let Some(g) = self.charts.get(&k) {
-                    let mut v = g.2.clone();
-                    v.iter_mut().for_each(|q| layout::translate(q, x, y));
-                    o.extend(v);
-                }
-            }
+            Content::Chart(g) => self.chart(i, 0, g, b, z, f, o),
             Content::Shape(_) if self.draw_writing(i, 0, b, z, f, o) => {}
             Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
             Content::Group(v) => {
@@ -1391,6 +1410,7 @@ impl SheetView {
                         Content::Shape(_) if here == Some(k) && self.draw_writing(i, k, b, z, f, o) => {}
                         // Its own shape, and not the one of the group with that place.
                         Content::Shape(s) => shapes::draw(s, b, z, &mut self.letters, &self.workbook.styles.theme, f, o),
+                        Content::Chart(g) => self.chart(i, k + 1, g, b, z, f, o),
                         c => self.object(i, c, b, z, f, o),
                     }
                 }
@@ -2011,11 +2031,11 @@ mod chart_tests {
         let mut v = SheetView::fresh(l);
         let h = v.sheet().unwrap();
         v.on_paper(&h, Range { f0: 0, c0: 0, f1: 60, c1: 20 }, (None, None), 1., &mut Fonts::default());
-        let text = |k: usize| format!("{:?}", v.charts[&(0, k)].2);
+        let text = |k: usize| format!("{:?}", v.charts[&(0, k, 0)].2);
         assert_eq!(v.charts.len(), 4);
         assert_eq!(text(0), text(1));
         assert_eq!(text(0), text(2));
-        assert_ne!((v.charts[&(0, 0)].0, text(0)), (v.charts[&(0, 3)].0, text(3)));
-        assert!(Arc::ptr_eq(&v.charts[&(0, 0)].3, &v.charts[&(0, 1)].3));
+        assert_ne!((v.charts[&(0, 0, 0)].0, text(0)), (v.charts[&(0, 3, 0)].0, text(3)));
+        assert!(Arc::ptr_eq(&v.charts[&(0, 0, 0)].3, &v.charts[&(0, 1, 0)].3));
     }
 }

@@ -8,14 +8,32 @@ const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 /// Size of a new one, in points.
 const SIZE: (f32, f32) = (432., 252.);
 
-/// `c:chart` of a drawing.
+/// `c:chart` of a drawing, or that of a group with only one.
 fn chart_elem(d: &Elem) -> Option<&Elem> {
-    d.elems().find(|x| x.is("inline") || x.is("anchor"))?.child("graphic")?.child("graphicData")?.child("chart")
+    let x = data_elem(d)?;
+    if let Some(c) = x.child("chart") {
+        return Some(c);
+    }
+    let id = only_frame(x)?;
+    x.find(id)?.child("graphic")?.child("graphicData")?.child("chart")
+}
+fn data_elem(d: &Elem) -> Option<&Elem> {
+    d.elems().find(|x| x.is("inline") || x.is("anchor"))?.child("graphic")?.child("graphicData")
+}
+/// The frame of the only chart of a group.
+fn only_frame(x: &Elem) -> Option<u32> {
+    let mut found = vec![];
+    x.child("wgp")?.walk(&mut |f| if f.is("graphicFrame") && f.child("graphic").and_then(|g| g.child("graphicData")).is_some_and(|g| g.child("chart").is_some()) { found.push(f.id) });
+    if let [id] = found[..] { Some(id) } else { None }
 }
 
 /// Makes the chart of a drawing the one of that relationship.
 fn point_to(a: &mut Tree, d: &mut Elem, g: &Chart, rel: &str) -> Option<()> {
     let x = d.elems_mut().find(|x| x.is("inline") || x.is("anchor"))?.child_mut("graphic")?.child_mut("graphicData")?;
+    let x = match only_frame(x) {
+        Some(id) => x.find_mut(id)?.child_mut("graphic")?.child_mut("graphicData")?,
+        None => x,
+    };
     x.child("chart")?;
     if (x.attr("uri").as_deref() == Some(modern::NAMESPACE)) != g.modern.is_some() {
         *x = a.from_text(&parts::data_of(g, rel));
@@ -129,6 +147,11 @@ impl Editor {
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.
     pub fn set_chart(&mut self, sel: Selection, id: u32, g: &Chart, book: Option<Vec<u8>>) -> R<Selection> {
         let (from, old) = self.chart_parts(id).ok_or("no se encuentra el gráfico")?;
+        // Word does not put them there.
+        let grouped = self.root(id).find(id).and_then(data_elem).is_some_and(|x| x.child("wgp").is_some());
+        if g.modern.is_some() && grouped {
+            return Err("ese tipo de gráfico no puede ir dentro de un grupo".into());
+        }
         let rel = self.put_chart(&from, Some(&old), g, book)?;
         self.with_drawing(sel, id, |e, d| point_to(&mut e.tree, d, g, &rel).ok_or_else(|| "no se encuentra el gráfico".to_string()))
     }
