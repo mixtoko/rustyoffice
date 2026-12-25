@@ -198,6 +198,8 @@ pub(crate) struct Engine<'a> {
     /// Something laid out does not depend only on its text: it shows the number of the page, a
     /// field, a note or a comment.
     pub varies: bool,
+    /// Room for the pieces of a text, kept from one to the next.
+    pub chunks: Vec<(usize, usize, bool, bool)>,
     /// The cells already laid out, while a change is.
     pub cells: Option<crate::cells::Cells>,
     /// The headers and footers that are the same in all the pages, laid out: which one, section,
@@ -402,6 +404,7 @@ impl<'a> Engine<'a> {
             heights: HashMap::new(),
             rooms: vec![],
             varies: false,
+            chunks: vec![],
             over: doc.background,
             cells: None,
             stories: vec![],
