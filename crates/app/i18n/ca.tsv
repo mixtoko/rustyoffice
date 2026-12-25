@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Presentacions i esquemes
 Haga clic para añadir un gráfico	Feu clic per a afegir un gràfic
 Haga clic para añadir una tabla	Feu clic per a afegir una taula
 Haga clic para añadir audio o vídeo	Feu clic per a afegir àudio o vídeo
+1 tabla actualizada	1 taula actualitzada
+{} tablas actualizadas	{} taules actualitzades
+Actualizar los datos traídos	Actualitza les dades importades
+Después se preguntará por {} más.	Després es preguntarà per {} més.
+El archivo es muy grande: solo se ha traído una parte	El fitxer és molt gran: només se n’ha importat una part
+El archivo es muy grande: solo se ve una parte.	El fitxer és molt gran: només se’n veu una part.
+En la celda {}	A la cel·la {}
+En una hoja nueva	En un full nou
+Este libro va a leer estos archivos:	Aquest llibre llegirà aquests fitxers:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Desa al llibre la ruta del fitxer, per poder actualitzar les dades
+Leer y actualizar	Llegeix i actualitza
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Les dades són al full, però no es podran actualitzar: el fitxer és en un altre equip de la xarxa
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Les dades externes d’aquest llibre són d’un tipus que RustyCalc no sap actualitzar: es conserven com estan
+Los datos que se traen no caben sin escribir encima de otros.	Les dades que s’importen no hi caben sense escriure damunt d’altres.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Les dades importades a {} ara ocupen més, i al costat hi ha altres cel·les escrites.
+No es un archivo HTML ni XML	No és un fitxer HTML ni XML
+No hay datos traídos de un archivo HTML o XML	No hi ha dades importades d’un fitxer HTML o XML
+Páginas web y XML	Pàgines web i XML
+Traer	Importa
+Traer datos de {}	Importa dades de {}
+Traer datos de HTML o XML	Importa dades d’HTML o XML
+Traer datos de HTML o XML…	Importa dades d’HTML o XML…
+Ya se está leyendo otro archivo	Ja s’està llegint un altre fitxer
+{}: {} filas y {} columnas	{}: {} files i {} columnes
+¿Sobrescribir las celdas que hay al lado?	Vols sobreescriure les cel·les del costat?
+¿Sobrescribir las celdas que ya están escritas?	Vols sobreescriure les cel·les que ja estan escrites?
+Se tarda demasiado en leer todos los archivos	Es triga massa a llegir tots els fitxers
+La ruta es demasiado larga para enseñarla entera	La ruta és massa llarga per mostrar-la sencera
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les ordres poden ser en menús o en una cinta amb pestanyes i botons.
 Se cambia cuando quieras en el menú Ver.	Es canvia quan vulgueu al menú Visualitza.
 Usar la cinta	Fes servir la cinta
@@ -5566,6 +5594,52 @@ Inclinar…	Inclina…
 La parte de arriba hacia la derecha (°)	La part de dalt cap a la dreta (°)
 El lado derecho hacia abajo (°)	El costat dret cap avall (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	També amb el ratolí: arrossegueu amb Ctrl la nansa del mig d'un costat
+Acepta solo si lo reconoces y te fías del libro.	Accepta-ho només si ho reconeixes i et refies del llibre.
+Se van a descargar estas direcciones de internet:	Es baixaran aquestes adreces d’internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Desa al llibre l’adreça, per poder actualitzar les dades
+Traer datos de una dirección web	Importa dades d’una adreça web
+Traer datos de una dirección web…	Importa dades d’una adreça web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Es baixa una sola vegada, ara. Després només quan ho demanis i ho acceptis.
+Solo se leen direcciones que empiezan por https://	Només es llegeixen adreces que comencen per https://
+La dirección no es válida	L’adreça no és vàlida
+El servidor tarda demasiado	El servidor triga massa
+Descargando…	S’està baixant…
+Dirección:	Adreça:
+Son demasiados datos de una vez	Són massa dades de cop
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Les dades encara s’estan llegint. Si cancel·les, el full es queda com està.
+Lo copiado no se puede pegar aquí	El que s’ha copiat no es pot enganxar aquí
+Personalizar las barras…	Personalitza les barres…
+Personalizar las barras	Personalitza les barres
+Barra de acceso rápido	Barra d'accés ràpid
+No caben más órdenes en la barra	No caben més ordres a la barra
+Programa	Programa
+Órdenes	Ordres
+Añadir a la barra de acceso rápido	Afegeix a la barra d'accés ràpid
+Más órdenes…	Més ordres…
+Personalizar la barra de acceso rápido	Personalitza la barra d'accés ràpid
+Quitar de la barra de acceso rápido	Treu de la barra d'accés ràpid
+el micrófono ha dejado de responder	el micròfon ha deixat de respondre
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	el sistema no deixa fer servir el micròfon: es canvia a la configuració de privadesa
+falta un programa para grabar: parec, pw-record o arecord	falta un programa per gravar: parec, pw-record o arecord
+no hay ningún micrófono	no hi ha cap micròfon
+Con la narración grabada	Amb la narració gravada
+Borrar la grabación de esta diapositiva	Esborra la gravació d'aquesta diapositiva
+Borrar la grabación de todas las diapositivas	Esborra la gravació de totes les diapositives
+Grabar desde el principio	Grava des del principi
+Grabar desde la diapositiva actual	Grava des de la diapositiva actual
+Grabar	Grava
+Abriendo el micrófono…	S'està obrint el micròfon…
+Con micrófono (M)	Amb micròfon (M)
+Sin micrófono (M)	Sense micròfon (M)
+Grabación borrada de {} diapositivas	Gravació esborrada de {} diapositives
+Grabación guardada en {} diapositivas	Gravació desada a {} diapositives
+Grabar (R)	Grava (R)
+No hay nada grabado	No hi ha res gravat
+Pausa (R)	Pausa (R)
+Repetir la diapositiva (T)	Repeteix la diapositiva (T)
+Seguir grabando (R)	Continua gravant (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sense veu: {}. Es poden gravar només els temps.
+Narración	Narració
 Galería…	Galeria…
 Galería	Galeria
 Aviso	Avís
@@ -5596,3 +5670,91 @@ La galería tiene como mucho {} carpetas	La galeria té com a màxim {} carpetes
 Quitar de la galería	Treu de la galeria
 Elegir una carpeta para la galería	Trieu una carpeta per a la galeria
 Ordenador	Ordinador
+Leer en voz alta	Llegeix en veu alta
+Voz	Veu
+Pausar o seguir leyendo	Atura o continua la lectura
+Párrafo anterior	Paràgraf anterior
+Párrafo siguiente	Paràgraf següent
+Velocidad de la voz	Velocitat de la veu
+Voz que lee	Veu que llegeix
+Dejar de leer	Deixa de llegir
+Voz del sistema	Veu del sistema
+Buscando las voces…	S'estan cercant les veus…
+Aquí no hay texto que leer	Aquí no hi ha text per llegir
+La voz del sistema ha dejado de funcionar	La veu del sistema ha deixat de funcionar
+La voz del sistema no contesta	La veu del sistema no respon
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	No hi ha cap veu en aquesta llengua ({}): es llegeix amb la de sempre
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	No hi ha cap veu per llegir: afegiu-ne una a Configuració, Hora i idioma, Veu
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	No hi ha cap veu per llegir: afegiu-ne una a Configuració del Sistema, Accessibilitat, Contingut llegit
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	No hi ha cap veu per llegir: instal·leu speech-dispatcher i una veu, com ara espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	el micròfon no s’obre: potser el sistema no deixa fer-lo servir, i això es canvia als seus ajustos de privadesa
+la versión snap de RustyOffice no puede usar el micrófono	la versió snap de RustyOffice no pot fer servir el micròfon
+otro programa está usando el micrófono	un altre programa està fent servir el micròfon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desada a {} diapositives, però no en aquestes: {} ({})
+Queda sitio para {} de voz	Queda lloc per a {} de veu
+no cabe más en la presentación	no n’hi cap més a la presentació
+no se ha podido guardar la grabación	no s’ha pogut desar la gravació
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows no té Media Foundation: s’instal·la amb el paquet de característiques multimèdia
+no se puede cargar AVFoundation	no es pot carregar AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	a GStreamer li falta el codificador de so AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	a GStreamer li falta el codificador de vídeo H.264: x264enc (complements «ugly») o openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	a GStreamer li falta el que escriu fitxers MP4: mp4mux (complements «good»)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	a GStreamer li falta el que escriu fitxers WebM: webmmux (complements «good»)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	a GStreamer li falten els codificadors de WebM: vp8enc i opusenc
+el codificador del sistema ha fallado: {}	el codificador del sistema ha fallat: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	el vídeo duraria més de quatre hores: tria menys diapositives
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	el vídeo ocupa més de 8 GB: tria menys diapositives o una mida més petita
+falta GStreamer, que es lo que escribe los vídeos	falta GStreamer, que és el que escriu els vídeos
+Exportar como vídeo…	Exporta com a vídeo…
+Exportar como vídeo	Exporta com a vídeo
+Exportado el vídeo {}	S’ha exportat el vídeo {}
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	S’ha exportat el vídeo {}, sense la veu de {} diapositives: no s’ha pogut llegir
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
+no hay diapositivas	no hi ha diapositives
+«{}» no es un número de diapositiva	«{}» no és un número de diapositiva
+las diapositivas empiezan en 1	les diapositives comencen per l’1
+escribe diapositivas entre 1 y {}, como 1-3, 5	escriviu diapositives entre 1 i {}, com ara 1-3, 5
+no hay diapositivas impares entre las elegidas	no hi ha diapositives senars entre les triades
+no hay diapositivas pares entre las elegidas	no hi ha diapositives parelles entre les triades
+Ver este efecto	Veure aquest efecte
+Ver los efectos aquí	Veure els efectes aquí
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Veure els efectes de la forma triada, o tots els de la diapositiva, sense presentar-la
+Colores del gráfico	Colors del gràfic
+Estilos de gráfico	Estils de gràfic
+Esos efectos no se pueden ver aquí: preséntala para verlos	Aquests efectes no es poden veure aquí: presenta la diapositiva per veure'ls
+La forma elegida no tiene efectos	La forma triada no té efectes
+Guía fonética…	Guia fonètica…
+Guía fonética	Guia fonètica
+Guía de «{}»	Guia de «{}»
+Quitar la guía	Treu la guia
+Repartida de lado a lado	Repartida de banda a banda
+Repartida, con aire en los extremos	Repartida, amb espai als extrems
+Una para cada letra, separadas por espacios	Una per a cada lletra, separades per espais
+Cinta	Cinta
+Con ✓, lo que se ve.	Amb ✓, el que es veu.
+Grupo nuevo	Grup nou
+No caben más grupos	No hi caben més grups
+No caben más órdenes	No hi caben més ordres
+Pestaña nueva	Pestanya nova
+Tiene que quedar alguna pestaña	Ha de quedar alguna pestanya
+Atajo de teclado…	Drecera de teclat…
+No es un archivo de barras de RustyOffice	No és un fitxer de barres del RustyOffice
+Importar…	Importa…
+Al aceptar cambia: {}	En acceptar canvia: {}
+De otra versión, se guarda sin usarse: {}	D'una altra versió, es desa sense fer-se servir: {}
+El archivo no cambia nada	El fitxer no canvia res
+Líneas que no caben y se quedan fuera: {}	Línies que no hi caben i en queden fora: {}
+Cambiando…	Canviant…
+Cancelado: la hoja se queda como estaba	Cancel·lat: el full es queda com estava
+Cancelando…	Cancel·lant…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Són moltes cel·les i encara s'estan canviant. Si cancel·les, el full es queda com està.
+Un momento…	Un moment…
+Espera a que termine lo que se está haciendo con esta hoja	Espera que acabi el que s'està fent amb aquest full
+Con separadores	Amb separadors
+De ancho fijo	D'amplada fixa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Prem entre dues lletres per tallar, arrossega un tall per moure'l i fes-hi doble clic per treure'l.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Amb el teclat: fletxes, espai per posar o treure i Maj amb les fletxes per moure.
+Cortar tras las letras:	Talla després de les lletres:
+Pon algún corte entre las letras	Posa algun tall entre les lletres
+Cortes sobre las primeras líneas	Talls sobre les primeres línies

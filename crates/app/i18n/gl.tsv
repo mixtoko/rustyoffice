@@ -5438,6 +5438,34 @@ Presentaciones y esquemas	Presentacións e esquemas
 Haga clic para añadir un gráfico	Prema para engadir unha gráfica
 Haga clic para añadir una tabla	Prema para engadir unha táboa
 Haga clic para añadir audio o vídeo	Prema para engadir son ou vídeo
+1 tabla actualizada	1 táboa actualizada
+{} tablas actualizadas	{} táboas actualizadas
+Actualizar los datos traídos	Actualizar os datos traídos
+Después se preguntará por {} más.	Despois preguntarase por {} máis.
+El archivo es muy grande: solo se ha traído una parte	O ficheiro é moi grande: só se trouxo unha parte
+El archivo es muy grande: solo se ve una parte.	O ficheiro é moi grande: só se ve unha parte.
+En la celda {}	Na cela {}
+En una hoja nueva	Nunha folla nova
+Este libro va a leer estos archivos:	Este libro vai ler estes ficheiros:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Gardar no libro a ruta do ficheiro, para poder actualizar os datos
+Leer y actualizar	Ler e actualizar
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Os datos están na folla, pero non se poderán actualizar: o ficheiro está noutro equipo da rede
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Os datos externos deste libro son dun tipo que RustyCalc non sabe actualizar: consérvanse como están
+Los datos que se traen no caben sin escribir encima de otros.	Os datos que se traen non caben sen escribir enriba doutros.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Os datos traídos a {} ocupan agora máis, e ao lado hai outras celas escritas.
+No es un archivo HTML ni XML	Non é un ficheiro HTML nin XML
+No hay datos traídos de un archivo HTML o XML	Non hai datos traídos dun ficheiro HTML ou XML
+Páginas web y XML	Páxinas web e XML
+Traer	Traer
+Traer datos de {}	Traer datos de {}
+Traer datos de HTML o XML	Traer datos de HTML ou XML
+Traer datos de HTML o XML…	Traer datos de HTML ou XML…
+Ya se está leyendo otro archivo	Xa se está lendo outro ficheiro
+{}: {} filas y {} columnas	{}: {} filas e {} columnas
+¿Sobrescribir las celdas que hay al lado?	Sobrescribir as celas que hai ao lado?
+¿Sobrescribir las celdas que ya están escritas?	Sobrescribir as celas que xa están escritas?
+Se tarda demasiado en leer todos los archivos	Tárdase demasiado en ler todos os ficheiros
+La ruta es demasiado larga para enseñarla entera	A ruta é demasiado longa para amosala enteira
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	As ordes poden estar en menús ou nunha cinta con lapelas e botóns.
 Se cambia cuando quieras en el menú Ver.	Cámbiase cando queiras no menú Ver.
 Usar la cinta	Usar a cinta
@@ -5502,6 +5530,52 @@ Inclinar…	Inclinar…
 La parte de arriba hacia la derecha (°)	A parte de arriba cara á dereita (°)
 El lado derecho hacia abajo (°)	O lado dereito cara abaixo (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Tamén co rato: arrastra con Ctrl o tirador do centro dun lado
+Acepta solo si lo reconoces y te fías del libro.	Acepta só se o recoñeces e te fías do libro.
+Se van a descargar estas direcciones de internet:	Vanse descargar estes enderezos de internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Gardar no libro o enderezo, para poder actualizar os datos
+Traer datos de una dirección web	Traer datos dun enderezo web
+Traer datos de una dirección web…	Traer datos dun enderezo web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Descárgase unha soa vez, agora. Despois só cando o pidas e o aceptes.
+Solo se leen direcciones que empiezan por https://	Só se len enderezos que comezan por https://
+La dirección no es válida	O enderezo non é válido
+El servidor tarda demasiado	O servidor tarda demasiado
+Descargando…	Descargando…
+Dirección:	Enderezo:
+Son demasiados datos de una vez	Son demasiados datos dunha vez
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os datos aínda se están lendo. Se cancelas, a folla queda como está.
+Lo copiado no se puede pegar aquí	O copiado non se pode pegar aquí
+Personalizar las barras…	Personalizar as barras…
+Personalizar las barras	Personalizar as barras
+Barra de acceso rápido	Barra de acceso rápido
+No caben más órdenes en la barra	Non caben máis ordes na barra
+Programa	Programa
+Órdenes	Ordes
+Añadir a la barra de acceso rápido	Engadir á barra de acceso rápido
+Más órdenes…	Máis ordes…
+Personalizar la barra de acceso rápido	Personalizar a barra de acceso rápido
+Quitar de la barra de acceso rápido	Quitar da barra de acceso rápido
+el micrófono ha dejado de responder	o micrófono deixou de responder
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	o sistema non deixa usar o micrófono: cámbiase nos seus axustes de privacidade
+falta un programa para grabar: parec, pw-record o arecord	falta un programa para gravar: parec, pw-record ou arecord
+no hay ningún micrófono	non hai ningún micrófono
+Con la narración grabada	Coa narración gravada
+Borrar la grabación de esta diapositiva	Borrar a gravación desta diapositiva
+Borrar la grabación de todas las diapositivas	Borrar a gravación de todas as diapositivas
+Grabar desde el principio	Gravar desde o principio
+Grabar desde la diapositiva actual	Gravar desde a diapositiva actual
+Grabar	Gravar
+Abriendo el micrófono…	Abrindo o micrófono…
+Con micrófono (M)	Con micrófono (M)
+Sin micrófono (M)	Sen micrófono (M)
+Grabación borrada de {} diapositivas	Gravación borrada de {} diapositivas
+Grabación guardada en {} diapositivas	Gravación gardada en {} diapositivas
+Grabar (R)	Gravar (R)
+No hay nada grabado	Non hai nada gravado
+Pausa (R)	Pausa (R)
+Repetir la diapositiva (T)	Repetir a diapositiva (T)
+Seguir grabando (R)	Seguir gravando (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Sen voz: {}. Pódense gravar só os tempos.
+Narración	Narración
 Galería…	Galería…
 Galería	Galería
 Aviso	Aviso
@@ -5532,3 +5606,91 @@ La galería tiene como mucho {} carpetas	A galería ten como máximo {} cartafol
 Quitar de la galería	Quitar da galería
 Elegir una carpeta para la galería	Escoller un cartafol para a galería
 Ordenador	Ordenador
+Leer en voz alta	Ler en voz alta
+Voz	Voz
+Pausar o seguir leyendo	Pausar ou seguir lendo
+Párrafo anterior	Parágrafo anterior
+Párrafo siguiente	Parágrafo seguinte
+Velocidad de la voz	Velocidade da voz
+Voz que lee	Voz que le
+Dejar de leer	Deixar de ler
+Voz del sistema	Voz do sistema
+Buscando las voces…	Buscando as voces…
+Aquí no hay texto que leer	Aquí non hai texto que ler
+La voz del sistema ha dejado de funcionar	A voz do sistema deixou de funcionar
+La voz del sistema no contesta	A voz do sistema non responde
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Non hai ningunha voz neste idioma ({}): lese coa de sempre
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Non hai ningunha voz para ler: engade unha en Configuración, Hora e idioma, Voz
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Non hai ningunha voz para ler: engade unha en Axustes do Sistema, Accesibilidade, Contido lido
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Non hai ningunha voz para ler: instala speech-dispatcher e unha voz, como espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	o micrófono non se abre: pode que o sistema non deixe usalo, e iso cámbiase nos seus axustes de privacidade
+la versión snap de RustyOffice no puede usar el micrófono	a versión snap de RustyOffice non pode usar o micrófono
+otro programa está usando el micrófono	outro programa está a usar o micrófono
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravación gardada en {} diapositivas, pero non nestas: {} ({})
+Queda sitio para {} de voz	Queda sitio para {} de voz
+no cabe más en la presentación	non cabe máis na presentación
+no se ha podido guardar la grabación	non se puido gardar a gravación
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows non ten Media Foundation: instálase co paquete de características multimedia
+no se puede cargar AVFoundation	non se pode cargar AVFoundation
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	a GStreamer fáltalle o codificador de son AAC: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	a GStreamer fáltalle o codificador de vídeo H.264: x264enc (complementos «ugly») ou openh264enc («bad»)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	a GStreamer fáltalle o que escribe ficheiros MP4: mp4mux (complementos «good»)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	a GStreamer fáltalle o que escribe ficheiros WebM: webmmux (complementos «good»)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	a GStreamer fáltanlle os codificadores de WebM: vp8enc e opusenc
+el codificador del sistema ha fallado: {}	o codificador do sistema fallou: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	o vídeo duraría máis de catro horas: escolle menos diapositivas
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	o vídeo ocupa máis de 8 GB: escolle menos diapositivas ou un tamaño menor
+falta GStreamer, que es lo que escribe los vídeos	falta GStreamer, que é o que escribe os vídeos
+Exportar como vídeo…	Exportar como vídeo…
+Exportar como vídeo	Exportar como vídeo
+Exportado el vídeo {}	Exportado o vídeo {}
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Exportado o vídeo {}, sen a voz de {} diapositivas: non se puido ler
+Vídeo MP4	Vídeo MP4
+Vídeo WebM	Vídeo WebM
+no hay diapositivas	non hai diapositivas
+«{}» no es un número de diapositiva	«{}» non é un número de diapositiva
+las diapositivas empiezan en 1	as diapositivas comezan no 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	escribe diapositivas entre 1 e {}, como 1-3, 5
+no hay diapositivas impares entre las elegidas	non hai diapositivas impares entre as elixidas
+no hay diapositivas pares entre las elegidas	non hai diapositivas pares entre as elixidas
+Ver este efecto	Ver este efecto
+Ver los efectos aquí	Ver os efectos aquí
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ver os efectos da forma elixida, ou todos os da diapositiva, sen presentala
+Colores del gráfico	Cores da gráfica
+Estilos de gráfico	Estilos de gráfica
+Esos efectos no se pueden ver aquí: preséntala para verlos	Eses efectos non se poden ver aquí: presenta a diapositiva para velos
+La forma elegida no tiene efectos	A forma elixida non ten efectos
+Guía fonética…	Guía fonética…
+Guía fonética	Guía fonética
+Guía de «{}»	Guía de «{}»
+Quitar la guía	Quitar a guía
+Repartida de lado a lado	Repartida de lado a lado
+Repartida, con aire en los extremos	Repartida, con espazo nos extremos
+Una para cada letra, separadas por espacios	Unha para cada letra, separadas por espazos
+Cinta	Cinta
+Con ✓, lo que se ve.	Con ✓, o que se ve.
+Grupo nuevo	Grupo novo
+No caben más grupos	Non caben máis grupos
+No caben más órdenes	Non caben máis ordes
+Pestaña nueva	Lapela nova
+Tiene que quedar alguna pestaña	Ten que quedar algunha lapela
+Atajo de teclado…	Atallo de teclado…
+No es un archivo de barras de RustyOffice	Non é un ficheiro de barras de RustyOffice
+Importar…	Importar…
+Al aceptar cambia: {}	Ao aceptar cambia: {}
+De otra versión, se guarda sin usarse: {}	Doutra versión, gárdase sen usarse: {}
+El archivo no cambia nada	O ficheiro non cambia nada
+Líneas que no caben y se quedan fuera: {}	Liñas que non caben e quedan fóra: {}
+Cambiando…	Cambiando…
+Cancelado: la hoja se queda como estaba	Cancelado: a folla queda como estaba
+Cancelando…	Cancelando…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Son moitas celas e aínda se están cambiando. Se cancelas, a folla queda como está.
+Un momento…	Un momento…
+Espera a que termine lo que se está haciendo con esta hoja	Agarda a que remate o que se está a facer con esta folla
+Con separadores	Con separadores
+De ancho fijo	De largura fixa
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Preme entre dúas letras para cortar, arrastra un corte para movelo e fai dobre clic nel para quitalo.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Co teclado: frechas, espazo para poñer ou quitar e Maiús coas frechas para mover.
+Cortar tras las letras:	Cortar tras as letras:
+Pon algún corte entre las letras	Pon algún corte entre as letras
+Cortes sobre las primeras líneas	Cortes sobre as primeiras liñas

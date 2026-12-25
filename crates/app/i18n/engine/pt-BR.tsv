@@ -662,3 +662,41 @@ la tabla no puede ir ahí	a tabela não pode ficar aí
 Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Alguns formatos da tabela dinâmica eram de campos que não estão mais onde estavam e foram removidos
 Otro campo de la tabla dinámica ya se llama así	Outro campo da tabela dinâmica já tem esse nome
 Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
+El XML no tiene datos que traer	O XML não tem dados para importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O arquivo tem uma codificação que o RustyCalc não sabe ler: salve-o antes em UTF-8
+El archivo ya no tiene esa tabla	O arquivo não tem mais essa tabela
+El archivo ya no tiene esos elementos	O arquivo não tem mais esses elementos
+La página no tiene ninguna tabla	A página não tem nenhuma tabela
+La tabla está vacía	A tabela está vazia
+El libro ha cambiado mientras se leía	A pasta de trabalho mudou durante a leitura
+La ruta del archivo es demasiado larga	O caminho do arquivo é longo demais
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os dados importados de outros arquivos são salvos em ODS sem dizer de onde vêm: não poderão ser atualizados.
+Sin cuadrícula	Sem linhas de grade
+Cuadrícula completa	Linhas de grade completas
+Área de datos gris	Área de dados cinza
+Fondo gris	Fundo cinza
+Fondo del color principal	Fundo na cor principal
+Fondo de color intenso	Fundo de cor intensa
+Fondo oscuro	Fundo escuro
+Colores del documento	Cores do documento
+Colores alternos	Cores alternadas
+Colores alternos al revés	Cores alternadas ao contrário
+Colores al revés	Cores ao contrário
+Tonos del color 1	Tons da cor 1
+Tonos del color 2	Tons da cor 2
+Tonos del color 3	Tons da cor 3
+Tonos del color 4	Tons da cor 4
+Tonos del color 5	Tons da cor 5
+Tonos del color 6	Tons da cor 6
+ahí no hay ninguna guía fonética	não há nenhum guia fonético aí
+ahí no se puede poner una guía fonética	não é possível colocar um guia fonético aí
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	com um guia para cada letra são necessários tantos quantas as letras, separados por espaços: {} para {}
+el tamaño de la guía va de 1 a 200 puntos	o tamanho do guia vai de 1 a 200 pontos
+es demasiado texto para una guía fonética	é texto demais para um guia fonético
+escribe la guía fonética	digite o guia fonético
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	o guia fonético tem de ficar sobre um texto contínuo, sem uma parte de um link, de um campo ou de uma alteração
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecione uma palavra ou algumas letras de um parágrafo para colocar nelas um guia fonético
+una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
+Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam abaixo do texto são colocados acima.
+se ha cancelado	foi cancelado

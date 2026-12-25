@@ -1,5 +1,6 @@
 //! Compact model of an Excel workbook, read-only.
 pub mod accessibility;
+mod apart;
 pub mod parse;
 use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
@@ -46,6 +47,10 @@ pub mod rich;
 pub mod records;
 pub mod calculation;
 pub mod books;
+pub mod brought;
+pub mod brought_edit;
+#[cfg(test)]
+mod brought_tests;
 #[cfg(test)]
 mod modern_charts_tests;
 #[cfg(test)]

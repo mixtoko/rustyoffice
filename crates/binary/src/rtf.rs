@@ -1147,7 +1147,19 @@ impl<'a> Reader<'a> {
                 self.state.dest = Dest::Text;
                 let i = std::mem::take(&mut self.instruction);
                 let form = self.form_data();
-                if let Some(f) = self.fields.last_mut().filter(|f| f.is_none() && !i.trim().is_empty()) {
+                if let (Some(q), Some(None)) = (ooxml::ruby::Eq::read(&i), self.fields.last()) {
+                    let c = self.instruction_chars;
+                    self.as_changed(c);
+                    let own = self.state.chars;
+                    self.state.chars = Chars { change: own.change, ..c };
+                    let rpr = self.run_rpr(self.state.chars);
+                    let mut x = q.word(&rpr);
+                    if c.change & 2 != 0 {
+                        x = x.replace("w:t>", "w:delText>").replace("<w:t ", "<w:delText ");
+                    }
+                    self.element(&x);
+                    self.state.chars = own;
+                } else if let Some(f) = self.fields.last_mut().filter(|f| f.is_none() && !i.trim().is_empty()) {
                     *f = Some(self.instruction_chars);
                     self.as_changed(self.instruction_chars);
                     let mut x = String::from("<w:instrText xml:space=\"preserve\">");

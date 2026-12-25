@@ -63,11 +63,11 @@ impl App {
         }
         let Some((sheet, r, _)) = self.active() else { return };
         let p = Special { what, operation: ::spreadsheet::paste::Operation::Nothing, transpose, skip_blanks: false, link: false, shift: None };
-        if let Some(r) = self.edit(|e, v| e.paste_special(&mut v.workbook, sheet, r, &c, p)) {
-            if let Some(v) = self.sheet_view() {
+        self.edit_apart(c.num_cells().saturating_mul(5), move |e, l| e.paste_special(l, sheet, r, &c, p), |app, r| {
+            if let Some(v) = app.sheet_view() {
                 v.choose_pasted(r);
             }
-        }
+        });
     }
     /// After «Paste» in the menu of the cells.
     pub(in crate::ui) fn paste_entries(&self) -> Vec<bar::Choice> {

@@ -169,7 +169,8 @@ impl App {
         };
         let Some(r) = range else { return };
         let z = Range { f0: r.f0 + 1, ..r };
-        self.edit(|e, v| e.sort(&mut v.workbook, p.sheet, z, p.col, desc));
+        let cells = self.cells_in(&[z]);
+        self.edit_apart(cells, move |e, l| e.sort(l, p.sheet, z, p.col, desc), |_, _| ());
     }
     pub(super) fn filter_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let p = self.filter.as_mut()?;

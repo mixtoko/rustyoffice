@@ -16,7 +16,7 @@ use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, Op
 use crate::ui::keys::Do;
 use crate::ui::letters::Op as Le;
 use crate::ui::lists::Op as Li;
-use crate::ui::shared::{files::Op as Fi, forms::Op as Fo, reading::ReadOp, zoom::Op as Zo, Cmd};
+use crate::ui::shared::{aloud::AloudOp, files::Op as Fi, forms::Op as Fo, reading::ReadOp, zoom::Op as Zo, Cmd};
 use crate::ui::spelling::Oo;
 use crate::ui::tools::Hr;
 use crate::ui::windows::Win;
@@ -252,7 +252,7 @@ const FILE_CALC: &[Row] = &[
 const FILE_IMPRESS: &[Row] = &[
     NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, VERSIONS, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
+    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), Do("Exportar como vídeo…", master(OpP::Video)), Do("Exportar como GIF o imágenes…", master(OpP::Film)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
     Always("Comparar con otra presentación…", "", deck(DeckCmd::Versus)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -340,7 +340,7 @@ const INTERFACE: Row = Sub("Interfaz", &[Always("Menús", "", Action::Ribbon(cra
 const VIEW_WRITER: &[Row] = &[
     Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Line,
     Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
-    Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
+    Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Always("Leer en voz alta", "Ctrl+Alt+Espacio", Action::Shared(Cmd::Aloud(AloudOp::Read))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, INTERFACE, Line, BUTTONS, FULL, ZOOM,
 ];
 const VIEW_CALC: &[Row] = &[
     Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Always("Diseño de página", "", dt(Dt::PageView)), Line,
@@ -468,7 +468,7 @@ const FORMAT_WRITER: &[Row] = &[
         MORE_INDENT, LESS_INDENT,
     ], &[]), Line,
     BRUSH, CLEAR, Line,
-    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Line,
+    LETTERS, Always("Párrafo…", "", wr(Wr::Paragraph)), Always("Tabulaciones…", "", wl(Am::TabStops)), Always("Letra capital…", "", wl(Am::DropCap)), Always("Guía fonética…", "", wl(Am::Ruby)), Always("Color de fondo", "", Action::MenuColor(true)), Always("Estilo del párrafo", "", Action::StylesMenu), PICTURE, RECOLOR, FILTER, IMAGE_MAP, Line,
     Always("Formato de página…", "", wl(Am::PageFormat)), Always("Configurar página…", "", Action::PageMenu), Always("Columnas…", "", wr(Wr::ColumnsMenu)), Always("Marca de agua…", "", wl(Am::Watermark)), Always("Colores y fuentes…", "", wt(Wt::Colors)),
 ];
 const FORMAT_CALC: &[Row] = &[
@@ -568,6 +568,7 @@ const DATA_CALC: &[Row] = &[
         Do("Ocultar detalle", data(Da::Detail(false))), Do("Mostrar detalle", data(Da::Detail(true))), Line, Do("Esquema automático", data(Da::AutoOutline)), Do("Quitar el esquema", data(Da::RemoveOutline)),
     ], &[Menu(Action::Dialog(Act::DataMenu))]),
     Always("Hoja de previsión…", "", dt(Dt::Forecast)),
+    Always("Traer datos de HTML o XML…", "", data(Da::FromFile)), Always("Traer datos de una dirección web…", "", data(Da::FromWeb)), Always("Actualizar todo", "", data(Da::RefreshAll(false))),
     // What the pivot table at the cursor can do.
     Sub("Tabla dinámica", &[
         Own("Tabla dinámica…", data(Da::Pivot)), Do("Actualizar", data(Da::Refresh)), Do("Quitar la tabla dinámica", data(Da::RemovePivot)), Line,
@@ -592,7 +593,12 @@ const SLIDE_IMPRESS: &[Row] = &[
 ];
 const SHOW_IMPRESS: &[Row] = &[
     Do("Desde el principio", Action::Present), Do("Desde la diapositiva actual", Action::PresentHere), Do("En una ventana", show(OpX::InWindow)), Line,
-    Do("Ensayar los tiempos", show(OpX::Rehearse)), Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
+    Do("Ensayar los tiempos", show(OpX::Rehearse)),
+    Sub("Grabar", &[
+        Do("Grabar desde el principio", show(OpX::Record(false))), Do("Grabar desde la diapositiva actual", show(OpX::Record(true))), Line,
+        Do("Borrar la grabación de esta diapositiva", show(OpX::ClearRecorded(false))), Do("Borrar la grabación de todas las diapositivas", show(OpX::ClearRecorded(true))),
+    ], &[Menu(show(OpX::MenuShow))]), Line,
+    Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[
     Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Always("Insertar páginas de un archivo…", "", deck(DeckCmd::Pages)), Line,
@@ -609,6 +615,7 @@ const AUTOCORRECT_OPTIONS: Row = Do("Opciones de autocorrección…", spell(Oo::
 const DOCUMENT_LANGUAGE: Row = Do("Idioma del documento…", spell(Oo::LangMenu));
 const DICTIONARIES: Row = Do("Idiomas y diccionarios…", spell(Oo::Dictionaries));
 const OWN_WORDS: Row = Do("Palabras añadidas…", spell(Oo::OwnWords));
+const BARS: Row = Always("Personalizar las barras…", "", super::super::my_bars::bars(super::super::my_bars::Op::Open(super::super::my_bars::Which::Quick)));
 const KEYS: Row = Always("Cambiar los atajos de teclado…", "", Action::Keys(Do::Change));
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 
@@ -619,19 +626,19 @@ const TOOLS_WRITER: &[Row] = &[
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
     Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
-    KEYS, PREFERENCES,
+    BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[
     SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Do("Entrada automática", Action::Dialog(Act::Calc(calc_tools::CalcAct::ToggleAutoInput))), Line,
     Do("Rastrear fórmulas", dt(Dt::Menu(Group::Trace))), Do("Buscar objetivo…", data(Da::GoalSeek)), Do("Calcular y analizar", dt(Dt::Menu(Group::Compute))), Do("Estadísticas descriptivas", data(Da::Statistics)), Line,
     Own("Proteger hoja…", opens(Open::Protect(Some(0)))), Own("Desproteger hoja…", opens(Open::Unprotect(Some(0)))), Own("Proteger la estructura del libro…", opens(Open::Protect(None))), Own("Desproteger la estructura del libro…", opens(Open::Unprotect(None))), Rest, Line,
-    KEYS, PREFERENCES,
+    BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_SLIDES: &[Row] = &[
     SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
-    KEYS, PREFERENCES,
+    BARS, KEYS, PREFERENCES,
 ];
 const TOOLS_DRAW: &[Row] = &[
     SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
@@ -640,9 +647,9 @@ const TOOLS_DRAW: &[Row] = &[
         Always("Marcar zonas arrastrando", "", wl(Am::Redact(RedactOp::Drag))), Always("Marcar o desmarcar la selección", "", wl(Am::Redact(RedactOp::Toggle))), Always("Marcar un texto en todo el documento…", "", wl(Am::Redact(RedactOp::All))), Always("Ir a la marca siguiente", "", wl(Am::Redact(RedactOp::Next))), Always("Quitar todas las marcas", "", wl(Am::Redact(RedactOp::Clear))), Line,
         Always("Exportar un PDF censurado…", "", wl(Am::Redact(RedactOp::Export))), Always("Exportar un PDF censurado, con las páginas marcadas como imagen…", "", wl(Am::Redact(RedactOp::ExportWhole))),
     ], &[]), Rest, Line,
-    KEYS, PREFERENCES,
+    BARS, KEYS, PREFERENCES,
 ];
-const TOOLS_EMPTY: &[Row] = &[Rest, Line, KEYS, PREFERENCES];
+const TOOLS_EMPTY: &[Row] = &[Rest, Line, BARS, KEYS, PREFERENCES];
 const HELP_ROWS: &[Row] = &[
     Always("Guía de uso", "F1", Action::Help(help::Ay::Guide)), Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
     Own("", Action::Help(help::Ay::Donate)), Line,

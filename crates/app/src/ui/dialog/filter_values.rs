@@ -236,8 +236,14 @@ impl Content for Standard {
             }
             false => Destination::InPlace,
         };
-        let (kept, unique) = (if self.copy { &[] } else { &self.kept[..] }, self.unique);
-        let n = app.dialog_edit(|e, v| e.standard_filter(&mut v.workbook, sheet, whose, &lines, kept, to, unique))?;
+        let (kept, unique, copy) = (if self.copy { vec![] } else { self.kept.clone() }, self.unique, self.copy);
+        let cells = app.sheet_view().and_then(|v| v.sheet()).map_or(0, |h| h.num_cells() as u64);
+        app.dialog_apart(cells, move |e, l| e.standard_filter(l, sheet, whose, &lines, &kept, to, unique), move |app, n| Self::filtered(app, sheet, whose, copy, n)).map(drop)
+    }
+}
+impl Standard {
+    /// Tells how many rows are left.
+    fn filtered(app: &mut App, sheet: usize, whose: Whose, copy: bool, n: usize) {
         let excel = app.tabs.get(app.current).is_some_and(|p| p.path.extension().is_some_and(|x| ["xlsx", "xlsm", "xltx"].iter().any(|e| x.eq_ignore_ascii_case(e))));
         let any = app.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| {
             let g = match whose {
@@ -247,14 +253,13 @@ impl Content for Standard {
             g.is_some_and(|g| !g.any.is_empty())
         });
         let mut said = trf!("{} filas cumplen las condiciones", n);
-        if excel && any && !self.copy {
+        if excel && any && !copy {
             said = format!("{said}. {}", crate::lang::tr("Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas"));
         }
-        if let (Whose::New(r), false) = (whose, self.copy) {
+        if let (Whose::New(r), false) = (whose, copy) {
             app.grow_titles(sheet, r);
         }
         app.notify(said);
-        Ok(())
     }
 }
 

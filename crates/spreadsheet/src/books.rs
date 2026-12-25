@@ -204,6 +204,11 @@ fn books_in(f: &str) -> Vec<usize> {
     v
 }
 
+/// How the workbook writes the whole path of a file of this computer, if it can.
+pub fn target_of(path: &Path) -> Option<String> {
+    paths::to_target(path.to_str()?, None).ok().filter(|t| t.starts_with("file://"))
+}
+
 impl Books {
     pub fn is_empty(&self) -> bool {
         self.list.is_empty()

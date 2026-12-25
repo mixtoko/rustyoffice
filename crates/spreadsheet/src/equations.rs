@@ -209,11 +209,19 @@ pub fn body_of(s: &Shape) -> Tree {
 impl Editor {
     /// Puts a new shape with a text that is already written, as one step. Returns its number.
     pub fn insert_written(&mut self, l: &mut Workbook, i: usize, to: [f64; 4], s: &Shape, body: &Elem) -> R<usize> {
+        self.insert_all_written(l, i, &[(to, s, body)]).map(|v| v[0])
+    }
+    /// Several of them, in one step.
+    pub fn insert_all_written(&mut self, l: &mut Workbook, i: usize, v: &[([f64; 4], &Shape, &Elem)]) -> R<Vec<usize>> {
         self.whole(l, (i, Range::single(0, 0)), |e, l| {
             e.unrecorded(|e| {
-                let k = e.insert_shape(l, i, to, s)?;
-                e.put_text(l, i, k, 0, body, &[])?;
-                Ok(k)
+                v.iter()
+                    .map(|(to, s, body)| {
+                        let k = e.insert_shape(l, i, *to, s)?;
+                        e.put_text(l, i, k, 0, body, &[])?;
+                        Ok(k)
+                    })
+                    .collect()
             })
         })
     }

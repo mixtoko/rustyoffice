@@ -11,6 +11,7 @@ pub mod dates;
 pub mod edit;
 pub mod extras;
 pub mod font;
+pub mod looks;
 pub mod modern;
 pub mod parts;
 pub mod preset;

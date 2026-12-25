@@ -1,5 +1,6 @@
 //! State of the application and its interface, independent of the window.
 mod file;
+mod apart;
 mod numbered;
 mod help;
 mod guide;
@@ -120,6 +121,7 @@ mod calc_audit;
 mod calc_changes;
 pub(crate) use calc_changes::change_said;
 mod calc_tables;
+mod my_bars;
 mod ribbon;
 pub use ribbon::offer;
 pub(crate) mod access;
@@ -189,8 +191,11 @@ pub enum Event {
     Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
+    /// Change number so-and-so of a workbook has been made in another thread.
+    Apart(u64),
     /// Other workbooks that the formulas of a sheet read.
     Books(dialog::books::Message),
+    Brought(dialog::brought::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -203,6 +208,8 @@ pub enum Event {
     Painted,
     /// A video of the show has a new frame, or something to say.
     Film,
+    /// The voice that reads aloud has said something.
+    Aloud,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// A file written in another thread is ready.
@@ -603,6 +610,7 @@ enum Action {
     /// The menu bar.
     Menus(menus::Go),
     Ribbon(ribbon::Op),
+    MyBars(my_bars::Op),
     Windows(windows::Win),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
@@ -670,6 +678,8 @@ enum Drag {
     Panel { by: (f32, f32) },
     /// Something over the picture of a dialog.
     Board,
+    /// A cut of a text of a fixed width.
+    Cut,
     /// The tab of a sheet.
     SheetTab(usize),
     /// The thumb of a bar over the cells, held this far from its beginning.
@@ -727,7 +737,9 @@ pub struct App {
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
+    apart: apart::Apart,
     books: dialog::books::Books,
+    brought: dialog::brought::Bringing,
     /// The dialog that is open wants a picture from a file.
     dialog_picture: bool,
     dialog: Option<dialog::Dialog>,
@@ -785,6 +797,8 @@ pub struct App {
     show_warnings: bool,
     dropping: bool,
     show: Option<slides::SlideShow>,
+    /// An effect being seen in its slide.
+    glance: Option<slides::glance::Glance>,
     imp: print::State,
     show_notes: bool,
     /// The open save dialog is for a PDF.
@@ -813,6 +827,7 @@ pub struct App {
     password: password::State,
     calc: calc_tools::CalcState,
     ribbon: ribbon::State,
+    my_bars: my_bars::State,
     /// Screen readers and keyboard focus on the bars (`access`).
     access: access::State,
 }
@@ -1017,7 +1032,9 @@ impl App {
             merge: None,
             comparing: Default::default(),
             solving: Default::default(),
+            apart: Default::default(),
             books: Default::default(),
+            brought: Default::default(),
             dialog_picture: false,
             dialog: None,
             data: Default::default(),
@@ -1057,6 +1074,7 @@ impl App {
             show_warnings: false,
             dropping: false,
             show: None,
+            glance: None,
             imp: Default::default(),
             show_notes: false,
             wants_pdf: false,
@@ -1078,6 +1096,7 @@ impl App {
             herr: Default::default(),
             password: Default::default(),
             ribbon: Default::default(),
+            my_bars: Default::default(),
             access: Default::default(),
         }
     }
@@ -1152,6 +1171,10 @@ impl App {
     }
     /// Reads the current tab again if the file has changed.
     pub fn check(&mut self) {
+        // Read again, it would be another document, without what is being recorded.
+        if self.records() {
+            return;
+        }
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && p.saving.is_none()) else { return };
         let s = stamp(&p.path);
         if s.is_some() && s != p.stamp && s != p.unreadable && p.conversion.is_none() {
@@ -1163,6 +1186,7 @@ impl App {
         }
     }
     fn reload(&mut self) {
+        self.keep_recorded();
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         if p.is_modified() {
             p.note = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
@@ -1244,6 +1268,7 @@ impl App {
         }
     }
     fn close(&mut self, i: usize) {
+        self.leave_apart();
         self.finish_saving();
         if i >= self.tabs.len() {
             return;
@@ -1419,7 +1444,9 @@ impl App {
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
+            Event::Apart(n) => self.apart_event(n),
             Event::Books(m) => self.books_event(m),
+            Event::Brought(m) => self.brought_event(m),
             Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::Typed(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
@@ -1427,7 +1454,7 @@ impl App {
             Event::Spelling => self.spelling_ready(),
             Event::Painted => self.tabs.iter_mut().for_each(|p| if let View::Slides(v) = &mut p.view { v.finish_thumbnails() }),
             // Painting looks at it.
-            Event::Film => {}
+            Event::Film | Event::Aloud => {}
             Event::Filmed(id, m) => self.filmed(id, m),
             Event::Versus(m) => self.versus_done(*m),
             Event::Saved => self.receive_saved(),
@@ -1461,8 +1488,9 @@ impl App {
             if self.paint_show(&mut l, w, h, e) {
                 return;
             }
-            self.show = None;
+            let _ = self.end_show();
         }
+        self.glance_goes_on();
         // The buttons behind a dialog cannot be pressed: they neither light up nor say what they do.
         let mouse = self.mouse;
         if self.covered() {
@@ -1488,6 +1516,7 @@ impl App {
         self.reserve_layout();
         self.share_out();
         self.first_zoom();
+        self.aloud_goes_on();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let (area, other) = (self.content, self.other_pane());
         // A drawing failure only affects its own tab.
@@ -1517,11 +1546,15 @@ impl App {
             }
             Some(View::Slides(v)) => {
                 v.extra.elsewhere = elsewhere;
-                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t)
+                v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t);
+                if let Some(g) = &mut self.glance {
+                    g.paint(v, &mut l, &mut self.painter, e);
+                }
             }
             _ => {}
         }));
         if r.is_err() {
+            self.glance = None;
             l = Canvas::new(px, w, h);
             l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
             self.tabs[self.current].view = View::Error("No se puede mostrar este archivo.".into());
@@ -1566,6 +1599,7 @@ impl App {
         } else if footer > 0. {
             self.footer(&mut o, aw, ah, t);
         }
+        self.paint_aloud(&mut o, aw, t);
         // Under every dialog and menu.
         self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
@@ -1604,7 +1638,9 @@ impl App {
         self.paint_spell(&mut o, t);
         self.paint_completion(&mut o, t);
         self.paint_layout_dialog(&mut o, aw, ah, t);
-        self.paint_dialog(&mut o, aw, ah, t);
+        if self.glance.is_none() {
+            self.paint_dialog(&mut o, aw, ah, t);
+        }
         self.paint_common(&mut o, aw, ah, t);
         self.paint_print(&mut o, aw, ah, t);
         self.paint_data(&mut o, aw, ah, t);
@@ -1724,8 +1760,8 @@ impl App {
         self.paint_tabs(o, aw, t);
         let y = TAB_HEIGHT + 4.;
         let h = BAR_HEIGHT - 8.;
+        self.paint_quick(o, aw, t);
         if self.has_ribbon() {
-            self.paint_quick(o, t);
             self.paint_ribbon_tabs(o, aw, t);
         } else {
             self.paint_menu_bar(o, aw, y, h, t);
@@ -1872,9 +1908,10 @@ impl App {
         }
         let Some(p) = self.tabs.get(self.current) else { return };
         if p.is_loading && !matches!(p.view, View::Loading) {
-            let w = self.width("Leyendo…", SIZE, false) + 14.;
+            let s = if self.is_apart(p.id) { "Cambiando…" } else { "Leyendo…" };
+            let w = self.width(s, SIZE, false) + 14.;
             right -= w;
-            self.label(o, "Leyendo…", right, m, SIZE, t.muted, false);
+            self.label(o, s, right, m, SIZE, t.muted, false);
         }
         let n = self.tabs[self.current].warnings.len();
         if n > 0 {
@@ -2349,6 +2386,7 @@ impl App {
         }
         match a {
             Action::Ribbon(o) => return self.ribbon_op(o),
+            Action::MyBars(o) => return self.my_bars_op(o),
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
                 if let Some(o) = self.sheets_file(d).or_else(|| self.replace_sheet_image(d)) {
@@ -2666,6 +2704,10 @@ impl App {
                 self.board_drag(x, y);
                 return (true, Cursor::Cell);
             }
+            Drag::Cut => {
+                self.cuts_drag(x);
+                return (true, Cursor::ColResize);
+            }
             Drag::No => {}
         }
         let object = if now.is_none() && inside(self.content, x, y) { self.over_object(x, y) } else { None };
@@ -2772,6 +2814,9 @@ impl App {
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
+        if self.glance_ends() {
+            return None;
+        }
         self.layout_before(false);
         self.enter_pane(x, y);
         let m = self.extended_click(x, y, m);
@@ -2854,6 +2899,10 @@ impl App {
             return None;
         }
         if self.pointer_press(a, x, y, m) {
+            return None;
+        }
+        if self.prompt.is_none() && self.cuts_press(a, x, times) {
+            self.dnd = Drag::Cut;
             return None;
         }
         if self.prompt.is_none() && self.board_press(a, x, y, times) {
@@ -3020,6 +3069,7 @@ impl App {
             Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::Control { .. } => self.control_release(),
             Drag::Board => self.board_release(),
+            Drag::Cut => self.cuts_release(),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -3101,6 +3151,9 @@ impl App {
             self.show_window_right_click(x, y);
             return;
         }
+        if self.glance_ends() {
+            return;
+        }
         self.enter_pane(x, y);
         self.mouse = (x, y);
         self.leave_in_place();
@@ -3120,10 +3173,13 @@ impl App {
         if self.field_context(x, y) || self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
+        if self.bars_context(x, y) {
+            return;
+        }
         self.menu = None;
         self.sheet_name = None;
         if self.over_bar(y) {
-            self.buttons_menu(x);
+            self.buttons_menu_at(x, y);
             return;
         }
         match self.area(x, y) {
@@ -3156,6 +3212,9 @@ impl App {
     pub fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         if self.show.is_some() {
             self.show_window_wheel(dy);
+            return;
+        }
+        if self.glance.is_some() {
             return;
         }
         if self.imp.dialog.is_some() {
@@ -3277,6 +3336,9 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
+        if self.glance_ends() {
+            return None;
+        }
         self.ribbon_alt_used();
         self.layout_before(self.is_typing(k, m));
         let (k, m, text) = match self.own_key(k, m) {
@@ -3348,6 +3410,9 @@ impl App {
         }
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
+        }
+        if k == Key::Esc && self.aloud_ends() {
+            return None;
         }
         if let Some(r) = self.reading_key(k, m) {
             return r;
@@ -3655,6 +3720,8 @@ mod data_tools_tests;
 mod page_view_tests;
 #[cfg(test)]
 mod books_tests;
+#[cfg(test)]
+mod brought_tests;
 #[cfg(test)]
 mod controls_tests;
 #[cfg(test)]

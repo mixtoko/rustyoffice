@@ -4,6 +4,7 @@
 //! under «Más», in the tab that its menu `goes_to`.
 use super::*;
 use crate::ui::ribbon::icons as ic;
+use crate::ui::shared::aloud::AloudOp;
 use crate::ui::dialog::OfChart;
 use crate::ui::ribbon::parts::{part, Part, Side as Of};
 use crate::ui::ribbon::{Entry, Entry::{Bar, Inside, Named, Order, Under}, Group as Set, Item, Item::*, Mini, Tab, When};
@@ -448,7 +449,7 @@ const HOME_DRAW: &[Set] = &[
 
 const HELPING: &[Set] = &[
     set("Ayuda", ic::HELP, 5, &[Big(ic::HELP, "", Action::Help(help::Ay::Guide)), Big(ic::FIND, "Buscar una orden…", Action::Shared(Cmd::Palette)), Big(ic::KEYBOARD, "", Action::Keys(Do::Help))]),
-    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
+    set("Personalizar", ic::GEAR, 4, &[Big(ic::GEAR, "", Action::Common(Common::Preferences)), Big(ic::KEYS, "Cambiar los atajos", Action::Keys(Do::Change)), Big(ic::MY_BARS, "Personalizar las barras", crate::ui::my_bars::bars(crate::ui::my_bars::Op::Open(crate::ui::my_bars::Which::Quick))), BigList(ic::BARS, "Interfaz", &[Inside("Ver/Interfaz")])]),
     set("RustyOffice", ic::INFO, 3, &[Big(ic::INFO, "Acerca de…", Action::Help(help::Ay::About)), BigList(ic::DOTS, "cinta::Más", &[on(Action::Help(help::Ay::Donate)), Entry::Rest("Ayuda"), Entry::Rest("Herramientas")])]),
 ];
 const WINDOWS_SET: Set = set(
@@ -493,7 +494,7 @@ const INSERT_IN_WRITER: &[Set] = &[
         "Texto",
         ic::TEXT_BOX,
         3,
-        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
+        &[Big(ic::TEXT_BOX, "", wl(Am::Draw(0))), ART, Small(ic::DROP_CAP, "", wl(Am::DropCap)), Small(ic::RUBY, "", wl(Am::Ruby)), Small(ic::AUTOTEXT, "", wl(Am::AutoText)), OBJECT_LIST, SIGNATURE_LINE, Small(ic::RULE, "", wt(Wt::Line))],
     ),
     set("Símbolos", ic::OMEGA, 3, &[Big(ic::EQUATION, "", Action::Equation), Big(ic::OMEGA, "Caracteres especiales", wr(Wr::SpecialChars)), BigList(ic::FORM, "Formulario", &[on(Action::Shared(Cmd::Form(Fo::Menu))), Entry::Rest("Insertar")])]),
 ];
@@ -547,6 +548,7 @@ const MAILINGS: &[Set] = &[
 ];
 const REVIEW_WRITER: &[Set] = &[
     set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, Small(ic::BOOK, "", wl(Am::Thesaurus)), Small(ic::COUNT, "", wt(Wt::WordCount)), CORRECT, CORRECT_SETUP]),
+    set("Voz", ic::ALOUD, 4, &[Big(ic::ALOUD, "Leer en voz alta", Action::Shared(Cmd::Aloud(AloudOp::Read)))]),
     ACCESSIBLE,
     LANGUAGE,
     set("Comentarios", ic::COMMENTS, 4, &[Big(ic::COMMENT, "Nuevo comentario", wr(Wr::Comment)), BigList(ic::COMMENTS, "Comentarios", &[Inside("Editar/Comentarios")])]),
@@ -625,12 +627,15 @@ const SHAPE_WRITER: &[Set] = &[
     set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]),
     EVERYTHING,
 ];
-const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
+const CHART_WRITER: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
 const fn chart(o: OfChart) -> Action {
     Action::Ribbon(crate::ui::ribbon::Op::Chart(o))
 }
 const CHART_LAYOUT: Set = set("Diseño de gráfico", ic::CHART_PARTS, 6, &[Big(ic::CHART_PARTS, "Agregar elemento", chart(OfChart::Elements)), Big(ic::CHART_AXES, "Ejes", chart(OfChart::Page(3)))]);
 const CHART_STYLE: Set = set("Series y letra", ic::CHART_COLORS, 5, &[Big(ic::CHART_COLORS, "Colores de las series", chart(OfChart::Page(4))), Big(ic::LETTER, "Letra", chart(OfChart::Page(5)))]);
+/// The styles and the palettes, drawn.
+const CHART_LOOKS: Set = set("Estilos de gráfico", ic::DESIGN, 7, &[Gallery(chart(OfChart::Styles), 8)]);
+const CHART_PALETTES: Set = set("Colores del gráfico", ic::CHART_COLORS, 5, &[Gallery(chart(OfChart::Palettes), 6)]);
 const CHART_DATA: Set = set("Datos y tipo", ic::DATA_EDIT, 7, &[Big(ic::SWAP, "Cambiar entre filas y columnas", chart(OfChart::Swap)), Big(ic::DATA_EDIT, "Seleccionar datos", chart(OfChart::Page(1))), Big(ic::CHART, "Cambiar tipo de gráfico", chart(OfChart::Kinds)), Big(ic::GEAR, "Editar gráfico…", opens(Open::Chart))]);
 const EDIT_DIAGRAM: Set = set("Diagrama", ic::DIAGRAM, 6, &[Big(ic::DIAGRAM, "Editar diagrama…", Action::Shared(Cmd::Diagram))]);
 const DIAGRAM_WRITER: &[Set] = &[EDIT_DIAGRAM, SAID_WRITER, PLACED_WRITER, set("Tamaño", ic::SIZE, 3, &[Big(ic::SIZE, "Tamaño…", wl(Am::Size))]), EVERYTHING];
@@ -693,7 +698,7 @@ const FORMULAS: &[Set] = &[
     set("Cálculo", ic::CALCULATE, 4, &[Big(ic::CALCULATE, "", cells(CellsOp::Recalculate)), Big(ic::GEAR, "Opciones de cálculo", cells(CellsOp::Calculation))]),
 ];
 const DATA_TAB: &[Set] = &[
-    set("Obtener datos", ic::IMPORT, 4, &[Big(ic::IMPORT, "", data(Da::ImportCsv)), Small(ic::LINK, "Vínculos con otros libros…", opens(Open::Books)), Small(ic::GEAR, "Al guardar como CSV…", data(Da::CsvOutput))]),
+    set("Obtener datos", ic::IMPORT, 4, &[Big(ic::IMPORT, "", data(Da::ImportCsv)), Small(ic::TABLE, "", data(Da::FromFile)), Small(ic::LINK, "", data(Da::FromWeb)), Small(ic::UPDATE, "", data(Da::RefreshAll(false))), Small(ic::LINK, "Vínculos con otros libros…", opens(Open::Books)), Small(ic::GEAR, "Al guardar como CSV…", data(Da::CsvOutput))]),
     set(
         "Ordenar y filtrar",
         ic::FUNNEL,
@@ -781,7 +786,7 @@ const PICTURE_CALC: &[Set] = &[
     EVERYTHING,
 ];
 const SHAPE_CALC: &[Set] = &[set("Forma", ic::SHAPES, 6, &[Big(ic::AREA, "Editar la forma…", dt(Dt::EditShape)), Big(ic::SHAPES, "Formas", dt(Dt::Menu(Group::Shapes)))]), SAID_CALC, PLACED_CALC, EVERYTHING];
-const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
+const CHART_CALC: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, SAID_CALC, PLACED_CALC, EVERYTHING];
 const SLICER_TAB: &[Set] = &[set("Segmentación", ic::SLICER, 6, &[Big(ic::SLICER, "Configurar la segmentación", dt(Dt::SlicerSettings))]), PLACED_CALC, EVERYTHING];
 const DIAGRAM_CALC: &[Set] = &[EDIT_DIAGRAM, SAID_CALC, PLACED_CALC, EVERYTHING];
 
@@ -819,12 +824,13 @@ const TRANSITIONS: &[Set] = &[
     set("Intervalos", ic::CLOCK, 5, &[Big(ic::GEAR, "Opciones de la transición", show(OpX::TransitionOptions)), Big(ic::SORTER, "Aplicar a todas", im(Im::TransitionAll))]),
 ];
 const ANIMATIONS: &[Set] = &[
-    set("Vista previa", ic::PLAY_HERE, 3, &[Big(ic::PLAY_HERE, "", Action::PresentHere)]),
+    set("Vista previa", ic::PLAY_HERE, 4, &[Big(ic::STAR_PLAY, "Ver los efectos aquí", show(OpX::SeeEffects)), Big(ic::PLAY_HERE, "", Action::PresentHere)]),
     set("Animación", ic::STAR, 7, &[Gallery(im(Im::AnimationMenu), 11)]),
     set("Animación avanzada", ic::LIST, 5, &[Big(ic::STAR, "Más efectos…", show(OpX::AddEffect)), Small(ic::LIST, "Panel de animación…", show(OpX::AnimationPane)), Small(ic::FREEHAND, "Dibujar trayectoria", show(OpX::DrawPath))]),
 ];
 const SHOWING: &[Set] = &[
     set("Iniciar presentación", ic::PLAY, 6, &[Big(ic::PLAY, "", Action::Present), Big(ic::PLAY_HERE, "", Action::PresentHere), Big(ic::PLAY_WINDOW, "", show(OpX::InWindow)), BigList(ic::CUSTOM_SHOW, "Presentaciones a medida", &[on(show(OpX::CustomShows)), Entry::Rest("Presentación")])]),
+    set("Grabar", ic::MICROPHONE, 4, &[BigList(ic::MICROPHONE, "Grabar", &[on(show(OpX::Record(false))), on(show(OpX::Record(true))), Bar, on(show(OpX::ClearRecorded(false))), on(show(OpX::ClearRecorded(true)))])]),
     set("Configurar", ic::SHOW_SETUP, 5, &[Big(ic::SHOW_SETUP, "Configurar presentación", show(OpX::ShowSettings)), Big(ic::HIDE_SLIDE, "Ocultar diapositiva", im(Im::Hide)), Big(ic::CLOCK, "", show(OpX::Rehearse))]),
 ];
 const SPELL_SLIDES: Set = set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, CORRECT, CORRECT_SETUP]);
@@ -890,7 +896,7 @@ const SHAPE_SLIDES: &[Set] = &[
     PLACED_SLIDES,
     EVERYTHING,
 ];
-const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
+const CHART_SLIDES: &[Set] = &[CHART_LAYOUT, CHART_LOOKS, CHART_PALETTES, CHART_STYLE, CHART_DATA, PLACED_SLIDES, EVERYTHING];
 const DIAGRAM_SLIDES: &[Set] = &[EDIT_DIAGRAM, PLACED_SLIDES, EVERYTHING];
 
 // ---------- Draw ----------

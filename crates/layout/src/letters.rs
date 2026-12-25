@@ -3,7 +3,8 @@
 use crate::pages::Engine;
 use crate::paragraph::{kerned, Atom, Kind};
 use crate::{DrawList, SourcePos};
-use document::{Emphasis, Paragraph, PropC};
+use document::ruby::Ruby;
+use document::{Emphasis, Paragraph, PropC, RevisionKind};
 use render::{Command, Dash, Face, Figure, Fonts, LineJoin, Paint, Shape, Stroke};
 use std::sync::Arc;
 
@@ -73,6 +74,72 @@ pub(crate) struct Turned {
 const LONGEST: f32 = 400.;
 
 impl Engine<'_> {
+    /// The atoms from `from` on, which are under a phonetic guide, become one piece with it over
+    /// them. If there is more than text there, or a line of it, they stay as they are.
+    #[inline(never)]
+    pub(crate) fn guided(&mut self, r: &Ruby, from: usize, v: &mut Vec<Atom>) {
+        let plain = |a: &Atom| matches!(a.kind, Kind::Text(_) | Kind::Space(_)) && a.note.is_none();
+        let mut width: f32 = v[from..].iter().map(|a| a.width).sum();
+        if from == v.len() || width > LONGEST || !v[from..].iter().all(plain) {
+            return;
+        }
+        let mut own = v.split_off(from);
+        let face = self.face_of(&r.prop);
+        let size = r.prop.size;
+        let mut shape = crate::paragraph::spaced(&shaped(self.f, &face, &r.prop, &r.text, false), &r.prop, size);
+        let wide = shape.width * size;
+        let mut x = 0.;
+        if wide <= width {
+            let (gap, start) = r.align.spread(shape.glyphs.len(), width - wide);
+            shape = crate::paragraph::letter_space(&shape, gap / size);
+            x = start;
+        } else {
+            let letters = |a: &Atom| if let Kind::Text(f) | Kind::Space(f) = &a.kind { f.glyphs.len() } else { 0 };
+            let (gap, start) = r.align.spread(own.iter().map(letters).sum(), wide - width);
+            for a in &mut own {
+                a.width += gap * letters(a) as f32;
+                a.offset += start;
+                if let (Kind::Text(f) | Kind::Space(f), true) = (&mut a.kind, gap > 0.) {
+                    *f = crate::paragraph::letter_space(f, gap / a.size);
+                }
+            }
+            width = wide;
+        }
+        let (last, first) = (&own[own.len() - 1], &own[0]);
+        let (cut, level, size_of, own_face, source) = (last.cut, first.level, first.prop.size, first.face.clone(), first.source);
+        let bare = Arc::new(PropC { background: None, underline: None, overline: None, strike: false, double_strike: false, link: None, comment: None, ruby: None, ..(*first.prop).clone() });
+        let changed = self.doc.show_changes && own.iter().any(|a| a.prop.change.is_some());
+        let p = Paragraph { end: bare.clone(), ..Default::default() };
+        let grid = std::mem::take(&mut self.grid);
+        let (mut l, _) = self.line(&p, &mut own, 0, 0., width + 100., width + 100.);
+        self.grid = grid;
+        if changed {
+            l.d.cmds.pop();
+        }
+        if let Some(t) = l.d.texts.last_mut() {
+            t.following = crate::After::Nothing;
+        }
+        let (ascent, descent) = ((face.ascent + face.line_gap) * size, face.descent * size);
+        let raise = r.raise.unwrap_or(l.base + descent);
+        let over = l.base.max(raise + ascent);
+        let mut d = DrawList::default();
+        d.put(l.d, 0., over - l.base);
+        let color = bare.change.as_ref().filter(|c| changed && c.kind != RevisionKind::Format).map(|c| crate::author_color(&c.author)).or(r.prop.color).unwrap_or_else(|| self.auto_color());
+        d.cmds.push(Command::Text { x, y: over - raise, size, color, shape, rotation: 0. });
+        v.push(Atom {
+            width,
+            kind: Kind::Turned(Arc::new(Turned { d, length: over + l.height - l.base, over })),
+            cut,
+            prop: bare,
+            face: own_face,
+            size: size_of,
+            rise: 0.,
+            note: None,
+            offset: 0.,
+            source: SourcePos { fixed: false, ..source },
+            level,
+        });
+    }
     /// The text of a run turned a quarter: a piece that takes in the line what it is high.
     #[inline(never)]
     pub(crate) fn turned_text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {

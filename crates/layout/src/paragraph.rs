@@ -304,7 +304,18 @@ impl Engine<'_> {
         // Nearly always none.
         let codes = self.doc.codes(p.id);
         let (shown, places) = if codes.is_empty() { Default::default() } else { with_codes(p, codes) };
+        // The phonetic guide of the last ones, and where they begin.
+        let mut guide: Option<(&Arc<ruby::Ruby>, usize)> = None;
         for (n, t) in if codes.is_empty() { &p.chunks[..] } else { &shown[..] }.iter().enumerate() {
+            if guide.is_some() || t.prop.ruby.is_some() {
+                let same = ruby::Ruby::same(guide.map(|g| g.0), t.prop.ruby.as_ref());
+                if let Some((r, from)) = guide.filter(|_| !same) {
+                    self.guided(r, from, &mut v);
+                }
+                if !same {
+                    guide = t.prop.ruby.as_ref().map(|r| (r, v.len()));
+                }
+            }
             let place = places.get(n);
             if let Some(q) = place {
                 pos = q.0;
@@ -455,6 +466,9 @@ impl Engine<'_> {
                     v[from..].iter_mut().for_each(|a| a.level = l);
                 }
             }
+        }
+        if let Some((r, from)) = guide {
+            self.guided(r, from, &mut v);
         }
         self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
@@ -987,6 +1001,10 @@ impl Engine<'_> {
         }
     }
 
+    /// Of the letters with no colour of their own.
+    pub(crate) fn auto_color(&self) -> Color {
+        auto(self.over)
+    }
     /// Colour of the author of a change, if they are shown.
     fn change_color(&self, a: &Atom) -> Option<u32> {
         let c = a.prop.change.as_ref().filter(|c| c.kind != RevisionKind::Format && self.doc.show_changes)?;

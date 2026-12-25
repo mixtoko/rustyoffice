@@ -1302,9 +1302,47 @@ Otro campo de la tabla dinámica ya se llama así	Outro campo da tabela dinâmic
 Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
 La última línea centrada de un párrafo justificado no se guarda en RTF.	A última linha centrada de um parágrafo justificado não é guardada em RTF.
 la tabla no puede ir ahí	a tabela não pode ficar aí
+El XML no tiene datos que traer	O XML não tem dados para importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O ficheiro tem uma codificação que o RustyCalc não sabe ler: guarde-o antes em UTF-8
+El archivo ya no tiene esa tabla	O ficheiro já não tem essa tabela
+El archivo ya no tiene esos elementos	O ficheiro já não tem esses elementos
+La página no tiene ninguna tabla	A página não tem nenhuma tabela
+La tabla está vacía	A tabela está vazia
+El libro ha cambiado mientras se leía	O livro mudou enquanto era lido
+La ruta del archivo es demasiado larga	O caminho do ficheiro é demasiado longo
 no hay nada que fragmentar: las formas no se tocan	não há nada para fragmentar: as formas não se tocam
 no hay nada que fragmentar: las formas tienen que ser cerradas	não há nada para fragmentar: as formas têm de ser fechadas
 elige dos formas	selecione duas formas
 tienen que ser dos formas cerradas o dos líneas	têm de ser duas formas fechadas ou duas linhas
 ese ángulo no vale	esse ângulo não é válido
 solo se pueden inclinar formas, no imágenes ni tablas	só é possível inclinar formas, não imagens nem tabelas
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Os dados importados de outros ficheiros são guardados em ODS sem dizer de onde vêm: não poderão ser atualizados.
+Sin cuadrícula	Sem grelha
+Cuadrícula completa	Grelha completa
+Área de datos gris	Área de dados cinzenta
+Fondo gris	Fundo cinzento
+Fondo del color principal	Fundo da cor principal
+Fondo de color intenso	Fundo de cor intensa
+Fondo oscuro	Fundo escuro
+Colores del documento	Cores do documento
+Colores alternos	Cores alternadas
+Colores alternos al revés	Cores alternadas ao contrário
+Colores al revés	Cores ao contrário
+Tonos del color 1	Tons da cor 1
+Tonos del color 2	Tons da cor 2
+Tonos del color 3	Tons da cor 3
+Tonos del color 4	Tons da cor 4
+Tonos del color 5	Tons da cor 5
+Tonos del color 6	Tons da cor 6
+ahí no hay ninguna guía fonética	não há nenhum guia fonético aí
+ahí no se puede poner una guía fonética	não é possível colocar um guia fonético aí
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	com um guia para cada letra são precisos tantos quantas as letras, separados por espaços: {} para {}
+el tamaño de la guía va de 1 a 200 puntos	o tamanho do guia vai de 1 a 200 pontos
+es demasiado texto para una guía fonética	é demasiado texto para um guia fonético
+escribe la guía fonética	escreva o guia fonético
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	o guia fonético tem de ficar sobre um texto contínuo, sem uma parte de uma ligação, de um campo ou de uma alteração
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	selecione uma palavra ou algumas letras de um parágrafo para lhes pôr um guia fonético
+una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
+Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam por baixo do texto são colocados por cima.
+se ha cancelado	foi cancelado

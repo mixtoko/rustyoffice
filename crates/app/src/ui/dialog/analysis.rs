@@ -51,9 +51,8 @@ impl App {
             if criteria.is_none() && !unique {
                 return Err("Indica las celdas con los criterios".into());
             }
-            let n = app.dialog_edit(|e, w| e.advanced_filter(&mut w.workbook, data.0, data.1, criteria, to, unique))?;
-            app.notify(trf!("{} filas cumplen los criterios", n));
-            Ok(())
+            let cells = app.cells_in(&[data.1]);
+            app.dialog_apart(cells, move |e, l| e.advanced_filter(l, data.0, data.1, criteria, to, unique), |app, n| app.notify(trf!("{} filas cumplen los criterios", n))).map(drop)
         };
         let mut f = Form::new("Filtro avanzado", items, Box::new(apply));
         f.labels = 190.;

@@ -884,8 +884,22 @@ fn changed_from_the_ribbon() {
     assert!(now(&mut b, OfChart::Labels).series().all(|s| s.labels.value));
     let turned = now(&mut b, OfChart::Swap);
     assert_ne!(turned.series().count(), first.series().count());
+    // A style and a palette, each one step; choosing again what it has is none.
+    use ooxml::chart::looks;
+    let dark = now(&mut b, OfChart::Style(7));
+    assert!(looks::style(7, &dark.colors).is_on(&dark));
+    let grey = now(&mut b, OfChart::Palette(10));
+    assert_eq!((looks::palette_of(&grey), grey.area), (Some(10), dark.area));
+    let d = b.app.chart_dress().unwrap();
+    assert_eq!((d.style, d.palette), (Some(7), Some(10)));
+    assert_eq!(now(&mut b, OfChart::Palette(10)), grey);
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!(doc_chart(&mut b).unwrap().0, dark);
+    b.app.make(Action::Redo);
+    b.paint();
     // Its lists, with what it has marked.
-    for o in [OfChart::Kinds, OfChart::Elements] {
+    for o in [OfChart::Kinds, OfChart::Elements, OfChart::Styles, OfChart::Palettes] {
         b.app.of_chart(o);
         let Some(bar::List::Options(v)) = b.app.menu.take().map(|m| m.what) else { panic!("{o:?}") };
         assert!(v.iter().any(|c| c.text.starts_with("✓ ")), "{o:?}");

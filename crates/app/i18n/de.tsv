@@ -5502,6 +5502,34 @@ Presentaciones y esquemas	Präsentationen und Gliederungen
 Haga clic para añadir un gráfico	Diagramm durch Klicken hinzufügen
 Haga clic para añadir una tabla	Tabelle durch Klicken hinzufügen
 Haga clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen
+1 tabla actualizada	1 Tabelle aktualisiert
+{} tablas actualizadas	{} Tabellen aktualisiert
+Actualizar los datos traídos	Importierte Daten aktualisieren
+Después se preguntará por {} más.	Danach wird nach {} weiteren gefragt.
+El archivo es muy grande: solo se ha traído una parte	Die Datei ist sehr groß: Nur ein Teil wurde importiert
+El archivo es muy grande: solo se ve una parte.	Die Datei ist sehr groß: Nur ein Teil wird angezeigt.
+En la celda {}	In Zelle {}
+En una hoja nueva	In einem neuen Blatt
+Este libro va a leer estos archivos:	Diese Arbeitsmappe liest diese Dateien:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Dateipfad in der Arbeitsmappe speichern, um die Daten aktualisieren zu können
+Leer y actualizar	Lesen und aktualisieren
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Die Daten sind im Blatt, können aber nicht aktualisiert werden: Die Datei liegt auf einem anderen Computer im Netzwerk
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Die externen Daten dieser Arbeitsmappe sind von einer Art, die RustyCalc nicht aktualisieren kann: Sie bleiben, wie sie sind
+Los datos que se traen no caben sin escribir encima de otros.	Die importierten Daten passen nicht, ohne andere Zellen zu überschreiben.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Die nach {} importierten Daten brauchen jetzt mehr Platz, und daneben stehen andere beschriebene Zellen.
+No es un archivo HTML ni XML	Es ist keine HTML- oder XML-Datei
+No hay datos traídos de un archivo HTML o XML	Es gibt keine Daten aus einer HTML- oder XML-Datei
+Páginas web y XML	Webseiten und XML
+Traer	Importieren
+Traer datos de {}	Daten aus {} importieren
+Traer datos de HTML o XML	Daten aus HTML oder XML importieren
+Traer datos de HTML o XML…	Daten aus HTML oder XML importieren…
+Ya se está leyendo otro archivo	Es wird bereits eine andere Datei gelesen
+{}: {} filas y {} columnas	{}: {} Zeilen und {} Spalten
+¿Sobrescribir las celdas que hay al lado?	Zellen daneben überschreiben?
+¿Sobrescribir las celdas que ya están escritas?	Bereits beschriebene Zellen überschreiben?
+Se tarda demasiado en leer todos los archivos	Das Lesen aller Dateien dauert zu lange
+La ruta es demasiado larga para enseñarla entera	Der Pfad ist zu lang, um ganz angezeigt zu werden
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Die Befehle können in Menüs oder in einem Menüband mit Registerkarten und Schaltflächen stehen.
 Se cambia cuando quieras en el menú Ver.	Das lässt sich jederzeit im Menü Ansicht ändern.
 Usar la cinta	Menüband verwenden
@@ -5566,6 +5594,52 @@ Inclinar…	Schrägstellen…
 La parte de arriba hacia la derecha (°)	Die Oberseite nach rechts (°)
 El lado derecho hacia abajo (°)	Die rechte Seite nach unten (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Auch mit der Maus: Ziehen Sie den Griff in der Mitte einer Seite mit Strg
+Acepta solo si lo reconoces y te fías del libro.	Nur zustimmen, wenn du es kennst und der Arbeitsmappe vertraust.
+Se van a descargar estas direcciones de internet:	Diese Internetadressen werden heruntergeladen:
+Guardar en el libro la dirección, para poder actualizar los datos	Adresse in der Arbeitsmappe speichern, um die Daten aktualisieren zu können
+Traer datos de una dirección web	Daten von einer Webadresse importieren
+Traer datos de una dirección web…	Daten von einer Webadresse importieren…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Wird nur einmal heruntergeladen, jetzt. Später nur, wenn du es verlangst und zustimmst.
+Solo se leen direcciones que empiezan por https://	Es werden nur Adressen gelesen, die mit https:// beginnen
+La dirección no es válida	Die Adresse ist ungültig
+El servidor tarda demasiado	Der Server braucht zu lange
+Descargando…	Wird heruntergeladen…
+Dirección:	Adresse:
+Son demasiados datos de una vez	Das sind zu viele Daten auf einmal
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Die Daten werden noch gelesen. Wenn du abbrichst, bleibt das Blatt, wie es ist.
+Lo copiado no se puede pegar aquí	Das Kopierte kann hier nicht eingefügt werden
+Personalizar las barras…	Leisten anpassen…
+Personalizar las barras	Leisten anpassen
+Barra de acceso rápido	Schnellzugriffsleiste
+No caben más órdenes en la barra	In die Leiste passen keine weiteren Befehle
+Programa	Programm
+Órdenes	Befehle
+Añadir a la barra de acceso rápido	Zur Schnellzugriffsleiste hinzufügen
+Más órdenes…	Weitere Befehle…
+Personalizar la barra de acceso rápido	Schnellzugriffsleiste anpassen
+Quitar de la barra de acceso rápido	Aus der Schnellzugriffsleiste entfernen
+el micrófono ha dejado de responder	das Mikrofon antwortet nicht mehr
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	das System erlaubt den Zugriff auf das Mikrofon nicht: Das lässt sich in den Datenschutzeinstellungen ändern
+falta un programa para grabar: parec, pw-record o arecord	es fehlt ein Programm zum Aufnehmen: parec, pw-record oder arecord
+no hay ningún micrófono	es ist kein Mikrofon vorhanden
+Con la narración grabada	Mit der aufgezeichneten Kommentierung
+Borrar la grabación de esta diapositiva	Aufzeichnung dieser Folie löschen
+Borrar la grabación de todas las diapositivas	Aufzeichnung aller Folien löschen
+Grabar desde el principio	Von Anfang an aufzeichnen
+Grabar desde la diapositiva actual	Ab aktueller Folie aufzeichnen
+Grabar	Aufzeichnen
+Abriendo el micrófono…	Mikrofon wird geöffnet…
+Con micrófono (M)	Mit Mikrofon (M)
+Sin micrófono (M)	Ohne Mikrofon (M)
+Grabación borrada de {} diapositivas	Aufzeichnung auf {} Folien gelöscht
+Grabación guardada en {} diapositivas	Aufzeichnung auf {} Folien gespeichert
+Grabar (R)	Aufzeichnen (R)
+No hay nada grabado	Es ist nichts aufgezeichnet
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Folie wiederholen (T)
+Seguir grabando (R)	Weiter aufzeichnen (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	Keine Stimme: {}. Es lassen sich nur die Zeiten aufzeichnen.
+Narración	Kommentar
 Galería…	Galerie…
 Galería	Galerie
 Aviso	Warnung
@@ -5596,3 +5670,91 @@ La galería tiene como mucho {} carpetas	Die Galerie hat höchstens {} Ordner
 Quitar de la galería	Aus der Galerie entfernen
 Elegir una carpeta para la galería	Ordner für die Galerie wählen
 Ordenador	Computer
+Leer en voz alta	Laut vorlesen
+Voz	Sprache
+Pausar o seguir leyendo	Vorlesen anhalten oder fortsetzen
+Párrafo anterior	Vorheriger Absatz
+Párrafo siguiente	Nächster Absatz
+Velocidad de la voz	Sprechgeschwindigkeit
+Voz que lee	Vorlesestimme
+Dejar de leer	Vorlesen beenden
+Voz del sistema	Stimme des Systems
+Buscando las voces…	Stimmen werden gesucht…
+Aquí no hay texto que leer	Hier gibt es keinen Text zum Vorlesen
+La voz del sistema ha dejado de funcionar	Die Stimme des Systems funktioniert nicht mehr
+La voz del sistema no contesta	Die Stimme des Systems antwortet nicht
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Für diese Sprache ({}) gibt es keine Stimme: Die übliche liest vor
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Es gibt keine Stimme zum Vorlesen: Fügen Sie unter Einstellungen, Zeit und Sprache, Spracherkennung eine hinzu
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Es gibt keine Stimme zum Vorlesen: Fügen Sie unter Systemeinstellungen, Bedienungshilfen, Gesprochene Inhalte eine hinzu
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Es gibt keine Stimme zum Vorlesen: Installieren Sie speech-dispatcher und eine Stimme wie espeak-ng
+el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	das Mikrofon lässt sich nicht öffnen: Vielleicht erlaubt das System es nicht, das ändert man in seinen Datenschutzeinstellungen
+la versión snap de RustyOffice no puede usar el micrófono	die Snap-Version von RustyOffice kann das Mikrofon nicht verwenden
+otro programa está usando el micrófono	ein anderes Programm verwendet das Mikrofon
+Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Aufzeichnung auf {} Folien gespeichert, aber nicht auf diesen: {} ({})
+Queda sitio para {} de voz	Noch Platz für {} Ton
+no cabe más en la presentación	mehr passt nicht in die Präsentation
+no se ha podido guardar la grabación	die Aufzeichnung konnte nicht gespeichert werden
+Windows no tiene Media Foundation: se instala con el paquete de características multimedia	Windows hat kein Media Foundation: Es wird mit dem Media Feature Pack installiert
+no se puede cargar AVFoundation	AVFoundation kann nicht geladen werden
+a GStreamer le falta el codificador de sonido AAC: avenc_aac (gst-libav)	GStreamer fehlt der AAC-Tonkodierer: avenc_aac (gst-libav)
+a GStreamer le falta el codificador de vídeo H.264: x264enc (complementos «ugly») u openh264enc («bad»)	GStreamer fehlt der H.264-Videokodierer: x264enc („ugly“-Plugins) oder openh264enc („bad“)
+a GStreamer le falta lo que escribe archivos MP4: mp4mux (complementos «good»)	GStreamer fehlt, was MP4-Dateien schreibt: mp4mux („good“-Plugins)
+a GStreamer le falta lo que escribe archivos WebM: webmmux (complementos «good»)	GStreamer fehlt, was WebM-Dateien schreibt: webmmux („good“-Plugins)
+a GStreamer le faltan los codificadores de WebM: vp8enc y opusenc	GStreamer fehlen die WebM-Kodierer: vp8enc und opusenc
+el codificador del sistema ha fallado: {}	der Kodierer des Systems ist fehlgeschlagen: {}
+el vídeo duraría más de cuatro horas: elige menos diapositivas	das Video würde länger als vier Stunden dauern: Wählen Sie weniger Folien
+el vídeo ocupa más de 8 GB: elige menos diapositivas o un tamaño menor	das Video belegt mehr als 8 GB: Wählen Sie weniger Folien oder eine kleinere Größe
+falta GStreamer, que es lo que escribe los vídeos	GStreamer fehlt, das die Videos schreibt
+Exportar como vídeo…	Als Video exportieren…
+Exportar como vídeo	Als Video exportieren
+Exportado el vídeo {}	Video {} exportiert
+Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	Video {} exportiert, ohne den Ton von {} Folien: Er konnte nicht gelesen werden
+Vídeo MP4	MP4-Video
+Vídeo WebM	WebM-Video
+no hay diapositivas	es gibt keine Folien
+«{}» no es un número de diapositiva	„{}“ ist keine Foliennummer
+las diapositivas empiezan en 1	Folien beginnen bei 1
+escribe diapositivas entre 1 y {}, como 1-3, 5	geben Sie Folien zwischen 1 und {} ein, z. B. 1-3, 5
+no hay diapositivas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Folien
+no hay diapositivas pares entre las elegidas	unter den gewählten gibt es keine geraden Folien
+Ver este efecto	Diesen Effekt ansehen
+Ver los efectos aquí	Effekte hier ansehen
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Die Effekte der gewählten Form oder alle der Folie ansehen, ohne sie vorzuführen
+Colores del gráfico	Diagrammfarben
+Estilos de gráfico	Diagrammstile
+Esos efectos no se pueden ver aquí: preséntala para verlos	Diese Effekte sind hier nicht zu sehen: Führen Sie die Folie vor, um sie zu sehen
+La forma elegida no tiene efectos	Die gewählte Form hat keine Effekte
+Guía fonética…	Phonetische Leitzeichen…
+Guía fonética	Phonetische Leitzeichen
+Guía de «{}»	Leitzeichen für „{}“
+Quitar la guía	Leitzeichen entfernen
+Repartida de lado a lado	Von Rand zu Rand verteilt
+Repartida, con aire en los extremos	Verteilt, mit Abstand an den Enden
+Una para cada letra, separadas por espacios	Eines für jeden Buchstaben, durch Leerzeichen getrennt
+Cinta	Menüband
+Con ✓, lo que se ve.	Mit ✓: was zu sehen ist.
+Grupo nuevo	Neue Gruppe
+No caben más grupos	Mehr Gruppen sind nicht möglich
+No caben más órdenes	Mehr Befehle sind nicht möglich
+Pestaña nueva	Neue Registerkarte
+Tiene que quedar alguna pestaña	Mindestens eine Registerkarte muss bleiben
+Atajo de teclado…	Tastenkombination…
+No es un archivo de barras de RustyOffice	Das ist keine RustyOffice-Leistendatei
+Importar…	Importieren…
+Al aceptar cambia: {}	OK ändert: {}
+De otra versión, se guarda sin usarse: {}	Aus einer anderen Version, wird unbenutzt behalten: {}
+El archivo no cambia nada	Die Datei ändert nichts
+Líneas que no caben y se quedan fuera: {}	Zeilen, die nicht hineinpassen und wegfallen: {}
+Cambiando…	Wird geändert…
+Cancelado: la hoja se queda como estaba	Abgebrochen: Das Blatt bleibt, wie es war
+Cancelando…	Wird abgebrochen…
+Son muchas celdas y todavía se están cambiando. Si cancelas, la hoja se queda como está.	Es sind viele Zellen, und sie werden noch geändert. Wenn Sie abbrechen, bleibt das Blatt, wie es ist.
+Un momento…	Einen Moment…
+Espera a que termine lo que se está haciendo con esta hoja	Warten Sie, bis die laufende Änderung an diesem Blatt fertig ist
+Con separadores	Mit Trennzeichen
+De ancho fijo	Feste Breite
+Pulsa entre dos letras para cortar, arrastra un corte para moverlo y haz doble clic en él para quitarlo.	Klicken Sie zwischen zwei Buchstaben, um zu trennen, ziehen Sie einen Schnitt, um ihn zu verschieben, und doppelklicken Sie darauf, um ihn zu entfernen.
+Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas para mover.	Mit der Tastatur: Pfeile, Leertaste zum Setzen oder Entfernen und Umschalt mit den Pfeilen zum Verschieben.
+Cortar tras las letras:	Trennen nach Buchstaben:
+Pon algún corte entre las letras	Setzen Sie einen Schnitt zwischen die Buchstaben
+Cortes sobre las primeras líneas	Schnitte über den ersten Zeilen

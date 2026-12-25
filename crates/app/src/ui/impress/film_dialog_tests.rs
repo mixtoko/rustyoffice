@@ -81,3 +81,28 @@ fn pictures_have_their_own_size_and_it_can_be_stopped() {
     b.app.handle_event(purpose.answer(id, None));
     assert!(!b.app.is_loading() && b.app.show_command().is_none());
 }
+
+#[test]
+fn a_video_from_its_own_order() {
+    let d = testdir::TempDir::new("film-dialog-video");
+    std::fs::create_dir_all(d.path()).unwrap();
+    let mut b = three();
+    let id = b.app.tabs[b.app.current].id;
+    b.app.make(Action::Impress(Op::Master(OpP::Video)));
+    b.paint();
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(WIDTH), "1920");
+    b.app.dialog.as_mut().unwrap().set(WIDTH, "201");
+    b.app.dialog.as_mut().unwrap().set(HOLD, "0,5");
+    b.app.dialog_action(Act::Choose(RATE, 0));
+    b.app.dialog_action(Act::Accept);
+    let Some(WindowCommand::SaveAs { name, purpose, .. }) = b.app.show_command() else { panic!("asks where") };
+    assert!(name.ends_with(".mp4"));
+    b.app.handle_event(purpose.answer(id, Some(d.path().join("a"))));
+    b.wait();
+    // Even sizes, and fifteen frames a second for a second and a half.
+    let s = std::fs::read_to_string(d.path().join("a.mp4")).unwrap();
+    assert!(s.starts_with("200x112 15 false Mp4") || s.starts_with("202x114 15 false Mp4") || s.starts_with("202x112 15 false Mp4"), "{s}");
+    let frames: u64 = crate::movie::tests::read(&d.path().join("a.mp4")).0.iter().map(|f| f.0).sum();
+    assert!((22..=23).contains(&frames), "{frames}");
+    assert!(b.app.tabs[b.app.current].note.as_ref().unwrap().contains("a.mp4"));
+}

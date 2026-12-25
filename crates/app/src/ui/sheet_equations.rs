@@ -56,21 +56,31 @@ impl App {
             Of::Sheet(at) => self.on_writing(|w| w.change_equation(at, f)),
             _ if f.is_empty() => {}
             _ if self.writes_in_shape() => self.on_writing(|w| w.put_equation(f)),
-            _ => {
-                let Some((sheet, _, (row, col))) = self.active() else { return };
-                let Some(View::Sheet(v)) = self.tabs.get(self.current).map(|p| &p.view) else { return };
-                let theme = v.workbook.styles.theme.clone();
-                let Some((shape, text, (w, h))) = boxed(f, &theme, &mut self.fonts) else { return };
-                let new = self.edit(|e, v| {
-                    let s = v.workbook.sheets.get(sheet).ok_or("no es una hoja")?;
-                    let to = [s.width.pos(col), s.height.pos(row), w, h];
-                    e.insert_written(&mut v.workbook, sheet, to, &shape, &text.root)
-                });
-                if let (Some(k), Some(v)) = (new, self.sheet_view()) {
-                    v.pick(vec![Item::Object(k)]);
-                    v.reveal_picks();
-                }
+            _ => self.put_equation_boxes(std::slice::from_ref(f)),
+        }
+    }
+    /// Each in a box of its own from the cell with the cursor down, and all chosen.
+    pub(super) fn put_equation_boxes(&mut self, v: &[Row]) {
+        let Some((sheet, _, (row, col))) = self.active() else { return };
+        let Some(View::Sheet(view)) = self.tabs.get(self.current).map(|p| &p.view) else { return };
+        let theme = view.workbook.styles.theme.clone();
+        let boxes: Vec<_> = v.iter().filter_map(|f| boxed(f, &theme, &mut self.fonts)).collect();
+        if boxes.is_empty() {
+            return;
+        }
+        let new = self.edit(|e, v| {
+            let s = v.workbook.sheets.get(sheet).ok_or("no es una hoja")?;
+            let (x, mut y) = (s.width.pos(col), s.height.pos(row));
+            let mut all = vec![];
+            for (shape, text, (w, h)) in &boxes {
+                all.push(([x, y, *w, *h], shape, &text.root));
+                y += h;
             }
+            e.insert_all_written(&mut v.workbook, sheet, &all)
+        });
+        if let (Some(new), Some(v)) = (new, self.sheet_view()) {
+            v.pick(new.into_iter().map(Item::Object).collect());
+            v.reveal_picks();
         }
     }
 }

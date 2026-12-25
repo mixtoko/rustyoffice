@@ -19,6 +19,7 @@ const POINTER: u8 = 27;
 const SCREEN: u8 = 28;
 const CONSOLE: u8 = 29;
 const WINDOW: u8 = 30;
+const NARRATION: u8 = 31;
 
 const LIST: u8 = 20;
 const NAME: u8 = 21;
@@ -83,6 +84,10 @@ impl App {
         v.extend([
             rule(),
             op("Ensayar los tiempos", "", Action::Impress(Op::Extra(OpX::Rehearse))),
+            op("Grabar desde el principio", "", Action::Impress(Op::Extra(OpX::Record(false)))),
+            op("Grabar desde la diapositiva actual", "", Action::Impress(Op::Extra(OpX::Record(true)))),
+            op("Borrar la grabación de esta diapositiva", "", Action::Impress(Op::Extra(OpX::ClearRecorded(false)))),
+            op("Borrar la grabación de todas las diapositivas", "", Action::Impress(Op::Extra(OpX::ClearRecorded(true)))),
             op("Configuración de la presentación…", "", Action::Impress(Op::Extra(OpX::ShowSettings))),
             op("Presentaciones personalizadas…", "", Action::Impress(Op::Extra(OpX::CustomShows))),
         ]);
@@ -200,6 +205,7 @@ impl Content for SettingsDialog {
             window,
             vec![Control::Muted("En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.".into())],
             vec![Control::Checkbox { id: TIMINGS, text: "Pasar las diapositivas con sus tiempos".into(), on: self.s.use_timings }],
+            vec![Control::Checkbox { id: NARRATION, text: "Con la narración grabada".into(), on: self.s.narration }],
             vec![Control::Checkbox { id: BY_CLICK, text: "Pasar de diapositiva también con un clic".into(), on: self.s.by_click }],
             vec![
                 Control::Label("Puntero del ratón".into()),
@@ -229,6 +235,7 @@ impl Content for SettingsDialog {
             }
             Act::Toggle(WINDOW) => self.s.window = !self.s.window,
             Act::Toggle(TIMINGS) => self.s.use_timings = !self.s.use_timings,
+            Act::Toggle(NARRATION) => self.s.narration = !self.s.narration,
             Act::Toggle(BY_CLICK) => self.s.by_click = !self.s.by_click,
             Act::Choose(POINTER, k) => self.s.pointer = Pointer::ALL[k as usize % 3],
             Act::Choose(SCREEN, 0) => self.screens.screen = None,

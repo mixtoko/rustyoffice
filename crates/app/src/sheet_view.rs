@@ -176,7 +176,7 @@ mod as_object;
 pub mod pages;
 pub mod picked;
 mod group;
-mod places;
+pub mod places;
 mod outline;
 mod entry;
 mod zoom;
@@ -1839,13 +1839,14 @@ impl SheetView {
         let mut last = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
-        // Rows that are not seen do not count, as in other programs.
+        // Rows and columns that are not seen do not count, as in other programs.
         let mut row = (u32::MAX, true);
+        let gone: Vec<bool> = (0..h.used.1).map(|c| h.width.size(c) <= 0.).collect();
         for (f, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             if row.0 != f {
                 row = (f, h.height.size(f) > 0.);
             }
-            if !row.1 {
+            if !row.1 || gone.get(c.col as usize) == Some(&true) {
                 continue;
             }
             n += (c.kind != Kind::Blank) as u64;
@@ -1904,6 +1905,10 @@ impl SheetView {
             return vec![self.idx];
         }
         (0..self.workbook.sheets.len()).filter(|i| *i == self.idx || !self.workbook.sheets[*i].hidden).collect()
+    }
+    /// Only what some texts say has changed: what was selected to search in it is still the same.
+    pub fn same_places(&mut self, before: u64, now: u64) {
+        self.only.iter_mut().filter(|o| o.moves == Some(before)).for_each(|o| o.moves = Some(now));
     }
     /// Where it is searched and in what.
     pub fn scope(&self) -> Scope {

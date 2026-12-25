@@ -661,6 +661,9 @@ pub enum Ins {
     /// A form field, whose content goes until `FormEnd`.
     FormStart(Box<Form>),
     FormEnd,
+    /// The text that goes until `RubyEnd` has a phonetic guide: `ruby::under` makes them.
+    RubyStart(Box<super::ruby::Ruby>),
+    RubyEnd,
     BookmarkStart(String),
     BookmarkEnd(String),
     Note {
@@ -1222,6 +1225,7 @@ impl Doc {
                         match i {
                             Ins::Text { style, pc, .. } => f(of, style.as_deref(), pc),
                             Ins::Tab { pc } | Ins::Field { pc, .. } | Ins::Note { pc, .. } => f(of, None, pc),
+                            Ins::RubyStart(r) => f(of, r.style.as_deref(), &mut r.pc),
                             _ => {}
                         }
                     }

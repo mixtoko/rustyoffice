@@ -254,6 +254,8 @@ pub(crate) struct Engine<'a> {
     /// The header or footer that the next `stack_up` lays out, and what its tables with text around
     /// them take of it, by its corner.
     paper: Option<float_tables::Paper>,
+    /// What is stacked is the header or the footer that is drawn: the pages know of its tables.
+    story: bool,
     /// While there may be tables with text around them: the last page as it began, if the block that
     /// is being laid out is whole in it.
     watch: bool,
@@ -429,6 +431,7 @@ impl<'a> Engine<'a> {
             straight: doc.straight,
             straight_chain: linked::chain_of(doc, doc.straight),
             paper: None,
+            story: false,
             watch: false,
             began: None,
             gap: (0, 0),
@@ -666,7 +669,7 @@ impl<'a> Engine<'a> {
             self.grid = 0.;
         }
         let room = std::mem::replace(&mut self.room, f32::INFINITY);
-        let paper = self.paper.take();
+        let (paper, story) = (self.paper.take(), std::mem::take(&mut self.story));
         let (mut used, mut counted) = (0f32, 0);
         let mut v: Vec<Piece> = vec![];
         let mut beside: Vec<Excluded> = vec![];
@@ -692,17 +695,20 @@ impl<'a> Engine<'a> {
                         }
                         ant = Some(p);
                     }
-                    Block::Table(t) if t.float.is_some() && self.stack_table(t, ant, &b[i + 1..], w, used, paper, &mut beside, &mut v) => {}
+                    Block::Table(t) if t.float.is_some() && self.stack_table(t, ant, &b[i + 1..], w, used, (paper, story), &mut beside, &mut v) => {}
                     Block::Table(t) => {
                         let mut t = self.measure_table(t, w);
                         let mut borders = vec![];
                         let n = t.rows.len();
                         for i in 0..n {
-                            if let Some(row) = t.alone(i) {
+                            if let Some(row) = if story { None } else { t.alone(i) } {
                                 v.push(crate::table::waiting(row));
                                 continue;
                             }
                             let mut z = Piece { height: t.rows[i].height, ..Default::default() };
+                            if story {
+                                z.d.tables.extend(t.on_page(i, 0.));
+                            }
                             let mut notes = vec![];
                             Engine::paint_row(&mut t, i, &mut z.d, &mut borders, &mut notes, 0., false);
                             z.d.cmds.append(&mut borders);
@@ -1623,10 +1629,7 @@ impl<'a> Engine<'a> {
         let mut d = DrawList::default();
         let (mut b, mut notes) = (vec![], vec![]);
         Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
-        if t.p != 0 {
-            let w = t.borders.last().copied().unwrap_or(0.);
-            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl, cells: t.page_cells(i) });
-        }
+        d.tables.extend(t.on_page(i, 0.));
         let y = self.y;
         b.iter_mut().for_each(|o| crate::translate(o, x, y));
         borders.append(&mut b);
@@ -2227,6 +2230,7 @@ impl<'a> Engine<'a> {
             self.paper = Some(self.paper_of(&clean, s, left, footer, w));
         }
         self.room = s.height;
+        self.story = true;
         for p in self.stack_up(&clean, w) {
             d.put(p.d, 0., yy);
             yy += p.height;

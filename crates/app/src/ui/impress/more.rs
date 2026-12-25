@@ -400,11 +400,12 @@ impl App {
         let current: Vec<(u32, usize, bool)> = self.slides().map(|v| v.visible_effects().to_vec()).unwrap_or_default();
         let has = |s: bool| ids.first().and_then(|id| current.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
         let panel = op("Panel de animación…", "", Action::Impress(Op::Extra(super::OpX::AnimationPane)));
+        let see = op("Ver los efectos aquí", "", Action::Impress(Op::Extra(super::OpX::SeeEffects)));
         let more = op("Más efectos…", "", Action::Impress(Op::Extra(super::OpX::AddEffect)));
         let path = op("Dibujar trayectoria", "", Action::Impress(Op::Extra(super::OpX::DrawPath)));
         if ids.is_empty() {
             // Without a shape chosen there is only the list of the slide's effects.
-            self.menu_op(Op::AnimationMenu, vec![panel]);
+            self.menu_op(Op::AnimationMenu, vec![see, panel]);
             return;
         }
         let mut v: Vec<bar::Choice> = vec![];
@@ -425,7 +426,7 @@ impl App {
         } else {
             v.pop();
         }
-        v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), panel]);
+        v.extend([rule(), op("Copiar la animación", "", object(ObjectCmd::CopyAnimation)), op("Pegar la animación", "", object(ObjectCmd::PasteAnimation)), see, panel]);
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.
@@ -586,6 +587,7 @@ impl App {
             let line: usize = c.text.split('\n').take(h.from.p).map(|l| l.len() + 1).sum();
             c.set(line + h.from.i, false);
             c.set(line + h.until.i, true);
+            v.extra.notes_seen = (c.clone(), None);
             v.notes_field = Some(c);
             return;
         }

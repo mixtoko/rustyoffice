@@ -330,6 +330,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if t.no_click {
                 dp += " ro:click=\"false\"";
             }
+            dp += &super::media::clicks_odp(&t.clicks);
             if let Some(a) = t.auto_ms {
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }

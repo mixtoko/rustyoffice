@@ -174,6 +174,8 @@ struct OdtWriter<'a> {
     next_table: u32,
     next_section: u32,
     section_names: HashSet<String>,
+    /// The looks of the phonetic guides.
+    ruby_styles: Vec<String>,
     /// Something is marked for the table of contents.
     marked: bool,
     section_counts: HashMap<String, u32>,
@@ -288,6 +290,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_table: 1,
         next_section: 1,
         section_names: HashSet::new(),
+        ruby_styles: vec![],
         marked: super::index_source::marked(&d.sections),
         section_counts: HashMap::new(),
         hidden: vec![],
@@ -411,6 +414,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut common_styles = e.common();
     if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
         common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
+    }
+    for (k, look) in e.ruby_styles.iter().enumerate() {
+        let _ = write!(common_styles, "<style:style style:name=\"{}\" style:family=\"text\"{look}</style:style>", e.ruby_name(k));
     }
     common_styles.push_str(&e.cites.configuration(d));
     let changes = if e.changes.is_empty() && !d.recording { String::new() } else { format!("<text:tracked-changes{}>{}</text:tracked-changes>", if d.recording { "" } else { " text:track-changes=\"false\"" }, e.changes) };
@@ -1298,6 +1304,27 @@ impl OdtWriter<'_> {
         let called = ooxml::word("Tabla");
         let _ = write!(self.floating, "<draw:frame draw:style-name=\"{st}\" draw:name=\"{called}{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\" loext:may-break-between-pages=\"true\"><draw:text-box fo:min-height=\"0pt\">{b}</draw:text-box></draw:frame>", pt(width));
     }
+    /// LibreOffice only takes for a phonetic guide the styles with a name.
+    fn ruby_style(&mut self, r: &super::ruby::Ruby) -> String {
+        let parent = r.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
+        let name = if r.pc.empty() {
+            parent
+        } else {
+            let mut look = parent.map(|p| format!(" style:parent-style-name=\"{}\"", xml_escape(&p))).unwrap_or_default();
+            let _ = write!(look, "><style:text-properties{}/>", self.text_props(&r.pc));
+            let known = self.ruby_styles.iter().position(|x| *x == look).unwrap_or_else(|| {
+                self.ruby_styles.push(look);
+                self.ruby_styles.len() - 1
+            });
+            Some(self.ruby_name(known))
+        };
+        name.map(|n| format!(" text:style-name=\"{}\"", xml_escape(&n))).unwrap_or_default()
+    }
+    fn ruby_name(&self, k: usize) -> String {
+        // The first ones may be in the document.
+        let taken = self.names.values().filter_map(|n| n.strip_prefix("Ruby")?.parse::<usize>().ok()).filter(|n| *n < 1_000_000).max().unwrap_or(0);
+        format!("Ruby{}", taken + k + 1)
+    }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
         let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
         if pc.empty() {
@@ -1353,6 +1380,7 @@ impl OdtWriter<'_> {
         let around = self.insertion.take();
         let mut spacing = true;
         let mut open = super::forms::Open::default();
+        let mut ruby = String::new();
         // How the deleted text was: its breaks change it.
         let mut now = self.here.take();
         let mut formatted = None;
@@ -1572,6 +1600,14 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::FormEnd => open.close_form(o, "</text:a>"),
+                Ins::RubyStart(r) => {
+                    let st = self.pool().set("ruby", "Ru", None, "", &format!("<style:ruby-properties style:ruby-align=\"{}\" style:ruby-position=\"above\"/>", r.align.odf()));
+                    let t = self.ruby_style(r);
+                    let _ = write!(o, "<text:ruby text:style-name=\"{st}\"><text:ruby-base>");
+                    ruby = format!("</text:ruby-base><text:ruby-text{t}>{}</text:ruby-text></text:ruby>", xml_escape(&r.text));
+                    open.add(ruby.clone());
+                }
+                Ins::RubyEnd => open.close(o, &std::mem::take(&mut ruby)),
                 Ins::BookmarkStart(n) => {
                     let kind = self.d.mark_tag(n);
                     if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {

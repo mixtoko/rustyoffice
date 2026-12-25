@@ -1302,9 +1302,47 @@ Otro campo de la tabla dinámica ya se llama así	Ein anderes Feld der Pivot-Tab
 Otro elemento del campo ya se llama así	Ein anderes Element des Feldes heißt bereits so
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Die zentrierte letzte Zeile eines Absatzes im Blocksatz wird in RTF nicht gespeichert.
 la tabla no puede ir ahí	die Tabelle kann dort nicht stehen
+El XML no tiene datos que traer	Das XML enthält keine Daten zum Importieren
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	Das XML enthält eigene Deklarationen (DOCTYPE): Aus Sicherheitsgründen wird es nicht gelesen
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Die Datei hat eine Kodierung, die RustyCalc nicht lesen kann: vorher als UTF-8 speichern
+El archivo ya no tiene esa tabla	Die Datei enthält diese Tabelle nicht mehr
+El archivo ya no tiene esos elementos	Die Datei enthält diese Elemente nicht mehr
+La página no tiene ninguna tabla	Die Seite enthält keine Tabelle
+La tabla está vacía	Die Tabelle ist leer
+El libro ha cambiado mientras se leía	Die Arbeitsmappe hat sich beim Lesen geändert
+La ruta del archivo es demasiado larga	Der Dateipfad ist zu lang
 no hay nada que fragmentar: las formas no se tocan	es gibt nichts zu zerlegen: Die Formen berühren sich nicht
 no hay nada que fragmentar: las formas tienen que ser cerradas	es gibt nichts zu zerlegen: Die Formen müssen geschlossen sein
 elige dos formas	wählen Sie zwei Formen
 tienen que ser dos formas cerradas o dos líneas	es müssen zwei geschlossene Formen oder zwei Linien sein
 ese ángulo no vale	dieser Winkel ist nicht gültig
 solo se pueden inclinar formas, no imágenes ni tablas	nur Formen können schräggestellt werden, keine Bilder oder Tabellen
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Aus anderen Dateien importierte Daten werden in ODS ohne ihre Herkunft gespeichert: Sie können nicht aktualisiert werden.
+Sin cuadrícula	Ohne Gitternetz
+Cuadrícula completa	Volles Gitternetz
+Área de datos gris	Graue Zeichnungsfläche
+Fondo gris	Grauer Hintergrund
+Fondo del color principal	Hintergrund in der Hauptfarbe
+Fondo de color intenso	Kräftiger farbiger Hintergrund
+Fondo oscuro	Dunkler Hintergrund
+Colores del documento	Dokumentfarben
+Colores alternos	Abwechselnde Farben
+Colores alternos al revés	Abwechselnde Farben, umgekehrt
+Colores al revés	Umgekehrte Farben
+Tonos del color 1	Töne der Farbe 1
+Tonos del color 2	Töne der Farbe 2
+Tonos del color 3	Töne der Farbe 3
+Tonos del color 4	Töne der Farbe 4
+Tonos del color 5	Töne der Farbe 5
+Tonos del color 6	Töne der Farbe 6
+ahí no hay ninguna guía fonética	dort gibt es keine phonetischen Leitzeichen
+ahí no se puede poner una guía fonética	dort können keine phonetischen Leitzeichen stehen
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	mit einem Leitzeichen für jeden Buchstaben sind so viele wie Buchstaben nötig, durch Leerzeichen getrennt: {} für {}
+el tamaño de la guía va de 1 a 200 puntos	die Größe der Leitzeichen liegt zwischen 1 und 200 Punkt
+es demasiado texto para una guía fonética	das ist zu viel Text für phonetische Leitzeichen
+escribe la guía fonética	gib die phonetischen Leitzeichen ein
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	die phonetischen Leitzeichen müssen über zusammenhängendem Text stehen, ohne einen Teil eines Links, eines Feldes oder einer Änderung
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	wähle ein Wort oder einige Buchstaben eines Absatzes aus, um ihnen phonetische Leitzeichen zu geben
+una guía fonética solo va sobre texto	phonetische Leitzeichen stehen nur über Text
+Las guías fonéticas que van debajo del texto se ponen encima.	Die phonetischen Leitzeichen unter dem Text werden darüber gesetzt.
+se ha cancelado	es wurde abgebrochen

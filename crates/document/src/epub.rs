@@ -265,6 +265,7 @@ impl Writer<'_> {
     fn runs(&mut self, p: &Paragraph, out: &mut String) {
         let base = p.chunks.iter().find(|t| matches!(t.content, RunContent::Text(_))).map_or(p.end.clone(), |t| t.prop.clone());
         let mut link: Option<&str> = None;
+        let (mut ruby, mut ends) = (None, String::new());
         for t in &p.chunks {
             if deleted(t) || t.prop.hidden {
                 continue;
@@ -292,10 +293,16 @@ impl Writer<'_> {
                 }
                 _ => continue,
             };
-            let e = t.prop.link.as_deref().filter(|d| {
+            let mut e = t.prop.link.as_deref().filter(|d| {
                 let l = d.trim().to_ascii_lowercase();
                 l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:")
             });
+            let goes_on = crate::ruby::Ruby::same(ruby, t.prop.ruby.as_ref());
+            if !goes_on {
+                out.push_str(&std::mem::take(&mut ends));
+            } else if ruby.is_some() {
+                e = link;
+            }
             if e != link {
                 if link.is_some() {
                     out.push_str("</a>");
@@ -305,6 +312,12 @@ impl Writer<'_> {
                 }
                 link = e;
             }
+            if let Some(r) = t.prop.ruby.as_ref().filter(|_| !goes_on) {
+                let (begin, end) = r.html(t.prop.size);
+                out.push_str(&begin);
+                ends = end;
+            }
+            ruby = t.prop.ruby.as_ref();
             let c = &t.prop;
             let mut open = String::new();
             let mut close = String::new();
@@ -366,6 +379,7 @@ impl Writer<'_> {
             out.push_str(&x);
             out.push_str(&close);
         }
+        out.push_str(&ends);
         if link.is_some() {
             out.push_str("</a>");
         }

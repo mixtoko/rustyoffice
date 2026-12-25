@@ -141,6 +141,10 @@ pub trait Screen {
     fn finish_show(&mut self) -> Option<WindowCommand> {
         None
     }
+    /// A slide show goes on.
+    fn shows(&self) -> bool {
+        false
+    }
     /// Hide the pointer over the slide show.
     fn cursor_hidden(&self) -> bool {
         false
@@ -362,6 +366,9 @@ impl Screen for App {
     fn finish_show(&mut self) -> Option<WindowCommand> {
         App::finish_show(self)
     }
+    fn shows(&self) -> bool {
+        App::shows(self)
+    }
     fn cursor_hidden(&self) -> bool {
         App::cursor_hidden(self)
     }
@@ -417,6 +424,8 @@ struct Frame<P: Screen> {
     sender: EventSender,
     /// The screen does not go off during the show. Before the window: it goes first.
     awake: Option<crate::platform::awake::Awake>,
+    /// The window was made ready for a slide show.
+    showing: bool,
     window: Option<(Rc<Window>, Surface)>,
     /// The program has one, whatever the number of windows.
     clipboard: Rc<RefCell<crate::platform::Clipboard>>,
@@ -637,6 +646,7 @@ impl<P: Screen> Frame<P> {
                         })).add_filter(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Presentaciones y esquemas" } else { "Presentaciones" }), if what == crate::ui::FilesFor::Slides { SLIDES_FROM } else { &SLIDES_FROM[OUTLINES..] }).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Pages => d.set_title(crate::lang::tr("Insertar páginas de un archivo")).add_filter(crate::lang::tr("Dibujos y PDF"), &["odg", "otg", "fodg", "pdf"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Data => d.set_title(crate::lang::tr("Traer datos de HTML o XML")).add_filter(crate::lang::tr("Páginas web y XML"), crate::file_link::DATA).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {
                             let t = crate::component::Component::Writer.token();
                             d.set_title(crate::lang::tr("Cargar estilos de un archivo")).add_filter(crate::lang::tr(t.kinds), t.extensions).pick_file().map(|f| vec![f])
@@ -669,6 +679,7 @@ impl<P: Screen> Frame<P> {
                 });
             }
             Some(WindowCommand::Fullscreen(b)) => {
+                self.showing = b;
                 let mut screen = None;
                 if b && self.separate.is_none() {
                     screen = self.open_presenter(e);
@@ -689,6 +700,7 @@ impl<P: Screen> Frame<P> {
                 }
             }
             Some(WindowCommand::WindowShow) => {
+                self.showing = true;
                 if self.separate.take().is_some() {
                     self.app.separate_show(false);
                     self.hidden = false;
@@ -849,6 +861,11 @@ impl<P: Screen> Frame<P> {
         self.give_dropped(e);
         if let Some(o) = self.app.show_command() {
             self.run_request(e, Some(o));
+        }
+        // It ended in the middle of something else, as quitting.
+        if self.showing && !self.app.shows() {
+            self.run_request(e, Some(WindowCommand::Fullscreen(false)));
+            self.redraw();
         }
         self.tick = self.app.next_tick();
         self.tick

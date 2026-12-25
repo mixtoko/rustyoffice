@@ -1302,9 +1302,47 @@ Otro campo de la tabla dinámica ya se llama así	Un altro campo della tabella p
 Otro elemento del campo ya se llama así	Un altro elemento del campo ha già questo nome
 La última línea centrada de un párrafo justificado no se guarda en RTF.	L’ultima riga centrata di un paragrafo giustificato non viene salvata in RTF.
 la tabla no puede ir ahí	la tabella non può stare lì
+El XML no tiene datos que traer	L’XML non ha dati da importare
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	L’XML contiene dichiarazioni proprie (DOCTYPE): per sicurezza non viene letto
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Il file ha una codifica che RustyCalc non sa leggere: salvalo prima in UTF-8
+El archivo ya no tiene esa tabla	Il file non ha più quella tabella
+El archivo ya no tiene esos elementos	Il file non ha più quegli elementi
+La página no tiene ninguna tabla	La pagina non ha nessuna tabella
+La tabla está vacía	La tabella è vuota
+El libro ha cambiado mientras se leía	La cartella di lavoro è cambiata durante la lettura
+La ruta del archivo es demasiado larga	Il percorso del file è troppo lungo
 no hay nada que fragmentar: las formas no se tocan	non c'è nulla da frammentare: le forme non si toccano
 no hay nada que fragmentar: las formas tienen que ser cerradas	non c'è nulla da frammentare: le forme devono essere chiuse
 elige dos formas	seleziona due forme
 tienen que ser dos formas cerradas o dos líneas	devono essere due forme chiuse o due linee
 ese ángulo no vale	quell'angolo non è valido
 solo se pueden inclinar formas, no imágenes ni tablas	si possono inclinare solo le forme, non le immagini né le tabelle
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	I dati importati da altri file si salvano in ODS senza dire da dove vengono: non si potranno aggiornare.
+Sin cuadrícula	Senza griglia
+Cuadrícula completa	Griglia completa
+Área de datos gris	Area del tracciato grigia
+Fondo gris	Sfondo grigio
+Fondo del color principal	Sfondo del colore principale
+Fondo de color intenso	Sfondo di colore intenso
+Fondo oscuro	Sfondo scuro
+Colores del documento	Colori del documento
+Colores alternos	Colori alternati
+Colores alternos al revés	Colori alternati invertiti
+Colores al revés	Colori invertiti
+Tonos del color 1	Tonalità del colore 1
+Tonos del color 2	Tonalità del colore 2
+Tonos del color 3	Tonalità del colore 3
+Tonos del color 4	Tonalità del colore 4
+Tonos del color 5	Tonalità del colore 5
+Tonos del color 6	Tonalità del colore 6
+ahí no hay ninguna guía fonética	lì non c'è alcuna guida fonetica
+ahí no se puede poner una guía fonética	lì non si può mettere una guida fonetica
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	con una guida per ogni lettera ne servono tante quante le lettere, separate da spazi: {} per {}
+el tamaño de la guía va de 1 a 200 puntos	la dimensione della guida va da 1 a 200 punti
+es demasiado texto para una guía fonética	è troppo testo per una guida fonetica
+escribe la guía fonética	scrivi la guida fonetica
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	la guida fonetica deve stare sopra un testo continuo, senza una parte di un collegamento, di un campo o di una modifica
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	seleziona una parola o alcune lettere di un paragrafo per metterci una guida fonetica
+una guía fonética solo va sobre texto	una guida fonetica va solo sopra il testo
+Las guías fonéticas que van debajo del texto se ponen encima.	Le guide fonetiche che stanno sotto il testo vengono messe sopra.
+se ha cancelado	è stato annullato

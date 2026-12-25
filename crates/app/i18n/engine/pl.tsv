@@ -1282,9 +1282,47 @@ Otro campo de la tabla dinámica ya se llama así	Inne pole tabeli przestawnej m
 Otro elemento del campo ya se llama así	Inny element pola ma już taką nazwę
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Wyśrodkowany ostatni wiersz wyjustowanego akapitu nie jest zapisywany w RTF.
 la tabla no puede ir ahí	tabela nie może się tam znaleźć
+El XML no tiene datos que traer	XML nie zawiera danych do zaimportowania
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	XML zawiera własne deklaracje (DOCTYPE): ze względów bezpieczeństwa nie jest odczytywany
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Plik ma kodowanie, którego RustyCalc nie potrafi odczytać: zapisz go najpierw w UTF-8
+El archivo ya no tiene esa tabla	Plik nie zawiera już tej tabeli
+El archivo ya no tiene esos elementos	Plik nie zawiera już tych elementów
+La página no tiene ninguna tabla	Strona nie zawiera żadnej tabeli
+La tabla está vacía	Tabela jest pusta
+El libro ha cambiado mientras se leía	Skoroszyt zmienił się podczas odczytu
+La ruta del archivo es demasiado larga	Ścieżka pliku jest za długa
 no hay nada que fragmentar: las formas no se tocan	nie ma czego dzielić: kształty nie stykają się ze sobą
 no hay nada que fragmentar: las formas tienen que ser cerradas	nie ma czego dzielić: kształty muszą być zamknięte
 elige dos formas	zaznacz dwa kształty
 tienen que ser dos formas cerradas o dos líneas	muszą to być dwa zamknięte kształty albo dwie linie
 ese ángulo no vale	ten kąt jest nieprawidłowy
 solo se pueden inclinar formas, no imágenes ni tablas	można pochylać tylko kształty, nie obrazy ani tabele
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Dane zaimportowane z innych plików są zapisywane w ODS bez informacji o pochodzeniu: nie będzie można ich odświeżyć.
+Sin cuadrícula	Bez siatki
+Cuadrícula completa	Pełna siatka
+Área de datos gris	Szary obszar danych
+Fondo gris	Szare tło
+Fondo del color principal	Tło w kolorze głównym
+Fondo de color intenso	Tło w intensywnym kolorze
+Fondo oscuro	Ciemne tło
+Colores del documento	Kolory dokumentu
+Colores alternos	Kolory naprzemienne
+Colores alternos al revés	Kolory naprzemienne, odwrotnie
+Colores al revés	Kolory odwrotnie
+Tonos del color 1	Odcienie koloru 1
+Tonos del color 2	Odcienie koloru 2
+Tonos del color 3	Odcienie koloru 3
+Tonos del color 4	Odcienie koloru 4
+Tonos del color 5	Odcienie koloru 5
+Tonos del color 6	Odcienie koloru 6
+ahí no hay ninguna guía fonética	tam nie ma przewodnika fonetycznego
+ahí no se puede poner una guía fonética	tam nie można umieścić przewodnika fonetycznego
+con una guía para cada letra hacen falta tantas como letras, separadas por espacios: {} para {}	przy przewodniku dla każdej litery musi ich być tyle, ile liter, oddzielonych spacjami: {} na {}
+el tamaño de la guía va de 1 a 200 puntos	rozmiar przewodnika wynosi od 1 do 200 punktów
+es demasiado texto para una guía fonética	to za dużo tekstu na przewodnik fonetyczny
+escribe la guía fonética	wpisz przewodnik fonetyczny
+la guía fonética tiene que ir sobre un texto seguido, sin una parte de un enlace, de un campo o de un cambio	przewodnik fonetyczny musi być nad ciągłym tekstem, bez części łącza, pola lub zmiany
+selecciona una palabra o unas letras de un párrafo para ponerles una guía fonética	zaznacz słowo lub kilka liter akapitu, aby dodać do nich przewodnik fonetyczny
+una guía fonética solo va sobre texto	przewodnik fonetyczny może być tylko nad tekstem
+Las guías fonéticas que van debajo del texto se ponen encima.	Przewodniki fonetyczne pod tekstem są umieszczane nad nim.
+se ha cancelado	anulowano

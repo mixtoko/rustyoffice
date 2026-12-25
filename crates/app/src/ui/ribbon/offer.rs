@@ -14,11 +14,14 @@ pub const BAND: Band = Band {
 static PENDING: AtomicBool = AtomicBool::new(false);
 
 /// Takes what matters here from the settings read at startup.
-pub fn read_settings(text: &str) {
-    let has = |k: &str| text.lines().any(|l| l.trim().split_once('=').is_some_and(|x| x.0 == k));
-    PENDING.store(!has(KEY) && !has(ASKED), Relaxed);
-    let is = |k: &str, v: &str| text.lines().any(|l| l.trim().split_once('=') == Some((k, v)));
-    HOW.store(known(is(KEY, "cinta"), is(FOLDED, "si")), Relaxed);
+pub fn read_settings(a: &crate::settings::Settings) {
+    let (how, ask) = at_start(a);
+    HOW.store(how, Relaxed);
+    PENDING.store(ask, Relaxed);
+}
+/// Which interface there was, and whether it has to be asked.
+pub(super) fn at_start(a: &crate::settings::Settings) -> (u8, bool) {
+    (written(a), a.value(KEY).is_none() && a.value(ASKED).is_none())
 }
 /// For `--screenshot`, which reads no settings.
 pub fn show_at_start(on: bool) {
