@@ -193,6 +193,8 @@ pub struct Editor {
     /// Which charts may no longer say what their cells do.
     pub(crate) stale: crate::chart_caches::Stale,
     pub(crate) computing: bool,
+    /// What is seen of the shapes with equations by who does not know them.
+    pub(crate) equations: crate::equations::Made,
     /// Parts of the sheets whose cells have to be read again: the workbook does not have them as
     /// they are in the package.
     pub(crate) unknown: std::collections::BTreeSet<String>,
@@ -334,7 +336,7 @@ impl Editor {
     fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         package.watch_media();
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), equations: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -1871,6 +1873,7 @@ impl Editor {
             unknown: self.unknown.clone(),
             copied: self.copied.clone(),
             charts: Default::default(),
+            equations: self.equations.clone(),
             rules_left: self.rules_left,
             id: self.id,
             next: self.next,
@@ -1942,6 +1945,7 @@ impl Editor {
         let _ = ooxml::untyped::say_types(&mut self.package);
         // What has been deleted stays here, for undo, and not in the file.
         let kept = self.package.changes.clone();
+        self.pair_equations(l);
         if let Ok(Some((part, texts))) = self.without_old_texts(l) {
             self.package.set(&part, texts);
         }

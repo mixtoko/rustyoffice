@@ -48,6 +48,8 @@ pub(super) enum Of {
     Text(u32),
     /// In a slide: the shape, its text and the place.
     Slide(usize, u32, u32, BodyPos),
+    /// In the shape of a sheet that is being written.
+    Sheet(BodyPos),
 }
 impl EquationPanel {
     /// What is typed in it, for the recovery copy of a tab.
@@ -62,6 +64,9 @@ impl App {
     pub(super) fn open_equation(&mut self, existing_only: bool) -> bool {
         if self.slides().is_some() {
             return self.open_slide_equation(existing_only);
+        }
+        if self.sheet_view().is_some() {
+            return self.open_sheet_equation(existing_only);
         }
         if let Err(e) = self.prepare_word() {
             if !existing_only {
@@ -99,6 +104,9 @@ impl App {
         let row = syntax::read(t);
         if self.slides().is_some() {
             return self.put_slide_equation(p.of, &row);
+        }
+        if self.sheet_view().is_some() {
+            return self.put_sheet_equation(p.of, &row);
         }
         match p.of {
             Of::Text(id) => self.edit_word(|e, s| e.change_equation(s, id, &row)),

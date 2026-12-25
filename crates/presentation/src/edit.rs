@@ -54,6 +54,7 @@ mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
 mod equations;
+pub use equations::{change_in, equation_in, insert_in};
 mod expand;
 use crate::NotesPage;
 pub use insert::{AlbumPicture, TextField};

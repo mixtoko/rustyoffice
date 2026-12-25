@@ -191,12 +191,15 @@ impl Writing {
         });
     }
     /// Writes text of another program, with its look and its links.
-    pub fn write_paragraphs(&mut self, v: &[text::NewParagraph]) {
+    pub fn write_paragraphs(&mut self, v: &[text::NewParagraph], equations: &[super::equations::Pasted]) {
         let (a, b) = self.range();
         let format = std::mem::take(&mut self.pending);
         let mut links = std::mem::take(&mut self.links);
         let mut link = |to: &str| Some(TextFormat::Link(Some(("r:id".into(), Writing::number_of(&mut links, to), String::new(), None))));
-        self.act(false, |t, x, p| text::write_paragraphs(t, x, a, b, v, &mut link, &format, p));
+        self.act(false, |t, x, p| {
+            let end = text::write_paragraphs(t, x, a, b, v, &mut link, &format, p);
+            super::equations::put_pasted(t, x, equations, end, p)
+        });
         self.links = links;
     }
     /// Another paragraph, or only another line.
@@ -474,6 +477,13 @@ impl SheetView {
                 w.go(to, extend);
             }
         }
+    }
+    /// The equation at a point of the text that is being written.
+    pub fn equation_under(&self, x: f32, y: f32) -> Option<BodyPos> {
+        let (x, y) = self.writing_box(Some((x, y))).and_then(|b| self.in_writing(b, (x, y)))?;
+        let all = &self.writing.as_ref()?.laid.as_ref()?.1.view.checkpoints;
+        let k = all.iter().find(|k| k.is_equation() && (k.x..=k.x + k.shape.width * k.size).contains(&x) && (k.y..=k.y + k.h).contains(&y))?;
+        Some(BodyPos { p: k.para, i: k.begin })
     }
     /// The cursor in the window, for the input methods.
     pub fn writing_caret(&self) -> Option<Rect> {
