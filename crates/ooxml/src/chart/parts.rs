@@ -126,22 +126,27 @@ fn in_theme(xml: String, theme: &Theme) -> String {
         format!("<a:schemeClr val=\"{name}\"><a:lumMod val=\"{by}\"/><a:lumOff val=\"{more}\"/></a:schemeClr>")
     };
     let greys = theme.chart_greys();
-    let mut parts: Vec<String> = xml.split(GRID).map(String::from).collect();
-    // What is between the two ends of a grid is every other one.
-    for (i, p) in parts.iter_mut().enumerate() {
-        if i % 2 == 1 {
-            *p = p.replace(&plain(greys[1]), &grey(1));
+    let (letters, lines) = ((plain(greys[0]), grey(0)), (plain(greys[1]), grey(1)));
+    let mut o = String::with_capacity(xml.len() + xml.len() / 4);
+    for (i, p) in xml.split(GRID).enumerate() {
+        if i > 0 {
+            o += GRID;
         }
+        // What is between the two ends of a grid is every other one.
+        let p = if i % 2 == 1 { p.replace(&lines.0, &lines.1).into() } else { std::borrow::Cow::Borrowed(p) };
         // Of the rest, only the letters: their colour may be that of something else.
-        let mut from = 0;
-        while let Some(a) = p[from..].find("<a:defRPr").map(|a| a + from) {
-            let b = p[a..].find("</a:defRPr>").map_or(p.len(), |b| a + b);
-            let new = p[a..b].replace(&plain(greys[0]), &grey(0));
-            from = a + new.len();
-            p.replace_range(a..b, &new);
+        let mut rest = &*p;
+        while let Some(a) = rest.find("<a:defRPr") {
+            let end = rest[a..].find('>').map_or(rest.len(), |b| a + b + 1);
+            // With nothing in it, it has no end of its own.
+            let b = if rest[..end].ends_with("/>") { end } else { rest[end..].find("</a:defRPr>").map_or(rest.len(), |b| end + b) };
+            o += &rest[..a];
+            o += &rest[a..b].replace(&letters.0, &letters.1);
+            rest = &rest[b..];
         }
+        o += rest;
     }
-    let mut xml = parts.join(GRID);
+    let mut xml = o;
     for (k, c) in theme.colors[4..10].iter().enumerate() {
         xml = xml.replace(&plain(*c), &format!("<a:schemeClr val=\"accent{}\"/>", k + 1));
     }

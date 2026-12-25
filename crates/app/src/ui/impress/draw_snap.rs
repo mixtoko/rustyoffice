@@ -371,7 +371,6 @@ mod tests {
     use super::*;
     use crate::ui::tests::Bench;
 
-    /// Just opened, before anything is edited, the rulers measured the paper.
     #[test]
     fn three_columns_for_a_leaflet() {
         let mut b = Bench::new();
@@ -388,6 +387,7 @@ mod tests {
         v.gesture = Gesture::Guide { k: Some(0), vertical: true, at: PT_CM * 9. };
         assert_eq!(v.place_status(), "     X 9 cm");
     }
+    /// Just opened, before anything is edited, the rulers measured the paper.
     #[test]
     fn a_drawing_opens_with_its_scale() {
         let mut b = Bench::new();

@@ -349,9 +349,9 @@ pub(super) fn trend(t: &Trend, of: Option<Color>) -> String {
     o + "</c:trendline>"
 }
 
-/// The colour of the error bars that say none.
 /// The grid of a chart that does not say its colour.
 pub(super) const GRID: Color = 0xD9D9D9;
+/// The colour of the error bars that say none.
 pub(super) const ERROR_COLOR: Color = 0x595959;
 pub(super) fn error_sides(e: &ErrorBars) -> &'static str {
     match (e.plus, e.minus) {

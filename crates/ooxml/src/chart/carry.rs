@@ -125,6 +125,15 @@ mod tests {
         // One that already knew of a theme has the colours someone gave it.
         let own = xml.replacen("<a:srgbClr val=\"4472C4\"/>", "<a:schemeClr val=\"accent6\"/>", 1);
         assert_eq!(here(&q, &own), own);
+        // Letters that say nothing of their own do not take the colour of what comes after.
+        let fill = "<c:x><a:defRPr sz=\"900\"/><a:srgbClr val=\"595959\"/><a:defRPr><a:srgbClr val=\"595959\"/></a:defRPr></c:x>";
+        let new = here(&q, fill);
+        assert_eq!((new.matches("595959").count(), new.matches("tx1").count()), (1, 1), "{new}");
+        // As long as it can be, it is still done in one go.
+        let long = "<a:defRPr><a:srgbClr val=\"595959\"/></a:defRPr>".repeat(MAX_XML / 50);
+        let clock = testdir::CpuTimer::start();
+        assert_eq!(here(&q, &long).matches("tx1").count(), MAX_XML / 50);
+        assert!(clock.elapsed().as_secs_f32() < 4., "{:?}", clock.elapsed());
     }
     #[test]
     fn the_data_goes_along() {
