@@ -1,5 +1,6 @@
 //! Columns, bars, lines and areas with volume. Everything is in a box measured in categories: along
 //! the categories, along the values and towards the back.
+use ooxml::light_sort::LightSort as _;
 use super::axes::{depth, stack_up};
 use super::*;
 use ooxml::chart::{Body, Solid};
@@ -240,7 +241,7 @@ fn slab(d: &mut D, s: &Seen, eye: Eye, v: &[Cut], (z0, z1): (f32, f32), color: C
     all.extend(v.last());
     let mut order: Vec<usize> = (1..all.len()).collect();
     let near = |i: usize| eye.closer(0, (all[i - 1].0 + all[i].0) / 2.);
-    order.sort_by(|a, b| near(*a).total_cmp(&near(*b)));
+    order.light_sort_by(|a, b| near(*a).total_cmp(&near(*b)));
     let quad = |d: &mut D, a: (f32, f32), b: (f32, f32), normal: P| {
         if eye.sees([a.0, a.1, z0], normal) {
             face(d, [[a.0, a.1, z0], [b.0, b.1, z0], [b.0, b.1, z1], [a.0, a.1, z1]].map(|p| s.at(p)).to_vec(), shade(color, normal, s.horizontal));
@@ -452,7 +453,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
     let most = rows.iter().flat_map(|r| r.v.iter().flatten()).filter(|p| p.1.is_finite()).fold((0f64, 0f64), |b, p| (b.0.min(p.1), b.1.max(p.1)));
     // From the back to the front: the rows, and in each one, what is farther first.
     let mut order: Vec<usize> = (0..deep).collect();
-    order.sort_by(|a, b| eye.closer(2, (*a as f32 + 0.5) * row).total_cmp(&eye.closer(2, (*b as f32 + 0.5) * row)));
+    order.light_sort_by(|a, b| eye.closer(2, (*a as f32 + 0.5) * row).total_cmp(&eye.closer(2, (*b as f32 + 0.5) * row)));
     let own_color = |r: &Row, i: usize| {
         let c = color_of(g, r.s, r.nth);
         r.s.point_color(i).unwrap_or_else(|| if r.q.vary && r.q.series.len() == 1 && r.s.color.is_none() { g.palette(i) } else { c })
@@ -592,7 +593,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, (first, solid): (&Group, &Solid), mut a
     if horizontal && seen_axis(&g.y) {
         let mut last = f32::MIN;
         let mut list: Vec<((f32, f32), &String)> = numbers.iter().map(|x| (s.at(ends(x.0 * high)), &x.1)).collect();
-        list.sort_by(|a, b| a.0 .0.total_cmp(&b.0 .0));
+        list.light_sort_by(|a, b| a.0 .0.total_cmp(&b.0 .0));
         for (p, name) in list {
             let half = d.width(name, &up) / 2.;
             if p.0 - half > last {
@@ -654,7 +655,7 @@ fn spread(at: &[f32], least: f32) -> Vec<usize> {
 fn ribbon(d: &mut D, s: &Seen, eye: Eye, v: &[Cut], (z0, z1): (f32, f32), color: Color) {
     let mut order: Vec<usize> = (1..v.len()).collect();
     let near = |i: usize| eye.closer(0, (v[i - 1].0 + v[i].0) / 2.);
-    order.sort_by(|a, b| near(*a).total_cmp(&near(*b)));
+    order.light_sort_by(|a, b| near(*a).total_cmp(&near(*b)));
     for i in order {
         let (a, b) = (v[i - 1], v[i]);
         let up = [-(b.2 - a.2), b.0 - a.0, 0.];
@@ -671,7 +672,7 @@ fn ribbon(d: &mut D, s: &Seen, eye: Eye, v: &[Cut], (z0, z1): (f32, f32), color:
 }
 
 fn labels(d: &mut D, g: &Chart, rows: &[Row], (pct, by): (bool, f64), mut tops: Vec<(usize, usize, P)>, seen: &Seen) {
-    tops.sort_by_key(|x| x.0);
+    tops.light_sort_by_key(|x| x.0);
     let mut last = usize::MAX;
     let mut with: Option<(Writer, Inks)> = None;
     let mut taken: Vec<[f32; 4]> = vec![];

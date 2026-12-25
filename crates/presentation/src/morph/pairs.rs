@@ -1,4 +1,5 @@
 //! Which object of a slide is each one of the next.
+use ooxml::light_sort::LightSort as _;
 use super::Object;
 use std::collections::HashMap;
 
@@ -48,7 +49,7 @@ pub(super) fn pairs(a: &[Object], b: &[Object]) -> Option<Vec<Option<usize>>> {
         }
         // Always in the same order, whatever the table is.
         let mut groups: Vec<_> = keys.into_values().filter(|v| !v.1.is_empty()).collect();
-        groups.sort_by_key(|v| v.0[0]);
+        groups.light_sort_by_key(|v| v.0[0]);
         for (from, to) in groups {
             let n = from.len() * to.len();
             if n > left {
@@ -60,7 +61,7 @@ pub(super) fn pairs(a: &[Object], b: &[Object]) -> Option<Vec<Option<usize>>> {
             left -= n;
             // Those with the same name first, and then the nearest ones.
             let mut all: Vec<(bool, f32, usize, usize)> = from.iter().flat_map(|i| to.iter().map(move |j| (*i, *j))).map(|(i, j)| (a[i].name != b[j].name, distance(&a[i], &b[j]), i, j)).collect();
-            all.sort_by(|p, q| p.0.cmp(&q.0).then(p.1.total_cmp(&q.1)).then((p.2, p.3).cmp(&(q.2, q.3))));
+            all.light_sort_by(|p, q| p.0.cmp(&q.0).then(p.1.total_cmp(&q.1)).then((p.2, p.3).cmp(&(q.2, q.3))));
             for (_, _, i, j) in all {
                 if !used[i] && mate[j].is_none() {
                     (mate[j], used[i]) = (Some(i), true);

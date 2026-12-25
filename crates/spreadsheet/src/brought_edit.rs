@@ -1,6 +1,7 @@
 //! Putting in the cells what is brought from an HTML page or an XML file, and what is kept to read
 //! it again: a web query of Excel (`xl/connections.xml` and a `queryTable` of the sheet), whose
 //! place is a hidden name that follows the cells as any other.
+use ooxml::light_sort::LightSort as _;
 use crate::brought::{Brought, Which};
 use crate::csv::{input, ColumnKind};
 use crate::csv_values::decimal_clue;
@@ -106,7 +107,7 @@ impl Editor {
                 v.push(Link { sheet: i, range, target, which, part: r.target, connection, name: n.name.clone() });
             }
         }
-        v.sort_by_key(|k| (k.sheet, k.range.f0, k.range.c0));
+        v.light_sort_by_key(|k| (k.sheet, k.range.f0, k.range.c0));
         let read: std::collections::HashSet<i64> = v.iter().map(|k| k.connection).collect();
         (v, all.saturating_sub(read.len()))
     }

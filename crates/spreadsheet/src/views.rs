@@ -332,7 +332,7 @@ impl Editor {
                 s.show_sheet_view(l, i, &v, &n)?;
             }
             // Those that come into view first: one has to be left.
-            states.sort_by_key(|x| x.1);
+            states.light_sort_by_key(|x| x.1);
             if !l.structure {
                 for (i, hide) in states {
                     if l.sheets[i].hidden != hide && (!hide || l.sheets.iter().filter(|h| !h.hidden).count() > 1) {
