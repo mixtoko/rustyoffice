@@ -22,6 +22,7 @@ mod page_kept;
 mod logos;
 mod controls;
 mod objects;
+mod equations;
 mod arrays;
 mod outline;
 mod reach;

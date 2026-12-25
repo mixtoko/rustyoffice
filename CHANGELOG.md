@@ -5,6 +5,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: equations in shapes and text boxes over the cells.** Those of Excel are read, drawn and changed as in RustyImpress, also in groups, and what is not
+  touched is written as it came; what changes has a new picture for the programs that do not know them. Insert > Equation puts a new one in the text that is
+  being written, or in a box at the current cell, and a double click opens it. Alt+= still adds up.
+  The formulas of LibreOffice over the cells of an ODS are the same: they are equations here, and go back with what was typed for them, their size and
+  their settings. Those among the words of a shape stay equations in the ODS for RustyCalc, and LibreOffice shows their letters.
 - **Diagrams in the four programs** (Insert > Diagram): a list, a process, a cycle, an org chart or a pyramid from a list of texts with levels, seen while it is typed. They
   are shapes in a group with the colours of the document and glued connectors, which other programs open too, and they open again as a list to be changed.
   In slides and drawings, "Convert to Diagram" makes one from the text of a box.

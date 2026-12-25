@@ -990,6 +990,8 @@ pub fn sheet_equations() -> Option<Vec<Vec<u8>>> {
     let mut e = Editor::from_package(q).ok()?;
     for (k, f) in ["{a + b} over 2", "sum from{i=1} to{n} matrix{x_i # 1 ## 0 # y}", "sqrt %alpha"].iter().enumerate() {
         let s = Shape { text: "See".repeat(k), ..Shape::new("rect") };
+        // On its own in ODF it is an object.
+        let s = if k == 0 { Shape { fill: None, border: None, ..s } } else { s };
         let mut t = body_of(&s);
         let mut x = t.root.clone();
         let pre = text_edit::pre(&x);
