@@ -487,8 +487,7 @@ impl Engine<'_> {
                 } else {
                     b -= a.prop.raise;
                 }
-                let (over, under) = crate::letters::room_for_marks(&a.prop, (a.face.ascent + a.face.descent) * a.size);
-                (s + over, b + under)
+                if a.prop.fx.emphasis == Emphasis::None { (s, b) } else { crate::letters::room_for_marks(a, s, b) }
             }
         }
     }
@@ -530,7 +529,8 @@ impl Engine<'_> {
                 ((1. - share(w.min)).max(0.), share(w.wanted) - 1.)
             }
         };
-        let mut wanted = 0.;
+        // Where the words end at the latest: before the margin, by what is added to the spaces so far.
+        let mut limit = right;
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
         let mut manual_break = false;
@@ -590,7 +590,7 @@ impl Engine<'_> {
                 cut = Some(j);
                 continue;
             }
-            if x + wanted + a.width > right + 0.05 && !hanging && a.width > 0. {
+            if x + a.width > limit + 0.05 && !hanging && a.width > 0. {
                 if shrunk == 0 && tightest > 0. && wider == 0. {
                     let c = cut.unwrap_or(j);
                     if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right, tightest)) {
@@ -599,8 +599,8 @@ impl Engine<'_> {
                     }
                 }
                 // The word that starts here does not fit: part of it, with a hyphen.
-                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, right - x - wanted) {
-                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x - wanted) {
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, limit - x) {
+                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], limit - x) {
                         pos.push(x);
                         pos.push(x + m.width);
                         v[j] = m;
@@ -659,8 +659,8 @@ impl Engine<'_> {
             }
             pos.push(x);
             x += v[j].width;
-            if hanging {
-                wanted += v[j].width * wider;
+            if wider != 0. && hanging {
+                limit -= v[j].width * wider;
             }
             j += 1;
             if v[j - 1].cut {

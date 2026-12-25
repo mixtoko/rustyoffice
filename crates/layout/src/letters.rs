@@ -17,13 +17,11 @@ pub(crate) fn shaped(f: &mut Fonts, face: &Arc<Face>, prop: &PropC, t: &str, rtl
 }
 
 /// How much higher a line is with marks of emphasis: a quarter of its letters, as LibreOffice.
-#[inline]
-pub(crate) fn room_for_marks(p: &PropC, high: f32) -> (f32, f32) {
-    match p.fx.emphasis {
-        Emphasis::None => (0., 0.),
-        Emphasis::Under => (0., high / 4.),
-        _ => (high / 4., 0.),
-    }
+#[cold]
+#[inline(never)]
+pub(crate) fn room_for_marks(a: &Atom, over: f32, under: f32) -> (f32, f32) {
+    let more = (a.face.ascent + a.face.descent) * a.size / 4.;
+    if a.prop.fx.emphasis == Emphasis::Under { (over, under + more) } else { (over + more, under) }
 }
 /// The mark over or under each letter of a text that starts at `x`; `y` is its baseline.
 #[inline(never)]
