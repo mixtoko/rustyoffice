@@ -94,6 +94,7 @@ mod password;
 pub(crate) mod signing;
 pub use password::SavePurpose;
 mod impress;
+pub(crate) use impress::clip_files::wait_for_the_last;
 pub(crate) mod suite;
 mod word;
 mod mail_merge;
@@ -1224,6 +1225,8 @@ impl App {
             return;
         }
         let p = self.tabs.remove(i);
+        // Its show ends with it, and removes the files it had taken out of it.
+        self.show.take_if(|s| s.tab_id() == p.id);
         // First of all: whoever is still reading it looks at this before keeping anything.
         p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         self.password_closed(&p);
