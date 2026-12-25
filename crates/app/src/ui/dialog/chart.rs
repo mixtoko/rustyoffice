@@ -642,6 +642,9 @@ impl App {
         if let (Place::Sheet { object, .. }, Some(v)) = (place, self.sheet_view()) {
             v.selected = Some(object);
         }
+        if done && matches!(place, Place::Word(None)) {
+            self.choose_written();
+        }
         done
     }
     pub(in super::super) fn open_chart(&mut self) {

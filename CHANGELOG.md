@@ -5,6 +5,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- The ribbon goes where the work is: what is inserted brings its own tab, and writing in a header or a footer has one, with the page number, the date, the jump from one
+  to the other and the way out. The tab there was comes back afterwards. A chart put in a text stays chosen, as a picture does.
+- **The styles of a table are in the ribbon, each one drawn**, with its header, its totals and its bands one click away, in the four programs. They were in a dialog.
+- RustyWriter: the borders of a paragraph have a list in the ribbon, one side at a time; the page number goes to the header or the footer in one click; and the zoom to one
+  page, to two or to the width of the page is in the View tab.
+- **More of the shortcuts that people bring from Microsoft Office**, only where a language leaves them free: Ctrl+Alt+1, 2 and 3 for headings, Ctrl+Alt+M for a comment,
+  Ctrl+Shift+E to track changes, Ctrl+Shift+G to count words, Ctrl+Alt+V to paste without format, Shift+F2, Shift+F3 and Ctrl+9 in sheets, Ctrl+G to group in slides. F4
+  does the last command again where it has nothing else to do.
+- RustyCalc: a table made with the whole sheet or whole columns selected takes only what has something. It said that it did not fit.
 - The sounds of a slide show are heard in the Flatpak: they were given to a player that it does not let out.
 - RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
@@ -134,6 +143,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- The help of a button goes away when it is clicked or when something is typed; it stayed over the text.
+- RustyWriter: with a picture chosen, the text cursor is no longer drawn beside it, as tall as the picture.
+- RustyWriter: what the mail merge has to say is read whole, in as many lines as it needs.
+- The styles in the ribbon have a name for screen readers.
 - RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
 - RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.

@@ -101,6 +101,8 @@ pub struct WordView {
     split: Option<Box<panes::Split>>,
     /// The pane that is being painted or moved is not the one with the keyboard.
     resting: bool,
+    /// An object is chosen: what is typed does not go where the cursor was.
+    pub no_cursor: bool,
     /// Being read page by page, and how it was before.
     reading: Option<Box<reading::Reading>>,
     seen: screen::Seen,
@@ -243,7 +245,7 @@ impl WordView {
         self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
-        let cursor = if self.resting || self.is_reading() { None } else { self.cursor().or_else(|| self.waiting_cursor()) };
+        let cursor = if self.resting || self.no_cursor || self.is_reading() { None } else { self.cursor().or_else(|| self.waiting_cursor()) };
         let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
