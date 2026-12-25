@@ -25,7 +25,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dialog of the slides. They also work with whole shapes chosen.
 - **RustyCalc: find and replace look in the shapes too**, also in groups, in all the sheets and by format. The text found is shown chosen in its shape, and
   replacing all is one step with the cells.
-- Text copied from a web page or another program keeps its bold, italics, colours, fonts and sizes when it is pasted in a shape of a sheet.
+- **Text goes from one program to another with its look**: colours, highlighting, fonts, sizes, alignment and lists that somebody chose, from RustyWriter,
+  RustyCalc or another office program to a slide, a shape of a sheet or a document, and back. Of a web page, only the colours that stand out: its grey would
+  not be read over a dark slide.
+- RustyImpress and RustyDraw: This Background on All Slides works with any background, also a picture or one with colours of the theme.
 - **RustyCalc: in the dialogs that ask for cells, they are pointed at with the mouse**, also in another sheet: goal seek, solver, consolidate, multiple
   operations, scenarios, names, validation, conditional formatting, charts, sparklines, print ranges, filters, the function wizard and the rest. Dialogs are moved by their title.
 - **RustyCalc: the same over the cells of a sheet**: a double click, Enter, F2 or typing with a shape or a text box chosen put the cursor in its text, with
@@ -55,6 +58,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - RustyCalc and RustyImpress: with a search open and its result in a shape there were two cursors. Only the box that takes the keys has one.
+- Pasting in a slide or in a shape of a sheet, a line break is a line break and not a space.
 - RustyImpress: the prompt of an empty placeholder is behind what is put over it, and not on top of a pasted table.
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.

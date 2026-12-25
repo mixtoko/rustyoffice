@@ -56,6 +56,7 @@ mod equation;
 mod embedded;
 mod save_picture;
 mod sheet;
+pub(crate) mod prose;
 mod rich_text;
 mod csv_band;
 mod object_clip;

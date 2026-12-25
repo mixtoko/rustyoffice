@@ -1963,6 +1963,7 @@ impl Document {
             d.warnings.insert(0, ooxml::CUT.into());
         }
         d.lists = l.n.into();
+        d.usual = Arc::new(l.e.usual());
         Ok(d)
     }
 }

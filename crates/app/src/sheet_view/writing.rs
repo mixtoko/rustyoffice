@@ -101,6 +101,12 @@ impl Writing {
         let (a, b) = self.range();
         text::text_between(&self.tree.root, a, b)
     }
+    /// The same for the other programs, with its look.
+    pub fn chosen_page(&self) -> Option<String> {
+        let (a, b) = self.range();
+        let lines: Vec<String> = self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect();
+        Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), a, b))
+    }
     pub fn chosen(&self) -> (Vec<Elem>, String) {
         let (a, b) = self.range();
         text::chosen(&self.tree.root, a, b)
@@ -168,10 +174,11 @@ impl Writing {
             text::paste(t, x, a, b, v, p)
         });
     }
-    /// Writes a text with letters of several looks.
-    pub fn write_pieces(&mut self, s: &str, pieces: &[(usize, Vec<TextFormat>)]) {
+    /// Writes text of another program, with its look. There are no links in a shape of a sheet.
+    pub fn write_paragraphs(&mut self, v: &[text::NewParagraph]) {
         let (a, b) = self.range();
-        self.act(false, |t, x, p| text::write_pieces(t, x, a, b, s, pieces, p));
+        let format = std::mem::take(&mut self.pending);
+        self.act(false, |t, x, p| text::write_paragraphs(t, x, a, b, v, &mut |_| None, &format, p));
     }
     /// Another paragraph, or only another line.
     pub fn split(&mut self, line: bool) {
