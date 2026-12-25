@@ -81,6 +81,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- ODP: the part of a video or a sound that plays, its fades, its bookmarks and its subtitles are kept when a PPTX is saved as ODP, and are there again in a PPTX. LibreOffice
+  plays the whole of it, as it has nothing for them. They were lost.
 - RustyCalc: duplicating a sheet of a damaged file does not take all the memory. The parts of a drawing that point at each other were copied again and again, and now once
   each, shared as in the original. What does not fit is said, and nothing changes.
 - RustyCalc: F4 changes the two ends of a range just pointed at, or all the references chosen in the formula. It changed only the last one: `B2:$C$4`.
