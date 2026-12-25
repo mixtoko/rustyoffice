@@ -1752,6 +1752,15 @@ fn taken_to_another(from: &mut presentation::edit::Editor, good: bool) {
         return;
     }
     let _ = e.import_slides(from, &[0], 2, true);
+    // And what is different from the file, brought here: all of it, or every other one.
+    if from.num() <= MAX_EACH {
+        if let Ok(c) = e.compare(from, &|| false) {
+            let all: Vec<usize> = (0..c.rows.len()).filter(|k| good || k % 2 == 0).collect();
+            if e.bring(from, &c, &all, good).is_ok() && all.len() == c.rows.len() {
+                assert_eq!(e.num(), from.num(), "all the differences brought leave other slides");
+            }
+        }
+    }
     let n = e.num();
     if let Ok(b) = e.bytes() {
         if good {
