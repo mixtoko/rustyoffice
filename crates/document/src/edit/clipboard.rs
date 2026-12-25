@@ -161,14 +161,21 @@ impl Editor {
                     p.children.extend(r);
                     elems.push(p);
                 }
-                HtmlBlock::Table(rows) => {
+                HtmlBlock::Table(rows, float) => {
                     let cols = rows.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
                     // All go to the same place: it is measured once.
                     let width = *room.get_or_insert_with(|| self.text_width(a.p).max(72.));
-                    let w = (width * 20. / cols as f32) as i32;
+                    // One at a side is as wide as it says, or as what it has.
+                    let longest = |k: usize| rows.iter().filter_map(|f| f.get(k)).map(|c| c.chunks.iter().map(|r| r.text.chars().take(100).count()).sum()).max().unwrap_or(0);
+                    let own = float.map(|f| f.wide(width, (0..cols).map(longest)));
+                    let w = (own.unwrap_or(width) * 20. / cols as f32) as i32;
+                    let (place, says) = match float {
+                        Some(f) => (f.place(), format!("w:w=\"{}\" w:type=\"dxa\"", w * cols as i32)),
+                        None => (String::new(), "w:w=\"5000\" w:type=\"pct\"".into()),
+                    };
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let mut t = self.xml(&format!(
-                        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
+                        "<w:tbl><w:tblPr>{place}<w:tblW {says}/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
                         format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols)
                     ));
                     for f in rows {

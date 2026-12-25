@@ -57,7 +57,7 @@ impl Page {
                         same
                     });
                 }
-                HtmlBlock::Table(t) => t.iter_mut().flatten().flat_map(|c| &mut c.chunks).for_each(|r| self.sift_run(r, pages, true)),
+                HtmlBlock::Table(t, _) => t.iter_mut().flatten().flat_map(|c| &mut c.chunks).for_each(|r| self.sift_run(r, pages, true)),
             }
         }
     }
