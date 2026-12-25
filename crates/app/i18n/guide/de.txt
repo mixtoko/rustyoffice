@@ -171,6 +171,9 @@ Aufschreiben: Ohne Passwort lässt sich die Datei nicht öffnen.
 * Die Rechtschreibung prüfen | Wörterbuch, Sprache
 Fehlt die Sprache, herunterladen.
 * Einen Befehl finden oder sein Tastenkürzel ändern | Tastatur anpassen
+* Die Menüs durch ein Menüband mit Registerkarten ersetzen | Menüband, Leiste, Oberfläche
+Strg+F1 oder ein Doppelklick auf eine Registerkarte klappt das Menüband ein.
+Alt zeigt den Buchstaben jeder Registerkarte und jeder Schaltfläche.
 * Persönliche Daten entfernen | Autor, Datenschutz, Metadaten
 {} ankreuzen.
 Der Autor sowie Namen und Daten von Kommentaren und Änderungen werden entfernt.

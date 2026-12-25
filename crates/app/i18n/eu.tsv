@@ -5298,6 +5298,130 @@ Ej.: {}	Adib.: {}
 Ir a «{}»	Joan hona: «{}»
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalera itzuli da
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	Orriaren diseinuak ez du panel finkorik ez leiho zatiturik onartzen: ikuspegi normalean ikusiko dira berriro
+# Ribbon
+cinta::Inicio	Hasiera
+cinta::Diseño	Diseinua
+cinta::Disposición	Antolaera
+cinta::Edición	Editatzea
+cinta::Rellenar	Bete
+cinta::Borrar	Garbitu
+cinta::Girar	Biratu
+cinta::Más	Gehiago
+Animaciones	Animazioak
+Buscar y seleccionar	Bilatu eta hautatu
+Correspondencia	Gutunak
+Disposición de página	Orri-antolaera
+Estilo de relleno	Betegarri-estiloa
+Estilos de forma	Forma-estiloak
+Mayúsculas y minúsculas	Maiuskulak eta minuskulak
+Nueva diapositiva	Diapositiba berria
+Ordenar y filtrar	Ordenatu eta iragazi
+Portapapeles	Arbela
+Presentación con diapositivas	Diapositiba-aurkezpena
+Referencias	Erreferentziak
+Transiciones	Trantsizioak
+Cinta de opciones	Aukera-zinta
+Interfaz	Interfazea
+Menús	Menuak
+Contraer la cinta	Tolestu zinta
+Mostrar siempre la cinta	Erakutsi beti zinta
+cinta::Diapositiva	Diapositiba
+cinta::Índice	Aurkibidea
+cinta::Filtros	Iragazkiak
+cinta::Campo	Eremua
+cinta::Mostrar	Erakutsi
+Acerca de…	Honi buruz…
+Actualizar todo	Eguneratu dena
+Al guardar como CSV…	CSV gisa gordetzean…
+Ancho y alto	Zabalera eta altuera
+Animación avanzada	Animazio aurreratua
+Auditoría de fórmulas	Formulen ikuskapena
+Autocorrección	Autozuzenketa
+Biblioteca de funciones	Funtzio-liburutegia
+Bordes de página…	Orriaren ertzak…
+Cambiar de ventana	Aldatu leihoa
+Cambiar los atajos	Aldatu lasterbideak
+Cambios	Aldaketak
+Campos y filtros	Eremuak eta iragazkiak
+Clasificador	Sailkatzailea
+Color de las celdas	Gelaxken kolorea
+Color de página	Orriaren kolorea
+Columna a la derecha	Zutabea eskuinean
+Columna a la izquierda	Zutabea ezkerrean
+Comparar	Konparatu
+Configurar	Konfiguratu
+Configurar la segmentación	Zatitzailearen ezarpenak
+Configurar presentación	Konfiguratu aurkezpena
+Configurar página	Konfiguratu orria
+Controles	Kontrolak
+Convertir en texto	Bihurtu testu
+Cotas	Kotak
+Crear con los títulos…	Sortu tituluekin…
+Curvas y puntos	Kurbak eta puntuak
+De un archivo…	Fitxategi batetik…
+Disposición de tabla	Taularen antolaera
+Encabezados	Goiburuak
+Escala de tiempo	Denbora-lerroa
+Estadísticas	Estatistikak
+Estilos de tabla	Taula-estiloak
+Fila debajo	Errenkada azpian
+Fila encima	Errenkada gainean
+Filas y columnas	Errenkadak eta zutabeak
+Fondo de página	Orriaren atzeko planoa
+Formato del documento	Dokumentuaren formatua
+Formulario	Formularioa
+Girar la página de la selección	Biratu hautapenaren orria
+Herramientas de datos	Datu-tresnak
+Ilustraciones	Ilustrazioak
+Impresión de la hoja	Orriaren inprimaketa
+Iniciar presentación	Hasi aurkezpena
+Inmovilizar	Izoztu
+Insertar formas	Txertatu formak
+Insertar varias…	Txertatu hainbat…
+Leyendas y referencias	Epigrafeak eta erreferentziak
+Marcador y referencia	Laster-marka eta erreferentzia
+Multimedia	Multimedia
+Más herramientas	Tresna gehiago
+Más opciones	Aukera gehiago
+Nombres definidos	Definitutako izenak
+Números de línea	Lerro-zenbakiak
+Obtener datos	Lortu datuak
+Ocultar diapositiva	Ezkutatu diapositiba
+Opciones de la hoja	Orriaren aukerak
+Opciones de la transición	Trantsizioaren aukerak
+Panel de estilos	Estiloen panela
+Patrones	Maisuak
+Personalizar	Pertsonalizatu
+Pie y número	Oina eta zenbakia
+Presentaciones a medida	Neurrirako aurkezpenak
+Propiedades	Propietateak
+Proteger	Babestu
+Proteger hoja	Babestu orria
+Proteger libro	Babestu liburua
+Rechazar	Ukatu
+Rellenar con una imagen	Bete irudi batekin
+Reproducción	Erreprodukzioa
+Reutilizar	Berrerabili
+Revisión	Berrikuspena
+Saltos	Jauziak
+Segmentación	Zatitzailea
+Segmentación de datos	Datu-zatitzailea
+Seguimiento	Jarraipena
+Separar celdas	Banandu gelaxkak
+Símbolos	Ikurrak
+Tamaño y márgenes	Tamaina eta marjinak
+Tamaño y propiedades	Tamaina eta propietateak
+Temas	Gaiak
+Tipo de gráfico	Diagrama mota
+Transición a esta diapositiva	Diapositiba honetarako trantsizioa
+Ver lo elegido	Ikusi hautatua
+Vistas	Ikuspegiak
+Vistas de patrón	Maisu-ikuspegiak
+Vistas de presentación	Aurkezpen-ikuspegiak
+Vistas del libro	Liburuaren ikuspegiak
+Vínculos	Estekak
+Área de impresión	Inprimatze-area
+Índices, referencias y citas	Aurkibideak, erreferentziak eta aipuak
 Diapositivas traídas de {}: {}	{} fitxategitik ekarritako diapositibak: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Fitxategi horrek ez du eskemarik: 1. izenburu bakoitza diapositiba bat da edo, testu-fitxategi batean, koskarik gabeko lerro bakoitza
 El esquema es solo texto: el formato se cambia en la vista Normal	Eskema testua besterik ez da: formatua ikuspegi Normalean aldatzen da
@@ -5307,3 +5431,11 @@ Presentaciones y esquemas	Aurkezpenak eta eskemak
 Haga clic para añadir un gráfico	Egin klik diagrama gehitzeko
 Haga clic para añadir una tabla	Egin klik taula gehitzeko
 Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Aginduak menuetan edo fitxak eta botoiak dituen zinta batean egon daitezke.
+Se cambia cuando quieras en el menú Ver.	Ikusi menuan alda dezakezu nahi duzunean.
+Usar la cinta	Erabili zinta
+Seguir con los menús	Jarraitu menuekin
+¿Cambiar también los atajos de teclado?	Laster-teklak ere aldatu?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Orain LibreOfficerenak dira. Zinta batekin erabili ohi direnak hauek dira: Ctrl+G edo Ctrl+S gordetzeko, Ctrl+N lodirako eta Ctrl+K etzanerako.
+Cambiarlos	Aldatu
+Dejar los que hay	Utzi daudenak

@@ -5362,6 +5362,130 @@ Ej.: {}	Ex. : {}
 Ir a «{}»	Aller à « {} »
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : retour à l'affichage normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : ils reviendront avec l'affichage normal
+# Ribbon
+cinta::Inicio	Accueil
+cinta::Diseño	Conception
+cinta::Disposición	Mise en page
+cinta::Edición	Modification
+cinta::Rellenar	Remplir
+cinta::Borrar	Effacer
+cinta::Girar	Rotation
+cinta::Más	Autres
+Animaciones	Animations
+Buscar y seleccionar	Rechercher et sélectionner
+Correspondencia	Publipostage
+Disposición de página	Mise en page
+Estilo de relleno	Style de remplissage
+Estilos de forma	Styles de forme
+Mayúsculas y minúsculas	Modifier la casse
+Nueva diapositiva	Nouvelle diapositive
+Ordenar y filtrar	Trier et filtrer
+Portapapeles	Presse-papiers
+Presentación con diapositivas	Diaporama
+Referencias	Références
+Transiciones	Transitions
+Cinta de opciones	Ruban
+Interfaz	Interface
+Menús	Menus
+Contraer la cinta	Réduire le ruban
+Mostrar siempre la cinta	Toujours afficher le ruban
+cinta::Diapositiva	Diapositive
+cinta::Índice	Table des matières
+cinta::Filtros	Filtres
+cinta::Campo	Champ
+cinta::Mostrar	Afficher
+Acerca de…	À propos…
+Actualizar todo	Tout mettre à jour
+Al guardar como CSV…	À l'enregistrement en CSV…
+Ancho y alto	Largeur et hauteur
+Animación avanzada	Animation avancée
+Auditoría de fórmulas	Vérification des formules
+Autocorrección	Correction automatique
+Biblioteca de funciones	Bibliothèque de fonctions
+Bordes de página…	Bordures de page…
+Cambiar de ventana	Changer de fenêtre
+Cambiar los atajos	Changer les raccourcis
+Cambios	Modifications
+Campos y filtros	Champs et filtres
+Clasificador	Trieuse
+Color de las celdas	Couleur des cellules
+Color de página	Couleur de page
+Columna a la derecha	Colonne à droite
+Columna a la izquierda	Colonne à gauche
+Comparar	Comparer
+Configurar	Configuration
+Configurar la segmentación	Paramètres du segment
+Configurar presentación	Configurer le diaporama
+Configurar página	Mise en page
+Controles	Contrôles
+Convertir en texto	Convertir en texte
+Cotas	Cotes
+Crear con los títulos…	Créer depuis les titres…
+Curvas y puntos	Courbes et points
+De un archivo…	Depuis un fichier…
+Disposición de tabla	Disposition du tableau
+Encabezados	En-têtes
+Escala de tiempo	Chronologie
+Estadísticas	Statistiques
+Estilos de tabla	Styles de tableau
+Fila debajo	Ligne en dessous
+Fila encima	Ligne au-dessus
+Filas y columnas	Lignes et colonnes
+Fondo de página	Arrière-plan de la page
+Formato del documento	Mise en forme du document
+Formulario	Formulaire
+Girar la página de la selección	Tourner la page de la sélection
+Herramientas de datos	Outils de données
+Ilustraciones	Illustrations
+Impresión de la hoja	Impression de la feuille
+Iniciar presentación	Démarrer le diaporama
+Inmovilizar	Figer
+Insertar formas	Insérer des formes
+Insertar varias…	En insérer plusieurs…
+Leyendas y referencias	Légendes et références
+Marcador y referencia	Signet et renvoi
+Multimedia	Multimédia
+Más herramientas	Autres outils
+Más opciones	Autres options
+Nombres definidos	Noms définis
+Números de línea	Numéros de ligne
+Obtener datos	Obtenir des données
+Ocultar diapositiva	Masquer la diapositive
+Opciones de la hoja	Options de la feuille
+Opciones de la transición	Options de la transition
+Panel de estilos	Volet des styles
+Patrones	Masques
+Personalizar	Personnaliser
+Pie y número	Pied et numéro
+Presentaciones a medida	Diaporamas personnalisés
+Propiedades	Propriétés
+Proteger	Protéger
+Proteger hoja	Protéger la feuille
+Proteger libro	Protéger le classeur
+Rechazar	Refuser
+Rellenar con una imagen	Remplir avec une image
+Reproducción	Lecture
+Reutilizar	Réutiliser
+Revisión	Vérification
+Saltos	Sauts
+Segmentación	Segment
+Segmentación de datos	Segment
+Seguimiento	Suivi
+Separar celdas	Séparer les cellules
+Símbolos	Symboles
+Tamaño y márgenes	Taille et marges
+Tamaño y propiedades	Taille et propriétés
+Temas	Thèmes
+Tipo de gráfico	Type de graphique
+Transición a esta diapositiva	Transition vers cette diapositive
+Ver lo elegido	Voir la sélection
+Vistas	Affichages
+Vistas de patrón	Modes Masque
+Vistas de presentación	Affichages de présentation
+Vistas del libro	Affichages du classeur
+Vínculos	Liens
+Área de impresión	Zone d'impression
+Índices, referencias y citas	Tables, renvois et citations
 Diapositivas traídas de {}: {}	Diapositives importées de {} : {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Ce fichier n'a pas de plan : chaque Titre 1 est une diapositive ou, dans un fichier texte, chaque ligne sans retrait
 El esquema es solo texto: el formato se cambia en la vista Normal	Le plan n'est que du texte : la mise en forme se change dans l'affichage Normal
@@ -5371,3 +5495,11 @@ Presentaciones y esquemas	Présentations et plans
 Haga clic para añadir un gráfico	Cliquez pour ajouter un graphique
 Haga clic para añadir una tabla	Cliquez pour ajouter un tableau
 Haga clic para añadir audio o vídeo	Cliquez pour ajouter un son ou une vidéo
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Les commandes peuvent être dans des menus ou dans un ruban avec des onglets et des boutons.
+Se cambia cuando quieras en el menú Ver.	Vous pouvez en changer quand vous voulez dans le menu Affichage.
+Usar la cinta	Utiliser le ruban
+Seguir con los menús	Garder les menus
+¿Cambiar también los atajos de teclado?	Changer aussi les raccourcis clavier ?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Ce sont ceux de LibreOffice. Ceux qui vont d'habitude avec un ruban sont Ctrl+G ou Ctrl+S pour enregistrer, Ctrl+N pour le gras et Ctrl+K pour l'italique.
+Cambiarlos	Les changer
+Dejar los que hay	Les laisser

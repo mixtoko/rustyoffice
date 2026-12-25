@@ -368,6 +368,12 @@ La guía que sale con F1 dentro del programa, para leerla o buscar en ella. *[In
 1. **Ayuda > Buscar una orden…**
 2. **Herramientas > Cambiar los atajos de teclado…**
 
+### Cambiar los menús por una cinta con pestañas
+
+1. **Ver > Interfaz > Cinta de opciones**
+2. Con la cinta, Ctrl+F1 o un doble clic en una pestaña la pliega.
+3. Alt enseña la letra de cada pestaña y de cada botón.
+
 ### Quitar los datos personales
 
 1. Marca «Quitar los datos personales al guardar». **Herramientas > Preferencias…**

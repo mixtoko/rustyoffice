@@ -13,7 +13,7 @@ use ::spreadsheet::sheet_extras::Shows;
 use Row::*;
 use Source::Menu;
 
-mod table;
+pub(super) mod table;
 #[cfg(test)]
 mod tests;
 
@@ -88,6 +88,123 @@ pub(super) enum Source {
     Windows,
 }
 
+impl Row {
+    /// As the table has it, with the context of its translation.
+    pub(super) fn name(&self) -> Option<&'static str> {
+        match *self {
+            Do(s, _) | Own(s, _) | Always(s, ..) | Sub(s, ..) => Some(s),
+            Line | Rest => None,
+        }
+    }
+}
+/// A row of the table, where its state comes from, and its place: the menu, and the row in it if
+/// it is of the menu itself.
+#[derive(Clone, Copy)]
+pub(super) struct Found {
+    pub row: Row,
+    pub from: &'static [Source],
+    pub place: (u8, Option<u8>),
+}
+/// Without the context of its translation.
+fn bare(s: &'static str) -> &'static str {
+    s.split_once("::").map_or(s, |p| p.1)
+}
+/// The row of an order in the menus of an app.
+pub(super) fn row_of(k: Kind, a: Action) -> Option<Found> {
+    let a = whole(a);
+    let is = |r: &Row| matches!(*r, Do(_, b) | Own(_, b) | Always(_, _, b) if whole(b) == a);
+    for (i, t) in table::bar(k).iter().enumerate() {
+        for (j, r) in t.1.iter().enumerate() {
+            match *r {
+                Sub(_, v, from) => {
+                    if let Some(r) = v.iter().find(|r| is(r)) {
+                        return Some(Found { row: *r, from, place: (i as u8, None) });
+                    }
+                }
+                _ if is(r) => return Some(Found { row: *r, from: t.2, place: (i as u8, Some(j as u8)) }),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+pub(super) fn row_at(k: Kind, menu: u8, row: u8) -> Found {
+    let t = &table::bar(k)[menu as usize];
+    Found { row: t.1[row as usize], from: t.2, place: (menu, Some(row)) }
+}
+/// A menu inside another, by its path in Spanish: `Formato/Texto`.
+pub(super) fn sub_of(k: Kind, path: &str) -> Option<Found> {
+    let (menu, name) = path.split_once('/')?;
+    let i = table::bar(k).iter().position(|t| bare(t.0.0) == menu)?;
+    let j = table::bar(k)[i].1.iter().position(|r| matches!(*r, Sub(s, ..) if bare(s) == name))?;
+    Some(row_at(k, i as u8, j as u8))
+}
+/// What it has inside; `None` is a line.
+pub(super) fn rows_in(k: Kind, path: &str) -> Vec<Option<Found>> {
+    let Some(Found { row: Sub(_, v, from), place, .. }) = sub_of(k, path) else { return vec![] };
+    v.iter().map(|r| (!matches!(r, Line)).then_some(Found { row: *r, from, place: (place.0, None) })).collect()
+}
+#[cfg(test)]
+pub(super) fn count(k: Kind) -> u8 {
+    table::bar(k).len() as u8
+}
+/// All the rows of a menu, by its title in Spanish.
+pub(super) fn rows_of(k: Kind, menu: &'static str) -> impl Iterator<Item = Found> {
+    let i = table::bar(k).iter().position(|t| bare(t.0.0) == menu);
+    i.into_iter().flat_map(move |i| (0..table::bar(k)[i].1.len()).map(move |j| row_at(k, i as u8, j as u8)))
+}
+/// What an entry says, without its mark.
+pub(super) fn named_text(s: &str) -> std::borrow::Cow<'static, str> {
+    crate::lang::message(s.trim_start_matches("✓ ").trim_start()).into_owned().into()
+}
+pub(super) fn title_in_spanish(k: Kind, i: u8) -> &'static str {
+    table::bar(k).get(i as usize).map_or("", |t| bare(t.0.0))
+}
+/// The rows of the menus, but for the first, with an order that is neither one of these nor in
+/// one of these submenus.
+pub(super) fn not_in(k: Kind, orders: &[Action], subs: &[(u8, u8)]) -> Vec<(u8, u8)> {
+    let orders: Vec<Action> = orders.iter().map(|a| whole(*a)).collect();
+    let mut inside = vec![];
+    for (i, j) in subs {
+        if let Sub(_, v, _) = table::bar(k)[*i as usize].1[*j as usize] {
+            inside.extend(v.iter().filter_map(|r| if let Do(_, a) | Own(_, a) | Always(_, _, a) = *r { Some(whole(a)) } else { None }));
+        }
+    }
+    let has = |a: Action| orders.contains(&whole(a)) || inside.contains(&whole(a));
+    let mut o = vec![];
+    for (i, t) in table::bar(k).iter().enumerate().skip(1) {
+        for (j, r) in t.1.iter().enumerate() {
+            let placed = match *r {
+                Line => true,
+                Rest => false,
+                Do(_, a) | Own(_, a) | Always(_, _, a) => has(a),
+                Sub(_, v, _) => subs.contains(&(i as u8, j as u8)) || v.iter().all(|r| match *r {
+                    Do(_, a) | Own(_, a) | Always(_, _, a) => has(a),
+                    r => matches!(r, Line),
+                }),
+            };
+            if !placed {
+                o.push((i as u8, j as u8));
+            }
+        }
+    }
+    o
+}
+/// The contrary of `whole`: the order for this sheet.
+pub(super) fn for_sheet(a: Action, i: usize) -> Action {
+    use super::dialog::{Act, Open::*};
+    match a {
+        Action::RemoveSheet(_) => Action::RemoveSheet(i),
+        Action::RenameSheet(_) => Action::RenameSheet(i),
+        Action::Dialog(Act::Open(MoveSheet(_))) => Action::Dialog(Act::Open(MoveSheet(i as _))),
+        Action::Dialog(Act::Open(SheetColor(_))) => Action::Dialog(Act::Open(SheetColor(i as _))),
+        Action::Dialog(Act::Open(Protect(Some(_)))) => Action::Dialog(Act::Open(Protect(Some(i as _)))),
+        Action::Dialog(Act::Open(Unprotect(Some(_)))) => Action::Dialog(Act::Open(Unprotect(Some(i as _)))),
+        Action::Dialog(Act::DoSheet(SheetOp::Hide(_))) => Action::Dialog(Act::DoSheet(SheetOp::Hide(i as _))),
+        a => a,
+    }
+}
+
 /// A name of the table in the language of the interface; some say in which context.
 pub(super) fn named(s: &'static str) -> &'static str {
     match s.split_once("::") {
@@ -140,7 +257,6 @@ fn placed(k: Kind, a: Action) -> bool {
 /// An order by its place in the menus of an app, in Spanish: `Insertar > Encabezado…`. The menu
 /// that has it, the order and the same place in the language of the interface.
 pub(super) fn find(k: Kind, path: &str) -> Option<(Go, Action, String)> {
-    let bare = |s: &'static str| s.split_once("::").map_or(s, |p| p.1);
     let mut p = path.split(" > ");
     let top = p.next()?;
     let (i, t) = table::bar(k).iter().enumerate().find(|t| bare(t.1.0.0) == top)?;
@@ -269,19 +385,10 @@ impl App {
             title(self, o, x, 28., "»", None, Action::Menus(Go::More), open == Some(Go::More));
             x += 28.;
         }
-        let (mut note, mut busy) = (None, None);
-        if let Some(p) = self.tabs.get(self.current) {
-            busy = p.conversion.is_some().then(|| match p.filming {
-                Some((k, n)) => trf!("Exportando la diapositiva {} de {}…", k, n),
-                None if p.pdf => "Preparando el PDF…".into(),
-                None => "Convirtiendo con LibreOffice…".into(),
-            });
-            note = p.note.clone();
+        if self.paint_busy(o, x, y, aw, h, t) {
+            return;
         }
-        if let Some(s) = busy {
-            x += 8. + self.button(o, "Cancelar", x + 8., y, h, Action::Cancel, t) + 8.;
-            return self.clipped(o, &s, x, y + h / 2., (aw - x - 6.).max(0.), SIZE, t.muted);
-        }
+        let note = self.tabs.get(self.current).and_then(|p| p.note.clone());
         let mut end = aw - 6.;
         // What there is to say goes before the buttons, which are all in the menus as well.
         let note = note.map(|s| crate::lang::message(&s).into_owned());
@@ -308,6 +415,18 @@ impl App {
         if let Some(s) = note {
             self.paint_note(o, &s, [x + 12., y, (end - x - 20.).max(0.), h], t);
         }
+    }
+    /// What is being converted, from `x` up to `end`, with the button that stops it.
+    pub(super) fn paint_busy(&mut self, o: &mut Vec<Command>, x: f32, y: f32, end: f32, h: f32, t: &Theme) -> bool {
+        let busy = self.tabs.get(self.current).filter(|p| p.conversion.is_some()).map(|p| match p.filming {
+            Some((k, n)) => trf!("Exportando la diapositiva {} de {}…", k, n),
+            None if p.pdf => "Preparando el PDF…".into(),
+            None => "Convirtiendo con LibreOffice…".into(),
+        });
+        let Some(s) = busy else { return false };
+        let x = x + 16. + self.button(o, "Cancelar", x + 8., y, h, Action::Cancel, t);
+        self.clipped(o, &s, x, y + h / 2., (end - x - 6.).max(0.), SIZE, t.muted);
+        true
     }
     /// The buttons at the right of the bar, from the one that goes last in a narrow window to
     /// the first, each with its place from left to right.
@@ -383,7 +502,7 @@ impl App {
         r
     }
     /// Check mark of what is on or off, and whether it can be done, for what is always there.
-    fn menus_state(&mut self, a: Action, now: &mut Option<bar::Appearance>) -> (Option<bool>, bool) {
+    pub(super) fn menus_state(&mut self, a: Action, now: &mut Option<bar::Appearance>) -> (Option<bool>, bool) {
         let about_text = matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::HAlign(_) | Action::ListText(_) | Action::WrapText);
         if about_text && now.is_none() {
             *now = self.appearance();
@@ -414,7 +533,14 @@ impl App {
     }
     /// The entries of some rows. `at` is the place of their menu, for the menus inside it.
     fn menus_rows(&mut self, k: Kind, rows: &[Row], from: &[Source], at: u8) -> Vec<Choice> {
-        let pool: Vec<Choice> = from.iter().flat_map(|s| self.menus_source(*s)).filter(|c| c.order.is_some()).collect();
+        let pool = self.menus_pool(from);
+        self.menus_rows_of(k, rows, &pool, at)
+    }
+    /// Every entry that some sources have now.
+    pub(super) fn menus_pool(&mut self, from: &[Source]) -> Vec<Choice> {
+        from.iter().flat_map(|s| self.menus_source(*s)).filter(|c| c.order.is_some()).collect()
+    }
+    pub(super) fn menus_rows_of(&mut self, k: Kind, rows: &[Row], pool: &[Choice], at: u8) -> Vec<Choice> {
         let orders: Vec<Option<Action>> = pool.iter().map(|c| c.order.map(whole)).collect();
         let find = |a: Action| {
             let a = Some(whole(a));
@@ -445,7 +571,7 @@ impl App {
                 }
                 Rest => {
                     let mut seen: Vec<Action> = vec![];
-                    for c in &pool {
+                    for c in pool {
                         if let Some(a) = c.order.filter(|a| !placed(k, *a) && !seen.contains(a)) {
                             seen.push(a);
                             v.push(c.clone());
@@ -480,7 +606,13 @@ impl App {
             Go::More => (0..tops.len() as u8).filter(|i| place(self, Go::Top(*i)).is_none()).map(|i| op(self.menus_title(i), "›", Action::Menus(Go::Top(i)))).collect(),
             Go::Top(i) => {
                 let m = tops.get(i as usize)?;
-                self.menus_rows(k, m.1, m.2, i)
+                let mut v = self.menus_rows(k, m.1, m.2, i);
+                if i == 0 && self.has_ribbon() {
+                    // As people who come to the ribbon look for them there.
+                    let at = v.len().saturating_sub(1);
+                    v.insert(at, op("Preferencias…", "", Action::Common(common::Op::Preferences)));
+                }
+                v
             }
             Go::Sub(i, j) => {
                 let Some(Sub(_, rows, from)) = tops.get(i as usize)?.1.get(j as usize) else { return None };
@@ -607,7 +739,7 @@ impl App {
         }
     }
     /// Menus that need the document ready to edit, which in a long one may take: only by clicking.
-    fn slow_menu(&self, a: Action) -> bool {
+    pub(super) fn slow_menu(&self, a: Action) -> bool {
         let Some(View::Word(v)) = self.view() else { return false };
         if v.is_editing() {
             return false;

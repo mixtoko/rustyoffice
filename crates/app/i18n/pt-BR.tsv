@@ -1824,6 +1824,52 @@ Permitir superposición con otras tablas	Permitir sobreposição com outras tabe
 En esa página no empieza ningún párrafo del que pueda colgar la tabla	Nenhum parágrafo em que a tabela possa ser ancorada começa nessa página
 {} por {}	{} por {}
 {} por {} y {}	{} por {} e {}
+# Ribbon
+cinta::Inicio	Página Inicial
+cinta::Diseño	Design
+cinta::Disposición	Layout
+cinta::Girar	Girar
+Correspondencia	Correspondências
+Disposición de página	Layout da Página
+Nueva diapositiva	Novo slide
+Ordenar y filtrar	Classificar e filtrar
+Presentación con diapositivas	Apresentação de slides
+Cinta de opciones	Faixa de Opções
+Contraer la cinta	Recolher a faixa de opções
+Mostrar siempre la cinta	Mostrar sempre a faixa de opções
+cinta::Diapositiva	Slide
+cinta::Índice	Sumário
+Acerca de…	Sobre…
+Al guardar como CSV…	Ao salvar como CSV…
+Autocorrección	Autocorreção
+Bordes de página…	Bordas da página…
+Cambiar de ventana	Alternar janelas
+Clasificador	Classificação
+Configurar la segmentación	Configurações da segmentação
+Controles	Controles
+De un archivo…	De um arquivo…
+Disposición de tabla	Layout da Tabela
+Encabezados	Títulos
+Escala de tiempo	Linha do tempo
+Fondo de página	Plano de fundo da página
+Girar la página de la selección	Girar a página da seleção
+Impresión de la hoja	Impressão da planilha
+Inmovilizar	Congelar
+Marcador y referencia	Indicador e referência
+Multimedia	Mídia
+Ocultar diapositiva	Ocultar slide
+Opciones de la hoja	Opções da planilha
+Patrones	Mestres
+Proteger hoja	Proteger planilha
+Proteger libro	Proteger pasta
+Revisión	Revisão de texto
+Seguimiento	Controle
+Transición a esta diapositiva	Transição para este slide
+Vistas	Modos de exibição
+Vistas de patrón	Modos mestres
+Vistas de presentación	Modos de apresentação
+Vistas del libro	Modos da pasta
+Vínculos	Links
 Diapositivas traídas de {}: {}	Slides trazidos de {}: {}
 Ese archivo no tiene un esquema: cada Título 1 es una diapositiva, o en un archivo de texto, cada línea sin sangría	Esse arquivo não tem um esquema: cada Título 1 é um slide ou, em um arquivo de texto, cada linha sem recuo
 El esquema es solo texto: el formato se cambia en la vista Normal	O esquema é só texto: a formatação é alterada na exibição Normal
@@ -1831,3 +1877,9 @@ una presentación admite hasta {} diapositivas desde un esquema	uma apresentaç�
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para “{}”
+Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Os comandos podem ficar em menus ou em uma faixa com guias e botões.
+Se cambia cuando quieras en el menú Ver.	Mude quando quiser no menu Exibir.
+Usar la cinta	Usar a faixa
+¿Cambiar también los atajos de teclado?	Mudar também os atalhos de teclado?
+Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	Agora são os do LibreOffice. Os que costumam acompanhar uma faixa são Ctrl+G ou Ctrl+S para salvar, Ctrl+N para o negrito e Ctrl+K para o itálico.
+Cambiarlos	Mudar
