@@ -73,7 +73,8 @@ pub fn of(d: &Doc, blocks: &[Block], width: f32) -> f32 {
 }
 
 fn inside(d: &Doc, blocks: &[Block], width: f32, depth: u8) -> f32 {
-    let shown = |b: &&Block| matches!(b, Block::P(_) | Block::T(_));
+    // The text goes round a table with a place of its own.
+    let shown = |b: &&Block| matches!(b, Block::P(_)) || matches!(b, Block::T(t) if t.float.is_none());
     let n = blocks.iter().filter(shown).count();
     blocks
         .iter()

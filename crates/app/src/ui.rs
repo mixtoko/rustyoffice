@@ -1488,9 +1488,13 @@ impl App {
         self.straighten();
         let elsewhere = self.focus.is_some() || self.covered();
         let field = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).map(|c| (c.sheet, c.pos.0, c.pos.1));
+        let title = self.tabs.get(self.current).filter(|p| matches!(&p.view, View::Sheet(v) if v.is_paged())).map(|p| p.title.clone()).unwrap_or_default();
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => {
                 v.under_field = field;
+                if v.is_paged() {
+                    v.overlay.file = title;
+                }
                 if let Some(w) = &mut v.writing {
                     w.elsewhere = elsewhere;
                 }
@@ -2668,6 +2672,8 @@ impl App {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if v.margin_at(x, y).is_some() {
+                        Cursor::Arrow
                     } else if v.grip_at(x, y).is_none() && (v.shape_link_at(x, y).is_some() || v.object_link_at(x, y).is_some()) {
                         Cursor::Hand
                     } else if let Some(c) = Self::objects_cursor(v, x, y) {
@@ -2894,6 +2900,9 @@ impl App {
                     return None;
                 }
                 if !self.confirm_cell(0, 0) {
+                    return None;
+                }
+                if self.press_margin(x, y, times) {
                     return None;
                 }
                 // The cell that was being typed is in: now an object can be chosen.
@@ -3603,6 +3612,8 @@ mod sheet_tests;
 mod data_tests;
 #[cfg(test)]
 mod data_tools_tests;
+#[cfg(test)]
+mod page_view_tests;
 #[cfg(test)]
 mod books_tests;
 #[cfg(test)]

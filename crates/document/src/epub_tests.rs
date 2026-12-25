@@ -78,7 +78,7 @@ fn sample() -> Document {
     nested.prop.num = Some((1, 1));
     nested.chunks = vec![run("dos", |_| {})];
     let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![text(t)], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell("A"), cell("B")], header: true, ..Default::default() }, Row { cells: vec![cell("1"), cell("2 & 3")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
+    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell("A"), cell("B")], header: true, ..Default::default() }, Row { cells: vec![cell("1"), cell("2 & 3")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2], float: None };
     let mut centred = Paragraph { chunks: vec![run("Normal ", |_| {}), run("negrita", |c| c.bold = true), run(" roja", |c| c.color = Some(0xFF0000)), Run { prop: Arc::default(), content: RunContent::Note(0) }], ..Default::default() };
     centred.prop.align = Align::Center;
     centred.prop.style = "Cita".into();

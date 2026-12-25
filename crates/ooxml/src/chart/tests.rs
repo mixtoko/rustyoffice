@@ -562,3 +562,34 @@ fn labels_that_change_keep_their_extensions() {
         assert!(!t.contains("showLeaderLines"), "{t}");
     }
 }
+
+/// A small file can say hundreds of long series: they are moved to their new place, not copied.
+#[test]
+fn a_chart_with_many_long_series_changes_its_kind() {
+    use std::fmt::Write;
+    let points = |f: &dyn Fn(usize) -> String| (0..600).fold(String::new(), |mut o, i| {
+        let _ = write!(o, "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", f(i));
+        o
+    });
+    let (c, v) = (points(&|i| format!("Cat {i}")), points(&|i| format!("{}.5", i * 7)));
+    let mut x = format!("<c:chartSpace xmlns:c=\"{}\" xmlns:a=\"{}\"><c:chart><c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>", write::NAMESPACE, write::DML);
+    for k in 0..MAX_SERIES {
+        let _ = write!(x, "<c:ser><c:idx val=\"{k}\"/><c:order val=\"{k}\"/><c:cat><c:strRef><c:f>S!$A$1:$A$600</c:f><c:strCache><c:ptCount val=\"600\"/>{c}</c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>S!$B$1:$B$600</c:f><c:numCache><c:formatCode>0.0</c:formatCode><c:ptCount val=\"600\"/>{v}</c:numCache></c:numRef></c:val></c:ser>");
+    }
+    x += "<c:axId val=\"1\"/><c:axId val=\"2\"/></c:barChart><c:catAx><c:axId val=\"1\"/></c:catAx><c:valAx><c:axId val=\"2\"/></c:valAx></c:plotArea></c:chart></c:chartSpace>";
+    let g = read(&Node::read(x.as_bytes()).unwrap(), &Theme::default());
+    for kind in [preset::LINES, preset::RING, preset::BUBBLES] {
+        let mut n = g.clone();
+        preset::set_kind(&mut n, kind);
+        // The same one twice is also twice in the file.
+        let twice = n.groups[0].series[3].clone();
+        n.groups[0].series[4] = twice;
+        let b = edit::update(x.as_bytes(), &n, &Theme::default()).unwrap();
+        let r = read(&Node::read(&b).unwrap(), &Theme::default());
+        let all: Vec<_> = r.series().collect();
+        // Bubbles take the numbers of one for the size of another.
+        assert_eq!(all.len(), n.series().count());
+        assert!(all.len() >= MAX_SERIES / 2);
+        assert!(all.iter().all(|s| s.values.len() == 600 && s.values[599] == Some(4193.5)));
+    }
+}

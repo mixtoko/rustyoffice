@@ -339,7 +339,7 @@ const VIEW_WRITER: &[Row] = &[
     Own("Dividir ventana", Action::Shared(Cmd::Split)), Do("Vista de lectura", Action::Shared(Cmd::Reading(ReadOp::Toggle))), Do("Vista web", wl(Am::WebView)), Do("Códigos de los campos", wl(Am::AllCodes)), Line, DARK, Line, BUTTONS, FULL, ZOOM,
 ];
 const VIEW_CALC: &[Row] = &[
-    Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Line,
+    Do("Líneas de la cuadrícula", more(More::Show(Shows::Gridlines))), Do("Encabezados de filas y columnas", more(More::Show(Shows::Headers))), Do("Valores cero", more(More::Show(Shows::Zeros))), Do("Destacar valores", more(More::Colors)), Own("Mostrar las fórmulas", cells(CellsOp::Formulas)), Always("Ver los saltos de página", "", dt(Dt::BreakView)), Always("Diseño de página", "", dt(Dt::PageView)), Line,
     Own("Inmovilizar hasta aquí", Action::Freeze), Own("Inmovilizar la primera fila", cells(CellsOp::FreezeFirst(true))), Own("Inmovilizar la primera columna", cells(CellsOp::FreezeFirst(false))), Own("Dividir ventana", Action::Dialog(Act::Calc(calc_tools::CalcAct::Split))), Always("Vistas personalizadas…", "", dt(Dt::CustomViews)), Rest, Line,
     DARK, Line, BUTTONS, FULL, ZOOM,
 ];

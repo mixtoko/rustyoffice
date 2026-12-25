@@ -421,14 +421,23 @@ fn those_of_another_workbook_are_left_out() {
     let part = crate::reader::parts(&mut q, "xl/workbook.xml").unwrap()[1].clone();
     let s = String::from_utf8(q.part(&part).unwrap()).unwrap();
     q.set(&part, s.replacen("</worksheet>", " </worksheet>", 1).into_bytes());
-    let (mut l, mut e) = open(&q.write().unwrap());
-    assert!(l.changes.is_none());
-    assert!(l.warnings.iter().any(|a| a == part::FOREIGN), "{:?}", l.warnings);
-    e.write(&mut l, 0, vec![(20, 1, "6".into())]).unwrap();
-    let b = e.bytes(&l).unwrap();
-    let mut q = Package::from_bytes(b).unwrap();
-    for n in q.names().map(String::from).collect::<Vec<_>>() {
-        assert!(!n.to_lowercase().contains("customxml") && !String::from_utf8_lossy(&q.part(&n).unwrap()).contains("secreto"), "{n}");
+    // Also from a list of types that a damaged file has a thousand times inside of itself.
+    let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    let k = types.find("<Types").unwrap();
+    let open_tag = &types[k..k + types[k..].find('>').unwrap() + 1];
+    let nested = format!("{}{}{}{}", &types[..k], open_tag.repeat(1000), &types[k..], "</Types>".repeat(1000));
+    for t in [types.clone(), nested] {
+        q.set("[Content_Types].xml", t.into_bytes());
+        let (mut l, mut e) = open(&q.write().unwrap());
+        assert!(l.changes.is_none());
+        assert!(l.warnings.iter().any(|a| a == part::FOREIGN), "{:?}", l.warnings);
+        e.write(&mut l, 0, vec![(20, 1, "6".into())]).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        for n in q.names().map(String::from).collect::<Vec<_>>() {
+            let said = String::from_utf8_lossy(&q.part(&n).unwrap()).into_owned();
+            assert!(!n.to_lowercase().contains("customxml") && !said.contains("secreto") && !said.contains("customXml"), "{n}");
+        }
     }
 }
 /// With anything changed in the part, either it is not read or whatever is decided does not break anything.

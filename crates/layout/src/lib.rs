@@ -577,6 +577,8 @@ mod tests;
 #[cfg(test)]
 mod tests_comments;
 #[cfg(test)]
+mod tests_float_tables;
+#[cfg(test)]
 mod tests_relayout;
 #[cfg(test)]
 mod layout_object_tests;
