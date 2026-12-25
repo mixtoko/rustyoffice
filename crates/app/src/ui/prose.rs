@@ -110,7 +110,7 @@ pub(crate) fn page(t: &TextView, lines: &[String], own: &[(bool, Vec<OwnLook>)],
         let _ = writeln!(o, "</{tag}>");
     }
     up_to(&mut o, &mut open, 0);
-    o + "<!--EndFragment--></body></html>"
+    document::html::maths::page(o + "<!--EndFragment--></body></html>")
 }
 
 /// What a run says of its letters that is not what the place gives.

@@ -115,7 +115,7 @@ impl Writing {
     pub fn chosen_page(&self) -> Option<String> {
         let (a, b) = self.range();
         let lines: Vec<String> = self.tree.root.elems().filter(|e| e.is("p")).map(text::logical).collect();
-        let maths: Vec<(BodyPos, String)> = presentation::equation::all_of(&self.tree.root).into_iter().map(|(at, e)| (at, document::equations::mathml::write_inside(&e))).collect();
+        let maths: Vec<(BodyPos, String)> = presentation::equation::all_of(&self.tree.root).into_iter().map(|(at, e)| (at, document::html::maths::write(&e))).collect();
         Some(crate::ui::prose::page(&self.laid.as_ref()?.1.view, &lines, &text::own_looks(&self.tree.root), &maths, a, b))
     }
     pub fn chosen(&self) -> (Vec<Elem>, String) {

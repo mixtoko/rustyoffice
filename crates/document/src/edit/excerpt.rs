@@ -124,7 +124,7 @@ impl Excerpt {
     pub fn html(&self) -> String {
         let mut o = String::new();
         crate::export::copied_html(&self.0, &self.2, &mut o);
-        format!("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->{}<!--EndFragment--></body></html>", o.trim_end())
+        crate::html::maths::page(format!("<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->{}<!--EndFragment--></body></html>", o.trim_end()))
     }
     /// RTF, which LibreOffice, Word and WordPad take before HTML.
     pub fn rtf(&self) -> String {

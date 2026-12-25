@@ -863,7 +863,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
                 // Spaces and line ends of the source are only spaces.
                 let t = unescape(&raw.split_whitespace().collect::<Vec<_>>().join(" "));
                 let t = if raw.starts_with(char::is_whitespace) && !c.text.is_empty() && !c.text.ends_with([' ', '\n']) { format!(" {t}") } else { t };
-                let t = if raw.ends_with(char::is_whitespace) && !t.is_empty() { format!("{t} ") } else { t };
+                let t = if raw.ends_with(char::is_whitespace) && !t.is_empty() && !t.ends_with(' ') { format!("{t} ") } else { t };
                 let n = t.chars().filter(|c| !c.is_whitespace()).count();
                 c.shown += n;
                 let (mut m, mut col) = ([false; 4], None);
