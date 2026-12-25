@@ -66,8 +66,17 @@ pub enum HtmlBlock {
         align: Option<crate::Align>,
         chunks: Vec<HtmlRun>,
     },
-    /// Rows of cells, one for each column.
-    Table(Vec<Vec<HtmlCell>>),
+    /// Rows of cells, one for each column, and its place if the text goes round it.
+    Table(Vec<Vec<HtmlCell>>, Option<HtmlFloat>),
+}
+/// A table at a side, with the text round it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HtmlFloat {
+    pub right: bool,
+    /// In points: top, right, bottom and left.
+    pub distance: [f32; 4],
+    /// In points, or in parts of the room there is.
+    pub width: Option<(f32, bool)>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HtmlCell {
@@ -195,6 +204,50 @@ fn side(tag: &str, st: &str) -> Option<crate::Align> {
         _ => None,
     }
 }
+/// The place of a table with the text round it, as `align` or `float` say. One as wide as the page has
+/// nothing round it.
+fn float(tag: &str) -> Option<HtmlFloat> {
+    let st = attribute(tag, "style").unwrap_or_default().to_lowercase();
+    let st = |k: &str| st.split(';').filter_map(|p| p.split_once(':')).rfind(|p| p.0.trim() == k).map(|p| p.1.trim().to_string());
+    let own = |k: &str| attribute(tag, k).map(|v| v.trim().to_lowercase());
+    let right = match st("float").or_else(|| own("align"))?.as_str() {
+        "left" => false,
+        "right" => true,
+        _ => return None,
+    };
+    // Without a unit they are the dots of an attribute.
+    let size = |v: &str| {
+        let n = v.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+        let unit = match &v[n.len()..] {
+            "" | "px" => 0.75,
+            "pt" => 1.,
+            "em" | "rem" => 12.,
+            "cm" => 72. / 2.54,
+            "mm" => 72. / 25.4,
+            "in" => 72.,
+            _ => return None,
+        };
+        n.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v * unit)
+    };
+    let width = st("width").or_else(|| own("width")).and_then(|v| match v.strip_suffix('%') {
+        Some(n) => n.trim().parse::<f32>().ok().map(|v| (v / 100., true)),
+        None => size(&v).map(|v| (v, false)),
+    });
+    let width = width.filter(|w| w.0 > 0.).map(|w| if w.1 { w } else { (w.0.clamp(10., 1500.), false) });
+    if width.is_some_and(|w| w.1 && w.0 > 0.95) {
+        return None;
+    }
+    let all = st("margin").unwrap_or_default();
+    let all: Vec<&str> = all.split_whitespace().take(4).collect();
+    let around = ["vspace", "hspace"].map(|k| own(k).and_then(|v| size(&v)).unwrap_or(0.));
+    let mut distance = [0f32; 4];
+    for (k, d) in distance.iter_mut().enumerate() {
+        let short = all.get(k).or_else(|| if k == 3 { all.get(1) } else { None }).or_else(|| if k >= 2 { all.get(k - 2) } else { None }).or(all.first());
+        let one = st(["margin-top", "margin-right", "margin-bottom", "margin-left"][k]);
+        *d = one.as_deref().or(short.copied()).and_then(size).unwrap_or(around[k % 2]).clamp(0., 200.);
+    }
+    Some(HtmlFloat { right, distance, width })
+}
 /// The `style` of a tag, without spaces and in lower case.
 fn style_of(tag: &str) -> String {
     attribute(tag, "style").unwrap_or_default().to_lowercase().replace(' ', "")
@@ -292,7 +345,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, float: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None };
     let mut r = html;
     // How much was left after the end of a `math` that could not be read: those inside it cannot either.
     let mut tried = usize::MAX;
@@ -390,6 +443,7 @@ struct Reader {
     /// Open lists: numbered or not, and where they begin.
     lists: Vec<(bool, u16)>,
     table: Option<Vec<Vec<HtmlCell>>>,
+    float: Option<HtmlFloat>,
     cell: Option<Vec<HtmlRun>>,
     /// What comes next in the cell is another paragraph.
     next_paragraph: bool,
@@ -611,10 +665,11 @@ impl Reader {
                 if closes {
                     if let Some(t) = self.table.take().filter(|t| !t.is_empty()) {
                         self.cells = self.cells.saturating_sub(t.len() * self.wide);
-                        self.v.push(HtmlBlock::Table(t));
+                        self.v.push(HtmlBlock::Table(t, self.float.take()));
                     }
                 } else if self.table.is_none() {
                     self.table = Some(vec![]);
+                    self.float = float(tag);
                     self.wide = 1;
                     self.down.clear();
                 } else {
@@ -748,7 +803,7 @@ mod tests {
         assert_eq!(t, [("Hola ", false, false, None), ("negrita", true, false, None), (" y ", false, false, None), ("cursiva", false, true, None), (" & ", false, false, None), ("enlace", false, false, Some("https://x.es")), ("malo", false, false, None)]);
         assert!(matches!(&v[2], HtmlBlock::Paragraph { list: Some(HtmlList { numbered: false, .. }), .. }));
         assert!(matches!(&v[4], HtmlBlock::Paragraph { list: Some(HtmlList { numbered: true, .. }), .. }));
-        let HtmlBlock::Table(t) = &v[5] else { panic!() };
+        let HtmlBlock::Table(t, _) = &v[5] else { panic!() };
         assert_eq!(t.len(), 2);
         assert!(t[0][0].chunks[0].bold && t[1][1].chunks[0].text == "D <");
         assert!(matches!(&v[6], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "fin\nlínea"));
@@ -764,20 +819,20 @@ mod tests {
         let text = |b: &HtmlBlock| if let HtmlBlock::Paragraph { chunks, .. } = b { chunks.iter().map(|c| c.text.as_str()).collect() } else { String::new() };
         assert_eq!(v[5..9].iter().map(text).collect::<Vec<_>>(), ["x {", "  y", "}", "m2"]);
         assert!(matches!(&v[8], HtmlBlock::Paragraph { chunks, .. } if chunks[1].raised == 1));
-        let HtmlBlock::Table(t) = &v[9] else { panic!("{v:?}") };
+        let HtmlBlock::Table(t, _) = &v[9] else { panic!("{v:?}") };
         let rows: Vec<String> = t.iter().map(|f| f.iter().map(|c| c.chunks.first().map_or("-", |r| r.text.as_str())).collect()).collect();
         assert_eq!(rows, ["12-3", "-456"]);
         assert_eq!([t[0][0].merge, t[0][1].merge, t[0][2].merge, t[1][0].merge, t[1][1].merge], [Merge::First(1, true), Merge::First(2, false), Merge::Left, Merge::Up(1), Merge::Alone]);
         // Several paragraphs in a cell.
         let v = read("<table><tr><td><p>a <b>b</b></p><p>c<br>d<br></p></td></tr></table>");
-        let HtmlBlock::Table(t) = &v[0] else { panic!("{v:?}") };
+        let HtmlBlock::Table(t, _) = &v[0] else { panic!("{v:?}") };
         assert_eq!(t[0][0].chunks.iter().map(|r| r.text.as_str()).collect::<String>(), "a b\u{2029}c\nd");
     }
     #[test]
     fn cells_keep_their_look() {
         let v = read("<p style='color:red'>x</p><table><tr bgcolor='#eee'><td style=\"font-weight:bold; color:#FFFFFF; background:#1F3864;\">a</td><td sdval=\"3\">3</td><td><p align=center>b</p></td></tr><tr><td style='color:white'>c</td><td><span style='color:rgb(255, 0, 10)'>d</span><font color=blue>e</font></td><td style='background-color:rgba(0,0,0,0)'>f</td></tr></table>");
         assert!(matches!(&v[0], HtmlBlock::Paragraph { chunks, .. } if chunks[0].color.is_none()));
-        let HtmlBlock::Table(t) = &v[1] else { panic!("{v:?}") };
+        let HtmlBlock::Table(t, _) = &v[1] else { panic!("{v:?}") };
         let look = |c: &HtmlCell| (c.fill, c.align, c.chunks.iter().map(|r| r.color).collect::<Vec<_>>());
         assert_eq!(look(&t[0][0]), (Some(0x1F3864), None, vec![Some(0xFFFFFF)]));
         assert!(t[0][0].chunks[0].bold && !t[0][1].chunks[0].bold);
@@ -793,7 +848,7 @@ mod tests {
         let uneven = format!("<table>{}<tr><td colspan=64>x</td></tr></table>", "<tr>".repeat(999));
         for h in [big.repeat(50), uneven.repeat(50), "<table><tr><td>x</td></tr></table>".repeat(200), "<table><tr></table>".repeat(200_000)] {
             let v = read(&h);
-            let cells: usize = v.iter().map(|b| if let HtmlBlock::Table(t) = b { t.len() * t.iter().map(|f| f.len()).max().unwrap_or(0).max(1) } else { 0 }).sum();
+            let cells: usize = v.iter().map(|b| if let HtmlBlock::Table(t, _) = b { t.len() * t.iter().map(|f| f.len()).max().unwrap_or(0).max(1) } else { 0 }).sum();
             assert!(!v.is_empty() && cells <= MAX_CELLS, "{cells}");
         }
     }
@@ -802,5 +857,25 @@ mod tests {
         for h in ["<", "<b", "&#xFFFFFFFF;", "&#0;<p>a", "<table><td>x", "</b></b></i><p>", &"<b>".repeat(10_000), "<a href=>x</a>", "<p style=>x", "ñ<p>á&", "<table><tr><td colspan=9999 rowspan=9999>x</td></tr><tr></tr></table>", "<p style=display:none>x"] {
             let _ = read(h);
         }
+    }
+
+    #[test]
+    fn a_table_at_a_side() {
+        let float = |tag: &str| match read(&format!("<table {tag}><tr><td>x</td></tr></table><p>round</p>")).remove(0) {
+            HtmlBlock::Table(_, f) => f,
+            _ => panic!(),
+        };
+        assert_eq!(float("align=center"), None);
+        assert_eq!(float("align=left width='100%'"), None);
+        assert_eq!(float("align=\"Left\" hspace=8 width=200"), Some(HtmlFloat { right: false, distance: [0., 6., 0., 6.], width: Some((150., false)) }));
+        assert_eq!(float("style='Float: right; margin: 1pt 2pt; margin-left: 1in; width: 40%'"), Some(HtmlFloat { right: true, distance: [1., 2., 1., 72.], width: Some((0.4, true)) }));
+        // Nothing odd comes out of what makes no sense.
+        for t in ["float:left;margin:-5px 1e99pt x é;width:-3px", "float:left;width:NaNpx;margin:infpt", "float:left;width:9999999cm;margin:9999cm"] {
+            let f = float(&format!("style='{t}'")).unwrap();
+            assert!(f.distance.iter().all(|d| (0. ..=200.).contains(d)) && f.width.is_none_or(|w| w.0 <= 1500.), "{f:?}");
+        }
+        // Each one has its own.
+        let v = read("<table align=left><tr><td>x</td></tr></table><table><tr><td>y</td></tr></table>");
+        assert!(matches!((&v[0], &v[1]), (HtmlBlock::Table(_, Some(_)), HtmlBlock::Table(_, None))));
     }
 }

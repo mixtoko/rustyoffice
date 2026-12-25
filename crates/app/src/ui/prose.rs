@@ -210,8 +210,8 @@ pub(super) fn read_prose(text: &str, c: &mut dyn Source) -> Option<Vec<Paragraph
     for b in blocks {
         match b {
             HtmlBlock::Paragraph { list, align, chunks, .. } => v.push(Paragraph { list, align, chunks }),
-            HtmlBlock::Table(rows) if from_office(&html) => column(rows, &mut v)?,
-            HtmlBlock::Table(_) => return None,
+            HtmlBlock::Table(rows, _) if from_office(&html) => column(rows, &mut v)?,
+            HtmlBlock::Table(..) => return None,
         }
     }
     let plain = v.iter().all(|p| p.list.is_none() && p.align.is_none() && p.chunks.iter().all(|r| r.link.is_none() && !r.text.contains('\n') && r.equation.is_none() && formats(r).is_empty()));

@@ -161,14 +161,30 @@ impl Editor {
                     p.children.extend(r);
                     elems.push(p);
                 }
-                HtmlBlock::Table(rows) => {
+                HtmlBlock::Table(rows, float) => {
                     let cols = rows.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
                     // All go to the same place: it is measured once.
                     let width = *room.get_or_insert_with(|| self.text_width(a.p).max(72.));
-                    let w = (width * 20. / cols as f32) as i32;
+                    // One at a side is as wide as it says, or as what it has.
+                    let own = float.map(|f| match f.width {
+                        Some((v, part)) => if part { v * width } else { v },
+                        None => {
+                            let longest = |k: usize| rows.iter().filter_map(|f| f.get(k)).map(|c| c.chunks.iter().map(|r| r.text.chars().take(100).count()).sum::<usize>()).max().unwrap_or(0);
+                            (0..cols).map(|k| longest(k) as f32 * 6. + 12.).sum::<f32>().min(width * 0.6)
+                        }
+                    });
+                    let w = (own.unwrap_or(width).clamp(10., width) * 20. / cols as f32) as i32;
+                    let (place, says) = match float {
+                        Some(f) => {
+                            let d = f.distance.map(|v| (v * 20.) as i32);
+                            let side = if f.right { "right" } else { "left" };
+                            (format!("<w:tblpPr w:leftFromText=\"{}\" w:rightFromText=\"{}\" w:topFromText=\"{}\" w:bottomFromText=\"{}\" w:vertAnchor=\"text\" w:horzAnchor=\"text\" w:tblpXSpec=\"{side}\" w:tblpY=\"1\"/>", d[3], d[1], d[0], d[2]), format!("w:w=\"{}\" w:type=\"dxa\"", w * cols as i32))
+                        }
+                        None => (String::new(), "w:w=\"5000\" w:type=\"pct\"".into()),
+                    };
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let mut t = self.xml(&format!(
-                        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
+                        "<w:tbl><w:tblPr>{place}<w:tblW {says}/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
                         format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols)
                     ));
                     for f in rows {
