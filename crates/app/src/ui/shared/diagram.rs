@@ -245,7 +245,7 @@ impl Maker {
         let area = [-edge, -edge, w + 2. * edge, h + 2. * edge];
         let mut commands = vec![Command::Rect { x: area[0], y: area[1], w: area[2], h: area[3], color: self.theme.colors[1] }];
         commands.extend(shapes);
-        if let Some(b) = crate::ui::clip_io::paint_png(&commands, area, 72.) {
+        if let Some(b) = crate::ui::clip_io::paint_preview(&commands, area, ROOM) {
             self.board.replace(Board::to_see(b, (area[2], area[3]), ROOM));
         }
     }

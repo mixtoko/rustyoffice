@@ -213,3 +213,24 @@ fn it_is_still_a_list_after_opendocument() {
         assert_eq!(ids.first().and_then(|id| e.diagram(0, *id)).as_ref(), Some(&d), "slides");
     }
 }
+#[test]
+fn typing_in_a_long_one() {
+    let mut b = bench(2);
+    b.app.make(ASK);
+    b.paint();
+    let long: String = (1..=60).map(|k| format!("{}Task number {k} of the project, with a text that is rather long\n", if k % 4 == 1 { "" } else { "    " })).collect();
+    b.app.paste_dialog(long.trim_end());
+    for kind in 0..5 {
+        b.app.dialog_action(Act::Choose(KIND, kind));
+        b.app.dialog.as_mut().unwrap().focus = TEXTS;
+        let before = text(&b);
+        let t = testdir::CpuTimer::start();
+        for c in "eight me".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        let each = t.elapsed() / 8;
+        assert_ne!(text(&b), before);
+        println!("{kind}: {each:?} for each letter");
+        assert!(each.as_millis() < 150, "{kind}: {each:?}");
+    }
+}
