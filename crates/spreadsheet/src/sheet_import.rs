@@ -8,7 +8,7 @@ use crate::sheet_shell::Trip;
 use crate::stylize::Sheets;
 use crate::{Range, Workbook, MAX_ROWS};
 use ooxml::tree::{Child, Elem};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Sheets brought at once.
@@ -64,15 +64,15 @@ impl Editor {
             return Err("Son demasiadas celdas de una vez".into());
         }
         let old: Vec<String> = which.iter().map(|i| from.sheets[*i].name.clone()).collect();
+        let small = |s: &String| s.to_lowercase();
         let mut names: Vec<String> = vec![];
-        for (k, n) in old.iter().enumerate() {
+        // Those that come, with the names that they had and the ones they get.
+        let mut taken: HashSet<String> = old.iter().map(small).collect();
+        for n in &old {
             let short: String = n.chars().take(25).collect();
-            let taken = |x: &str| {
-                let x = x.to_lowercase();
-                names.iter().chain(old.iter().enumerate().filter(|o| o.0 != k).map(|o| o.1)).any(|y| y.to_lowercase() == x)
-            };
-            let options = std::iter::once(n.clone()).chain((2..).map(|j| format!("{short} ({j})")));
-            let name = options.take(100_000).find(|x| !taken(x) && self.is_valid_name(l, None, x).is_ok()).ok_or("Ya hay una hoja con ese nombre")?;
+            let more = (2..100_000).map(|j| format!("{short} ({j})")).filter(|x| !taken.contains(&small(x)));
+            let name = self.free_name_of(l, std::iter::once(n.clone()).chain(more)).ok_or("Ya hay una hoja con ese nombre")?;
+            taken.insert(small(&name));
             names.push(name);
         }
         // What the charts remember of their cells, for those whose cells do not come.

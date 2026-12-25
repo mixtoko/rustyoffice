@@ -155,6 +155,7 @@ fn sheets_come_with_all_they_have() {
     for s in interop::calc::samples() {
         let ods = odf::sheets::from_xlsx(&s.ooxml).map(|b| odf::sheets::to_xlsx(&b.bytes).unwrap().bytes);
         for (kind, b) in [("xlsx", s.ooxml.clone())].into_iter().chain(ods.ok().map(|b| ("ods", b))) {
+            let own = b.clone();
             let (from, mut other) = open(b);
             // Another workbook, with colours and letters of its own.
             let mut q = Package::from_bytes(interop::calc::samples().swap_remove(0).ooxml).unwrap();
@@ -178,6 +179,11 @@ fn sheets_come_with_all_they_have() {
                 }
             };
             let b = e.bytes(&to).unwrap();
+            if let Some(d) = std::env::var_os("INTEROP_KEEP") {
+                let d = std::path::PathBuf::from(d);
+                std::fs::write(d.join(format!("{}-{kind}-from.xlsx", s.name)), &own).unwrap();
+                std::fs::write(d.join(format!("{}-{kind}.xlsx", s.name)), &b).unwrap();
+            }
             let v = interop::strict::problems(&b);
             if !v.is_empty() {
                 wrong.push(format!("{} {kind}: {}", s.name, v.join("; ")));
