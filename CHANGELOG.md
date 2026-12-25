@@ -23,6 +23,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   RustyImpress did not see it.
 - The gradient behind a paragraph of an ODT is seen, printed and saved again, also through a DOCX, where Word sees the colour of its middle. It was lost.
 - A connector with an elbow between two shapes that are almost level is straight. It had a notch of one pixel.
+- **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
+  letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
+- **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under
+  another, and the whole name of each series («North - Sum of Sales»). Its field buttons no longer cover the highest bars.
+- RustyCalc: two clicks on a field of a pivot table put it in the rows or in the values, or take it away; the right button says where to, each box shows its number, and the
+  dialog itself says what is missing to accept it.
+- RustyCalc: Recommended Charts proposes lines only for dates, months and numbers in order: many names are bars, and a list of sales is added up first.
+- RustyCalc: many charts chosen together are duplicated at once: 500 of them, a quarter of a second instead of 15.
+- The charts of pivot tables that LibreOffice writes in ODS are read with their names. They had numbers instead, and all their data as the name of the series.
+- In a chart with groups of categories, names that do not fit stand up over those of their groups. They went through them.
 - **RustyCalc: pivot tables in compact, outline and tabular form**, for the whole table or for each field, with their subtotals above or below the detail or without
   them, labels repeated in each row and a blank line after each item. They are read, changed and saved in XLSX and ODS (Data > Pivot Table > Pivot Table Design). A
   table in another form was made tabular as soon as it was changed.

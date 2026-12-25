@@ -1084,7 +1084,12 @@ Quitar el esquema	Remove Outline
 Quitar la tabla dinámica	Delete Pivot Table
 Subtotales…	Subtotals…
 Tabla dinámica…	Pivot Table…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Drag the fields into the boxes, or select one and press 1 to 4. Click a field in a box to choose its items.
+Añadir a Filas	Add to Rows
+Añadir a Columnas	Add to Columns
+Añadir a Valores	Add to Values
+Añadir a Filtros	Add to Filters
+Quitar de la tabla	Remove from the table
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Double-click a field to add or remove it, drag it to a box, or select it and press the number of the box. Click a field in a box to choose its items.
 Cambiar la tabla dinámica	Edit Pivot Table
 Campos	Fields
 Dónde:	Where:

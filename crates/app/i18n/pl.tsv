@@ -1058,7 +1058,12 @@ Quitar el esquema	Usuń konspekt
 Quitar la tabla dinámica	Usuń tabelę przestawną
 Subtotales…	Sumy częściowe…
 Tabla dinámica…	Tabela przestawna…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Przeciągnij pola do obszarów lub zaznacz pole i naciśnij klawisz od 1 do 4. Kliknij pole w obszarze, aby wybrać jego elementy.
+Añadir a Filas	Dodaj do wierszy
+Añadir a Columnas	Dodaj do kolumn
+Añadir a Valores	Dodaj do wartości
+Añadir a Filtros	Dodaj do filtrów
+Quitar de la tabla	Usuń z tabeli
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Kliknij dwukrotnie pole, aby je dodać lub usunąć, przeciągnij je do obszaru albo zaznacz je i naciśnij numer obszaru. Kliknij pole w obszarze, aby wybrać jego elementy.
 Cambiar la tabla dinámica	Edytuj tabelę przestawną
 Campos	Pola
 Dónde:	Miejsce:

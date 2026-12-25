@@ -25,7 +25,7 @@ const APART: f64 = 8.;
 /// The chart to choose from is made with these points at most: it is seen small.
 const SAMPLE: usize = 400;
 /// The items that a field can have to add up by it, and those of the one with a series for each.
-const ITEMS: std::ops::RangeInclusive<usize> = 2..=20;
+const ITEMS: std::ops::RangeInclusive<usize> = 2..=40;
 const SERIES: usize = 6;
 
 /// A chart to choose: how it is called, its kind in `objects::CHARTS`, and a sample of it.
@@ -93,6 +93,17 @@ impl Facts {
         o
     }
 }
+/// Whether some names follow one another, so that a line between them says something: the months, some
+/// numbers up, or no names at all.
+fn follows(names: &[String]) -> bool {
+    let texts: Vec<Option<&str>> = names.iter().map(|t| Some(t.as_str())).collect();
+    if let Some(Some(p)) = crate::fill::places(&texts).map(|v| v.into_iter().collect::<Option<Vec<u32>>>()) {
+        // From the last one to the first.
+        return p.windows(2).all(|w| w[0] < w[1] || w[1] == 0 && w[0] > 0);
+    }
+    let numbers: Option<Vec<f64>> = names.iter().map(|t| t.trim().replace(',', ".").parse().ok()).collect();
+    names.iter().all(|t| t.trim().is_empty()) || numbers.is_some_and(|v| v.windows(2).all(|w| w[0] < w[1]))
+}
 /// What suits a chart of columns with that data. `free` is that it can be of any kind, and not only
 /// of those that a pivot table has.
 fn choose(g: &Chart, facts: &Facts, free: bool) -> Vec<What> {
@@ -110,7 +121,7 @@ fn choose(g: &Chart, facts: &Facts, free: bool) -> Vec<What> {
             v.push(TwoAxes);
         }
     }
-    if !first.dates.is_empty() || points > CROWDED {
+    if !first.dates.is_empty() || points > CROWDED && follows(&first.categories) {
         v.push(Kind(LINES));
         v.push(if series.len() > 1 { Kind(COLUMNS) } else { Kind(AREAS) });
         // Below zero they cannot be one over another.
@@ -121,7 +132,7 @@ fn choose(g: &Chart, facts: &Facts, free: bool) -> Vec<What> {
         return v;
     }
     let long = first.categories.iter().any(|c| c.chars().count() > LONG);
-    v.extend(if long { [Kind(BARS), Kind(COLUMNS)] } else { [Kind(COLUMNS), Kind(BARS)] });
+    v.extend(if long || points > CROWDED { [Kind(BARS), Kind(COLUMNS)] } else { [Kind(COLUMNS), Kind(BARS)] });
     if series.len() > 1 {
         if positive {
             v.insert(v.len() - 1, Stacked);
@@ -196,11 +207,10 @@ impl Workbook {
         if !(r.c0..=r.c1).all(|c| text(r.f0, c)) {
             return vec![];
         }
-        // With each row told apart by its name or its date, it is already added up.
-        let first = h.cell(r.f0 + 1, r.c0);
-        if text(r.f0 + 1, r.c0) || first.is_some_and(|x| x.kind == Cell::Num && date(x)) {
-            let (mut names, mut dates) = (HashSet::new(), HashSet::new());
-            if h.in_range(column(r.c0)).filter(|x| x.1.kind != Cell::Blank).all(|(_, x)| self.number(x).filter(|_| x.kind == Cell::Num).map_or_else(|| names.insert(self.raw(h, x).to_lowercase()), |n| dates.insert(n.to_bits()))) {
+        // With each row told apart by its name, it is already added up.
+        if text(r.f0 + 1, r.c0) {
+            let mut names = HashSet::new();
+            if h.in_range(column(r.c0)).filter(|x| x.1.kind != Cell::Blank).all(|(_, x)| names.insert(self.raw(h, x).to_lowercase())) {
                 return vec![];
             }
         }
@@ -248,7 +258,7 @@ impl Workbook {
         };
         let numbers: HashMap<(u32, u32), f64> = calc.cells.iter().filter_map(|x| if let crate::eval::Value::Num(n) = x.2 { Some(((x.0, x.1), n)) } else { None }).collect();
         let made = |name: &String, c: &u32| Series { name: name.clone(), categories: points.clone(), values: rows.iter().map(|p| numbers.get(&(p.0, *c)).copied()).collect(), ..Default::default() };
-        let kind = if points.iter().any(|c| c.chars().count() > LONG) { BARS } else { COLUMNS };
+        let kind = if points.iter().any(|c| c.chars().count() > LONG) || points.len() > CROWDED && !follows(&points) { BARS } else { COLUMNS };
         let chart = dressed(self, kind, None, series.iter().zip(&cols).map(|(n, c)| made(n, c)).collect(), Some((title.clone(), String::new())));
         let names = crate::pivot::fields(self, &d);
         let by = d.rows.iter().chain(&d.columns).filter_map(|f| names.get(*f).cloned()).collect();
@@ -373,6 +383,23 @@ mod tests {
         assert!(l.advised_charts(0, &[Range::read("A1:C6").unwrap()]).unwrap().iter().all(|a| a.adds.is_none()));
     }
     /// With many points only some are seen, but what is chosen is by all of them, and all are put.
+    /// A line only joins what goes one after another; a list of sales is added up by its names.
+    #[test]
+    fn many_names_are_not_a_line() {
+        let with = |f: &dyn Fn(usize) -> String| {
+            let rows: Vec<String> = std::iter::once("Name;Sales".to_string()).chain((0..16).map(|i| format!("{};{}", f(i), i * 7 % 11 + 1))).collect();
+            advised(&rows.iter().map(String::as_str).collect::<Vec<_>>(), "A1:B17")
+        };
+        let names = ["Oak", "Ash", "Elm", "Fir", "Yew", "Bay", "Box", "Fig", "Gum", "Ivy", "Nut", "Tea", "Asp", "Sal", "Koa", "Ume"];
+        assert_eq!(with(&|i| names[i].into()), ["Barras", "Columnas", "Líneas"]);
+        let months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+        assert_eq!(with(&|i| months[i % 12].into())[0], "Líneas");
+        let mut rows = vec!["Date;Seller;Zone;Sales".to_string()];
+        rows.extend((0..140).map(|i| { let (y, m, d, _) = ooxml::format::date(46_000 + 2 * i as i64, false); format!("{y}-{m:02}-{d:02};S{};{};{}", i % 5, ["North", "South"][i % 2], i + 1) }));
+        let (l, _) = crate::pivot::tests::workbook(&rows.iter().map(String::as_str).collect::<Vec<_>>());
+        let v = l.advised_charts(0, &[Range::read("A1:D141").unwrap()]).unwrap();
+        assert_eq!(v[0].adds.as_ref().map(|x| x.2.clone()), Some(vec!["Zone".to_string()]));
+    }
     #[test]
     fn months_go_in_their_order() {
         let rows = ["Mes;Uds", "abr;4", "feb;2", "mar;3", "ene;1", "feb;2", "abr;1", "mar;5", "ene;9"];

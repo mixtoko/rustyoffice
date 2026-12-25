@@ -11,7 +11,7 @@ pub(super) struct PivotPanel {
     pub tab: u64,
     pub def: Definition,
     names: Vec<String>,
-    /// Whether the first value of each field is a number.
+    /// Whether the first value of each field is a number, and not a date.
     numbers: Vec<bool>,
     /// Sheet and index of the table being changed; if none, a new one is created.
     changes: Option<(usize, usize)>,
@@ -32,6 +32,7 @@ pub(super) const VALUES: usize = usize::MAX;
 const WIDTH: f32 = 660.;
 const HEIGHT: f32 = 504.;
 const LIST: usize = 13;
+const NOTHING: &str = "Pon al menos un campo en filas, columnas o valores";
 const BOXES: [&str; 4] = ["Filtros", "Columnas", "Filas", "Valores"];
 
 fn unit_label(u: Unit) -> &'static str {
@@ -59,11 +60,11 @@ fn value_label(names: &[String], v: &Value) -> String {
     let s = v.name.clone().unwrap_or_else(|| trf!("{} de {}", crate::lang::tr(v.function.name().trim_end_matches('.')), names.get(v.field).map_or("", |n| n)));
     if v.show == Show::Plain { s } else { format!("{s} ({})", show_label(v.show)) }
 }
-/// The fields there are, and whether the first value of each one is a number.
+/// The fields there are, and whether the first value of each one is a number that is not a date.
 fn names_of(l: &::spreadsheet::Workbook, def: &Definition) -> (Vec<String>, Vec<bool>) {
     let names = din::fields(l, def);
     let h = &l.sheets[def.sheet];
-    let numbers = (0..names.len()).map(|i| i < def.width() && h.cell(def.origin.f0 + 1, def.origin.c0 + i as u32).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num)).collect();
+    let numbers = (0..names.len()).map(|i| i < def.width() && h.cell(def.origin.f0 + 1, def.origin.c0 + i as u32).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num && !l.styles.format(x.style).is_date())).collect();
     (names, numbers)
 }
 
@@ -157,6 +158,22 @@ impl PivotPanel {
         };
         to.extend(with);
         to.push(c);
+    }
+    fn in_use(&self, c: usize) -> bool {
+        self.def.on_any(c)
+    }
+    /// Puts a field where one of its kind goes, or takes it away if it is somewhere.
+    fn toggle(&mut self, c: usize) {
+        if c >= self.names.len() {
+        } else if self.in_use(c) {
+            self.def.remove(c);
+        } else {
+            self.set(c, if self.numbers.get(c) == Some(&true) { 3 } else { 2 });
+        }
+    }
+    /// Nothing is anywhere yet but in the filters.
+    fn is_empty(&self) -> bool {
+        self.def.rows.is_empty() && self.def.columns.is_empty() && self.def.values.is_empty()
     }
     /// What the values are called while they are chosen.
     fn value_label(&self, v: &Value) -> String {
@@ -311,6 +328,25 @@ impl App {
         }
         true
     }
+    /// What two clicks do in the list of fields; in that of the items each one counts.
+    pub(super) fn pivot_double(&self, a: Action) -> Option<Action> {
+        match (a, &self.data.panel) {
+            (Action::Data(DataAction::DField(i)), Some(Panel::Pivot(p))) if p.items.is_none() => Some(Action::Data(DataAction::DToggle(i))),
+            _ => None,
+        }
+    }
+    /// What can be done with a field of the list, with the right button.
+    pub(super) fn pivot_field_menu(&mut self, i: u16, x: f32, y: f32) {
+        let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
+        if p.items.is_some() || i as usize >= p.names.len() {
+            return;
+        }
+        p.selected = i as usize;
+        let used = p.in_use(p.selected);
+        let to = |k: u8, s: &'static str, key: &'static str| op(s, key, Action::Data(DataAction::DBox(k)));
+        let v = vec![to(2, "Añadir a Filas", "3"), to(1, "Añadir a Columnas", "2"), to(3, "Añadir a Valores", "4"), to(0, "Añadir a Filtros", "1"), rule(), op("Quitar de la tabla", "Supr", Action::Data(DataAction::DToggle(i))).only_if(used)];
+        self.open_menu(x, y, v);
+    }
     /// Opens the item list of a field, to choose which ones count.
     fn items_of(&mut self, c: usize) {
         let Some(Panel::Pivot(p)) = &self.data.panel else { return };
@@ -338,6 +374,10 @@ impl App {
                     p.selected = i;
                     p.grabbed = Some(i);
                 }
+            }
+            DataAction::DToggle(i) => {
+                (p.selected, p.grabbed) = ((i as usize).min(p.names.len().saturating_sub(1)), None);
+                p.toggle(i as usize);
             }
             DataAction::DValues => p.grabbed = Some(VALUES),
             DataAction::DBox(k) => {
@@ -722,6 +762,7 @@ impl App {
         let title = if p.changes.is_some() { "Cambiar la tabla dinámica" } else { "Tabla dinámica" };
         let shown_names: Vec<String> = (0..p.names.len()).map(|c| p.name(c).to_string()).collect();
         let (names, def, items, selected, from, changes, fresh, cell, focus) = (shown_names, p.def.clone(), p.items.clone(), p.selected, p.from, p.changes, p.add_sheet, p.cell.clone(), p.focus);
+        let empty = p.is_empty();
         let bboxes: Vec<Vec<String>> = (0..4).map(|k| p.bbox(k)).collect();
         let grabbed = p.grabbed.map(|c| if c == VALUES { crate::lang::trc("menú", BOXES[3]).to_string() } else { p.name(c).to_string() });
         let (x, y) = self.panel_frame(o, aw, ah, width, height, title, t);
@@ -760,7 +801,7 @@ impl App {
                     self.clipped(o, &def.item_text(items.as_ref().map_or(0, |x| x.0), it), lx + 24., yy + 11., lw - 28., SIZE, t.text);
                 }
                 None => {
-                    let in_use = def.rows.contains(&i) || def.columns.contains(&i) || def.filters.contains(&i) || def.values.iter().any(|v| v.field == i);
+                    let in_use = def.on_any(i);
                     let n = if names[i].is_empty() { "(sin título)" } else { &names[i] };
                     self.clipped(o, n, lx + 6., yy + 11., lw - 12., SIZE, if in_use && i != selected { t.accent } else { t.text });
                 }
@@ -780,7 +821,7 @@ impl App {
         for k in 0..4u8 {
             let bx = cx + (k % 2) as f32 * (cw + 8.);
             let by = ly + (k / 2) as f32 * (ch + 10.);
-            self.label(o, crate::lang::trc("menú", BOXES[k as usize]), bx, by + 8., SIZE, t.muted, false);
+            self.label(o, &format!("{} ({})", crate::lang::trc("menú", BOXES[k as usize]), k + 1), bx, by + 8., SIZE, t.muted, false);
             let c = [bx, by + 20., cw, ch - 20.];
             let over = inside(c, self.mouse.0, self.mouse.1);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over && grabbed.is_some() { t.active_header } else { t.field } });
@@ -841,7 +882,7 @@ impl App {
             ox += self.panel_option(o, ox, oy, "En la celda", !fresh, Action::Data(DataAction::DOption(4)), t);
             self.panel_field(o, &cell, [ox, oy - 1., 96., 24.], 0, focus, t);
         }
-        let hint = crate::lang::tr("Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.");
+        let hint = crate::lang::tr("Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.");
         let lines = self.lines(hint, width - 24., 12., 3);
         for (i, l) in lines.iter().enumerate() {
             self.raw_label(o, l, x + 12., y + height - 52. - (lines.len() - 1 - i) as f32 * 14., 12., t.muted, false);
@@ -867,7 +908,24 @@ impl App {
         if items.is_none() {
             self.framed_button(o, "Diseño…", x + 12., y + height - 40., 25., Action::Data(DataAction::DDesign), t);
         }
+        if empty && items.is_none() {
+            // Nothing to accept yet, and why.
+            let (right, yb) = (x + width - 12., y + height - 42.);
+            let w = self.width("Cancelar", SIZE, false) + 28.;
+            self.dialog_button(o, "Cancelar", right - w, yb, false, Action::Data(DataAction::Cancel), t);
+            let w2 = self.width("Aceptar", SIZE, false) + 28.;
+            let bx = right - w - 8. - w2;
+            o.push(Command::Rect { x: bx, y: yb, w: w2, h: 30., color: t.field });
+            o.extend(render::frame(bx, yb, w2, 30., 1., t.line));
+            self.label(o, "Aceptar", bx + w2 / 2., yb + 15., SIZE, t.muted, true);
+            let from = x + 12. + self.width("Diseño…", SIZE, false) + 32.;
+            let why = self.lines(crate::lang::tr(NOTHING), bx - 12. - from, 12., 2);
+            for (i, s) in why.iter().enumerate() {
+                self.raw_label(o, s, from, yb + 15. + (i as f32 - (why.len() - 1) as f32 / 2.) * 14., 12., t.text, false);
+            }
+        } else {
         self.foot_buttons(o, x + width - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
+        }
         // The dragged field follows the mouse.
         if let Some(s) = grabbed.filter(|_| (self.mouse.0 - self.pressed.0).abs() >= 4. || (self.mouse.1 - self.pressed.1).abs() >= 4.) {
             let w = self.width(&s, SIZE, false) + 16.;

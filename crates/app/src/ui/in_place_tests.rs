@@ -28,7 +28,7 @@ fn sheet(rtl: bool) -> (Bench, ChartPlace) {
 fn middle(b: &mut Bench, place: ChartPlace, which: Which) -> (f32, f32) {
     let (c, unit) = b.app.chart_on_screen(place).unwrap();
     let g = b.app.chart_of(place).unwrap();
-    let v = titles(&g, (c[2], c[3]), unit, &mut b.app.fonts);
+    let v = render::charts::titles(&g, (c[2], c[3]), unit, &mut b.app.fonts);
     let [x, y, w, h] = v.iter().find(|t| t.which == which).unwrap().area;
     (c[0] + x + w / 2., c[1] + y + h / 2.)
 }

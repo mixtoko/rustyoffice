@@ -438,11 +438,17 @@ fn months_and_chart_of_a_pivot_table() {
             };
             let was = book(&x);
             assert_eq!(months(&was), if down { ["abr", "feb", "ene"] } else { ["ene", "feb", "abr"] });
-            for (how, back) in lo.trips_bytes(&x) {
+            // Down, in an XLSX it puts them by their letters.
+            for (how, back) in lo.trips_bytes(&x).into_iter().filter(|w| !down || w.0.starts_with("our ods")) {
                 let l = book(&back);
                 assert_eq!(months(&l), months(&was), "{how} {shape:?} {down}");
-                let said: Vec<String> = l.sheets[0].charts().flat_map(|(_, c)| l.drawn_chart(c, 0).series().flat_map(|s| s.levels.iter().flatten().chain(&s.categories).cloned().collect::<Vec<_>>()).collect::<Vec<_>>()).collect();
-                eprintln!("{how} {shape:?} {down}: {said:?}");
+                let said = |l: &Workbook| l.sheets[0].charts().flat_map(|(_, c)| l.drawn_chart(c, 0).series().map(|s| (s.name.clone(), s.categories.clone(), s.levels.clone(), s.values.clone())).collect::<Vec<_>>()).collect::<Vec<_>>();
+                // It names the points as we do; of an XLSX it takes the cells one by one.
+                if how.starts_with("our ods") {
+                    assert_eq!(said(&l), said(&was), "{how} {shape:?} {down}");
+                } else {
+                    assert!(said(&l)[0].1.len() >= said(&was)[0].1.len(), "{how} {shape:?}");
+                }
             }
         }
     }

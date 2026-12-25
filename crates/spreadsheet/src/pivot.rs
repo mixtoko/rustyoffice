@@ -150,6 +150,10 @@ impl Definition {
     pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
         self.rows.iter().chain(&self.columns).chain(&self.filters).copied()
     }
+    /// Whether a field is somewhere of the table.
+    pub fn on_any(&self, c: usize) -> bool {
+        self.on_axes().any(|x| x == c) || self.values.iter().any(|v| v.field == c)
+    }
     /// Removes the field from wherever it is.
     pub fn remove(&mut self, c: usize) {
         self.leave_axis(c);

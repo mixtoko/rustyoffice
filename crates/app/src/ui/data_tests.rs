@@ -631,3 +631,39 @@ fn values_in_the_rows_and_names() {
     b.key(Key::Char('z'), true);
     assert_eq!(b.cell("A2"), first);
 }
+
+/// Two clicks put a field where one of its kind goes and take it away, the right button says where
+/// to, and there is nothing to accept until there is something.
+#[test]
+fn fields_put_with_two_clicks() {
+    let mut b = Bench::table();
+    b.action(Action::Data(DataAction::Pivot));
+    let at = |b: &mut Bench, a: DataAction| {
+        b.paint();
+        b.app.areas.iter().rev().find(|z| z.1 == Action::Data(a)).map(|z| (z.0[0] + 5., z.0[1] + 5.))
+    };
+    let two = |b: &mut Bench, i: u16| {
+        let (x, y) = at(b, DataAction::DField(i)).unwrap();
+        for n in 1..=2 {
+            b.app.press(x, y, Mods::default(), n);
+            b.app.release(x, y);
+        }
+    };
+    let of = |b: &Bench| if let Some(Panel::Pivot(p)) = &b.app.data.panel { (p.def.rows.clone(), p.def.columns.clone(), p.def.values.iter().map(|v| v.field).collect::<Vec<_>>()) } else { panic!("no panel") };
+    assert!(at(&mut b, DataAction::Accept).is_none());
+    two(&mut b, 0);
+    assert!(at(&mut b, DataAction::Accept).is_some());
+    two(&mut b, 1);
+    assert_eq!(of(&b), (vec![0], vec![], vec![1]));
+    two(&mut b, 0);
+    assert_eq!(of(&b), (vec![], vec![], vec![1]));
+    let (x, y) = at(&mut b, DataAction::DField(0)).unwrap();
+    b.app.right_click(x, y);
+    let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("no menu") };
+    assert_eq!((v[1].text.as_str(), v[5].off), ("Añadir a Columnas", true));
+    b.paint();
+    let (x, y) = b.app.areas.iter().rev().find(|z| z.1 == Action::Data(DataAction::DBox(1))).map(|z| (z.0[0] + 5., z.0[1] + 5.)).unwrap();
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    assert_eq!(of(&b), (vec![], vec![0], vec![1]));
+}

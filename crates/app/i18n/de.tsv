@@ -1082,7 +1082,12 @@ Quitar el esquema	Gliederung entfernen
 Quitar la tabla dinámica	Pivot-Tabelle löschen
 Subtotales…	Teilergebnisse…
 Tabla dinámica…	Pivot-Tabelle…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Ziehen Sie die Felder in die Kästen oder wählen Sie eines und drücken Sie 1 bis 4. Klicken Sie auf ein Feld in einem Kasten, um seine Elemente zu wählen.
+Añadir a Filas	Zu Zeilen hinzufügen
+Añadir a Columnas	Zu Spalten hinzufügen
+Añadir a Valores	Zu Werten hinzufügen
+Añadir a Filtros	Zu Filtern hinzufügen
+Quitar de la tabla	Aus der Tabelle entfernen
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Doppelklicken Sie auf ein Feld, um es hinzuzufügen oder zu entfernen, ziehen Sie es in einen Kasten, oder wählen Sie es aus und drücken Sie die Nummer des Kastens. Klicken Sie auf ein Feld in einem Kasten, um seine Elemente auszuwählen.
 Cambiar la tabla dinámica	Pivot-Tabelle bearbeiten
 Campos	Felder
 Dónde:	Wo:
