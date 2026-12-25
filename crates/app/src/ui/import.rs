@@ -315,8 +315,9 @@ impl App {
             Ok(x) => {
                 let (l, e) = *x;
                 t.warnings = l.sheets.iter().flat_map(|h| h.warnings.iter().cloned()).collect();
+                // What does not fit in a sheet would be lost: it is only seen, as when it is opened without asking.
+                t.editor = Some(e).filter(|_| l.sheets.iter().all(|h| !h.truncated));
                 t.view = View::Sheet(Box::new(SheetView::fresh(l)));
-                t.editor = Some(e);
             }
             Err(e) => t.view = View::Error(e),
         }
