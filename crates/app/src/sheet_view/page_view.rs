@@ -213,9 +213,11 @@ impl SheetView {
         let (scale, there) = there.map_or((if h.print.fit.is_some() { 1. } else { h.print.scale }, vec![]), |l| (l.scale, l.areas));
         let (im, z) = (&h.print, scale as f64 * 0.75);
         let (across, down) = (|x: f32| x as f64 / z / wider, |y: f32| y as f64 / z);
-        // Each range begins a page, and so does what comes after it.
+        // Each range that was asked for begins a page, and so does what comes after it. When it is only up to
+        // where there is something, the page goes on with the empty cells that fit.
+        let asked: &[_] = if key.areas.is_empty() { &[] } else { &there };
         let edges = |max: u32, of: fn(&Range) -> [u32; 2]| {
-            let mut v: Vec<u32> = [0, max].into_iter().chain(there.iter().take(MAX_AREAS).flat_map(|a| of(&a.0))).filter(|x| *x <= max).collect();
+            let mut v: Vec<u32> = [0, max].into_iter().chain(asked.iter().take(MAX_AREAS).flat_map(|a| of(&a.0))).filter(|x| *x <= max).collect();
             v.sort_unstable();
             v.dedup();
             v
@@ -268,6 +270,20 @@ impl SheetView {
     pub fn page_numbers(&self) -> [usize; 2] {
         let p = self.pages().unwrap();
         [p.number(0, 0, false).map_or(0, |n| n + 1), p.total]
+    }
+    /// The cells of each page that is printed, in order.
+    #[cfg(test)]
+    pub fn page_ranges(&self) -> Vec<Range> {
+        let (p, across) = (self.pages().unwrap(), self.sheet().unwrap().print.across);
+        let mut v = vec![];
+        for q in &p.printed {
+            for (i, j) in q.rows.clone().flat_map(|i| q.cols.clone().map(move |j| (i, j))) {
+                let (r, c) = (&p.rows.0[i], &p.cols.0[j]);
+                v.extend(p.number(i, j, across).map(|n| (n, Range { f0: r.first, c0: c.first, f1: r.last, c1: c.last })));
+            }
+        }
+        v.sort_by_key(|x| x.0);
+        v.into_iter().map(|x| x.1).collect()
     }
     /// What is there when it is not a cell: the edges of the pages.
     pub fn margin_at(&self, x: f32, y: f32) -> Option<Margin> {
