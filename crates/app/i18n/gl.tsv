@@ -1059,7 +1059,12 @@ Quitar el esquema	Retirar o esquema
 Quitar la tabla dinámica	Retirar a táboa dinámica
 Subtotales…	Subtotais…
 Tabla dinámica…	Táboa dinámica…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arrastre os campos ás caixas, ou escolla un e prema de 1 a 4. Prema un campo dunha caixa para escoller os seus elementos.
+Añadir a Filas	Engadir a Filas
+Añadir a Columnas	Engadir a Columnas
+Añadir a Valores	Engadir a Valores
+Añadir a Filtros	Engadir a Filtros
+Quitar de la tabla	Quitar da táboa
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Prema dúas veces nun campo para poñelo ou quitalo, arrástreo a unha caixa, ou escólleo e prema o número da caixa. Prema nun campo dunha caixa para escoller os seus elementos.
 Cambiar la tabla dinámica	Cambiar a táboa dinámica
 Campos	Campos
 Dónde:	Onde:
@@ -5433,6 +5438,34 @@ Presentaciones y esquemas	Presentacións e esquemas
 Haga clic para añadir un gráfico	Prema para engadir unha gráfica
 Haga clic para añadir una tabla	Prema para engadir unha táboa
 Haga clic para añadir audio o vídeo	Prema para engadir son ou vídeo
+1 tabla actualizada	1 táboa actualizada
+{} tablas actualizadas	{} táboas actualizadas
+Actualizar los datos traídos	Actualizar os datos traídos
+Después se preguntará por {} más.	Despois preguntarase por {} máis.
+El archivo es muy grande: solo se ha traído una parte	O ficheiro é moi grande: só se trouxo unha parte
+El archivo es muy grande: solo se ve una parte.	O ficheiro é moi grande: só se ve unha parte.
+En la celda {}	Na cela {}
+En una hoja nueva	Nunha folla nova
+Este libro va a leer estos archivos:	Este libro vai ler estes ficheiros:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Gardar no libro a ruta do ficheiro, para poder actualizar os datos
+Leer y actualizar	Ler e actualizar
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Os datos están na folla, pero non se poderán actualizar: o ficheiro está noutro equipo da rede
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Os datos externos deste libro son dun tipo que RustyCalc non sabe actualizar: consérvanse como están
+Los datos que se traen no caben sin escribir encima de otros.	Os datos que se traen non caben sen escribir enriba doutros.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Os datos traídos a {} ocupan agora máis, e ao lado hai outras celas escritas.
+No es un archivo HTML ni XML	Non é un ficheiro HTML nin XML
+No hay datos traídos de un archivo HTML o XML	Non hai datos traídos dun ficheiro HTML ou XML
+Páginas web y XML	Páxinas web e XML
+Traer	Traer
+Traer datos de {}	Traer datos de {}
+Traer datos de HTML o XML	Traer datos de HTML ou XML
+Traer datos de HTML o XML…	Traer datos de HTML ou XML…
+Ya se está leyendo otro archivo	Xa se está lendo outro ficheiro
+{}: {} filas y {} columnas	{}: {} filas e {} columnas
+¿Sobrescribir las celdas que hay al lado?	Sobrescribir as celas que hai ao lado?
+¿Sobrescribir las celdas que ya están escritas?	Sobrescribir as celas que xa están escritas?
+Se tarda demasiado en leer todos los archivos	Tárdase demasiado en ler todos os ficheiros
+La ruta es demasiado larga para enseñarla entera	A ruta é demasiado longa para amosala enteira
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	As ordes poden estar en menús ou nunha cinta con lapelas e botóns.
 Se cambia cuando quieras en el menú Ver.	Cámbiase cando queiras no menú Ver.
 Usar la cinta	Usar a cinta
@@ -5489,6 +5522,19 @@ Inclinar…	Inclinar…
 La parte de arriba hacia la derecha (°)	A parte de arriba cara á dereita (°)
 El lado derecho hacia abajo (°)	O lado dereito cara abaixo (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Tamén co rato: arrastra con Ctrl o tirador do centro dun lado
+Acepta solo si lo reconoces y te fías del libro.	Acepta só se o recoñeces e te fías do libro.
+Se van a descargar estas direcciones de internet:	Vanse descargar estes enderezos de internet:
+Guardar en el libro la dirección, para poder actualizar los datos	Gardar no libro o enderezo, para poder actualizar os datos
+Traer datos de una dirección web	Traer datos dun enderezo web
+Traer datos de una dirección web…	Traer datos dun enderezo web…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	Descárgase unha soa vez, agora. Despois só cando o pidas e o aceptes.
+Solo se leen direcciones que empiezan por https://	Só se len enderezos que comezan por https://
+La dirección no es válida	O enderezo non é válido
+El servidor tarda demasiado	O servidor tarda demasiado
+Descargando…	Descargando…
+Dirección:	Enderezo:
+Son demasiados datos de una vez	Son demasiados datos dunha vez
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	Os datos aínda se están lendo. Se cancelas, a folla queda como está.
 Galería…	Galería…
 Galería	Galería
 Aviso	Aviso

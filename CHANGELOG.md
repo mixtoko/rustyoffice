@@ -5,6 +5,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyCalc: the months and days of a pivot table go in their order**, and so do the texts of the lists of the user, as in Excel: January, February, March… and not by their
+  letters. Also in its slicers, its filters, the recommended charts and those of tables. A file that has them in another order keeps it.
+- **RustyCalc: the chart of a pivot table says all the names of each point**: with several fields, or with the values in the rows, the month, the zone and the value one under
+  another, and the whole name of each series («North - Sum of Sales»). Its field buttons no longer cover the highest bars.
+- RustyCalc: two clicks on a field of a pivot table put it in the rows or in the values, or take it away; the right button says where to, each box shows its number, and the
+  dialog itself says what is missing to accept it.
+- RustyCalc: Recommended Charts proposes lines only for dates, months and numbers in order: many names are bars, and a list of sales is added up first.
+- RustyCalc: many charts chosen together are duplicated at once: 500 of them, half a second instead of 15.
+- The charts of pivot tables that LibreOffice writes in ODS are read with their names. They had numbers instead, and all their data as the name of the series.
+- In a chart with groups of categories, names that do not fit stand up over those of their groups. They went through them.
 - RustyCalc: a series can fill a column down to the last row of the sheet; it was refused beyond a million cells. It takes a quarter of what it did, and undoing it is
   immediate.
 - RustyCalc: typing a value that a million formulas use takes a third of the time, and undoing it needs a fraction of the memory. A format given to whole columns, or to the
@@ -63,6 +73,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyWriter: Read Aloud** (View, the Review tab of the ribbon or Ctrl+Alt+Space) reads what is selected, or from the cursor on, with the voices of the system: speech-dispatcher on Linux, and those of
   Windows and macOS. The word being said is highlighted and the page follows it, and a small bar pauses, goes to the next paragraph or the one before, and changes the speed and
   the voice. Each paragraph is read in its language, tables go cell by cell, and a note is read after the sentence that cites it. The text does not leave the computer.
+- **RustyCalc: tables of a web page (HTML) and of XML files.** Data > From HTML or XML, from a file or from an `https` address, lists the tables of the page, or the elements that repeat in the XML, shows the
+  first rows of each and brings the one chosen to the active cell or to a new sheet, with its numbers and dates; codes keep their leading zeros. Data > Update All reads
+  the files again, in one step to undo, and asks before writing over other cells. Nothing is read when a workbook is opened, and it shows the whole path of each file
+  and each address before reading it. Kept in XLSX as web queries of Excel.
 - **RustyDraw and RustyImpress: a gallery of drawings** (Insert > Gallery): 24 plain ones that go in as shapes to be changed, and the pictures and SVG files of the folders
   you add to it.
 - **RustyImpress: the Morph transition.** What is on two slides in a row goes from one place to the other: position, size, turn, flips, colours, gradients, lines, crop and
@@ -107,6 +121,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyCalc: the help of some functions in Dutch, Polish, Basque and Galician reads better, among them `GAUSS` in Polish, which said something else. That of `REGEXTEST` says in every language what it does: whether anything in the text matches.
 - RustyImpress: duplicating a slide, or pasting its shapes, copies each chart once even if a damaged file names it thousands of times.
 - RustyImpress: the menu of the right button in the master view has no new slide, layout, transition or animation, which are of the slides and only gave a warning.
 - RustyWriter: a line with a picture or a box in it follows the grid of the page, and what a multiple line spacing adds to it is of its letters and not of the mark at the end

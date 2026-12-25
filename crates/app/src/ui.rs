@@ -191,6 +191,7 @@ pub enum Event {
     Solver(u64, dialog::solving::Message),
     /// Other workbooks that the formulas of a sheet read.
     Books(dialog::books::Message),
+    Brought(dialog::brought::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -730,6 +731,7 @@ pub struct App {
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
     books: dialog::books::Books,
+    brought: dialog::brought::Bringing,
     /// The dialog that is open wants a picture from a file.
     dialog_picture: bool,
     dialog: Option<dialog::Dialog>,
@@ -1020,6 +1022,7 @@ impl App {
             comparing: Default::default(),
             solving: Default::default(),
             books: Default::default(),
+            brought: Default::default(),
             dialog_picture: false,
             dialog: None,
             data: Default::default(),
@@ -1422,6 +1425,7 @@ impl App {
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Books(m) => self.books_event(m),
+            Event::Brought(m) => self.brought_event(m),
             Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit | Event::Typed(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
@@ -2884,6 +2888,9 @@ impl App {
                 if let Action::Sheet(i) = a {
                     return self.make(Action::RenameSheet(i));
                 }
+                if let Some(a) = self.pivot_double(a) {
+                    return self.make(a);
+                }
                 if a == Action::Letters(letters::Op::Brush) {
                     self.lock_brush();
                     return None;
@@ -3135,6 +3142,7 @@ impl App {
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
             }
+            Some(Action::Data(data::DataAction::DField(i))) => self.pivot_field_menu(i, x, y),
             // A comment in the margin has the same menu with either button.
             Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
                 self.make(a);
@@ -3648,6 +3656,8 @@ mod data_tools_tests;
 mod page_view_tests;
 #[cfg(test)]
 mod books_tests;
+#[cfg(test)]
+mod brought_tests;
 #[cfg(test)]
 mod controls_tests;
 #[cfg(test)]

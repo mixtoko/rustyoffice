@@ -418,7 +418,7 @@ MIDB|testua;hasierako_posizioa;byte_kopurua|MID bezala, karaktere asiarrak bi gi
 LENB|testua|LEN bezala, karaktere asiarrak bi gisa zenbatuta.
 REPLACEB|testu_zaharra;hasierako_posizioa;byte_kopurua;testu_berria|REPLACE bezala, karaktere asiarrak bi gisa zenbatuta.
 REGEX|testua;adierazpena;[ordezkoa];[aukerak_edo_agerraldia]|Adierazpen erregular batekin bilatzen edo ordezten du.
-REGEXTEST|testua;eredua;[maiuskula_minuskulak]|Testuak adierazpen erregular bat duen.
+REGEXTEST|testua;eredua;[maiuskula_minuskulak]|Testuan adierazpen erregular batekin bat datorren zerbait dagoen.
 REGEXEXTRACT|testua;eredua;[emaitza_modua];[maiuskula_minuskulak]|Adierazpen erregular batekin bat datorrena.
 REGEXREPLACE|testua;eredua;ordezkoa;[agerraldia];[maiuskula_minuskulak]|Adierazpen erregular batekin bat datorrena ordezten du.
 ROT13|testua|Letra bakoitza hamahiru leku mugitzen du.
@@ -443,8 +443,8 @@ WEBSERVICE|url|Web-helbide bateko datuak.
 FILTERXML|xml;xpath|XML testu bateko datuak.
 ACCRINT|jaulkipena;lehen_interesa;likidazioa;tasa;balio_nominala;maiztasuna;[oinarria];[kalkulu_metodoa]|Aldizkako ordainketak dituen titulu baten interes metatuak.
 ACCRINTM|jaulkipena;likidazioa;tasa;[balio_nominala];[oinarria]|Mugaegunean ordaintzen duen titulu baten interes metatuak.
-AMORDEGRC|kostua;erosketa_data;lehen_aldia;hondar_balioa;aldia;tasa;[oinarria]|Sistema frantseseko amortizazio beherakorra.
-AMORLINC|kostua;erosketa_data;lehen_aldia;hondar_balioa;aldia;tasa;[oinarria]|Sistema frantseseko amortizazio lineala.
+AMORDEGRC|kostua;erosketa_data;lehen_aldia;hondar_balioa;aldia;tasa;[oinarria]|Amortizazio beherakorra, Frantziako sistemaren arabera.
+AMORLINC|kostua;erosketa_data;lehen_aldia;hondar_balioa;aldia;tasa;[oinarria]|Amortizazio lineala, Frantziako sistemaren arabera.
 COUPDAYBS|likidazioa;mugaeguna;maiztasuna;[oinarria]|Kupoi-aldiko egunak likidazioaren aurretik.
 COUPDAYS|likidazioa;mugaeguna;maiztasuna;[oinarria]|Likidazioa duen kupoi-aldiko egunak.
 COUPDAYSNC|likidazioa;mugaeguna;maiztasuna;[oinarria]|Likidaziotik hurrengo kupoira arteko egunak.

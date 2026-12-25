@@ -434,7 +434,7 @@ MIDB|EXTRAEB|-|3|3|e|T|texto;posición_inicial;núm_bytes|Como EXTRAE, contando 
 LENB|LARGOB|-|1|1|e|T|texto|Como LARGO, contando los caracteres asiáticos como dos.
 REPLACEB|REEMPLAZARB|-|4|4|e|T|texto_original;núm_inicial;núm_bytes;texto_nuevo|Como REEMPLAZAR, contando los caracteres asiáticos como dos.
 REGEX|EXP.REG|l|2|4|e|T|texto;expresión;[reemplazo];[indicadores_u_ocurrencia]|Busca o reemplaza con una expresión regular.
-REGEXTEST|REGEXTEST|f|2|3|e|T|texto;patrón;[ignora_mayúsculas]|Dice si el texto contiene una expresión regular.
+REGEXTEST|REGEXTEST|f|2|3|e|T|texto;patrón;[ignora_mayúsculas]|Dice si algo del texto coincide con una expresión regular.
 REGEXEXTRACT|REGEXEXTRACT|f|2|4|e|T|texto;patrón;[modo];[ignora_mayúsculas]|Lo que coincide con una expresión regular.
 REGEXREPLACE|REGEXREPLACE|f|3|5|e|T|texto;patrón;reemplazo;[ocurrencia];[ignora_mayúsculas]|Cambia lo que coincide con una expresión regular.
 ROT13|ROT13|-|1|1|e|T|texto|Cambia cada letra por la que está trece puestos después.

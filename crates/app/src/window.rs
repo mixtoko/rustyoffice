@@ -637,6 +637,7 @@ impl<P: Screen> Frame<P> {
                         })).add_filter(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Presentaciones y esquemas" } else { "Presentaciones" }), if what == crate::ui::FilesFor::Slides { SLIDES_FROM } else { &SLIDES_FROM[OUTLINES..] }).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Pages => d.set_title(crate::lang::tr("Insertar páginas de un archivo")).add_filter(crate::lang::tr("Dibujos y PDF"), &["odg", "otg", "fodg", "pdf"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Data => d.set_title(crate::lang::tr("Traer datos de HTML o XML")).add_filter(crate::lang::tr("Páginas web y XML"), crate::file_link::DATA).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {
                             let t = crate::component::Component::Writer.token();
                             d.set_title(crate::lang::tr("Cargar estilos de un archivo")).add_filter(crate::lang::tr(t.kinds), t.extensions).pick_file().map(|f| vec![f])

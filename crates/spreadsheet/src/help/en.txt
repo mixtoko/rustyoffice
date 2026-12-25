@@ -418,7 +418,7 @@ MIDB|text;start_num;num_bytes|Like MID, counting Asian characters as two.
 LENB|text|Like LEN, counting Asian characters as two.
 REPLACEB|old_text;start_num;num_bytes;new_text|Like REPLACE, counting Asian characters as two.
 REGEX|text;expression;[replacement];[flags_or_occurrence]|Finds or replaces with a regular expression.
-REGEXTEST|text;pattern;[case_sensitivity]|Whether the text contains a regular expression.
+REGEXTEST|text;pattern;[case_sensitivity]|Whether anything in the text matches a regular expression.
 REGEXEXTRACT|text;pattern;[return_mode];[case_sensitivity]|What matches a regular expression.
 REGEXREPLACE|text;pattern;replacement;[occurrence];[case_sensitivity]|Replaces what matches a regular expression.
 ROT13|text|Moves each letter thirteen places.

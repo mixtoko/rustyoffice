@@ -1085,7 +1085,12 @@ Quitar el esquema	Remove Outline
 Quitar la tabla dinámica	Delete Pivot Table
 Subtotales…	Subtotals…
 Tabla dinámica…	Pivot Table…
-Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Drag the fields into the boxes, or select one and press 1 to 4. Click a field in a box to choose its items.
+Añadir a Filas	Add to Rows
+Añadir a Columnas	Add to Columns
+Añadir a Valores	Add to Values
+Añadir a Filtros	Add to Filters
+Quitar de la tabla	Remove from the table
+Haz doble clic en un campo para ponerlo o quitarlo, arrástralo a una caja, o elígelo y pulsa el número de la caja. Pulsa un campo de una caja para elegir sus elementos.	Double-click a field to add or remove it, drag it to a box, or select it and press the number of the box. Click a field in a box to choose its items.
 Cambiar la tabla dinámica	Edit Pivot Table
 Campos	Fields
 Dónde:	Where:
@@ -5498,6 +5503,34 @@ Presentaciones y esquemas	Presentations and outlines
 Haga clic para añadir un gráfico	Click to add a chart
 Haga clic para añadir una tabla	Click to add a table
 Haga clic para añadir audio o vídeo	Click to add audio or video
+1 tabla actualizada	1 table refreshed
+{} tablas actualizadas	{} tables refreshed
+Actualizar los datos traídos	Refresh Imported Data
+Después se preguntará por {} más.	You will then be asked about {} more.
+El archivo es muy grande: solo se ha traído una parte	The file is very large: only part of it was imported
+El archivo es muy grande: solo se ve una parte.	The file is very large: only part of it is shown.
+En la celda {}	In cell {}
+En una hoja nueva	In a new sheet
+Este libro va a leer estos archivos:	This workbook is going to read these files:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Keep the path of the file in the workbook, so the data can be refreshed
+Leer y actualizar	Read and Refresh
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	The data is in the sheet, but it cannot be refreshed: the file is on another computer of the network
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	The external data of this workbook is of a kind that RustyCalc cannot refresh: it is kept as it is
+Los datos que se traen no caben sin escribir encima de otros.	The imported data does not fit without writing over other cells.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	The data imported to {} now takes more room, and there are other cells with content next to it.
+No es un archivo HTML ni XML	It is not an HTML or XML file
+No hay datos traídos de un archivo HTML o XML	There is no data imported from an HTML or XML file
+Páginas web y XML	Web pages and XML
+Traer	Import
+Traer datos de {}	Import Data from {}
+Traer datos de HTML o XML	Import Data from HTML or XML
+Traer datos de HTML o XML…	From HTML or XML…
+Ya se está leyendo otro archivo	Another file is already being read
+{}: {} filas y {} columnas	{}: {} rows and {} columns
+¿Sobrescribir las celdas que hay al lado?	Write over the cells next to it?
+¿Sobrescribir las celdas que ya están escritas?	Write over the cells that already have content?
+Se tarda demasiado en leer todos los archivos	Reading all the files takes too long
+La ruta es demasiado larga para enseñarla entera	The path is too long to be shown whole
 Las órdenes pueden estar en menús o en una cinta con pestañas y botones.	Commands can be in menus or in a ribbon with tabs and buttons.
 Se cambia cuando quieras en el menú Ver.	Change it whenever you want in the View menu.
 Usar la cinta	Use the Ribbon
@@ -5554,6 +5587,19 @@ Inclinar…	Slant…
 La parte de arriba hacia la derecha (°)	The top to the right (°)
 El lado derecho hacia abajo (°)	The right side down (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
+Acepta solo si lo reconoces y te fías del libro.	Accept only if you recognise it and trust the workbook.
+Se van a descargar estas direcciones de internet:	These internet addresses are going to be downloaded:
+Guardar en el libro la dirección, para poder actualizar los datos	Keep the address in the workbook, so the data can be refreshed
+Traer datos de una dirección web	Import Data from a Web Address
+Traer datos de una dirección web…	From a Web Address…
+Se descarga una sola vez, ahora. Después solo cuando lo pidas y lo aceptes.	It is downloaded only once, now. Later, only when you ask for it and accept it.
+Solo se leen direcciones que empiezan por https://	Only addresses that start with https:// are read
+La dirección no es válida	The address is not valid
+El servidor tarda demasiado	The server takes too long
+Descargando…	Downloading…
+Dirección:	Address:
+Son demasiados datos de una vez	It is too much data at once
+Los datos todavía se están leyendo. Si cancelas, la hoja se queda como está.	The data is still being read. If you cancel, the sheet stays as it is.
 Galería…	Gallery…
 Galería	Gallery
 Aviso	Warning sign

@@ -28,7 +28,7 @@ QUOTIENT|licznik;mianownik|Część całkowita ilorazu.
 POWER|liczba;potęga|Podnosi liczbę do potęgi.
 SQRT|liczba|Pierwiastek kwadratowy.
 SQRTPI|liczba|Pierwiastek kwadratowy z liczby pomnożonej przez pi.
-EXP|liczba|e podniesione do potęgi podanej liczby.
+EXP|liczba|e podniesione do podanej potęgi.
 LN|liczba|Logarytm naturalny.
 LOG|liczba;[podstawa]|Logarytm przy podanej podstawie (10, jeśli pominięto).
 LOG10|liczba|Logarytm dziesiętny.
@@ -173,7 +173,7 @@ ADDRESS|nr_wiersza;nr_kolumny;[typ_adresu];[a1];[tekst_arkusz]|Odwołanie jako t
 AREAS|odwołanie|Liczba obszarów w odwołaniu.
 HYPERLINK|łącze_lokalizacja;[przyjazna_nazwa]|Łącze do adresu.
 FORMULATEXT|odwołanie|Formuła komórki jako tekst.
-TRANSPOSE|tablica|Zamienia wiersze z kolumnami.
+TRANSPOSE|tablica|Zamienia miejscami wiersze i kolumny.
 FILTER|tablica;uwzględnij;[jeżeli_puste]|Wiersze spełniające warunek.
 SORT|tablica;[indeks_sortowania];[kolejność_sortowania];[według_kolumn]|Sortuje tablicę.
 SORTBY|tablica;według_tablicy1;[kolejność_sortowania1];…|Sortuje tablicę według wartości innej tablicy.
@@ -343,10 +343,10 @@ CHISQ.DIST|x;stopnie_swobody;skumulowany|Rozkład chi-kwadrat.
 CHISQ.DIST.RT|x;stopnie_swobody|Prawy ogon rozkładu chi-kwadrat.
 CHISQ.INV|prawdopodobieństwo;stopnie_swobody|Odwrotność rozkładu chi-kwadrat.
 CHISQ.INV.RT|prawdopodobieństwo;stopnie_swobody|Odwrotność prawego ogona rozkładu chi-kwadrat.
-CHISQ.TEST|zakres_bieżący;zakres_przewidywany|Test niezależności chi-kwadrat.
+CHISQ.TEST|zakres_obserwowany;zakres_przewidywany|Test niezależności chi-kwadrat.
 CHISQDIST|x;stopnie_swobody;[skumulowany]|Rozkład chi-kwadrat.
 CHISQINV|prawdopodobieństwo;stopnie_swobody|Odwrotność rozkładu chi-kwadrat.
-CHITEST|zakres_bieżący;zakres_przewidywany|Test niezależności chi-kwadrat.
+CHITEST|zakres_obserwowany;zakres_przewidywany|Test niezależności chi-kwadrat.
 CONFIDENCE.T|alfa;odchylenie_std;rozmiar|Przedział ufności średniej z rozkładem t.
 F.DIST|x;stopnie_swobody1;stopnie_swobody2;[skumulowany]|Rozkład F.
 F.DIST.RT|x;stopnie_swobody1;stopnie_swobody2|Prawy ogon rozkładu F.
@@ -373,7 +373,7 @@ GAMMADIST|x;alfa;beta;[skumulowany]|Rozkład gamma.
 GAMMAINV|prawdopodobieństwo;alfa;beta|Odwrotność skumulowanego rozkładu gamma.
 GAMMALN|x|Logarytm naturalny funkcji gamma.
 GAMMALN.PRECISE|x|Logarytm naturalny funkcji gamma.
-GAUSS|z|Prawdopodobieństwo znalezienia się między średnią a z odchyleniami.
+GAUSS|z|Prawdopodobieństwo wartości między średnią a z odchyleń standardowych od niej.
 GROWTH|znane_y;[znane_x];[nowe_x];[stała]|Wartości na trendzie wykładniczym.
 HYPGEOM.DIST|próbka_s;wielkość_próbki;populacja_s;wielkość_populacji;skumulowany|Rozkład hipergeometryczny.
 HYPGEOMDIST|próbka_s;wielkość_próbki;populacja_s;wielkość_populacji;[skumulowany]|Rozkład hipergeometryczny.
@@ -418,7 +418,7 @@ MIDB|tekst;liczba_początkowa;liczba_bajtów|Jak FRAGMENT.TEKSTU, licząc znaki 
 LENB|tekst|Jak DŁ, licząc znaki azjatyckie jako dwa.
 REPLACEB|stary_tekst;liczba_początkowa;liczba_bajtów;nowy_tekst|Jak ZASTĄP, licząc znaki azjatyckie jako dwa.
 REGEX|tekst;wyrażenie;[zamiana];[flagi_lub_wystąpienie]|Znajduje lub zamienia za pomocą wyrażenia regularnego.
-REGEXTEST|tekst;wzorzec;[wielkość_liter]|Czy tekst zawiera wyrażenie regularne.
+REGEXTEST|tekst;wzorzec;[wielkość_liter]|Czy coś w tekście pasuje do wyrażenia regularnego.
 REGEXEXTRACT|tekst;wzorzec;[tryb_zwracania];[wielkość_liter]|To, co pasuje do wyrażenia regularnego.
 REGEXREPLACE|tekst;wzorzec;zamiana;[wystąpienie];[wielkość_liter]|Zamienia to, co pasuje do wyrażenia regularnego.
 ROT13|tekst|Przesuwa każdą literę o trzynaście miejsc.
@@ -520,7 +520,7 @@ IMSEC|liczba_zespolona|Secans liczby zespolonej.
 IMSECH|liczba_zespolona|Secans hiperboliczny liczby zespolonej.
 IMSIN|liczba_zespolona|Sinus liczby zespolonej.
 IMSINH|liczba_zespolona|Sinus hiperboliczny liczby zespolonej.
-IMSQRT|liczba_zespolona|Pierwiastek kwadratowy liczby zespolonej.
+IMSQRT|liczba_zespolona|Pierwiastek kwadratowy z liczby zespolonej.
 IMSUB|liczba_zespolona1;liczba_zespolona2|Różnica dwóch liczb zespolonych.
 IMSUM|liczba_zespolona1;[liczba_zespolona2];…|Suma liczb zespolonych.
 IMTAN|liczba_zespolona|Tangens liczby zespolonej.

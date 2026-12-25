@@ -542,7 +542,8 @@ impl Xlsx {
         let sort = x.attr("sortType").unwrap_or("manual");
         let positions: Vec<usize> = members.iter().filter_map(|m| m.0.num::<usize>("x")).map(|i| f.ranks.get(i).copied().unwrap_or(i)).collect();
         // Up, but not by their names: Excel has its own lists, as the months.
-        let by_hand = (sort == "manual" || sort == "ascending" && x.child("autoSortScope").is_none()) && positions.windows(2).any(|w| w[0] > w[1]);
+        let back = sort == "descending";
+        let by_hand = (sort == "manual" || x.child("autoSortScope").is_none()) && positions.windows(2).any(|w| w[0] > w[1]) && !(back && positions.windows(2).all(|w| w[0] >= w[1]));
         let mut m = String::new();
         for (e, name) in members {
             let (hidden, folded, shown) = (on(e, "h"), off(e, "sd"), e.attr("n").filter(|n| *n != name));
@@ -577,6 +578,8 @@ impl Xlsx {
         let order = if sort == "descending" { "descending" } else { "ascending" };
         let _ = match by_value {
             Some(v) if sort != "manual" => write!(o, "<table:data-pilot-sort-info table:order=\"{order}\" table:sort-mode=\"data\" table:data-field=\"{}\"/>", escaped(&v)),
+            // Down as in a list: the members are in that order.
+            _ if by_hand && back => write!(o, "<table:data-pilot-sort-info table:order=\"ascending\" table:sort-mode=\"manual\" ro:order=\"descending\"/>"),
             _ => write!(o, "<table:data-pilot-sort-info table:order=\"{order}\" table:sort-mode=\"{}\"/>", if by_hand { "manual" } else { "name" }),
         };
         let outline = !off(x, "outline");

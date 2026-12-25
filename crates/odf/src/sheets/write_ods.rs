@@ -818,6 +818,9 @@ impl Xlsx {
             self.current = name.clone();
             self.structured.sheet(name);
             let rels_h = q.relationships(path);
+            if rels_h.values().any(|r| r.kind == "queryTable") {
+                self.warning("Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.");
+            }
             self.sheet(q, i, name, *hidden, path, &rels_h, areas.get(&i), titles.get(&i), locals.get(&i).map(|s| s.as_str()).unwrap_or(""))?;
         }
         Ok(())

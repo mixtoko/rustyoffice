@@ -15,6 +15,8 @@ pub(super) enum DataAction {
     Behind,
     /// Field of the list: select it or grab it.
     DField(u16),
+    /// Puts a field where one of its kind goes, or takes it away.
+    DToggle(u16),
     /// Filters, columns, rows or values box.
     DBox(u8),
     DRemove(u8, u16),
@@ -50,6 +52,12 @@ pub(super) enum DataAction {
     SBy,
     SByIs(u16),
     SOption(u8),
+    // Tables of pages and XML files.
+    FromFile,
+    /// The same, from an address.
+    FromWeb,
+    /// Reads them again; with `true`, over what is next to them.
+    RefreshAll(bool),
     // CSV.
     ImportCsv,
     CsvSep(u8),
@@ -117,7 +125,7 @@ impl App {
             DataAction::Behind => {
                 self.pivot_details(true);
             }
-            DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DValues | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
+            DataAction::DField(_) | DataAction::DToggle(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DValues | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
             DataAction::DGroups(on) => self.pivot_groups(on),
             DataAction::DOrder => self.pivot_order(),
             DataAction::DFormula(true) => self.pivot_formula(),
@@ -132,6 +140,9 @@ impl App {
             DataAction::GroupButton(f, i) => self.group_button(f, i),
             DataAction::Subtotals => self.open_subtotals(),
             DataAction::SFunction | DataAction::SFunctionIs(_) | DataAction::SColumn(_) | DataAction::SBy | DataAction::SByIs(_) | DataAction::SOption(_) => self.subtotals_action(a),
+            DataAction::FromFile => return self.request_data(),
+            DataAction::FromWeb => self.request_address(),
+            DataAction::RefreshAll(over) => self.refresh_data(over),
             DataAction::ImportCsv => return self.request_csv(),
             DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvEncodingIs(_) | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
             DataAction::CsvOutput => self.output_options(),
@@ -149,7 +160,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RefreshWith(_) | DataAction::RemovePivot | DataAction::Collapse | DataAction::Behind | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::AutoOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::FromFile | DataAction::FromWeb | DataAction::RefreshAll(_) | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::CsvChange | DataAction::CsvReread | DataAction::CsvBandClosed | DataAction::Advised | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {

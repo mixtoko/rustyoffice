@@ -42,18 +42,22 @@ pub fn label_for(function: &'static str, field: &str) -> String {
         _ => format!("{f} de {field}"),
     }
 }
-/// Title of the total of a group: `Total Norte`, `Norte Total`, `Promedio Norte`...
-pub fn subtotal(function: u8, group: &str) -> String {
-    let l = ooxml::regional::current().language;
-    let name = crate::subtotals::FUNCTIONS.iter().find(|x| x.0 == function && function != 9).map(|x| label(x.1));
-    let word = name.unwrap_or(match l {
+/// How the total of something is called.
+pub fn total() -> &'static str {
+    match ooxml::regional::current().language {
         Language::De => "Ergebnis",
         Language::It => "Totale",
         Language::Nl => "Totaal",
         Language::Pl => "Suma",
         Language::Eu => "guztira",
         _ => "Total",
-    });
+    }
+}
+/// Title of the total of a group: `Total Norte`, `Norte Total`, `Promedio Norte`...
+pub fn subtotal(function: u8, group: &str) -> String {
+    let l = ooxml::regional::current().language;
+    let name = crate::subtotals::FUNCTIONS.iter().find(|x| x.0 == function && function != 9).map(|x| label(x.1));
+    let word = name.unwrap_or(total());
     match l {
         Language::En | Language::De | Language::Pl | Language::Eu => format!("{group} {word}"),
         _ => format!("{word} {group}"),

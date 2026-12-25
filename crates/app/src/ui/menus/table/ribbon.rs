@@ -695,7 +695,7 @@ const FORMULAS: &[Set] = &[
     set("Cálculo", ic::CALCULATE, 4, &[Big(ic::CALCULATE, "", cells(CellsOp::Recalculate)), Big(ic::GEAR, "Opciones de cálculo", cells(CellsOp::Calculation))]),
 ];
 const DATA_TAB: &[Set] = &[
-    set("Obtener datos", ic::IMPORT, 4, &[Big(ic::IMPORT, "", data(Da::ImportCsv)), Small(ic::LINK, "Vínculos con otros libros…", opens(Open::Books)), Small(ic::GEAR, "Al guardar como CSV…", data(Da::CsvOutput))]),
+    set("Obtener datos", ic::IMPORT, 4, &[Big(ic::IMPORT, "", data(Da::ImportCsv)), Small(ic::TABLE, "", data(Da::FromFile)), Small(ic::LINK, "", data(Da::FromWeb)), Small(ic::UPDATE, "", data(Da::RefreshAll(false))), Small(ic::LINK, "Vínculos con otros libros…", opens(Open::Books)), Small(ic::GEAR, "Al guardar como CSV…", data(Da::CsvOutput))]),
     set(
         "Ordenar y filtrar",
         ic::FUNNEL,

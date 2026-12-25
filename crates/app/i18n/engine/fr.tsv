@@ -1302,9 +1302,19 @@ Otro campo de la tabla dinámica ya se llama así	Un autre champ du tableau croi
 Otro elemento del campo ya se llama así	Un autre élément du champ porte déjà ce nom
 La última línea centrada de un párrafo justificado no se guarda en RTF.	La dernière ligne centrée d’un paragraphe justifié n’est pas enregistrée en RTF.
 la tabla no puede ir ahí	le tableau ne peut pas aller là
+El XML no tiene datos que traer	Le XML ne contient aucune donnée à importer
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	Le XML contient ses propres déclarations (DOCTYPE) : par sécurité, il n’est pas lu
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Le fichier a un encodage que RustyCalc ne sait pas lire : enregistrez-le d’abord en UTF-8
+El archivo ya no tiene esa tabla	Le fichier ne contient plus ce tableau
+El archivo ya no tiene esos elementos	Le fichier ne contient plus ces éléments
+La página no tiene ninguna tabla	La page ne contient aucun tableau
+La tabla está vacía	Le tableau est vide
+El libro ha cambiado mientras se leía	Le classeur a changé pendant la lecture
+La ruta del archivo es demasiado larga	Le chemin du fichier est trop long
 no hay nada que fragmentar: las formas no se tocan	il n'y a rien à fragmenter : les formes ne se touchent pas
 no hay nada que fragmentar: las formas tienen que ser cerradas	il n'y a rien à fragmenter : les formes doivent être fermées
 elige dos formas	sélectionnez deux formes
 tienen que ser dos formas cerradas o dos líneas	il faut deux formes fermées ou deux lignes
 ese ángulo no vale	cet angle n'est pas valide
 solo se pueden inclinar formas, no imágenes ni tablas	seules les formes peuvent être inclinées, pas les images ni les tableaux
+Los datos traídos de otros archivos se guardan en ODS sin decir de dónde vienen: no se podrán actualizar.	Les données importées d’autres fichiers sont enregistrées en ODS sans leur provenance : elles ne pourront pas être actualisées.

@@ -154,6 +154,10 @@ pub fn plain() -> Vec<Vec<u8>> {
     let mut windows = b"a\xF1o\r\n\x80 5\t\r\n".to_vec();
     windows.extend(b"x\x0cy");
     vec![
+        format!("<html>{}<table><caption>a<b>b</caption><tr><td>1</table>", "<table id=a><caption></table>".repeat(40)).into_bytes(),
+        format!("<r><d a='{}'><b/>{}</d><d/></r>", "x".repeat(3000), "<i/>".repeat(60)).into_bytes(),
+        b"<?xml version='1.0' encoding='UTF-8'?><!DOCTYPE shop SYSTEM 'x.dtd'><shop xmlns:x='u' x:a='1'><day date='2026-03-05'><sale id='007'><item>T &amp; c</item><price cur='EUR'>1.5</price><paid>true</paid></sale><sale id='008'><item><![CDATA[<b>]]></item><tag>a</tag><tag>b</tag></sale></day><!-- c --><day date='2026-03-06'><sale id='009'><at>2026-03-06T10:30:00</at></sale></day></shop>".to_vec(),
+        b"<html><table><tr><td>a</table><table id='t'><caption>c <b>d</b></caption><tr><th>e<th colspan=2>f<tr><td rowspan=2>01/02/2026<td>1,5<td sdval='2.5'>x<tr><td><table id='t'><tr><td>g</table></table></html>".to_vec(),
         windows,
         b"\xFF\xFEh\0o\0\n\0".to_vec(),
         "Fecha;Importe;IVA;Hora\n01/02/2026;1.234,50 \u{20ac};21%;8:30\n2026-02-03;-5;\"a;\"\"b\"\"\n\";10:15:20\n".into(),

@@ -40,6 +40,13 @@ fn plotted(h: &Sheet, at: Range, d: &Definition, data: (u32, u32)) -> (Range, Ve
     (r, own)
 }
 
+/// The chart of what is plotted, with all the levels of its labels.
+pub(crate) fn named_chart(l: &Workbook, i: usize, r: Range, columns: &[u32], kind: usize) -> R<ooxml::chart::Chart> {
+    let mut g = chart_of_pivot(l, &l.sheets[i], r, columns, kind)?;
+    l.name_pivot_points(&mut g, i, true);
+    Ok(g)
+}
+
 /// Whether that kind of chart can plot a pivot table: all but those of points (scatter,
 /// bubbles) and stock.
 pub fn suits(kind: usize) -> bool {
@@ -136,7 +143,7 @@ impl Editor {
         let source = format!("{}!{name}", crate::functions::quote_sheet(&l.sheets[i].name));
         let data = self.pivot_data(l, i, k, &d)?;
         let (r, columns) = plotted(&l.sheets[i], at, &d, data);
-        let g = chart_of_pivot(l, &l.sheets[i], r, &columns, kind)?;
+        let g = named_chart(l, i, r, &columns, kind)?;
         self.whole(l, (i, r), |s, l| {
             s.note_buttons(l, i, k, &name, &d);
             let o = s.unrecorded(|s| s.add_chart(l, i, r, &g))?;
@@ -210,7 +217,7 @@ impl Editor {
             for (o, g) in h.charts() {
                 let Some((n, sheet)) = g.pivot.as_deref().map(source_name) else { continue };
                 if n.eq_ignore_ascii_case(&name) && sheet.is_none_or(|s| s.eq_ignore_ascii_case(&here)) {
-                    found.push((j, o, with_series(g, chart_of_pivot(l, &l.sheets[i], r, &columns, ooxml::chart::preset::kind_of(g))?)));
+                    found.push((j, o, with_series(g, named_chart(l, i, r, &columns, ooxml::chart::preset::kind_of(g))?)));
                 }
             }
         }
@@ -250,7 +257,7 @@ mod tests {
         let (j, _) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 0, 5)).unwrap();
         let o = e.insert_pivot_chart(&mut l, 0, j, 0).unwrap();
         let v = series(&l, o);
-        assert_eq!(v.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["ene", "feb", "ene", "mar"]);
+        assert_eq!(v.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["2025 - ene", "2025 - feb", "2026 - ene", "2026 - mar"]);
         assert_eq!((&v[0].1[..], &v[0].2[..]), (&["7".to_string(), "8".into()][..], &[Some(1.), None][..]));
         // Two values: one series for each, in each month. The years alone, which are numbers.
         d.values.push(Data::new(3, Function::Count));
