@@ -155,6 +155,20 @@ fn what_is_kept_has_a_limit() {
     assert!(cache.totals.running.borrow().values().all(|x| x.marks.len() <= MAX_MARKS && x.step >= SHORT));
     assert!(cache.totals.running.borrow().values().any(|x| x.step > SHORT));
 }
+/// Each window is only known for a while.
+#[test]
+fn what_was_asked_long_ago_is_forgotten() {
+    let (l, h) = (Workbook::default(), sheet(12_000, &[]));
+    let cache = Cache::default();
+    for i in 1..=10_000 {
+        compute(&l, &h, Some(&cache), &format!("COUNTIF(A{i}:A{},1)", i + 2));
+        assert_eq!(compute(&l, &h, Some(&cache), "COUNTIF(A1:A9000,0.3)"), compute(&l, &h, Some(&cache), "COUNTIF(A$1:A$9000,0.3)"));
+    }
+    let t = &cache.totals;
+    assert!(t.asked.borrow().len() <= MANY_ASKED && t.starts.borrow().len() == 1);
+    // The one that is always used is made once.
+    assert_eq!(t.made.get(), 1);
+}
 fn weight(t: &Totals) -> usize {
     t.groups.borrow().values().map(|x| x.bytes).sum::<usize>() + t.positions.borrow().values().map(|x| x.bytes).sum::<usize>()
 }

@@ -18,6 +18,8 @@ const EACH: usize = if cfg!(test) { 1 << 10 } else { 32 << 10 };
 /// An index is made when its range is asked for again before so many others. The columns of a table are;
 /// a window that moves, only when another column goes over the same ones.
 const SOON: u64 = 1024;
+/// Most ranges whose last time is known. More than the indexes that there may be.
+const MANY_ASKED: usize = if cfg!(test) { 1 << 13 } else { 1 << 16 };
 /// Most totals kept when they are used by turns.
 const MAX_RUNNING: usize = 1024;
 /// Most marks of a total: with more, every other one goes.
@@ -356,6 +358,11 @@ impl Totals {
         let mut asked = self.asked.borrow_mut();
         let before = asked.get(&k).copied().filter(|x| there || at - x.at <= SOON);
         asked.insert(k, Before { at, often: before.is_some() });
+        if asked.len() > MANY_ASKED {
+            // Those that were asked for long ago say nothing, but for the indexes that there are.
+            let (groups, positions) = (self.groups.borrow(), self.positions.borrow());
+            asked.retain(|k, x| at - x.at <= SOON || if k.1 == PLACES { positions.contains_key(&k.0) } else { groups.contains_key(k) });
+        }
         before.filter(|_| there || !self.left_out.borrow().contains(&k))
     }
     /// The one used the longest ago, but for that one: of all, or of the windows that move.
