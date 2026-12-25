@@ -112,6 +112,12 @@ impl Equation {
         text_of(&self.root, &mut s);
         s
     }
+    /// The same in one line. One that says nothing, or that is not understood, is a box: nobody takes it for
+    /// not being there.
+    pub fn said(&self) -> String {
+        let s = self.text().replace(|c: char| c.is_control(), " ");
+        if s.trim().is_empty() { "□".into() } else { s }
+    }
 }
 
 fn text_of(f: &Row, s: &mut String) {

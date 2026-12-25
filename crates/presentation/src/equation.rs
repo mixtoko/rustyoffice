@@ -41,7 +41,7 @@ pub fn read(m: &Node) -> Equation {
 }
 /// What it says, in one line.
 pub fn said(e: &Equation) -> String {
-    e.text().replace(['\n', '\r', '\t'], " ")
+    e.said()
 }
 /// A paragraph with what its equations say, and where each of them is.
 #[derive(Default)]
@@ -94,14 +94,40 @@ impl Told {
     }
 }
 impl Told {
+    /// Those that are whole between two places of what is told: their place in the logical text and what they say.
+    pub fn inside(&self, a: usize, b: usize) -> impl Iterator<Item = (usize, &str)> {
+        self.equations.iter().filter(move |e| a <= e.0 && e.1 <= b).take(200).map(|e| (e.2, &self.text[e.0..e.1]))
+    }
     /// Where a place of the logical text is told.
     pub fn shown_at(&self, i: usize) -> usize {
         let n = math_run::MARK.len_utf8();
         self.equations.iter().take_while(|e| e.2 < i).last().map_or(i, |e| e.1 + i - (e.2 + n))
     }
 }
+/// A paragraph that has been read with what its equations say, and where two places of its logical text are.
+pub fn told_paragraph(p: &Node, places: [usize; 2]) -> (String, [usize; 2]) {
+    let logical = text_edit::said_of(p).text;
+    if !logical.contains(math_run::MARK) {
+        return (logical, places);
+    }
+    let mut all = p.children.iter().filter_map(math_run::of_node);
+    let mut o = String::new();
+    let mut now = places;
+    for (i, c) in logical.char_indices() {
+        let before = o.len();
+        match c {
+            math_run::MARK => o += &all.next().map(|m| said(&read(m))).unwrap_or_default(),
+            c => o.push(c),
+        }
+        let more = o.len() - before - c.len_utf8().min(o.len() - before);
+        for (n, at) in now.iter_mut().zip(places) {
+            *n += if at > i { more } else { 0 };
+        }
+    }
+    (o, now)
+}
 /// The text between two places, for who reads it.
-pub(crate) fn told(tx: &XmlElem, from: BodyPos, until: BodyPos) -> String {
+pub fn told(tx: &XmlElem, from: BodyPos, until: BodyPos) -> String {
     let s = text_edit::text_between(tx, from, until);
     if !s.contains(math_run::MARK) {
         return s;
