@@ -1445,6 +1445,7 @@ impl App {
     }
     /// Lists and boxes to type in give way, from the last one, when their row is wider than the window.
     fn narrow(&mut self, row: &mut [Control], most: f32) {
+        let last = row.len().saturating_sub(1);
         for i in (0..row.len()).rev() {
             let over = self.row_width(row) - most;
             if over <= 0.5 {
@@ -1462,7 +1463,8 @@ impl App {
                     let to = *a - over;
                     v.iter_mut().for_each(|r| self.narrow(r, to));
                     let need = v.iter().map(|r| self.row_width(r)).fold(0., f32::max);
-                    *a = need.max(to).min(*a);
+                    // And what is between it and the next one.
+                    *a = (need + if i < last { 8. } else { 0. }).max(to).min(*a);
                 }
                 _ => {}
             }

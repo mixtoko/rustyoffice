@@ -19,6 +19,7 @@ pub const LINE: &str = "|";
 const NOTHING: &str = "-";
 const PARTS: [&str; 4] = ["writer", "calc", "impress", "draw"];
 const HEAD: &str = "# RustyOffice bars";
+const KEYS: &str = "[keys]";
 
 /// What is changed in a program. The orders go by their name in `orders`.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -36,6 +37,10 @@ pub struct Bars {
     pub groups: Vec<Group>,
     /// Lines of another version.
     rest: Vec<String>,
+    /// While it is read: the last group is not there, and its orders are not of the one before.
+    lost: bool,
+    /// And how many lines were too many.
+    over: usize,
 }
 /// A group that the user made: the tab it is in, its name and its orders.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -46,53 +51,81 @@ pub struct Group {
 }
 /// A name for a tab or a group, if this can be one.
 pub fn clean_name(s: &str) -> Option<String> {
-    let s: String = s.trim().chars().filter(|c| !c.is_control() && *c != '/').take(LONGEST_NAME).collect();
+    let s: String = s.trim().chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\u{200e}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')).take(LONGEST_NAME).collect();
     let s = s.trim();
     (!s.is_empty()).then(|| s.into())
 }
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct All {
     pub of: [Bars; 4],
+    /// The shortcuts, as the settings write them: only in a file to take somewhere else.
+    pub keys: Option<Vec<String>>,
     /// Parts of another version, with their titles.
     rest: Vec<String>,
 }
 
 impl Bars {
     fn line(&mut self, l: &str) {
+        if !self.put(l) {
+            self.over += 1;
+        }
+    }
+    /// `false`: there are too many of those already.
+    fn put(&mut self, l: &str) -> bool {
         let (key, v) = l.split_once('=').unwrap_or((l, ""));
         let list = |l: &mut Option<Vec<String>>| {
             let l = l.get_or_insert_default();
-            if v != NOTHING && l.len() < MOST {
+            if v == NOTHING {
+                return true;
+            }
+            let fits = l.len() < MOST;
+            if fits {
                 l.push(v.into());
             }
+            fits
         };
         match key {
             "quick" if !v.is_empty() => list(&mut self.quick),
             "bar" if !v.is_empty() => list(&mut self.bar),
             "bar-without" if !v.is_empty() => list(&mut self.bar_without),
             "ribbon-without" if !v.is_empty() => {
-                if self.without.len() < MOST_HIDDEN && !self.without.iter().any(|x| x == v) {
+                let known = self.without.iter().any(|x| x == v);
+                let fits = self.without.len() < MOST_HIDDEN;
+                if fits && !known {
                     self.without.push(v.into());
                 }
+                fits || known
             }
             "tab" if clean_name(v).is_some() => {
                 let name = clean_name(v).unwrap_or_default();
-                if self.tabs.len() < MOST_TABS && !self.tabs.contains(&name) {
+                let known = self.tabs.contains(&name);
+                let fits = self.tabs.len() < MOST_TABS;
+                if fits && !known {
                     self.tabs.push(name);
                 }
+                fits || known
             }
             "group" if v.split_once('/').is_some_and(|(t, n)| !t.is_empty() && clean_name(n).is_some()) => {
                 let (tab, name) = v.split_once('/').unwrap_or_default();
-                if self.groups.len() < MOST_GROUPS {
+                self.lost = self.groups.len() >= MOST_GROUPS;
+                if !self.lost {
                     self.groups.push(Group { tab: tab.into(), name: clean_name(name).unwrap_or_default(), orders: vec![] });
                 }
+                !self.lost
             }
-            "order" if !v.is_empty() && !self.groups.is_empty() => {
-                if let Some(g) = self.groups.last_mut().filter(|g| g.orders.len() < MOST_IN_GROUP) {
-                    g.orders.push(v.into());
-                }
+            "group" => {
+                self.lost = true;
+                self.rest.push(l.into());
+                true
             }
-            _ => self.rest.push(l.into()),
+            "order" if !v.is_empty() && !self.lost && !self.groups.is_empty() => {
+                let g = self.groups.last_mut().filter(|g| g.orders.len() < MOST_IN_GROUP);
+                g.map(|g| g.orders.push(v.into())).is_some()
+            }
+            _ => {
+                self.rest.push(l.into());
+                true
+            }
         }
     }
     fn text(&self, s: &mut String) {
@@ -123,27 +156,51 @@ impl Bars {
 }
 impl All {
     pub fn parse(text: &str) -> All {
+        All::parse_counting(text).0
+    }
+    /// With how many of its lines were left out, for being too long or too many.
+    pub fn parse_counting(text: &str) -> (All, usize) {
+        let mut out = 0;
         let mut all = All::default();
         // `None` until there is a title; then the program, or `Some(None)` in a part that is not known.
         let mut part: Option<Option<usize>> = None;
+        let mut keys = false;
         for l in text.lines().map(|l| l.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')) {
-            if l.is_empty() || l.starts_with('#') || l.chars().take(LONGEST + 1).count() > LONGEST || l.chars().any(char::is_control) {
+            if l.is_empty() || l.starts_with('#') {
+                continue;
+            }
+            if l.chars().take(LONGEST + 1).count() > LONGEST || l.chars().any(char::is_control) {
+                out += 1;
+                continue;
+            }
+            if l == KEYS {
+                all.keys.get_or_insert_default();
+                keys = true;
                 continue;
             }
             if let Some(t) = l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+                keys = false;
                 part = Some(PARTS.iter().position(|p| *p == t));
                 if part == Some(None) {
                     all.rest.push(l.into());
                 }
                 continue;
             }
+            if let Some(v) = all.keys.as_mut().filter(|_| keys) {
+                v.push(l.into());
+                continue;
+            }
             match part {
                 Some(Some(i)) => all.of[i].line(l),
                 Some(None) => all.rest.push(l.into()),
-                None => {}
+                None => out += 1,
             }
         }
-        all
+        for b in &mut all.of {
+            b.lost = false;
+            out += std::mem::take(&mut b.over);
+        }
+        (all, out)
     }
     pub fn text(&self) -> String {
         let mut s = format!("{HEAD}\n");
@@ -157,7 +214,40 @@ impl All {
             s.push_str(l);
             s.push('\n');
         }
+        if let Some(v) = &self.keys {
+            s.push_str(KEYS);
+            s.push('\n');
+            v.iter().for_each(|l| s.extend([l, "\n"]));
+        }
         s
+    }
+    /// A file that somebody made to take the bars somewhere else. It comes from outside: only what
+    /// is understood of it is ever used, and none of it does anything by itself.
+    pub fn import(p: &Path) -> Result<(All, usize), String> {
+        use std::io::Read;
+        let no = |e: std::io::Error| trf!("No se puede leer el archivo: {}", e);
+        let what = "No es un archivo de barras de RustyOffice";
+        // Not a pipe, which would wait for ever.
+        let m = std::fs::metadata(p).map_err(no)?;
+        if !m.is_file() || m.len() > MAX_FILE {
+            return Err(what.into());
+        }
+        let mut b = vec![];
+        std::fs::File::open(p).and_then(|f| f.take(MAX_FILE).read_to_end(&mut b)).map_err(no)?;
+        let text = std::str::from_utf8(&b).map_err(|_| what)?.trim_start_matches('\u{feff}');
+        if text.lines().next().map(str::trim) != Some(HEAD) {
+            return Err(what.into());
+        }
+        Ok(All::parse_counting(text))
+    }
+    /// How many of its orders this version does not have, and lines that it does not understand.
+    pub fn unknown(&self) -> usize {
+        let of = |b: &Bars, k: Kind| {
+            let gone = |v: &[String]| v.iter().filter(|x| *x != LINE && by_key(k, x).is_none()).count();
+            let bar = [&b.bar, &b.bar_without].into_iter().flatten().map(|v| format::unknown(k, v).count()).sum::<usize>();
+            b.rest.len() + bar + b.quick.as_deref().map_or(0, gone) + b.groups.iter().map(|g| gone(&g.orders)).sum::<usize>()
+        };
+        self.rest.len() + self.of.iter().zip(KINDS).map(|(b, k)| of(b, k)).sum::<usize>()
     }
     fn path() -> Option<PathBuf> {
         // Tests never read or write what the user has.
@@ -168,10 +258,14 @@ impl All {
     }
     /// What is in the file, or as from the factory if there is none.
     pub fn read() -> All {
+        // What is tried or drawn without a window does not have what the user has.
+        if crate::settings::in_memory() {
+            return All::default();
+        }
         use std::io::Read;
         let mut b = vec![];
         let read = All::path().is_some_and(|p| std::fs::File::open(p).and_then(|f| f.take(MAX_FILE).read_to_end(&mut b)).is_ok());
-        if read { All::parse(&String::from_utf8_lossy(&b)) } else { All::default() }
+        if read { All { keys: None, ..All::parse(&String::from_utf8_lossy(&b)) } } else { All::default() }
     }
     pub fn save(&self) -> Result<(), String> {
         let Some(p) = All::path().filter(|_| !crate::settings::in_memory()) else { return Ok(()) };

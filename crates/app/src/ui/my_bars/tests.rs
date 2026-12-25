@@ -484,3 +484,106 @@ fn the_dialog_changes_the_format_bar() {
     }
     assert!(all.of[3].bar.as_ref().unwrap().contains(&"+Tomorrow".into()) && all.of[3].bar_without.as_ref().unwrap().contains(&"Yesterday".into()));
 }
+
+// ---------- Shortcuts, and the file to take somewhere else ----------
+
+/// Every order of a bar can have a shortcut, but those that open a menu.
+#[test]
+fn shortcuts_for_the_orders_of_the_ribbon() {
+    let mut a = app(Component::Writer, true);
+    let (_, _, order) = only_in_ribbon(Kind::Writer).next().unwrap();
+    assert!(a.has_keys_of(Kind::Writer, order));
+    let line = format!("textos|Ctrl+Mayús+Alt+F9|{order:?}");
+    a.keys_from_lines(&[line.clone(), "textos|Esc|-".into(), "textos|Ctrl+Alt+Mayús+F8|Tomorrow".into()]);
+    let v = a.keys_as_lines();
+    assert!(v[0] == line && v.len() == 3, "{v:?}");
+    // The one for Esc is kept, and does nothing.
+    assert!(!a.is_own_key(Key::Esc, Mods::default()) && a.is_own_key(Key::F9, Mods { ctrl: true, shift: true, alt: true }));
+}
+#[test]
+fn the_right_button_gives_a_shortcut() {
+    use crate::ui::dialog::Act;
+    put(All::default());
+    let mut a = app(Component::Writer, true);
+    let i = by_order(Kind::Writer, LINK).unwrap() as u16;
+    a.make(bars(Op::Keys(i)));
+    look(&mut a, 1280);
+    a.dialog_action(Act::Button(7));
+    a.key(Key::F9, Mods { ctrl: true, shift: true, alt: true }, None);
+    look(&mut a, 1280);
+    a.dialog_action(Act::Accept);
+    assert_eq!(a.keys_as_lines(), ["textos|Ctrl+Mayús+Alt+F9|Writer(Link)"]);
+}
+#[test]
+fn the_file_goes_and_comes_back() {
+    use crate::ui::dialog::Act;
+    let d = testdir::TempDir::new("my-bars");
+    let to = d.join("mine.rustybars");
+    let text = "[writer]\nquick=Bold\nbar=Bold\ntab=Mía\ngroup=propio::Mía/Una\norder=Print\n";
+    put(All::parse(text));
+    let mut a = app(Component::Writer, true);
+    a.keys_from_lines(&["textos|Ctrl+Mayús+Alt+F9|Writer(Link)".into()]);
+    a.make(bars(Op::Open(Which::Quick)));
+    look(&mut a, 1280);
+    let Some(WindowCommand::SaveAs { id, purpose, .. }) = a.make(Action::Dialog(Act::Button(17))) else { panic!("asks for a name") };
+    a.handle_event(purpose.answer(id, Some(to.clone())));
+    a.dialog_action(Act::Cancel);
+    // Somewhere else, where there is nothing of it.
+    put(All::parse("[calc]\nquick=Save\n"));
+    a.keys_from_lines(&[]);
+    a.make(bars(Op::Open(Which::Quick)));
+    let read = |a: &mut App, p: &Path| {
+        let Some(WindowCommand::Files(id, what)) = a.make(Action::Dialog(Act::Button(16))) else { panic!("asks for a file") };
+        a.handle_event(Event::Files(id, what, vec![p.to_path_buf()]));
+        look(a, 1280);
+    };
+    read(&mut a, &to);
+    // Nothing changes until it is accepted.
+    assert!(a.keys_as_lines().is_empty() && mine().unwrap().all.of[1].quick.is_some());
+    // And the shortcuts are said one by one, with those that go.
+    let (v, strange) = a.keys_that_change(&["textos|Ctrl+Mayús+Alt+F9|Writer(Link)".into(), "todo|Ctrl+Mayús+Alt+F8|Tomorrow".into()]);
+    assert!(v.len() == 1 && v[0].contains("F9") && strange == 1, "{v:?}");
+    a.dialog_action(Act::Accept);
+    let m = mine().unwrap();
+    assert!(m.all.keys.is_none() && m.all.of[1].quick.is_none());
+    assert_eq!((m.all.of[0].quick.clone(), &m.all.of[0].tabs[..], m.all.of[0].groups[0].orders.len()), (Some(vec!["Bold".to_string()]), &["Mía".to_string()][..], 1));
+    assert_eq!(a.keys_as_lines(), ["textos|Ctrl+Mayús+Alt+F9|Writer(Link)"]);
+    // What is not one of these changes nothing.
+    a.make(bars(Op::Open(Which::Quick)));
+    for (i, b) in [&b"hola"[..], b"\xff\xfe\0", b"", &[b'a'; 300 << 10]].iter().enumerate() {
+        let p = d.join(format!("bad{i}"));
+        std::fs::write(&p, b).unwrap();
+        assert!(All::import(&p).is_err());
+        read(&mut a, &p);
+    }
+    assert!(All::import(&d.join("none")).is_err() && All::import(&d).is_err());
+    a.dialog_action(Act::Accept);
+    assert_eq!(mine().unwrap().all, m.all);
+}
+/// A file made to be too much, or to break it.
+#[test]
+fn a_hostile_file() {
+    let mut t = String::from("# RustyOffice bars\n[keys]\n");
+    (0..3000).for_each(|i| t.push_str(&format!("todo|Ctrl+Mayús+F{}|Save\n", i % 13)));
+    t.push_str("[writer]\ngroup=\norder=Print\ngroup=/\ntab=\u{202e}\ntab=//\n");
+    (0..400).for_each(|i| t.push_str(&format!("tab=T{i}\nribbon-without=X{i}\ngroup=propio::T{i}/G\n")));
+    (0..400).for_each(|_| t.push_str("order=Print\nquick=Bold\nbar=+Print\n"));
+    let (all, left_out) = All::parse_counting(&t);
+    assert!(left_out > 1500, "{left_out}");
+    let b = &all.of[0];
+    assert!(b.tabs.len() <= file::MOST_TABS && b.groups.len() <= file::MOST_GROUPS && b.quick.as_ref().unwrap().len() <= file::MOST);
+    // The orders after a group that is not there are not of another.
+    assert!(b.groups.iter().all(|g| g.orders.is_empty()));
+    let lines = all.keys.clone().unwrap();
+    let mut all = all;
+    all.keys = None;
+    put(all);
+    let mut a = app(Component::Writer, true);
+    a.keys_from_lines(&lines);
+    assert!(a.keys_as_lines().len() <= 300);
+    for w in [320, 900] {
+        look(&mut a, w);
+    }
+    a.make(bars(Op::Open(Which::Ribbon)));
+    look(&mut a, 900);
+}
