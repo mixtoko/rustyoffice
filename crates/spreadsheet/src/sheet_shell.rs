@@ -2,7 +2,7 @@
 //! conditional formats, validations, sparklines, views and how it is printed. It comes as its file
 //! says it, with what reads other sheets of that workbook changed for what it had.
 use crate::edit::{err, Editor, R};
-use crate::sheet_copy::{Abroad, Copier};
+use crate::sheet_copy::{Abroad, Copier, Room};
 use crate::sheet_import::travels;
 use crate::structure::{fix, Op};
 use crate::validation::{Class, Validation};
@@ -299,12 +299,12 @@ impl Editor {
     /// Gives sheet `to` of this workbook, that has already its cells, what sheet `i` of the other one has around
     /// them. Says whether something stayed behind.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn bring_shell(&mut self, l: &mut Workbook, (to, i): (usize, usize), other: &mut Editor, trip: &Trip, styles: &HashMap<u16, u16>, formats: &mut HashMap<usize, usize>, pictures: &mut HashMap<String, String>) -> R<bool> {
+    pub(crate) fn bring_shell(&mut self, l: &mut Workbook, (to, i): (usize, usize), other: &mut Editor, trip: &Trip, styles: &HashMap<u16, u16>, formats: &mut HashMap<usize, usize>, pictures: &mut HashMap<String, String>, room: &mut Room) -> R<bool> {
         let (part, own) = (other.parts[i].clone(), self.parts[to].clone());
         let x = chunks::text(&other.package.part(&part).map_err(err)?).map_err(err)?;
         let rels = other.package.relationships(&part);
         let names = trip.from.names.iter().filter(|n| ooxml::chart::modern::is_own_name(&n.name)).map(|n| (n.name.to_lowercase(), trip.from.chart_ref(&n.name).to_string())).collect();
-        let mut c = Copier { q: &mut self.package, names: ("", ""), own: names, charts: HashMap::new(), known: Default::default(), from: Some(Abroad { q: &mut other.package, trip, pictures }), lost: false };
+        let mut c = Copier { q: &mut self.package, names: ("", ""), own: names, done: HashMap::new(), room, known: Default::default(), from: Some(Abroad { q: &mut other.package, trip, pictures }), lost: false };
         let there = c.of_sheet(&part, &own).map_err(err)?;
         let mut lost = c.lost;
         let p = chunks::split(&x).map_err(err)?;

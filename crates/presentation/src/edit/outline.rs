@@ -181,6 +181,11 @@ impl Editor {
     pub fn outline_shapes(&mut self, i: usize) -> (Option<u32>, Option<u32>) {
         self.xml(i).map(|x| shapes(&x.0.root)).unwrap_or_default()
     }
+    /// Whether slide `i` has nothing but its placeholders, and no notes.
+    pub fn is_untouched(&mut self, i: usize) -> bool {
+        let shapes = |e: &Elem| e.is("sp") || e.is("pic") || e.is("graphicFrame") || e.is("grpSp") || e.is("cxnSp") || e.is("contentPart") || e.is("AlternateContent");
+        self.state.slides.get(i).is_some_and(|s| s.notes.is_none()) && self.xml(i).is_ok_and(|x| super::tree_of(&x.0.root).is_some_and(|t| t.elems().filter(|e| shapes(e)).all(|e| super::placeholder_of(e).is_some())))
+    }
     pub fn outline(&mut self, i: usize) -> OutlineSlide {
         let Ok(x) = self.xml(i) else { return OutlineSlide::default() };
         let (t, b) = shapes(&x.0.root);

@@ -157,6 +157,10 @@ impl Editor {
         let has = |l: &Layout| kinds.iter().all(|k| l.bookmarks.iter().any(|m| m.0 == *k || (*k == "obj" && m.0 == "body")));
         (0..self.layouts.len()).filter(|k| has(&self.layouts[*k])).min_by_key(|k| self.layouts[*k].bookmarks.len()).unwrap_or(0)
     }
+    /// The layout of a slide with a title and a text.
+    pub fn content_layout(&self) -> usize {
+        self.layout_with(&["title", "obj"])
+    }
     /// Writes lines in the first placeholder of one of those kinds.
     fn fill_placeholder(&mut self, i: usize, kinds: &[&str], lines: &[String]) -> R<()> {
         let lang = crate::text_language();
