@@ -92,6 +92,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **A file that goes back and forth between RustyOffice and LibreOffice stays as it was**, however many times. In presentations and drawings (ODP, ODG), the next
+  shape drawn in LibreOffice was not seen, as its default style had lost its fill and its line; a master no longer forgets that its text shrinks to fit, an empty
+  title its box, nor a footer its letter. In a text, the note written about a tracked change is kept, and an index no longer adds a style and a tab with each save. In a
+  sheet, merged cells keep the format of their column and shapes their font, and a picture that does not follow the cells does not shrink and move with each row put in.
 - **An ODS spreadsheet saved in the United States had its dates the other way round in LibreOffice**, day first, and its built-in currency was the euro. Short dates now
   follow the country where the file is opened, in both programs, as they do in Excel files.
 - Reviewing the spelling without a dictionary of the language said that there was nothing left to review: it now says that it is missing and leads to where it is
