@@ -52,6 +52,12 @@ pub struct PropC {
     pub font: Option<String>,
     pub font_east_asia: Option<String>,
     pub font_complex: Option<String>,
+    /// What the font is asked for, as `ooxml::font_features`: with a `!` before it, and nothing else.
+    pub features: Option<String>,
+    /// How little is seen through them, in per cent.
+    pub opacity: Option<u8>,
+    /// Degrees they are turned, anticlockwise, and whether they are fitted to the line.
+    pub turn: Option<(u16, bool)>,
     pub size: Option<f32>,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
@@ -97,13 +103,16 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         self.kept.over(super::kept::LETTERS, &o.kept, || super::odt_write::letter_attrs(o));
+        if self.features.is_some() || o.features.is_some() {
+            super::letter_features::over(&mut self.features, o.font.is_some(), &o.features);
+        }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border, opacity, turn);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropC, said: &[&PropC]) {
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border);
+        m!(font, font_east_asia, font_complex, features, size, bold, italic, underline, underline_color, overline, overline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex, relief, emphasis, border, opacity, turn);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -116,6 +125,10 @@ pub enum Align {
     Center,
     Right,
     Just,
+    /// The last line too.
+    JustAll,
+    /// The last line in the centre.
+    JustCenter,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LineRule {
@@ -198,6 +211,8 @@ pub struct PropP {
     pub frame: Option<Box<super::frames::Frame>>,
     pub hyphenate: Option<bool>,
     pub line_numbers: Option<bool>,
+    /// Whether its lines follow the grid of the page.
+    pub grid: Option<bool>,
     /// What an ODT says and is not in the others, and the same of its hyphenation and its drop cap.
     pub kept: Kept,
     pub breaks: Kept,
@@ -212,12 +227,12 @@ impl PropP {
             self.cap.clone_from(&o.cap);
         }
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
     /// Takes from `o` what neither this nor any of `said` defines.
     pub fn under(&mut self, o: &PropP, said: &[&PropP]) {
         macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
-        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, grid, page_break_before, background, borders, between, box_shadow, outline, rtl, drop_cap, hyphenate, line_numbers);
     }
 }
 
@@ -913,6 +928,8 @@ pub struct Page {
     pub column_gap: f32,
     /// A line between the columns.
     pub col_separator: bool,
+    /// The height of its grid of lines (`w:docGrid`, `style:layout-grid-mode`); 0, without it.
+    pub grid: f32,
     /// Its columns go from right to left (`w:bidi`, `style:writing-mode="rl-tb"`).
     pub rtl: bool,
     pub background: Option<String>,
@@ -927,6 +944,8 @@ pub struct Page {
     /// Its first page was of another style: `layout` is that of the ones that follow.
     pub first: Option<std::sync::Arc<super::page_layout::First>>,
 }
+/// How high a grid may be.
+pub const GRID: std::ops::RangeInclusive<f32> = 1. ..=1584.;
 impl Page {
     /// The width of the text, without its margins.
     pub fn text_width(&self) -> f32 {
@@ -952,6 +971,7 @@ impl Default for Page {
             columns: 1,
             column_gap: 36.,
             col_separator: false,
+            grid: 0.,
             rtl: false,
             background: None,
             page_num_format: None,
@@ -1163,6 +1183,26 @@ impl Doc {
         }
         if lost {
             self.warn("Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.");
+        }
+    }
+    /// The letters of each text and paragraph mark, after the styles they have: of the paragraph and of the text.
+    pub fn each_letters(&mut self, f: &mut dyn FnMut(Option<&str>, Option<&str>, &mut PropC)) {
+        for s in &mut self.sections {
+            let stories = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|h| [&mut h.normal, &mut h.first_line, &mut h.even_pages]).flatten();
+            for b in std::iter::once(&mut s.blocks).chain(stories) {
+                each_block(b, true, &mut |b, _| {
+                    let Block::P(p) = b else { return };
+                    let of = p.style.as_deref();
+                    f(of, None, &mut p.pc);
+                    for i in &mut p.ins {
+                        match i {
+                            Ins::Text { style, pc, .. } => f(of, style.as_deref(), pc),
+                            Ins::Tab { pc } | Ins::Field { pc, .. } | Ins::Note { pc, .. } => f(of, None, pc),
+                            _ => {}
+                        }
+                    }
+                }, &|_| false);
+            }
         }
     }
     pub fn warn(&mut self, s: &str) {

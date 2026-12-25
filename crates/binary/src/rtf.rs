@@ -86,18 +86,24 @@ struct Chars {
     scale: u16,
     /// Index in `output::EMPHASIS`.
     emphasis: u8,
+    /// Index in `output::TURNS`.
+    turn: u8,
+    /// How much is seen through them, in per cent.
+    faint: u8,
     border: Option<Border>,
 }
 
 const NOT_SAID: u8 = 10;
-const KEEP_NEXT: u8 = 1;
-const KEEP_LINES: u8 = 2;
-const PAGE_BREAK: u8 = 4;
-const WIDOWS: u8 = 8;
-const CONTEXTUAL: u8 = 16;
-const RTL: u8 = 32;
-const NO_LINES: u8 = 64;
-const NO_HYPHENS: u8 = 128;
+const KEEP_NEXT: u16 = 1;
+const KEEP_LINES: u16 = 2;
+const PAGE_BREAK: u16 = 4;
+const WIDOWS: u16 = 8;
+const CONTEXTUAL: u16 = 16;
+const RTL: u16 = 32;
+const NO_LINES: u16 = 64;
+const NO_HYPHENS: u16 = 128;
+/// `\nosnaplinegrid`.
+const OFF_GRID: u16 = 256;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Border {
@@ -131,7 +137,7 @@ struct Para {
     after: i32,
     line: i32,
     line_multiple: bool,
-    flags: u8,
+    flags: u16,
     /// 0 to 8; 9 is body text and `NOT_SAID` leaves the one of the style.
     outline: u8,
     background: u16,
@@ -289,6 +295,9 @@ struct Section {
     title: bool,
     landscape: bool,
     gutter: i32,
+    /// The height of its grid, and whether lines follow it.
+    grid: i32,
+    on_grid: bool,
     first_page: Option<i32>,
     /// How its pages are numbered, if not with figures.
     format: &'static str,
@@ -306,7 +315,7 @@ struct Section {
 }
 impl Default for Section {
     fn default() -> Self {
-        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, gutter: 0, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], from_page: false, rtl: false, areas: Default::default() }
+        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, gutter: 0, grid: 0, on_grid: false, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], from_page: false, rtl: false, areas: Default::default() }
     }
 }
 
@@ -1457,7 +1466,7 @@ impl<'a> Reader<'a> {
     fn para(&mut self) -> &mut Para {
         Rc::make_mut(&mut self.state.para)
     }
-    fn para_flag(&mut self, k: u8, on: bool) {
+    fn para_flag(&mut self, k: u16, on: bool) {
         let p = self.para();
         p.flags = if on { p.flags | k } else { p.flags & !k };
     }

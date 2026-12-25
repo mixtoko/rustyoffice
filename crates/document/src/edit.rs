@@ -40,6 +40,7 @@ mod notes;
 mod own_copies;
 mod stories;
 pub(crate) mod anchors;
+mod letters;
 mod paragraph;
 mod clipboard;
 mod excerpt;
@@ -114,6 +115,8 @@ mod tracked_chain_tests;
 mod tracked_more_tests;
 #[cfg(test)]
 mod tracked_objects_tests;
+#[cfg(test)]
+mod letters_tests;
 #[cfg(test)]
 mod many_tests;
 mod paragraph_tools;
@@ -200,6 +203,12 @@ pub enum CharFormat {
     Shadow(bool),
     /// Raised (1), sunken (-1) or neither.
     Relief(i8),
+    /// What the font is asked for in one of the groups of `ooxml::font_features`, as it writes it.
+    Features(ooxml::font_features::Group, String),
+    /// How little is seen through the letters, in per cent, and their colour if they have none of their own.
+    Opacity(u8, Option<u32>),
+    /// Degrees that the letters are turned, anticlockwise (0, 90 or 270), and whether they are fitted to the line.
+    Turn(u16, bool),
     /// Language tag; empty, the one of the document; `zxx`, not checked.
     Language(String),
     Clear,
@@ -654,7 +663,7 @@ fn notes_of(b: &[Block]) -> Vec<usize> {
 const R_ORDER: &[&str] = &[
     "rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid", "vanish",
     "webHidden", "color", "spacing", "w", "kern", "position", "sz", "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign", "rtl", "cs", "em", "lang",
-    "eastAsianLayout", "specVanish", "oMath", "rPrChange",
+    "eastAsianLayout", "specVanish", "oMath", "overline", "textFill", "ligatures", "numForm", "numSpacing", "stylisticSets", "cntxtAlts", "features", "rPrChange",
 ];
 /// Word's name of a kind of line.
 fn line_name(k: Underline) -> &'static str {
@@ -673,8 +682,14 @@ fn is_ours(x: &Elem) -> bool {
 }
 /// If there is something only of this program in a part, the part says that others can go past it.
 fn say_ours(root: &mut Elem) {
-    let mut ours = false;
-    root.walk(&mut |x| ours = ours || is_ours(x));
+    let (mut ours, mut newer) = (false, false);
+    root.walk(&mut |x| {
+        ours = ours || is_ours(x);
+        newer = newer || x.prefix() == "w14";
+    });
+    if newer {
+        ignorable(root, "w14", letters::W14);
+    }
     if ours {
         ignorable(root, "ro", ooxml::chart::ODF_URI);
     }
@@ -3702,8 +3717,19 @@ impl Editor {
                     set(&["imprint"], &[("val", on(*n < 0))]);
                 }
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
-                CharFormat::Font(f) => set(&["rFonts"], &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]),
-                CharFormat::Color(c) => set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
+                CharFormat::Font(f) => {
+                    let f = self.font_with_features(r, f);
+                    let e = self.e("rFonts", &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]);
+                    r.remove("rFonts");
+                    insert(r, e, R_ORDER);
+                }
+                CharFormat::Color(c) => {
+                    set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]);
+                    self.recolored(r, *c);
+                }
+                CharFormat::Features(g, f) => self.ask_font(r, *g, f),
+                CharFormat::Opacity(v, c) => self.fade(r, *v, *c),
+                CharFormat::Turn(d, fit) => self.turn_letters(r, *d, *fit),
                 CharFormat::Background(c) => {
                     r.remove("highlight");
                     r.remove("shd");
@@ -3952,13 +3978,7 @@ impl Editor {
                 match f {
                     ParaFormat::Align(a) => {
                         q.remove("jc");
-                        let k = match a {
-                            Align::Left => "left",
-                            Align::Center => "center",
-                            Align::Right => "right",
-                            Align::Justified => "both",
-                        };
-                        let k = e.e("jc", &[("val", k)]);
+                        let k = e.aligned(*a);
                         insert(q, k, PPR_ORDER);
                     }
                     ParaFormat::Style(_) => {
@@ -4510,11 +4530,7 @@ impl Editor {
         for p in &mut self.others {
             p.dirty |= self.touched.old_copies(&mut p.tree.root, &mut self.old_copies);
         }
-        let mut ours = false;
-        self.tree.root.walk(&mut |x| ours = ours || is_ours(x));
-        if ours {
-            ignorable(&mut self.tree.root, "ro", ooxml::chart::ODF_URI);
-        }
+        say_ours(&mut self.tree.root);
         // In a document that is not only for this program, whatever is pasted from one that is.
         if !self.is_held() {
             own_copies::leave_out_unseen(&mut self.tree.root);

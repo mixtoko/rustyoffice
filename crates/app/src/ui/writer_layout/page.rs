@@ -16,7 +16,7 @@ const WATERMARK_FONTS: [&str; 4] = ["Carlito", "Caladea", "Liberation Sans", "Li
 /// Where the format of the page goes.
 const SCOPES: [&str; 3] = ["Esta sección", "Todo el documento", "Desde el cursor"];
 
-const PAGE_LINES: [Line; 13] = [
+const PAGE_LINES: [Line; 14] = [
     Line::Group("Papel"),
     Line::Of(&[0, 3]),
     Line::Of(&[1, 2]),
@@ -24,6 +24,7 @@ const PAGE_LINES: [Line; 13] = [
     Line::Of(&[4, 5]),
     Line::Of(&[6, 7]),
     Line::Of(&[12, 15]),
+    Line::Of(&[16]),
     Line::Group("Encabezado y pie"),
     Line::Of(&[8, 9]),
     Line::Of(&[10, 11]),
@@ -199,6 +200,7 @@ impl App {
             ("Margen de encuadernación (cm)", length(d.gutter)),
             ("Márgenes simétricos, para imprimir a dos caras", Value::Check(mirrored)),
             ("Aplicar a", choose(0, &SCOPES)),
+            ("Cuadrícula de líneas cada (pt; vacío: sin ella)", text(if d.grid > 0. { crate::regional::decimal(format!("{}", d.grid)) } else { String::new() })),
         ];
         let tab = self.layout_tab();
         let mut d = Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab);
@@ -320,6 +322,11 @@ impl App {
                 };
                 p.vertical = [Vertical::Top, Vertical::Center, Vertical::Bottom][d.selected(12).min(2)];
                 p.gutter = size(13)?;
+                p.grid = match d.text(16).trim() {
+                    "" => 0.,
+                    _ if d.is_same(16) => before.grid,
+                    t => number(t).filter(|v| (1. ..=1584.).contains(v)).ok_or("La altura de la cuadrícula va de 1 a 1584 puntos")?,
+                };
                 let mirrored = d.is_checked(14);
                 let turned = mirrored != self.has_mirrored_margins();
                 let same = p == **before;

@@ -5168,3 +5168,34 @@ Escribe el código del campo	Typ de code van het veld
 Este campo solo se puede ver: {}	Dit veld kan alleen worden bekeken: {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Zet de cursor in een veld: een datum, een paginanummer, een verwijzing…
 Entrada sin número	Item zonder nummer
+Justificada, también la última línea	Uitgevuld, ook de laatste regel
+Justificada, la última línea centrada	Uitgevuld, laatste regel gecentreerd
+Letra avanzada	Lettertype, geavanceerd
+Las habituales	De gebruikelijke
+También las opcionales	Ook de optionele
+También las históricas	Ook de historische
+Las de la fuente	Zoals in het lettertype
+Alineadas	Kapitaalhoogte
+De estilo antiguo	Oude stijl
+El de la fuente	Zoals in het lettertype
+Igual en todas	Bij alle gelijk
+90° hacia arriba	90° omhoog
+270° hacia abajo	270° omlaag
+Los conjuntos de estilo son números del 1 al 20	Stilistische sets zijn getallen van 1 tot 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Lettertypefuncties hebben vier letters, zoals “frac” of “zero=1”
+La transparencia va del 0 al 100 %	De transparantie loopt van 0 tot 100%
+Esta fuente no tiene funciones que elegir.	Dit lettertype heeft geen functies om te kiezen.
+Esta fuente tiene: {}	Dit lettertype heeft: {}
+Ajustar a la línea	Aan regel aanpassen
+Funciones de la fuente	Lettertypefuncties
+Ligaduras	Ligaturen
+Cifras	Cijfers
+Versalitas de la propia fuente	Kleinkapitalen van het lettertype zelf
+Formas según el contexto	Contextuele vormen
+Conjuntos de estilo	Stilistische sets
+Avanzado	Geavanceerd
+Otras	Andere
+Proporcional	Proportioneel
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Regelraster om de (pt; leeg: geen)
+La altura de la cuadrícula va de 1 a 1584 puntos	De hoogte van het raster loopt van 1 tot 1584 punten
+Ajustar las líneas a la cuadrícula de la página	Regels op het paginaraster uitlijnen

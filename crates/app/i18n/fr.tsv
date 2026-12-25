@@ -5232,3 +5232,34 @@ Escribe el código del campo	Saisissez le code du champ
 Este campo solo se puede ver: {}	Ce champ ne peut être que consulté : {}
 Pon el cursor en un campo: una fecha, un número de página, una referencia…	Placez le curseur dans un champ : une date, un numéro de page, une référence…
 Entrada sin número	Élément sans numéro
+Justificada, también la última línea	Justifié, dernière ligne comprise
+Justificada, la última línea centrada	Justifié, dernière ligne centrée
+Letra avanzada	Police, options avancées
+Las habituales	Les habituelles
+También las opcionales	Facultatives aussi
+También las históricas	Historiques aussi
+Las de la fuente	Celles de la police
+Alineadas	Alignées
+De estilo antiguo	Elzéviriennes
+El de la fuente	Celle de la police
+Igual en todas	Identique pour toutes
+90° hacia arriba	90° vers le haut
+270° hacia abajo	270° vers le bas
+Los conjuntos de estilo son números del 1 al 20	Les jeux stylistiques sont des nombres de 1 à 20
+Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»	Les fonctions de la police ont quatre lettres, comme « frac » ou « zero=1 »
+La transparencia va del 0 al 100 %	La transparence va de 0 à 100 %
+Esta fuente no tiene funciones que elegir.	Cette police n'a pas de fonctions à choisir.
+Esta fuente tiene: {}	Cette police a : {}
+Ajustar a la línea	Ajuster à la ligne
+Funciones de la fuente	Fonctions de la police
+Ligaduras	Ligatures
+Cifras	Chiffres
+Versalitas de la propia fuente	Petites capitales de la police elle-même
+Formas según el contexto	Formes contextuelles
+Conjuntos de estilo	Jeux stylistiques
+Avanzado	Avancé
+Otras	Autres
+Proporcional	Proportionnelle
+Cuadrícula de líneas cada (pt; vacío: sin ella)	Grille de lignes tous les (pt ; vide : aucune)
+La altura de la cuadrícula va de 1 a 1584 puntos	La hauteur de la grille va de 1 à 1584 points
+Ajustar las líneas a la cuadrícula de la página	Aligner les lignes sur la grille de la page

@@ -185,7 +185,7 @@ impl Writer<'_> {
         let align = match p.prop.align {
             Align::Center => "center",
             Align::Right => "right",
-            Align::Justified => "justify",
+            Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => "justify",
             Align::Left => "left",
         };
         let _ = write!(r, " text-align: {align}; margin: {} {} {} {};", pt(p.prop.before), pt(p.prop.right), pt(p.prop.after), pt(p.prop.left));

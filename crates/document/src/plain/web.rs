@@ -671,7 +671,7 @@ fn style(a: Align) -> &'static str {
     match a {
         Align::Center => " style=\"text-align:center\"",
         Align::Right => " style=\"text-align:right\"",
-        Align::Justified => " style=\"text-align:justify\"",
+        Align::Justified | Align::JustifiedAll | Align::JustifiedCenter => " style=\"text-align:justify\"",
         Align::Left => "",
     }
 }

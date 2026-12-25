@@ -208,6 +208,8 @@ pub struct ParaProps {
     pub keep_next: bool,
     pub keep_lines: bool,
     pub page_break_before: bool,
+    /// Its lines follow the grid of the page.
+    pub grid: Option<bool>,
     pub widow_control: Option<bool>,
     /// No space between paragraphs of the same style.
     pub contextual: Option<bool>,
@@ -265,6 +267,7 @@ impl ParaProps {
                 0x2407 => self.page_break_before = b != 0,
                 0x2431 => self.widow_control = Some(b != 0),
                 0x6645 | 0x6646 => self.elsewhere = Some(u32_(d, 0)),
+                0x2447 => self.grid = Some(b != 0),
                 0x246D => self.contextual = Some(b != 0),
                 0x260A => self.list_level = Some(b),
                 0x460B => self.list = Some(w),
@@ -438,6 +441,9 @@ pub struct Sec {
     pub from_page: bool,
     /// A line between the columns.
     pub line: bool,
+    /// The height of its grid, and whether lines follow it.
+    pub grid: u16,
+    pub on_grid: bool,
 }
 impl Default for Sec {
     fn default() -> Self {
@@ -458,6 +464,8 @@ impl Default for Sec {
             borders: [Border::default(); 4],
             from_page: false,
             line: false,
+            grid: 0,
+            on_grid: false,
         }
     }
 }
@@ -490,6 +498,8 @@ impl Sec {
                 0xD234..=0xD237 => self.borders[s as usize - 0xD234] = brc(d.get(1..).unwrap_or(&[])),
                 0x522F => self.from_page = w >> 5 & 7 == 1,
                 0x3019 => self.line = b != 0,
+                0x5032 => self.on_grid = w != 0,
+                0x9031 => self.grid = w,
                 _ => {}
             }
         }

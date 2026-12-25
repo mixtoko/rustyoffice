@@ -476,7 +476,7 @@ fn jc(a: Align) -> Option<&'static str> {
         Align::Left => None,
         Align::Center => Some("center"),
         Align::Right => Some("right"),
-        Align::Justified => Some("both"),
+        a => Some(a.word()),
     }
 }
 

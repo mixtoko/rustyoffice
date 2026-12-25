@@ -721,6 +721,7 @@ impl DocxWriter<'_> {
         }
         o.push_str(super::typography::docx_hyphens(p));
         b(&mut o, "bidi", p.rtl);
+        b(&mut o, "snapToGrid", p.grid);
         if p.before.is_some() || p.after.is_some() || p.line_spacing.is_some() {
             o.push_str("<w:spacing");
             if let Some(v) = p.before {
@@ -774,6 +775,8 @@ impl DocxWriter<'_> {
                 Align::Center => "center",
                 Align::Right => "right",
                 Align::Just => "both",
+                Align::JustAll => "distribute",
+                Align::JustCenter => "both\" ro:last=\"center",
             };
             let _ = write!(o, "<w:jc w:val=\"{v}\"/>");
         }
@@ -1704,6 +1707,9 @@ impl DocxWriter<'_> {
         if p.rtl {
             o.push_str("<w:bidi/>");
         }
+        if p.grid > 0. {
+            let _ = write!(o, "<w:docGrid w:type=\"lines\" w:linePitch=\"{}\"/>", tw(p.grid));
+        }
         o + "</w:sectPr>"
     }
 }
@@ -1866,6 +1872,11 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         }
         o.push_str("/>");
     }
+    if let Some((d, fit)) = c.turn {
+        let word = if d == 0 { "0" } else { "1" };
+        let _ = write!(o, "<w:eastAsianLayout w:vert=\"{word}\"{}{}/>", if d > 0 && !fit { " w:vertCompress=\"1\"" } else { "" }, if d == 270 { " ro:turn=\"270\"" } else { "" });
+    }
+    super::letter_features::write(&mut o, c);
     o
 }
 

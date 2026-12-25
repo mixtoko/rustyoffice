@@ -245,6 +245,8 @@ pub(crate) struct Engine<'a> {
     pub(crate) straight: u32,
     /// The chain of boxes that has it: all of them are.
     straight_chain: Option<u32>,
+    /// The grid of the section (`Section::grid`).
+    pub(crate) grid: f32,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -410,6 +412,7 @@ impl<'a> Engine<'a> {
             chains: None,
             straight: doc.straight,
             straight_chain: linked::chain_of(doc, doc.straight),
+            grid: doc.sections.first().map_or(0., |s| s.grid),
         }
     }
 
@@ -1647,11 +1650,13 @@ impl<'a> Engine<'a> {
         let s = &self.doc.sections[i];
         if i > 0 && !self.page_list.is_empty() {
             self.sec = i - 1;
+            self.grid = self.doc.sections[i - 1].grid;
             self.close_columns();
         }
         let ant = self.page_list.last().map(|p| &self.doc.sections[p.sec]);
         let continues = s.start == Start::Continuous && ant.is_some_and(|a| a.width == s.width && a.height == s.height);
         self.sec = i;
+        self.grid = s.grid;
         if continues {
             // Continues on the same page, below what came before.
             self.y = self.y.max(self.y_max);
@@ -1733,6 +1738,7 @@ impl<'a> Engine<'a> {
         self.page_list = vec![PageState::default(); h.page_list - 1];
         self.page_list.push(h.page_idx);
         self.sec = h.sec;
+        self.grid = self.s().grid;
         (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
         self.page_num = number(self.page_idx().num, &self.s().page_num_format);
         self.page_value = (self.page_idx().num, self.sec);
@@ -2056,6 +2062,12 @@ impl<'a> Engine<'a> {
     }
     /// Its floating objects are placed relative to the page, in `background`.
     fn painted_area(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
+        let of_body = std::mem::replace(&mut self.grid, s.grid);
+        let r = self.painted_on_grid(z, s, left, footer, w, background);
+        self.grid = of_body;
+        r
+    }
+    fn painted_on_grid(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
         let (mut clean, floating) = apart(z);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
