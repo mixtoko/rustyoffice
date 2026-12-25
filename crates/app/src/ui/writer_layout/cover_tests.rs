@@ -20,9 +20,11 @@ fn a_cover_is_put_changed_and_taken_away() {
     assert!(!b.app.cover_options().iter().any(|o| o.text == "Quitar la portada"));
     run(&mut b, Tool::Cover);
     let d = b.app.dialog.as_mut().unwrap();
-    (TEXTS..TEXTS + 4).for_each(|k| d.set(k, ""));
+    d.set(TEXTS + 2, "Ana");
+    assert_eq!(d.text(TEXTS), "");
     b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_some(), "it has to say something");
+    (TEXTS..TEXTS + 4).for_each(|k| b.app.dialog.as_mut().unwrap().set(k, ""));
     b.app.dialog.as_mut().unwrap().set(TEXTS, "Memoria");
     b.app.dialog_action(Act::Choose(LOOK, 2));
     b.paint();
@@ -31,7 +33,8 @@ fn a_cover_is_put_changed_and_taken_away() {
     assert!(b.app.dialog.is_none());
     let t = texts(&mut b);
     assert_eq!((t[0].as_str(), t.last().unwrap().as_str()), ("Memoria", "Cuerpo"));
-    assert_eq!(b.app.vw_layout().unwrap().pages.len(), 2);
+    let v = b.app.vw_layout().unwrap();
+    assert_eq!((v.pages.len(), v.bar(true).0), (2, 0.), "it is what is seen");
     // What is written goes on where it was.
     b.type_text("!");
     assert_eq!(texts(&mut b).last().unwrap(), "Cuerpo!");

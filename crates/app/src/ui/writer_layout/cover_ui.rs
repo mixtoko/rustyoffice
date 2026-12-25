@@ -54,15 +54,15 @@ impl Cover {
     fn said(d: &Window) -> CoverText {
         std::array::from_fn(|k| d.text(TEXTS + k as u8).trim().to_string())
     }
-    /// The page as it will be, with the names of the texts in the place of those that are missing.
+    /// The page as it will be, with a word in the place of the title until there is one.
     fn show(&mut self, app: &mut App, text: &CoverText) {
         let now = (self.chosen, text.clone());
         if self.shown.as_ref() == Some(&now) {
             return;
         }
         let mut said = text.clone();
-        if said.iter().all(|t| t.is_empty()) {
-            said = NAMES.map(|n| crate::lang::tr(n).to_string());
+        if said[0].trim().is_empty() {
+            said[0] = crate::lang::tr(NAMES[0]).to_string();
         }
         let mut e = Editor::blank();
         let s = (e.start(), e.start());
@@ -106,10 +106,14 @@ impl Content for Cover {
     }
     fn accept(&mut self, app: &mut App, d: &mut Window) -> Result<(), String> {
         let (k, t) = (self.chosen, Self::said(d));
-        if t.iter().all(|t| t.is_empty()) {
+        if t[0].is_empty() {
             return Err("escribe al menos el título".into());
         }
         app.edit_word(|e, s| e.put_cover(s, k, &t));
+        // What is written goes on where it was, but what is new is there to be seen.
+        if let Some(v) = app.vw_layout() {
+            v.go_to_page(0);
+        }
         Ok(())
     }
 }
