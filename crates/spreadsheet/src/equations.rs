@@ -166,19 +166,32 @@ impl Stand<'_> {
         o
     }
 }
-/// A box filled with a picture in the place of a shape, that cannot be written in, as Excel does.
+/// A box filled with a picture in the place of a shape, that cannot be written in, as Excel does. Turned, it is a
+/// picture: LibreOffice turns the box and not what fills it.
 fn filled(x: &Elem, id: &str, said: &str) -> String {
     let name = x.child("nvSpPr").and_then(|n| n.child("cNvPr"));
     let of = |k: &str| name.and_then(|n| n.attr(k)).map(|v| escape(&v)).unwrap_or_default();
     // Turned as the shape is. What the picture shows is already turned over.
+    let mut turned = false;
     let place = x.child("spPr").and_then(|p| p.child("xfrm")).map_or(String::new(), |f| {
         let mut f = f.clone();
         f.remove_attr("flipH");
         f.remove_attr("flipV");
+        turned = f.attr("rot").is_some_and(|r| r != "0");
         told(&f)
     });
     let said: String = said.trim().chars().take(1000).collect();
     let locks = ["Grp", "Rot", "ChangeAspect", "Move", "Resize", "EditPoints", "AdjustHandles", "ChangeArrowheads", "ChangeShapeType", "TextEdit"].map(|k| format!(" no{k}=\"1\"")).concat();
+    if turned {
+        return format!(
+            "<xdr:pic xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:nvPicPr><xdr:cNvPr id=\"{}\" name=\"{}\" descr=\"{}\"/><xdr:cNvPicPr><a:picLocks{}/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r=\"{REL}\" r:embed=\"{}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr>{place}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>",
+            of("id"),
+            of("name"),
+            escape(&said),
+            locks.replace(" noTextEdit=\"1\"", ""),
+            escape(id)
+        );
+    }
     format!(
         "<xdr:sp xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"{}\" name=\"{}\" descr=\"{}\"/><xdr:cNvSpPr><a:spLocks{locks}/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr>{place}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:blipFill rotWithShape=\"1\"><a:blip xmlns:r=\"{REL}\" r:embed=\"{}\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr><a:noFill/></a:rPr><a:t> </a:t></a:r></a:p></xdr:txBody></xdr:sp>",
         of("id"),

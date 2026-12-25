@@ -15,7 +15,7 @@ pub(crate) mod write_pptx;
 mod geometry;
 pub(crate) mod fontwork;
 pub(crate) mod embedded;
-mod equations;
+pub(crate) mod equations;
 pub(crate) mod glue;
 mod fields;
 mod groups;

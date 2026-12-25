@@ -385,6 +385,7 @@ struct Ods {
     /// The part of each picture of those, by where it is.
     signature_parts: HashMap<*const Vec<u8>, String>,
     charts: Vec<Chart>,
+    formulas: super::equations::Drawn,
     /// Height of a row of one line of the default style.
     row_height: f64,
     /// Common cell styles that become named styles.
@@ -403,6 +404,8 @@ enum Chart {
     Same(usize),
     /// It was not a chart, but a document.
     Object(Box<super::objects::Inside>),
+    /// It was a formula.
+    Formula(Box<crate::slides::equations::Formula>),
     /// It could not be read: its picture, if there is one that can be shown.
     Image(String),
     Lost,
@@ -623,6 +626,8 @@ enum Placed {
     Chart(usize),
     /// Its XML, with `{who}` where its name goes.
     Shape(String),
+    /// One with equations.
+    Equation(Box<super::equations::Both>),
     /// What it has, from the back to the front, each with its own place.
     Group(Vec<Floating>),
 }
@@ -2607,7 +2612,7 @@ impl Ods {
                 self.warning(crate::chart::TOO_MANY);
                 return;
             }
-            self.charts.push(match (o.child("document"), href(&o.name)) {
+            self.charts.push(match (o.child("document").or(o.child("math")), href(&o.name)) {
                 (Some(d), _) => Chart::Inline(d.clone()),
                 (None, Some(p)) => Chart::Pending(p, picture),
                 // Written inside of the file itself.
@@ -2639,9 +2644,11 @@ impl Ods {
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
         let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
         let picture = matches!(content, Placed::Image(_));
+        // A formula may be turned, and it is not known yet whether it is one.
+        let turns = picture || matches!(content, Placed::Chart(_));
         let over = |k: &str| prop("style:mirror").is_some_and(|v| v.split_whitespace().any(|w| w == k));
         let size = (pt("width").max(0.), pt("height").max(0.));
-        let (at, turn) = m.attr("transform").filter(|_| picture).map_or(((pt("x"), pt("y")), 0.), |t| super::shapes::turned(t, (pt("x"), pt("y")), size));
+        let (at, turn) = m.attr("transform").filter(|_| turns).map_or(((pt("x"), pt("y")), 0.), |t| super::shapes::turned(t, (pt("x"), pt("y")), size));
         h.floating.push(Floating {
             cell,
             x: at.0,
@@ -2763,7 +2770,7 @@ impl Ods {
             flip: Default::default(),
             clip: None,
             joint: super::connectors::read(m, Some(&r.xml), r.line),
-            content: Placed::Shape(r.xml),
+            content: if r.maths.is_empty() { Placed::Shape(r.xml) } else { Placed::Equation(Box::new(super::equations::Both::of(r.xml, &r.maths))) },
             z: m.num("z-index").unwrap_or(0),
         });
     }
@@ -2795,13 +2802,40 @@ impl Ods {
             _ => None,
         }
     }
+    /// The frames whose object was a formula are shapes with an equation.
+    fn with_equations(&mut self, v: &mut [Floating]) {
+        for m in v {
+            let i = match &mut m.content {
+                Placed::Chart(i) => *i,
+                Placed::Group(inside) => {
+                    self.with_equations(inside);
+                    continue;
+                }
+                _ => continue,
+            };
+            let i = if let Some(Chart::Same(k)) = self.charts.get(i) { *k } else { i };
+            if let Some(Chart::Formula(f)) = self.charts.get(i) {
+                // One that was never laid out says no size.
+                if m.w < 3. || m.h < 3. {
+                    let (w, h) = f.natural;
+                    (m.w, m.h) = (w as f64 / crate::slides::equations::POINT, h as f64 / crate::slides::equations::POINT);
+                }
+                match self.formulas.shape(f, [m.x, m.y, m.w, m.h], m.turn.map_or(0., |t| t.0), &mut self.read_images) {
+                    Some(x) => m.content = Placed::Equation(Box::new(x)),
+                    None => m.content = Placed::Chart(usize::MAX),
+                }
+            } else {
+                m.turn = None;
+            }
+        }
+    }
     /// The objects with what came of their charts: the ones that could not be read go, and the
     /// embedded objects are apart, also those of a group, because Excel has them outside.
     fn settled(&self, v: Vec<Floating>, controls: &mut Vec<(Floating, fc::Control)>) -> Vec<Floating> {
         let mut out = Vec::with_capacity(v.len());
         for mut m in v {
             match &mut m.content {
-                Placed::Chart(i) => match &self.charts[*i] {
+                Placed::Chart(i) => match self.charts.get(*i).unwrap_or(&Chart::Lost) {
                     Chart::Done(..) | Chart::Same(_) => {}
                     Chart::Image(p) => m.content = Placed::Image(p.clone()),
                     Chart::Object(o) => {
@@ -2869,7 +2903,7 @@ impl Ods {
         if let Placed::Chart(i) = m.content {
             charts.push((rel.to_string(), i));
         }
-        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
+        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) | Placed::Equation(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
         let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
         if let Placed::Group(v) = &m.content {
@@ -2879,7 +2913,10 @@ impl Ods {
         }
         let [x, y, w, t] = if grouped { [m.x, m.y, m.w, m.h].map(e) } else { [0; 4] };
         let place = format!("<a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{t}\"/>");
-        if let Placed::Shape(x) = &m.content {
+        if let Placed::Equation(x) = &m.content {
+            pictures.extend(x.seen.clone().map(|p| (rel.to_string(), p)));
+            x.xml(&who, rel)
+        } else if let Placed::Shape(x) = &m.content {
             x.replacen("{who}", &who, 1)
         } else if let Some(k) = self.modern_at(m) {
             let space = ooxml::chart::modern::NAMESPACE;
@@ -2935,8 +2972,15 @@ impl Ods {
             let hold = if m.cell.is_none() { " editAs=\"absolute\"" } else if sized { "" } else { " editAs=\"oneCell\"" };
             // Its own box, that of before turning it, from the corner of the sheet and not of the cell.
             let (left, top) = (Self::column_x(h, c) + m.x, Self::row_y(h, f) + m.y);
-            let off = body.find("<a:off ").and_then(|k| Some((k, k + body[k..].find("/>")? + 2)));
-            let body = off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]));
+            let place = |body: &str| {
+                let off = body.find("<a:off ").and_then(|k| Some((k, k + body[k..].find("/>")? + 2)));
+                off.map_or(body.into(), |(a, b)| format!("{}<a:off x=\"{}\" y=\"{}\"/>{}", &body[..a], e(left), e(top), &body[b..]))
+            };
+            // One with equations is there twice.
+            let body = match body.split_once("<mc:Fallback>").filter(|_| matches!(m.content, Placed::Equation(_))) {
+                Some((a, b)) => place(a) + "<mc:Fallback>" + &place(b),
+                None => place(body),
+            };
             return format!("<xdr:twoCellAnchor{hold}>{}{}{body}<xdr:clientData/></xdr:twoCellAnchor>", point("from", at(x, y)), point("to", at(x + w, y + t)));
         }
         // Over hidden rows or columns it would begin after where it ends: it is left where it says.
@@ -3072,6 +3116,14 @@ impl Ods {
                     continue;
                 }
             };
+            if let Some(m) = node.as_ref().filter(|n| n.is("math")) {
+                let own = path.as_ref().and_then(|p| q.as_mut()?.part(&format!("{}/settings.xml", p.trim_end_matches('/'))).ok());
+                if let Some(f) = self.formulas.read(m, own) {
+                    self.charts[i] = Chart::Formula(Box::new(f));
+                    done.extend(path.map(|p| (p, i)));
+                    continue;
+                }
+            }
             if let Some(mut part) = node.as_ref().and_then(|n| budget.to_ooxml(n, crate::chart::Data::Sheets(""))) {
                 // The part is read again: the two of a big one do not have to be in memory.
                 drop(node);
@@ -3317,6 +3369,7 @@ impl Ods {
             let mut xml = self.sheet_head(&h, i == active);
             let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
             let mut extra = String::new();
+            self.with_equations(&mut h.floating);
             let mut floating = self.settled(std::mem::take(&mut h.floating), &mut h.controls);
             floating.light_sort_by_key(|m| m.z);
             Self::connect(&h, &mut floating);

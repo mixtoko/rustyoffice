@@ -1,6 +1,6 @@
 //! Merging cells with something in several of them: what stays in the merged one.
 use crate::edit::{Content, Editor, R};
-use crate::{Kind, Range, Sheet, Workbook};
+use crate::{Cell, Kind, Range, Sheet, Workbook};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Keep {
@@ -21,7 +21,9 @@ pub fn at_stake(l: &Workbook, h: &Sheet, r: Range) -> usize {
     }
     let full = || h.in_range(r).filter(|(_, c)| c.kind != Kind::Blank || c.formula).map(|x| x.1);
     let Some(first) = full().next() else { return 0 };
-    if full().all(|c| !c.formula && c.kind == first.kind && l.raw(h, c) == l.raw(h, first)) {
+    // `raw` is only of the texts.
+    let same = |c: &Cell| if matches!(c.kind, Kind::SharedStr | Kind::Inline) { l.raw(h, c) == l.raw(h, first) } else { c.datum == first.datum };
+    if full().all(|c| !c.formula && c.kind == first.kind && same(c)) {
         return 0;
     }
     full().count() - 1
@@ -96,7 +98,7 @@ mod tests {
     #[test]
     fn what_says_the_same_is_not_lost() {
         let r = Range::read("A1:C1").unwrap();
-        for (line, stake) in [("Lengua;Lengua;Lengua", 0), ("3;3;", 0), ("Lengua;lengua;", 1), ("3;=1+2;", 1), ("Lengua;;3", 1)] {
+        for (line, stake) in [("Lengua;Lengua;Lengua", 0), ("3;3;", 0), ("3;4;", 1), ("3;3;3,5", 2), ("TRUE;FALSE;", 1), ("Lengua;lengua;", 1), ("3;=1+2;", 1), ("Lengua;;3", 1)] {
             let (mut l, mut e) = workbook(&[line]);
             assert_eq!(at_stake(&l, &l.sheets[0], r), stake, "{line}");
             if stake == 0 {

@@ -522,6 +522,7 @@ pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
 
 /// Moves relative references, as when copying the formula to another cell.
 pub fn shift(f: &str, df: i64, dc: i64) -> String {
+    let mut lost = false;
     let quick = crate::plain::rewrite(f, false, |o, x| {
         let a = &x.a;
         let to = |x: u32, d: i64, fixed: bool, max: u32| if fixed { Some(x) } else { u32::try_from(x as i64 + d).ok().filter(|x| *x < max) };
@@ -533,10 +534,11 @@ pub fn shift(f: &str, df: i64, dc: i64) -> String {
         }
         match (to(a.2, df, a.3, MAX_ROWS), to(a.0, dc, a.1, MAX_COLS)) {
             (Some(f), Some(c)) => crate::plain::push_ref(o, a, f, c),
-            _ => o.push_str("#REF!"),
+            // It may be the end of a range.
+            _ => lost = true,
         }
     });
-    quick.unwrap_or_else(|| shift_tokens(f, df, dc))
+    quick.filter(|_| !lost).unwrap_or_else(|| shift_tokens(f, df, dc))
 }
 /// The same for any formula.
 pub(crate) fn shift_tokens(f: &str, df: i64, dc: i64) -> String {
@@ -570,6 +572,15 @@ pub(crate) fn shift_tokens(f: &str, df: i64, dc: i64) -> String {
             });
             skip = i + 3;
             continue;
+        }
+        // A range that loses one end is lost whole.
+        if let Some((a, b, 3)) = crate::parse::read_ref(&v, i).filter(|_| v.get(i + 3) != Some(&Token::Op("("))) {
+            let out = |c: crate::parse::Corner| move_to(c.0, dc, c.1, MAX_COLS).is_none() || move_to(c.2, df, c.3, MAX_ROWS).is_none();
+            if out(a) || out(b) {
+                o.push_str("#REF!");
+                skip = i + 3;
+                continue;
+            }
         }
         match x {
             Token::Ident(t) => {
@@ -644,6 +655,10 @@ mod tests {
     fn moves() {
         assert_eq!(shift("SUM(A:$B)+SUM(1:$2)+SUM(Otra!C:C)+LOG10(A1)", 1, 1), "SUM(B:$B)+SUM(2:$2)+SUM(Otra!D:D)+LOG10(B2)");
         assert_eq!(shift("SUM(A:A)", 0, -1), "SUM(#REF!)");
+        // With one end out all of it is, as in Excel, and the other sheet stays.
+        assert_eq!(shift("SUM(B2:B7)+B7", -6, 0), "SUM(#REF!)+B1");
+        assert_eq!(shift("SUM(Hoja2!B7:$B$1,C9)", -6, 1), "SUM(Hoja2!C1:$B$1,D3)");
+        assert_eq!(shift("SUM(Hoja2!B$7:B2,\"a\")", -6, 0), "SUM(Hoja2!#REF!,\"a\")");
         assert_eq!(shift("A1+$B$2+C$3*LOG10(D4)", 1, 2), "C2+$B$2+E$3*LOG10(F5)");
         assert_eq!(shift("A1&\"A1\"&'A1'!B1", -1, 0), "#REF!&\"A1\"&'A1'!#REF!");
         assert_eq!(shift("SUM(A1:A3)", 1, 0), "SUM(A2:A4)");
