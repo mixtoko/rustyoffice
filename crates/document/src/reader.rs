@@ -1405,9 +1405,6 @@ impl DocReader<'_> {
         if rows.iter().all(|f| f.cells.is_empty()) {
             return None;
         }
-        if tp.child("tblpPr").is_some() {
-            self.warn("tabla flotante colocada en el texto");
-        }
         let w = tp.child("tblW");
         let width = match w.and_then(|w| w.attr("type")) {
             Some("dxa") => w.and_then(|w| twips(w, "w")).filter(|w| *w > 0.).map_or(TableWidth::Auto, TableWidth::Points),
@@ -1435,6 +1432,8 @@ impl DocReader<'_> {
             width,
             fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
             space: ["above", "below"].map(|k| twips(tp, k).unwrap_or(0.).clamp(0., 1000.)),
+            // Before Word 2013 the place is that of the letters of the first cell.
+            float: crate::typography::table_float(tp, if self.indent_of_text { margin[3] } else { 0. }).map(Box::new),
         })
     }
 

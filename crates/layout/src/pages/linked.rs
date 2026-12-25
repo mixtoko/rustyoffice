@@ -2,7 +2,7 @@
 //! each one shows the part that falls to it, with lines of its own width.
 use super::{Engine, Piece};
 use crate::paragraph::Break;
-use document::{Block, BoxLink, Document, Drawing, Paragraph, RunContent};
+use document::{Block, BoxLink, Document, Drawing, Paragraph, RunContent, Table};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The boxes of a chain, by their order, with the width and height for the text.
@@ -234,7 +234,8 @@ impl<'a> Engine<'a> {
                         self.flow_paragraph(p, ant, b.get(i + 1), &mut f);
                         ant = Some(p);
                     }
-                    Block::Table(_) => {
+                    Block::Table(t) => {
+                        let x = &Block::Table(Table { float: None, ..t.clone() });
                         // Its rows go whole.
                         for r in self.stack_up(std::slice::from_ref(x), f.width()) {
                             f.makes_room(r.height);

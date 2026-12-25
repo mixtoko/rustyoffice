@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter: a table with text around it is seen where Word puts it** (against the text, the margin or the page), with the text round it, also what comes before it
+  on the page. It goes on in the next page if it is taller than the room left. It was drawn in its place of the text, which moved the whole page. The tables of an ODT
+  that LibreOffice saves inside a frame are read as such tables, and in Word they are tables again and not boxes.
+- RustyWriter: the end of a paragraph after a column break has its line at the top of the next column, as in Word and LibreOffice. The text there began a line too high.
 - **RustyCalc: inserting and deleting rows and columns in a sheet with a million rows is done at once**: 0.02 seconds a row and 0.1 a column, where it took 0.7, with a
   third of the memory. With two million formulas, a quarter of a second. Any number of rows can be deleted together, and as many inserted as fit: it was 100,000.
 - RustyCalc: hiding the rows from one down to the end of the sheet hides them all, as in Excel, and the file does not grow; it was only some way below the data.

@@ -1838,9 +1838,11 @@ impl<'a> Reader<'a> {
                 *spacing = false;
             }
             "draw:frame" => {
-                if let Some(t) = super::floating_tables::inside(x) {
+                let table = super::floating_tables::inside(x).map(|t| (t, self.float_of(x, t)));
+                if let Some((t, float)) = table.filter(|t| t.0.attr("ro:float").is_some() || t.1.is_some()) {
                     let outside = std::mem::take(&mut self.loose);
-                    let t = self.table(t);
+                    let mut t = self.table(t);
+                    t.float = t.float.or(float);
                     self.loose = outside;
                     self.floating.push(t);
                 } else if let Some(mut i) = self.frame(x) {
@@ -2170,6 +2172,15 @@ impl<'a> Reader<'a> {
             Ins::Figure(g) => g.kept = kept,
             _ => {}
         }
+    }
+    /// The place of a table that says nothing of it, from that of its frame. One with a border or a
+    /// background is a box with a table.
+    fn float_of(&self, f: &'a E, t: &E) -> Option<super::floating_tables::Float> {
+        let bare = |k: &str| matches!(self.graphic(f).iter().find_map(|s| s.child("style:graphic-properties")?.attr(k)), None | Some("none" | "transparent" | "0cm" | "0pt" | "0in"));
+        if t.attr("ro:float").is_some() || !["fo:border", "fo:background-color", "fo:padding"].iter().all(|k| bare(k)) {
+            return None;
+        }
+        super::floating_tables::Float::from_anchor(&self.anchor_of(f)?)
     }
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");
