@@ -46,7 +46,7 @@ const MAX_TEXTS: usize = 1 << 30;
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
 /// Pictures, charts and objects of a sheet, but for one more.
-pub(super) const MAX_FLOATING: usize = 500;
+pub(super) const MAX_FLOATING: usize = 5_000;
 /// `style:rotation-align="none"` in `alignment`.
 const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
@@ -773,8 +773,7 @@ struct ReadState {
     dropped: Vec<RowFormat>,
     /// There are empty rows, seen and without a format.
     plain: bool,
-    /// Validation per cell already written: (name, row, c0, c1).
-    val: Vec<(String, u32, u32, u32)>,
+    val: Validated,
     /// The format of the columns goes down to the last row: empty cells do not need it.
     whole: bool,
     /// The columns have a format, and it has been seen whether it reaches the last row.
@@ -1803,25 +1802,7 @@ impl Ods {
         if !st.whole || !st.measured && !self.own {
             h.cols.iter_mut().for_each(|c| c.xf = 0);
         }
-        if !st.val.is_empty() {
-            let mut by: Vec<(String, Vec<(u32, u32, u32, u32)>)> = vec![];
-            for (n, f, c0, c1) in st.val.drain(..) {
-                let i = match by.iter().position(|x| x.0 == n) {
-                    Some(i) => i,
-                    None => {
-                        by.push((n, vec![]));
-                        by.len() - 1
-                    }
-                };
-                let v = &mut by[i].1;
-                // Merges consecutive rows with the same columns into rectangles.
-                match v.iter_mut().rev().find(|r| r.1 == c0 && r.3 == c1 && r.2 + 1 == f) {
-                    Some(r) => r.2 = f,
-                    None => v.push((f, c0, f, c1)),
-                }
-            }
-            h.validations = by;
-        }
+        h.validations = std::mem::take(&mut st.val).by;
         if h.used.is_some_and(|u| u.0 >= MAX_ROWS - 1) {
             self.warning("Alguna hoja llega a la última fila.");
         }
@@ -2043,7 +2024,8 @@ impl Ods {
                         (0..n.min(1000)).for_each(|j| x.value(row, col + j, v));
                     }
                     let merged_at = a.cspan > 1 || a.rspan > 1;
-                    let highlighted = any || merged_at || !a.validation.is_empty();
+                    // A validation is said by its range: a whole sheet of empty cells with one has no cells.
+                    let highlighted = any || merged_at;
                     let mut xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
                     if cell.kind == Kind::Num && !cell.f.is_empty() {
                         xf = self.inherited(xf, &st.content.text, &cell.v);
@@ -2153,9 +2135,7 @@ impl Ods {
             return Ok(());
         }
         for (n, c0, c1) in row_validations {
-            for k in 0..rep.min(100_000) {
-                st.val.push((n.clone(), st.row + k, c0, c1));
-            }
+            st.val.add(n, (st.row, c0, st.row + rep - 1, c1));
         }
         let height = fmt.height.unwrap_or(default_row_height);
         if st.n == 0 {
@@ -2624,7 +2604,7 @@ impl Ods {
         }
         let content = if let Some(o) = m.child("object").or(m.child("object-ole")) {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
-                self.warning("Hay demasiados gráficos: faltan algunos.");
+                self.warning(crate::chart::TOO_MANY);
                 return;
             }
             self.charts.push(match (o.child("document"), href(&o.name)) {
@@ -3092,7 +3072,7 @@ impl Ods {
                     continue;
                 }
             };
-            if let Some(mut part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+            if let Some(mut part) = node.as_ref().and_then(|n| budget.to_ooxml(n, crate::chart::Data::Sheets(""))) {
                 // The part is read again: the two of a big one do not have to be in memory.
                 drop(node);
                 if let Some(w) = was {
@@ -3103,9 +3083,10 @@ impl Ods {
                 done.extend(path.map(|p| (p, i)));
                 continue;
             }
-            // The size of a chart with something else is that of its content, already in memory.
+            // One that is not read, also a chart, goes as it is: saving does not lose it.
             let chart = node.as_ref().is_some_and(crate::chart::is_chart);
-            if let (false, Some(p), Some(q)) = (chart, &path, q.as_mut()) {
+            drop(node);
+            if let (Some(p), Some(q)) = (&path, q.as_mut()) {
                 if let Some(object) = objects.at(p, &mut |n| q.part(n).ok()) {
                     let seen = picture.and_then(|p| {
                         let n = seen.len();
@@ -3113,6 +3094,11 @@ impl Ods {
                         seen.entry(p.clone()).or_insert_with(read).clone()
                     });
                     self.charts[i] = Chart::Object(Box::new(super::objects::Inside { object, seen, picture: String::new() }));
+                    if budget.missed() {
+                        self.warning(crate::chart::TOO_MANY);
+                    } else if chart {
+                        self.warning("Algún gráfico es de un tipo que no se puede mostrar.");
+                    }
                     continue;
                 }
             }
@@ -3121,7 +3107,7 @@ impl Ods {
             if let Some(p) = shown {
                 self.charts[i] = Chart::Image(self.media_target(p));
             }
-            self.warning(if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
+            self.warning(if budget.missed() { crate::chart::TOO_MANY } else if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
         }
     }
 
@@ -3357,8 +3343,9 @@ impl Ods {
                             true => (format!("chartEx{number}"), ooxml::chart::modern::CONTENT_TYPE, ooxml::chart::modern::RELATIONSHIP.to_string()),
                             false => (format!("chart{number}"), crate::chart::CONTENT_TYPE, format!("{R}/chart")),
                         };
-                        if let (true, Chart::Done(x, _)) = (new, &self.charts[i]) {
-                            set(&mut z, &format!("xl/charts/{part}.xml"), x.as_bytes(), true)?;
+                        if let (true, Chart::Done(x, _)) = (new, &mut self.charts[i]) {
+                            // It is there only once: without it there is room for the next ones.
+                            set(&mut z, &format!("xl/charts/{part}.xml"), std::mem::take(x).as_bytes(), true)?;
                             kinds.push_str(&format!("<Override PartName=\"/xl/charts/{part}.xml\" ContentType=\"{content}\"/>"));
                         }
                         dr.push_str(&format!("<Relationship Id=\"{rel}\" Type=\"{kind}\" Target=\"../charts/{part}.xml\"/>"));
@@ -3777,23 +3764,29 @@ impl Ods {
             let mut n = 0;
             for (name, ranges) in &h.validations {
                 let Some(x) = self.validations.get(name) else { continue };
-                let mut sqref = String::new();
-                for (f0, c0, f1, c1) in ranges.iter().take(5000) {
-                    if !sqref.is_empty() {
-                        sqref.push(' ');
+                let mut lost = false;
+                for ranges in ranges.chunks(5000) {
+                    let mut sqref = String::new();
+                    for (f0, c0, f1, c1) in ranges {
+                        if !sqref.is_empty() {
+                            sqref.push(' ');
+                        }
+                        cell(&mut sqref, *f0, *c0);
+                        if (f0, c0) != (f1, c1) {
+                            sqref.push(':');
+                            cell(&mut sqref, *f1, *c1);
+                        }
                     }
-                    cell(&mut sqref, *f0, *c0);
-                    if (f0, c0) != (f1, c1) {
-                        sqref.push(':');
-                        cell(&mut sqref, *f1, *c1);
+                    match validation_xml(x, &sqref) {
+                        Some(s) => {
+                            v.push_str(&s);
+                            n += 1;
+                        }
+                        None => lost = true,
                     }
                 }
-                match validation_xml(x, &sqref) {
-                    Some(s) => {
-                        v.push_str(&s);
-                        n += 1;
-                    }
-                    None => self.warning("Alguna validación de datos no se pudo traducir."),
+                if lost {
+                    self.warning("Alguna validación de datos no se pudo traducir.");
                 }
             }
             if n > 0 {
@@ -4215,6 +4208,32 @@ fn arguments(s: &str) -> Vec<String> {
     v
 }
 
+/// The ranges of each validation, in rectangles.
+#[derive(Default)]
+struct Validated {
+    by: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
+    names: HashMap<String, usize>,
+    /// The last rectangle of each one with the same columns.
+    last: HashMap<(usize, u32, u32), usize>,
+}
+impl Validated {
+    /// Some rows below those of before.
+    fn add(&mut self, name: String, r: (u32, u32, u32, u32)) {
+        let k = *self.names.entry(name).or_insert_with_key(|n| {
+            self.by.push((n.clone(), vec![]));
+            self.by.len() - 1
+        });
+        let v = &mut self.by[k].1;
+        let last = self.last.entry((k, r.1, r.3)).or_insert(usize::MAX);
+        match v.get_mut(*last) {
+            Some(x) if x.2 + 1 == r.0 => x.2 = r.2,
+            _ => {
+                *last = v.len();
+                v.push(r);
+            }
+        }
+    }
+}
 /// Some cells of a row are of a validation: they go on from those before if they can.
 fn validated(v: &mut Vec<(String, u32, u32)>, name: &str, col: u32, n: u32) {
     match v.last_mut() {

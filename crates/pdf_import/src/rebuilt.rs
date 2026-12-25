@@ -96,7 +96,7 @@ fn what(b: &[u8], pos: usize, trailer: bool, budget: &Budget) -> Result<What, Wh
         w.unclear |= twice(&d, b"Root") || twice(&d, b"Encrypt");
         w.root = Some((d.get(b"Root").cloned(), d.get(b"Encrypt").cloned()));
     }
-    if l.token() == Some(Tok::Keyword(b"stream".to_vec())) {
+    if l.token() == Some(Tok::Keyword(b"stream")) {
         w.stream = is(b"ObjStm");
         w.unclear |= matches!(d.get(b"Type"), Some(Obj::Ref(..)));
     }

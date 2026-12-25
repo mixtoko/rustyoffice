@@ -514,15 +514,13 @@ pub fn points(n: &Node) -> Vec<Option<String>> {
     let mut v = vec![None; total];
     let format = c.child("formatCode").map(|f| Format::parse(&f.text));
     let origin = c.child("lvl").unwrap_or(c);
-    for p in origin.all_items("pt") {
-        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS) else { continue };
+    for (i, t) in origin.points().filter(|p| p.0 < MAX_POINTS) {
         if i >= v.len() {
             v.resize(i + 1, None);
         }
-        let t = p.child("v").map(|x| x.text.clone()).unwrap_or_default();
-        v[i] = Some(match (&format, t.parse::<f64>()) {
-            (Some(f), Ok(n)) => f.number(n, false).text,
-            _ => t,
+        v[i] = Some(match format.as_ref().and_then(|f| Some((f, t.parse::<f64>().ok()?))) {
+            Some((f, n)) => f.number(n, false).text,
+            None => t.to_string(),
         });
     }
     v
@@ -542,12 +540,11 @@ pub fn numbers(n: &Node) -> Vec<Option<f64>> {
     let Some(c) = n.find("numCache").or_else(|| n.find("numLit")) else { return vec![] };
     let total = c.child("ptCount").and_then(|p| p.num::<usize>("val")).unwrap_or(0).min(MAX_POINTS);
     let mut v = vec![None; total];
-    for p in c.all_items("pt") {
-        let Some(i) = p.num::<usize>("idx").filter(|i| *i < MAX_POINTS) else { continue };
+    for (i, t) in c.points().filter(|p| p.0 < MAX_POINTS) {
         if i >= v.len() {
             v.resize(i + 1, None);
         }
-        v[i] = p.child("v").and_then(|x| x.text.trim().parse::<f64>().ok()).filter(|x| x.is_finite());
+        v[i] = t.trim().parse::<f64>().ok().filter(|x| x.is_finite());
     }
     v
 }

@@ -1091,6 +1091,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let inside = e.child("draw:object").or_else(|| e.child("draw:object-ole")).and_then(|x| x.attr("xlink:href"));
                 let document = inside.is_some_and(|h| self.objects_inside.borrow_mut().is_document(h, &mut |p| self.zip.borrow_mut().read(p)));
                 let chart = if document { None } else { super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut()) };
+                if self.charts.borrow_mut().missed() {
+                    p.warnings.insert(crate::chart::TOO_MANY.trim_end_matches('.').into());
+                }
                 let formula = if document || chart.is_some() { None } else { self.formulas.borrow_mut().of_frame(e, &mut self.zip.borrow_mut()) };
                 let has_object = chart.is_none() && formula.is_none() && (e.child("draw:object").is_some() || e.child("draw:object-ole").is_some());
                 let object = inside.filter(|_| has_object).and_then(|h| {

@@ -193,7 +193,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         // One we do not know: whatever goes instead of it in the file is better than nothing at all.
         g.modern.as_ref()?;
         let like = g.plain().into_owned();
-        let like = Node::read(ooxml::chart::write::write(&like, None).as_bytes()).ok()?;
+        let like = Node::read_chart(ooxml::chart::write::write(&like, None).as_bytes()).ok()?;
         let mut o = from_ooxml(&like, theme, Data::Own, size)?;
         {
             let cells = data != Data::Own;
@@ -240,7 +240,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         let said = super::surface_said(q);
         (q.kind, q.tilt, q.angle) = (ooxml::chart::Kind::Lines, None, 0.);
         g.groups.retain(|q| q.kind == ooxml::chart::Kind::Lines);
-        let like = Node::read(ooxml::chart::write::write(&g, None).as_bytes()).ok()?;
+        let like = Node::read_chart(ooxml::chart::write::write(&g, None).as_bytes()).ok()?;
         let mut o = from_ooxml(&like, theme, data, size)?;
         o.xml = o.xml.replacen("<chart:chart ", &format!("<chart:chart ro:surface=\"{said}\" "), 1);
         return Some(o);
@@ -468,7 +468,7 @@ fn mark(area: &Node, name: &str) -> bool {
     ext.filter(|e| e.attr("uri") == Some(URI)).filter_map(|e| e.child("chart")).any(|c| c.attr(name) == Some("1"))
 }
 /// Whether what should be numbers are names.
-fn only_texts(n: &Node) -> bool {
+pub(super) fn only_texts(n: &Node) -> bool {
     values_of(n).iter().all(Option::is_none) && texts_of(n).iter().flatten().any(|t| !t.is_empty())
 }
 /// Name of a series: literal, or the copy of its cell.

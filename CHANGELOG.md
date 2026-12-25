@@ -140,6 +140,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- RustyCalc: a validation of whole columns or of a whole sheet goes to ODS and comes back whole. It stopped 65,536 rows after the data, and with all the cells of a
+  sheet the file grew to tens of megabytes and lost rows.
+- **Files with many or big charts open much sooner**, above all ODS, and with less memory. All the charts of a file are read, and not only the first 500: what counts is
+  what they take. One that is too much, or of a kind that is not known, goes back to the ODS, ODT or ODP as it was when it is saved, and it is said.
+- A chart with thousands of bars as tall as those next to them makes a much smaller PDF.
 - Connectors glued inside of a group are no longer far from it when an ODS is opened.
 - **RustyImpress: the videos and sounds that a show takes out of its presentation are removed when it ends**, or when the document or the program is closed, and not
   when another show starts. A show no longer removes those of another window. What a program that was cut short left behind goes with a later show, and a video

@@ -234,3 +234,28 @@ fn typing_in_a_long_one() {
         assert!(each.as_millis() < 150, "{kind}: {each:?}");
     }
 }
+/// The menu of a picture or of a shape of a sheet does not read the file again to know whether it is one.
+#[test]
+fn the_menu_of_another_object_reads_nothing() {
+    let mut made = bench(1);
+    made.app.make(ASK);
+    made.paint();
+    typed(&mut made, "One\nTwo");
+    accept(&mut made);
+    let k = made.app.dialog_edit(|e, v| e.insert_shape(&mut v.workbook, v.idx, [20., 500., 80., 40.], &::spreadsheet::shapes::Shape::new("rect"))).unwrap();
+    let t = testdir::TempDir::new("diagram-menu");
+    let p = t.join("a.xlsx");
+    std::fs::write(&p, made.app.tabs[0].bytes().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    b.paint();
+    let at = b.app.current;
+    let mut entries = |k: usize| {
+        b.app.sheet_view().unwrap().pick(vec![::spreadsheet::objects_many::Item::Object(k)]);
+        let v = b.app.arrange_entries();
+        (v.iter().any(|o| o.order == Some(ASK)), b.app.tabs[at].editor.is_some())
+    };
+    assert_eq!(entries(k), (false, false));
+    assert_eq!(entries(0), (true, true));
+}

@@ -550,8 +550,18 @@ impl Package {
     }
 
     pub fn xml(&mut self, n: &str) -> Result<Node, Error> {
+        self.tree(n, false)
+    }
+    /// The part of a chart, with its points together, as `chart::read` takes them.
+    pub fn chart(&mut self, n: &str) -> Result<Node, Error> {
+        self.tree(n, true)
+    }
+    fn tree(&mut self, n: &str, chart: bool) -> Result<Node, Error> {
         let (n, whole) = self.with_part(n, |r| {
             let mut l = Reader::new(r)?;
+            if chart {
+                l.join_points();
+            }
             loop {
                 match l.next()? {
                     xml::Ev::Open => {

@@ -10,12 +10,12 @@ use std::fmt::Write;
 pub(super) fn from_frame(f: &E, q: Option<&mut ooxml::Package>, budget: &mut Budget) -> Option<Chart> {
     let o = f.child("draw:object")?;
     let p = match o.child("office:document") {
-        Some(d) => chart::to_ooxml(&super::formulas::node(d)?, Data::Own)?,
+        Some(d) => budget.to_ooxml(&super::formulas::node(d)?, Data::Own)?,
         None => {
             let (q, href) = (q?, o.attr("xlink:href")?);
             budget.part(href, |budget| {
                 let (doc, was) = budget.object(q, href)?;
-                let mut p = chart::to_ooxml(&doc, Data::Own)?;
+                let mut p = budget.to_ooxml(&doc, Data::Own)?;
                 if let Some(w) = was {
                     chart::keep(&mut p.xml, &w, Data::Own);
                 }

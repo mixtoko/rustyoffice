@@ -59,7 +59,7 @@ impl Default for Previews {
 
 pub fn convert(b: &[u8]) -> ConvResult {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
-    let mut x = Xlsx::default();
+    let mut x = Xlsx { chart_budget: crate::chart::Budget::of_office(), ..Default::default() };
     x.read(&mut q).map_err(|e| e.to_string())?;
     x.data = crate::text::properties::Data::of_package(&mut q);
     x.write()
@@ -1732,7 +1732,7 @@ impl Xlsx {
             .merged
             .iter()
             .map(|r| r.2 + 1)
-            .chain(d.validations.iter().map(|v| (v.0 .2 + 1).min(next.max(v.0 .0) + 65_536)))
+            .chain(d.validations.iter().map(|v| v.0 .2 + 1))
             .chain(d.comments.keys().map(|k| k.0 + 1))
             .chain(d.frames.keys().map(|k| k.0 + 1))
             .chain(d.titles.map(|t| t.1 + 1))
