@@ -79,6 +79,18 @@ fn a_line_goes_from_one_end_to_the_other() {
     near(c, [150., 200., 150., 0.]);
     assert!(s.flip.0 && s.heads == (false, true));
 }
+/// It is seen as it was drawn also where the sheet goes from right to left.
+#[test]
+fn a_line_in_a_right_to_left_sheet() {
+    let mut b = book();
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    b.paint();
+    for (from, to, flip) in [((700., 240.), (600., 340.), (true, false)), ((600., 240.), (700., 340.), (false, false)), ((600., 340.), (700., 240.), (false, true))] {
+        b.app.make(tool(Tool::Shape(LINE)));
+        drag_with(&mut b, from, to, Mods::default());
+        assert_eq!(last(&mut b).0.flip, flip, "{from:?} {to:?}");
+    }
+}
 #[test]
 fn a_text_box_is_typed_in_at_once() {
     let mut b = book();
