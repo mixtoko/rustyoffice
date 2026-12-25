@@ -491,7 +491,7 @@ impl Editor {
             edit(&mut s.package, &g.part, |a| {
                 crate::pivot_look::put(a, &style);
                 let pre = a.root.prefix().to_string();
-                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (&o.names, &o.item_names, &o.by_hand, &o.subtotals, o.on_rows, o.position) == (&d.names, &d.item_names, &d.by_hand, &d.subtotals, d.on_rows, d.position) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
+                let same = |o: &Definition| !regrouped && (&o.rows, &o.columns, &o.filters, &o.values, &o.collapsed, &o.order, &o.top) == (&d.rows, &d.columns, &d.filters, &d.values, &d.collapsed, &d.order, &d.top) && (&o.names, &o.item_names, &o.by_hand, &o.subtotals, o.on_rows, o.position, o.values_shape) == (&d.names, &d.item_names, &d.by_hand, &d.subtotals, d.on_rows, d.position, d.values_shape) && (o.total_rows, o.total_columns, &o.form, &o.forms, &o.captions) == (d.total_rows, d.total_columns, &d.form, &d.forms, &d.captions);
                 if let Some(c) = counted.as_ref().filter(|_| g.def.as_ref().is_ok_and(same)) {
                     hide_items(a, d, &calc, c);
                     if let Some(x) = a.root.child_mut("location") {

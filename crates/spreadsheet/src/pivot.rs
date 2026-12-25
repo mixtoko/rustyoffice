@@ -109,6 +109,8 @@ pub struct Definition {
     pub values_row: bool,
     /// With several values, their names are in the rows and not in the columns.
     pub on_rows: bool,
+    /// Their form there, if it is not that of the table.
+    pub values_shape: Option<Shape>,
     /// Which place they have among the fields there; none is after all of them.
     pub position: Option<usize>,
     /// Fields whose subtotals are not of what the values do, but of these functions.
@@ -138,7 +140,7 @@ impl Definition {
         (r.f1 + 1..crate::MAX_ROWS).take_while(full).count() as u32
     }
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
-        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, on_rows: false, position: None, subtotals: Default::default(), names: Default::default(), item_names: Default::default(), by_hand: Default::default(), style: Default::default() }
+        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, form: Form::default(), forms: Default::default(), captions: Default::default(), values_row: true, on_rows: false, values_shape: None, position: None, subtotals: Default::default(), names: Default::default(), item_names: Default::default(), by_hand: Default::default(), style: Default::default() }
     }
     /// Fields in rows, columns or filters: they need their list of items.
     pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
@@ -672,9 +674,9 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
     let (row_levels, col_levels) = d.levels();
     // What is added up: the values, and after them the columns that the calculated ones use.
     let kt = kn + program.columns.len();
-    // Fields that have to be read as items: those on the axes and those with hidden items; and
+    // Fields that have to be read as items: those on the axes and those with hidden items or with names; and
     // the ones of the groups, which are of the file even if they are nowhere.
-    let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0)).chain(d.grouped.keys().copied()).chain((d.width()..d.len()).filter(|c| d.calculated(*c).is_none())).collect();
+    let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0)).chain(d.item_names.keys().copied().filter(|c| *c < d.len() && d.calculated(*c).is_none())).chain(d.grouped.keys().copied()).chain((d.width()..d.len()).filter(|c| d.calculated(*c).is_none())).collect();
     used.light_sort();
     used.dedup();
     let used_pos = |c: usize| used.binary_search(&c).unwrap_or(0);
@@ -1076,9 +1078,12 @@ pub(crate) fn compute_with(l: &Workbook, d: &Definition, ask: Option<(u32, u32)>
                 }
             }
             What::Leaf | What::Folded => {
-                labels(&cam, false, true);
                 // The value of a folded item goes where it would with its detail.
-                if let Some(k) = split.filter(|_| places[rows.place].0 > places[level].0) {
+                let beside = split.filter(|_| places[rows.place].0 > places[level].0);
+                if beside.is_none_or(|k| k == 0 || repeats(level)) {
+                    labels(&cam, false, true);
+                }
+                if let Some(k) = beside {
                     put(row, places[rows.place].0, Value::Txt(title(k)), Mark { indent: indents.then_some(places[rows.place].1), ..NORMAL });
                     c.texts.insert((row, places[rows.place].0), Named::Value(k));
                 } else if let Some((k, field)) = split.zip(row_levels[level]) {

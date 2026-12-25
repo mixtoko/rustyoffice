@@ -9,7 +9,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   them, labels repeated in each row and a blank line after each item. They are read, changed and saved in XLSX and ODS (Data > Pivot Table > Pivot Table Design). A
   table in another form was made tabular as soon as it was changed.
 - RustyCalc: the style of a pivot table is chosen among the 84 of Excel and those the workbook brings, or a new one is made from a colour, with banded rows and columns.
-- RustyCalc: Insert > Recommended Charts proposes up to four charts for what is selected, or for the pivot table under the cursor, each one seen before it is inserted.
+- **RustyCalc: changing a pivot table made in Excel no longer loses what it had**: the names given to fields and items, the order given to the items, the subtotals with a
+  function of their own, the formats of its parts and the name of its source. If something cannot be kept, it says so. A name is changed by typing over its cell.
+- RustyCalc: the values of a pivot table can go in the rows, at any place among the fields: they are one more field to drag in the panel. They went to the columns.
+- RustyCalc: Insert > Recommended Charts proposes charts for what is selected, or for the pivot table under the cursor, each one seen before it is inserted. For a list that
+  repeats its names, the first ones add it up, with their pivot table in a new sheet.
 - RustyCalc: a chart of a pivot table no longer draws its subtotals, headings and empty rows as if they were more data.
 - **PDF: a chart line with thousands of points is one stroke, and not one for each point.** The file is up to nine times smaller and is made and opened several
   times faster, with better corners. What falls on the same spot of the paper is not written again.

@@ -65,7 +65,11 @@ impl Definition {
     }
     /// Changes something of the form of all the fields.
     pub fn each_form(&mut self, f: impl Fn(&mut Form)) {
+        let was = self.form.shape;
         f(&mut self.form);
+        if self.form.shape != was {
+            self.values_shape = None;
+        }
         self.forms.values_mut().for_each(f);
         self.join_forms();
     }
@@ -79,7 +83,7 @@ impl Definition {
     }
     /// The names of the values follow the form of the table, and have no subtotals.
     pub(crate) fn values_form(&self) -> Form {
-        Form { shape: self.form.shape, repeat: self.form.repeat, subtotal: false, top: false, blank: false }
+        Form { shape: self.values_shape.unwrap_or(self.form.shape), repeat: self.form.repeat, subtotal: false, top: false, blank: false }
     }
     /// The levels of the rows and of the columns: their fields, and nothing for the names of the
     /// values, if there are several.
@@ -99,7 +103,7 @@ impl Definition {
         let mut v = vec![];
         for f in self.levels().0 {
             v.push((at, depth));
-            if f.map_or(self.form.shape, |f| self.form_of(f).shape) == Shape::Compact {
+            if f.map_or_else(|| self.values_form(), |f| self.form_of(f)).shape == Shape::Compact {
                 depth = depth.saturating_add(1);
             } else {
                 (at, depth) = (at + 1, 0);
@@ -143,13 +147,14 @@ pub(crate) fn field_ext(f: Form) -> String {
 }
 /// The attributes of the table.
 pub(crate) fn root_attrs(e: &mut Elem, d: &Definition) {
-    for k in ["compact", "compactData"] {
-        if d.form.shape == Shape::Compact { e.remove_attr(k) } else { e.set_attr(k, "0") }
-    }
+    if d.form.shape == Shape::Compact { e.remove_attr("compact") } else { e.set_attr("compact", "0") }
     if d.form.heads() {
         e.set_attr("outline", "1");
-        e.set_attr("outlineData", "1");
     }
+    // That of the names of the values.
+    let values = d.values_form();
+    if values.shape == Shape::Compact { e.remove_attr("compactData") } else { e.set_attr("compactData", "0") }
+    if values.heads() { e.set_attr("outlineData", "1") } else { e.remove_attr("outlineData") }
     // One value alone keeps the place that several would have.
     if d.on_rows { e.set_attr("dataOnRows", "1") } else { e.remove_attr("dataOnRows") }
     match d.position {
@@ -195,6 +200,9 @@ pub(crate) fn read(d: &mut Definition, t: &Node, fields: &[&Node]) {
     d.on_rows = rows.is_some() || columns.is_none() && is(t, "dataOnRows", yes);
     let at = rows.or(columns).or(t.num("dataPosition"));
     d.place_values(d.on_rows, at.unwrap_or(usize::MAX));
+    let shape = if !is(t, "compactData", no) { Shape::Compact } else if is(t, "outlineData", yes) { Shape::Outline } else { Shape::Tabular };
+    // Only told where it is seen.
+    d.values_shape = Some(shape).filter(|s| *s != d.form.shape && rows.is_some() && !d.rows.is_empty());
     // Only Excel 2010 and later say it, and hide it in the tables they make.
     d.values_row = !t.child("extLst").and_then(|e| e.find("pivotTableDefinition")).is_some_and(|x| is(x, "hideValuesRow", yes));
 }

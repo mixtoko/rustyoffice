@@ -38,11 +38,16 @@ impl Definition {
         (order.into_iter().filter_map(|i| items[i].take()).collect(), rank)
     }
     /// A field leaves the axis it was on: the values stay where they were.
-    pub(crate) fn leave_axis(&mut self, field: usize) {
+    pub fn leave_axis(&mut self, field: usize) {
         let axis = if self.on_rows { &self.rows } else { &self.columns };
         if let Some((p, i)) = self.position.as_mut().zip(axis.iter().position(|x| *x == field)) {
             *p -= (i < *p) as usize;
         }
+    }
+    /// The fields of the rows or of the columns, and nothing where the names of the values are.
+    pub fn axis(&self, rows: bool) -> Vec<Option<usize>> {
+        let (a, b) = self.levels();
+        if rows { a } else { b }
     }
     /// Puts the names of the values among those of an axis, before the field that is there.
     pub fn place_values(&mut self, on_rows: bool, at: usize) {
@@ -120,10 +125,15 @@ pub(crate) fn read(d: &mut Definition, fields: &[&Node], names: &[String], items
             continue;
         }
         let mut list: Vec<&Item> = listed.into_iter().map(|x| x.1).collect();
+        let sorted = |list: &[&Item]| !list.windows(2).any(|w| w[0].compare(w[1]).is_gt());
         if p.attr("sortType") == Some("descending") {
+            // Some programs list them up all the same.
+            if sorted(&list) {
+                continue;
+            }
             list.reverse();
         }
-        if list.windows(2).any(|w| w[0].compare(w[1]).is_gt()) {
+        if !sorted(&list) {
             let mut seen = HashSet::new();
             d.by_hand.insert(i, list.iter().map(|x| x.key()).filter(|k| seen.insert(k.clone())).collect());
         }
