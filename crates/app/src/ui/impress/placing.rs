@@ -19,7 +19,6 @@ impl Fit {
     }
 }
 
-/// A placeholder that shows its hint.
 /// The order that fills an empty placeholder that is not for text.
 pub(super) fn asks_for(kind: &str) -> Option<Action> {
     Some(match kind {
@@ -30,6 +29,7 @@ pub(super) fn asks_for(kind: &str) -> Option<Action> {
         _ => return None,
     })
 }
+/// A placeholder that shows its hint.
 fn is_empty(f: &ShapeView) -> bool {
     f.placeholder.is_some() && !f.track.is_empty()
 }
