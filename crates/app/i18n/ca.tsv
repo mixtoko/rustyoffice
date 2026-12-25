@@ -5737,12 +5737,6 @@ Al aceptar cambia: {}	En acceptar canvia: {}
 De otra versión, se guarda sin usarse: {}	D'una altra versió, es desa sense fer-se servir: {}
 El archivo no cambia nada	El fitxer no canvia res
 Líneas que no caben y se quedan fuera: {}	Línies que no hi caben i en queden fora: {}
-no hay diapositivas	no hi ha diapositives
-«{}» no es un número de diapositiva	«{}» no és un número de diapositiva
-las diapositivas empiezan en 1	les diapositives comencen per l’1
-escribe diapositivas entre 1 y {}, como 1-3, 5	escriviu diapositives entre 1 i {}, com ara 1-3, 5
-no hay diapositivas impares entre las elegidas	no hi ha diapositives senars entre les triades
-no hay diapositivas pares entre las elegidas	no hi ha diapositives parelles entre les triades
 Cambiando…	Canviant…
 Cancelado: la hoja se queda como estaba	Cancel·lat: el full es queda com estava
 Cancelando…	Cancel·lant…
@@ -5756,10 +5750,3 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Talla després de les lletres:
 Pon algún corte entre las letras	Posa algun tall entre les lletres
 Cortes sobre las primeras líneas	Talls sobre les primeres línies
-el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	el micròfon no s’obre: potser el sistema no deixa fer-lo servir, i això es canvia als seus ajustos de privadesa
-la versión snap de RustyOffice no puede usar el micrófono	la versió snap de RustyOffice no pot fer servir el micròfon
-otro programa está usando el micrófono	un altre programa està fent servir el micròfon
-Grabación guardada en {} diapositivas, pero no en estas: {} ({})	Gravació desada a {} diapositives, però no en aquestes: {} ({})
-Queda sitio para {} de voz	Queda lloc per a {} de veu
-no cabe más en la presentación	no n’hi cap més a la presentació
-no se ha podido guardar la grabación	no s’ha pogut desar la gravació
