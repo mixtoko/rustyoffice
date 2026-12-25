@@ -86,7 +86,7 @@ fn play_of(root: &Elem, spid: &str) -> MediaPlay {
     }
 }
 /// Writes how the clip `spid` plays, changing only what is different.
-fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, length: u32) -> R<()> {
+pub(super) fn set_play(a: &mut Tree, spid: &str, video: bool, p: &MediaPlay, length: u32) -> R<()> {
     let was = play_of(&a.root, spid);
     if was == *p {
         return Ok(());

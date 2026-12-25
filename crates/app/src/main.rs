@@ -33,6 +33,7 @@ mod master;
 mod templates;
 mod platform;
 mod player;
+mod recorder;
 mod recent;
 mod recovery;
 mod regional;

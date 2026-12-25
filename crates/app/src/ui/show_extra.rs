@@ -24,6 +24,11 @@ pub(in crate::ui) struct ShowExtra {
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
+    pub recording: Option<record::Recording>,
+    /// The narration of the slides is not heard.
+    pub silent: bool,
+    /// When the slide in view began, for what was recorded of it.
+    pub began: Option<Instant>,
     /// Nobody changes the slide but with its links; without use for this long, back to the first.
     pub kiosk: Option<Duration>,
     /// A click on the slide does not go on.
@@ -52,7 +57,7 @@ impl ShowExtra {
             return Some(Some(PREVIEW_PAUSE));
         }
         // While rehearsing, the one presenting decides.
-        (self.manual || self.rehearsal.is_some()).then_some(None)
+        (self.manual || self.rehearsal.is_some() || self.recording.is_some()).then_some(None)
     }
     /// Whether the pointer is hidden, `still` for a while or not.
     pub fn hides_pointer(&self, still: bool) -> bool {
@@ -64,6 +69,9 @@ impl ShowExtra {
     }
     /// The rehearsal clock changes every second.
     pub fn next_tick(&self) -> Option<Instant> {
+        if let Some(r) = &self.recording {
+            return r.next_tick();
+        }
         let (_, t) = self.rehearsal.as_ref()?.current?;
         let elapsed = t.elapsed().as_millis() as u64;
         Some(Instant::now() + Duration::from_millis(1000 - elapsed % 1000))
@@ -95,6 +103,7 @@ impl App {
         let Some(p) = self.show.as_mut() else { return };
         p.extra.kiosk = s.kiosk.map(|ms| Duration::from_millis(ms.max(1000).into()));
         p.extra.window = s.window;
+        p.extra.silent = !s.narration;
         (p.extra.no_click, p.extra.pointer) = (!s.by_click, s.pointer);
         (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {

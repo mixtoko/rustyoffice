@@ -5517,3 +5517,26 @@ Inclinar…	Slant…
 La parte de arriba hacia la derecha (°)	The top to the right (°)
 El lado derecho hacia abajo (°)	The right side down (°)
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Also with the mouse: drag the handle in the middle of a side with Ctrl
+# Recording a show
+el micrófono ha dejado de responder	the microphone stopped responding
+el sistema no deja usar el micrófono: se cambia en sus ajustes de privacidad	the system does not allow using the microphone: change it in its privacy settings
+falta un programa para grabar: parec, pw-record o arecord	a program to record is missing: parec, pw-record or arecord
+no hay ningún micrófono	there is no microphone
+Con la narración grabada	Play narrations
+Borrar la grabación de esta diapositiva	Clear Recording on Current Slide
+Borrar la grabación de todas las diapositivas	Clear Recordings on All Slides
+Grabar desde el principio	Record from Beginning
+Grabar desde la diapositiva actual	Record from Current Slide
+Grabar	Record
+Abriendo el micrófono…	Opening the microphone…
+Con micrófono (M)	Microphone on (M)
+Sin micrófono (M)	Microphone off (M)
+Grabación borrada de {} diapositivas	Recording cleared on {} slides
+Grabación guardada en {} diapositivas	Recording kept on {} slides
+Grabar (R)	Record (R)
+No hay nada grabado	Nothing is recorded
+Pausa (R)	Pause (R)
+Repetir la diapositiva (T)	Retake slide (T)
+Seguir grabando (R)	Go on recording (R)
+Sin voz: {}. Se pueden grabar solo los tiempos.	No voice: {}. The timings alone can be recorded.
+Narración	Narration

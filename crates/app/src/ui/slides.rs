@@ -25,6 +25,8 @@ mod film;
 mod triggers;
 #[path = "show_extra.rs"]
 mod extra;
+#[path = "show_record.rs"]
+mod record;
 #[path = "show_ink.rs"]
 pub(super) mod ink;
 #[path = "show_window.rs"]
@@ -218,7 +220,7 @@ impl SlideShow {
     /// The slide in view is another one, or the same from its beginning. What starts by itself does so, unless
     /// one goes `back` to it, that could not leave it then.
     fn arrive(&mut self, back: bool) {
-        (self.arrival, self.auto_hecho, self.frame) = (None, back, None);
+        (self.arrival, self.auto_hecho, self.frame, self.extra.began) = (None, back, None, None);
         self.media.leave();
     }
     /// Something has to end before the show can go on by itself. An effect that lasts until the
@@ -331,6 +333,7 @@ impl App {
     pub(super) fn end_show(&mut self) -> Option<WindowCommand> {
         let mut p = self.show.take()?;
         self.finish_rehearsal(&p);
+        self.finish_recording(&mut p);
         let strokes = p.extra.ink.take();
         let i = *p.order.get(p.i.min(p.order.len() - 1))?;
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == p.tab).map(|p| &mut p.view) {
@@ -373,6 +376,10 @@ impl App {
     }
     pub(super) fn move_show(&mut self, d: i32) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
+        // What is being recorded only goes on.
+        if d < 0 && p.extra.recording.as_ref().is_some_and(|r| r.runs()) {
+            return None;
+        }
         p.menu = None;
         p.number.clear();
         // A black or white screen goes away first, on the same slide.
@@ -383,6 +390,9 @@ impl App {
         let current = p.order.get(i).copied();
         if let Some(k) = current {
             let n = self.show_steps(k);
+            if d > 0 && click < n {
+                self.record_click(k, click);
+            }
             let p = self.show.as_mut()?;
             if d > 0 && click < n {
                 // Next effect on the same slide.
@@ -499,6 +509,8 @@ impl App {
             ShowCmd::Next => return self.move_show(1),
             ShowCmd::Previous => return self.move_show(-1),
             ShowCmd::GoTo(n) => self.go_to_show_slide(n as usize),
+            // They would not be seen again when it is played, and the console has no bar.
+            ShowCmd::Black | ShowCmd::Blank | ShowCmd::Console if p.extra.recording.is_some() => {}
             ShowCmd::Black | ShowCmd::Blank => {
                 let c = if m == ShowCmd::Black { 0 } else { 0xFFFFFF };
                 p.screen = if p.screen == Some(c) { None } else { Some(c) };
@@ -540,6 +552,11 @@ impl App {
         if p.extra.kiosk.is_some() {
             p.extra.used = Some(Instant::now());
             return if k == Key::Esc { self.end_show() } else { None };
+        }
+        if !m.ctrl && !m.alt && p.extra.recording.is_some() {
+            if let Some(o) = self.record_key(k) {
+                return o;
+            }
         }
         if m.alt && self.film_key(k) {
             return None;
@@ -602,6 +619,9 @@ impl App {
                 }
             }
             return m.and_then(|m| self.show_cmd(m));
+        }
+        if let Some(o) = self.record_press(x, y) {
+            return o;
         }
         if self.ink_press(x, y, false) {
             return None;
@@ -733,6 +753,7 @@ impl App {
     /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
     fn auto_advance(&mut self) {
         self.rehearsal_tick();
+        self.recording_tick();
         self.media_tick();
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
@@ -740,7 +761,7 @@ impl App {
         if let Some(k) = k.filter(|_| pos.1 == 0 && !p.busy() && !p.auto_hecho) {
             self.show_steps(k);
             let p = self.show.as_mut().expect("show");
-            p.auto_hecho = true;
+            (p.auto_hecho, p.extra.began) = (true, Some(Instant::now()));
             if p.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.steps.first()?.first()).is_some_and(|x| x.start != animation::Start::Click) {
                 self.move_show(1);
                 return;
@@ -752,10 +773,11 @@ impl App {
             let d = match p.extra.wait() {
                 _ if pause.is_some() => pause,
                 Some(d) => d,
-                None => k.and_then(|k| self.show_view()?.editor.as_mut()?.advance(k)).map(|ms| Duration::from_millis(ms as u64)),
+                None => k.and_then(|k| self.recorded_wait(k, pos.1)),
             };
             if let Some(p) = self.show.as_mut() {
                 p.arrival = Some((pos, Instant::now(), d));
+                p.extra.began.get_or_insert_with(Instant::now);
             }
             return;
         }
@@ -946,6 +968,7 @@ impl App {
             }
         }
         self.rehearsal_overlay(&mut o, th);
+        self.record_overlay(&mut o);
         self.media_overlay(&mut o);
         self.film_overlay(&mut o, false);
         self.film_notice(&mut o);
@@ -1087,7 +1110,7 @@ impl App {
         if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {
             return (redraw, Cursor::Crosshair);
         }
-        (redraw, if self.film_hand() || self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
+        (redraw, if self.film_hand() || self.on_record_bar(x, y) || self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {

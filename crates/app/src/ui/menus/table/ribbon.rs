@@ -780,6 +780,7 @@ const ANIMATIONS: &[Set] = &[
 ];
 const SHOWING: &[Set] = &[
     set("Iniciar presentación", ic::PLAY, 6, &[Big(ic::PLAY, "", Action::Present), Big(ic::PLAY_HERE, "", Action::PresentHere), Big(ic::PLAY_WINDOW, "", show(OpX::InWindow)), BigList(ic::CUSTOM_SHOW, "Presentaciones a medida", &[on(show(OpX::CustomShows)), Entry::Rest("Presentación")])]),
+    set("Grabar", ic::MICROPHONE, 4, &[BigList(ic::MICROPHONE, "Grabar", &[on(show(OpX::Record(false))), on(show(OpX::Record(true))), Bar, on(show(OpX::ClearRecorded(false))), on(show(OpX::ClearRecorded(true)))])]),
     set("Configurar", ic::SHOW_SETUP, 5, &[Big(ic::SHOW_SETUP, "Configurar presentación", show(OpX::ShowSettings)), Big(ic::HIDE_SLIDE, "Ocultar diapositiva", im(Im::Hide)), Big(ic::CLOCK, "", show(OpX::Rehearse))]),
 ];
 const SPELL_SLIDES: Set = set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, CORRECT, CORRECT_SETUP]);

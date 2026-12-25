@@ -292,6 +292,13 @@ PartName
 Target
 TargetMode
 addOutput:
+AVCaptureDevice
+AudioQueueAllocateBuffer
+AudioQueueDispose
+AudioQueueEnqueueBuffer
+AudioQueueNewInput
+AudioQueueStart
+authorizationStatusForMediaType:
 AVPlayer
 AVPlayerItem
 AVPlayerItemVideoOutput

@@ -253,6 +253,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if a("ro:click") == Some("false") {
                 l.transition.get_or_insert_with(Transition::default).no_click = true;
             }
+            if let Some(v) = a("ro:clicks") {
+                l.transition.get_or_insert_with(Transition::default).clicks = super::media::clicks_from_odp(v);
+            }
             // Footer, date and number that the master shows on this slide.
             let master_def = p.masters.get(master).cloned().unwrap_or_default();
             for (k, class) in [("presentation:display-date-time", Class::Date), ("presentation:display-footer", Class::Footer), ("presentation:display-page-number", Class::Number)] {
@@ -311,7 +314,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
                 t.auto_ms = l.transition.as_ref().and_then(|x| x.auto_ms);
                 t.no_click = l.transition.as_ref().is_some_and(|x| x.no_click);
-                t.sound = l.transition.as_mut().and_then(|x| x.sound.take());
+                (t.sound, t.clicks) = l.transition.take().map(|x| (x.sound, x.clicks)).unwrap_or_default();
                 l.transition = Some(t);
             }
         }
