@@ -65,6 +65,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
   the sheet without a row.
+- **RustyCalc: a workbook saved with a whole column or row selected opens at its first cell**, also in Excel and LibreOffice. It opened in row 1,048,576, or in column XFD.
 - RustyWriter: letters with transparency and no colour of their own are seen in LibreOffice too when saved as DOCX. They were there and nobody could see them.
 - The list of the buttons of the toolbar stays in its place while they are chosen. Each click opened another list beside it, and Esc went back to the old one.
 - RustyImpress: in Compare with Another Presentation, the space bar and a double click mark a change to be brought.
