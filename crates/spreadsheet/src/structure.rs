@@ -1620,6 +1620,12 @@ impl Editor {
         self.recompute(l, &what, &mut vec![]);
         Ok(())
     }
+    /// The first of those names that a new sheet can have. The names there are are read once: a group
+    /// of a thousand charts brings as many sheets.
+    pub(crate) fn free_name_of(&self, l: &Workbook, mut names: impl Iterator<Item = String>) -> Option<String> {
+        let taken: std::collections::HashSet<String> = l.sheets.iter().map(|h| h.name.to_lowercase()).collect();
+        names.find(|n| !taken.contains(&n.to_lowercase()) && self.is_valid_name(l, None, n).is_ok())
+    }
     pub(crate) fn is_valid_name(&self, l: &Workbook, i: Option<usize>, n: &str) -> R<()> {
         if n.trim().is_empty() || n.chars().count() > 31 {
             return Err("El nombre de la hoja debe tener entre 1 y 31 caracteres".into());
@@ -1694,7 +1700,7 @@ impl Editor {
         self.structure_unlocked(l)?;
         let base = crate::labels::label("Hoja");
         let own = name.filter(|n| self.is_valid_name(l, None, n).is_ok());
-        let name = own.or_else(|| (1..).map(|i| format!("{base}{i}")).find(|n| self.is_valid_name(l, None, n).is_ok())).unwrap_or_default();
+        let name = own.or_else(|| self.free_name_of(l, (1..).map(|i| format!("{base}{i}")))).unwrap_or_default();
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;
             let part = free_sheet(&s.package);
