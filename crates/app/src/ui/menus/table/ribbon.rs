@@ -4,6 +4,7 @@
 //! under «Más», in the tab that its menu `goes_to`.
 use super::*;
 use crate::ui::ribbon::icons as ic;
+use crate::ui::shared::aloud::AloudOp;
 use crate::ui::dialog::OfChart;
 use crate::ui::ribbon::parts::{part, Part, Side as Of};
 use crate::ui::ribbon::{Entry, Entry::{Bar, Inside, Named, Order, Under}, Group as Set, Item, Item::*, Mini, Tab, When};
@@ -547,6 +548,7 @@ const MAILINGS: &[Set] = &[
 ];
 const REVIEW_WRITER: &[Set] = &[
     set("Revisión", ic::SPELL, 6, &[Big(ic::SPELL, "", spell(Oo::Check)), TYPING, Small(ic::BOOK, "", wl(Am::Thesaurus)), Small(ic::COUNT, "", wt(Wt::WordCount)), CORRECT, CORRECT_SETUP]),
+    set("Voz", ic::ALOUD, 4, &[Big(ic::ALOUD, "Leer en voz alta", Action::Shared(Cmd::Aloud(AloudOp::Read)))]),
     ACCESSIBLE,
     LANGUAGE,
     set("Comentarios", ic::COMMENTS, 4, &[Big(ic::COMMENT, "Nuevo comentario", wr(Wr::Comment)), BigList(ic::COMMENTS, "Comentarios", &[Inside("Editar/Comentarios")])]),

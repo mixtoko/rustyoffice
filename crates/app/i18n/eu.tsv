@@ -5597,19 +5597,23 @@ La galería tiene como mucho {} carpetas	Galeriak gehienez {} karpeta ditu
 Quitar de la galería	Kendu galeriatik
 Elegir una carpeta para la galería	Aukeratu karpeta bat galeriarako
 Ordenador	Ordenagailua
-no hay diapositivas	ez dago diapositibarik
-«{}» no es un número de diapositiva	«{}» ez da diapositiba-zenbaki bat
-las diapositivas empiezan en 1	diapositibak 1etik hasten dira
-escribe diapositivas entre 1 y {}, como 1-3, 5	idatzi 1 eta {} arteko diapositibak, adibidez 1-3, 5
-no hay diapositivas impares entre las elegidas	ez dago diapositiba bakoitirik aukeratutakoen artean
-no hay diapositivas pares entre las elegidas	ez dago diapositiba bikoitirik aukeratutakoen artean
-Ver este efecto	Ikusi efektu hau
-Ver los efectos aquí	Ikusi efektuak hemen
-Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ikusi hautatutako formaren efektuak, edo diapositibaren guztiak, aurkeztu gabe
-Colores del gráfico	Diagramaren koloreak
-Estilos de gráfico	Diagrama-estiloak
-Esos efectos no se pueden ver aquí: preséntala para verlos	Efektu horiek ezin dira hemen ikusi: aurkeztu diapositiba ikusteko
-La forma elegida no tiene efectos	Hautatutako formak ez du efekturik
+Leer en voz alta	Irakurri ozen
+Voz	Ahotsa
+Pausar o seguir leyendo	Eten edo jarraitu irakurketa
+Párrafo anterior	Aurreko paragrafoa
+Párrafo siguiente	Hurrengo paragrafoa
+Velocidad de la voz	Ahotsaren abiadura
+Voz que lee	Irakurtzen duen ahotsa
+Dejar de leer	Utzi irakurtzeari
+Voz del sistema	Sistemaren ahotsa
+Buscando las voces…	Ahotsak bilatzen…
+Aquí no hay texto que leer	Hemen ez dago irakurtzeko testurik
+La voz del sistema ha dejado de funcionar	Sistemaren ahotsak funtzionatzeari utzi dio
+La voz del sistema no contesta	Sistemaren ahotsak ez du erantzuten
+No hay ninguna voz en este idioma ({}): se lee con la de siempre	Ez dago ahotsik hizkuntza honetan ({}): ohikoarekin irakurtzen da
+No hay ninguna voz para leer: añade una en Configuración, Hora e idioma, Voz	Ez dago irakurtzeko ahotsik: gehitu bat Ezarpenak, Ordua eta hizkuntza, Hizketa atalean
+No hay ninguna voz para leer: añade una en Ajustes del Sistema, Accesibilidad, Contenido leído	Ez dago irakurtzeko ahotsik: gehitu bat Sistemaren ezarpenak, Irisgarritasuna, Ahozko edukia atalean
+No hay ninguna voz para leer: instala speech-dispatcher y una voz, como espeak-ng	Ez dago irakurtzeko ahotsik: instalatu speech-dispatcher eta ahots bat, espeak-ng adibidez
 el micrófono no se abre: puede que el sistema no deje usarlo, y eso se cambia en sus ajustes de privacidad	mikrofonoa ez da irekitzen: agian sistemak ez du uzten erabiltzen, eta hori bere pribatutasun-ezarpenetan aldatzen da
 la versión snap de RustyOffice no puede usar el micrófono	RustyOfficeren snap bertsioak ezin du mikrofonoa erabili
 otro programa está usando el micrófono	beste programa bat mikrofonoa erabiltzen ari da
@@ -5634,6 +5638,19 @@ Exportado el vídeo {}	{} bideoa esportatu da
 Exportado el vídeo {}, sin la voz de {} diapositivas: no se ha podido leer	{} bideoa esportatu da, {} diapositibaren ahotsik gabe: ezin izan da irakurri
 Vídeo MP4	MP4 bideoa
 Vídeo WebM	WebM bideoa
+no hay diapositivas	ez dago diapositibarik
+«{}» no es un número de diapositiva	«{}» ez da diapositiba-zenbaki bat
+las diapositivas empiezan en 1	diapositibak 1etik hasten dira
+escribe diapositivas entre 1 y {}, como 1-3, 5	idatzi 1 eta {} arteko diapositibak, adibidez 1-3, 5
+no hay diapositivas impares entre las elegidas	ez dago diapositiba bakoitirik aukeratutakoen artean
+no hay diapositivas pares entre las elegidas	ez dago diapositiba bikoitirik aukeratutakoen artean
+Ver este efecto	Ikusi efektu hau
+Ver los efectos aquí	Ikusi efektuak hemen
+Ver los efectos de la forma elegida, o todos los de la diapositiva, sin presentarla	Ikusi hautatutako formaren efektuak, edo diapositibaren guztiak, aurkeztu gabe
+Colores del gráfico	Diagramaren koloreak
+Estilos de gráfico	Diagrama-estiloak
+Esos efectos no se pueden ver aquí: preséntala para verlos	Efektu horiek ezin dira hemen ikusi: aurkeztu diapositiba ikusteko
+La forma elegida no tiene efectos	Hautatutako formak ez du efekturik
 Guía fonética…	Gida fonetikoa…
 Guía fonética	Gida fonetikoa
 Guía de «{}»	«{}» testuaren gida

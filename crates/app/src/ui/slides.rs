@@ -1196,7 +1196,7 @@ impl App {
         self.show_cursor_hidden()
     }
     pub fn next_tick(&self) -> Option<Instant> {
-        self.show_next_tick()
+        self.show_next_tick().into_iter().chain(self.aloud_tick()).min()
     }
     pub fn take_change(&mut self) -> bool {
         self.take_show_change()
