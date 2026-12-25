@@ -250,6 +250,9 @@ impl Content for Standard {
         if excel && any && !self.copy {
             said = format!("{said}. {}", crate::lang::tr("Excel verá estas filas, pero no las condiciones: no sabe unir así varias columnas"));
         }
+        if let (Whose::New(r), false) = (whose, self.copy) {
+            app.grow_titles(sheet, r);
+        }
         app.notify(said);
         Ok(())
     }

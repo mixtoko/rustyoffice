@@ -89,6 +89,23 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: the paragraph after one that ends in a link does not start as part of the link.
 - **RustyImpress and RustyDraw: exporting all the slides or pages as pictures asks before replacing** those that there were in the folder with the same names (`name-1.png`,
   `name-2.png`…): they were lost without a word. After giving up that export, the next one of a single slide is of that slide alone.
+- **RustyCalc: columns can be inserted and deleted inside a list with a filter**, also in a table and with an advanced filter. Each condition follows its column; the one of a
+  deleted column goes with it, and the rows that only it hid are seen again. It asked for the filter to be removed first.
+- **RustyCalc: the average, the count and the sum of the status bar leave out the rows that are not seen**, filtered or hidden. With a filter on they were those of the whole list.
+- RustyCalc: the Standard Filter makes room for the buttons it puts on the titles, as the AutoFilter does. They covered the end of the names.
+- **RustyCalc: the invoice and the quote made from the templates are printed as wide as the paper.** The column of the amounts, with the total, went to a page of its own.
+- **Numbers with the separator of the thousands are understood in the limits of the axes and the data of a chart, in the rules of the conditional formatting and in the step of a series**: 10.000 was
+  taken as 10 where the comma is the decimal one. Percentages are too, and in the rules also dates, which were compared as texts and never matched.
+- **RustyImpress: the text is read on a dark background.** Choosing one for a slide, a layout or the master left the letters black on it; now text and background change places, as in the
+  background styles of PowerPoint, and slides with a background of their own stay as they were.
+- **Exporting as a picture or as a book with a name without an extension writes that picture or book.** The document was saved with that name instead, and nothing was exported.
+- RustyImpress and RustyDraw: the text cursor and the chosen text are seen over any colour. They were the same blue that shapes are filled with.
+- RustyDraw: Enter after the name of a new layer adds it and stays in the dialog, for the next one or to set it.
+- RustyImpress: Ctrl+M makes a new slide also while the notes are being written.
+- RustyWriter: the tip of a link inside the document says which paragraph it goes to, and not `#_Toc100000003`.
+- RustyWriter: going to the web view while writing a note stays at the note.
+- RustyWriter: the stylistic sets and the other font features show an example of what is written in them.
+- RustyImpress: the background of a slide without one of its own says that the one seen is that of its master, instead of an empty panel.
 - RustyCalc: asking for a pivot table with empty cells beyond the data chosen says what to choose,
   instead of opening a dialog without fields.
 

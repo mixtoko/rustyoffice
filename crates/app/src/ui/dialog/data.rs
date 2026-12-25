@@ -291,7 +291,7 @@ impl Content for FillSeries {
             "" => None,
             t => Some(value(t).ok_or("El valor inicial tiene que ser un número o una fecha")?),
         };
-        let step = number(d.text(1)).ok_or("El incremento tiene que ser un número")?;
+        let step = quantity(d.text(1), None).ok_or("El incremento tiene que ser un número")?;
         let lim = d.text(2).trim();
         let limit = match lim {
             "" => None,

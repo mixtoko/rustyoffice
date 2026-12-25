@@ -1835,7 +1835,15 @@ impl SheetView {
         let mut last = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
-        for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
+        // Rows that are not seen do not count, as in other programs.
+        let mut row = (u32::MAX, true);
+        for (f, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
+            if row.0 != f {
+                row = (f, h.height.size(f) > 0.);
+            }
+            if !row.1 {
+                continue;
+            }
             n += (c.kind != Kind::Blank) as u64;
             if let Some(v) = self.workbook.number(c) {
                 let day = match last {
