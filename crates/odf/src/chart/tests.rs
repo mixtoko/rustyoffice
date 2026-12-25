@@ -665,3 +665,68 @@ fn pies_with_another_one_and_in_3d() {
     let (_, g) = round(&p, SHEET);
     assert_eq!((g.groups[0].tilt, g.groups[0].angle), (Some(40.), 90.));
 }
+/// Every kind with volume comes back as it was: from where it is seen, its rows and its bodies.
+#[test]
+fn with_volume_there_and_back() {
+    use ooxml::chart::{Body, Solid};
+    let base = |tag: &str, a: &str, b: &str, view: &str| part(&format!("<c:view3D>{view}</c:view3D><c:floor><c:spPr><a:solidFill><a:srgbClr val=\"AABBCC\"/></a:solidFill></c:spPr></c:floor><c:plotArea><c:{tag}>{a}{}{}{b}{AX}</c:{tag}>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes("")));
+    let views = [
+        "<c:rotX val=\"15\"/><c:rotY val=\"20\"/><c:rAngAx val=\"1\"/>",
+        "<c:rotX val=\"-35\"/><c:hPercent val=\"70\"/><c:rotY val=\"200\"/><c:depthPercent val=\"250\"/><c:rAngAx val=\"0\"/><c:perspective val=\"66\"/>",
+        "<c:rotX val=\"90\"/><c:rotY val=\"340\"/><c:rAngAx val=\"0\"/><c:perspective val=\"0\"/>",
+        "<c:rotX val=\"60\"/><c:rotY val=\"0\"/><c:rAngAx val=\"1\"/><c:perspective val=\"120\"/>",
+    ];
+    for (k, view) in views.iter().enumerate() {
+        for (tag, before, after) in [
+            ("bar3DChart", "<c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>".to_string(), format!("<c:gapWidth val=\"70\"/><c:gapDepth val=\"33\"/><c:shape val=\"{}\"/>", Body::ALL[k + 1].1)),
+            ("bar3DChart", "<c:barDir val=\"bar\"/><c:grouping val=\"standard\"/>".into(), format!("<c:gapWidth val=\"70\"/><c:shape val=\"{}\"/>", Body::ALL[5 - k].1)),
+            ("line3DChart", "<c:grouping val=\"standard\"/>".into(), String::new()),
+            ("area3DChart", "<c:grouping val=\"percentStacked\"/>".into(), String::new()),
+        ] {
+            let p = base(tag, &before, &after, view);
+            let was = engine(&p, &Theme::default());
+            let (_, g) = round(&p, SHEET);
+            let (a, b) = (&was.groups[0], &g.groups[0]);
+            assert_eq!((a.kind, a.grouping, a.tilt, a.angle), (b.kind, b.grouping, b.tilt, b.angle), "{tag} {view}");
+            // The walls that nobody spoke of say now that there is nothing on them.
+            let said = |s: &Option<Solid>| s.clone().map(|s| Solid { wall: Default::default(), floor: Default::default(), ..s });
+            assert_eq!(a.solid.as_ref().unwrap().floor.fill, b.solid.as_ref().unwrap().floor.fill);
+            assert_eq!(said(&a.solid), said(&b.solid), "{tag} {view}");
+            assert_eq!(a.series[1].color, b.series[1].color);
+            assert!(g.warnings.is_empty(), "{:?}", g.warnings);
+        }
+    }
+}
+/// As LibreOffice writes them, that has its camera turned.
+#[test]
+fn the_camera_of_libreoffice() {
+    let of = |matrix: &str, style: &str, far: &str, projection: &str| {
+        let doc = format!("<office:document-content xmlns:office=\"o\" xmlns:chart=\"c\" xmlns:style=\"s\" xmlns:draw=\"d\" xmlns:dr3d=\"r\" xmlns:table=\"t\"><office:automatic-styles><style:style style:name=\"p\" style:family=\"chart\"><style:chart-properties chart:three-dimensional=\"true\" {style}/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area chart:style-name=\"p\" dr3d:transform=\"matrix ({matrix} 0cm 0cm 0cm)\" dr3d:vrp=\"({far})\" dr3d:vpn=\"(0.416199821709347 0.173649045905254 0.892537795986984)\" dr3d:vup=\"(-0.0733876362771618 0.984807599917971 -0.157379306090273)\" dr3d:projection=\"{projection}\"><chart:axis chart:dimension=\"x\"/><chart:axis chart:dimension=\"y\"/><chart:series chart:values-cell-range-address=\"local-table.$B$2:.$B$3\"/></chart:plot-area></chart:chart></office:chart></office:body></office:document-content>");
+        let x = to_ooxml(&Node::read(doc.as_bytes()).unwrap(), Data::Own).expect("a chart").xml;
+        let g = engine(&Node::read(x.as_bytes()).unwrap(), &Theme::default());
+        let q = g.groups[0].clone();
+        let s = q.solid.unwrap();
+        (q.tilt.unwrap(), q.angle, s.square, s.deep, s.perspective)
+    };
+    let near = "22754.0383863584 13253.3437095935 31734.872606677";
+    let square = "0.993998507596972 0.0593914715688805 -0.09186740444725 -0.0498903881867185 0.993484339362921 0.102468612790452 0.0973545893195091 -0.0972703477196616 0.990485014219259";
+    assert_eq!(of(square, "chart:right-angled-axes=\"true\"", near, "parallel"), (15., 20., true, false, 30));
+    let turned = "0.995644463434488 -0.0298087192376046 -0.0883376629171475 0.0368334272162334 0.996194774930682 0.0789890437992121 0.0856469559981927 -0.0818987830081807 0.992953769452547";
+    assert_eq!(of(turned, "chart:deep=\"true\"", near, "perspective"), (15., 20., false, true, 30));
+    let behind = "-0.278340900576558 -0.262001995589476 0.924056977341421 0.144544353514959 0.939692922321572 0.309974420889348 -0.9495437182843 0.219845777866841 -0.223684065192294";
+    assert_eq!(of(behind, "chart:deep=\"true\"", "12684.722548717 7388.35827488833 17691.2795565958", "perspective"), (30., 130., false, true, 60));
+    // Nonsense is the usual view.
+    assert_eq!(of("NaN 1 2 3 4 5 6 7 8", "", "0 0 0", "perspective"), (15., 20., false, false, 30));
+    assert_eq!(of("0 0 0 0 0 0 0 0 0", "", "1e999 0 0", "parallel"), (0., 0., false, false, 0));
+}
+/// ODF has one axis for all the categories; Office two, and both are of dates.
+#[test]
+fn both_axes_of_dates() {
+    let first = axes("").replace("catAx", "dateAx").replace("<c:crossAx val=\"2\"/>", "<c:crossAx val=\"2\"/><c:auto val=\"1\"/><c:baseTimeUnit val=\"months\"/>");
+    let second = "<c:dateAx><c:axId val=\"3\"/><c:scaling/><c:delete val=\"1\"/><c:axPos val=\"b\"/><c:crossAx val=\"4\"/></c:dateAx><c:valAx><c:axId val=\"4\"/><c:scaling/><c:delete val=\"0\"/><c:axPos val=\"r\"/><c:crossAx val=\"3\"/><c:crosses val=\"max\"/></c:valAx>";
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{AX}</c:barChart><c:lineChart>{}<c:axId val=\"3\"/><c:axId val=\"4\"/></c:lineChart>{first}{second}</c:plotArea>", ser(0, ""), ser(1, "")));
+    let (n, _) = round(&p, SHEET);
+    let area = n.find("plotArea").unwrap();
+    let v: Vec<&Node> = area.children.iter().filter(|a| a.is("dateAx") || a.is("catAx")).collect();
+    assert!(v.len() == 2 && v.iter().all(|a| a.is("dateAx") && a.child("baseTimeUnit").and_then(|u| u.attr("val")) == Some("months")), "{v:?}");
+}

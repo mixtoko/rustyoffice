@@ -5081,6 +5081,18 @@ parte de los datos personales no se ha podido quitar: el archivo los lleva	non �
 lleva dentro objetos en los que no se ha podido mirar si hay datos personales	contiene oggetti in cui non è stato possibile verificare se ci sono dati personali
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	i nomi degli autori: il file stesso chiede di rimuoverli al salvataggio
 Texto si se cumple (con «Campo» dentro si hace falta)	Testo se vero (con «Campo» dentro, se serve)
+En 3D	In 3D
+Prismas	Prismi
+Cilindros	Cilindri
+Conos	Coni
+Conos hasta el máximo	Coni fino al massimo
+Pirámides	Piramidi
+Pirámides hasta el máximo	Piramidi fino al massimo
+Series una detrás de otra	Serie una dietro l’altra
+Ejes en ángulo recto	Assi ad angolo retto
+Inclinación (°)	Inclinazione (°)
+Perspectiva (°)	Prospettiva (°)
+Con la tabla de datos se dibuja plano.	Con la tabella dati viene disegnato piatto.
 {} de {}: el resto no se puede cambiar	{} di {}: il resto non si può modificare
 Exportar página como imagen…	Esporta pagina come immagine…
 Exportada la página {} de {} a {}	Pagina {} di {} esportata in {}

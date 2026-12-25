@@ -697,16 +697,7 @@ impl DocReader<'_> {
                     }
                 }
                 "AlternateContent" => {
-                    // Of a chart that is not known there is a picture.
-                    let drawn = |o: &&Node| {
-                        let chart = o.find("graphicData").and_then(|g| g.child("chart"));
-                        o.find("drawing").is_some()
-                            && chart.is_none_or(|c| {
-                                let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external);
-                                r.is_some_and(|r| self.known_charts.shows(&r.target, || self.q.part(&r.target).ok()))
-                            })
-                    };
-                    let o = x.child("Choice").filter(drawn).or(x.child("Fallback")).or(x.child("Choice"));
+                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some() && self.shows_charts(o)).or(x.child("Fallback")).or(x.child("Choice"));
                     if let Some(o) = o {
                         self.pieces(o, c, v);
                     }
@@ -924,6 +915,25 @@ impl DocReader<'_> {
         if grows { Drawing::Grows(Box::new(bbox)) } else { bbox }
     }
 
+    /// Whether the chart that is there, if any, can be drawn: of one that is not known there is a picture.
+    fn shows_charts(&mut self, o: &Node) -> bool {
+        let Some(c) = o.find("graphicData").and_then(|g| g.child("chart")) else { return true };
+        let r = c.rel("id").and_then(|i| self.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
+        r.is_some_and(|r| self.known_charts.shows(&r, || self.q.part(&r).ok()))
+    }
+    /// What a group has, with what is seen of each thing that is there in several ways.
+    fn members<'n>(&mut self, n: &'n Node) -> Vec<&'n Node> {
+        let mut v = vec![];
+        for s in &n.children {
+            if s.is("AlternateContent") {
+                let o = s.child("Choice").filter(|o| !o.children.is_empty() && self.shows_charts(o)).or(s.child("Fallback")).or(s.child("Choice"));
+                v.extend(o.iter().flat_map(|o| &o.children));
+            } else {
+                v.push(s);
+            }
+        }
+        v
+    }
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
         self.depth += 1;
         let mut v = vec![];
@@ -940,7 +950,7 @@ impl DocReader<'_> {
         if self.depth > MAX_NESTING {
             self.warn("contenido demasiado anidado, no visible");
         } else {
-            for s in &n.children {
+            for s in self.members(n) {
                 let xf = match &*s.name {
                     "wsp" | "pic" | "sp" => s.path(&["spPr", "xfrm"]),
                     "grpSp" | "wgp" => s.path(&["grpSpPr", "xfrm"]),

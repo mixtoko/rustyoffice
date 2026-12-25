@@ -12,6 +12,7 @@ use ooxml::Package;
 
 mod extras;
 mod read;
+mod solid;
 #[cfg(test)]
 mod tests;
 mod whole;

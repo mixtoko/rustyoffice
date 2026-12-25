@@ -590,6 +590,12 @@ pub fn to_ooxml(name: &str) -> String {
 
 /// What is said each time that it happens: somebody asked for them not to be there.
 pub const STILL_THERE: &str = "parte de los datos personales no se ha podido quitar: el archivo los lleva";
+/// The same, of what could not be opened.
+pub const UNSEEN: &str = "lleva dentro objetos en los que no se ha podido mirar si hay datos personales";
+/// Those of them that there are.
+pub fn of_people(warnings: &[String]) -> Vec<String> {
+    warnings.iter().filter(|w| *w == STILL_THERE || *w == UNSEEN).cloned().collect()
+}
 /// Losses from saving in a format are reported once per file and session.
 pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
     static SEEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -607,7 +613,7 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 
 /// The losses in one line: some are written with their full stop.
 pub fn joined(warnings: &[String]) -> String {
-    warnings.iter().map(|w| w.trim_end_matches('.')).collect::<Vec<_>>().join("; ")
+    warnings.iter().map(|w| crate::lang::message(w).trim_end_matches('.').to_string()).collect::<Vec<_>>().join("; ")
 }
 
 /// The extension of OpenDocument for what one of Office has.

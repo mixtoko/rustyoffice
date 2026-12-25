@@ -5,6 +5,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Columns, bars, lines and areas in 3D are drawn with volume**, in the three programs, on paper and in PDF: with right-angle axes or in perspective, turned and
+  tilted as the file says, grouped, stacked or one series behind another, and as cylinders, cones and pyramids. They were seen flat. All of it is changed in the
+  dialog of the chart and kept in Office files and in ODF ones, where LibreOffice sees them from the same side.
+- **Charts inside a group are seen, printed, changed and saved** in the three programs, in both formats. Excel, Word and PowerPoint put them there when a chart
+  is grouped with its arrows or its texts: a sheet left them out, also when it was saved as ODS, and so did a text and a presentation in some places. In
+  RustyCalc a double click on one of them opens its dialog, and a chart can now be grouped with shapes and pictures. The tables of a group of a slide too.
 - **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
@@ -60,6 +66,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - The recent files that are no longer in their place are marked in the list, as in the launcher.
 - The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
+- The text of a shape turned over sideways, such as a right triangle or a callout, goes on the other side with it, in the three programs. It was outside of the shape.
+- Charts with a second axis over dates say that both axes are of dates, and Excel puts what goes on the second one under its days.
 - **RustyCalc: a group that is turned or turned over is seen so**, as in Excel, also on paper and when it is saved as ODS. All it had was shown level.
 - RustyCalc: a turned shape that is seen past the last row or column with something is no longer cut on paper.
 - ODS: the size and the look that the end of a paragraph of a shape has for what is written after it are kept.

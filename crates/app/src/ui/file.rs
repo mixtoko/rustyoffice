@@ -687,7 +687,7 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // What was asked about has been answered.
-        lost.retain(|t| t == crate::formats::STILL_THERE || !p.told.has(&path, t));
+        lost.retain(|t| [crate::formats::STILL_THERE, crate::formats::UNSEEN].contains(&t.as_str()) || !p.told.has(&path, t));
         self.shared.files.lost.clone_from(&lost);
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
@@ -699,8 +699,9 @@ impl App {
                 if left_out {
                     note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(::spreadsheet::changes::LEFT_OUT)));
                 }
-                if lost.iter().any(|w| w == crate::formats::STILL_THERE) {
-                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(crate::formats::STILL_THERE)));
+                let people = crate::formats::of_people(&lost);
+                if !people.is_empty() {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&people)));
                 }
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();

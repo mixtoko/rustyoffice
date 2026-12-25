@@ -51,11 +51,8 @@ pub(super) fn write(m: &Mail, dir: &Path, p: &Template, d: &Data, rows: &[usize]
             continue;
         };
         // It is for somebody else.
-        let (b, lost) = crate::ui::tools::properties::outgoing(p.generate_held(d, &[*row], &mut |_| true)?);
-        if lost.iter().any(|w| w == crate::formats::STILL_THERE) {
-            return Err(crate::formats::STILL_THERE.into());
-        }
-        told = lost;
+        let b;
+        (b, told) = crate::ui::outgoing_or_none(p.generate_held(d, &[*row], &mut |_| true)?)?;
         let subject = subject.with(d, *row);
         let bytes = if m.how == How::Text {
             let e = Editor::new(b)?;

@@ -5081,6 +5081,18 @@ parte de los datos personales no se ha podido quitar: el archivo los lleva	une p
 lleva dentro objetos en los que no se ha podido mirar si hay datos personales	il contient des objets dans lesquels la présence de données personnelles n'a pas pu être vérifiée
 los nombres de sus autores: el propio archivo pide quitarlos al guardar	les noms de ses auteurs : le fichier lui-même demande de les retirer à l'enregistrement
 Texto si se cumple (con «Campo» dentro si hace falta)	Texte si vrai (avec «Champ» dedans si besoin)
+En 3D	En 3D
+Prismas	Prismes
+Cilindros	Cylindres
+Conos	Cônes
+Conos hasta el máximo	Cônes jusqu’au maximum
+Pirámides	Pyramides
+Pirámides hasta el máximo	Pyramides jusqu’au maximum
+Series una detrás de otra	Séries l’une derrière l’autre
+Ejes en ángulo recto	Axes à angle droit
+Inclinación (°)	Inclinaison (°)
+Perspectiva (°)	Perspective (°)
+Con la tabla de datos se dibuja plano.	Avec la table de données, il est dessiné à plat.
 {} de {}: el resto no se puede cambiar	{} sur {} : le reste ne peut pas être modifié
 Exportar página como imagen…	Exporter la page comme image…
 Exportada la página {} de {} a {}	Page {} sur {} exportée vers {}

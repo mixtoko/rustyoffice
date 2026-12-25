@@ -172,7 +172,7 @@ pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, who: &mut Option<L
         let told = [
             (w.by_file && new.is_some(), "los nombres de sus autores: el propio archivo pide quitarlos al guardar"),
             (w.people.failed, crate::formats::STILL_THERE),
-            (w.people.unseen, "lleva dentro objetos en los que no se ha podido mirar si hay datos personales"),
+            (w.people.unseen, crate::formats::UNSEEN),
         ];
         for (_, t) in told.into_iter().filter(|t| t.0) {
             if !warnings.iter().any(|w| w == t) {
@@ -186,21 +186,60 @@ pub(in crate::ui) fn without_people(b: Vec<u8>, always: bool, who: &mut Option<L
 /// For what leaves by other ways than Save: a template, a chapter, an attachment. As the settings say.
 pub(crate) fn outgoing(b: Vec<u8>) -> (Vec<u8>, Vec<String>) {
     let (mut warnings, always) = (vec![], crate::settings::private());
-    // Of the older formats nothing is taken out; what is not a document has nothing.
-    let old = b.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]);
-    if old && always {
-        warnings.push(crate::formats::STILL_THERE.into());
-    }
+    // Of other formats nothing is taken out.
     if !b.starts_with(b"PK") {
+        if always && may_say_who(&b) {
+            warnings.push(crate::formats::STILL_THERE.into());
+        }
         return (b, warnings);
     }
     let b = without_people(b, always, &mut None, &mut warnings);
     (b, warnings)
 }
 /// The same, or nothing if somebody would go in it: it is for others, and there may be nobody looking.
-pub(crate) fn outgoing_or_none(b: Vec<u8>) -> Result<Vec<u8>, String> {
+pub(crate) fn outgoing_or_none(b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     let (b, warnings) = outgoing(b);
-    if warnings.iter().any(|w| w == crate::formats::STILL_THERE) { Err(crate::formats::STILL_THERE.into()) } else { Ok(b) }
+    if warnings.iter().any(|w| w == crate::formats::STILL_THERE) { Err(crate::formats::STILL_THERE.into()) } else { Ok((b, warnings)) }
+}
+/// For a copy of the file of a tab as it is on the disk: what to write instead, encrypted again if it was, and what
+/// to say. `None`: as it is, because there is nobody in it or, and then it is said, because it is signed or cannot be read.
+pub(in crate::ui) fn outgoing_file(path: &Path, b: &[u8], key: Option<&crate::encrypted::Protection>) -> (Option<Vec<u8>>, Vec<String>) {
+    let still = || vec![crate::formats::STILL_THERE.to_string()];
+    let open = match key {
+        None => Ok(b.to_vec()),
+        Some(_) => crate::encrypted::open_office(path, b).map(|r| r.map(|x| x.0)).unwrap_or_else(|| crate::encrypted::open_odf(path, b.to_vec())),
+    };
+    let Ok(open) = open else { return (None, if crate::settings::private() { still() } else { vec![] }) };
+    let (new, told) = outgoing(open.clone());
+    if new == open {
+        return (None, told);
+    }
+    // Without them its signatures would not be good any more.
+    match (!::signatures::is_signed(&open)).then(|| crate::encrypted::seal(key, new)) {
+        Some(Ok(new)) => (Some(new), told),
+        _ => (None, still()),
+    }
+}
+/// Whether a file that is not a package may have names: for sure it is not known of all. Those that this program
+/// writes without them do not.
+fn may_say_who(b: &[u8]) -> bool {
+    let has = |v: &[&[u8]]| v.iter().any(|w| memchr::memmem::find(b, w).is_some());
+    let nobody = |t: &[u8]| t.starts_with(b"Author") || t.starts_with(b"Unknown");
+    if b.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
+        return true;
+    }
+    if b.starts_with(b"{\\rtf") {
+        let changes = memchr::memmem::find(b, b"\\revtbl").map(|i| &b[i + 7..]).and_then(|t| Some(&t[..memchr::memmem::find(t, b"}}")?]));
+        return has(&[b"\\author", b"\\operator", b"\\manager", b"\\company"])
+            || memchr::memmem::find_iter(b, b"\\atnauthor").any(|i| !nobody(b[i + 10..].trim_ascii_start()))
+            || changes.is_some_and(|t| t.split(|c| *c == b'{').skip(1).any(|t| !nobody(t.trim_ascii_start())));
+    }
+    if memchr::memmem::find(&b[..b.len().min(1024)], b"%PDF-").is_some() {
+        // Its properties may be compressed.
+        return has(&[b"/Author", b"/ObjStm", b"/Encrypt", b"/Annots", b"creator"]);
+    }
+    // OpenDocument in a single file, and pages.
+    b.trim_ascii_start().starts_with(b"<") && has(&[b"creator>", b"\"author\"", b"'author'", b"=author", b"\"Author\""])
 }
 
 /// What to write in `target`: like `formats::for_saving`, with the properties. Those of an

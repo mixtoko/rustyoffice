@@ -1153,7 +1153,7 @@ el objeto ya no está en el documento	l'oggetto non è più nel documento
 Los diagramas SmartArt se guardan en ODS como grupos de formas.	I diagrammi SmartArt si salvano in ODS come gruppi di forme.
 Elige antes dos objetos o más	Scegli prima due o più oggetti
 Elige antes un grupo pulsando en él	Scegli prima un gruppo facendo clic su di esso
-Solo se pueden agrupar formas, líneas e imágenes	Si possono raggruppare solo forme, linee e immagini
+Solo se pueden agrupar formas, líneas, imágenes y gráficos	Si possono raggruppare solo forme, linee, immagini e grafici
 este grupo no se puede separar	questo gruppo non si può separare
 los comentarios solo se ponen en el texto del documento	i commenti si possono inserire solo nel testo del documento
 hay demasiadas excepciones	ci sono troppe eccezioni
@@ -1247,3 +1247,4 @@ Los márgenes no dejan sitio para las celdas	I margini non lasciano spazio per l
 Este gráfico no está disponible en esta versión de Excel.	Questo grafico non è disponibile in questa versione di Excel.
 Proyección solar	Radiale
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	Un grafico è troppo grande per ODS e viene salvato come uno dei tipi comuni.
+ese tipo de gráfico no puede ir dentro de un grupo	questo tipo di grafico non può stare dentro un gruppo

@@ -225,6 +225,12 @@ pub fn href_of(master: &Path, file: &Path) -> Result<String, String> {
     address(rest)
 }
 
+/// The same from a whole text (DOCX), cut at the headings of these first levels. Its personal data goes out before cutting
+/// it, if it has to: everybody is the same one in all the chapters. Also what is to be said of them.
+pub fn make_from(target: &Path, docx: Vec<u8>, levels: u8) -> Result<(usize, Vec<String>), String> {
+    let (b, lost) = crate::ui::outgoing_or_none(docx)?;
+    Ok((make(target, document::edit::Editor::new(b)?.cut_in_chapters(levels)?)?, lost))
+}
 /// Writes a master at `target` and, next to it, a file for each chapter. No file that was there is
 /// touched, but the target. Returns how many chapters there are.
 pub fn make(target: &Path, mut c: document::edit::Chapters) -> Result<usize, String> {
@@ -239,7 +245,7 @@ pub fn make(target: &Path, mut c: document::edit::Chapters) -> Result<usize, Str
     let base = target.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let mut written = vec![];
     let r = write_chapters(folder, &base, &titles, &mut c, &mut written).and_then(|new| {
-        let own = own_odt(&c.piece(0)?)?;
+        let own = odf::text::from_docx(&c.piece(0)?)?.bytes;
         // The text before the first heading, if there is any.
         let keep = odf::text::pieces(&own)?.iter().enumerate().filter(|(_, p)| new.is_empty() || !matches!(p, odf::text::Piece::Text(t) if t.is_empty()) || has_objects(&own)).map(|(i, _)| odf::text::Put::Old(i)).collect::<Vec<_>>();
         let b = odf::text::arranged(&odf::vector::with_png(own), &keep.into_iter().chain(new).collect::<Vec<_>>())?;
@@ -253,10 +259,6 @@ pub fn make(target: &Path, mut c: document::edit::Chapters) -> Result<usize, Str
     }
     r.map(|()| titles.len())
 }
-/// A piece as it is written, without personal data if they are not to be saved.
-fn own_odt(docx: &[u8]) -> Result<Vec<u8>, String> {
-    crate::ui::outgoing_or_none(odf::text::from_docx(docx)?.bytes)
-}
 /// Whether a text has pictures or anything else that is not letters.
 fn has_objects(odt: &[u8]) -> bool {
     ooxml::Package::from_bytes(odt.to_vec()).and_then(|mut q| q.part("content.xml")).is_ok_and(|b| [&b"<draw:"[..], b"<table:table"].iter().any(|m| memchr::memmem::find(&b, m).is_some()))
@@ -265,7 +267,7 @@ fn write_chapters(folder: &Path, base: &str, titles: &[String], c: &mut document
     use std::io::Write;
     let mut v = vec![];
     for (i, t) in titles.iter().enumerate() {
-        let b = odf::vector::with_png(own_odt(&c.piece(i + 1)?)?);
+        let b = odf::vector::with_png(odf::text::from_docx(&c.piece(i + 1)?)?.bytes);
         let short: String = t.chars().take(40).collect();
         let title = format!("{base} {:02} {}", i + 1, short.trim());
         let mut n = 1;
@@ -394,6 +396,28 @@ mod tests {
         let mut read = || matches!(find(&folder, &c, &mut left), Found::Read(_));
         assert_eq!([read(), read(), read()], [true, true, false]);
         assert!((b.len() as u64) < 60_000 && left[0] == MAX_BYTES - 3 * b.len() as u64, "{}", b.len());
+    }
+    /// Everybody is the same one in all the chapters, also when it is the text itself that asks for nobody to be in it.
+    #[test]
+    fn the_same_people_in_all_the_chapters() {
+        let d = testdir::TempDir::new("master-people");
+        std::fs::create_dir_all(&d).unwrap();
+        let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+        let title = |t: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+        let by = |n: &str| format!("<w:p><w:ins w:id=\"1\" w:author=\"{n}\" w:date=\"2026-01-02T03:04:05Z\"><w:r><w:t>de {}</w:t></w:r></w:ins></w:p>", n.len());
+        let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        q.set("word/document.xml", format!("<w:document {ns}><w:body>{}{}{}{}{}</w:body></w:document>", title("One"), by("Zutana"), title("Two"), by("Fulano G"), by("Zutana")).into_bytes());
+        q.set("word/settings.xml", format!("<w:settings {ns}><w:removePersonalInformation/></w:settings>").into_bytes());
+        let (n, told) = make_from(&d.join("book.odm"), q.write().unwrap(), 1).unwrap();
+        assert!(n == 2 && told.len() == 1, "{told:?}");
+        let who = |n: &str| {
+            let x = String::from_utf8(ooxml::Package::open(&d.join(n)).unwrap().part("content.xml").unwrap()).unwrap();
+            x.split("<dc:creator>").skip(1).map(|t| t.split('<').next().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(who("book 01 One.odt"), ["Author1"]);
+        let mut two = who("book 02 Two.odt");
+        two.sort();
+        assert_eq!(two, ["Author1", "Author2"]);
     }
     #[test]
     fn made_from_a_text_and_opened() {

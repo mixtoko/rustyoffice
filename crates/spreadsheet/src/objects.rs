@@ -176,7 +176,7 @@ impl Editor {
     }
     /// The chart as one of the other family: those of Office 2016 are another kind of part, and
     /// their place in the drawing says so.
-    pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: usize, old: &str, g: &ooxml::chart::Chart) -> R<()> {
+    pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: crate::ChartAt, old: &str, g: &ooxml::chart::Chart) -> R<()> {
         let theme = l.styles.theme.clone();
         let xml = new_part(g).into_bytes();
         let new = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &theme);
@@ -186,30 +186,47 @@ impl Editor {
             let drawing = s.drawing(i).ok_or("no se encuentra el dibujo")?;
             let q = &mut s.package;
             let rel = add_chart_part(q, &drawing, xml, new.modern.is_some()).map_err(err)?;
-            let o = &l.sheets[i].objects[k];
-            let c = bbox(&l.sheets[i], &o.anchor);
+            let h = &l.sheets[i];
+            let o = &h.objects[k.object];
+            let c = bbox(h, &o.anchor);
             let was = edit(q, &drawing, |a| {
                 let mut id = 0;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0)) });
                 let Some(e) = anchor(a, o.n) else { return Ok(None) };
+                let Some(path) = crate::chart_place::chart_elem(e, h, o, k.member).and_then(|id| e.path(id)) else { return Ok(None) };
+                // What holds its frame: the anchor, or its group.
+                let framed = |x: Option<&Elem>| x.is_some_and(|x| x.is("graphicFrame") || x.is("AlternateContent"));
+                let Some(up) = (0..path.len()).find(|n| framed(e.at_path(&path[..=*n]))) else { return Ok(None) };
+                let Some(old_frame) = e.at_path(&path[..=up]) else { return Ok(None) };
                 // Its name and what it says stay.
                 let (mut called, mut descr, mut was) = (format!("{} {}", ooxml::word("Gráfico"), id.saturating_add(1)), String::new(), None);
-                e.walk(&mut |x| {
+                let mut place = None;
+                old_frame.walk(&mut |x| {
                     if x.is("cNvPr") && x.attr("id").is_some_and(|v| v != "0") {
                         id = x.attr("id").and_then(|v| v.parse().ok()).unwrap_or(id);
                         called = x.attr("name").map(|n| n.to_string()).unwrap_or_default();
                         descr = x.attr("descr").map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(&d))).unwrap_or_default();
                     } else if x.is("chart") && was.is_none() {
                         was = x.attr("r:id").or_else(|| x.attr("id")).map(|r| r.to_string());
+                    } else if x.is("xfrm") && place.is_none() && k.member.is_some() {
+                        place = Some(x.clone());
                     }
                 });
-                let Some(at) = e.children.iter().position(|x| matches!(x, ooxml::tree::Child::E(x) if x.is("graphicFrame") || x.is("AlternateContent"))) else { return Ok(None) };
                 let named = format!("<xdr:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", ooxml::tree::escape(&called));
-                let x = a.from_text(&format!("<xdr:x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}</xdr:x>", frame(&new, &named, &rel, (c[2], c[3]))));
+                let mut x = a.from_text(&format!("<xdr:x xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}</xdr:x>", frame(&new, &named, &rel, (c[2], c[3]))));
+                // In a group, it is where its frame said.
+                if let Some(place) = place {
+                    x.walk_mut(&mut |x| if x.is("xfrm") {
+                        for (to, from) in x.elems_mut().zip(place.elems()) {
+                            from.list().iter().for_each(|(k, v)| to.set_attr(k, v));
+                        }
+                    });
+                }
                 let Some(e) = anchor(a, o.n) else { return Ok(None) };
                 e.set_attr("xmlns:xdr", &format!("{DML}/spreadsheetDrawing"));
                 e.set_attr("xmlns:a", &format!("{DML}/main"));
-                e.children.splice(at..=at, x.children);
+                let Some(holder) = e.at_path_mut(&path[..up]) else { return Ok(None) };
+                holder.children.splice(path[up]..=path[up], x.children);
                 Ok(was)
             })
             .map_err(err)?
@@ -222,7 +239,7 @@ impl Editor {
             } else if !left.contains(&(drawing.to_lowercase(), was.clone())) {
                 crate::chart_names::unlink(q, &drawing, &was)?;
             }
-            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
+            Arc::make_mut(&mut l.sheets[i]).put_chart(k, new.into());
             Ok(())
         })
     }

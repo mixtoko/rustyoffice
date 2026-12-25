@@ -32,6 +32,7 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
     }
     flag(&mut o, "autoTitleDeleted", g.title.is_none() && g.no_title);
     o += &view(&g).unwrap_or_default();
+    o += &g.groups.iter().find_map(|q| q.solid.as_ref()).map(Solid::walls).unwrap_or_default();
     o += "<c:plotArea><c:layout/>";
     let mut count = 0;
     for q in &g.groups {
@@ -64,8 +65,11 @@ pub(super) fn surfaces(g: &mut Chart) {
         }
     }
 }
-/// From where a cake or a surface is seen.
+/// From where what has volume is seen.
 pub(super) fn view(g: &Chart) -> Option<String> {
+    if let Some((q, s)) = g.groups.iter().find_map(|q| Some((q, q.solid.as_ref()?))) {
+        return Some(s.view(q));
+    }
     let q = g.groups.iter().find(|q| q.is_cake() || matches!(q.kind, Kind::Surface { .. }))?;
     Some(format!("<c:view3D><c:rotX val=\"{}\"/><c:rotY val=\"{}\"/><c:rAngAx val=\"0\"/></c:view3D>", q.tilt.unwrap_or(30.) as i32, q.angle.rem_euclid(360.) as u32))
 }
@@ -412,15 +416,25 @@ pub(super) fn own_points(s: &Series) -> Vec<usize> {
     v
 }
 
+/// Without what a chart with volume does not have: Office takes a file with any of it for broken.
+pub(super) fn with_volume(s: &Series) -> Series {
+    let mut s = s.clone();
+    s.labels.pos = None;
+    s.point_labels.iter_mut().filter_map(|p| p.1.as_mut()).for_each(|l| l.pos = None);
+    (s.trends, s.errors, s.marker) = Default::default();
+    s
+}
 pub(super) fn series(s: &Series, i: usize, q: &Group) -> String {
     let k = q.kind;
+    let plain = q.solid.is_some().then(|| with_volume(s));
+    let s = plain.as_ref().unwrap_or(s);
     let mut o = format!("<c:ser><c:idx val=\"{i}\"/><c:order val=\"{i}\"/>");
     o += &name_of(s).unwrap_or_default();
-    o += &looks(s, k).unwrap_or_default();
+    o += &looks(s, if q.solid.is_some() { Kind::Area } else { k }).unwrap_or_default();
     if matches!(k, Kind::Bars { .. } | Kind::Bubbles) {
         flag(&mut o, "invertIfNegative", false);
     }
-    if has_marks(k) {
+    if has_marks(k) && q.solid.is_none() {
         let usual = Marker { symbol: if q.markers { Symbol::Auto } else { Symbol::None }, ..Default::default() };
         // Automatic marks would take the colour of the theme, not that of the line.
         if s.marker.is_some() || !q.markers || s.color.is_some() {
@@ -438,8 +452,11 @@ pub(super) fn series(s: &Series, i: usize, q: &Group) -> String {
     }
     o += &across(s, k).unwrap_or_default();
     o += &values(s, k, None);
-    if has_smooth(k) {
+    if has_smooth(k) && q.solid.is_none() {
         flag(&mut o, "smooth", s.smooth);
+    }
+    if let Some(b) = s.body.filter(|_| q.solid.is_some() && matches!(k, Kind::Bars { .. })) {
+        let _ = write!(o, "<c:shape val=\"{}\"/>", b.name());
     }
     if k == Kind::Bubbles {
         o += &sizes(s);
@@ -464,6 +481,9 @@ pub fn has_smooth(k: Kind) -> bool {
 /// Name of the element of a group.
 pub(super) fn tag(q: &Group) -> &'static str {
     match q.kind {
+        Kind::Bars { .. } if q.solid.is_some() => "bar3DChart",
+        Kind::Lines if q.solid.is_some() => "line3DChart",
+        Kind::Area if q.solid.is_some() => "area3DChart",
         Kind::Bars { .. } => "barChart",
         Kind::Lines => "lineChart",
         Kind::Area => "areaChart",
@@ -484,7 +504,9 @@ pub(super) fn tag(q: &Group) -> &'static str {
 }
 /// What goes before the series.
 pub(super) fn head(q: &Group) -> String {
+    let deep = q.solid.as_ref().is_some_and(|s| s.deep);
     let grouping = |plain: &str| {
+        let plain = if deep { "standard" } else { plain };
         format!(
             "<c:grouping val=\"{}\"/>",
             match q.grouping {
@@ -507,10 +529,25 @@ pub(super) fn head(q: &Group) -> String {
         Kind::Surface { wire } => format!("<c:wireframe val=\"{}\"/>", wire as u8),
     }
 }
+/// The number of its third axis, that of the series; zero is none.
+pub(super) fn third(q: &Group) -> Option<u32> {
+    match &q.solid {
+        Some(s) if s.deep && q.grouping == Grouping::No || q.kind == Kind::Lines => Some(DEEP),
+        Some(_) => Some(0),
+        None => matches!(q.kind, Kind::Surface { .. }).then_some(DEEP),
+    }
+}
 /// What goes after the series, axes included.
 pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
     let mut o = String::new();
     let _ = match q.kind {
+        _ if q.solid.is_some() => {
+            if matches!(q.kind, Kind::Bars { .. }) {
+                let _ = write!(o, "<c:gapWidth val=\"{}\"/>", q.gap);
+            }
+            o += &q.solid.as_ref().map(|s| s.part(q)).unwrap_or_default();
+            Ok(())
+        }
         Kind::Bars { .. } => {
             let overlap = if q.grouping != Grouping::No { 100 } else { q.overlap };
             write!(o, "<c:gapWidth val=\"{}\"/><c:overlap val=\"{overlap}\"/>", q.gap)
@@ -541,8 +578,8 @@ pub(super) fn tail(q: &Group, ids: Option<(String, String)>) -> String {
         let usual = IDS[q.secondary as usize];
         let (a, b) = ids.unwrap_or((usual.0.to_string(), usual.1.to_string()));
         let _ = write!(o, "<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", escape(&a), escape(&b));
-        if matches!(q.kind, Kind::Surface { .. }) {
-            let _ = write!(o, "<c:axId val=\"{DEEP}\"/>");
+        if let Some(i) = third(q) {
+            let _ = write!(o, "<c:axId val=\"{i}\"/>");
         }
     }
     o + &marks(q)
@@ -594,7 +631,7 @@ pub(super) fn frame(g: &Chart) -> Frame {
         horizontal: on_axes().any(|q| q.kind == Kind::Bars { horizontal: true }),
         secondary: on_axes().any(|q| q.secondary),
         dated: is_dated(g),
-        deep: on_axes().any(|q| matches!(q.kind, Kind::Surface { .. })),
+        deep: on_axes().any(|q| third(q) == Some(DEEP)),
         edge: g.from_the_axis() || on_axes().all(|q| q.kind == Kind::Area && g.on_marks != Some(false) || q.kind.is_xy() || matches!(q.kind, Kind::Surface { .. })),
     }
 }
@@ -609,9 +646,13 @@ pub(super) fn axes(g: &Chart) -> String {
         o += &second_axes(g, f, ids(1));
     }
     if f.deep {
-        let _ = write!(o, "<c:serAx><c:axId val=\"{DEEP}\"/>{}<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"{}\"/><c:crosses val=\"autoZero\"/></c:serAx>", scaling(&Axis::default()), IDS[0].0);
+        o += &series_axis(IDS[0].0);
     }
     o
+}
+/// The axis of the series, one behind another.
+pub(super) fn series_axis(across: impl std::fmt::Display) -> String {
+    format!("<c:serAx><c:axId val=\"{DEEP}\"/>{}<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"{across}\"/><c:crosses val=\"autoZero\"/></c:serAx>", scaling(&Axis::default()))
 }
 /// The axis of the categories, that says it is of dates if they are.
 pub(super) fn of_dates(g: &Chart) -> Axis {
@@ -622,9 +663,18 @@ pub(super) fn is_dated(g: &Chart) -> bool {
 }
 /// The second pair: the categories, that nobody sees, and the values, at the other side.
 pub(super) fn second_axes(g: &Chart, f: Frame, ids: (String, String)) -> String {
-    let x = Axis { hidden: true, reversed: g.x.reversed, ..Default::default() };
     let y = Axis { at_end: true, ..g.y2.clone() };
-    axis(&x, f, false, ids.clone(), true) + &axis(&y, f, true, ids, true)
+    axis(&hidden(g), f, false, ids.clone(), true) + &axis(&y, f, true, ids, true)
+}
+/// The categories of the second pair. Of dates they are too, and from the same day to the same
+/// one, or what goes on them would not be under the others.
+pub(super) fn hidden(g: &Chart) -> Axis {
+    let x = Axis { hidden: true, reversed: g.x.reversed, ..Default::default() };
+    if !is_dated(g) {
+        return x;
+    }
+    let of = of_dates(g);
+    Axis { min: g.x.min, max: g.x.max, time: Time { how: g.x.time.how, base: g.x.time.base, ..Default::default() }, format: of.format, linked: of.linked, ..x }
 }
 /// `max` before `min`, as the schema wants.
 pub(super) fn scaling(a: &Axis) -> String {
@@ -702,7 +752,7 @@ pub(super) fn side(f: Frame, values: bool, second: bool) -> &'static str {
     }
 }
 pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), second: bool) -> String {
-    let tag = if values || f.xy { "valAx" } else if f.dated && !second { "dateAx" } else { "catAx" };
+    let tag = if values || f.xy { "valAx" } else if f.dated { "dateAx" } else { "catAx" };
     let (id, other) = if values { (&ids.1, &ids.0) } else { (&ids.0, &ids.1) };
     let mut o = format!("<c:{tag}><c:axId val=\"{id}\"/>{}<c:delete val=\"{}\"/><c:axPos val=\"{}\"/>", scaling(a), a.hidden as u8, side(f, values, second));
     if a.grid {

@@ -46,24 +46,18 @@ impl App {
             // As it is, with its password if it has one. What it says of people may be from before it was asked to go.
             std::fs::copy(&p.path, &f).map_err(|e| e.to_string())?;
             crate::platform::make_private(&f);
-            self.shared.files.mail_told = vec![];
-            if p.password.is_none() {
-                let old = std::fs::read(&f).map_err(|e| e.to_string())?;
-                let (b, told) = crate::ui::tools::properties::outgoing(old.clone());
-                self.shared.files.mail_told = told;
-                if b != old && ::signatures::is_signed(&old) {
-                    // Without them its signatures would not be good any more.
-                    self.shared.files.mail_told = vec![crate::formats::STILL_THERE.into()];
-                } else if b != old {
-                    ooxml::save_atomic(&f, &b).map_err(|e| e.to_string())?;
-                }
+            let old = std::fs::read(&f).map_err(|e| e.to_string())?;
+            let (new, told) = crate::ui::tools::properties::outgoing_file(&p.path, &old, p.password.as_ref());
+            if let Some(b) = new {
+                ooxml::save_atomic(&f, &b).map_err(|e| e.to_string())?;
             }
+            self.shared.files.mail_told = told;
             return Ok(f);
         }
         let id = p.id;
         self.shared.files.lost.clear();
         self.save_copy_to(id, f.clone());
-        self.shared.files.mail_told = self.shared.files.lost.iter().filter(|w| *w == crate::formats::STILL_THERE).cloned().collect();
+        self.shared.files.mail_told = crate::formats::of_people(&self.shared.files.lost);
         let p = &mut self.tabs[self.current];
         let note = p.note.take();
         if f.is_file() { Ok(f) } else { Err(note.unwrap_or_else(|| "No se ha podido preparar la copia".into())) }
@@ -141,6 +135,80 @@ mod tests {
         b.app.mail_done(id, PathBuf::new(), Ok(()));
         crate::settings::PRIVATE_HERE.set(false);
         assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(crate::formats::STILL_THERE)));
+    }
+    /// With a password it goes with the same one; what cannot be cleaned is told.
+    #[test]
+    fn those_with_a_password_or_of_other_kinds() {
+        use crate::encrypted::{open_copy, seal, Protection};
+        let t = testdir::TempDir::new("mail-people-kinds");
+        let who = ooxml::properties::Properties { author: "Zutana Gil".into(), ..Default::default() };
+        let docx = ooxml::properties::set_in_ooxml(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default()), &who).unwrap();
+        let odt = odf::text::from_docx(&docx).unwrap().bytes;
+        let key = Protection::new(encryption::Password::take(&mut "clave".to_string()), false);
+        let author = |b: Vec<u8>| ooxml::properties::read(&mut ooxml::Package::from_bytes(b).unwrap()).author;
+        let copy = |p: &Path, protected: bool, private: bool| {
+            let mut b = Bench::new();
+            if protected {
+                crate::encrypted::remember(p, key.clone());
+            }
+            b.app.open(p.to_path_buf());
+            b.wait();
+            assert_eq!(b.app.tabs[0].password.is_some(), protected, "{:?}", b.app.tabs[0].note);
+            crate::settings::PRIVATE_HERE.set(private);
+            let f = b.app.mail_copy();
+            crate::settings::PRIVATE_HERE.set(false);
+            (std::fs::read(f.unwrap()).unwrap(), b.app.shared.files.mail_told.clone())
+        };
+        for (n, b) in [("a.docx", docx), ("a.odt", odt)] {
+            let (p, b) = (t.join(n), seal(Some(&key), b).unwrap());
+            std::fs::write(&p, &b).unwrap();
+            assert!(copy(&p, true, false) == (b.clone(), vec![]), "{n}");
+            let (new, told) = copy(&p, true, true);
+            assert!(told.is_empty() && ooxml::Package::from_bytes(new.clone()).map_or(true, |mut q| q.part("mimetype").is_ok()), "{n}: {told:?}");
+            let open = if n == "a.docx" { open_copy(&new, &key).unwrap().unwrap() } else { crate::encrypted::open_odf(&p, new.clone()).unwrap() };
+            assert!(open != new && author(open).is_empty(), "{n}");
+        }
+        let rtf = |x: &str| format!("{{\\rtf1\\ansi{x} hola\\par}}");
+        let pdf = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../pdf_import/tests/fixtures/libreoffice-draw.pdf")).unwrap();
+        for (n, b, names) in [
+            ("a.rtf", rtf("{\\info{\\author Zutana Gil}}").into_bytes(), true),
+            ("b.rtf", rtf("{\\*\\revtbl{Unknown;}{Author1;}}{\\*\\atnauthor Author1}").into_bytes(), false),
+            ("c.rtf", rtf("{\\*\\revtbl{Unknown;}{Zutana;}}").into_bytes(), true),
+            ("a.csv", b"author;creator\n1;2\n".to_vec(), false),
+            ("a.pdf", pdf.clone(), false),
+            ("b.pdf", [&pdf[..], b"\n%/Author(Zutana)\n"].concat(), true),
+        ] {
+            let p = t.join(n);
+            std::fs::write(&p, &b).unwrap();
+            assert!(copy(&p, false, false) == (b.clone(), vec![]), "{n}");
+            let (new, told) = copy(&p, false, true);
+            assert!(new == b && told.iter().any(|w| w == crate::formats::STILL_THERE) == names, "{n}: {told:?}");
+        }
+        crate::settings::PRIVATE_HERE.set(true);
+        let told = |b: &[u8]| !crate::ui::tools::properties::outgoing(b.to_vec()).1.is_empty();
+        let flat = [told(b"<office:document><dc:creator>Z</dc:creator></office:document>"), told(b"<office:document/>")];
+        crate::settings::PRIVATE_HERE.set(false);
+        assert_eq!(flat, [true, false]);
+    }
+    /// What could not be looked at is told also of one with changes.
+    #[test]
+    fn what_is_inside_is_told() {
+        let t = testdir::TempDir::new("mail-people-inside");
+        let mut q = ooxml::Package::from_bytes(crate::templates::builtin(crate::templates::Sketch::Letter, &Default::default())).unwrap();
+        q.set("word/embeddings/oleObject1.bin", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".to_vec());
+        let p = t.join("a.docx");
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.open(p);
+        b.wait();
+        b.app.key(Key::Char('a'), Mods::default(), Some("a"));
+        crate::settings::PRIVATE_HERE.set(true);
+        b.app.mail_copy().unwrap();
+        let id = b.app.tabs[0].id;
+        b.app.save_copy_to(id, t.join("b.docx"));
+        crate::settings::PRIVATE_HERE.set(false);
+        assert_eq!(b.app.shared.files.mail_told, [crate::formats::UNSEEN]);
+        assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(crate::formats::UNSEEN)), "{:?}", b.app.tabs[0].note);
     }
     #[test]
     fn keeps_the_kind_of_file() {
