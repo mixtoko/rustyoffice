@@ -146,7 +146,7 @@ pub fn each_letter(b: &mut Body, mut f: impl FnMut(&mut Char)) {
     for p in &mut b.paragraphs {
         f(&mut p.end);
         for r in &mut p.runs {
-            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = r;
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l) | Run::Equation(_, l)) = r;
             f(l);
         }
     }

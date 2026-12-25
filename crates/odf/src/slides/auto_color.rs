@@ -88,7 +88,7 @@ fn paint(b: &mut Body, dark: bool, own: &dyn Fn(u8) -> Option<(bool, Option<u32>
             }
         };
         for r in &mut p.runs {
-            let (Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c)) = r;
+            let (Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c) | Run::Equation(_, c)) = r;
             set(c);
         }
         set(&mut p.end);
@@ -99,7 +99,7 @@ fn alone(_: u8) -> Option<(bool, Option<u32>)> {
     Some((false, None))
 }
 fn silent(b: &Body) -> bool {
-    b.paragraphs.iter().any(|p| p.runs.iter().any(|r| matches!(r, Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c) if c.color.is_none())))
+    b.paragraphs.iter().any(|p| p.runs.iter().any(|r| matches!(r, Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c) | Run::Equation(_, c) if c.color.is_none())))
 }
 
 /// `back`: what is behind all of them. `levels`: how the placeholders of the master were before.

@@ -212,6 +212,18 @@ impl DocReader {
 
 // ---------- Writing ----------
 
+/// The equation of an `a14:m`. Several, one under another, are the lines of a single one.
+pub fn read_all(m: &Node) -> Equation {
+    let display = m.child("oMathPara");
+    let mut all: Vec<Equation> = display.unwrap_or(m).all_items("oMath").map(read).collect();
+    let mut e = match all.len() {
+        0 | 1 => all.pop().unwrap_or_else(|| Equation::fresh(vec![], false)),
+        _ => Equation::fresh(vec![Elem::Equations(all.into_iter().map(|e| e.root).collect())], false),
+    };
+    (e.block, e.half_points) = (display.is_some(), None);
+    e
+}
+
 /// The equation as `m:oMath`, with its namespace; inside `m:oMathPara` if it is a display one.
 pub fn write(e: &Equation) -> String {
     let mut s = String::new();

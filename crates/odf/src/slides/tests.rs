@@ -157,6 +157,7 @@ pub(super) fn native_odp_to_pptx() {
         Kind::Geom { prst, .. } => prst.clone(),
         Kind::Custom(_) => "camino".into(),
         Kind::Chart(_) => "chart".into(),
+        Kind::Formula(_) => "formula".into(),
         Kind::Image { .. } => "imagen".into(),
         Kind::Table(_) => "tabla".into(),
         Kind::Group(h) => format!("grupo{}", h.len()),

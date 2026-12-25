@@ -30,6 +30,7 @@ pub fn attr(b: &Body) -> String {
             Run::Field(Field::File(k), s, _) => format!("f{k}{s}"),
             Run::Field(Field::Author, s, _) => format!("a{s}"),
             Run::Field(_, s, _) => format!("t{s}"),
+            Run::Equation(e, _) => format!("t{}", super::equations::said(e)),
         })
         .collect();
     format!(" ro:fields=\"{}\"", xml_escape(&v.join(&WRITTEN.to_string())))

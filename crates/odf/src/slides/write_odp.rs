@@ -202,6 +202,14 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         }
         manifest += &crate::chart::manifest(&folder, !c.styles.is_empty());
     }
+    for (i, f) in p.formulas.iter().enumerate() {
+        let folder = super::equations::folder(i);
+        for (n, x) in [("content.xml", &f.content), ("settings.xml", &f.settings)] {
+            w.start_file(format!("{folder}/{n}"), op).map_err(bad)?;
+            w.write_all(x.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        manifest += &super::equations::manifest(i);
+    }
     let mut objects = vec![];
     for (i, b) in p.objects.iter().enumerate() {
         let o = crate::objects::to_folder(b, i);
@@ -1242,9 +1250,10 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
 fn words(f: &Shape) -> String {
     let runs = f.text.iter().flat_map(|t| &t.paragraphs).flat_map(|p| &p.runs);
     runs.map(|r| match r {
-        Run::Field(..) => "\u{1}",
-        Run::Text(s, _) => s,
-        _ => " ",
+        Run::Field(..) => std::borrow::Cow::Borrowed("\u{1}"),
+        Run::Text(s, _) => s.into(),
+        Run::Equation(e, _) => super::equations::said(e).into(),
+        Run::Break(_) => " ".into(),
     }).collect::<String>().trim().to_string()
 }
 /// Whether the number or the date of a slide say something else than those of its master, as "Page 3".
@@ -1466,6 +1475,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         Kind::Chart(i) => {
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"{}/>", super::look::odf_locks(&f.look)));
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
+        }
+        Kind::Formula(i) => {
+            for (none, attribute) in [(f.fill.is_none(), " draw:fill=\"none\""), (f.line.is_none(), " draw:stroke=\"none\"")] {
+                g += if none { attribute } else { "" };
+            }
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{listener}{description}</draw:frame>", position(&bbox), super::equations::object(*i));
         }
         Kind::Connector(prst) => {
             if f.line.is_none() {
@@ -2008,6 +2024,7 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
     for t in v {
         let (l, content) = match t {
             Run::Text(s, l) => (l, odf_text(s, &mut start)),
+            Run::Equation(e, l) => (l, format!("<text:span{}>{}</text:span>", super::equations::behind(e), odf_text(&super::equations::said(e), &mut start))),
             Run::Break(l) => {
                 start = true;
                 (l, "<text:line-break/>".to_string())
