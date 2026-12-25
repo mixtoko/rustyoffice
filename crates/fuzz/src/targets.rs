@@ -1834,9 +1834,9 @@ fn fill_form(b: &[u8], password: Option<&str>) {
 }
 
 /// A slide going into another one, in either order, whatever the file says.
-fn morph(e: &mut presentation::edit::Editor, f: &mut Fonts, seed: usize) {
+fn morph(e: &mut presentation::edit::Editor, f: &mut render::Fonts, seed: usize) {
     use presentation::transition::By;
-    let last = e.num().min(MAX_EACH) - 1;
+    let last = e.num().min(MAX_EACH).saturating_sub(1);
     let (Ok(a), Ok(b)) = (e.morph_side(0, f), e.morph_side(last, f)) else { return };
     let mut painter = render::Painter::default();
     let mut px = vec![0; 160 * 90];

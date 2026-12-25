@@ -317,13 +317,14 @@ fn of_a_file() {
     let Ok(file) = std::env::var("MORPH_DECK") else { return };
     let mut t = Seen2 { e: Editor::new(std::fs::read(file).unwrap()).unwrap(), f: Fonts::default(), p: Painter::default() };
     let to = std::env::var("MORPH_TO").ok();
-    for i in 1..t.e.len() {
+    for i in 1..t.e.num() {
         let crate::transition::Kind::Morph(by) = t.e.transition(i).kind else { continue };
         let [a, b] = [i - 1, i].map(|k| t.e.morph_side(k, &mut t.f).unwrap());
         let t0 = std::time::Instant::now();
         let mut m = Morph::new(&a, &b, by, (3840, 2160), &mut t.p).unwrap();
         let made = t0.elapsed();
         let mut px = vec![0; 3840 * 2160];
+        let before = cpu();
         let mut v: Vec<f32> = (1..120)
             .map(|k| {
                 let t0 = std::time::Instant::now();
@@ -332,7 +333,7 @@ fn of_a_file() {
             })
             .collect();
         v.sort_by(f32::total_cmp);
-        println!("slide {} {by:?}: made in {made:?}, frame {:.1} ms, 95 % under {:.1}, worst {:.1}", i + 1, v[v.len() / 2], v[v.len() * 95 / 100], v[v.len() - 1]);
+        println!("slide {} {by:?}: made in {made:?}, frame {:.1} ms, best {:.1}, 95 % under {:.1}, worst {:.1}, of processor {:.1}", i + 1, v[v.len() / 2], v[0], v[v.len() * 95 / 100], v[v.len() - 1], (cpu() - before) / v.len() as f32);
         if let Some(to) = &to {
             let mut m = Morph::new(&a, &b, by, SCREEN, &mut t.p).unwrap();
             for k in [0, 25, 50, 75, 100] {
@@ -345,4 +346,10 @@ fn save(px: &[u32], to: String) {
     let mut v = format!("P6 {} {} 255\n", SCREEN.0, SCREEN.1).into_bytes();
     v.extend(px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]));
     std::fs::write(to, v).unwrap();
+}
+/// Milliseconds of processor of all the threads until now, where it is known.
+fn cpu() -> f32 {
+    let s = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+    let v: Vec<f32> = s.rsplit(')').next().unwrap_or_default().split_whitespace().skip(11).take(2).filter_map(|x| x.parse().ok()).collect();
+    v.iter().sum::<f32>() * 10.
 }
