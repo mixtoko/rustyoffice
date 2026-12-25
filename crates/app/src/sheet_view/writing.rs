@@ -163,7 +163,10 @@ impl Writing {
     pub fn write(&mut self, s: &str) {
         let (a, b) = self.range();
         let format = std::mem::take(&mut self.pending);
-        self.act(a == b && s.chars().count() == 1, |t, x, p| if a == b { text::write(t, x, a, s, &format, p) } else { text::replace(t, x, a, b, s, &format, p) });
+        let letter = s.chars().count() == 1;
+        self.act(a == b && letter, |t, x, p| if a == b { text::write(t, x, a, s, &format, p) } else { text::replace(t, x, a, b, s, &format, p) });
+        // The one that takes the place of what was chosen is undone with those after it.
+        self.typing |= letter && a != b;
     }
     /// Writes over some place, and leaves the cursor behind.
     pub fn write_over(&mut self, a: BodyPos, b: BodyPos, s: &str) {

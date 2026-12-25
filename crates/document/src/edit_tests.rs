@@ -2042,3 +2042,23 @@ fn typing_and_erasing_are_undone_apart() {
     while e.undo(true).is_some() {}
     assert_eq!(texts(&e)[0], "one y");
 }
+
+/// Typing over what is selected is a single step, also when it takes several paragraphs.
+#[test]
+fn typing_over_a_selection_is_undone_at_once() {
+    let mut e = editor_with("<w:p><w:r><w:t>one two</w:t></w:r></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p>");
+    let (a, b) = (pos_at(&e, 0, 4), pos_at(&e, 1, 2));
+    for to in [TextPos { i: 7, ..a }, b] {
+        let mut s = (a, to);
+        for c in ["n", "e", "w"] {
+            s = e.write(s, c, &[]).unwrap();
+        }
+        assert!(texts(&e)[0].starts_with("one new"));
+        assert_eq!(e.undo(false), Some((a, to)));
+        assert_eq!(texts(&e), ["one two", "three"]);
+        assert!(!e.can().0);
+        e.undo(true);
+        assert!(texts(&e)[0].starts_with("one new"));
+        e.undo(false);
+    }
+}

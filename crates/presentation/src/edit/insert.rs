@@ -301,6 +301,14 @@ mod tests {
         assert_eq!(seen, ["one tx", "one t", "one two", "one "]);
         assert!(e.undo(true) && e.undo(true) && e.undo(true));
         assert_eq!(e.logical(0, b, 0), "one tx");
+        // Typing over what is selected is a single step.
+        let (mut b, mut p) = e.write(0, t, b, BodyPos { p: 0, i: 4 }, BodyPos { p: 0, i: 6 }, "n", &[]).unwrap();
+        for c in ["e", "w"] {
+            (b, p) = e.write(0, t, b, p, p, c, &[]).unwrap();
+        }
+        assert_eq!(e.logical(0, b, 0), "one new");
+        assert!(e.undo(false));
+        assert_eq!(e.logical(0, b, 0), "one tx");
     }
     #[test]
     fn a_picture_changes_and_keeps_its_place() {

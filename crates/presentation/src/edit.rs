@@ -1661,17 +1661,26 @@ impl Editor {
         })
     }
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
-        let typed = from == until && !s.contains('\n') && s.chars().count() <= 2;
+        let few = !s.contains('\n') && s.chars().count() <= 2;
         if self.erasing() {
             self.close_group();
         }
-        self.text(i, shape, body, typed, |a, t, p| {
+        let mark = self.next;
+        let r = self.text(i, shape, body, few && from == until, |a, t, p| {
             if from != until {
                 text_edit::replace(a, t, from, until, s, format, p)
             } else {
                 text_edit::write(a, t, from, s, format, p)
             }
-        })
+        })?;
+        // The letter that takes the place of what was selected is undone with those after it.
+        if few && from != until && self.gathering == 0 {
+            let key = self.d(i).map(|d| (d.sid as u64, r.0));
+            if let Some(u) = self.done.last_mut().filter(|u| u.id >= mark) {
+                u.opened = key;
+            }
+        }
+        Ok(r)
     }
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
         // A word, or what was being typed: undoing it brings back only that.
