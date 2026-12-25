@@ -56,6 +56,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **The quick access bar has the commands you want** (Tools > Customize Toolbars, or the right button on a command of a menu, of the ribbon or of that bar): any
+  command of the menus or the ribbon, in any order and with separators, for each program. With the menus it appears, beside the tabs of the documents, once something is put
+  in it. The arrow at its end has the usual commands, those that do not fit, and the way back to how it was. Shift+F10 opens the menu of the button that has the keyboard.
 - **RustyDraw and RustyImpress: Fragment** (Format > Combine Shapes) cuts shapes that overlap into the pieces they make, each one with the look it had there.
 - **RustyDraw and RustyImpress: Cross-fading** (Format > Combine Shapes) puts as many shapes as wanted between two others, each one a step from the outline of the first to
   that of the second, and from its colour and line to those of the other.

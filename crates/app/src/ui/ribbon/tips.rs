@@ -86,8 +86,8 @@ impl App {
                     Action::Ribbon(Op::Tab(i)) => places::tabs(k).get(i as usize).map_or("", tab_name),
                     Action::Ribbon(Op::TabsMenu) => "0",
                     // The buttons at the left have the number of their place.
-                    a if c[1] < TAB_HEIGHT => match QUICK.iter().position(|q| q.1 == a) {
-                        Some(i) => ["1", "2", "3"][i],
+                    a if c[1] < TAB_HEIGHT => match self.quick_name(a, c).and_then(|q| ["1", "2", "3", "4", "5", "6", "7", "8", "9"].get(q.1)) {
+                        Some(n) => n,
                         None => continue,
                     },
                     _ => continue,

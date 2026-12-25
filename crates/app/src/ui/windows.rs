@@ -161,6 +161,7 @@ impl App {
         self.reread_spell_settings();
         self.libre_keys.set(None);
         self.own_keys.forget();
+        self.bars_changed();
         self.calc.forget_settings();
         let name = crate::settings::user_name();
         for t in &mut self.tabs {
