@@ -36,7 +36,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress and RustyDraw: a web or e-mail address typed in a text becomes a link, as in RustyWriter. Ctrl+Z takes only the link away.
 - **RustyWriter: what a font can do when it is asked** (Format > Character > Advanced): ligatures, lining or old-style figures, proportional or tabular ones, its own small
   capitals, stylistic sets and any other feature by its name. They are read and written as Word has them, and as LibreOffice does, with the name of the font, in ODT and RTF.
-- RustyWriter: lines on the grid of the page (Format > Page), which many documents from Asia have.
+- RustyWriter: lines on the grid of the page (Format > Page), which many documents from Asia have; their tables follow it when the document says so.
 - RustyWriter: transparent letters, and letters turned 90 or 270 degrees, also in DOCX and ODT.
 - RustyWriter: the last line of a justified paragraph can reach both margins too, or be centred, as in LibreOffice. It is kept in DOCX, ODT and RTF.
 - RustyWriter: the window split in two views of the same document (View menu), one over the other, that scroll on their own; what is written in one is seen in the

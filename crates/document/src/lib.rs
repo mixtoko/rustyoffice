@@ -969,6 +969,8 @@ pub struct Document {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched (`w:doNotExpandShiftReturn`).
     pub no_expand_break: bool,
+    /// The lines of the tables follow the grid of the page too (`w:adjustLineHeightInTable`).
+    pub grid_in_tables: bool,
     /// The spaces of a justified line may be shrunk so that one more word fits (Word 2013 and later).
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.

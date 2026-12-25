@@ -128,7 +128,6 @@ const KNOWN: &[(&str, &str, &str)] = &[
     ("letters-beyond", "docx", "style:text-rotation-angle=\"270\""),
     ("everything", "docx", "style:text-rotation-angle=\"270\""),
     ("letters-beyond", "rtf", "style:text-rotation-angle=\"270\""),
-    ("last-line", "rtf", "fo:text-align-last=\"center\""),
     // LibreOffice does not read these from an RTF; Word does.
     ("line-grid", "rtf", "style:layout-grid-mode=\"line\""),
     ("line-grid", "rtf", "style:snap-to-layout-grid=\"false\""),

@@ -1278,3 +1278,4 @@ la altura de la cuadrícula va de 1 a 1584 puntos	wysokość siatki wynosi od 1 
 La transparencia de las letras solo la leen de un RTF los programas de RustyOffice.	Przezroczystość liter odczytują z pliku RTF tylko programy RustyOffice.
 la presentación ha cambiado: compárala otra vez	prezentacja się zmieniła: porównaj ją ponownie
 No existe esa tabla dinámica	Ta tabela przestawna nie istnieje
+La última línea centrada de un párrafo justificado no se guarda en RTF.	Wyśrodkowany ostatni wiersz wyjustowanego akapitu nie jest zapisywany w RTF.
