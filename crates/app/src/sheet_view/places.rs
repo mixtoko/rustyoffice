@@ -9,6 +9,8 @@ const MOST: usize = 500;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
     idx: usize,
+    /// The sheet's, in case it is another one there now.
+    name: String,
     group: Vec<usize>,
     anchor: (u32, u32),
     cur: (u32, u32),
@@ -22,7 +24,7 @@ pub struct Places(BTreeMap<u64, Place>);
 impl SheetView {
     pub fn place_now(&self) -> Option<Place> {
         let s = self.est.get(self.idx)?;
-        Some(Place { idx: self.idx, group: self.group.clone(), anchor: s.anchor, cur: s.cur, others: s.others.clone(), picks: self.picks() })
+        Some(Place { idx: self.idx, name: self.workbook.sheets.get(self.idx)?.name.clone(), group: self.group.clone(), anchor: s.anchor, cur: s.cur, others: s.others.clone(), picks: self.picks() })
     }
     pub fn keep_place(&mut self, version: u64, p: Option<Place>) {
         let Some(p) = p else { return };
@@ -31,10 +33,13 @@ impl SheetView {
             self.places.0.pop_first();
         }
     }
+    pub fn sheet_of_place(&self, version: u64) -> Option<usize> {
+        self.places.0.get(&version).map(|p| p.idx)
+    }
     /// The workbook is again as it was in that version. Returns whether it is known where to go.
     pub fn go_back_to(&mut self, version: u64) -> bool {
         let Some(p) = self.places.0.get(&version).cloned() else { return false };
-        if self.workbook.sheets.get(p.idx).is_none_or(|h| h.hidden) {
+        if self.workbook.sheets.get(p.idx).is_none_or(|h| h.hidden || h.name != p.name) {
             return false;
         }
         if self.idx != p.idx {

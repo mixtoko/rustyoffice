@@ -2,6 +2,7 @@
 //! formula bar, the Function Wizard shortcut (Ctrl+F2) and AutoInput.
 use super::dialog::{Open, Act};
 use super::*;
+use crate::sheet_view::Margin;
 use ::spreadsheet::autoinput::{self, ColumnIndex};
 use ::spreadsheet::Range;
 
@@ -99,7 +100,22 @@ impl App {
         bar::op(if split { "Quitar la división" } else { "Dividir ventana" }, "", Action::Dialog(Act::Calc(CalcAct::Split)))
     }
     /// Splits the window at the cell cursor, or removes the split.
+    /// What is frozen or split is not seen by pages.
+    pub(super) fn leave_pages(&mut self) {
+        if let Some(v) = self.sheet_view() {
+            v.set_paged(false);
+        }
+    }
+    /// The margins of the pages have no cells: with a double click, their header or their footer.
+    pub(super) fn press_margin(&mut self, x: f32, y: f32, times: u32) -> bool {
+        let Some(m) = self.sheet_view().and_then(|v| v.margin_at(x, y)) else { return false };
+        if times == 2 && m != Margin::Side {
+            self.open_header_footer(m == Margin::Footer);
+        }
+        true
+    }
     fn split_window(&mut self) {
+        self.leave_pages();
         let Some((sheet, ..)) = self.active() else { return };
         let Some(v) = self.sheet_view() else { return };
         let d = if v.is_split() { (0., 0.) } else { v.split_here() };
@@ -350,6 +366,25 @@ mod tests {
         v
     }
 
+    /// What was above and to the left came into view again only by scrolling.
+    #[test]
+    fn undoing_a_split_shows_the_same_as_before() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        go(&mut b, 6, 2);
+        b.paint();
+        let at = |b: &mut Bench| (b.app.bar(true).unwrap().0, b.app.bar(false).unwrap().0);
+        let was = at(&mut b);
+        b.app.calc_act(CalcAct::Split);
+        b.paint();
+        let split = at(&mut b);
+        assert_ne!(split, was);
+        for (redo, there) in [(false, was), (true, split), (false, was)] {
+            b.action(if redo { Action::Redo } else { Action::Undo });
+            b.paint();
+            assert_eq!(at(&mut b), there, "{redo}");
+        }
+    }
     #[test]
     fn split_window_drag_and_remove() {
         let mut b = Bench::new();

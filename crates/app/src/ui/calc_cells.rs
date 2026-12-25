@@ -150,6 +150,7 @@ impl App {
                 self.edit(|e, v| e.right_to_left(&mut v.workbook, sheet, on));
             }
             CellsOp::FreezeFirst(row) => {
+                self.leave_pages();
                 self.edit(|e, v| {
                     let h = v.workbook.sheets[sheet].clone();
                     let place = if row { (1, 0) } else { (0, 1) };

@@ -24,12 +24,21 @@ impl Dice {
         (self.0 >> 33) as usize % n
     }
 }
+fn float(i: usize) -> Block {
+    use RelativeTo::*;
+    let rows = (0..1 + i % 4).map(|k| Row { cells: vec![super::tests::cell(vec![para((1000 + i * 10 + k) as u32 * 12 + 1, 0)])], ..Default::default() }).collect();
+    let mut t = super::tests::table(rows);
+    t.grid = vec![60.];
+    let v = [(Text, 5.), (Margin, 20.), (Text, -15.), (Page, 90.)][i / 9 % 4];
+    t.float = Some(Box::new(document::typography::TableFloat { h: (Margin, Place::Offset((i % 5) as f32 * 45.)), v: (v.0, Place::Offset(v.1)), distance: [2.; 4], overlap: i % 2 == 0 }));
+    Block::Table(t)
+}
 /// Kinds: 0 plain, 1 with the number of pages in the footer, 2 with two sections and columns,
 /// 3 with the number of pages in the text, 4 with a logo in the header that the text goes round,
-/// 5 and 6 as 2 and 4 without pages.
+/// 5 with tables that have text around them, 6 to 8 as 2, 4 and 5 without pages.
 fn doc(kind: usize) -> Document {
-    if kind > 4 {
-        let mut d = doc([2, 4][kind - 5]);
+    if kind > 5 {
+        let mut d = doc([2, 4, 5][kind - 6]);
         d.as_web(300.);
         return d;
     }
@@ -49,7 +58,20 @@ fn doc(kind: usize) -> Document {
         p.chunks.push(Run { prop: p.end.clone(), content: RunContent::Object(Arc::new(o)) });
         (s.header_dist, s.headers[0]) = (5., Some(Arc::new(vec![Block::Paragraph(p)])));
     }
+    if kind == 5 {
+        for i in (2..150).step_by(9).rev() {
+            s.blocks.insert(i, float(i));
+        }
+    }
     let mut sections = vec![s];
+    if kind == 5 {
+        let mut b = blocks(200, 90);
+        for i in (4..80).step_by(11).rev() {
+            b.insert(i, float(i + 200));
+        }
+        sections.push(Section { columns: 2, column_gap: 10., blocks: b, ..sections[0].clone() });
+        sections.push(Section { blocks: blocks(300, 40), ..sections[0].clone() });
+    }
     if kind == 2 {
         sections.push(Section { columns: 2, column_gap: 10., ..Section { blocks: blocks(200, 90), ..sections[0].clone() } });
         sections.push(Section { blocks: blocks(300, 40), ..sections[0].clone() });
@@ -64,7 +86,7 @@ fn shown(p: &[Page]) -> Vec<String> {
 fn stopping_after_some_pages_and_going_on_is_the_same() {
     let stop = AtomicBool::new(false);
     let mut all = [0; 2];
-    for kind in 0..7 {
+    for kind in 0..9 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let (mut p, mut h) = layout_editable(&d, &mut f);
@@ -143,7 +165,7 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
 
 #[test]
 fn the_first_pages_and_then_the_rest() {
-    for kind in 0..7 {
+    for kind in 0..9 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let whole = shown(&layout(&d, &mut f));
@@ -219,7 +241,7 @@ fn a_logo_beside_the_text_does_not_lay_out_everything_again() {
 fn a_header_is_drawn_again_alone() {
     let stop = AtomicBool::new(false);
     let mut stayed = 0;
-    for kind in 0..7 {
+    for kind in 0..9 {
         let mut d = doc(kind);
         let line = |id, words| { let Block::Paragraph(p) = para(id, words) else { unreachable!() }; Block::Paragraph(p) };
         for (i, s) in d.sections.iter_mut().enumerate() {

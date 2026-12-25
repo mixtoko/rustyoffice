@@ -8,6 +8,10 @@ const BAR: f32 = 4.;
 /// Dropped this close to an edge, a bar goes away.
 const EDGE: f32 = 12.;
 
+fn division(h: &Sheet) -> (f32, f32) {
+    if h.frozen == (0, 0) { h.division } else { (0., 0.) }
+}
+
 impl SheetView {
     /// Turns the geometry of frozen panes into that of a split window, if the sheet has one.
     pub(super) fn split_geo(&self, h: &Sheet, g: &mut Geo) {
@@ -26,7 +30,7 @@ impl SheetView {
     }
     /// The sheet in view is split (not frozen).
     pub fn is_split(&self) -> bool {
-        self.sheet().is_some_and(|h| h.frozen == (0, 0) && self.division_tmp.unwrap_or(h.division) != (0., 0.))
+        !self.is_paged() && self.sheet().is_some_and(|h| h.frozen == (0, 0) && self.division_tmp.unwrap_or(h.division) != (0., 0.))
     }
     pub(super) fn paint_split_bars(&self, g: &Geo, o: &mut Vec<Command>) {
         if !self.is_split() {
@@ -90,8 +94,21 @@ impl SheetView {
     /// Before the split `d` (or none) is applied: the panes keep showing what they showed.
     pub fn prepare_split(&mut self, d: (f32, f32)) {
         let Some(h) = self.sheet() else { return };
-        let before = if h.frozen == (0, 0) { h.division } else { (0., 0.) };
-        let s = &mut self.est[self.idx];
+        self.follow_split(self.idx, division(&h), d);
+        self.division_tmp = None;
+    }
+    /// How each sheet is split, to follow what undoing does to them.
+    pub fn splits(&self) -> Vec<(f32, f32)> {
+        self.workbook.sheets.iter().map(|h| division(h)).collect()
+    }
+    /// The sheet was split as `before` says, and its panes keep showing the same.
+    pub fn split_undone(&mut self, i: usize, before: &[(f32, f32)]) {
+        if let (Some(h), Some(b)) = (self.workbook.sheets.get(i), before.get(i).filter(|_| before.len() == self.workbook.sheets.len())) {
+            self.follow_split(i, *b, division(h));
+        }
+    }
+    fn follow_split(&mut self, i: usize, before: (f32, f32), d: (f32, f32)) {
+        let s = &mut self.est[i];
         if d.0 > 0. && before.0 == 0. {
             s.sy = s.y;
             s.y += d.0 as f64;
@@ -104,7 +121,6 @@ impl SheetView {
         } else if d.1 == 0. && before.1 > 0. {
             s.x = s.sx;
         }
-        self.division_tmp = None;
     }
     /// The mouse wheel scrolls the pane under the mouse.
     pub fn scroll_at(&mut self, (mx, my): (f32, f32), dx: f64, dy: f64) {

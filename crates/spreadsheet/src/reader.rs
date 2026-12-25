@@ -746,6 +746,7 @@ impl ReadState<'_> {
                                 h.headers = shown("showRowColHeaders");
                                 h.zeros = shown("showZeros");
                                 h.show_formulas = matches!(v.attr("showFormulas"), Some("1" | "true"));
+                                h.page_layout = v.attr("view") == Some("pageLayout");
                                 h.zoom = v.num::<f32>("zoomScale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(o) = v.attr("topLeftCell").and_then(cell_ref) {
                                     h.origin = o;
