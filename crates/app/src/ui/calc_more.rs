@@ -146,7 +146,7 @@ impl App {
         let mut names: Vec<(usize, &::spreadsheet::Name)> = v.workbook.names.iter().enumerate().filter(|(k, n)| *k <= u16::MAX as usize && !n.name.starts_with('_') && n.sheet.is_none_or(|s| s == v.idx)).collect();
         names.light_sort_by_key(|n| n.1.name.to_lowercase());
         names.truncate(MAX_NAMES);
-        names.into_iter().map(|(k, n)| op(n.name.clone(), "", order(More::Name(k as u16)))).collect()
+        names.into_iter().map(|(k, n)| op(crate::lang::own(&n.name), "", order(More::Name(k as u16)))).collect()
     }
     /// Under the cell.
     fn name_place(&mut self) -> (f32, f32) {
@@ -216,7 +216,7 @@ impl App {
         let mut names = vec![crate::lang::tr("Todas las hojas").to_string()];
         names.extend(from.sheets.iter().map(|h| h.name.clone()));
         let one = from.sheets.len() == 1;
-        let items = vec![Item::Choice(1, crate::lang::trc("menú", "Hoja"), names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
+        let items = vec![Item::Choice(1, crate::lang::trc("menú", "Hoja"), names, one as usize), Item::Note("Con todo lo que tienen, detrás de la hoja actual.")];
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let which: Vec<usize> = match v.choice(1) {
                 0 => (0..from.sheets.len()).collect(),
@@ -225,7 +225,7 @@ impl App {
             let (i, lost) = app.dialog_edit(|e, w| e.import_sheets(&mut w.workbook, w.idx, &from, &mut other, &which))?;
             app.go_to_new_sheet(i);
             if lost {
-                app.notify("Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)");
+                app.notify("Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)");
             }
             Ok(())
         };

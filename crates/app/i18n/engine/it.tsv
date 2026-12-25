@@ -586,7 +586,6 @@ En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	I
 Son demasiadas de una vez	Troppi in una volta
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Il foglio è protetto: ci sono celle bloccate in ciò che verrebbe eliminato
 No cabe en la hoja	Non ci sta nel foglio
-Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Rimuovi prima il filtro: con le colonne filtrate non si possono inserire né eliminare colonne all'interno
 El nombre de la hoja debe tener entre 1 y 31 caracteres	Il nome del foglio deve avere da 1 a 31 caratteri
 El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	Il nome del foglio non può contenere [ ] : * ? / \\ né iniziare o finire con un apostrofo
 Ya hay una hoja con ese nombre	Esiste già un foglio con quel nome
@@ -905,6 +904,7 @@ Hay fórmulas que no se han podido calcular	Alcune formule non si sono potute ca
 La hoja no tiene comentarios	Il foglio non ha commenti
 No hay títulos que sirvan de nombre	Non ci sono titoli utilizzabili come nomi
 Selecciona los datos junto con sus títulos	Seleziona i dati insieme ai loro titoli
+Los dibujos de las hojas ocupan demasiado para copiarlos	I disegni dei fogli occupano troppo spazio per copiarli
 Son demasiados comentarios de una vez	I commenti sono troppi in una volta
 Son demasiados nombres de una vez	I nomi sono troppi in una volta
 Esa hoja no se ha podido leer entera	Non è stato possibile leggere tutto quel foglio

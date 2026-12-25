@@ -78,6 +78,17 @@ fn list_of(p: &ParaInfo) -> usize {
     }
 }
 
+/// The indents that some paragraphs need when they get numbers: two figures and a full stop are wider
+/// than a bullet, and the text of the tenth would not be under that of the others.
+pub(super) fn room_for_numbers(t: &presentation::TextView, a: usize, b: usize) -> Vec<(usize, ParaFormat)> {
+    let wide = |p: &ParaInfo| {
+        // Without a list it gets the indents of a new one (`text_edit::paragraphs_with`).
+        let (left, hanging) = if p.bullet == 0 { (27. + 36. * p.level as f32, 27.) } else { (p.left, -p.indent) };
+        let more = p.letter.size * 1.45 - hanging;
+        (p.bullet < 2 && hanging > 0. && more > 0.).then_some(ParaFormat::Indent { left: Some(left + more), first: Some(-hanging - more) })
+    };
+    (a..=b).filter_map(|k| Some((k, wide(t.paragraphs.get(k)?)?))).collect()
+}
 /// What an order of the bar changes in some paragraphs that are now with that level and that list.
 pub(in crate::ui) fn paragraph_asked(a: Action, now: &[(usize, u8)]) -> Option<ParaFormat> {
     Some(match a {
@@ -483,6 +494,21 @@ mod tests {
         b.app.dialog_action(Act::Accept);
         let p = para(&mut b, 0);
         assert!(p.sign_color.is_none() && p.tabs.is_empty() && p.sign == "→", "{p:?}");
+    }
+    #[test]
+    fn numbers_of_two_figures_fit() {
+        let mut b = bench();
+        b.app.make(Action::All);
+        b.app.make(Action::ListText(false));
+        let p = para(&mut b, 1);
+        assert!(p.bullet == 1 && p.left == 27. && p.indent == -27.);
+        b.app.make(Action::SetSize(280));
+        b.app.make(Action::ListText(true));
+        let p = para(&mut b, 1);
+        assert!(p.bullet == 2 && (p.left - 40.6).abs() < 0.1 && (p.indent + 40.6).abs() < 0.1, "{p:?}");
+        // Chosen again, they stay; and it is undone at once.
+        b.app.make(Action::Undo);
+        assert_eq!((para(&mut b, 1).bullet, para(&mut b, 1).left), (1, 27.));
     }
     #[test]
     fn a_number_of_the_file_that_is_not_offered_stays() {

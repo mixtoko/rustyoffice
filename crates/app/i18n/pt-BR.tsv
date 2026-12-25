@@ -932,8 +932,8 @@ Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como d
 Un PDF con contraseña no se puede firmar todavía	Um PDF com senha ainda não pode ser assinado
 Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O arquivo PDF é assinado como está, com elementos que aqui não aparecem e em outros programas sim:
 1 celda no cumple su validación: está seleccionada	1 célula não atende à sua validação: está selecionada
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as planilhas: gráficos, imagens, tabelas ou fórmulas que usam outras planilhas dessa pasta (vem o resultado)
-Con sus fórmulas y formatos, detrás de la hoja actual.	Com suas fórmulas e formatos, depois da planilha atual.
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	As tabelas e o que usa outras planilhas dessa pasta não vieram (das fórmulas, o resultado)
+Con todo lo que tienen, detrás de la hoja actual.	Com tudo o que têm, depois da planilha atual.
 Desordenar las filas	Embaralhar as linhas
 Destacar valores	Realçar valores
 Eliminar todos los comentarios	Excluir todos os comentários
@@ -1831,3 +1831,6 @@ una presentación admite hasta {} diapositivas desde un esquema	uma apresentaç�
 Número de formas intermedias	Número de formas intermediárias
 También con el ratón: arrastra con Ctrl el tirador del centro de un lado	Também com o mouse: arraste com Ctrl a alça do meio de um lado
 forma::Combinar	Combinar sem a sobreposição
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
+Ej.: {}	Ex.: {}
+Ir a «{}»	Ir para “{}”

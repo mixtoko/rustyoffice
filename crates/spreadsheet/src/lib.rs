@@ -29,6 +29,7 @@ mod sheet_span;
 pub mod shape_copy;
 pub mod equations;
 mod sheet_import;
+mod sheet_shell;
 pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
@@ -80,7 +81,9 @@ mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod bulk;
 mod later;
+mod marks;
 mod order_rows;
 mod along;
 #[cfg(test)]

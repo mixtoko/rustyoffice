@@ -288,6 +288,7 @@ impl Content for AreaDialog {
         }
         let mut v = vec![vec![tag("Relleno"), Control::Dropdown { id: KIND, width: 190., options: kinds, selected }]];
         match self.kind {
+            0 if self.page.is_some() => v.push(vec![Control::Text(crate::lang::tr("Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.").into())]),
             1 => {
                 v.push(color("Color", COLOR, Some(self.color)));
                 if self.page.is_none() {

@@ -30,6 +30,7 @@ pub use stand_in::Swapped;
 mod page;
 mod master;
 mod master_text;
+mod readable;
 mod show;
 mod notes;
 mod notes_master;

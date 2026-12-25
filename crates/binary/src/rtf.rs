@@ -8,6 +8,7 @@ mod more;
 mod output;
 mod shape;
 
+use crate::placed::Placed;
 use crate::write::xml_escape;
 use crate::{ConvResult, Converted};
 use std::collections::{BTreeMap, HashMap};
@@ -212,10 +213,11 @@ struct RowDef {
     rtl: bool,
     /// Top, left, bottom, right, inside horizontal and vertical.
     borders: [Option<Border>; 6],
+    placed: Placed,
 }
 impl Default for RowDef {
     fn default() -> Self {
-        RowDef { cells: vec![], left: 0, gap: 0, height: 0, header: false, keep: false, align: "left", right: None, rtl: false, borders: [None; 6] }
+        RowDef { cells: vec![], left: 0, gap: 0, height: 0, header: false, keep: false, align: "left", right: None, rtl: false, borders: [None; 6], placed: Placed::default() }
     }
 }
 struct RowDone {
@@ -1923,6 +1925,7 @@ impl<'a> Reader<'a> {
                 self.edge = Edge::None;
             }
             "trleft" => self.row_def().left = short(v),
+            _ if w.starts_with('t') && self.row_def().placed.rtf(w, v, on) => {}
             "trgaph" => self.row_def().gap = short(v),
             // Cell margins said one by one win over half the gap between columns.
             "trpaddl" => self.row_def().gap = short(v),

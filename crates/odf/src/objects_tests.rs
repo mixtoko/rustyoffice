@@ -466,3 +466,10 @@ fn an_object_with_a_damaged_part_stays_whole() {
         assert_eq!(q.part("Embedded 1").unwrap(), data);
     }
 }
+#[test]
+fn a_doctype_is_only_read_at_the_start() {
+    let good = ["<?xml version=\"1.0\"?>\n<!DOCTYPE math PUBLIC \"-//W3C\" \"a.dtd\">\n<math><mi>x</mi></math>", "<!-- old --><!DOCTYPE math><math/>", "<math/>"];
+    assert!(good.iter().all(|s| closes_all(s.as_bytes())));
+    let bad = ["<math><!DOCTYPE x><mi>x</mi></math>", "<?xml version=\"1.0\"?><math><mo>=</mo><!DOCTYPE x [<!ENTITY a \"aaaa\">]></math>", "<math/><!DOCTYPE x>"];
+    assert!(bad.iter().all(|s| !closes_all(s.as_bytes())));
+}

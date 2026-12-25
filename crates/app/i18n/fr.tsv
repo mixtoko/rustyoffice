@@ -3444,14 +3444,14 @@ Gráfico dinámico	Graphique croisé dynamique
 Más órdenes de celdas	Autres commandes de cellules
 1 celda no cumple su validación: está seleccionada	1 cellule ne respecte pas sa validation : elle est sélectionnée
 1 fórmula convertida en valor	1 formule convertie en valeur
-Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Certains éléments ne sont pas venus avec les feuilles : graphiques, images, tableaux ou formules utilisant d’autres feuilles de ce classeur (leur résultat est venu)
+Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)	Les tableaux et ce qui utilise d’autres feuilles de ce classeur ne sont pas venus (des formules, leur résultat)
 Borrar parte del contenido…	Effacer une partie du contenu…
 Con decimales	Avec décimales
 Con la columna de la derecha	Avec la colonne de droite
 Con la columna de la izquierda	Avec la colonne de gauche
 Con la fila de abajo	Avec la ligne du bas
 Con la fila de arriba	Avec la ligne du haut
-Con sus fórmulas y formatos, detrás de la hoja actual.	Avec leurs formules et formats, après la feuille active.
+Con todo lo que tienen, detrás de la hoja actual.	Avec tout leur contenu, après la feuille actuelle.
 Convertir fórmulas en valores	Convertir les formules en valeurs
 Crear nombres con los títulos	Créer des noms à partir des titres
 Crear nombres con los títulos…	Créer des noms à partir des titres…
@@ -5357,6 +5357,9 @@ Diseño de página	Mise en page
 Está aquí	Est ici
 {} por {}	{} par {}
 {} por {} y {}	{} par {} et {}
+Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	On voit l'arrière-plan du masque, s'il en a un. Choisissez un remplissage dans la liste pour en mettre un propre.
+Ej.: {}	Ex. : {}
+Ir a «{}»	Aller à « {} »
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se ha vuelto a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : retour à l'affichage normal
 El diseño de página no admite paneles inmovilizados ni la ventana dividida: se verán al volver a la vista normal	La mise en page n'admet ni volets figés ni fenêtre fractionnée : ils reviendront avec l'affichage normal
 Diapositivas traídas de {}: {}	Diapositives importées de {} : {}
