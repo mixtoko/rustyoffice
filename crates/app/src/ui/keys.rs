@@ -457,7 +457,7 @@ fn tables(libre: bool) -> impl Iterator<Item = &'static Entry> {
     let l = crate::lang::lang();
     // Which are is worked out once per language.
     static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
-    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
+    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| TABLES.iter().any(|t| (t.1, t.2) == (e.1, e.2))).collect())).collect());
     let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
     lists(l, libre).into_iter().flatten().chain(free.get(k).map_or(&[][..], |v| &v[..]).iter().copied())
 }
@@ -671,6 +671,9 @@ mod tests {
         assert_eq!(b.app.key_document(Key::F3, ctrl), Some(Action::WriterLayout(Am::AutoText)));
         b.app.make(Action::New);
         assert_eq!((b.app.key_document(Key::F9, Mods::default()), b.app.key_document(Key::F3, ctrl)), (None, None));
+        // Those of `TABLES` get to the program too.
+        let both = Mods { alt: true, ..ctrl };
+        assert_eq!((b.app.key_document(Key::Char('t'), both), b.app.key_document(Key::Char('e'), both)), (Some(TABLE), Some(FLASH)));
     }
     #[test]
     fn combinations() {
