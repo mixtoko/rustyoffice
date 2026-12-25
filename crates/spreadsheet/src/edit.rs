@@ -91,6 +91,23 @@ pub(crate) fn last_whole(w: &What) -> Option<&State> {
 }
 /// The size of a row or a column without one of its own.
 pub(crate) const USUAL: f32 = f32::NAN;
+/// See [`Editor::write_apart`].
+struct Apart {
+    i: usize,
+    name: String,
+    /// What the package had of its part.
+    was: Option<(String, Option<Arc<Vec<u8>>>)>,
+    rows: Option<ooxml::Packer>,
+}
+impl Apart {
+    /// The part, with the rows in the place that `shell` has for them.
+    fn whole(&mut self, shell: &[u8]) -> Option<Result<ooxml::Packed, ooxml::Error>> {
+        let at = dump::rows_at(shell)?;
+        let rows = self.rows.take()?;
+        let mut o = ooxml::Packer::default();
+        Some(o.push(&shell[..at]).and_then(|()| o.append(rows)).and_then(|()| o.push(&shell[at..])).and_then(|()| o.finish(&self.name)))
+    }
+}
 pub(crate) enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
@@ -131,6 +148,8 @@ impl Step {
 thread_local! {
     /// Times all the formats, or one of them, were written.
     pub(crate) static STYLES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// No sheet is written apart, as those that are not big.
+    pub(crate) static TOGETHER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub struct Editor {
@@ -1793,21 +1812,25 @@ impl Editor {
     /// What goes before writing the sheets: the parts of what is over them.
     pub(crate) fn prepare_dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
+        self.trust_rows(l);
         self.sync_tables(l)?;
         self.sync_books(l)?;
         self.sync_controls(l)?;
         if std::mem::take(&mut self.fresh) {
             // The first sheet is found by its part: it may have been moved.
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
-            let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
-            // All at once: one by one, each would be looked for.
-            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect::<Vec<_>>().into_iter().collect();
-            for (p, q) in std::mem::replace(&mut self.k[i].cells, new) {
-                *self.k[i].cells.entry(p).or_default() |= q;
-            }
+            self.k[i].all = true;
         }
         self.sync_axes(l);
         Ok(())
+    }
+    /// All the sheets were read: their parts may be read again, however long they are.
+    fn trust_rows(&mut self, l: &Workbook) {
+        if l.sheets.iter().any(|h| h.truncated) {
+            return;
+        }
+        let long = l.sheets.iter().map(|h| h.longest()).sum::<u64>() + 6 * l.texts.arena.len() as u64;
+        self.package.rows_known((1 << 30) + long);
     }
     /// The text of a big sheet, that is not read whole. `None` if it is not one, or cannot be so.
     fn in_pieces(&mut self, l: &Workbook, i: usize) -> Option<Result<String, ooxml::Error>> {
@@ -1825,15 +1848,7 @@ impl Editor {
         if self.k[i].empty() || self.put_rows_back(i) {
             return Ok(());
         }
-        if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
-            self.mark_fresh(i, &l.sheets[i]);
-            if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
-                self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
-            }
-        }
-        if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
-            self.free_objects(l, i, None, |_| true)?;
-        }
+        self.before_writing(l, i)?;
         let n = match self.in_pieces(l, i) {
             Some(n) => n,
             None => {
@@ -1846,6 +1861,59 @@ impl Editor {
         self.stale.touch(&self.parts[i], &self.k[i]);
         self.k[i] = Changes::default();
         Ok(())
+    }
+    /// What the other parts need for a sheet to be written.
+    fn before_writing(&mut self, l: &Workbook, i: usize) -> R<()> {
+        if !l.sheets[i].arrays.is_empty() || !l.sheets[i].arrays.left.is_empty() {
+            self.mark_fresh(i, &l.sheets[i]);
+            if l.sheets[i].arrays.iter().any(|a| a.is_dynamic()) {
+                self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
+            }
+        }
+        if !self.k[i].rows.is_empty() || !self.k[i].cols.is_empty() {
+            self.free_objects(l, i, None, |_| true)?;
+        }
+        Ok(())
+    }
+    /// The rows of a big sheet, compressed as they are written: they are many times what the sheet takes
+    /// in memory, and they only go to the file. Its part is left without them, and what has been recorded
+    /// goes on recorded: [`Editor::file`] leaves the part as it was. `None`: it is written whole.
+    fn write_apart(&mut self, l: &Workbook, i: usize) -> R<Option<Apart>> {
+        // In the tests, any of them goes this way.
+        const BIG: (usize, u64) = if cfg!(test) { (0, 0) } else { (100_000, 8 << 20) };
+        const SIZE: usize = if cfg!(test) { 3000 } else { 1 << 20 };
+        let (h, name) = (&l.sheets[i], self.parts[i].clone());
+        #[cfg(test)]
+        if TOGETHER.get() {
+            return Ok(None);
+        }
+        // The tracked changes say what the parts have.
+        if l.changes.as_ref().is_some_and(|t| !t.is_idle()) || self.k[i].empty() || self.k[i].moved.is_some() || self.parts.iter().filter(|p| **p == name).count() > 1 {
+            return Ok(None);
+        }
+        let all = self.k[i].all;
+        let mut long = || match self.package.changed(&name) {
+            Some(b) => b.len() as u64,
+            None => self.package.fingerprint(&name).unwrap_or(0) & 0xFFFF_FFFF,
+        };
+        if if all { h.num_cells() < BIG.0 } else { long() < BIG.1 } {
+            return Ok(None);
+        }
+        self.before_writing(l, i)?;
+        let mut rows = ooxml::Packer::default();
+        let k = &self.k[i];
+        let mut out = |x: &str| rows.push(x.as_bytes());
+        let shell = if all {
+            let s = crate::chunks::into_text(self.package.part(&name).map_err(err)?).map_err(err)?;
+            Some(dump::pieces_of(&s, l, h, k, &mut out))
+        } else {
+            self.package.with_part(&name, |r| Ok(dump::pieces_from(r, SIZE, l, h, k, &mut out))).ok().flatten()
+        };
+        let Some(shell) = shell.transpose().map_err(err)?.filter(|s| dump::rows_at(s.as_bytes()).is_some()) else { return Ok(None) };
+        let was = self.package.changes.get(&crate::later::key(&name)).cloned();
+        self.package.set(&name, shell.into_bytes());
+        self.stale.touch(&name, &self.k[i]);
+        Ok(Some(Apart { i, name, was, rows: Some(rows) }))
     }
     /// Another editor with the same to save, for doing it in another thread while this one goes on
     /// changing. It cannot undo. `None` if it cannot be made.
@@ -1935,7 +2003,30 @@ impl Editor {
     }
     /// The file as it is written, still to be checked.
     pub(crate) fn file(&mut self, l: &Workbook) -> R<Arc<Vec<u8>>> {
-        self.dump(l)?;
+        let (fresh, mut apart) = (self.fresh, vec![]);
+        let b = self.file_with(l, &mut apart);
+        for x in apart {
+            let key = crate::later::key(&x.name);
+            match x.was {
+                Some(was) => self.package.changes.insert(key, was),
+                None => self.package.changes.remove(&key),
+            };
+            self.fresh |= fresh && self.k[x.i].all;
+            self.k[x.i].all = false;
+        }
+        b
+    }
+    fn file_with(&mut self, l: &Workbook, apart: &mut Vec<Apart>) -> R<Arc<Vec<u8>>> {
+        self.prepare_dump(l)?;
+        for i in 0..self.parts.len() {
+            match self.write_apart(l, i)? {
+                Some(x) => apart.push(x),
+                None => self.write_sheet(l, i)?,
+            }
+        }
+        if self.compute {
+            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        }
         self.open_on(l.active, l.warnings.iter().any(|a| a == crate::DAMAGED))?;
         self.refresh_charts(l)?;
         // If the list cannot be put right, the file is as good as it was.
@@ -1949,7 +2040,12 @@ impl Editor {
         let _ = self.without_chart_names(l);
         // The last thing: they say what the other parts are.
         let changes = crate::changes::save(&mut self.package, &self.workbook_part, &self.parts, l);
-        let b = changes.and_then(|_| self.package.write_linked());
+        let b = changes.and_then(|_| {
+            self.package.write_linked_filling(&mut |n, b| {
+                let n = crate::later::key(n);
+                apart.iter_mut().find(|x| crate::later::key(&x.name) == n)?.whole(b)
+            })
+        });
         self.package.changes = kept;
         Ok(Arc::new(b.map_err(err)?))
     }
