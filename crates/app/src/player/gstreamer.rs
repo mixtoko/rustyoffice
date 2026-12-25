@@ -101,8 +101,6 @@ const PLAY_FLAGS: c_int = 0x1 | 0x2 | 0x10 | 0x40 | 0x200;
 /// several to begin, and bringing each frame back costs more than decoding full HD here.
 const NO_CARD: c_int = 0x1000;
 const END: *const c_char = std::ptr::null();
-/// The first time in a machine, it looks at all its plugins.
-const OPENING: Duration = Duration::from_secs(60);
 
 pub struct System {
     g: Gst,
@@ -187,7 +185,7 @@ impl System {
             Some((kind, missing))
         }
     }
-    fn start(g: Gst, o: &Options, card: bool, silent: bool) -> Result<System, Gst> {
+    fn start(g: Gst, o: &Options, card: bool, silent: bool, until: Instant) -> Result<System, Gst> {
         let (w, h) = scaled(o.size, None);
         use std::os::unix::ffi::OsStrExt;
         let Ok(file) = CString::new(o.file.as_os_str().as_bytes()) else { return Err(g) };
@@ -227,7 +225,7 @@ impl System {
         s.volume(o.volume, o.mute);
         // SAFETY: as above.
         unsafe { (s.g.gst_element_set_state)(s.play, PAUSED) };
-        let (until, mut missing) = (Instant::now() + OPENING, false);
+        let mut missing = false;
         let ready = loop {
             match s.heard(until.saturating_duration_since(Instant::now()), ERROR | EOS | ELEMENT | ASYNC_DONE) {
                 Some((ELEMENT, m)) => missing |= m,
@@ -290,28 +288,29 @@ impl System {
     }
 }
 impl Engine for System {
-    fn open(o: &Options) -> Option<System> {
-        let g = Gst::load()?;
+    fn open(o: &Options) -> Result<System, String> {
+        let g = Gst::load().ok_or("no library: GStreamer is not installed")?;
         let mut v = [0u32; 4];
         let [major, minor, micro, nano] = &mut v;
         // SAFETY: four numbers to write in; it can be called before anything else.
         unsafe { (g.gst_version)(major, minor, micro, nano) };
         if !recent(v[0], v[1]) {
-            return None;
+            return Err(format!("no library: GStreamer {}.{} is too old", v[0], v[1]));
         }
         // SAFETY: null arguments are allowed.
         if unsafe { (g.gst_init_check)(null_mut(), null_mut(), null_mut()) } == 0 {
-            return None;
+            return Err("no library: GStreamer does not start".into());
         }
+        let until = Instant::now() + OPENING;
         // Perhaps only the card knows it, or there is nothing to hear it with.
         let mut g = g;
         for (card, silent) in [(false, o.silent), (true, o.silent), (false, true)] {
-            match System::start(g, o, card, silent) {
-                Ok(s) => return Some(s),
+            match System::start(g, o, card, silent, until) {
+                Ok(s) => return Ok(s),
                 Err(back) => g = back,
             }
         }
-        None
+        Err(if Instant::now() < until { "GStreamer cannot play this file, or lacks a plugin for it".into() } else { format!("GStreamer has not opened it in {} s", OPENING.as_secs()) })
     }
     fn length(&mut self) -> Option<u64> {
         let mut t = -1;

@@ -33,7 +33,6 @@ const LOADED: u32 = 11;
 const ENDED: u32 = 19;
 const ERROR: u32 = 5;
 const FORCE_MUTE: u32 = 4;
-const OPENING: Duration = Duration::from_secs(60);
 
 #[cfg_attr(windows, link(name = "kernel32"))]
 extern "system" {
@@ -68,6 +67,7 @@ unsafe fn function(library: &str, name: &std::ffi::CStr) -> Option<*const c_void
     let p = GetProcAddress(lib, name.as_ptr().cast());
     (!p.is_null()).then_some(p)
 }
+const NO_LIBRARY: &str = "no library: Media Foundation is not installed";
 /// Calls a method by its place in the table, with the types of its arguments.
 macro_rules! call {
     ($o:expr, $n:literal $(, $a:expr => $t:ty)* ; $r:ty) => {{
@@ -179,42 +179,43 @@ type Pixels = [i32; 4];
 impl System {
     /// # Safety
     /// On a thread of its own process, that nobody has given another kind of COM.
-    unsafe fn start(o: &Options) -> Option<System> {
+    unsafe fn start(o: &Options) -> Result<System, String> {
         const MULTITHREADED: u32 = 0;
         const IN_PROCESS: u32 = 1;
         const MF_VERSION: u32 = 0x0002_0070;
         const NO_SOCKET: u32 = 1;
         if CoInitializeEx(null_mut(), MULTITHREADED) < 0 {
-            return None;
+            return Err("COM does not start".into());
         }
-        let startup: unsafe extern "system" fn(u32, u32) -> i32 = std::mem::transmute(function("mfplat.dll", c"MFStartup")?);
-        let attributes: unsafe extern "system" fn(*mut Object, u32) -> i32 = std::mem::transmute(function("mfplat.dll", c"MFCreateAttributes")?);
-        let open_file: unsafe extern "system" fn(i32, i32, i32, *const u16, *mut Object) -> i32 = std::mem::transmute(function("mfplat.dll", c"MFCreateFile")?);
-        let text: unsafe extern "system" fn(*const u16) -> *mut u16 = std::mem::transmute(function("oleaut32.dll", c"SysAllocString")?);
+        let startup: unsafe extern "system" fn(u32, u32) -> i32 = std::mem::transmute(function("mfplat.dll", c"MFStartup").ok_or(NO_LIBRARY)?);
+        let attributes: unsafe extern "system" fn(*mut Object, u32) -> i32 = std::mem::transmute(function("mfplat.dll", c"MFCreateAttributes").ok_or(NO_LIBRARY)?);
+        let open_file: unsafe extern "system" fn(i32, i32, i32, *const u16, *mut Object) -> i32 = std::mem::transmute(function("mfplat.dll", c"MFCreateFile").ok_or(NO_LIBRARY)?);
+        let text: unsafe extern "system" fn(*const u16) -> *mut u16 = std::mem::transmute(function("oleaut32.dll", c"SysAllocString").ok_or("no SysAllocString")?);
         if startup(MF_VERSION, NO_SOCKET) < 0 {
-            return None;
+            return Err("Media Foundation does not start".into());
         }
         let create = |class: &Guid, kind: &Guid| {
             let mut p = null_mut();
             let r = CoCreateInstance(class, null_mut(), IN_PROCESS, kind, &mut p);
             Own::new(r, p)
         };
-        let wic = create(&WIC_CLASS, &WIC)?;
-        let factory = create(&FACTORY_CLASS, &FACTORY)?;
+        let wic = create(&WIC_CLASS, &WIC).ok_or("no factory of bitmaps")?;
+        let factory = create(&FACTORY_CLASS, &FACTORY).ok_or("no library: no Media Engine")?;
         let mut p = null_mut();
-        let set = Own::new(attributes(&mut p, 2), p)?;
+        let set = Own::new(attributes(&mut p, 2), p).ok_or("no attributes")?;
         let (tx, events) = std::sync::mpsc::channel();
         if call!(set.0, 27, &CALLBACK => *const Guid, Notify::leaked(tx) => Object; i32) < 0 || call!(set.0, 21, &OUTPUT_FORMAT => *const Guid, BGRX => u32; i32) < 0 {
-            return None;
+            return Err("the attributes are not taken".into());
         }
         let mut p = null_mut();
-        let engine = Own::new(call!(factory.0, 3, if o.silent { FORCE_MUTE } else { 0 } => u32, set.0 => Object, &mut p => *mut Object; i32), p)?;
+        let made = call!(factory.0, 3, if o.silent { FORCE_MUTE } else { 0 } => u32, set.0 => Object, &mut p => *mut Object; i32);
+        let engine = Own::new(made, p).ok_or_else(|| format!("no engine: {made:#x}"))?;
         let mut p = null_mut();
-        let ex = Own::new(call!(engine.0, 0, &ENGINE_EX => *const Guid, &mut p => *mut Object; i32), p)?;
+        let ex = Own::new(call!(engine.0, 0, &ENGINE_EX => *const Guid, &mut p => *mut Object; i32), p).ok_or("an engine without files")?;
         // To read, one that exists. As bytes: what it is given is this file and no address.
         let name = wide(o.file.as_os_str());
         let mut p = null_mut();
-        let bytes = Own::new(open_file(1, 0, 0, name.as_ptr(), &mut p), p)?;
+        let bytes = Own::new(open_file(1, 0, 0, name.as_ptr(), &mut p), p).ok_or("the file cannot be read")?;
         let mut s = System { engine, wic, target: None, events, picture: None, playing: false, loud: (-1., false) };
         s.volume(o.volume, o.mute);
         // AUTOMATIC: its first frame is read without waiting for `Play`.
@@ -222,19 +223,27 @@ impl System {
         // The name only helps to tell what is in it. The engine makes its own copy of the text.
         let name = text(name.as_ptr());
         if name.is_null() || call!(ex.0, 45, bytes.0 => Object, name => *mut u16; i32) < 0 {
-            return None;
+            return Err("the engine does not take the file".into());
         }
-        if s.events.recv_timeout(OPENING).ok()? != LOADED {
-            return None;
+        match s.events.recv_timeout(OPENING) {
+            Ok(LOADED) => {}
+            Ok(_) => return Err(s.error()),
+            Err(_) => return Err(format!("not opened in {} s", OPENING.as_secs())),
         }
         if call!(s.engine.0, 38; i32) != 0 {
             let (mut w, mut h) = (0u32, 0u32);
             call!(s.engine.0, 40, &mut w => *mut u32, &mut h => *mut u32; i32);
             s.picture = (w > 0 && h > 0).then_some((w, h));
             // A picture without a size is one that cannot be shown.
-            s.picture?;
+            s.picture.ok_or("a picture without a size")?;
         }
-        Some(s)
+        Ok(s)
+    }
+    /// Why the engine has failed.
+    unsafe fn error(&self) -> String {
+        let mut p = null_mut();
+        let Some(e) = Own::new(call!(self.engine.0, 3, &mut p => *mut Object; i32), p) else { return "it fails and does not say why".into() };
+        format!("the engine fails: {} {:#x}", call!(e.0, 3; u16), call!(e.0, 4; i32))
     }
     /// Draws the frame of now and copies its pixels.
     unsafe fn frame(&self, out: &mut Vec<u8>) -> Option<(u32, u32)> {
@@ -250,7 +259,7 @@ impl System {
     }
 }
 impl Engine for System {
-    fn open(o: &Options) -> Option<System> {
+    fn open(o: &Options) -> Result<System, String> {
         // SAFETY: this is the only code of the process that uses COM; every object is checked before
         // it is used, and each method is called by its place and with its types in the headers.
         unsafe { System::start(o) }

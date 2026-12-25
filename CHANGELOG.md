@@ -9,6 +9,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   A click pauses them and a bar has the position, the time and the volume, also in the presenter console. They follow what the file says: by themselves or with
   a click, again and again, over the next slides, and back to the beginning at the end. Each one is decoded apart by the libraries of the system (GStreamer on
   Linux, Media Foundation on Windows and AVFoundation on macOS): a broken file cannot stop the show, and without them the player of the system opens as before.
+  One that takes long to open, or that stops, says so on the slide.
 - The Flatpak package has permission to play sounds: those of a slide show were not heard.
 - **RustyImpress and RustyDraw: a selection pane** (Alt+F10) lists the objects of the slide, the one in front first, to choose, hide, show and order them, also
   those that are under others.

@@ -928,6 +928,7 @@ impl App {
         self.rehearsal_overlay(&mut o, th);
         self.media_overlay(&mut o);
         self.film_overlay(&mut o, false);
+        self.film_notice(&mut o);
         self.paint_question(&mut o);
         if laser && mouse.0 >= 0. && menu.is_none() {
             let (x, y) = mouse;

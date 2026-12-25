@@ -235,11 +235,45 @@ fn one_that_does_not_answer_is_let_go() {
         paint(&mut b);
         let x = &mut b.app.show.as_mut().unwrap().films.all[0];
         lock(&fake(&f, 0).0).ready = ready;
-        x.heard -= wait + Duration::from_secs(1);
+        if ready { x.heard -= wait + Duration::from_secs(1) } else { x.begun -= wait + Duration::from_secs(1) }
         assert_eq!(at(&paint(&mut b), 310, 110), POSTER);
         assert_eq!(told(&f, 0), []);
         assert!(lock(&f)[0].1.recv().is_err(), "its orders have ended");
     }
+}
+/// One that takes long to open says so, and one that never does is told of too: nobody is left before a still slide.
+#[test]
+fn a_film_that_is_not_seen_says_why() {
+    let notice = |b: &mut Bench| {
+        paint(b);
+        let mut o = vec![];
+        b.app.film_notice(&mut o);
+        o.len()
+    };
+    let (mut b, f) = show(|_, _| {});
+    click(&mut b, 380., 145.);
+    assert_eq!(notice(&mut b), 0);
+    let begun = |b: &mut Bench, d: Duration| b.app.show.as_mut().unwrap().films.all[0].begun -= d;
+    // It is painted again when it is time to say it.
+    assert!(b.app.show.as_ref().unwrap().films.next().is_some_and(|t| t < Instant::now() + SLOW + Duration::from_secs(1)));
+    begun(&mut b, SLOW);
+    assert!(notice(&mut b) > 0);
+    // Clicks on it do not make it wait for longer.
+    click(&mut b, 380., 145.);
+    begun(&mut b, OPENING);
+    let slow = notice(&mut b);
+    assert!(slow > 0 && b.app.show.as_ref().unwrap().films.all.is_empty());
+    b.app.show.as_mut().unwrap().films.fallen = Some(Instant::now() - NOTICE);
+    assert_eq!(notice(&mut b), 0);
+    assert!(matches!(click(&mut b, 380., 145.), Some(WindowCommand::OpenExternal(_))));
+    assert_eq!(lock(&f).len(), 1);
+    // One that opens takes it away.
+    let (mut b, f) = show(|_, _| {});
+    click(&mut b, 380., 145.);
+    begun(&mut b, SLOW);
+    assert!(notice(&mut b) > 0);
+    fake(&f, 0).says(&[ready(), one(160, 90, 40, RED)].concat());
+    assert_eq!(notice(&mut b), 0);
 }
 #[test]
 fn it_ends_with_its_slide_or_goes_on_without_being_seen() {

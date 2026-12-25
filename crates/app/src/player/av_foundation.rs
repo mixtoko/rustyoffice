@@ -3,7 +3,7 @@
 //! builds (unlinked) on other systems with `--cfg clip_check`.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 use super::*;
-use crate::platform::objc::{class, large, message, ns_string, Id};
+use crate::platform::objc::{class, large, message, ns_string, rust_string, Id};
 use std::ffi::{c_int, c_void, CStr};
 use std::ptr::null_mut;
 
@@ -68,7 +68,6 @@ library! {
 const FORBID_ALL: usize = 0xFFFF;
 const READ_ONLY: u64 = 1;
 const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
-const OPENING: Duration = Duration::from_secs(60);
 
 /// A constant of a loaded library that is an object, as the keys of dictionaries are.
 unsafe fn constant(name: &CStr) -> Option<Id> {
@@ -126,14 +125,15 @@ pub struct System {
 }
 impl System {
     /// Lets the library do its work: its news come through the loop of the main thread.
-    fn turn(&self, d: Duration) {
+    fn turn(&self, d: Duration) -> c_int {
         let begun = Instant::now();
         // SAFETY: the mode is a constant of the system.
-        unsafe { (self.calls.CFRunLoopRunInMode)(self.mode, d.as_secs_f64(), 1) };
+        let answer = unsafe { (self.calls.CFRunLoopRunInMode)(self.mode, d.as_secs_f64(), 1) };
         // With nothing to wait for it does not wait.
         if begun.elapsed() < Duration::from_millis(1) {
             std::thread::sleep(d.min(Duration::from_millis(3)));
         }
+        answer
     }
     /// 1: it can be played; 2: it cannot.
     fn status(&self) -> isize {
@@ -142,56 +142,83 @@ impl System {
     }
     /// # Safety
     /// On the main thread of its own process.
-    unsafe fn start(o: &Options) -> Option<System> {
+    unsafe fn start(o: &Options) -> Result<System, String> {
         for lib in [c"/System/Library/Frameworks/AVFoundation.framework/AVFoundation", c"/System/Library/Frameworks/CoreVideo.framework/CoreVideo", c"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"] {
             if libc::dlopen(lib.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL).is_null() {
-                return None;
+                return Err(format!("no library: {}", lib.to_string_lossy()));
             }
         }
-        let calls = Calls::load()?;
-        let mode = constant(c"kCFRunLoopDefaultMode")?;
-        let url = message!(class(c"NSURL"), c"fileURLWithPath:", ns_string(o.file.to_str()?) => Id; Id);
+        let calls = Calls::load().ok_or("no library: a function is not there")?;
+        let mode = constant(c"kCFRunLoopDefaultMode").ok_or("no mode for the loop")?;
+        let url = message!(class(c"NSURL"), c"fileURLWithPath:", ns_string(o.file.to_str().ok_or("a name that is no text")?) => Id; Id);
         if url.is_null() || class(c"AVPlayer").is_null() {
-            return None;
+            return Err("no address or no player".into());
         }
         // A film may say that its pictures are in another file, here or in the network: that one is not opened.
+        let key = constant(c"AVURLAssetReferenceRestrictionsKey").ok_or("no way to forbid other files")?;
         let forbidden = message!(class(c"NSNumber"), c"numberWithUnsignedInteger:", FORBID_ALL => usize; Id);
-        let options = message!(class(c"NSDictionary"), c"dictionaryWithObject:forKey:", forbidden => Id, constant(c"AVURLAssetReferenceRestrictionsKey")? => Id; Id);
+        let options = message!(class(c"NSDictionary"), c"dictionaryWithObject:forKey:", forbidden => Id, key => Id; Id);
         if options.is_null() {
-            return None;
+            return Err("no options".into());
         }
         let asset = message!(class(c"AVURLAsset"), c"URLAssetWithURL:options:", url => Id, options => Id; Id);
         if asset.is_null() {
-            return None;
+            return Err("no asset".into());
         }
         let item = message!(message!(class(c"AVPlayerItem"), c"alloc"; Id), c"initWithAsset:", asset => Id; Id);
         let player = message!(message!(class(c"AVPlayer"), c"alloc"; Id), c"initWithPlayerItem:", item => Id; Id);
         if item.is_null() || player.is_null() {
-            return None;
+            return Err("no item or no player".into());
         }
         let mut s = System { calls, mode, player, item, output: None, picture: None, playing: false, silent: o.silent, loud: (-1., false) };
         s.volume(o.volume, o.mute);
         let until = Instant::now() + OPENING;
+        let mut answer = 0;
         while s.status() == 0 && Instant::now() < until {
-            s.turn(Duration::from_millis(20));
+            answer = s.turn(Duration::from_millis(20));
         }
-        if s.status() != 1 {
-            return None;
+        match s.status() {
+            1 => {}
+            0 => return Err(format!("not opened in {} s; the loop answers {answer}; {}", OPENING.as_secs(), s.state(asset))),
+            _ => return Err(format!("it fails; {}", s.state(asset))),
         }
         let tracks = message!(asset, c"tracksWithMediaType:", ns_string("vide") => Id; Id);
         let track = if tracks.is_null() { null_mut() } else { message!(tracks, c"firstObject"; Id) };
         if !track.is_null() {
             // One that is there and cannot be shown is for another program.
             if message!(track, c"isDecodable"; i8) == 0 {
-                return None;
+                return Err("nothing here decodes its picture".into());
             }
             s.turned(asset, track);
-            let z = message!(item, c"presentationSize"; Size);
             let of = |v: f64| if v.is_finite() { v.round().clamp(0., 65535.) as u32 } else { 0 };
-            s.picture = Some((of(z.w), of(z.h))).filter(|z| z.0 > 0 && z.1 > 0);
-            s.picture?;
+            let some = |z: Size| Some((of(z.w), of(z.h))).filter(|z| z.0 > 0 && z.1 > 0);
+            // It may come a little after the rest. That of the track is before it is turned.
+            let until = Instant::now() + Duration::from_secs(2);
+            loop {
+                s.picture = some(message!(item, c"presentationSize"; Size));
+                if s.picture.is_some() || Instant::now() >= until {
+                    break;
+                }
+                s.turn(Duration::from_millis(20));
+            }
+            s.picture = s.picture.or_else(|| some(message!(track, c"naturalSize"; Size)));
+            s.picture.ok_or("a picture without a size")?;
         }
-        Some(s)
+        Ok(s)
+    }
+    /// How everything is, to know why it does not open. Nothing here waits.
+    ///
+    /// # Safety
+    /// The asset is alive, and there is a pool.
+    unsafe fn state(&self, asset: Id) -> String {
+        let error = |o: Id| {
+            let e = message!(o, c"error"; Id);
+            if e.is_null() { None } else { rust_string(message!(e, c"description"; Id)) }.unwrap_or_else(|| "none".into())
+        };
+        // 0 nobody has asked for it, 1 on its way, 2 there, 3 failed, 4 cancelled.
+        let known = ["tracks", "duration", "playable"].map(|k| message!(asset, c"statusOfValueForKey:error:", ns_string(k) => Id, null_mut() => *mut Id; isize));
+        let (main, player) = (message!(class(c"NSThread"), c"isMainThread"; i8), message!(self.player, c"status"; isize));
+        format!("main thread {main}, item {}, player {player}, tracks, duration and playable {known:?}, error of the item: {}, of the player: {}", self.status(), error(self.item), error(self.player))
     }
     /// The frames come out as they are in the file: a video of a phone on its side has to be turned.
     ///
@@ -249,7 +276,7 @@ impl System {
     }
 }
 impl Engine for System {
-    fn open(o: &Options) -> Option<System> {
+    fn open(o: &Options) -> Result<System, String> {
         let _pool = Pool::new();
         // SAFETY: the main thread of the process; every object is checked before it is used, and each
         // message has the types of its header.

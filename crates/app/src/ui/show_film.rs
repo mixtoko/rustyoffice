@@ -16,8 +16,13 @@ use std::sync::Mutex;
 
 /// Videos that may play at the same time.
 const MAX_FILMS: usize = 4;
-/// How long a process may take to begin: the first time, the library looks at all its plugins.
-const OPENING: Duration = Duration::from_secs(70);
+/// How long a process may take to begin: longer than its library to open a file, for the first time
+/// it also looks at all its plugins.
+const OPENING: Duration = Duration::from_secs(45);
+/// From here on it is said that a film is being opened.
+const SLOW: Duration = Duration::from_secs(2);
+/// How long it is said that a film has stopped.
+const NOTICE: Duration = Duration::from_secs(8);
 /// While it plays, it says something several times a second.
 const SILENCE: Duration = Duration::from_secs(20);
 /// How far beyond its end a film may go.
@@ -174,6 +179,7 @@ struct Film {
     size: (u32, u32),
     count: u64,
     heard: Instant,
+    begun: Instant,
 }
 impl Film {
     fn say(&self, o: Order) {
@@ -239,6 +245,8 @@ pub(super) struct Films {
     console: Option<((usize, usize, u64, usize, usize), Seen)>,
     /// Pixels of the show on its screen for each of its points.
     pub scale: f32,
+    /// When one stopped that was not at its end.
+    fallen: Option<Instant>,
     #[cfg(test)]
     pub fake: Option<Fakes>,
 }
@@ -348,7 +356,7 @@ impl Films {
                 (f.ended, f.playing, f.at) = (true, false, f.to.unwrap_or(h.length.max(h.at)));
                 h.at = f.at;
             }
-            let lost = if f.ready { f.playing && (now - f.heard > SILENCE || !f.looping && f.length > 0 && f.at > f.length + BEYOND) } else { now - f.heard > OPENING };
+            let lost = if f.ready { f.playing && (now - f.heard > SILENCE || !f.looping && f.length > 0 && f.at > f.length + BEYOND) } else { now - f.begun > OPENING };
             let gone = h.gone.or(lost.then_some(Gone::Fallen));
             drop(h);
             match gone {
@@ -358,6 +366,8 @@ impl Films {
                     self.outside.insert(f.part.clone());
                     if g == Gone::Unknown {
                         out.push(Outcome::Outside(f.file.clone(), f.part.clone(), f.clicked));
+                    } else {
+                        self.fallen = Some(now);
                     }
                 }
             }
@@ -369,8 +379,8 @@ impl Films {
     /// When to look again with nobody calling: the bar goes away, or a process does not answer.
     pub fn next(&self) -> Option<Instant> {
         let bar = self.pointer.filter(|p| self.held.is_none() && p.at.elapsed() < CURSOR_IDLE && self.all.iter().any(|f| f.link.is_some())).map(|p| p.at + CURSOR_IDLE);
-        let lost = self.all.iter().filter(|f| f.link.is_some() && (f.playing || !f.ready)).map(|f| f.heard + if f.ready { SILENCE } else { OPENING } + Duration::from_millis(50));
-        lost.chain(bar).min()
+        let lost = self.all.iter().filter(|f| f.link.is_some() && (f.playing || !f.ready)).map(|f| if f.ready { f.heard + SILENCE } else { f.begun + if f.begun.elapsed() < SLOW { SLOW } else { OPENING } } + Duration::from_millis(50));
+        lost.chain(bar).chain(self.fallen.filter(|t| t.elapsed() < NOTICE).map(|t| t + NOTICE)).min()
     }
     /// Whether that film is only seen while it plays.
     pub fn unhides(&self, k: usize, shape: u32) -> bool {
@@ -617,6 +627,7 @@ impl App {
             size: o.size,
             count: 0,
             heard: Instant::now(),
+            begun: Instant::now(),
         });
         Ok(true)
     }
@@ -771,6 +782,23 @@ impl App {
             _ => return false,
         }
         true
+    }
+    /// What is happening to a film that is not seen: it takes long to open, or it has stopped.
+    pub(super) fn film_notice(&mut self, o: &mut Vec<Command>) {
+        let Some(p) = self.show.as_ref().filter(|p| p.screen.is_none()) else { return };
+        let k = p.order.get(p.i).copied();
+        let opening = p.films.all.iter().any(|f| Some(f.k) == k && f.link.is_some() && !f.ready && f.begun.elapsed() >= SLOW);
+        let s = if p.films.fallen.is_some_and(|t| t.elapsed() < NOTICE) {
+            crate::lang::tr("El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema")
+        } else if opening {
+            crate::lang::tr("Abriendo el vídeo…")
+        } else {
+            return;
+        };
+        let (tw, th) = p.size;
+        let w = (self.width(s, 16., false) + 32.).min(tw);
+        o.push(Command::Overlay { x: (tw - w) / 2., y: th - 60., w, h: 40., color: 0, alpha: 0.7 });
+        self.label(o, s, tw / 2., th - 40., 16., 0xFFFFFF, true);
     }
     /// The controls of the film under the pointer, in points of the show.
     pub(super) fn film_overlay(&mut self, o: &mut Vec<Command>, console: bool) {

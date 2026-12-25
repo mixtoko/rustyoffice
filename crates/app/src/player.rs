@@ -38,6 +38,8 @@ const FULL_HD: usize = 1920 * 1080;
 const MIN_LOOP: u64 = 200;
 /// How often it tells where it is.
 const TELL: Duration = Duration::from_millis(250);
+/// How long a library may take to open a file, however many ways it tries.
+const OPENING: Duration = Duration::from_secs(30);
 
 /// How to play a file. Times are in milliseconds.
 #[derive(Clone, Debug, PartialEq)]
@@ -205,8 +207,9 @@ enum Next {
 }
 /// The media library of a system with a file open in it.
 trait Engine: Sized {
-    /// Opens the file and waits until it could play. `None` if it cannot be played here.
-    fn open(o: &Options) -> Option<Self>;
+    /// Opens the file and waits until it could play. If it cannot be played here, why: for whoever
+    /// looks into it, not for the show.
+    fn open(o: &Options) -> Result<Self, String>;
     /// Milliseconds, if it is known.
     fn length(&mut self) -> Option<u64>;
     /// The size of its picture, if it has one.
@@ -260,10 +263,22 @@ fn list_in(f: &Path) -> bool {
     std::fs::File::open(f).and_then(|f| f.take(4096).read_to_end(&mut b)).is_ok() && is_list(&b)
 }
 
+/// Says what fails in the standard error. The show does not listen to it.
+fn complain(why: &str) {
+    let _ = writeln!(std::io::stderr(), "{OPTION}: {why}");
+}
+
 /// Plays until the orders or what listens to it end.
 fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -> std::io::Result<()> {
     let mut tell = |s: Said, px: &[u8]| out.write_all(&s.write()).and_then(|_| out.write_all(px)).and_then(|_| out.flush());
-    let Some(mut e) = (!list_in(&o.file)).then(|| E::open(o)).flatten() else { return tell(Said::Unknown, &[]) };
+    let opened = if list_in(&o.file) { Err("a list of other files".into()) } else { E::open(o) };
+    let mut e = match opened {
+        Ok(e) => e,
+        Err(why) => {
+            complain(&why);
+            return tell(Said::Unknown, &[]);
+        }
+    };
     let own = e.picture();
     let mut wish = scaled(o.size, own);
     e.size(wish.0, wish.1);
@@ -326,7 +341,10 @@ fn run<E: Engine>(o: &Options, orders: &Receiver<Order>, out: &mut impl Write) -
             }
             Next::Nothing => {}
             Next::Ended => over = true,
-            Next::Broken => return Err(std::io::ErrorKind::Other.into()),
+            Next::Broken => {
+                complain("broken while it played");
+                return Err(std::io::ErrorKind::Other.into());
+            }
         }
         let at = e.position();
         over |= playing && o.to.is_some_and(|t| at >= t);
