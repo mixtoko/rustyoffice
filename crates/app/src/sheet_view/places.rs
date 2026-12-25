@@ -33,6 +33,9 @@ impl SheetView {
             self.places.0.pop_first();
         }
     }
+    pub fn sheet_of_place(&self, version: u64) -> Option<usize> {
+        self.places.0.get(&version).map(|p| p.idx)
+    }
     /// The workbook is again as it was in that version. Returns whether it is known where to go.
     pub fn go_back_to(&mut self, version: u64) -> bool {
         let Some(p) = self.places.0.get(&version).cloned() else { return false };
