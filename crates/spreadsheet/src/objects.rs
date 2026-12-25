@@ -753,4 +753,50 @@ mod image_tests {
         let (mut q, m) = saved(&mut e, &l);
         assert!(Editor::picture(&m, 0, 0).is_some() && String::from_utf8_lossy(&q.part(&d).unwrap()).contains("svgBlip"));
     }
+    /// A day of pasting big pictures and deleting them does not keep them all, and what is left can
+    /// be undone, with its pictures.
+    #[test]
+    fn deleted_pictures_are_let_go() {
+        const BIG: usize = 10 << 20;
+        let mut q = crate::blank::template("A");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let picture = |k: usize| {
+            let mut b = b"\x89PNG\r\n\x1a\n".to_vec();
+            b.resize(BIG, k as u8);
+            b
+        };
+        let media = |e: &Editor| e.package.changes.iter().filter(|(k, c)| k.contains("/media/") && c.1.is_some()).count();
+        e.insert_picture(&mut l, 0, (0, 0), picture(200), None, "png", (20, 10)).unwrap();
+        for k in 0..60 {
+            let n = e.insert_picture(&mut l, 0, (1, 1), picture(k), None, "png", (20, 10)).unwrap();
+            e.remove_object(&mut l, 0, n).unwrap();
+        }
+        assert!(media(&e) <= 5, "{}", media(&e));
+        let mut kept: std::collections::HashMap<_, usize> = Default::default();
+        e.done.iter().filter_map(|p| crate::edit::last_whole(&p.what)).for_each(|s| kept.extend(s.parts_kept()));
+        assert!(kept.values().sum::<usize>() < 300 << 20 && kept.len() > 10, "{}", kept.len());
+        // Every picture that is seen is in the file, wherever it is gone back to.
+        let whole = |e: &mut Editor, l: &Workbook| {
+            let d = e.drawing(0).unwrap();
+            let rels = e.package.relationships(&d);
+            let mut ids = vec![];
+            ooxml::tree::Tree::read(&e.package.part(&d).unwrap()).unwrap().root.walk(&mut |x| ids.extend(x.attr("embed").filter(|_| x.is("blip"))));
+            ids.len() == l.sheets[0].objects.len() && ids.iter().all(|i| rels.get(i).is_some_and(|r| e.package.exists(&r.target)))
+        };
+        let mut n = 0;
+        while e.can().0 && n < 30 {
+            e.undo(&mut l, false).unwrap();
+            assert!(whole(&mut e, &l), "after undoing {n}");
+            n += 1;
+        }
+        while e.can().1 {
+            e.undo(&mut l, true).unwrap();
+            assert!(whole(&mut e, &l));
+        }
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        assert_eq!(q.names().filter(|n| n.contains("/media/")).count(), 1);
+        let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+        assert_eq!(types.matches("/media/").count(), 1, "{types}");
+    }
 }

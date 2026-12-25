@@ -77,6 +77,7 @@ mod lines;
 pub(crate) mod locks;
 pub use locks::{Lock, HELD, SIZED};
 mod paint;
+mod pictures_kept;
 pub use paint::{LineChange, PicturePlace, CORNERS};
 mod arrange;
 pub use arrange::{Look, Series};
@@ -274,6 +275,8 @@ pub struct Editor {
     font_parts: Vec<String>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
+    /// The parts that what was last copied leads to.
+    copied_parts: HashSet<String>,
     /// Part names already used, so none is repeated.
     used: HashSet<String>,
     /// The first number that may be free for each kind of part.
@@ -557,6 +560,7 @@ impl Editor {
             added: vec![],
             font_parts: vec![],
             charts: vec![],
+            copied_parts: Default::default(),
             used,
             free: crate::HashMap::new(),
             named: crate::HashMap::new(),
@@ -580,6 +584,7 @@ impl Editor {
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
+        e.q.watch_media();
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
@@ -890,6 +895,7 @@ impl Editor {
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
+                self.forget_old_pictures(MAX_WEIGHT);
                 Ok(())
             }
             Err(e) => {
@@ -918,6 +924,7 @@ impl Editor {
             self.done[first].id = last;
         }
         self.forget_old_steps(MAX_WEIGHT);
+        self.forget_old_pictures(MAX_WEIGHT);
         self.close_group();
         r
     }
@@ -1416,7 +1423,9 @@ impl Editor {
         if v.is_empty() {
             return Err("no hay nada que copiar".into());
         }
-        Ok(Clip { shapes: v, rels, text: text.trim_end().to_string() })
+        let c = Clip { shapes: v, rels, text: text.trim_end().to_string() };
+        self.keep_for(&c);
+        Ok(c)
     }
     /// Pastes copied shapes. Returns the new ones.
     pub fn paste(&mut self, i: usize, r: &Clip) -> R<Vec<u32>> {
@@ -1760,6 +1769,7 @@ impl Editor {
             added: self.added.clone(),
             font_parts: self.font_parts.clone(),
             charts: self.charts.clone(),
+            copied_parts: Default::default(),
             used: self.used.clone(),
             free: self.free.clone(),
             named: self.named.clone(),

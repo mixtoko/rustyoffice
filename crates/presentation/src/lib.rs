@@ -1553,6 +1553,10 @@ impl Reader {
         self.cache.parts.retain(|n, _| n.trim_start_matches('/').to_ascii_lowercase() != k);
         self.cache.charts.remove(part);
     }
+    /// Pictures that are no longer in the package. Those made from others are known by where they were.
+    pub(crate) fn forget_pictures(&mut self, gone: &std::collections::HashSet<String>) {
+        self.cache.images.retain(|n, _| !gone.contains(&n.trim_start_matches('/').to_ascii_lowercase()) && !n.starts_with("0x"));
+    }
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok()).map(Arc::new);
