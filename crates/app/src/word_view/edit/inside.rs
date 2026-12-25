@@ -85,6 +85,13 @@ impl WordView {
         let p = self.sel.and_then(|s| self.position(s.1))?.p;
         self.with_editor(|e| e.drawing_around(p).filter(|_| e.box_of(p) != 0)).flatten()
     }
+    /// Whether the text that is being written does not fit in its box.
+    pub fn writes_out_of_box(&self) -> bool {
+        // It is asked after every letter: what is on the page says no almost always.
+        let Some(s) = self.sel.filter(|s| self.pages.get(s.1.page_idx).is_some_and(|g| g.objects.iter().any(|o| o.spills))) else { return false };
+        let ov = self.shape_written_in().and_then(|id| self.find_object(id, s.1.page_idx));
+        ov.is_some_and(|ov| self.pages[ov.page_idx].objects.iter().any(|o| o.spills && o.source.p == ov.position.p && o.source.begin == ov.position.i))
+    }
     /// The paragraph where the text at a point of the window begins, if that is inside the object the
     /// cursor is in; zero if it has none yet. Near the edges a click is for the object.
     pub fn inside_written(&self, x: f32, y: f32) -> Option<u32> {

@@ -59,7 +59,7 @@ fn paragraph(d: &Doc, p: &Paragraph, width: f32, first: bool, last: bool) -> f32
     }
     lines += tall.max(if empty { own } else { 0. }) * (across / width).ceil().clamp(1., 50.);
     let inside = match pp.line_spacing {
-        Some(LineRule::Prop(n)) if n > 0. => lines * n.max(1.),
+        Some(LineRule::Prop(n) | LineRule::Added(_, n)) if n > 0. => lines * n.max(1.),
         Some(LineRule::Exact(h) | LineRule::AtLeast(h)) => lines.max(h),
         _ => lines,
     };

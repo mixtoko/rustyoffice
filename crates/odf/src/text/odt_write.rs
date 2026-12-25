@@ -872,8 +872,11 @@ impl OdtWriter<'_> {
         let shown = if free(&wanted) { wanted } else { (i.max(2)..).map(|k| format!("{wanted} {k}")).find(|n| free(n)).unwrap_or_default() };
         let name = encode(&shown);
         let label = if shown == name { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&shown)) };
+        let kept = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(self.d, p));
+        let mut own = p.clone();
+        let fill = super::header_back::take_page_fill(&mut own);
         let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
-        let (header, footer) = (any(&p.header), any(&p.footer));
+        let (header, footer) = (any(&own.header), any(&own.footer));
         let m = p.margin;
         let usage = match p.side {
             Some(true) => " style:page-usage=\"right\"",
@@ -881,18 +884,22 @@ impl OdtWriter<'_> {
             None if self.d.mirrored => " style:page-usage=\"mirrored\"",
             None => "",
         };
-        let kept = p.layout.as_ref().filter(|l| p.first.is_none() && l.holds(self.d, p));
-        let mut own = p.clone();
         if let Some(l) = kept {
             let xml = super::header_back::give_back(l.written(p.background.as_deref()), l.backs, &mut own);
             let usage = l.usage.map_or(usage.to_string(), |u| format!(" style:page-usage=\"{u}\""));
             let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"{usage}>{}", self.with_names(xml, " style:register-truth-ref-style-name=\"", StyleKind::Paragraph));
         } else {
-            self.page_layout(p, i, usage, (header, footer), pages);
+            self.page_layout(&own, i, usage, (header, footer), pages);
         }
         let p = &own;
         pages.push_str("</style:page-layout>");
-        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
+        let mut filled = String::new();
+        if let Some((s, whole)) = fill {
+            let look = self.fill_of(&s, p.width, p.height);
+            let _ = write!(pages, "<style:style style:name=\"dp{i}\" style:family=\"drawing-page\"><style:drawing-page-properties draw:background-size=\"{}\"{look}/></style:style>", if whole { "full" } else { "border" });
+            filled = format!(" draw:style-name=\"dp{i}\"");
+        }
+        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\"{filled}{}>", xml_escape(&name), follows.map(|f| format!(" style:next-style-name=\"{}\"", xml_escape(&f))).unwrap_or_default());
         let before = self.in_styles;
         self.in_styles = true;
         self.area = (p.text_width().max(1.), (p.height - m[0] - m[2]).max(1.));
@@ -1776,6 +1783,10 @@ impl OdtWriter<'_> {
         let (props, attrs) = placed(c.anchor.as_ref(), c.rise, c.height);
         let mut look = props + &frame_look(c, c.border.as_ref());
         c.kept.look.put(super::kept::GRAPHIC, &mut look);
+        if let Some(s) = &c.fill {
+            let fill = self.fill_of(s, c.width, c.height);
+            look = look.replacen(" fo:background-color=\"transparent\" draw:fill=\"none\"", &fill, 1);
+        }
         self.frame_style = true;
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {look}/>"));
         let n = self.next_frame;
@@ -2319,6 +2330,9 @@ pub(super) fn paragraph_attrs(p: &PropP, page_num: Option<u32>, no_shrink: bool)
         }
         Some(LineRule::Exact(v)) => {
             let _ = write!(o, " fo:line-height=\"{}\"", pt(v));
+        }
+        Some(LineRule::Added(v, _)) => {
+            let _ = write!(o, " style:line-spacing=\"{}\"", pt(v));
         }
         Some(LineRule::AtLeast(v)) => {
             let _ = write!(o, " style:line-height-at-least=\"{}\"", pt(v));

@@ -1395,6 +1395,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
             _ => {
                 o.push_str("<draw:text-box>");
+                // Not in a list: it has nothing to be seen, and it is read as the first of them.
+                let waiting = waiting_letters(f).filter(|_| !ctx.in_master);
+                if let Some(p) = waiting {
+                    let tp = font_attrs(&p.end, ctx);
+                    let _ = write!(o, "<text:p text:style-name=\"{}\"/>", ctx.auto.set("paragraph", "P", format!("><style:text-properties{tp}/>")));
+                }
                 if !f.empty {
                     let body = matches!(m.class, Class::Body | Class::Object);
                     let level = |k: usize| -> Option<Paragraph> {
@@ -1501,7 +1507,9 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
             let mut refs = if tag == "draw:connector" { super::connectors::written_skew(f, f.link.map_or([0.; 2], |l| [l.begin, l.end].map(|e| e.and_then(|e| ctx.lines.get(&e.0)).copied().unwrap_or(0.)))) } else { String::new() };
-            refs += &super::connectors::route(f);
+            if tag == "draw:connector" {
+                refs += &super::connectors::route(f);
+            }
             // Which sides were chosen by hand: ODF always says the side.
             if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {
                 let _ = write!(refs, " ro:sides=\"{}\"", xml_escape(v));

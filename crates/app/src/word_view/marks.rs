@@ -27,6 +27,18 @@ fn arrow(o: &mut Vec<Command>, from: (f32, f32), to: (f32, f32), s: f32) {
     line(o, (to.0 - h, to.1 + h.abs()), to, s * 0.05);
 }
 
+/// A sign in the lower corner of the boxes whose text does not fit in them, of the same size on screen
+/// at any zoom.
+pub(super) fn spills(g: &Page, k: f32, o: &mut Vec<Command>) {
+    for b in g.objects.iter().filter(|b| b.spills) {
+        let [x, y, w, h] = b.bbox;
+        let s = (9. / k.max(0.01)).min(w / 2.).min(h.max(4.));
+        let (right, low) = (x + w - s * 0.3, y + h - s * 0.2);
+        let points = [(right - s, low - s * 0.7), (right, low - s * 0.7), (right - s / 2., low)];
+        o.push(Command::Polygon { points: points.map(|p| b.seen(p.0, p.1)).to_vec(), color: 0xC9211E });
+    }
+}
+
 /// Marks of the texts of a page between two heights of it.
 pub(super) fn paint(g: &Page, seen: (f32, f32), o: &mut Vec<Command>) {
     for t in g.texts.iter().filter(|t| t.turn == 0 && (t.angle != 0. || t.y <= seen.1 && t.y + t.h >= seen.0)) {

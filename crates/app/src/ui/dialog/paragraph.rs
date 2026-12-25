@@ -57,7 +57,7 @@ fn shown_align(i: usize, rtl: bool) -> usize {
 pub(super) const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
 const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
 const SPECIALS: [&str; 3] = ["Ninguna", "Primera línea", "Francesa"];
-const RULES: [&str; 7] = ["Sencillo", "1,15 líneas", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos"];
+const RULES: [&str; 8] = ["Sencillo", "1,15 líneas", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos", "Añadido a cada línea"];
 const KINDS: [(&str, Align, bool); 4] = [("Izquierda", Align::Left, false), ("Centro", Align::Center, false), ("Derecha", Align::Right, false), ("Decimal", Align::Left, true)];
 const LEADERS: [(&str, Option<char>); 5] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Puntos altos ······", Some('·')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
 const STROKES: [(&str, BorderStyle); 4] = [("Simple", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
@@ -124,6 +124,7 @@ impl Form {
             LineRule::Multiple(m) => ([1., 1.15, 1.5, 2.].iter().position(|x| (x - m).abs() < 0.005).unwrap_or(4), points(m)),
             LineRule::Exact(v) => (5, points(v)),
             LineRule::AtLeast(v) => (6, points(v)),
+            LineRule::Added(v) => (7, points(v)),
         };
         let side = p.borders.iter().flatten().next().copied().unwrap_or(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. });
         let gaps = p.borders.each_ref().map(|b| b.map_or(side.space, |b| b.space));
@@ -216,11 +217,12 @@ impl Form {
             3 => LineRule::Multiple(2.),
             4 => LineRule::Multiple(typed()?),
             5 => LineRule::Exact(typed()?),
-            _ => LineRule::AtLeast(typed()?),
+            6 => LineRule::AtLeast(typed()?),
+            _ => LineRule::Added(typed()?),
         };
         // Written with two decimals: closer than that is the same.
         let near = |a: LineRule, b: LineRule| match (a, b) {
-            (LineRule::Multiple(a), LineRule::Multiple(b)) | (LineRule::Exact(a), LineRule::Exact(b)) | (LineRule::AtLeast(a), LineRule::AtLeast(b)) => (a - b).abs() < 0.006,
+            (LineRule::Multiple(a), LineRule::Multiple(b)) | (LineRule::Exact(a), LineRule::Exact(b)) | (LineRule::AtLeast(a), LineRule::AtLeast(b)) | (LineRule::Added(a), LineRule::Added(b)) => (a - b).abs() < 0.006,
             _ => false,
         };
         if near(p.line_spacing, self.before.line_spacing) {
@@ -230,6 +232,7 @@ impl Form {
                 LineRule::Multiple(v) => LineRule::Multiple(v.clamp(0.5, 10.)),
                 LineRule::Exact(v) => LineRule::Exact(v.clamp(1., 1500.)),
                 LineRule::AtLeast(v) => LineRule::AtLeast(v.clamp(1., 1500.)),
+                LineRule::Added(v) => LineRule::Added(v.clamp(0., 1500.)),
             };
         }
         for (i, id) in GAPS.iter().enumerate() {

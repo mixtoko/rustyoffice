@@ -26,6 +26,49 @@ fn height(i: &Ins, p: &Page, k: usize, color: u32) -> Option<f32> {
     let it = plain && here && edge && near(a.x, p.margin[3] + p.gutter) && near(w, p.width - p.margin[1] - p.margin[3] - p.gutter) && matches!(&s.fill, Some(Fill::Solid(c)) if c.rgb == color && c.alpha == 1.);
     it.then_some(h)
 }
+/// The fill of the page, which goes as a rectangle behind the text in all of its headers (`odt_read::page_fill`), and
+/// whether it goes up to the edges of the paper. It goes out of `p`, with the header that was made only for it.
+pub fn take_page_fill(p: &mut Page) -> Option<(crate::slides::model::Shape, bool)> {
+    fn found(b: &[Block]) -> Option<&Figure> {
+        let Some(Block::P(q)) = b.iter().find(|b| matches!(b, Block::P(_))) else { return None };
+        if let Some(Ins::Figure(f)) = q.ins.first() { Some(f) } else { None }
+    }
+    let sets = |p: &Page| [p.header.normal.clone(), p.header.even_pages.clone(), p.header.first_line.clone()];
+    let f = found(p.header.normal.as_deref()?)?.clone();
+    if !sets(p).iter().flatten().all(|b| found(b).is_some_and(|x| x.shape.fill == f.shape.fill && x.shape.bbox == f.shape.bbox)) {
+        return None;
+    }
+    let (a, s) = (f.anchor.as_ref()?, &f.shape);
+    let plain = f.texts.is_empty() && s.line.as_ref().is_none_or(|l| l.color.is_none() && l.width == 0) && s.text.is_none() && s.click.is_none() && s.bbox.rot == 0. && matches!(&s.kind, Kind::Geom { prst, .. } if prst == "rect");
+    let here = a.fitting == Wrap::Behind && a.rel_h == RelH::Page && a.rel_v == RelV::Page && a.h_align.is_none() && a.v_align.is_none();
+    if !plain || !here || !matches!(s.fill, Some(Fill::Gradient(_) | Fill::Image { .. } | Fill::Trama(_))) {
+        return None;
+    }
+    let mut own = p.clone();
+    let set = &mut own.header;
+    for b in [&mut set.normal, &mut set.even_pages, &mut set.first_line] {
+        let Some(blocks) = b else { continue };
+        if let Some(Block::P(q)) = blocks.iter_mut().find(|b| matches!(b, Block::P(_))) {
+            q.ins.remove(0);
+        }
+        // The paragraph that was made to hold it.
+        if matches!(blocks.as_slice(), [Block::P(q)] if q.ins.is_empty() && matches!(q.pp.line_spacing, Some(LineRule::Exact(h)) if h <= 1.)) {
+            *b = None;
+        }
+    }
+    let near = |a: f32, b: f32| (a - b).abs() < 0.5;
+    let (w, h) = ((s.bbox.w as f64 / PT) as f32, (s.bbox.h as f64 / PT) as f32);
+    let is = |e: [f32; 4]| near(a.x, e[3]) && near(a.y, e[0]) && near(w, own.width - e[1] - e[3]) && near(h, own.height - e[0] - e[2]);
+    let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
+    let m = own.margin;
+    let inside = [if any(&own.header) { own.header_dist.min(m[0]) } else { m[0] }, m[1], if any(&own.footer) { own.footer_dist.min(m[2]) } else { m[2] }, m[3] + own.gutter];
+    let whole = is([0.; 4]);
+    if !whole && !is(inside) {
+        return None;
+    }
+    *p = own;
+    Some((f.shape, whole))
+}
 /// The number of the colour at `r`.
 fn number(xml: &str, r: &std::ops::Range<usize>) -> Option<u32> {
     u32::from_str_radix(&xml[r.start + COLOR.len()..r.end - 1], 16).ok()

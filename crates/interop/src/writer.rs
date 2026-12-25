@@ -234,10 +234,21 @@ const FEATURES: &[Feature] = &[
                 ShapeKind::TextBox => "cuadro de texto",
                 _ => "Dentro de la forma",
             };
-            e.insert_shape(s, &shape(kind, t, 20. + k as f32))?;
+            let before = drawings(e);
+            let s = e.insert_shape(s, &shape(kind, t, 20. + k as f32))?;
+            if kind == ShapeKind::TextBox {
+                // The one as high as its text has a sample of its own.
+                let id = last_drawing(e, &before)?;
+                e.object_grows(s, id, false)?;
+            }
             room(e)?;
         }
         Ok(())
+    }),
+    ("text-box", &[("fo:min-height=", 1), ("cuadro que crece", 1)], &["cuadro que crece"], |e| {
+        let s = line(e, "Cuadro")?;
+        e.insert_shape(s, &shape(ShapeKind::TextBox, "cuadro que crece", 20.))?;
+        room(e)
     }),
     ("object-tools", &[("<draw:image", 4), ("<draw:custom-shape ", 1)], &["movida"], |e| {
         let mut ids = vec![];

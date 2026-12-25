@@ -14,6 +14,33 @@ type Items = [(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)];
 /// What some cells had before a change.
 pub(crate) struct Before(Vec<(Spot, Was, bool)>);
 
+/// Cells that got another format with a content that says the same, as when an empty one is filled:
+/// it goes back with the last change of each one, whose value would be seen in another way.
+fn dress_last(l: &mut Workbook, mut cells: HashMap<Spot, (u16, u16)>) {
+    let Some(t) = l.changes.as_mut().filter(|_| !cells.is_empty()) else { return };
+    let mut found = vec![];
+    for (k, c) in t.list.iter().enumerate().rev() {
+        let What::Cell { at, was, dress } = &c.what else { continue };
+        let Some((before, now)) = cells.remove(at) else { continue };
+        // One that somebody gave it stays.
+        if c.state == State::Pending && before == dress.unwrap_or(was.style) {
+            found.push((k, now));
+        }
+        if cells.is_empty() {
+            break;
+        }
+    }
+    if found.is_empty() {
+        return;
+    }
+    let t = Arc::make_mut(t);
+    for (k, now) in found {
+        if let What::Cell { was, dress, .. } = &mut Arc::make_mut(&mut t.list[k]).what {
+            *dress = (now != was.style).then_some(now);
+        }
+    }
+}
+
 impl Workbook {
     pub fn is_recording(&self) -> bool {
         self.changes.as_ref().is_some_and(|t| t.recording)
@@ -141,6 +168,7 @@ impl Editor {
     }
     pub(crate) fn track_after(&mut self, l: &mut Workbook, before: Before) -> R<()> {
         let mut new = Vec::with_capacity(before.0.len());
+        let mut only_dressed: HashMap<Spot, (u16, u16)> = HashMap::new();
         for (at, was, dressed) in before.0 {
             let Some((i, f, c)) = at.now() else { continue };
             let h = &l.sheets[i];
@@ -148,8 +176,11 @@ impl Editor {
             if !now.same(&was) {
                 let dress = (dressed && now.style != was.style).then_some(now.style);
                 new.push((at, was, dress));
+            } else if dressed && now.style != was.style {
+                only_dressed.insert(at, (was.style, now.style));
             }
         }
+        dress_last(l, only_dressed);
         if new.is_empty() {
             return Ok(());
         }

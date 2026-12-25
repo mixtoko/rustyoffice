@@ -526,7 +526,7 @@ impl<'a> RtfWriter<'a> {
         let (a, b) = if p.rtl == Some(true) { (r, l) } else { (l, r) };
         let _ = write!(o, "\\fi{f}\\li{a}\\lin{l}\\ri{b}\\rin{r}\\sb{}\\sa{}", tw(p.before.unwrap_or(0.)).max(0), tw(p.after.unwrap_or(0.)).max(0));
         let _ = match p.line_spacing {
-            Some(LineRule::Prop(m)) if (m - 1.).abs() > 0.002 => write!(o, "\\sl{}\\slmult1", (m * 240.).round() as i64),
+            Some(LineRule::Prop(m) | LineRule::Added(_, m)) if (m - 1.).abs() > 0.002 => write!(o, "\\sl{}\\slmult1", (m * 240.).round() as i64),
             Some(LineRule::Exact(v)) => write!(o, "\\sl-{}\\slmult0", tw(v).max(1)),
             Some(LineRule::AtLeast(v)) if v > 0. => write!(o, "\\sl{}\\slmult0", tw(v)),
             _ => Ok(()),

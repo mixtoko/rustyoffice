@@ -205,6 +205,8 @@ pub(crate) struct Engine<'a> {
     pub in_turned: bool,
     /// The text of a box is being measured, to see how tall it is.
     pub in_grown: bool,
+    /// What was drawn last has text that is past its lower edge.
+    pub spills: bool,
     /// The colour behind the text that is being laid out: that of its cell, its shape or the page.
     pub over: Option<Color>,
     /// Only recorded if it is going to be edited.
@@ -281,8 +283,8 @@ fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>, Option<Arc<str>>,
     (clean, floating)
 }
 /// A floating object drawn at its own corner, to be chosen there.
-fn floating_object(o: &Object, turn: f32, source: SourcePos) -> crate::PageObject {
-    crate::PageObject { bbox: [0., 0., o.width, o.height], source, floating: true, turn, of_story: false }
+fn floating_object(o: &Object, turn: f32, spills: bool, source: SourcePos) -> crate::PageObject {
+    crate::PageObject { bbox: [0., 0., o.width, o.height], source, floating: true, turn, of_story: false, spills }
 }
 /// Whether the text of a cell or a box goes round an object. One placed on the page takes its own
 /// space instead: where it would fall is not known there.
@@ -388,6 +390,7 @@ impl<'a> Engine<'a> {
             in_cell: false,
             in_turned: false,
             in_grown: false,
+            spills: false,
             checkpoints: None,
             query: None,
             found: None,
@@ -757,7 +760,7 @@ impl<'a> Engine<'a> {
             boxes.push(Excluded { bbox: kept_free(o, a, x, top), whole: false, side: a.side });
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &t.prop.link);
             self.cross_out(&mut d, o, &t.prop);
-            d.objects.push(floating_object(o, self.turn_of(&o.drawing), source));
+            d.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), source));
             r.push((d, x, top - start));
         }
         r
@@ -778,7 +781,7 @@ impl<'a> Engine<'a> {
             }
             let mut drawing = linked(self.object(&o.drawing, o.width, o.height), o, &prop.link);
             self.cross_out(&mut drawing, o, prop);
-            drawing.objects.push(floating_object(o, self.turn_of(&o.drawing), *source));
+            drawing.objects.push(floating_object(o, self.turn_of(&o.drawing), std::mem::take(&mut self.spills), *source));
             if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
@@ -830,7 +833,11 @@ impl<'a> Engine<'a> {
     /// The object with the height of its text, if it is a box that grows with it.
     pub(crate) fn grown(&mut self, o: &Arc<Object>) -> Arc<Object> {
         let Drawing::Grows(d) = &o.drawing else { return o.clone() };
-        let Drawing::Rect { blocks, margin, linked, .. } = &**d else { return o.clone() };
+        let bbox = match &**d {
+            Drawing::Art(a) => a.inside.as_deref(),
+            d => Some(d),
+        };
+        let Some(Drawing::Rect { blocks, margin, linked, .. }) = bbox else { return o.clone() };
         // What does not fit goes to the next one.
         if self.goes_on(*linked) {
             return o.clone();
@@ -972,10 +979,15 @@ impl<'a> Engine<'a> {
                         Vertical::Center => free / 2.,
                         Vertical::Bottom => free,
                     };
+                let mut spills = false;
                 for p in ps {
+                    // The space after the last line may be past it.
+                    let past = |low: f32| y + low > h + 0.5;
+                    spills |= past(p.height) && (p.d.objects.iter().any(|o| past(o.bbox[1] + o.bbox[3])) || p.d.texts.iter().any(|t| past(t.y + t.h) && !t.shape.text.is_empty()));
                     r.put(p.d, margin[3], y);
                     y += p.height;
                 }
+                self.spills |= spills;
             }
         }
         self.over = outside;
@@ -1058,11 +1070,12 @@ impl<'a> Engine<'a> {
             let mut d = linked(self.object(&o.drawing, o.width, o.height), o, &a.prop.link);
             self.cross_out(&mut d, o, &a.prop);
             let turn = self.turn_of(&o.drawing);
+            let spills = std::mem::take(&mut self.spills);
             let g = self.page_idx();
             let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
-            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn, of_story: false });
+            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn, of_story: false, spills });
             if an.fitting != Wrap::Nothing {
                 g.exclusions.push(Excluded {
                     bbox: kept_free(o, an, x, y),
@@ -2070,7 +2083,8 @@ impl<'a> Engine<'a> {
             };
             let (x, y) = locate(&o, a, &m);
             let mut q = linked(self.object(&o.drawing, o.width, o.height), &o, &link);
-            q.objects.push(crate::PageObject { of_story: true, ..floating_object(&o, self.turn_of(&o.drawing), source) });
+            let spills = std::mem::take(&mut self.spills);
+            q.objects.push(crate::PageObject { of_story: true, ..floating_object(&o, self.turn_of(&o.drawing), spills, source) });
             background.put(q, x, y);
         }
         starts.push(y);
@@ -2177,6 +2191,9 @@ fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, add: boo
         Some(q) if !add && !(q.prop.contextual && q.prop.style == p.prop.style) => (p.prop.before - q.prop.after).max(0.),
         _ => p.prop.before,
     };
+    // What is added to the lines goes under each one: the first one has it over it too, if the one before does not bring it.
+    let added = |p: &Paragraph| if let LineRule::Added(v) = p.prop.line_spacing { v } else { 0. };
+    let before = before + ant.map_or(0., |q| (added(p) - added(q)).max(0.));
     let after = match next {
         Some(Block::Paragraph(q)) if same(q) => 0.,
         _ => p.prop.after,

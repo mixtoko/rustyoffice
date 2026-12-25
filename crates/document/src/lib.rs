@@ -223,6 +223,17 @@ pub enum LineRule {
     Multiple(f32),
     AtLeast(f32),
     Exact(f32),
+    /// Added to the natural height of each line, as OpenDocument does.
+    Added(f32),
+}
+impl LineRule {
+    /// The multiple that comes nearest, with ordinary letters, for what knows nothing that adds.
+    pub fn as_multiple(self) -> LineRule {
+        match self {
+            LineRule::Added(v) => LineRule::Multiple((1. + v / 13.8).clamp(0.5, 13.)),
+            r => r,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Side {

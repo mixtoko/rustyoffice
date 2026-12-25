@@ -223,10 +223,10 @@ impl Editor {
                 Align::Justified => "just",
             };
             let _ = write!(o, "<a:p><a:pPr marL=\"{}\" marR=\"{}\" indent=\"{}\" algn=\"{algn}\"{}>", emu(q.left.clamp(0., 4000.)), emu(q.right.clamp(0., 4000.)), emu(q.first_line.clamp(-4000., 4000.)), if q.rtl { " rtl=\"1\"" } else { "" });
-            match q.line_spacing {
+            match q.line_spacing.as_multiple() {
                 LineRule::Multiple(k) => write!(o, "<a:lnSpc><a:spcPct val=\"{}\"/></a:lnSpc>", (k.clamp(0.1, 100.) * 100_000.) as i64),
                 LineRule::Exact(k) => write!(o, "<a:lnSpc><a:spcPts val=\"{}\"/></a:lnSpc>", (k.clamp(0., 1584.) * 100.) as i64),
-                LineRule::AtLeast(_) => write!(o, "<a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc>"),
+                LineRule::AtLeast(_) | LineRule::Added(_) => write!(o, "<a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc>"),
             }.ok()?;
             for (n, k) in [("Bef", q.before), ("Aft", q.after)] {
                 let _ = write!(o, "<a:spc{n}><a:spcPts val=\"{}\"/></a:spc{n}>", (k.clamp(0., 1584.) * 100.) as i64);

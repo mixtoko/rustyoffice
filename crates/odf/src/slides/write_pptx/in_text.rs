@@ -114,8 +114,13 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
     }
 }
 
-/// Fill and line of a shape.
-fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
+/// The fill of a shape, for a text box.
+pub fn fill_xml(f: &Shape, h: &mut dyn Host) -> String {
+    let mut x = Xml::default();
+    paint(&mut x, f, h);
+    x.0
+}
+fn paint(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     match &f.fill {
         Some(Fill::Image { middle, tile, alpha }) => {
             if let Some(r) = h.image(*middle) {
@@ -125,6 +130,10 @@ fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
         Some(r) => fill(x, r, &mut Ctx::new(Rels::default(), &[])),
         None => {}
     }
+}
+/// Fill and line of a shape.
+fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
+    paint(x, f, h);
     if let Some(l) = &f.line {
         super::line(x, l, "a:ln");
     }

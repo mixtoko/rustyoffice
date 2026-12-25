@@ -422,6 +422,7 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
                     }
                     let code = names.entry(n).or_insert_with(|| selected.map(Arc::from).or(lang::name(n)).unwrap_or_else(default_lang));
                     match r.inspect(code, &strip[a..b]) {
+                        Verdict::Wrong if ::spellcheck::abbreviated(strip, (a, b), code) => {}
                         Verdict::Wrong => w.push((a, b, code.clone())),
                         Verdict::Pending => whole = false,
                         _ => {}

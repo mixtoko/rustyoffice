@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyWriter: a new text box grows with what is written in it**, as in LibreOffice, and any other one does it with "Fit height to text" in its size
+  dialog, kept in DOCX and ODT. When something does not fit in one of a fixed height, a red corner and a note in the status bar say so: it just was not seen.
+- RustyWriter: the paragraph dialog has the line spacing of OpenDocument that adds the same to each line.
 - **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
   changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
   something cannot be cleaned or looked at, it is said. A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document
@@ -82,6 +85,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- **Common abbreviations are not misspelled**, such as Mr., etc., Feb. or p., in the eleven languages, and the word after them does not get a capital.
+- ODT: the gradient or the picture of a text frame is seen and kept, and its hatch is kept: they were lost. The gradient or the picture of a page is saved as
+  such, and not as a drawing in a header that moved the text down. The spacing added to each line is exactly what the file says, whatever the size of the letters.
+- ODP: bold, the size and the rest of the look given to an empty placeholder before writing are saved, and a line with text in a turned group comes back as it was.
+- RustyCalc: rejecting the changes gives back the format of the cells that were emptied and filled again, such as dates that came back as numbers.
 - The recent files that are no longer in their place are marked in the list, as in the launcher.
 - The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
 - **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
@@ -140,6 +148,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   measure. Menus whose button does not fit in the bar open from the menus too, and the names of a photo album are larger.
 
 ### Faster
+- RustyCalc: counting the numbers over or under one (`=COUNTIF(A$1:A9,">"&A9)`) and the median, down a column, no longer walk through all the rows above for each formula.
 - **RustyCalc: formulas that add or count down to their own row** (`COUNTIF(A$2:A9,A9)`, `MAX`, `COUNTA`, `SUBTOTAL`, `SUMIF`, `COUNTIFS`, or a sum of `OFFSET`)
   **and those that compare each row with the whole column** (`RANK`, `LARGE`, `SMALL`, `PERCENTRANK`, `MEDIAN`, `STDEV`) went over all of it again in each
   row. With 30,000 rows, changing a cell took from 2 to 43 seconds and the last 10,000 to 23,000 were left without a result, for being too much work. It takes

@@ -123,6 +123,8 @@ pub enum LineRule {
     Prop(f32),
     Exact(f32),
     AtLeast(f32),
+    /// Added to each line, in points, and the multiple of the line that stands for it in Word.
+    Added(f32, f32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TabKind {
@@ -510,6 +512,8 @@ pub struct TextBox {
     /// In a line of text, how far its bottom is over where the letters stand, in points.
     pub rise: f32,
     pub background: Option<String>,
+    /// A rectangle with its gradient, its picture or its hatch, if it is not just a colour.
+    pub fill: Option<Box<crate::slides::model::Shape>>,
     pub border: Option<Border>,
     /// Between its edge and its text: top, right, bottom and left.
     pub padding: [f32; 4],

@@ -36,6 +36,18 @@ fn splits_words_like_libreoffice() {
 }
 
 #[test]
+fn abbreviations_are_not_mistakes() {
+    let left = |s: &str, lang: &str| -> Vec<String> { words(s).into_iter().filter(|w| !abbreviated(s, *w, lang)).map(|(a, b)| s[a..b].to_string()).collect() };
+    assert_eq!(left("Uds. y Vds., pág. 3 (feb.), etc.", "es"), Vec::<String>::new());
+    // Without its full stop, or in another language, it is a word like any other.
+    assert_eq!(left("Uds y feb, ene.", "en"), ["Uds", "feb", "ene"]);
+    assert_eq!(left("usw. feb. uds.", "de-DE"), Vec::<String>::new());
+    assert_eq!(left("la dott.ssa e il Sig.ri Rossi, prof. ssa", "it"), ["la", "il", "Rossi", "ssa"]);
+    assert_eq!(left("casa.pero ñ.", "es"), ["casa", "pero"]);
+    assert!(!abbreviated("á.", (1, 2), "es") && !abbreviated("a.", (0, 9), "es"));
+}
+
+#[test]
 fn language_names() {
     assert_eq!(normalize("es-ES"), "es_ES");
     assert_eq!(normalize("ca_es"), "ca_ES");

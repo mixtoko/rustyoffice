@@ -729,6 +729,10 @@ impl DocxWriter<'_> {
                 Some(LineRule::Prop(f)) => {
                     let _ = write!(o, " w:line=\"{}\" w:lineRule=\"auto\"", (f * 240.).round() as i64);
                 }
+                Some(LineRule::Added(v, m)) => {
+                    let line = (m * 240.).round() as i64;
+                    let _ = write!(o, " w:line=\"{line}\" w:lineRule=\"auto\" ro:added=\"{}/{line}\"", tw(v));
+                }
                 Some(LineRule::Exact(v)) => {
                     let _ = write!(o, " w:line=\"{}\" w:lineRule=\"exact\"", tw(v));
                 }
@@ -1296,6 +1300,10 @@ impl DocxWriter<'_> {
             b.push_str("<w:p/>");
         }
         let fill = c.background.as_ref().map_or("<a:noFill/>".to_string(), |f| format!("<a:solidFill><a:srgbClr val=\"{f}\"/></a:solidFill>"));
+        let fill = match &c.fill {
+            Some(s) => Some(self.fill_of(s, rels)).filter(|x| !x.is_empty()).unwrap_or(fill),
+            None => fill,
+        };
         let line = c.border.as_ref().map_or("<a:ln><a:noFill/></a:ln>".to_string(), |x| format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln>", emu(x.width), x.color));
         let link = c.link.filter(|l| l.chain <= 65_535 && l.seq <= 65_535);
         let text = match link {
