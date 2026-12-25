@@ -165,7 +165,7 @@ impl Editor {
                     insert(&mut a.root, e, WORKBOOK);
                 }
                 let e = a.from_text(&format!(
-                    "<{pre}customWorkbookView name=\"{}\" guid=\"{guid}\" includePrintSettings=\"0\"{} maximized=\"1\" windowWidth=\"0\" windowHeight=\"0\" activeSheetId=\"{}\"/>",
+                    "<{pre}customWorkbookView name=\"{}\" guid=\"{guid}\" includePrintSettings=\"0\"{} maximized=\"1\" windowWidth=\"1600\" windowHeight=\"900\" activeSheetId=\"{}\"/>",
                     escape(name),
                     if hidden { "" } else { " includeHiddenRowCol=\"0\"" },
                     id.as_deref().unwrap_or("1")

@@ -286,6 +286,39 @@ fn scenarios_and_data_table_dialogs() {
 }
 
 #[test]
+fn custom_views_from_their_dialog() {
+    let mut b = Bench::table();
+    write(&mut b, &[(0, 0, "Mes"), (1, 0, "ene"), (2, 0, "feb"), (30, 3, "9")]);
+    let hidden = |b: &mut Bench| (0..6).filter(|f| sheet(b).height.size(*f) == 0.).collect::<Vec<_>>();
+    tool(&mut b, Tool::CustomViews);
+    set(&mut b, 4, "Todo");
+    dialog(&mut b, Act::Button(6));
+    b.app.dialog = None;
+    b.app.edit(|e, v| e.show_rows(&mut v.workbook, 0, true, &[(2, 3)], false)).unwrap();
+    choose(&mut b, "B2:C5");
+    b.app.sheet_view().unwrap().set_zoom(1.5);
+    tool(&mut b, Tool::CustomViews);
+    set(&mut b, 4, "Breve");
+    dialog(&mut b, Act::Button(6));
+    // The first one, and what it did not say stays.
+    dialog(&mut b, Act::Choose(1, 0));
+    assert_eq!(b.app.dialog.as_ref().unwrap().fields[&4].text, "Todo");
+    dialog(&mut b, Act::Button(2));
+    assert_eq!(hidden(&mut b), []);
+    assert_ne!(b.app.sheet_view().unwrap().zoom(), 1.5);
+    choose(&mut b, "A1");
+    dialog(&mut b, Act::Choose(1, 1));
+    dialog(&mut b, Act::Button(2));
+    assert_eq!(hidden(&mut b), [2, 3]);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!((v.zoom(), v.looks()[0].selected), (1.5, ::spreadsheet::Range { f0: 1, c0: 1, f1: 4, c1: 2 }));
+    dialog(&mut b, Act::Button(3));
+    dialog(&mut b, Act::Button(3));
+    dialog(&mut b, Act::Button(3));
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "there are no more");
+}
+
+#[test]
 fn consolidate_analysis_and_look() {
     let mut b = Bench::table();
     write(&mut b, &[(20, 0, "x"), (20, 1, "y"), (21, 0, "1"), (21, 1, "2"), (22, 0, "2"), (22, 1, "4"), (23, 0, "3"), (23, 1, "7")]);

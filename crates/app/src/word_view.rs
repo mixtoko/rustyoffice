@@ -6,8 +6,10 @@ mod cells;
 mod drop;
 mod marks;
 mod multi;
+mod panes;
 pub mod opening;
 mod paper;
+mod reading;
 mod ruler;
 pub mod spelling;
 mod find_format;
@@ -15,6 +17,7 @@ mod forms;
 pub mod habits;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
+pub use panes::Panes;
 pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
 pub use ruler::RuledPage;
 use ooxml::light_sort::LightSort as _;
@@ -93,6 +96,12 @@ pub struct WordView {
     opening: Option<Box<opening::Opening>>,
     /// Being read, or opened only to read.
     pub locked: bool,
+    /// The other pane of a split window.
+    split: Option<Box<panes::Split>>,
+    /// The pane that is being painted or moved is not the one with the keyboard.
+    resting: bool,
+    /// Being read page by page, and how it was before.
+    reading: Option<Box<reading::Reading>>,
 }
 
 impl WordView {
@@ -121,6 +130,11 @@ impl WordView {
     }
     /// Where each page (or row of pages) starts.
     fn measure(&mut self) {
+        self.width = self.pages.iter().map(|g| g.width).fold(0., f32::max);
+        self.measure_port();
+        self.measure_other();
+    }
+    fn measure_port(&mut self) {
         self.cap.clear();
         let mut y = 0f64;
         for row in self.pages.chunks(self.columns()) {
@@ -128,7 +142,6 @@ impl WordView {
             y += row.iter().map(|g| g.height).fold(0., f32::max) as f64;
         }
         self.cap.push(y);
-        self.width = self.pages.iter().map(|g| g.width).fold(0., f32::max);
     }
     pub(crate) fn k(&self) -> f32 {
         self.zoom * PX_PER_PT
@@ -224,7 +237,7 @@ impl WordView {
         self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
-        let cursor = self.cursor().or_else(|| self.waiting_cursor());
+        let cursor = if self.resting || self.is_reading() { None } else { self.cursor().or_else(|| self.waiting_cursor()) };
         let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
@@ -260,7 +273,9 @@ impl WordView {
                 p.paint(l, above, k * e, dx, dy);
             }
             let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| layout::turned_box(c.bbox, c.turn, 0xFFC400, 0.25)).collect();
-            spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            if self.reading.is_none() {
+                spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            }
             self.paint_forms(g, &mut overlays);
             marks::spills(g, k, &mut overlays);
             if self.marks {

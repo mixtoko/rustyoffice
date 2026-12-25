@@ -44,6 +44,7 @@ pub(super) mod form;
 mod lines;
 mod analysis;
 mod compute;
+mod views;
 pub(super) mod solving;
 pub(super) mod drawings;
 pub(super) mod paragraph;
