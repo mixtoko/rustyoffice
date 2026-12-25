@@ -1,0 +1,56 @@
+//! Where the cursor was before each change, to go back there when it is undone.
+use super::{range, Range, SheetView};
+use spreadsheet::objects_many::Item;
+use std::collections::BTreeMap;
+
+/// The oldest ones go: undoing those goes to the cells that change.
+const MOST: usize = 500;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    idx: usize,
+    group: Vec<usize>,
+    anchor: (u32, u32),
+    cur: (u32, u32),
+    others: Vec<Range>,
+    picks: Vec<Item>,
+}
+/// By the version of the workbook that the change left behind.
+#[derive(Default)]
+pub struct Places(BTreeMap<u64, Place>);
+
+impl SheetView {
+    pub fn place_now(&self) -> Option<Place> {
+        let s = self.est.get(self.idx)?;
+        Some(Place { idx: self.idx, group: self.group.clone(), anchor: s.anchor, cur: s.cur, others: s.others.clone(), picks: self.picks() })
+    }
+    pub fn keep_place(&mut self, version: u64, p: Option<Place>) {
+        let Some(p) = p else { return };
+        self.places.0.insert(version, p);
+        if self.places.0.len() > MOST {
+            self.places.0.pop_first();
+        }
+    }
+    /// The workbook is again as it was in that version. Returns whether it is known where to go.
+    pub fn go_back_to(&mut self, version: u64) -> bool {
+        let Some(p) = self.places.0.get(&version).cloned() else { return false };
+        if self.workbook.sheets.get(p.idx).is_none_or(|h| h.hidden) {
+            return false;
+        }
+        if self.idx != p.idx {
+            self.go_to_sheet(p.idx);
+        }
+        self.restore_group(&p.group);
+        self.leave_entry(p.cur);
+        let s = &mut self.est[p.idx];
+        (s.anchor, s.cur, s.others) = (p.anchor, p.cur, p.others);
+        let r = range(s);
+        if !p.picks.is_empty() {
+            self.pick(p.picks);
+            self.reveal_picks();
+        } else if r.f1 - r.f0 < 100 && r.c1 - r.c0 < 50 {
+            self.focus();
+        }
+        true
+    }
+}

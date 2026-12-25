@@ -84,6 +84,8 @@ mod equation;
 mod inside;
 mod linked;
 
+/// Of how many steps it is kept what was seen.
+const MOST_SEEN: usize = 500;
 /// What is needed to edit. It exists once the cursor is placed.
 pub(super) struct EditState {
     pub(super) ed: Editor,
@@ -92,6 +94,8 @@ pub(super) struct EditState {
     pending: Vec<CharFormat>,
     /// Column kept when moving up and down.
     column: Option<f32>,
+    /// What was seen when each undo step was begun, by its number.
+    seen_from: std::collections::BTreeMap<u64, f64>,
     checkpoints: layout::Checkpoints,
     /// Layout in another thread and changes for the navigator.
     background: writer_layout::Background,
@@ -188,7 +192,7 @@ impl WordView {
         }
         let styles = ed.style_names();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, seen_from: Default::default(), checkpoints, background: Default::default(), every: Default::default(), near: 0, looked: Default::default(), slipped: false, hollow: None }));
         if self.sel.is_none() && at_start {
             // Without showing it: who has scrolled away and clicks goes on seeing the same.
             let s = self.editing.as_ref().map(|e| e.ed.start());
@@ -484,6 +488,10 @@ impl WordView {
         let op = self.in_hollow(op);
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
+        e.seen_from.insert(e.ed.step_mark(), self.y);
+        if e.seen_from.len() > MOST_SEEN {
+            e.seen_from.pop_first();
+        }
         e.ed.lend_ranges(s, &more);
         let r = op(&mut e.ed, s);
         e.ed.drop_ranges(r.as_ref().ok().copied());
@@ -663,12 +671,19 @@ impl WordView {
         Ok(())
     }
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
-        let Some(s) = self.editing.as_mut().and_then(|e| e.ed.undo(redo)) else { return false };
-        if let Some(e) = &mut self.editing {
-            // A format for the letters to come was for where the cursor was.
-            (e.column, e.pending) = (None, vec![]);
-        }
+        let Some(e) = &mut self.editing else { return false };
+        let from = e.ed.last_step().filter(|_| !redo).and_then(|k| e.seen_from.get(&k).copied());
+        let Some(s) = e.ed.undo(redo) else { return false };
+        // A format for the letters to come was for where the cursor was.
+        (e.column, e.pending) = (None, vec![]);
         self.redo(f, s);
+        // If it has to move, to what was seen then.
+        let y = self.y;
+        self.reveal_cursor();
+        if let Some(from) = from.filter(|_| self.y != y) {
+            self.scroll_to(true, from);
+            self.reveal_cursor();
+        }
         // It may have brought or taken away some.
         self.refresh_styles();
         true

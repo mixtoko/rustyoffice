@@ -84,9 +84,13 @@ impl App {
         }
         // Some changes write first those that there were.
         v.tell_place();
+        let place = v.place_now();
         let r = f(e, v);
         // Whatever it takes, it is undone at once.
         e.join_since(version);
+        if e.version() != version {
+            v.keep_place(version, place);
+        }
         if e.version() != version || r.is_ok() {
             v.after_edit(&before);
         }
@@ -563,12 +567,14 @@ impl App {
         let before = v.names();
         let Some((sheet, r)) = e.undo(&mut v.workbook, redo) else { return };
         v.after_edit(&before);
-        if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
-            v.go_to_sheet(sheet);
-        }
-        v.choose(r);
-        if r.f1 - r.f0 < 100 && r.c1 - r.c0 < 50 {
-            v.focus();
+        if redo || !v.go_back_to(e.version()) {
+            if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
+                v.go_to_sheet(sheet);
+            }
+            v.choose(r);
+            if r.f1 - r.f0 < 100 && r.c1 - r.c0 < 50 {
+                v.focus();
+            }
         }
         p.note = None;
         self.internal = None;

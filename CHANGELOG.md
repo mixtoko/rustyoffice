@@ -5,8 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Fixed
-- **Undoing leaves the cursor where it was**, with what was selected, also after an order about the page, the section or the whole text (it went to the beginning
-  or lost the selection), and when typing in slides and drawings, where it was guessed from the text.
+- **Undoing leaves the cursor, what was selected and what was seen as they were.** In a text, an order about the page, the section or the cover went to the beginning
+  or lost the selection; in a sheet it went to the cells or the sheet that changed, and the chosen objects were let go; in slides and drawings the place
+  was guessed from the text.
 - **Speaker notes and the text fields of the dialogs have undo and redo while they are typed**, by steps, as in the rest of the program.
 
 ## [0.10.0-alpha] - 2026-12-25
