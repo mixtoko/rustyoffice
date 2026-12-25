@@ -350,6 +350,7 @@ the engine does not take the file
 the file cannot be read
 Etiquetas de fila
 Etiquetas de columna
+Formato/Combinar formas
 Formato/Girar y voltear
 Hoja/Rellenar celdas
 Datos/Agrupar y esquema

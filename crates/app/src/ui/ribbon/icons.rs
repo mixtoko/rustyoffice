@@ -17,6 +17,7 @@ pub(in crate::ui) const REDO: Icon = "m 10.5 2 14 5.5 10.5 9 m 14 5.5 6 5.5 3 7 
 pub(in crate::ui) const PASTE: Icon = "r 2 3 9.5 11 f 4.5 1.5 4.5 2.8 y 7 6.5 7 8.5 a 8.7 9 12.3 9 a 8.7 11 12.3 11 a 8.7 13 11 13";
 pub(in crate::ui) const CUT: Icon = "m 5 1 10 10.5 m 11 1 6 10.5 i 4.5 12.7 2.1 i 11.5 12.7 2.1";
 pub(in crate::ui) const COPY: Icon = "z 2 1.5 8.5 10 y 5.5 4.5 8.5 10 a 7.5 8 12 8 a 7.5 11 12 11";
+pub(in crate::ui) const COMBINE: Icon = "o 6 8 4.5 i 10 8 4.5";
 pub(in crate::ui) const BRUSH: Icon = "l 14 1 9.5 6.5 l 5.5 5 11.5 10 q 4.5 6.2 10.2 11 5 15.5 0 12";
 pub(in crate::ui) const BIGGER: Icon = "t 6 8.5 14 A q 10.7 5 15.3 5 13 1.5";
 pub(in crate::ui) const SMALLER: Icon = "t 6 9.5 11 A q 10.7 2 15.3 2 13 5.5";
