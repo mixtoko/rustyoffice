@@ -31,6 +31,8 @@ struct Colors {
     set: usize,
     colors: [u32; 12],
     was: ([u32; 12], String, String),
+    /// Those of a text, not of a presentation.
+    text: bool,
 }
 
 /// A slide of a design, with stand-ins for the text, in the box `c`.
@@ -123,9 +125,21 @@ impl App {
             v.editor.as_mut()?.colors_and_fonts(i)
         });
         let Some(now) = now else { return self.notify("la presentación no tiene tema") };
+        self.ask_colors(now, false);
+    }
+    pub(in crate::ui) fn open_word_colors(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let now = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.colors_and_fonts()));
+        if let Some(now) = now {
+            self.ask_colors(now, true);
+        }
+    }
+    fn ask_colors(&mut self, now: ([u32; 12], String, String), text: bool) {
         let set = THEMES.iter().position(|t| t.1 == now.0 && t.2 == now.1 && t.3 == now.2).map_or(0, |k| k + 1);
         let fields = vec![(HEADING, now.1.clone()), (BODY, now.2.clone())];
-        self.open_dialog(Box::new(Colors { set, colors: now.0, was: now }), fields, SET);
+        self.open_dialog(Box::new(Colors { set, colors: now.0, was: now, text }), fields, SET);
     }
 }
 fn read(path: &Path) -> Result<Editor, String> {
@@ -223,6 +237,10 @@ impl Content for Colors {
         }
         let name = self.set.checked_sub(1).map_or("Personalizado", |k| THEMES[k].0);
         let colors = self.colors;
+        if self.text {
+            app.edit_word(|e, s| e.set_colors_and_fonts(s, name, colors, &heading, &body));
+            return Ok(());
+        }
         app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_colors_and_fonts(name, colors, &heading, &body)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }

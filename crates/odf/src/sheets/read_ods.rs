@@ -20,18 +20,28 @@ mod repeats;
 const MAX_COLS: u32 = 16_384;
 pub(super) const MAX_ROWS: u32 = 1_048_576;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
-const MAX_CELLS: u64 = 40_000_000;
+const MAX_CELLS: u64 = ooxml::MAX_CELLS;
 /// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
 /// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
 /// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
-const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
+pub(super) const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
 /// Copies along its row that each cell of the file may ask for, on average, and those that do not
 /// count: with whole rows of them a file of 4 kB took half a gigabyte, and what came out was
 /// too large for the engine to read it.
 const COPIES_PER_CELL: u64 = 1000;
 const FREE_COPIES: u64 = 1_000_000;
+/// Both begin alike, and are said when it is opened: what is not there cannot be saved over the file.
+const TOO_WIDE: &str = "La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.";
+const TOO_LONG: &str = "La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.";
+/// Whether a warning says that part of the cells is missing.
+pub(super) fn is_short(w: &str) -> bool {
+    [TOO_WIDE, TOO_LONG].contains(&w)
+}
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
+/// Text of the rows of a sheet, and of the texts of all, before the rest is left out.
+const MAX_DATA: usize = 2 << 30;
+const MAX_TEXTS: usize = 1 << 30;
 /// How each row starts.
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
@@ -41,6 +51,7 @@ pub(super) const MAX_FLOATING: usize = 500;
 const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
+const DEFAULT_WIDTH: f64 = 2.258 * 72. / 2.54;
 
 /// FNV-1a: much faster than SipHash for short keys, and no risk here (it is only a cache).
 #[derive(Default)]
@@ -182,7 +193,7 @@ fn read_measured(b: &[u8], structured: bool) -> Result<Ods, String> {
             let mut whole = vec![];
             if b.starts_with(b"PK") {
                 let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
-                q.with_part("content.xml", |r| Ok(whole = super::reach::tables(r)?)).map_err(|e| e.to_string())?;
+                q.with_rows("content.xml", |r| Ok(whole = super::reach::tables(r)?)).map_err(|e| e.to_string())?;
             } else {
                 whole = super::reach::tables(b).map_err(|e| e.to_string())?;
             }
@@ -207,7 +218,7 @@ fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
         (x.own, x.escaped_already) = q.part("meta.xml").map_or((false, false), |b| is_own(&b));
-        let r = q.with_part("content.xml", |r| x.document(r, Part::Content));
+        let r = q.with_rows("content.xml", |r| x.document(r, Part::Content));
         if x.measure {
             return Err(MEASURE.into());
         }
@@ -532,8 +543,8 @@ struct Sheet {
     used: Option<(u32, u32)>,
     merged: Vec<(u32, u32, u32, u32)>,
     links: Vec<(u32, u32, (String, Option<String>))>,
-    /// (row, column, author, text, visible)
-    comments: Vec<(u32, u32, String, String, bool)>,
+    /// (row, column, author, text, visible, its box)
+    comments: Vec<(u32, u32, String, String, bool, Option<super::notes::Rect>)>,
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
     floating: Vec<Floating>,
@@ -568,6 +579,14 @@ struct Sheet {
     breaks: (Vec<u32>, Vec<u32>),
 }
 
+/// See `Floating::start`.
+fn hidden_start(m: &Node) -> Option<(u32, u32, f64, f64)> {
+    let mut v = m.attr("ro:start")?.split(' ');
+    let (f, c) = (v.next()?.parse().ok()?, v.next()?.parse().ok()?);
+    let mut far = || v.next()?.parse::<f64>().ok().filter(|v| (0. ..10_000.).contains(v));
+    Some((f, c, far()?, far()?)).filter(|_| f < MAX_ROWS && c < MAX_COLS)
+}
+
 /// A picture or a chart over the cells.
 struct Floating {
     /// Cell it is anchored to; its position is then relative to that cell, not to the sheet.
@@ -577,6 +596,8 @@ struct Floating {
     y: f64,
     w: f64,
     h: f64,
+    /// The row and the column where it begins, and how far inside, if one of them is hidden.
+    start: Option<(u32, u32, f64, f64)>,
     /// Cell where it ends, if it resizes with the cells, and the position inside it.
     end: Option<(u32, u32, f64, f64)>,
     /// How much it is turned, in degrees, and whether the file said where it ends. A line that did
@@ -1941,7 +1962,7 @@ impl Ods {
                     if let Some(c) = st.content.comment.take().filter(|_| n > 0) {
                         let author = c.child("creator").map(|x| x.text.trim().to_string()).unwrap_or_default();
                         let visible = c.attr("display") == Some("true");
-                        h.comments.push((st.row, col, author, paragraphs(&c), visible));
+                        h.comments.push((st.row, col, author, paragraphs(&c), visible, super::notes::of_odf(&c).filter(|_| !h.rtl)));
                     }
                     if n == 0 || covered && !hidden {
                         if covered {
@@ -2041,7 +2062,7 @@ impl Ods {
                         self.read += 1;
                         let fit = 1 + (FREE_COPIES + COPIES_PER_CELL * self.read).min(MAX_REPEATED_CELLS).saturating_sub(self.copies);
                         if (n as u64) > fit {
-                            self.warning("La hoja es demasiado grande: faltan celdas.");
+                            self.warning(TOO_WIDE);
                         }
                         let n = n.min(fit as u32);
                         self.copies += n as u64 - 1;
@@ -2153,11 +2174,12 @@ impl Ods {
             self.flush_pending(h, st, false);
             // How many fit. The first one is not a repetition.
             let n = st.n as u64;
-            let left = (MAX_CELLS.saturating_sub(self.cells) / n).min(MAX_REPEATED_CELLS.saturating_sub(self.repeated) / n + 1).min(rep as u64) as u32;
+            let room = h.data.len() < MAX_DATA && self.sst.xml.len() < MAX_TEXTS;
+            let left = (if room { MAX_CELLS.saturating_sub(self.cells) / n } else { 0 }).min(MAX_REPEATED_CELLS.saturating_sub(self.repeated) / n + 1).min(rep as u64) as u32;
             self.cells += n * left as u64;
             self.repeated += n * left.saturating_sub(1) as u64;
             if left < rep {
-                self.warning("La hoja es demasiado grande: faltan filas.");
+                self.warning(TOO_LONG);
             }
             // The links of a row that is several are in all of them.
             for k in links..h.links.len() {
@@ -2568,7 +2590,7 @@ impl Ods {
                 let name = m.attr("name").unwrap_or("").chars().take(250).collect();
                 let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
                 let description = text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect();
-                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None });
+                h.floating.push(Floating { cell, x: ends[0], y: ends[1], w: ends[2] - ends[0], h: ends[3] - ends[1], start: hidden_start(m), end, turn: None, name, description, seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Group(v), z, joint: None });
             }
             return;
         }
@@ -2646,6 +2668,7 @@ impl Ods {
             y: at.1,
             w: size.0,
             h: size.1,
+            start: hidden_start(m),
             // Turned, it is as big as it says, and not up to a cell.
             end: end.filter(|_| turn == 0.),
             turn: (turn != 0.).then_some((turn, end.is_some())),
@@ -2668,7 +2691,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None }
+        Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), start: hidden_start(m), end, turn: None, name: String::new(), description: String::new(), seen: Default::default(), flip: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0), joint: None }
     }
     /// The controls with their corners, as the XLSX has them, and their size in points. Among them
     /// are the objects, which are said by their place in `Ods::charts`.
@@ -2685,7 +2708,7 @@ impl Ods {
                     let ((c, dx), (f, dy)) = (Self::column_at(h, x), Self::row_at(h, y));
                     (f, c, dx, dy)
                 };
-                let from = corner(x, y);
+                let from = Self::own_start(h, &m, (x, y)).unwrap_or_else(|| corner(x, y));
                 let to = m.end.filter(|e| (e.0, e.1) >= (from.0, 0) && e.1 >= from.1).unwrap_or_else(|| corner(x + m.w, y + m.h));
                 let px = |v: f64| (v / 0.75).round().clamp(0., 10_000.) as u32;
                 c.anchor = [from.1, px(from.2), from.0, px(from.3), to.1, px(to.2), to.0, px(to.3)];
@@ -2751,6 +2774,7 @@ impl Ods {
             y: r.at.1,
             w: r.size.0,
             h: r.size.1,
+            start: hidden_start(m),
             end,
             turn: (r.turn != 0. || sized && (m.is("line") || m.is("connector"))).then_some((r.turn, sized)),
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
@@ -2905,6 +2929,9 @@ impl Ods {
         // From a point relative to a cell to the cell it falls in.
         let from = m.cell.map(|(f, c)| {
             let (left, top) = (Self::column_x(h, c), Self::row_y(h, f));
+            if let Some(own) = Self::own_start(h, m, (left + m.x, top + m.y)) {
+                return own;
+            }
             let (c, x) = if m.x >= 0. && m.x <= Self::column_x(h, c + 1) - left { (c, m.x) } else { Self::column_at(h, left + m.x) };
             let (f, y) = if m.y >= 0. && m.y <= Self::row_y(h, f + 1) - top { (f, m.y) } else { Self::row_at(h, top + m.y) };
             (f, c, x, y)
@@ -2945,8 +2972,16 @@ impl Ods {
         format!("{open}{body}<xdr:clientData/>{close}")
     }
 
+    /// The hidden cell where something says that it begins, if that is where it is.
+    fn own_start(h: &Sheet, m: &Floating, at: (f64, f64)) -> Option<(u32, u32, f64, f64)> {
+        let (f, c, x, y) = m.start?;
+        let (left, top) = (Self::column_x(h, c), Self::row_y(h, f));
+        let place = (left + x.min(Self::column_x(h, c + 1) - left), top + y.min(Self::row_y(h, f + 1) - top));
+        ((place.0 - at.0).abs() < 0.2 && (place.1 - at.1).abs() < 0.2).then_some((f, c, x, y))
+    }
+
     fn column_x(h: &Sheet, c: u32) -> f64 {
-        let def = 2.258 * 72. / 2.54;
+        let def = DEFAULT_WIDTH;
         let mut x = 0.;
         let mut done = 0;
         for col in &h.cols {
@@ -2962,7 +2997,7 @@ impl Ods {
     }
     /// Column at that distance from the left, and the rest.
     fn column_at(h: &Sheet, x: f64) -> (u32, f64) {
-        let default = 2.258 * 72. / 2.54;
+        let default = DEFAULT_WIDTH;
         let (mut left, mut c) = (0., 0u32);
         let x = x.clamp(0., 1e9);
         for col in &h.cols {
@@ -3361,7 +3396,7 @@ impl Ods {
             let mut said = Default::default();
             if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                 notes += 1;
-                let (c, mut v) = comments_xml(&h.comments, |t| self.escape_x(t));
+                let (c, mut v) = comments_xml(&h, |t| self.escape_x(t));
                 if !controls.is_empty() || !objects.is_empty() || !lines.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
@@ -3667,7 +3702,7 @@ impl Ods {
                 o.push_str(&format!(" {n}=\"{m}\""));
             }
         }
-        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(2.258 * 72. / 2.54))));
+        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(DEFAULT_WIDTH))));
         // Columns: consecutive runs with the same width, style and visibility are merged.
         let mut cols = String::new();
         let mut i = 0;
@@ -3680,7 +3715,7 @@ impl Ods {
             let end = h.cols[j].end;
             if a.width.is_some() || a.hidden || a.xf != 0 || a.level > 0 || a.folded {
                 cols.push_str(&format!("<col min=\"{}\" max=\"{}\"", a.begin + 1, end));
-                let w = a.width.unwrap_or(2.258 * 72. / 2.54);
+                let w = a.width.unwrap_or(DEFAULT_WIDTH);
                 cols.push_str(&format!(" width=\"{}\" customWidth=\"1\"", short(excel_width(w))));
                 if a.xf != 0 {
                     cols.push_str(&format!(" style=\"{}\"", a.xf));
@@ -4631,11 +4666,14 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
 }
 
 /// Comments and their VML drawing (Excel does not show comments without it).
-fn comments_xml<'a>(v: &'a [(u32, u32, String, String, bool)], escape_x: impl Fn(&'a str) -> std::borrow::Cow<'a, str>) -> (String, String) {
+fn comments_xml(h: &Sheet, escape_x: impl Fn(&str) -> std::borrow::Cow<'_, str>) -> (String, String) {
+    let v = &h.comments;
+    let columns = v.iter().any(|x| x.5.is_some()).then(|| super::notes::Columns::new(h.cols.iter().map(|c| (c.begin, c.end, if c.hidden { 0. } else { c.width.unwrap_or(DEFAULT_WIDTH) })), DEFAULT_WIDTH));
     let mut authors: Vec<&str> = vec![];
     let mut list = String::new();
     let mut vml = String::from("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/><v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>");
-    for (i, (f, c, author, text, visible)) in v.iter().enumerate() {
+    for (i, (f, c, author, text, visible, place)) in v.iter().enumerate() {
+        let (place, anchor) = super::notes::to_vml(place.as_ref(), |x, y| (columns.as_ref().map_or((0, 0.), |c| c.at(x)), Ods::row_at(h, y)));
         let a = match authors.iter().position(|x| x == author) {
             Some(a) => a,
             None => {
@@ -4647,7 +4685,7 @@ fn comments_xml<'a>(v: &'a [(u32, u32, String, String, bool)], escape_x: impl Fn
         cell(&mut r, *f, *c);
         list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))));
         vml.push_str(&format!(
-            "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
+            "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;{place};z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/>{anchor}<x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
             1025 + i,
             i + 1,
             if *visible { "visible" } else { "hidden" },

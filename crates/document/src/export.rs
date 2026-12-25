@@ -204,7 +204,7 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
                 w.lost.equations = true;
                 // What is copied goes to a program that may know it.
                 match w.usual {
-                    Some(_) => equations::mathml::write_inside(e),
+                    Some(_) => crate::html::maths::write(e),
                     None => escape(&e.text()),
                 }
             }

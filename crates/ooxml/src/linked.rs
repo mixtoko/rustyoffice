@@ -83,12 +83,16 @@ impl Package {
     /// The package without what is no longer in the document. `changes` stays as it was. If its
     /// relationships cannot be followed, everything is written.
     pub fn write_linked(&mut self) -> Result<Vec<u8>, Error> {
+        self.write_linked_filling(&mut |_, _| None)
+    }
+    /// The same, with what [`Package::write_filling`] does.
+    pub fn write_linked_filling(&mut self, fill: crate::Fill) -> Result<Vec<u8>, Error> {
         let before = self.changes.clone();
         self.refresh();
         if self.take_out_unlinked().is_err() {
             self.changes.clone_from(&before);
         }
-        let b = self.write();
+        let b = self.write_filling(fill);
         self.changes = before;
         b
     }

@@ -162,5 +162,30 @@ fn from_a_document_to_a_slide_and_back() {
     b.app.paste_from(&mut c);
     let again = copied(&mut b);
     let html = crate::clip::Source::html(&mut { again }).unwrap();
-    assert!(html.contains("<math") && html.contains("{sqrt{x}} over 2") && html.contains("Sea ") && html.contains(" final"), "{html}");
+    assert!(html.contains("<m:oMath>") && html.contains("<m:rad>") && html.contains("Sea ") && html.contains(" final"), "{html}");
+}
+/// The font of the equations is put by the programs, and nobody misses it.
+#[test]
+fn their_font_is_not_said_to_be_missing() {
+    for (slides, name) in [(true, "font-of-equations.pptx"), (false, "font-of-equations.docx")] {
+        let mut b = Bench::new();
+        if slides {
+            b.app.new_presentation();
+        } else {
+            b.app.make(Action::NewDocument);
+        }
+        b.paint();
+        b.app.make(Action::Equation);
+        accept(&mut b, "a over b");
+        let p = testdir::shared_file(name);
+        std::fs::write(&p, b.app.tabs[0].bytes().unwrap()).unwrap();
+        let mut q = ooxml::Package::open(&p).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.ends_with(".xml")).map(String::from).collect();
+        let all: Vec<String> = names.iter().map(|n| String::from_utf8_lossy(&q.part(n).unwrap()).into_owned()).collect();
+        assert!(all.iter().any(|x| x.contains("Cambria Math") && x.contains("oMath")), "{name}");
+        let mut b = Bench::new();
+        b.app.open(p);
+        b.wait();
+        assert!(b.app.tabs[0].warnings.iter().all(|w| !w.contains("Cambria")), "{name}: {:?}", b.app.tabs[0].warnings);
+    }
 }

@@ -16,6 +16,8 @@ pub struct Change {
     pub to: Option<u32>,
 }
 
+pub(crate) const ONLY_PIXELS: &str = "Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG";
+
 /// Whether any pixel changes. The first change that suits a pixel is the one it gets, and what
 /// cannot be seen stays.
 pub fn apply(im: &mut RgbaImage, changes: &[Change]) -> bool {
@@ -40,15 +42,19 @@ pub fn apply(im: &mut RgbaImage, changes: &[Change]) -> bool {
 
 /// The picture of a file with those changes, and the extension it has now. `None` if nothing changes.
 pub fn replace(b: &[u8], changes: &[Change]) -> Result<Option<(Vec<u8>, &'static str)>, String> {
-    let mut im = crate::image_read::decode(b).ok_or("Solo se cambian los colores de las imágenes de puntos, como las PNG o las JPEG")?.into_rgba8();
+    let mut im = crate::image_read::decode(b).ok_or(ONLY_PIXELS)?.into_rgba8();
     if !apply(&mut im, changes) {
         return Ok(None);
     }
+    written(im, b).map(Some)
+}
+/// A changed picture as it was in the file `b`: a photo stays one while nothing is seen through it.
+pub(crate) fn written(im: RgbaImage, b: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
     let opaque = im.pixels().all(|p| p.0[3] == 255);
     let photo = opaque && crate::image_read::format(b) == Some(ImageFormat::Jpeg);
     let im = if opaque { DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(im).into_rgb8()) } else { im.into() };
     let new = if photo { crate::image_write::jpeg_of(im, QUALITY).map(|b| (b, "jpg")) } else { crate::image_write::png_of(&im).map(|b| (b, "png")) };
-    new.map(Some).ok_or_else(|| "No se ha podido escribir la imagen".into())
+    new.ok_or_else(|| "No se ha podido escribir la imagen".into())
 }
 
 #[cfg(test)]

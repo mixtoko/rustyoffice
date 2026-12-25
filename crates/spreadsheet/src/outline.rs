@@ -509,6 +509,7 @@ mod tests {
     /// their size counts.
     #[test]
     fn the_parts_kept_to_undo_have_a_limit() {
+        crate::edit::TOGETHER.set(true);
         let lines: Vec<String> = (0..2000).map(|i| format!("{i};texto {i}")).collect();
         let (mut l, mut e) = workbook(&lines.iter().map(String::as_str).collect::<Vec<_>>());
         e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 1999, c1: 1 }, &|_, _| vec![Restyle::Bold(true)]).unwrap();

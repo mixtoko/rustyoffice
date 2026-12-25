@@ -4,13 +4,10 @@
 use super::super::writer_layout::PANEL_WIDTH;
 use super::stroke::{draw_export, draw_image};
 use super::*;
-use presentation::edit::{AnimationCopy, Object};
+use presentation::edit::{AnimationCopy, Object, ObjectKind};
 use std::rc::Rc;
 
 const HEIGHT: f32 = 28.;
-/// A picture made of the objects: 300 dpi, within the limit of the exports.
-const SCALE: f32 = 300. / 72.;
-const MAX_PX: f32 = 8000.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum ObjectCmd {
@@ -144,10 +141,10 @@ impl App {
     /// All the text boxes chosen in one, in the order they are read.
     fn join_texts(&mut self) {
         let ids = self.affected();
-        self.with_slides(|v, _| {
+        self.with_slides(|v, f| {
             v.leave_text();
             let boxes: Vec<(u32, [f32; 4])> = v.shapes().iter().filter(|f| ids.contains(&f.id)).map(|f| (f.id, f.bbox)).collect();
-            let id = v.editor.as_mut().ok_or("no se puede editar")?.join_texts(v.current, &boxes)?;
+            let id = v.editor.as_mut().ok_or("no se puede editar")?.join_texts(v.current, &boxes, f)?;
             v.sel = vec![id];
             Ok(())
         });
@@ -164,8 +161,7 @@ impl App {
         let Some((p, shapes)) = v.editor.as_mut().and_then(|e| e.draw(i, &mut self.fonts).ok()) else { return };
         let corner = shapes.iter().filter(|f| ids.contains(&f.id)).map(draw_export::extent).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]);
         let (Some(b), Some(p)) = (corner, draw_export::crop(&p, &shapes, &ids)) else { return self.notify("Elige antes un objeto") };
-        let k = SCALE.min(MAX_PX / p.width.max(p.height).max(1.));
-        let (w, h) = (((p.width * k).round() as usize).max(1), ((p.height * k).round() as usize).max(1));
+        let (w, h) = draw_image::pixels((p.width, p.height), draw_image::Measure::Resolution(300.));
         let png = render::image_write::png(&draw_image::clear_pixels(&p, (w, h), &mut self.painter), w as u32, h as u32, image::ExtendedColorType::Rgba8);
         let Some(png) = png else { return self.notify("no se ha podido hacer") };
         // The room left around for wide lines is the same on every side.
@@ -174,7 +170,12 @@ impl App {
         let top = shapes.iter().rev().find(|f| ids.contains(&f.id)).map(|f| f.id);
         self.with_slides(|v, _| {
             let id = v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                // It says what they said, to who does not see it.
+                let words = e.words_of(i, &ids);
                 let id = e.insert_image(i, png, "png", w as u32, h as u32)?;
+                if let Some([name, title, _]) = e.labels(i, id).filter(|_| !words.is_empty()) {
+                    e.set_labels(i, id, &[name, title, words])?;
+                }
                 e.set_boxes(i, &[(id, place)])?;
                 if let Some(top) = top {
                     e.z_beside(i, &[id], top, true)?;
@@ -260,7 +261,7 @@ impl App {
             }
             self.areas.push((r, object(ObjectCmd::Pick(x.id))));
             let color = if x.hidden { t.muted } else { t.text };
-            let said = if x.name.is_empty() { crate::lang::tr("Sin nombre") } else { &x.name };
+            let said = if x.name.is_empty() { crate::lang::tr(kind_name(x.kind)) } else { &x.name };
             let room = c[2] - 50.;
             let wide = if x.text.is_empty() { room } else { room * 0.5 - 6. };
             self.raw_clipped(o, said, r[0] + 10., y + HEIGHT / 2., wide, 13., color);
@@ -275,6 +276,19 @@ impl App {
             self.areas.push((q, object(ObjectCmd::Eye(x.id))));
             y += HEIGHT;
         }
+    }
+}
+/// What an object without a name is called in the list.
+fn kind_name(k: ObjectKind) -> &'static str {
+    match k {
+        ObjectKind::Text => "Cuadro de texto",
+        ObjectKind::Shape => "Forma",
+        ObjectKind::Line => "Línea",
+        ObjectKind::Picture => "Imagen",
+        ObjectKind::Table => "Tabla",
+        ObjectKind::Chart => "Gráfico",
+        ObjectKind::Group => "Grupo",
+        ObjectKind::Other => "Objeto",
     }
 }
 /// An eye, crossed out when what it stands for is hidden.

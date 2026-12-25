@@ -4991,6 +4991,7 @@ Unidad base	Base unit
 Van aparte las últimas de la tabla.	The last ones of the table go apart.
 Otros	Other
 Haga clic para cambiar el estilo del texto	Click to change the style of the text
+Haga clic para cambiar el estilo del título	Click to change the style of the title
 Segundo nivel	Second level
 Tercer nivel	Third level
 Cuarto nivel	Fourth level
@@ -5182,3 +5183,23 @@ Imagen con texto	Picture with Caption
 Objeto con texto	Content with Caption
 panel::Adelante	Forward
 panel::Atrás	Backward
+Página en blanco	Blank Page
+Portada…	Cover Page…
+Portada	Cover Page
+Quitar la portada	Remove Cover Page
+Entre líneas	Between Lines
+Titular	Headline
+Efectos de la imagen…	Picture Effects…
+Efectos de la imagen	Picture Effects
+Desenfocar	Blur
+Enfocar	Sharpen
+Quitar ruido	Remove Noise
+Sepia	Sepia
+Negativo	Negative
+Pocos colores	Few Colours
+Mosaico	Mosaic
+Lápiz	Pencil
+Intensidad (%)	Strength (%)
+La intensidad va de 1 a 100	The strength goes from 1 to 100
+Abriendo el vídeo…	Opening the video…
+El vídeo no se puede ver aquí: pulsa sobre él para abrirlo en el reproductor del sistema	The video cannot be shown here: click on it to open it in the system's player

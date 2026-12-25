@@ -81,7 +81,7 @@ pub const THEMES: [Theme; 8] = [
     ("Clásico", [0x000000, 0xFFFFFF, 0x1F497D, 0xEEECE1, 0x4F81BD, 0xC0504D, 0x9BBB59, 0x8064A2, 0x4BACC6, 0xF79646, 0x0000FF, 0x800080], "Cambria", "Cambria"),
     ("Grises", [0x000000, 0xFFFFFF, 0x000000, 0xF8F8F8, 0xDDDDDD, 0xB2B2B2, 0x969696, 0x808080, 0x5F5F5F, 0x4D4D4D, 0x5F5F5F, 0x919191], "Arial", "Arial"),
 ];
-const COLOR_NAMES: [&str; 12] = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"];
+use ooxml::theme::COLOR_NAMES;
 const CSLD_ORDER: &[&str] = &["bg", "spTree", "custDataLst", "controls", "extLst"];
 
 impl Editor {

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub use texts::language;
 use texts::Texts;
 
-mod texts;
+pub(crate) mod texts;
 #[cfg(test)]
 mod tests_languages;
 

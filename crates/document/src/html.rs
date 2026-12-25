@@ -3,6 +3,7 @@
 //! It is untrusted data: limited size and depth, no scripts or styles.
 
 mod looks;
+pub mod maths;
 pub use looks::from_office;
 
 const MAX: usize = 4 << 20;
@@ -218,6 +219,10 @@ pub(crate) fn entity(s: &str) -> Option<char> {
         "copy" => '©',
         "reg" => '®',
         "deg" => '°',
+        "plusmn" => '±',
+        "times" => '×',
+        "divide" => '÷',
+        "minus" => '−',
         "middot" => '·',
         "bull" => '•',
         "lsquo" => '‘',
@@ -287,26 +292,56 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), look: (None, None), row_fill: None, cell: None, next_paragraph: false, pre: false, hidden: None, side: None, drawn: None, drawn_over: None };
     let mut r = html;
     // How much was left after the end of a `math` that could not be read: those inside it cannot either.
     let mut tried = usize::MAX;
+    // After an equation of Word comes what is seen by those who do not know it: how deep it is.
+    let (mut known, mut instead) = (false, 0usize);
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
-            r = c.find("-->").map_or("", |f| &c[f + 3..]);
+            let end = c.find("-->");
+            if let Some(e) = end.filter(|_| instead == 0).and_then(|f| maths::read(&c[..f])) {
+                l.equation(e);
+                known = true;
+            }
+            r = end.map_or("", |f| &c[f + 3..]);
             continue;
         }
         let Some(i) = r.find('<') else {
             l.text(r);
             break;
         };
-        l.text(&r[..i]);
+        if instead == 0 {
+            known &= r[..i].trim().is_empty();
+            l.text(&r[..i]);
+        }
         r = &r[i..];
+        if i > 0 {
+            // It may be a comment, which ends in its own way.
+            continue;
+        }
         let Some(f) = r.find('>') else { break };
         let tag = &r[1..f];
         r = &r[f + 1..];
         let closes = tag.starts_with('/');
         let name: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+        if tag.starts_with("![") {
+            match tag.strip_prefix("![if") {
+                Some(c) if instead > 0 || known && c.contains("!msEquation") => instead += 1,
+                None => instead = instead.saturating_sub(1),
+                _ => {}
+            }
+            known = false;
+            continue;
+        }
+        if instead > 0 {
+            // One that does not end, ends with its paragraph.
+            if !matches!(name.as_str(), "p" | "div" | "li" | "td" | "th" | "tr" | "table") {
+                continue;
+            }
+            instead = 0;
+        }
         // Scripts and styles are not read.
         if !closes && matches!(name.as_str(), "script" | "style" | "head" | "title") {
             let end = format!("</{name}");
@@ -377,15 +412,39 @@ struct Reader {
     hidden: Option<(String, u32)>,
     /// How the open paragraph says it is aligned.
     side: Option<crate::Align>,
+    /// Where the letters that draw an equation begin, if it comes after them, and once it is known that it does.
+    drawn: Option<Mark>,
+    drawn_over: Option<Mark>,
 }
+/// A place in what is read: whether it is in a cell, its block, its run and how long that one was.
+type Mark = (bool, usize, usize, usize);
 impl Reader {
+    fn mark(&self) -> Mark {
+        let v = self.cell.as_ref().unwrap_or(&self.current);
+        (self.cell.is_some(), self.v.len(), v.len(), v.last().map_or(0, |u| u.text.len()))
+    }
+    /// The pages that draw their equations with letters have them as such too, for who cannot see them.
+    fn on_drawn(&mut self, n: &str, tag: &str) {
+        if n == "nobr" && tag.contains("aria-hidden") {
+            self.drawn = Some(self.mark());
+        } else if tag.contains("MJX_Assistive") {
+            self.drawn_over = self.drawn.take();
+        }
+    }
     fn equation(&mut self, e: equations::Equation) {
         let said = e.said();
         if self.hidden.is_some() {
             return;
         }
         let style = self.stack.last().cloned().unwrap_or_default();
+        let (over, now) = (self.drawn_over.take(), self.mark());
         let target = self.cell.as_mut().unwrap_or(&mut self.current);
+        if let Some(m) = over.filter(|m| (m.0, m.1) == (now.0, now.1) && m.2 <= now.2) {
+            target.truncate(m.2);
+            if let Some(u) = target.last_mut().filter(|u| u.text.is_char_boundary(m.3)) {
+                u.text.truncate(m.3);
+            }
+        }
         if std::mem::take(&mut self.next_paragraph) {
             if let Some(u) = target.last_mut() {
                 u.text.truncate(u.text.trim_end().len());
@@ -497,9 +556,17 @@ impl Reader {
             }
             return;
         }
-        if !closes && !matches!(n, "br" | "img" | "hr" | "meta" | "link" | "input" | "col" | "wbr" | "li" | "td" | "th" | "tr") && attribute(tag, "style").is_some_and(|s| s.to_lowercase().replace(' ', "").contains("display:none")) {
+        if !closes && !matches!(n, "br" | "img" | "hr" | "meta" | "link" | "input" | "col" | "wbr" | "li" | "td" | "th" | "tr") && attribute(tag, "style").is_some_and(|s| s.to_lowercase().replace(' ', "").contains("display:none")) && !tag.contains("mwe-math") {
             self.hidden = Some((n.into(), 1));
             return;
+        }
+        if !closes {
+            let last = self.cell.as_ref().unwrap_or(&self.current).last();
+            if tag.contains("katex-html") && last.is_some_and(|r| r.equation.is_some()) {
+                self.hidden = Some((n.into(), 1));
+                return;
+            }
+            self.on_drawn(n, tag);
         }
         let block = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
         if block && self.cell.is_none() {

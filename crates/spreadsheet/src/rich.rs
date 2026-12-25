@@ -144,9 +144,21 @@ impl RunFont {
     }
 }
 
+/// Runs of all the rich texts of a workbook.
+const MAX_RUNS: usize = 8_000_000;
 /// The fonts seen while reading: there are few, and thousands of runs share them.
 #[derive(Default)]
-pub(crate) struct Fonts(HashMap<String, Arc<RunFont>>);
+pub(crate) struct Fonts(HashMap<String, Arc<RunFont>>, pub Runs);
+/// How many runs have been read with them, kept or not.
+#[derive(Default)]
+pub(crate) struct Runs(usize);
+impl Runs {
+    /// One more. `false`: there are too many.
+    pub fn one_more(&mut self) -> bool {
+        self.0 += 1;
+        self.0 <= MAX_RUNS
+    }
+}
 impl Fonts {
     /// The one of an `rPr`; without it, the letters of the cell.
     pub fn read(&mut self, n: Option<&Node>, e: &Styles) -> Arc<RunFont> {
@@ -884,6 +896,12 @@ mod tests {
         assert_eq!(seen(&l, 0, 0), "TRES DOS TRES");
     }
 
+    #[test]
+    fn an_equation_of_another_program_is_what_is_seen_of_it() {
+        let h = "<body><!--StartFragment-->See <!--[if gte msEquation 12]><m:oMath><m:f><m:num><m:r>a</m:r></m:num></m:f></m:oMath><![endif]--><![if !msEquation]>(a)/(b)<![endif]> <b>end</b><!--EndFragment--></body>";
+        let plain = "<body><!--StartFragment-->See (a)/(b) <b>end</b><!--EndFragment--></body>";
+        assert_eq!(crate::clip_table::read_fragment(h).unwrap(), crate::clip_table::read_fragment(plain).unwrap());
+    }
     #[test]
     fn to_and_from_html() {
         use crate::clip_table::{read_fragment, read_html, Table};

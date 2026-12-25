@@ -917,7 +917,7 @@ impl App {
                 if p.editor.is_some() {
                     return true;
                 }
-                if p.warnings.iter().any(|a| a == odf::sheets::CUT) || v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
+                if p.warnings.iter().any(|a| odf::sheets::is_short(a)) || v.workbook.sheets.iter().any(|h| h.truncated) || v.workbook.warnings.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
                     p.note = Some("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
                     return false;
                 }

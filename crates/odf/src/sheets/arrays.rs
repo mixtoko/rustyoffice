@@ -1,26 +1,29 @@
 //! Array formulas. ODS has only the classic ones, over a fixed range: a dynamic one is written
 //! as such, which is what LibreOffice understands, with a mark of this program.
+use ooxml::xml::{Ev, Reader};
 use std::collections::HashMap;
 
 /// Cells of each array of a sheet of Excel, by its first cell.
 pub(super) type Ranges = HashMap<String, String>;
 
 /// The arrays of a sheet, without reading it whole.
-pub(super) fn ranges(data: &[u8]) -> Ranges {
-    let mut r = Ranges::new();
-    let Ok(mut s) = std::str::from_utf8(data) else { return r };
-    while let Some(i) = s.find("t=\"array\"") {
-        let begin = s[..i].rfind('<').unwrap_or(i);
-        let end = i + s[i..].find('>').unwrap_or(s.len() - i);
-        let tag = &s[begin..end];
-        if let Some(x) = tag.find(" ref=\"").and_then(|k| tag[k + 6..].split('"').next()) {
-            if let Some((a, _)) = x.split_once(':') {
-                r.insert(a.into(), x.into());
+pub(super) fn ranges(data: &mut dyn std::io::Read) -> Result<Ranges, ooxml::Error> {
+    let mut l = Reader::new(data)?;
+    let mut o = Ranges::new();
+    // What is damaged is left for whoever reads the cells.
+    while let Ok(ev) = l.next() {
+        match ev {
+            Ev::Open if l.name() == b"f" && l.attr_bool(b"t") == Some(b"array") => {
+                let Some(x) = l.attr("ref") else { continue };
+                if let Some((a, _)) = x.split_once(':') {
+                    o.insert(a.into(), x.to_string());
+                }
             }
+            Ev::End => break,
+            _ => {}
         }
-        s = &s[end..];
     }
-    r
+    Ok(o)
 }
 /// `A1#` has no equivalent: the cells it has now. Nothing if the formula does not use it.
 pub(super) fn resolved(f: &str, here: &str, all: &HashMap<String, Ranges>) -> Option<String> {
@@ -55,7 +58,7 @@ mod tests {
 
     #[test]
     fn hash_references_get_their_cells() {
-        let r = ranges(b"<c r=\"C1\" cm=\"1\"><f t=\"array\" ref=\"C1:C3\">x</f></c><c><f ref=\"D1:E2\" t=\"array\">y</f></c><c><f t=\"array\" ref=\"F1\">z</f></c>");
+        let r = ranges(&mut &b"<s><c r=\"C1\" cm=\"1\"><f t=\"array\" ref=\"C1:C3\">x</f></c><c><f ref=\"D1:E2\" t=\"array\">y</f></c><c><f t=\"array\" ref=\"F1\">z</f></c></s>"[..]).unwrap();
         assert_eq!((r.len(), r["C1"].as_str(), r["D1"].as_str()), (2, "C1:C3", "D1:E2"));
         let all = HashMap::from([("a b".to_string(), r)]);
         assert_eq!(resolved("SUM(_xlfn.ANCHORARRAY(C1))+1", "A b", &all).unwrap(), "SUM(C1:C3)+1");

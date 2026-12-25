@@ -1005,6 +1005,7 @@ impl Editor {
     /// Formulas that the file has without a result were computed when it was opened. As their cells are
     /// not read again, the results have to be in the file: it is compared with the workbook when saved.
     fn write_results(&mut self, l: &Workbook) -> R<bool> {
+        self.trust_rows(l);
         let mut any = false;
         for (i, h) in l.sheets.iter().enumerate().filter(|x| !x.1.formulas.is_empty() && !x.1.truncated) {
             let b = self.package.shared(&self.parts[i]).map_err(err)?;
@@ -1025,6 +1026,7 @@ impl Editor {
     }
     /// Applies the operation to the whole workbook.
     fn operate(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
+        self.trust_rows(l);
         if self.operate_later(l, i, op)? {
             return Ok(());
         }

@@ -28,7 +28,8 @@ fn add(odf: &[u8]) -> Option<Vec<u8>> {
     let mut read = |n: &str| {
         let mut v = vec![];
         z.by_name(n).ok()?.take(1 << 30).read_to_end(&mut v).ok()?;
-        Some(v)
+        // One that is cut is worse than none.
+        (v.len() < 1 << 30).then_some(v)
     };
     let mut f = None;
     let new: Vec<(String, Vec<u8>)> = names.iter().filter_map(|n| Some((n.clone(), png(&read(n)?, &mut f)?))).collect();

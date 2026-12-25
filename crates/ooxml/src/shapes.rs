@@ -90,6 +90,12 @@ pub fn site_at(sites: &[(f64, f64)], p: (f64, f64)) -> Option<usize> {
     let k = nearest(sites, p);
     sites.get(k).filter(|q| (q.0 - p.0).hypot(q.1 - p.1) < 0.01).map(|_| k)
 }
+/// The site of the outline `new` (`None`, one that is not of the library) nearest to site `k` of `old`.
+pub fn site_in(old: Option<&str>, new: Option<&str>, k: usize) -> usize {
+    let of = |p: Option<&str>| p.and_then(sites).unwrap_or(&SIDES);
+    let was = of(old);
+    nearest(of(new), was[if k < was.len() { k } else { k % SIDES.len() }])
+}
 /// Whether a point is the middle of a side, or almost.
 pub fn is_middle(p: (f64, f64)) -> bool {
     SIDES.iter().any(|q| (q.0 - p.0).hypot(q.1 - p.1) < 0.15)

@@ -67,7 +67,8 @@ cp LICENSE "$D/usr/share/doc/$NAME/copyright"
 mkdir -p "$T/shlibs/debian" "$D/DEBIAN"
 printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$NAME" "$NAME" > "$T/shlibs/debian/control"
 DEPENDE=$(cd "$T/shlibs" && dpkg-shlibdeps -O -e "$D/usr/bin/$NAME" 2>/dev/null | sed -n 's/^shlibs:Depends=//p')
-# The libraries in Recommends are loaded at run time, for the window only.
+# The libraries in Recommends are loaded at run time, for the window only. GStreamer, if it is
+# there, plays the videos of a slide show inside their slide.
 # Debian versions: `~` sorts before the final release (0.1.0~alpha.1 < 0.1.0).
 DV=${V/-/\~}
 cat > "$D/DEBIAN/control" <<CONTROL
@@ -78,7 +79,7 @@ Maintainer: RustyOffice contributors <https://github.com/mixtoko/rustyoffice>
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
 Depends: ${DEPENDE:-libc6, libfontconfig1}
 Recommends: xdg-utils, xdg-desktop-portal, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libx11-xcb1, libxcursor1, libxi6
-Suggests: libreoffice-core
+Suggests: libreoffice-core, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
 Section: editors
 Priority: optional
 Homepage: https://github.com/mixtoko/rustyoffice
@@ -105,6 +106,8 @@ Recommends: xdg-utils
 # Loaded at run time for the window, so rpmbuild does not see them.
 Recommends: libwayland-client.so.0()(64bit) libxkbcommon.so.0()(64bit) libxkbcommon-x11.so.0()(64bit)
 Recommends: libX11-xcb.so.1()(64bit) libXcursor.so.1()(64bit) libXi.so.6()(64bit)
+# Videos inside the slides of a show, if it is there.
+Suggests: gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugin-libav
 %description
 RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files, starts in a
 few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,

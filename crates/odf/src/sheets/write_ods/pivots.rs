@@ -42,7 +42,7 @@ struct Field {
 }
 
 /// What is written in the first row of a range, as the names of its fields are read from it.
-fn titles(xml: &mut dyn std::io::Read, r: Area, texts: &[String]) -> Vec<String> {
+fn titles(xml: &mut dyn std::io::Read, r: Area, texts: &super::Texts) -> Vec<String> {
     let mut out = vec![String::new(); (r.3 - r.1 + 1) as usize];
     let Ok(mut l) = Reader::new(xml) else { return out };
     let (mut row, mut next) = (0u32, 0u32);
@@ -65,7 +65,7 @@ fn titles(xml: &mut dyn std::io::Read, r: Area, texts: &[String]) -> Vec<String>
                 }
                 let v = c.child("v").map_or("", |v| v.text.trim());
                 out[(col - r.1) as usize] = match c.attr("t").unwrap_or("n") {
-                    "s" => v.parse::<usize>().ok().and_then(|i| texts.get(i)).cloned().unwrap_or_default(),
+                    "s" => v.parse::<usize>().ok().and_then(|i| texts.get(i)).unwrap_or_default().to_string(),
                     "n" => v.parse::<f64>().map_or_else(|_| v.into(), number),
                     "b" => if v == "1" { "TRUE" } else { "FALSE" }.into(),
                     "inlineStr" => {
@@ -274,7 +274,8 @@ impl Xlsx {
     fn rename_fields(&self, q: &mut Package, (sheet, r): &(String, Area), cache: &mut Node) -> Result<(), &'static str> {
         const MOVED: &str = "Las columnas del origen de una tabla dinámica ya no son las que eran: en ODS se guarda como datos normales.";
         let Some(p) = Self::part_of(q, sheet) else { return Ok(()) };
-        let now = q.with_part(&p, |x| Ok(titles(x, *r, &self.texts))).unwrap_or_default();
+        q.rows_again();
+        let now = q.with_rows(&p, |x| Ok(titles(x, *r, &self.texts))).unwrap_or_default();
         let Some(all) = cache.children.iter_mut().find(|x| x.is("cacheFields")) else { return Ok(()) };
         let mut own: Vec<&mut Node> = all.children.iter_mut().filter(|f| f.is("cacheField") && !off(f, "databaseField")).collect();
         let is = |f: &Node, t: &str| f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(t.trim());
@@ -300,7 +301,8 @@ impl Xlsx {
         let part = Self::part_of(q, sheet);
         let mut out = vec![];
         if let Some(p) = part {
-            let _ = q.with_part(&p, |x| {
+            q.rows_again();
+            let _ = q.with_rows(&p, |x| {
                 out = first_styles(x, *r);
                 Ok(())
             });

@@ -594,7 +594,9 @@ impl<'a> Reader<'a> {
                 s.list = None;
             }
         }
-        let indents = Indents::new(&self.doc, To::Word);
+        // Ours said it by mistake up to 0.9, with the indents to the border.
+        let to_the_text = !ours && self.doc.rules.contains(&(super::model::TO_THE_TEXT, true));
+        let indents = Indents::new(&self.doc, if to_the_text { To::Same } else { To::Word });
         let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
         let mut base = self.doc.default_pp.clone();
         indents.base(&self.doc, &mut base);
@@ -1917,7 +1919,7 @@ impl<'a> Reader<'a> {
             // One that is a field of Word when it shows something else.
             _ if !(self.template && matches!(x.n.as_str(), "text:date" | "text:time") && x.attr("text:date-adjust").or(x.attr("text:time-adjust")).is_none()) && self.odf_field(x, ctx, o) => {}
             "text:page-number" => field(o, x.attr("style:num-format").filter(|f| !f.is_empty()).map_or(Field::Page, |f| Field::PageAs(super::looks::word_number(f))), x, ctx),
-            "text:page-count" => field(o, Field::Pages, x, ctx),
+            "text:page-count" => field(o, x.attr("style:num-format").filter(|f| !matches!(*f, "" | "1")).map_or(Field::Pages, |f| Field::PagesAs(super::looks::word_number(f))), x, ctx),
             "text:date" | "text:time" => {
                 let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
                 field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)

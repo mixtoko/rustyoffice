@@ -145,6 +145,31 @@ fn the_number_of_a_page_near_this_one() {
     assert_eq!(shown(&d), ["p/2/III/", "p/3/IV/0", "p/4/V/1"]);
 }
 
+/// A page number and how many there are with a format of their own, whatever that of the section is.
+#[test]
+fn page_numbers_in_their_own_format() {
+    let field = |i: &str| RunContent::Field(Arc::new(fields::Field { kind: fields::parse(i).unwrap(), cached: "99".into(), case: None }));
+    let page = |id: u32| {
+        let mut p = par_in("p", 0);
+        p.id = id;
+        p.prop.page_break_before = id > 1;
+        for c in [RunContent::PageNum, field(" PAGE \\* roman "), field(" PAGE \\* Arabic \\* MERGEFORMAT "), field(" NUMPAGES \\* ROMAN "), RunContent::PageCount] {
+            for c in [RunContent::Text("/".into()), c] {
+                p.chunks.push(Run { prop: p.end.clone(), content: c });
+            }
+        }
+        Block::Paragraph(p)
+    };
+    let mut d = doc((1..5).map(page).collect());
+    d.sections[0].page_num_format = "upperLetter".into();
+    let shown: Vec<_> = lay(&d).iter().map(|p| words(std::slice::from_ref(p))).collect();
+    assert_eq!(shown, ["p/A/i/1/IV/4", "p/B/ii/2/IV/4", "p/C/iii/3/IV/4", "p/D/iv/4/IV/4"]);
+    // The plain ones, and those that are words, are not fields of these.
+    for i in ["PAGE", "NUMPAGES", "NUMPAGES \\* Arabic", "PAGE \\* MERGEFORMAT", "NUMPAGES \\* CardText", "NUMPAGES \\* Hex"] {
+        assert!(fields::parse(i).is_none(), "{i}");
+    }
+}
+
 /// A frame of Word: its paragraphs go together where it says, and the text goes round them.
 #[test]
 fn frames_have_a_place_of_their_own() {

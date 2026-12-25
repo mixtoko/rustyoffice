@@ -227,8 +227,8 @@ El archivo no es una hoja de cálculo.	El fitxer no és un full de càlcul.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns noms de full s'han abreujat o han perdut signes que Excel no admet.
 Alguna hoja llega a la última fila.	Algun full arriba a l'última fila.
 Se omitió el formato de algunas celdas vacías.	S'ha omès la formatació d'algunes cel·les buides.
-La hoja es demasiado grande: faltan celdas.	El full és massa gran: falten cel·les.
-La hoja es demasiado grande: faltan filas.	El full és massa gran: falten files.
+La hoja es demasiado grande y faltan celdas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	El full és massa gran i falten cel·les: per tenir-les totes, divideix-lo en diversos fitxers amb el programa que el va fer.
+La hoja es demasiado grande y faltan filas: para tenerlas todas, divídela en varios archivos con el programa que la hizo.	El full és massa gran i falten files: per tenir-les totes, divideix-lo en diversos fitxers amb el programa que el va fer.
 No se conservan algunas filas ocultas vacías.	No es conserven algunes files ocultes buides.
 Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algunes files buides.
 Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
@@ -256,6 +256,7 @@ Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guard
 Las tablas de datos de Excel se guardan como valores.	Les taules de dades d'Excel es guarden com a valors.
 Algún formato condicional no se pudo guardar en ODS.	Alguna formatació condicional no s'ha pogut guardar en ODS.
 Las formas de Excel no se guardan en ODS.	Les formes d'Excel no es guarden en ODS.
+Algunas notas no se han podido leer: no están en el ODS.	No s'han pogut llegir algunes notes: no són en l'ODS.
 Algún gráfico no se pudo guardar en ODS.	Algun diagrama no s'ha pogut guardar en ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un dibuix no té pàgines ocultes: es veuen totes
@@ -437,7 +438,7 @@ la hoja no tiene celdas	el full no té cel·les
 codificación no compatible para editar	codificació no compatible per a editar
 hoja no válida	full no vàlid
 regla de formato condicional no compatible	regla de formatació condicional no compatible
-el CSV supera el tamaño de una hoja y se muestra cortado	el CSV supera la mida d'un full i es mostra retallat
+el CSV supera el tamaño de una hoja y se muestra cortado: para tenerlo entero, divídelo en varios archivos	el CSV supera la mida d'un full i es mostra tallat: per tenir-lo sencer, divideix-lo en diversos fitxers
 El archivo es demasiado grande	El fitxer és massa gran
 El incremento no vale	L'increment no val
 Son demasiadas celdas: elige hasta dónde o pon un límite	Són massa cel·les: trieu fins on o poseu un límit
@@ -573,7 +574,7 @@ no se pudieron leer las imágenes y gráficos	no s'han pogut llegir les imatges 
 flechas y líneas no visibles	fletxes i línies que no es veuen
 formato de número no reconocido	format de número no reconegut
 no se pudieron leer todos los textos	no s'han pogut llegir tots els textos
-hoja demasiado grande: se muestra incompleta	full massa gran: es mostra incomplet
+hoja demasiado grande: se muestra incompleta. Para tenerla entera, divídela en varios archivos con el programa que la hizo	full massa gran: es mostra incomplet. Per tenir-lo sencer, divideix-lo en diversos fitxers amb el programa que el va fer
 hoja dañada, se muestra lo que se pudo leer ({})	full malmès, es mostra el que s'ha pogut llegir ({})
 {} fórmulas sin resultado guardado, calculadas al abrir	{} fórmules sense resultat guardat, calculades en obrir
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmules sense resultat guardat: es mostra la fórmula
@@ -1258,3 +1259,8 @@ Imagen con texto	Imatge amb text
 Objeto con texto	Objecte amb text
 Elige antes una forma o una imagen	Trieu abans una forma o una imatge
 hacen falta dos cuadros de texto o más	calen dos quadres de text o més
+escribe al menos el título	escriu almenys el títol
+el documento no tiene portada	el document no té portada
+no se puede leer el tema	no es pot llegir el tema
+son demasiados efectos para una diapositiva	són massa efectes per a una diapositiva
+El libro tendría demasiadas celdas: repártelas en varios archivos	El llibre tindria massa cel·les: reparteix-les en diversos fitxers

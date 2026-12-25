@@ -7,7 +7,7 @@
 use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Call, Effect, Start, Texts, every_shape, own_id};
 use crate::anim::options::{self, Options};
 use ooxml::tree::{insert, Tree, Elem, Child};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 type R<T> = Result<T, String>;
 
@@ -404,41 +404,84 @@ pub fn set_text_build(a: &mut Tree, k: usize, level: Option<u8>) -> R<()> {
         let first = block[0];
         let (start, del, dur) = (v[first].start, delay(&v[first].ef), duration(&v[k].ef));
         let trig = v[first].trig.clone();
-        let model = tree.copy(&v[k].ef);
-        let mut new = vec![];
-        let fresh = |para: Option<u32>, start: Start, del: u32, tree: &mut Tree, n: &mut u32| {
-            let mut e = tree.copy(&model);
-            renumber(&mut e, n);
-            set_paragraph(&mut e, para, tree);
-            set_delay(&mut e, del);
-            if dur > 1 {
-                scale(&mut e, dur);
-            }
-            Item { ef: e, start, trig: trig.clone() }
-        };
-        match level {
-            None => new.push(fresh(None, start, del, tree, n)),
-            Some(l) => {
-                for (i, (lvl, text)) in paragraphs.iter().enumerate() {
-                    if !text {
-                        continue;
-                    }
-                    let s = match (new.is_empty(), *lvl < l.max(1)) {
-                        (true, _) => start,
-                        (false, true) if start == Start::Click => Start::Click,
-                        (false, true) => start,
-                        (false, false) => Start::WithPrevious,
-                    };
-                    let d = if new.is_empty() { del } else { 0 };
-                    new.push(fresh(Some(i as u32), s, d, tree, n));
-                }
-            }
-        }
+        let new = built(&v[k].ef, level, &paragraphs, (start, del, dur), &trig, tree, n);
         for j in block.iter().rev() {
             v.remove(*j);
         }
         let at = first.min(v.len());
         v.splice(at..at, new);
+        Ok(())
+    })
+}
+
+/// An effect for the whole text, or one for each paragraph down to a level. `(start, delay, length)`
+/// are those of the first one.
+fn built(model: &Elem, level: Option<u8>, paragraphs: &[(u8, bool)], (start, del, dur): (Start, u32, u32), trig: &Option<String>, tree: &mut Tree, n: &mut u32) -> Vec<Item> {
+    let mut new = vec![];
+    let fresh = |para: Option<u32>, start: Start, del: u32, tree: &mut Tree, n: &mut u32| {
+        let mut e = tree.copy(model);
+        renumber(&mut e, n);
+        set_paragraph(&mut e, para, tree);
+        set_delay(&mut e, del);
+        if dur > 1 {
+            scale(&mut e, dur);
+        }
+        Item { ef: e, start, trig: trig.clone() }
+    };
+    match level {
+        None => new.push(fresh(None, start, del, tree, n)),
+        Some(l) => {
+            for (i, (lvl, _)) in paragraphs.iter().enumerate().filter(|(_, p)| p.1) {
+                let s = match (new.is_empty(), *lvl < l.max(1)) {
+                    (true, _) => start,
+                    (false, true) if start == Start::Click => Start::Click,
+                    (false, true) => start,
+                    (false, false) => Start::WithPrevious,
+                };
+                let d = if new.is_empty() { del } else { 0 };
+                new.push(fresh(Some(i as u32), s, d, tree, n));
+            }
+        }
+    }
+    new
+}
+
+/// Gives shapes these effects, with the path of those that move them, at the end of what the slide
+/// plays by itself. All of them at once: each change goes over the whole slide.
+pub(crate) fn append(a: &mut Tree, shapes: &[u32], effects: &[(PaneEffect, Option<String>)]) -> R<()> {
+    let p = a.root.prefix().to_string();
+    let own: HashMap<u32, String> = every_shape(&a.root).into_iter().filter_map(|f| Some((f.id, own_id(f)?))).collect();
+    let spids: Vec<&String> = shapes.iter().filter_map(|id| own.get(id)).collect();
+    if spids.is_empty() {
+        return Err("elige una forma para animarla".into());
+    }
+    let by_paragraphs = effects.iter().any(|x| x.0.build_level.is_some());
+    let paragraphs: Vec<Vec<(u8, bool)>> = spids.iter().map(|s| if by_paragraphs { paragraphs_of(&a.root, s) } else { vec![] }).collect();
+    // Something has to play for there to be where to put them.
+    let seeded = a.root.child_mut("timing").and_then(crate::animation::root_list).is_none();
+    if seeded {
+        crate::animation::add(a, &shapes[..1], Effect::Appear, false)?;
+    }
+    edit(a, |v, tree, n| {
+        if seeded {
+            v.clear();
+        }
+        for (spid, paragraphs) in spids.iter().zip(&paragraphs) {
+            for (x, path) in effects {
+                let Some(effect) = x.effect else { continue };
+                let click = tree.from_text(&click_xml(&p, &[spid.to_string()], effect, x.output, n));
+                let mut ef = extract_effect(click).ok_or("no se puede")?;
+                if let Some(d) = path {
+                    write_path(&mut ef, d);
+                }
+                options::write(tree, &mut ef, &x.options);
+                let level = x.build_level.filter(|_| paragraphs.iter().any(|p| p.1));
+                v.extend(built(&ef, level, paragraphs, (x.start, x.delay_ms.min(MAX_MS), x.dur_ms.min(MAX_MS)), &None, tree, n));
+            }
+        }
+        if v.len() > MAX_EFFECTS {
+            return Err("son demasiados efectos para una diapositiva".into());
+        }
         Ok(())
     })
 }
@@ -545,18 +588,20 @@ pub fn set_options(a: &mut Tree, k: usize, o: &Options) -> R<()> {
 
 /// The path of effect `k`, which must be a motion path (`anim::path::drawn` makes one).
 pub fn set_path(a: &mut Tree, k: usize, d: &str) -> R<()> {
-    edit(a, |v, _, _| {
-        let mut done = false;
-        v.get_mut(k).ok_or("no hay ese efecto")?.ef.walk_mut(&mut |e| {
-            if e.is("animMotion") && !done {
-                e.set_attr("path", d);
-                e.set_attr("ptsTypes", "");
-                e.remove("rCtr");
-                done = true;
-            }
-        });
-        if done { Ok(()) } else { Err("ese efecto no es una trayectoria".into()) }
-    })
+    edit(a, |v, _, _| if write_path(&mut v.get_mut(k).ok_or("no hay ese efecto")?.ef, d) { Ok(()) } else { Err("ese efecto no es una trayectoria".into()) })
+}
+/// Whether the effect had one to change.
+fn write_path(ef: &mut Elem, d: &str) -> bool {
+    let mut done = false;
+    ef.walk_mut(&mut |e| {
+        if e.is("animMotion") && !done {
+            e.set_attr("path", d);
+            e.set_attr("ptsTypes", "");
+            e.remove("rCtr");
+            done = true;
+        }
+    });
+    done
 }
 
 /// The sound effect `k` plays when it starts: relationship id and name.

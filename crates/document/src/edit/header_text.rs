@@ -105,6 +105,8 @@ impl Editor {
                     RunContent::Field(f) => match f.kind {
                         crate::fields::LiveField::Date { time, .. } => line[zone].push(if time { TIME } else { DATE }),
                         crate::fields::LiveField::FileName { .. } => line[zone].push(FILE),
+                        crate::fields::LiveField::PageAt { after: 0, .. } => line[zone].push(PAGE),
+                        crate::fields::LiveField::PageTotal(_) => line[zone].push(PAGES),
                         _ => {
                             h.more = true;
                             line[zone].push_str(&f.cached);
@@ -169,12 +171,17 @@ impl Editor {
         }
         // The date and the time go on being written as they were.
         let mut pictures = [None, None];
+        // And the numbers of the pages, in their format.
+        let mut numbers: [Option<String>; 2] = [None, None];
         for b in self.story_blocks(p, footer, if had { pages } else { Pages::Usual }).into_iter().flatten() {
             let Block::Paragraph(q) = b else { continue };
             for x in &q.chunks {
                 if let RunContent::Field(f) = &x.content {
                     if let crate::fields::LiveField::Date { picture: Some(s), time } = &f.kind {
                         pictures[*time as usize].get_or_insert_with(|| s.replace(['"', '\\'], ""));
+                    }
+                    if let Some(i) = f.page_instruction() {
+                        numbers[matches!(f.kind, crate::fields::LiveField::PageTotal(_)) as usize].get_or_insert(i);
                     }
                 }
             }
@@ -216,7 +223,7 @@ impl Editor {
                 if !single && z > 0 && used[z] {
                     body += &format!("<w:r>{letters}<w:tab/></w:r>");
                 }
-                runs_of(s, &letters, &pictures, &mut body);
+                runs_of(s, &letters, &pictures, &numbers, &mut body);
             }
             body += "</w:p>";
         }
@@ -259,8 +266,9 @@ impl Editor {
     }
 }
 
-/// The runs of a line of a zone. `pictures`, how the date and the time are written.
-fn runs_of(s: &str, letters: &str, pictures: &[String; 2], o: &mut String) {
+/// The runs of a line of a zone. `pictures`, how the date and the time are written; `numbers`, the
+/// instructions of the page number and of how many there are, if they are not the plain ones.
+fn runs_of(s: &str, letters: &str, pictures: &[String; 2], numbers: &[Option<String>; 2], o: &mut String) {
     let mut text = String::new();
     let flush = |text: &mut String, o: &mut String| {
         if !text.is_empty() {
@@ -278,7 +286,13 @@ fn runs_of(s: &str, letters: &str, pictures: &[String; 2], o: &mut String) {
                 TIME => format!(" \\@ \"{}\"", pictures[1]),
                 _ => String::new(),
             };
-            *o += &format!("<w:r>{letters}<w:instrText xml:space=\"preserve\"> {instr}{} </w:instrText></w:r>", ooxml::tree::escape(&picture));
+            let own = match c {
+                PAGE => numbers[0].clone(),
+                PAGES => numbers[1].clone(),
+                _ => None,
+            };
+            let instr = own.unwrap_or_else(|| format!(" {instr}{picture} "));
+            *o += &format!("<w:r>{letters}<w:instrText xml:space=\"preserve\">{}</w:instrText></w:r>", ooxml::tree::escape(&instr));
             *o += &format!("{}<w:r>{letters}<w:t>1</w:t></w:r>{}", mark("separate"), mark("end"));
         } else if !c.is_control() {
             text.push(c);
@@ -298,6 +312,22 @@ mod tests {
         HeaderText { zones: v.map(String::from), more: false }
     }
 
+    /// Changing the words of a footer leaves its page numbers in the format they had.
+    #[test]
+    fn page_numbers_keep_their_format() {
+        let mut e = editor();
+        let at = (TextPos { p: e.section_starts()[0], i: 0 }, TextPos { p: e.section_starts()[0], i: 0 });
+        let body = [" PAGE \\* ROMAN ", " NUMPAGES \\* roman "].map(|i| format!("<w:fldSimple w:instr=\"{i}\"><w:r><w:t>I</w:t></w:r></w:fldSimple>")).concat();
+        e.put_header(at, true, Pages::Usual, &format!("<w:p>{body}</w:p>")).unwrap();
+        let mut h = e.header_text(at.0.p, true);
+        assert_eq!((h.zones[0].as_str(), h.more), (format!("{PAGE}{PAGES}").as_str(), false));
+        h.zones[0].insert_str(0, "Hoja ");
+        e.set_header_text(at, true, &h).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("word/")).map(String::from).collect();
+        let x: String = names.iter().map(|n| String::from_utf8_lossy(&q.part(n).unwrap()).into_owned()).collect();
+        assert!(x.contains(" PAGE \\* ROMAN <") && x.contains(" NUMPAGES \\* roman <") && x.contains("Hoja "), "{x}");
+    }
     #[test]
     fn several_lines_in_three_zones() {
         let mut e = editor();

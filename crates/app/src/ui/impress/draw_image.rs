@@ -23,7 +23,7 @@ enum What {
     Selection,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Measure {
+pub(in crate::ui::impress) enum Measure {
     /// Pixels per inch.
     Resolution(f32),
     Width(f32),
@@ -54,7 +54,7 @@ struct ImageDialog {
 }
 
 /// Pixels of a page of that many points.
-fn pixels((w, h): (f32, f32), m: Measure) -> (usize, usize) {
+pub(in crate::ui::impress) fn pixels((w, h): (f32, f32), m: Measure) -> (usize, usize) {
     let (w, h) = (w.max(1.), h.max(1.));
     let k = match m {
         Measure::Resolution(r) => r / 72.,

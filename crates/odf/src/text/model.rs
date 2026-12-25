@@ -1355,6 +1355,9 @@ pub fn pt(v: f32) -> String {
     format!("{}pt", if s == "-0" { "0" } else { s })
 }
 
+/// By it LibreOffice measures the indents of a paragraph with borders to its text, as Word, and not to
+/// the border, as ODF does and we write them.
+pub const TO_THE_TEXT: &str = "InvertBorderSpacing";
 /// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
 /// from Word and in one of its own.
 #[rustfmt::skip]
