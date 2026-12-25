@@ -154,7 +154,12 @@ impl Workbook {
             }
             // Excel also points at the row over the headers.
             let over = || s.refs[0].as_deref().and_then(Range::read).is_some_and(|r| r.f1 > r.f0);
-            if p.heads > 1 || p.heads == 1 && over() {
+            if p.heads == 0 {
+                // With the values in the rows nothing heads the only column.
+                if s.name.is_empty() {
+                    s.name = crate::labels::total().into();
+                }
+            } else if p.heads > 1 || over() {
                 s.name = p.name(self, h, r.c0);
                 if point_at && p.heads > 1 {
                     s.refs[0] = Some(to(Range { f0: p.data.0.saturating_sub(p.heads).max(p.range.f0), f1: p.data.0 - 1, ..r }));

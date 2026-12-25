@@ -770,6 +770,11 @@ mod tests {
     #[test]
     fn groups_of_categories_backwards_and_over_a_table() {
         let t = |v: [&str; 6]| v.map(String::from).to_vec();
+        // One that has nothing under it does not go on with the group before.
+        let few = |v: [&str; 3]| v.map(String::from).to_vec();
+        let one = Series { categories: few(["a", "", "c"]), levels: vec![few(["x", "", "y"]), few(["A", "B", "C"])], values: vec![Some(1.); 3], ..Default::default() };
+        let one = Chart { groups: vec![Group { series: vec![one], ..Default::default() }], ..Default::default() };
+        assert_eq!(under::levels(&one, 3)[0].iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(), [(0, 0), (1, 1), (2, 2)]);
         let s = Series { categories: t(["a", "b", "c", "d", "e", "f"]), levels: vec![t(["T1", "", "T2", "", "T3", ""])], values: vec![Some(1.); 6], ..Default::default() };
         for horizontal in [false, true] {
             for reversed in [false, true] {

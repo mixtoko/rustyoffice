@@ -358,7 +358,7 @@ fn levels_of_the_points_of_a_chart() {
                 d.place_values(true, at);
                 e.change_pivot(&mut l, 0, 0, &d).unwrap();
                 let v = said(&l.drawn_chart(l.sheets[0].chart(o).unwrap(), 0));
-                assert_eq!((v.len(), v[0].1.len(), v[0].1.contains(&first.to_string())), (1, 8, true), "{shape:?} {k} {v:?}");
+                assert_eq!((v.len(), v[0].0.as_str(), v[0].1.len(), v[0].1.contains(&first.to_string())), (1, "Total", 8, true), "{shape:?} {k} {v:?}");
                 assert_eq!(v[0].1.iter().filter(|t| t.contains("South") && t.contains("Feb")).count(), 2, "{shape:?} {k} {v:?}");
                 assert_eq!(read(&mut e, &l), (v.clone(), v), "{shape:?} {k}");
             }

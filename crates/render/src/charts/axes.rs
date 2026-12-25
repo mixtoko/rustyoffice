@@ -310,8 +310,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let long = names.iter().take(500).map(|s| d.width(s, &ix)).fold(0., f32::max);
             let band = (a.w - room[0] - room[1]) / names.len().max(1) as f32;
             // Names that do not fit lean, if there is room for them that way.
-            let lean = !xy && dates.is_none() && long + ix.t * 0.3 > band && band >= ix.t * 1.6;
-            x_turn = g.x.turn.unwrap_or(if lean { 45. } else { 0. });
+            // Over the names of their groups they stand up: leaning they would go into those beside.
+            let (turn, least) = if levels.is_empty() { (45., 1.6) } else { (-90., 1.15) };
+            let lean = !xy && dates.is_none() && long + ix.t * 0.3 > band && band >= ix.t * least;
+            x_turn = g.x.turn.unwrap_or(if lean { turn } else { 0. });
             let (sn, cs) = x_turn.to_radians().sin_cos();
             x_long = if x_turn == 0. { long } else { long.min(((tallest - ix.t) / sn.abs().max(0.01)).max(0.)) };
             names_deep = depth(x_long, ix.t, x_turn);
