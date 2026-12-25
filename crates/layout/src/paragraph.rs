@@ -499,7 +499,7 @@ impl Engine<'_> {
 
     /// The height of a line and where its letters stand.
     fn on_grid(&self, p: &PropP, asc: f32, desc: f32) -> (f32, f32) {
-        if self.grid > 0. && !p.no_grid { snapped(self.grid, &p.line_spacing, asc, desc) } else { line_height(&p.line_spacing, asc, desc) }
+        if self.grid > 0. && !p.no_grid { snapped(self.grid, &p.line_spacing, asc, desc, self.doc.grid_plus_text.then_some(asc + desc)) } else { line_height(&p.line_spacing, asc, desc) }
     }
 
     /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
@@ -707,9 +707,15 @@ impl Engine<'_> {
             LineRule::Exact(e) if has_object && asc > e => (asc + desc, asc),
             // Multiple line spacing only enlarges the text, not the image.
             LineRule::Multiple(m) if has_object => {
-                let c = self.face_of(&p.end);
-                let extra = (c.height() * p.end.size * (m - 1.)).max(0.);
-                (asc + desc + extra, asc)
+                let letters = at.iter().filter(|a| matches!(a.kind, Kind::Text(_) | Kind::Space(_))).map(|a| a.face.height() * a.prop.size).fold(0., f32::max);
+                let letters = if letters > 0. { letters } else { self.face_of(&p.end).height() * p.end.size };
+                if self.grid > 0. && !pr.no_grid {
+                    // Of the rows, those that the letters alone take.
+                    let rows = if self.doc.grid_plus_text { letters } else { (letters / self.grid - 0.001).ceil().max(1.) * self.grid };
+                    snapped(self.grid, &pr.line_spacing, asc, desc, Some(rows))
+                } else {
+                    (asc + desc + letters * (m - 1.).max(0.), asc)
+                }
             }
             _ => self.on_grid(pr, asc, desc),
         };
@@ -1055,12 +1061,13 @@ fn auto(background: Option<Color>) -> Color {
 
 /// Line height and baseline position.
 /// The same where the page has a grid: whole rows of it, with the letters in the middle of them.
-fn snapped(grid: f32, i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
+/// `text`: a multiple only enlarges this height, that of the letters, and not the rows.
+fn snapped(grid: f32, i: &LineRule, asc: f32, desc: f32, text: Option<f32>) -> (f32, f32) {
     let n = asc + desc;
     let rows = ((n / grid - 0.001).ceil().max(1.) * grid).max(n);
     let (h, room) = match i {
         LineRule::Exact(v) => (*v, *v),
-        LineRule::Multiple(m) => (rows * m.max(1.), rows),
+        LineRule::Multiple(m) => (rows + text.unwrap_or(rows) * (m - 1.).max(0.), rows),
         LineRule::AtLeast(v) => (rows.max(*v), rows.max(*v)),
         LineRule::Added(v) => (rows + v, rows),
     };

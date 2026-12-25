@@ -197,9 +197,6 @@ impl Writer<'_> {
                 let _ = write!(r, " line-height: {:.2};", m * 1.15);
             }
         }
-        if let Some(b) = p.prop.background {
-            let _ = write!(r, " background-color: {};", css_color(b));
-        }
         self.classes.insert(name.clone(), r);
         self.by_style.insert(style.to_string(), name.clone());
         name
@@ -402,7 +399,12 @@ impl Writer<'_> {
         if inner.trim().is_empty() {
             inner = "<br/>".into();
         }
-        let _ = writeln!(out, "<{tag}{id} class=\"{class}\">{inner}</{tag}>");
+        // Not of its style: one paragraph may have it and the next one not.
+        let behind = p.prop.background.map_or(String::new(), |b| {
+            let over = p.prop.gradient.as_ref().map_or(String::new(), |g| format!("; background-image: {}", g.css()));
+            format!(" style=\"background-color: {}{over}\"", css_color(b))
+        });
+        let _ = writeln!(out, "<{tag}{id} class=\"{class}\"{behind}>{inner}</{tag}>");
     }
     fn blocks(&mut self, v: &[Block], out: &mut String, top: bool) {
         // Open lists: numbered or not, by level.
