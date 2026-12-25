@@ -23,7 +23,8 @@ impl WordView {
         let own = *e.tables_around(p).first()?;
         let on = |i: usize| self.pages.get(i)?.tables.iter().find(|t| e.tables_around(t.p).first() == Some(&own));
         let mut i = if on(near).is_some() { near } else { (0..self.pages.len()).find(|i| on(*i).is_some())? };
-        while i > 0 && on(i - 1).is_some() {
+        // Those of a header are whole on each page.
+        while i > 0 && e.in_body(p) && on(i - 1).is_some() {
             i -= 1;
         }
         let t = on(i)?;
@@ -41,7 +42,8 @@ impl WordView {
         let holds = |c: [f32; 4]| t.x >= c[0] - 1. && t.x <= c[0] + c[2] + 1. && t.y + t.h / 2. >= c[1] && t.y + t.h / 2. <= c[1] + c[3];
         let mut t = g.tables.iter().filter(|t| holds(t.bbox)).max_by(|a, b| (a.bbox[2] * a.bbox[3]).total_cmp(&(b.bbox[2] * b.bbox[3])))?;
         let (mut i, first) = (b.page_idx, self.page_at(self.y));
-        while let Some(before) = i.checked_sub(1).and_then(|k| self.pages[k].tables.iter().rev().find(|x| x.p == t.p)) {
+        let goes_on = self.with_editor(|e| e.in_body(t.p)).unwrap_or(false);
+        while let Some(before) = i.checked_sub(1).filter(|_| goes_on).and_then(|k| self.pages[k].tables.iter().rev().find(|x| x.p == t.p)) {
             i -= 1;
             if i < first {
                 return None;

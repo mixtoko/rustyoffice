@@ -700,8 +700,11 @@ impl WordView {
         let e = self.editor()?;
         let mut widths = None;
         let mut height = 0.;
-        // A table over several pages is there once for each one.
-        for t in self.pages.iter().flat_map(|g| &g.tables).filter(|t| e.same_table(t.p, p)) {
+        // A table over several pages is there once for each one; that of a header, whole.
+        let story = !e.in_body(p);
+        let first = self.pages.iter().position(|g| story && g.tables.iter().any(|t| e.same_table(t.p, p)));
+        let pages = first.map_or(&self.pages[..], |i| &self.pages[i..=i]);
+        for t in pages.iter().flat_map(|g| &g.tables).filter(|t| e.same_table(t.p, p)) {
             widths.get_or_insert_with(|| t.borders.windows(2).map(|b| b[1] - b[0]).collect::<Vec<f32>>());
             height += t.bbox[3];
         }
@@ -713,7 +716,7 @@ impl WordView {
         let (page_idx, px, py) = self.in_page(x, y)?;
         let k = self.scale().max(0.01);
         let g = self.pages.get(page_idx)?;
-        g.tables.iter().filter(|t| py >= t.bbox[1] && py <= t.bbox[1] + t.bbox[3]).find_map(|t| {
+        g.tables.iter().filter(|t| py >= t.bbox[1] && py <= t.bbox[1] + t.bbox[3] && self.accepts(t.p)).find_map(|t| {
             let x = px;
             let px = if t.rtl { t.bbox[0] + t.bbox[2] - px } else { px - t.bbox[0] };
             // In the middle of a merged cell there is none, and what is there is for the mouse.

@@ -26,6 +26,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
 - RustyWriter: the tables with text around them of a DOC and an RTF are read in their place, also on opposite sides of the page, and an RTF is saved with it. A web page
   has them at the left or the right, and one that is opened or pasted with its tables there brings them so.
+- RustyWriter: the tables of a header or a footer have their handle too, and the edges of their columns are dragged as in the text.
 - RustyWriter: cutting a whole table takes it away, as in Word; it left an empty one behind. The properties of a table inside a text box say whether the text goes round it.
 - RustyWriter: the end of a paragraph after a column break has its line at the top of the next column, as in Word and LibreOffice. The text there began a line too high.
 - **RustyCalc: inserting and deleting rows and columns in a sheet with a million rows is done at once**: 0.02 seconds a row and 0.1 a column, where it took 0.7, with a
