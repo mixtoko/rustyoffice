@@ -53,3 +53,18 @@ fn one_of_an_odt() {
     // A link cannot be a part of it, and may be around it.
     assert!(x.matches("<w:ruby>").count() == 2 && x.contains("<w:rubyAlign w:val=\"left\"/>") && x.contains(">nk <") && x.contains(">li<"), "{x}");
 }
+
+#[test]
+fn a_change_of_a_part_of_it() {
+    let who = "w:author=\"A\" w:date=\"2026-01-02T03:04:05Z\"";
+    let base = format!("{}<w:del w:id=\"5\" {who}><w:r><w:delText>gone</w:delText></w:r></w:del><w:ins w:id=\"6\" {who}>{}</w:ins>", t("ba"), t("new"));
+    let b = docx(&format!("<w:p>{}</w:p>", guide("center", "ru", &base)), "", "", "", "");
+    let back = to_docx(&from_docx(&b).unwrap().bytes).unwrap().bytes;
+    well_formed(&back);
+    let x = part(&back, "word/document.xml");
+    let inside = x.split_once("<w:rubyBase>").and_then(|x| x.1.split_once("</w:rubyBase>")).unwrap().0;
+    for (tag, text) in [("w:del", "gone"), ("w:ins", "new")] {
+        let y = inside.split_once(&format!("<{tag} ")).and_then(|y| y.1.split_once(&format!("</{tag}>"))).unwrap_or_else(|| panic!("{tag}: {x}")).0;
+        assert!(y.contains(&format!(">{text}<")), "{tag}: {x}");
+    }
+}

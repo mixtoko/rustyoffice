@@ -126,6 +126,8 @@ struct DocxWriter<'a> {
     change: Option<(usize, Mark)>,
     /// What closes the text with a phonetic guide that is being written.
     ruby: String,
+    /// The change that is all of it, which goes around it and not inside.
+    ruby_change: Option<usize>,
     /// The tracked change of format of the text being written, and how many there have been.
     format: Option<(String, Option<String>)>,
     formats: u32,
@@ -185,6 +187,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         next_bookmark: 1,
         change: None,
         ruby: String::new(),
+        ruby_change: None,
         format: None,
         formats: 0,
         said: Default::default(),
@@ -1121,6 +1124,7 @@ impl DocxWriter<'_> {
                     }
                     let half = |v: f32| (v * 2.).round();
                     let (begin, end) = self.around();
+                    self.ruby_change = self.change.as_ref().map(|c| c.0);
                     let _ = write!(
                         o,
                         "{begin}<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"{}\"/><w:hps w:val=\"{}\"/><w:hpsRaise w:val=\"{}\"/><w:hpsBaseText w:val=\"{}\"/><w:lid w:val=\"{}\"/></w:rubyPr><w:rt>",
@@ -1272,7 +1276,7 @@ impl DocxWriter<'_> {
     }
     /// What opens and closes the tracked change there is, if there is one.
     fn around(&self) -> (String, String) {
-        match self.change.as_ref().filter(|_| self.ruby.is_empty()) {
+        match self.change.as_ref().filter(|c| self.ruby.is_empty() || self.ruby_change != Some(c.0)) {
             Some((id, m)) => {
                 let e = if m.kind == ChangeKind::Insertion { "w:ins" } else { "w:del" };
                 let open = |e: &str, id: usize, author: &str, f: &str| format!("<{e} w:id=\"{id}\" w:author=\"{}\" w:date=\"{}\"{}>", xml_escape(author), xml_escape(&date(f)), self.note(f));
