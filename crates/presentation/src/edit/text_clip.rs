@@ -81,7 +81,8 @@ impl Editor {
     pub fn paste_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, c: &TextClip) -> R<(u32, BodyPos)> {
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.text_with(i, shape, body, false, |a, here, t, p| {
-            if p != c.prefix {
+            // A master has no equations.
+            if p != c.prefix || i >= MASTER && c.paragraphs.iter().any(|p| p.elems().any(|r| ooxml::math_run::of_elem(r).is_some())) {
                 return text_edit::replace(a, t, from, until, &c.text, &[], p);
             }
             let rp = prefix(&mut a.root, RNS, "r");

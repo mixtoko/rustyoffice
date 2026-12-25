@@ -307,14 +307,28 @@ pub struct ParaInfo {
     pub tabs: Vec<(f32, u8)>,
 }
 impl Checkpoint {
+    /// Whether it is an equation, which is a single letter.
+    pub fn is_equation(&self) -> bool {
+        self.log.starts_with(ooxml::math_run::MARK)
+    }
+    /// What it says to who reads it.
+    pub fn said(&self) -> &str {
+        if self.is_equation() { &self.shape.text } else { &self.log }
+    }
     /// Distance from the start of the run to a logical byte.
     pub fn x_of(&self, b: usize) -> f32 {
+        if self.is_equation() {
+            return if b > self.begin { self.shape.width * self.size } else { 0. };
+        }
         let n = self.log.get(..b.saturating_sub(self.begin).min(self.log.len())).map_or(self.log.chars().count(), |s| s.chars().count());
         let d = self.shape.text.char_indices().nth(n).map_or(self.shape.text.len(), |c| c.0);
         self.shape.x_of(d) * self.size
     }
     /// Logical byte closest to a distance from the start.
     pub fn byte_at(&self, x: f32) -> usize {
+        if self.is_equation() {
+            return if x > self.shape.width * self.size / 2. { self.end } else { self.begin };
+        }
         let d = self.shape.byte_at(x / self.size.max(0.01));
         let n = self.shape.text.get(..d).map_or(0, |s| s.chars().count());
         self.begin + self.log.char_indices().nth(n).map_or(self.log.len(), |c| c.0)

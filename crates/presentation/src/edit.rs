@@ -1489,6 +1489,10 @@ impl Editor {
                         }
                     });
                 }
+                // In a master it stays in its pair: only those of the slides are put in one on saving.
+                if i >= MASTER && ooxml::math_run::inside(&c) {
+                    c = ooxml::math_run::wrapped(&mut x.0, c, None);
+                }
                 new_ones.push(c.id);
                 let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
                 t.children.insert(at.min(t.children.len()), Child::E(c));

@@ -128,6 +128,9 @@ impl Editor {
         if f.is_empty() {
             return Ok((body, until));
         }
+        if i >= MASTER {
+            return Err("las ecuaciones van en las diapositivas, no en su patrón".into());
+        }
         self.text(i, shape, body, false, |a, t, p| {
             let at = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
             let alone = text_edit::len(t, at.p) == 0;

@@ -17,10 +17,10 @@ pub(crate) struct Placed {
     pub end: usize,
 }
 impl Placed {
-    /// What takes its place among the letters: a single one, as wide as it is.
-    pub fn letter(&self, text: &str, face: &Arc<Face>, size: f32) -> Arc<Shape> {
+    /// What takes its place among the letters: a single one, as wide as it is, that says all it says.
+    pub fn letter(&self, face: &Arc<Face>, size: f32) -> Arc<Shape> {
         let width = self.drawn.width / size.max(0.01);
-        Arc::new(Shape { text: text.into(), faces: vec![face.clone()], glyphs: vec![Glyph { id: 0, x: 0., y: 0., advance: width, byte: 0, face: 0 }], width, rtl: false, look: Default::default() })
+        Arc::new(Shape { text: self.said.as_str().into(), faces: vec![face.clone()], glyphs: vec![Glyph { id: 0, x: 0., y: 0., advance: width, byte: 0, face: 0 }], width, rtl: false, look: Default::default() })
     }
     /// How far its line goes over and under the base: at least what letters of that size do.
     pub fn height(&self, size: f32) -> (f32, f32) {

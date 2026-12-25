@@ -1200,14 +1200,15 @@ impl Paragraph {
         if let Some(u) = &l.link {
             o.links.push(PageLink { turn: 0., bbox: [x, y, w, h], target: u.clone() });
         }
+        let shape = q.letter(&l.face, l.size);
         if edit {
-            let shape = q.letter("\u{1}", &l.face, l.size);
+            let shape = shape.clone();
             o.checkpoints.push(Checkpoint { para: self.para, begin: q.begin, end: q.end, line, x, y, h, size: l.size, shape, log: ooxml::math_run::MARK.into(), letter: l.info() });
         }
         // Its letters are not one after another: what is hidden is all of it, as in what is drawn with figures.
         let turn = if no_marks { layout::DRAWN } else { 0 };
         let source = layout::SourcePos { fixed: true, ..l.source() };
-        o.texts.push(PageText { turn, angle: 0., x, y, w, h, size: l.size, shape: q.letter(&q.said, &l.face, l.size), following: After::Nothing, source });
+        o.texts.push(PageText { turn, angle: 0., x, y, w, h, size: l.size, shape, following: After::Nothing, source });
     }
     /// The text of some pieces, and where each one starts in it.
     fn text_of(&self, pieces: impl Iterator<Item = usize>) -> (String, Vec<usize>) {
