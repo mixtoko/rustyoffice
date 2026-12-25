@@ -4,6 +4,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+- **PDF: a chart line with thousands of points is one stroke, and not one for each point.** The file is up to nine times smaller and is made and opened several
+  times faster, with better corners. What falls on the same spot of the paper is not written again.
+- RustyCalc: replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Excel shows it too. It was only found.
+- ODS: the link of a whole shape, picture or group is read and saved, as LibreOffice does with shapes and pictures. The link of a shape in a cell was taken as that
+  of the cell.
+- ODT: a line glued to other shapes is saved as a connector that says to which ones, and at which point, and a DOCX keeps it when it comes back.
+- ODT: a connector with an elbow or a curve bends where the file says. It always did halfway.
+- RustyImpress and RustyDraw: the bevel of a shape is seen, as a light and a dark edge. It was only kept.
+- ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
+
 ## [0.10.0-alpha] - 2026-12-25
 
 ### Fixed first
