@@ -418,7 +418,7 @@ MIDB|text;posició_inicial;núm_bytes|Com MIG, comptant els caràcters asiàtics
 LENB|text|Com LONG, comptant els caràcters asiàtics com a dos.
 REPLACEB|text_original;posició_inicial;núm_bytes;text_nou|Com REEMPLAÇA, comptant els caràcters asiàtics com a dos.
 REGEX|text;expressió;[reemplaçament];[opcions_o_ocurrència]|Cerca o reemplaça amb una expressió regular.
-REGEXTEST|text;patró;[ignora_majúscules]|Si el text conté una expressió regular.
+REGEXTEST|text;patró;[ignora_majúscules]|Si alguna part del text coincideix amb una expressió regular.
 REGEXEXTRACT|text;patró;[mode_retorn];[ignora_majúscules]|El que coincideix amb una expressió regular.
 REGEXREPLACE|text;patró;reemplaçament;[ocurrència];[ignora_majúscules]|Reemplaça el que coincideix amb una expressió regular.
 ROT13|text|Desplaça cada lletra tretze posicions.

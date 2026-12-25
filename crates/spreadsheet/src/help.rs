@@ -112,6 +112,40 @@ mod tests {
             assert!(same.len() < 5, "{code}, still in English: {same:?}");
         }
     }
+    /// A table with a line pasted from another one, or left in English, gives itself away: the short
+    /// words of each language, and the argument names of English.
+    #[test]
+    fn nothing_left_in_another_language() {
+        const WORDS: [(&str, &str); 11] = [
+            ("es", "el los las una del con según más si celda número"),
+            ("en", "the of and is with if from to cell number"),
+            ("fr", "le les des une est avec dans du et nombre"),
+            ("de", "der die das und mit von einer ist wenn zahl"),
+            ("it", "il gli della con una è se numero"),
+            ("pt", "o os um uma do da com não se número"),
+            ("ca", "els les amb una del i si nombre"),
+            ("gl", "o os un unha dun dunha do da co cunha non se número"),
+            ("eu", "eta edo du ditu bat baten bada da zenbakia"),
+            ("nl", "de het een van met en is als getal"),
+            ("pl", "i z w na jest lub jeśli liczba"),
+        ];
+        // Written as in another language, each with its own meaning.
+        const SHARED: [(&str, &str); 4] = [("gl", "de na das en con une z"), ("eu", "z"), ("nl", "of die na z"), ("pl", "do o to co")];
+        for (code, shared) in SHARED {
+            let l = TABLES.iter().find(|t| t.0 == code).unwrap().1;
+            let own = WORDS.iter().find(|w| w.0 == code).unwrap().1;
+            let mine: HashSet<&str> = own.split(' ').chain(shared.split(' ')).collect();
+            for f in every() {
+                let help = f.help_in(l).to_lowercase();
+                for w in help.split(|c: char| !c.is_alphanumeric()).filter(|w| !mine.contains(w)) {
+                    let other = WORDS.iter().find(|o| o.1.split(' ').any(|x| x == w)).map(|o| o.0);
+                    assert_eq!(other, None, "{code} {}: {w} in {help}", f.english);
+                }
+                let english: HashSet<&str> = f.syntax_in(Language::En).split(';').filter(|a| a.contains('_')).collect();
+                assert!(f.syntax_in(l).split(';').all(|a| !english.contains(a)), "{code} {}: {}", f.english, f.syntax_in(l));
+            }
+        }
+    }
     /// A help that mentions a function, a logical value or an error does so as that language writes it.
     #[test]
     fn names_inside_the_help() {
