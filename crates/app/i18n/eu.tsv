@@ -3983,7 +3983,6 @@ Al acabar la presentación	Aurkezpena amaitzean
 Al pasar de diapositiva	Diapositiba aldatzean
 Al pulsar sobre él	Gainean klik egitean
 Elige antes un audio o un vídeo	Hautatu lehenik audio edo bideo bat
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Bideoak sistemaren erreproduzigailuan irekitzen dira; hark erabakitzen du noiz gelditu eta errepikatu ala ez.
 Ocultarlo durante la presentación	Ezkutatu aurkezpenean
 Repetir hasta que se pare	Errepikatu gelditu arte
 Reproducción del audio	Audioaren erreprodukzioa
@@ -5685,6 +5684,8 @@ las diapositivas empiezan en 1	diapositibak 1etik hasten dira
 escribe diapositivas entre 1 y {}, como 1-3, 5	idatzi 1 eta {} arteko diapositibak, adibidez 1-3, 5
 no hay diapositivas impares entre las elegidas	ez dago diapositiba bakoitirik aukeratutakoen artean
 no hay diapositivas pares entre las elegidas	ez dago diapositiba bikoitirik aukeratutakoen artean
+Leyendo el vídeo…	Bideoa irakurtzen…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Bideoa hemen ezin bada ikusi, sistemaren erreproduzigailuan irekitzen da, eta horrek erabakitzen du noiz gelditu eta errepikatu ala ez.
 Cambiando…	Aldatzen…
 Cancelado: la hoja se queda como estaba	Bertan behera utzita: orria zegoen bezala geratzen da
 Cancelando…	Bertan behera uzten…
@@ -5698,3 +5699,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Ebaki letra hauen ondoren:
 Pon algún corte entre las letras	Jarri ebakiren bat letren artean
 Cortes sobre las primeras líneas	Ebakiak lehen lerroen gainean
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Diapositibetako bideoen lehen irudia ateratzen da, geldirik eta soinurik gabe.

@@ -179,6 +179,8 @@ pub enum Event {
     SaveFor(u64, SavePurpose, Option<PathBuf>),
     Image(u64, PathBuf),
     Media(u64, PathBuf),
+    /// A video read in another thread, to be inserted, with its first frame if there is one.
+    Clip(u64, Box<Result<impress::media_insert::Clip, String>>),
     Files(u64, FilesFor, Vec<PathBuf>),
     /// Result of search number so-and-so.
     Found(u64, Vec<(usize, u32, u32)>),
@@ -1111,7 +1113,7 @@ impl App {
         self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title, if p.modify.locked { format!(" ({})", crate::lang::tr("solo lectura")) } else { String::new() }))
     }
     pub fn is_loading(&self) -> bool {
-        self.searching.is_some() || self.combining() || self.comparing() || self.solving() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
+        self.searching.is_some() || self.combining() || self.comparing() || self.solving() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some() || matches!(&p.view, View::Slides(v) if v.extra.bringing > 0))
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
@@ -1430,6 +1432,7 @@ impl App {
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
             Event::Media(id, r) => self.slides_media(id, r),
+            Event::Clip(id, r) => self.clip_read(id, *r),
             Event::Files(id, w, r) => self.slides_files(id, w, r),
             Event::Signatures(id, m) => return self.signing_event(id, m),
             Event::PdfForm(id, m) => return self.pdf_form_event(id, m),

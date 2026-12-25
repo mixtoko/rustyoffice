@@ -188,6 +188,23 @@ fn a_gif_of_a_morph() {
     assert!(on.windows(2).all(|w| w[0] <= w[1]) && on.iter().filter(|x| (20..110).contains(*x)).count() >= 4, "{at:?}");
 }
 
+/// A clip that is only seen while it plays: here a video leaves its first frame, and a sound nothing.
+#[test]
+fn a_video_leaves_its_poster() {
+    use presentation::edit::{MediaPlay, MediaStart};
+    let d = testdir::TempDir::new("film-poster");
+    std::fs::create_dir_all(d.path()).unwrap();
+    for (mime, ext, seen) in [("video/mp4", "mp4", true), ("audio/mpeg", "mp3", false)] {
+        let mut e = Editor::blank();
+        e.set_background(0, Background::Color(0x102030)).unwrap();
+        let png = render::image_write::png(&[0xF0, 0x20, 0x10].repeat(64 * 36), 64, 36, image::ExtendedColorType::Rgb8).unwrap();
+        let id = e.insert_media(0, b"\0\0\0\x18ftypmp42".to_vec(), ext, mime, "a", png, (640., 360.)).unwrap();
+        e.set_media_play(0, id, &MediaPlay { start: MediaStart::Auto, hide: true, ..Default::default() }).unwrap();
+        let v = made(&e, &film(GIF, vec![0]), &d);
+        let p = v[0].0.get_pixel(80, 45).0;
+        assert_eq!(p[0] > 200, seen, "{mime}: {p:?}");
+    }
+}
 #[test]
 fn a_video_goes_as_it_was_recorded() {
     use presentation::edit::{Recorded, Voice};
@@ -255,4 +272,18 @@ fn the_sounds_of_a_slide_have_a_limit() {
     assert_eq!(v.iter().map(|s| s.samples.len()).collect::<Vec<_>>(), [40, 40, 20]);
     // The rest are not even read.
     assert_eq!(read.get(), 3);
+}
+/// A narration that was cut, or that comes and goes.
+#[test]
+fn a_sound_is_cut_and_fades() {
+    let m = presentation::edit::MediaSound { volume: 1., mute: false, rewind: false, from: 0, to: None, cut: 0, fade: (0, 0) };
+    let made = |m| cut_and_faded(Sound { hz: 1000, samples: vec![100; 1000] }, &m).samples;
+    assert_eq!(made(m), [100; 1000]);
+    assert_eq!(made(presentation::edit::MediaSound { from: 100, to: Some(400), ..m }).len(), 300);
+    assert_eq!(made(presentation::edit::MediaSound { from: 100, cut: 300, ..m }).len(), 600);
+    let v = made(presentation::edit::MediaSound { fade: (100, 200), ..m });
+    assert_eq!([v[0], v[50], v[100], v[799], v[899], v[999]], [0, 50, 100, 100, 50, 0]);
+    // More than there is of it.
+    assert!(made(presentation::edit::MediaSound { from: 5000, cut: u32::MAX, fade: (u32::MAX, u32::MAX), ..m }).is_empty());
+    assert_eq!(made(presentation::edit::MediaSound { fade: (u32::MAX, u32::MAX), ..m }).len(), 1000);
 }

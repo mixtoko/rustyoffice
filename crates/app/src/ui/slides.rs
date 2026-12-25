@@ -22,7 +22,7 @@ pub(crate) mod sound;
 #[path = "show_media.rs"]
 mod media;
 #[path = "show_film.rs"]
-mod film;
+pub(super) mod film;
 #[path = "show_triggers.rs"]
 mod triggers;
 #[path = "show_extra.rs"]

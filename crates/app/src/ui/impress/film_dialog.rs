@@ -50,6 +50,8 @@ struct FilmDialog {
     transitions: bool,
     timings: bool,
     again: bool,
+    /// Some slide has a video.
+    films: bool,
     n: usize,
     page: (f32, f32),
 }
@@ -100,7 +102,7 @@ impl Content for FilmDialog {
             trf!("{} × {} píxeles", w, h)
         });
         let mut v = vec![
-            vec![tag("Qué"), Control::Dropdown { id: WHAT, width: 220., options: list(&["GIF animado", "PNG de cada paso", "JPG de cada paso", "Vídeo MP4", "Vídeo WebM"][..KINDS]), selected: self.what }],
+            vec![tag("Formato"), Control::Dropdown { id: WHAT, width: 220., options: list(&["GIF animado", "PNG de cada paso", "JPG de cada paso", "Vídeo MP4", "Vídeo WebM"][..KINDS]), selected: self.what }],
             vec![tag("Diapositivas"), Control::TextField { id: SLIDES, width: 220. }],
             vec![tag("Ancho (píxeles)"), Control::TextField { id: WIDTH, width: 70. }, Control::Muted(size)],
         ];
@@ -115,6 +117,7 @@ impl Content for FilmDialog {
             ]);
             v.extend((!video).then(|| check(AGAIN, "Repetir sin fin", self.again)));
             v.extend((video && self.told).then(|| check(VOICE, "Con la narración grabada", self.voice)));
+            v.extend(self.films.then(|| vec![Control::Muted("De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.".into())]));
             return v;
         }
         if self.what == JPG {
@@ -168,9 +171,10 @@ impl App {
         let Some(v) = self.slides() else { return };
         let (n, page, shown) = (v.num(), v.sizes(), v.shown());
         let told = v.editor.as_mut().is_some_and(|e| (0..n).any(|k| !e.narration(k).is_empty()));
+        let films = v.editor.as_mut().is_some_and(|e| (0..n).any(|k| e.media(k).iter().any(|c| c.video)));
         let voice = v.editor.as_mut().is_none_or(|e| e.show_settings().narration);
         let timings = v.editor.as_mut().is_none_or(|e| e.show_settings().use_timings);
-        let d = FilmDialog { what: if video { VIDEO } else { GIF }, rate: 1, video_rate: 3, told, voice, transitions: true, timings, again: true, n, page };
+        let d = FilmDialog { what: if video { VIDEO } else { GIF }, rate: 1, video_rate: 3, told, voice, transitions: true, timings, again: true, films, n, page };
         self.open_dialog(Box::new(d), vec![(SLIDES, format_slides(&shown)), (WIDTH, if video { "1920" } else { "960" }.into()), (HOLD, "3".into()), (QUALITY, "90".into())], WHAT);
     }
     /// The file chooser of an export chosen in the dialog, once.

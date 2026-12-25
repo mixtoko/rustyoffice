@@ -4047,7 +4047,6 @@ Al acabar la presentación	When the slide show ends
 Al pasar de diapositiva	When the slide changes
 Al pulsar sobre él	When it is clicked
 Elige antes un audio o un vídeo	Choose an audio or a video first
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos open in the system's player, which decides when to stop and whether to repeat.
 Ocultarlo durante la presentación	Hide it during the slide show
 Repetir hasta que se pare	Repeat until it is stopped
 Reproducción del audio	Audio Playback
@@ -5751,6 +5750,8 @@ las diapositivas empiezan en 1	slides start at 1
 escribe diapositivas entre 1 y {}, como 1-3, 5	enter slides between 1 and {}, like 1-3, 5
 no hay diapositivas impares entre las elegidas	there are no odd slides among the chosen ones
 no hay diapositivas pares entre las elegidas	there are no even slides among the chosen ones
+Leyendo el vídeo…	Reading the video…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	If the video cannot be shown here, it opens in the system player, which decides when to stop and whether to repeat.
 Cambiando…	Changing…
 Cancelado: la hoja se queda como estaba	Cancelled: the sheet stays as it was
 Cancelando…	Cancelling…
@@ -5764,3 +5765,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Cut after letters:
 Pon algún corte entre las letras	Put a cut between the letters
 Cortes sobre las primeras líneas	Cuts over the first lines
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	The videos in the slides come out as their first picture, still and without sound.

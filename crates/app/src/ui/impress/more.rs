@@ -65,6 +65,8 @@ pub(in crate::ui) struct Extra {
     pub png_all: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
+    /// Videos being read in another thread, to be inserted.
+    pub bringing: usize,
     /// Where the headings of the sections go in the panel.
     pub heads: Vec<(usize, String)>,
     pub folds: super::sections::Folds,

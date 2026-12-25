@@ -123,3 +123,38 @@ fn the_system_plays() {
     }
     assert!(alone, "it outlives its orders; {at}");
 }
+
+/// Its first frame, for a poster: one, no larger than the video is, and it ends by itself.
+#[test]
+fn a_poster_is_one_frame() {
+    let d = testdir::TempDir::new("poster");
+    let f = d.join("red.mp4");
+    std::fs::write(&f, include_bytes!("red.mp4")).unwrap();
+    let mut c = Command::new(env!("CARGO_BIN_EXE_rustyoffice"))
+        .arg("--media-player")
+        .arg(&f)
+        .args(["size=960x960", "from=0", "volume=0", "silent", "still"])
+        .env("RUSTYOFFICE_SILENT_MEDIA", "1")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("WAYLAND_SOCKET")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let (orders, mut out) = (c.stdin.take().unwrap(), c.stdout.take().unwrap());
+    let (tx, said) = channel();
+    std::thread::spawn(move || while tx.send(read(&mut out).ok()).is_ok() {});
+    let first = said.recv_timeout(Duration::from_secs(90)).unwrap();
+    let then = said.recv_timeout(Duration::from_secs(60)).unwrap();
+    drop(orders);
+    let _ = c.kill();
+    let _ = c.wait();
+    match first {
+        Some(Said::Frame(64, 36, [b, g, r])) => assert!(r > 200 && g < 60 && b < 60),
+        Some(Said::Unknown) if cfg!(not(target_os = "macos")) => {}
+        s => panic!("{s:?}"),
+    }
+    assert_eq!(then, None);
+}

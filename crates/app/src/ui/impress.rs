@@ -37,7 +37,7 @@ pub(super) mod page_sizes;
 pub(super) mod media_view;
 pub(super) mod media_file;
 pub(super) mod clip_files;
-mod media_insert;
+pub(super) mod media_insert;
 mod media_options;
 pub(super) mod placing;
 mod undo;

@@ -4047,7 +4047,6 @@ Al acabar la presentación	No fim da apresentação
 Al pasar de diapositiva	Ao mudar de diapositivo
 Al pulsar sobre él	Ao clicar nele
 Elige antes un audio o un vídeo	Escolha primeiro um áudio ou um vídeo
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no leitor do sistema, que decide quando parar e se repete.
 Ocultarlo durante la presentación	Ocultá-lo durante a apresentação
 Repetir hasta que se pare	Repetir até ser parado
 Reproducción del audio	Reprodução do áudio
@@ -5749,6 +5748,8 @@ las diapositivas empiezan en 1	os diapositivos começam em 1
 escribe diapositivas entre 1 y {}, como 1-3, 5	escreva diapositivos entre 1 e {}, como 1-3, 5
 no hay diapositivas impares entre las elegidas	não há diapositivos ímpares entre os escolhidos
 no hay diapositivas pares entre las elegidas	não há diapositivos pares entre os escolhidos
+Leyendo el vídeo…	A ler o vídeo…
+Si el vídeo no se puede ver aquí, se abre en el reproductor del sistema, que decide cuándo parar y si repite.	Se não for possível mostrar o vídeo aqui, é aberto no reprodutor do sistema, que decide quando parar e se repete.
 Cambiando…	A alterar…
 Cancelado: la hoja se queda como estaba	Cancelado: a folha fica como estava
 Cancelando…	A cancelar…
@@ -5762,3 +5763,4 @@ Con el teclado: flechas, espacio para poner o quitar y Mayús con las flechas pa
 Cortar tras las letras:	Cortar depois das letras:
 Pon algún corte entre las letras	Ponha algum corte entre as letras
 Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
+De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos diapositivos fica a primeira imagem, parada e sem som.
