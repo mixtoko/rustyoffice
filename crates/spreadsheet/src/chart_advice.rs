@@ -382,7 +382,6 @@ mod tests {
         let (l, _) = crate::pivot::tests::workbook(&["Zone;Kind;Sales", "a;x;1", "b;y;2", "c;x;3", "d;y;4", "e;x;5"]);
         assert!(l.advised_charts(0, &[Range::read("A1:C6").unwrap()]).unwrap().iter().all(|a| a.adds.is_none()));
     }
-    /// With many points only some are seen, but what is chosen is by all of them, and all are put.
     /// A line only joins what goes one after another; a list of sales is added up by its names.
     #[test]
     fn many_names_are_not_a_line() {
@@ -407,6 +406,7 @@ mod tests {
         let v = l.advised_charts(0, &[Range::read("A1:B9").unwrap()]).unwrap();
         assert!(v.iter().any(|a| a.chart.series().any(|s| s.categories == ["ene", "feb", "mar", "abr"])), "{:?}", v.iter().map(|a| a.chart.series().map(|s| s.categories.clone()).collect::<Vec<_>>()).collect::<Vec<_>>());
     }
+    /// With many points only some are seen, but what is chosen is by all of them, and all are put.
     #[test]
     fn many_points() {
         let mut rows = vec!["Day;One;Two".to_string()];

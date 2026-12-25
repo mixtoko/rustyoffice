@@ -651,6 +651,8 @@ fn fields_put_with_two_clicks() {
     };
     let of = |b: &Bench| if let Some(Panel::Pivot(p)) = &b.app.data.panel { (p.def.rows.clone(), p.def.columns.clone(), p.def.values.iter().map(|v| v.field).collect::<Vec<_>>()) } else { panic!("no panel") };
     assert!(at(&mut b, DataAction::Accept).is_none());
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.tabs[0].note.as_ref().unwrap().contains("Pon al menos un campo") && b.app.data.panel.is_some());
     two(&mut b, 0);
     assert!(at(&mut b, DataAction::Accept).is_some());
     two(&mut b, 1);

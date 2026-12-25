@@ -661,6 +661,9 @@ impl App {
             p.go_back();
             return;
         }
+        if p.is_empty() {
+            return self.notify(NOTHING);
+        }
         let (d, changes, fresh, cell) = (p.def.clone(), p.changes, p.add_sheet, p.cell.text.trim().to_string());
         let target = if fresh {
             Target::NewSheet
@@ -924,7 +927,7 @@ impl App {
                 self.raw_label(o, s, from, yb + 15. + (i as f32 - (why.len() - 1) as f32 / 2.) * 14., 12., t.text, false);
             }
         } else {
-        self.foot_buttons(o, x + width - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
+            self.foot_buttons(o, x + width - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
         }
         // The dragged field follows the mouse.
         if let Some(s) = grabbed.filter(|_| (self.mouse.0 - self.pressed.0).abs() >= 4. || (self.mouse.1 - self.pressed.1).abs() >= 4.) {

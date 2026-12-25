@@ -6,6 +6,12 @@ use ooxml::xml::Node;
 
 /// Levels over the first one that a chart takes.
 const MAX_LEVELS: usize = 6;
+/// What the names of one chart may cost: cells looked at, and bytes of the texts of the levels, that
+/// each series has a copy of. A table and a chart of any use are far from it.
+const MAX_LOOKED: usize = 4_000_000;
+const MAX_TEXTS: usize = 16_000_000;
+/// Longest name of a series.
+const MAX_NAME: usize = 1000;
 
 /// A row of the data.
 #[derive(Clone, Copy, Debug)]
@@ -104,24 +110,45 @@ impl Points {
     fn heading(&self, i: usize) -> bool {
         self.rows.get(i + 1).is_some_and(|b| b.levels > self.rows[i].levels && b.same >= self.rows[i].levels)
     }
-    /// What a column is of, from its outermost field.
-    fn name(&self, l: &Workbook, h: &Sheet, c: u32) -> String {
-        let mut v: Vec<String> = vec![];
-        for f in self.data.0.saturating_sub(self.heads).max(self.range.f0)..self.data.0 {
-            // The label of several columns is only in the first one.
-            let at = (self.data.1..=c).rev().take(20_000).find(|c| h.cell(f, *c).is_some_and(|x| x.kind != crate::Kind::Blank));
-            v.extend(at.map(|c| l.visible(h, f, c)).filter(|t| !t.is_empty()));
-        }
-        v.join(" - ")
+    /// The columns with a label of each row of the headers, looked at once for all the series.
+    fn heads(&self, h: &Sheet, left: &mut usize) -> Vec<(u32, Vec<u32>)> {
+        let rows = self.data.0.saturating_sub(self.heads).max(self.range.f0)..self.data.0;
+        rows.map(|f| {
+            let row = h.row(f);
+            let row = row.get(..*left).unwrap_or(row);
+            *left -= row.len();
+            (f, row.iter().filter(|x| x.kind != crate::Kind::Blank && (self.data.1..=self.range.c1).contains(&(x.col as u32))).map(|x| x.col as u32).collect())
+        })
+        .collect()
     }
+}
+
+/// What a column is of, from its outermost field.
+fn name(l: &Workbook, h: &Sheet, heads: &[(u32, Vec<u32>)], c: u32) -> String {
+    let mut name = String::new();
+    for (f, columns) in heads {
+        // The label of several columns is only in the first one.
+        let Some(at) = columns.partition_point(|x| *x <= c).checked_sub(1) else { continue };
+        let t = l.visible(h, *f, columns[at]);
+        if name.len() + t.len() > MAX_NAME {
+            break;
+        }
+        if !t.is_empty() {
+            name += if name.is_empty() { "" } else { " - " };
+            name += &t;
+        }
+    }
+    name
 }
 
 impl Workbook {
     /// The names of what a pivot chart draws, as its table says them. With `point_at`, its references
     /// are those of all the labels.
     pub(crate) fn name_pivot_points(&self, g: &mut Chart, sheet: usize, point_at: bool) {
-        // All the series have the same rows.
-        let mut last: Option<(usize, u32, u32, Vec<Vec<String>>)> = None;
+        // All the series have the same rows, and most charts are of a single table.
+        let mut last: Option<(usize, u32, u32, usize, Vec<Vec<String>>)> = None;
+        let mut heads: Vec<(*const Points, Vec<(u32, Vec<u32>)>)> = vec![];
+        let (mut left, mut texts) = (MAX_LOOKED, MAX_TEXTS);
         for s in g.groups.iter_mut().filter(|q| !q.kind.is_xy()).flat_map(|q| &mut q.series) {
             let Some(f) = s.refs[2].as_deref() else { continue };
             let i = match f.rsplit_once('!') {
@@ -138,12 +165,20 @@ impl Workbook {
             let whole = s.values.len() == (r.f1 - r.f0 + 1) as usize;
             if p.places.len() > 1 && whole {
                 if last.as_ref().is_none_or(|x| (x.0, x.1, x.2) != (i, r.f0, r.f1)) {
-                    last = Some((i, r.f0, r.f1, p.labels(self, h, r)));
+                    // It goes over the rows from the first one of the table.
+                    let cost = (r.f1 - p.data.0 + 1) as usize * p.places.len();
+                    let v = if cost <= left { p.labels(self, h, r) } else { vec![] };
+                    left = left.saturating_sub(cost);
+                    let size = v.iter().flatten().map(|t| t.len() + std::mem::size_of::<String>()).sum();
+                    last = Some((i, r.f0, r.f1, size, v));
                 }
-                let mut v = last.as_ref().map(|x| x.3.clone()).unwrap_or_default().into_iter();
-                s.dates.clear();
-                s.categories = v.next().unwrap_or_default();
-                s.levels = v.collect();
+                if let Some((.., size, v)) = last.as_ref().filter(|x| !x.4.is_empty() && x.3 <= texts) {
+                    texts -= size;
+                    let mut v = v.iter().cloned();
+                    s.dates.clear();
+                    s.categories = v.next().unwrap_or_default();
+                    s.levels = v.collect();
+                }
                 if point_at {
                     s.refs[1] = Some(to(Range { c0: p.places[0], c1: *p.places.last().unwrap_or(&0), ..r }));
                 }
@@ -160,7 +195,11 @@ impl Workbook {
                     s.name = crate::labels::total().into();
                 }
             } else if p.heads > 1 || over() {
-                s.name = p.name(self, h, r.c0);
+                let k = heads.iter().position(|x| std::ptr::eq(x.0, p)).unwrap_or_else(|| {
+                    heads.push((p, p.heads(h, &mut left)));
+                    heads.len() - 1
+                });
+                s.name = name(self, h, &heads[k].1, r.c0);
                 if point_at && p.heads > 1 {
                     s.refs[0] = Some(to(Range { f0: p.data.0.saturating_sub(p.heads).max(p.range.f0), f1: p.data.0 - 1, ..r }));
                 }
