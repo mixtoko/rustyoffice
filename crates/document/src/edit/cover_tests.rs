@@ -82,3 +82,38 @@ fn a_blank_page_is_undone_at_once() {
     e.undo(false);
     assert_eq!(texts(&e), ["Uno dos"]);
 }
+/// With nothing else in the text, it is not left without a place to write.
+#[test]
+fn a_text_that_is_only_its_cover() {
+    let mut e = editor_with(&p("Texto"));
+    let sel = (e.start(), e.start());
+    e.put_cover(sel, 0, &all()).unwrap();
+    let x = reread(&mut e, "word/document.xml").1;
+    let control = &x[x.find("<w:sdt>").unwrap()..x.find("</w:sdt>").unwrap() + 8];
+    let mut e = editor_with(control);
+    let sel = (e.start(), e.start());
+    let s = e.remove_cover(sel).unwrap();
+    assert!(!e.has_cover() && texts(&e) == [""], "{:?}", texts(&e));
+    e.write(s, "a", &[]).unwrap();
+    assert_eq!(texts(&e), ["a"]);
+}
+/// Taking it away gives back the header that was hidden for it, and only then.
+#[test]
+fn without_the_cover_the_first_page_has_its_header() {
+    for own in [false, true] {
+        let mut e = editor_with(&p("Texto"));
+        let sel = (e.start(), e.start());
+        e.set_header_text(sel, false, &crate::edit::header_text::HeaderText { zones: ["Arriba".into(), String::new(), String::new()], more: false }).unwrap();
+        if own {
+            e.title_page(sel, true).unwrap();
+        }
+        e.put_cover(sel, 0, &all()).unwrap();
+        e.put_cover(sel, 1, &all()).unwrap();
+        let mut e = Editor::from_package(ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap()).unwrap();
+        let sel = (e.start(), e.start());
+        e.remove_cover(sel).unwrap();
+        assert_eq!(e.doc.sections[0].title_page, own);
+        e.undo(false);
+        assert!(e.has_cover() && e.doc.sections[0].title_page, "one step");
+    }
+}

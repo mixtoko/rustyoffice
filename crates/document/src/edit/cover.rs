@@ -4,6 +4,8 @@ use super::*;
 
 /// The gallery that Word keeps the covers in.
 const GALLERY: &str = "Cover Pages";
+/// Said by a cover for which the header of the first page was hidden, to show it again without it.
+const HID: &str = "header-hidden";
 /// The ways to lay it out, by the name that is shown.
 pub const COVERS: [&str; 5] = ["Sencilla", "Banda", "Lateral", "Entre líneas", "Titular"];
 /// What it says: title, subtitle, author and date. Those that are empty are left out.
@@ -37,6 +39,10 @@ fn lines(k: usize) -> [Line; 4] {
         4 => [l(0, 96, true, "accent1", "left", NONE), l(0, 36, false, "text2", "left", NONE), l(380, 28, true, "text2", "right", NONE), l(0, 24, false, "text2", "right", NONE)],
         _ => [l(300, 64, false, "text1", "center", NONE), l(0, 32, false, "text2", "center", NONE), l(280, 26, false, "text1", "center", NONE), l(0, 22, false, "text1", "center", NONE)],
     }
+}
+
+fn hid_the_header(cover: &Elem) -> bool {
+    cover.child("sdtPr").and_then(|p| p.child("tag")?.attr("val")).as_deref() == Some(HID)
 }
 
 impl Editor {
@@ -75,6 +81,7 @@ impl Editor {
         let with_stories = self.doc.sections.first().is_some_and(|s| !s.title_page && (s.headers[0].is_some() || s.footers[0].is_some()));
         let high = self.doc.sections.first().map_or(700., |s| (s.height - s.margin[0] - s.margin[2]).clamp(100., 5000.));
         let v = self.cover_lines(k, text, high, &theme);
+        let hid = with_stories || self.cover().is_some_and(|c| hid_the_header(c.1));
         self.as_one(|e| {
             if with_stories {
                 e.title_page((first, first), true)?;
@@ -84,7 +91,10 @@ impl Editor {
                 if e.doc.track_changes {
                     e.mark_pasted(&mut v, false);
                 }
-                let x = e.index_control(GALLERY, v);
+                let mut x = e.index_control(GALLERY, v);
+                if let Some(pr) = x.child_mut("sdtPr").filter(|_| hid) {
+                    pr.children.insert(0, Child::E(e.e("tag", &[("val", HID)])));
+                }
                 let (i, n) = e.cover().map_or((0, 0), |c| (c.0, 1));
                 if n > 0 && e.doc.track_changes {
                     e.put_struck(body, i, n, vec![x]);
@@ -99,16 +109,29 @@ impl Editor {
     /// Takes the cover away, with what has been written in it.
     pub fn remove_cover(&mut self, sel: Selection) -> R<Selection> {
         let body = self.tree.root.child("body").map(|b| b.id).ok_or("el documento no tiene cuerpo")?;
-        let Some((i, _)) = self.cover() else { return Err("el documento no tiene portada".into()) };
-        let s = self.step(sel, false, |e| {
-            if e.doc.track_changes {
-                e.put_struck(body, i, 1, vec![]);
-            } else {
-                e.subst(body, i, 1, vec![]);
+        let Some((i, x)) = self.cover() else { return Err("el documento no tiene portada".into()) };
+        let mut inside = 0;
+        x.walk(&mut |y| inside += usize::from(y.is("p") && self.order.contains_key(&y.id)));
+        let alone = inside >= self.ids.len();
+        let said = |v: &crate::Story| v.as_ref().is_some_and(|v| { let mut some = false; crate::paragraphs(v, &mut |p| some |= !p.text().trim().is_empty()); some });
+        // What was written since for the first page stays there.
+        let shown_again = !self.doc.track_changes && hid_the_header(x) && self.doc.sections.first().is_some_and(|s| !said(&s.headers[1]) && !said(&s.footers[1]));
+        self.as_one(|e| {
+            let s = e.step(sel, false, |e| {
+                if e.doc.track_changes {
+                    e.put_struck(body, i, 1, vec![]);
+                } else {
+                    let rest = if alone { vec![Child::E(e.e("p", &[]))] } else { vec![] };
+                    e.subst(body, i, 1, rest);
+                }
+                Ok(sel)
+            })?;
+            if shown_again {
+                let first = e.first_section();
+                e.title_page((first, first), false)?;
             }
-            Ok(sel)
-        })?;
-        Ok(self.valid(s))
+            Ok(e.valid(s))
+        })
     }
     fn cover_lines(&mut self, k: usize, text: &CoverText, high: f32, theme: &ooxml::theme::Theme) -> Vec<Elem> {
         let hex = |c: &str| format!("{:06X}", theme.by_name(c).unwrap_or(0));
