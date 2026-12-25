@@ -225,7 +225,7 @@ impl<'a> Engine<'a> {
                 if self.stopped() || area && f.used > MOST {
                     break;
                 }
-                if !self.doc.show_changes && x.is_deleted() {
+                if self.doc.is_unseen(x) {
                     continue;
                 }
                 match x {

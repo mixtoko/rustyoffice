@@ -185,6 +185,13 @@ impl App {
     fn set_zoom(&mut self, c: Choice) {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) => match c {
+                // It is always as wide as the window; whole pages are seen in the other view.
+                Choice::Width if v.is_web() => {}
+                Choice::Pages(_) | Choice::Whole if v.is_web() => {
+                    v.set_web(false);
+                    v.as_on_screen(&mut self.fonts, 0.);
+                    v.set_fit(if let Choice::Pages(n) = c { Fit::Pages(n) } else { Fit::Page });
+                }
                 Choice::Percent(n) => v.set_zoom(n as f32 / 100.),
                 Choice::Width => v.set_fit(Fit::Width),
                 Choice::Pages(n) => v.set_fit(Fit::Pages(n)),

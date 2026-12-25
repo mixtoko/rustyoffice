@@ -25,6 +25,8 @@ impl App {
         match o {
             ReadOp::Toggle if v.is_reading() => v.leave_reading(),
             ReadOp::Toggle => {
+                // It is read by pages, from the one that is seen.
+                v.as_printed(&mut self.fonts);
                 v.start_reading(wide);
                 self.writer_layout.deselect();
                 self.access.pane = None;

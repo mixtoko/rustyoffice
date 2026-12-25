@@ -282,7 +282,7 @@ mod tests {
         b.app.writer_layout_cmd(Am::FieldCode);
         assert!(b.app.writer_layout.dialog.is_none());
         b.app.edit_word(|e, s| e.insert_condition(s, &Condition { op: Op::Equal, left: vec![Part::Text("1".into())], right: vec![Part::Text("1".into())], yes: vec![Part::Text("sí".into())], no: vec![] }));
-        b.app.key(Key::F9, Mods { alt: true, ..Default::default() }, None);
+        b.app.key(Key::F9, Mods { shift: true, ..Default::default() }, None);
         b.paint();
         let had = b.app.writer_layout.dialog.as_ref().unwrap().text(0);
         assert!(had.starts_with("IF "), "{had}");

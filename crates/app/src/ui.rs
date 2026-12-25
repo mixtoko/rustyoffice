@@ -1853,6 +1853,7 @@ impl App {
         let words = self.writer_count();
         let count = words.as_ref().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
+            Some(View::Word(v)) if v.is_web() => Some(crate::lang::tr("Vista web").to_string()),
             Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) }),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
             Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.layer_status() + &v.place_status()),

@@ -36,7 +36,7 @@ impl Engine<'_> {
     /// if together they do, is ignored: every page would be almost empty.
     pub(super) fn beside_story(&self) -> Vec<Excluded> {
         let Some(p) = self.page_list.last().filter(|_| !self.story_boxes.is_empty()) else { return vec![] };
-        let s = &self.doc.sections[p.sec];
+        let s = self.doc.shape(p.sec);
         let half = (self.floor - self.ceiling) / 2.;
         let columns: Vec<(f32, f32)> = (0..s.columns.max(1)).map(|c| s.column(c)).map(|(x, w)| (self.margins()[3] + x, w)).collect();
         let fits = |v: &[Excluded]| columns.iter().map(|c| left_by(v, (self.ceiling, self.floor), *c)).sum::<f32>() >= half * columns.len() as f32;

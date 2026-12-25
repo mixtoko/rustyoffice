@@ -54,13 +54,15 @@ pub struct SourcePos {
     pub fixed: bool,
     /// It is a page or column break.
     pub brk: bool,
+    /// It counts as this many characters more: the code of a field, in place of what it shows.
+    pub more: u32,
     /// Language of the text, for spell checking (`document::lang`).
     pub lang: u16,
 }
 impl PageText {
     /// Position in the paragraph of each byte of what is shown.
     pub fn position(&self, byte: usize) -> u32 {
-        self.source.begin + if self.source.fixed { (byte > 0) as u32 } else { byte as u32 }
+        self.source.begin + if self.source.fixed { if byte > 0 { 1 + self.source.more } else { 0 } } else { byte as u32 }
     }
     /// The byte of what is shown at a position of the paragraph it spans: `position` backwards.
     /// The end of what counts as one character goes after all it shows.
@@ -73,7 +75,7 @@ impl PageText {
     }
     /// Last position it spans.
     pub fn until(&self) -> u32 {
-        self.source.begin + if self.source.fixed { 1 } else { self.shape.text.len() as u32 }
+        self.source.begin + if self.source.fixed { 1 + self.source.more } else { self.shape.text.len() as u32 }
     }
 }
 #[derive(Clone, Debug)]

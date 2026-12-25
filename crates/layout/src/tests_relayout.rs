@@ -25,8 +25,14 @@ impl Dice {
     }
 }
 /// Kinds: 0 plain, 1 with the number of pages in the footer, 2 with two sections and columns,
-/// 3 with the number of pages in the text, 4 with a logo in the header that the text goes round.
+/// 3 with the number of pages in the text, 4 with a logo in the header that the text goes round,
+/// 5 and 6 as 2 and 4 without pages.
 fn doc(kind: usize) -> Document {
+    if kind > 4 {
+        let mut d = doc([2, 4][kind - 5]);
+        d.as_web(300.);
+        return d;
+    }
     let blocks = |a: u32, n: u32| (a..a + n).map(|i| para(i, i as usize * 7 % 45)).collect::<Vec<_>>();
     let mut s = Section { width: 300., height: 200., margin: [20., 20., 40., 20.], blocks: blocks(1, 160), ..Default::default() };
     if kind == 1 {
@@ -58,7 +64,7 @@ fn shown(p: &[Page]) -> Vec<String> {
 fn stopping_after_some_pages_and_going_on_is_the_same() {
     let stop = AtomicBool::new(false);
     let mut all = [0; 2];
-    for kind in 0..5 {
+    for kind in 0..7 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let (mut p, mut h) = layout_editable(&d, &mut f);
@@ -137,7 +143,7 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
 
 #[test]
 fn the_first_pages_and_then_the_rest() {
-    for kind in 0..5 {
+    for kind in 0..7 {
         let mut d = doc(kind);
         let mut f = Fonts::default();
         let whole = shown(&layout(&d, &mut f));
@@ -213,7 +219,7 @@ fn a_logo_beside_the_text_does_not_lay_out_everything_again() {
 fn a_header_is_drawn_again_alone() {
     let stop = AtomicBool::new(false);
     let mut stayed = 0;
-    for kind in 0..5 {
+    for kind in 0..7 {
         let mut d = doc(kind);
         let line = |id, words| { let Block::Paragraph(p) = para(id, words) else { unreachable!() }; Block::Paragraph(p) };
         for (i, s) in d.sections.iter_mut().enumerate() {

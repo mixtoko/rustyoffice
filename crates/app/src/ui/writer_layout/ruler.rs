@@ -213,7 +213,7 @@ fn steps(px: f32, u: Units) -> (f32, usize) {
 impl App {
     /// Takes the room of the rulers from the document.
     pub(super) fn reserve_ruler(&mut self) {
-        if !self.writer_layout.ruler.on() {
+        if !self.writer_layout.ruler.on() || self.is_web() {
             return;
         }
         let c = &mut self.content;
@@ -356,7 +356,7 @@ impl App {
     }
 
     pub(super) fn paint_ruler(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
-        if !self.writer_layout.ruler.on() {
+        if !self.writer_layout.ruler.on() || self.is_web() {
             return;
         }
         let c = self.content;

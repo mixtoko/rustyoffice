@@ -376,6 +376,9 @@ impl App {
                 return true;
             }
             Key::Backspace | Key::Delete => {
+                if self.text_view().is_some_and(|v| v.choose_code(k == Key::Backspace)) {
+                    return true;
+                }
                 let d = if k == Key::Backspace { -1 } else { 1 };
                 self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else if d < 0 { e.delete(s) } else { e.delete_onwards(s) });
             }

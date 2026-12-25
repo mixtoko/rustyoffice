@@ -133,6 +133,7 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
+        self.as_printed();
         let (page, total) = match self.view() {
             Some(View::Word(v)) => (v.current_page() + 1, v.pages.len()),
             _ => return,

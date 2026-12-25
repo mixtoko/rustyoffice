@@ -8,6 +8,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF: a chart line with thousands of points is one stroke, and not one for each point.** The file is up to nine times smaller and is made and opened several
   times faster, with better corners. What falls on the same spot of the paper is not written again.
 - RustyCalc: replacing also changes the text inside a SmartArt, in what is drawn and in its data, so that Excel shows it too. It was only found.
+- RustyCalc: hiding the rows from one down to the end of the sheet hides them all, as in Excel, and the file does not grow; it was only some way below the data.
+  Rows put in a sheet like that, one of Excel too, are seen: they came out hidden, and the ones that were shown again were one pixel tall.
 - ODS: the link of a whole shape, picture or group is read and saved, as LibreOffice does with shapes and pictures. The link of a shape in a cell was taken as that
   of the cell.
 - ODT: a line glued to other shapes is saved as a connector that says to which ones, and at which point, and a DOCX keeps it when it comes back.
@@ -24,6 +26,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   other. And a reading view: whole pages without bars, turned with the arrows, one or two at a time.
 - RustyCalc: custom views (View menu) keep with a name the hidden rows and columns, the filters, what is frozen, the zoom and the place. They are those of Excel in
   XLSX and are saved in ODS too, where LibreOffice does not see them.
+- RustyWriter: web view (View menu), the text without pages and as wide as the window. What is printed, exported or asks for a page number still goes by pages.
+- RustyWriter: Alt+F9 shows the codes of all the fields in place of what they show, as Word does. The code of one field is changed with Shift+F9, which was Alt+F9.
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ## [0.10.0-alpha] - 2026-12-25

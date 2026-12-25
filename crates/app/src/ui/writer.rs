@@ -199,6 +199,7 @@ impl App {
             }
             Extra::Note(end) => self.edit_word(|e, s| e.insert_note(s, end)),
             Extra::TextField(c) => {
+                self.as_printed();
                 let (page_idx, total) = match self.view() {
                     Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
                     _ => (1, 1),
@@ -341,7 +342,8 @@ impl App {
                     op("Fecha fija o con otra forma…", "", Action::WriterLayout(super::writer_layout::Am::Date)),
                     op("Campos de usuario y propiedades…", "", Action::WriterLayout(super::writer_layout::Am::Named)),
                     op("Texto según una condición…", "", Action::WriterLayout(super::writer_layout::Am::Condition)),
-                    op("Código del campo…", "Alt+F9", Action::WriterLayout(super::writer_layout::Am::FieldCode)),
+                    op("Código del campo…", "Mayús+F9", Action::WriterLayout(super::writer_layout::Am::FieldCode)),
+                    op(format!("{}{}", if matches!(self.view(), Some(View::Word(v)) if v.sees_codes()) { "✓ " } else { "     " }, crate::lang::tr("Códigos de los campos")), "Alt+F9", Action::WriterLayout(super::writer_layout::Am::AllCodes)),
                 ];
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([
@@ -785,7 +787,7 @@ impl App {
         }
     }
     /// Puts the cursor in the header or the footer, making it with `create`. Whether there is one.
-    fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
+    pub(super) fn enter_edge(&mut self, footer: bool, create: bool) -> bool {
         self.in_word(|v, f| {
             let s = v.current_selection().ok_or("Pon el cursor en el texto del documento")?;
             let e = v.editor().ok_or("sin editor")?;
@@ -802,10 +804,16 @@ impl App {
                 });
                 id
             };
+            if area(e).is_none() && !create {
+                return Ok(false);
+            }
+            // It has none without pages.
+            if v.is_web() {
+                v.set_web(false);
+                v.as_on_screen(f, 0.);
+            }
+            let e = v.editor().ok_or("sin editor")?;
             if area(e).is_none() {
-                if !create {
-                    return Ok(false);
-                }
                 v.edit(f, |e, s| e.set_header_text(s, footer, &Default::default()))?;
             }
             let id = v.editor().and_then(area).ok_or("no se ha podido crear")?;
