@@ -430,3 +430,52 @@ fn forms_through_ods() {
         }
     }
 }
+
+/// The names of the values in the rows or in the columns, at any place, and what somebody called the
+/// fields and the items, their order and their subtotals.
+#[test]
+fn values_and_names_through_ods() {
+    use spreadsheet::pivot::{Form, Shape};
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Region;Fruit;Sales;Units", "North;Pears;10;1", "South;Pears;20;2", "North;Kiwis;5;3"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:D4").unwrap());
+    (d.rows, d.values) = (vec![0, 1], vec![Data::new(2, Function::Sum), Data::new(3, Function::Max)]);
+    d.names.insert(0, "Zone <1>".into());
+    d.item_names.insert(1, [("pears".to_string(), "Green \"pears\"".to_string())].into());
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+    let seen = |l: &spreadsheet::Workbook| (0..30).map(|f| (6..16).map(|c| l.visible(&l.sheets[0], f, c)).collect::<Vec<_>>()).collect::<Vec<_>>();
+    for shape in Shape::ALL {
+        for (rows, columns) in [(vec![0, 1], vec![]), (vec![0], vec![1]), (vec![], vec![0])] {
+            for (on_rows, at) in [(true, 0), (true, 1), (true, 2), (false, 0), (false, 1), (false, 2)] {
+                (d.rows, d.columns) = (rows.clone(), columns.clone());
+                d.form = Form { shape, ..Form::default() };
+                d.place_values(on_rows, at);
+                d.by_hand = if at == 0 && columns != [1] && rows != [0, 1] { [(0, vec!["south".to_string(), "north".to_string()])].into() } else { Default::default() };
+                d.subtotals = if at == 1 && rows.len() == 2 { [(0, vec![Function::Average, Function::Max])].into() } else { Default::default() };
+                e.change_pivot(&mut l, 0, 0, &d).unwrap();
+                let ready = spreadsheet::for_ods(&e.bytes(&l).unwrap()).unwrap().unwrap();
+                let o = from_xlsx(&ready).unwrap();
+                assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+                let back = to_xlsx(&o.bytes).unwrap().bytes;
+                testdir::package::check("values through ods", &back);
+                let mut l2 = workbook(&back);
+                let mut e2 = Editor::new(back, false).unwrap();
+                let mut d2 = e2.read_pivot(&l2, 0, 0).unwrap();
+                // Said by the fields: without any in the rows there is no form.
+                if rows.is_empty() {
+                    d2.form = d.form;
+                }
+                assert_eq!(d2, d);
+                let was = seen(&l);
+                assert_eq!(seen(&l2), was);
+                if !rows.is_empty() {
+                    e2.refresh_pivot(&mut l2, 0, 0).unwrap();
+                    assert_eq!(seen(&l2), was, "{d:?}");
+                }
+            }
+        }
+    }
+}

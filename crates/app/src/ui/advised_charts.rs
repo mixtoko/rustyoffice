@@ -13,6 +13,13 @@ struct Advised {
     charts: Vec<Advice>,
     at: usize,
 }
+fn name(a: &Advice) -> String {
+    match a.adds.as_ref().map(|x| (&x.1, &x.2[..])) {
+        Some((v, [f])) => trf!("{} por {}", v, f),
+        Some((v, [f, g, ..])) => trf!("{} por {} y {}", v, f, g),
+        _ => crate::lang::tr(a.name).to_string(),
+    }
+}
 impl Content for Advised {
     fn title(&self) -> String {
         "Gráficos recomendados".into()
@@ -24,7 +31,7 @@ impl Content for Advised {
         Some("Insertar")
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let options = self.charts.iter().map(|a| crate::lang::tr(a.name).to_string()).collect();
+        let options = self.charts.iter().map(name).collect();
         vec![vec![Control::List { id: CHART, width: 220., rows: 11, options, selected: self.at }, Control::Chart(Box::new(self.charts[self.at].chart.clone()), 400., 246., WIDTH)]]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
@@ -34,11 +41,14 @@ impl Content for Advised {
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
         let (i, a) = (self.sheet, &self.charts[self.at]);
-        let k = app.dialog_edit(|e, v| match &self.of {
+        let (i, k) = app.dialog_edit(|e, v| match &self.of {
             Ok(r) => e.insert_advised(&mut v.workbook, i, r, a),
-            Err(k) => e.insert_advised_pivot(&mut v.workbook, i, *k, a),
+            Err(k) => e.insert_advised_pivot(&mut v.workbook, i, *k, a).map(|k| (i, k)),
         })?;
         if let Some(v) = app.sheet_view() {
+            if v.idx != i {
+                v.go_to_sheet(i);
+            }
             v.reveal_object(k);
             v.selected = Some(k);
         }
