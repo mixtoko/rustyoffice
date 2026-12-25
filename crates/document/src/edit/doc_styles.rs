@@ -175,6 +175,21 @@ pub struct StyleInfo {
     pub letters: PropC,
 }
 
+/// How one of the usual styles that the document does not have yet would be in it.
+fn usual(e: &mut Styles, default: &str, pp: &str, rp: &str) -> Option<(PropP, PropC)> {
+    let rp = theme_edit::of_the_theme(pp, rp, &e.theme);
+    let sample = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"x\"><w:basedOn w:val=\"{}\"/><w:pPr>{pp}</w:pPr><w:rPr>{rp}</w:rPr></w:style>", ooxml::tree::escape(default));
+    let x = Node::read(sample.as_bytes()).ok()?;
+    let (mut p, mut c) = e.paragraph(Some(default), &[]);
+    if let Some(q) = x.child("pPr") {
+        e.apply_para(&mut p, q);
+    }
+    if let Some(q) = x.child("rPr") {
+        e.apply_char(&mut c, q);
+    }
+    Some((p, c))
+}
+
 impl Editor {
     /// `styles.xml` as it is now, also if it has already been changed here.
     pub(super) fn styles_node(&mut self) -> Option<Node> {
@@ -296,19 +311,25 @@ impl Editor {
             if pp.is_empty() || n.all_items("style").any(|s| s.attr("type") == Some("paragraph") && s.child("name").and_then(|m| m.attr("val")).is_some_and(|m| m.eq_ignore_ascii_case(k))) {
                 continue;
             }
-            let rp = theme_edit::of_the_theme(pp, rp, &e.theme);
-            let sample = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"x\"><w:basedOn w:val=\"{}\"/><w:pPr>{pp}</w:pPr><w:rPr>{rp}</w:rPr></w:style>", ooxml::tree::escape(&default));
-            let Ok(x) = Node::read(sample.as_bytes()) else { continue };
-            let (mut p, mut c) = e.paragraph(Some(&default), &[]);
-            if let Some(q) = x.child("pPr") {
-                e.apply_para(&mut p, q);
-            }
-            if let Some(q) = x.child("rPr") {
-                e.apply_char(&mut c, q);
-            }
+            let Some((p, c)) = usual(&mut e, &default, pp, rp) else { continue };
             v.push(StyleInfo { id: format!("+{k}"), character: false, uses: 0, own: false, default: false, data: StyleProps::from_props(to_view.to_string(), &p, &c, default.clone(), String::new()), para: p, letters: c });
         }
         v
+    }
+
+    /// The letters of some paragraph styles, by their `id` in `StyleName`.
+    pub fn style_letters(&mut self, ids: &[String]) -> Vec<Option<PropC>> {
+        let Some(n) = self.styles_node() else { return vec![] };
+        let rels = self.q.relationships(&self.part);
+        let theme = self.q.theme(&rels);
+        self.q.refresh();
+        let mut e = Styles::read(Some(&n), theme);
+        let default = e.default_para.clone().unwrap_or_default();
+        let one = |id: &String| match id.strip_prefix('+') {
+            Some(k) => super::STYLES.iter().find(|s| s.0 == k).and_then(|s| usual(&mut e, &default, s.2, s.3)).map(|x| x.1),
+            None => Some(e.paragraph(Some(id), &[]).1),
+        };
+        ids.iter().map(one).collect()
     }
 
     /// Sets a character style on the selection, or removes it with `None`.

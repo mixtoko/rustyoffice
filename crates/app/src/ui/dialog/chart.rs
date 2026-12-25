@@ -2355,5 +2355,6 @@ impl Content for ChartDialog {
     }
 }
 
+pub(in crate::ui) mod quick;
 #[cfg(test)]
 mod tests;

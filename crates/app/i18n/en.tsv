@@ -5391,7 +5391,7 @@ Menús	Menus
 Contraer la cinta	Collapse the ribbon
 Mostrar siempre la cinta	Always show the ribbon
 cinta::Diapositiva	Slide
-cinta::Índice	Table of Contents
+cinta::Índice	Index
 cinta::Filtros	Filters
 cinta::Campo	Field
 cinta::Mostrar	Show
@@ -5504,3 +5504,38 @@ Seguir con los menús	Keep the menus
 Ahora son los de LibreOffice. Los que suelen ir con una cinta son Ctrl+G o Ctrl+S para guardar, Ctrl+N para la negrita y Ctrl+K para la cursiva.	They are LibreOffice's now. The ones that usually go with a ribbon are Ctrl+G or Ctrl+S to save, Ctrl+N for bold and Ctrl+K for italics.
 Cambiarlos	Change Them
 Dejar los que hay	Leave Them
+Título del gráfico…	Chart Title…
+Títulos de los ejes…	Axis Titles…
+Valores en los puntos	Values on the Points
+Administrar fuentes	Manage Sources
+Agregar elemento	Add Element
+Ajustar a la página	Fit to Page
+Ajustar área de impresión	Scale to Fit
+Cambiar entre filas y columnas	Switch Rows and Columns
+Cambiar tipo de gráfico	Change Chart Type
+Citas y bibliografía	Citations and Bibliography
+Colores de las series	Series Colors
+Datos y tipo	Data and Type
+Diseño de gráfico	Chart Layout
+Finalizar	Finish
+Finalizar y combinar	Finish and Merge
+Iniciar combinación	Start Mail Merge
+Insertar campo combinado	Insert Merge Field
+Insertar cita	Insert Citation
+Insertar índice	Insert Index
+Marcar entrada	Mark Entry
+Más comprobaciones	More Checks
+Más funciones	More Functions
+Registro anterior	Previous Record
+Registro siguiente	Next Record
+Sangría y espaciado	Indent and Spacing
+Seleccionar datos	Select Data
+Seleccionar destinatarios	Select Recipients
+Series y letra	Series and Font
+Tabla de contenido	Table of Contents
+Tabla de ilustraciones	Table of Figures
+Tamaño de diapositiva	Slide Size
+Variantes	Variants
+Personalizar…	Customize…
+cinta::Desvanecer a negro	Fade Through Black
+cinta::Columnas	Columns

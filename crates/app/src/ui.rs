@@ -1620,7 +1620,7 @@ impl App {
         self.paint_composition(&mut o, aw, t);
         #[cfg(test)]
         sweep::painted(&o);
-        self.painter.paint(&mut l, &o, e, 0., 0.);
+        self.paint_commands(&mut l, &o, e);
     }
     pub(crate) fn view(&self) -> Option<&View> {
         self.tabs.get(self.current).map(|p| &p.view)

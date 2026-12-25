@@ -35,6 +35,11 @@ struct Colors {
     text: bool,
 }
 
+/// The name of a built-in design.
+pub(in crate::ui) fn design_name(k: usize) -> &'static str {
+    DESIGNS.get(k).map_or("", |d| crate::lang::tr(d.name))
+}
+
 /// A slide of a design, with stand-ins for the text, in the box `c`.
 pub(in crate::ui) fn sketch(o: &mut Vec<Command>, d: &Design, s: &Sheet, [x, y, w, h]: Rect, f: &mut Fonts, font: &str) {
     let at = |[a, b, c, e]: [i32; 4]| [x + a as f32 * w / 1000., y + b as f32 * h / 1000., c as f32 * w / 1000., e as f32 * h / 1000.];
@@ -97,6 +102,24 @@ impl App {
         let picked = if picked.len() > 1 { picked } else { vec![] };
         let own = templates::user_templates().into_iter().filter(|t| t.kind == templates::Kind::Impress).collect();
         self.open_dialog(Box::new(Designs { own, chosen: 0, only: !picked.is_empty(), picked }), vec![], LIST);
+    }
+    /// A built-in design at once: for the slides picked, if they are several, or for all.
+    pub(in crate::ui) fn use_design(&mut self, k: usize) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        let picked = if v.in_master() { vec![] } else { v.picked() };
+        let from = Editor::from_package(designed(k, &crate::settings::current().font()));
+        if let Err(e) = self.put_design(from, (picked.len() > 1).then_some(&picked[..])) {
+            self.notify(trf!("No se ha aplicado el diseño: {}", e));
+        }
+    }
+    /// A slide of a design in the ribbon.
+    pub(in crate::ui) fn paint_design_slide(&mut self, o: &mut Vec<Command>, k: usize, c: Rect) {
+        if let Some(d) = DESIGNS.get(k) {
+            sketch(o, d, &d.slide, c, &mut self.fonts, crate::settings::DEFAULT_FONT);
+        }
     }
     /// The design of a presentation, for these slides or for all.
     fn put_design(&mut self, from: Result<Editor, String>, only: Option<&[usize]>) -> Result<(), String> {
