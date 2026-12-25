@@ -166,6 +166,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     let font_lines = pres_el.attr("ro:lines") != Some("even");
     let greatest_gap = super::guides::gaps_add_up(content).map_or(font_lines, |added| !added);
     let mut p = Pres { from_odf: true, font_lines, greatest_gap, layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    p.new_shapes = o.common.get(&("graphic", "standard")).and_then(|e| super::new_shapes::NewShapes::from_odf(e));
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));

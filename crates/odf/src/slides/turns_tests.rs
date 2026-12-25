@@ -183,3 +183,31 @@ fn a_master_that_makes_its_text_fit_says_it_in_its_style() {
         assert!(style("Two").contains("style:shrink-to-fit=\"false\""), "{}", style("Two"));
     }
 }
+
+/// The next shape drawn in LibreOffice was not seen: its style had neither fill nor line once saved here.
+#[test]
+fn the_next_shape_is_painted_as_the_file_says() {
+    let own = r##"<style:style style:name="standard" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-width="0.1cm" svg:stroke-color="#127a02" draw:fill="solid" draw:fill-color="#18a303"/></style:style>"##;
+    let bare = r#"<style:style style:name="gr1" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="none" draw:fill="none"/></style:style>"#;
+    let shape = |style: &str, text: &str, x: u32| format!(r#"<draw:custom-shape draw:style-name="{style}" svg:x="{x}cm" svg:y="4cm" svg:width="3cm" svg:height="2cm"><text:p>{text}</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 Z N"/></draw:custom-shape>"#);
+    let b = deck("", "", "", &format!(r#"<draw:page draw:name="One" draw:master-page-name="Home">{}{}</draw:page>"#, shape("standard", "Green", 2), shape("gr1", "Bare", 9)));
+    let b = relayout(&b, &|n, x| match n {
+        "styles.xml" => x.replace(r##"<style:style style:name="standard" style:family="graphic"><style:graphic-properties draw:fill-color="#112233"/></style:style>"##, own),
+        "content.xml" => x.replace("<office:body>", &format!("<office:automatic-styles>{bare}</office:automatic-styles><office:body>")),
+        _ => x,
+    });
+    let of = |x: &str, name: &str| x.split(&format!("style:name=\"{name}\"")).nth(1).unwrap().split("</style:style>").next().unwrap().to_string();
+    for x in turns(&b) {
+        let standard = of(&x, "standard");
+        assert!(["draw:fill=\"solid\"", "draw:fill-color=\"#18a303\"", "svg:stroke-color=\"#127a02\"", "svg:stroke-width=\"0.1cm\""].iter().all(|k| standard.contains(k)), "{standard}");
+        let page = x.split("<office:body>").nth(1).unwrap();
+        for (text, fill) in [("Green", "draw:fill-color=\"#18a303\""), ("Bare", "draw:fill=\"none\"")] {
+            let style = of(&x, page.split(&format!(">{text}<")).next().unwrap().rsplit("draw:style-name=\"").next().unwrap().split('"').next().unwrap());
+            assert!(style.contains(fill) && style.contains("draw:stroke="), "{text}: {style}");
+        }
+    }
+    // Without anything of its own, that of LibreOffice.
+    let b = presentation::edit::Editor::blank().bytes().unwrap();
+    let standard = of(&part(&super::from_pptx(&b).unwrap().bytes, "styles.xml"), "standard");
+    assert!(standard.contains("draw:fill-color=\"#729fcf\"") && standard.contains("svg:stroke-color=\"#3465a4\""), "{standard}");
+}

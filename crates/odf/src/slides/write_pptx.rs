@@ -116,7 +116,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let x = master(master_def, &list, &mut ctx, p);
         s.part(&format!("ppt/slideMasters/slideMaster{k}.xml"), Some(&format!("{CT}.slideMaster+xml")), &x)?;
         s.part(&format!("ppt/slideMasters/_rels/slideMaster{k}.xml.rels"), None, &ctx.rels.xml())?;
-        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(master_def))?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(master_def, p))?;
         let r = pres_rels.set("slideMaster", &format!("slideMasters/slideMaster{k}.xml"), false);
         let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"{r}\"/>", 2_147_483_648u64 + i as u64 * 20);
     }
@@ -130,7 +130,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let mut r = Rels::default();
         r.set("theme", &format!("../theme/theme{k}.xml"), false);
         s.part("ppt/notesMasters/_rels/notesMaster1.xml.rels", None, &r.xml())?;
-        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default())))?;
+        s.part(&format!("ppt/theme/theme{k}.xml"), Some("application/vnd.openxmlformats-officedocument.theme+xml"), &theme(p.masters.first().unwrap_or(&Master::default()), p))?;
         let r = pres_rels.set("notesMaster", "notesMasters/notesMaster1.xml", false);
         notes_ids = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"{r}\"/></p:notesMasterIdLst>");
     }
@@ -1466,7 +1466,8 @@ fn table(x: &mut Xml, t: &Table, shadow: &str, ctx: &mut Ctx) {
     x.raw("</a:tbl>");
 }
 
-fn theme(master_def: &Master) -> String {
+fn theme(master_def: &Master, p: &Pres) -> String {
+    let defaults = p.new_shapes.map_or("<a:objectDefaults/>".into(), |n| n.to_pptx());
     let major = super::dom::xml_escape(master_def.title.end.font.as_deref().unwrap_or("Calibri Light"));
     let minor = super::dom::xml_escape(master_def.body.first().and_then(|c| c.end.font.as_deref()).or(master_def.other.end.font.as_deref()).unwrap_or("Calibri"));
     let own = master_def.colors.unwrap_or(THEME.map(|t| t.2));
@@ -1474,7 +1475,7 @@ fn theme(master_def: &Master) -> String {
     let solid = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     format!(
-        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"Office\">{c}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"{major}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{minor}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{solid}{solid}{solid}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{solid}{solid}{solid}</a:bgFillStyleLst></a:fmtScheme></a:themeElements>{defaults}<a:extraClrSchemeLst/></a:theme>",
         ln(6350),
         ln(12700),
         ln(19050)

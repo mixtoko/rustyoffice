@@ -865,6 +865,8 @@ pub struct Pres {
     pub from_odf: bool,
     /// That of nearly all the text.
     pub lang: Option<Lang>,
+    /// With what the next shape is painted.
+    pub new_shapes: Option<super::new_shapes::NewShapes>,
 }
 
 /// A chart, already translated for the format it goes to.

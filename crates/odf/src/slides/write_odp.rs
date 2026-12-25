@@ -35,7 +35,7 @@ fn pt(v: f32) -> String {
     let s = format!("{v:.2}");
     format!("{}pt", s.trim_end_matches('0').trim_end_matches('.'))
 }
-fn hex(c: u32) -> String {
+pub(super) fn hex(c: u32) -> String {
     format!("#{:06x}", c & 0xFFFFFF)
 }
 
@@ -52,6 +52,7 @@ struct Auto {
 }
 impl Auto {
     fn set(&mut self, family: &str, letter: &str, body: String) -> String {
+        let body = if family == "graphic" { super::new_shapes::complete(body) } else { body };
         if let Some(n) = self.mapping.get(&(family.to_string(), body.clone())) {
             return n.clone();
         }
@@ -581,7 +582,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let handouts = match p.notes_master.as_ref().map(|m| (m, super::notes_master::declared(m).1)).filter(|x| !drawing && (!x.1.is_empty() || x.0.number)) {
         Some((m, quotes)) => {
             let style = ctx.auto.set("drawing-page", "dp", super::notes_master::shown(Some(m)));
-            format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, "draw:style-name=\"standard\"", cm))
+            let bare = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\">".into());
+            format!("<style:handout-master style:page-layout-name=\"PM0\" draw:style-name=\"{style}\"{quotes}>{}</style:handout-master>", super::notes_master::to_odf(m, &format!("draw:style-name=\"{bare}\""), cm))
         }
         None => String::new(),
     };
@@ -598,8 +600,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 {auto_layouts}<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\" style:letter-kerning=\"true\"{lang}/></style:default-style>\
-<style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>\
+<style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties{} fo:padding-top=\"0.127cm\" fo:padding-bottom=\"0.127cm\" fo:padding-left=\"0.254cm\" fo:padding-right=\"0.254cm\"/>{standard}</style:style>\
 {common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{handouts}{master_pages}</office:master-styles></office:document-styles>",
+        super::new_shapes::to_odf(p.new_shapes),
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
