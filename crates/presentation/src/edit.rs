@@ -1194,25 +1194,37 @@ impl Editor {
         t.elems().find(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == k)).or_else(|| t.elems().find(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.attr("ContentType"))
     }
     /// Relationships of a copy: what cannot be shared between slides is copied.
-    fn rels_for_copy(&mut self, rels: &Tree, dir: &str) -> R<Tree> {
+    fn rels_for_copy(&mut self, rels: &Tree, dir: &str, c: &mut designs::Copied) -> R<Tree> {
         let mut r = rels.clone();
         let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
         let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "track", "slide", "tags", "vmlDrawing"];
-        let mut changes = vec![];
+        let mut changes = std::collections::HashMap::new();
         for (id, x) in list_rels(&r, dir) {
             if !x.external && !shared.contains(&x.kind.as_str()) && self.q.exists(&x.target) {
-                changes.push((id, self.copy_part(&x.target)?));
+                changes.insert(id, self.copy_once(&x.target, c)?);
             }
         }
         for e in r.root.elems_mut() {
-            if let Some((_, n)) = changes.iter().find(|c| e.attr("Id").as_deref() == Some(c.0.as_str())) {
+            if let Some(n) = e.attr("Id").and_then(|i| changes.get(&*i)) {
                 e.set_attr("Target", &relative(dir, n));
             }
         }
         Ok(r)
     }
     pub fn duplicate(&mut self, i: usize) -> R<usize> {
+        self.duplicate_within(i, &mut Default::default())
+    }
+    /// The same, with what was copied before in the same operation.
+    fn duplicate_within(&mut self, i: usize, c: &mut designs::Copied) -> R<usize> {
+        c.map.clear();
+        let done = self.duplicate_with(i, c);
+        if done.is_err() {
+            self.drop_copied(c);
+        }
+        done
+    }
+    fn duplicate_with(&mut self, i: usize, c: &mut designs::Copied) -> R<usize> {
         self.load(i)?;
         let notes = self.notes_copy(i);
         // Those of newer programs are copied with their part.
@@ -1226,7 +1238,7 @@ impl Editor {
             fresh.equations = d.equations.clone();
             fresh.section = d.section.clone();
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
-            let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
+            let r = e.rels_for_copy(&rels, dir_of(&d.part), c)?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
             }
@@ -1476,13 +1488,20 @@ impl Editor {
         let mut xml = String::new();
         r.shapes.iter().for_each(|f| f.write(&mut xml));
         let asked = values(&xml);
-        let mut copies = vec![];
+        let mut copies = std::collections::HashMap::new();
+        let mut c = designs::Copied::default();
         for (id, x) in &r.rels {
             if !asked.contains(&*ooxml::tree::escape(id)) {
                 continue;
             }
             if !x.external && !["image", "hyperlink", "media", "video", "audio", "track", "slide", "slideLayout"].contains(&x.kind.as_str()) && self.q.exists(&x.target) {
-                copies.push((id.clone(), self.copy_part(&x.target)?));
+                match self.copy_once(&x.target, &mut c) {
+                    Ok(n) => drop(copies.insert(id.clone(), n)),
+                    Err(e) => {
+                        self.drop_copied(&c);
+                        return Err(e);
+                    }
+                }
             }
         }
         self.make(None, |e| {
@@ -1509,7 +1528,7 @@ impl Editor {
                 });
                 for (eid, n, v) in pending_items {
                     let Some(rel) = r.rels.get(&v) else { continue };
-                    let target = copies.iter().find(|c| c.0 == v).map_or(rel.target.clone(), |c| c.1.clone());
+                    let target = copies.get(&v).unwrap_or(&rel.target).clone();
                     let nid = rels.add(&mut x.1, dir_of(&part), &ooxml::Relationship { target, ..rel.clone() });
                     if let Some(el) = c.find_mut(eid) {
                         el.set_attr(&n, &nid);

@@ -161,6 +161,8 @@ fn list_step(k: Key) -> Option<i64> {
 /// What a dialog draws, row by row.
 pub(super) enum Control {
     Label(String),
+    /// Slides or pages in small, to choose among them.
+    Slides(super::impress::previews::Grid),
     /// The name of a group of controls, with a line to the right end.
     Heading(&'static str),
     /// Grey text that takes the rest of the row.
@@ -251,6 +253,7 @@ pub(super) struct Preview {
     pub strike: bool,
     pub color: Option<u32>,
     pub fill: Option<u32>,
+    pub gradient: Option<std::sync::Arc<ooxml::shade::Gradient>>,
     /// 0 left, 1 centre, 2 right.
     pub align: u8,
     /// Degrees the text is turned, and its indent in pixels.
@@ -375,6 +378,8 @@ pub(super) struct Dialog {
     /// What is being done came from a key pressed on a control, which has to stay in it.
     pub by_key: bool,
     from: HashMap<u8, usize>,
+    /// The list whose options go in several columns, and how many.
+    across: Option<(u8, usize)>,
     /// What each list had chosen when it was painted, and whether it had the keyboard.
     followed: HashMap<u8, (usize, bool)>,
     sights: HashMap<u8, lines::Sight>,
@@ -447,7 +452,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), followed: HashMap::new(), across: None, sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: Spelled::default(), by_key: false, written: vec![] };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -513,6 +518,7 @@ impl Dialog {
     fn options(&self) -> Option<(Vec<String>, usize)> {
         self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
             Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
+            Control::Slides(g) if g.id == self.focus => Some((g.names.clone(), g.selected)),
             _ => None,
         }))
     }
@@ -530,6 +536,27 @@ impl Dialog {
             c.all();
         }
         true
+    }
+    /// The first of the lines in view of a list, with the chosen one among them.
+    pub fn follow(&mut self, id: u8, selected: usize, rows: usize, n: usize) -> usize {
+        let mut from = self.from.get(&id).copied().unwrap_or(0).min(n.saturating_sub(rows));
+        // Once: after that the wheel goes where it wants.
+        let now = (selected, self.focus == id);
+        if self.followed.insert(id, now) != Some(now) && now.1 || !self.from.contains_key(&id) {
+            if selected < from {
+                from = selected;
+            } else if selected >= from + rows {
+                from = selected + 1 - rows;
+            }
+        }
+        self.from.insert(id, from);
+        from
+    }
+    /// The slides of a grid were painted there.
+    pub fn slides_at(&mut self, g: &super::impress::previews::Grid, c: Rect) {
+        self.across = Some((g.id, super::impress::previews::COLUMNS));
+        self.order.push((g.id, Kind::List, g.selected, g.names.len()));
+        self.bboxes.insert(g.id, c);
     }
     pub fn set(&mut self, id: u8, s: &str) {
         self.fields.insert(id, TextField::new(s));
@@ -909,6 +936,15 @@ impl App {
         // At an end there is nothing to choose.
         let choose = |d: i64| focus.map(|(id, _, e, n)| (id, e, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as usize)).filter(|x| x.1 != x.2).map(|x| Act::Choose(x.0, x.2 as u16));
         let in_grid = (kind == Some(Kind::Grid)).then(|| grid::key(d, k, m)).flatten();
+        let across = d.across.filter(|x| x.0 == d.focus).map(|x| x.1 as i64);
+        // Down is a row, not the next one.
+        let step = |k: Key| match (k, across) {
+            (Key::Left, Some(_)) => Some(-1),
+            (Key::Right, Some(_)) => Some(1),
+            (Key::Up | Key::Down, Some(n)) => list_step(k).map(|x| x * n),
+            (Key::PageUp | Key::PageDown, Some(n)) => list_step(k).map(|x| x.signum() * 2 * n),
+            _ => list_step(k),
+        };
         let a = match k {
             _ if in_grid.is_some() => in_grid.map(|x| Act::Grid(d.focus, x)),
             Key::Esc => Some(Act::Cancel),
@@ -948,14 +984,15 @@ impl App {
             // From the only text, the only list: what is typed goes on where it was.
             Key::Up | Key::Down | Key::PageUp | Key::PageDown if kind == Some(Kind::TextField) && d.only_list().is_some() => {
                 let ((id, _, e, n), text) = (d.only_list()?, d.focus);
-                let to = (e as i64 + list_step(k).unwrap_or(0)).clamp(0, n.max(1) as i64 - 1) as u16;
+                let by = list_step(k).unwrap_or(0) * d.across.filter(|x| x.0 == id && matches!(k, Key::Up | Key::Down)).map_or(1, |x| x.1 as i64);
+                let to = (e as i64 + by).clamp(0, n.max(1) as i64 - 1) as u16;
                 self.dialog_action(Act::Choose(id, to));
                 if let Some(d) = &mut self.dialog {
                     d.focus = text;
                 }
                 return None;
             }
-            _ if matches!(kind, Some(Kind::Options | Kind::List)) && list_step(k).is_some() => choose(list_step(k).unwrap_or(0)),
+            _ if matches!(kind, Some(Kind::Options | Kind::List)) && step(k).is_some() => choose(step(k).unwrap_or(0)),
             // The options may be one beside another, as the colours of a row.
             Key::Left | Key::Right if matches!(kind, Some(Kind::Tabs | Kind::Options)) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
@@ -1027,8 +1064,9 @@ impl App {
         let mut taken = Self::lines_wheel(d, mouse, dy);
         for id in lists {
             if d.bboxes.get(&id).is_some_and(|c| inside(*c, mouse.0, mouse.1)) {
+                let by = if d.across.is_some_and(|x| x.0 == id) { 1 } else { 3 };
                 let v = d.from.entry(id).or_default();
-                *v = (*v as i64 + dy.signum() as i64 * 3).max(0) as usize;
+                *v = (*v as i64 + dy.signum() as i64 * by).max(0) as usize;
                 taken = true;
             }
         }
@@ -1046,6 +1084,7 @@ impl App {
     fn control_height(c: &Control) -> f32 {
         match c {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
+            Control::Slides(g) => g.size.1,
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
             Control::Design(_) => super::impress::designs::SAMPLE.1,
@@ -1242,6 +1281,7 @@ impl App {
             Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
             Control::Picture { size, .. } => size.0 + 8.,
+            Control::Slides(g) => g.size.0 + 8.,
             Control::Board(b) => b.borrow().size.0 + 8.,
             Control::Column(a, _) => *a,
         }
@@ -1416,6 +1456,7 @@ impl App {
                 }
                 Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } => *width -= over.min((*width - 100.).max(0.)),
                 Control::List { width, options, .. } => *width -= over.min((*width - self.list_least(options)).max(0.)),
+                Control::Slides(g) => g.size.0 -= over.min((g.size.0 - 240.).max(0.)),
                 Control::Column(a, v) => {
                     let to = *a - over;
                     v.iter_mut().for_each(|r| self.narrow(r, to));
@@ -1675,17 +1716,7 @@ impl App {
                 o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
                 let n = options.len();
                 let max = n.saturating_sub(rows);
-                let mut from = d.from.get(&id).copied().unwrap_or(0).min(max);
-                // Once: after that the wheel goes where it wants.
-                let now = (selected, d.focus == id);
-                if d.followed.insert(id, now) != Some(now) && now.1 || !d.from.contains_key(&id) {
-                    if selected < from {
-                        from = selected;
-                    } else if selected >= from + rows {
-                        from = selected + 1 - rows;
-                    }
-                }
-                d.from.insert(id, from);
+                let from = d.follow(id, selected, rows, n);
                 for (k, s) in options.iter().enumerate().skip(from).take(rows) {
                     let q = [xx + 2., yy + 2. + (k - from) as f32 * 22., width - 4., 22.];
                     if k == selected {
@@ -1712,6 +1743,10 @@ impl App {
                 d.order.push((id, Kind::List, selected, n));
                 d.bboxes.insert(id, c);
                 width + 8.
+            }
+            Control::Slides(g) => {
+                self.paint_slides(o, d, &g, (xx, yy), t);
+                g.size.0 + 8.
             }
             Control::Color { id, color } => {
                 let c = [xx, yy, 64., ch];
@@ -1856,6 +1891,7 @@ impl App {
     }
     pub(super) fn paint_preview(&mut self, o: &mut Vec<Command>, c: Rect, m: &Preview, t: &Theme) {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: m.fill.unwrap_or(0xFFFFFF) });
+        o.extend(m.gradient.as_ref().map(|g| layout::shade(g, c, 0., c[3])));
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         let (x0, y0, x1, y1) = (c[0] + 10., c[1] + 8., c[0] + c[2] - 10., c[1] + c[3] - 8.);
         let (xm, ym) = ((x0 + x1) / 2., (y0 + y1) / 2.);
