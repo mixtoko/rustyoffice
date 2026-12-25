@@ -12,6 +12,7 @@ pub mod figure;
 pub mod fonts;
 pub mod fontwork;
 pub mod geometry;
+pub mod gif;
 pub mod metafile;
 pub mod svg;
 pub mod tiles;
