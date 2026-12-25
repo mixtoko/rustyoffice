@@ -391,7 +391,7 @@ impl Target {
                 "0 0 m 1 1 l S ", "0 0 1 1 re f ", "0 0 1 1 2 2 c h B* ", "W n ", "/P sh ", "[1 0] 0 d ", "BI /W 1 /H 1 /BPC 8 /CS /G ID a EI ", "1 0 0 rg ", "/P scn ", "%%EOF",
                 "begincodespacerange <00><FF> endcodespacerange", "1 beginbfrange <00><FF><0041> endbfrange", "1 beginbfchar <01><D83DDE00> endbfchar",
             ],
-            Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
+            Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$", "<!DOCTYPE a [", "<!DOCTYPE a>", "<?xml ?>", "<a>", "</a>", "<a b='1'/>", "<![CDATA[", "]]>", " id='t'", "<caption>"],
             Target::Embedded => &["Embed", "Link", "embed", "./Object 1", "./Object 1/Object 1", "../Object 1", "Object 1/content.xml", "/", "embeddings/objeto1.xlsx", "rId1", "Package", "Excel.Sheet.12", "position:absolute", "width:1e38pt", "0", "-1", "2147483647"],
             Target::Odf => &[
                 "chart:bar",
@@ -629,6 +629,7 @@ fn plain(b: &[u8]) -> bool {
     pasted(&String::from_utf8_lossy(b));
     pasted_in_cells(&String::from_utf8_lossy(b));
     table(b);
+    brought(b);
     ok
 }
 /// A web page pasted in a document.
@@ -647,6 +648,40 @@ fn pasted_in_cells(html: &str) {
         let r = e.bytes(&l).map(|_| ());
         assert!(r.is_ok(), "a sheet with a pasted page is not saved: {r:?}");
     }
+}
+/// The same bytes as a page or an XML with tables: each one is what its sample says, and a workbook
+/// with them is saved and read again with where they come from.
+fn brought(b: &[u8]) {
+    use spreadsheet::brought::{choices, extract};
+    let Ok(c) = choices(b) else { return };
+    assert!(c.best < c.list.len(), "the one that is chosen first is not there");
+    let few = [0, c.best, c.list.len() - 1];
+    let mut l = spreadsheet::csv::read(String::new(), "t".into());
+    let mut e = spreadsheet::edit::Editor::from_csv(vec![], false);
+    if e.to_excel(&mut l).is_err() {
+        return;
+    }
+    let mut at = 0;
+    for (n, k) in few.iter().enumerate().filter(|(n, k)| !few[..*n].contains(k)) {
+        let x = &c.list[*k];
+        let r = match extract(b, &x.which) {
+            Ok(r) => r,
+            Err(e) => panic!("what is offered cannot be brought: {e}"),
+        };
+        assert_eq!(r.size(), (x.rows, x.columns), "it is not what was offered");
+        let to = format!("file:///t/{n}.xml");
+        if let Ok(r) = e.put_brought(&mut l, 0, (at, 0), &r, Some((&to, &x.which))) {
+            at = r.f1 + 2;
+        }
+    }
+    let kept = e.brought(&l).0;
+    let r = e.bytes(&l).unwrap_or_else(|e| panic!("a sheet with what was brought is not saved: {e}"));
+    let mut q = Package::from_bytes(r).expect("what was saved is not a package");
+    let l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("what was saved is not read");
+    let mut e = spreadsheet::edit::Editor::from_package(q).expect("what was saved is not edited");
+    let again = e.brought(&l).0;
+    let said = |v: &[spreadsheet::brought_edit::Link]| v.iter().map(|k| (k.range.a1(), k.target.clone(), k.which.clone())).collect::<Vec<_>>();
+    assert_eq!(said(&kept), said(&again), "where it comes from was lost");
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {

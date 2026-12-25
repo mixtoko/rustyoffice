@@ -5307,3 +5307,33 @@ Presentaciones y esquemas	Presentaties en overzichten
 Haga clic para añadir un gráfico	Klik om een diagram toe te voegen
 Haga clic para añadir una tabla	Klik om een tabel toe te voegen
 Haga clic para añadir audio o vídeo	Klik om audio of video toe te voegen
+1 tabla actualizada	1 tabel bijgewerkt
+{} tablas actualizadas	{} tabellen bijgewerkt
+Acepta solo si reconoces las rutas y te fías del libro.	Accepteer dit alleen als je de paden herkent en de werkmap vertrouwt.
+Actualizar los datos traídos	Geïmporteerde gegevens bijwerken
+Actualizar todo	Alles bijwerken
+Después se preguntará por {} más.	Daarna wordt naar nog {} gevraagd.
+El archivo es muy grande: solo se ha traído una parte	Het bestand is erg groot: slechts een deel is geïmporteerd
+El archivo es muy grande: solo se ve una parte.	Het bestand is erg groot: slechts een deel wordt getoond.
+En la celda {}	In cel {}
+En una hoja nueva	In een nieuw blad
+Este libro va a leer estos archivos:	Deze werkmap gaat deze bestanden lezen:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Het pad van het bestand in de werkmap bewaren, om de gegevens te kunnen bijwerken
+Leer y actualizar	Lezen en bijwerken
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	De gegevens staan in het blad, maar kunnen niet worden bijgewerkt: het bestand staat op een andere computer in het netwerk
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	De externe gegevens van deze werkmap zijn van een soort die RustyCalc niet kan bijwerken: ze blijven zoals ze zijn
+Los datos que se traen no caben sin escribir encima de otros.	De geïmporteerde gegevens passen niet zonder andere cellen te overschrijven.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	De gegevens in {} nemen nu meer ruimte in, en ernaast staan andere ingevulde cellen.
+No es un archivo HTML ni XML	Het is geen HTML- of XML-bestand
+No hay datos traídos de un archivo HTML o XML	Er zijn geen gegevens uit een HTML- of XML-bestand
+Páginas web y XML	Webpagina’s en XML
+Traer	Importeren
+Traer datos de {}	Gegevens uit {} importeren
+Traer datos de HTML o XML	Gegevens uit HTML of XML importeren
+Traer datos de HTML o XML…	Gegevens uit HTML of XML importeren…
+Ya se está leyendo otro archivo	Er wordt al een ander bestand gelezen
+{}: {} filas y {} columnas	{}: {} rijen en {} kolommen
+¿Sobrescribir las celdas que hay al lado?	De cellen ernaast overschrijven?
+¿Sobrescribir las celdas que ya están escritas?	De al ingevulde cellen overschrijven?
+Se tarda demasiado en leer todos los archivos	Het lezen van alle bestanden duurt te lang
+La ruta es demasiado larga para enseñarla entera	Het pad is te lang om helemaal te tonen

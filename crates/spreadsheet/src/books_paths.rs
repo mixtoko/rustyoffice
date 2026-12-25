@@ -38,7 +38,7 @@ fn encode(s: &str) -> String {
 }
 
 /// The path of a target, with `/` between folders. A server or another scheme stays as written.
-fn path_of(target: &str) -> String {
+pub(super) fn path_of(target: &str) -> String {
     let t = target.trim();
     if !is_url(t) {
         let scheme = t.split(['/', '\\']).next().is_some_and(|h| h.contains(':')) && !is_drive(t);

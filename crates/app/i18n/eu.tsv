@@ -5307,3 +5307,33 @@ Presentaciones y esquemas	Aurkezpenak eta eskemak
 Haga clic para añadir un gráfico	Egin klik diagrama gehitzeko
 Haga clic para añadir una tabla	Egin klik taula gehitzeko
 Haga clic para añadir audio o vídeo	Egin klik audioa edo bideoa gehitzeko
+1 tabla actualizada	Taula 1 eguneratu da
+{} tablas actualizadas	{} taula eguneratu dira
+Acepta solo si reconoces las rutas y te fías del libro.	Onartu bideak ezagutzen badituzu eta liburuaz fidatzen bazara soilik.
+Actualizar los datos traídos	Eguneratu ekarritako datuak
+Actualizar todo	Eguneratu dena
+Después se preguntará por {} más.	Ondoren beste {} galdetuko dira.
+El archivo es muy grande: solo se ha traído una parte	Fitxategia oso handia da: zati bat bakarrik ekarri da
+El archivo es muy grande: solo se ve una parte.	Fitxategia oso handia da: zati bat bakarrik ikusten da.
+En la celda {}	{} gelaxkan
+En una hoja nueva	Orri berri batean
+Este libro va a leer estos archivos:	Liburu honek fitxategi hauek irakurriko ditu:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Gorde liburuan fitxategiaren bidea, datuak eguneratu ahal izateko
+Leer y actualizar	Irakurri eta eguneratu
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Datuak orrian daude, baina ezin izango dira eguneratu: fitxategia sareko beste ordenagailu batean dago
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Liburu honen kanpoko datuak RustyCalc-ek eguneratzen ez dakien motakoak dira: dauden bezala gordetzen dira
+Los datos que se traen no caben sin escribir encima de otros.	Ekartzen diren datuak ez dira sartzen beste batzuen gainean idatzi gabe.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	{} barrutira ekarritako datuek leku gehiago hartzen dute orain, eta ondoan idatzitako beste gelaxka batzuk daude.
+No es un archivo HTML ni XML	Ez da HTML edo XML fitxategi bat
+No hay datos traídos de un archivo HTML o XML	Ez dago HTML edo XML fitxategi batetik ekarritako daturik
+Páginas web y XML	Web-orriak eta XML
+Traer	Ekarri
+Traer datos de {}	Ekarri datuak hemendik: {}
+Traer datos de HTML o XML	Ekarri datuak HTML edo XMLtik
+Traer datos de HTML o XML…	Ekarri datuak HTML edo XMLtik…
+Ya se está leyendo otro archivo	Beste fitxategi bat irakurtzen ari da jada
+{}: {} filas y {} columnas	{}: {} errenkada eta {} zutabe
+¿Sobrescribir las celdas que hay al lado?	Ondoko gelaxkak gainidatzi?
+¿Sobrescribir las celdas que ya están escritas?	Jada idatzita dauden gelaxkak gainidatzi?
+Se tarda demasiado en leer todos los archivos	Gehiegi behar da fitxategi guztiak irakurtzeko
+La ruta es demasiado larga para enseñarla entera	Bidea luzeegia da osorik erakusteko

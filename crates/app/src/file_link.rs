@@ -58,6 +58,12 @@ fn allowed(p: &Path) -> bool {
     own(p) || OTHERS.contains(&extension(p).as_str())
 }
 
+/// Files whose tables a workbook reads again: only as data, after its path has been accepted.
+pub const DATA: &[&str] = &["html", "htm", "xhtml", "xml", "rss", "atom", "gpx", "kml"];
+fn is_data(p: &Path) -> bool {
+    DATA.contains(&extension(p).as_str())
+}
+
 /// `%20` and the like, only once.
 fn decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
@@ -93,7 +99,11 @@ pub fn is_hidden_mark(c: char) -> bool {
 }
 
 /// The path in a target, with `/` between folders, from what it says alone: nothing is touched.
+#[cfg(test)]
 fn parse(target: &str, windows: bool) -> Result<String, Refusal> {
+    parse_as(target, windows, allowed)
+}
+fn parse_as(target: &str, windows: bool, kind: fn(&Path) -> bool) -> Result<String, Refusal> {
     let t = target.trim();
     if t.is_empty() || t.len() > 4096 || t.starts_with('#') {
         return Err(Refusal::NotAFile);
@@ -153,7 +163,7 @@ fn parse(target: &str, windows: bool) -> Result<String, Refusal> {
             return Err(Refusal::Name);
         }
     }
-    if last.is_empty() || last == ".." || !allowed(Path::new(last)) {
+    if last.is_empty() || last == ".." || !kind(Path::new(last)) {
         return Err(Refusal::Kind);
     }
     Ok(s.to_string())
@@ -225,12 +235,19 @@ fn is_program(b: &[u8]) -> bool {
 pub fn check(target: &str, base: Option<&Path>) -> Result<PathBuf, Refusal> {
     check_with(target, base, &crate::platform::is_remote)
 }
+/// The same for a page or an XML that is read as data and never opened. It has its whole path.
+pub fn check_data(target: &str) -> Result<PathBuf, Refusal> {
+    check_as(target, None, &crate::platform::is_remote, is_data)
+}
 fn check_with(target: &str, base: Option<&Path>, remote: &dyn Fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
-    let p = PathBuf::from(parse(target, cfg!(windows))?);
+    check_as(target, base, remote, allowed)
+}
+fn check_as(target: &str, base: Option<&Path>, remote: &dyn Fn(&Path) -> bool, kind: fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
+    let p = PathBuf::from(parse_as(target, cfg!(windows), kind)?);
     let p = if p.is_absolute() { p } else { base.filter(|b| b.is_absolute()).ok_or(Refusal::NoFolder)?.join(p) };
     let real = resolve(&p, remote, cfg!(not(target_os = "macos")))?;
     // A link can have another name than the file.
-    if !allowed(&real) {
+    if !kind(&real) {
         return Err(Refusal::Kind);
     }
     if !real.symlink_metadata().is_ok_and(|m| m.is_file()) {

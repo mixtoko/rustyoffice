@@ -5372,3 +5372,33 @@ Presentaciones y esquemas	Presentations and outlines
 Haga clic para añadir un gráfico	Click to add a chart
 Haga clic para añadir una tabla	Click to add a table
 Haga clic para añadir audio o vídeo	Click to add audio or video
+1 tabla actualizada	1 table refreshed
+{} tablas actualizadas	{} tables refreshed
+Acepta solo si reconoces las rutas y te fías del libro.	Accept only if you recognise the paths and trust the workbook.
+Actualizar los datos traídos	Refresh Imported Data
+Actualizar todo	Refresh All
+Después se preguntará por {} más.	You will then be asked about {} more.
+El archivo es muy grande: solo se ha traído una parte	The file is very large: only part of it was imported
+El archivo es muy grande: solo se ve una parte.	The file is very large: only part of it is shown.
+En la celda {}	In cell {}
+En una hoja nueva	In a new sheet
+Este libro va a leer estos archivos:	This workbook is going to read these files:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Keep the path of the file in the workbook, so the data can be refreshed
+Leer y actualizar	Read and Refresh
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	The data is in the sheet, but it cannot be refreshed: the file is on another computer of the network
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	The external data of this workbook is of a kind that RustyCalc cannot refresh: it is kept as it is
+Los datos que se traen no caben sin escribir encima de otros.	The imported data does not fit without writing over other cells.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	The data imported to {} now takes more room, and there are other cells with content next to it.
+No es un archivo HTML ni XML	It is not an HTML or XML file
+No hay datos traídos de un archivo HTML o XML	There is no data imported from an HTML or XML file
+Páginas web y XML	Web pages and XML
+Traer	Import
+Traer datos de {}	Import Data from {}
+Traer datos de HTML o XML	Import Data from HTML or XML
+Traer datos de HTML o XML…	From HTML or XML…
+Ya se está leyendo otro archivo	Another file is already being read
+{}: {} filas y {} columnas	{}: {} rows and {} columns
+¿Sobrescribir las celdas que hay al lado?	Write over the cells next to it?
+¿Sobrescribir las celdas que ya están escritas?	Write over the cells that already have content?
+Se tarda demasiado en leer todos los archivos	Reading all the files takes too long
+La ruta es demasiado larga para enseñarla entera	The path is too long to be shown whole

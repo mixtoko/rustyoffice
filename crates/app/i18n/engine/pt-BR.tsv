@@ -661,3 +661,12 @@ la tabla no puede ir ahí	a tabela não pode ficar aí
 Algunos formatos de la tabla dinámica eran de campos que ya no están donde estaban, y se han quitado	Alguns formatos da tabela dinâmica eram de campos que não estão mais onde estavam e foram removidos
 Otro campo de la tabla dinámica ya se llama así	Outro campo da tabela dinâmica já tem esse nome
 Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
+El XML no tiene datos que traer	O XML não tem dados para importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O arquivo tem uma codificação que o RustyCalc não sabe ler: salve-o antes em UTF-8
+El archivo ya no tiene esa tabla	O arquivo não tem mais essa tabela
+El archivo ya no tiene esos elementos	O arquivo não tem mais esses elementos
+La página no tiene ninguna tabla	A página não tem nenhuma tabela
+La tabla está vacía	A tabela está vazia
+El libro ha cambiado mientras se leía	A pasta de trabalho mudou durante a leitura
+La ruta del archivo es demasiado larga	O caminho do arquivo é longo demais

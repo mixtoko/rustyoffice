@@ -1,0 +1,196 @@
+//! Data > From HTML or XML, and Refresh All: what is read, when, and what is asked before.
+use super::data::DataAction;
+use super::dialog::Act;
+use super::tests::Bench;
+use super::*;
+
+const PAGE: &str = "<html><body><table><tr><td>menu</td></tr></table><table id=t><caption>Precios</caption><tr><th>Código</th><th>Precio</th></tr><tr><td>007</td><td>1,5</td></tr></table></body></html>";
+
+fn act(b: &mut Bench, a: Action) -> Option<WindowCommand> {
+    let r = b.app.make(a);
+    b.paint();
+    r
+}
+fn done(b: &mut Bench) {
+    b.wait_for(|e| matches!(e, Event::Brought(_)));
+    b.paint();
+}
+fn see(b: &mut Bench, i: usize, f: u32, c: u32) -> String {
+    let v = b.app.sheet_view().unwrap();
+    v.workbook.visible(&v.workbook.sheets[i], f, c)
+}
+fn note(b: &Bench) -> String {
+    b.app.tabs[b.app.current].note.clone().unwrap_or_default()
+}
+/// Chooses the file, and leaves its dialog open.
+fn choose(b: &mut Bench, f: PathBuf) {
+    let Some(WindowCommand::Files(id, what @ FilesFor::Data)) = act(b, Action::Data(DataAction::FromFile)) else { panic!("asks for a file") };
+    b.app.handle_event(Event::Files(id, what, vec![f]));
+    done(b);
+}
+fn refresh(b: &mut Bench) {
+    act(b, Action::Data(DataAction::RefreshAll(false)));
+}
+fn write(b: &mut Bench, f: u32, c: u32, t: &str) {
+    b.app.sheet_view().unwrap().go_to_cell(f, c);
+    b.write(t);
+    b.key(Key::Enter, false);
+}
+
+#[test]
+fn brought_and_read_again() {
+    let dir = testdir::TempDir::new("brought-ui");
+    let page = dir.join("la página.html");
+    std::fs::write(&page, PAGE).unwrap();
+    let mut b = Bench::new();
+    b.action(Action::New);
+    choose(&mut b, page.clone());
+    assert!(b.app.dialog.is_some(), "{}", note(&b));
+    b.key(Key::Enter, false);
+    done(&mut b);
+    assert!(b.app.dialog.is_none());
+    assert_eq!((see(&mut b, 0, 0, 0), see(&mut b, 0, 1, 0), see(&mut b, 0, 1, 1)), ("Código".into(), "007".into(), "1,5".into()));
+    // Chosen here, it is read again without asking.
+    std::fs::write(&page, PAGE.replace("007", "008")).unwrap();
+    refresh(&mut b);
+    assert!(b.app.dialog.is_none());
+    done(&mut b);
+    assert_eq!(see(&mut b, 0, 1, 0), "008");
+    b.key(Key::Char('z'), true);
+    assert_eq!(see(&mut b, 0, 1, 0), "007");
+    let id = b.app.tabs[b.app.current].id;
+    b.app.save_to(id, dir.join("uno.xlsx"));
+
+    // Opened later, nothing is read until its path has been seen and accepted.
+    let mut b = Bench::new();
+    b.app.open(dir.join("uno.xlsx"));
+    b.wait();
+    assert_eq!(see(&mut b, 0, 1, 0), "007");
+    refresh(&mut b);
+    let said = format!("{:?}", b.app.dialog.as_ref().unwrap().content().rows(b.app.dialog.as_ref().unwrap()).iter().flatten().filter_map(|c| match c {
+        super::dialog::Control::Text(t) => Some(t.clone()),
+        _ => None,
+    }).collect::<Vec<_>>());
+    assert!(said.contains("la página.html") && said.contains(&dir.path().file_name().unwrap().to_string_lossy().into_owned()), "{said}");
+    b.key(Key::Esc, false);
+    assert!(b.app.dialog.is_none() && b.app.brought.busy.is_none());
+    refresh(&mut b);
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert_eq!(see(&mut b, 0, 1, 0), "008");
+    // It has grown over something: it is asked, and «no» leaves everything as it was.
+    write(&mut b, 2, 0, "mío");
+    std::fs::write(&page, PAGE.replace("<tr><td>007", "<tr><td>a</td><td>b</td></tr><tr><td>009")).unwrap();
+    refresh(&mut b);
+    done(&mut b);
+    assert!(b.app.prompt.is_some());
+    act(&mut b, Action::Cancelled);
+    assert_eq!((see(&mut b, 0, 1, 0), see(&mut b, 0, 2, 0)), ("008".into(), "mío".into()));
+    refresh(&mut b);
+    done(&mut b);
+    b.app.prompt = None;
+    act(&mut b, Action::Data(DataAction::RefreshAll(true)));
+    assert_eq!((see(&mut b, 0, 1, 0), see(&mut b, 0, 2, 0)), ("a".into(), "009".into()));
+    b.key(Key::Char('z'), true);
+    assert_eq!(see(&mut b, 0, 2, 0), "mío");
+    // The file is no longer there, or no longer has it.
+    std::fs::write(&page, "<p>nada</p>").unwrap();
+    refresh(&mut b);
+    done(&mut b);
+    assert!(note(&b).contains("la página.html"), "{}", note(&b));
+    std::fs::remove_file(&page).unwrap();
+    refresh(&mut b);
+    done(&mut b);
+    assert!(note(&b).contains("no existe"), "{}", note(&b));
+    assert_eq!(see(&mut b, 0, 1, 0), "008");
+}
+#[test]
+fn to_a_new_sheet_and_over_others() {
+    let dir = testdir::TempDir::new("brought-ui-apart");
+    std::fs::write(dir.join("d.xml"), "<r><s a='1'><b>x</b></s><s a='2'><b>y</b></s></r>").unwrap();
+    let mut b = Bench::new();
+    b.action(Action::New);
+    write(&mut b, 1, 0, "mío");
+    b.app.sheet_view().unwrap().go_to_cell(0, 0);
+    // With something in the sheet, a new one is proposed.
+    choose(&mut b, dir.join("d.xml"));
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert_eq!(b.app.sheet_view().unwrap().workbook.sheets[1].name, "d");
+    assert_eq!((see(&mut b, 1, 0, 1), see(&mut b, 1, 2, 1)), ("b".into(), "y".into()));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.app.sheet_view().unwrap().workbook.sheets.len(), 1);
+    // In the active cell, over what is written only if it is accepted.
+    choose(&mut b, dir.join("d.xml"));
+    act(&mut b, Action::Dialog(Act::Choose(2, 0)));
+    act(&mut b, Action::Dialog(Act::Accept));
+    done(&mut b);
+    assert!(b.app.prompt.is_some() && b.app.dialog.is_some());
+    assert_eq!(see(&mut b, 0, 1, 0), "mío");
+    b.app.prompt = None;
+    act(&mut b, Action::Dialog(Act::Button(4)));
+    assert!(b.app.dialog.is_none());
+    assert_eq!(see(&mut b, 0, 1, 0), "1");
+}
+/// A workbook made to read what it should not.
+#[test]
+fn what_a_workbook_cannot_read() {
+    let dir = testdir::TempDir::new("brought-ui-no");
+    let page = dir.join("p.html");
+    std::fs::write(&page, PAGE).unwrap();
+    std::fs::write(dir.join("secreto.txt"), PAGE).unwrap();
+    std::fs::write(dir.join("programa.html"), format!("#!/bin/sh\n{PAGE}")).unwrap();
+    std::fs::create_dir(dir.join("carpeta.html")).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("/dev/zero", dir.join("cero.html")).unwrap();
+        std::os::unix::fs::symlink(dir.join("secreto.txt"), dir.join("enlace.html")).unwrap();
+    }
+    let mut b = Bench::new();
+    b.action(Action::New);
+    choose(&mut b, page.clone());
+    b.key(Key::Enter, false);
+    done(&mut b);
+    let id = b.app.tabs[b.app.current].id;
+    let book = dir.join("uno.xlsx");
+    b.app.save_to(id, book.clone());
+    let good = std::fs::read(&book).unwrap();
+    let own = ::spreadsheet::books::target_of(&page).unwrap();
+    let at = |n: &str| ::spreadsheet::books::target_of(&dir.join(n)).unwrap();
+    let mut all = vec![at("secreto.txt"), at("programa.html"), at("carpeta.html"), at("falta.html"), "file://servidor/x/p.html".into(), "\\\\servidor\\x\\p.html".into(), "file:///proc/self/p.html".into(), "http://example.invalid/p.html".into(), "javascript:p.html".into(), "p.html".into()];
+    #[cfg(unix)]
+    all.extend([at("cero.html"), at("enlace.html")]);
+    // One too long to be seen whole is not asked about, nor read.
+    let long = format!("file:///{}secreto.html", "carpeta/".repeat(60));
+    // What is seen is what is read: nothing turned round, hidden or decoded twice.
+    for (t, seen) in [("file:///a/%E2%80%AElmth.html", "/a/\u{fffd}lmth.html"), ("file:///a%2520b/c.html", "/a%20b/c.html"), ("file:///a%0Ab.html", "/a\u{fffd}b.html")] {
+        assert_eq!(::spreadsheet::books::shown_target(t), seen);
+    }
+    for t in all {
+        let mut q = ooxml::Package::from_bytes(good.clone()).unwrap();
+        let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();
+        assert!(x.contains(&own), "{x}");
+        q.set("xl/connections.xml", x.replace(&own, &t).into_bytes());
+        std::fs::write(&book, q.write().unwrap()).unwrap();
+        let mut b = Bench::new();
+        b.app.open(book.clone());
+        b.wait();
+        refresh(&mut b);
+        assert!(b.app.dialog.is_some(), "{t}");
+        act(&mut b, Action::Dialog(Act::Accept));
+        done(&mut b);
+        assert!(note(&b).contains("No se ha podido leer"), "{t}: {}", note(&b));
+        assert_eq!(see(&mut b, 0, 1, 0), "007", "{t}");
+    }
+    let mut q = ooxml::Package::from_bytes(good).unwrap();
+    let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();
+    q.set("xl/connections.xml", x.replace(&own, &long).into_bytes());
+    std::fs::write(&book, q.write().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(book);
+    b.wait();
+    refresh(&mut b);
+    assert!(b.app.dialog.is_none());
+    done(&mut b);
+    assert!(note(&b).contains("demasiado larga"), "{}", note(&b));
+}

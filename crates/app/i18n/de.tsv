@@ -5371,3 +5371,33 @@ Presentaciones y esquemas	Präsentationen und Gliederungen
 Haga clic para añadir un gráfico	Diagramm durch Klicken hinzufügen
 Haga clic para añadir una tabla	Tabelle durch Klicken hinzufügen
 Haga clic para añadir audio o vídeo	Audio oder Video durch Klicken hinzufügen
+1 tabla actualizada	1 Tabelle aktualisiert
+{} tablas actualizadas	{} Tabellen aktualisiert
+Acepta solo si reconoces las rutas y te fías del libro.	Nur zustimmen, wenn du die Pfade kennst und der Arbeitsmappe vertraust.
+Actualizar los datos traídos	Importierte Daten aktualisieren
+Actualizar todo	Alle aktualisieren
+Después se preguntará por {} más.	Danach wird nach {} weiteren gefragt.
+El archivo es muy grande: solo se ha traído una parte	Die Datei ist sehr groß: Nur ein Teil wurde importiert
+El archivo es muy grande: solo se ve una parte.	Die Datei ist sehr groß: Nur ein Teil wird angezeigt.
+En la celda {}	In Zelle {}
+En una hoja nueva	In einem neuen Blatt
+Este libro va a leer estos archivos:	Diese Arbeitsmappe liest diese Dateien:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Dateipfad in der Arbeitsmappe speichern, um die Daten aktualisieren zu können
+Leer y actualizar	Lesen und aktualisieren
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Die Daten sind im Blatt, können aber nicht aktualisiert werden: Die Datei liegt auf einem anderen Computer im Netzwerk
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Die externen Daten dieser Arbeitsmappe sind von einer Art, die RustyCalc nicht aktualisieren kann: Sie bleiben, wie sie sind
+Los datos que se traen no caben sin escribir encima de otros.	Die importierten Daten passen nicht, ohne andere Zellen zu überschreiben.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Die nach {} importierten Daten brauchen jetzt mehr Platz, und daneben stehen andere beschriebene Zellen.
+No es un archivo HTML ni XML	Es ist keine HTML- oder XML-Datei
+No hay datos traídos de un archivo HTML o XML	Es gibt keine Daten aus einer HTML- oder XML-Datei
+Páginas web y XML	Webseiten und XML
+Traer	Importieren
+Traer datos de {}	Daten aus {} importieren
+Traer datos de HTML o XML	Daten aus HTML oder XML importieren
+Traer datos de HTML o XML…	Daten aus HTML oder XML importieren…
+Ya se está leyendo otro archivo	Es wird bereits eine andere Datei gelesen
+{}: {} filas y {} columnas	{}: {} Zeilen und {} Spalten
+¿Sobrescribir las celdas que hay al lado?	Zellen daneben überschreiben?
+¿Sobrescribir las celdas que ya están escritas?	Bereits beschriebene Zellen überschreiben?
+Se tarda demasiado en leer todos los archivos	Das Lesen aller Dateien dauert zu lange
+La ruta es demasiado larga para enseñarla entera	Der Pfad ist zu lang, um ganz angezeigt zu werden

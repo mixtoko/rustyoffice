@@ -1,0 +1,219 @@
+//! Tables of pages and XML files: what is found, what is written, and files made to do harm.
+use crate::brought::{choices, extract, Brought, Which};
+use crate::edit::Editor;
+use crate::{Range, Workbook};
+
+const PAGE: &str = r#"<!DOCTYPE html><html><head><meta charset="utf-8"><style>td{color:red}</style><script>var a = "<table><tr><td>no</td></tr></table>";</script></head><body>
+<table><tr><td>Menu</td></tr></table><!-- <table><tr><td>no</td></tr></table> -->
+<table id="prices"><caption>Precios <b>de hoy</b></caption>
+<tr><th>Código</th><th>Fecha</th><th>Precio</th><th>Nota</th></tr>
+<tr><td>00123</td><td>05/03/2026</td><td>1.234,50</td><td>=1+1</td></tr>
+<tr><td>00124</td><td>06/03/2026</td><td>7,25</td><td>a<br>b</td></tr></table>
+<table><tr><td><table><tr><td>dentro</td><td>2</td></tr></table></td></tr></table></body></html>"#;
+const XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!-- sales --><shop xmlns:x="urn:x" x:made="2026">
+ <name>Tienda</name>
+ <day date="2026-03-05"><sale id="007"><item>Té &amp; café</item><price cur="EUR">1.5</price><paid>true</paid></sale>
+  <sale id="008"><item>Pan</item><price cur="EUR">12.25</price><paid>false</paid><tag>a</tag><tag>b</tag></sale></day>
+ <day date="2026-03-06"><sale id="009"><item><![CDATA[<b>]]></item><at>2026-03-06T10:30:00</at></sale></day>
+</shop>"#;
+
+fn new() -> (Workbook, Editor) {
+    let mut q = crate::blank::template("Hoja1");
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    (l, Editor::from_package(q).unwrap())
+}
+fn see(l: &Workbook, i: usize, r: &str) -> Vec<Vec<String>> {
+    let r = Range::read(r).unwrap();
+    (r.f0..=r.f1).map(|f| (r.c0..=r.c1).map(|c| l.visible(&l.sheets[i], f, c)).collect()).collect()
+}
+fn is_number(l: &Workbook, f: u32, c: u32) -> bool {
+    l.sheets[0].cell(f, c).is_some_and(|x| x.kind == crate::Kind::Num)
+}
+fn again(l: &Workbook, e: &mut Editor) -> (Workbook, Editor, Vec<u8>) {
+    let b = e.bytes(l).unwrap();
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    (l, Editor::from_package(q).unwrap(), b)
+}
+fn text(b: &Brought) -> Vec<Vec<&str>> {
+    b.rows.iter().map(|r| r.iter().map(|x| x.as_ref().map_or("", |x| x.text.as_str())).collect()).collect()
+}
+
+#[test]
+fn the_tables_of_a_page() {
+    let c = choices(PAGE.as_bytes()).unwrap();
+    let said: Vec<_> = c.list.iter().map(|c| (c.which.clone(), c.name.as_str(), c.rows, c.columns)).collect();
+    assert_eq!(said, [(Which::Table(1), "", 1, 1), (Which::Id("prices".into()), "Precios de hoy", 3, 4), (Which::Table(3), "", 1, 1), (Which::Table(4), "", 1, 2)]);
+    assert_eq!((c.best, c.cut), (1, false));
+    assert_eq!(c.list[1].sample[2], ["00124", "06/03/2026", "7,25", "a b"]);
+    assert_eq!(text(&extract(PAGE.as_bytes(), &Which::Table(4)).unwrap()), [["dentro", "2"]]);
+    assert!(extract(PAGE.as_bytes(), &Which::Table(9)).is_err() && extract(PAGE.as_bytes(), &Which::Id("x".into())).is_err());
+    // The same `id` twice says nothing.
+    let two = "<table id=a><tr><td>1</td></tr></table><table id=a></table><table id=a><tr><td>2</td></tr></table>";
+    let c = choices(two.as_bytes()).unwrap();
+    assert_eq!(c.list.iter().map(|c| c.which.clone()).collect::<Vec<_>>(), [Which::Table(1), Which::Table(3)]);
+    assert!(choices(b"<html><body><p>nada</p></body></html>").is_err() && choices(b"").is_err());
+    // Another encoding, as the page says it.
+    let old = b"<html><head><meta charset=iso-8859-1></head><table><tr><td>a\xF1o</td></tr></table></html>";
+    assert_eq!(choices(old).unwrap().list[0].sample[0][0], "año");
+    assert!(choices(b"<html><head><meta charset=shift_jis></head><table><tr><td>a\xF1o</td></tr></table></html>").is_err());
+}
+#[test]
+fn written_as_in_a_csv() {
+    let (mut l, mut e) = new();
+    let which = Which::Id("prices".into());
+    let b = extract(PAGE.as_bytes(), &which).unwrap();
+    let r = e.put_brought(&mut l, 0, (1, 1), &b, Some(("file:///d/p.html", &which))).unwrap();
+    assert_eq!(r.a1(), "B2:E4");
+    assert_eq!(see(&l, 0, "B3:E4"), [["00123", "05/03/2026", "1.234,50", "=1+1"], ["00124", "06/03/2026", "7,25", "a\nb"]]);
+    assert!(is_number(&l, 2, 2) && is_number(&l, 2, 3) && !is_number(&l, 2, 1));
+    assert!(l.sheets[0].formula(2, 4).is_none());
+    e.undo(&mut l, false);
+    assert!(l.sheets[0].cell(2, 1).is_none() && e.brought(&l).0.is_empty() && !e.can().0);
+}
+#[test]
+fn the_rows_of_an_xml() {
+    let c = choices(XML.as_bytes()).unwrap();
+    assert_eq!(c.list.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["/shop/day", "/shop/day/sale", "/shop/day/sale/tag"]);
+    let sale = Which::Rows("/shop/day/sale".into());
+    let b = extract(XML.as_bytes(), &sale).unwrap();
+    assert_eq!(
+        text(&b),
+        [
+            ["day/date", "id", "item", "price/cur", "price", "paid", "tag", "at"],
+            ["2026-03-05", "007", "Té & café", "EUR", "1.5", "true", "", ""],
+            ["2026-03-05", "008", "Pan", "EUR", "12.25", "false", "a; b", ""],
+            ["2026-03-06", "009", "<b>", "", "", "", "", "2026-03-06T10:30:00"]
+        ]
+    );
+    assert_eq!((c.list[1].rows, c.list[1].columns, c.list[1].sample.len()), (4, 8, 4));
+    let (mut l, mut e) = new();
+    e.put_brought(&mut l, 0, (0, 0), &b, None).unwrap();
+    assert_eq!(see(&l, 0, "A2:F3"), [["05/03/2026", "007", "Té & café", "EUR", "1,5", "VERDADERO"], ["05/03/2026", "008", "Pan", "EUR", "12,25", "FALSO"]]);
+    assert!(is_number(&l, 1, 4) && is_number(&l, 1, 0) && is_number(&l, 3, 7));
+    // One record, and names that only an attribute tells apart.
+    let one = choices(b"<a><b id='1'><id>2</id></b></a>").unwrap();
+    assert_eq!(one.list[one.best].sample, [["@id", "id"], ["1", "2"]]);
+    let feed = b"<rss><channel><title>x</title><item><title>a</title><link>l</link></item><item><title>b</title><link>m</link></item></channel></rss>";
+    let c = choices(feed).unwrap();
+    assert_eq!(c.list[c.best].name, "/rss/channel/item");
+}
+/// Nothing of a DTD is read, and what grows by itself or goes too deep is cut or refused.
+#[test]
+fn made_to_do_harm() {
+    let laughs = r#"<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "ja"><!ENTITY y "&x;&x;&x;">]><a><b>&y;</b><b>&y;</b></a>"#;
+    assert!(choices(laughs.as_bytes()).unwrap_err().contains("DOCTYPE"));
+    let outside = r#"<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a><b>&x;</b><b>&x;</b></a>"#;
+    assert!(choices(outside.as_bytes()).is_err());
+    // One that only names a DTD is read without it, and its entities are not known.
+    let named = r#"<?xml version="1.0"?><!DOCTYPE a SYSTEM "file:///etc/passwd"><a><b>&x;</b><b>2</b></a>"#;
+    assert_eq!(choices(named.as_bytes()).unwrap().list[0].sample[1], ["&x;"]);
+    for bad in ["<a><b>1</b>", "<a><b>1</a></b></c>", "<a", "<!DOCTYPE", "<?xml", "<!--", "<a b=\"", "<>", "< >", "</a>", "<a/><b/>", "<//><//>"] {
+        let _ = choices(bad.as_bytes());
+    }
+    let deep = "<a>".repeat(100_000);
+    assert!(choices(deep.as_bytes()).is_err());
+    let tables = "<table><tr><td>".repeat(50_000);
+    let _ = choices(tables.as_bytes());
+    // Merged cells that would be a million by themselves, many times.
+    let wide = "<table><tr><td rowspan=1000 colspan=1000>a</td></tr></table>".repeat(500);
+    assert!(choices(wide.as_bytes()).unwrap().cut);
+    // More paths, columns and choices than are read.
+    let many: String = (0..20_000).map(|i| format!("<c{i} a='1'>x</c{i}>")).collect();
+    let c = choices(format!("<r><s>{many}</s><s>{many}</s></r>").as_bytes()).unwrap();
+    assert!(c.cut && c.list.len() <= 200);
+    let b = extract(format!("<r><s>{many}</s><s>{many}</s></r>").as_bytes(), &Which::Rows("/r/s".into())).unwrap();
+    assert!(b.cut && b.size() == (3, 1000));
+    // What an XML cannot say is not kept in one.
+    let odd = "<table id='a\u{1}\u{ffff}'><tr><td>1</td></tr></table>";
+    let x = choices(odd.as_bytes()).unwrap().list.remove(0).which;
+    assert_eq!(x, Which::Table(1));
+    let (mut l, mut e) = new();
+    for (n, w) in [Which::Id("a\u{ffff}".into()), Which::Id("\"<&>".into())].into_iter().enumerate() {
+        e.put_brought(&mut l, 0, (n as u32 * 3, 0), &extract(odd.as_bytes(), &x).unwrap(), Some(("file:///a.html", &w))).unwrap();
+        assert_eq!(e.brought(&l).0.len(), n);
+    }
+    // A cell holds what it holds.
+    let long = format!("<r><s>{}</s><s>1</s></r>", "<t>ñandú</t>".repeat(50_000));
+    let b = extract(long.as_bytes(), &Which::Rows("/r/s".into())).unwrap();
+    assert!((32_000..=32_767).contains(&b.rows[1][1].as_ref().unwrap().text.len()));
+    let (mut l, mut e) = new();
+    e.put_brought(&mut l, 0, (0, 0), &b, None).unwrap();
+}
+/// It takes time in proportion to what is read.
+#[test]
+fn nothing_grows_with_the_square() {
+    let t = testdir::CpuTimer::start();
+    let nested = format!("{}{}", "<table><tr><td>".repeat(60), "x ".repeat(2_000_000));
+    let _ = choices(nested.as_bytes());
+    let empty = "<table></table>".repeat(200_000);
+    let _ = choices(empty.as_bytes());
+    let rows: String = "<s a='1' b='2'><c>3</c></s>".repeat(200_000);
+    assert_eq!(choices(format!("<r>{rows}</r>").as_bytes()).unwrap().list[0].rows, 200_001);
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+}
+#[test]
+fn read_again_after_saving() {
+    let (mut l, mut e) = new();
+    let which = Which::Rows("/shop/day/sale".into());
+    let b = extract(XML.as_bytes(), &which).unwrap();
+    let (n, r) = e.put_brought_apart(&mut l, 0, "Ventas: [2026]", &b, Some(("file:///d/a%20b&c.xml", &which))).unwrap();
+    assert_eq!((n, r.a1(), l.sheets[1].name.as_str()), (1, "A1:H4".to_string(), "Ventas 2026"));
+    let p = Which::Id("prices".into());
+    let page = extract(PAGE.as_bytes(), &p).unwrap();
+    e.put_brought(&mut l, 0, (4, 0), &page, Some(("file:///d/p.html", &p))).unwrap();
+    // The place follows the rows that are inserted.
+    e.insert(&mut l, 0, crate::edit::Axis2::Rows, 0, 2).unwrap();
+    let (mut l, mut e, file) = again(&l, &mut e);
+    let (v, others) = e.brought(&l);
+    assert_eq!(others, 0);
+    assert_eq!(v.iter().map(|k| (k.sheet, k.range.a1(), k.target.as_str(), k.which.clone())).collect::<Vec<_>>(), [(0, "A7:D9".to_string(), "file:///d/p.html", p), (1, "A1:H4".to_string(), "file:///d/a%20b&c.xml", which)]);
+    let mut q = ooxml::Package::from_bytes(file).unwrap();
+    let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();
+    assert!(x.contains("url=\"file:///d/a%20b&amp;c.xml\"") && x.contains("<s v=\"prices\"/>"), "{x}");
+    // Shorter and wider; a cell under it is only written over when that is what is wanted.
+    let longer = extract(b"<table id=prices><tr><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr></table>", &v[0].which).unwrap();
+    assert!(!Editor::brought_over(&l, 0, (6, 0), &longer, Some(v[0].range)));
+    e.write(&mut l, 0, vec![(6, 4, "mine".into())]).unwrap();
+    assert!(Editor::brought_over(&l, 0, (6, 0), &longer, Some(v[0].range)));
+    let less = extract(b"<shop><day><sale><item>z</item></sale></day></shop>", &v[1].which).unwrap();
+    e.refresh_brought(&mut l, &[(v[0].clone(), longer), (v[1].clone(), less)]).unwrap();
+    assert_eq!(see(&l, 0, "A7:E8"), [["1", "2", "3", "4", "5"], ["", "", "", "", ""]]);
+    assert_eq!(see(&l, 1, "A1:B3"), [["item", ""], ["z", ""], ["", ""]]);
+    assert_eq!(e.brought(&l).0.iter().map(|k| k.range.a1()).collect::<Vec<_>>(), ["A7:E7", "A1:A2"]);
+    // One step for all of it.
+    e.undo(&mut l, false);
+    assert_eq!((see(&l, 0, "E7:E7"), see(&l, 1, "C2:C2")), (vec![vec!["mine".to_string()]], vec![vec!["Té & café".to_string()]]));
+    assert_eq!(e.brought(&l).0[0].range, v[0].range);
+    e.undo(&mut l, true);
+    let (l, mut e, _) = again(&l, &mut e);
+    assert_eq!(e.brought(&l).0.len(), 2);
+    // What was read for a workbook that is no longer that one is not written.
+    let (mut l2, mut e2) = new();
+    assert!(e2.refresh_brought(&mut l2, &[(v[0].clone(), page)]).is_err());
+}
+/// Queries of other programs: the ones that are not read here stay as they are.
+#[test]
+fn of_other_programs() {
+    let (mut l, mut e) = new();
+    let p = Which::Table(2);
+    let b = extract(PAGE.as_bytes(), &p).unwrap();
+    e.put_brought(&mut l, 0, (0, 0), &b, Some(("file:///d/p.html", &p))).unwrap();
+    let (_, _, file) = again(&l, &mut e);
+    let mut q = ooxml::Package::from_bytes(file).unwrap();
+    let x = String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap();
+    let x = x.replace("</connections>", "<connection id=\"7\" name=\"db\" type=\"5\" refreshedVersion=\"6\"><dbPr connection=\"DSN=x\" command=\"select 1\"/></connection></connections>");
+    q.set("xl/connections.xml", x.into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let (v, others) = e.brought(&l);
+    assert_eq!((v.len(), others), (1, 1));
+    // Brought again to the same cells, there is one and not two.
+    e.put_brought(&mut l, 0, (0, 0), &b, Some(("file:///d/q.html", &p))).unwrap();
+    let (l, mut e, file) = again(&l, &mut e);
+    let (v, others) = e.brought(&l);
+    assert_eq!((v.len(), v[0].target.as_str(), others), (1, "file:///d/q.html", 1));
+    let mut q = ooxml::Package::from_bytes(file).unwrap();
+    assert!(String::from_utf8(q.part("xl/connections.xml").unwrap()).unwrap().contains("DSN=x"));
+}

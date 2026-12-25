@@ -1301,3 +1301,12 @@ Otro campo de la tabla dinámica ya se llama así	Outro campo da tabela dinâmic
 Otro elemento del campo ya se llama así	Outro item do campo já tem esse nome
 La última línea centrada de un párrafo justificado no se guarda en RTF.	A última linha centrada de um parágrafo justificado não é guardada em RTF.
 la tabla no puede ir ahí	a tabela não pode ficar aí
+El XML no tiene datos que traer	O XML não tem dados para importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	O XML traz declarações próprias (DOCTYPE): por segurança não é lido
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	O ficheiro tem uma codificação que o RustyCalc não sabe ler: guarde-o antes em UTF-8
+El archivo ya no tiene esa tabla	O ficheiro já não tem essa tabela
+El archivo ya no tiene esos elementos	O ficheiro já não tem esses elementos
+La página no tiene ninguna tabla	A página não tem nenhuma tabela
+La tabla está vacía	A tabela está vazia
+El libro ha cambiado mientras se leía	O livro mudou enquanto era lido
+La ruta del archivo es demasiado larga	O caminho do ficheiro é demasiado longo

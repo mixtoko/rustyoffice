@@ -1301,3 +1301,12 @@ Otro campo de la tabla dinámica ya se llama así	Un altre camp de la taula din�
 Otro elemento del campo ya se llama así	Un altre element del camp ja es diu així
 La última línea centrada de un párrafo justificado no se guarda en RTF.	L’última línia centrada d’un paràgraf justificat no es desa en RTF.
 la tabla no puede ir ahí	la taula no pot anar aquí
+El XML no tiene datos que traer	L’XML no té dades per importar
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	L’XML porta declaracions pròpies (DOCTYPE): per seguretat no es llegeix
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	El fitxer té una codificació que RustyCalc no sap llegir: desa’l abans en UTF-8
+El archivo ya no tiene esa tabla	El fitxer ja no té aquesta taula
+El archivo ya no tiene esos elementos	El fitxer ja no té aquests elements
+La página no tiene ninguna tabla	La pàgina no té cap taula
+La tabla está vacía	La taula és buida
+El libro ha cambiado mientras se leía	El llibre ha canviat mentre es llegia
+La ruta del archivo es demasiado larga	La ruta del fitxer és massa llarga

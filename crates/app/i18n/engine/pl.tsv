@@ -1281,3 +1281,12 @@ Otro campo de la tabla dinámica ya se llama así	Inne pole tabeli przestawnej m
 Otro elemento del campo ya se llama así	Inny element pola ma już taką nazwę
 La última línea centrada de un párrafo justificado no se guarda en RTF.	Wyśrodkowany ostatni wiersz wyjustowanego akapitu nie jest zapisywany w RTF.
 la tabla no puede ir ahí	tabela nie może się tam znaleźć
+El XML no tiene datos que traer	XML nie zawiera danych do zaimportowania
+El XML trae declaraciones propias (DOCTYPE): por seguridad no se lee	XML zawiera własne deklaracje (DOCTYPE): ze względów bezpieczeństwa nie jest odczytywany
+El archivo tiene una codificación que RustyCalc no sabe leer: guárdalo antes en UTF-8	Plik ma kodowanie, którego RustyCalc nie potrafi odczytać: zapisz go najpierw w UTF-8
+El archivo ya no tiene esa tabla	Plik nie zawiera już tej tabeli
+El archivo ya no tiene esos elementos	Plik nie zawiera już tych elementów
+La página no tiene ninguna tabla	Strona nie zawiera żadnej tabeli
+La tabla está vacía	Tabela jest pusta
+El libro ha cambiado mientras se leía	Skoroszyt zmienił się podczas odczytu
+La ruta del archivo es demasiado larga	Ścieżka pliku jest za długa

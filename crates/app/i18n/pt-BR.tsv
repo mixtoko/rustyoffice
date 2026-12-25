@@ -1831,3 +1831,33 @@ una presentación admite hasta {} diapositivas desde un esquema	uma apresentaç�
 Se ve el fondo del patrón, si lo tiene. Elige un relleno en la lista para poner uno propio.	Vê-se o plano de fundo do mestre, se houver. Escolha um preenchimento na lista para pôr um próprio.
 Ej.: {}	Ex.: {}
 Ir a «{}»	Ir para “{}”
+1 tabla actualizada	1 tabela atualizada
+{} tablas actualizadas	{} tabelas atualizadas
+Acepta solo si reconoces las rutas y te fías del libro.	Aceite somente se reconhecer os caminhos e confiar na pasta de trabalho.
+Actualizar los datos traídos	Atualizar os dados importados
+Actualizar todo	Atualizar tudo
+Después se preguntará por {} más.	Depois será perguntado sobre mais {}.
+El archivo es muy grande: solo se ha traído una parte	O arquivo é muito grande: só uma parte foi importada
+El archivo es muy grande: solo se ve una parte.	O arquivo é muito grande: só uma parte é mostrada.
+En la celda {}	Na célula {}
+En una hoja nueva	Em uma nova planilha
+Este libro va a leer estos archivos:	Esta pasta de trabalho vai ler estes arquivos:
+Guardar en el libro la ruta del archivo, para poder actualizar los datos	Salvar na pasta de trabalho o caminho do arquivo, para poder atualizar os dados
+Leer y actualizar	Ler e atualizar
+Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red	Os dados estão na planilha, mas não poderão ser atualizados: o arquivo está em outro computador da rede
+Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están	Os dados externos desta pasta de trabalho são de um tipo que o RustyCalc não sabe atualizar: são mantidos como estão
+Los datos que se traen no caben sin escribir encima de otros.	Os dados importados não cabem sem escrever por cima de outros.
+Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.	Os dados importados para {} agora ocupam mais espaço, e ao lado há outras células preenchidas.
+No es un archivo HTML ni XML	Não é um arquivo HTML nem XML
+No hay datos traídos de un archivo HTML o XML	Não há dados importados de um arquivo HTML ou XML
+Páginas web y XML	Páginas web e XML
+Traer	Importar
+Traer datos de {}	Importar dados de {}
+Traer datos de HTML o XML	Importar dados de HTML ou XML
+Traer datos de HTML o XML…	Importar dados de HTML ou XML…
+Ya se está leyendo otro archivo	Outro arquivo já está sendo lido
+{}: {} filas y {} columnas	{}: {} linhas e {} colunas
+¿Sobrescribir las celdas que hay al lado?	Substituir as células que estão ao lado?
+¿Sobrescribir las celdas que ya están escritas?	Substituir as células que já estão preenchidas?
+Se tarda demasiado en leer todos los archivos	Ler todos os arquivos demora demais
+La ruta es demasiado larga para enseñarla entera	O caminho é longo demais para ser mostrado inteiro

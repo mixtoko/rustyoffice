@@ -1,0 +1,490 @@
+//! Data > From HTML or XML, and reading again what was brought. A file is read because the user has
+//! just chosen it, or has seen its whole path and accepted it: never because a workbook names it.
+use super::*;
+use crate::file_link::{self, Refusal};
+use ::spreadsheet::books::{shown_target, target_of};
+use ::spreadsheet::brought::{self, Brought, Choices, Which};
+use ::spreadsheet::brought_edit::Link;
+use ::spreadsheet::edit::Editor;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+const LIST: u8 = 1;
+const WHERE: u8 = 2;
+const KEEP: u8 = 3;
+const OVERWRITE: u8 = 4;
+/// Lines of paths asked about at once: all of them have to be seen, and whole.
+const MAX_LINES: usize = 12;
+/// The lines that a path may take, with wide letters and folders that do not fill them.
+fn lines_of(shown: &str) -> usize {
+    shown.chars().count() / 26 + 1
+}
+/// For reading again all that a workbook has: it may have the same large file a thousand times.
+const MAX_TIME: std::time::Duration = std::time::Duration::from_secs(60);
+const SAMPLE: (f32, f32) = (408., 11. * 22. + 4.);
+
+type Got = Vec<(Link, Result<Brought, String>)>;
+/// What another thread has read.
+pub enum Read {
+    /// A file that was chosen, and what it has.
+    File(PathBuf, Arc<Vec<u8>>, Result<Choices, String>),
+    /// The cells of what was chosen in it.
+    Cells(Result<Brought, String>),
+    Again(Got),
+}
+/// Its tab and the number of the job.
+pub type Message = (u64, u64, Box<Read>);
+
+#[derive(Default)]
+pub(in super::super) struct Bringing {
+    num: u64,
+    pub(in super::super) busy: Option<u64>,
+    /// Targets that can be read in each tab without asking again. The ones that were chosen in the
+    /// file dialog have the path that was chosen; the others are checked each time.
+    accepted: HashMap<(u64, String), Option<PathBuf>>,
+    /// Read again, waiting for whether they go over other cells.
+    waiting: Option<(u64, Got)>,
+}
+
+fn said(e: &str) -> String {
+    crate::lang::tr(e).to_string()
+}
+/// The bytes of a file, if it is one and it is not too large.
+fn bytes_of(p: &Path) -> Result<Vec<u8>, String> {
+    use std::io::Read as _;
+    let m = std::fs::metadata(p).map_err(|e| e.to_string())?;
+    if !m.is_file() {
+        return Err(said("No es un archivo"));
+    }
+    let mut v = vec![];
+    std::fs::File::open(p).and_then(|f| f.take(brought::MAX_FILE + 1).read_to_end(&mut v)).map_err(|e| e.to_string())?;
+    if v.len() as u64 > brought::MAX_FILE { Err(said("El archivo es demasiado grande")) } else { Ok(v) }
+}
+/// Whatever a strange file does, the program goes on.
+fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err("no se ha podido leer".into())).map_err(|e| said(&e))
+}
+/// Where a target of a workbook leads, once accepted.
+fn checked(target: &str) -> Result<PathBuf, String> {
+    file_link::check_data(target).map_err(|e| said(if e == Refusal::Kind { "No es un archivo HTML ni XML" } else { e.message() }))
+}
+
+/// Which table of the file, and where it goes.
+struct Choose {
+    path: PathBuf,
+    bytes: Arc<Vec<u8>>,
+    c: Choices,
+    at: usize,
+    /// The sheet and the cell it goes to.
+    cell: (usize, u32, u32),
+    names: Vec<String>,
+    apart: bool,
+    keep: bool,
+    /// A CSV has one sheet, and no place to keep where it comes from.
+    csv: bool,
+    working: bool,
+    cells: Option<Brought>,
+}
+impl Content for Choose {
+    fn title(&self) -> String {
+        trf!("Traer datos de {}", self.path.file_name().unwrap_or_default().to_string_lossy())
+    }
+    fn width(&self) -> f32 {
+        740.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Traer")
+    }
+    fn mark(&self, _: u8) -> Option<Act> {
+        Some(Act::Accept)
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let now = &self.c.list[self.at];
+        let name = match &now.which {
+            Which::Rows(p) => p.clone(),
+            _ => self.names[self.at].clone(),
+        };
+        let mut v = vec![
+            vec![Control::List { id: LIST, width: 280., rows: 11, options: self.names.clone(), selected: self.at }, Control::Cells(now.sample.clone(), SAMPLE)],
+            vec![Control::Muted(trf!("{}: {} filas y {} columnas", name, now.rows, now.columns))],
+        ];
+        if self.c.cut {
+            v.push(vec![Control::Muted("El archivo es muy grande: solo se ve una parte.".into())]);
+        }
+        if !self.csv {
+            let here = trf!("En la celda {}", format!("{}{}", ::spreadsheet::letters(self.cell.2), self.cell.1 + 1));
+            v.push(vec![Control::Label("Dónde:".into()), Control::Dropdown { id: WHERE, width: 260., options: vec![here, said("En una hoja nueva")], selected: self.apart as usize }]);
+            v.push(vec![Control::Checkbox { id: KEEP, text: "Guardar en el libro la ruta del archivo, para poder actualizar los datos".into(), on: self.keep }]);
+        }
+        if self.working {
+            v.push(vec![Control::Muted("Leyendo…".into())]);
+        }
+        v
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(LIST, i) if !self.working => {
+                self.at = (i as usize).min(self.c.list.len() - 1);
+                self.cells = None;
+            }
+            Act::Choose(WHERE, i) => self.apart = i == 1,
+            Act::Toggle(KEEP) => self.keep = !self.keep,
+            // The answer to what `put` asks.
+            Act::Button(OVERWRITE) => self.put(app, d, true),
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if self.working {
+            return Err(String::new());
+        }
+        if self.cells.is_some() {
+            self.put(app, d, false);
+        } else {
+            let (b, w) = (self.bytes.clone(), self.c.list[self.at].which.clone());
+            app.read_apart(d.tab, move || Read::Cells(guarded(|| brought::extract(&b, &w))))?;
+            self.working = true;
+        }
+        if d.close { Ok(()) } else { Err(d.note.take().unwrap_or_default()) }
+    }
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        let Ok(x) = x.downcast::<Result<Brought, String>>() else { return };
+        self.working = false;
+        match *x {
+            Ok(b) => {
+                self.cells = Some(b);
+                self.put(app, d, false);
+            }
+            Err(e) => d.note = Some(e),
+        }
+    }
+}
+impl Choose {
+    /// Writes the cells; if something is under them, it asks before (`sure`: it already did).
+    fn put(&mut self, app: &mut App, d: &mut Dialog, sure: bool) {
+        let Some(b) = self.cells.take() else { return };
+        let (i, f, c) = self.cell;
+        if !self.apart && !sure && app.sheet_view().is_some_and(|v| Editor::brought_over(&v.workbook, i, (f, c), &b, None)) {
+            self.cells = Some(b);
+            app.prompt = Some(super::super::file::Prompt {
+                de: Some(d.tab),
+                text: "¿Sobrescribir las celdas que ya están escritas?".into(),
+                detail: "Los datos que se traen no caben sin escribir encima de otros.".into(),
+                buttons: vec![("Sobrescribir", Action::Dialog(Act::Button(OVERWRITE))), ("Cancelar", Action::Cancelled)],
+            });
+            return;
+        }
+        let which = self.c.list[self.at].which.clone();
+        let target = target_of(&self.path).filter(|_| self.keep && !self.csv);
+        let from = target.as_deref().map(|t| (t, &which));
+        let title = Some(&self.c.list[self.at].name).filter(|n| !n.is_empty() && !matches!(which, Which::Rows(_))).cloned();
+        let title = title.unwrap_or_else(|| self.path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+        let done = app.dialog_edit(|e, v| {
+            if self.apart {
+                e.put_brought_apart(&mut v.workbook, i, &title, &b, from)
+            } else {
+                e.put_brought(&mut v.workbook, i, (f, c), &b, from).map(|r| (i, r))
+            }
+        });
+        match done {
+            Ok((n, r)) => {
+                if self.apart {
+                    app.go_to_new_sheet(n);
+                }
+                if let Some(v) = app.sheet_view() {
+                    v.choose(r);
+                }
+                if let Some(t) = target {
+                    app.brought.accepted.insert((d.tab, t), Some(self.path.clone()));
+                } else if self.keep && !self.csv {
+                    app.notify("Los datos están en la hoja, pero no se podrán actualizar: el archivo está en otro equipo de la red");
+                }
+                if b.cut {
+                    app.notify("El archivo es muy grande: solo se ha traído una parte");
+                }
+                d.close = true;
+            }
+            Err(e) => {
+                self.cells = Some(b);
+                d.note = Some(e);
+            }
+        }
+    }
+}
+
+/// The files that a workbook asks for, before reading them.
+struct Accept {
+    /// Targets, and how they are seen.
+    list: Vec<(String, String)>,
+    more: usize,
+}
+impl Content for Accept {
+    fn title(&self) -> String {
+        "Actualizar los datos traídos".into()
+    }
+    fn width(&self) -> f32 {
+        620.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Leer y actualizar")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = vec![vec![Control::Muted("Este libro va a leer estos archivos:".into())]];
+        v.extend(self.list.iter().map(|x| vec![Control::Text(x.1.clone())]));
+        if self.more > 0 {
+            v.push(vec![Control::Muted(trf!("Después se preguntará por {} más.", self.more))]);
+        }
+        v.push(vec![Control::Muted("Acepta solo si reconoces las rutas y te fías del libro.".into())]);
+        v
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        for (t, _) in &self.list {
+            app.brought.accepted.insert((d.tab, t.clone()), None);
+        }
+        let (links, _) = app.brought_links();
+        let next = app.not_accepted(&links);
+        if !next.is_empty() {
+            *self = Accept::of(next);
+            return Err(String::new());
+        }
+        app.read_again(links)
+    }
+}
+impl Accept {
+    fn of(v: Vec<String>) -> Accept {
+        let all = v.len();
+        let mut left = MAX_LINES;
+        let list = v.into_iter().map(|t| (shown_target(&t), t)).map_while(|(s, t)| {
+            left = left.checked_sub(lines_of(&s))?;
+            Some((t, s))
+        });
+        let list: Vec<_> = list.collect();
+        Accept { more: all - list.len(), list }
+    }
+}
+
+impl App {
+    /// Data > From HTML or XML: asks for the file.
+    pub(in super::super) fn request_data(&mut self) -> Option<WindowCommand> {
+        if !self.confirm_cell(0, 0) {
+            return None;
+        }
+        self.sheet_view()?;
+        if !self.can_edit() {
+            self.notify(conditional::note(self));
+            return None;
+        }
+        Some(WindowCommand::Files(self.tabs.get(self.current)?.id, FilesFor::Data))
+    }
+    /// Does a job in another thread, one at a time.
+    fn read_apart(&mut self, tab: u64, job: impl FnOnce() -> Read + Send + 'static) -> Result<(), String> {
+        if self.brought.busy.is_some() {
+            return Err("Ya se está leyendo otro archivo".into());
+        }
+        self.brought.num += 1;
+        let (num, em) = (self.brought.num, self.sender.clone());
+        let thread = move || {
+            em(Event::Brought((tab, num, Box::new(job()))));
+            crate::platform::release_memory();
+        };
+        std::thread::Builder::new().name("datos".into()).stack_size(16 << 20).spawn(thread).map_err(|_| "no se ha podido empezar")?;
+        self.brought.busy = Some(tab);
+        Ok(())
+    }
+    /// The file that was chosen.
+    pub(in super::super) fn read_data(&mut self, id: u64, path: PathBuf) {
+        let job = move || {
+            let r = guarded(|| {
+                let b = bytes_of(&path)?;
+                let c = brought::choices(&b)?;
+                Ok((b, c))
+            });
+            let (b, c) = r.map_or_else(|e| (vec![], Err(e)), |(b, c)| (b, Ok(c)));
+            Read::File(path, Arc::new(b), c)
+        };
+        if let Err(e) = self.read_apart(id, job) {
+            self.notify(e);
+        }
+    }
+    fn choose_data(&mut self, path: PathBuf, bytes: Arc<Vec<u8>>, c: Choices) {
+        let csv = self.tabs.get(self.current).and_then(|t| t.editor.as_ref()).is_some_and(|e| e.is_csv());
+        let Some((i, _, (f, col))) = self.active() else { return };
+        let names = c.list.iter().enumerate().map(|(n, x)| match &x.which {
+            // The last ones tell them apart: the beginning is the same for all.
+            Which::Rows(p) => {
+                let v: Vec<&str> = p.trim_start_matches('/').split('/').collect();
+                v[v.len().saturating_sub(2)..].join(" / ")
+            }
+            _ if !x.name.is_empty() => x.name.clone(),
+            _ => trf!("Tabla {}", n + 1),
+        });
+        let names = names.collect();
+        let at = c.best.min(c.list.len().saturating_sub(1));
+        // Over what is written, a new sheet is what is wanted more often.
+        let apart = !csv && self.sheet_view().and_then(|v| v.sheet().map(|h| h.num_cells() > 0)).unwrap_or(false);
+        self.open_dialog(Box::new(Choose { path, bytes, c, at, cell: (i, f, col), names, apart, keep: true, csv, working: false, cells: None }), vec![], LIST);
+    }
+
+    fn brought_links(&mut self) -> (Vec<Link>, usize) {
+        let Some(Tab { view: View::Sheet(v), editor: Some(e), .. }) = self.tabs.get_mut(self.current) else { return (vec![], 0) };
+        e.brought(&v.workbook)
+    }
+    /// The targets of those that nobody has accepted in this tab. Those too long to be seen whole are not even asked about.
+    fn not_accepted(&self, links: &[Link]) -> Vec<String> {
+        let tab = self.current_tab();
+        let mut seen = HashSet::new();
+        links.iter().map(|k| k.target.clone()).filter(|t| !self.brought.accepted.contains_key(&(tab, t.clone())) && lines_of(&shown_target(t)) <= MAX_LINES && seen.insert(t.clone())).collect()
+    }
+    /// Data > Refresh All. With `over`, the answer to whether it goes over other cells.
+    pub(in super::super) fn refresh_data(&mut self, over: bool) {
+        if over {
+            let Some((tab, v)) = self.brought.waiting.take() else { return };
+            return self.put_again(tab, v, true);
+        }
+        if !self.confirm_cell(0, 0) || self.sheet_view().is_none() {
+            return;
+        }
+        if !self.can_edit() {
+            return self.notify(conditional::note(self));
+        }
+        let (links, others) = self.brought_links();
+        if links.is_empty() {
+            return self.notify(if others > 0 { "Los datos externos de este libro son de un tipo que RustyCalc no sabe actualizar: se conservan como están" } else { "No hay datos traídos de un archivo HTML o XML" });
+        }
+        let ask = self.not_accepted(&links);
+        if !ask.is_empty() {
+            return self.open_dialog(Box::new(Accept::of(ask)), vec![], CANCEL);
+        }
+        if let Err(e) = self.read_again(links) {
+            self.notify(e);
+        }
+    }
+    /// Reads them in another thread: each file once.
+    fn read_again(&mut self, links: Vec<Link>) -> Result<(), String> {
+        let tab = self.current_tab();
+        // Only what has been accepted, whatever the workbook says.
+        let from: Vec<_> = links.into_iter().map(|k| (self.brought.accepted.get(&(tab, k.target.clone())).cloned(), k)).collect();
+        let job = move || {
+            let mut files: HashMap<String, Result<Arc<Vec<u8>>, String>> = HashMap::new();
+            let mut left = ::spreadsheet::edit::MAX_CELLS as usize;
+            let since = std::time::Instant::now();
+            let got = from.into_iter().map(|(chosen, k)| {
+                let Some(chosen) = chosen else { return (k, Err(said("La ruta es demasiado larga para enseñarla entera"))) };
+                if since.elapsed() > MAX_TIME {
+                    return (k, Err(said("Se tarda demasiado en leer todos los archivos")));
+                }
+                let b = files.entry(k.target.clone()).or_insert_with(|| guarded(|| bytes_of(&chosen.map_or_else(|| checked(&k.target), Ok)?).map(Arc::new))).clone();
+                let r = b.and_then(|b| guarded(|| brought::extract(&b, &k.which))).and_then(|b| {
+                    let (f, c) = b.size();
+                    left = left.checked_sub(f * c).ok_or_else(|| said("Son demasiadas celdas de una vez"))?;
+                    Ok(b)
+                });
+                (k, r)
+            });
+            Read::Again(got.collect())
+        };
+        self.read_apart(tab, job)
+    }
+    pub(in super::super) fn brought_event(&mut self, (tab, num, r): Message) {
+        if num != self.brought.num {
+            return;
+        }
+        self.brought.busy = None;
+        let Some(i) = self.tabs.iter().position(|p| p.id == tab) else { return };
+        match *r {
+            Read::File(path, b, Ok(c)) => {
+                self.choose(i);
+                if self.sheet_view().is_some() {
+                    self.choose_data(path, b, c);
+                }
+            }
+            Read::File(path, _, Err(e)) => {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.tabs[i].note = Some(trf!("No se ha podido leer «{}»: {}", name, e));
+            }
+            Read::Cells(r) => {
+                let here = std::mem::replace(&mut self.current, i);
+                self.give_dialog(tab, Box::new(r));
+                self.current = here;
+            }
+            Read::Again(v) => self.put_again(tab, v, false),
+        }
+    }
+    /// Puts what has been read again in its place, as one step; if other cells are in the way, it asks.
+    fn put_again(&mut self, tab: u64, v: Got, sure: bool) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == tab) else { return };
+        let here = std::mem::replace(&mut self.current, i);
+        let Some(l) = self.sheet_view().map(|v| &v.workbook) else {
+            self.current = here;
+            return;
+        };
+        let over: Vec<String> = v
+            .iter()
+            .filter(|(k, r)| r.as_ref().is_ok_and(|b| Editor::brought_over(l, k.sheet, (k.range.f0, k.range.c0), b, Some(k.range))))
+            .map(|(k, _)| format!("{}!{}", l.sheets.get(k.sheet).map_or("", |h| &h.name), k.range.a1()))
+            .collect();
+        if !over.is_empty() && !sure {
+            self.prompt = Some(super::super::file::Prompt {
+                de: Some(tab),
+                text: "¿Sobrescribir las celdas que hay al lado?".into(),
+                detail: trf!("Los datos traídos a {} ocupan ahora más, y al lado hay otras celdas escritas.", over.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
+                buttons: vec![("Sobrescribir", Action::Data(super::super::data::DataAction::RefreshAll(true))), ("Cancelar", Action::Cancelled)],
+            });
+            self.brought.waiting = Some((tab, v));
+            self.current = here;
+            return;
+        }
+        let (mut good, mut failed) = (vec![], vec![]);
+        for (k, r) in v {
+            match r {
+                Ok(b) => good.push((k, b)),
+                Err(e) => {
+                    let p = shown_target(&k.target);
+                    failed.push(trf!("No se ha podido leer «{}»: {}", p.rsplit('/').next().unwrap_or_default(), e));
+                }
+            }
+        }
+        let cut = good.iter().any(|x| x.1.cut);
+        let n = good.len();
+        if n > 0 {
+            if let Err(e) = self.dialog_edit(|e, v| e.refresh_brought(&mut v.workbook, &good)) {
+                failed.push(said(&e));
+            }
+        }
+        let t = match failed.first() {
+            Some(e) if failed.len() == 1 => e.clone(),
+            Some(e) => format!("{} ({})", e, trf!("y {} más", failed.len() - 1)),
+            None if cut => said("El archivo es muy grande: solo se ha traído una parte"),
+            None if n == 1 => said("1 tabla actualizada"),
+            None => trf!("{} tablas actualizadas", n),
+        };
+        self.tabs[i].note = Some(t);
+        self.current = here;
+    }
+
+    /// The first cells of a table: each column as wide as it needs, while there is room.
+    pub(super) fn paint_cells(&mut self, o: &mut Vec<Command>, v: &[Vec<String>], [x, y, w, h]: Rect, t: &Theme) {
+        const ROW: f32 = 22.;
+        o.push(Command::Rect { x, y, w, h, color: t.field });
+        o.push(Command::Clip { x, y, w, h });
+        let columns = v.iter().map(Vec::len).max().unwrap_or(0);
+        let mut left = x;
+        for c in 0..columns {
+            if left > x + w {
+                break;
+            }
+            let most = v.iter().filter_map(|r| r.get(c)).map(|s| s.chars().count()).max().unwrap_or(0);
+            let cw = (most as f32 * 7. + 14.).clamp(44., 200.);
+            for (i, s) in v.iter().enumerate().filter_map(|(i, r)| Some((i, r.get(c)?))) {
+                self.raw_clipped(o, s, left + 6., y + (i as f32 + 0.5) * ROW, cw - 10., 12., t.text);
+            }
+            left += cw;
+            o.push(Command::Rect { x: left, y, w: 1., h: v.len() as f32 * ROW, color: t.line });
+        }
+        for i in 1..=v.len() {
+            o.push(Command::Rect { x, y: y + i as f32 * ROW, w: left.min(x + w) - x, h: 1., color: t.line });
+        }
+        o.push(Command::EndClip);
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+    }
+}
