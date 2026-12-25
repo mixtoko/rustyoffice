@@ -20,6 +20,7 @@ pub struct Still {
 }
 /// The first frame of a file, or none if it cannot be known here or takes too long. It waits: never
 /// from the thread of a window.
+#[cfg_attr(test, allow(dead_code))]
 pub fn of(file: &Path) -> Option<Still> {
     let o = Options { file: file.into(), size: (SIDE, SIDE), from: 0, to: None, cut: 0, fade: (0, 0), volume: 0., mute: true, looping: false, silent: true, still: true };
     let mut c = command(&o).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
@@ -72,13 +73,17 @@ pub(super) fn run<E: Engine>(e: &mut E, o: &Options, tell: &mut dyn FnMut(Said, 
     let Some(own) = e.picture() else { return tell(Said::Unknown, &[]) };
     let (w, h) = within(own, o.size);
     e.size(w, h);
+    // The one it already has ready is of the size it was opened with.
+    e.seek(0);
     e.volume(0., true);
     e.play(true);
-    let (mut px, mut last) = (vec![], None);
+    let (mut px, mut new, mut last) = (vec![], vec![], None);
     let until = Instant::now() + LIMIT;
     while Instant::now() < until {
-        match e.next(Duration::from_millis(40), &mut px) {
-            Next::Frame(w, h) if px.len() == w as usize * h as usize * 4 && px.len() <= MAX_PIXELS * 4 => {
+        match e.next(Duration::from_millis(40), &mut new) {
+            // One in transit may still have the other size.
+            Next::Frame(w2, h2) if (w2, h2) == (w, h) && new.len() == w as usize * h as usize * 4 && new.len() <= MAX_PIXELS * 4 => {
+                std::mem::swap(&mut px, &mut new);
                 last = Some((w as usize, h as usize));
                 if !blank(&px) || e.position() >= BLANK {
                     break;

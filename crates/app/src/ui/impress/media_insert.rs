@@ -47,7 +47,7 @@ pub(in crate::ui) fn media_kind(name: &str, bytes: &[u8]) -> Option<(&'static st
 pub(crate) const EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "3gp", "avi", "wmv", "asf", "mkv", "webm", "mpg", "mpeg", "ogv", "m4a", "wma", "ogg", "oga", "opus", "mp3", "aac", "wav", "flac", "aif", "aiff", "mid", "midi"];
 
 /// A clip already read, on its way to a slide.
-pub(in crate::ui) struct Clip {
+pub struct Clip {
     bytes: Vec<u8>,
     ext: &'static str,
     mime: &'static str,
