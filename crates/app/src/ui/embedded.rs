@@ -369,10 +369,12 @@ impl App {
                 return self.note_on(id, trf!("No se ha guardado: ya existe {}", path.file_name().unwrap_or_default().to_string_lossy()));
             }
         }
-        let note = match ooxml::save_atomic(&path, &c.bytes) {
+        let (b, lost) = super::tools::properties::outgoing(c.bytes.clone());
+        let note = match ooxml::save_atomic(&path, &b) {
             Ok(()) => {
                 self.shared.object = None;
-                trf!("Copia guardada en {}", path.file_name().unwrap_or_default().to_string_lossy())
+                let said = trf!("Copia guardada en {}", path.file_name().unwrap_or_default().to_string_lossy());
+                if lost.is_empty() { said } else { format!("{said}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&lost))) }
             }
             Err(e) => {
                 self.let_object_go();

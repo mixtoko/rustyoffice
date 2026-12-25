@@ -177,7 +177,9 @@ pub struct NewGraphic<'a> {
     pub size: (i64, i64),
     /// Data, extension and content type.
     pub pictures: Vec<(Vec<u8>, String, &'a str)>,
-    /// What the relationships of the pictures are called in it, before their number.
+    /// The part and the workbook of its charts.
+    pub charts: Vec<(Vec<u8>, Vec<u8>)>,
+    /// What the relationships of the pictures, and those of the charts, are called in it, before their number.
     pub names: &'a str,
 }
 
@@ -729,6 +731,10 @@ impl Editor {
             let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
             let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data.clone(), "image", kind).map_err(err)?;
             graphic = graphic.replace(&format!("r:embed=\"{}{i}\"", g.names), &format!("r:embed=\"{rel}\""));
+        }
+        for (i, (xml, book)) in g.charts.iter().enumerate().rev() {
+            let rel = self.put_carried(&part, xml, book)?.ok_or("ese tipo de gráfico no puede ir dentro de un grupo")?;
+            graphic = graphic.replace(&format!("r:id=\"{}{i}\"", g.names), &format!("r:id=\"{rel}\""));
         }
         let n = self.max_docpr() + 1;
         let name = if g.name.is_empty() { format!("Dibujo {n}") } else { g.name.to_string() };

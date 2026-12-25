@@ -102,7 +102,7 @@ pub fn own(q: &mut Package) -> Vec<crate::custom::Property> {
     }
 }
 /// Where the package keeps its core properties, by its relationships.
-fn core_path(q: &mut Package) -> Option<String> {
+pub(crate) fn core_path(q: &mut Package) -> Option<String> {
     let rels = String::from_utf8(q.part("_rels/.rels").ok()?).ok()?;
     let mut i = 0;
     while let Some((a, end, _, _)) = element(&rels, "Relationship", i) {

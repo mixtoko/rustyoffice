@@ -367,3 +367,9 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 
 1. **Help > Find a Command…**
 2. **Tools > Change Keyboard Shortcuts…**
+
+### Remove personal data
+
+1. Tick “Remove personal data when saving”. **Tools > Preferences…**
+2. The author goes, and the names and dates of comments and changes.
+3. What stays: custom properties, names typed inside Excel notes, the comments of a PDF and the .bak copy.

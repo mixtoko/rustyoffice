@@ -51,7 +51,7 @@ fn orders_and_texts_exist() {
                 }
             }
             let v = topics(k, &t);
-            assert!((12..=24).contains(&v.len()), "{name}: {}", v.len());
+            assert!((12..=26).contains(&v.len()), "{name}: {}", v.len());
             assert_eq!(v.iter().flat_map(|t| &t.steps).filter(|s| s.order.is_some()).count(), paths);
             for t in &v {
                 assert!((1..=6).contains(&t.steps.len()), "{l:?} {}", t.title);

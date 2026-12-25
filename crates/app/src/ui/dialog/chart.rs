@@ -1465,8 +1465,9 @@ impl ChartDialog {
             }
             Act::Choose(PIE_AS, i) => {
                 for q in self.g.groups.iter_mut().filter(|q| q.kind == ChartKind::Circular { stub: false }) {
-                    q.tilt = (i == 1).then(|| q.tilt.unwrap_or(30.));
-                    q.split = (i > 1).then(|| Split { bar: i == 3, ..q.split.take().unwrap_or_default() });
+                    // With part of it aside it is always flat.
+                    q.tilt = q.tilt.filter(|_| i == 0);
+                    q.split = (i > 0).then(|| Split { bar: i == 2, ..q.split.take().unwrap_or_default() });
                     q.counterclockwise &= i == 0;
                 }
             }
@@ -1865,11 +1866,11 @@ impl ChartDialog {
             }
             ChartKind::Circular { stub } => {
                 if !stub {
-                    let options = ["Circular", "Circular en 3D", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
-                    v.push(vec![drop(PIE_AS, options, match &q.split {
-                        Some(s) => 2 + s.bar as usize,
-                        None => q.is_cake() as usize,
-                    })]);
+                    let options = ["Circular", "Con un segundo círculo", "Con una barra al lado"].map(String::from).to_vec();
+                    v.push(vec![drop(PIE_AS, options, q.split.as_ref().map_or(0, |s| 1 + s.bar as usize))]);
+                    if q.is_cake() || self.g.can_be_solid() {
+                        v.push(vec![check(SOLID, "En 3D", q.is_cake())]);
+                    }
                 }
                 if q.split.is_some() {
                     v.push(vec![label("Porciones aparte"), field(SPLIT_N)]);

@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 
 /// Shapes ready to go in the line of a text document.
 pub struct ForWriter {
-    /// `a:graphic`, whose pictures are called `NAME` and their number.
+    /// `a:graphic`, whose pictures and charts, each on its own count, are called `NAME` and their number.
     pub graphic: String,
     pub name: String,
     pub description: Option<String>,
@@ -16,26 +16,34 @@ pub struct ForWriter {
     pub width: Emu,
     pub height: Emu,
     pub pictures: Vec<Picture>,
+    /// The part and the workbook of each, as they were.
+    pub charts: Vec<(Vec<u8>, Vec<u8>)>,
 }
 pub struct Picture {
     pub data: Vec<u8>,
     pub ext: String,
     pub kind: &'static str,
 }
-/// Name of the relationships of the pictures, until they have their own.
+/// Name of the relationships of the pictures and the charts, until they have their own.
 pub const NAME: &str = "rustyPicture";
 
 /// The numbers of the shapes without text begin here.
 const NO_TEXT: u32 = 1 << 24;
 
 /// What there is on the first page of a PPTX, as shapes no wider than `width` and no taller than
-/// `height`. An error when something in it would be lost (a table, a chart, a video).
+/// `height`. An error when something in it would be lost (a table, a chart that
+/// Word does not take in a group, a video).
 pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, String> {
     let lost = || "las formas copiadas usan algo que no se puede pegar aquí".to_string();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     let mut v = std::mem::take(&mut p.slides.first_mut().ok_or_else(lost)?.shapes);
-    if !p.warnings.is_empty() || v.is_empty() || !v.iter().all(fits) {
+    if !p.warnings.is_empty() || v.is_empty() || !v.iter().all(fits) || matches!(&v[..], [Shape { kind: Kind::Chart(_), .. }]) {
+        return Err(lost());
+    }
+    let charts = charts(ooxml, &p).ok_or_else(lost)?;
+    let modern = |b: &[u8]| ooxml::xml::Node::read(b).map_or(true, |n| ooxml::chart::modern::is_modern(&n));
+    if charts.iter().any(|c| modern(&c.0)) {
         return Err(lost());
     }
     let mut shape = if v.len() == 1 {
@@ -58,13 +66,24 @@ pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, St
         let m = p.media.get(*m).ok_or_else(lost)?;
         pictures.push(Picture { data: z.read(&m.origin).ok_or_else(lost)?, ext: m.ext.clone(), kind: image_kind(&m.ext) });
     }
-    Ok(ForWriter { graphic, name: shape.name, description: shape.description, width: shape.bbox.w.max(0), height: shape.bbox.h.max(0), pictures })
+    Ok(ForWriter { graphic, name: shape.name, description: shape.description, width: shape.bbox.w.max(0), height: shape.bbox.h.max(0), pictures, charts })
+}
+/// The parts and the workbooks of the charts of a PPTX, as they are in it. `None` if some is not whole.
+pub(super) fn charts(ooxml: &[u8], p: &Pres) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
+    if p.charts.is_empty() {
+        return Some(vec![]);
+    }
+    let mut q = ooxml::Package::from_bytes(ooxml.to_vec()).ok()?;
+    p.charts.iter().map(|c| {
+        let part = c.from.as_ref()?;
+        Some((q.part(part).ok()?, ooxml::chart::parts::book_of(&mut q, part).unwrap_or_default()))
+    }).collect()
 }
 
 pub(super) fn fits(s: &Shape) -> bool {
     let bullets = |b: &Body| b.paragraphs.iter().any(|p| matches!(p.bullet, Some(Bullet::Image { .. })));
     s.placeholder.is_none() && s.clip.is_none() && !s.text.as_deref().is_some_and(bullets) && match &s.kind {
-        Kind::Table(_) | Kind::Chart(_) => false,
+        Kind::Table(_) => false,
         Kind::Group(v) => v.iter().all(fits),
         _ => true,
     }
@@ -130,6 +149,9 @@ impl in_text::Host for Host {
     }
     fn keeps_glue(&self) -> bool {
         true
+    }
+    fn chart(&mut self, i: usize) -> Option<String> {
+        Some(format!("{NAME}{i}"))
     }
     fn next(&mut self) -> u32 {
         self.next += 1;

@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **Personal data removed when saving** (Tools > Preferences): the author, who saved it last, and the names and dates of comments and tracked
+  changes, which become Author1, Author2… It also goes for versions, templates, copies for the mail, the drafts of a mail merge and documents inside others; if
+  something cannot be cleaned or looked at, it is said. A Word, Excel or PowerPoint file that asks for it itself is saved so too. What the document
+  says in its text, its pictures and its own properties is not touched.
+- **A page of a text or of a sheet as a picture** (PNG, JPG or SVG): File > Export Page as Image, Save As with that extension, or `--convert`.
+- **Where Enter goes in a sheet** is chosen in Tools > Preferences: down, right, up, left or nowhere; with Shift, the other way.
+- Mail merge: the texts of a condition can have other fields inside, written «Name».
 - **RustyImpress: the path of a motion effect is seen over the slide** when its shape is chosen, with its start and its end, and the Animation menu makes the text
   of a box appear paragraph by paragraph or all at once. The animation pane says how each text begins, to tell the boxes apart.
 - **RustyDraw and RustyImpress: the gallery of shapes works with the keyboard**: the arrows go through it, and Enter chooses a shape and, once more, puts it in the
@@ -37,6 +44,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Charts inside a group are seen, printed, changed and saved** in the three programs, in both formats. Excel, Word and PowerPoint put them there when a chart
   is grouped with its arrows or its texts: a sheet left them out, also when it was saved as ODS, and so did a text and a presentation in some places. In
   RustyCalc a double click on one of them opens its dialog, and a chart can now be grouped with shapes and pictures. The tables of a group of a slide too.
+  Those groups are copied, cut, pasted and duplicated with their charts, also from one program to another: in the same workbook they go on reading its cells, and
+  in another one their data goes to a new sheet.
 - **RustyCalc: groups are turned, and several shapes, pictures and lines together**, with the handle over them or with a number, in one step.
 - **Printing at a scale** in texts, slides and drawings, as in sheets: fitted to the paper, at its size or from 50 to 200 %.
 - **Save As in every kind of file**: also templates (DOTX, OTT, XLTX, OTS, POTX, OTP, OTG), files with macros and presentations that open full screen, each one
@@ -84,6 +93,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc: in a sheet from right to left, turned texts, as those of the axes of a chart, were higher than their place.
 - Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
+- The recent files that are no longer in their place are marked in the list, as in the launcher.
+- The list of targets of a cross-reference shows the whole number of a paragraph (2.b, not b).
 - **Charts in a dark or coloured design are read**: their letters and their grid were always the greys of a white page. New charts, and those pasted with the
   usual colours, take the colours of the design by their name, so that they change with it, also in PowerPoint and LibreOffice.
 - RustyImpress: in the designs with shapes at the edges, the date, the footer and the slide number are no longer over them.
@@ -148,6 +159,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   in a long document, and bringing indexes and references up to date takes a third less.
 - **RustyImpress and RustyDraw: with thousands of shapes on a page**, changing the look of all of them, duplicating or pasting them and marking them for
   redaction looked for each one among the rest: 5,000 in bold took from 1.4 to 5 seconds, and take 0.3.
+
+### Fixed: RustyCalc
+- RustyCalc: a chart that was cut is pasted as it was, also if another one has been inserted since. The new one was pasted.
+- RustyCalc: a sheet with more than sixty charts in view is painted again without drawing them all each time.
 
 ## [0.9.0-alpha] - 2026-12-24
 

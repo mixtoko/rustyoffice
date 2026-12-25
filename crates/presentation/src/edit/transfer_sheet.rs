@@ -1,6 +1,6 @@
 //! Shapes that go from a spreadsheet to the clipboard and back: the same bytes as those of the
 //! slides, so that a slide or a text takes them as shapes, with a mark to know them by in a sheet.
-use super::transfer::{find, record, records, rename_prefixes, MAGIC, MAX_TOTAL};
+use super::transfer::{chart_record, find, read_chart, record, records, rename_prefixes, MAGIC, MAX_TOTAL};
 use super::*;
 use ooxml::tree::Tree;
 
@@ -12,19 +12,21 @@ pub struct SheetShape {
     /// Identifiers with the pictures they are of (extension and bytes) and with the links.
     pub pictures: Vec<(String, String, Vec<u8>)>,
     pub links: Vec<(String, String)>,
+    /// Identifiers with the charts they are of (their part and their workbook).
+    pub charts: Vec<(String, Vec<u8>, Vec<u8>)>,
     /// In points.
     pub size: (f32, f32),
 }
 /// The properties that a shape has in a slide and not in a sheet.
 fn with_slide_properties(e: &mut Elem, new: &mut dyn FnMut() -> Elem) {
     e.walk_mut(&mut |e| {
-        if ["nvSpPr", "nvCxnSpPr", "nvGrpSpPr", "nvPicPr"].iter().any(|n| e.is(n)) && e.child("nvPr").is_none() {
+        if ["nvSpPr", "nvCxnSpPr", "nvGrpSpPr", "nvPicPr", "nvGraphicFramePr"].iter().any(|n| e.is(n)) && e.child("nvPr").is_none() {
             e.children.push(Child::E(new()));
         }
     });
 }
 /// Copied shapes with what they name.
-fn packed(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, String)], theme: Option<&[u8]>) -> Option<Vec<u8>> {
+fn packed(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, String)], charts: &[(String, Vec<u8>, Vec<u8>)], theme: Option<&[u8]>) -> Option<Vec<u8>> {
     let mut o = MAGIC.to_vec();
     record(&mut o, 1, xml.as_bytes());
     let mut relationship = |id: &str, kind: &str, target: &str, external: bool, b: &[u8]| {
@@ -38,6 +40,9 @@ fn packed(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, S
     for (id, to) in links {
         relationship(id, "hyperlink", to, true, &[]);
     }
+    for (id, xml, book) in charts {
+        chart_record(&mut o, id, xml, book);
+    }
     if let Some(t) = theme {
         record(&mut o, 4, t);
     }
@@ -45,8 +50,8 @@ fn packed(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, S
 }
 /// Shapes of a text document as copied shapes, which in a slide go to the middle all together. Their
 /// XML has the prefixes `p`, `a` and `r`, and does not declare them. For the rest, as [`SheetShape`].
-pub fn shapes_of_a_text(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, String)], theme: Option<&[u8]>) -> Option<Vec<u8>> {
-    packed(&format!("<clip xmlns:p=\"{SLIDE}\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\" centred=\"together\">{xml}</clip>"), pictures, links, theme)
+pub fn shapes_of_a_text(xml: &str, pictures: &[(String, String, Vec<u8>)], links: &[(String, String)], charts: &[(String, Vec<u8>, Vec<u8>)], theme: Option<&[u8]>) -> Option<Vec<u8>> {
+    packed(&format!("<clip xmlns:p=\"{SLIDE}\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\" centred=\"together\">{xml}</clip>"), pictures, links, charts, theme)
 }
 impl SheetShape {
     /// As copied shapes. In a slide it goes to the middle. `theme` is the part with its colours.
@@ -59,7 +64,7 @@ impl SheetShape {
         with_slide_properties(&mut root, &mut || t.new("p:nvPr"));
         let mut xml = String::new();
         root.write(&mut xml);
-        packed(&xml, &self.pictures, &self.links, theme)
+        packed(&xml, &self.pictures, &self.links, &self.charts, theme)
     }
     /// If that is what some copied shapes are.
     pub fn read(b: &[u8]) -> Option<SheetShape> {
@@ -87,7 +92,8 @@ impl SheetShape {
                 _ => return None,
             }
         }
-        Some(SheetShape { xml: rename_prefixes(&xml, &[("p".into(), "xdr".into())]), pictures, links, size })
+        let charts = records(b, 6).filter_map(read_chart).map(|(id, xml, book)| (String::from_utf8_lossy(id).into_owned(), xml.to_vec(), book.to_vec())).collect();
+        Some(SheetShape { xml: rename_prefixes(&xml, &[("p".into(), "xdr".into())]), pictures, links, charts, size })
     }
 }
 
@@ -98,13 +104,13 @@ mod tests {
 
     fn shape() -> SheetShape {
         let xml = format!("<xdr:sp xmlns:z=\"urn:z\"><xdr:nvSpPr><xdr:cNvPr id=\"2\" name=\"{}\"><a:hlinkClick r:id=\"rId2\"/></xdr:cNvPr><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:embed=\"rId1\"/><a:stretch/></a:blipFill></xdr:spPr><xdr:txBody><a:bodyPr/><a:p><a:r><a:rPr sz=\"1100\"/><a:t>xdr:hola</a:t></a:r></a:p></xdr:txBody></xdr:sp>", escape("a xdr:b > p:c"));
-        SheetShape { xml, pictures: vec![("rId1".into(), "png".into(), b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89".to_vec())], links: vec![("rId2".into(), "https://example.org/".into())], size: (100., 50.) }
+        SheetShape { xml, pictures: vec![("rId1".into(), "png".into(), b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89".to_vec())], links: vec![("rId2".into(), "https://example.org/".into())], charts: vec![("rId3".into(), b"<c/>".to_vec(), vec![1])], size: (100., 50.) }
     }
     #[test]
     fn there_and_back() {
         let s = shape();
         let r = SheetShape::read(&s.bytes(None).unwrap()).unwrap();
-        assert_eq!((r.xml, r.pictures, r.links, r.size), (s.xml, s.pictures, s.links, s.size));
+        assert_eq!((r.xml, r.pictures, r.links, r.charts, r.size), (s.xml, s.pictures, s.links, s.charts, s.size));
     }
     #[test]
     fn on_a_slide_it_is_a_shape_in_the_middle() {

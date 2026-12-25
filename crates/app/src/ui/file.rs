@@ -486,8 +486,12 @@ impl App {
         if ext == "pdf" {
             return self.export_pdf(path);
         }
-        if matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg") {
-            return self.export_image(path);
+        if as_image(p, &ext) {
+            if matches!(p.view, View::Slides(_)) {
+                return self.export_image(path);
+            }
+            self.export_page_image(path);
+            return None;
         }
         let asked = path;
         let path = named(p, &asked);
@@ -525,7 +529,7 @@ impl App {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
-        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg");
+        let image = as_image(p, &ext);
         if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
             let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
@@ -575,7 +579,9 @@ impl App {
             let mut done = None;
             // Nothing else has changed: the file stays as it is, and so does what it keeps of itself.
             if let Some(c) = version.as_ref().filter(|_| p.path == path && !p.is_modified()) {
-                let b = odf::versions::change(&crate::formats::opendocument(&path)?, c)?;
+                let b;
+                (b, lost) = super::tools::properties::outgoing(crate::formats::opendocument(&path)?.to_vec());
+                let b = odf::versions::change(&b, c)?;
                 let b = super::modify::write(b, &mut wanted, &mut lost)?;
                 write_over(&path, &crate::encrypted::seal(key.as_ref(), b)?, keep)?;
                 return Ok(true);
@@ -681,7 +687,7 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // What was asked about has been answered.
-        lost.retain(|t| !p.told.has(&path, t));
+        lost.retain(|t| [crate::formats::STILL_THERE, crate::formats::UNSEEN].contains(&t.as_str()) || !p.told.has(&path, t));
         self.shared.files.lost.clone_from(&lost);
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
@@ -692,6 +698,10 @@ impl App {
                 let mut note = trf!("Copia guardada en {}", name);
                 if left_out {
                     note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::lang::message(::spreadsheet::changes::LEFT_OUT)));
+                }
+                let people = crate::formats::of_people(&lost);
+                if !people.is_empty() {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&people)));
                 }
                 p.note = Some(super::impress::redact::warned(p, note));
                 p.leave_editing();
@@ -1022,13 +1032,26 @@ fn in_rtf(docx: Vec<u8>, props: &Option<Box<(ooxml::properties::Properties, bool
         Some(p) => ooxml::properties::set_in_ooxml(docx, &p.0)?,
         None => docx,
     };
-    crate::rtf::from_docx(&docx)
+    let mut warnings = vec![];
+    let docx = super::tools::properties::without_people(docx, crate::settings::private(), &mut None, &mut warnings);
+    let mut r = crate::rtf::from_docx(&docx)?;
+    r.warnings.extend(warnings);
+    Ok(r)
+}
+/// A page of it is exported as a picture with that extension.
+fn as_image(p: &Tab, ext: &str) -> bool {
+    let has_pages = match &p.view {
+        View::Slides(_) | View::Sheet(_) => true,
+        View::Word(v) => v.slides.is_none(),
+        _ => false,
+    };
+    has_pages && matches!(ext, "png" | "svg" | "jpg" | "jpeg")
 }
 /// The name that a document is saved with if that one is asked for: with an extension that says a format it can have.
 fn named(p: &Tab, asked: &Path) -> PathBuf {
     let ext = asked.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let (custom, valid) = own_formats(p);
-    if matches!(ext.as_str(), "pdf") || matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg") {
+    if ext == "pdf" || as_image(p, &ext) {
         return asked.to_path_buf();
     }
     if !ext.is_empty() && !crate::formats::legacy(asked) && (ext == custom || valid.contains(&ext.as_str())) {

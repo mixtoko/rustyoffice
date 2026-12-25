@@ -863,22 +863,32 @@ impl App {
         if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
             return None;
         }
+        // Its signatures are kept, and with them who it names: that is told, also to the command line.
+        self.shared.files.lost.clear();
+        let lost = &mut self.shared.files.lost;
+        let mut said = |note: String, b: &[u8]| {
+            let told = super::tools::properties::outgoing_file(&p.path, b, None).1;
+            lost.clone_from(&told);
+            if told.is_empty() { note } else { format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&told))) }
+        };
         if path == p.path {
             // Over itself: it already is that file.
-            self.tabs[i].note = Some("Guardado".into());
+            let note = said(crate::lang::tr("Guardado").into(), &std::fs::read(path).unwrap_or_default());
+            self.tabs[i].note = Some(note);
             return Some(None);
         }
         let copying = self.shared.files.copying;
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let r = std::fs::read(&p.path).map_err(|e| e.to_string()).and_then(|b| ooxml::save_atomic(path, &b).map_err(|e| e.to_string()));
+        let note = if copying { trf!("Copia guardada en {}", name) } else { crate::lang::tr("Guardado").into() };
+        let r = std::fs::read(&p.path).map_err(|e| e.to_string()).and_then(|b| ooxml::save_atomic(path, &b).map_err(|e| e.to_string()).map(|()| said(note, &b)));
         let p = &mut self.tabs[i];
         match r {
-            Ok(()) if copying => p.note = Some(trf!("Copia guardada en {}", name)),
-            Ok(()) => {
+            Ok(note) if copying => p.note = Some(note),
+            Ok(note) => {
                 crate::recent::record(path);
                 crate::file_lock::let_go(&p.path);
                 (p.path, p.title, p.stamp) = (path.to_path_buf(), name, stamp(path));
-                p.note = Some("Guardado".into());
+                p.note = Some(note);
             }
             Err(e) => p.note = Some(trf!("No se ha guardado: {}", e)),
         }
@@ -1105,6 +1115,42 @@ mod tests {
         b.app.save_to(id, other.clone());
         assert!(b.app.tabs[0].path == other && std::fs::read(&other).unwrap() == SIGNED);
         wait(false);
+    }
+    /// The copy of one without changes keeps its signatures, and the names in it are told.
+    #[test]
+    fn a_signed_copy_says_that_it_names_somebody() {
+        let d = testdir::TempDir::new("firmado-nombres");
+        let id = ::signatures::pkcs12::open(P12, "prueba").unwrap();
+        let o = ::signatures::odf::Options { now: ::signatures::date::now(), ..Default::default() };
+        let who = ooxml::properties::Properties { author: "Zutana Gil".into(), ..Default::default() };
+        let b = ::signatures::sign(&ooxml::properties::set_in_odf(odt("Hola"), &who).unwrap(), &id, &o).unwrap();
+        for (private, copying) in [(false, false), (true, false), (true, true)] {
+            let (p, other) = (d.join("a.odt"), d.join(format!("b {private} {copying}.odt")));
+            std::fs::write(&p, &b).unwrap();
+            let mut t = Bench::new();
+            open(&mut t, &p);
+            let id = t.app.tabs[0].id;
+            crate::settings::PRIVATE_HERE.set(private);
+            if copying {
+                t.app.save_copy_to(id, other.clone());
+            } else {
+                t.app.save_to(id, other.clone());
+            }
+            let told = |t: &Bench| t.app.tabs[0].note.as_ref().is_some_and(|n| n.contains(crate::formats::STILL_THERE));
+            let first = told(&t);
+            // Over itself too.
+            t.app.save_to(id, t.app.tabs[0].path.clone());
+            crate::settings::PRIVATE_HERE.set(false);
+            assert_eq!([first, told(&t)], [private; 2], "{:?}", t.app.tabs[0].note);
+            assert!(std::fs::read(&other).unwrap() == b);
+            // From the command line.
+            let mut t = Bench::new();
+            open(&mut t, &p);
+            crate::settings::PRIVATE_HERE.set(private);
+            let lost = t.app.convert_to(&d.join(format!("c {private} {copying}.odt")));
+            crate::settings::PRIVATE_HERE.set(false);
+            assert_eq!(lost.unwrap(), if private { vec![crate::formats::STILL_THERE] } else { vec![] });
+        }
     }
     #[test]
     fn a_check_that_fails_says_the_signatures_cannot_be_read() {

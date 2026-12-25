@@ -3952,7 +3952,6 @@ Se guarda como	Honela gordetzen da
 Si el campo	Eremu hau bada
 Solo cambiar su valor	Aldatu balioa soilik
 Texto si no	Testua bestela
-Texto si se cumple	Testua betetzen bada
 Valor (nada: vacío)	Balioa (ezer ez: hutsik)
 es distinto de	desberdina da:
 Nueva ventana	Leiho berria
@@ -4916,7 +4915,6 @@ Alto (%)	Altuera (%)
 Es solo un adorno: el lector de pantalla se lo salta	Apaingarria baino ez da: pantaila-irakurleak saltatu egiten du
 Lo elegido no tiene texto	Hautatutakoak ez du testurik
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Objektu bat dago hautatuta: sakatu Esc gelaxkei formatua emateko
-Circular en 3D	Sektore-diagrama 3Dn
 Con un segundo círculo	Bigarren zirkulu batekin
 Con una barra al lado	Barra batekin alboan
 Porciones aparte	Aparteko zatiak
@@ -5011,6 +5009,12 @@ Que los nuevos empiecen con ella	Berriak harekin hastea
 las hojas de macros de Excel 4 no son de este formato, y puede que Excel no abra el archivo: guárdalo como .xlsm	Excel 4 makro-orriak ez dira formatu honetakoak, eta baliteke Excelek fitxategia ez irekitzea: gorde .xlsm gisa
 las hojas de macros de Excel 4 se guardan como hojas normales	Excel 4 makro-orriak orri arrunt gisa gordetzen dira
 Ajustar al papel	Doitu paperera
+Quitar los datos personales al guardar	Kendu datu pertsonalak gordetzean
+Autor y nombres de comentarios y cambios; no lo escrito en el texto ni las fotos	Egilea eta iruzkin eta aldaketen izenak; ez testuan idatzitakoa, ezta argazkiak ere
+parte de los datos personales no se ha podido quitar: el archivo los lleva	ezin izan da datu pertsonalen zati bat kendu: fitxategiak baditu
+lleva dentro objetos en los que no se ha podido mirar si hay datos personales	barruan dituen objektu batzuetan ezin izan da begiratu datu pertsonalik dagoen
+los nombres de sus autores: el propio archivo pide quitarlos al guardar	egileen izenak: fitxategiak berak eskatzen du gordetzean kentzeko
+Texto si se cumple (con «Campo» dentro si hace falta)	Testua betetzen bada (barruan «Eremua» behar bada)
 En 3D	3Dn
 Prismas	Prismak
 Cilindros	Zilindroak
@@ -5024,6 +5028,16 @@ Inclinación (°)	Inklinazioa (°)
 Perspectiva (°)	Perspektiba (°)
 Con la tabla de datos se dibuja plano.	Datu-taularekin laua marrazten da.
 {} de {}: el resto no se puede cambiar	{} / {}: gainerakoa ezin da aldatu
+Exportar página como imagen…	Esportatu orria irudi gisa…
+Exportada la página {} de {} a {}	{}. orria, guztira {}, hona esportatuta: {}
+no hay ninguna página	ez dago orririk
+Intro en una hoja	Sartu tekla orri batean
+Baja una celda	Gelaxka bat behera
+Va a la derecha	Eskuinera doa
+Sube una celda	Gelaxka bat gora
+Va a la izquierda	Ezkerrera doa
+Se queda en la celda	Gelaxkan geratzen da
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Grafikoen datuak orri berrietan daude, «{}» orritik «{}» orrira
 Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, gelaxkan; Esc teklak bertan behera uzten du.
 Más bordes…	Ertz gehiago…
 Al incluirlas, también cuentan a partir de ahora.	Sartuz gero, hemendik aurrera ere kontatuko dira.

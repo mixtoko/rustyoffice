@@ -171,3 +171,7 @@ Notez-le : sans lui, le fichier ne peut pas s'ouvrir.
 * Vérifier l'orthographe | correcteur, dictionnaire, langue
 Si la langue manque, téléchargez-la.
 * Trouver une commande ou changer son raccourci | personnaliser le clavier
+* Retirer les données personnelles | auteur, confidentialité, métadonnées
+Cochez {}.
+L'auteur est retiré, ainsi que les noms et les dates des commentaires et des modifications.
+Restent les propriétés personnalisées, les noms écrits dans les notes d'Excel, les commentaires d'un PDF et la copie .bak.

@@ -1,6 +1,6 @@
 //! Shapes of a slide or a drawing for a workbook, over its cells.
 use super::model::*;
-use super::to_writer::{fits, seen};
+use super::to_writer::{charts, fits, seen};
 use super::write_pptx::in_sheet::{self, Target};
 use super::{read_pptx, Zip};
 
@@ -8,6 +8,8 @@ pub enum Reference {
     /// Its extension and its bytes.
     Picture(String, Vec<u8>),
     Link(String),
+    /// Its part and its workbook, as they were.
+    Chart(Vec<u8>, Vec<u8>),
 }
 /// Shapes ready to go over the cells: one, or a group with all of them.
 pub struct ForSheet {
@@ -19,7 +21,7 @@ pub struct ForSheet {
 }
 
 /// What there is on the first page of a PPTX. An error when something in it would be lost (a
-/// table, a chart, a video), or when it is only a picture.
+/// table, a video), or when it is only a picture.
 pub fn for_sheet(ooxml: &[u8]) -> Result<ForSheet, String> {
     let lost = || "las formas copiadas usan algo que no se puede pegar aquí".to_string();
     let mut z = Zip::from_bytes(ooxml)?;
@@ -39,10 +41,12 @@ pub fn for_sheet(ooxml: &[u8]) -> Result<ForSheet, String> {
     let origin = (shape.bbox.x, shape.bbox.y);
     prepare(&mut shape, origin);
     let (xml, targets) = in_sheet::shape(&shape, p.media.len()).ok_or_else(lost)?;
+    let charts = charts(ooxml, &p).ok_or_else(lost)?;
     let mut references = vec![];
     for (id, t) in targets {
         references.push((id, match t {
             Target::Link(to) => Reference::Link(to),
+            Target::Chart(i) => charts.get(i).cloned().map(|(xml, book)| Reference::Chart(xml, book)).ok_or_else(lost)?,
             Target::Picture(m) => {
                 let m = p.media.get(m).ok_or_else(lost)?;
                 Reference::Picture(m.ext.to_ascii_lowercase(), z.read(&m.origin).ok_or_else(lost)?)

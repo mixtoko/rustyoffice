@@ -35,13 +35,13 @@ const HOWS: [(How, &str); 4] = [
 const NAMED: usize = 5;
 
 /// How many were written, and the records without an address that can be written to.
-pub(super) type Written = (usize, Vec<usize>);
+pub(super) type Written = (usize, Vec<usize>, Vec<String>);
 
 /// Writes the drafts. `advance` says how many are done, and answers whether to go on.
 pub(super) fn write(m: &Mail, dir: &Path, p: &Template, d: &Data, rows: &[usize], stop: &AtomicBool, advance: &dyn Fn(usize) -> bool) -> Result<Written, String> {
     let mut fonts = Fonts::default();
     let (subject, text, name) = (Pattern::new(&m.subject, d)?, Pattern::new(&m.text, d)?, Pattern::new(&m.name, d)?);
-    let (mut n, mut skipped) = (0, vec![]);
+    let (mut n, mut skipped, mut told) = (0, vec![], vec![]);
     for (i, row) in rows.iter().enumerate() {
         if !advance(i) {
             return Err("cancelado".into());
@@ -50,7 +50,9 @@ pub(super) fn write(m: &Mail, dir: &Path, p: &Template, d: &Data, rows: &[usize]
             skipped.push(row + 1);
             continue;
         };
-        let b = p.generate_held(d, &[*row], &mut |_| true)?;
+        // It is for somebody else.
+        let b;
+        (b, told) = crate::ui::outgoing_or_none(p.generate_held(d, &[*row], &mut |_| true)?)?;
         let subject = subject.with(d, *row);
         let bytes = if m.how == How::Text {
             let e = Editor::new(b)?;
@@ -73,10 +75,10 @@ pub(super) fn write(m: &Mail, dir: &Path, p: &Template, d: &Data, rows: &[usize]
         n += 1;
     }
     advance(rows.len());
-    Ok((n, skipped))
+    Ok((n, skipped, told))
 }
 /// What the panel says at the end.
-pub(super) fn note(dir: &Path, (n, skipped): &Written) -> String {
+pub(super) fn note(dir: &Path, (n, skipped, told): &Written) -> String {
     let mut s = trf!("Borradores guardados en {}: {}. No se ha enviado nada", name(dir), n);
     if !skipped.is_empty() {
         let mut v = skipped.iter().take(NAMED).map(usize::to_string).collect::<Vec<_>>().join(", ");
@@ -84,6 +86,9 @@ pub(super) fn note(dir: &Path, (n, skipped): &Written) -> String {
             v.push('…');
         }
         s = format!("{}. {s}", trf!("Sin dirección válida: {} (registros {})", skipped.len(), v));
+    }
+    if !told.is_empty() {
+        s = format!("{s}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(told)));
     }
     s
 }
@@ -192,9 +197,16 @@ mod tests {
         std::fs::write(&data, "Name;E-mail\nAnn;ann@example.org\nBob;nobody\nEva;\"Eva Ñ <eva@example.org>\"\n").unwrap();
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
+        // It asks for nobody to be in it, and that goes for what is attached.
+        let made = ooxml::properties::set_in_ooxml(b.app.tabs[0].bytes().unwrap(), &ooxml::properties::Properties { author: "Zutana Gil".into(), ..Default::default() }).unwrap();
+        let mut q = ooxml::Package::from_bytes(made).unwrap();
+        q.set("word/settings.xml", b"<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:removePersonalInformation/></w:settings>".to_vec());
+        std::fs::write(dir.join("letter.docx"), q.write().unwrap()).unwrap();
+        b.app.open(dir.join("letter.docx"));
+        b.wait();
         b.app.key(Key::Char('x'), Mods::default(), Some("x"));
         b.action(Action::MailMerge(Oc::Open));
-        let id = b.app.tabs[0].id;
+        let id = b.app.tabs.last().unwrap().id;
         b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
         b.wait();
         b.action(Action::MailMerge(Oc::Insert(0)));
@@ -242,7 +254,11 @@ mod tests {
             let s = read(&format!("0001 ann@example.org ({n}).eml"));
             assert!(s.contains(&format!("filename=\"Letter for Ann.{ext}\"")), "{s}");
             let a = s.split("filename=").nth(1).unwrap().split_once("\r\n\r\n").unwrap().1.split("--=").next().unwrap();
-            assert!(ooxml::key::from_base64(a).unwrap().starts_with(start));
+            let a = ooxml::key::from_base64(a).unwrap();
+            assert!(a.starts_with(start));
+            if ext != "pdf" {
+                assert_eq!(ooxml::properties::read(&mut ooxml::Package::from_bytes(a).unwrap()).author, "", "{ext}");
+            }
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
