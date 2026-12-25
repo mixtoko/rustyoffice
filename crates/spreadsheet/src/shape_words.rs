@@ -28,8 +28,12 @@ impl InShape {
 
 /// The shapes with text that can be changed, with the place of each one, from a given one on.
 pub fn with_words(h: &Sheet, from: usize) -> impl Iterator<Item = (usize, usize, &Shape)> {
+    readable(h, from).filter(|x| !h.objects[x.0].art)
+}
+/// Those, and the ones of a SmartArt, that are only read.
+pub fn readable(h: &Sheet, from: usize) -> impl Iterator<Item = (usize, usize, &Shape)> {
     let some = |s: &&Shape| !s.text.is_empty() && !s.line;
-    h.objects.iter().enumerate().skip(from).filter(|(_, o)| !o.art).flat_map(move |(k, o)| {
+    h.objects.iter().enumerate().skip(from).flat_map(move |(k, o)| {
         let (one, group) = match &o.content {
             Content::Shape(s) => (Some(&**s), &[][..]),
             Content::Group(v) => (None, &v[..]),
@@ -41,11 +45,12 @@ pub fn with_words(h: &Sheet, from: usize) -> impl Iterator<Item = (usize, usize,
 }
 
 impl Workbook {
-    /// Where the shapes of a sheet say something, at most `most` times.
-    pub fn find_in_shapes(&self, i: usize, p: &search::Pattern, most: usize) -> Vec<InShape> {
+    /// Where the shapes of a sheet say something, at most `most` times; only in some of its objects, if
+    /// they are given, in order.
+    pub fn find_in_shapes(&self, i: usize, p: &search::Pattern, only: Option<&[usize]>, most: usize) -> Vec<InShape> {
         let mut v = vec![];
         let Some(h) = self.sheets.get(i).filter(|_| !p.no_text()) else { return v };
-        for (object, member, s) in with_words(h, 0) {
+        for (object, member, s) in readable(h, 0).filter(|x| only.is_none_or(|v| v.binary_search(&x.0).is_ok())) {
             let Some(w) = s.text_written() else { continue };
             for (k, said) in text::said(&w.body).enumerate() {
                 let at = |i| BodyPos { p: k, i };
@@ -116,10 +121,10 @@ mod tests {
             e.insert_shape(&mut l, 0, [k as f64 * 200., 10., 150., 80.], &Shape { text: t.to_string(), ..Shape::new("rect") }).unwrap();
         }
         let g = e.group_items(&mut l, 0, &[1, 2, 3]).unwrap();
-        let found = l.find_in_shapes(0, &pattern("cat"), 100);
+        let found = l.find_in_shapes(0, &pattern("cat"), None, 100);
         assert_eq!(found.len(), 5);
         assert!(found.windows(2).all(|w| w[0] < w[1]) && found.iter().any(|x| (x.object, x.member) == (g, 1)));
-        assert_eq!(l.find_in_shapes(0, &pattern("cat"), 2).len(), 2);
+        assert_eq!(l.find_in_shapes(0, &pattern("cat"), None, 2).len(), 2);
         let steps = |e: &mut Editor, l: &mut Workbook| std::iter::from_fn(|| e.undo(l, false)).count();
         let v: Vec<_> = found.iter().map(|x| (*x, "horse".to_string())).collect();
         e.replace_in_shapes(&mut l, 0, &v, false, &[TextFormat::Bold(true)]).unwrap();
@@ -131,7 +136,7 @@ mod tests {
         let x = String::from_utf8(ooxml::Package::from_bytes(b).unwrap().part("xl/drawings/drawing1.xml").unwrap()).unwrap();
         assert_eq!(x.matches("<a:rPr sz=\"1100\" b=\"1\"").count(), 5);
         // Only their look.
-        let found = l.find_in_shapes(0, &pattern("dog"), 100);
+        let found = l.find_in_shapes(0, &pattern("dog"), None, 100);
         let v: Vec<_> = found.iter().map(|x| (*x, String::new())).collect();
         e.replace_in_shapes(&mut l, 0, &v, true, &[TextFormat::Italic(true)]).unwrap();
         assert!(texts(&l).contains(&"dog".to_string()));
@@ -146,7 +151,7 @@ mod tests {
     fn a_protected_sheet_and_places_that_are_not() {
         let (mut l, mut e) = workbook(&["1"]);
         e.insert_shape(&mut l, 0, [0., 10., 150., 80.], &Shape { text: "cat".into(), ..Shape::new("rect") }).unwrap();
-        let x = l.find_in_shapes(0, &pattern("cat"), 9)[0];
+        let x = l.find_in_shapes(0, &pattern("cat"), None, 9)[0];
         for bad in [InShape { object: 7, ..x }, InShape { member: 3, ..x }] {
             assert!(e.replace_in_shapes(&mut l, 0, &[(bad, "x".into())], false, &[]).is_err());
         }
@@ -166,7 +171,7 @@ mod tests {
                 k += all.len();
             }
             let t = testdir::CpuTimer::start();
-            let found = l.find_in_shapes(0, &pattern("cat"), 100_000);
+            let found = l.find_in_shapes(0, &pattern("cat"), None, 100_000);
             assert_eq!(found.len(), n);
             let v: Vec<_> = found.iter().map(|x| (*x, "dog".to_string())).collect();
             e.replace_in_shapes(&mut l, 0, &v, false, &[]).unwrap();

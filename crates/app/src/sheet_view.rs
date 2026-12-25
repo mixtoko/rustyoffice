@@ -1789,10 +1789,11 @@ impl SheetView {
     }
 }
 
-/// The cells that were selected to search only in them.
+/// The cells that were selected to search only in them, or the shapes.
 pub struct Only {
     pub sheet: usize,
     pub ranges: Vec<Range>,
+    pub objects: Vec<usize>,
     /// The `moves` of the editor then: after another one they may be other cells. None if the
     /// file has been read again.
     pub moves: Option<u64>,

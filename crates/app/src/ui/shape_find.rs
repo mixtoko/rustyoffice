@@ -1,6 +1,7 @@
 //! Finding and replacing in a workbook: in its cells and in the texts of its shapes, that are results
 //! as any other. The one it is at is seen chosen, in its cell or in its text.
 use super::*;
+use ::spreadsheet::edit::Editor;
 use ::spreadsheet::protection::Permission;
 use ::spreadsheet::shape_words::InShape;
 use crate::sheet_view::hits::Hit;
@@ -77,6 +78,10 @@ impl App {
         }
         let in_shapes = !shapes.is_empty();
         for (x, s) in with_new_text(v, shapes, &master, a, only_look) {
+            // Those of a SmartArt are only found.
+            if v.workbook.sheets.get(x.sheet).and_then(|h| h.objects.get(x.object)).is_some_and(|o| o.is_art()) {
+                continue;
+            }
             // Those of a protected sheet stay as they are; one alone says why.
             if !all || v.workbook.sheets.get(x.sheet).is_some_and(|h| !h.forbids(Permission::Objects)) {
                 new_items.entry(x.sheet).or_default().1.push((x, s));
@@ -86,13 +91,13 @@ impl App {
         let n = new_items.values().map(|x| x.0.len() + x.1.len()).sum::<usize>();
         let in_formulas = new_items.iter().flat_map(|(i, v)| v.0.iter().map(move |x| (*i, x))).filter(|(i, x)| x.2.is_some() && v.workbook.sheets.get(*i).is_some_and(|h| h.formula(x.0, x.1).is_some())).count();
         let letters = presentation::edit::look_changes(look);
-        let done = n == 0 || self.edit(|e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| {
+        let done = n == 0 || self.edit(|e, v| same_places(e, v, |e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| {
             let Some((cells, shapes)) = new_items.get(&i) else { return Ok(()) };
             if !cells.is_empty() {
                 super::rich_text::replaced(e, l, i, cells.clone(), look)?;
             }
             e.replace_in_shapes(l, i, shapes, only_look, &letters)
-        })).is_some();
+        }))).is_some();
         if !done {
             return;
         }
@@ -114,6 +119,13 @@ impl App {
         }
     }
 }
+/// Changes only what some texts say: what was selected to search in it is still the same.
+pub(super) fn same_places<T>(e: &mut Editor, v: &mut crate::sheet_view::SheetView, f: impl FnOnce(&mut Editor, &mut crate::sheet_view::SheetView) -> T) -> T {
+    let before = Some(e.moves());
+    let done = f(e, v);
+    v.only.iter_mut().filter(|o| o.moves == before).for_each(|o| o.moves = Some(e.moves()));
+    done
+}
 /// What is to be written in each piece of the shapes.
 fn with_new_text(v: &crate::sheet_view::SheetView, shapes: Vec<InShape>, master: &search::Pattern, a: &str, only_look: bool) -> Shapes {
     // The paragraph of the last one: there may be thousands in the same.
@@ -128,4 +140,68 @@ fn with_new_text(v: &crate::sheet_view::SheetView, shapes: Vec<InShape>, master:
         }
         (x, master.substitute(last.as_ref().map_or("", |l| &l.1), (x.a.i, x.b.i), a))
     }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+    use ::spreadsheet::shapes::Shape;
+    use ::spreadsheet::objects_many::Item;
+
+    fn bench() -> Bench {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.paste("needle\nneedle\n");
+        b.app.edit(|e, v| {
+            for (k, t) in ["a needle", "needle and needle", "needle", "nothing"].iter().enumerate() {
+                e.insert_shape(&mut v.workbook, 0, [200. + k as f64 * 150., 200., 140., 80.], &Shape { text: t.to_string(), ..Shape::new("rect") })?;
+            }
+            Ok(())
+        }).unwrap();
+        b.paint();
+        b
+    }
+    fn search(b: &mut Bench, chosen: &[usize]) {
+        b.app.sheet_view().unwrap().pick(chosen.iter().map(|k| Item::Object(*k)).collect());
+        b.app.make(Action::Find);
+        for c in "needle".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+    }
+    fn texts(b: &mut Bench) -> Vec<String> {
+        ::spreadsheet::shape_words::with_words(&b.app.sheet_view().unwrap().workbook.sheets[0], 0).map(|x| x.2.text.clone()).collect()
+    }
+
+    #[test]
+    fn only_in_the_chosen_shapes() {
+        let mut b = bench();
+        search(&mut b, &[2, 1, 3]);
+        assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 3));
+        b.app.make(Action::ReplaceField);
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        // One, and what was chosen is still what is searched.
+        b.app.make(Action::Replace(false));
+        assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 2));
+        b.app.make(Action::Replace(true));
+        assert_eq!(texts(&mut b), ["a needle", "x and x", "x", "nothing"]);
+        let l = &b.app.sheet_view().unwrap().workbook;
+        assert_eq!(l.visible(&l.sheets[0], 0, 0), "needle");
+        // After another change they may be others.
+        b.app.edit(|e, v| e.remove_object(&mut v.workbook, 0, 0)).unwrap();
+        assert!(b.app.query.is_none() && b.app.sheet_view().unwrap().only.is_none());
+    }
+    /// With one alone, all is searched until it is asked for.
+    #[test]
+    fn in_one_shape_if_asked_for() {
+        let mut b = bench();
+        search(&mut b, &[1]);
+        assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(false), 6));
+        b.app.make(Action::CloseSearch);
+        b.app.sheet_view().unwrap().pick(vec![]);
+        search(&mut b, &[3]);
+        assert_eq!(b.app.selection_to_search(), Some(false));
+        b.app.key(Key::Char('x'), Mods { alt: true, ..Default::default() }, None);
+        assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 0));
+    }
 }

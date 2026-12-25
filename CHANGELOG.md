@@ -13,6 +13,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: links in the text of a shape** (Ctrl+Alt+K, or the right button): to a web page, a mail or a cell, followed with Ctrl+click and kept when they
   are copied, pasted from another program and saved in both formats.
 - RustyCalc: misspelled words are underlined in all the shapes in view, and changed with the right button without going into them.
+- RustyCalc: Find only in the selection (Alt+X) also looks in the shapes that are chosen, and the text of a SmartArt is found, although not replaced.
 - RustyCalc: refreshing a pivot table with rows added under its data offers to include them, and the menu of borders leads to all of them.
 - **RustyCalc: shapes, lines, text boxes and form controls are drawn with the mouse where they go**, as in the other programs, instead of falling over the
   data of the cell with a dialog. A click leaves one of the usual size and Enter puts it on the chosen cells; Shift makes it square, or a line straight, and
@@ -73,6 +74,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   menu. A text box that has just been drawn is ready to be written in. In a shape without text, the text is made with its first letter, centred as in Word.
 
 ### Fixed
+- Changing the data of a chart left its numbers noted as General for other programs, instead of with the format of its cells or of its other series.
 - RustyWriter: a text box after a page or column break of its paragraph is on the page of what follows it, as in Word and LibreOffice, and it can be drawn
   on a page still empty. What is typed after drawing one goes to it also when the cursor was on another page.
 - RustyWriter: labels made from a document with its data chosen take them along; they had to be chosen again.

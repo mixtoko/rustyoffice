@@ -86,7 +86,7 @@ impl App {
         if v.idx != w.sheet {
             v.go_to_sheet(w.sheet);
         }
-        let done = self.edit(|e, v| e.put_text(&mut v.workbook, w.sheet, w.object, w.member, w.body(), &w.links)).is_some();
+        let done = self.edit(|e, v| super::shape_find::same_places(e, v, |e, v| e.put_text(&mut v.workbook, w.sheet, w.object, w.member, w.body(), &w.links))).is_some();
         if let Some(v) = self.sheet_view() {
             v.selected = Some(w.object);
             if !done {
