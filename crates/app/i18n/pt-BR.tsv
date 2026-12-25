@@ -456,7 +456,6 @@ Este fondo en todas las páginas	Este plano de fundo em todas as páginas
 Sin fondo propio	Sem plano de fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
 No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
-esta diapositiva no tiene un color de fondo propio	este slide não tem uma cor de plano de fundo própria
 la presentación no tiene patrón	a apresentação não tem slide mestre
 esto no tiene fondo	isto não tem plano de fundo
 Granate	Bordô
@@ -1627,7 +1626,6 @@ Alto (%)	Altura (%)
 Es solo un adorno: el lector de pantalla se lo salta	Só decorativo: o leitor de tela o ignora
 Lo elegido no tiene texto	O que está selecionado não tem texto
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	Há um objeto selecionado: pressione Esc para formatar as células
-Circular en 3D	Pizza 3D
 Con un segundo círculo	Com uma segunda pizza
 Con una barra al lado	Com uma barra ao lado
 Porciones aparte	Fatias separadas
@@ -1729,3 +1727,14 @@ Va a la derecha	Vai para a direita
 Sube una celda	Sobe uma célula
 Va a la izquierda	Vai para a esquerda
 Se queda en la celda	Fica na célula
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	Os dados dos gráficos estão em planilhas novas, de “{}” a “{}”
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Arraste na planilha para desenhá-lo. Um clique o coloca no tamanho normal; Enter, na célula; Esc cancela.
+Más bordes…	Mais bordas…
+Al incluirlas, también cuentan a partir de ahora.	Ao incluí-las, elas também contam a partir de agora.
+Dejar fuera	Deixar de fora
+Hay una fila más debajo de los datos de la tabla dinámica	Há mais uma linha abaixo dos dados da tabela dinâmica
+Hay {} filas más debajo de los datos de la tabla dinámica	Há mais {} linhas abaixo dos dados da tabela dinâmica
+Hacer aparecer el texto de una vez	Fazer o texto aparecer de uma vez
+Hacer aparecer el texto párrafo a párrafo	Fazer o texto aparecer parágrafo a parágrafo
+Capa: {}	Camada: {}
+Guías para un tríptico	Guias para um folheto de três dobras

@@ -16,11 +16,8 @@ const SIZE: (f64, f64) = (480., 290.);
 pub const CHARTS: [&str; ooxml::chart::preset::COUNT] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión", "Anillo", "Radial", "Burbujas", "Cotización", "Columnas y líneas", "Superficie"];
 /// The ones Office added in 2016, that go after those: `CHARTS.len()` and on.
 pub const MODERN: [&str; ooxml::chart::modern::COUNT] = ["En cascada", "Embudo", "Histograma", "Pareto", "Cajas y bigotes", "Rectángulos", "Proyección solar"];
-fn new_part(g: &ooxml::chart::Chart) -> String {
-    if g.modern.is_some() { ooxml::chart::modern::write(g) } else { ooxml::chart::write::write(g, None) }
-}
 /// The part of a chart, what it is, and how the drawing says that it is there.
-fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
+pub(crate) fn add_chart_part(q: &mut ooxml::Package, drawing: &str, xml: Vec<u8>, modern: bool) -> Result<String, ooxml::Error> {
     let n = if modern { "chartEx" } else { "chart" };
     let part = (1..).map(|k| format!("xl/charts/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
     match modern {
@@ -94,6 +91,17 @@ pub(crate) fn anchor(a: &mut Tree, n: usize) -> Option<&mut Elem> {
     a.root.elems_mut().nth(n)
 }
 
+impl Workbook {
+    /// The part of a chart that was copied in this workbook, if all the cells it reads are here.
+    pub(crate) fn chart_that_reads_here(&self, part: &[u8]) -> Option<Vec<u8>> {
+        let xml = ooxml::chart::carry::clean(part)?;
+        let g = ooxml::chart::read(&Node::read(&xml).ok()?, &self.styles.theme);
+        let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| self.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
+        let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
+        (refs.peek().is_some() && refs.all(here)).then_some(xml)
+    }
+}
+
 impl Editor {
     pub(crate) fn drawing(&mut self, i: usize) -> Option<String> {
         self.package.relationships(&self.parts[i]).values().find(|r| r.kind == "drawing" && !r.external).map(|r| r.target.clone())
@@ -131,7 +139,7 @@ impl Editor {
     /// Puts a chart beside the data it is of.
     pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {
         let h = l.sheets[i].clone();
-        let xml = new_part(g);
+        let xml = ooxml::chart::parts::made(&self.package, g, &l.styles.theme);
         // To the right of the data, and of the columns that go on from them, without covering another one.
         let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
         let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
@@ -178,7 +186,7 @@ impl Editor {
     /// their place in the drawing says so.
     pub(crate) fn swap_chart(&mut self, l: &mut Workbook, i: usize, k: crate::ChartAt, old: &str, g: &ooxml::chart::Chart) -> R<()> {
         let theme = l.styles.theme.clone();
-        let xml = new_part(g).into_bytes();
+        let xml = ooxml::chart::parts::made(&self.package, g, &theme).into_bytes();
         let new = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &theme);
         let old = old.to_string();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
@@ -251,11 +259,6 @@ impl Editor {
         let b = l.chart_cells(&b).0.into_owned();
         Some((part, b))
     }
-    /// Where a chart that was copied is now, by its part.
-    pub fn chart_at(&mut self, l: &Workbook, part: &str) -> Option<(usize, usize)> {
-        let all: Vec<(usize, usize)> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.objects.iter().enumerate().filter(|o| matches!(o.1.content, Content::Chart(_))).map(move |(k, _)| (i, k))).collect();
-        all.into_iter().find(|(i, k)| self.chart_part(l, *i, *k).is_ok_and(|p| p == part))
-    }
     pub(crate) fn takes_charts(&self, l: &Workbook, i: usize) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
@@ -269,21 +272,26 @@ impl Editor {
     /// `None` if they are not here. `size` is in pixels.
     pub fn copy_of_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], description: Option<&str>) -> R<Option<usize>> {
         self.takes_charts(l, i)?;
-        let Some(xml) = ooxml::chart::carry::clean(part) else { return Ok(None) };
-        let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
-        let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| l.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
-        let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
-        if refs.peek().is_none() || !refs.all(here) {
-            return Ok(None);
-        }
+        let Some(xml) = l.chart_that_reads_here(part) else { return Ok(None) };
         self.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description).map(Some)
     }
     /// A chart that came with its data, on the cell `at`: the data goes to a new sheet at the end,
     /// `name` or something like it. Returns the object and the name of the sheet. One step.
     #[allow(clippy::too_many_arguments)]
     pub fn paste_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], name: &str, description: Option<&str>) -> R<(usize, String)> {
-        use ooxml::chart::{carry, data};
         self.takes_charts(l, i)?;
+        self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
+            s.unrecorded(|s| {
+                let (xml, name) = s.chart_with_a_sheet(l, part, name)?;
+                let k = s.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description)?;
+                Ok((k, name))
+            })
+        })
+    }
+    /// The part of a chart that came with its data, that goes to a new sheet at the end, and how the
+    /// sheet is called. It is up to the caller to make one step of it.
+    pub(crate) fn chart_with_a_sheet(&mut self, l: &mut Workbook, part: &[u8], name: &str) -> R<(Vec<u8>, String)> {
+        use ooxml::chart::{carry, data};
         let bad = || "el gráfico copiado no se entiende".to_string();
         if part.len() > carry::MAX_XML {
             return Err(bad());
@@ -309,19 +317,13 @@ impl Editor {
         if g.series().next().is_none() || cells.is_empty() {
             return Err(bad());
         }
-        self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
-            s.unrecorded(|s| {
-                let last = l.sheets.len() - 1;
-                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, None, x).is_ok());
-                let n = s.add_named_sheet(l, last, free)?;
-                let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
-                s.change(l, n, cells, whole)?;
-                let name = l.sheets[n].name.clone();
-                let xml = carry::with_data(Some(part), &g, &t, &name, &l.styles.theme);
-                let k = s.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description)?;
-                Ok((k, name))
-            })
-        })
+        let last = l.sheets.len() - 1;
+        let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| self.is_valid_name(l, None, x).is_ok());
+        let n = self.add_named_sheet(l, last, free)?;
+        let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
+        self.change(l, n, cells, whole)?;
+        let name = l.sheets[n].name.clone();
+        Ok((carry::with_data(Some(part), &g, &t, &name, &l.styles.theme), name))
     }
     /// Puts a picture with its top-left corner on cell (`f`, `c`), at most 480 pixels wide or
     /// 360 tall. `ext` is `png`, `jpeg`, `gif` or `bmp`; `w` and `al` its size in pixels.

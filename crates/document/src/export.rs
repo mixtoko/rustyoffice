@@ -151,6 +151,8 @@ struct Whole<'a> {
     lost: Lost,
     depth: usize,
     in_cell: bool,
+    /// Those of the document it comes from: with them, it says what letters are not like that.
+    usual: Option<&'a crate::UsualLetters>,
 }
 impl Whole<'_> {
     /// What an object leaves in the line; the text it has inside goes to `after`.
@@ -229,6 +231,13 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
             opener.push_str(&format!("<span style=\"color:#{:06X}\">", c & 0xFF_FFFF));
             closes.push_str("</span>");
         }
+        if let Some(u) = w.usual.filter(|_| !w.in_cell && !note).map(|u| u.of(&p.prop)) {
+            let css = own_look(&t.prop, u, e.is_some());
+            if !css.is_empty() {
+                opener.push_str(&format!("<span style=\"{css}\">"));
+                closes.push_str("</span>");
+            }
+        }
         for (on, et) in [(t.prop.bold, "b"), (t.prop.italic, "i"), (t.prop.underline.is_some() && e.is_none(), "u"), (t.prop.strike || t.prop.double_strike, "s"), (t.prop.position > 0 && !note, "sup"), (t.prop.position < 0, "sub")] {
             if on {
                 opener.push_str(&format!("<{et}>"));
@@ -241,6 +250,23 @@ fn paragraph_html(p: &Paragraph, w: &mut Whole, after: &mut String) -> String {
     }
     if link.is_some() {
         o.push_str("</a>");
+    }
+    o
+}
+/// The font, size and colours of some letters that are not the usual ones, in CSS.
+fn own_look(c: &crate::PropC, usual: &crate::PropC, link: bool) -> String {
+    let mut o = String::new();
+    if c.font != usual.font {
+        o += &format!("font-family:'{}';", escape(&c.font.replace(['\'', '"', ';'], "")));
+    }
+    if c.size != usual.size {
+        o += &format!("font-size:{}pt;", (c.size * 10.).round() / 10.);
+    }
+    if let Some(k) = c.color.filter(|k| Some(*k) != usual.color && !link) {
+        o += &format!("color:#{:06X};", k & 0xFF_FFFF);
+    }
+    if let Some(k) = c.background.filter(|k| Some(*k) != usual.background) {
+        o += &format!("background-color:#{:06X};", k & 0xFF_FFFF);
     }
     o
 }
@@ -292,6 +318,10 @@ impl Lists {
 /// Blocks in HTML: headings, lists, paragraphs and tables.
 pub fn html_blocks(v: &[Block], o: &mut String) {
     blocks_html(v, &mut Whole::default(), o);
+}
+/// The same of what is copied, with the look of the letters that somebody chose.
+pub fn copied_html(v: &[Block], usual: &crate::UsualLetters, o: &mut String) {
+    blocks_html(v, &mut Whole { usual: Some(usual), ..Default::default() }, o);
 }
 fn blocks_html(v: &[Block], w: &mut Whole, o: &mut String) {
     let mut lists = Lists::default();

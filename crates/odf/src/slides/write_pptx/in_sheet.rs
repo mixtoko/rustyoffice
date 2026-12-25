@@ -7,6 +7,8 @@ pub enum Target {
     /// Which of the media it is.
     Picture(usize),
     Link(String),
+    /// Which of the charts.
+    Chart(usize),
 }
 /// The shape with the prefixes `xdr`, `a` and `r`, that nothing in it declares, and what its
 /// identifiers are of. `None` if it has something that a workbook has no place for.
@@ -24,6 +26,10 @@ pub fn shape(f: &Shape, media: usize) -> Option<(String, Vec<(String, Target)>)>
         let id = format!("rId{}", i + 1);
         match (kind.as_str(), external) {
             ("image", false) => targets.push((id, Target::Picture(to.parse().ok()?))),
+            ("chart", false) => {
+                let n: usize = to.rsplit_once("chart")?.1.strip_suffix(".xml")?.parse().ok()?;
+                targets.push((id, Target::Chart(n.checked_sub(1)?)));
+            }
             ("hyperlink", true) => {
                 links.insert(id, to);
             }

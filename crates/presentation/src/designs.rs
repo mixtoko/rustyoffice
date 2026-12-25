@@ -46,6 +46,8 @@ pub struct Sheet {
     pub title_box: [i32; 4],
     pub text_box: [i32; 4],
     pub centered: bool,
+    /// Those of the date, the footer and the number, where the usual ones would be over a shape.
+    pub foot: Option<[[i32; 4]; 3]>,
 }
 pub struct Design {
     pub name: &'static str,
@@ -78,7 +80,7 @@ const TITLE: [i32; 4] = [69, 53, 862, 193];
 const TEXT: [i32; 4] = [69, 266, 862, 634];
 const COVER: [i32; 4] = [125, 164, 750, 348];
 const UNDER: [i32; 4] = [125, 525, 750, 241];
-const PLAIN: Sheet = Sheet { back: Back, pieces: &[], title: Text, text: Text, title_box: TITLE, text_box: TEXT, centered: false };
+const PLAIN: Sheet = Sheet { back: Back, pieces: &[], title: Text, text: Text, title_box: TITLE, text_box: TEXT, centered: false, foot: None };
 
 pub const DESIGNS: [Design; 8] = [
     Design {
@@ -118,7 +120,7 @@ pub const DESIGNS: [Design; 8] = [
         body: "Calibri",
         dark: false,
         bold: false,
-        cover: Sheet { title: Text2, title_box: [390, 180, 555, 350], text_box: [390, 560, 555, 200], pieces: &[Piece(Rect, [0, 0, 340, 1000], Accent1, 100), Piece(Rect, [340, 0, 12, 1000], Accent2, 100)], ..PLAIN },
+        cover: Sheet { title: Text2, title_box: [390, 180, 555, 350], text_box: [390, 560, 555, 200], foot: Some([[390, 907, 170, 53], [565, 907, 250, 53], [820, 907, 125, 53]]), pieces: &[Piece(Rect, [0, 0, 340, 1000], Accent1, 100), Piece(Rect, [340, 0, 12, 1000], Accent2, 100)], ..PLAIN },
         slide: Sheet { title: Text2, title_box: [90, 53, 850, 180], text_box: [90, 250, 850, 650], pieces: &[Piece(Rect, [0, 0, 36, 1000], Accent1, 100), Piece(Rect, [36, 0, 6, 1000], Accent2, 100)], ..PLAIN },
     },
     Design {
@@ -138,8 +140,8 @@ pub const DESIGNS: [Design; 8] = [
         body: "Arial",
         dark: false,
         bold: true,
-        cover: Sheet { title: Text2, title_box: [80, 130, 780, 330], text_box: [80, 480, 640, 190], pieces: &[Piece(Triangle, [0, 560, 1000, 440], Accent1, 100), Piece(Triangle, [0, 740, 640, 260], Accent2, 100)], ..PLAIN },
-        slide: Sheet { title: Text2, title_box: [69, 53, 862, 180], text_box: [69, 260, 862, 600], pieces: &[Piece(Triangle, [0, 850, 300, 150], Accent1, 100), Piece(Triangle, [0, 920, 180, 80], Accent2, 100)], ..PLAIN },
+        cover: Sheet { title: Text2, title_box: [80, 130, 780, 330], text_box: [80, 480, 640, 190], foot: Some([[80, 40, 225, 53], [331, 40, 338, 53], [706, 40, 214, 53]]), pieces: &[Piece(Triangle, [0, 560, 1000, 440], Accent1, 100), Piece(Triangle, [0, 740, 640, 260], Accent2, 100)], ..PLAIN },
+        slide: Sheet { title: Text2, title_box: [69, 53, 862, 180], text_box: [69, 260, 862, 600], foot: Some([[240, 907, 165, 53], [410, 907, 330, 53], [745, 907, 186, 53]]), pieces: &[Piece(Triangle, [0, 850, 300, 150], Accent1, 100), Piece(Triangle, [0, 920, 180, 80], Accent2, 100)], ..PLAIN },
     },
     Design {
         name: "Marco",
@@ -148,7 +150,7 @@ pub const DESIGNS: [Design; 8] = [
         body: "Georgia",
         dark: false,
         bold: false,
-        cover: Sheet { back: Accent1, title: Text2, title_box: [130, 190, 740, 320], text_box: [130, 540, 740, 210], centered: true, pieces: &[Piece(Rect, [35, 62, 930, 876], Back, 100)], ..PLAIN },
+        cover: Sheet { back: Accent1, title: Text2, title_box: [130, 190, 740, 320], text_box: [130, 540, 740, 210], centered: true, foot: Some([[69, 870, 225, 53], [331, 870, 338, 53], [706, 870, 225, 53]]), pieces: &[Piece(Rect, [35, 62, 930, 876], Back, 100)], ..PLAIN },
         slide: Sheet { back: Back2, title: Text2, title_box: [75, 80, 850, 160], text_box: [75, 260, 850, 620], pieces: &[Piece(Rect, [18, 32, 964, 936], Accent1, 100), Piece(Rect, [22, 39, 956, 922], Back, 100)], ..PLAIN },
     },
     Design {
@@ -202,6 +204,15 @@ fn place(xml: &mut String, k: usize, xfrm: &str, style: Option<&str>) {
     }
 }
 
+/// Puts the date, the footer and the number where the design has them.
+fn feet(xml: &mut String, s: &Sheet, size: (i64, i64)) {
+    let Some(boxes) = &s.foot else { return };
+    let Some(first) = xml.match_indices("<p:ph").position(|m| xml[m.0..].starts_with("<p:ph type=\"dt\"")) else { return };
+    for (k, b) in boxes.iter().enumerate() {
+        place(xml, first + k, &frame(*b, size), None);
+    }
+}
+
 /// Package of a new presentation with a design; `font`, the letter of those that do not choose one.
 pub fn designed(k: usize, font: &str) -> Package {
     let mut q = crate::template::fresh();
@@ -219,6 +230,7 @@ pub fn designed(k: usize, font: &str) -> Package {
     change("ppt/slideMasters/slideMaster1.xml", &|mut s| {
         place(&mut s, 0, &frame(d.slide.title_box, size), None);
         place(&mut s, 1, &frame(d.slide.text_box, size), None);
+        feet(&mut s, &d.slide, size);
         if d.dark {
             s = s.replace("bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\"", "bg1=\"dk1\" tx1=\"lt1\" bg2=\"dk2\" tx2=\"lt2\"");
         }
@@ -238,6 +250,7 @@ pub fn designed(k: usize, font: &str) -> Package {
             let ink = |t: Slot, sz: u32| format!(" marL=\"0\" indent=\"0\" algn=\"{align}\"><a:buNone/><a:defRPr sz=\"{sz}\">{}</a:defRPr>", solid(t, 100));
             place(&mut s, 0, &frame(c.title_box, size), Some(&ink(c.title, sz)));
             place(&mut s, 1, &frame(c.text_box, size), Some(&ink(c.text, 2400)));
+            feet(&mut s, c, size);
             // The date, the footer and the number, seen on this background too.
             for k in 2..5 {
                 let Some(at) = s.match_indices("<p:ph").nth(k).map(|m| m.0) else { break };
@@ -256,6 +269,12 @@ pub fn designed(k: usize, font: &str) -> Package {
         place(&mut s, 2, &frame([x + w - half, y, half, h], size), None);
         s
     });
+    for n in [2, 4, 5, 6] {
+        change(&format!("ppt/slideLayouts/slideLayout{n}.xml"), &|mut s| {
+            feet(&mut s, &d.slide, size);
+            s
+        });
+    }
     q
 }
 
@@ -286,6 +305,31 @@ mod tests {
                 assert!(s.title_box[1] + s.title_box[3] <= s.text_box[1], "{}", d.name);
             }
             Editor::new(e.bytes().unwrap()).unwrap();
+        }
+    }
+    #[test]
+    fn the_foot_is_clear_of_the_shapes() {
+        for d in &DESIGNS {
+            for s in [&d.cover, &d.slide] {
+                for [x, y, w, h] in s.foot.unwrap_or([[69, 907, 225, 53], [331, 907, 338, 53], [706, 907, 225, 53]]) {
+                    assert!(y + h <= s.title_box[1] || y >= s.text_box[1] + s.text_box[3], "{}", d.name);
+                    for Piece(f, [a, b, c, e], ..) in s.pieces.iter().filter(|p| p.3 == 100) {
+                        let apart = x + w <= *a || a + c <= x || y + h <= *b || b + e <= y;
+                        let within = x >= *a && y >= *b && x + w <= a + c && y + h <= b + e;
+                        // The square corner of a triangle is that of below on the left.
+                        let beside = *f == Triangle && (x - a) as f32 / *c as f32 + (b + e - y - h) as f32 / *e as f32 >= 1.;
+                        assert!(apart || beside || (within && *f == Rect), "{} {x} {y}", d.name);
+                    }
+                }
+            }
+        }
+        // In the master and in every layout.
+        let k = DESIGNS.iter().position(|d| d.name == "Esquina").unwrap();
+        let mut q = designed(k, "");
+        let x = DESIGNS[k].slide.foot.unwrap()[0][0] as i64 * crate::template::WIDTH as i64 / 1000;
+        for part in ["ppt/slideMasters/slideMaster1.xml", "ppt/slideLayouts/slideLayout2.xml", "ppt/slideLayouts/slideLayout4.xml", "ppt/slideLayouts/slideLayout5.xml", "ppt/slideLayouts/slideLayout6.xml"] {
+            let s = String::from_utf8(q.part(part).unwrap()).unwrap();
+            assert!(s[s.find("type=\"dt\"").unwrap()..].split("</p:sp>").next().unwrap().contains(&format!("x=\"{x}\"")), "{part}");
         }
     }
     #[test]

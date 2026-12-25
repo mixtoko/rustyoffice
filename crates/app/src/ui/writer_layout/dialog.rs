@@ -1,7 +1,6 @@
 //! A small form: text and number fields, boxes to tick and lists to go through.
 use super::super::dialog::{self as shared, Control};
 use super::*;
-use document::edit::ShapeKind;
 
 pub(super) enum Value {
     Text(TextField),
@@ -63,7 +62,6 @@ pub(super) enum Target {
     Border(u32),
     Fill(u32),
     ShapeText(u32),
-    Shape(ShapeKind),
     Page(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
     StartList,

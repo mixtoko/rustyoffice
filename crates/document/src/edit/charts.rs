@@ -76,6 +76,10 @@ impl Editor {
     pub fn is_chart(&self, id: u32) -> bool {
         self.root(id).find(id).filter(|e| e.is("drawing")).and_then(chart_elem).is_some()
     }
+    /// If the drawing is a chart and nothing else, and not a group with one.
+    pub fn is_only_a_chart(&self, id: u32) -> bool {
+        self.root(id).find(id).filter(|e| e.is("drawing")).and_then(data_elem).is_some_and(|x| x.child("chart").is_some())
+    }
     /// The chart of a drawing, and the workbook with its data.
     pub fn chart(&mut self, id: u32) -> Option<(Chart, Option<Vec<u8>>)> {
         self.q.refresh();
@@ -114,23 +118,38 @@ impl Editor {
     pub fn paste_chart(&mut self, sel: Selection, xml: &[u8], book: &[u8], size: (f32, f32), description: Option<&str>) -> R<Selection> {
         self.q.refresh();
         let theme = self.theme();
-        let (xml, g, book) = carry::received(xml, book, &theme).ok_or("el gráfico copiado no se entiende")?;
+        let (xml, g, book) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme).ok_or("el gráfico copiado no se entiende")?;
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.place_chart(&from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free))?;
         self.chart_in_line(sel, &parts::data_of(&g, &rel), size, description)
     }
     /// The chart of a drawing to take it somewhere else: its part and its workbook.
     pub fn copy_chart(&mut self, id: u32) -> Option<(Vec<u8>, Vec<u8>)> {
-        let (g, book) = self.chart(id)?;
+        self.q.refresh();
         let part = self.chart_parts(id)?.1;
-        let xml = self.q.part(&part).ok()?;
-        match book {
+        self.chart_alone(&part)
+    }
+    pub(super) fn chart_alone(&mut self, part: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+        let xml = self.q.part(part).ok()?;
+        match parts::book_of(&mut self.q, part) {
             Some(b) => Some((xml, b)),
             None => {
                 let theme = self.theme();
+                let g = parts::chart_of(&mut self.q, part, &theme)?;
                 carry::detached(Some(&xml), &g, &theme).ok()
             }
         }
+    }
+    /// Writes a chart that came from somewhere else for the part `from`. Returns the id of its
+    /// relationship. `None` if it is one of those that Word does not take in a group.
+    pub(super) fn put_carried(&mut self, from: &str, xml: &[u8], book: &[u8]) -> R<Option<String>> {
+        self.q.refresh();
+        let theme = self.theme();
+        let (xml, g, book) = carry::received(xml, book, &theme).ok_or("el gráfico copiado no se entiende")?;
+        if g.modern.is_some() {
+            return Ok(None);
+        }
+        self.place_chart(from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free)).map(Some)
     }
     fn chart_in_line(&mut self, sel: Selection, data: &str, (w, h): (f32, f32), description: Option<&str>) -> R<Selection> {
         let max = self.text_width(sel.1.p).max(72.);

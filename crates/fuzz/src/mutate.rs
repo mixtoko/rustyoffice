@@ -651,6 +651,17 @@ mod tests {
         assert_eq!(element(&base, 21).map(|e| (e.0, e.2)), Some((21, base.len())));
     }
     #[test]
+    fn a_group_with_a_chart_is_among_the_seeds() {
+        let v = crate::seeds::clipboard();
+        let v = &v[v.len() - 2..];
+        assert!(presentation::edit::SheetShape::read(&v[0]).is_some_and(|s| s.charts.len() == 1));
+        for b in v {
+            let q = presentation::edit::Editor::clip_as_drawing(b).unwrap();
+            assert_eq!(odf::slides::to_writer::for_writer(&q, 5_000_000, 5_000_000).unwrap().charts.len(), 1);
+            assert!(crate::targets::Runner::default().run(crate::targets::Target::Clipboard, b));
+        }
+    }
+    #[test]
     fn copied_charts_stay_readable() {
         let seed = crate::seeds::clipboard().swap_remove(0);
         let mut r = Rng::new(7);

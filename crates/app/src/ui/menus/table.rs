@@ -558,6 +558,7 @@ const DATA_CALC: &[Row] = &[
 ];
 const SLIDE_IMPRESS: &[Row] = &[
     Always("Diapositiva nueva", "Ctrl+M", im(Im::NewSlideMenu)), Always("Duplicar", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar", "", im(Im::DeleteSlide)), Always("Mostrar u ocultar", "", im(Im::Hide)), Line,
+    Always("Importar diapositivas…", "", deck(DeckCmd::Import)), Always("Álbum de fotos…", "", deck(DeckCmd::Album)), Always("Diapositiva resumen", "", deck(DeckCmd::Summary)), Always("Expandir la diapositiva", "", deck(DeckCmd::Expand)), Line,
     Always("Subir un puesto", "Ctrl+Mayús+Arriba", deck(DeckCmd::MoveOne(true))), Always("Bajar un puesto", "Ctrl+Mayús+Abajo", deck(DeckCmd::MoveOne(false))), Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Always("Ir a la diapositiva…", "", deck(DeckCmd::GoTo)),
     Sub("menú::Sección", &[
         Always("Añadir una sección…", "", deck(DeckCmd::Section(SectionCmd::Add))), Always("Cambiar el nombre…", "", deck(DeckCmd::Section(SectionCmd::Rename))), Always("Subir la sección", "", deck(DeckCmd::Section(SectionCmd::Move(true)))), Always("Bajar la sección", "", deck(DeckCmd::Section(SectionCmd::Move(false)))), Line,

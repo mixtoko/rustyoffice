@@ -182,6 +182,7 @@ impl SheetView {
     }
     /// One page: the range `r`, with the title rows above it and the title columns at its left.
     pub(super) fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+        self.forget_charts();
         let im = &h.print;
         let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
         let (zd, zw) = (z as f64, z as f64 * self.wider);

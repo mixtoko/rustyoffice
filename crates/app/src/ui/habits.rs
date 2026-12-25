@@ -98,7 +98,7 @@ pub(super) fn same_key(k: Key, m: Mods) -> Option<(Key, Mods)> {
     };
     Some((Key::Char(c), ctrl))
 }
-fn moves(k: Key) -> bool {
+pub(super) fn moves(k: Key) -> bool {
     matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End)
 }
 

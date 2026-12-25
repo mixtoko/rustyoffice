@@ -100,11 +100,13 @@ impl Editor {
     /// The labels of the captions of the document, and how the last one of each is written.
     pub fn caption_labels(&self) -> Vec<(String, CaptionLook)> {
         let mut v: Vec<(String, String, CaptionLook)> = vec![];
+        let mut shown = None;
         for x in self.body_elems() {
             let cs = fields(x);
             let is: Vec<String> = cs.iter().map(|c| super::references::instruction(x, c)).collect();
             let Some((k, q)) = is.iter().enumerate().find_map(|(k, i)| Some((k, parse_sequence(i)?))) else { continue };
-            let Some(p) = self.paragraph(x.id) else { continue };
+            // All at once: one by one, each is looked for from the start of the document.
+            let Some(p) = shown.get_or_insert_with(|| self.shown()).get(&x.id) else { continue };
             let l = p.logical();
             let Some((from, until)) = super::references::result_span(&p.fonts, &cs[k]) else { continue };
             let cut = |a: u32, b: u32| l.get(a as usize..b as usize).unwrap_or("");

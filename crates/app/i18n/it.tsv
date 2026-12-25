@@ -1518,7 +1518,6 @@ Este fondo en todas las páginas	Questo sfondo su tutte le pagine
 Sin fondo propio	Nessuno sfondo proprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Questo si fa nelle diapositive: chiudi prima la vista schema
 No se ha puesto el fondo: {}	Lo sfondo non è stato impostato: {}
-esta diapositiva no tiene un color de fondo propio	questa diapositiva non ha un colore di sfondo proprio
 la presentación no tiene patrón	la presentazione non ha uno schema
 esto no tiene fondo	questo non ha sfondo
 no existe ese diseño	quel layout non esiste
@@ -4148,7 +4147,7 @@ tecla::Inicio	Home
 tecla::Fin	Fine
 tecla::Retroceso	Backspace
 tecla::Espacio	Spazio
-Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio permette di scriverle; Esc annulla.
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, donde está el cursor; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio, nel punto del cursore; Esc annulla.
 Aquí no se puede dibujar: empieza dentro de la página	Qui non si può disegnare: inizia dentro la pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per un grafico, scegli colonne con le stesse righe o righe con le stesse colonne
 la fuente {} del PDF no trae «{}»: esa línea se escribe con {}, que se le parece	il carattere {} del PDF non ha «{}»: quella riga è scritta con {}, che gli somiglia
@@ -4166,7 +4165,7 @@ Copiar la dirección del enlace	Copia indirizzo del collegamento
 Insertar leyenda…	Inserisci didascalia…
 Color de fondo de la celda…	Colore di sfondo della cella…
 Sombreado: otro color…	Ombreggiatura: altro colore…
-Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Trascinalo al suo posto e fai clic fuori per iniziare a usarlo
+Pulsa fuera de él para empezar a usarlo	Fai clic fuori per iniziare a usarlo
 Barra de desplazamiento	Barra di scorrimento
 Botón de opción	Pulsante di opzione
 Casilla de verificación	Casella di controllo
@@ -4980,7 +4979,6 @@ Alto (%)	Altezza (%)
 Es solo un adorno: el lector de pantalla se lo salta	Solo decorativo: il lettore di schermo lo salta
 Lo elegido no tiene texto	Ciò che è selezionato non contiene testo
 Hay un objeto elegido: pulsa Esc para dar formato a las celdas	È selezionato un oggetto: premi Esc per formattare le celle
-Circular en 3D	Torta 3D
 Con un segundo círculo	Con una seconda torta
 Con una barra al lado	Con una barra accanto
 Porciones aparte	Fette separate
@@ -5103,3 +5101,14 @@ Va a la derecha	Va a destra
 Sube una celda	Sale di una cella
 Va a la izquierda	Va a sinistra
 Se queda en la celda	Resta nella cella
+Los datos de los gráficos están en hojas nuevas, de «{}» a «{}»	I dati dei grafici sono in fogli nuovi, da «{}» a «{}»
+Arrastra en la hoja para dibujarlo. Un clic lo pone con el tamaño normal; Intro, en la celda; Esc lo deja.	Trascina sul foglio per disegnarlo. Un clic lo inserisce con le dimensioni consuete; Invio, sulla cella; Esc annulla.
+Más bordes…	Altri bordi…
+Al incluirlas, también cuentan a partir de ahora.	Se le includi, contano anche d'ora in poi.
+Dejar fuera	Lascia fuori
+Hay una fila más debajo de los datos de la tabla dinámica	C'è una riga in più sotto i dati della tabella pivot
+Hay {} filas más debajo de los datos de la tabla dinámica	Ci sono {} righe in più sotto i dati della tabella pivot
+Hacer aparecer el texto de una vez	Fai apparire il testo tutto insieme
+Hacer aparecer el texto párrafo a párrafo	Fai apparire il testo un paragrafo alla volta
+Capa: {}	Livello: {}
+Guías para un tríptico	Guide per un pieghevole a tre ante

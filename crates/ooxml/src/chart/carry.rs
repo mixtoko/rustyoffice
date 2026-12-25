@@ -112,6 +112,30 @@ mod tests {
         }
     }
     #[test]
+    fn the_usual_colours_are_those_of_where_it_goes() {
+        let g = preset::sample(preset::COLUMNS, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        let xml = write::write(&g, None);
+        let mut q = Package::new(&[]);
+        let here = |q: &Package, x: &str| String::from_utf8(super::super::parts::arriving(q, x.as_bytes()).into_owned()).unwrap();
+        // Where there is no theme there is nothing to call them by.
+        assert_eq!(here(&q, &xml), xml);
+        q.set("ppt/theme/theme1.xml", b"<a/>".to_vec());
+        let new = here(&q, &xml);
+        assert!(["accent1", "accent2", "accent3", "tx1"].iter().all(|c| new.contains(&format!("schemeClr val=\"{c}\""))) && !new.contains("4472C4"), "{new}");
+        // One that already knew of a theme has the colours someone gave it.
+        let own = xml.replacen("<a:srgbClr val=\"4472C4\"/>", "<a:schemeClr val=\"accent6\"/>", 1);
+        assert_eq!(here(&q, &own), own);
+        // Letters that say nothing of their own do not take the colour of what comes after.
+        let fill = "<c:x><a:defRPr sz=\"900\"/><a:srgbClr val=\"595959\"/><a:defRPr><a:srgbClr val=\"595959\"/></a:defRPr></c:x>";
+        let new = here(&q, fill);
+        assert_eq!((new.matches("595959").count(), new.matches("tx1").count()), (1, 1), "{new}");
+        // As long as it can be, it is still done in one go.
+        let long = "<a:defRPr><a:srgbClr val=\"595959\"/></a:defRPr>".repeat(MAX_XML / 50);
+        let clock = testdir::CpuTimer::start();
+        assert_eq!(here(&q, &long).matches("tx1").count(), MAX_XML / 50);
+        assert!(clock.elapsed().as_secs_f32() < 4., "{:?}", clock.elapsed());
+    }
+    #[test]
     fn the_data_goes_along() {
         let theme = Theme::default();
         for kind in 0..preset::COUNT {

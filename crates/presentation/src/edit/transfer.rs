@@ -61,7 +61,7 @@ pub(super) fn find(b: &[u8], kind: u8) -> Option<&[u8]> {
 }
 
 /// A chart as a record: the id of its relationship, its part and its workbook.
-fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
+pub(super) fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
     let mut b = id.as_bytes().to_vec();
     b.push(0);
     b.extend((xml.len() as u32).to_le_bytes());
@@ -69,7 +69,7 @@ fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
     b.extend_from_slice(book);
     record(o, 6, &b);
 }
-fn read_chart(b: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
+pub(super) fn read_chart(b: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
     let n = b.iter().position(|c| *c == 0)?;
     let r = &b[n + 1..];
     let len = u32::from_le_bytes(r.get(..4)?.try_into().ok()?) as usize;
@@ -352,9 +352,6 @@ impl Editor {
     /// Copied shapes (by `clip_bytes`) as a drawing with nothing else, with the colours and fonts
     /// they had. An error if any of them cannot go.
     pub fn clip_as_drawing(b: &[u8]) -> R<Vec<u8>> {
-        if find(b, 6).is_some() {
-            return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
-        }
         let mut q = template::drawing();
         let master = "ppt/slideMasters/slideMaster1.xml";
         if let Some(theme) = find(b, 4) {
@@ -470,7 +467,7 @@ impl Editor {
         if !charts.is_empty() {
             let theme = self.chart_theme(i, &mut render::Fonts::default())?;
             for (id, xml, book) in charts.into_iter().take(MAX_CHARTS) {
-                let Some((xml, g, book)) = carry::received(xml, book, &theme) else { continue };
+                let Some((xml, g, book)) = carry::received(&ooxml::chart::parts::arriving(&self.q, xml), book, &theme) else { continue };
                 let put = self.put_carried(xml, &g, book, &theme)?;
                 let kind = if g.modern.is_some() { "chartEx" } else { "chart" };
                 relationships.insert(id.clone(), ooxml::Relationship { kind: kind.into(), target: put.part, external: false });

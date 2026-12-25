@@ -247,6 +247,19 @@ impl SlidesView {
         // A motion path is drawn like any freehand line.
         self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(|s| s.tool())).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
+    /// Where Enter puts what the tool in the hand draws, so that it is in the middle of the page.
+    /// One that stays is for the mouse.
+    pub(super) fn middle(&self) -> Option<(f32, f32)> {
+        let free = matches!(self.gesture, Gesture::Nothing) && self.extra.place != Some(place_shape::Shape::Mark) && self.drawing.as_ref().is_none_or(|d| !d.locked);
+        let (w, h) = match self.tool().filter(|_| free)? {
+            Herr::Choose | Herr::Freehand => return None,
+            Herr::Line | Herr::Arrow | Herr::Connector => (100., 0.),
+            Herr::Text => (200., 30.),
+            _ => (100., 70.),
+        };
+        let page = self.sizes();
+        Some(((page.0 - w) / 2., (page.1 - h) / 2.))
+    }
     pub(super) fn grid(&self) -> bool {
         self.extra.snaps.grid
     }

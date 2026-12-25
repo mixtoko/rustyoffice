@@ -1249,3 +1249,5 @@ Este gráfico no está disponible en esta versión de Excel.	This chart isn't av
 Proyección solar	Sunburst
 Algún gráfico es demasiado grande para ODS y se guarda como uno de los tipos corrientes.	A chart is too big for ODS and is saved as one of the usual types.
 ese tipo de gráfico no puede ir dentro de un grupo	that kind of chart cannot go inside a group
+no se encuentra el encabezado	the header cannot be found
+no se puede leer el encabezado	the header cannot be read

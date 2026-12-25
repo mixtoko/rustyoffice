@@ -64,7 +64,7 @@ fn numbers(v: &[Item]) -> Vec<usize> {
     v.iter().filter_map(|x| x.object()).collect()
 }
 /// What an area over the cells says of one of its objects, not of what floats over the window.
-fn of_an_object(a: Option<Action>) -> bool {
+pub(super) fn of_an_object(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Data(data::DataAction::Tool(Tool::Control(_) | Tool::Slicer(..) | Tool::ClearSlicer(_) | Tool::Period(..) | Tool::TimeLevels(_) | Tool::ScrollSlicer(..) | Tool::PivotField(..)))))
 }
 
@@ -602,7 +602,9 @@ impl App {
         let picks = self.picks();
         // A picture alone, as it is: its size, its name, its crop…
         let image = self.lone_picture(&picks);
-        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() && image.is_none() {
+        // Nor a group with charts, that go on reading the cells of this workbook.
+        let one = image.is_some() || self.lone_group_of_charts(&picks);
+        if picks.is_empty() || picks.len() == 1 && picks[0].object().is_some() && !one {
             return None;
         }
         if cut && !self.can_edit() {
@@ -615,7 +617,7 @@ impl App {
         let View::Sheet(v) = &mut p.view else { return None };
         let (what, group) = match p.editor.as_mut() {
             Some(e) => {
-                let group = match picks[0].object().filter(|_| image.is_some()) {
+                let group = match picks[0].object().filter(|_| one) {
                     Some(k) => e.loose_shape(&v.workbook, v.idx, k),
                     None => e.loose_group(&v.workbook, v.idx, &picks),
                 };
@@ -654,6 +656,11 @@ impl App {
         }
         Some(Some(WindowCommand::Copy(String::new())))
     }
+    fn lone_group_of_charts(&mut self, picks: &[Item]) -> bool {
+        let [one] = picks else { return false };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return false };
+        one.object().is_some_and(|k| h.charts().any(|(at, _)| at.object == k && at.member.is_some()))
+    }
     /// The data of a picture, if it is all that is chosen.
     fn lone_picture(&mut self, picks: &[Item]) -> Option<Arc<Vec<u8>>> {
         let [one] = picks else { return None };
@@ -677,7 +684,7 @@ impl App {
         let Some((sheet, _, (f, c))) = self.active() else { return true };
         let Some(s) = self.calc.several.take() else { return true };
         let here = self.tabs.get(self.current).is_some_and(|p| p.id == s.tab);
-        let name = crate::lang::tr("Datos del gráfico");
+        let (before, name) = (self.sheets(), crate::lang::tr("Datos del gráfico"));
         let new = self.edit(|e, v| {
             let to = v.workbook.sheets.get(sheet).map_or((0., 0.), |h| (h.width.pos(c), h.height.pos(f)));
             e.paste_items(&mut v.workbook, sheet, to, &s.what, here, name)
@@ -685,6 +692,7 @@ impl App {
         self.calc.several = Some(s);
         if let Some(new) = new {
             self.choose_items(new);
+            self.say_new_sheets(before);
         }
         true
     }

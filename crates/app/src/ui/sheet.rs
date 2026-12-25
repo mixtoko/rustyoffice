@@ -659,7 +659,7 @@ impl App {
             }
             Action::Merge => {
                 let v = self.sheet_view()?;
-                let several = v.chosen_sheets().iter().any(|i| v.workbook.sheets.get(*i).is_some_and(|h| at_stake(h, r) > 0));
+                let several = v.chosen_sheets().iter().any(|i| v.workbook.sheets.get(*i).is_some_and(|h| at_stake(&v.workbook, h, r) > 0));
                 if several && self.can_edit() {
                     self.prompt = Some(file::Prompt {
                         de: Some(self.tabs[self.current].id),

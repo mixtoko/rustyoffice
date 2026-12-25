@@ -91,7 +91,7 @@ fn navigator_refreshes_and_jumps() {
 fn shapes_are_selected_moved_and_deleted() {
     let mut b = bench();
     typed(&mut b, "Texto");
-    b.app.writer_layout_cmd(Am::Shape(1));
+    b.app.writer_layout_cmd(Am::Draw(1));
     key(&mut b, Key::Enter, Mods::default());
     let o = vw(&mut b).pages[0].objects.clone();
     assert_eq!(o.len(), 1);
@@ -128,7 +128,7 @@ fn several_shapes_in_a_group() {
         b.app.press(x, y, m, 1);
         b.app.release(x, y);
     };
-    b.app.writer_layout_cmd(Am::Shape(1));
+    b.app.writer_layout_cmd(Am::Draw(1));
     key(&mut b, Key::Enter, Mods::default());
     b.paint();
     // The first one, out of the way of the second.
@@ -139,7 +139,7 @@ fn several_shapes_in_a_group() {
     b.app.release(x + 200., y + 130.);
     b.paint();
     b.app.writer_layout.object = None;
-    b.app.writer_layout_cmd(Am::Shape(3));
+    b.app.writer_layout_cmd(Am::Draw(3));
     key(&mut b, Key::Enter, Mods::default());
     b.paint();
     let before: Vec<[f32; 4]> = vw(&mut b).pages[0].objects.iter().map(|o| o.bbox).collect();
@@ -216,6 +216,29 @@ fn tables_from_menu_and_widths_by_dragging() {
     assert_eq!(vw(&mut b).pages[0].tables.len(), 1);
 }
 
+/// A text box drawn on a page, with the cursor in another one, is where what is typed goes.
+#[test]
+fn a_drawn_box_takes_what_is_typed() {
+    let mut b = bench();
+    typed(&mut b, "Portada");
+    key(&mut b, Key::Enter, Mods { ctrl: true, ..Default::default() });
+    vw(&mut b).scroll_to(true, 0.);
+    b.paint();
+    let a = vw(&mut b).to_screen(0, [150., 300., 100., 20.]);
+    b.app.writer_layout_cmd(Am::Draw(0));
+    b.app.press(a[0], a[1], Mods::default(), 1);
+    b.app.move_to(a[0] + a[2], a[1] + a[3]);
+    b.app.release(a[0] + a[2], a[1] + a[3]);
+    b.paint();
+    typed(&mut b, "unas palabras");
+    let g = &vw(&mut b).pages;
+    assert_eq!(g[0].objects.len(), 1);
+    let c = g[0].objects[0].bbox;
+    assert!((c[1] - 300.).abs() < 1., "{c:?}");
+    let t: Vec<&layout::PageText> = g.iter().flat_map(|g| &g.texts).filter(|t| t.shape.text.contains("palabras")).collect();
+    assert!(t.len() == 1 && t[0].x > 150. && t[0].y > 300.);
+}
+
 /// A shape is drawn by dragging, from any corner, and left chosen; a click gives its usual size.
 #[test]
 fn shapes_are_drawn_on_the_page() {
@@ -259,13 +282,27 @@ fn shapes_are_drawn_on_the_page() {
     assert!(b.app.writer_layout.dialog.is_none() && vw(&mut b).shape_written_in().is_some());
     key(&mut b, Key::Esc, Mods::default());
     assert!(b.app.object_selected());
-    // Esc leaves it, and Enter goes to the dialog.
+    // Esc leaves it, and Enter puts it at the cursor.
     b.app.writer_layout_cmd(Am::Draw(2));
     key(&mut b, Key::Esc, Mods::default());
     assert!(!b.app.draws_shape() && b.app.writer_layout.dialog.is_none());
     b.app.writer_layout_cmd(Am::Draw(2));
     key(&mut b, Key::Enter, Mods::default());
-    assert!(!b.app.draws_shape() && b.app.writer_layout.dialog.is_some());
+    b.paint();
+    assert!(!b.app.draws_shape() && b.app.writer_layout.dialog.is_none() && b.app.object_selected());
+    let c = vw(&mut b).pages[0].objects.iter().map(|o| o.bbox).find(|c| (c[2] - CM * 5.).abs() < 1.).unwrap();
+    assert!((c[3] - CM * 3.).abs() < 1., "{c:?}");
+    // With Shift, as wide as high.
+    b.app.make(Action::Undo);
+    b.paint();
+    let n = vw(&mut b).pages[0].objects.len();
+    b.app.writer_layout_cmd(Am::Draw(3));
+    b.app.press(at[0], at[1], Mods { shift: true, ..Default::default() }, 1);
+    b.app.move_to(at[0] + 90., at[1] + 40.);
+    b.app.release(at[0] + 90., at[1] + 40.);
+    b.paint();
+    let c = b.app.chosen_box().unwrap();
+    assert!(vw(&mut b).pages[0].objects.len() == n + 1 && (c[2] - c[3]).abs() < 1. && (c[2] - 90. / k).abs() < 1., "{c:?}");
 }
 
 #[test]
@@ -422,7 +459,7 @@ fn a_shape_dropped_in_another_column_stays_there() {
         b.app.prepare_word().unwrap();
         b.app.edit_word(|e, _| Ok((e.start(), e.start())));
         b.paint();
-        b.app.writer_layout_cmd(Am::Shape(1));
+        b.app.writer_layout_cmd(Am::Draw(1));
         key(&mut b, Key::Enter, Mods::default());
         let c = vw(&mut b).object_places()[0];
         b.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);

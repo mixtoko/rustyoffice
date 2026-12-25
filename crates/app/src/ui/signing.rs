@@ -863,9 +863,12 @@ impl App {
         if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
             return None;
         }
-        // Its signatures are kept, and with them who it names: that is told.
-        let said = |note: String, b: &[u8]| {
+        // Its signatures are kept, and with them who it names: that is told, also to the command line.
+        self.shared.files.lost.clear();
+        let lost = &mut self.shared.files.lost;
+        let mut said = |note: String, b: &[u8]| {
             let told = super::tools::properties::outgoing_file(&p.path, b, None).1;
+            lost.clone_from(&told);
             if told.is_empty() { note } else { format!("{note}. {}", trf!("Puede faltar algo: {}", crate::formats::joined(&told))) }
         };
         if path == p.path {
@@ -1140,6 +1143,13 @@ mod tests {
             crate::settings::PRIVATE_HERE.set(false);
             assert_eq!([first, told(&t)], [private; 2], "{:?}", t.app.tabs[0].note);
             assert!(std::fs::read(&other).unwrap() == b);
+            // From the command line.
+            let mut t = Bench::new();
+            open(&mut t, &p);
+            crate::settings::PRIVATE_HERE.set(private);
+            let lost = t.app.convert_to(&d.join(format!("c {private} {copying}.odt")));
+            crate::settings::PRIVATE_HERE.set(false);
+            assert_eq!(lost.unwrap(), if private { vec![crate::formats::STILL_THERE] } else { vec![] });
         }
     }
     #[test]
