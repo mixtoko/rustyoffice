@@ -79,7 +79,9 @@ mod places;
 mod plain;
 pub use pivot_edit::Target;
 mod in_place;
+mod bulk;
 mod later;
+mod marks;
 mod order_rows;
 mod along;
 #[cfg(test)]

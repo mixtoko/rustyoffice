@@ -1,7 +1,7 @@
 //! Sorting many rows, or taking the repeated ones out, without going through their cells one by one:
 //! the rows are laid again with the cells of others, and only what does not follow them is computed.
 use crate::dump::{CONTENT, STYLE};
-use crate::edit::{Editor, MAX_CELLS, R};
+use crate::edit::{Editor, R};
 use crate::functions::shift;
 use crate::recalc::{Graph, Pos, Read, Reader};
 use crate::{Cell, Formula, Kind, Range, Row, Sheet, Workbook, MAX_ROWS};
@@ -60,7 +60,6 @@ impl Editor {
             || h.protected
             || h.truncated
             || !l.books.is_empty()
-            || h.num_cells() as u64 > MAX_CELLS as u64
             || !positions.is_sorted_by(|a, b| a < b)
             || l.sheets.iter().any(|h| !h.loaded || !h.arrays.is_empty() || !h.data_tables.is_empty())
             || h.pivots.iter().any(touches)
@@ -89,12 +88,7 @@ impl Editor {
                     x.forget();
                 }
             }
-            let k = &mut e.k[i].cells;
-            if k.is_empty() {
-                *k = marks.into_iter().map(|p| (p, CONTENT | STYLE)).collect::<Vec<_>>().into_iter().collect();
-            } else {
-                marks.into_iter().for_each(|p| *k.entry(p).or_default() |= CONTENT | STYLE);
-            }
+            marks.into_iter().for_each(|(f, a, b)| e.k[i].cells.add_rect(Range { f0: f, f1: f, c0: a, c1: b }, CONTENT | STYLE));
             e.graph = None;
             if l.sheets.iter().any(|h| !h.formulas.is_empty()) {
                 e.compute = true;
@@ -113,8 +107,8 @@ impl Editor {
     }
 }
 
-/// Lays the rows of `h`, which is `old`, and returns the cells that changed.
-fn lay(h: &mut Sheet, old: &Sheet, r: Range, positions: &[u32], from: &[u32]) -> Vec<(u32, u32)> {
+/// Lays the rows of `h`, which is `old`, and returns the cells that changed: their row, and the first and last column of those side by side.
+fn lay(h: &mut Sheet, old: &Sheet, r: Range, positions: &[u32], from: &[u32]) -> Vec<(u32, u32, u32)> {
     let cols = r.c0 as u16..=r.c1 as u16;
     let (mut reaches, mut marks) = (HashMap::new(), vec![]);
     h.rows.clear();
@@ -149,7 +143,10 @@ fn lay(h: &mut Sheet, old: &Sheet, r: Range, positions: &[u32], from: &[u32]) ->
         let from_row = from.and_then(|d| old.row_index(d)).map(|k| &old.rows[k]);
         while let Some(c) = [x.peek().map(|c| c.col), y.peek().map(|c| c.col)].into_iter().flatten().min() {
             let (mine, new) = (x.next_if(|k| k.col == c), y.next_if(|k| k.col == c));
-            marks.push((f, c as u32));
+            match marks.last_mut() {
+                Some((g, _, b)) if (*g, *b + 1) == (f, c as u32) => *b += 1,
+                _ => marks.push((f, c as u32, c as u32)),
+            }
             let cell = match (new, from) {
                 (Some(new), _) => *new,
                 // An empty one looks as the row it comes from; what is left over, as it was.

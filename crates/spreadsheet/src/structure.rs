@@ -1029,7 +1029,7 @@ impl Editor {
             if bare > h.no_value.len() {
                 any = true;
                 for (f, c, _) in &h.formulas {
-                    *self.k[i].cells.entry((*f, *c as u32)).or_default() |= crate::dump::VALUE;
+                    self.k[i].cells.add((*f, *c as u32), crate::dump::VALUE);
                 }
             }
         }
