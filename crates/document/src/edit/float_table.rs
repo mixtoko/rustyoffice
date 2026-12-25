@@ -296,7 +296,7 @@ mod tests {
         let t = id(&e, "t1");
         let place = e.table_float(t).unwrap();
         let whole = e.select_cells(t, TablePart::Table).unwrap();
-        let clip = e.copy(whole).unwrap();
+        let clip = std::sync::Arc::new(e.copy(whole).unwrap());
         assert!(Editor::only_whole(&clip));
         let c = id(&e, "c");
         e.paste(at(c), &clip).unwrap();
