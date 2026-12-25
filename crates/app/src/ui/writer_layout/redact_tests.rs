@@ -247,6 +247,8 @@ fn inflated_bytes_of_every_part() {
     }
 }
 
+const FAINT: &str = "<w14:textFill xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w14:solidFill><w14:srgbClr w14:val=\"FF0000\"><w14:alpha w14:val=\"60000\"/></w14:srgbClr></w14:solidFill></w14:textFill>";
+const TURNED: &str = "<w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/>";
 /// What a covered word was dressed with does not measure it: two words of other widths, and of as
 /// many letters, give the same file.
 #[test]
@@ -262,6 +264,10 @@ fn what_dresses_a_covered_word_does_not_measure_it() {
         ("wide", "<w:spacing w:val=\"60\"/><w:w w:val=\"150\"/><w:u w:val=\"thick\"/>"),
         ("boxed", "<w:bdr w:val=\"single\" w:sz=\"8\" w:space=\"1\" w:color=\"FF0000\"/>"),
         ("capitals", "<w:smallCaps/><w:outline/><w:shadow/><w:u w:val=\"single\"/>"),
+        ("transparent", FAINT),
+        ("transparent and underlined", &format!("<w:strike/><w:u w:val=\"single\"/>{FAINT}")),
+        ("turned", TURNED),
+        ("turned, transparent and underlined", &format!("<w:u w:val=\"single\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFFF00\"/>{TURNED}{FAINT}")),
     ];
     let mut bad = vec![];
     for ((kind, look), align) in kinds.iter().flat_map(|k| [(k, "left"), (k, "both"), (k, "right")]) {

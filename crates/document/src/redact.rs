@@ -178,6 +178,8 @@ fn marked_texts(d: &Document) -> Vec<String> {
 /// or tracked changes.
 pub fn redact(d: &Document) -> Redacted {
     let mut doc = d.clone();
+    // On paper, not as it is seen on the screen: the codes of its fields are not to go out.
+    doc.screen = None;
     let texts = marked_texts(d);
     let mut w = Walk { secrets: Secrets::new(texts.iter().map(|s| s.as_str())), covered: 0, notes: HashSet::new(), chains: HashSet::new() };
     doc.comments.clear();

@@ -27,6 +27,8 @@ pub struct Changes {
     pub outline: bool,
     /// Height of the rows that say nothing.
     pub default_height: bool,
+    /// Whether the rows that are not in the file are hidden.
+    pub rest: bool,
     pub show_formulas: bool,
     /// What the view shows: grid lines, headers and zeros.
     pub view: bool,
@@ -90,7 +92,7 @@ impl Changes {
         }
     }
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.rest && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none() && self.moved.is_none() && !self.all
     }
 }
 
@@ -799,14 +801,21 @@ fn sheet_with(s: &str, place: Option<crate::place::Place>, h: &Sheet, k: &Change
                 let e = a.from_text(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));
                 insert(&mut a.root, e, ORDER);
             }
-            if k.default_height {
+            if k.default_height || k.rest {
                 if a.root.child("sheetFormatPr").is_none() {
                     let e = a.new(&format!("{pre}sheetFormatPr"));
                     insert(&mut a.root, e, ORDER);
                 }
                 if let Some(e) = a.root.child_mut("sheetFormatPr") {
-                    e.set_attr("defaultRowHeight", &((h.height.default * 72. / 96. * 100.).round() / 100.).to_string());
-                    e.set_attr("customHeight", "1");
+                    if k.default_height {
+                        e.set_attr("customHeight", "1");
+                    }
+                    if k.default_height || e.attr("defaultRowHeight").is_none() {
+                        e.set_attr("defaultRowHeight", &((h.usual_height() * 72. / 96. * 100.).round() / 100.).to_string());
+                    }
+                    if k.rest {
+                        if h.rest_is_hidden() { e.set_attr("zeroHeight", "1") } else { e.remove_attr("zeroHeight") }
+                    }
                 }
             }
             if k.show_formulas || k.view || k.rtl {

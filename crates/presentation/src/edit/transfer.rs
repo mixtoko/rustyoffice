@@ -12,10 +12,12 @@ const MAX_RECORDS: usize = 4096;
 const MAX_THEME: usize = 4 << 20;
 const MAX_CHARTS: usize = 200;
 /// Relationships whose target travels with the shapes.
-const CARRIED: [&str; 6] = ["image", "media", "video", "audio", "package", "oleObject"];
+const CARRIED: [&str; 7] = ["image", "media", "video", "audio", TRACK, "package", "oleObject"];
+/// The subtitles of a video.
+const TRACK: &str = "track";
 /// Extensions a carried part may have, with the content type it is saved with: neither comes
 /// from the clipboard as it is.
-const TYPES: [(&str, &str); 18] = [
+const TYPES: [(&str, &str); 37] = [
     ("png", "image/png"),
     ("jpg", "image/jpeg"),
     ("jpeg", "image/jpeg"),
@@ -34,6 +36,25 @@ const TYPES: [(&str, &str); 18] = [
     ("mp3", "audio/mpeg"),
     ("m4a", "audio/mp4"),
     ("wav", "audio/wav"),
+    ("3gp", "video/3gpp"),
+    ("avi", "video/x-msvideo"),
+    ("wmv", "video/x-ms-wmv"),
+    ("asf", "video/x-ms-wmv"),
+    ("mkv", "video/x-matroska"),
+    ("mpg", "video/mpeg"),
+    ("mpeg", "video/mpeg"),
+    ("ogv", "video/ogg"),
+    ("wma", "audio/x-ms-wma"),
+    ("ogg", "audio/ogg"),
+    ("oga", "audio/ogg"),
+    ("opus", "audio/opus"),
+    ("aac", "audio/aac"),
+    ("flac", "audio/flac"),
+    ("aif", "audio/aiff"),
+    ("aiff", "audio/aiff"),
+    ("mid", "audio/midi"),
+    ("midi", "audio/midi"),
+    ("vtt", "text/vtt"),
 ];
 /// Shapes that may be pasted (top-level elements of a slide's shape tree).
 const SHAPE_ELEMENTS: [&str; 5] = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
@@ -429,6 +450,7 @@ impl Editor {
         let rp = &here[2];
         // Pictures and media become parts of this presentation.
         let mut relationships = Relationships::new();
+        let mut arrived: Vec<(String, Vec<u8>, String)> = vec![];
         for (id, kind, target, external, ctype, data) in rels {
             if external {
                 if kind == "hyperlink" {
@@ -456,13 +478,20 @@ impl Editor {
             }
             let ext = target.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).unwrap_or_default();
             // Only known kinds of pictures and media, with their own content type.
-            let Some((ext, ctype)) = TYPES.iter().find(|t| t.0 == ext) else { continue };
+            let Some((ext, ctype)) = TYPES.iter().find(|t| t.0 == ext && (kind == TRACK) == (t.0 == "vtt")) else { continue };
+            // A clip has two relationships with its file.
+            if let Some((_, _, part)) = arrived.iter().find(|a| a.0 == target && a.1 == data) {
+                relationships.insert(id, ooxml::Relationship { kind, target: part.clone(), external: false });
+                continue;
+            }
             let base = if kind == "image" { "imagen" } else { "medio" };
             let part = self.free_part("ppt/media", base, ext);
-            self.q.set(&part, data);
+            self.q.set(&part, data.clone());
             self.added.push((part.clone(), ctype.to_string()));
+            arrived.push((target, data, part.clone()));
             relationships.insert(id, ooxml::Relationship { kind, target: part, external: false });
         }
+        drop(arrived);
         let mut modern = vec![];
         if !charts.is_empty() {
             let theme = self.chart_theme(i, &mut render::Fonts::default())?;

@@ -241,6 +241,7 @@ impl App {
 
     /// Insert > Field: the fields after page, pages and date.
     pub(in crate::ui) fn insert_more_field(&mut self, k: FieldKind) {
+        self.as_printed();
         let (page, pages) = match self.view() {
             Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
             _ => (1, 1),

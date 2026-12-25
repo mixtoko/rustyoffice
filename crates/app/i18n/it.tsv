@@ -5244,6 +5244,8 @@ Guardar la vista	Salva la visualizzazione
 Las hojas protegidas se quedan como estaban	I fogli protetti restano com'erano
 Botones de la barra…	Pulsanti della barra…
 Todos los botones	Tutti i pulsanti
+Vista web	Visualizzazione web
+Códigos de los campos	Codici di campo
 Justificada, también la última línea	Giustificato, anche l'ultima riga
 Justificada, la última línea centrada	Giustificato, ultima riga centrata
 Letra avanzada	Carattere avanzato
@@ -5291,7 +5293,7 @@ Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Un'im
 hay algo en la presentación que no se puede dibujar	qualcosa nella presentazione non può essere disegnato
 En una ventana, sin ocupar toda la pantalla	In una finestra, senza occupare tutto lo schermo
 Aquí	Qui
-Añadida	Aggiunta
+Solo está en la otra	Solo nell'altra
 Cambiada: {}	Modificata: {}
 Cambios traídos: {}	Modifiche importate: {}
 Comparar presentaciones	Confronta presentazioni
@@ -5305,8 +5307,8 @@ Marcar todas	Seleziona tutte
 Movida	Spostata
 Movida y cambiada: {}	Spostata e modificata: {}
 No está	Assente
-Quitada	Rimossa
-Quitarla también aquí	Rimuovila anche qui
+Solo está aquí	Solo qui
+Quitarla de aquí	Rimuovila da qui
 También cambia el diseño de los patrones.	Cambia anche il design degli schemi.
 Traer este cambio	Importa questa modifica
 Traer lo marcado	Importa selezionate

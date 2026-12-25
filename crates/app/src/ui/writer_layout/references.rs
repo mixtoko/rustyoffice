@@ -129,6 +129,9 @@ impl App {
     /// with the new ones if they changed, all in one undo step.
     pub(in crate::ui) fn edit_with_pages<T>(&mut self, mut f: impl FnMut(&mut Editor, Selection, Pages) -> Result<(Selection, T), String>) -> Option<T> {
         self.in_word(|v, fonts| {
+            // Those of the paper, however it is seen.
+            v.as_printed(fonts);
+            v.finish_layout();
             let mut out = None;
             let mut pages = (v.paragraph_pages(), v.page_labels());
             let from = v.editor().map_or(0, |e| e.step_mark());

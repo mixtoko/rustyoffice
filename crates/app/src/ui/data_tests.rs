@@ -139,6 +139,25 @@ fn pivot_table_from_menu() {
 
 /// Parts of the total, sorted by value and only the biggest ones.
 #[test]
+fn no_pivot_table_of_cells_beyond_the_data() {
+    let mut b = Bench::table();
+    let more = |b: &mut Bench, k| b.app.key(k, Mods { shift: true, ..Default::default() }, None);
+    b.a("D1");
+    more(&mut b, Key::Down);
+    b.app.open_pivot();
+    assert!(b.app.data.panel.is_none());
+    // Down to the end of the sheet, only what has data.
+    b.a("A1");
+    for _ in 0..8 {
+        more(&mut b, Key::Down);
+    }
+    more(&mut b, Key::Right);
+    b.app.open_pivot();
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!(p.def.origin, ::spreadsheet::Range::read("A1:B5").unwrap());
+}
+
+#[test]
 fn pivot_values_from_the_panel_and_the_menu() {
     use super::dialog::Act;
     let mut b = Bench::table();

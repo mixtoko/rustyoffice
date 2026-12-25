@@ -63,6 +63,9 @@ const ACTIONS: &[(&str, Action)] = &[
     ("table-no-column", Action::TableCells(true, true)),
     ("no-table", Action::RemoveTable),
     ("zoom+", Action::Zoom(1)),
+    ("web", Action::WriterLayout(super::writer_layout::Am::WebView)),
+    ("codes", Action::WriterLayout(super::writer_layout::Am::AllCodes)),
+    ("date", Action::Writer(super::writer::Extra::TextField(2))),
     ("zoom-", Action::Zoom(-1)),
 ];
 /// Cells and text of a sheet looked at after it is read back.

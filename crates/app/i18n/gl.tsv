@@ -5180,6 +5180,8 @@ Guardar la vista	Gardar a vista
 Las hojas protegidas se quedan como estaban	As follas protexidas quedan como estaban
 Botones de la barra…	Botóns da barra…
 Todos los botones	Todos os botóns
+Vista web	Vista web
+Códigos de los campos	Códigos dos campos
 Justificada, también la última línea	Xustificada, tamén a última liña
 Justificada, la última línea centrada	Xustificada, a última liña centrada
 Letra avanzada	Letra avanzada
@@ -5227,7 +5229,7 @@ Una imagen de cada diapositiva y otra después de cada clic que la cambia.	Unha 
 hay algo en la presentación que no se puede dibujar	hai algo na presentación que non se pode debuxar
 En una ventana, sin ocupar toda la pantalla	Nunha xanela, sen ocupar toda a pantalla
 Aquí	Aquí
-Añadida	Engadida
+Solo está en la otra	Só está na outra
 Cambiada: {}	Cambiada: {}
 Cambios traídos: {}	Cambios traídos: {}
 Comparar presentaciones	Comparar presentacións
@@ -5241,8 +5243,8 @@ Marcar todas	Marcar todas
 Movida	Movida
 Movida y cambiada: {}	Movida e cambiada: {}
 No está	Non está
-Quitada	Quitada
-Quitarla también aquí	Quitala tamén aquí
+Solo está aquí	Só está aquí
+Quitarla de aquí	Quitala de aquí
 También cambia el diseño de los patrones.	Tamén cambia o deseño dos patróns.
 Traer este cambio	Traer este cambio
 Traer lo marcado	Traer o marcado

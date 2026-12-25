@@ -212,6 +212,7 @@ impl App {
                 });
             }
             Tool::GoToPage => {
+                self.as_printed();
                 let (n, all) = self.vw_layout().map(|v| (v.page_here() + 1, v.pages.len()))?;
                 let d = Dialog::new(&trf!("Ir a la página (de 1 a {})", all), Target::GoToPage, vec![("Página", Value::Text(TextField::new(&n.to_string())))], self.layout_tab());
                 self.open_layout_dialog(d);
@@ -304,6 +305,7 @@ impl App {
                 self.edit_word(|e, s| e.insert_many(s.1, column, after, n));
             }
             _ => {
+                self.as_printed();
                 let all = self.vw_layout().map_or(1, |v| v.pages.len());
                 let n = count(0, all)?;
                 // The cursor goes there too, if there is where to put it.

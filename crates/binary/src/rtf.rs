@@ -516,6 +516,10 @@ struct Reader<'a> {
     facing: bool,
     /// `\htmautsp`: between two paragraphs the larger space counts, instead of both.
     html_spacing: bool,
+    /// `\nolnhtadjtbl`: the grid of the page is not that of its tables.
+    no_grid_in_tables: bool,
+    /// Some section follows its grid.
+    gridded: bool,
     /// Footnotes and endnotes, with their relationships.
     notes: [(String, Rels); 2],
     note_count: [usize; 2],
@@ -615,6 +619,8 @@ impl<'a> Reader<'a> {
             section: Section::default(),
             facing: false,
             html_spacing: false,
+            no_grid_in_tables: false,
+            gridded: false,
             notes: Default::default(),
             note_count: [0; 2],
             areas: vec![],
@@ -1813,6 +1819,7 @@ impl<'a> Reader<'a> {
             "qr" => self.para().align = "right",
             "qc" => self.para().align = "center",
             "qj" => self.para().align = "both",
+            "qt" => self.para().align = "thaiDistribute",
             "qd" => self.para().align = "distribute",
             "li" | "lin" => self.para().left = short(v),
             "ri" | "rin" => self.para().right = short(v),
@@ -1981,6 +1988,7 @@ impl<'a> Reader<'a> {
             "pgnstarts" | "pgnrestart" => self.section.first_page = Some(if n.is_some() { v.clamp(0, 32_767) } else { self.section.first_page.unwrap_or(1) }),
             "facingp" => self.facing = true,
             "htmautsp" => self.html_spacing = true,
+            "nolnhtadjtbl" => self.no_grid_in_tables = true,
             "header" | "headerr" => self.new_story(StoryKind::Area, Opened::Area(0)),
             "headerl" => self.new_story(StoryKind::Area, Opened::Area(1)),
             "headerf" => self.new_story(StoryKind::Area, Opened::Area(2)),

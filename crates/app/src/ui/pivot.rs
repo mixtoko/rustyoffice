@@ -238,7 +238,8 @@ impl App {
             None => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
                 let origin = if (r.f0, r.c0) == (r.f1, r.c1) { super::sheet::whole_block(&h, f, c) } else { Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r } };
-                if origin.f1 <= origin.f0 {
+                // Chosen beyond the data, nothing is left.
+                if origin.f1 <= origin.f0 || origin.c1 < origin.c0 {
                     return self.notify("Pon el cursor en una tabla con títulos y datos, o elígela entera");
                 }
                 Definition::fresh(sheet, origin)
