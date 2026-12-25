@@ -283,6 +283,12 @@ pub(super) trait Content {
     /// Before its rows are asked for to be seen: what depends on where the keyboard is.
     fn before(&mut self, _d: &mut Dialog) {}
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
+    /// Something was typed or pasted in the field `id`.
+    fn on_typed(&mut self, _app: &mut App, _d: &mut Dialog, _id: u8) {}
+    /// Whether the lines of a field have levels, which Tab changes; Ctrl+Tab goes to the next control.
+    fn levels(&self, _id: u8) -> bool {
+        false
+    }
     /// What a field takes from the cells behind the dialog.
     fn points(&self, _id: u8) -> Points {
         Points::No
@@ -798,11 +804,14 @@ impl App {
     }
     /// Notes that the field in focus was typed in, if it was.
     fn noting_typed<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> T {
-        let was = self.dialog.as_ref().and_then(|d| d.focused_text().filter(|x| !d.written.contains(&x.0)));
+        let was = self.dialog.as_ref().and_then(Dialog::focused_text);
         let r = f(self);
-        if let (Some((id, was)), Some(d)) = (was, &mut self.dialog) {
-            if d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was) {
+        let Some((id, was)) = was else { return r };
+        if self.dialog.as_ref().is_some_and(|d| d.focus == id && d.fields.get(&id).is_some_and(|c| c.text != was)) {
+            if let Some(mut d) = self.dialog.take() {
                 d.is_typed(id);
+                d.with_content(|q, d| q.on_typed(self, d, id));
+                self.dialog = Some(d);
             }
         }
         r
@@ -812,6 +821,9 @@ impl App {
             return None;
         }
         let d = self.dialog.as_mut()?;
+        if d.level_key(k, m) {
+            return None;
+        }
         let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
         let kind = focus.map(|x| x.1);
         // The list of a field that has one.
@@ -921,6 +933,7 @@ impl App {
             return self.give_dialog(tab, Box::new(s));
         }
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
+            let s = if d.what.levels(d.focus) { s.replace('\t', ooxml::diagram::STEP) } else { s.to_string() };
             let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(30_000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {

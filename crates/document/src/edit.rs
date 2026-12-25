@@ -22,6 +22,7 @@ mod links;
 mod references;
 mod move_text;
 mod sections;
+mod diagram;
 mod groups;
 mod named_sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};

@@ -37,6 +37,7 @@ mod outline;
 mod media;
 mod media_length;
 mod charts;
+mod diagram;
 mod embedded;
 pub mod sounds;
 mod label;

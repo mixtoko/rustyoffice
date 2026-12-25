@@ -189,6 +189,9 @@ impl App {
             o.push(op("Unir los textos en un cuadro", "", object(ObjectCmd::JoinTexts)));
         }
         o.push(op("Convertir en imagen", "", object(ObjectCmd::ToPicture)));
+        if v.sel.len() < 2 && f.text.is_some() && f.track.is_empty() {
+            o.push(op("Convertir en diagrama…", "", Action::Shared(crate::ui::shared::Cmd::ToDiagram)));
+        }
         if v.sel.len() > 1 {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
         } else if f.look.crop.is_none() {

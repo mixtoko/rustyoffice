@@ -45,8 +45,8 @@ impl Walk {
         }
     }
     fn tab(&mut self, back: bool) {
-        // The cells of a grid take Tab for them.
-        let ctrl = self.app.dialog.as_ref().is_some_and(|d| d.in_grid());
+        // The cells of a grid and the lines with levels take Tab for them.
+        let ctrl = self.app.dialog.as_ref().is_some_and(|d| d.in_grid() || d.in_levels());
         self.app.key(Key::Tab, Mods { shift: back, ctrl, ..Default::default() }, None);
         self.settle();
     }

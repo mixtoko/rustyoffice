@@ -5,6 +5,7 @@ use super::*;
 
 mod file_links;
 pub(super) use file_links::lines as file_link_lines;
+mod diagram;
 mod fontwork;
 mod find_format;
 pub(crate) use find_format::looks_of;
@@ -45,6 +46,10 @@ pub(super) enum Cmd {
     NewFormat,
     Qr,
     Fontwork,
+    /// A new diagram, or the chosen one.
+    Diagram,
+    /// One with the text of the chosen box.
+    ToDiagram,
     /// Asks who has to sign: in a new line, or in the chosen one.
     Signature(bool),
     /// Areas with a link of the chosen picture.
@@ -140,6 +145,8 @@ impl App {
             Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::Fontwork => self.ask_fontwork(),
+            Cmd::Diagram => self.open_diagram(),
+            Cmd::ToDiagram => self.open_to_diagram(),
             Cmd::Signature(new) => self.ask_signature(new),
             Cmd::Object(o) => return self.embedded_op(o),
             Cmd::ObjectLost => return self.lost_object(),
