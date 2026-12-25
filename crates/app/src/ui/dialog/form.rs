@@ -14,6 +14,8 @@ pub(in super::super) enum Item {
     List(u8, usize, Vec<String>, usize),
     Color(u8, &'static str, Option<u32>),
     Note(&'static str),
+    /// The same, with what changes in it.
+    Said(String),
     /// Buttons in a row; what they do is up to `on_button`.
     Buttons(Vec<(u8, &'static str)>),
 }
@@ -125,6 +127,7 @@ impl Content for Form {
                 Item::List(id, rows, options, selected) => vec![Control::List { id: *id, width: self.width - 32., rows: *rows, options: options.clone(), selected: *selected }],
                 Item::Color(id, s, color) => vec![label(s), Control::Color { id: *id, color: *color }],
                 Item::Note(s) => vec![Control::Muted(s.to_string())],
+                Item::Said(s) => vec![Control::Muted(s.clone())],
                 Item::Buttons(b) => b.iter().map(|(id, s)| Control::Button { id: *id, text: s.to_string() }).collect(),
             };
             v.push(row);

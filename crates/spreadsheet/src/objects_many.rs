@@ -145,7 +145,7 @@ fn own_box(x: &Elem, seen: [f64; 4]) -> [f64; 4] {
     let Some(f) = frame.filter(|f| f.attr("rot").is_none_or(|r| r.trim() == "0")) else { return seen };
     let part = |k: &str, names: [&str; 2], seen: [f64; 2]| {
         let v = names.map(|n| f.child(k).and_then(|e| e.attr(n)?.trim().parse::<f64>().ok()).map_or(f64::NAN, |v| v / EMU));
-        if v.iter().zip(seen).all(|(a, b)| *a >= 0. && (a - b).abs() <= 2. + a.max(b) * 0.15) { v } else { seen }
+        if v.iter().zip(seen).all(|(a, b)| a.is_finite() && *a >= 0. && (a - b).abs() <= 2. + a.max(b) * 0.15) { v } else { seen }
     };
     let ([x, y], [w, t]) = (part("off", ["x", "y"], [seen[0], seen[1]]), part("ext", ["cx", "cy"], [seen[2], seen[3]]));
     [x, y, w, t]

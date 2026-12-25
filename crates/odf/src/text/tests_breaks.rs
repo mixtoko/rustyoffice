@@ -493,11 +493,25 @@ fn the_note_of_a_change_is_kept() {
             let at = TextPos { i: 5, ..at };
             e.write((at, at), "X", &[]).unwrap();
         }
-        b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        // A DOCX for others does not have what nobody sees in it, saved from here or turned into one; nor an object.
+        for d in [e.bytes().unwrap(), document::edit::for_word(to_docx(&b).unwrap().bytes).unwrap().0, crate::text::to_docx_for_others(&b).unwrap().bytes] {
+            let mut p = Package::from_bytes(d).unwrap();
+            for n in p.names().map(String::from).collect::<Vec<_>>() {
+                let x = String::from_utf8_lossy(&p.part(&n).unwrap()).into_owned();
+                assert!(!x.contains("dull") && !x.contains("ro:note") && !x.contains(ooxml::NOTES_ANYWHERE), "{n}: {x}");
+            }
+        }
+        b = from_docx(&e.held_bytes().unwrap()).unwrap().bytes;
         let x = String::from_utf8(Package::from_bytes(b.clone()).unwrap().part("content.xml").unwrap()).unwrap();
         well_formed(&b);
         assert_eq!(x.matches(note).count(), if turn == 0 { 2 } else { 3 }, "{turn}: {x}");
         assert!(x.contains("</dc:date></office:change-info>"), "{x}");
+    }
+    // Without personal data they go, in both, and the changes stay.
+    for (b, n) in [(b.clone(), "content.xml"), (to_docx(&b).unwrap().bytes, "word/document.xml")] {
+        let new = ooxml::private::People::new(true).remove(&std::sync::Arc::new(b)).unwrap();
+        let x = String::from_utf8(Package::from_bytes(new).unwrap().part(n).unwrap()).unwrap();
+        assert!(!x.contains("dull") && !x.contains("page 2") && !x.contains("Eva") && x.contains("Author1") && x.contains("new"), "{x}");
     }
 }
 

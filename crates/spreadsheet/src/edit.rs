@@ -115,6 +115,16 @@ pub(crate) struct Step {
     pub(crate) weight: usize,
     /// The recorded changes it added.
     grown: Option<Grown>,
+    pub(crate) moved: Vec<crate::watch::Moved>,
+}
+
+impl Step {
+    fn take_moved(self, o: &mut Vec<crate::watch::Moved>) {
+        if let What::Several(v) = self.what {
+            v.into_iter().for_each(|p| p.take_moved(o));
+        }
+        o.extend(self.moved);
+    }
 }
 
 #[cfg(test)]
@@ -142,6 +152,8 @@ pub struct Editor {
     pending_graph: Option<PendingGraph>,
     pub(crate) done: Vec<Step>,
     undone: Vec<Step>,
+    /// Whole changes being made, one inside another.
+    within: usize,
     id: u64,
     next: u64,
     saved: u64,
@@ -167,6 +179,10 @@ pub struct Editor {
     gathering: bool,
     /// While the same is done on several sheets: what moved in each of them.
     pub(crate) in_group: Option<Vec<(usize, crate::structure::Op)>>,
+    /// The cells somebody follows, and what has moved cells since the last step (see `watch`).
+    pub(crate) watching: Vec<crate::watch::Watched>,
+    pub(crate) moved: Vec<crate::watch::Moved>,
+    pub(crate) serial: u64,
     /// Changes, undone ones included, that may have moved cells to another place.
     moves: u64,
     /// In a workbook computed by hand, what is waiting; and it has been asked for.
@@ -315,9 +331,10 @@ impl Editor {
     pub(crate) fn scratch(l: &Workbook) -> Editor {
         Self::from_parts(Package::new(&[]), vec![String::new(); l.sheets.len()], String::new())
     }
-    fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
+    fn from_parts(mut package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
+        package.watch_media();
+        Editor { package, drawn: 0, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], within: 0, id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, in_group: None, watching: vec![], moved: vec![], serial: 0, moves: 0, late: Default::default(), computed: false, stale: Default::default(), computing: false, unknown: Default::default(), copied: None, charts: Default::default(), rules_left: false, author: "".into(), untracked: false, grown: None }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -398,7 +415,10 @@ impl Editor {
             }
         };
         let grown = self.grown.take().filter(|_| !matches!(what, What::All(_))).map(|from| Grown { from, ..Default::default() });
-        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown });
+        let moved = std::mem::take(&mut self.moved);
+        let weight = weight + moved.iter().map(|m| m.weight()).sum::<usize>();
+        self.done.push(Step { before: self.id, after: self.next, what, focus, weight, grown, moved });
+        self.watch_sheets();
         self.undone.clear();
         self.id = self.next;
         self.next += 1;
@@ -453,14 +473,22 @@ impl Editor {
     /// One copy of the code for the many changes there are.
     #[allow(clippy::type_complexity)]
     fn whole_boxed(&mut self, l: &mut Workbook, focus: (usize, Range), f: Box<dyn FnOnce(&mut Editor, &mut Workbook) -> R<()> + '_>) -> R<()> {
+        // Nothing is half done yet, and what is let go is still in the steps that need it.
+        if self.within == 0 && !self.gathering {
+            self.package.let_go_of_unnamed();
+        }
         let before = self.state(l);
         self.late.moved();
         let (i, drawn) = (focus.0, self.drawn);
+        let (watching, moved) = (self.watching.clone(), self.moved.len());
+        self.within += 1;
         let done = f(self, l).and_then(|_| match before.workbook.sheets.get(i) {
             Some(old) if drawn == self.drawn && l.sheets.get(i).is_some_and(|h| !Arc::ptr_eq(h, old)) => self.follow_cells(l, i, old),
             _ => Ok(()),
         });
-        match done.and_then(|_| self.track_sheets(l)) {
+        let done = done.and_then(|_| self.track_sheets(l));
+        self.within -= 1;
+        match done {
             Ok(()) => {
                 self.moves += 1;
                 self.record(What::All(Box::new(before)), focus);
@@ -468,6 +496,8 @@ impl Editor {
             }
             Err(e) => {
                 self.set_state(l, before);
+                self.watching = watching;
+                self.moved.truncate(moved);
                 Err(e)
             }
         }
@@ -482,7 +512,11 @@ impl Editor {
     pub(crate) fn unrecorded<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
         let (done, id) = (std::mem::take(&mut self.done), self.id);
         let r = f(self);
-        (self.done, self.id) = (done, id);
+        // What moved is of the step that will be made.
+        let mut moved = vec![];
+        std::mem::replace(&mut self.done, done).into_iter().for_each(|p| p.take_moved(&mut moved));
+        moved.append(&mut self.moved);
+        (self.moved, self.id) = (moved, id);
         r
     }
     /// The same change on several sheets, as one step. If one of them does not take it, none does.
@@ -508,11 +542,14 @@ impl Editor {
     pub(crate) fn joined<T>(&mut self, l: &mut Workbook, f: impl FnOnce(&mut Editor, &mut Workbook) -> R<T>) -> R<T> {
         let (done, undone, before) = (std::mem::take(&mut self.done), std::mem::take(&mut self.undone), self.id);
         let nested = std::mem::replace(&mut self.gathering, true);
+        let mut moved = std::mem::take(&mut self.moved);
         let r = f(self, l);
         self.gathering = nested;
         if r.is_err() {
             while self.undo(l, false).is_some() {}
         }
+        moved.append(&mut self.moved);
+        self.moved = moved;
         let mut steps = std::mem::replace(&mut self.done, done);
         if r.is_err() || steps.is_empty() {
             (self.undone, self.id) = (undone, before);
@@ -521,7 +558,7 @@ impl Editor {
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
         let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
-        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None } });
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight, grown: None, moved: vec![] } });
         if !self.gathering {
             self.forget_old_steps(MAX_WEIGHT);
         }
@@ -532,7 +569,7 @@ impl Editor {
         let Some(at) = self.done.iter().rposition(|p| p.before == before).filter(|at| at + 1 < self.done.len()) else { return };
         let steps = self.done.split_off(at);
         let (focus, weight) = (steps[0].focus, steps.iter().map(|p| p.weight).sum());
-        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None });
+        self.done.push(Step { before, after: self.id, what: What::Several(steps), focus, weight, grown: None, moved: vec![] });
     }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
@@ -543,6 +580,7 @@ impl Editor {
             self.track_swap(l, g, redo);
         }
         self.id = if redo { p.after } else { p.before };
+        self.watch_step(&p, redo);
         // A sheet that is made again is shown, as when it was made.
         let made = (redo && l.sheets.len() > sheets.len()).then(|| l.sheets.iter().position(|h| !sheets.contains(&h.name))).flatten();
         let focus = made.map_or(p.focus, |i| (i, Range::single(0, 0)));
@@ -623,12 +661,12 @@ impl Editor {
     /// What followed from the last step is part of it.
     fn follows(&mut self, what: What, weight: usize) {
         let Some(last) = self.done.last_mut() else { return };
-        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None };
+        let step = Step { before: last.after, after: last.after, what, focus: last.focus, weight, grown: None, moved: vec![] };
         last.weight += step.weight;
         if let What::Several(v) = &mut last.what {
             return v.push(step);
         }
-        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take() };
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight, grown: last.grown.take(), moved: std::mem::take(&mut last.moved) };
         last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
@@ -1238,12 +1276,14 @@ impl Editor {
         let linked = self.links_change(l, i, dest, !what.links.is_empty());
         if !used && !linked && !merges && what.notes.is_empty() && arrive.is_empty() && leave.is_empty() && (l.changes.is_none() || self.untracked) {
             let photos = self.change_unrecorded(l, all)?;
+            self.note_move(l, what.sheet, &op);
             self.record_cells(photos, (i, dest));
             self.heights(l, i, (dest.f0..=dest.f1.min(dest.f0.saturating_add(5000))).collect());
             return Ok(dest);
         }
         self.whole(l, (i, dest), |s, l| {
             s.track_op(l, what.sheet, &op)?;
+            s.note_move(l, what.sheet, &op);
             s.untracked(|s| s.change_unrecorded(l, all))?;
             if merges {
                 Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
@@ -1841,12 +1881,16 @@ impl Editor {
             pending_graph: None,
             done: vec![],
             undone: vec![],
+            within: 0,
             moving: false,
             in_tables: false,
             cut: vec![],
             renaming: false,
             restyled: Default::default(),
             gathering: false,
+            watching: vec![],
+            moved: vec![],
+            serial: 0,
             in_group: None,
             late: Default::default(),
             computing: false,

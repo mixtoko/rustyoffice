@@ -288,6 +288,7 @@ impl App {
         if self.has_changes_panel() && self.content[2] > PANEL_WIDTH + 200. {
             self.content[2] -= PANEL_WIDTH;
         }
+        self.reserve_watch();
     }
     fn changes_menu(&mut self) -> Vec<bar::Choice> {
         let t = self.track();
@@ -537,7 +538,7 @@ impl App {
     pub(super) fn changes_wheel(&mut self, dy: f64) -> bool {
         let height = self.content[1] + self.content[3] + 200.;
         if !self.has_changes_panel() || !inside(self.changes_box(height), self.mouse.0, self.mouse.1) {
-            return false;
+            return self.watch_wheel(dy);
         }
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i64;
         if let Some(p) = &mut self.calc.changes {
@@ -547,7 +548,7 @@ impl App {
     }
     pub(super) fn paint_changes_panel(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         if !self.has_changes_panel() || self.content[0] + self.content[2] + SCROLLBAR_WIDTH >= aw - 1. {
-            return;
+            return self.paint_watch(o, aw, ah, t);
         }
         let c = self.changes_box(ah);
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);

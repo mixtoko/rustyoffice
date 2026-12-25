@@ -116,6 +116,7 @@ mod object_clip;
 pub use object_clip::{Carried, Parts};
 mod mend;
 mod near;
+mod pictures_kept;
 mod many;
 pub use mend::{damaged, DAMAGED};
 pub use own_copies::for_word;
@@ -325,6 +326,8 @@ pub struct Editor {
     charts: Vec<String>,
     /// Those of the objects with a document inside: their contents and their pictures.
     embedded: Vec<String>,
+    /// The relationships that what was last copied names.
+    copied_ids: HashSet<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -1275,6 +1278,7 @@ impl Editor {
                 return Err("el documento está protegido contra cambios".into());
             }
         }
+        q.watch_media();
         Ok(Editor {
             q,
             part,
@@ -1315,6 +1319,7 @@ impl Editor {
             touched: HashSet::new(),
             charts: vec![],
             embedded: vec![],
+            copied_ids: Default::default(),
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
             #[cfg(test)]
@@ -2516,6 +2521,7 @@ impl Editor {
         if let Some(p) = self.done.drain(..n).last() {
             self.base = p.id;
         }
+        self.forget_old_pictures(most);
     }
     pub fn undo(&mut self, redo: bool) -> Option<Selection> {
         let p = if redo { self.undone.pop() } else { self.done.pop() }?;
@@ -4350,6 +4356,7 @@ impl Editor {
             apart: _,
             // Only for changing it, looking in it and showing it.
             groups: _,
+            copied_ids: _,
             author: _,
             search: _,
             format: _,
