@@ -246,7 +246,7 @@ impl Editor {
         // The name in a file may be one that cannot be given here: no number would make it good.
         let allowed: String = base.chars().filter(|c| !matches!(c, '[' | ']' | ':' | '*' | '?' | '/' | '\\') && !c.is_control()).collect();
         let short: String = allowed.trim_start_matches('\'').chars().take(24).collect();
-        let name = (2..).map(|k| format!("{short} ({k})")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
+        let name = self.free_name_of(l, (2..).map(|k| format!("{short} ({k})"))).unwrap_or_default();
         let following = i + 1;
         self.whole(l, (following, Range::single(0, 0)), |s, l| {
             s.dump(l)?;

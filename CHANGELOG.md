@@ -8,6 +8,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: the sheets inserted from another file come with all they have**: pictures, shapes, charts, notes, validations, conditional formats, sparklines, what is
   printed and how, from XLSX, ODS and XLS, and with the colours they had. Only the cells and their formats came. A chart of a sheet that is not brought keeps the
   values it had. Tables and pivot tables come as cells.
+- **RustyWriter: a table is moved by the handle at its corner**, and the text goes round it; the arrows move it once it is taken, 1 mm at a time, 10 with Shift. Table >
+  Table Properties says whether the text goes round it, where it is from the page, the margins or the text, the space on each side and whether it may be over other
+  tables. Back in the text it has the alignment and the indent it had. Copied, it goes to another document with its place.
+- ODT: the rows of a table are as high in LibreOffice as here. Each cell was saved with a line of its own, and every row came out half a point higher.
 - RustyCalc: with some cells already frozen, Freeze First Row or First Column changes to that; it only unfroze them.
 - **RustyCalc: changing a pivot table made in Excel no longer loses what it had**: the names given to fields and items, the order given to the items, the subtotals with a
   function of their own, the formats of its parts and the name of its source. If something cannot be kept, it says so. A name is changed by typing over its cell.
@@ -67,6 +71,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- **RustyWriter: text pasted from one document into another is as it was**: the colour or gradient behind the paragraph, its borders, tabs and exact spacing, the
+  language and the named style with all it says. Without a picture among the text, only what a web page can say came. What comes from other programs is as before.
+- RustyWriter: an equation, or a picture in the line of the text, chosen with the keyboard and with nothing else, was not copied. Now it is, and the equation is pasted as one that can be edited in a slide, a drawing or a sheet.
 - **RustyCalc: the filter of a custom view goes with its column when others are inserted or deleted before it.** It went on to another column, and showing the view could leave
   the sheet without a row.
 - **RustyCalc: a workbook saved with a whole column or row selected opens at its first cell**, also in Excel and LibreOffice. It opened in row 1,048,576, or in column XFD.

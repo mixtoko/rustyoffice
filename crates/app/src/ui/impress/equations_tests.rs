@@ -1,6 +1,7 @@
 use super::*;
 use crate::ui::tests::Bench;
 use document::equations::syntax;
+use crate::clip::Source as _;
 
 const ALT: Mods = Mods { ctrl: false, shift: false, alt: true };
 fn write(b: &mut Bench, s: &str) {
@@ -188,4 +189,77 @@ fn their_font_is_not_said_to_be_missing() {
         b.wait();
         assert!(b.app.tabs[0].warnings.iter().all(|w| !w.contains("Cambria")), "{name}: {:?}", b.app.tabs[0].warnings);
     }
+}
+/// A text document with one equation and nothing else, chosen and copied.
+fn alone(before: &str, after: &str) -> crate::clip::Memory {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    write(&mut b, before);
+    b.app.make(Action::Equation);
+    accept(&mut b, "a^2+b^2");
+    write(&mut b, after);
+    b.press_key(Key::Home, false, true);
+    b.paint();
+    let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+    crate::clip::Memory(Some(crate::clip::Offer::new(s, b.app.take_extra())))
+}
+#[test]
+fn one_alone_goes_from_a_document_to_the_others() {
+    for (before, after) in [("", ""), (" ", " ")] {
+        let mut c = alone(before, after);
+        assert!(c.text().is_some_and(|t| t.contains('a') && t.contains('b')), "{:?}", c.text());
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let shapes = b.app.slides().unwrap().shapes().len();
+        b.app.paste_from(&mut c);
+        assert_eq!(says(&mut b), ["a^2 + b^2"]);
+        // In a box, which is chosen, and in a step.
+        assert_eq!((b.app.slides().unwrap().shapes().len(), b.app.slides().unwrap().sel.len()), (shapes + 1, 1));
+        b.app.make(Action::Undo);
+        assert_eq!((says(&mut b).len(), b.app.slides().unwrap().shapes().len()), (0, shapes));
+        // Where something is being written, it goes there.
+        b.app.impress_op(Op::TextBox);
+        b.paint();
+        write(&mut b, "Sea ");
+        b.app.paste_from(&mut c);
+        assert_eq!((says(&mut b), b.app.slides().unwrap().shapes().len()), (vec!["a^2 + b^2".into()], shapes + 1));
+        let mut b = Bench::new();
+        b.app.new_workbook();
+        b.wait();
+        b.paint();
+        b.app.paste_from(&mut c);
+        b.paint();
+        assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().objects.len(), 1);
+        b.app.make(Action::Equation);
+        assert_eq!(b.app.equation.as_ref().unwrap().field.text, "a^2 + b^2");
+        // And to another document.
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.paste_from(&mut c);
+        assert!(copied(&mut b).html().unwrap().contains("<m:sSup>"));
+    }
+}
+#[test]
+fn a_picture_chosen_as_text_is_copied() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.app.paste_image(crate::clip::encode_png(&image::RgbaImage::from_pixel(40, 20, image::Rgba([200, 2, 3, 255]))).unwrap());
+    b.paint();
+    b.press_key(Key::End, true, false);
+    b.press_key(Key::Home, true, true);
+    b.paint();
+    assert_eq!(b.app.selected_object_id(), None);
+    let Some(WindowCommand::Copy(t)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+    let mut c = crate::clip::Memory(Some(crate::clip::Offer::new(t, b.app.take_extra())));
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    let shapes = b.app.slides().unwrap().shapes().len();
+    b.app.paste_from(&mut c);
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().shapes().len(), shapes + 1);
 }

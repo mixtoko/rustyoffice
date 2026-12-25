@@ -2605,7 +2605,7 @@ impl<'a> Reader<'a> {
             if p.attr("table:border-model").is_none() {
                 let default = self.styles.child("office:styles").and_then(|s| s.children("style:default-style").find(|d| d.attr("style:family") == Some("table")));
                 let model = default.and_then(|d| d.child("style:table-properties")).and_then(|p| p.attr("table:border-model"));
-                all.a.extend(model.map(|m| ("table:border-model".to_string(), m.to_string())));
+                all.a.push(("table:border-model".to_string(), model.unwrap_or("separating").to_string()));
             }
             r.kept = Kept::of(super::kept::TABLE, &all, &super::odt_write::table_attrs(&r));
         }

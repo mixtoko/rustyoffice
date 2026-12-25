@@ -96,6 +96,7 @@ mod field_code;
 mod screen;
 pub use field_code::FieldCode;
 mod frames;
+mod float_table;
 mod find_format;
 mod cell_block;
 mod tracked_blocks;
