@@ -23,17 +23,6 @@ fn guid(s: &str) -> Option<String> {
     });
     right.then(|| s.to_ascii_uppercase())
 }
-/// One that nobody has: always the same in the same file.
-fn new_guid(used: &mut HashSet<String>) -> String {
-    let mut n = used.len() as u64 + 1;
-    loop {
-        let s = format!("{{52555354-0000-4000-8000-{n:012X}}}");
-        if used.insert(s.clone()) {
-            return s;
-        }
-        n += 1;
-    }
-}
 fn cut(s: Option<&str>) -> String {
     s.unwrap_or_default().chars().take(MAX_NAME).collect()
 }
@@ -76,8 +65,20 @@ pub(super) struct People {
     /// Which one each identifier of the file is.
     known: HashMap<String, usize>,
     used: HashSet<String>,
+    /// The last one that was made here. It does not go back: a file may have many that look like these.
+    made: u64,
 }
 impl People {
+    /// An identifier that nobody has: always the same in the same file.
+    fn new_guid(&mut self) -> String {
+        loop {
+            self.made += 1;
+            let s = format!("{{52555354-0000-4000-8000-{:012X}}}", self.made);
+            if self.used.insert(s.clone()) {
+                return s;
+            }
+        }
+    }
     /// `loext:persons`.
     pub fn read(&mut self, n: &Node) {
         for p in n.all_items("person").take(MAX_PEOPLE) {
@@ -90,7 +91,7 @@ impl People {
         if let Some(i) = self.known.get(id) {
             return *i;
         }
-        let own = guid(id).filter(|i| self.used.insert(i.clone())).unwrap_or_else(|| new_guid(&mut self.used));
+        let own = guid(id).filter(|i| self.used.insert(i.clone())).unwrap_or_else(|| self.new_guid());
         self.known.insert(id.into(), self.list.len());
         let user = if user.is_empty() { name.clone() } else { user };
         self.list.push([own, name, user, if provider.is_empty() { "None".into() } else { provider }]);
@@ -112,7 +113,7 @@ impl People {
                     None if k == 0 || !r.person.is_empty() => self.add(&r.person, unknown(), String::new(), String::new()),
                     None => self.add("", String::new(), String::new(), String::new()),
                 };
-                let id = r.id.clone().filter(|i| self.used.insert(i.clone())).unwrap_or_else(|| new_guid(&mut self.used));
+                let id = r.id.clone().filter(|i| self.used.insert(i.clone())).unwrap_or_else(|| self.new_guid());
                 let _ = write!(o, "<threadedComment ref=\"{at}\"");
                 if !r.date.is_empty() {
                     let _ = write!(o, " dT=\"{}\"", r.date);

@@ -1,7 +1,9 @@
-use crate::clip_table::{read_html_page, Table};
+use crate::cell_pictures::CellPicture;
+use crate::clip_table::{read_html_page, Pasted, PastedCell, Table};
 use crate::edit::Editor;
 use crate::{Range, Workbook};
 use ooxml::Package;
+use std::sync::Arc;
 
 #[path = "cell_pictures_example.rs"]
 mod example;
@@ -154,4 +156,54 @@ fn a_file_that_says_nonsense() {
         // What is not understood is saved as it was.
         assert!(String::from_utf8(Package::from_bytes(b).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap().contains("vm=\"2\""), "{x}");
     }
+}
+/// More of them than a page lets in, as a file may bring: the time goes with how many there are.
+#[test]
+fn as_many_as_a_file_has() {
+    const N: usize = 100_000;
+    let one = |k: usize| CellPicture { data: Arc::new(format!("BM{k}").into_bytes()), description: String::new() };
+    // Each one twice, and not the same in memory.
+    let cell = |k: usize| Some(PastedCell { picture: Some(Arc::new(one(k))), ..Default::default() });
+    let t = Pasted { rows: (0..N).map(|k| vec![cell(k), cell(N - 1 - k)]).collect(), cut: false, pictures: false };
+    let (mut l, mut e) = blank();
+    let clock = testdir::CpuTimer::start();
+    e.paste_table(&mut l, 0, (0, 0), &t, true).unwrap();
+    // Those that are already there are not brought again.
+    e.paste_table(&mut l, 0, (0, 3), &t, true).unwrap();
+    let took = clock.elapsed();
+    assert_eq!(l.pictures.len(), N);
+    for (r, k) in [("A1", 0), ("B1", N - 1), ("A777", 776), ("D777", 776), ("E100000", 0)] {
+        assert_eq!(picture_at(&l, 0, r), Some((format!("BM{k}").into_bytes(), String::new())), "{r}");
+    }
+    assert!(took.as_secs() < 30, "{took:?}");
+}
+#[test]
+fn a_page_with_too_many() {
+    let page = |n: usize| {
+        let one = |k: usize| format!("<tr><td><img data-in-cell src=\"data:image/;base64,{}\"><td><img data-in-cell src=\"data:image/;base64,Qk0=\"></tr>", ooxml::key::base64(format!("BM{k}").as_bytes()));
+        read_html_page(&format!("<table>{}</table>", (0..n).map(one).collect::<String>())).unwrap()
+    };
+    // The one that is in all the rows counts once.
+    let t = page(9_999);
+    assert!(!t.pictures && t.rows.iter().flatten().flatten().all(|c| c.picture.is_some()));
+    let t = page(10_010);
+    assert!(t.pictures && !t.cut);
+    assert_eq!(t.rows.iter().filter(|r| r[0].as_ref().is_some_and(|c| c.picture.is_none())).count(), 11);
+    assert!(t.rows.iter().all(|r| r[1].as_ref().is_some_and(|c| c.picture.is_some())));
+}
+#[test]
+fn on_several_sheets_at_once() {
+    let (l, _) = book(RICH);
+    let t = read_html_page(&Table::copy(&l, &l.sheets[0], Range::read("B2").unwrap()).html()).unwrap();
+    let (mut o, mut e) = blank();
+    e.add_sheet(&mut o, 0).unwrap();
+    e.on_sheets(&mut o, &[0, 1], &|e, l, i| e.paste_table(l, i, (0, 0), &t, true)).unwrap();
+    let both = |l: &Workbook| [picture_at(l, 0, "A1"), picture_at(l, 1, "A1")];
+    assert_eq!((both(&o), o.pictures.len()), ([cat(), cat()], 1));
+    assert_eq!(both(&again(&mut e, &o)), [cat(), cat()]);
+    // One step, there and back.
+    e.undo(&mut o, false).unwrap();
+    assert!(o.sheets.len() == 2 && o.sheets.iter().all(|h| h.cell(0, 0).is_none()) && o.pictures.is_empty());
+    e.undo(&mut o, true).unwrap();
+    assert_eq!(both(&again(&mut e, &o)), [cat(), cat()]);
 }

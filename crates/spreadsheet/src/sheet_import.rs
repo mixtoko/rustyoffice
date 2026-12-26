@@ -119,12 +119,12 @@ impl Editor {
             self.adopt_styles(l, other, missing, trip, styles)?;
         }
         let error = |x: &Content| matches!(x.value, crate::eval::Value::Error(_));
-        self.bring_pictures(l, what.cells.iter().filter(|c| error(&c.3)).filter_map(|c| from.picture_of(c.3.shared?)))?;
+        let pictures = self.bring_pictures(l, what.cells.iter().filter(|c| error(&c.3)).filter_map(|c| from.picture_of(c.3.shared?)))?;
         for (_, _, style, x, value) in &mut what.cells {
             *style = styles.get(style).copied().unwrap_or(0);
             if error(x) {
                 if let Some(p) = x.shared.and_then(|d| from.picture_of(d)) {
-                    match crate::cell_pictures_put::content(l, p) {
+                    match pictures.content(p) {
                         Some(c) => *x = c,
                         None => {
                             x.shared = None;

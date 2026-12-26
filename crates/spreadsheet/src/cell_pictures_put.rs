@@ -7,6 +7,7 @@ use crate::Workbook;
 use ooxml::parts::{add_part, add_parts, edit};
 use ooxml::tree::{insert, Child, Elem, Tree};
 use ooxml::{Error, Package};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const RICH: &str = "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata";
@@ -133,36 +134,64 @@ fn list<'a>(a: &'a mut Tree, pre: &str, name: &str) -> Result<&'a mut Elem, Erro
     a.root.child_mut(name).ok_or_else(broken)
 }
 
-fn place(l: &Workbook, p: &Arc<CellPicture>) -> Option<usize> {
-    l.pictures.iter().position(|x| x.as_ref().is_some_and(|x| Arc::ptr_eq(x, p) || x == p))
+/// Where in the workbook the pictures that some cells bring are: there may be as many of them as cells.
+#[derive(Default)]
+pub(crate) struct Places(HashMap<*const CellPicture, u32>);
+impl Places {
+    /// What a cell has to have for that picture, one of those that were brought, to be its content.
+    pub fn content(&self, p: &Arc<CellPicture>) -> Option<Content> {
+        let vm = *self.0.get(&Arc::as_ptr(p))?;
+        let error = crate::error_code("#VALUE!");
+        Some(Content { shared: Some(crate::cell_pictures::mark(error as u64, vm)), ..Content::from_value(Value::Error(error)) })
+    }
 }
 impl Editor {
     /// The workbook gets those pictures that it does not have. It has to be inside a [`Editor::whole`].
-    pub(crate) fn bring_pictures<'a>(&mut self, l: &mut Workbook, v: impl Iterator<Item = &'a Arc<CellPicture>>) -> R<()> {
+    pub(crate) fn bring_pictures<'a>(&mut self, l: &mut Workbook, v: impl Iterator<Item = &'a Arc<CellPicture>>) -> R<Places> {
+        let mut o = Places::default();
         if self.is_csv() {
-            return Ok(());
+            return Ok(o);
         }
+        // Each one a single time, in its order.
+        let mut seen = HashSet::new();
+        let v: Vec<_> = v.filter(|p| seen.insert(Arc::as_ptr(p))).collect();
+        if v.is_empty() {
+            return Ok(o);
+        }
+        // Of those of the workbook, only the bytes of the ones as long as some of these are looked at.
+        let long: HashSet<usize> = v.iter().map(|p| p.data.len()).collect();
+        let mut known: HashMap<Arc<CellPicture>, u32> = HashMap::new();
+        for (k, p) in (1..).zip(l.pictures.iter()) {
+            if let Some(p) = p.as_ref().filter(|p| long.contains(&p.data.len())) {
+                known.entry(p.clone()).or_insert(k);
+            }
+        }
+        // For each new one, those that are alike.
         let mut new: Vec<Arc<CellPicture>> = vec![];
+        let mut which: HashMap<&CellPicture, usize> = HashMap::new();
+        let mut waiting = vec![];
         for p in v {
-            if ooxml::cell_pictures::kind(&p.data).is_some() && place(l, p).is_none() && !new.contains(p) {
-                new.push(p.clone());
+            if let Some(vm) = known.get(p) {
+                o.0.insert(Arc::as_ptr(p), *vm);
+            } else if ooxml::cell_pictures::kind(&p.data).is_some() {
+                let k = *which.entry(&**p).or_insert_with(|| {
+                    new.push(p.clone());
+                    new.len() - 1
+                });
+                waiting.push((Arc::as_ptr(p), k));
             }
         }
         if new.is_empty() {
-            return Ok(());
+            return Ok(o);
         }
-        let vm = add(&mut self.package, &self.workbook_part, &new).map_err(|e| e.to_string())? as usize;
+        let vm = add(&mut self.package, &self.workbook_part, &new).map_err(|e| e.to_string())?;
+        o.0.extend(waiting.into_iter().map(|(p, k)| (p, vm + k as u32)));
+        let first = vm as usize - 1;
         let all = Arc::make_mut(&mut l.pictures);
-        all.resize(all.len().max(vm + new.len() - 1), None);
+        all.resize(all.len().max(first + new.len()), None);
         for (k, p) in new.into_iter().enumerate() {
-            all[vm - 1 + k] = Some(p);
+            all[first + k] = Some(p);
         }
-        Ok(())
+        Ok(o)
     }
-}
-/// What a cell has to have for that picture, which the workbook already has, to be its content.
-pub(crate) fn content(l: &Workbook, p: &Arc<CellPicture>) -> Option<Content> {
-    let vm = place(l, p)? as u32 + 1;
-    let error = crate::error_code("#VALUE!");
-    Some(Content { shared: Some(crate::cell_pictures::mark(error as u64, vm)), ..Content::from_value(Value::Error(error)) })
 }

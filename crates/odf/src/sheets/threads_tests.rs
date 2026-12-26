@@ -98,3 +98,33 @@ fn what_is_not_right() {
     let v = changed(&|c| c.replace("loext:date-time=\"2", "loext:date-time=\"&lt;"));
     assert_eq!(texts(&v), texts(&all));
 }
+/// A file whose identifiers are like the ones made here, just where they would go on, with as many wrong ones.
+#[test]
+fn identifiers_like_the_new_ones() {
+    const N: usize = 40_000;
+    let good = from_xlsx(&talks()).unwrap().bytes;
+    let c = content(&good);
+    let a = c.find("</loext:threaded-comment>").unwrap();
+    let (row, end) = (c[..a].rfind("<table:table-row").unwrap(), a + c[a..].find("</table:table-row>").unwrap() + 18);
+    let ids: Vec<String> = (0..N).map(|k| format!("{{52555354-0000-4000-8000-{:012X}}}", N + k)).chain((0..N).map(|_| "no".into())).collect();
+    let mut rows = String::new();
+    for v in ids.chunks(900) {
+        rows += "<table:table-row><table:table-cell><office:annotation><loext:threaded-comment><loext:text>r</loext:text>";
+        v.iter().for_each(|id| rows += &format!("<loext:reply loext:id=\"{id}\"><loext:text>x</loext:text></loext:reply>"));
+        rows += "</loext:threaded-comment><text:p>r</text:p></office:annotation></table:table-cell></table:table-row>";
+    }
+    let mut q = Package::from_bytes(good.clone()).unwrap();
+    q.set("content.xml", format!("{}{rows}{}", &c[..row], &c[end..]).into_bytes());
+    let b = q.write().unwrap();
+    let clock = testdir::CpuTimer::start();
+    let x = to_xlsx(&b).unwrap().bytes;
+    let took = clock.elapsed();
+    let mut q = Package::from_bytes(x).unwrap();
+    // All the sheets that have some.
+    let parts: Vec<String> = q.names().into_iter().filter(|n| n.to_ascii_lowercase().contains("threadedcomment")).map(|n| n.to_string()).collect();
+    let x: String = parts.iter().map(|p| String::from_utf8(q.part(p).unwrap()).unwrap()).collect();
+    let all: Vec<&str> = x.split(" id=\"").skip(1).map(|p| &p[..38]).collect();
+    assert!(all.len() > 2 * N);
+    assert_eq!(all.iter().collect::<std::collections::HashSet<_>>().len(), all.len());
+    assert!(took.as_secs() < 20, "{took:?}");
+}

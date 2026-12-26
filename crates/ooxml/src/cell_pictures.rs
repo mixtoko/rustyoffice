@@ -10,7 +10,7 @@ const MOST: usize = 100_000;
 
 /// A picture, or `None` if that `vm` is of something else.
 pub type Pictures = Vec<Option<Arc<CellPicture>>>;
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct CellPicture {
     pub data: Arc<Vec<u8>>,
     /// For who cannot see it.

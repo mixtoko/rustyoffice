@@ -9,7 +9,7 @@ use crate::rich::{only_partial, Piece, Rich};
 use crate::styles::HAlign;
 use crate::stylize::Restyle;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// How a cell looks, as far as other programs understand it.
@@ -130,6 +130,8 @@ const MAX_TEXT: usize = 64 << 20;
 const LOST: &str = "<!--cell-pictures-->";
 /// The pictures of a page, all together: with what they take there, it has to be less than what is read of one.
 const MAX_PICTURES: usize = 10 << 20;
+/// Different ones that are read of a page: each one is a part of the file.
+const MOST_PICTURES: usize = 10_000;
 /// What says that a picture of a page is the content of its cell, and not something that is over it.
 const INSIDE: &str = "data-in-cell";
 
@@ -828,7 +830,7 @@ fn read(html: &str, page: bool) -> Option<Pasted> {
     let mut rules = HashMap::new();
     let start = first_table(html, &lower, &mut rules)?;
     let p = read_from(html, &lower, &rules, start, page).map(|x| x.0).filter(|p| !p.rows.is_empty())?;
-    Some(Pasted { cut: p.cut || cut, pictures: html[..start].contains(LOST), ..p })
+    Some(Pasted { cut: p.cut || cut, pictures: p.pictures || html[..start].contains(LOST), ..p })
 }
 /// As much of it as is read.
 pub(crate) fn within(html: &str) -> &str {
@@ -888,6 +890,9 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
     // Places in the grid so far, spans included: a few bytes of HTML must not become a huge grid.
     let mut area = 0u64;
     let mut cells = 0u64;
+    // The pictures of its cells, and whether some are left out.
+    let mut pictures: HashSet<Arc<CellPicture>> = HashSet::new();
+    let mut lost = false;
     let mut depth = 0usize;
     let mut row: Option<usize> = None;
     let mut cell: Option<Building> = None;
@@ -1119,7 +1124,14 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
             }
             ("img", false) if cell.is_some() => {
                 if let Some(c) = cell.as_mut().filter(|c| c.picture.is_none()) {
-                    c.picture = picture_inside(&attributes(tag));
+                    if let Some(p) = picture_inside(&attributes(tag)) {
+                        c.picture = pictures.get(&p).cloned();
+                        if c.picture.is_none() && pictures.len() < MOST_PICTURES {
+                            pictures.insert(p.clone());
+                            c.picture = Some(p);
+                        }
+                        lost |= c.picture.is_none();
+                    }
                 }
             }
             ("br", _) => {
@@ -1207,7 +1219,7 @@ fn read_from(html: &str, lower: &str, rules: &HashMap<String, String>, start: us
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
         grid.pop();
     }
-    Some((Pasted { rows: grid, cut: cut.get(), pictures: false }, i.min(b.len())))
+    Some((Pasted { rows: grid, cut: cut.get(), pictures: lost }, i.min(b.len())))
 }
 
 impl Pasted {
@@ -1239,12 +1251,13 @@ impl Editor {
             return Err(why.into());
         }
         // A picture changes more than the cells.
-        if self.within == 0 && !self.is_csv() && t.rows.iter().flatten().flatten().any(|x| x.picture.is_some()) {
+        let mut pictures = Default::default();
+        if !self.is_csv() && t.rows.iter().flatten().flatten().any(|x| x.picture.is_some()) {
             let focus = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
-            return self.whole(l, (i, focus), |s, l| {
-                s.bring_pictures(l, t.rows.iter().flatten().flatten().filter_map(|x| x.picture.as_ref()))?;
-                s.unrecorded(|s| s.paste_table(l, i, at, t, formats))
-            });
+            if self.within == 0 {
+                return self.whole(l, (i, focus), |s, l| s.unrecorded(|s| s.paste_table(l, i, at, t, formats)));
+            }
+            pictures = self.bring_pictures(l, t.rows.iter().flatten().flatten().filter_map(|x| x.picture.as_ref()))?;
         }
         if formats {
             self.table_styles()?;
@@ -1274,7 +1287,7 @@ impl Editor {
                 }
                 if let Some(p) = &x.picture {
                     let error = || Content::from_value(Value::Error(crate::error_code("#VALUE!")));
-                    (content, fmt) = (crate::cell_pictures_put::content(l, p).unwrap_or_else(error), None);
+                    (content, fmt) = (pictures.content(p).unwrap_or_else(error), None);
                 }
                 let base = l.sheets[i].style(f, c);
                 let style = if formats || fmt.is_some() {
