@@ -127,7 +127,7 @@ fn what_said(l: &Workbook, t: &Track, k: usize, left: Option<Was>) -> String {
     let lost = || crate::lang::tr("en algo que ya no está").to_string();
     match &c.what {
         What::Cell { at, was, .. } => {
-            let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &Range::single(f, c).a1()));
+            let place = at.now().map_or_else(lost, |(i, f, c)| on_sheet(l, i, &::spreadsheet::r1c1::name(Range::single(f, c))));
             let now = left.map(|w| w.said(l)).unwrap_or_default();
             format!("{place}: {} → {}", line(was.said(l)), line(now))
         }

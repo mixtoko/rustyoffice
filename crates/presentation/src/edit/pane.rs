@@ -59,6 +59,18 @@ fn letters_to(was: &GlyphInfo, now: &GlyphInfo) -> Vec<TextFormat> {
     if was.color != now.color {
         v.push(TextFormat::Color(Some(was.color)));
     }
+    if was.outline != now.outline {
+        v.push(TextFormat::Outline(was.outline, was.color));
+    }
+    if was.opacity != now.opacity {
+        v.push(TextFormat::Opacity(was.opacity, was.color));
+    }
+    if was.shadow != now.shadow {
+        v.push(TextFormat::Shadow(was.shadow));
+    }
+    if was.overline != now.overline {
+        v.push(TextFormat::Overline(was.overline));
+    }
     if was.fill != now.fill {
         v.push(TextFormat::Highlight(was.fill));
     }

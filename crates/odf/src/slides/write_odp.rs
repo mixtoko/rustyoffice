@@ -700,12 +700,16 @@ pub(super) fn head_name(p: ArrowHead, long: bool) -> &'static str {
     }
 }
 fn dash_def(g: DashStyle) -> String {
+    if let DashStyle::Own(a, b) = g {
+        return format!("<draw:stroke-dash draw:name=\"{}\" draw:style=\"rect\" draw:dots1=\"1\" draw:dots1-length=\"{a}%\" draw:distance=\"{b}%\"/>", dash_name(g));
+    }
     let d = DASHES.iter().find(|d| d.0 == g).unwrap_or(&DASHES[2]);
     let dots = if d.2 > 0 { format!(" draw:dots2=\"{}\" draw:dots2-length=\"100%\"", d.2) } else { String::new() };
     format!("<draw:stroke-dash draw:name=\"{}\" draw:style=\"rect\" draw:dots1=\"1\" draw:dots1-length=\"{}%\"{dots} draw:distance=\"{}%\"/>", dash_name(g), d.3 * 100., d.4 * 100.)
 }
-fn dash_name(g: DashStyle) -> &'static str {
-    match g {
+fn dash_name(g: DashStyle) -> std::borrow::Cow<'static, str> {
+    let name = match g {
+        DashStyle::Own(a, b) => return format!("Propia_{a}_{b}").into(),
         DashStyle::Point => "Punto",
         DashStyle::DashDot => "RayaPunto",
         DashStyle::LongDash => "RayaLarga",
@@ -716,7 +720,8 @@ fn dash_name(g: DashStyle) -> &'static str {
         DashStyle::ShortDashDot => "RayaCortaPunto",
         DashStyle::ShortDashDotDot => "RayaCortaDosPuntos",
         _ => "Raya",
-    }
+    };
+    name.into()
 }
 
 /// The fill of a shape: in ODF a gradient neither turns nor is mirrored with it.

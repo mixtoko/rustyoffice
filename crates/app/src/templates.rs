@@ -127,7 +127,11 @@ pub fn blank_document(a: &Settings) -> Package {
 }
 /// Blank RustyCalc workbook with the preferred font.
 pub fn blank_workbook(a: &Settings) -> Package {
-    let mut q = spreadsheet::blank::template(crate::lang::tr("Hoja1"));
+    let first = crate::lang::tr("Hoja1");
+    let mut q = match a.new_sheets() {
+        1 => spreadsheet::blank::template(first),
+        n => spreadsheet::blank::with_sheets(first, n),
+    };
     let (f, t) = (a.font(), a.size());
     if f != crate::settings::DEFAULT_FONT || t != crate::settings::DEFAULT_SIZE {
         if let Ok(s) = q.part("xl/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {

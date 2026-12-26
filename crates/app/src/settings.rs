@@ -9,7 +9,7 @@
 //! `font()`, `size()`, `recovery_minutes()`, `autosave_enabled()`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 /// Anything larger than this is not a settings file.
@@ -163,8 +163,30 @@ impl Settings {
     pub fn private(&self) -> bool {
         self.value(PRIVATE) == Some("si")
     }
-    pub fn opendocument(&self) -> bool {
-        self.value("formato") == Some("odf")
+    /// New documents of this kind are OpenDocument: what is said of that kind, else of all.
+    pub fn opendocument(&self, of: NewOf) -> bool {
+        self.value(of.key()).or_else(|| self.value(NewOf::ALL_KINDS)) == Some("odf")
+    }
+    /// One line when all three go the same way, as it was always written.
+    pub fn set_opendocument(&mut self, on: [bool; 3]) {
+        NewOf::ALL.iter().for_each(|k| self.remove(k.key()));
+        self.remove(NewOf::ALL_KINDS);
+        if on == [true; 3] {
+            return self.set(NewOf::ALL_KINDS, "odf");
+        }
+        NewOf::ALL.iter().zip(on).filter(|x| x.1).for_each(|(k, _)| self.set(k.key(), "odf"));
+    }
+    /// How large the interface is drawn, in percent, over the scale of the system.
+    pub fn scale(&self) -> u32 {
+        self.value(SCALE).and_then(|v| v.trim_end_matches('%').trim_end().parse().ok()).filter(|p| (50..=300).contains(p)).unwrap_or(100)
+    }
+    /// The folder the file dialogs start in, if one was chosen.
+    pub fn documents(&self) -> Option<PathBuf> {
+        self.value(DOCUMENTS).map(PathBuf::from).filter(|p| p.is_absolute())
+    }
+    /// How many sheets a new workbook has.
+    pub fn new_sheets(&self) -> u32 {
+        self.value(NEW_SHEETS).and_then(|v| v.parse().ok()).filter(|n| (1..=255).contains(n)).unwrap_or(1)
     }
     pub fn autosave(&self) -> bool {
         matches!(self.value("guardar_automaticamente"), Some("si" | "sí" | "1" | "true"))
@@ -303,6 +325,55 @@ impl EnterGoes {
     }
 }
 pub const PRIVATE: &str = "quitar_datos_personales";
+pub const SCALE: &str = "escala_interfaz";
+pub const DOCUMENTS: &str = "carpeta_documentos";
+/// In formulas, whatever the locale is: `si`.
+pub const ENGLISH: &str = "funciones_en_ingles";
+/// References as `R1C1`: `r1c1`.
+pub const REFERENCES: &str = "referencias";
+pub const NEW_SHEETS: &str = "hojas_de_un_libro";
+/// The kinds of new documents whose format is chosen; drawings only have one.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum NewOf {
+    Text,
+    Sheets,
+    Slides,
+}
+impl NewOf {
+    pub const ALL: [NewOf; 3] = [NewOf::Text, NewOf::Sheets, NewOf::Slides];
+    /// Of all of them at once.
+    const ALL_KINDS: &str = "formato";
+    fn key(self) -> &'static str {
+        match self {
+            NewOf::Text => "formato_textos",
+            NewOf::Sheets => "formato_hojas",
+            NewOf::Slides => "formato_presentaciones",
+        }
+    }
+}
+/// The scale of the interface in percent, asked for in every frame and movement; 0, not read yet.
+static UI_SCALE: AtomicU32 = AtomicU32::new(0);
+pub fn ui_scale() -> f32 {
+    let p = match UI_SCALE.load(Ordering::Relaxed) {
+        0 => {
+            let p = current().scale();
+            UI_SCALE.store(p, Ordering::Relaxed);
+            p
+        }
+        p => p,
+    };
+    p as f32 / 100.
+}
+pub fn set_ui_scale(percent: u32) {
+    // The tests share the process.
+    if !cfg!(test) {
+        UI_SCALE.store(percent, Ordering::Relaxed);
+    }
+}
+/// Where a file dialog starts if nothing else says so. It looks at the disk: not from the window's thread.
+pub fn documents() -> Option<PathBuf> {
+    current().documents().filter(|d| d.is_dir())
+}
 #[cfg(test)]
 thread_local!(pub static PRIVATE_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 pub fn private() -> bool {
@@ -312,9 +383,9 @@ pub fn private() -> bool {
     }
     current().private()
 }
-/// New documents are saved in the formats of OpenDocument.
-pub fn opendocument() -> bool {
-    current().opendocument()
+/// New documents of this kind are saved in the formats of OpenDocument.
+pub fn opendocument(of: NewOf) -> bool {
+    current().opendocument(of)
 }
 /// Name for comments and track changes.
 #[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
@@ -448,6 +519,30 @@ mod tests {
         let b = Settings::parse(&a.text());
         assert_eq!(b.lines("remitente").as_deref(), Some("Ana \\n 1\nCalle = 2\n\nVigo"));
         assert_eq!(b.lines("otro"), None);
+    }
+    #[test]
+    fn what_cannot_be_is_as_from_the_factory() {
+        for v in ["", "0", "-5", "49", "301", "nan", "1e2", "99999999999", "ciento"] {
+            let a = Settings::parse(&format!("{SCALE}={v}\n{NEW_SHEETS}={v}\n{DOCUMENTS}={v}\nformato_hojas={v}\n"));
+            assert_eq!((a.scale(), a.documents(), a.opendocument(NewOf::Sheets)), (100, None, false), "{v}");
+            assert!(matches!(a.new_sheets(), 1 | 49), "{v}");
+        }
+        let a = Settings::parse(&format!("{SCALE}=125 %\n{NEW_SHEETS}=3"));
+        assert_eq!((a.scale(), a.new_sheets()), (125, 3));
+        assert_eq!(Settings::parse(&format!("{NEW_SHEETS}=256")).new_sheets(), 1);
+    }
+    #[test]
+    fn a_format_for_each_kind() {
+        let all = |a: &Settings| NewOf::ALL.map(|k| a.opendocument(k));
+        // As it was written before there was one for each.
+        assert_eq!(all(&Settings::parse("formato=odf")), [true; 3]);
+        assert_eq!(all(&Settings::parse("formato=odf\nformato_hojas=office")), [true, false, true]);
+        for on in [[false; 3], [true; 3], [false, true, false], [true, false, true]] {
+            let mut a = Settings::parse("formato=odf\nformato_textos=odf");
+            a.set_opendocument(on);
+            assert_eq!(all(&a), on);
+            assert_eq!(a.starting("formato").count(), if on == [true; 3] { 1 } else { on.iter().filter(|x| **x).count() });
+        }
     }
     #[test]
     fn language_codes() {

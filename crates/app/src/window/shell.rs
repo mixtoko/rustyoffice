@@ -122,6 +122,7 @@ impl<P: Screen> Frame<P> {
             measure: None,
             separate: None,
             presenter_mouse: (-1., -1.),
+            min_for: 1.,
             hidden: false,
             access: None,
             access_later: true,

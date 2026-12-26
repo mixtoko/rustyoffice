@@ -132,7 +132,10 @@ impl Character {
         let fields = vec![(FONT, l.font.clone()), (SIZE, picker::size_text(l.size)), (SPACING, points(l.spacing)), (RAISE, points(l.raise.unwrap_or(0.))), (STRETCH, l.fx.unwrap_or_default().stretch.to_string())];
         let mut fields = fields;
         if let Some(f) = &l.features {
-            fields.extend([(SETS, sets_text(f)), (OTHERS, others_text(f)), (SEEN_THROUGH, (100 - l.fx.unwrap_or_default().opacity.min(100)).to_string())]);
+            fields.extend([(SETS, sets_text(f)), (OTHERS, others_text(f))]);
+        }
+        if let Some(x) = l.fx.filter(|_| l.features.is_some() || l.few_fx) {
+            fields.push((SEEN_THROUGH, (100 - x.opacity.min(100)).to_string()));
         }
         (Character { now: l.clone(), before: l, cell, advanced: false, has: vec![] }, fields)
     }
@@ -163,9 +166,15 @@ impl Character {
         if let Some(f) = &self.before.features {
             sets_of(d.text(SETS)).ok_or("Los conjuntos de estilo son números del 1 al 20")?;
             others_of(d.text(OTHERS)).or(same(OTHERS, others_text(f)).then(String::new)).ok_or("Las funciones de la fuente tienen cuatro letras, como «frac» o «zero=1»")?;
+        }
+        if self.sees_through() {
             seen_through(d.text(SEEN_THROUGH)).ok_or("La transparencia va del 0 al 100 %")?;
         }
         Ok(self.before.changes(&self.result(d)))
+    }
+    /// Whether how much is seen through them can be chosen.
+    fn sees_through(&self) -> bool {
+        self.before.features.is_some() || self.before.few_fx
     }
     /// With what is in the fields; those that make no sense, as they were.
     fn result(&self, d: &Dialog) -> Letters {
@@ -186,8 +195,10 @@ impl Character {
         }
         if let (Some(now), Some(was)) = (&mut l.fx, self.before.fx) {
             now.stretch = changed(STRETCH, was.stretch.to_string()).and_then(stretch).unwrap_or(was.stretch);
-            if let Some(f) = &mut l.features {
+            if l.features.is_some() || l.few_fx {
                 now.opacity = 100 - seen_through(d.text(SEEN_THROUGH)).unwrap_or(100 - was.opacity.min(100));
+            }
+            if let Some(f) = &mut l.features {
                 if let Some(s) = sets_of(d.text(SETS)).filter(|_| sets_text(f) != d.text(SETS)) {
                     *f = ff::with(f, Group::Sets, &s);
                 }
@@ -288,7 +299,9 @@ impl Content for Character {
             vec![tag("Espacio entre letras (pt)"), Control::TextField { id: SPACING, width: 60. }],
             vec![Control::Sample(Box::new(self.result(d)))],
         ];
-        if l.fx.is_some() {
+        if l.few_fx {
+            v[6].extend([tag("Transparencia (%)"), Control::TextField { id: SEEN_THROUGH, width: 60. }]);
+        } else if l.fx.is_some() {
             v[6].extend([tag("Anchura (%)"), Control::TextField { id: STRETCH, width: 60. }]);
         }
         if let (Some(now), Some(was)) = (l.lang, self.before.lang) {
@@ -302,11 +315,11 @@ impl Content for Character {
             if let Some((_, color)) = over {
                 row.extend([tag("Color"), Control::Color { id: OVERLINE_COLOR, color }]);
             }
-            if let Some(x) = l.fx {
+            if let Some(x) = l.fx.filter(|_| !l.few_fx) {
                 row.extend([tag("Relieve"), list(RELIEF, 120., RELIEFS.iter().map(|x| x.0).collect(), RELIEFS.iter().position(|r| r.1 == x.relief).unwrap_or(0))]);
             }
             v.insert(4, row);
-            if let Some(x) = l.fx {
+            if let Some(x) = l.fx.filter(|_| !l.few_fx) {
                 let at = document::Emphasis::ALL.iter().position(|e| e.1 == x.emphasis).unwrap_or(0);
                 v.insert(5, vec![tag("Signos de énfasis"), list(EMPHASIS, 150., MARKS.to_vec(), at)]);
             }

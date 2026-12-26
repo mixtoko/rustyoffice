@@ -115,6 +115,11 @@ fn lines_with_their_ends_and_dashes() {
     }
     kept(&line(r#"<a:bevel/><a:headEnd type="triangle" w="sm" len="sm"/><a:tailEnd type="triangle" w="lg" len="lg"/>"#), &["svg:stroke-linecap=\"round\"", "draw:stroke-linejoin=\"bevel\""], &["cap=\"rnd\"", "<a:bevel/>", "<a:headEnd type=\"triangle\" w=\"sm\" len=\"sm\"/>", "<a:tailEnd type=\"triangle\" w=\"lg\" len=\"lg\"/>"]);
     kept(&line(r#"<a:custDash><a:ds d="300000" sp="100000"/><a:ds d="100000" sp="100000"/></a:custDash>"#), &[], &["sysDashDot"]);
+    // With lengths of its own, in hundredths of its width; without a gap it is a line.
+    let own = |d: u32, sp: u32| format!("<a:custDash><a:ds d=\"{d}\" sp=\"{sp}\"/></a:custDash>");
+    for (d, sp) in [(600_000, 250_000), (50_000, 1_250_000)] {
+        kept(&line(&own(d, sp)), &[&format!("draw:dots1-length=\"{}%\" draw:distance=\"{}%\"", d / 1000, sp / 1000)], &[&own(d, sp)]);
+    }
 }
 
 #[test]

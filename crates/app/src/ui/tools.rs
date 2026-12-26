@@ -444,7 +444,7 @@ impl App {
                     None => return outside,
                 };
                 let Some(h) = v.workbook.sheets.get(i) else { return outside };
-                let cell = format!("{}{}", ::spreadsheet::letters(c), f + 1);
+                let cell = ::spreadsheet::r1c1::name(::spreadsheet::Range::single(f, c));
                 (if v.everywhere { format!("{} {cell}", h.name) } else { cell }, v.workbook.visible(h, f, c))
             }
             Some(View::Word(v)) => {
