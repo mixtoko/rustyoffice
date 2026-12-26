@@ -1215,7 +1215,7 @@ Texto alternativo	Ordezko testua
 Texto alternativo…	Ordezko testua…
 Texto de la forma (Mayús+Intro: otra línea)	Formaren testua (Maius+Sartu: beste lerro bat)
 Texto de la forma…	Formaren testua…
-     Color de página ▸	     Orriaren kolorea ▸
+     Color de página…	     Orriaren kolorea…
 Dos columnas	Bi zutabe
 Tres columnas	Hiru zutabe
 Alinear abajo	Lerrokatu behean
@@ -5878,8 +5878,14 @@ Esta forma no admite efectos	Forma honek ezin du efekturik izan
 Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
 Las series de un gráfico dinámico se quitan en su tabla	Grafiko dinamiko baten serieak bere taulan kentzen dira
 Este tipo de gráfico necesita todas sus series	Grafiko mota honek bere serie guztiak behar ditu
-Desde la esquina inferior izquierda	Beheko ezkerreko izkinatik
 Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Gelaxketako irudi batzuk ez dira etorri: handiegiak dira edo kopiatzen ez den formatu batekoak
+Colores del tema	Gaiaren koloreak
+Texto 1	1. testua
+Texto 2	2. testua
+Fondo 1	1. atzeko planoa
+Fondo 2	2. atzeko planoa
+{}, más claro {} %	{}, % {} argiagoa
+{}, más oscuro {} %	{}, % {} ilunagoa
 Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
 Escribir encima de lo que hay	Idatzi dagoenaren gainean
 Ir al último cambio	Joan azken aldaketara

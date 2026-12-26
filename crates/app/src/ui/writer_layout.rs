@@ -148,7 +148,7 @@ pub(super) enum Am {
     // Page.
     Columns(u8),
     PageColorMenu,
-    PageColor(u8),
+    PageColor(Option<u32>),
     ColumnLine,
     EvenOdd,
     PageXOfY,

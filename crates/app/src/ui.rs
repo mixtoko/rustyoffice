@@ -3838,6 +3838,8 @@ mod legacy_tests;
 mod language_tests;
 #[cfg(test)]
 mod regional_tests;
+#[cfg(test)]
+mod theme_colors_tests;
 
 #[cfg(test)]
 mod tests {

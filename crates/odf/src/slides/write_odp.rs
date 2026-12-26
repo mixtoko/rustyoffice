@@ -1,5 +1,6 @@
 //! Model to ODP.
 use ooxml::drawing_scale::MeasureLook;
+use crate::theme_color::{as_elements, said};
 use super::dom::xml_escape;
 use super::geometry;
 use super::model::*;
@@ -52,7 +53,7 @@ struct Auto {
 }
 impl Auto {
     fn set(&mut self, family: &str, letter: &str, body: String) -> String {
-        let body = if family == "graphic" { super::new_shapes::complete(body) } else { body };
+        let body = as_elements(if family == "graphic" { super::new_shapes::complete(body) } else { body });
         if let Some(n) = self.mapping.get(&(family.to_string(), body.clone())) {
             return n.clone();
         }
@@ -601,6 +602,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         None => String::new(),
     };
     let objects = definitions(ctx.com);
+    let (common, standard) = (as_elements(common), as_elements(standard));
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
     let layouts = used.layouts(cm, p.margins);
@@ -798,7 +800,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
     match f {
         Fill::Nothing => " draw:fill=\"none\"".into(),
         Fill::Solid(c) => {
-            let mut s = format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"", hex(c.rgb));
+            let mut s = format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"{}", hex(c.rgb), said("fill", c.rgb));
             if c.alpha < 1. {
                 let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
             }
@@ -811,7 +813,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             let mut s = format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"Trama{}\"", i + 1);
             match h.background {
                 Some(c) => {
-                    let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"", hex(c.rgb));
+                    let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"{}", hex(c.rgb), said("fill", c.rgb));
                     if c.alpha < 1. {
                         let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
                     }
@@ -845,7 +847,7 @@ fn line_attrs(l: &Line, ctx: &mut Ctx) -> String {
         }
         let _ = write!(s, " draw:stroke=\"dash\" draw:stroke-dash=\"{}\"", dash_name(l.dash));
     }
-    let _ = write!(s, " svg:stroke-color=\"{}\" svg:stroke-width=\"{}\"", hex(c.rgb), cm(l.width));
+    let _ = write!(s, " svg:stroke-color=\"{}\"{} svg:stroke-width=\"{}\"", hex(c.rgb), said("stroke", c.rgb), cm(l.width));
     if c.alpha < 1. {
         let _ = write!(s, " svg:stroke-opacity=\"{}%\"", (c.alpha * 100.).round());
     }
@@ -1054,7 +1056,7 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         if c.auto {
             s += " style:use-window-font-color=\"true\"";
         } else {
-            let _ = write!(s, " fo:color=\"{}\"", hex(c.rgb));
+            let _ = write!(s, " fo:color=\"{}\"{}", hex(c.rgb), said("char", c.rgb));
         }
         if c.alpha < 0.996 {
             let _ = write!(s, " loext:opacity=\"{}%\"", (c.alpha * 100.).round().max(1.));
@@ -1121,7 +1123,7 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
             }
             match color.or(n.end.color) {
                 Some(x) => {
-                    let _ = write!(tp, " fo:color=\"{}\"{}", hex(x.rgb), if color.is_none() { COLOR_OF_TEXT } else { "" });
+                    let _ = write!(tp, " fo:color=\"{}\"{}{}", hex(x.rgb), said("char", x.rgb), if color.is_none() { COLOR_OF_TEXT } else { "" });
                 }
                 None => tp += " style:use-window-font-color=\"true\"",
             }

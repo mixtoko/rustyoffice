@@ -98,6 +98,7 @@ impl Editor {
     /// Makes the style that `s` asks for, and says which one the table ends up with.
     pub(crate) fn pivot_style_made(&mut self, l: &mut Workbook, s: &PivotStyle) -> R<PivotStyle> {
         let Some((base, color)) = &s.paint else { return Ok(s.clone()) };
+        let color = &ooxml::theme::picked::plain(*color);
         let used = |n: &str| l.styles.own_styles.iter().any(|s| s.name().eq_ignore_ascii_case(n)) || l.styles.slicer_styles.iter().any(|s| s.name.eq_ignore_ascii_case(n));
         let name = (1..).map(|n| format!("{base} {n}")).find(|n| !used(n)).unwrap_or_default();
         self.with_dxfs(l, |t| {

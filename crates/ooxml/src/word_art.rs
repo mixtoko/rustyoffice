@@ -58,7 +58,7 @@ impl Warp {
     }
     /// The paint, in the order of a `rPr`.
     pub fn paint(&self) -> String {
-        let rgb = |c: Color| format!("<a:srgbClr val=\"{:06X}\"/>", c & 0xFFFFFF);
+        let rgb = |c: Color| crate::theme::picked::dml("a:", c, "");
         let mut o = String::new();
         if let Some((c, w)) = self.outline {
             let _ = write!(o, "<a:ln w=\"{}\"><a:solidFill>{}</a:solidFill></a:ln>", (w as f64 * EMU) as i64, rgb(c));
@@ -71,7 +71,7 @@ impl Warp {
         if let Some(s) = self.shadow {
             let (x, y) = (s.offset.0 as f64, s.offset.1 as f64);
             let way = (y.atan2(x).to_degrees().rem_euclid(360.) * 60_000.).round() as i64;
-            let _ = write!(o, "<a:effectLst><a:outerShdw dist=\"{}\" dir=\"{way}\" algn=\"tl\" rotWithShape=\"0\"><a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr></a:outerShdw></a:effectLst>", (x.hypot(y) * EMU).round() as i64, s.color & 0xFFFFFF, (s.alpha * 100_000.).round() as i64);
+            let _ = write!(o, "<a:effectLst><a:outerShdw dist=\"{}\" dir=\"{way}\" algn=\"tl\" rotWithShape=\"0\">{}</a:outerShdw></a:effectLst>", (x.hypot(y) * EMU).round() as i64, crate::theme::picked::dml("a:", s.color, &format!("<a:alpha val=\"{}\"/>", (s.alpha * 100_000.).round() as i64)));
         }
         o
     }

@@ -1241,7 +1241,7 @@ Texto alternativo	Text alternatiu
 Texto alternativo…	Text alternatiu…
 Texto de la forma (Mayús+Intro: otra línea)	Text de la forma (Maj+Retorn: línia nova)
 Texto de la forma…	Text de la forma…
-     Color de página ▸	     Color de la pàgina ▸
+     Color de página…	     Color de la pàgina…
 Dos columnas	Dues columnes
 Tres columnas	Tres columnes
 Alinear abajo	Alinea a la part inferior
@@ -5942,8 +5942,14 @@ Esta forma no admite efectos	Aquesta forma no admet efectes
 Esa parte del gráfico no se puede quitar	Aquesta part del gràfic no es pot treure
 Las series de un gráfico dinámico se quitan en su tabla	Les sèries d’un gràfic dinàmic es treuen a la seva taula
 Este tipo de gráfico necesita todas sus series	Aquest tipus de gràfic necessita totes les seves sèries
-Desde la esquina inferior izquierda	Des de la cantonada inferior esquerra
 Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Algunes imatges de les cel·les no han vingut: ocupen massa o són d'un format que no es copia
+Colores del tema	Colors del tema
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Fons 1
+Fondo 2	Fons 2
+{}, más claro {} %	{}, més clar {} %
+{}, más oscuro {} %	{}, més fosc {} %
 Aún no se ha cambiado nada en este documento	Encara no s'ha canviat res en aquest document
 Escribir encima de lo que hay	Escriure damunt del que hi ha
 Ir al último cambio	Ves a l'últim canvi

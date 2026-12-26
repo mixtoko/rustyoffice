@@ -5,6 +5,7 @@ use crate::eval::Value;
 use crate::styles::{Font, Styles};
 use crate::stylize::Restyle;
 use crate::{Kind, Range, SharedStrings, Workbook};
+use ooxml::theme::picked::{plain, sml_text};
 use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::collections::HashMap;
@@ -102,8 +103,8 @@ impl RunFont {
                 }
             }
             Restyle::Color(c) => {
-                self.font.color = *c;
-                self.set("color", c.map(|c| format!(" rgb=\"FF{:06X}\"", c & 0xFFFFFF)));
+                self.font.color = c.map(plain);
+                self.set("color", c.map(sml_text));
             }
             Restyle::Position(p) => {
                 self.font.position = *p;
@@ -246,6 +247,10 @@ pub struct Rich {
     pending: Option<(usize, Option<Arc<RunFont>>)>,
 }
 impl Rich {
+    /// Some of its letters have a colour of the theme.
+    fn names_theme(&self) -> bool {
+        self.segs.iter().filter_map(|s| s.1.as_ref()).any(|f| f.items.iter().any(|x| &*x.0 == "color" && x.1.contains(" theme=")))
+    }
     /// The same letters with the same formats, whatever is chosen for the next ones.
     pub fn looks_like(&self, o: &Rich) -> bool {
         self.text == o.text && self.segs == o.segs
@@ -645,6 +650,11 @@ impl Editor {
             let (x, format) = self.read(l, i, f, c, r.text())?;
             let style = l.sheets[i].style(f, c);
             let mut e = format.map(|k| self.derive(l, style, &Restyle::Format(k.into()))).transpose()?;
+            if let Typed::Rich(r) = &r {
+                if r.names_theme() {
+                    self.with_theme()?;
+                }
+            }
             let (x, s) = match &r {
                 Typed::Rich(r) => self.rich_content(l, style, x, r)?,
                 Typed::Plain(_) => (x, None),

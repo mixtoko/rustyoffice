@@ -1215,7 +1215,7 @@ Texto alternativo	Tekst alternatywny
 Texto alternativo…	Tekst alternatywny…
 Texto de la forma (Mayús+Intro: otra línea)	Tekst kształtu (Shift+Enter: nowy wiersz)
 Texto de la forma…	Tekst kształtu…
-     Color de página ▸	     Kolor strony ▸
+     Color de página…	     Kolor strony…
 Dos columnas	Dwie kolumny
 Tres columnas	Trzy kolumny
 Alinear abajo	Wyrównaj do dołu
@@ -5878,8 +5878,14 @@ Esta forma no admite efectos	Ten kształt nie może mieć efektów
 Esa parte del gráfico no se puede quitar	Tej części wykresu nie można usunąć
 Las series de un gráfico dinámico se quitan en su tabla	Serie wykresu przestawnego usuwa się w jego tabeli
 Este tipo de gráfico necesita todas sus series	Ten typ wykresu potrzebuje wszystkich swoich serii
-Desde la esquina inferior izquierda	Od lewego dolnego rogu
 Algunas imágenes de las celdas no han venido: ocupan demasiado o son de un formato que no se copia	Niektóre obrazy z komórek nie zostały przeniesione: są za duże lub w formacie, którego się nie kopiuje
+Colores del tema	Kolory motywu
+Texto 1	Tekst 1
+Texto 2	Tekst 2
+Fondo 1	Tło 1
+Fondo 2	Tło 2
+{}, más claro {} %	{}, jaśniejszy o {}%
+{}, más oscuro {} %	{}, ciemniejszy o {}%
 Aún no se ha cambiado nada en este documento	W tym dokumencie nic jeszcze nie zmieniono
 Escribir encima de lo que hay	Pisanie w miejscu istniejącego tekstu
 Ir al último cambio	Przejdź do ostatniej zmiany
