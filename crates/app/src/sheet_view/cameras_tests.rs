@@ -155,8 +155,10 @@ fn many_are_drawn_little_by_little() {
     assert!(v.cameras.shots.values().all(|s| s.2.is_some()));
     assert!(v.cameras.left() > 0);
     // Nothing has changed: nothing is drawn again.
-    let was = v.cameras.drawn;
-    assert_eq!((frames(&mut v, 30_000).0, v.cameras.drawn, v.cameras.times), (1, was, 20));
+    assert_eq!((frames(&mut v, 30_000).0, v.cameras.now.drawn, v.cameras.times), (1, 0, 20));
+    // In another part of the sheet there is time again, and what was there is kept.
+    frames(&mut v, 30_000);
+    assert_eq!((v.cameras.drawn, v.cameras.times), (0, 20));
     // With a scale it cannot be told whether they look the same.
     v.after_edit(&["H".into()]);
     frames(&mut v, 30_000);
@@ -171,7 +173,7 @@ fn many_are_drawn_little_by_little() {
     };
     grey(&mut v);
     frames(&mut v, 30_000);
-    assert!(v.cameras.shots.values().all(|s| s.2.as_ref().is_some_and(|s| s.still.is_some())));
+    assert!(v.cameras.shots.values().all(|s| s.2.as_ref().is_some_and(|s| s.still.as_ref().is_some_and(|s| s.is_some()))));
     // Those that show others, and many more than can be.
     for (rows, at, sources) in [((60, 20), 0, blocks(40, 20, 10)), ((3100, 40), 200, blocks(60, 3000, 40))] {
         let (l, _) = crowded(rows, true, at, &sources);

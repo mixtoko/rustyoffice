@@ -31,8 +31,9 @@ struct Shot {
     /// In pixels of the sheet.
     size: (f32, f32),
     commands: Vec<Command>,
-    /// The same as a picture, when it has to be turned, stretched or seen in other colours.
-    still: Option<Arc<Vec<u8>>>,
+    /// The same as a picture, when it has to be turned, stretched or seen in other colours; nothing in it if it was
+    /// too much.
+    still: Option<Option<Arc<Vec<u8>>>>,
 }
 /// What has been done in a frame.
 #[derive(Default)]
@@ -102,6 +103,10 @@ impl SheetView {
         let key = (self.idx, c.source.clone());
         let now = self.cameras.changes;
         if self.cameras.now.turn != self.turn {
+            // After a frame with nothing to do, what comes next is another part of the sheet.
+            if self.cameras.now.drawn == 0 && self.cameras.most.is_none() {
+                self.cameras.drawn = 0;
+            }
             self.cameras.now = Frame { turn: self.turn, ..Default::default() };
         }
         if self.cameras.shots.get(&key).is_none_or(|s| s.0 != now) {
@@ -146,14 +151,16 @@ impl SheetView {
             let n = cost_of_picture(s.size, detail).saturating_add(s.commands.len() / 4);
             if n <= rest && hurry && !self.cameras.now.has_time(n) {
                 self.partial = true;
-            } else if n <= rest {
-                s.still = as_picture(&s.commands, s.size, detail, &mut render::Painter::default()).map(Arc::new);
+            } else if n > rest {
+                s.still = Some(None);
+            } else {
+                s.still = Some(as_picture(&s.commands, s.size, detail, &mut render::Painter::default()).map(Arc::new));
                 self.cameras.drawn += n;
                 self.cameras.now.drawn += n;
                 self.cameras.now.made = true;
             }
         }
-        Seen::Picture(s.still.clone().unwrap_or_else(|| p.data.clone()))
+        Seen::Picture(s.still.clone().flatten().unwrap_or_else(|| p.data.clone()))
     }
     /// Whether what is left can be done in another frame.
     fn hurry(&self) -> bool {
