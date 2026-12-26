@@ -510,7 +510,7 @@ fn each(v: &[Child]) -> impl Iterator<Item = &Elem> {
     v.iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None })
 }
 fn has_anchors(e: &Elem) -> bool {
-    matches!(e.local(), "commentRangeStart" | "bookmarkStart") || e.elems().any(has_anchors)
+    matches!(e.local(), "commentRangeStart" | "commentRangeEnd" | "bookmarkStart" | "bookmarkEnd") || e.elems().any(has_anchors)
 }
 /// Replacements that resolve every change of a container, in order.
 pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
@@ -552,13 +552,34 @@ pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
         }
         // What a comment or a bookmark was on may go: it goes with it, as when deleting without
         // tracking. Rejecting, it was there before the text that goes.
-        let before = (accept && each(&old).any(has_anchors)).then(|| anchors::empty_in(each(&old)));
+        let anchored = accept && each(&old).any(has_anchors);
+        let before = anchored.then(|| anchors::empty_in(each(&old)));
+        let ends = anchored.then(|| anchors::Ends::of(&old));
         let mut new = list(old, accept, true, after, j == n);
         if let Some(before) = before {
             let gone = anchors::empty_in(each(&new)).difference(&before).cloned().collect();
             new.iter_mut().for_each(|h| if let Child::E(e) = h { anchors::drop_anchors(e, &gone) });
         }
-        v.push(Op { parent: c.id, i, n: j - i, new });
+        // What began before a paragraph that goes and ended in it ends where that one was.
+        let ends = ends.map_or(vec![], |x| x.missing(&new));
+        let mut from = i;
+        if !ends.is_empty() {
+            let is_p = |h: &Child| matches!(h, Child::E(x) if x.is("p"));
+            let near = v.last().is_some_and(|o: &Op| o.i + o.n == i);
+            if !new.iter().any(is_p) && !near && i > 0 && is_p(&c.children[i - 1]) {
+                from = i - 1;
+                new.insert(0, c.children[from].clone());
+            }
+            let here = new.iter().rposition(is_p);
+            let place = match here {
+                Some(k) => new.get_mut(k),
+                None => v.last_mut().filter(|_| near).and_then(|o| o.new.iter_mut().rfind(|h| is_p(h))),
+            };
+            if let Some(Child::E(x)) = place {
+                x.children.extend(ends);
+            }
+        }
+        v.push(Op { parent: c.id, i: from, n: j - from, new });
         after = true;
         i = j;
     }

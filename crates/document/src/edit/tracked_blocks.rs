@@ -424,7 +424,7 @@ impl Editor {
                 match h {
                     // No links inside links.
                     Child::E(e) if matches!(e.local(), "hyperlink" | "ins" | "moveTo") => take(e.children, o),
-                    Child::E(e) if matches!(e.local(), "r" | "sdt" | "fldSimple" | "smartTag" | "oMath") && e.child("commentReference").is_none() => o.push(Child::E(e)),
+                    Child::E(e) if matches!(e.local(), "r" | "sdt" | "fldSimple" | "smartTag" | "oMath" | "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd") => o.push(Child::E(e)),
                     _ => {}
                 }
             }
@@ -433,6 +433,7 @@ impl Editor {
         clear_changes(&mut inside);
         whole_text::whole_fields(std::slice::from_mut(&mut inside));
         let mut inside = self.tree.copy(&inside);
+        self.names_to_move(std::slice::from_mut(&mut inside), false);
         self.make_own(std::slice::from_mut(&mut inside), p)?;
         let end = b - self.strike_at(x, &mut f, a, b);
         if inside.is("p") {

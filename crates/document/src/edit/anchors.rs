@@ -100,6 +100,48 @@ pub(super) fn half_anchors(gone: &[Child]) -> Vec<Child> {
     v.into_iter().flat_map(|(k, x)| [sign(&k, &x, &mut signs).map(Child::E), Some(Child::E(x))].into_iter().rev().flatten().collect::<Vec<_>>()).collect()
 }
 
+/// The comments and bookmarks that end in some blocks: each with whether it begins there too, and
+/// its end, with the sign if it is a comment.
+pub(crate) struct Ends(Vec<(Anchor, bool, Vec<Child>)>);
+
+impl Ends {
+    pub(crate) fn of(v: &[Child]) -> Ends {
+        let (mut ends, mut begun, mut signs) = (vec![], HashSet::new(), HashMap::new());
+        for h in v {
+            let Child::E(e) = h else { continue };
+            e.walk(&mut |x| {
+                if let Some(id) = x.child("commentReference").filter(|_| x.is("r")).and_then(|c| c.attr("id")) {
+                    let mut r = x.clone();
+                    r.children.retain(|h| matches!(h, Child::E(y) if matches!(y.local(), "rPr" | "commentReference")));
+                    signs.insert(id, r);
+                }
+                match end_of_anchor(x) {
+                    Some((b, true, id)) => drop(begun.insert((b, id))),
+                    Some((b, false, id)) => ends.push(((b, id), x.clone())),
+                    None => {}
+                }
+            });
+        }
+        let with_sign = |(k, x): (Anchor, Elem)| {
+            let sign = if k.0 { None } else { signs.remove(&k.1) };
+            (k.clone(), begun.contains(&k), [Some(x), sign].into_iter().flatten().map(Child::E).collect())
+        };
+        Ends(ends.into_iter().map(with_sign).collect())
+    }
+    /// What is to be put back once the blocks are these others: of the ones that still begin, there
+    /// or before, those that would end nowhere.
+    pub(crate) fn missing(self, now: &[Child]) -> Vec<Child> {
+        let mut there = HashSet::new();
+        for h in now {
+            if let Child::E(e) = h {
+                e.walk(&mut |x| there.extend(end_of_anchor(x)));
+            }
+        }
+        let has = |k: &Anchor, begins| there.contains(&(k.0, begins, k.1.clone()));
+        self.0.into_iter().filter(|(k, begun, _)| !has(k, false) && (!begun || has(k, true))).flat_map(|x| x.2).collect()
+    }
+}
+
 /// The numbers of the bookmarks with something in them that is not struck out.
 fn with_text(root: &Elem) -> HashSet<String> {
     fn go(e: &Elem, seen: &mut u32, begun: &mut HashMap<String, u32>, v: &mut HashSet<String>) {

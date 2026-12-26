@@ -429,6 +429,37 @@ fn bookmarks_go_with_what_is_moved() {
     }
 }
 
+/// The same when what they are on becomes a link, and when they end in a paragraph that goes away.
+#[test]
+fn comments_and_bookmarks_go_on_in_links_and_before_what_goes() {
+    const TEXT: &str = "<w:p><w:r><w:t>one</w:t></w:r><w:bookmarkStart w:id=\"5\" w:name=\"Sitio\"/><w:commentRangeStart w:id=\"0\"/><w:r><w:t>two</w:t></w:r></w:p><w:p><w:r><w:t>three</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r><w:bookmarkEnd w:id=\"5\"/><w:r><w:t>four</w:t></w:r></w:p>";
+    let one = TEXT.replace("</w:t></w:r></w:p><w:p><w:r><w:t>three", "three");
+    type Make = fn(&mut Editor) -> R<Selection>;
+    let edits: [(&str, Make); 2] = [
+        (&one, |e| {
+            let p = e.start().p;
+            e.set_link((TextPos { p, i: 0 }, TextPos { p, i: e.len(p) }), "https://example.org", "")
+        }),
+        (TEXT, |e| {
+            let p = e.final_().p;
+            e.move_paragraphs((TextPos { p, i: 0 }, TextPos { p, i: 0 }), true)
+        }),
+    ];
+    for (k, (text, make)) in edits.iter().enumerate() {
+        for accept in [true, false] {
+            let mut e = open(&bytes_of(text));
+            e.doc.track_changes = true;
+            make(&mut e).unwrap();
+            let s = (e.start(), e.start());
+            e.resolve_all_changes(s, accept).unwrap();
+            let v = marks_in(&seen_as(&e, Level::Marks, false));
+            for what in ["bookmarkStart", "bookmarkEnd", "commentRangeStart", "commentRangeEnd", "sign"] {
+                assert_eq!(v.iter().filter(|s| s.starts_with(what)).count(), 1, "{k} {accept} {what}: {v:?}");
+            }
+        }
+    }
+}
+
 /// What another person had struck out is not in what is moved. Without tracking it is, and erasing
 /// goes through it letter by letter: after moving, the same keys do not erase the same. The good one
 /// is that of the document where it was accepted before.
