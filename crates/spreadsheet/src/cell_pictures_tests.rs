@@ -46,6 +46,25 @@ fn it_goes_with_its_cell() {
     while e.undo(&mut l, false).is_some() {}
     assert_eq!(seen(&l), ["B2"]);
 }
+/// A copy of the sheet has them too, and so has one that is moved. In another workbook they are lost, and it is known.
+#[test]
+fn it_goes_with_its_sheet() {
+    let (mut l, mut e) = book(RICH);
+    let (k, lost) = e.copy_sheet(&mut l, 0).unwrap();
+    assert!(!lost);
+    e.move_sheet(&mut l, k, 0).unwrap();
+    let in_both = |l: &Workbook| [0, 1].map(|i| l.sheets[i].cell(1, 1).and_then(|c| l.cell_picture(c)).is_some_and(|p| *p.data == PNG));
+    assert_eq!((in_both(&l), in_both(&again(&mut e, &l))), ([true; 2], [true; 2]));
+    let mut q = crate::blank::template("O");
+    let mut other = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut eo = Editor::from_package(q).unwrap();
+    let (i, _) = eo.import_sheets(&mut other, 0, &l, &mut e, &[0]).unwrap();
+    // Not one of the pictures that the other one had with that number.
+    assert!(l.has_cell_pictures(0) && !other.has_cell_pictures(i));
+    assert_eq!(other.visible(&other.sheets[i], 1, 1), "#¡VALOR!");
+    let page = |r: &str| crate::clip_table::read_html_page(&crate::clip_table::Table::copy(&l, &l.sheets[0], Range::read(r).unwrap()).html()).unwrap().pictures;
+    assert_eq!([page("A1:C3"), page("B2"), page("A1:A3")], [true, true, false]);
+}
 #[test]
 fn a_file_that_says_nonsense() {
     for x in ["", "<rv/>", "<rv s=\"7\"><v>0</v></rv>", "<rv s=\"0\"><v>9</v></rv>", "<rv s=\"0\"><v>-1</v></rv>", "<rv s=\"0\"/>"] {

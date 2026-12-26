@@ -24,6 +24,10 @@ impl Cell {
     }
 }
 impl Workbook {
+    /// Whether some cell of that sheet has one.
+    pub fn has_cell_pictures(&self, i: usize) -> bool {
+        !self.pictures.is_empty() && self.sheets.get(i).is_some_and(|h| h.in_range(crate::Range { f0: 0, c0: 0, f1: h.used.0, c1: h.used.1 }).any(|(_, c)| self.cell_picture(c).is_some()))
+    }
     /// The picture that a cell has inside.
     pub fn cell_picture(&self, c: &Cell) -> Option<&Arc<CellPicture>> {
         self.pictures.get(c.vm()?.checked_sub(1)? as usize)?.as_ref()

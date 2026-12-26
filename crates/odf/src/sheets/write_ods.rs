@@ -2784,7 +2784,10 @@ impl Xlsx {
             let k = (w / pw).min(h / ph);
             let size = (pw * k, ph * k);
             let inside = ((w - size.0) / 2., (h - size.1) / 2.);
-            let (images, key) = (&mut self.images, ooxml::stand_in::content(&p.data));
+            // `in_cells` keeps them: each one stays where it is.
+            let at = (Arc::as_ptr(&p.data) as usize, p.data.len());
+            let key = *self.looked_at.entry(at).or_insert_with(|| ooxml::stand_in::content(&p.data));
+            let images = &mut self.images;
             let name = self.known_pictures.entry(key).or_insert_with(|| {
                 let name = format!("Pictures/cell{}.{ext}", images.len() + 1);
                 images.push((name.clone(), p.data.to_vec()));

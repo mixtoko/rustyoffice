@@ -187,11 +187,6 @@ impl Content for Note {
 }
 
 impl App {
-    /// The folder of the document, if it has one.
-    fn folder(&self) -> Option<std::path::PathBuf> {
-        let t = self.tabs.get(self.current).filter(|t| !t.path.as_os_str().is_empty())?;
-        std::path::absolute(&t.path).ok()?.parent().map(Into::into)
-    }
     /// What is stored for a link that has been typed. One to a file that would never be opened is not taken.
     pub(in super::super) fn link_target(&self, typed: &str) -> Result<String, String> {
         use crate::file_link::{check, Refusal};

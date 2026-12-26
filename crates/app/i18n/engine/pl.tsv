@@ -1345,3 +1345,4 @@ Ese nombre no vale	Ta nazwa jest nieprawidłowa
 Son demasiados rangos	Za dużo zakresów
 Ya hay un rango con ese nombre	Zakres o tej nazwie już istnieje
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko linki do stron (http, https), e-mail (mailto), pliku lub miejsca w skoroszycie (#Arkusz!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Zbyt wiele zakresów tej komórki ma hasło: nie wypróbowano wszystkich

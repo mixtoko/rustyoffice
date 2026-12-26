@@ -714,3 +714,4 @@ Un CSV no guarda casillas: guárdalo como Excel	Um CSV não guarda caixas de sel
 casillas no válidas	caixas de seleção inválidas
 Son demasiados rangos	São intervalos demais
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Só são admitidos links da web (http, https), de e-mail (mailto), para um arquivo ou para um local da pasta de trabalho (#Planilha!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Intervalos demais desta célula têm senha: nem todos foram tentados

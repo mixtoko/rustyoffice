@@ -9,6 +9,8 @@ use ::spreadsheet::sheet_extras::{Clear, Shows, Spread};
 use ::spreadsheet::Range;
 use document::edit::LetterCase;
 
+pub(super) const NO_PICTURES: &str = "Las imágenes que son el contenido de una celda no pasan a otro libro";
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in super::super) enum More {
     /// The menu with all of these.
@@ -247,10 +249,13 @@ impl App {
                 0 => (0..from.sheets.len()).collect(),
                 k => vec![k - 1],
             };
+            let pictures = which.iter().any(|i| from.has_cell_pictures(*i));
             let (i, lost) = app.dialog_edit(|e, w| e.import_sheets(&mut w.workbook, w.idx, &from, &mut other, &which))?;
             app.go_to_new_sheet(i);
-            if lost {
-                app.notify("Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)");
+            let others = lost.then(|| crate::lang::tr("Las tablas y lo que usa otras hojas de ese libro no han venido (de las fórmulas, su resultado)"));
+            let v: Vec<&str> = pictures.then(|| crate::lang::tr(NO_PICTURES)).into_iter().chain(others).collect();
+            if !v.is_empty() {
+                app.notify(v.join(". "));
             }
             Ok(())
         };

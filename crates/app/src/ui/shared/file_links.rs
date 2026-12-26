@@ -20,7 +20,19 @@ const LINES: (usize, usize) = (7, 12);
 pub(in crate::ui) fn lines(p: &Path) -> Option<(Vec<String>, Vec<String>)> {
     let clean = |s: String, most: usize| {
         let v: Vec<char> = s.chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
-        (v.len() <= most * LINE).then(|| v.chunks(LINE).map(|c| c.iter().collect()).collect())
+        let (mut left, mut lines) = (&v[..], vec![]);
+        while !left.is_empty() {
+            if lines.len() == most {
+                return None;
+            }
+            let end = left.len().min(LINE);
+            // Between words or folders, if there is where.
+            let cut = (LINE / 2..end).rev().find(|k| matches!(left[*k], ' ' | '/' | '\\')).map_or(end, |k| k + 1);
+            let (line, rest) = left.split_at(if end == left.len() { end } else { cut });
+            lines.push(line.iter().collect());
+            left = rest;
+        }
+        Some(lines)
     };
     Some((clean(p.file_name()?.to_string_lossy().into_owned(), LINES.0)?, clean(p.parent()?.display().to_string(), LINES.1)?))
 }
@@ -35,6 +47,10 @@ pub(in crate::ui) fn brief(p: &Path) -> (String, String) {
         v[..max - 1 - half].iter().chain(&['…']).chain(&v[v.len() - half..]).collect()
     };
     (clean(p.file_name().unwrap_or_default().to_string_lossy().into_owned(), LINE), clean(p.parent().map(|d| d.display().to_string()).unwrap_or_default(), LINE * 6))
+}
+/// Where the links of a document that are relative begin.
+pub(super) fn folder(document: &Path) -> Option<PathBuf> {
+    (!document.as_os_str().is_empty()).then(|| std::path::absolute(document).ok()).flatten().and_then(|p| p.parent().map(Path::to_path_buf))
 }
 /// The file of a link to ask about, or why it is not opened.
 pub(in crate::ui) fn to_ask(target: &str, base: Option<&Path>) -> Result<PathBuf, file_link::Refusal> {
@@ -71,10 +87,14 @@ impl Content for Ask {
 }
 
 impl App {
+    /// The folder of the document, if it has one.
+    pub(in crate::ui) fn folder(&self) -> Option<PathBuf> {
+        self.tabs.get(self.current).and_then(|t| folder(&t.path))
+    }
     /// A link that is not to the web: if it leads to a file that can be opened, asks.
     pub(in crate::ui) fn ask_file_link(&mut self, target: &str) {
         let Some(t) = self.tabs.get(self.current) else { return };
-        let base = (!t.path.as_os_str().is_empty()).then(|| std::path::absolute(&t.path).ok()).flatten().and_then(|p| p.parent().map(Path::to_path_buf));
+        let base = folder(&t.path);
         match to_ask(target, base.as_deref()) {
             Ok(file) => self.open_dialog(Box::new(Ask { file, target: target.into(), base }), vec![], 0),
             Err(e) => self.notify(e.message()),
@@ -136,10 +156,11 @@ mod tests {
     }
     #[test]
     fn the_whole_path_is_seen() {
-        let path = format!("/a/{}b/uno{}.exe.pdf", "carpeta larga/".repeat(30), " ".repeat(200));
+        let path = format!("/a/{}b/uno{}.exe.pdf", "carpeta larga/".repeat(25), " ".repeat(200));
         let (n, f) = lines(Path::new(&path)).unwrap();
         assert_eq!(format!("{}/{}", f.concat(), n.concat()), path);
         assert!(n.iter().chain(&f).all(|l| l.chars().count() <= LINE));
+        assert!(f.iter().rev().skip(1).all(|l| l.ends_with([' ', '/'])), "{f:?}");
         assert_eq!(lines(Path::new("/a/fac\u{202e}tura.pdf")).unwrap().0, ["fac?tura.pdf"]);
         // Too long to be seen.
         assert_eq!(lines(Path::new(&format!("/{}b/a.pdf", "carpeta larga/".repeat(40)))), None);

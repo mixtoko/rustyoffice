@@ -1365,3 +1365,4 @@ Ese nombre no vale	Ce nom n'est pas valide
 Son demasiados rangos	Il y a trop de plages
 Ya hay un rango con ese nombre	Il existe déjà une plage de ce nom
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Seuls les liens web (http, https), e-mail (mailto), vers un fichier ou vers un emplacement du classeur (#Feuille!A1) sont autorisés
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Trop de plages de cette cellule ont un mot de passe : elles n'ont pas toutes été essayées

@@ -1365,3 +1365,4 @@ Ese nombre no vale	Quel nome non è valido
 Son demasiados rangos	Sono troppi intervalli
 Ya hay un rango con ese nombre	Esiste già un intervallo con quel nome
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Sono ammessi solo collegamenti web (http, https), e-mail (mailto), a un file o a un punto della cartella (#Foglio!A1)
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Troppi intervalli di questa cella hanno una password: non sono stati provati tutti

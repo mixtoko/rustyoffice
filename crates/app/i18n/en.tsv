@@ -5912,3 +5912,5 @@ Desaparece en	Fade out
 En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
 LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
 Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}
+Desde la esquina inferior izquierda	From bottom left corner
+Las imágenes que son el contenido de una celda no pasan a otro libro	Pictures that are the content of a cell do not go to another workbook

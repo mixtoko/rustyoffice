@@ -129,10 +129,10 @@ const PATTERN_NAMES: [&str; PATTERNS.len()] = [
     "Líneas horizontales", "Líneas verticales", "Líneas hacia abajo", "Líneas hacia arriba", "trama::Cuadrícula", "Cruces finas",
 ];
 /// Where a gradient goes: its degrees, or the rectangle it comes out of.
-const WAYS: [(&str, f32, Option<[f32; 4]>); 10] = [
+const WAYS: [(&str, f32, Option<[f32; 4]>); 11] = [
     ("De arriba abajo", 90., None), ("De abajo arriba", 270., None), ("De izquierda a derecha", 0., None), ("De derecha a izquierda", 180., None),
     ("Diagonal hacia abajo", 45., None), ("Diagonal hacia arriba", 315., None), ("Desde el centro", 0., Some([0.5; 4])),
-    ("Desde la esquina superior izquierda", 0., Some([0.; 4])), ("Desde la esquina superior derecha", 0., Some([1., 0., 1., 0.])), ("Desde la esquina inferior derecha", 0., Some([1.; 4])),
+    ("Desde la esquina superior izquierda", 0., Some([0.; 4])), ("Desde la esquina superior derecha", 0., Some([1., 0., 1., 0.])), ("Desde la esquina inferior izquierda", 0., Some([0., 1., 0., 1.])), ("Desde la esquina inferior derecha", 0., Some([1.; 4])),
 ];
 /// Which of those a gradient has. `None`: another one, that stays until one is chosen.
 fn way(degrees: f32, from: Option<[f32; 4]>) -> Option<usize> {

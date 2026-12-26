@@ -1366,3 +1366,4 @@ Ese nombre no vale	That name is not valid
 Son demasiados rangos	There are too many ranges
 Ya hay un rango con ese nombre	There is already a range with that name
 Solo se admiten enlaces web (http, https), de correo (mailto), a un archivo o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto), file or workbook (#Sheet!A1) links are allowed
+Demasiados rangos de esta celda tienen contraseña: no se han probado todos	Too many ranges of this cell have a password: not all of them have been tried

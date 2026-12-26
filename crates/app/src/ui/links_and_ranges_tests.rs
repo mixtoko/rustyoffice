@@ -4,6 +4,9 @@ use super::tests::Bench;
 use super::*;
 use ::spreadsheet::Range;
 
+#[path = "../../../spreadsheet/src/cell_pictures_example.rs"]
+mod example;
+
 fn r(s: &str) -> Range {
     Range::read(s).unwrap()
 }
@@ -167,4 +170,28 @@ fn ranges_of_a_protected_sheet() {
     // They are not changed while it is protected.
     b.action(Action::Dialog(Act::Open(Open::AllowedRanges)));
     assert!(b.app.dialog.is_none());
+}
+
+/// To another workbook the pictures of the cells do not go, and it is said.
+#[test]
+fn pictures_of_cells_to_another_workbook() {
+    let told = |b: &Bench| b.app.tabs[b.app.current].note.as_deref() == Some(super::calc_more::NO_PICTURES);
+    let mut b = Bench::new();
+    b.open("a.xlsx", &example::put(::spreadsheet::blank::template("H"), b"\x89PNG\r\n\x1a\nx", "<rv s=\"0\"><v>0</v><v>5</v><v>x</v></rv>"));
+    view(&mut b).choose(r("A2:B2"));
+    let Some(WindowCommand::Copy(text)) = b.key(Key::Char('c'), true) else { panic!("copies") };
+    let html = b.app.outgoing.clone().unwrap().html().unwrap();
+    let mut from = Clip(text, html);
+    let mut paste = |b: &mut Bench, a: &str| {
+        view(b).choose(r(a));
+        b.app.paste_from(&mut from);
+        b.wait();
+    };
+    paste(&mut b, "D5");
+    let v = view(&mut b);
+    assert!(v.workbook.cell_picture(v.sheet().unwrap().cell(4, 4).unwrap()).is_some());
+    assert!(!told(&b));
+    b.action(Action::New);
+    paste(&mut b, "A1");
+    assert!(told(&b), "{:?}", b.app.tabs[b.app.current].note);
 }

@@ -2,10 +2,12 @@
 //! their own. The passwords are kept as those of the sheets: only their hash (`Keys`).
 use crate::dump::{insert, ORDER};
 use crate::edit::{Editor, R};
-use crate::key::Keys;
+use crate::key::{xlsx, Keys, MAX_SPINS};
 use crate::{Range, Workbook};
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::Child;
 use ooxml::xml::Node;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// More ranges, or areas in one, are neither shown nor asked about.
@@ -66,19 +68,42 @@ impl Workbook {
     /// protected again. The file does not change.
     pub fn open_range(&mut self, i: usize, f: u32, c: u32, key: &str) -> R<()> {
         let h = self.sheets.get(i).ok_or("No existe esa hoja")?;
-        let mut unknown = false;
+        let (mut unknown, mut left_out) = (false, false);
         let mut open = vec![];
-        for a in h.allowed_ranges.iter().filter(|a| a.areas.iter().any(|r| r.contains(f, c))) {
-            let Lock::Key(k) = &a.lock else { continue };
+        // All of them together take no longer than what one alone can ask for, and those with the same salt go once.
+        let mut left = MAX_SPINS;
+        let mut known: HashMap<(String, Vec<u8>, u32), Option<Vec<u8>>> = HashMap::new();
+        let mut spun = |a: &str, salt: &[u8], n: u32| {
+            known.entry((a.into(), salt.into(), n)).or_insert_with(|| {
+                if n <= MAX_SPINS && n > left {
+                    left_out = true;
+                    return None;
+                }
+                left -= n.min(left);
+                xlsx(a, key, salt, n)
+            }).clone()
+        };
+        let spins = |k: &Keys| k.xlsx.as_ref().map_or(0, |x| x.3);
+        let mut locked: Vec<(&Allowed, &Keys)> = h.allowed_ranges.iter().filter_map(|a| if let Lock::Key(k) = &a.lock { Some((a, k)) } else { None }).filter(|x| x.0.areas.iter().any(|r| r.contains(f, c))).collect();
+        // Those that take less, first.
+        locked.light_sort_by_key(|x| spins(x.1));
+        for (a, k) in locked {
             // Without a hash that is understood any would do.
-            match k.any().then(|| k.opener(key)).flatten() {
+            match k.any().then(|| k.opener_with(key, &mut spun)).flatten() {
                 Some(true) => open.extend(a.areas.iter().copied()),
                 Some(false) => {}
                 None => unknown = true,
             }
         }
         if open.is_empty() {
-            return Err(if unknown { "Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc" } else { "La contraseña no es correcta" }.into());
+            return Err(if left_out {
+                "Demasiados rangos de esta celda tienen contraseña: no se han probado todos"
+            } else if unknown {
+                "Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc"
+            } else {
+                "La contraseña no es correcta"
+            }
+            .into());
         }
         Arc::make_mut(&mut self.sheets[i]).open_ranges.extend(open);
         Ok(())
@@ -227,6 +252,28 @@ mod tests {
         assert!([1, 2].iter().all(|c| ["", "x"].iter().all(|k| l.open_range(0, 0, *c, k).is_err())));
         let x = part(&mut e, &l).1;
         assert!(x.contains(users) && x.contains("name=\"nuevo\"") && x.contains("algorithmName=\"RARO\""), "{x}");
+    }
+    /// As many ranges with one cell as a file wants, each one with a password that takes long.
+    #[test]
+    fn many_passwords_in_a_cell() {
+        let mut q = crate::blank::template("H");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        let slow = |k: usize| format!("<protectedRange sqref=\"A1\" name=\"r{k}\" algorithmName=\"SHA-1\" hashValue=\"AAAA\" saltValue=\"{}\" spinCount=\"500000\"/>", ooxml::key::base64(&k.to_le_bytes()));
+        let many: String = (0..1000).map(slow).collect();
+        let mut own = Allowed::new("own".into(), r("A1"));
+        own.set_key("clave");
+        let Lock::Key(k) = &own.lock else { panic!() };
+        let attrs: String = k.attributes(false).iter().map(|(k, v)| format!(" {k}=\"{v}\"")).collect();
+        let x = format!("<sheetData/><protectedRanges>{many}<protectedRange sqref=\"A1\" name=\"own\"{attrs}/></protectedRanges>");
+        q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &x).into_bytes());
+        let (mut l, mut e) = open(q.write().unwrap());
+        e.protect_sheet(&mut l, 0, "", Permissions::default()).unwrap();
+        let t = testdir::CpuTimer::start();
+        let wrong = l.open_range(0, 0, 0, "otra").unwrap_err();
+        assert!(wrong.starts_with("Demasiados"), "{wrong}");
+        // The one that takes less is tried, although it is behind all the others.
+        l.open_range(0, 0, 0, "clave").unwrap();
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
     }
     #[test]
     fn names_and_areas() {
