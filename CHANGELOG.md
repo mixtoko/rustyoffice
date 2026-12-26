@@ -180,15 +180,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away (a series too, with its
   cells as they were, and what cannot go says why), the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
-- **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
   takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
   PowerPoint does, and what comes after it waits for the part that is left. An ODP keeps it too, but LibreOffice plays all of it.
-- **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
-  formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
-  are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
-- RustyCalc: the border and the background of a picture are seen, and changed in Format Picture.
 - **RustyWriter: numbers are recognized as they are typed in a table**, if it is asked for in that table (Table > Recognize Numbers as You Type): on leaving the cell they go to
   the right and keep their value and format («3» is «3.00 €» in a cell that had euros). They go to ODT as numbers of the table. Dates are not recognized.
 - **RustyWriter: emphasis marks**, a dot, a comma or a circle over each letter or a dot under it: they are drawn, go to PDF, HTML and EPUB, and are chosen in the character
@@ -271,12 +266,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **ODT:** a link to a file beside the document is written as LibreOffice does; it did not find the file.
 - **RustyWriter, with the changes tracked:** the bookmarks of a text that is turned into a table, moved, sorted, dragged elsewhere or given a link go with it when that is accepted; they were lost, and the
   references to them with them. So do the comments of a text given a link, and those that ended in a paragraph that goes. And a form field put in the middle of struck out text is no longer struck out too.
-- **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
-  that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - **A touchpad moves things by as much as the fingers do**: a small gesture passes one slide and not several, the zoom with Ctrl goes little by little, and lists, sheets, panels and
   dialogs follow the fingers. Each tiny movement counted as a whole notch of a wheel. The wheel of a mouse does what it did, and turning one that is also pushed sideways no longer scrolls down.
 - RustyImpress: the wheel moves speaker notes that are longer than their box, and in the slide sorter Ctrl and the wheel change the size of the slides in it. They changed the slide, and the zoom of the view behind.
 - RustyCalc: the wheel moves the tabs of the sheets when they do not fit.
+- **RustyWriter, with the changes tracked:** an index, a bibliography or a table of contents put in place of what is selected goes after what is struck out, and not before text
+  that is joined to it or inside a field, a comment or a bookmark that ended there; and typing over goes on to the next letter instead of stopping at those already struck out.
 - RustyWriter: the number of pages of the document, written in a table or a text box, was always 1.
 - RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
 - RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or
