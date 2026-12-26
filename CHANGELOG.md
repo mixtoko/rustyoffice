@@ -84,6 +84,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter: in a table, Formula proposes to add up what is on its left when there is nothing above, as Word does.
 
 ### Fixed
+- RustyImpress and RustyDraw: Find a Command knows more everyday names, as "page number", "column width", "presenter mode", "16:9" or "join shapes", in the 12 languages.
+- RustyImpress and RustyDraw: fitting a column to its text no longer breaks words in a table with a split cell.
+- RustyDraw: a comment in a PDF keeps its author apart from its text, and the list of comments has no colon before those without one.
+- RustyDraw: the properties panel has all the paper sizes of the Page dialog; an A1 was called Custom there. A size chosen in it is for the page in view, whose shapes stay as they are.
+- RustyDraw: Move Here, in Layers, no longer closes the dialog and drops the selection: the shapes move when it is accepted, with the rest of the changes.
+- RustyImpress: the copy of a title or of a text placeholder on the same slide keeps its letters, its bullets and its margins, which it lost with Duplicate and with paste.
 - Preferences: choosing the language of the interface shows at once the units that come with it, if nobody chose others.
 - RustyWriter: a text box drawn higher than its text keeps its height when the DOCX is opened in LibreOffice, which shrank it.
 - RustyWriter: More Borders, in the list of the borders, opens the dialog in its page.

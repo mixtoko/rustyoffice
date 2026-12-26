@@ -25,6 +25,8 @@ fn group(n: &str) -> &str {
         "buSzTx" | "buSzPct" | "buSzPts" => "buSz",
         "buFontTx" | "buFont" => "buFont",
         "buNone" | "buAutoNum" | "buChar" | "buBlip" => "bullet",
+        "noAutofit" | "normAutofit" | "spAutoFit" => "autofit",
+        "prstGeom" | "custGeom" => "geometry",
         n => n,
     }
 }
@@ -93,12 +95,7 @@ impl Above {
         }
         let kind = placeholder_of(shape);
         let mut v: Vec<&Elem> = list(shape).into_iter().collect();
-        if let Some((k, idx)) = &kind {
-            for (t, master) in [(&self.layout, false), (&self.master, true)] {
-                let Some((t, n)) = t else { continue };
-                v.extend(inherited(n, k, idx.as_deref(), master).and_then(|s| list(t.root.find(s.id)?)));
-            }
-        }
+        v.extend(self.models(shape).into_iter().filter_map(list));
         let which = match kind.as_ref().map(|k| family(&k.0)) {
             Some("title") => "titleStyle",
             Some("body") => "bodyStyle",
@@ -113,6 +110,14 @@ impl Above {
             v.extend(of_master);
         }
         v
+    }
+    /// The shapes that a placeholder takes what it does not say from, the nearest one first.
+    fn models(&self, shape: &Elem) -> Vec<&Elem> {
+        let Some((k, idx)) = placeholder_of(shape) else { return vec![] };
+        [(&self.layout, false), (&self.master, true)].into_iter().filter_map(|(t, master)| {
+            let (t, n) = t.as_ref()?;
+            t.root.find(inherited(n, &k, idx.as_deref(), master)?.id)
+        }).collect()
     }
     /// The list that says it all, for the levels that its paragraphs have.
     fn list(&self, shape: &Elem, pre: &str) -> Elem {
@@ -139,7 +144,44 @@ fn fills(level: &Elem) -> bool {
     level.child("defRPr").is_some_and(|d| d.elems().any(|f| group(f.local()) == "fill"))
 }
 
+/// Pictures are of the part that has them, and are not brought from it.
+fn has_picture(h: &Child) -> bool {
+    matches!(h, Child::E(e) if e.is("blipFill") || e.is("buBlip"))
+}
+
 impl Editor {
+    /// Copies of placeholders that are about to stop being one, as there is another like them on the
+    /// slide: they say themselves what they took from the layout and from the master.
+    pub(super) fn on_their_own(&mut self, i: usize, shapes: &mut [Elem]) {
+        if shapes.is_empty() {
+            return;
+        }
+        let Some(above) = self.around_texts(i) else { return };
+        for s in shapes.iter_mut().filter(|s| s.namespace(A).is_none_or(|p| p == "a")) {
+            let mut o = Elem::new(0, "a:lstStyle");
+            let lists = above.lists(s);
+            o.children = (0..LEVELS).map(|n| level_of(&lists, n, "a:")).filter(|l| !l.attributes().is_empty() || l.elems().next().is_some()).map(Child::E).collect();
+            o.elems_mut().for_each(|l| l.children.retain(|h| !has_picture(h)));
+            let models = above.models(s);
+            let mut parts = |of: &[&str], order: &[&str]| {
+                for m in &models {
+                    let from = of.iter().try_fold(*m, |e, k| e.child(k));
+                    let to = of.iter().try_fold(&mut *s, |e, k| e.child_mut(k));
+                    if let (Some(from), Some(to)) = (from, to) {
+                        let mut from = from.clone();
+                        from.children.retain(|h| !has_picture(h));
+                        fill_in(to, &from, order);
+                    }
+                }
+            };
+            parts(&["spPr"], SPPR_ORDER);
+            parts(&["txBody", "bodyPr"], &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"]);
+            if let Some(tx) = s.child_mut("txBody") {
+                tx.remove("lstStyle");
+                insert(tx, o, &["bodyPr", "lstStyle", "p"]);
+            }
+        }
+    }
     fn around_texts(&mut self, i: usize) -> Option<Above> {
         self.synchronize();
         let layout = self.layout_of(i).and_then(|k| self.layouts.get(k))?.part.clone();

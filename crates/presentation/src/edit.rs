@@ -1552,18 +1552,24 @@ impl Editor {
                 }
             }
         }
+        let busy: Vec<(String, Option<String>)> = tree_of(&self.xml(i)?.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
+        // A repeated placeholder stops being one.
+        let repeated = |f: &Elem| placeholder_of(f).is_some_and(|m| busy.contains(&m));
+        let mut freed: Vec<Elem> = r.shapes.iter().filter(|f| i < MASTER && repeated(f)).cloned().collect();
+        self.on_their_own(i, &mut freed);
+        let mut freed = freed.into_iter();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let rp = prefix(&mut x.0.root, RNS, "r");
             let mut next = next_cnv(&x.0.root);
-            let busy: Vec<(String, Option<String>)> = tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
             let mut new_ones = vec![];
             let mut numbers: Vec<(String, String)> = vec![];
             let mut rels = ManyRels::of(&x.1, dir_of(&part));
             let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
             let end = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
             for (at, f) in (end..).zip(&r.shapes) {
-                let mut c = x.0.copy(f);
+                let freed = if repeated(f) { freed.next() } else { None };
+                let mut c = x.0.copy(freed.as_ref().unwrap_or(f));
                 let mut pending_items = vec![];
                 let prefixes = reference_prefixes(&c, &rp);
                 c.walk_mut(&mut |el| {
@@ -1582,9 +1588,7 @@ impl Editor {
                         el.set_attr(&n, &nid);
                     }
                 }
-                // A repeated placeholder stops being one.
-                if let Some(m) = placeholder_of(&c).filter(|m| busy.contains(m)) {
-                    let _ = m;
+                if repeated(&c) {
                     c.walk_mut(&mut |el| {
                         if el.is("nvPr") {
                             el.remove("ph");
