@@ -1352,3 +1352,9 @@ las respuestas a los comentarios se guardan como comentarios sueltos, uno detrá
 los comentarios de esta diapositiva no admiten respuestas	diapositiba honetako iruzkinek ez dute erantzunik onartzen
 ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
+de esto no se puede sacar un estilo	honetatik ezin da estilorik atera
+ese estilo ya no está	estilo hori jada ez dago
+ese nombre no vale para un estilo	izen horrek ez du balio estilo baterako
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	objektu-estiloak RustyOfficek bakarrik ikusten ditu: beste programetan formek itxura gordetzen dute, baina ez estiloa
+no caben más estilos	ez da estilo gehiagorik sartzen
+un estilo no puede llevar una imagen de relleno	estilo batek ezin du irudirik izan betegarri gisa

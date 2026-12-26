@@ -893,6 +893,8 @@ pub struct Pres {
     pub lang: Option<Lang>,
     /// With what the next shape is painted.
     pub new_shapes: Option<super::new_shapes::NewShapes>,
+    /// The styles of shapes that have a name.
+    pub object_styles: Vec<super::object_styles::ObjectStyle>,
 }
 
 /// A chart, already translated for the format it goes to.

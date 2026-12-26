@@ -116,6 +116,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyImpress and RustyDraw: a pane with the properties of what is chosen, beside the slide** (View > Properties Pane, Ctrl+F5): position and size, fill, line, effects,
   letters, paragraph, picture and table, and with nothing chosen, the layout, the background and the transition of the slide. Changes are seen at once and a run of clicks on
   an arrow is undone in one step. It is there from the start in wide windows, and it remembers whether it was closed and which sections were folded.
+- **RustyImpress and RustyDraw: styles for shapes.** The fill, the line, the effects and the letters of a shape are saved with a name, and given to others from the properties pane or Format > Object
+  Style. Updating a style changes every shape that has it, and what a shape has of its own stays. In ODP and ODG they are the graphic styles of the file: those it brings are listed, and LibreOffice
+  has ours. A PPTX has no such thing: other programs see the look of the shapes and not the style, and saving says so.
 - **RustyWriter: links to a heading, a bookmark or a file.** Insert > Hyperlink says where it leads: a page of the web or an address of mail, a heading or a bookmark of the document, chosen
   from a list, or a file. A file is never opened without asking.
 - **Spelling:** the F7 panel changes a word in the whole text at once, and the menu of a word can have it corrected always from now on. In RustyWriter a word written twice in a row («the the») is

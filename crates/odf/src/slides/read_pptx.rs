@@ -172,6 +172,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
     }
+    if super::object_styles::some_in(&pres.node) {
+        let c = l.layers(None, layouts.first().map_or("", |x| x));
+        l.p.object_styles = super::object_styles::from_pptx(&pres.node, |s| l.shape(s, &pres, &c, Step::default(), false));
+    }
     super::language::settle(&mut l.p);
     Ok(l.p)
 }

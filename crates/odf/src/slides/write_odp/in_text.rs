@@ -40,7 +40,7 @@ pub struct Media {
 }
 
 fn context<'a>(p: &'a Pres, definitions: &'a mut Definitions, media: &'a Media) -> Ctx<'a> {
-    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None }
+    Ctx { p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), lines: Default::default(), para_targets: Default::default(), para_shape: None, named: Default::default(), worn: None }
 }
 /// The fill of a shape, as the attributes of its style.
 pub fn fill(f: &Shape, definitions: &mut Definitions, media: &Media) -> String {

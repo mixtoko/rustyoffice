@@ -1373,3 +1373,9 @@ las respuestas a los comentarios se guardan como comentarios sueltos, uno detrá
 los comentarios de esta diapositiva no admiten respuestas	the comments on this slide do not take replies
 ese comentario no se puede resolver	that comment cannot be resolved
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	that comment goes with an object or a text of the slide: it cannot be moved
+de esto no se puede sacar un estilo	a style cannot be made from this
+ese estilo ya no está	that style is no longer there
+ese nombre no vale para un estilo	that name cannot be used for a style
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	only RustyOffice sees the object styles: in other programs the shapes keep their look, but not the style
+no caben más estilos	there is no room for more styles
+un estilo no puede llevar una imagen de relleno	a style cannot have a picture as its fill

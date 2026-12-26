@@ -1372,3 +1372,9 @@ las respuestas a los comentarios se guardan como comentarios sueltos, uno detrá
 los comentarios de esta diapositiva no admiten respuestas	die Kommentare dieser Folie lassen keine Antworten zu
 ese comentario no se puede resolver	dieser Kommentar kann nicht als erledigt markiert werden
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	dieser Kommentar gehört zu einem Objekt oder Text der Folie: er kann nicht verschoben werden
+de esto no se puede sacar un estilo	hieraus lässt sich keine Vorlage erstellen
+ese estilo ya no está	diese Vorlage gibt es nicht mehr
+ese nombre no vale para un estilo	dieser Name ist für eine Vorlage nicht zulässig
+los estilos de objeto solo los ve RustyOffice: en otros programas las formas conservan su aspecto, pero no el estilo	nur RustyOffice kennt die Objektvorlagen: in anderen Programmen behalten die Formen ihr Aussehen, aber nicht die Vorlage
+no caben más estilos	es passen keine weiteren Vorlagen hinein
+un estilo no puede llevar una imagen de relleno	eine Vorlage kann kein Bild als Füllung haben

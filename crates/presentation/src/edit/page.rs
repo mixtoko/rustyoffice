@@ -32,11 +32,21 @@ pub(crate) struct Doc {
     pub guides: Option<Vec<Guide>>,
     /// Number of the first slide.
     pub first: Option<i64>,
+    pub styles: Option<Arc<Vec<ObjectStyle>>>,
 }
 
 /// Our extension of `p:presentation`.
 fn own_ext(pres: &Elem) -> Option<&Elem> {
     pres.child("extLst")?.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI))?.child("layers")
+}
+/// The extensions of `p:presentation`, made if there are none.
+pub(super) fn ext_list(pres: &mut Tree) -> &mut Elem {
+    if pres.root.child("extLst").is_none() {
+        let pp = pres.root.prefix().to_string();
+        let e = pres.new(&if pp.is_empty() { "extLst".to_string() } else { format!("{pp}:extLst") });
+        insert(&mut pres.root, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
+    }
+    pres.root.child_mut("extLst").expect("it is there")
 }
 /// Layers carried in it.
 pub(crate) fn layers_in(pres: &Elem) -> Vec<Layer> {
@@ -83,20 +93,18 @@ impl Editor {
         if let Some(v) = &d.guides {
             glue::write_guides(pres, v);
         }
+        let pp = pres.root.prefix().to_string();
+        self.write_object_styles(pres, &|l| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") });
         if d.layers.is_some() || d.scale.is_some() {
             let (layers, scale) = (self.layers(), self.scale());
             let pp = pres.root.prefix().to_string();
             let n = |l: &str| if pp.is_empty() { l.to_string() } else { format!("{pp}:{l}") };
-            if pres.root.child("extLst").is_none() {
-                let e = pres.new(&n("extLst"));
-                insert(&mut pres.root, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
-            }
             let xml_escape = ooxml::tree::escape;
             let kept = scale != Scale::default();
             let scale = if kept { format!(" scale=\"{}\"", scale.written()) } else { String::new() };
             let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
             let ext = pres.from_text(&format!("<{}><ro:layers xmlns:ro=\"{ODF_URI}\"{scale}>{v}</ro:layers></{}>", n("ext uri=\"urn:rustyoffice:odf\""), n("ext")));
-            let l = pres.root.child_mut("extLst").expect("extLst");
+            let l = ext_list(pres);
             l.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI)));
             if !layers.is_empty() || kept {
                 l.children.push(Child::E(ext));

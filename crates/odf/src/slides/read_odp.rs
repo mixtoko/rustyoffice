@@ -173,6 +173,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
         }
     }
+    let all: Vec<&El> = styles.all_items("office:styles").flat_map(|s| s.elems()).collect();
+    p.object_styles = super::object_styles::from_odf(all.into_iter(), &|n| o.common.get(&("graphic", n)).copied(), |e| o.shape(e, Scope::Styles, &mut p));
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
     let places = super::page_sizes::masters(styles, &master_pages);
@@ -1048,6 +1050,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push((super::extras::DISPLAY.into(), k.into()));
         }
         labels(e, &mut f);
+        if family == "graphic" {
+            f.extras.extend(string.iter().find(|x| self.named(family, x)).and_then(|x| super::object_styles::of_shape(x)));
+        }
         // Unless a style says that it has none, a shape with a named style has a fill and a line.
         // Pictures, tables and other objects are left without them.
         let drawn = family == "graphic" && placeholder.is_none() && (&*e.n != "draw:frame" || e.child("draw:text-box").is_some());
@@ -1736,7 +1741,7 @@ fn set(o: &mut Vec<Run>, s: String, l: Char) {
 }
 
 /// `_20_` and friends in style names.
-fn decode(n: &str) -> String {
+pub(super) fn decode(n: &str) -> String {
     let mut o = String::new();
     let mut r = n;
     while let Some(i) = r.find('_') {
