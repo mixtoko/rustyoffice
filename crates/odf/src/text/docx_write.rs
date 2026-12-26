@@ -269,6 +269,13 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
         overlay("numbering.xml", &format!("{T}.numbering+xml"), &mut kinds);
     }
+    let theme = d.theme.or_else(|| d.new_shapes.map(|_| ooxml::theme::Theme::default().colors));
+    if let Some(c) = &theme {
+        rels.set("theme", "theme/theme1.xml", false);
+        overlay("theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml", &mut kinds);
+        let t = ooxml::theme::Theme::default();
+        parts.push(("word/theme/theme1.xml".into(), crate::slides::NewShapes::in_theme(d.new_shapes, ooxml::theme::xml("Office", c, &t.major, &t.minor)).into_bytes()));
+    }
     let fonts = super::fonts::to_docx(&d.fonts, NAMESPACES);
     if !fonts.is_empty() {
         rels.set("fontTable", "fontTable.xml", false);
@@ -1853,7 +1860,17 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         // As Word does: LibreOffice does not draw faded letters whose colour is automatic.
         None | Some("auto") if c.opacity.is_some() => o.push_str("<w:color w:val=\"000000\" w:themeColor=\"text1\"/>"),
         Some(x) => {
-            let _ = write!(o, "<w:color w:val=\"{x}\"/>");
+            o.push_str("<w:color w:val=\"");
+            o.push_str(x);
+            if let Some((n, lighter, darker)) = c.color_theme.and_then(|k| ooxml::theme::picked::wml((k as u32) << 24)) {
+                let _ = write!(o, "\" w:themeColor=\"{n}");
+                for (k, v) in [("Tint", lighter), ("Shade", darker)] {
+                    if let Some(v) = v {
+                        let _ = write!(o, "\" w:theme{k}=\"{v}");
+                    }
+                }
+            }
+            o.push_str("\"/>");
         }
         None => {}
     }

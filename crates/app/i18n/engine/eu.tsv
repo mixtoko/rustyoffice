@@ -1363,6 +1363,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	orri batean sartzen ez diren CSVko datuak falta dira: fitxategia zegoen bezala dago
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Beste fitxategi batzuetatik hemen eguneratzen ez dakigun modu batean ekarritako datuak daude: balioak geratzen dira.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Liburuak mila datu-jatorri ditu jada: utzi baten bat eguneratzeari, edo ekarri datuak nondik datozen gorde gabe
+Diseño personalizado	Diseinu pertsonalizatua
+ese patrón ya tiene demasiados diseños	maisu horrek diseinu gehiegi ditu dagoeneko
+eso va en los diseños, no en el patrón	hori diseinuetan doa, ez maisuan
+no existe ese marcador	leku-marka hori ez da existitzen
+ya lo tiene	badauka dagoeneko
+ya tiene demasiados marcadores	leku-marka gehiegi ditu dagoeneko
+Cada grupo tiene que ser de una columna distinta	Talde bakoitzak zutabe desberdina izan behar du
+Para contar, elige una columna que no agrupe a otro nivel	Zenbatzeko, aukeratu beste maila bat taldekatzen ez duen zutabe bat
+Son demasiados grupos, unos dentro de otros	Talde gehiegi, batzuk besteen barruan
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	inongo diapositibak erabiltzen ez dituen diseinu propioak ez dira ODPn gordetzen
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Beste zutabe batek iragazki berezi bat du (ikonoaren arabera…), eta hemen ezin da aplikatu
 Esa hoja ya no existe	Orri hori ez da jada existitzen
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	«Hilabete hau» edo «batezbestekoaren gainetik» bezalako iragazkiak ODSn gordetzen dira oraingo datekin edo batezbestekoarekin.
@@ -1387,3 +1397,5 @@ ese comentario no se puede resolver	iruzkin hori ezin da ebatzi
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	iruzkin hori diapositibako objektu edo testu batekin doa: ezin da mugitu
 alguna imagen recortada que rellena una forma se ve entera	forma bat betetzen duen irudi moztu bat osorik ikusten da
 esa sección pasa de una página a otra distinta: no se puede cambiar entera	atal hori orrialde mota batetik bestera doa: ezin da osorik aldatu
+los sonidos de las acciones al hacer clic no se guardan en ODP	klik egiteko ekintzen soinuak ez dira ODPn gordetzen
+los márgenes no dejan sitio en la página	marjinek ez dute lekurik uzten orrian

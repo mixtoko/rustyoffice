@@ -531,7 +531,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         let adv = if t.no_click { " advClick=\"0\"" } else { "" }.to_string() + &t.auto_ms.map(|a| format!(" advTm=\"{a}\"")).unwrap_or_default();
         let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
         let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
-        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
+        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd{}><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", if t.sound_loops { " loop=\"1\"" } else { "" }, ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
         let later = t.smil.as_ref().and_then(|s| super::LATER.iter().find(|l| (l.2, l.3, l.4) == (&*s[0], &*s[1], &*s[3])));
         let kept = t.smil.as_ref().map(|s| super::extras::ext(&format!(" smil=\"{}\"", super::dom::xml_escape(&s.join("|"))))).unwrap_or_default();
         let body = format!("{adv}>{effect}{sound}{kept}</p:transition>");
@@ -660,10 +660,9 @@ fn xfrm(x: &mut Xml, c: &Rect, tag: &str) {
 fn srgb(x: &mut Xml, c: &Color) {
     if c.auto {
         let _ = write!(x.0, "<a:sysClr val=\"{}\" lastClr=\"{:06X}\"/>", if c.rgb == 0 { "windowText" } else { "window" }, c.rgb & 0xFFFFFF);
-    } else if c.alpha < 1. {
-        let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", c.rgb & 0xFFFFFF, (c.alpha * 100_000.).round() as i64);
     } else {
-        let _ = write!(x.0, "<a:srgbClr val=\"{:06X}\"/>", c.rgb & 0xFFFFFF);
+        let see = if c.alpha < 1. { format!("<a:alpha val=\"{}\"/>", (c.alpha * 100_000.).round() as i64) } else { String::new() };
+        x.raw(&ooxml::theme::picked::dml("a:", c.rgb, &see));
     }
 }
 

@@ -244,7 +244,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
                 let name = super::media::file_name(h);
                 match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
-                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    Some(x) => {
+                        let t = l.transition.get_or_insert_with(Default::default);
+                        (t.sound, t.sound_loops) = (Some((p.sound(&x, &name), name)), a("ro:sound-loops") == Some("true"));
+                    }
                     None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
                 }
             }
@@ -500,11 +503,7 @@ fn pct(s: &str) -> Option<f32> {
 }
 
 pub fn color(s: &str) -> Option<u32> {
-    let h = s.trim().strip_prefix('#')?;
-    if h.len() != 6 {
-        return None;
-    }
-    u32::from_str_radix(h, 16).ok()
+    crate::theme_color::parse(s)
 }
 
 /// `PT3S`, `PT0.5S`, `1s`, `0.75s`, `PT1M2S`.
@@ -1295,7 +1294,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.extras.extend(super::measured::from_odf(|k| prop(&custom, "style:graphic-properties", k), &look).map(|v| (super::extras::MEASURED.into(), v)));
                     f.extras.push(("measure".into(), look));
                     let said = self.paragraphs(e, &base);
-                    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb);
+                    let line = f.line.as_ref().and_then(|l| l.color.as_ref()).map_or(0, |c| c.rgb & 0xFF_FFFF);
                     f.extras.extend(said.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, c) = r { Some(c) } else { None }).and_then(|c| super::measured::letters_from_odf(c, line)).map(|v| (super::extras::FIGURES.into(), v)));
                 } else {
                     with_text(&mut f, e);

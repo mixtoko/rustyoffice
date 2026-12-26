@@ -626,9 +626,13 @@ enum Action {
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
     Shared(shared::Cmd),
+    /// The panel of properties beside a slide.
+    Side(impress::side_panel::SideAct),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum FieldId {
+    /// Of a section of the panel of properties; also where the keyboard is in it, if it is no field.
+    Side(impress::side_panel::Section, u8),
     Equation,
     Cell,
     Formula,
@@ -683,6 +687,8 @@ enum Drag {
     Break,
     /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
     Time { object: usize, from: usize, extend: bool },
+    /// An arrow of a number of the panel of properties: where it was pressed and the steps done.
+    Spin { section: impress::side_panel::Section, id: u8, y: f32, done: i64 },
     /// Cells for a field of a dialog.
     Pointing,
     /// A dialog, by its title.
@@ -742,6 +748,7 @@ pub struct App {
     picker: picker::State,
     /// The list of objects of the slides is in view.
     object_pane: bool,
+    side: impress::side_panel::Side,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
     equation: Option<equation::EquationPanel>,
@@ -990,7 +997,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package_to_show(path, (id, closed))?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { scale: Default::default(), margins: Default::default(), sections: vec![], hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], advances: vec![], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -1045,6 +1052,7 @@ impl App {
             hidden: vec![],
             picker: Default::default(),
             object_pane: false,
+            side: Default::default(),
             brush: None,
             filter: None,
             equation: None,
@@ -2415,6 +2423,9 @@ impl App {
             self.menu = None;
             return None;
         }
+        if self.side_before(a) {
+            return None;
+        }
         self.leave_in_place();
         // What is only of the text does not wait for the file being written.
         if !matches!(a, Action::Undo | Action::Redo | Action::Bold | Action::Italic | Action::Underline | Action::Tab(_) | Action::Sheet(_)) {
@@ -2434,6 +2445,7 @@ impl App {
             Action::Ribbon(o) => return self.ribbon_op(o),
             Action::MyBars(o) => return self.my_bars_op(o),
             Action::Writer(m) => return self.writer_op(m),
+            Action::Side(o) => return self.side_cmd(o),
             Action::Dialog(d) => {
                 if let Some(o) = self.sheets_file(d).or_else(|| self.replace_sheet_image(d)) {
                     return Some(o);
@@ -2582,6 +2594,7 @@ impl App {
             Action::Replace(all) => self.replace(all),
             Action::Paste | Action::PasteValues => {
                 self.values_only = a == Action::PasteValues;
+                self.shared.special = None;
                 return Some(WindowCommand::Paste);
             }
             Action::Undo | Action::Redo if matches!(self.view(), Some(View::Sheet(_))) => {
@@ -2637,6 +2650,7 @@ impl App {
             FieldId::Dialog(i) => self.form_field(i),
             FieldId::Picker => self.picker.open.as_mut().map(|p| &mut p.field),
             FieldId::Rect => self.data.bbox.as_mut(),
+            FieldId::Side(s, i) => self.side_field(s, i),
         }
     }
     /// Puts a field's cursor where the mouse is.
@@ -2703,11 +2717,18 @@ impl App {
                 self.record(c, x, y, true);
                 return (true, Cursor::Text);
             }
+            Drag::Spin { .. } => {
+                self.side_drag(y);
+                return (true, Cursor::Arrow);
+            }
             Drag::ArrowHead => {
                 self.drag_endpoint(x, y);
                 return (true, Cursor::Cell);
             }
             Drag::Fill(de) => {
+                if let Some(v) = self.sheet_view() {
+                    v.pull(x, y);
+                }
                 let r = self.fill_target(de, x, y);
                 if let Some(v) = self.sheet_view() {
                     v.fill = r;
@@ -2874,6 +2895,9 @@ impl App {
         self.mods = m;
         let a = self.area(x, y);
         let a = self.under_list(a, x, y);
+        if self.side_press(a, y) {
+            return None;
+        }
         self.picker_press(a);
         if a.is_none() && self.prompt.is_some() {
             return None;
@@ -2958,6 +2982,7 @@ impl App {
             self.dnd = Drag::Board;
             return None;
         }
+        self.press_sheet_pane(a, x, y);
         if self.prompt.is_none() && self.draw_over_press(a, x, y) {
             return None;
         }
@@ -3029,6 +3054,7 @@ impl App {
                 if !self.confirm_cell(0, 0) {
                     return None;
                 }
+                self.press_sheet_pane(None, self.mouse.0, y);
                 if self.press_margin(x, y, times) {
                     return None;
                 }
@@ -3233,6 +3259,7 @@ impl App {
             return;
         }
         self.menu = None;
+        self.press_sheet_pane(self.area(x, y), x, y);
         self.sheet_name = None;
         if self.over_bar(y) {
             self.buttons_menu_at(x, y);
@@ -3355,6 +3382,7 @@ impl App {
         } else if let Some(p) = &mut self.filter {
             p.field.put(&line());
             p.from = 0;
+        } else if self.paste_side(s) {
         } else if let Some((_, c)) = &mut self.sheet_name {
             c.put(&line());
         } else if self.writes_in_shape() {
@@ -3463,6 +3491,9 @@ impl App {
         }
         if self.dialog.is_some() {
             return self.dialog_key(k, m, text).or_else(|| self.run_chosen());
+        }
+        if let Some(r) = self.side_key(k, m, text) {
+            return r;
         }
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
@@ -3605,7 +3636,7 @@ impl App {
                 _ => {}
             }
         }
-        if let Some(f) = self.focus.filter(|_| self.query.is_some()) {
+        if let Some(f) = self.focus.filter(|f| self.query.is_some() && !matches!(f, FieldId::Side(..))) {
             match k {
                 Key::Enter if f == FieldId::ReplaceField => self.replace(false),
                 Key::Enter => self.next(if m.shift { -1 } else { 1 }),
@@ -3782,6 +3813,8 @@ mod data_tools_tests;
 #[cfg(test)]
 mod page_view_tests;
 #[cfg(test)]
+mod split_tests;
+#[cfg(test)]
 mod books_tests;
 #[cfg(test)]
 mod brought_tests;
@@ -3833,6 +3866,8 @@ mod legacy_tests;
 mod language_tests;
 #[cfg(test)]
 mod regional_tests;
+#[cfg(test)]
+mod theme_colors_tests;
 
 #[cfg(test)]
 mod tests {

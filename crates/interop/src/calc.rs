@@ -211,7 +211,7 @@ const FEATURES: &[Feature] = &[
     ("custom-views", &[("table:visibility=\"filter\"", 2)], &["Norte", "Uva"], |e, l, i| {
         use spreadsheet::{filter::Criterion, views::Look};
         put(e, l, i, SALES)?;
-        let looks: Vec<Look> = l.sheets.iter().map(|_| Look { zoom: 1.2, paged: true, origin: (0, 0), selected: r("B2:C3") }).collect();
+        let looks: Vec<Look> = l.sheets.iter().map(|_| Look { zoom: 1.2, paged: true, origin: (0, 0), panes: Default::default(), selected: r("B2:C3") }).collect();
         e.save_view(l, "Todo & <más>", true, i, &looks)?;
         e.filter_by(l, i, 0, Some(Criterion::Values(["norte".to_string()].into())), Some(r("A1:C5")))?;
         e.show_rows(l, i, true, &[(7, 9)], false)?;
@@ -228,7 +228,7 @@ const FEATURES: &[Feature] = &[
     }),
     ("outline", &[("<table:table-row-group", 2), ("table:formula=", 2)], &["Norte"], |e, l, i| {
         put(e, l, i, &[("A1", "Zona"), ("B1", "Uds"), ("A2", "Norte"), ("B2", "1"), ("A3", "Norte"), ("B3", "2"), ("A4", "Sur"), ("B4", "3")])?;
-        e.subtotals(l, i, &outline::Subtotals { range: r("A1:B4"), by: 0, function: 9, columns: vec![1], sort: false, breaks: false })?;
+        e.subtotals(l, i, &outline::Subtotals { range: r("A1:B4"), by: 0, function: 9, columns: vec![1], sort: false, breaks: false, more: vec![] })?;
         e.group(l, i, false, 3, 4, true)?;
         e.detail(l, i, false, 5, false)
     }),

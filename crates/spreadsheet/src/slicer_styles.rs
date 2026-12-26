@@ -71,6 +71,7 @@ pub fn letters_on(c: Color) -> Color {
 impl Sheets {
     /// A new style with the buttons that are chosen in that colour.
     fn slicer_style(&mut self, name: &str, color: Color) -> R<()> {
+        let color = ooxml::theme::picked::plain(color);
         let p = match self.tree.root.prefix() {
             "" => String::new(),
             p => format!("{p}:"),

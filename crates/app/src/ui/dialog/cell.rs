@@ -153,7 +153,7 @@ impl App {
         let written = self.note_in_place();
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet().filter(|h| !h.visible_notes.is_empty()) else { return };
-        let body = v.body();
+        let body = v.cells_area();
         let mut notes = vec![];
         // Only those of the visible cells.
         for p in h.visible_notes.iter().take(10_000) {

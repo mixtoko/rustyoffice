@@ -2,6 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use crate::*;
 use ooxml::theme::{hex, mix, Theme};
+pub(crate) use ooxml::theme::picked::vary;
 use ooxml::xml::Node;
 use std::collections::HashMap;
 
@@ -41,17 +42,6 @@ pub fn shadow(n: &Node, t: &Theme) -> Option<Color> {
         Some(k) => Some(ooxml::shade::blend(k, con("themeColor", "color", "themeTint", "themeShade"), background)),
         None => background,
     }
-}
-
-pub(crate) fn vary(c: Color, tint_amount: Option<&str>, shadow: Option<&str>) -> Color {
-    let k = |s: &str| u8::from_str_radix(s, 16).ok().map(|v| v as f64 / 255.);
-    if let Some(k) = tint_amount.and_then(k) {
-        return mix(0xFFFFFF, c, k);
-    }
-    if let Some(k) = shadow.and_then(k) {
-        return mix(0, c, k);
-    }
-    c
 }
 
 pub fn color(n: &Node, t: &Theme) -> Option<Color> {

@@ -7,6 +7,7 @@
 //! whole window), the fields with their text and cursor, and the document (`doc`). Nothing of
 //! this runs while no screen reader is on (`crate::a11y::on`).
 use ooxml::light_sort::LightSort as _;
+use super::impress::side_panel::SideAct;
 use super::*;
 use accesskit::{Action as Ax, ActionData, ActionRequest, Affine, HasPopup, Live, Node, NodeId, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
 use std::cell::RefCell;
@@ -218,12 +219,14 @@ pub(crate) fn simple_target(r: &ActionRequest) -> Option<(f32, f32)> {
 
 /// Areas that are not controls: the backdrops of dialogs and menus, the scroll bars.
 fn ignored(a: Action) -> bool {
-    matches!(a, Action::Bar(_) | Action::CloseMenu | Action::MenuOff) || format!("{a:?}").contains("Nothing")
+    // The arrows of a number are its own up and down.
+    matches!(a, Action::Bar(_) | Action::CloseMenu | Action::MenuOff | Action::Side(SideAct::Spin(..))) || format!("{a:?}").contains("Nothing")
 }
 /// What a button is called: its tooltip, or what it does when it shows only a symbol.
 pub(super) fn tooltip(a: Action) -> &'static str {
     match a {
         Action::Impress(op) => super::impress::op_help(op),
+        Action::Side(o) => App::side_said(o),
         Action::NewSheet => "Insertar hoja",
         Action::Size(-1) => "Letra más pequeña",
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Rect" => "Cuadro de nombre",
@@ -336,7 +339,8 @@ impl App {
                 let z = if k + 1 < n { starts[k + 1].0 } else { self.areas.len() };
                 // A text drawn just before the backdrop belongs below it.
                 let texts = (0..notes.texts.len()).filter(|&t| (k == 0 || notes.texts[t].seq > a) && (k + 1 == n || notes.texts[t].seq <= z)).collect();
-                Layer { areas: (a..z).collect(), texts, backdrop }
+                // What covers the window under it is not a control.
+                Layer { areas: (a + backdrop.is_some() as usize..z).collect(), texts, backdrop }
             })
             .collect()
     }
@@ -376,9 +380,10 @@ impl App {
             }
             seen.push(a);
             let Some(id) = self.access_area(b, notes, &l.texts, &mut used_texts, r, a) else { continue };
-            if pane.is_some_and(|p| p.1 == a) {
+            if pane.is_some_and(|p| p.1 == a) || self.side_has(a) {
                 focus = Some(id);
             }
+            self.access_side(b, notes, &l.texts, r, a);
             if let Action::TextField(f) = a {
                 if self.focus == Some(f) || self.is_editing() && matches!(f, FieldId::Cell | FieldId::Formula) && self.drawn_fields.iter().any(|d| d.0 == f) {
                     focus = focus.or(Some(id));
@@ -664,7 +669,7 @@ impl App {
             (false, false) => format!("{tip}: {text}"),
         };
         let name = match a {
-            Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) => format!("#{k:06X}"),
+            Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) | Action::WriterLayout(writer_layout::Am::Shade(Some(k)) | writer_layout::Am::Color(_, Some(k)) | writer_layout::Am::PageColor(Some(k))) | Action::Impress(impress::Op::Outline(Some(k))) => picker::theme_name(k).unwrap_or_else(|| picker::color_text(k)),
             Action::Table(f, c) => format!("{f} × {c}"),
             _ => name,
         };
@@ -715,6 +720,33 @@ impl App {
         Some(b.add(id, n))
     }
 
+    /// A control of the panel of properties says what it is, as in its dialog.
+    fn access_side(&self, b: &mut Builder, notes: &Notes, texts: &[usize], r: Rect, a: Action) {
+        let c = self.side_control(a);
+        let Some((_, n)) = b.nodes.last_mut() else { return };
+        if let Action::Side(SideAct::Fold(s)) = a {
+            n.set_expanded(self.side_is_open(s));
+        }
+        if let Action::Side(SideAct::More(s)) = a {
+            n.set_label(format!("{}: {}", crate::lang::tr(s.title()), crate::lang::tr("Más…")));
+        }
+        let Some(c) = c.filter(|_| matches!(a, Action::Side(_))) else { return };
+        match c.kind {
+            dialog::Ctl::Check => {
+                n.set_role(Role::CheckBox);
+                n.set_toggled(Toggled::from(c.value != 0));
+            }
+            dialog::Ctl::Combo | dialog::Ctl::Color => {
+                n.set_role(if c.kind == dialog::Ctl::Combo { Role::ComboBox } else { Role::Button });
+                n.set_has_popup(if c.kind == dialog::Ctl::Combo { HasPopup::Listbox } else { HasPopup::Dialog });
+                if let Some(t) = label_for(notes, texts, r) {
+                    let (name, now) = (plain(&notes.texts[t].s), n.label().unwrap_or_default().to_string());
+                    n.set_label(if now.is_empty() { name } else { format!("{name}: {now}") });
+                }
+            }
+            _ => {}
+        }
+    }
     /// A text field: its value, cursor and selection, and the label next to it as its name.
     fn access_field(&mut self, b: &mut Builder, notes: &Notes, texts: &[usize], used: &mut HashSet<usize>, r: Rect, f: FieldId) -> NodeId {
         let shown: Vec<&str> = notes

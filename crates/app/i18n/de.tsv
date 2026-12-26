@@ -1241,7 +1241,7 @@ Texto alternativo	Alternativer Text
 Texto alternativo…	Alternativer Text…
 Texto de la forma (Mayús+Intro: otra línea)	Text der Form (Umschalt+Eingabe: neue Zeile)
 Texto de la forma…	Text der Form…
-     Color de página ▸	     Seitenfarbe ▸
+     Color de página…	     Seitenfarbe…
 Dos columnas	Zwei Spalten
 Tres columnas	Drei Spalten
 Alinear abajo	Unten ausrichten
@@ -5185,6 +5185,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Das 
 Cambiar la forma…	Form ändern…
 Cambiar la forma	Form ändern
 Convertir en imagen	In Bild umwandeln
+Panel de propiedades	Eigenschaftenbereich
 Panel de objetos	Auswahlbereich
 Unir los textos en un cuadro	Texte in einem Feld verbinden
 Copiar la animación	Animation kopieren
@@ -5963,9 +5964,67 @@ Esta forma no admite efectos	Diese Form kann keine Effekte haben
 Esa parte del gráfico no se puede quitar	Dieser Teil des Diagramms kann nicht entfernt werden
 Las series de un gráfico dinámico se quitan en su tabla	Die Reihen eines Pivot-Diagramms werden in seiner Tabelle entfernt
 Este tipo de gráfico necesita todas sus series	Dieser Diagrammtyp braucht alle seine Reihen
+Colores del tema	Designfarben
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Hintergrund 1
+Fondo 2	Hintergrund 2
+{}, más claro {} %	{}, heller {} %
+{}, más oscuro {} %	{}, dunkler {} %
 Aún no se ha cambiado nada en este documento	In diesem Dokument wurde noch nichts geändert
 Escribir encima de lo que hay	Vorhandenen Text überschreiben
 Ir al último cambio	Zur letzten Änderung
+Exportar diapositiva como imagen…	Folie als Bild exportieren…
+Exportar todas como imágenes…	Alle als Bilder exportieren…
+Grupo {}	Gruppe {}
+Entre columnas	Zwischen Spalten
+Entre filas	Zwischen Zeilen
+Lados sueltos	Einzelne Seiten
+Los lados sin marcar se quedan como están	Nicht markierte Seiten bleiben, wie sie sind
+Tipo de línea	Linienart
+Audio o vídeo	Audio oder Video
+Marcadores…	Platzhalter…
+Esta diapositiva	Diese Folie
+Exportadas {} diapositivas junto a {}	{} Folien neben {} exportiert
+Diapositivas con el diseño de aquí	Folien mit dem Design von hier
+Diapositivas con su diseño	Folien mit ihrem Design
+Elige algo de la lista	Wähle etwas aus der Liste
+Formas que se pueden cambiar	Bearbeitbare Formen
+Hoja de cálculo dentro de la diapositiva	Tabellendokument in der Folie
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Das Kopierte hat sich geändert: Wähle erneut, wie es eingefügt wird
+No hay nada copiado que se pueda pegar aquí	Nichts Kopiertes kann hier eingefügt werden
+No se ha podido pegar así: prueba con otra forma de la lista	So konnte es nicht eingefügt werden: Versuche etwas anderes aus der Liste
+Texto con su formato	Text mit Formatierung
+En esta presentación	In dieser Präsentation
+Sacar	Herausnehmen
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Es gibt noch keine. Gib einen Namen ein, wähle die Folien und klicke auf „Neu“.
+Diseño nuevo	Neues Layout
+Diseños	Layouts
+Para poner un enlace, elige un sitio de la diapositiva	Um einen Link einzufügen, wähle eine Stelle auf der Folie
+Forma predeterminada	Standardform
+Usar como forma predeterminada	Als Standardform festlegen
+Las próximas formas de este documento serán como esta	Die nächsten Formen dieses Dokuments sehen wie diese aus
+Las próximas líneas de este documento serán como esta	Die nächsten Linien dieses Dokuments sehen wie diese aus
+Los próximos cuadros de texto de este documento serán como este	Die nächsten Textfelder dieses Dokuments sehen wie dieses aus
+Márgenes de todas las páginas	Ränder aller Seiten
+los márgenes son números, como 1,5	Ränder sind Zahlen, zum Beispiel 1,5
+Posición de las guías…	Position der Hilfslinien…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Gemessen vom linken oder oberen Seitenrand
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Noch keine vorhanden: Position eingeben und auf „Hinzufügen“ klicken.
+Repetirlo hasta el siguiente sonido	Bis zum nächsten Klang wiederholen
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopie in {0} gespeichert: Die Datei schrumpft von {1} auf {2}
+El archivo entero	Die ganze Datei
+No hay nada que quitar con estas opciones	Mit diesen Optionen gibt es nichts zu entfernen
+Quitar las diapositivas ocultas	Ausgeblendete Folien entfernen
+Quitar las notas del orador	Referentennotizen entfernen
+Quitar los patrones y diseños sin usar	Nicht verwendete Master und Layouts entfernen
+Se quitan	Entfernt werden
+pasa de {0} a {1}	von {0} auf {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} Master und Layouts, {1} ausgeblendete Folien und die Notizen von {2}
+Ese nombre ya es el de «{}»	Dieser Name gehört schon zu „{}“
+Nombre corto (opcional)	Kurzname (optional)
+Del borde al texto (cm; vacío: como está)	Vom Rand zum Text (cm; leer: unverändert)
 Un título del documento	Eine Überschrift im Dokument
 Un marcador	Eine Textmarke
 El documento no tiene títulos	Das Dokument hat keine Überschriften
@@ -5992,3 +6051,11 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Die V
 ¿Traer lo que tiene este archivo?	Inhalt dieser Datei übernehmen?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	Der jetzige Inhalt des Abschnitts „{}“ wird durch den dieser Datei ersetzt.
 Hazlo solo si te fías de quien te ha dado el documento.	Nur tun, wenn Sie der Person vertrauen, von der das Dokument stammt.
+preferencias::General	Allgemein
+preferencias::Aspecto	Aussehen
+preferencias::Escritura	Schreiben
+preferencias::Documentos nuevos	Neue Dokumente
+preferencias::Hojas de cálculo	Tabellen
+Aspecto	Aussehen
+Escritura	Schreiben
+Documentos nuevos	Neue Dokumente

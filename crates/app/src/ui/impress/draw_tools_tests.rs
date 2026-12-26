@@ -350,7 +350,7 @@ fn export_as_a_picture() {
     b.app.with_slides(|v, _| v.editor.as_mut().unwrap().duplicate_slides(&[0]).map(|_| ())).unwrap();
     open(&mut b);
     b.app.dialog_action(Act::Choose(10, 1));
-    assert_eq!(ask(&mut b), "Dibujo 1.png");
+    assert_eq!(ask(&mut b), "Dibujo 1-1.png");
     b.app.save_to(id, d.join("d.png"));
     assert!(d.join("d-1.png").exists() && d.join("d-2.png").exists() && !d.join("d.png").exists());
 }
@@ -653,6 +653,33 @@ fn a_connector_is_written_on_and_the_drawing_has_a_scale() {
     assert_eq!(vd(&mut b).place_status(), "     X 3,53  Y 3,53 m     3,53 × 1,76 m     1:100");
     b.key(Key::Char('z'), true);
     assert!(vd(&mut b).place_status().ends_with("cm"));
+}
+
+#[test]
+fn margins_are_seen_and_kept() {
+    let mut b = drawing();
+    let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(super::super::stroke::DrawCmd::PageDialog))));
+    open(&mut b);
+    // Without room for anything, or not a number: it stays open.
+    for (id, t) in [(19, "90"), (19, "x")] {
+        b.app.dialog.as_mut().unwrap().set(id, t);
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_some(), "{t}");
+    }
+    for (id, t) in [(19, "2"), (20, "1,5"), (21, "1"), (22, "0")] {
+        b.app.dialog.as_mut().unwrap().set(id, t);
+    }
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    let of = |b: &mut Bench| vd(b).editor.as_mut().unwrap().margins().map(|m| (m / 72. * 254.).round() as i32);
+    assert_eq!(of(&mut b), [200, 150, 100, 0]);
+    let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+    let odg = odf::slides::from_pptx_drawing(&bytes).unwrap().bytes;
+    let e = presentation::edit::Editor::new(odf::slides::to_pptx(&odg).unwrap().bytes).unwrap();
+    assert_eq!(e.margins().map(|m| (m / 72. * 254.).round() as i32), [200, 150, 100, 0]);
+    b.key(Key::Char('z'), true);
+    assert_eq!(of(&mut b), [0; 4]);
 }
 
 #[test]

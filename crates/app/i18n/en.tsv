@@ -1243,7 +1243,7 @@ Texto alternativo	Alternative Text
 Texto alternativo…	Alternative Text…
 Texto de la forma (Mayús+Intro: otra línea)	Shape text (Shift+Enter: new line)
 Texto de la forma…	Shape Text…
-     Color de página ▸	     Page Color ▸
+     Color de página…	     Page Color…
 Dos columnas	Two Columns
 Tres columnas	Three Columns
 Alinear abajo	Align Bottom
@@ -5186,6 +5186,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	That
 Cambiar la forma…	Change Shape…
 Cambiar la forma	Change Shape
 Convertir en imagen	Convert to Picture
+Panel de propiedades	Properties Pane
 Panel de objetos	Selection Pane
 Unir los textos en un cuadro	Join Texts into One Box
 Copiar la animación	Copy Animation
@@ -5965,9 +5966,67 @@ Esta forma no admite efectos	This shape cannot have effects
 Esa parte del gráfico no se puede quitar	That part of the chart cannot be removed
 Las series de un gráfico dinámico se quitan en su tabla	The series of a pivot chart are removed in its table
 Este tipo de gráfico necesita todas sus series	This type of chart needs all its series
+Colores del tema	Theme Colors
+Texto 1	Text 1
+Texto 2	Text 2
+Fondo 1	Background 1
+Fondo 2	Background 2
+{}, más claro {} %	{}, Lighter {}%
+{}, más oscuro {} %	{}, Darker {}%
 Aún no se ha cambiado nada en este documento	Nothing has been changed in this document yet
 Escribir encima de lo que hay	Type over what is there
 Ir al último cambio	Go to Last Change
+Exportar diapositiva como imagen…	Export Slide as Image…
+Exportar todas como imágenes…	Export All as Images…
+Grupo {}	Group {}
+Entre columnas	Between columns
+Entre filas	Between rows
+Lados sueltos	Single sides
+Los lados sin marcar se quedan como están	Sides left unticked stay as they are
+Tipo de línea	Line type
+Audio o vídeo	Audio or video
+Marcadores…	Placeholders…
+Esta diapositiva	This slide
+Exportadas {} diapositivas junto a {}	{} slides exported next to {}
+Diapositivas con el diseño de aquí	Slides with the design used here
+Diapositivas con su diseño	Slides with their own design
+Elige algo de la lista	Choose something from the list
+Formas que se pueden cambiar	Shapes that can be edited
+Hoja de cálculo dentro de la diapositiva	Spreadsheet inside the slide
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	What was copied has changed: choose again how to paste it
+No hay nada copiado que se pueda pegar aquí	Nothing copied can be pasted here
+No se ha podido pegar así: prueba con otra forma de la lista	It could not be pasted that way: try another one from the list
+Texto con su formato	Text with its formatting
+En esta presentación	In this show
+Sacar	Take Out
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	There are none yet. Type a name, choose its slides and press “New”.
+Diseño nuevo	New Layout
+Diseños	Layouts
+Para poner un enlace, elige un sitio de la diapositiva	To add a link, choose a place on the slide
+Forma predeterminada	Default Shape
+Usar como forma predeterminada	Set as Default Shape
+Las próximas formas de este documento serán como esta	The next shapes of this document will look like this one
+Las próximas líneas de este documento serán como esta	The next lines of this document will look like this one
+Los próximos cuadros de texto de este documento serán como este	The next text boxes of this document will look like this one
+Márgenes de todas las páginas	Margins of all pages
+los márgenes son números, como 1,5	margins are numbers, like 1.5
+Posición de las guías…	Guide positions…
+Posición (cm)	Position (cm)
+Se mide desde la izquierda o desde arriba de la página	Measured from the left or the top of the page
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	There are none yet: type where it goes and press “Add”.
+Repetirlo hasta el siguiente sonido	Repeat it until the next sound
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copy saved to {0}: the file goes from {1} to {2}
+El archivo entero	The whole file
+No hay nada que quitar con estas opciones	There is nothing to remove with these options
+Quitar las diapositivas ocultas	Remove hidden slides
+Quitar las notas del orador	Remove speaker notes
+Quitar los patrones y diseños sin usar	Remove unused masters and layouts
+Se quitan	Removed
+pasa de {0} a {1}	goes from {0} to {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} masters and layouts, {1} hidden slides and the notes of {2}
+Ese nombre ya es el de «{}»	That name is already used by “{}”
+Nombre corto (opcional)	Short name (optional)
+Del borde al texto (cm; vacío: como está)	From border to text (cm; empty: as it is)
 Un título del documento	A heading of the document
 Un marcador	A bookmark
 El documento no tiene títulos	The document has no headings
@@ -5994,3 +6053,11 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	The l
 ¿Traer lo que tiene este archivo?	Bring in what this file has?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	What the section “{}” has now is replaced by what is in this file.
 Hazlo solo si te fías de quien te ha dado el documento.	Do it only if you trust whoever gave you the document.
+preferencias::General	General
+preferencias::Aspecto	Appearance
+preferencias::Escritura	Writing
+preferencias::Documentos nuevos	New Documents
+preferencias::Hojas de cálculo	Spreadsheets
+Aspecto	Appearance
+Escritura	Writing
+Documentos nuevos	New Documents

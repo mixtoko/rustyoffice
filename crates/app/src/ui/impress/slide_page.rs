@@ -1,5 +1,6 @@
 //! RustyImpress: slide properties (name, size, first number, what is seen of the master) and going
 //! to a slide by its number or name.
+use super::super::dialog::docked::narrow_rows;
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::super::measures::{self, show as cm};
 use super::*;
@@ -112,6 +113,13 @@ impl Content for Properties {
     }
     fn width(&self) -> f32 {
         500.
+    }
+    /// Those of a page of a drawing.
+    fn brief(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = self.rows(d);
+        v.truncate(4);
+        v.remove(1);
+        narrow_rows(v)
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let mut sizes: Vec<String> = SIZES.iter().map(|s| s.0.to_string()).collect();

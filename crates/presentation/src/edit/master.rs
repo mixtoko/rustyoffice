@@ -235,7 +235,7 @@ impl Editor {
             let rp = prefix(&mut x.0.root, RNS, "r");
             let fill = match &f {
                 Background::Inherited => None,
-                Background::Color(c) => Some(format!("<{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\"/></{pa}:solidFill>", c & 0xFFFFFF)),
+                Background::Color(c) => Some(format!("<{pa}:solidFill>{}</{pa}:solidFill>", ooxml::theme::picked::dml(&format!("{pa}:"), *c, ""))),
                 Background::Fill(FillLook::Nothing) => None,
                 Background::Fill(f) => Some(paint::fill_xml(&pa, f, 0.)?),
                 Background::Image(..) => {

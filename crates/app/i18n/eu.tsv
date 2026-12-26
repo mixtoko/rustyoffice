@@ -1215,7 +1215,7 @@ Texto alternativo	Ordezko testua
 Texto alternativo…	Ordezko testua…
 Texto de la forma (Mayús+Intro: otra línea)	Formaren testua (Maius+Sartu: beste lerro bat)
 Texto de la forma…	Formaren testua…
-     Color de página ▸	     Orriaren kolorea ▸
+     Color de página…	     Orriaren kolorea…
 Dos columnas	Bi zutabe
 Tres columnas	Hiru zutabe
 Alinear abajo	Lerrokatu behean
@@ -5121,6 +5121,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Hori
 Cambiar la forma…	Aldatu forma…
 Cambiar la forma	Aldatu forma
 Convertir en imagen	Bihurtu irudi
+Panel de propiedades	Propietateen panela
 Panel de objetos	Objektuen panela
 Unir los textos en un cuadro	Batu testuak koadro batean
 Copiar la animación	Kopiatu animazioa
@@ -5899,9 +5900,67 @@ Esta forma no admite efectos	Forma honek ezin du efekturik izan
 Esa parte del gráfico no se puede quitar	Grafikoaren zati hori ezin da kendu
 Las series de un gráfico dinámico se quitan en su tabla	Grafiko dinamiko baten serieak bere taulan kentzen dira
 Este tipo de gráfico necesita todas sus series	Grafiko mota honek bere serie guztiak behar ditu
+Colores del tema	Gaiaren koloreak
+Texto 1	1. testua
+Texto 2	2. testua
+Fondo 1	1. atzeko planoa
+Fondo 2	2. atzeko planoa
+{}, más claro {} %	{}, % {} argiagoa
+{}, más oscuro {} %	{}, % {} ilunagoa
 Aún no se ha cambiado nada en este documento	Oraindik ez da ezer aldatu dokumentu honetan
 Escribir encima de lo que hay	Idatzi dagoenaren gainean
 Ir al último cambio	Joan azken aldaketara
+Exportar diapositiva como imagen…	Esportatu diapositiba irudi gisa…
+Exportar todas como imágenes…	Esportatu guztiak irudi gisa…
+Grupo {}	{}. taldea
+Entre columnas	Zutabeen artean
+Entre filas	Errenkaden artean
+Lados sueltos	Alde solteak
+Los lados sin marcar se quedan como están	Markatu gabeko aldeak dauden bezala geratzen dira
+Tipo de línea	Lerro mota
+Audio o vídeo	Audioa edo bideoa
+Marcadores…	Leku-markak…
+Esta diapositiva	Diapositiba hau
+Exportadas {} diapositivas junto a {}	{} diapositiba esportatu dira honen ondoan: {}
+Diapositivas con el diseño de aquí	Diapositibak hemengo diseinuarekin
+Diapositivas con su diseño	Diapositibak beren diseinuarekin
+Elige algo de la lista	Aukeratu zerbait zerrendatik
+Formas que se pueden cambiar	Alda daitezkeen formak
+Hoja de cálculo dentro de la diapositiva	Kalkulu-orria diapositiba barruan
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Kopiatutakoa aldatu da: aukeratu berriro nola itsatsi
+No hay nada copiado que se pueda pegar aquí	Ez dago hemen itsats daitekeen ezer kopiatuta
+No se ha podido pegar así: prueba con otra forma de la lista	Ezin izan da horrela itsatsi: probatu zerrendako beste modu batekin
+Texto con su formato	Testua bere formatuarekin
+En esta presentación	Aurkezpen honetan
+Sacar	Atera
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Oraindik ez dago bat ere. Idatzi izen bat, aukeratu diapositibak eta sakatu «Berria».
+Diseño nuevo	Diseinu berria
+Diseños	Diseinuak
+Para poner un enlace, elige un sitio de la diapositiva	Esteka bat jartzeko, aukeratu diapositibako leku bat
+Forma predeterminada	Forma lehenetsia
+Usar como forma predeterminada	Erabili forma lehenetsi gisa
+Las próximas formas de este documento serán como esta	Dokumentu honetako hurrengo formak honelakoak izango dira
+Las próximas líneas de este documento serán como esta	Dokumentu honetako hurrengo lerroak honelakoak izango dira
+Los próximos cuadros de texto de este documento serán como este	Dokumentu honetako hurrengo testu-koadroak honelakoak izango dira
+Márgenes de todas las páginas	Orri guztien marjinak
+los márgenes son números, como 1,5	marjinak zenbakiak dira, 1,5 bezala
+Posición de las guías…	Giden kokalekua…
+Posición (cm)	Kokalekua (cm)
+Se mide desde la izquierda o desde arriba de la página	Orriaren ezkerretik edo goitik neurtzen da
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Oraindik ez dago bat ere: idatzi non doan eta sakatu «Gehitu».
+Repetirlo hasta el siguiente sonido	Errepikatu hurrengo soinura arte
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Kopia {0} fitxategian gordeta: fitxategia {1}-tik {2}-ra pasatzen da
+El archivo entero	Fitxategi osoa
+No hay nada que quitar con estas opciones	Ez dago ezer kentzekorik aukera hauekin
+Quitar las diapositivas ocultas	Kendu ezkutuko diapositibak
+Quitar las notas del orador	Kendu hizlariaren oharrak
+Quitar los patrones y diseños sin usar	Kendu erabili gabeko maisuak eta diseinuak
+Se quitan	Kentzen dira
+pasa de {0} a {1}	{0}-tik {1}-ra pasatzen da
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} maisu eta diseinu, {1} ezkutuko diapositiba eta {2} diapositibaren oharrak
+Ese nombre ya es el de «{}»	Izen hori «{}»-rena da jada
+Nombre corto (opcional)	Izen laburra (aukerakoa)
+Del borde al texto (cm; vacío: como está)	Ertzetik testura (cm; hutsik: dagoen bezala)
 Un título del documento	Dokumentuko izenburu bat
 Un marcador	Laster-marka bat
 El documento no tiene títulos	Dokumentuak ez du izenbururik
@@ -5928,3 +5987,11 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Estek
 ¿Traer lo que tiene este archivo?	Fitxategi honek duena ekarri?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	«{}» atalean orain dagoena fitxategi honetakoarekin ordezkatuko da.
 Hazlo solo si te fías de quien te ha dado el documento.	Egin soilik dokumentua eman dizunaz fidatzen bazara.
+preferencias::General	Orokorra
+preferencias::Aspecto	Itxura
+preferencias::Escritura	Idazketa
+preferencias::Documentos nuevos	Dokumentu berriak
+preferencias::Hojas de cálculo	Kalkulu-orriak
+Aspecto	Itxura
+Escritura	Idazketa
+Documentos nuevos	Dokumentu berriak

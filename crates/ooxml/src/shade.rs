@@ -57,7 +57,7 @@ impl Gradient {
             Kind::Square(x, y) => format!("square {x},{y}"),
         };
         for (p, c) in self.stops.iter().take(MAX_STOPS) {
-            let _ = write!(o, " {p}:{c:06X}");
+            let _ = write!(o, " {p}:{:06X}", c & 0xFF_FFFF);
         }
         o
     }

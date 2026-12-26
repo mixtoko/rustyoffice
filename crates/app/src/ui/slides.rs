@@ -1130,7 +1130,7 @@ impl App {
         if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {
             return (redraw, Cursor::Crosshair);
         }
-        (redraw, if self.film_hand() || self.on_record_bar(x, y) || self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
+        (redraw, if self.film_hand() || self.on_record_bar(x, y) || self.show_link(x, y).is_some() || self.show_spot(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {

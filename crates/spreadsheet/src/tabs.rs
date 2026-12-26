@@ -6,6 +6,7 @@ use crate::dump::{around, insert, ORDER};
 use crate::{Workbook, Name, Range};
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::parts::{add_part, edit};
+use ooxml::theme::picked::{plain, sml};
 use std::sync::Arc;
 
 pub(crate) const WORKBOOK: &[&str] = &[
@@ -336,6 +337,7 @@ impl Editor {
             return Err("Un CSV no guarda colores".into());
         }
         self.structure_unlocked(l)?;
+        self.theme_for(color.into_iter())?;
         if l.sheets.get(i).ok_or("No existe esa hoja")?.tab_color == color {
             return Ok(());
         }
@@ -348,7 +350,7 @@ impl Editor {
                 |a, pre| {
                     let tab = color.map(|c| {
                         let mut t = a.new(&format!("{pre}tabColor"));
-                        t.set_attr("rgb", &format!("FF{:06X}", c & 0xFFFFFF));
+                        sml(c).iter().for_each(|(k, v)| t.set_attr(k, v));
                         t
                     });
                     if a.root.child("sheetPr").is_none() {
@@ -372,7 +374,7 @@ impl Editor {
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());
-            Arc::make_mut(&mut l.sheets[i]).tab_color = color;
+            Arc::make_mut(&mut l.sheets[i]).tab_color = color.map(plain);
             Ok(())
         })
     }

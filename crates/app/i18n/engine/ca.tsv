@@ -1383,6 +1383,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	falten dades del CSV que no caben en un full: el fitxer continua com estava
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Hi ha dades portades d'altres fitxers d'una manera que aquí no se sap actualitzar: es queden els seus valors.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	El llibre ja té mil orígens de dades: deixeu d'actualitzar-ne algun, o porteu les dades sense desar d'on vénen
+Diseño personalizado	Disseny personalitzat
+ese patrón ya tiene demasiados diseños	aquest patró ja té massa dissenys
+eso va en los diseños, no en el patrón	això va en els dissenys, no en el patró
+no existe ese marcador	no existeix aquest marcador
+ya lo tiene	ja el té
+ya tiene demasiados marcadores	ja té massa marcadors
+Cada grupo tiene que ser de una columna distinta	Cada grup ha de ser d'una columna diferent
+Para contar, elige una columna que no agrupe a otro nivel	Per comptar, tria una columna que no agrupi un altre nivell
+Son demasiados grupos, unos dentro de otros	Són massa grups, uns dins dels altres
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	els dissenys propis que cap diapositiva fa servir no es desen en ODP
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial (per icona…) que aquí no es pot aplicar
 Esa hoja ya no existe	Aquest full ja no existeix
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Els filtres com «aquest mes» o «per sobre de la mitjana» es desen en ODS amb les dates o la mitjana d’ara.
@@ -1407,3 +1417,5 @@ ese comentario no se puede resolver	aquest comentari no es pot resoldre
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	aquest comentari va amb un objecte o un text de la diapositiva: no es pot moure
 alguna imagen recortada que rellena una forma se ve entera	alguna imatge retallada que emplena una forma es veu sencera
 esa sección pasa de una página a otra distinta: no se puede cambiar entera	aquesta secció passa d'una pàgina a una altra de diferent: no es pot canviar sencera
+los sonidos de las acciones al hacer clic no se guardan en ODP	els sons de les accions en fer clic no es desen en ODP
+los márgenes no dejan sitio en la página	els marges no deixen lloc a la pàgina

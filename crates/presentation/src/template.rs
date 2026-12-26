@@ -1,7 +1,8 @@
 //! New presentation, made here: 16:9, a simple theme, its master and the usual layouts.
+use ooxml::tree::{Child, Elem, Tree};
 use ooxml::Package;
 
-const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(crate) const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 pub(crate) const NS: &str = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"";
 pub(crate) const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 pub(crate) const CT_SLIDE: &str = "application/vnd.openxmlformats-officedocument.presentationml.slide+xml";
@@ -147,6 +148,38 @@ fn layout(i: usize, drawing: bool) -> String {
     let footers = if drawing { String::new() } else { footers() };
     let footers = footers.replace("id=\"4\"", "id=\"17\"").replace("id=\"5\"", "id=\"18\"").replace("id=\"6\"", "id=\"19\"");
     format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(ooxml::word(name), &(shapes + &footers)))
+}
+
+/// A placeholder of the master of a new presentation, inside of something; `bare`, with nothing but what it
+/// is, for a layout that takes the rest from its master.
+pub(crate) fn holder(kind: &str, bare: bool) -> Option<Elem> {
+    let mut t = Tree::read(master(false).as_bytes()).ok()?.root;
+    let shapes = t.child_mut("cSld")?.child_mut("spTree")?;
+    let of = |f: &Elem| f.child("nvSpPr").and_then(|n| n.child("nvPr")?.child("ph")?.attr("type")).as_deref() == Some(kind);
+    shapes.children.retain(|c| matches!(c, Child::E(f) if of(f)));
+    if bare {
+        for f in shapes.elems_mut() {
+            f.child_mut("spPr")?.children.clear();
+            let text = f.child_mut("txBody")?;
+            for k in ["bodyPr", "lstStyle"] {
+                let e = text.child_mut(k)?;
+                *e = Elem::new(e.id, &e.name);
+            }
+        }
+    }
+    shapes.elems().next()?;
+    Some(shapes.clone())
+}
+/// Its place in a page of that size, in points.
+pub(crate) fn scale_to(f: &mut Elem, w: f32, h: f32) {
+    let (kx, ky) = (w as f64 * 12_700. / WIDTH as f64, h as f64 * 12_700. / HEIGHT as f64);
+    f.walk_mut(&mut |e| {
+        for (k, by) in [("x", kx), ("cx", kx), ("y", ky), ("cy", ky)] {
+            if let Some(v) = e.attr(k).filter(|_| e.is("off") || e.is("ext")).and_then(|v| v.parse::<f64>().ok()) {
+                e.set_attr(k, &((v * by).round() as i64).to_string());
+            }
+        }
+    });
 }
 
 /// Speaker notes master, needed to be able to write them.

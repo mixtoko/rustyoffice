@@ -2156,9 +2156,42 @@ Esta forma no admite efectos	Esta forma não pode ter efeitos
 Esa parte del gráfico no se puede quitar	Essa parte do gráfico não pode ser removida
 Las series de un gráfico dinámico se quitan en su tabla	As séries de um gráfico dinâmico são removidas na tabela dele
 Este tipo de gráfico necesita todas sus series	Este tipo de gráfico precisa de todas as suas séries
+Colores del tema	Cores do Tema
+Texto 1	Texto 1
+Texto 2	Texto 2
+Fondo 1	Plano de Fundo 1
+Fondo 2	Plano de Fundo 2
+{}, más claro {} %	{}, mais claro {}%
+{}, más oscuro {} %	{}, mais escuro {}%
 Aún no se ha cambiado nada en este documento	Nada foi alterado neste documento ainda
 Escribir encima de lo que hay	Digitar sobre o que já existe
 Ir al último cambio	Ir para a última alteração
+Exportar diapositiva como imagen…	Exportar slide como imagem…
+Marcadores…	Espaços reservados…
+Esta diapositiva	Este slide
+Exportadas {} diapositivas junto a {}	{} slides exportados junto a {}
+Diapositivas con el diseño de aquí	Slides com o design daqui
+Diapositivas con su diseño	Slides com o seu design
+Hoja de cálculo dentro de la diapositiva	Planilha dentro do slide
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Ainda não há nenhuma. Digite um nome, escolha os slides e clique em “Nova”.
+Diseño nuevo	Novo layout
+Diseños	Layouts
+Para poner un enlace, elige un sitio de la diapositiva	Para inserir um link, escolha um lugar do slide
+Forma predeterminada	Forma padrão
+Usar como forma predeterminada	Definir como forma padrão
+Las próximas formas de este documento serán como esta	As próximas formas deste documento serão como esta
+Las próximas líneas de este documento serán como esta	As próximas linhas deste documento serão como esta
+Los próximos cuadros de texto de este documento serán como este	As próximas caixas de texto deste documento serão como esta
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Ainda não há nenhuma: digite onde fica e clique em “Adicionar”.
+Repetirlo hasta el siguiente sonido	Repetir até o próximo som
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Cópia salva em {0}: o arquivo passa de {1} para {2}
+El archivo entero	O arquivo inteiro
+Quitar las diapositivas ocultas	Remover os slides ocultos
+Quitar las notas del orador	Remover as anotações do orador
+Quitar los patrones y diseños sin usar	Remover os mestres e layouts não usados
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} mestres e layouts, {1} slides ocultos e as anotações de {2}
+Ese nombre ya es el de «{}»	Esse nome já é o de “{}”
+Del borde al texto (cm; vacío: como está)	Da borda ao texto (cm; vazio: como está)
 Un título del documento	Um título do documento
 Un marcador	Um marcador
 El documento no tiene títulos	O documento não tem títulos
@@ -2181,3 +2214,11 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	O ví
 ¿Traer lo que tiene este archivo?	Trazer o que este arquivo tem?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	O que há agora na seção “{}” é substituído pelo deste arquivo.
 Hazlo solo si te fías de quien te ha dado el documento.	Faça isso só se confiar em quem lhe deu o documento.
+preferencias::General	Geral
+preferencias::Aspecto	Aparência
+preferencias::Escritura	Escrita
+preferencias::Documentos nuevos	Novos documentos
+preferencias::Hojas de cálculo	Planilhas
+Aspecto	Aparência
+Escritura	Escrita
+Documentos nuevos	Novos documentos

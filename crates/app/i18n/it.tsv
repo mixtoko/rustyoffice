@@ -1241,7 +1241,7 @@ Texto alternativo	Testo alternativo
 Texto alternativo…	Testo alternativo…
 Texto de la forma (Mayús+Intro: otra línea)	Testo della forma (Maiusc+Invio: nuova riga)
 Texto de la forma…	Testo della forma…
-     Color de página ▸	     Colore pagina ▸
+     Color de página…	     Colore pagina…
 Dos columnas	Due colonne
 Tres columnas	Tre colonne
 Alinear abajo	Allinea in basso
@@ -5185,6 +5185,7 @@ Eso ha cambiado mientras tanto, y no se ha puesto lo que escribías: «{}»	Nel 
 Cambiar la forma…	Cambia forma…
 Cambiar la forma	Cambia forma
 Convertir en imagen	Converti in immagine
+Panel de propiedades	Riquadro Proprietà
 Panel de objetos	Riquadro Selezione
 Unir los textos en un cuadro	Unisci i testi in una casella
 Copiar la animación	Copia animazione
@@ -5963,9 +5964,67 @@ Esta forma no admite efectos	Questa forma non può avere effetti
 Esa parte del gráfico no se puede quitar	Quella parte del grafico non si può togliere
 Las series de un gráfico dinámico se quitan en su tabla	Le serie di un grafico pivot si tolgono nella sua tabella
 Este tipo de gráfico necesita todas sus series	Questo tipo di grafico ha bisogno di tutte le sue serie
+Colores del tema	Colori del tema
+Texto 1	Testo 1
+Texto 2	Testo 2
+Fondo 1	Sfondo 1
+Fondo 2	Sfondo 2
+{}, más claro {} %	{}, più chiaro {}%
+{}, más oscuro {} %	{}, più scuro {}%
 Aún no se ha cambiado nada en este documento	In questo documento non è ancora stato modificato nulla
 Escribir encima de lo que hay	Scrivere sopra il testo esistente
 Ir al último cambio	Vai all'ultima modifica
+Exportar diapositiva como imagen…	Esporta diapositiva come immagine…
+Exportar todas como imágenes…	Esporta tutte come immagini…
+Grupo {}	Gruppo {}
+Entre columnas	Tra le colonne
+Entre filas	Tra le righe
+Lados sueltos	Lati singoli
+Los lados sin marcar se quedan como están	I lati non selezionati restano come sono
+Tipo de línea	Tipo di linea
+Audio o vídeo	Audio o video
+Marcadores…	Segnaposto…
+Esta diapositiva	Questa diapositiva
+Exportadas {} diapositivas junto a {}	{} diapositive esportate accanto a {}
+Diapositivas con el diseño de aquí	Diapositive con il design di qui
+Diapositivas con su diseño	Diapositive con il loro design
+Elige algo de la lista	Scegli qualcosa dall'elenco
+Formas que se pueden cambiar	Forme modificabili
+Hoja de cálculo dentro de la diapositiva	Foglio di calcolo nella diapositiva
+Lo copiado ha cambiado: elige otra vez cómo pegarlo	Il contenuto copiato è cambiato: scegli di nuovo come incollarlo
+No hay nada copiado que se pueda pegar aquí	Non c'è nulla di copiato che si possa incollare qui
+No se ha podido pegar así: prueba con otra forma de la lista	Non è stato possibile incollarlo così: prova un'altra voce dell'elenco
+Texto con su formato	Testo con la sua formattazione
+En esta presentación	In questa presentazione
+Sacar	Togli
+Todavía no hay ninguna. Escribe un nombre, elige sus diapositivas y pulsa «Nueva».	Non ce n'è ancora nessuna. Scrivi un nome, scegli le diapositive e premi «Nuova».
+Diseño nuevo	Nuovo layout
+Diseños	Layout
+Para poner un enlace, elige un sitio de la diapositiva	Per mettere un collegamento, scegli un punto della diapositiva
+Forma predeterminada	Forma predefinita
+Usar como forma predeterminada	Imposta come forma predefinita
+Las próximas formas de este documento serán como esta	Le prossime forme di questo documento saranno come questa
+Las próximas líneas de este documento serán como esta	Le prossime linee di questo documento saranno come questa
+Los próximos cuadros de texto de este documento serán como este	Le prossime caselle di testo di questo documento saranno come questa
+Márgenes de todas las páginas	Margini di tutte le pagine
+los márgenes son números, como 1,5	i margini sono numeri, come 1,5
+Posición de las guías…	Posizione delle guide…
+Posición (cm)	Posizione (cm)
+Se mide desde la izquierda o desde arriba de la página	Si misura da sinistra o dall'alto della pagina
+Todavía no hay ninguna: escribe dónde va y pulsa «Añadir».	Non ce ne sono ancora: scrivi dove va e premi «Aggiungi».
+Repetirlo hasta el siguiente sonido	Ripeti fino al suono successivo
+Copia guardada en {0}: el archivo pasa de {1} a {2}	Copia salvata in {0}: il file passa da {1} a {2}
+El archivo entero	L'intero file
+No hay nada que quitar con estas opciones	Non c'è niente da togliere con queste opzioni
+Quitar las diapositivas ocultas	Togli le diapositive nascoste
+Quitar las notas del orador	Togli le note del relatore
+Quitar los patrones y diseños sin usar	Togli gli schemi e i layout non usati
+Se quitan	Si tolgono
+pasa de {0} a {1}	passa da {0} a {1}
+{0} patrones y diseños, {1} diapositivas ocultas y las notas de {2}	{0} schemi e layout, {1} diapositive nascoste e le note di {2}
+Ese nombre ya es el de «{}»	Quel nome è già di «{}»
+Nombre corto (opcional)	Nome breve (facoltativo)
+Del borde al texto (cm; vacío: como está)	Dal bordo al testo (cm; vuoto: com'è)
 Un título del documento	Un titolo del documento
 Un marcador	Un segnalibro
 El documento no tiene títulos	Il documento non ha titoli
@@ -5992,3 +6051,11 @@ El vínculo es a una sección de ese archivo, no a todo: no se puede traer	Il co
 ¿Traer lo que tiene este archivo?	Importare il contenuto di questo file?
 Lo que hay ahora en la sección «{}» se cambia por lo de este archivo.	Il contenuto attuale della sezione «{}» viene sostituito con quello di questo file.
 Hazlo solo si te fías de quien te ha dado el documento.	Fallo solo se ti fidi di chi ti ha dato il documento.
+preferencias::General	Generale
+preferencias::Aspecto	Aspetto
+preferencias::Escritura	Scrittura
+preferencias::Documentos nuevos	Nuovi documenti
+preferencias::Hojas de cálculo	Fogli di calcolo
+Aspecto	Aspetto
+Escritura	Scrittura
+Documentos nuevos	Nuovi documenti

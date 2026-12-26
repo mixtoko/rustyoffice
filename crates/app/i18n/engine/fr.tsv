@@ -1383,6 +1383,16 @@ quien no conozca las imágenes vinculadas a celdas verá algunas como estaban an
 faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	il manque des données du CSV qui ne tiennent pas dans une feuille : le fichier reste comme il était
 Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Des données viennent d'autres fichiers d'une façon qui ne peut pas être actualisée ici : leurs valeurs restent.
 El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Le classeur a déjà mille sources de données : cessez d'en actualiser une, ou apportez les données sans garder leur provenance
+Diseño personalizado	Disposition personnalisée
+ese patrón ya tiene demasiados diseños	ce masque a déjà trop de dispositions
+eso va en los diseños, no en el patrón	cela va dans les dispositions, pas dans le masque
+no existe ese marcador	cet espace réservé n'existe pas
+ya lo tiene	il l'a déjà
+ya tiene demasiados marcadores	il a déjà trop d'espaces réservés
+Cada grupo tiene que ser de una columna distinta	Chaque groupe doit porter sur une colonne différente
+Para contar, elige una columna que no agrupe a otro nivel	Pour compter, choisissez une colonne qui ne groupe pas un autre niveau
+Son demasiados grupos, unos dentro de otros	Trop de groupes imbriqués
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	les dispositions personnelles qu'aucune diapo n'utilise ne sont pas enregistrées en ODP
 Hay otra columna con un filtro especial (por icono…) que aquí no se sabe aplicar	Une autre colonne a un filtre spécial (par icône…) qui ne peut pas être appliqué ici
 Esa hoja ya no existe	Cette feuille n’existe plus
 Los filtros como «este mes» o «por encima de la media» se guardan en ODS con las fechas o la media de ahora.	Les filtres comme « ce mois-ci » ou « au-dessus de la moyenne » sont enregistrés en ODS avec les dates ou la moyenne du moment.
@@ -1407,3 +1417,5 @@ ese comentario no se puede resolver	ce commentaire ne peut pas être résolu
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	ce commentaire est lié à un objet ou à un texte de la diapositive : il ne peut pas être déplacé
 alguna imagen recortada que rellena una forma se ve entera	une image rognée qui remplit une forme apparaît entière
 esa sección pasa de una página a otra distinta: no se puede cambiar entera	cette section passe d'une mise en page à une autre : elle ne peut pas être changée en entier
+los sonidos de las acciones al hacer clic no se guardan en ODP	les sons des actions au clic ne sont pas enregistrés en ODP
+los márgenes no dejan sitio en la página	les marges ne laissent pas de place sur la page

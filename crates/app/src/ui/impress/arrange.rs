@@ -129,6 +129,9 @@ impl App {
 }
 
 impl Content for Duplicate {
+    fn follows_theme(&self) -> bool {
+        false
+    }
     fn limits(&self, id: u8) -> Option<(f64, f64)> {
         Some(match id {
             COPIES => (1., 100.),

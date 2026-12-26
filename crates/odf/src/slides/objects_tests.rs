@@ -58,7 +58,7 @@ pub fn sample() -> Vec<u8> {
     let styled = TableLook { style: ooxml::table_styles::id(ooxml::table_styles::Family::Medium, 2), flags: [true, true, true, true, false, false] };
     e.set_table_look(1, t, &styled, true).unwrap();
     e.merge_cells(1, t, CellRange::new((1, 1), (2, 2))).unwrap();
-    e.set_cells(1, t, CellRange::new((3, 1), (3, 1)), CellChange { fill: Some(Some(0x00FF00)), outside: [Some(Some((3., 0xFF0000))); 4], anchor: Some(1), margins: [Some(10.), None, None, None], ..Default::default() }).unwrap();
+    e.set_cells(1, t, CellRange::new((3, 1), (3, 1)), CellChange { fill: Some(Some(0x00FF00)), outside: [Some(Some((3., 0xFF0000, 0))); 4], anchor: Some(1), margins: [Some(10.), None, None, None], ..Default::default() }).unwrap();
     let c0 = e.draw(1, &mut f).unwrap().1.iter().find(|s| s.id == t).unwrap().cells[0].text.body;
     e.write(1, t, c0, BodyPos::default(), BodyPos::default(), "Cabecera", &[]).unwrap();
     // Comments.

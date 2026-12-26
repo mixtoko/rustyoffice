@@ -733,6 +733,12 @@ Las viñetas con imagen se guardan en ODT con un punto.	Os marcadores com imagem
 Los bordes de raya y punto, triples, ondulados y con relieve se guardan en ODT como continuos, dobles o de rayas.	As bordas de traço e ponto, triplas, onduladas e em relevo são salvas em ODT como contínuas, duplas ou tracejadas.
 Los bordes y las tabulaciones de barra no se guardan en ODT.	As bordas e as tabulações de barra não são salvas em ODT.
 Los efectos de las letras (brillo, sombra de color, reflejo, contorno y degradado) no se guardan en ODT.	Os efeitos das letras (brilho, sombra colorida, reflexo, contorno e gradiente) não são salvos em ODT.
+Diseño personalizado	Layout personalizado
+ese patrón ya tiene demasiados diseños	esse slide mestre já tem layouts demais
+eso va en los diseños, no en el patrón	isso vai nos layouts, não no slide mestre
+ya tiene demasiados marcadores	já tem marcadores demais
+Son demasiados grupos, unos dentro de otros	São grupos demais, uns dentro dos outros
+los diseños propios que no usa ninguna diapositiva no se guardan en ODP	os layouts próprios que nenhum slide usa não são salvos em ODP
 Esa hoja ya no existe	Essa planilha não existe mais
 Las casillas de las celdas se guardan en ODS como VERDADERO o FALSO.	As caixas de seleção das células são salvas em ODS como VERDADEIRO ou FALSO.
 Las imágenes que son el contenido de una celda se guardan en ODS encima de ella.	As imagens que são o conteúdo de uma célula são salvas em ODS por cima dela.
@@ -751,3 +757,4 @@ ese comentario no se puede resolver	esse comentário não pode ser resolvido
 ese comentario va con un objeto o un texto de la diapositiva: no se puede mover	esse comentário pertence a um objeto ou texto do slide: não pode ser movido
 alguna imagen recortada que rellena una forma se ve entera	alguma imagem recortada que preenche uma forma aparece inteira
 esa sección pasa de una página a otra distinta: no se puede cambiar entera	essa seção passa de uma página para outra diferente: não é possível mudá-la inteira
+los sonidos de las acciones al hacer clic no se guardan en ODP	os sons das ações ao clicar não são salvos em ODP

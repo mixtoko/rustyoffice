@@ -84,7 +84,7 @@ impl Editor {
             insert(r, e, R_ORDER);
         }
         let mut x = self.w14(if c.is_some() { "srgbClr" } else { "schemeClr" });
-        x.set_attr("w14:val", &c.map_or("tx1".into(), |c| format!("{c:06X}")));
+        x.set_attr("w14:val", &c.map_or("tx1".into(), |c| format!("{:06X}", c & 0xFF_FFFF)));
         if opacity < 100 {
             let mut a = self.tree.new("w14:alpha");
             a.set_attr("w14:val", &((100 - opacity as u32) * 1000).to_string());

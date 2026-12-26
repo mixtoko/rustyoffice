@@ -15,6 +15,8 @@ pub(in crate::ui) enum ObjectCmd {
     Nothing,
     /// Shows it or puts it away.
     Pane,
+    /// The same with the panel of properties (`side_panel`).
+    Properties,
     Pick(u32),
     Eye(u32),
     /// All of them seen, or none.
@@ -58,6 +60,7 @@ impl App {
                     }
                 }
             }
+            ObjectCmd::Properties => self.toggle_side_panel(),
             ObjectCmd::Pick(id) => {
                 let several = self.mods.ctrl || self.mods.shift;
                 let Some(v) = self.slides() else { return };
@@ -209,12 +212,13 @@ impl App {
         if self.has_object_pane() && self.content[2] > PANEL_WIDTH + 200. {
             self.content[2] -= PANEL_WIDTH;
         }
+        self.reserve_side();
     }
     pub(in crate::ui) fn objects_wheel(&mut self, dy: f64) -> bool {
         let c = self.content;
         let r = [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, c[3] + 200.];
         if !self.has_object_pane() || !inside(r, self.mouse.0, self.mouse.1) {
-            return false;
+            return self.side_wheel(dy);
         }
         let n = self.wheel.rows(("objects", 0), dy, 3);
         if let Some(v) = self.slides() {
@@ -226,7 +230,7 @@ impl App {
     pub(in crate::ui) fn paint_objects(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let c = self.content;
         if !self.has_object_pane() || c[0] + c[2] + SCROLLBAR_WIDTH >= aw - 1. {
-            return;
+            return self.paint_side(o, aw, ah, t);
         }
         let c = [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, (ah - FOOTER_HEIGHT - c[1]).max(1.)];
         self.side_header(o, c, "Objetos", object(ObjectCmd::Nothing), object(ObjectCmd::Pane), t);

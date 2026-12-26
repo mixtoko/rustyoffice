@@ -97,7 +97,7 @@ impl SheetView {
                     if !hit {
                         continue;
                     }
-                    let b = self.bbox(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } });
+                    let b = self.bbox_in(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } }, self.pane_at(x, y));
                     if (if rows { b[1] - y } else { b[0] - x }).abs() <= 4. {
                         return Some((rows, i));
                     }
@@ -112,7 +112,7 @@ impl SheetView {
         let to = (|| {
             let (f, c) = self.place(x, y)?;
             let i = if rows { f? } else { c? };
-            let b = self.bbox(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } });
+            let b = self.bbox_in(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } }, self.pane_at(x, y));
             Some(i + if rows { y > b[1] + b[3] / 2. } else { x > b[0] + b[2] / 2. } as u32)
         })();
         self.overlay.dragged = Some((rows, from, to.unwrap_or(0)));

@@ -41,6 +41,7 @@ pub struct Look {
     /// Seen by pages, as it is printed.
     pub paged: bool,
     pub origin: (u32, u32),
+    pub panes: crate::split::Panes,
     pub selected: Range,
 }
 /// What is left to do for who shows the workbook, once a view has been put.
@@ -169,7 +170,7 @@ impl Editor {
                 s.forget_view(l, &views[k].guid)?;
             }
             for i in 0..l.sheets.len() {
-                let look = looks.get(i).copied().unwrap_or(Look { zoom: 1., paged: false, origin: (0, 0), selected: Range::single(0, 0) });
+                let look = looks.get(i).copied().unwrap_or(Look { zoom: 1., paged: false, origin: (0, 0), panes: Default::default(), selected: Range::single(0, 0) });
                 s.write_sheet_view(l, i, &guid, hidden, look)?;
             }
             let mut id = None;
@@ -253,18 +254,17 @@ impl Editor {
         let split = h.division != (0., 0.) && h.frozen == (0, 0);
         if h.frozen != (0, 0) || split {
             let (y, x) = if split { (h.division.0 * crate::split::TWIPS, h.division.1 * crate::split::TWIPS) } else { (h.frozen.0 as f32, h.frozen.1 as f32) };
-            pane = match (y > 0., x > 0.) {
-                (true, true) => "bottomRight",
-                (true, false) => "bottomLeft",
-                _ => "topRight",
-            };
+            pane = if split { look.panes } else { Default::default() }.name((y, x));
+            if split && origin != (0, 0) {
+                let _ = write!(t, " topLeftCell=\"{}\"", at(origin));
+            }
             inside += "<P:pane";
             for (k, v) in [("xSplit", x), ("ySplit", y)] {
                 if v > 0. {
                     let _ = write!(inside, " {k}=\"{}\"", v.round());
                 }
             }
-            let _ = write!(inside, " topLeftCell=\"{}\" activePane=\"{pane}\"{}/>", at(origin), if split { "" } else { " state=\"frozen\"" });
+            let _ = write!(inside, " topLeftCell=\"{}\" activePane=\"{pane}\"{}/>", at(if split { look.panes.second.unwrap_or(origin) } else { origin }), if split { "" } else { " state=\"frozen\"" });
         } else if origin != (0, 0) {
             let _ = write!(t, " topLeftCell=\"{}\"", at(origin));
         }
@@ -435,11 +435,14 @@ fn moved(g: Filter, now: Option<Range>) -> Option<Filter> {
 fn look_of(n: &Node) -> Look {
     let within = |c: &(u32, u32)| c.0 < MAX_ROWS && c.1 < MAX_COLS;
     let cell = |t: Option<&str>| t.and_then(cell_ref).filter(within);
-    let origin = cell(n.child("pane").and_then(|p| p.attr("topLeftCell"))).or(cell(n.attr("topLeftCell"))).unwrap_or((0, 0));
+    // Of a split window, that of the first pane: the other goes with the panes.
+    let split = n.child("pane").and_then(crate::split::read_pane).is_some();
+    let panes = if split { crate::split::Panes::read(n) } else { Default::default() };
+    let origin = cell(n.child("pane").filter(|_| !split).and_then(|p| p.attr("topLeftCell"))).or(cell(n.attr("topLeftCell"))).unwrap_or((0, 0));
     let s = n.all_items("selection").last();
     let selected = s.and_then(|s| Range::read(s.attr("sqref")?.split_whitespace().next()?)).filter(|r| within(&(r.f1, r.c1)) && r.f0 <= r.f1 && r.c0 <= r.c1);
     let selected = selected.or(crate::place::read(n).map(|(f, c)| Range::single(f, c))).unwrap_or(Range::single(0, 0));
-    Look { zoom: (n.num::<f32>("scale").filter(|z| z.is_finite()).unwrap_or(100.) / 100.).clamp(0.1, 4.), paged: n.attr("view") == Some("pageLayout"), origin, selected }
+    Look { zoom: (n.num::<f32>("scale").filter(|z| z.is_finite()).unwrap_or(100.) / 100.).clamp(0.1, 4.), paged: n.attr("view") == Some("pageLayout"), origin, panes, selected }
 }
 
 #[cfg(test)]

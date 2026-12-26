@@ -152,7 +152,10 @@ pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
         } else if let Some(c) = r.strip_prefix("</") {
             let f = c.find('>').ok_or_else(bad)?;
             i += 2 + f + 1;
-            let e = stack.pop().ok_or_else(bad)?;
+            let mut e = stack.pop().ok_or_else(bad)?;
+            if e.n.ends_with("-properties") && !e.h.is_empty() {
+                join_theme(&mut e);
+            }
             match stack.last_mut() {
                 Some(p) => put(p, Node::E(e)),
                 None => return Ok((e, ooxml::tree::goes_on(&s[i..]))),
@@ -213,6 +216,14 @@ pub fn read_whole(b: &[u8]) -> Result<(El, bool), String> {
         }
     }
     Err(bad())
+}
+
+/// A colour that says beside it that it is of the theme says it after itself.
+pub fn join_theme(e: &mut El) {
+    let v: Vec<_> = e.elems().filter_map(|x| crate::theme_color::joined(&x.n, &|k| x.attr(k), x.elems().filter_map(|t| Some((t.attr("loext:type")?, t.attr("loext:value")?))))).collect();
+    for (k, s) in v {
+        e.a.iter_mut().filter(|a| &*a.0 == k).for_each(|a| a.1.push_str(&s));
+    }
 }
 
 fn normal(n: &str, prefixes: &[(String, String)], element: bool) -> String {
