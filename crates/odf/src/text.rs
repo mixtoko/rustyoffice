@@ -28,6 +28,8 @@ mod marks;
 mod master;
 pub use master::{arranged, chapter_mark, chapters, is_master, master_to_docx, pieces, Chapter, Piece, Put};
 pub(crate) mod properties;
+mod protection;
+mod unsaid;
 mod model;
 mod objects;
 mod named_sections;
@@ -64,6 +66,8 @@ mod tests_indents;
 mod tests_shapes;
 #[cfg(test)]
 mod tests_roundtrip;
+#[cfg(test)]
+mod quiet_tests;
 #[cfg(test)]
 mod tests_sections;
 #[cfg(test)]
@@ -157,6 +161,7 @@ pub fn to_rtf_checked(ooxml: &[u8], paint: PaintChart, again: Option<fn(&[u8]) -
     let mut doc = docx_read::read_painting(ooxml, Some(paint))?;
     let was = again.filter(|_| doc.has_changes()).map(|f| (f, [true, false].map(|a| doc.decided(a))));
     doc.ends_before();
+    protection::said_in_rtf(&mut doc);
     let (text, more) = rtf_write::write(&doc);
     // What the reader says is about where it was thought to go.
     if doc.changed_breaks(false) {

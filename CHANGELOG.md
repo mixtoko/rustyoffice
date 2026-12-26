@@ -111,6 +111,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: pictures of a DOCX cut to a shape, with a shadow, a glow, soft edges, a reflection or in two tones look as in Word**, on screen, on paper and in PDF. They were seen as plain rectangles. In ODT they are saved as shapes filled with the picture, as LibreOffice has them; the reflection, that ODT does not have, is kept for this suite and told on saving.
+- **RustyWriter: text goes close round the outline of a picture or a shape**, not round its box, with the tight and through wrapping of Word and the contour of LibreOffice.
+  Choosing Tight takes the outline of the shape, or what is seen of a picture with something clear; the one that a file brings is kept. It was read as a square.
+- **RustyWriter: protected documents.** A DOCX that is read only, or that takes only comments or tracked changes, says so and lets
+  exactly that be done. Tools > Protect Document puts a protection, with a password if wanted, and lifts it, with its password if it
+  has one. It goes to ODT and RTF, that say what other programs will not respect.
+- **RustyImpress and RustyDraw: Language of Selected Text and Thesaurus (Ctrl+F7)**, as in RustyWriter: in Tools, in the Review tab of the ribbon and, the language, in Character too. They are for the texts of the slides and for the speaker notes.
 - **The colors of the theme are on top where a color is chosen**, in the four programs, as in Microsoft Office: the ten of the document with five lighter or darker tones each. Letters,
   fills, lines, borders, shading, tables and charts painted with one keep it as a color of the theme, so they change with Colors and Fonts, and Word, Excel and PowerPoint see it that way too.
   The outline of a shape and the color of the page are chosen there as well, instead of from a short list.
@@ -247,6 +254,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyWriter: with the changes tracked, text that is cut and pasted takes its bookmark along once the changes are accepted, also if it is pasted over itself. The bookmark was lost.
+- A cropped picture that fills a shape stays cropped in ODT and ODP. It was seen whole.
+- **What DOCX to ODT and PPTX to ODP leave out is said, each thing with its words:** effects and animations of letters, text fitted to a
+  width, bar tabs, mirrored indents, cell diagonals, hidden rows, paper tray, uncommon borders and numbers; click sounds, pen color,
+  double lines, gradients of lines and letters, underline color. Links in simple fields and the sections without line numbers are kept.
+- RustyWriter: page borders only on the first page of a section, or on the others; picture bullets; moved text struck out where it was; and the dashes of the border of a picture.
+- RustyImpress: numbers in a circle are seen in lists.
+- **RustyWriter: a DOCX keeps in ODT, and on screen, what it lost without a word.** What is placed from the right, bottom, inside or outside margin of the page stays there; the
+  patterns behind letters, paragraphs and cells go as the color that is seen; and the border of a picture comes back from an ODT with its dashes and its transparency. The
+  dialog of the position has those margins too.
+- RustyWriter: a document with a reference to a note that is gone can be saved as ODT: the number stays as text, and it is said.
+- RustyWriter: text of the automatic color is white over the same colors as in Word and LibreOffice, also over a gradient; over a medium blue or gray it was black.
+- RustyCalc: writing in a cell seen only in part, after scrolling to the right or down, shows the rest of it and no more. The sheet jumped back to its first column or row.
+- **RustyImpress and RustyDraw check the spelling of each text in its own language**, as RustyWriter does, in the slides and in their notes. All of it was checked in one, and a slide in English was underlined whole.
+- What is marked as not to be checked is still so after saving in ODP, ODG or PPTX, and so is a language with a variant, as Valencian.
 - RustyWriter: the old drawings of Word (VML) are seen as they are: lines, polygons, curves and the preset shapes, with their fill, their line and their arrows, also in a group, and a box
   with text has the color and the thickness of its own border. Before there was nothing, or a rectangle with a black line. They go to ODT as shapes. Handwriting in ink shows the
   picture that the document brings of it, and is kept as it was; and the canvases of Word are seen.

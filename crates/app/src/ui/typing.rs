@@ -512,6 +512,8 @@ impl Desk {
     }
     /// What the document says: its paragraphs, its cells or the texts of its slides.
     fn said(&mut self) -> Vec<String> {
+        // During a show the shapes known are not those of the slide asked for.
+        self.app.end_show();
         let _ = match self.app.view() {
             Some(View::Word(_)) => self.app.load_word(),
             Some(View::Slides(_)) => self.app.load_slides(),

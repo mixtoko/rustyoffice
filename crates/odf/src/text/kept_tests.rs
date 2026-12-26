@@ -284,8 +284,7 @@ fn a_place_in_the_right_margin_is_in_the_right_margin() {
     let auto = r#"<style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="run-through" style:horizontal-pos="from-left" style:horizontal-rel="page-end-margin" style:vertical-pos="top" style:vertical-rel="paragraph"/></style:style>"#;
     let body = format!(r#"<text:p>uno<draw:frame draw:style-name="fr1" text:anchor-type="paragraph" svg:x="0.5cm" svg:width="1cm" svg:height="1cm">{image}</draw:frame></text:p>"#);
     let x = part(&to_docx(&odt("", auto, &body, "")).unwrap().bytes, "word/document.xml");
-    let at: f64 = x.split("<wp:posOffset>").nth(1).unwrap().split('<').next().unwrap().parse().unwrap();
-    assert!((at / 360_000. - 19.5).abs() < 0.02, "{at}");
+    assert!(x.contains("<wp:positionH relativeFrom=\"rightMargin\"><wp:posOffset>180000<"), "{x}");
 }
 
 #[test]

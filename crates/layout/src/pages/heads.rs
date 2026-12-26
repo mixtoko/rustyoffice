@@ -94,7 +94,9 @@ impl Engine<'_> {
         // Like Word and LibreOffice, the border goes round the header and the footer too, and over what
         // is behind the page.
         let areas = [false, true].map(|footer| self.area(footer, p).is_some_and(|z| !z.is_empty()));
-        page_borders(&mut d.cmds, s, margin, areas);
+        if s.borders_on_first.is_none_or(|on| on == p.first_line) {
+            page_borders(&mut d.cmds, s, margin, areas);
+        }
         d.put(texts, 0., 0.);
         d
     }

@@ -422,10 +422,10 @@ fn placed(f: &crate::typography::TableFloat) -> String {
     for ((from, at), axis, text, sides) in [(f.h, 'x', "\\tphcol", ["l", "c", "r"]), (f.v, 'y', "\\tpvpara", ["t", "c", "b"])] {
         o.push_str(match (from, axis) {
             (RelativeTo::Text, _) => text,
-            (RelativeTo::Margin, 'x') => "\\tphmrg",
-            (RelativeTo::Margin, _) => "\\tpvmrg",
             (RelativeTo::Page, 'x') => "\\tphpg",
             (RelativeTo::Page, _) => "\\tpvpg",
+            (_, 'x') => "\\tphmrg",
+            (_, _) => "\\tpvmrg",
         });
         let _ = match at {
             Place::Aligned(k) => write!(o, "\\tpos{axis}{}", sides[(k * 2.).round().clamp(0., 2.) as usize]),

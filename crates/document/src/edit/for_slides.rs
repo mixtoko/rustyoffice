@@ -320,7 +320,7 @@ fn background(f: &Elem, theme: &ooxml::theme::Theme) -> Option<Color> {
 }
 /// As the automatic colour of the letters looks at it.
 fn is_dark(c: Color) -> bool {
-    (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000
+    ooxml::shade::is_dark(c, 1.)
 }
 /// How the letters are, all said.
 fn letters(c: &PropC, name: &str, color: Color, link: Option<&str>) -> String {

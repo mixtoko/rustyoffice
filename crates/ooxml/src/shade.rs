@@ -17,6 +17,34 @@ pub enum Kind {
     Round(f32, f32),
     Square(f32, f32),
 }
+/// Whether text of the automatic colour is white over this one, as LibreOffice does: by how much light it
+/// gives, except for the blue its shapes are born with. What is seen through counts as if it were over white.
+pub fn is_dark(rgb: u32, alpha: f32) -> bool {
+    let light = |n: u32| {
+        let c = 1. - (1. - (rgb >> n & 0xFF) as f32 / 255.) * alpha;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    rgb != 0x729FCF && 0.2126 * light(16) + 0.7152 * light(8) + 0.0722 * light(0) < 0.3455
+}
+/// How much of a pattern of `w:shd` is its colour, over what fills it, from 0 to 1; `None` if it only
+/// fills. Those of lines, that are not drawn, count a third, as in LibreOffice.
+pub fn ink(pattern: &str) -> Option<f64> {
+    Some(match pattern {
+        "solid" => 1.,
+        // The names have no decimals.
+        "pct12" => 0.125,
+        "pct37" => 0.375,
+        "pct62" => 0.625,
+        "pct87" => 0.875,
+        "horzStripe" | "vertStripe" | "reverseDiagStripe" | "diagStripe" | "horzCross" | "diagCross" | "thinHorzStripe" | "thinVertStripe" | "thinReverseDiagStripe" | "thinDiagStripe" | "thinHorzCross" | "thinDiagCross" => 0.33,
+        p => p.strip_prefix("pct")?.parse::<u8>().ok().filter(|v| *v <= 100)? as f64 / 100.,
+    })
+}
+/// The colour that is seen of a pattern: `color` over `fill`, that are black and white if they are not said.
+pub fn blend(ink: f64, color: Option<u32>, fill: Option<u32>) -> u32 {
+    crate::theme::mix(fill.unwrap_or(0xFFFFFF), color.unwrap_or(0), ink)
+}
+
 const MAX_STOPS: usize = 100;
 const MAX_WORD: usize = 4000;
 

@@ -240,6 +240,8 @@ pub struct GlyphInfo {
     /// Points added after each letter.
     pub spacing: f32,
     pub fill: Option<Color>,
+    /// As `document::lang` counts them.
+    pub lang: u16,
     /// Only their outline, and with a shadow.
     pub outline: bool,
     pub shadow: bool,
@@ -831,8 +833,12 @@ impl Slide<'_, '_> {
                         data = n.clone();
                     }
                 }
-                // Its transparency is that of the whole fill.
-                let look = render::look::Filter::of(&data, &ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) });
+                // Its transparency is that of the whole fill, and it already has its two tones.
+                let mut look = ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) };
+                if matches!(look.tone, ooxml::picture::Tone::Two(..)) {
+                    look.tone = Default::default();
+                }
+                let look = render::look::Filter::of(&data, &look);
                 let r = |n: Option<&Node>, k: &str| n.and_then(|n| n.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / 100_000.;
                 let s = f.child("srcRect");
                 let mut rec = [r(s, "l"), r(s, "t"), r(s, "r"), r(s, "b")];

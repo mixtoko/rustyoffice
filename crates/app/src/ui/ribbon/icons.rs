@@ -177,6 +177,7 @@ pub(in crate::ui) const PREVIOUS: Icon = "a 14.5 8 2 8 a 6.5 3.5 2 8 6.5 12.5";
 pub(in crate::ui) const NEXT: Icon = "a 1.5 8 14 8 a 9.5 3.5 14 8 9.5 12.5";
 pub(in crate::ui) const COMPARE: Icon = "r 1 1.5 6 13 y 9 1.5 6 13 m 2.7 5 5.3 5 m 2.7 8 5.3 8 a 10.7 5 13.3 5 a 10.7 10 13.3 10";
 pub(in crate::ui) const REDACT: Icon = "f 1 2 9 3 m 11.5 3.5 15 3.5 m 1 8 5 8 f 6.5 6.5 8.5 3 f 1 11 6 3 m 8.5 12.5 13 12.5";
+pub(in crate::ui) const PROTECT: Icon = "m 7 14.5 2.5 14.5 2.5 1.5 9 1.5 12 4.5 12 6.5 g 8.5 10 5.5 4.5 m 9.5 10 9.5 8.8 10.3 8 12.2 8 13 8.8 13 10";
 pub(in crate::ui) const LOCK: Icon = "g 2.5 7 11 7.5 m 5 7 5 4 6.3 2 8 1.5 9.7 2 11 4 11 7";
 
 // View.

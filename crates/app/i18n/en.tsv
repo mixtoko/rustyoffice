@@ -1607,6 +1607,8 @@ Margen inferior (cm)	Bottom margin (cm)
 Margen izquierdo	Left margin
 Margen izquierdo (cm)	Left margin (cm)
 Margen superior	Top margin
+Margen exterior	Outside margin
+Margen interior	Inside margin
 Margen superior (cm)	Top margin (cm)
 No se pudo cambiar la página	The page could not be changed
 Números de página	Page numbers
@@ -1759,6 +1761,25 @@ No hay memoria para comprobar la contraseña	There is not enough memory to check
 la contraseña para modificar	the password to modify
 Contraseña para modificar	Password to modify
 Guardado sin protección contra cambios	Saved without protection against changes
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Every change is tracked, and they can be neither accepted nor rejected.
+Solo se pueden rellenar los campos de formulario.	Only the form fields can be filled in.
+Solo se pueden poner comentarios.	Only comments can be added.
+Solo rellenar formularios	Filling in forms only
+Solo cambios registrados	Tracked changes only
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Without a password, anyone can lift the protection. It does not encrypt the text.
+Se permite	Allowed
+Quitar la protección del documento	Lift Document Protection
+Quitar la protección	Lift Protection
+Protección quitada. Falta guardar el documento	Protection lifted. The document still has to be saved
+No tiene contraseña.	It has no password.
+Es de solo lectura.	It is read-only.
+Documento protegido. Falta guardarlo	Document protected. It still has to be saved
+El documento está protegido: todos los cambios quedan registrados	The document is protected: every change is tracked
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Protected document: every change is tracked. Lift it in Tools > Protect Document
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Protected document: only comments can be added. Lift it in Tools > Protect Document
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Protected document, read-only. Lift it in Tools > Protect Document
+Proteger el documento	Protect Document
+Proteger el documento…	Protect Document…
 Lo que dejes en blanco se queda como estaba.	Whatever you leave blank stays as it was.
 Permitir editar…	Enable Editing…
 Quitar la protección contra cambios	Remove Protection Against Changes
@@ -5968,3 +5989,4 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	From now on, “{}” is corrected to “{}” while typing
 Revisar también las palabras en MAYÚSCULAS	Also check words in UPPERCASE
 Revisar también las palabras con números	Also check words with numbers
+Dos tonos	Two tones

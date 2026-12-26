@@ -1566,6 +1566,8 @@ Margen inferior (cm)	Marxe inferior (cm)
 Margen izquierdo	Marxe esquerda
 Margen izquierdo (cm)	Marxe esquerda (cm)
 Margen superior	Marxe superior
+Margen exterior	Marxe exterior
+Margen interior	Marxe interior
 Margen superior (cm)	Marxe superior (cm)
 No se pudo cambiar la página	Non se puido cambiar a páxina
 Números de página	Números de páxina
@@ -1717,6 +1719,25 @@ No hay memoria para comprobar la contraseña	Non hai memoria para comprobar o co
 la contraseña para modificar	o contrasinal para modificar
 Contraseña para modificar	Contrasinal para modificar
 Guardado sin protección contra cambios	Gardado sen protección contra cambios
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Todos os cambios quedan rexistrados, e non se poden aceptar nin rexeitar.
+Solo se pueden rellenar los campos de formulario.	Só se poden encher os campos de formulario.
+Solo se pueden poner comentarios.	Só se poden poñer comentarios.
+Solo rellenar formularios	Só encher formularios
+Solo cambios registrados	Só cambios rexistrados
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sen contrasinal, calquera pode quitar a protección. Non cifra o texto.
+Se permite	Permítese
+Quitar la protección del documento	Quitar a protección do documento
+Quitar la protección	Quitar a protección
+Protección quitada. Falta guardar el documento	Protección quitada. Falta gardar o documento
+No tiene contraseña.	Non ten contrasinal.
+Es de solo lectura.	É só de lectura.
+Documento protegido. Falta guardarlo	Documento protexido. Falta gardalo
+El documento está protegido: todos los cambios quedan registrados	O documento está protexido: todos os cambios quedan rexistrados
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Documento protexido: todos os cambios quedan rexistrados. Quítase en Ferramentas > Protexer o documento
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Documento protexido: só se poden poñer comentarios. Quítase en Ferramentas > Protexer o documento
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Documento protexido, só de lectura. Quítase en Ferramentas > Protexer o documento
+Proteger el documento	Protexer o documento
+Proteger el documento…	Protexer o documento…
 Lo que dejes en blanco se queda como estaba.	O que deixe en branco queda como estaba.
 Permitir editar…	Permitir editar…
 Quitar la protección contra cambios	Retirar a protección contra cambios
@@ -5902,3 +5923,4 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Desde agora, «{}» corríxese a «{}» ao escribir
 Revisar también las palabras en MAYÚSCULAS	Revisar tamén as palabras en MAIÚSCULAS
 Revisar también las palabras con números	Revisar tamén as palabras con números
+Dos tonos	Dous tons

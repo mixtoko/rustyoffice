@@ -1566,6 +1566,8 @@ Margen inferior (cm)	Dolny margines (cm)
 Margen izquierdo	Lewy margines
 Margen izquierdo (cm)	Lewy margines (cm)
 Margen superior	Górny margines
+Margen exterior	Margines zewnętrzny
+Margen interior	Margines wewnętrzny
 Margen superior (cm)	Górny margines (cm)
 No se pudo cambiar la página	Nie udało się zmienić strony
 Números de página	Numery stron
@@ -1717,6 +1719,25 @@ No hay memoria para comprobar la contraseña	Za mało pamięci, aby sprawdzić h
 la contraseña para modificar	hasło do modyfikacji
 Contraseña para modificar	Hasło do modyfikacji
 Guardado sin protección contra cambios	Zapisano bez ochrony przed zmianami
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Wszystkie zmiany są śledzone i nie można ich przyjąć ani odrzucić.
+Solo se pueden rellenar los campos de formulario.	Można wypełniać tylko pola formularza.
+Solo se pueden poner comentarios.	Można tylko dodawać komentarze.
+Solo rellenar formularios	Tylko wypełnianie formularzy
+Solo cambios registrados	Tylko śledzone zmiany
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Bez hasła każdy może usunąć ochronę. Tekst nie jest szyfrowany.
+Se permite	Dozwolone
+Quitar la protección del documento	Usuń ochronę dokumentu
+Quitar la protección	Usuń ochronę
+Protección quitada. Falta guardar el documento	Ochrona usunięta. Dokument trzeba jeszcze zapisać
+No tiene contraseña.	Nie ma hasła.
+Es de solo lectura.	Jest tylko do odczytu.
+Documento protegido. Falta guardarlo	Dokument chroniony. Trzeba go jeszcze zapisać
+El documento está protegido: todos los cambios quedan registrados	Dokument jest chroniony: wszystkie zmiany są śledzone
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Dokument chroniony: wszystkie zmiany są śledzone. Ochronę usuwa się w Narzędzia > Chroń dokument
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Dokument chroniony: można tylko dodawać komentarze. Ochronę usuwa się w Narzędzia > Chroń dokument
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Dokument chroniony, tylko do odczytu. Ochronę usuwa się w Narzędzia > Chroń dokument
+Proteger el documento	Chroń dokument
+Proteger el documento…	Chroń dokument…
 Lo que dejes en blanco se queda como estaba.	Pola pozostawione puste zachowają poprzednie ustawienie.
 Permitir editar…	Zezwól na edycję…
 Quitar la protección contra cambios	Usuń ochronę przed zmianami
@@ -5902,3 +5923,4 @@ Guardado, pero ahora no se corrige al escribir: está desactivado en las opcione
 Desde ahora, «{}» se corrige a «{}» al escribir	Od teraz „{}” jest podczas pisania poprawiane na „{}”
 Revisar también las palabras en MAYÚSCULAS	Sprawdzaj też słowa pisane WIELKIMI LITERAMI
 Revisar también las palabras con números	Sprawdzaj też słowa z cyframi
+Dos tonos	Dwa odcienie

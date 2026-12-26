@@ -65,7 +65,7 @@ pub fn read(x: &E) -> Option<Frame> {
             fitting: if is("w:wrap", &["none", "notBeside"]) { Wrap::TopAndBottom } else { Wrap::Square },
             side: WrapSide::Both,
             margin: [dy, dy, dx, dx],
-            depth: None,
+            depth: None, contour: None,
         },
     })
 }

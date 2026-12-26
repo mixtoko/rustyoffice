@@ -548,6 +548,25 @@ No hay memoria para comprobar la contraseña	Não há memória para verificar a 
 la contraseña para modificar	a senha para modificar
 Contraseña para modificar	Senha para modificar
 Guardado sin protección contra cambios	Salvo sem proteção contra alterações
+Todos los cambios quedan registrados, y no se pueden aceptar ni rechazar.	Todas as alterações são registradas e não podem ser aceitas nem rejeitadas.
+Solo se pueden rellenar los campos de formulario.	Só é possível preencher os campos de formulário.
+Solo se pueden poner comentarios.	Só é possível inserir comentários.
+Solo rellenar formularios	Somente preencher formulários
+Solo cambios registrados	Somente alterações registradas
+Sin contraseña, cualquiera puede quitar la protección. No cifra el texto.	Sem senha, qualquer pessoa pode remover a proteção. Não criptografa o texto.
+Se permite	Permitido
+Quitar la protección del documento	Remover proteção do documento
+Quitar la protección	Remover proteção
+Protección quitada. Falta guardar el documento	Proteção removida. Falta salvar o documento
+No tiene contraseña.	Não tem senha.
+Es de solo lectura.	É somente leitura.
+Documento protegido. Falta guardarlo	Documento protegido. Falta salvá-lo
+El documento está protegido: todos los cambios quedan registrados	O documento está protegido: todas as alterações são registradas
+Documento protegido: todos los cambios quedan registrados. Se quita en Herramientas > Proteger el documento	Documento protegido: todas as alterações são registradas. Remova em Ferramentas > Proteger documento
+Documento protegido: solo se pueden poner comentarios. Se quita en Herramientas > Proteger el documento	Documento protegido: só é possível inserir comentários. Remova em Ferramentas > Proteger documento
+Documento protegido, solo de lectura. Se quita en Herramientas > Proteger el documento	Documento protegido, somente leitura. Remova em Ferramentas > Proteger documento
+Proteger el documento	Proteger documento
+Proteger el documento…	Proteger documento…
 Recomendar abrirlo en solo lectura	Recomendar abrir como somente leitura
 Sin ella se abre en solo lectura. No cifra el archivo.	Sem ela, o arquivo é aberto como somente leitura. Não criptografa o arquivo.
 La copia de recuperación está cifrada con la contraseña del documento.	A cópia de recuperação está criptografada com a senha do documento.
@@ -2129,6 +2148,8 @@ Quitar «{}»	Remover “{}”
 Selección actual	Seleção atual
 Tabla de datos	Tabela de dados
 Título del gráfico	Título do gráfico
+Margen interior	Margem interna
+Margen exterior	Margem externa
 Las imágenes que son el contenido de una celda no pasan a otro libro	As imagens que são o conteúdo de uma célula não passam para outra pasta de trabalho
 Efectos…	Efeitos…
 Esta forma no admite efectos	Esta forma não pode ter efeitos

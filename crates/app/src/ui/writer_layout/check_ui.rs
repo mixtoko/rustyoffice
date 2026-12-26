@@ -27,7 +27,7 @@ fn own<P>(v: &[Issue], f: impl Fn(Place) -> Option<P>) -> Vec<::accessibility::I
 }
 /// What is being written in a dialog, and where it goes.
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Answer {
+pub(in crate::ui) enum Answer {
     Object(usize, usize),
     Shape(usize, u32),
     SlideTitle(usize),

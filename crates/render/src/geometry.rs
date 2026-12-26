@@ -767,6 +767,17 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
     Some(vec![p.end(true, true)])
 }
 
+/// The paths of a `prstGeom` or a `custGeom`; `None` for a preset that is not known.
+pub fn of_node(g: &Node, w: f32, h: f32) -> Option<Vec<GeomPath>> {
+    if g.is("custGeom") {
+        return Some(custom(g, w, h));
+    }
+    let adjust = |k: &str| {
+        let v = g.child("avLst")?.children.iter().find(|g| g.attr("name") == Some(k))?;
+        v.attr("fmla")?.strip_prefix("val ")?.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+    };
+    preset(g.attr("prst").unwrap_or("rect"), &adjust, w, h)
+}
 /// Custom shape: paths with formulas.
 pub fn custom(g: &Node, w: f32, h: f32) -> Vec<GeomPath> {
     custom_with(g, w, h, false)

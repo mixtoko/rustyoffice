@@ -80,7 +80,7 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
     o.held = locks_of(nv);
     o.decorative = nv.child("cNvPr").is_some_and(ooxml::decorative::of);
     if picture {
-        o.seen = s.path(&["blipFill", "blip"]).map(ooxml::picture::Look::of).unwrap_or_default();
+        o.seen = s.path(&["blipFill", "blip"]).map(|b| ooxml::picture::Look::themed(b, theme)).unwrap_or_default();
         if let Some(g) = pr.and_then(|p| p.child("prstGeom")) {
             let adjust = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(8).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse().ok()?))).collect();
             o.outline = g.attr("prst").filter(|p| *p != "rect").map(|p| (p.to_string(), adjust));
@@ -123,8 +123,7 @@ pub fn loses(s: &Node) -> bool {
     let shadow = pr.path(&["effectLst", "outerShdw"]).is_some_and(|d| ["sx", "sy"].iter().any(|k| d.num::<i64>(k).is_some_and(|v| v != 100_000)));
     let effects = pr.child("effectLst").is_some_and(|e| ["innerShdw", "reflection", "prstShdw", "fillOverlay", "blur"].iter().any(|k| e.child(k).is_some()));
     let solid = pr.child("sp3d").is_some_and(|e| ["bevelT", "bevelB"].iter().any(|k| e.child(k).is_some()) || e.num::<i64>("extrusionH").is_some_and(|v| v > 0));
-    let two = s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some());
-    shadow || effects || solid || two || pr.child("effectDag").is_some()
+    shadow || effects || solid || pr.child("effectDag").is_some()
 }
 /// `a:effectLst` with the glow, the shadow and the soft edge, or nothing.
 pub fn pptx_effects(l: &Look) -> String {
@@ -232,6 +231,10 @@ pub fn odf_own(l: &Look) -> String {
     if let Some(r) = l.ratio {
         let _ = write!(o, " ro:keep-ratio=\"{r}\"");
     }
+    if let ooxml::picture::Tone::Two(a, b) = l.seen.tone {
+        let hex = |[r, g, b]: [u8; 3]| format!("{r:02x}{g:02x}{b:02x}");
+        let _ = write!(o, " ro:two-tones=\"{} {}\"", hex(a), hex(b));
+    }
     if let Some(m) = &l.mirror {
         let _ = write!(o, " ro:reflection=\"{}\"", super::dom::xml_escape(&m.0));
     }
@@ -249,6 +252,10 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
     o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: prop("loext:glow-color").and_then(super::read_odp::color).unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.), auto: false }, r));
     o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
     o.seen = ooxml::picture::Look::from_odf(&prop);
+    if let Some((a, b)) = e.attr("ro:two-tones").and_then(|t| t.split_once(' ')).and_then(|(a, b)| Some((ooxml::theme::hex(a)?, ooxml::theme::hex(b)?))) {
+        let rgb = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+        o.seen.tone = ooxml::picture::Tone::Two(rgb(a), rgb(b));
+    }
     o.held = held_from_odf(prop("style:protect"));
     o.decorative = prop("loext:decorative") == Some("true");
     o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");

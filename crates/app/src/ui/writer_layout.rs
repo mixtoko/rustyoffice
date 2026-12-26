@@ -31,6 +31,7 @@ mod screen_ui;
 mod section_key;
 mod sections_ui;
 mod frame_ui;
+pub(super) mod outline_wrap;
 mod groups_ui;
 mod linked_ui;
 pub(super) mod restyle;
@@ -39,6 +40,7 @@ mod linked_tests;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
 pub(super) mod redact_ui;
+mod protect_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
@@ -57,6 +59,8 @@ mod float_table_tests;
 #[cfg(test)]
 mod redact_tests;
 pub(super) mod tools;
+#[cfg(test)]
+mod protect_tests;
 #[cfg(test)]
 mod everyday_tests;
 pub(super) mod direction;
@@ -232,6 +236,8 @@ pub(super) enum Am {
     Check(check_ui::CheckOp),
     /// Redaction.
     Redact(redact_ui::RedactOp),
+    /// Protects the document, or lifts its protection.
+    Protect,
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -253,7 +259,7 @@ pub(super) struct WriterLayout {
     changes: Option<changes_ui::Panel>,
     check: Option<check_ui::Panel>,
     redaction: redact_ui::State,
-    dialog: Option<dialog::Dialog>,
+    pub(super) dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     /// Whether an object can be turned: its tab, the version of the document, the object and the answer.
     turns: Option<((u64, u64, u32), bool)>,
@@ -446,6 +452,7 @@ impl App {
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
             Am::Redact(r) => return self.redact_cmd(r),
+            Am::Protect => self.protect_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::Dissolve | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NoteLineDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
