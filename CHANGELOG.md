@@ -127,6 +127,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: in Text to Columns each column can be text, a date with its parts in some order, or left out**, and the result can go to another place.
 - **RustyCalc: editable ranges of a protected sheet** (Tools > Editable Ranges): made, changed and removed, with a password of their own or without it. Writing in one with a password asks
   for it.
+- **RustyWriter: a shape is filled with a gradient, a pattern or a picture, its line has everything, and it has shadow, glow, soft edges, a reflection and transparency**, with
+  the same dialogs as in RustyImpress. All of it is drawn, also in PDF, and kept in DOCX and ODT; a pattern was seen as a plain colour and the effects were not seen.
 - **RustyCalc: live pictures of some cells**, the camera of Excel (Insert > Picture Linked to Cells, and Linked Picture in Paste Special). They show the cells as they are now, with their
   formats, charts and what lies over them, and follow them when rows, columns or sheets are added, moved, renamed or removed. A double click goes to the cells. Those of XLSX files
   are read, also the ones of Excel 2007, and saved with an up-to-date picture for programs that do not know them. In ODS they become plain pictures, and it says so.
@@ -147,8 +149,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   whom and when; only what an outdated note said was saved.
 - **RustyImpress: the conversations of the newer versions of PowerPoint can be answered**, changed, deleted, resolved and opened again, and slides that have them take new ones. They go with
   the slides that are duplicated or taken to another presentation. Before, they were only read. In ODP each answer is a comment of its own, with its author and its date, and it is said.
+- **RustyImpress, RustyDraw and the shapes of RustyWriter: lines with a dash and a gap of their own**, in times the width of the line. Those that files bring are drawn as they are, not as the nearest usual one.
+- **RustyImpress and RustyDraw: letters with outline, shadow, overline and transparency**, in the Character dialog. Transparent letters let through what is really behind them; they
+  were mixed with the background of the slide.
 - **One part of a chart can be chosen in the four programs**: a click chooses the chart and another one what is under the mouse, first a series and then one of its points, or an
-  axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away, the right button says
+  axis, the legend, a title, the data labels, a trendline or the background. It is outlined; the arrows go from one to another, Delete takes it away (a series too, with its
+  cells as they were, and what cannot go says why), the right button says
   what can be done with it, and a double click opens the chart at the page where it is changed. The list of its parts is in the ribbon.
 - **The up and down arrows, and the wheel over the field being written, change the number in a field of a dialog**, in steps that go with its unit and within its limits. The wheel never changes a field it only passes over.
 - **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It

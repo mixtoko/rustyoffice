@@ -178,7 +178,11 @@ fn percent(s: &str) -> Option<f32> {
 /// The parts hidden on each side (left, top, right, bottom), of a `blipFill`.
 pub fn crop_of(fill: &Node) -> [f32; 4] {
     let r = fill.child("srcRect");
-    ["l", "t", "r", "b"].map(|k| r.and_then(|r| percent(r.attr(k)?)).filter(|v| v.is_finite()).map_or(0., |v| v.clamp(0., 0.95)))
+    some_seen(["l", "t", "r", "b"].map(|k| r.and_then(|r| percent(r.attr(k)?)).filter(|v| v.is_finite()).map_or(0., |v| v.clamp(0., 0.95))))
+}
+/// The same, with something left to see between two sides that together hide it all.
+pub fn some_seen([l, t, r, b]: [f32; 4]) -> [f32; 4] {
+    [l, t, r.min((0.99 - l).max(0.)), b.min((0.99 - t).max(0.))]
 }
 /// Leaves the crop of a `blipFill`.
 pub fn put_crop(x: &mut Tree, fill: &mut Elem, c: [f32; 4]) {
