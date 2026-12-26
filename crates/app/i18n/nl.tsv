@@ -3505,7 +3505,6 @@ PNG, sin pérdidas	PNG, zonder verlies
 Por el alto (píxeles)	Op hoogte (pixels)
 Por el ancho (píxeles)	Op breedte (pixels)
 Por la resolución (ppp)	Op resolutie (dpi)
-Qué	Wat
 SVG, vectorial	SVG, vectorieel
 no se puede exportar	het kan niet worden geëxporteerd
 {} × {} píxeles	{} × {} pixels
@@ -5769,3 +5768,10 @@ Por debajo de la media	Onder het gemiddelde
 Por encima de la media	Boven het gemiddelde
 Trimestre {} de cualquier año	Kwartaal {} van elk jaar
 {} de cualquier año	{} van elk jaar
+Dura {}	Duurt {}
+Quitar del final	Aan het eind weglaten
+Aparece en	Infaden
+Desaparece en	Uitfaden
+En segundos, o en minutos y segundos: 1:30	In seconden, of in minuten en seconden: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice leest het bijsnijden en de fades niet: daar wordt alles afgespeeld.
+Se ha insertado «{}» en la diapositiva {}	‘{}’ is ingevoegd op dia {}

@@ -3505,7 +3505,6 @@ PNG, sin pérdidas	PNG, sen perdas
 Por el alto (píxeles)	Pola altura (píxeles)
 Por el ancho (píxeles)	Pola largura (píxeles)
 Por la resolución (ppp)	Pola resolución (ppp)
-Qué	Que
 SVG, vectorial	SVG, vectorial
 no se puede exportar	non se pode exportar
 {} × {} píxeles	{} × {} píxeles
@@ -5769,3 +5768,10 @@ Por debajo de la media	Por debaixo da media
 Por encima de la media	Por riba da media
 Trimestre {} de cualquier año	Trimestre {} de calquera ano
 {} de cualquier año	{} de calquera ano
+Dura {}	Dura {}
+Quitar del final	Quitar do final
+Aparece en	Aparece en
+Desaparece en	Desaparece en
+En segundos, o en minutos y segundos: 1:30	En segundos, ou en minutos e segundos: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice non le o recorte nin os fundidos: alí reprodúcese enteiro.
+Se ha insertado «{}» en la diapositiva {}	Inseriuse «{}» na diapositiva {}

@@ -310,3 +310,173 @@ fn a_header_is_drawn_again_alone() {
     }
     assert!(stayed > 60, "{stayed}");
 }
+
+/// Kinds of table: 0 plain, 1 with a heading that is repeated, 2 with cells of several rows, 3 with
+/// long cells that are split, 4 with rows that stay together, 5 with a table in some cells, 6 in two
+/// columns, 7 with the number of the page in some cells.
+fn long_table(kind: usize, dice: &mut Dice) -> Table {
+    let mut left = 0;
+    let rows = (0..150usize).map(|r| {
+        let mut cells: Vec<Cell> = (0..3).map(|c| super::tests::cell(vec![para((1000 + r * 10 + c) as u32 * 3 + 1, dice.throw(if kind == 3 { 25 } else { 4 }))])).collect();
+        for c in &mut cells {
+            c.borders = [Some(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 0. }); 4];
+            c.margin = [1., 2., 1., 2.];
+            let Block::Paragraph(p) = &mut c.blocks[0] else { unreachable!() };
+            (p.prop.page_break_before, p.prop.keep_next) = (false, kind == 4 && r % 7 < 3);
+        }
+        if kind == 2 {
+            cells[0].union = if left > 0 { UnionV::Continue } else { UnionV::Start };
+            left = if left > 0 { left - 1 } else { dice.throw(5) };
+            if r % 9 == 0 {
+                cells[0].blocks.push(para(9000 + r as u32, 30));
+            }
+        }
+        if kind == 5 && r % 6 == 0 {
+            let inner = (0..4).map(|k| Row { cells: vec![super::tests::cell(vec![para(20_000 + (r * 10 + k) as u32, 9)])], ..Default::default() }).collect();
+            cells[1].blocks.insert(0, Block::Table(super::tests::table(inner)));
+        }
+        if kind == 7 && r % 40 == 5 {
+            let Block::Paragraph(p) = &mut cells[2].blocks[0] else { unreachable!() };
+            p.chunks[0].content = RunContent::PageNum;
+        }
+        Row { texts: cells.iter().map(|_| TextStamp::default()).collect(), cells, header: kind == 1 && r < 2, ..Default::default() }
+    });
+    let mut t = super::tests::table(rows.collect());
+    t.grid = vec![if kind == 6 { 38. } else { 80. }; 3];
+    t
+}
+
+/// What is typed in a long table is laid out from its page until the rows fall where they were, and
+/// gives the same as laying out everything.
+#[test]
+fn a_change_in_a_table_of_many_pages() {
+    let stop = AtomicBool::new(false);
+    for kind in 0..8 {
+        let mut dice = Dice(kind as u64 + 31);
+        let mut d = doc(0);
+        d.sections[0].blocks.truncate(30);
+        d.sections[0].blocks.insert(12, Block::Table(long_table(kind, &mut dice)));
+        if kind == 6 {
+            d.sections[0].columns = 2;
+        }
+        let mut f = Fonts::default();
+        let (mut p, mut h) = layout_editable(&d, &mut f);
+        h.keep_cells();
+        let inside = h.points.iter().filter(|h| h.at(0, 12)).count();
+        assert!(if kind == 7 { inside < 2 } else { inside > 3 }, "{kind}: {inside} of {}", p.len());
+        let (mut counts, mut r, mut id) = ([0; 3], 60, 50_000);
+        for step in 0..60 {
+            let mut at = 12;
+            let before = d.clone();
+            let was = h.stale();
+            let what = dice.throw(12);
+            if what == 0 {
+                // Above or under the table.
+                at = [10, 11, 13, 15][dice.throw(4)];
+                d.sections[0].blocks[at] = para(id, dice.throw(30));
+            } else {
+                if dice.throw(5) == 0 {
+                    r = dice.throw(150);
+                }
+                let Block::Table(t) = &mut d.sections[0].blocks[12] else { unreachable!() };
+                let row = &mut t.rows[r];
+                let c = 1 + dice.throw(2);
+                let Block::Paragraph(old) = row.cells[c].blocks.last().unwrap().clone() else { unreachable!() };
+                let Block::Paragraph(mut q) = para(id, dice.throw(if what < 3 { 30 } else { 3 })) else { unreachable!() };
+                (q.prop.page_break_before, q.prop.keep_next) = (false, old.prop.keep_next && what != 4);
+                *row.cells[c].blocks.last_mut().unwrap() = Block::Paragraph(q);
+                row.texts[c] = TextStamp::default();
+                if what == 5 {
+                    row.cells[c].background = Some(0xDDEEFF);
+                }
+            }
+            id += 1;
+            let earlier = was.map(|_| h.pending().layout(&before, &mut f, &stop).unwrap());
+            let more = Some(dice.throw(3)).filter(|_| dice.throw(6) > 0);
+            let r = relayout_upto(&d, &mut f, (0, at), 0, more, &mut p, &mut h);
+            let (q, g) = layout_editable(&d, &mut f);
+            let place = format!("{kind}, step {step}, row {r:?}, block {at}, {more:?}: {r:?} up to {:?} of {}", h.stale(), q.len());
+            let (seen, right) = (shown(&p), shown(&q));
+            match r {
+                Relaid::Whole => {
+                    counts[0] += 1;
+                    let other = (0..right.len()).find(|i| seen.get(*i) != Some(&right[*i]));
+                    assert!(other.is_none(), "{place}: {other:?}\n{}\n{}", p[other.unwrap()].text(), q[other.unwrap()].text());
+                }
+                Relaid::Cut => {
+                    counts[1] += 1;
+                    let n = h.stale().unwrap();
+                    let other = (0..n).find(|i| seen[*i] != right[*i]);
+                    assert!(other.is_none(), "{place}: {other:?}");
+                    if h.apart() && dice.throw(2) == 0 {
+                        h.complete(&mut p, earlier.unwrap());
+                        assert!(shown(&p) == right, "the rest of before {place}");
+                    } else if dice.throw(3) == 0 {
+                        let rest = h.pending().layout(&d, &mut f, &stop).unwrap();
+                        assert!(kind == 7 || !rest.whole());
+                        h.complete(&mut p, rest);
+                        assert!(shown(&p) == right, "the rest of {place}");
+                    }
+                }
+                Relaid::No => {
+                    counts[2] += 1;
+                    (p, h) = (q, g);
+                    h.keep_cells();
+                    continue;
+                }
+            }
+            if h.stale().is_none() {
+                assert_eq!(h.points.len(), g.points.len(), "{place}");
+                assert!(h.points.iter().zip(&g.points).all(|(a, b)| a.same(b)), "{place}");
+            }
+            // A look at any page gives nearly what there is.
+            let from = dice.throw(q.len());
+            let (n, look) = preview(&d, &mut f, from, 1, &h).unwrap();
+            if kind != 7 && h.stale().is_none() {
+                assert!(n == from && look[0].texts.len() == q[from].texts.len(), "{place}: page {from}");
+            }
+        }
+        assert!(kind == 7 || counts[0] > 10 && counts[1] > 3 && counts[2] < 12, "{kind}: {counts:?}");
+    }
+}
+
+/// A letter in a cell measures the rows of a few pages, however many the table has.
+#[test]
+fn a_letter_in_a_long_table_only_measures_its_pages() {
+    let measured = |f: &mut dyn FnMut()| {
+        crate::table::MEASURED.set(0);
+        f();
+        crate::table::MEASURED.get()
+    };
+    let mut d = doc(0);
+    let mut t = long_table(0, &mut Dice(3));
+    // The same heights with other words, and 1500 rows.
+    t.rows = (0..10).flat_map(|k| t.rows.iter().cloned().map(move |mut r| { r.height = 20.; r.cells.truncate(3 - k % 2); r })).collect();
+    t.rows.iter_mut().for_each(|r| r.texts = r.cells.iter().map(|_| TextStamp::default()).collect());
+    d.sections[0].blocks = vec![para(1, 3), Block::Table(t), para(2, 3)];
+    let mut f = Fonts::default();
+    let (mut p, mut h) = (vec![], Checkpoints::default());
+    let all = measured(&mut || (p, h) = layout_editable(&d, &mut f));
+    assert_eq!(all, 1500);
+    h.keep_cells();
+    for (row, words, relaid) in [(700, 1, Relaid::Whole), (700, 2, Relaid::Whole), (2, 1, Relaid::Whole), (1400, 1, Relaid::Whole), (800, 60, Relaid::Cut)] {
+        let Block::Table(t) = &mut d.sections[0].blocks[1] else { unreachable!() };
+        t.rows[row].cells[1].blocks[0] = para(70_001, words);
+        t.rows[row].texts[1] = TextStamp::default();
+        let mut r = Relaid::No;
+        let n = measured(&mut || r = relayout_upto(&d, &mut f, (0, 1), 0, Some(2), &mut p, &mut h));
+        assert_eq!(r, relaid, "row {row}");
+        assert!(n < 250, "row {row}: {n}");
+    }
+    // The rest, only from there.
+    let n = measured(&mut || {
+        let r = h.pending().layout(&d, &mut Fonts::default(), &AtomicBool::new(false)).unwrap();
+        h.complete(&mut p, r);
+    });
+    assert!((600..800).contains(&n), "{n}");
+    assert!(shown(&p) == shown(&layout(&d, &mut f)));
+    // And what is written under it does not measure it.
+    d.sections[0].blocks[2] = para(3, 4);
+    let n = measured(&mut || assert_eq!(relayout_upto(&d, &mut f, (0, 2), 0, Some(2), &mut p, &mut h), Relaid::Whole));
+    assert!(n < 250, "{n}");
+}

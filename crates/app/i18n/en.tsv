@@ -3569,7 +3569,6 @@ PNG, sin pérdidas	PNG, lossless
 Por el alto (píxeles)	By height (pixels)
 Por el ancho (píxeles)	By width (pixels)
 Por la resolución (ppp)	By resolution (dpi)
-Qué	What
 SVG, vectorial	SVG, vector
 no se puede exportar	it cannot be exported
 {} × {} píxeles	{} × {} pixels
@@ -5835,3 +5834,10 @@ Por debajo de la media	Below average
 Por encima de la media	Above average
 Trimestre {} de cualquier año	Quarter {} of any year
 {} de cualquier año	{} of any year
+Dura {}	Lasts {}
+Quitar del final	Remove from the end
+Aparece en	Fade in
+Desaparece en	Fade out
+En segundos, o en minutos y segundos: 1:30	In seconds, or in minutes and seconds: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice does not read the trimming or the fades: it plays all of it.
+Se ha insertado «{}» en la diapositiva {}	“{}” has been inserted on slide {}

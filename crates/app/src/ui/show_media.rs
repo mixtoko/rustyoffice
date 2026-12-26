@@ -179,9 +179,10 @@ impl App {
         let e = self.show_view().and_then(|v| v.editor.as_mut()).ok_or("no se puede leer el vídeo o sonido")?;
         let how = e.media_play(k, c.shape);
         let b = e.media_bytes(&c.part).ok_or("no se puede leer el vídeo o sonido")?;
+        let heard = e.media_sound(k, c.shape);
         match self.show.as_mut() {
             Some(p) if c.video => p.clips.write(&c.part, &b).map(Some),
-            Some(p) => p.sound.clip(&mut p.clips, &c.part, &b, how.looping, how.slides, clicked).map(|_| None),
+            Some(p) => p.sound.clip(&mut p.clips, &c.part, &b, &heard, (how.looping, how.slides), clicked).map(|_| None),
             None => Ok(None),
         }
     }

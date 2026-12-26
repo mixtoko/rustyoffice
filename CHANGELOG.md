@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Changed
+- **RustyWriter: typing in a table of thousands of rows is as quick as in a short one**: only the page of the cell is laid out again, and what follows if the row is taller.
 - **RustyImpress and RustyDraw: the masters have a tab in the ribbon while they are changed**, with a new one, its copy, its name, the designs, the colors, the background and the way out. The menu of a master opens where the pointer is, not at the foot of the window, and the list of New Slide duplicates the one in view.
 - RustyDraw: Dimension Line in the Design tab takes the tool, with the options of the chosen one in its list; it only opened the options. The gallery is in view in the Insert tab.
 - RustyWriter: opening a long document and typing in it take a fifth fewer processor instructions, and exporting it to PDF a tenth.
@@ -109,6 +110,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
+  takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
+- **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
+  PowerPoint does, and what comes after it waits for the part that is left. An ODP keeps it too, but LibreOffice plays all of it.
 - **RustyWriter: numbers are recognized as they are typed in a table**, if it is asked for in that table (Table > Recognize Numbers as You Type): on leaving the cell they go to
   the right and keep their value and format («3» is «3.00 €» in a cell that had euros). They go to ODT as numbers of the table. Dates are not recognized.
 - **RustyWriter: emphasis marks**, a dot, a comma or a circle over each letter or a dot under it: they are drawn, go to PDF, HTML and EPUB, and are chosen in the character
@@ -188,6 +193,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The toolbar shows the buttons that one chooses, with the right button over it or from the View menu. Each program has its own.
 
 ### Fixed
+- RustyWriter: the number of pages of the document, written in a table or a text box, was always 1.
+- RustyImpress: a sound that is cut, fades or is not at its loudest plays so in the show, as videos did; and the narration of an exported video is as loud as it says. It was played whole and loud.
+- RustyImpress: a video that is still being read when one goes on with something else is put in the slide it was asked for, and nobody is moved from their slide, their document or
+  the text being typed.
+- ODP: a video or a sound that comes without its picture has a card in its place, plays, and is still there when it is saved. It was lost.
+- RustyDraw: the list of the pages to export as a picture is called Pages. It said What.
 - RustyCalc: the names of the fields and items of a pivot table are never translated in its dialog, in its design or in the slicers: a field called «Cantidad» was «Anzahl» in
   German.
 - RustyImpress: a slide with animations fills a screen of 1366×768 in the show. It left a black column at the right.

@@ -3569,7 +3569,6 @@ PNG, sin pérdidas	PNG, verlustfrei
 Por el alto (píxeles)	Nach Höhe (Pixel)
 Por el ancho (píxeles)	Nach Breite (Pixel)
 Por la resolución (ppp)	Nach Auflösung (dpi)
-Qué	Was
 SVG, vectorial	SVG, Vektorgrafik
 no se puede exportar	Export nicht möglich
 {} × {} píxeles	{} × {} Pixel
@@ -5833,3 +5832,10 @@ Por debajo de la media	Unter dem Durchschnitt
 Por encima de la media	Über dem Durchschnitt
 Trimestre {} de cualquier año	{}. Quartal eines beliebigen Jahres
 {} de cualquier año	{} eines beliebigen Jahres
+Dura {}	Dauert {}
+Quitar del final	Am Ende entfernen
+Aparece en	Einblenden
+Desaparece en	Ausblenden
+En segundos, o en minutos y segundos: 1:30	In Sekunden oder in Minuten und Sekunden: 1:30
+LibreOffice no lee el recorte ni los fundidos: allí se reproduce entero.	LibreOffice liest weder den Zuschnitt noch die Blenden: Dort wird alles abgespielt.
+Se ha insertado «{}» en la diapositiva {}	„{}“ wurde auf Folie {} eingefügt

@@ -9,7 +9,8 @@
 //! `c:x,y` clicks, `m:n,x,y,drag` presses the mouse `n` times that far from the cursor and moves
 //! it with the button held, `z:dx,dy` turns the wheel over the document (`z:^` with Control, `z:+`
 //! with Shift), `a:` does what a button does (see `ACTIONS`), `p:` pastes cells (`|`
-//! between rows), `b:` draws a text box to type in and `s:` saves.
+//! between rows), `f:` replaces everything found in a document (`f:what|by`, `f:/` with regular
+//! expressions), `b:` draws a text box to type in and `s:` saves.
 //!
 //! At the end everything is undone, which leaves what there was, and redone, which leaves what
 //! there is; and what is saved, read again, says what is on screen.
@@ -354,6 +355,16 @@ impl Desk {
                 let mut c = clip::Memory(Some(clip::Offer::new(v.replace('|', "\n"), None)));
                 self.app.paste_from(&mut c);
             }
+            "f" => {
+                if let (Some((what, by)), Some(View::Word(_))) = (v.split_once('|'), self.app.view()) {
+                    self.app.herr.options.regex = what.starts_with('/');
+                    self.app.query = Some(TextField::new(what.trim_start_matches('/')));
+                    self.app.replacement = Some(TextField::new(by));
+                    self.app.find_again();
+                    self.app.make(Action::Replace(true));
+                    (self.app.query, self.app.replacement) = (None, None);
+                }
+            }
             "b" => self.text_box(),
             "s" => self.save(path),
             _ => {}
@@ -584,6 +595,12 @@ mod tests {
         assert!(Typist::default().run(s, dir.path()), "{s}");
     }
 
+    #[test]
+    fn replaced_from_one_paragraph_to_another() {
+        for ext in ["docx", "odt"] {
+            run(&format!("docx es {ext}\nt:uno dos\nk:Enter\nk:Enter\nt:tres\nf:/^$|\nf:/ |\\n\nf:^p|x^p\ns:\nf:/(\\w)\\n(\\w)|$2\\n$1\nk:^z\nf:/\\n|-\nt:fin"));
+        }
+    }
     #[test]
     fn short_words_in_every_document() {
         for kind in ["docx es docx", "docx en odt", "xlsx es xlsx", "xlsx de ods", "pptx fr pptx", "pptx es odp", "odg es odg"] {

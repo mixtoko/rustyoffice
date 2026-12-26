@@ -3772,6 +3772,8 @@ mod same_edits_tests;
 #[cfg(test)]
 mod equation_tests;
 #[cfg(test)]
+mod find_lines_tests;
+#[cfg(test)]
 mod writer_tests;
 #[cfg(test)]
 mod odf_tests;
