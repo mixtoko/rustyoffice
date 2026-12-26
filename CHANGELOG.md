@@ -47,6 +47,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: hidden columns no longer count in the sums of the status bar, as in LibreOffice; hidden rows already did not.
 - RustyCalc: the arguments of a function stay in sight while cells of another sheet are being pointed at.
 - RustyCalc: screen readers call the box of the cell styles by its name; it was that of the paragraphs.
+- Screen readers no longer find, in some dialogs, one more control as large as the window and called as all its texts together.
 - RustyImpress: exporting or printing a range that is not there says so of slides, and not of pages.
 - RustyImpress and RustyDraw: a dimension line drawn along an edge of a shape goes on the side that is free. Its text came out over the shape.
 - RustyImpress: the first letter typed in the notes of a slide, after those of another, is undone with the ones that follow it. It took one more step.

@@ -339,7 +339,8 @@ impl App {
                 let z = if k + 1 < n { starts[k + 1].0 } else { self.areas.len() };
                 // A text drawn just before the backdrop belongs below it.
                 let texts = (0..notes.texts.len()).filter(|&t| (k == 0 || notes.texts[t].seq > a) && (k + 1 == n || notes.texts[t].seq <= z)).collect();
-                Layer { areas: (a..z).collect(), texts, backdrop }
+                // What covers the window under it is not a control.
+                Layer { areas: (a + backdrop.is_some() as usize..z).collect(), texts, backdrop }
             })
             .collect()
     }
