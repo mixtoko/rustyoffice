@@ -109,6 +109,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - ODP: the line spacing that does not depend on the font (`style:font-independent-line-spacing`) is seen as in LibreOffice, and kept.
 
 ### Added
+- **RustyWriter: find and replace goes from one paragraph to the next**: `^p`, `^l` and `^t` as in Word, and with regular expressions `\n`, `$` and `^$` as in LibreOffice. It
+  takes out the empty paragraphs and joins the lines pasted from a PDF. The first paragraph gives its format, and with the changes tracked each end is one of them.
 - **RustyImpress: the part of a video or a sound that plays is chosen in its options** (Audio or Video Playback…): from when to when, and how long it takes to come and to go. It is saved in PPTX as
   PowerPoint does, and what comes after it waits for the part that is left. An ODP keeps it too, but LibreOffice plays all of it.
 - **RustyWriter: numbers are recognized as they are typed in a table**, if it is asked for in that table (Table > Recognize Numbers as You Type): on leaving the cell they go to

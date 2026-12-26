@@ -589,6 +589,21 @@ pub(super) fn edits() -> Vec<Edit> {
     add("bookmark", Any, |e, s| e.set_bookmark(s, "marca"));
     v
 }
+/// Replacing from one paragraph to another. Apart: in a sweep they go after the others, so that a few of all
+/// of those are always the same few.
+fn line_edits() -> Vec<Edit> {
+    use On::*;
+    let mut v: Vec<Edit> = vec![];
+    let mut add = |name, on, make: Do| v.push(Edit { name, on, make, recorded: true });
+    add("join the lines", Caret, |e, s| find(e, s, "\\n", " ", true, false));
+    add("join what ends in a letter", Caret, |e, s| find(e, s, "([a-z])\\n([a-z])", "$1$2", true, false));
+    add("remove the empty lines", Caret, |e, s| find(e, s, "^\\s*$", "", true, false));
+    add("two ends are one", Caret, |e, s| find(e, s, "\\n\\n+", "\\n", true, false));
+    add("one line of each letter", Caret, |e, s| find(e, s, "([a-c])", "$1\\n", true, false));
+    add("lines the other way round", Caret, |e, s| find(e, s, "(\\w*)\\n(\\w*)", "$2\\n$1", true, false));
+    add("spaces are lines", Caret, |e, s| find(e, s, " ", "^p^px", false, false));
+    v
+}
 
 /// What came out wrong with an edit in a place.
 #[derive(Clone, Debug)]
@@ -728,7 +743,8 @@ fn tried(name: &'static str, bytes: &[u8], edit: &Edit, (a, b): ((usize, u32), (
 /// Every edit in every place of the documents that `chosen` says.
 fn sweep(chosen: &(dyn Fn(usize) -> bool + Sync), body: Option<&str>, name: Option<&str>) -> Vec<Wrong> {
     let mut work = vec![];
-    let all = edits();
+    let with_lines = || edits().into_iter().chain(line_edits()).collect::<Vec<_>>();
+    let (all, first) = (with_lines(), edits().len());
     let bodies: Vec<_> = bodies().into_iter().filter(|b| body.is_none_or(|x| b.0 == x)).map(|(n, b)| (n, bytes_of(&b))).collect();
     for (k, (_, bytes)) in bodies.iter().enumerate() {
         let e = open(bytes);
@@ -745,13 +761,14 @@ fn sweep(chosen: &(dyn Fn(usize) -> bool + Sync), body: Option<&str>, name: Opti
             }
         }
     }
+    work.sort_by_key(|w| w.1 >= first);
     let work: Vec<_> = work.into_iter().enumerate().filter(|(i, _)| chosen(*i)).map(|x| x.1).collect();
     eprintln!("{} edits", work.len());
     let next = std::sync::atomic::AtomicUsize::new(0);
     let threads = std::env::var("THREADS").ok().and_then(|n| n.parse().ok()).unwrap_or(3);
     std::thread::scope(|s| {
         let hands: Vec<_> = (0..threads).map(|_| s.spawn(|| {
-            let (all, mut o) = (edits(), vec![]);
+            let (all, mut o) = (with_lines(), vec![]);
             while let Some((k, n, a, b)) = work.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
                 o.extend(tried(bodies[*k].0, &bodies[*k].1, &all[*n], (*a, *b)));
             }
