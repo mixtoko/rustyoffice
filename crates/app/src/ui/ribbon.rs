@@ -357,6 +357,10 @@ fn drops(a: Action) -> bool {
     menus::opens_menu(a) || matches!(a, Action::MenuColor(_) | Action::TableMenu | Action::Ribbon(Op::ListMenu(..) | Op::Chart(dialog::OfChart::Kinds | dialog::OfChart::Elements | dialog::OfChart::Styles | dialog::OfChart::Palettes | dialog::OfChart::Parts))) || matches!(a, Action::Ribbon(Op::Part(p)) if parts::drops(p))
 }
 
+/// Whether the gallery of styles is seen as soon as a document is opened.
+pub(super) fn shows_looks() -> bool {
+    on() && how() & 4 == 0
+}
 impl App {
     /// Whether the ribbon is in the place of the bars.
     pub(super) fn has_ribbon(&self) -> bool {

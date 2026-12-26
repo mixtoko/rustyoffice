@@ -1030,8 +1030,10 @@ fn read(id: u64, path: &Path, whole: bool, sender: &EventSender, closed: &Atomic
             }
             set_fonts(&mut warnings, &f);
             send(p);
-            // Their faces are looked for here, and not while the window is drawn.
-            d.opening.styles.iter().for_each(|(_, c)| drop(f.find(&c.font, c.bold, c.italic)));
+            // Their faces are looked for here, and not while the window is drawn. The bold italic one has to be inflated.
+            if ribbon::shows_looks() {
+                d.opening.styles.iter().for_each(|(_, c)| drop(f.find(&c.font, c.bold, c.italic)));
+            }
             sender(Event::Looks(id, d.opening.styles));
             if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
                 warnings.insert(0, document::edit::DAMAGED.into());
