@@ -323,9 +323,6 @@ mod tests {
         // Files and programs are not links.
         b.app.open_slide_link();
         b.paint();
-        b.app.key(Key::Tab, Mods::default(), None);
-        b.app.key(Key::Tab, Mods::default(), None);
-        b.paint();
         write(&mut b, "file:///etc/passwd");
         b.app.key(Key::Enter, Mods::default(), None);
         assert!(b.app.dialog.is_some(), "refused");
