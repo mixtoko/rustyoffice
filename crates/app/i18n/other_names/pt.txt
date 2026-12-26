@@ -27,7 +27,7 @@ Spell(Check)	ortografia e gramática; verificador ortográfico; revisão
 Spell(AutocorrectOptions)	correção automática; aspas tipográficas; formatação automática
 Spell(LangMenu)	idioma de verificação; definir idioma
 Spell(Dictionaries)	instalar dicionário
-Find	pesquisar; localizar; painel de navegação
+Find	pesquisar; localizar
 Keys(Replace)	localizar e substituir
 Shared(Repeat)	repetir a última ação
 Windows(New)	ver lado a lado; duas janelas
@@ -36,8 +36,11 @@ Shared(FullScreen)	ocultar barras; ocultar o friso
 Ribbon(Use(true))	interface com separadores; mostrar o friso
 Help(Guide)	manual; guia do utilizador; tutorial
 Help(About)	versão; informações do produto
-Dialog(Open(Picture))	inserir imagem; imagem de ficheiro
+Image	inserir imagem; imagem de ficheiro; imagens
 Signing(ExportSigned)	assinatura digital; assinar documento; certificado
+~Quitar formato	limpar formatação; limpar formatação direta; limpar toda a formatação
+~Tamaño de la letra	tamanho do tipo de letra; tamanho da letra
+~Color de la letra	cor do tipo de letra; cor da letra
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unir horizontalmente; unir por linhas
 Habit(PasteOnly(0))	colar valores; colar sem fórmulas
@@ -45,7 +48,7 @@ Indent(1)	aumentar avanço; avanço
 Indent(-1)	diminuir avanço; reduzir avanço
 Dialog(Calc(More(Quick(Turn(45)))))	ângulo ascendente; texto na diagonal
 Data(Tool(AllRows))	limpar filtro; mostrar tudo; remover filtro
-Freeze	fixar painéis; congelar; bloquear linhas
+Freeze	fixar painéis; congelar; bloquear linhas; fixar linhas e colunas
 Dialog(Calc(Cells(FreezeFirst(true))))	fixar linha superior; fixar cabeçalhos
 Merge	unir e centrar; unir células; anular união; dividir células
 WrapText	moldar texto; quebra automática de texto
@@ -101,6 +104,12 @@ Dialog(Calc(Changes(Record)))	registo de alterações; realçar alterações
 Data(Group(true))	agrupar linhas; destaques; agrupar
 BordersMenu	limites das células; contornos
 Dialog(Calc(More(Show(Gridlines))))	ocultar linhas de grelha; linhas de grelha
+Decimals(1)	aumentar casas decimais; adicionar casa decimal
+Decimals(-1)	diminuir casas decimais; eliminar casa decimal
+MenuColor(true)	cor de preenchimento
+RenameSheet(0)	mudar o nome da folha
+Data(Tool(Menu(Breaks)))	inserir quebra de página; quebra de página
+StylesMenu	estilos de célula; estilos de células
 =writer
 MenuColor(true)	realçar; marcador fluorescente; cor de realce
 Writer(Paragraph)	avanço; avanço pendente; avanço da primeira linha; espaçamento; manter com o seguinte
@@ -134,11 +143,20 @@ WriterLayout(Marks)	caracteres não imprimíveis; mostrar tudo; marcas de parág
 WriterLayout(PageColorMenu)	fundo da página
 WriterLayout(Fill)	sombreado; preenchimento
 Ribbon(Part(Borders))	limites e sombreado; caixa
-TableMenu	grelha; nova tabela
+TableMenu	grelha; nova tabela; !tabela
 WriterLayout(TextToTable)	converter texto em tabela
 WriterLayout(WrapMenu)	moldar texto; à frente do texto; atrás do texto; em linha com o texto
 StylesMenu	galeria de estilos; título 1; cabeçalho 1
 Letters(Caps)	maiúsculas e minúsculas; tudo em maiúsculas
+PasteValues	colar especial
+Dialog(Open(Envelope))	envelopes
+WriterLayout(UpdateAll)	atualizar campo; atualizar campos; atualizar índice
+Ribbon(Part(Paper))	tamanho da página; tamanho do papel
+PageMenu	esquema de página; configurar página
+WriterLayout(Divide)	dividir células
+Herr(SpecialChars)	hífen opcional; espaço inseparável
+WriterLayout(Tool(WordCount))	contar palavras; contagem de palavras
+Lists(Menu)	lista com vários níveis
 =impress
 Ribbon(Part(Slides(Show(0))))	vista do apresentador; dois ecrãs
 Print	folhetos; imprimir notas; diapositivos por página
@@ -164,7 +182,7 @@ Impress(Extra(Obj(Crop)))	recortar para forma; proporção
 Impress(Extra(AnimationPane))	painel de animação; animação personalizada; remover animação
 Impress(TransitionMenu)	transição de diapositivos; efeito entre diapositivos
 Impress(Extra(ShowSettings))	configurar apresentação de diapositivos; repetição contínua; quiosque
-Present	do início; iniciar apresentação
+Present	do início; iniciar apresentação; ponteiro laser; apontador laser
 Impress(Mode(3))	vista de destaques
 LineSpacingMenu	espaçamento entre linhas; espaço entre parágrafos
 Ribbon(Part(Slides(Pen(1))))	realçador; realçar um pdf; anotar
@@ -172,6 +190,13 @@ Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
 Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
 Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
 Ribbon(Part(Slides(SwapFont)))	substituir tipos de letra; mudar todas as fontes
+Notes	notas do orador; notas
+Impress(DeleteSlide)	eliminar diapositivo
+Impress(Drawing(Tool(AreaDialog)))	preenchimento; preenchimento da forma; transparência
+Impress(OutlineMenu)	contorno da forma; contorno; cor da linha
+Impress(Extra(Obj(Step(true))))	trazer para a frente um nível; avançar
+Impress(Extra(Obj(Step(false))))	enviar para trás; recuar
+Impress(Extra(Obj(Snap(Menu))))	grelha; ajustar à grelha
 =draw
 Shared(ToDiagram)	converter em smartart
 Impress(Master(BackgroundMenu))	formatar fundo; estilos de fundo; cor de fundo; imagem de fundo
@@ -194,3 +219,6 @@ Ribbon(Part(Slides(Pen(0))))	caneta; tinta; rabisco; desenhar; anotar
 Ribbon(Part(Slides(Looks(false))))	estilos rápidos; galeria de estilos
 Ribbon(Part(Slides(Looks(true))))	moldura da imagem; efeitos da imagem
 Ribbon(Part(Slides(SwapFont)))	substituir tipos de letra; mudar todas as fontes
+Impress(Extra(Obj(Snap(Menu))))	grelha; ajustar à grelha
+Impress(Extra(Obj(Step(true))))	avançar
+Impress(Extra(Obj(Step(false))))	recuar

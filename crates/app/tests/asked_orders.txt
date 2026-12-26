@@ -1,0 +1,661 @@
+# What people that come from Office or LibreOffice look for in Find a Command, and the order that has to be
+# the first one, by its name in order_names.txt (or as it is in the code, for those that are not there);
+# `-` for what there is not. Checked by ui/shared/palette.rs, which writes what comes out with ASKED=1.
+=es writer
+pegado especial	PasteValues
+pegar especial	PasteValues
+pegar sin formato	PasteValues
+borrar formato	ClearFormat
+limpiar formato directo	ClearFormat
+borrar todo el formato	ClearFormat
+sobres	Dialog(Open(Envelope))
+etiquetas	Dialog(Open(Labels))
+actualizar campo	WriterLayout(UpdateAll)
+actualizar campos	WriterLayout(UpdateAll)
+campos	Habit(Fields)
+título de tabla	WriterLayout(Legend)
+insertar título	WriterLayout(Legend)
+diseño de página	PageMenu
+revisar ortografía	Spell(Check)
+revisión ortográfica	Spell(Check)
+guion opcional	Herr(SpecialChars)
+guiones	WriterLayout(HyphenOptions)
+espacio de no separación	Herr(SpecialChars)
+dictar	-
+traducir	-
+macros	-
+tabla	TableMenu
+insertar tabla	TableMenu
+eliminar tabla	RemoveTable
+dibujar tabla	TableMenu
+insertar imagen	Image
+imagen	Image
+imágenes en línea	Image
+panel de navegación	WriterLayout(Navigator)
+galería	StylesMenu
+navegador	WriterLayout(Navigator)
+marca de agua	WriterLayout(Watermark)
+nota al pie	Writer(Note(false))
+nota al final	Writer(Note(true))
+tabla de contenido	WriterLayout(Contents)
+actualizar tabla	WriterLayout(UpdateAll)
+comentario	>Editar/Comentarios
+nuevo comentario	Writer(Comment)
+control de cambios	>Editar/Control de cambios
+aceptar cambios	Writer(Decide(true))
+aceptar todos los cambios	Writer(DecideAll(true))
+rechazar cambios	Writer(Decide(false))
+comparar documentos	Writer(Compare(Compare))
+combinar correspondencia	MailMerge(Open)
+número de página	Writer(TextField(0))
+encabezado	OpenHeaderFooter(false)
+pie de página	Ribbon(Part(Edge(true)))
+márgenes	Ribbon(Part(Margins))
+orientación	Ribbon(Part(Turned))
+tamaño de página	Ribbon(Part(Paper))
+columnas	Writer(ColumnsMenu)
+salto de página	PageBreak
+salto de sección	>Insertar/Salto de sección
+números de línea	WriterLayout(LineNumbering)
+letra capital	WriterLayout(DropCap)
+interlineado	LineSpacingMenu
+sangría	Writer(Paragraph)
+espaciado	Writer(Paragraph)
+viñetas	ListText(false)
+numeración	ListText(true)
+lista multinivel	Lists(Menu)
+bordes	WriterLayout(TableBorders)
+sombreado	WriterLayout(Fill)
+negrita	Bold
+cursiva	Italic
+subrayado	Underline
+tachado	Strike
+superíndice	Letters(Position(1))
+subíndice	Letters(Position(-1))
+color de fuente	MenuColor(false)
+color de texto	MenuColor(false)
+tamaño de fuente	MenuSize
+resaltado	MenuColor(true)
+versalitas	Letters(SmallCaps)
+mayúsculas	Letters(Case(Some(Upper)))
+estilos	WriterLayout(Styles)
+modificar estilo	WriterLayout(Styles)
+ecuación	Equation
+símbolo	Herr(SpecialChars)
+hipervínculo	Writer(Link)
+insertar enlace	Writer(Link)
+marcador	Writer(Bookmarks)
+referencia cruzada	WriterLayout(Reference)
+cita	WriterLayout(Citation)
+bibliografía	WriterLayout(Bibliography)
+contar palabras	WriterLayout(Tool(WordCount))
+recuento de palabras	WriterLayout(Tool(WordCount))
+buscar	Find
+reemplazar	Keys(Replace)
+ir a	WriterLayout(Tool(GoToPage))
+seleccionar todo	All
+regla	WriterLayout(Rulers)
+líneas de cuadrícula	-
+zoom	Shared(Zoom(Menu))
+vista previa de impresión	Print
+una página	Shared(Zoom(Single))
+propiedades	Herr(Properties)
+proteger documento	WriterLayout(Protect)
+cuadro de texto	WriterLayout(Draw(0))
+formas	WriterLayout(MoreShapes)
+wordart	Shared(Fontwork)
+smartart	Shared(Diagram)
+gráfico	Dialog(Open(NewChart))
+fecha y hora	Writer(FieldsMenu)
+copiar formato	Letters(Brush)
+pegar formato	Letters(PasteLook)
+opciones	Common(Preferences)
+copiar	Copy
+guardar como	SaveAs
+exportar a pdf	ExportPdf
+imprimir	Print
+deshacer	Undo
+sinónimos	WriterLayout(Thesaurus)
+idioma	>Herramientas/Idioma
+autocorrección	Spell(AutocorrectOptions)
+convertir tabla en texto	WriterLayout(TableToText)
+combinar celdas	WriterLayout(Merge)
+dividir celdas	WriterLayout(Divide)
+insertar fila	WriterLayout(TableBefore(false))
+borrar fila	TableCells(false, true)
+eliminar columna	TableCells(true, true)
+ordenar	WriterLayout(Sort)
+alinear al centro	WriterLayout(Cells(1, 1))
+centrar	HAlign(1)
+justificar	HAlign(3)
+=es calc
+fijar filas y columnas	Freeze
+inmovilizar paneles	Freeze
+aumentar decimales	Decimals(1)
+disminuir decimales	Decimals(-1)
+quitar decimales	Decimals(-1)
+añadir decimales	Decimals(1)
+macros	-
+pegado especial	PasteValues
+pegar valores	Habit(PasteOnly(0))
+borrar formato	ClearFormat
+limpiar formato directo	ClearFormat
+insertar fila	Rows(1)
+insertar filas	Rows(1)
+insertar columna	Columns(1)
+eliminar filas	Rows(-1)
+eliminar columna	Columns(-1)
+ocultar filas	Hide(true, true)
+ocultar columna	Hide(false, true)
+mostrar columnas	Hide(false, false)
+alto de fila	Dialog(Calc(Cells(Size(true))))
+ancho de columna	Dialog(Calc(Cells(Size(false))))
+combinar celdas	>Formato/Combinar celdas
+combinar y centrar	Merge
+ajustar texto	WrapText
+formato de celdas	Dialog(Open(Format))
+formato condicional	Dialog(Open(Conditional))
+formato de número	FormatMenu
+moneda	FormatMenu
+porcentaje	Format(5)
+bordes	BordersMenu
+color de relleno	MenuColor(true)
+color de fondo	MenuColor(true)
+color de fuente	MenuColor(false)
+alinear a la derecha	HAlign(2)
+filtro	Filter
+filtro avanzado	Data(Tool(AdvancedFilter))
+filtro automático	Filter
+ordenar	Dialog(Open(Sort))
+ordenar ascendente	Sort(false)
+eliminar duplicados	Dialog(Open(Duplicates))
+texto en columnas	Dialog(Open(Columns))
+validación de datos	Dialog(Open(Validation))
+validez	Dialog(Open(Validation))
+tabla dinámica	Data(Pivot)
+gráfico	ChartMenu
+insertar gráfico	Data(Advised)
+minigráficos	Data(Tool(Menu(Sparklines)))
+imagen	Image
+insertar imagen	Image
+comentario	>Editar/Comentarios
+insertar comentario	Dialog(Open(Thread))
+nota	Dialog(Open(Note))
+hipervínculo	Dialog(Open(Link))
+función	Dialog(Open(FunctionWizard))
+insertar función	Dialog(Open(FunctionWizard))
+autosuma	Sum
+suma	Ribbon(Part(Total(0)))
+administrador de nombres	Dialog(Open(Names))
+buscar objetivo	Data(GoalSeek)
+solver	Data(Tool(Solver))
+escenarios	Data(Tool(Scenarios))
+subtotales	Data(Subtotals)
+agrupar	Data(Group(true))
+desagrupar	Data(Group(false))
+proteger hoja	Dialog(Open(Protect(Some(0))))
+proteger libro	Dialog(Open(Protect(None)))
+rastrear precedentes	Data(Tool(Trace(true)))
+rastrear dependientes	Data(Tool(Trace(false)))
+mostrar fórmulas	Dialog(Calc(Cells(Formulas)))
+calcular ahora	Dialog(Calc(Cells(Recalculate)))
+área de impresión	Dialog(DoSheet(Area(true)))
+salto de página	Data(Tool(Menu(Breaks)))
+insertar salto de página	Data(Tool(Menu(Breaks)))
+encabezado y pie de página	OpenHeaderFooter(false)
+márgenes	Ribbon(Part(Margins))
+orientación	Ribbon(Part(Turned))
+imprimir títulos	Dialog(Open(SheetPrint))
+vista previa	Print
+dividir	Dialog(Calc(Split))
+dividir ventana	Dialog(Calc(Split))
+renombrar hoja	RenameSheet(0)
+cambiar nombre de hoja	RenameSheet(0)
+mover o copiar hoja	Dialog(Open(MoveSheet(0)))
+eliminar hoja	RemoveSheet(0)
+insertar hoja	NewSheet
+color de pestaña	Dialog(Open(SheetColor(0)))
+ocultar hoja	Dialog(DoSheet(Hide(0)))
+buscar y reemplazar	Keys(Replace)
+ir a	Dialog(Calc(More(Special)))
+relleno rápido	Dialog(Calc(More(FlashFill)))
+rellenar hacia abajo	Dialog(Calc(Cells(Fill(Down))))
+series	Dialog(Calc(Cells(Series)))
+segmentación de datos	Data(Tool(Slicers))
+tabla	Data(Tool(Table(0)))
+dar formato como tabla	Data(Tool(Table(0)))
+estilos de celda	StylesMenu
+fecha	Format(6)
+separador de miles	Dialog(Open(Format))
+importar csv	Data(ImportCsv)
+exportar a pdf	ExportPdf
+ortografía	Spell(Check)
+zoom	Shared(Zoom(Menu))
+cuadro de texto	Data(Tool(Shape(0)))
+formas	Data(Tool(Menu(Shapes)))
+líneas de cuadrícula	Dialog(Calc(More(Show(Gridlines))))
+traducir	-
+opciones	Common(Preferences)
+=es impress
+cuadrícula	Impress(Extra(Obj(Snap(Menu))))
+puntero láser	Present
+3d	-
+formato 3d	-
+temas	Impress(Master(Designs))
+quitar fondo	Shared(Recolor)
+nueva diapositiva	Impress(NewSlideMenu)
+diapositiva nueva	Impress(NewSlideMenu)
+duplicar diapositiva	Impress(Duplicate)
+eliminar diapositiva	Impress(DeleteSlide)
+ocultar diapositiva	Impress(Hide)
+diseño	Impress(LayoutMenu)
+diseño de diapositiva	Impress(LayoutMenu)
+patrón de diapositivas	Impress(Mode(2))
+transiciones	Impress(TransitionMenu)
+animaciones	Impress(AnimationMenu)
+animación	Impress(AnimationMenu)
+panel de animación	Impress(Extra(AnimationPane))
+tamaño de diapositiva	Ribbon(Part(SlideSizes))
+fondo	Impress(Master(BackgroundMenu))
+formato de fondo	Impress(Master(BackgroundMenu))
+presentación	Present
+desde el principio	Present
+desde la diapositiva actual	PresentHere
+vista moderador	Ribbon(Part(Slides(Show(0))))
+grabar presentación	>Presentación/Grabar
+ensayar intervalos	Impress(Extra(Rehearse))
+notas del orador	Notes
+notas	Notes
+página de notas	Impress(Mode(4))
+clasificador de diapositivas	Impress(Mode(1))
+esquema	Impress(Mode(3))
+insertar imagen	Image
+imagen	Image
+galería	Impress(Extra(Obj(Deck(Gallery))))
+vídeo	Impress(Extra(InsertMedia))
+audio	Impress(Extra(InsertMedia))
+grabación de pantalla	-
+tabla	TableMenu
+gráfico	Dialog(Open(NewChart))
+formas	>Insertar/Forma
+cuadro de texto	Impress(Extra(Place(255)))
+wordart	Shared(Fontwork)
+smartart	Shared(Diagram)
+encabezado y pie de página	Impress(Master(Footer))
+número de diapositiva	Impress(Extra(Obj(Deck(Field(2)))))
+fecha y hora	Impress(Master(Footer))
+alinear	>Formato/Alinear
+distribuir	Impress(Drawing(Distribute(true)))
+traer al frente	Impress(ToFront(true))
+enviar al fondo	Impress(ToFront(false))
+traer adelante	Impress(Extra(Obj(Step(true))))
+agrupar	Impress(Group)
+desagrupar	Impress(Ungroup)
+girar	>Formato/Girar y voltear
+voltear horizontal	Impress(Drawing(Flip(true)))
+recortar	Impress(Extra(Obj(Crop)))
+recortar imagen	Impress(Extra(Obj(Crop)))
+relleno	Impress(Drawing(Tool(AreaDialog)))
+relleno de forma	Impress(Drawing(Tool(AreaDialog)))
+contorno de forma	Impress(OutlineMenu)
+contorno	Impress(OutlineMenu)
+efectos de forma	Impress(Extra(Obj(Object(Properties))))
+sombra	Impress(Extra(Obj(Object(Properties))))
+transparencia	Impress(Drawing(Tool(AreaDialog)))
+combinar formas	>Formato/Combinar formas
+editar puntos	Impress(Extra(Obj(Curve(Points))))
+guías	Impress(Extra(Obj(Snap(Guides))))
+reglas	Impress(Drawing(Tool(Rulers)))
+regla	Impress(Drawing(Tool(Rulers)))
+sección	>Diapositiva/Sección
+comentario	Impress(Extra(Obj(NewComment)))
+hipervínculo	Herr(Link)
+acción	Impress(Extra(Obj(ClickAction)))
+botón de acción	Impress(Extra(Obj(ClickAction)))
+copiar formato	Letters(Brush)
+viñetas	ListText(false)
+numeración	ListText(true)
+interlineado	LineSpacingMenu
+columnas	Ribbon(Part(Slides(Columns)))
+dirección del texto	-
+color de fuente	MenuColor(false)
+tamaño de fuente	MenuSize
+negrita	Bold
+tachado	Strike
+buscar	Find
+reemplazar	Keys(Replace)
+reemplazar fuentes	Ribbon(Part(Slides(SwapFont)))
+exportar a pdf	ExportPdf
+guardar como	SaveAs
+imprimir	Print
+documentos	Print
+macros	-
+traducir	-
+dictar	-
+ortografía	Spell(Check)
+sinónimos	WriterLayout(Thesaurus)
+propiedades	Herr(Properties)
+opciones	Common(Preferences)
+pegado especial	Impress(Extra(Obj(Deck(PasteSpecial))))
+borrar formato	ClearFormat
+quitar formato	ClearFormat
+subtítulos	-
+personalizar presentación	Impress(Extra(CustomShows))
+configurar presentación	Impress(Extra(ShowSettings))
+presentación personalizada	Impress(Extra(CustomShows))
+zoom	Shared(Zoom(Menu))
+panel de selección	Impress(Extra(Obj(Object(Pane))))
+texto alternativo	Impress(Extra(Obj(Object(Properties))))
+=es draw
+insertar imagen	Image
+imagen	Image
+forma	>Insertar/Forma
+formas	>Insertar/Forma
+rectángulo	Impress(Drawing(Herr(5)))
+elipse	Impress(Drawing(Herr(6)))
+línea	Impress(Drawing(Herr(1)))
+flecha	Impress(Drawing(Herr(2)))
+curva	Impress(Extra(Obj(Curve(Pen(0)))))
+polígono	Impress(Extra(Obj(Curve(Pen(1)))))
+conector	>Insertar/Conector
+conectores	>Insertar/Conector
+cuadro de texto	Impress(Drawing(Herr(8)))
+texto	Shared(Object(New(Text)))
+tabla	TableMenu
+gráfico	Dialog(Open(NewChart))
+capas	Impress(Drawing(Tool(LayersDialog)))
+nueva capa	Impress(Drawing(Tool(LayersDialog)))
+nueva página	Impress(Drawing(NewPage))
+página nueva	Impress(Drawing(NewPage))
+eliminar página	Impress(DeleteSlide)
+duplicar página	Impress(Duplicate)
+tamaño de página	Impress(Drawing(Tool(PageDialog)))
+márgenes	Impress(Drawing(Tool(PageDialog)))
+orientación	Impress(Drawing(Tool(PageDialog)))
+fondo	Impress(Master(BackgroundMenu))
+color de relleno	Impress(Drawing(Tool(Fill(0))))
+relleno	Impress(Drawing(Tool(FillMenu)))
+degradado	Impress(Drawing(Tool(Fill(2))))
+transparencia	Impress(Drawing(Tool(Fill(14))))
+sombra	Impress(Extra(Obj(Object(Properties))))
+línea de contorno	Impress(OutlineMenu)
+grosor de línea	Impress(Drawing(WidthMenu))
+alinear	>Formato/Alinear
+distribuir	Impress(Drawing(Distribute(true)))
+traer al frente	Impress(ToFront(true))
+enviar al fondo	Impress(ToFront(false))
+agrupar	Impress(Group)
+desagrupar	Impress(Ungroup)
+entrar en el grupo	Impress(Extra(Obj(EnterGroup)))
+combinar	Impress(Extra(Obj(Curve(Combine(3)))))
+dividir	Impress(Extra(Obj(Curve(Apart))))
+restar	Impress(Extra(Obj(Curve(Combine(1)))))
+intersecar	Impress(Extra(Obj(Curve(Combine(2)))))
+girar	>Formato/Girar y voltear
+rotar	>Formato/Girar y voltear
+voltear	Impress(Drawing(Flip(true)))
+voltear verticalmente	Impress(Drawing(Flip(false)))
+posición y tamaño	Impress(Extra(Obj(Format(0))))
+editar puntos	Impress(Extra(Obj(Curve(Points))))
+convertir en curva	Impress(Extra(Obj(Curve(ToCurve))))
+convertir en contorno	Impress(Extra(Obj(Curve(Menu))))
+cuadrícula	Impress(Extra(Obj(Snap(Menu))))
+ajustar a la cuadrícula	Impress(Extra(Obj(Snap(Menu))))
+guías	Impress(Extra(Obj(Snap(Guides))))
+regla	Impress(Drawing(Tool(Rulers)))
+puntos de adhesión	-
+duplicar	Impress(Extra(Obj(DuplicateDialog)))
+recortar	Impress(Extra(Obj(Crop)))
+recortar imagen	Impress(Extra(Obj(Crop)))
+exportar a pdf	ExportPdf
+exportar como imagen	>Archivo/Exportar como imagen
+exportar	SaveAs
+guardar como svg	>Archivo/Exportar como imagen
+imprimir	Print
+zoom	Shared(Zoom(Menu))
+estilos	Ribbon(Part(Slides(Looks(true))))
+wordart	Shared(Fontwork)
+fontwork	Shared(Fontwork)
+negrita	Bold
+color de fuente	MenuColor(false)
+tamaño de fuente	MenuSize
+viñetas	ListText(false)
+interlineado	LineSpacingMenu
+cotas	Impress(Drawing(Tool(MeasureTool)))
+línea de cota	Impress(Drawing(Tool(MeasureTool)))
+censurar	>Herramientas/Censurar
+mapa de imagen	Shared(ImageMap)
+hipervínculo	Herr(Link)
+insertar enlace	Herr(Link)
+campos	Impress(Extra(Obj(Deck(FieldMenu))))
+número de página	Impress(Extra(Obj(Deck(FieldMenu))))
+vectorizar	-
+pegado especial	Impress(Extra(Obj(Deck(PasteSpecial))))
+borrar formato	ClearFormat
+galería	Impress(Extra(Obj(Deck(Gallery))))
+macros	-
+traducir	-
+3d	-
+opciones	Common(Preferences)
+propiedades	Herr(Properties)
+buscar	Find
+reemplazar	Keys(Replace)
+ortografía	Spell(Check)
+=en writer
+paste special	PasteValues
+clear formatting	ClearFormat
+clear direct formatting	ClearFormat
+envelopes	Dialog(Open(Envelope))
+labels	Dialog(Open(Labels))
+update field	WriterLayout(UpdateAll)
+update fields	WriterLayout(UpdateAll)
+caption	WriterLayout(Legend)
+layout	PageMenu
+spelling	Spell(Check)
+optional hyphen	Herr(SpecialChars)
+hyphenation	WriterLayout(HyphenOptions)
+dictate	-
+translate	-
+macros	-
+table	TableMenu
+insert table	TableMenu
+delete table	RemoveTable
+insert picture	Image
+picture	Image
+image	Image
+navigation pane	WriterLayout(Navigator)
+gallery	StylesMenu
+watermark	WriterLayout(Watermark)
+footnote	Writer(Note(false))
+endnote	Writer(Note(true))
+table of contents	WriterLayout(Contents)
+comment	>Editar/Comentarios
+new comment	Writer(Comment)
+track changes	>Editar/Control de cambios
+accept all changes	Writer(DecideAll(true))
+compare documents	Writer(Compare(Compare))
+mail merge	MailMerge(Open)
+page number	Writer(TextField(0))
+header	OpenHeaderFooter(false)
+footer	Ribbon(Part(Edge(true)))
+margins	Ribbon(Part(Margins))
+orientation	Ribbon(Part(Turned))
+page size	Ribbon(Part(Paper))
+columns	Writer(ColumnsMenu)
+page break	PageBreak
+section break	>Insertar/Salto de sección
+line numbers	WriterLayout(LineNumbering)
+drop cap	WriterLayout(DropCap)
+line spacing	LineSpacingMenu
+bullets	ListText(false)
+numbering	ListText(true)
+multilevel list	Lists(Menu)
+borders	WriterLayout(TableBorders)
+strikethrough	Strike
+superscript	Letters(Position(1))
+font color	MenuColor(false)
+font size	MenuSize
+highlight	MenuColor(true)
+styles	WriterLayout(Styles)
+equation	Equation
+symbol	Herr(SpecialChars)
+hyperlink	Writer(Link)
+bookmark	Writer(Bookmarks)
+cross-reference	WriterLayout(Reference)
+word count	WriterLayout(Tool(WordCount))
+find	Find
+replace	Keys(Replace)
+go to	WriterLayout(Tool(GoToPage))
+ruler	WriterLayout(Rulers)
+zoom	Shared(Zoom(Menu))
+text box	WriterLayout(Draw(0))
+shapes	WriterLayout(MoreShapes)
+date and time	Writer(FieldsMenu)
+format painter	Letters(Brush)
+paste formatting	Letters(PasteLook)
+thesaurus	WriterLayout(Thesaurus)
+language	>Herramientas/Idioma
+merge cells	WriterLayout(Merge)
+insert row	WriterLayout(TableBefore(false))
+delete row	TableCells(false, true)
+sort	WriterLayout(Sort)
+=en calc
+decrease decimal	Decimals(-1)
+increase decimal	Decimals(1)
+paste special	PasteValues
+freeze rows and columns	Freeze
+freeze panes	Freeze
+insert rows	Rows(1)
+insert row	Rows(1)
+delete column	Columns(-1)
+hide rows	Hide(true, true)
+row height	Dialog(Calc(Cells(Size(true))))
+column width	Dialog(Calc(Cells(Size(false))))
+merge cells	>Formato/Combinar celdas
+wrap text	WrapText
+format cells	Dialog(Open(Format))
+conditional formatting	Dialog(Open(Conditional))
+currency	FormatMenu
+percent	Format(5)
+fill color	MenuColor(true)
+background color	MenuColor(true)
+font color	MenuColor(false)
+filter	Filter
+autofilter	Filter
+sort	Dialog(Open(Sort))
+sort descending	Sort(true)
+remove duplicates	Dialog(Open(Duplicates))
+text to columns	Dialog(Open(Columns))
+data validation	Dialog(Open(Validation))
+pivot table	Data(Pivot)
+chart	ChartMenu
+image	Image
+comment	>Editar/Comentarios
+note	Dialog(Open(Note))
+function	Dialog(Open(FunctionWizard))
+autosum	Sum
+name manager	Dialog(Open(Names))
+goal seek	Data(GoalSeek)
+subtotal	Data(Subtotals)
+protect sheet	Dialog(Open(Protect(Some(0))))
+trace precedents	Data(Tool(Trace(true)))
+show formulas	Dialog(Calc(Cells(Formulas)))
+print area	Dialog(DoSheet(Area(true)))
+page break	Data(Tool(Menu(Breaks)))
+header and footer	OpenHeaderFooter(false)
+print titles	Dialog(Open(SheetPrint))
+split	Dialog(Calc(Split))
+rename sheet	RenameSheet(0)
+delete sheet	RemoveSheet(0)
+insert sheet	NewSheet
+tab color	Dialog(Open(SheetColor(0)))
+flash fill	Dialog(Calc(More(FlashFill)))
+fill down	Dialog(Calc(Cells(Fill(Down))))
+slicer	Data(Tool(Slicers))
+format as table	Data(Tool(Table(0)))
+cell styles	StylesMenu
+clear formatting	ClearFormat
+macros	-
+gridlines	Dialog(Calc(More(Show(Gridlines))))
+=en impress
+themes	Impress(Master(Designs))
+grid	Impress(Extra(Obj(Snap(Menu))))
+laser pointer	Present
+remove background	Shared(Recolor)
+new slide	Impress(NewSlideMenu)
+duplicate slide	Impress(Duplicate)
+hide slide	Impress(Hide)
+layout	Impress(LayoutMenu)
+slide layout	Impress(LayoutMenu)
+slide master	Impress(Mode(2))
+master slide	Impress(Mode(2))
+transitions	Impress(TransitionMenu)
+animations	Impress(AnimationMenu)
+slide size	Ribbon(Part(SlideSizes))
+from current slide	PresentHere
+presenter view	Ribbon(Part(Slides(Show(0))))
+record slide show	>Presentación/Grabar
+speaker notes	Notes
+slide sorter	Impress(Mode(1))
+picture	Image
+video	Impress(Extra(InsertMedia))
+audio	Impress(Extra(InsertMedia))
+table	TableMenu
+chart	Dialog(Open(NewChart))
+shapes	>Insertar/Forma
+text box	Impress(Extra(Place(255)))
+bring to front	Impress(ToFront(true))
+send to back	Impress(ToFront(false))
+group	>Formato/Grupo
+ungroup	Impress(Ungroup)
+rotate	>Formato/Girar y voltear
+flip horizontal	Impress(Drawing(Flip(true)))
+crop	Impress(Extra(Obj(Crop)))
+shape fill	Impress(Drawing(Tool(AreaDialog)))
+shape outline	Impress(OutlineMenu)
+merge shapes	>Formato/Combinar formas
+edit points	Impress(Extra(Obj(Curve(Points))))
+guides	Impress(Extra(Obj(Snap(Guides))))
+section	>Diapositiva/Sección
+custom slide show	Impress(Extra(CustomShows))
+paste special	Impress(Extra(Obj(Deck(PasteSpecial))))
+clear formatting	ClearFormat
+selection pane	Impress(Extra(Obj(Object(Pane))))
+alt text	Impress(Extra(Obj(Object(Properties))))
+macros	-
+screen recording	-
+=en draw
+rectangle	Impress(Drawing(Herr(5)))
+ellipse	Impress(Drawing(Herr(6)))
+line	Impress(Drawing(Herr(1)))
+arrow	Impress(Drawing(Herr(2)))
+curve	Impress(Extra(Obj(Curve(Pen(0)))))
+polygon	Impress(Extra(Obj(Curve(Pen(1)))))
+connector	>Insertar/Conector
+layers	Impress(Drawing(Tool(LayersDialog)))
+new page	Impress(Drawing(NewPage))
+delete page	Impress(DeleteSlide)
+page size	Impress(Drawing(Tool(PageDialog)))
+fill	Impress(Drawing(Tool(FillMenu)))
+gradient	Impress(Drawing(Tool(Fill(2))))
+bring to front	Impress(ToFront(true))
+group	>Formato/Grupo
+combine	Impress(Extra(Obj(Curve(Combine(3)))))
+rotate	>Formato/Girar y voltear
+flip	Impress(Drawing(Flip(true)))
+position and size	Impress(Extra(Obj(Format(0))))
+edit points	Impress(Extra(Obj(Curve(Points))))
+grid	Impress(Extra(Obj(Snap(Menu))))
+snap to grid	Impress(Extra(Obj(Snap(Grid))))
+glue points	-
+crop	Impress(Extra(Obj(Crop)))
+export	SaveAs
+image	Image
+picture	Image
+table	TableMenu
+text box	Impress(Drawing(Herr(8)))
+fontwork	Shared(Fontwork)
+dimension line	Impress(Drawing(Tool(MeasureTool)))
+redact	>Herramientas/Censurar
+hyperlink	Herr(Link)
+paste special	Impress(Extra(Obj(Deck(PasteSpecial))))

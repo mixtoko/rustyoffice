@@ -27,7 +27,7 @@ Spell(Check)	controllo ortografia e grammatica; correttore ortografico; revision
 Spell(AutocorrectOptions)	correzione automatica; virgolette tipografiche; formattazione automatica
 Spell(LangMenu)	lingua di correzione; imposta lingua
 Spell(Dictionaries)	installa dizionario
-Find	ricerca; trova testo; riquadro di spostamento
+Find	ricerca; trova testo
 Keys(Replace)	trova e sostituisci
 Shared(Repeat)	ripeti ultima azione
 Windows(New)	affianca; due finestre
@@ -36,8 +36,11 @@ Shared(FullScreen)	nascondi barre; nascondi barra multifunzione
 Ribbon(Use(true))	interfaccia a schede; mostra barra multifunzione
 Help(Guide)	manuale; guida utente; esercitazione
 Help(About)	versione; informazioni sul prodotto
-Dialog(Open(Picture))	inserisci immagine; immagine da file
+Image	inserisci immagine; immagine da file; immagini
 Signing(ExportSigned)	firma digitale; firma documento; certificato
+~Quitar formato	cancella formattazione; pulisci formattazione diretta; cancella tutta la formattazione
+~Tamaño de la letra	dimensione carattere
+~Color de la letra	colore carattere; colore del carattere
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	unisci attraverso; unisci righe
 Habit(PasteOnly(0))	incolla valori; incolla senza formule
@@ -101,6 +104,12 @@ Dialog(Calc(Changes(Record)))	revisioni; evidenzia modifiche
 Data(Group(true))	raggruppa righe; struttura; raggruppa
 BordersMenu	bordi celle; linee delle celle
 Dialog(Calc(More(Show(Gridlines))))	togli griglia; nascondi griglia
+Decimals(1)	aumenta decimali; aggiungi posizione decimale
+Decimals(-1)	diminuisci decimali; elimina posizione decimale
+MenuColor(true)	colore riempimento; colore di riempimento
+RenameSheet(0)	rinomina foglio
+Data(Tool(Menu(Breaks)))	inserisci interruzione di pagina; interruzione di pagina
+StylesMenu	stili cella; stile cella
 =writer
 MenuColor(true)	evidenziare; evidenziatore; colore evidenziatore testo
 Writer(Paragraph)	rientro; rientro sporgente; rientro prima riga; spaziatura; mantieni con il successivo
@@ -134,11 +143,20 @@ WriterLayout(Marks)	caratteri non stampabili; mostra tutto; segni di paragrafo
 WriterLayout(PageColorMenu)	sfondo pagina
 WriterLayout(Fill)	sfondo; riempimento
 Ribbon(Part(Borders))	bordi e sfondo; riquadro
-TableMenu	griglia; nuova tabella
+TableMenu	griglia; nuova tabella; !tabella
 WriterLayout(TextToTable)	converti testo in tabella
 WriterLayout(WrapMenu)	disponi testo; davanti al testo; dietro al testo; in linea con il testo
 StylesMenu	raccolta stili; titolo 1
 Letters(Caps)	maiuscole/minuscole; tutto maiuscolo
+PasteValues	incolla speciale
+Dialog(Open(Envelope))	buste
+WriterLayout(UpdateAll)	aggiorna campo; aggiorna campi; aggiorna sommario
+Ribbon(Part(Paper))	dimensioni pagina; formato carta
+PageMenu	layout di pagina; imposta pagina
+WriterLayout(Divide)	dividi celle
+Herr(SpecialChars)	sillabazione facoltativa; trattino facoltativo; spazio unificatore
+WriterLayout(Tool(WordCount))	conteggio parole
+Lists(Menu)	elenco a più livelli
 =impress
 Ribbon(Part(Slides(Show(0))))	visualizzazione relatore; due schermi
 Print	stampati; stampare le note; diapositive per pagina
@@ -164,7 +182,7 @@ Impress(Extra(Obj(Crop)))	ritaglia in base a forma; proporzioni
 Impress(Extra(AnimationPane))	riquadro animazione; animazione personalizzata; rimuovere animazione
 Impress(TransitionMenu)	cambio diapositiva; effetto tra diapositive
 Impress(Extra(ShowSettings))	imposta presentazione; ciclo continuo; chiosco
-Present	dall'inizio; avvia presentazione
+Present	dall'inizio; avvia presentazione; puntatore laser
 Impress(Mode(3))	visualizzazione struttura
 LineSpacingMenu	interlinea; spazio tra paragrafi
 Ribbon(Part(Slides(Pen(1))))	evidenziatore; evidenziare un pdf; annotare
@@ -172,6 +190,13 @@ Ribbon(Part(Slides(Pen(0))))	penna; input penna; scarabocchio; disegnare; annota
 Ribbon(Part(Slides(Looks(false))))	stili veloci; raccolta stili
 Ribbon(Part(Slides(Looks(true))))	cornice immagine; effetti immagine
 Ribbon(Part(Slides(SwapFont)))	sostituisci tipi di carattere; cambiare tutti i caratteri
+Notes	note del relatore; note
+Impress(DeleteSlide)	elimina diapositiva
+Impress(Drawing(Tool(AreaDialog)))	riempimento; riempimento forma; trasparenza
+Impress(OutlineMenu)	contorno forma; contorno; colore linea
+Impress(Extra(Obj(Step(true))))	porta avanti
+Impress(Extra(Obj(Step(false))))	porta indietro
+Impress(Extra(Obj(Snap(Menu))))	griglia; aggancia alla griglia
 =draw
 Shared(ToDiagram)	converti in smartart
 Impress(Master(BackgroundMenu))	formato sfondo; stili sfondo; colore di sfondo; immagine di sfondo
@@ -194,3 +219,6 @@ Ribbon(Part(Slides(Pen(0))))	penna; input penna; scarabocchio; disegnare; annota
 Ribbon(Part(Slides(Looks(false))))	stili veloci; raccolta stili
 Ribbon(Part(Slides(Looks(true))))	cornice immagine; effetti immagine
 Ribbon(Part(Slides(SwapFont)))	sostituisci tipi di carattere; cambiare tutti i caratteri
+Impress(Extra(Obj(Snap(Menu))))	griglia; aggancia alla griglia
+Impress(Extra(Obj(Step(true))))	porta avanti
+Impress(Extra(Obj(Step(false))))	porta indietro

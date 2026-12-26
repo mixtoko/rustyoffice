@@ -36,8 +36,11 @@ Shared(FullScreen)	amaga les barres; amaga la cinta
 Ribbon(Use(true))	interfície en pestanyes; mostra la cinta
 Help(Guide)	manual; guia de l'usuari; tutorial
 Help(About)	versió; informació del producte
-Dialog(Open(Picture))	insereix una imatge; imatge des d'un fitxer
+Image	insereix una imatge; imatge des d'un fitxer; imatges
 Signing(ExportSigned)	signatura digital; signa el document; certificat
+~Quitar formato	esborra el format; neteja el format directe; esborra tot el format
+~Tamaño de la letra	mida de la lletra; mida del tipus de lletra
+~Color de la letra	color de la lletra; color del tipus de lletra
 =calc
 Dialog(Calc(More(Quick(Merge { rows: true }))))	combina horitzontalment; uneix per files
 Habit(PasteOnly(0))	enganxa valors; enganxa sense fórmules
@@ -45,7 +48,7 @@ Indent(1)	augmenta el sagnat; sagnat
 Indent(-1)	redueix el sagnat; disminueix el sagnat
 Dialog(Calc(More(Quick(Turn(45)))))	angle ascendent; text en diagonal
 Data(Tool(AllRows))	esborra el filtre; mostra-ho tot; treu el filtre
-Freeze	immobilitza les subfinestres; congela; fixa les files
+Freeze	immobilitza les subfinestres; congela; fixa les files; fixa files i columnes
 Dialog(Calc(Cells(FreezeFirst(true))))	immobilitza la fila superior; fixa els encapçalaments
 Merge	combina i centra; combina les cel·les; fusiona; divideix les cel·les
 WrapText	ajusta el text automàticament; salt de línia
@@ -101,6 +104,12 @@ Dialog(Calc(Changes(Record)))	control de canvis; ressalta els canvis
 Data(Group(true))	agrupa les files; esquema; agrupa
 BordersMenu	vores de les cel·les; línies de les cel·les
 Dialog(Calc(More(Show(Gridlines))))	amaga les línies de graella; línies de la graella
+Decimals(1)	augmenta els decimals; afegeix un decimal
+Decimals(-1)	redueix els decimals; suprimeix un decimal
+MenuColor(true)	color d'emplenament
+RenameSheet(0)	canvia el nom del full
+Data(Tool(Menu(Breaks)))	insereix un salt de pàgina; salt de pàgina
+StylesMenu	estils de cel·la
 =writer
 MenuColor(true)	ressaltar; ressaltat; retolador fluorescent
 Writer(Paragraph)	sagnia; sagnia francesa; sagnia de primera línia; espaiat; conservar amb el següent
@@ -134,11 +143,20 @@ WriterLayout(Marks)	caràcters no imprimibles; mostrar-ho tot; marques de paràg
 WriterLayout(PageColorMenu)	fons de pàgina
 WriterLayout(Fill)	ombrejat; farciment
 Ribbon(Part(Borders))	vores i ombrejat; requadre
-TableMenu	graella; taula nova
+TableMenu	graella; taula nova; !taula
 WriterLayout(TextToTable)	convertir text en taula
 WriterLayout(WrapMenu)	ajustar text; davant del text; darrere del text; en línia amb el text
 StylesMenu	galeria d'estils; títol 1
 Letters(Caps)	canviar majúscules i minúscules
+PasteValues	enganxament especial; enganxa especial
+Dialog(Open(Envelope))	sobres
+WriterLayout(UpdateAll)	actualitza el camp; actualitza els camps; actualitza l'índex
+Ribbon(Part(Paper))	mida de la pàgina; mida del paper
+PageMenu	disposició de pàgina; configuració de pàgina
+WriterLayout(Divide)	divideix les cel·les
+Herr(SpecialChars)	guionet opcional; espai sense salt
+WriterLayout(Tool(WordCount))	recompte de paraules; compta paraules
+Lists(Menu)	llista de diversos nivells
 =impress
 Ribbon(Part(Slides(Show(0))))	visualització del moderador; dues pantalles
 Print	documents; prospectes; imprimir les notes; diapositives per pàgina
@@ -164,7 +182,7 @@ Impress(Extra(Obj(Crop)))	escapçar a la forma; relació d'aspecte
 Impress(Extra(AnimationPane))	subfinestra d'animació; animació personalitzada; treure una animació
 Impress(TransitionMenu)	transició de diapositives; efecte entre diapositives
 Impress(Extra(ShowSettings))	configurar la presentació; repetir en bucle; quiosc
-Present	des del principi; iniciar la presentació
+Present	des del principi; iniciar la presentació; punter làser
 Impress(Mode(3))	visualització d'esquema
 LineSpacingMenu	interlineat; espai entre paràgrafs
 Ribbon(Part(Slides(Pen(1))))	ressaltador; subratllador; anotar
@@ -172,6 +190,13 @@ Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
 Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
 Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
 Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts
+Notes	notes de l'orador; notes
+Impress(DeleteSlide)	suprimeix la diapositiva
+Impress(Drawing(Tool(AreaDialog)))	emplenament; transparència
+Impress(OutlineMenu)	contorn; color de la línia
+Impress(Extra(Obj(Step(true))))	porta endavant
+Impress(Extra(Obj(Step(false))))	envia endarrere
+Impress(Extra(Obj(Snap(Menu))))	graella; quadrícula; ajusta a la graella
 =draw
 Shared(ToDiagram)	convertir en smartart
 Impress(Master(BackgroundMenu))	format del fons; estils de fons; color de fons; imatge de fons
@@ -194,3 +219,6 @@ Ribbon(Part(Slides(Pen(0))))	bolígraf; tinta; gargot; dibuixar; anotar
 Ribbon(Part(Slides(Looks(false))))	estils ràpids; galeria d'estils
 Ribbon(Part(Slides(Looks(true))))	marc de la imatge; efectes d'imatge
 Ribbon(Part(Slides(SwapFont)))	substitueix les fonts; canviar totes les fonts
+Impress(Extra(Obj(Snap(Menu))))	graella; quadrícula; ajusta a la graella
+Impress(Extra(Obj(Step(true))))	porta endavant
+Impress(Extra(Obj(Step(false))))	envia endarrere
