@@ -171,10 +171,18 @@ impl L<'_, '_> {
         let (clip, seen) = if shaped { (clip.map(|v| v as f32), Look { clear: None, ..s.look.seen }) } else { ([0.; 4], Look { tone: s.look.seen.tone, ..Look::default() }) };
         let mut middle = middle;
         if clip != [0.; 4] || !seen.is_plain() {
-            let Some(m) = self.doc.media.get(middle) else { return };
-            let Some(b) = self.clearing.seen(&m.1, clip, render::look::Filter::of(&m.1, &seen)) else { return };
-            self.doc.media.push((format!("imagen{}.png", self.doc.media.len() + 1), b));
-            middle = self.doc.media.len() - 1;
+            // One that is used many times the same way is made only once.
+            let key = format!("\0{middle} {clip:?} {seen:?}");
+            middle = match self.media.get(&key) {
+                Some(m) => *m,
+                None => {
+                    let Some(m) = self.doc.media.get(middle) else { return };
+                    let Some(b) = self.clearing.seen(&m.1, clip, render::look::Filter::of(&m.1, &seen)) else { return };
+                    self.doc.media.push((format!("imagen{}.png", self.doc.media.len() + 1), b));
+                    self.media.insert(key, self.doc.media.len() - 1);
+                    self.doc.media.len() - 1
+                }
+            };
         }
         if !shaped {
             s.look.seen.tone = Tone::Color;

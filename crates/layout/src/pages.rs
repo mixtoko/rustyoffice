@@ -43,8 +43,13 @@ struct Excluded {
 impl Excluded {
     /// What the text leaves free for an object in `x`, `y`.
     fn of(o: &Object, a: &Anchor, x: f32, y: f32) -> Excluded {
+        Excluded::within(o, a, x, y, &mut 0)
+    }
+    /// The same when the outlines of its page have already cost so much.
+    fn within(o: &Object, a: &Anchor, x: f32, y: f32, spent: &mut usize) -> Excluded {
         let whole = a.fitting == Wrap::TopAndBottom;
-        match crate::contour::Strips::of(o, a).filter(|_| !whole) {
+        let strips = if whole || *spent >= crate::contour::PER_PAGE { None } else { crate::contour::Strips::of(o, a) };
+        match strips.inspect(|(c, _)| *spent += c.cost) {
             Some((c, b)) => Excluded { bbox: [x + b[0], y + b[1], b[2], b[3]], whole, side: a.side, contour: Some(Arc::new(c)) },
             None => Excluded { bbox: kept_free(o, a, x, y), whole, side: a.side, contour: None },
         }
@@ -96,6 +101,8 @@ struct PageState {
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
+    /// What the outlines of the objects of the text have cost.
+    outlined: usize,
     /// How many of them, the first ones, are of the header and the footer: every page has them.
     of_story: usize,
     /// Body lines to number, and the number of the first one.
@@ -1238,7 +1245,8 @@ impl<'a> Engine<'a> {
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true, turn, of_story: false, spills });
             if an.fitting != Wrap::Nothing {
-                g.exclusions.push(Excluded::of(o, an, x, y));
+                let e = Excluded::within(o, an, x, y, &mut g.outlined);
+                g.exclusions.push(e);
             }
         }
     }

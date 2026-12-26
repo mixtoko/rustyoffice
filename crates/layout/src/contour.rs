@@ -3,6 +3,11 @@ use document::{Anchor, Drawing, Object};
 
 /// Strips an outline is cut in at most. What each line asks is what a few of them have.
 const MOST: usize = 400;
+/// Strips that its edges cross at most, all of them together: with many tall ones, it is cut in fewer.
+const CROSSED: f32 = 40_000.;
+/// What the outlines of a page may cost (`Strips::cost`). Those that come after are as their boxes.
+/// It is counted by page, and not by document: a page laid out again has to come out the same.
+pub(crate) const PER_PAGE: usize = 40_000;
 /// A gap inside of the outline that is less than this has no text.
 const GAP: f32 = 40.;
 
@@ -18,6 +23,8 @@ pub(crate) struct Strips {
     begins: Vec<u32>,
     /// The room above and below, together: a strip holds for as much more.
     more: f32,
+    /// Its parts or, if it is more, an eighth of the strips that its edges crossed.
+    pub cost: usize,
 }
 impl Strips {
     /// Those of an object, and its box from its own corner: left, top, width and height.
@@ -37,7 +44,8 @@ impl Strips {
         if !(h.is_finite() && x0.is_finite() && x1.is_finite() && h > 0.) {
             return None;
         }
-        let n = (h.ceil() as usize).clamp(1, MOST);
+        let tall: f32 = points.iter().enumerate().map(|(i, p)| (p.1 - points[(i + 1) % points.len()].1).abs()).sum();
+        let n = (h.ceil() as usize).clamp(1, MOST).min(((CROSSED * h / tall) as usize).max(64));
         let step = h / n as f32;
         // From the left edge of the place it takes, with the room at its sides already in each part.
         let points: Vec<(f32, f32)> = points.iter().map(|p| (p.0 - x0 + left, p.1 - y0)).collect();
@@ -53,7 +61,8 @@ impl Strips {
             for k in first..last {
                 let (a, b) = if q.1 - p.1 < 1e-4 { (p.0, q.0) } else { (at(k as f32 * step), at((k + 1) as f32 * step)) };
                 let part = [a.min(b) - left, a.max(b) + right];
-                match rows[k].first_mut().filter(|_| !c.through) {
+                // An edge begins where the one before ends: they are most often one part.
+                match rows[k].last_mut().filter(|r| !c.through || part[0] - r[1] < GAP && r[0] - part[1] < GAP) {
                     Some(r) => *r = [r[0].min(part[0]), r[1].max(part[1])],
                     None => rows[k].push(part),
                 }
@@ -80,7 +89,8 @@ impl Strips {
             parts.append(r);
             begins.push(parts.len() as u32);
         }
-        Some((Strips { step, parts, begins, more: top + bottom }, [x0 - left, y0 - top, x1 - x0 + left + right, h + top + bottom]))
+        let cost = parts.len().max((tall / step / 8.) as usize);
+        Some((Strips { cost, step, parts, begins, more: top + bottom }, [x0 - left, y0 - top, x1 - x0 + left + right, h + top + bottom]))
     }
     /// What it takes from `y` down to `y + height`, from left to right.
     pub fn within(&self, y: f32, height: f32) -> Vec<[f32; 2]> {

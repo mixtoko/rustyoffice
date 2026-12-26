@@ -503,6 +503,16 @@ fn a_picture_cut_to_a_shape() {
     for k in ["<draw:custom-shape", "draw:fill=\"bitmap\"", "draw:shadow=\"visible\"", "ro:picture"] {
         assert!(x.contains(k), "{k}: {x}");
     }
+    // Used many times, it is there once; cropped in another way, twice.
+    let mut q = ooxml::Package::from_bytes(docx.clone()).unwrap();
+    let d = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let run = format!("<w:r><w:drawing>{}</w:drawing></w:r>", d.split_once("<w:drawing>").unwrap().1.split_once("</w:drawing>").unwrap().0);
+    let d = d.replacen("</w:p>", &format!("{}{}</w:p>", run.repeat(6), run.replace("l=\"25000\"", "l=\"50000\"").repeat(3)), 1);
+    q.set("word/document.xml", d.into_bytes());
+    let many = super::from_docx(&q.write().unwrap()).unwrap();
+    let names: Vec<String> = ooxml::Package::from_bytes(many.bytes).unwrap().names().filter(|n| n.to_lowercase().starts_with("pictures/")).map(String::from).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+
     // It is again a picture: of what is seen, with its colours in it.
     let a = art(&super::to_docx(&odt.bytes).unwrap().bytes);
     let (size, clip, look) = inside(&a);

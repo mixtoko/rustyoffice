@@ -74,7 +74,7 @@ impl DocxWriter<'_> {
         self.kept = f.kept.word();
         let mut anchor = f.anchor.clone();
         if let Some(c) = anchor.as_mut().and_then(|a| a.contour.as_mut()).filter(|c| c.is_whole()) {
-            if let Some(found) = outline(&g, f.size()).and_then(|p| Contour::new(p, c.through, false)) {
+            if let Some(found) = outline(&g, f.size(), &mut self.outlined).and_then(|p| Contour::new(p, c.through, false)) {
                 *c = Arc::new(found);
             }
         }
@@ -90,11 +90,21 @@ impl DocxWriter<'_> {
     }
 }
 
-/// What the text goes round of the shape that some DrawingML has first, if it is not a box.
-pub(in crate::text) fn outline(g: &str, size: (f32, f32)) -> Option<Vec<[f32; 2]>> {
+/// What the text goes round of the shape that some DrawingML has first, if it is not a box and
+/// there is something `left` to spend on it.
+pub(in crate::text) fn outline(g: &str, size: (f32, f32), left: &mut usize) -> Option<Vec<[f32; 2]>> {
     let (from, name) = ["prstGeom", "custGeom"].iter().filter_map(|n| Some((g.find(&format!("<a:{n}"))?, n))).min()?;
     let end = format!("</a:{name}>");
     let to = from + g[from..].find(&end)? + end.len();
+    *left = left.checked_sub((to - from).max(2_000))?;
     let x = format!("<x xmlns:a=\"a\" xmlns:r=\"r\">{}</x>", &g[from..to]);
     render::silhouette::of_geometry(ooxml::xml::Node::read(x.as_bytes()).ok()?.children.first()?, size.0, size.1)
+}
+
+#[test]
+fn there_is_an_end_to_the_outlines_that_are_looked_for() {
+    let g = "<a:prstGeom prst=\"triangle\"><a:avLst/></a:prstGeom>";
+    let mut left = 5_000;
+    let found = [0; 4].map(|_| outline(g, (100., 50.), &mut left).is_some());
+    assert_eq!(found, [true, true, false, false]);
 }

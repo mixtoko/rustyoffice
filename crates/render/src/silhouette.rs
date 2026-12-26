@@ -5,6 +5,8 @@ use ooxml::xml::Node;
 
 /// Corners it has at most.
 const MOST: usize = 80;
+/// Corners of one line that are looked at one by one. With more, only how far it goes at each height.
+const FEW: usize = 2_000;
 /// Strips that what has several parts is looked at in.
 const ROWS: usize = 96;
 /// Less than this opacity, of 255, is not seen.
@@ -24,7 +26,7 @@ fn of_paths(paths: &[GeomPath], w: f32, h: f32) -> Option<Vec<[f32; 2]>> {
     let ends = all.iter().map(|c| edges(c)).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
     let size = w.max(h);
     // One that has all the others inside is enough.
-    let outer = all.iter().find(|c| c.len() > 2 && edges(c).iter().zip(&ends).all(|(a, b)| (a - b).abs() < size * 0.002));
+    let outer = all.iter().find(|c| (3..=FEW).contains(&c.len()) && edges(c).iter().zip(&ends).all(|(a, b)| (a - b).abs() < size * 0.002));
     let points = match outer.filter(|_| all.len() == 1 || paths.iter().any(|p| p.fill)) {
         Some(c) => c.to_vec(),
         None => {
@@ -100,10 +102,11 @@ fn finish(points: Vec<Point>, w: f32, h: f32) -> Option<Vec<[f32; 2]>> {
     if v.len() > 1 && v.first() == v.last() {
         v.pop();
     }
+    // With many ties each cut may leave out only one corner: not many times over.
     let mut far = 0.004;
     let mut few = simpler(&v, far);
     while few.len() > MOST {
-        far *= 1.5;
+        far *= if v.len() > ROWS * 4 { 4. } else { 1.5 };
         few = simpler(&v, far);
     }
     let c = ooxml::contour::Contour::new(few.iter().map(|p| [p.0, p.1]), false, false)?;
@@ -175,5 +178,23 @@ mod tests {
         full.write_to(&mut b, image::ImageFormat::Png).unwrap();
         assert!(of_picture(b.get_ref(), [0.; 4]).is_none());
         assert!(of_picture(b"nothing", [0.; 4]).is_none());
+    }
+    /// A comb: all of its corners are as far from the line between its ends.
+    #[test]
+    fn many_corners_do_not_take_long() {
+        let comb = |n: usize| {
+            let mut p = String::from("<a:custGeom xmlns:a=\"a\"><a:pathLst><a:path w=\"60000\" h=\"1000\"><a:moveTo><a:pt x=\"0\" y=\"0\"/></a:moveTo>");
+            for i in 1..n {
+                p += &format!("<a:lnTo><a:pt x=\"{}\" y=\"{}\"/></a:lnTo>", i * 60000 / n, i % 2 * 1000);
+            }
+            Node::read((p + "<a:close/></a:path></a:pathLst></a:custGeom>").as_bytes()).unwrap()
+        };
+        for n in [FEW - 1, 5_000, 59_000] {
+            let g = comb(n);
+            let t = testdir::CpuTimer::start();
+            let v = of_geometry(&g, 200., 100.);
+            assert!(v.is_none_or(|v| v.len() <= MOST), "{n}");
+            assert!(t.elapsed() < std::time::Duration::from_millis(400), "{n}: {:?}", t.elapsed());
+        }
     }
 }

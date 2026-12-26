@@ -116,6 +116,8 @@ struct DocxWriter<'a> {
     docpr: u32,
     /// Those of the shapes that some line is glued to, by their number, and that of the drawing to come.
     glued_numbers: HashMap<u32, u32>,
+    /// How much of the shapes is still read to find the outline that the text follows, in bytes.
+    outlined: usize,
     own_number: Option<u32>,
     /// The areas of the picture that goes next in a drawing.
     map: Option<Box<ooxml::image_map::ImageMap>>,
@@ -180,6 +182,7 @@ pub fn write_for(d: &Doc, others: bool) -> Result<Vec<u8>, String> {
         n_endnotes: 0,
         docpr: 1,
         glued_numbers: HashMap::new(),
+        outlined: 20_000_000,
         own_number: None,
         map: None,
         kept: String::new(),

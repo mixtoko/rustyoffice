@@ -128,3 +128,61 @@ fn a_picture_with_the_form_of_a_shape() {
         assert!(!p.commands.iter().any(|c| matches!(c, render::Command::Image { .. })), "only once");
     }
 }
+/// Hundreds of outlines with many corners in one page, and text that has to find its way.
+#[test]
+fn many_outlines_do_not_take_long() {
+    // Its edges go from side to side, or from the top to the bottom.
+    let zigzag = |tall: bool, turn: usize| {
+        Contour::new((0..500).map(|i| ((i + turn) % 2) as f32).enumerate().map(|(i, x)| if tall { [i as f32 / 499., x] } else { [x, i as f32 / 499.] }), true, false)
+    };
+    let limit = std::time::Duration::from_millis(1500);
+    let run = |n: usize, tall: bool, size: (f32, f32), at: &dyn Fn(usize) -> (f32, f32), per_page: usize, width: f32| {
+        let mut blocks = vec![];
+        for k in 0..n.div_ceil(per_page) {
+            let mut p = para(k as u32 + 1, 1000);
+            for i in 0..per_page.min(n - k * per_page) {
+                let (x, y) = at(i);
+                let RunContent::Object(mut o) = shape(size, WrapSide::Both, zigzag(tall, i), stub()) else { unreachable!() };
+                let a = Arc::make_mut(&mut o).anchor.as_mut().unwrap();
+                (a.h, a.v) = ((RelativeTo::Page, Place::Offset(x)), (RelativeTo::Page, Place::Offset(y)));
+                p.chunks.insert(0, Run { prop: p.end.clone(), content: RunContent::Object(o) });
+            }
+            p.prop.page_break_before = true;
+            blocks.push(Block::Paragraph(p));
+        }
+        let d = Document { sections: vec![Section { width: width + 40., height: 800., margin: [20.; 4], blocks, ..Default::default() }], default_tab: 36., ..Default::default() };
+        let t = testdir::CpuTimer::start();
+        let pages = layout(&d, &mut render::Fonts::default()).len();
+        assert!(t.elapsed() < limit, "{n} of {size:?}, tall {tall}, {width} wide: {pages} pages in {:?}", t.elapsed());
+    };
+    for tall in [false, true] {
+        run(1, tall, (100., 100.), &|_| (100., 100.), 1, 440.);
+        run(400, tall, (420., 760.), &|_| (20., 20.), 400, 440.);
+        run(400, tall, (60., 760.), &|i| (20. + (i * 37 % 380) as f32, 20.), 400, 440.);
+        run(400, tall, (30., 60.), &|i| (20. + (i * 37 % 380) as f32, 20. + (i * 13 % 700) as f32), 400, 440.);
+        run(400, tall, (1400., 760.), &|i| (20. + (i % 7) as f32, 20.), 400, 1500.);
+        run(400, tall, (9000., 760.), &|i| (20. + (i % 7) as f32, 20.), 400, 9000.);
+        run(3000, tall, (1400., 760.), &|_| (20., 20.), 100, 1500.);
+    }
+    // Wedges that leave room only close to their ends: each line has to go down all of them.
+    let wedge = |k: usize| Contour::new([[0., 0.], [1., 0.], [0.5, 1. - k as f32 / 1000.]], true, false);
+    for short in [false, true] {
+        let mut p = para(1, if short { 1 } else { 3000 });
+        for k in 0..400 {
+            let RunContent::Object(mut o) = shape((440., 760.), WrapSide::Both, wedge(k), stub()) else { unreachable!() };
+            let a = Arc::make_mut(&mut o).anchor.as_mut().unwrap();
+            (a.h, a.v) = ((RelativeTo::Page, Place::Offset(20.)), (RelativeTo::Page, Place::Offset(20.)));
+            p.chunks.insert(0, Run { prop: p.end.clone(), content: RunContent::Object(o) });
+        }
+        let mut blocks = vec![Block::Paragraph(p)];
+        for i in 0..if short { 1000 } else { 0 } {
+            let mut q = para(i + 2, 1);
+            q.prop.keep_next = true;
+            blocks.push(Block::Paragraph(q));
+        }
+        let d = Document { sections: vec![Section { width: 480., height: 800., margin: [20.; 4], blocks, ..Default::default() }], default_tab: 36., ..Default::default() };
+        let t = testdir::CpuTimer::start();
+        layout(&d, &mut render::Fonts::default());
+        assert!(t.elapsed() < limit, "wedges, {short}: {:?}", t.elapsed());
+    }
+}
