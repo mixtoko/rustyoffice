@@ -5694,3 +5694,20 @@ Cortar tras las letras:	Tnij po literach:
 Pon algún corte entre las letras	Wstaw cięcie między literami
 Cortes sobre las primeras líneas	Cięcia na pierwszych wierszach
 De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Z filmów na slajdach widać pierwszy obraz, nieruchomy i bez dźwięku.
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	Plik nie mieści się w całości w arkuszu: tutaj widać tylko część
+Seguir en otras hojas	Kontynuuj w innych arkuszach
+Quedarse con lo que cabe	Zachowaj to, co się mieści
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	Nie zapisano: ten plik ma więcej wierszy, niż mieści arkusz, i zostałyby utracone. Wybierz inną nazwę
+Orígenes de los datos	Źródła danych
+Orígenes de los datos…	Źródła danych…
+Elegir otro archivo…	Wybierz inny plik…
+Dejar de actualizar	Przestań aktualizować
+Dejar de actualizar todos	Przestań aktualizować wszystkie
+Usar esta dirección	Użyj tego adresu
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	Po zaprzestaniu aktualizacji dane pozostają, a skoroszyt nie przechowuje już ich pochodzenia.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	Jest też {} takich, których RustyCalc nie umie aktualizować: pozostają bez zmian.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Zmieniono źródło. Dane pozostają bez zmian do czasu aktualizacji
+Los datos se quedan en la hoja y ya no se actualizan	Dane pozostają w arkuszu i nie są już aktualizowane
+Está en otro equipo de la red: no se puede leer desde el libro	Jest na innym komputerze w sieci: skoroszyt nie może go odczytać
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	ścieżki plików, do których prowadzą łącza lub z których pochodzą dane, pozostają: mogą zawierać nazwy folderów tego komputera
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Nie udało się: arkusz pozostaje bez zmian, ale wcześniejszych czynności nie można już cofnąć

@@ -700,3 +700,6 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	um guia fonético só fica sobre texto
 Las guías fonéticas que van debajo del texto se ponen encima.	Os guias fonéticos que ficam abaixo do texto são colocados acima.
 se ha cancelado	foi cancelado
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	faltam dados do CSV que não cabem em uma planilha: o arquivo continua como estava
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Há dados trazidos de outros arquivos de um modo que não se sabe atualizar aqui: ficam os valores.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	A pasta de trabalho já tem mil origens de dados: pare de atualizar alguma, ou traga os dados sem guardar de onde vêm

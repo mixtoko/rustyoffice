@@ -5758,3 +5758,20 @@ Cortar tras las letras:	Talla després de les lletres:
 Pon algún corte entre las letras	Posa algun tall entre les lletres
 Cortes sobre las primeras líneas	Talls sobre les primeres línies
 De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dels vídeos de les diapositives en surt la primera imatge, quieta i sense so.
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	El fitxer no cap sencer en un full: aquí només se'n veu una part
+Seguir en otras hojas	Continuar en altres fulls
+Quedarse con lo que cabe	Quedar-se amb el que hi cap
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	No s'ha desat: aquest fitxer té més files de les que caben en un full, i es perdrien. Trieu un altre nom
+Orígenes de los datos	Orígens de les dades
+Orígenes de los datos…	Orígens de les dades…
+Elegir otro archivo…	Triar un altre fitxer…
+Dejar de actualizar	Deixar d'actualitzar
+Dejar de actualizar todos	Deixar d'actualitzar-los tots
+Usar esta dirección	Usar aquesta adreça
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	En deixar d'actualitzar, les dades es queden i el llibre ja no desa d'on vénen.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	N'hi ha a més {} d'un tipus que RustyCalc no sap actualitzar: es conserven com estan.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Origen canviat. Les dades continuen com estaven fins que actualitzeu
+Los datos se quedan en la hoja y ya no se actualizan	Les dades es queden al full i ja no s'actualitzen
+Está en otro equipo de la red: no se puede leer desde el libro	És en un altre equip de la xarxa: no es pot llegir des del llibre
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	les rutes dels fitxers que enllaça o dels quals porta dades es queden: poden dir noms de carpetes d'aquest equip
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	No s'ha pogut fer: el full continua com estava, però el que s'havia fet abans ja no es pot desfer

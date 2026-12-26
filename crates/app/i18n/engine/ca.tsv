@@ -1346,3 +1346,6 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	una guia fonètica només va sobre text
 Las guías fonéticas que van debajo del texto se ponen encima.	Les guies fonètiques que van a sota del text es posen a sobre.
 se ha cancelado	s'ha cancel·lat
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	falten dades del CSV que no caben en un full: el fitxer continua com estava
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Hi ha dades portades d'altres fitxers d'una manera que aquí no se sap actualitzar: es queden els seus valors.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	El llibre ja té mil orígens de dades: deixeu d'actualitzar-ne algun, o porteu les dades sense desar d'on vénen

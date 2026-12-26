@@ -433,6 +433,8 @@ pub struct Tab {
     told: Told,
     /// How the CSV it comes from was read, until its band is closed.
     csv: Option<Box<csv_band::Band>>,
+    /// The file it has only a part of, or in another way: it is never written over it.
+    part_of: Option<PathBuf>,
     /// Its file is being written in another thread.
     saving: Option<Box<save_behind::Saving>>,
 }
@@ -1169,6 +1171,7 @@ impl App {
             modify: Default::default(),
             told: Told::default(),
             csv: None,
+            part_of: None,
             saving: None,
         });
         self.choose(self.tabs.len() - 1);

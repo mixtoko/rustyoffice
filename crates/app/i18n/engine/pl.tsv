@@ -1326,3 +1326,6 @@ selecciona una palabra o unas letras de un párrafo para ponerles una guía fon�
 una guía fonética solo va sobre texto	przewodnik fonetyczny może być tylko nad tekstem
 Las guías fonéticas que van debajo del texto se ponen encima.	Przewodniki fonetyczne pod tekstem są umieszczane nad nim.
 se ha cancelado	anulowano
+faltan datos del CSV que no caben en una hoja: el archivo sigue como estaba	brakuje danych z pliku CSV, które nie mieszczą się w arkuszu: plik pozostaje bez zmian
+Hay datos traídos de otros archivos de un modo que aquí no se sabe actualizar: se quedan sus valores.	Są dane pobrane z innych plików w sposób, którego nie da się tu zaktualizować: pozostają ich wartości.
+El libro ya tiene mil orígenes de datos: deja de actualizar alguno, o trae los datos sin guardar de dónde vienen	Skoroszyt ma już tysiąc źródeł danych: przestań aktualizować niektóre lub pobierz dane bez zapisywania ich pochodzenia

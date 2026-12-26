@@ -5758,3 +5758,20 @@ Cortar tras las letras:	Cortar depois das letras:
 Pon algún corte entre las letras	Ponha algum corte entre as letras
 Cortes sobre las primeras líneas	Cortes sobre as primeiras linhas
 De los vídeos de las diapositivas sale su primera imagen, quieta y sin sonido.	Dos vídeos dos diapositivos fica a primeira imagem, parada e sem som.
+El archivo no cabe entero en una hoja: aquí solo se ve una parte	O ficheiro não cabe inteiro numa folha: aqui só se vê uma parte
+Seguir en otras hojas	Continuar noutras folhas
+Quedarse con lo que cabe	Ficar com o que cabe
+No se ha guardado: ese archivo tiene más filas de las que caben en una hoja, y se perderían. Elige otro nombre	Não foi guardado: esse ficheiro tem mais linhas do que as que cabem numa folha, e perder-se-iam. Escolha outro nome
+Orígenes de los datos	Origens dos dados
+Orígenes de los datos…	Origens dos dados…
+Elegir otro archivo…	Escolher outro ficheiro…
+Dejar de actualizar	Deixar de atualizar
+Dejar de actualizar todos	Deixar de atualizar todos
+Usar esta dirección	Usar este endereço
+Al dejar de actualizar, los datos se quedan y el libro ya no guarda de dónde vienen.	Ao deixar de atualizar, os dados ficam e o livro já não guarda de onde vêm.
+Hay además {} de un tipo que RustyCalc no sabe actualizar: se conservan como están.	Há ainda {} de um tipo que o RustyCalc não sabe atualizar: conservam-se como estão.
+Origen cambiado. Los datos siguen como estaban hasta que actualices	Origem alterada. Os dados continuam como estavam até atualizar
+Los datos se quedan en la hoja y ya no se actualizan	Os dados ficam na folha e já não se atualizam
+Está en otro equipo de la red: no se puede leer desde el libro	Está noutro computador da rede: não se pode ler a partir do livro
+las rutas de los archivos que enlaza o de los que trae datos se quedan: pueden decir nombres de carpetas de este equipo	os caminhos dos ficheiros que liga ou de que traz dados ficam: podem dizer nomes de pastas deste computador
+No se ha podido hacer: la hoja sigue como estaba, pero lo anterior ya no se puede deshacer	Não foi possível fazê-lo: a folha continua como estava, mas o anterior já não se pode anular

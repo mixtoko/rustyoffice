@@ -13,6 +13,7 @@ mod cell;
 mod cells;
 mod conditional;
 mod cuts;
+mod sources;
 pub(super) use cuts::CutOp;
 pub(super) use conditional::note;
 pub(super) mod data;
@@ -131,6 +132,8 @@ pub(super) enum Open {
     Names,
     /// Links to other workbooks.
     Books,
+    /// Where the data brought from other files came from.
+    Sources,
     /// Standard filter on a column; `u32::MAX` is the cursor's.
     Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
@@ -812,6 +815,7 @@ impl App {
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
                 Open::Books => self.open_books(),
+                Open::Sources => self.open_sources(),
                 Open::Standard(c) => self.open_standard_filter(c),
                 Open::SheetPrint => self.open_sheet_print(false),
                 Open::SheetPaper => self.open_sheet_print(true),

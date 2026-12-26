@@ -4,7 +4,7 @@
 //! file, so that who says what is still known. The notes of the tracked changes of
 //! an ODT, that are not seen here, go whole. Everything else stays byte for byte. What is
 //! written in the document itself (a signature, a field with the name) is not touched, nor pictures, the
-//! dates of the file, the properties of the user, the printer, or the paths of links and of the data of a merge.
+//! dates of the file, the properties of the user, the printer, or the paths of links and of the data of a merge. That there are any is told.
 use crate::xml::unescape;
 use crate::Package;
 use std::borrow::Cow;
@@ -60,6 +60,8 @@ pub struct People {
     /// A part of the file itself could not be looked at, or a document inside: they keep what they have.
     pub failed: bool,
     pub unseen: bool,
+    /// The file itself names files of this computer: they stay, as without them its links would lead nowhere.
+    pub paths: bool,
 }
 impl People {
     /// `dates`: those of comments and changes go too.
@@ -138,6 +140,9 @@ impl People {
         }
         for n in names {
             let part = self.part(&mut q, &n, depth);
+            if depth == DEPTH && !self.paths {
+                self.paths = part.as_ref().is_some_and(|p| names_files(&n, p));
+            }
             let new = if may_be_document(&n) {
                 match (part.filter(|p| p.starts_with(b"PK")), depth.checked_sub(1)) {
                     (Some(p), Some(d)) => match self.inside(&p, d) {
@@ -253,6 +258,22 @@ impl People {
             }
         }
         (done > 0).then(|| o + &raw[done..])
+    }
+}
+/// Whether a part has the whole path of a file: of a link, of another workbook or of data brought from it.
+fn names_files(n: &str, b: &[u8]) -> bool {
+    let has = |t: &str| memchr::memmem::find(b, t.as_bytes()).is_some();
+    match n {
+        "content.xml" => has("xlink:href=\"file:"),
+        "xl/connections.xml" => has("url=\"file:"),
+        _ if n.ends_with(".rels") && has("\"External\"") => {
+            let t = String::from_utf8_lossy(b);
+            t.split('<').filter(|e| e.contains("\"External\"")).filter_map(|e| Some(e.split_once(" Target=\"")?.1)).any(|t| {
+                let drive = t.as_bytes().get(1) == Some(&b':') && t.as_bytes()[0].is_ascii_alphabetic();
+                drive || t.starts_with(['/', '\\']) || t.get(..5).is_some_and(|f| f.eq_ignore_ascii_case("file:"))
+            })
+        }
+        _ => false,
     }
 }
 /// The number of `Author7`.
@@ -770,6 +791,19 @@ mod tests {
     }
     const W: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 
+    #[test]
+    fn paths_that_stay_are_told() {
+        let rel = |t: &str, mode: &str| format!("<Relationships><Relationship Id=\"a\" Type=\"t\" Target=\"{t}\"{mode}/></Relationships>");
+        let outside = " TargetMode=\"External\"";
+        for t in ["file:///home/ana/x", "FILE:///x", "C:\\Users\\ana\\x", "\\\\server\\x", "/home/ana/x"] {
+            assert!(names_files("a/_rels/b.xml.rels", rel(t, outside).as_bytes()), "{t}");
+        }
+        for (t, m) in [("/xl/a.xml", ""), ("x.xlsx", outside), ("https://a.b/file:", outside), ("mailto:x", outside), ("", outside), ("ñ", outside)] {
+            assert!(!names_files("a/_rels/b.xml.rels", rel(t, m).as_bytes()), "{t}");
+        }
+        assert!(names_files("xl/connections.xml", b"<webPr url=\"file:///a\"/>") && !names_files("xl/connections.xml", b"<webPr url=\"https://a\"/>"));
+        assert!(names_files("content.xml", b"<a xlink:href=\"file:///a\"/>") && !names_files("content.xml", b"<p>file:///a</p>"));
+    }
     #[test]
     fn each_kind_of_part() {
         let x = format!("<w:document {W}><w:ins w:id='1' w:author=\"Ana &gt; Co\" w:date=\"2026-01-02T03:04:05Z\"><w:t>Ana &amp; b</w:t></w:ins><w:del w:author='Luis' w:initials=\"LP\"/><w:ins w:author=\"Ana &gt; Co\"/></w:document>");

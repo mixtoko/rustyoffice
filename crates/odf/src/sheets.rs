@@ -16,6 +16,7 @@ pub(crate) fn natural(b: &[u8]) -> Option<(f64, f64)> {
 
 pub(crate) mod formulas;
 mod books;
+mod sources;
 mod changes;
 mod cell_kept;
 mod page_kept;
@@ -66,6 +67,8 @@ mod tests_repeats;
 mod tests_filters;
 #[cfg(test)]
 mod tests_books;
+#[cfg(test)]
+mod tests_sources;
 #[cfg(test)]
 mod tests_roundtrip;
 #[cfg(test)]
