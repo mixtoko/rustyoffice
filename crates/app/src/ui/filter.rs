@@ -17,6 +17,8 @@ pub(super) struct Panel {
     /// The quick filters are seen instead of the values, and the one there is now.
     pub(super) quick: bool,
     pub(super) now: Option<::spreadsheet::filter_dates::Dynamic>,
+    /// The title of the column, if it is filtered: what there is can be taken away.
+    filtered: Option<String>,
     /// Backgrounds and letter colours of the column, if there is something to choose from.
     colors: [Vec<Option<u32>>; 2],
     /// First visible line.
@@ -39,6 +41,7 @@ impl Panel {
             folded: Default::default(),
             quick: false,
             now: None,
+            filtered: None,
             colors: [vec![], vec![]],
             from: 0,
             table: None,
@@ -55,6 +58,9 @@ impl Panel {
             (_, (_, true)) => Of::Numbers,
             _ => Of::Texts,
         };
+        if g.criteria.contains_key(&self.col) {
+            self.filtered = Some(l.visible(h, g.range.f0, self.col).replace('\n', " "));
+        }
         if let Some(Criterion::Dynamic { kind, .. }) = g.criteria.get(&self.col) {
             self.now = Some(*kind);
         }
@@ -257,9 +263,10 @@ impl App {
         let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)))));
         let (table, pivot) = (p.table.is_some(), p.pivot.is_some());
         let lines: Vec<_> = v.drain(..fixed).collect::<Vec<_>>().into_iter().chain(v.into_iter().skip(from).take(rows)).collect();
-        let quick = (p.of != Of::Texts && !pivot).then_some((p.quick, p.of, p.now.is_some()));
+        let clears = p.filtered.clone();
+        let quick = (!pivot).then_some((p.quick, p.of, p.now.is_some()));
         let (colors, col) = (p.colors.clone(), p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)));
-        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + if quick.is_some() { 26. } else { 0. } + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + if quick.is_some() { 26. } else { 0. } + if clears.is_some() { 26. } else { 0. } + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::FilterClose));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -276,10 +283,21 @@ impl App {
             self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
             y += 26.;
         }
+        if let Some(title) = clears {
+            let s = if title.trim().is_empty() { crate::lang::tr("Borrar el filtro de esta columna").to_string() } else { trf!("Borrar el filtro de «{}»", title) };
+            let c = [x + 4., y, WIDTH - 8., 26.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            self.raw_clipped(o, &s, x + 14., y + 13., WIDTH - 28., SIZE, t.text);
+            self.areas.push((c, Action::FilterDates(super::filter_tree::DateOp::Clear)));
+            y += 26.;
+        }
         if let Some((open, of, on)) = quick {
             let s = match (open, of) {
                 (true, _) => "Volver a los valores",
                 (_, Of::Dates) => "Filtros de fecha",
+                (_, Of::Texts) => "Filtros de texto",
                 _ => "Filtros de número",
             };
             let s = format!("{}{}{}", if on && !open { "✓ " } else { "" }, crate::lang::tr(s), if open { "" } else { " ▸" });

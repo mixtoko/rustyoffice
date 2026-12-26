@@ -15,6 +15,12 @@ Shared(Fontwork)	wordart; efekty tekstowe
 Shared(File(Versions))	historia wersji; poprzednie wersje
 Herr(Properties)	informacje o dokumencie; autor; metadane
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	scal wzdłuż; scal wierszami
+Habit(PasteOnly(0))	wklej wartości; wklej bez formuł
+Indent(1)	zwiększ wcięcie; wcięcie
+Indent(-1)	zmniejsz wcięcie; mniejsze wcięcie
+Dialog(Calc(More(Quick(Turn(45)))))	kąt w lewo; tekst po przekątnej
+Data(Tool(AllRows))	wyczyść filtr; pokaż wszystko; usuń filtr
 Freeze	zablokuj okienka; przymocuj wiersze i kolumny
 Dialog(Calc(Cells(FreezeFirst(true))))	zablokuj górny wiersz; zablokuj nagłówki
 Merge	scal i wyśrodkuj; scal komórki; rozdziel komórki; podziel komórki

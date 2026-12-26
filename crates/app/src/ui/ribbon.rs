@@ -116,6 +116,10 @@ pub(super) enum Mini {
     /// The same for a measure, with its icon.
     Measure(Icon, parts::Side),
     List(Icon, &'static str, &'static [Entry]),
+    /// Does something, and its arrow has more of the same.
+    Both(Icon, Action, &'static [Entry]),
+    /// Left out when there is little room; without an icon, its sign.
+    Spare(Icon, Action),
     Gap,
 }
 /// What a list has.
@@ -638,7 +642,7 @@ impl App {
         let list = match item {
             Item::BigList(_, _, v) | Item::SmallList(_, _, v) | Item::Both(_, _, _, v) | Item::SmallBoth(_, _, _, v) => v,
             Item::Two(a, b) => match a.iter().chain(*b).nth(s as usize) {
-                Some(Mini::List(_, _, v)) => v,
+                Some(Mini::List(_, _, v) | Mini::Both(_, _, v)) => v,
                 _ => return vec![],
             },
             _ => return vec![],
@@ -866,12 +870,14 @@ impl App {
             Mini::Gap => {
                 return x + 6.;
             }
+            Mini::Spare(..) if level == 2 => return x,
             Mini::Measure(icon, s) => Button { look: Look::Combo, icon, ..plain(parts::part(parts::Part::Measure(s)), s.name()) },
             Mini::List(icon, name, _) => Button { look: Look::Icon, icon, ..plain(list, menus::named(name)) },
-            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => {
+            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Both(_, a, _) | Mini::Spare(_, a) => {
                 let (name, row) = self.ribbon_order(k, if let Mini::Named(_, s, _) = m { s } else { "" }, a);
                 let (look, icon) = match *m {
-                    Mini::Icon(icon, _) | Mini::Named(icon, ..) => (Look::Icon, icon),
+                    Mini::Icon(icon, _) | Mini::Named(icon, ..) | Mini::Both(icon, ..) => (Look::Icon, icon),
+                    Mini::Spare(icon, _) if !icon.is_empty() => (Look::Icon, icon),
                     Mini::Combo(..) => (Look::Combo, ""),
                     _ => (Look::Letter, ""),
                 };
@@ -902,7 +908,12 @@ impl App {
             _ => 27.,
         };
         b.c = [x, y, w, H];
+        let name = b.name;
         v.push(b);
+        if let Mini::Both(..) = m {
+            v.push(Button { c: [x + w, y, 13., H], look: Look::Arrow, arrow: Some((x + w + 6., y + H / 2.)), ..plain(list, name) });
+            return x + w + 14.;
+        }
         x + w + 1.
     }
     /// The row of groups for a width: those that matter least get smaller first.
@@ -1590,6 +1601,7 @@ pub(super) fn sign(a: Action) -> &'static str {
         Action::Italic => bar::format_letter("K", a),
         Action::Underline => bar::format_letter("S", a),
         Action::Format(3) => ::ooxml::regional::current().currency,
+        Action::Format(1) => "000",
         Action::Format(_) => "%",
         Action::Decimals(-1) => if comma { ",0−" } else { ".0−" },
         Action::Decimals(_) => if comma { ",0+" } else { ".0+" },
@@ -1631,8 +1643,12 @@ fn without_place(k: Kind) -> Vec<(u8, u8)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) => orders.push(a),
+                            Mini::Icon(_, a) | Mini::Named(_, _, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Spare(_, a) => orders.push(a),
                             Mini::List(_, _, v) => list(v, &mut orders),
+                            Mini::Both(_, a, v) => {
+                                orders.push(a);
+                                list(v, &mut orders);
+                            }
                             Mini::Gap | Mini::Measure(..) => {}
                         }
                     }

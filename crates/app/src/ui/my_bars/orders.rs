@@ -63,7 +63,8 @@ fn icons() -> Vec<(Result<Action, &'static str>, Icon)> {
                 Item::Two(a, b) => {
                     for m in a.iter().chain(b) {
                         match *m {
-                            Mini::Icon(ic, a) | Mini::Named(ic, _, a) => say(Ok(menus::whole(a)), ic),
+                            Mini::Icon(ic, a) | Mini::Named(ic, _, a) | Mini::Both(ic, a, _) => say(Ok(menus::whole(a)), ic),
+                            Mini::Spare(ic, a) if !ic.is_empty() => say(Ok(menus::whole(a)), ic),
                             Mini::List(ic, _, v) => {
                                 if let Some(p) = only_path(v) {
                                     say(Err(p), ic);
@@ -113,8 +114,12 @@ fn in_ribbon(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
                     for m in a.iter().chain(b) {
                         match *m {
                             Mini::Named(_, s, a) => v.push((s, a)),
-                            Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) => v.push(("", a)),
+                            Mini::Icon(_, a) | Mini::Letter(a) | Mini::Combo(_, a) | Mini::Spare(_, a) => v.push(("", a)),
                             Mini::List(_, _, l) => list(l, &mut v),
+                            Mini::Both(_, a, l) => {
+                                v.push(("", a));
+                                list(l, &mut v);
+                            }
                             Mini::Gap | Mini::Measure(..) => {}
                         }
                     }

@@ -1,0 +1,116 @@
+use super::*;
+use crate::pivot::tests::workbook;
+use crate::styles::HAlign;
+use crate::Kind;
+
+fn range(t: &str) -> Range {
+    Range::read(t).unwrap()
+}
+fn see(l: &Workbook, a: &str) -> String {
+    crate::cell_ref(a).map(|p| l.visible(&l.sheets[0], p.0, p.1)).unwrap()
+}
+fn merged(l: &Workbook) -> Vec<String> {
+    let mut v: Vec<String> = l.sheets[0].merged.iter().map(|m| m.a1()).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn merging_row_by_row_and_without_centring() {
+    let (mut l, mut e) = workbook(&["uno;;", ";dos;", "3;4;"]);
+    let r = range("A1:C3");
+    assert!(would_lose(&l, &l.sheets[0], r, true));
+    assert!(!would_lose(&l, &l.sheets[0], range("A1:C2"), true));
+    assert!(would_lose(&l, &l.sheets[0], range("A1:C2"), false));
+    e.merge_plain(&mut l, 0, r, true, Keep::First).unwrap();
+    assert_eq!(merged(&l), ["A1:C1", "A2:C2", "A3:C3"]);
+    assert_eq!((see(&l, "A1"), see(&l, "A2"), see(&l, "A3"), see(&l, "B3")), ("uno".into(), "dos".into(), "3".into(), "".into()));
+    assert_eq!(l.styles.style(l.sheets[0].style(0, 0)).h, HAlign::General);
+    // All in one step.
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((merged(&l).len(), see(&l, "B3")), (0, "4".into()));
+
+    e.merge_plain(&mut l, 0, r, false, Keep::Joined).unwrap();
+    assert_eq!((merged(&l), see(&l, "A1")), (vec!["A1:C3".to_string()], "uno dos 3 4".into()));
+    // Over what is merged, again by rows.
+    e.merge_plain(&mut l, 0, r, true, Keep::First).unwrap();
+    assert_eq!(merged(&l), ["A1:C1", "A2:C2", "A3:C3"]);
+    assert_eq!(e.unmerge(&mut l, 0, &[range("A1:C1"), range("A3:C3")]).unwrap(), 2);
+    assert_eq!(merged(&l), ["A2:C2"]);
+    assert_eq!(e.unmerge(&mut l, 0, &[range("A1:C1")]).unwrap(), 0);
+    assert!(e.merge_plain(&mut l, 0, range("A1:A4"), true, Keep::First).is_err());
+    assert!(e.merge_plain(&mut l, 0, range("A1:B1048576"), true, Keep::First).is_err());
+}
+
+#[test]
+fn each_cell_keeps_its_own_indent() {
+    let (mut l, mut e) = workbook(&["a;b", "c;d"]);
+    let of = |l: &Workbook, f, c| l.styles.style(l.sheets[0].style(f, c)).indent;
+    e.indent_by(&mut l, 0, &[range("A1")], 1).unwrap();
+    e.indent_by(&mut l, 0, &[range("A1:B1")], 1).unwrap();
+    assert_eq!((of(&l, 0, 0), of(&l, 0, 1), of(&l, 1, 0)), (2, 1, 0));
+    e.indent_by(&mut l, 0, &[range("A1:B1")], -1).unwrap();
+    e.indent_by(&mut l, 0, &[range("A1:B1")], -1).unwrap();
+    assert_eq!((of(&l, 0, 0), of(&l, 0, 1)), (0, 0));
+}
+
+#[test]
+fn everything_goes_at_once() {
+    let (mut l, mut e) = workbook(&["web;5", "x;=B1*2"]);
+    e.link(&mut l, 0, (0, 0), Some("https://example.org/".into()), None).unwrap();
+    e.set_comment(&mut l, 0, (0, 1), Some("note".into())).unwrap();
+    e.style(&mut l, 0, range("A1:B2"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    e.merge(&mut l, 0, range("C1:D1")).unwrap();
+    let r = [range("A1:D1")];
+    e.clear_all(&mut l, 0, &r).unwrap();
+    let h = &l.sheets[0];
+    assert!(h.links.is_empty() && h.comments.is_empty() && h.merged.is_empty());
+    assert!(h.in_range(r[0]).all(|c| c.1.kind == Kind::Blank));
+    let bold = |l: &Workbook, f, c| l.styles.font(l.styles.style(l.sheets[0].style(f, c))).bold;
+    assert_eq!((bold(&l, 0, 0), bold(&l, 1, 0), see(&l, "B2")), (false, true, "0".into()));
+    e.undo(&mut l, false).unwrap();
+    let h = &l.sheets[0];
+    assert_eq!((h.links.len(), h.comments.len(), h.merged.len(), see(&l, "B2")), (1, 1, 1, "10".into()));
+}
+
+#[test]
+fn links_go_and_the_text_stays() {
+    let (mut l, mut e) = workbook(&["web;5"]);
+    e.link(&mut l, 0, (0, 0), Some("https://example.org/".into()), None).unwrap();
+    let under = |l: &Workbook| l.styles.font(l.styles.style(l.sheets[0].style(0, 0))).underline;
+    assert!(under(&l));
+    assert_eq!(e.clear_links(&mut l, 0, &[range("A1:B9")]).unwrap(), 1);
+    assert_eq!((l.sheets[0].links.len(), see(&l, "A1"), under(&l)), (0, "web".into(), false));
+    assert_eq!(e.clear_links(&mut l, 0, &[range("A1:B9")]).unwrap(), 0);
+    e.undo(&mut l, false).unwrap();
+    assert!(under(&l) && l.sheets[0].links.len() == 1);
+}
+
+#[test]
+fn several_lines_typed_are_seen_as_such() {
+    let (mut l, mut e) = workbook(&["a"]);
+    let fit = |l: &Workbook| l.styles.style(l.sheets[0].style(0, 0)).wrap_text;
+    e.write_typed(&mut l, 0, (0, 0), "one".into()).unwrap();
+    assert!(!fit(&l));
+    e.write_typed(&mut l, 0, (0, 0), "one\ntwo".into()).unwrap();
+    assert!(fit(&l));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((fit(&l), see(&l, "A1")), (false, "one".into()));
+    e.write_typed(&mut l, 0, (0, 0), "=1+\n2".into()).unwrap();
+    assert_eq!((fit(&l), see(&l, "A1")), (false, "3".into()));
+}
+
+#[test]
+fn what_is_an_address() {
+    for (t, to) in [
+        ("www.example.com", "https://www.example.com"),
+        ("https://example.com/a?b=c", "https://example.com/a?b=c"),
+        (" ana@example.com ", "mailto:ana@example.com"),
+        ("mailto:ana@example.com", "mailto:ana@example.com"),
+    ] {
+        assert_eq!(address(t).as_deref(), Some(to), "{t}");
+    }
+    for t in ["", "www.", "www", "example.com", "a@b", "@example.com", "ana@example", "a b@example.com", "see www.example.com", "http://", "=A1@b.c", "javascript:alert(1)", "ñ", "12@3", "a@.com", "www.a..b"] {
+        assert_eq!(address(t), None, "{t}");
+    }
+}

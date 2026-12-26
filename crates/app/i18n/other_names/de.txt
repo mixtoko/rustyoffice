@@ -15,6 +15,12 @@ Shared(Fontwork)	wordart; texteffekte
 Shared(File(Versions))	versionsverlauf; frühere versionen
 Herr(Properties)	dokumentinformationen; autor; metadaten
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	verbinden über; zeilenweise verbinden
+Habit(PasteOnly(0))	werte einfügen; ohne formeln einfügen
+Indent(1)	einzug vergrößern; einzug erhöhen
+Indent(-1)	einzug verkleinern; einzug verringern
+Dialog(Calc(More(Quick(Turn(45)))))	gegen den uhrzeigersinn drehen; diagonaler text
+Data(Tool(AllRows))	filter löschen; alle anzeigen; filter zurücksetzen
 Freeze	fenster fixieren; zeilen und spalten fixieren; einfrieren
 Dialog(Calc(Cells(FreezeFirst(true))))	oberste zeile fixieren; kopfzeile fixieren
 Merge	verbinden und zentrieren; zellen verbinden; zellverbund aufheben; zellen teilen

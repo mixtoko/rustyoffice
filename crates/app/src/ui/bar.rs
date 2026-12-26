@@ -547,8 +547,9 @@ impl App {
                 let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { NO_MARK }, crate::lang::tr(s));
                 self.hidden.iter().map(|(a, on)| op(mark(*on, hidden_label(*a, k)), "", *a)).collect()
             }
-            Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
-            Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
+            // The text goes last, as it does everywhere.
+            Action::FormatMenu => (0..=8).chain([10, 11, 9]).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).chain([rule(), op("Más formatos de número…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format)))]).collect(),
+            Action::BordersMenu => super::calc_quick::BORDERS.iter().map(|(s, k)| op(*s, "", Action::Borders(*k))).chain([rule(), op("Más bordes…", "", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Borders)))]).collect(),
             Action::ChartMenu => [op("Gráficos recomendados…", "", Action::Data(super::data::DataAction::Advised)), rule()].into_iter().chain(::spreadsheet::objects::CHARTS.iter().chain(&::spreadsheet::objects::MODERN).enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8)))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u16))).collect(),
@@ -980,7 +981,22 @@ impl App {
         for (l, f) in shapes.iter().enumerate() {
             let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * size;
             if base > y - step && base < y + h + step {
-                o.push(Command::Text { x: x - dx + from_right(f, w, size), y: base, size, color, shape: f.clone(), rotation: 0. });
+                let left = x - dx + from_right(f, w, size);
+                let begin = lines[..l].iter().map(|s| s.len() + 1).sum::<usize>();
+                for (p, q, color) in super::formula_refs::pieces(&self.tints, f, begin, begin + lines[l].len(), color) {
+                    let whole = p == f32::NEG_INFINITY && q == f32::INFINITY;
+                    if !whole {
+                        let (p, q) = ((left + p * size).max(x - 1.), (left + q * size).min(x + w + 1.));
+                        if p >= q {
+                            continue;
+                        }
+                        o.push(Command::Clip { x: p, y, w: q - p, h });
+                    }
+                    o.push(Command::Text { x: left, y: base, size, color, shape: f.clone(), rotation: 0. });
+                    if !whole {
+                        o.push(Command::EndClip);
+                    }
+                }
             }
         }
         if !self.ring_shown {
@@ -1088,6 +1104,7 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::Format(3) if ::ooxml::regional::current().currency != "€" => "Moneda",
         Action::Format(3) => "Euros",
         Action::Format(5) => "Porcentaje",
+        Action::Format(1) => "Estilo millares",
         Action::Decimals(1) => "Más decimales",
         Action::Decimals(_) => "Menos decimales",
         Action::Sum => "Sumar (Alt+=)",

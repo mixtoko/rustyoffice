@@ -7,6 +7,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Added
 - **Find a Command (Shift+Esc) understands what other programs call our orders**: "Freeze Panes", "Merge and Center", "AutoFit", "Print Titles", "Data Validation"… In the language of the
   interface and in English; the list says our name and the menu it is in.
+- **RustyCalc: the cells that a formula names have colors while it is edited**, the same on the sheet and in the text, each with its own.
+- **RustyCalc: text filters** (contains, begins with, ends with…) and those that ask for a number or a date, in the list of the filter button, which also clears the filter of
+  that column by its name. Clear Filter and Reapply have their own buttons.
+- **RustyCalc: more at hand on the Home tab**: Paste only the values, the formulas or the formats, transposed or as a link; Merge Across, Merge Without Centering and Unmerge;
+  indents; text at an angle, vertical or turned; the comma style; scientific and fraction formats; left, right, thick and double borders; and Clear All, only the comments or
+  only the hyperlinks. They are in the Edit and Format menus too.
+- **Charts: trend lines, error bars, a secondary axis and the table of the data are in Add Chart Element**, for the series that is chosen; Change Chart Type and Select Data are
+  the first buttons of their group.
+- **RustyCalc: a web or e-mail address that is typed becomes a link.** Undo once and it is plain text.
+
+### Fixed
+- **RustyCalc: a line break typed in a cell (Alt+Enter) is seen as two lines.** It was kept, but shown in one line until text wrapping was turned on by hand.
 
 ## [0.11.0-alpha] - 2026-12-26
 

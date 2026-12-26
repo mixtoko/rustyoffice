@@ -15,6 +15,12 @@ Shared(Fontwork)	wordart; efeitos de texto
 Shared(File(Versions))	histórico de versões; versões anteriores
 Herr(Properties)	informações do documento; autor; metadados
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	unir horizontalmente; unir por linhas
+Habit(PasteOnly(0))	colar valores; colar sem fórmulas
+Indent(1)	aumentar avanço; avanço
+Indent(-1)	diminuir avanço; reduzir avanço
+Dialog(Calc(More(Quick(Turn(45)))))	ângulo ascendente; texto na diagonal
+Data(Tool(AllRows))	limpar filtro; mostrar tudo; remover filtro
 Freeze	fixar painéis; congelar; bloquear linhas
 Dialog(Calc(Cells(FreezeFirst(true))))	fixar linha superior; fixar cabeçalhos
 Merge	unir e centrar; unir células; anular união; dividir células

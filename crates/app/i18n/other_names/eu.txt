@@ -15,6 +15,12 @@ Shared(Fontwork)	wordart; testu-efektuak
 Shared(File(Versions))	bertsioen historia; aurreko bertsioak
 Herr(Properties)	dokumentuaren informazioa; egilea; metadatuak
 =calc
+Dialog(Calc(More(Quick(Merge { rows: true }))))	batu horizontalki; batu errenkadaka
+Habit(PasteOnly(0))	itsatsi balioak; itsatsi formularik gabe
+Indent(1)	handitu koska; koska
+Indent(-1)	txikitu koska; gutxitu koska
+Dialog(Calc(More(Quick(Turn(45)))))	goranzko angelua; testu diagonala
+Data(Tool(AllRows))	garbitu iragazkia; erakutsi dena; kendu iragazkia
 Freeze	izoztu panelak; finkatu errenkadak
 Dialog(Calc(Cells(FreezeFirst(true))))	izoztu goiko errenkada; finkatu goiburuak
 Merge	konbinatu eta zentratu; batu gelaxkak; zatitu gelaxkak
