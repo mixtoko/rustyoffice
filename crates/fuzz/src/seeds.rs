@@ -1467,9 +1467,9 @@ fn foreign() -> Option<Vec<u8>> {
     q.set("word/a.rtf", b"{\\rtf1 a\\par {\\i b}}".to_vec());
     q.set("word/a.txt", b"a\nb".to_vec());
     // Each of them is there many times, and they say much in few bytes.
-    q.set("word/b.txt", b"a\n".repeat(3000));
-    q.set("word/b.html", [b"<html>".to_vec(), b"<p>a".repeat(1000)].concat());
-    let again: String = ["d0", "d1", "c3"].iter().map(|c| format!("<w:altChunk r:id=\"{c}\"/>")).collect::<String>().repeat(15);
+    q.set("word/b.txt", b"a\n".repeat(500));
+    q.set("word/b.html", [b"<html>".to_vec(), b"<p>a".repeat(200)].concat());
+    let again: String = ["d0", "d1", "c3"].iter().map(|c| format!("<w:altChunk r:id=\"{c}\"/>")).collect::<String>().repeat(5);
     for (part, before, what) in [
         ("word/_rels/document.xml.rels", "</Relationships>", ["b.txt", "b.html"].iter().enumerate().map(|(i, n)| rel((i, n)).replace("\"c", "\"d")).collect::<String>()),
         ("word/document.xml", "<w:sectPr", again),
