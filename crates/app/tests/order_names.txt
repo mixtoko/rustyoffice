@@ -944,6 +944,7 @@ Writer >Formato/Listas
 Writer >Formato/Texto
 Writer >Herramientas/Idioma
 Writer >Insertar/Objeto
+Writer >Insertar/Salto de sección
 Writer >Tabla/Eliminar
 Writer >Tabla/Insertar
 Writer >Tabla/Tamaño
