@@ -340,6 +340,8 @@ struct Keeper<'a> {
     pre: String,
     paragraphs: HashMap<(Option<String>, bool), Rc<Elem>>,
     letters: HashMap<(Option<String>, Option<String>, bool), Rc<Elem>>,
+    /// What each style of a table says.
+    tables: HashMap<String, Rc<HashSet<String>>>,
 }
 impl Keeper<'_> {
     fn paragraph(&mut self, id: Option<&str>) -> Rc<Elem> {
@@ -385,16 +387,24 @@ impl Keeper<'_> {
     }
     /// The paragraphs in there; `table`: what the style of the table they are in says.
     fn visit(&mut self, e: &mut Elem, table: Option<&Rc<HashSet<String>>>, joins: bool) {
+        // Nothing of this is going to be used.
+        if self.there.left.is_spent() {
+            return;
+        }
         if e.is("p") {
             return self.one(e, table, joins);
         }
         if e.is("tbl") {
             let id = e.child("tblPr").and_then(|p| p.child("tblStyle")).and_then(|s| s.attr("val"));
-            let mut says = HashSet::new();
-            for x in id.iter().flat_map(|i| self.there.chain(i)) {
-                x.walk(&mut |y| if y.is("rPr") || y.is("pPr") { says.extend(y.elems().map(|z| z.local().to_string())) });
-            }
-            let says = Rc::new(says);
+            let id = id.unwrap_or_default();
+            let there = &self.there;
+            let says = self.tables.entry(id.clone()).or_insert_with(|| {
+                let mut says = HashSet::new();
+                for x in there.chain(&id) {
+                    x.walk(&mut |y| if y.is("rPr") || y.is("pPr") { says.extend(y.elems().map(|z| z.local().to_string())) });
+                }
+                Rc::new(says)
+            }).clone();
             return e.elems_mut().for_each(|x| self.visit(x, Some(&says), false));
         }
         e.elems_mut().for_each(|x| self.visit(x, table, joins));
@@ -435,6 +445,9 @@ impl Keeper<'_> {
         }
     }
     fn runs(&mut self, e: &mut Elem, id: Option<&str>, skip: Option<&Rc<HashSet<String>>>, joins: bool) {
+        if self.there.left.is_spent() {
+            return;
+        }
         // A text box has its own paragraphs.
         if e.is("txbxContent") {
             return self.visit(e, None, false);
@@ -539,7 +552,7 @@ pub(super) fn keep(q: &mut Package, here: &Sheet, target: &Elem) -> R<()> {
     let of = |k: &str| rels.values().find(|r| r.kind == k && !r.external).map(|r| r.target.clone());
     let styles = of("styles");
     let sheet = styles.as_deref().and_then(&mut tree);
-    let mut k = Keeper { here, there: Sheet::new(sheet.as_ref().map(|t| t.root.clone()), &theme), target, pre: doc.root.prefix().to_string(), paragraphs: HashMap::new(), letters: HashMap::new() };
+    let mut k = Keeper { here, there: Sheet::new(sheet.as_ref().map(|t| t.root.clone()), &theme), target, pre: doc.root.prefix().to_string(), paragraphs: HashMap::new(), letters: HashMap::new(), tables: HashMap::new() };
     without_theme(&mut doc.root, &theme);
     if let Some(b) = doc.root.child_mut("body") {
         let last = b.children.iter().rposition(|h| matches!(h, Child::E(x) if x.is("p") || x.is("tbl")));
